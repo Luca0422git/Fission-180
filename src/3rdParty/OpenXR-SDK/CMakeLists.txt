@@ -9,6 +9,10 @@
 # the loader inside itself. At run time the loader finds the headset's runtime the standard way
 # (Windows: the registry's ActiveRuntime, set by Virtual Desktop, SteamVR or Meta's app;
 # Linux: /etc/xdg/openxr/1/active_runtime.json or XR_RUNTIME_JSON).
+# One change to Khronos' files: jsoncpp's include/json/config.h is renamed json_config.h (its 4
+# includes are marked FISSION180). The repo's .gitignore skips every config.h and the build recipe
+# copies the source with use_gitignore, so a file named config.h never reaches the build, and
+# FreeCAD's own generated config.h gets included in its place. Redo this when updating the SDK.
 # docs/fission180/core-patches.md lists it.
 
 set(F180_OPENXR_DIR ${CMAKE_CURRENT_SOURCE_DIR})

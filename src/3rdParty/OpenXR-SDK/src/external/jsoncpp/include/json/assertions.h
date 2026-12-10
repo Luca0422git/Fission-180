@@ -10,7 +10,7 @@
 #include <sstream>
 
 #if !defined(JSON_IS_AMALGAMATION)
-#include "config.h"
+#include "json_config.h" // FISSION180: renamed, see src/3rdParty/OpenXR-SDK/CMakeLists.txt
 #endif // if !defined(JSON_IS_AMALGAMATION)
 
 /** It should not be possible for a maliciously designed file to

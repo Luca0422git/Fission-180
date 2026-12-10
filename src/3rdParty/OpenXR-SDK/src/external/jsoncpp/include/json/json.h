@@ -6,7 +6,7 @@
 #ifndef JSON_JSON_H_INCLUDED
 #define JSON_JSON_H_INCLUDED
 
-#include "config.h"
+#include "json_config.h" // FISSION180: renamed, see src/3rdParty/OpenXR-SDK/CMakeLists.txt
 #include "json_features.h"
 #include "reader.h"
 #include "value.h"

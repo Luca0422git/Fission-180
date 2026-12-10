@@ -7,7 +7,7 @@
 #define JSON_FORWARDS_H_INCLUDED
 
 #if !defined(JSON_IS_AMALGAMATION)
-#include "config.h"
+#include "json_config.h" // FISSION180: renamed, see src/3rdParty/OpenXR-SDK/CMakeLists.txt
 #endif // if !defined(JSON_IS_AMALGAMATION)
 
 namespace Json {

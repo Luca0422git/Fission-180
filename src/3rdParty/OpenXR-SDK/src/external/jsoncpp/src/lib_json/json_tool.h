@@ -7,7 +7,7 @@
 #define LIB_JSONCPP_JSON_TOOL_H_INCLUDED
 
 #if !defined(JSON_IS_AMALGAMATION)
-#include <json/config.h>
+#include <json/json_config.h> // FISSION180: renamed, see src/3rdParty/OpenXR-SDK/CMakeLists.txt
 #endif
 
 // Also support old flag NO_LOCALE_SUPPORT
