@@ -1,6 +1,7 @@
 # Update lines: switch Fission 180 to Experimental VR from its own Settings
 
-Status: draft for Luca's approval (2026-12-10).
+Status: Luca's three answers in (2026-12-10: "go with your picks on all three"); awaiting his OK of
+the whole document.
 
 ## Intent
 
@@ -80,28 +81,42 @@ brings the normal version back the same way.
    (develop, every release so far) means `main`; on `experimental-vr` it says `experimental-vr`.
    Read at run time like VERSION (`fission180.program_line()`), so a quick update carries it.
 3. **The setting**: Settings > General > Updates gets **Updates from** (`UpdateLine`, default:
-   the program's own line). The existing Stable only / Betas too stays, and applies to the
-   `main` line only (every VR release is a test version).
+   the program's own line). It is shown only when Diagnostics > **Show experimental update
+   lines** is on (`ShowExperimentalLines`, off by default), or when the program is itself on an
+   experimental line (so the way back is always visible). Luca, 2026-12-10: hidden for others,
+   because VR releases are less tested than normal ones. The existing Stable only / Betas too
+   stays, and applies to the `main` line only (every VR release is a test version).
 4. **The check** (`update_core.check`): takes the chosen line. Same line: as today, newest
    release of that line newer than the installed version. Other line: the newest release of
    that line, whatever its number, marked as a switch so the window says "Switch to
    Experimental: VR 0.1.0-beta.4.3.1.vr.1" (or "back to Fission 180 ...") rather than "newer".
    `plan()` is unchanged: a different core id gives the full installer by itself.
-5. **Publishing VR releases**:
-   - Full build (`fission180-build.yml`): a tag push `fission180-exp-vr-v<version>` builds and
-     publishes, checking the tag equals the VR prefix + VERSION and that LINE says
-     `experimental-vr`; always `--prerelease --latest=false`; the `Release` branch is never
-     touched (the build workflow does not touch it today either).
+5. **Publishing VR releases** (a cloud session cannot create tags, MEMORY.md "Sandbox limit at
+   release time"; so publishing is Luca's tap, like the patch release today):
+   - Full build: Claude starts `fission180-build.yml` on `experimental-vr` (workflow_dispatch,
+     nothing published, as now). New workflow **Fission 180 VR release**
+     (`fission180-vr-release.yml`), started by Luca: input `run` (a build run id; empty = the
+     newest successful build run on `experimental-vr`). It checks that run succeeded on
+     `experimental-vr`, that the commit's LINE is `experimental-vr` and its VERSION is not
+     released yet, downloads that run's artifacts (installer, portable, AppImage, quick update),
+     makes `fission180-release.json` and the notes with the VR line, and publishes
+     `fission180-exp-vr-v<version>` on that commit (`gh release create --target <sha>
+     --prerelease --latest=false`). No rebuild: about a minute.
    - Quick release (`fission180-patch-release.yml`): an input **line** (`main` default,
      `experimental-vr`). For the VR line it checks out `experimental-vr`, bases on the newest VR
      release with the same core, tags `fission180-exp-vr-v<version>`, publishes as a
-     pre-release and does NOT move `Release`. `main` behaves exactly as today.
-   - Who: for the VR line Claude tags/starts them (Luca's standing go-ahead for VR builds). The
-     `main` line keeps Luca's green light.
+     pre-release with `--latest=false` and does NOT move `Release`. `main` behaves exactly as
+     today.
+   - **At most 3 VR releases** (Luca, 2026-12-10): both publishing paths, after publishing, delete
+     the VR releases older than the 3 newest, with their tags (`gh release delete --cleanup-tag`).
+     Installs in the field read only the 10 newest releases (`LIST_LIMIT`), so this keeps normal
+     releases in their sight. Never touches a `fission180-v` release.
+   - `Release` is never moved for the VR line; the `main` line keeps Luca's green light.
 6. **Getting there** (Luca's order): the line support goes to `develop` and out as a patch
-   release of the normal line (0.1.0-beta.4.3.2); `experimental-vr` merges `develop`, gets
-   `LINE` and VERSION `0.1.0-beta.4.3.2.vr.1`, and Claude publishes its first full VR release.
-   Then Luca switches in Settings and Update now installs the VR build.
+   release of the normal line (0.1.0-beta.4.3.2, Luca runs it as usual). `experimental-vr` merges
+   `develop`, gets `LINE` and VERSION `0.1.0-beta.4.3.2.vr.1`; Claude starts its full build and
+   Luca taps Fission 180 VR release. Then Luca turns on Diagnostics > Show experimental update
+   lines, picks Experimental: VR, and Update now installs the VR build.
 7. **Tests**: unit tests for tags of both lines, old-install safety (today's `parse_releases`
    must ignore a VR tag: a test runs the beta.4.3.1 copy of the rule on a mixed list), switching
    both ways, the setting's default; the update scenarios get a fake release server with both
@@ -113,13 +128,11 @@ brings the normal version back the same way.
 - How `make_release_files.py` and `patch_release.py` take the line (an argument is enough).
 - Whether `UpdateLine` is shown as a combo box or radio buttons (follow the existing options).
 
-## Open (asked Luca 2026-12-10, after the builder check)
+## Calls Claude made (Luca can overrule)
 
-1. Who publishes VR releases: a cloud session cannot create tags (MEMORY.md, "Sandbox limit at
-   release time"), and a workflow making the tag for Claude was refused as a bypass. Proposal:
-   Claude starts the VR build unpublished; Luca taps "Fission 180 VR release" (publishes that
-   run's files, no rebuild), or the patch release with line = VR. Step 5 changes accordingly.
-2. Installs in the field only read the 10 newest releases (`LIST_LIMIT`): many VR releases would
-   hide normal ones. Proposal: keep only the 3 newest VR releases (publishing deletes the oldest);
-   alternative: a separate public repository for VR releases (Luca creates it).
-3. Who sees the line: proposal, hidden until Diagnostics > "Show experimental update lines".
+- The VR tag prefix `fission180-exp-vr-v` and versions `<develop version>.vr.<n>`.
+- New code fetches more than 10 releases (pages until both lines are found); old installs can't.
+- A line switch ignores Later/skip for the other line's version and checks right after the
+  setting changes; Stable only has no effect while on the VR line.
+- `plan()` also refuses the module update across lines even if the core ids matched.
+- The VR release workflow defaults to the newest green VR build, so Luca's tap needs no input.
