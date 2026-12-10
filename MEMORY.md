@@ -34,7 +34,12 @@ build). Checks: `tools/fission180/xr_check.sh` (math 25/25; the module built; re
 + Monado: VR starts from the button, frames, true size, the left eye shows the design, the 3D
 view still draws, stop / restart / leaving View stops it: 13/13), mingw syntax check of the
 Windows code (module and loader), check_install, unit tests.
-[ ] The full build on `experimental-vr` (started by Claude). [ ] Luca tries it in the Quest 3.
+Build run #2 (experimental-vr) failed its quick check: GitHub's ubuntu-24.04 runner no longer has
+numpy (test_ai_workspaces_core, test_ai_drawing_tools; the build's check job never installed it,
+the tests workflow does via gui_env.sh --install; develop has the same gap, its last full build
+was Nov 4): fixed on experimental-vr (fission180-build.yml "Test packages"); **port it to
+develop** before its next full build. Build run #3 started (48450099785).
+[ ] The full build on `experimental-vr` (run #3). [ ] Luca tries it in the Quest 3.
 [ ] Design doc of the real feature (`docs/superpowers/specs/2026-12-10-vr-view-design.md`), Luca's approval.
 
 **2026-11-26: 0.1.0-beta.4.3.1 released 23:05 UTC: quitting, and Windows' title bar** (patch

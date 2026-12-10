@@ -92,13 +92,20 @@ see-through nice to have; live updates later; Virtual Desktop; the experimental 
 
 **My proposals** (Luca can change any):
 
-1. **Scale is for the whole design; moving can be per body.** Pinch or grip *on a body* moves that
-   body alone; pinch or grip in empty space (or on the design's bounding box handle) moves the
-   whole design. Two hands always scale the whole design, so two parts never look the right size
-   next to each other when they are not. How: VR builds its own root with one `SoTransform` per
-   body above that body's own view provider node (Coin nodes can have several parents), so the
-   desktop 3D view is untouched and live updates still come through. Which body a hand holds:
-   the nearest body whose bounding box contains the pinch point (then a ray pick if needed).
+1. **Scale is for the whole design; moving can be per part (waiting on Luca, section 8).** Pinch
+   or grip *on a part* moves that part alone; in empty space it moves the whole design. Two hands
+   always scale the whole design, so two parts never look the right size next to each other when
+   they are not. What "a part" is matters: in Fission a component (`App::Part`) holds bodies, a
+   body's place in the room is its component's placement times its own, and copies of a
+   component share one scene node and differ only by their link placement. So the movable unit
+   is the **top-level item of the design** (a component, a copy of a component, or a loose body),
+   like Fusion's components; VR's own root holds one `SoTransform` per top-level item above that
+   item's own node (the whole placement chain under it stays as the 3D view has it, so nothing
+   lands in the wrong place; Coin nodes can have several parents, so the 3D view is untouched and
+   live updates still come through). VR's root is rebuilt when items are added, removed, shown
+   or hidden (a document observer; View already watches the design). Which item a hand holds:
+   the nearest whose bounding box contains the pinch point, then a ray pick. If Luca says no,
+   the spike's single transform over the whole scene stays (much smaller).
 2. **A scale label always floats above the design**: "1:1" in Fission blue at true size, "2.4x" in
    amber otherwise; it faces you. Snapping to 1:1 gives a short controller buzz.
 3. **Your hands are drawn**: small spheres on the thumb and index tips (hands) or a small ring at
@@ -109,26 +116,45 @@ see-through nice to have; live updates later; Virtual Desktop; the experimental 
 5. **Floor grid** as now, plus a 10 cm ruler bar beside the design (another way to judge size).
    See-through used when a runtime offers it (not VDXR; see section 8).
 6. **Smoothness first, threads later**: VR keeps drawing on the GUI thread (Coin is not
-   thread-safe) but drops its dependence on Qt's timer: it measures its own frame time and the
-   report line says frames per second and dropped frames, so Luca's tests give numbers. A
-   render thread is a later step, together with full VR, behind a scene snapshot.
+   thread-safe); it measures its own frame time and the report line says frames per second and
+   dropped frames, so Luca's tests give numbers. *My call for the target:* the headset's own rate
+   at 72 Hz (Virtual Desktop's lowest) on Luca's PC with his usual designs, without Virtual
+   Desktop's reprojection kicking in. If that fails, the fallbacks in order: a lower eye
+   resolution (OpenXR's recommended size times 0.8), then a simpler look in VR (no sorted
+   transparency); a render thread with a scene snapshot only with Luca's go (it is the big change
+   that touches "never freeze the desktop").
 7. **Status on the desktop**: while VR runs, View's VR button shows the scale and frame rate in
    its tooltip, and the report view logs changes (as now).
 
-## 7. Left to the builder
+## 7. Order of the work (my calls)
+
+1. **Luca's first try of the spike in the Quest 3 comes first** (the build on `experimental-vr`).
+   What it shows on Windows (VR's own OpenGL context with VDXR, real pinches, the frame rate)
+   decides the first step: fixes to the spike, in a full build round, before any new feature.
+2. Then the proposals in this order: the drawn hands (3), the scale label (2), the ruler (5),
+   the reset gesture (4), frame-time numbers (6), per-part moving (1, if wanted), see-through
+   (section 8). Each lands with its sandbox checks and one full build Luca tries.
+3. **It stays on `experimental-vr`.** Merging into `develop` and shipping in a beta is Luca's
+   decision later; it would bring its own work (the build option on in the installer, a CI job
+   for `xr_check.sh` with Monado, the OpenXR licence notice in the installer, CHANGELOG, core
+   patch #22's wording), none of which is planned here.
+
+## 8. Left to the builder
 
 - The exact hand-drawn shapes and colours (follow Fission blue / the Neon palette).
 - How the label is drawn (Coin `SoText3` vs a texture); keep it readable at 50 cm.
 - Haptics API details (`xrApplyHapticFeedback`), only on controllers.
 - Pick tolerances (how near a pinch must be to a body).
 
-## 8. Open questions for Luca
+## 9. Open questions for Luca
 
-1. Per-body moving (proposal 1): wanted, or is holding the whole design enough?
+1. Moving single parts (proposal 1): wanted, or is holding the whole design enough? And when
+   yes: is "a part" a top-level component (a copy of one, or a loose body), as in Fusion?
 2. See-through: Virtual Desktop has its own passthrough features outside OpenXR; worth a try with
-   Fission's background set to a chroma-key colour, or not needed?
+   Fission's VR background set to a chroma-key colour (a colour that must then never appear in a
+   design, the hologram or the grid), or not needed?
 
-## 9. Tests
+## 10. Tests
 
 - Unit: `xr_math.h` (per-body hold vs whole-design hold, label text, reset gesture timing).
 - Sandbox: `xr_check.sh` grows: the label and the grid in the eye picture; a per-body move driven
