@@ -45,8 +45,9 @@ so the vendored `src/3rdParty/OpenXR-SDK/src/external/jsoncpp/include/json/confi
 recipe copies the source with `use_gitignore: true`, so run #5's Linux compile got FreeCAD's generated
 `build/config.h` instead (JSON_API undefined). Fix: renamed it `json_config.h` (95bfc61f, noted in the
 loader's CMakeLists and core-patches #22). **When vendoring, no file may match `.gitignore`, even if
-committed.** Run #5 cancelled; build run #6 started (48478056996).
-[ ] The full build on `experimental-vr` (run #6). [ ] Luca tries it in the Quest 3.
+committed.** Run #5 cancelled; build run #6 (48478056996) compiled both platforms: `Fission180XR.pyd` sits in
+`Library/lib` next to Part.pyd, links python311, Coin4, OPENGL32 only, and is in the installer and the .7z.
+[x] The full build on `experimental-vr` (run #6; scenarios were still running when Luca was told). [ ] Luca tries it in the Quest 3.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
