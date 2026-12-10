@@ -1,6 +1,6 @@
 # VR view: design (branch `experimental-vr`)
 
-Status: **draft for Luca's approval.** The spike (a throwaway first version) is built and on the
+Status: **for Luca's approval** (his answers to the open questions are in). The spike (a throwaway first version) is built and on the
 branch; this document is the real feature that follows it.
 
 ## 1. Intent
@@ -88,11 +88,13 @@ Not proven until Luca tries it: Windows (WGL) with VDXR, hand tracking for real,
 ## 6. The design (decided by Luca, and my proposals marked)
 
 Decided by Luca: approach A; the button in View; true size first; hands and controllers;
-see-through nice to have; live updates later; Virtual Desktop; the experimental branch.
+see-through nice to have; live updates later; Virtual Desktop; the experimental branch;
+**moving single components** (2026-12-10: "yes move single components"); **a chroma-key
+background for Virtual Desktop's own see-through** ("lets add the chroma key").
 
 **My proposals** (Luca can change any):
 
-1. **Scale is for the whole design; moving can be per part (waiting on Luca, section 8).** Pinch
+1. **Scale is for the whole design; moving is per component (Luca: yes).** Pinch
    or grip *on a part* moves that part alone; in empty space it moves the whole design. Two hands
    always scale the whole design, so two parts never look the right size next to each other when
    they are not. What "a part" is matters: in Fission a component (`App::Part`) holds bodies, a
@@ -104,8 +106,7 @@ see-through nice to have; live updates later; Virtual Desktop; the experimental 
    lands in the wrong place; Coin nodes can have several parents, so the 3D view is untouched and
    live updates still come through). VR's root is rebuilt when items are added, removed, shown
    or hidden (a document observer; View already watches the design). Which item a hand holds:
-   the nearest whose bounding box contains the pinch point, then a ray pick. If Luca says no,
-   the spike's single transform over the whole scene stays (much smaller).
+   the nearest whose bounding box contains the pinch point, then a ray pick.
 2. **A scale label always floats above the design**: "1:1" in Fission blue at true size, "2.4x" in
    amber otherwise; it faces you. Snapping to 1:1 gives a short controller buzz.
 3. **Your hands are drawn**: small spheres on the thumb and index tips (hands) or a small ring at
@@ -114,7 +115,17 @@ see-through nice to have; live updates later; Virtual Desktop; the experimental 
 4. **Reset**: A / X on controllers (as now); with hands, a pinch held for 1 s with both hands
    puts the design back at true size in front of you.
 5. **Floor grid** as now, plus a 10 cm ruler bar beside the design (another way to judge size).
-   See-through used when a runtime offers it (not VDXR; see section 8).
+   See-through used when a runtime offers it (OpenXR's alpha blend; not VDXR).
+8. **Chroma key (Luca: yes).** A VR background setting: *dark room* (as now) or *chroma key*.
+   With chroma key the background is one flat colour that Virtual Desktop's own passthrough
+   replaces with your room; the floor grid is hidden then (your real floor is the reference) and
+   the ruler stays. *My calls:* the colour is a setting (default pure green `#00FF00`, magenta
+   `#FF00FF` offered too) so it can match what Virtual Desktop keys out; nothing VR draws itself
+   (hands, label, ruler) uses a colour near it; the design's own colours are left alone, and a
+   design whose colours come near the key gets one line in the report view saying so (the room
+   may show through it). Smoothed edges against the key colour can leave a faint fringe; the
+   first try is plain, Luca says how it looks. Unverified: which Virtual Desktop versions and
+   settings key out a colour in a PC app's picture (Luca checks his).
 6. **Smoothness first, threads later**: VR keeps drawing on the GUI thread (Coin is not
    thread-safe); it measures its own frame time and the report line says frames per second and
    dropped frames, so Luca's tests give numbers. *My call for the target:* the headset's own rate
@@ -132,8 +143,8 @@ see-through nice to have; live updates later; Virtual Desktop; the experimental 
    What it shows on Windows (VR's own OpenGL context with VDXR, real pinches, the frame rate)
    decides the first step: fixes to the spike, in a full build round, before any new feature.
 2. Then the proposals in this order: the drawn hands (3), the scale label (2), the ruler (5),
-   the reset gesture (4), frame-time numbers (6), per-part moving (1, if wanted), see-through
-   (section 8). Each lands with its sandbox checks and one full build Luca tries.
+   the chroma key (8, small, and Luca can try it early), the reset gesture (4), frame-time
+   numbers (6), moving single components (1, the biggest). Each lands with its sandbox checks and one full build Luca tries.
 3. **It stays on `experimental-vr`.** Merging into `develop` and shipping in a beta is Luca's
    decision later; it would bring its own work (the build option on in the installer, a CI job
    for `xr_check.sh` with Monado, the OpenXR licence notice in the installer, CHANGELOG, core
@@ -146,13 +157,11 @@ see-through nice to have; live updates later; Virtual Desktop; the experimental 
 - Haptics API details (`xrApplyHapticFeedback`), only on controllers.
 - Pick tolerances (how near a pinch must be to a body).
 
-## 9. Open questions for Luca
+## 9. Questions answered by Luca
 
-1. Moving single parts (proposal 1): wanted, or is holding the whole design enough? And when
-   yes: is "a part" a top-level component (a copy of one, or a loose body), as in Fusion?
-2. See-through: Virtual Desktop has its own passthrough features outside OpenXR; worth a try with
-   Fission's VR background set to a chroma-key colour (a colour that must then never appear in a
-   design, the hologram or the grid), or not needed?
+1. Moving single components: **yes** (the movable unit: a top-level component, a copy of one, or
+   a loose body; proposal 1).
+2. See-through with Virtual Desktop's chroma key: **yes** (proposal 8).
 
 ## 10. Tests
 
