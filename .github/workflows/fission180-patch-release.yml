@@ -36,6 +36,13 @@ on:
           publishes nothing)
         type: boolean
         default: true
+      line:
+        description: >-
+          Which update line: main (the normal Fission 180, from develop) or experimental-vr
+          (the VR test builds, from the experimental-vr branch; Release is not moved)
+        type: choice
+        default: main
+        options: [main, experimental-vr]
   push:
     branches: [develop]
     paths:
@@ -52,6 +59,10 @@ permissions:
 
 env:
   PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+  # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): main comes from
+  # develop and moves Release; experimental-vr comes from its branch and never touches Release.
+  LINE: ${{ inputs.line || 'main' }}
+  BRANCH: ${{ inputs.line == 'experimental-vr' && 'experimental-vr' || 'develop' }}
 
 jobs:
   # The checks, the base release, the new module (the quick update). A few minutes.
@@ -75,10 +86,10 @@ jobs:
       new_portable: ${{ steps.base.outputs.new_portable }}
       new_appimage: ${{ steps.base.outputs.new_appimage }}
     steps:
-      - name: Checkout develop (all history, for the core id)
+      - name: Checkout the line's branch (all history, for the core id)
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          ref: develop
+          ref: ${{ env.BRANCH }}
           fetch-depth: 0
           filter: blob:none
           submodules: false
@@ -91,9 +102,15 @@ jobs:
           core="$(tools/fission180/core_id.sh)"
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "tag=fission180-v${version}" >> "$GITHUB_OUTPUT"
+          own="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import program_line; print(program_line())')"
+          if [ "${own}" != "${LINE}" ]; then
+            echo "::error::${BRANCH}'s src/Mod/Fission180/LINE says ${own}, not ${LINE}."
+            exit 1
+          fi
+          tag="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], sys.argv[2]) or "")' "${version}" "${LINE}")"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "core=${core}" >> "$GITHUB_OUTPUT"
-          echo "Patch ${version} from develop ${sha} (core ${core}), publish=${PUBLISH}"
+          echo "Patch ${version} (${LINE}) from ${BRANCH} ${sha} (core ${core}), publish=${PUBLISH}"
 
       - name: The base release (same compiled part) and a version not released yet
         id: base
@@ -103,7 +120,7 @@ jobs:
           if [ "${PUBLISH}" != "true" ]; then dry="--dry-run"; fi
           python3 tools/fission180/patch_release.py --releases releases.json \
             --version "${{ steps.what.outputs.version }}" --core "${{ steps.what.outputs.core }}" \
-            --github-output "$GITHUB_OUTPUT" ${dry}
+            --line "${LINE}" --github-output "$GITHUB_OUTPUT" ${dry}
 
       - name: CHANGELOG.md has a section for the version
         run: |
@@ -127,13 +144,14 @@ jobs:
           if [ "${green:-0}" -gt 0 ]; then
             echo "Fission 180 tests passed on ${sha}"
           elif [ "${PUBLISH}" = "true" ]; then
-            echo "::error::Fission 180 tests have not passed on develop's newest commit (${sha:0:8}) yet. Wait until Actions > Fission 180 tests is green for it, then run this again."
+            echo "::error::Fission 180 tests have not passed on ${BRANCH}'s newest commit (${sha:0:8}) yet. Wait until Actions > Fission 180 tests is green for it, then run this again."
             exit 1
           else
             echo "::warning::(trial run) Fission 180 tests have not passed on ${sha:0:8} yet."
           fi
 
       - name: Release can move to this commit (a fast-forward)
+        if: env.LINE == 'main'
         run: |
           git fetch -q origin Release
           if git merge-base --is-ancestor origin/Release "${{ steps.what.outputs.sha }}"; then
@@ -322,11 +340,11 @@ jobs:
         run: |
           python3 tools/fission180/make_release_files.py --tag "$TAG" --core "$CORE" \
             --assets assets --out release-files --list-file attach.txt --require-all \
-            --repo "$GITHUB_REPOSITORY" --patch-of "$BASE_VERSION"
+            --repo "$GITHUB_REPOSITORY" --patch-of "$BASE_VERSION" --line "$LINE"
           {
             echo "## Patch ${TAG} on ${BASE_TAG} ($( [ "${PUBLISH}" = "true" ] && echo "published" || echo "trial run: nothing published" ))"
             echo
-            echo "develop ${SHA}, core id \`${CORE}\`"
+            echo "${BRANCH} ${SHA}, core id \`${CORE}\`"
             echo
             echo "### Release notes"
             cat release-files/release-notes.md
@@ -353,15 +371,32 @@ jobs:
         if: env.PUBLISH == 'true'
         run: |
           flags=()
+          title="Fission 180 ${VERSION}"
           case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
+          if [ "${LINE}" != "main" ]; then  # a test line: never GitHub's "Latest release"
+            flags=(--prerelease --latest=false)
+            title="Fission 180 Experimental: VR ${VERSION}"
+          fi
           mapfile -t files < attach.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
-            --title "Fission 180 ${VERSION}" --notes-file release-files/release-notes.md \
+            --title "${title}" --notes-file release-files/release-notes.md \
             "${flags[@]}" "${files[@]}"
           echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Move Release to the commit (a fast-forward)
-        if: env.PUBLISH == 'true'
+        if: env.PUBLISH == 'true' && env.LINE == 'main'
         run: |
           gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/Release" -f sha="$SHA" -F force=false >/dev/null
           echo "Release is now ${SHA}" >> "$GITHUB_STEP_SUMMARY"
+
+      # At most 3 VR releases: installs in the field read only GitHub's 10 newest releases.
+      - name: Keep the 3 newest VR releases
+        if: env.PUBLISH == 'true' && env.LINE == 'experimental-vr'
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate > all-releases.json
+          python3 tools/fission180/vr_release.py prune --releases all-releases.json > old.txt
+          while read -r old; do
+            [ -n "$old" ] || continue
+            gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            echo "Deleted the older VR release ${old}" >> "$GITHUB_STEP_SUMMARY"
+          done < old.txt

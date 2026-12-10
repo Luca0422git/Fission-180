@@ -53,15 +53,16 @@ def same_core(a, b):
     return a.startswith(b) or b.startswith(a)
 
 
-def releases_of(data):
-    """[(version, tag, {asset name: download address})] of the published Fission 180 releases."""
+def releases_of(data, line="main"):
+    """[(version, tag, {asset name: download address})] of the published Fission 180 releases
+    of one update line (version_core.LINES)."""
     found = []
     for entry in data if isinstance(data, list) else []:
         if not isinstance(entry, dict) or entry.get("draft"):
             continue
         tag = entry.get("tag_name")
         version = version_core.canonical(tag) if isinstance(tag, str) else None
-        if not version or version_core.tag_for(version) != tag:
+        if not version or version_core.tag_for(version, line) != tag:
             continue
         assets = {}
         for asset in entry.get("assets") or []:
@@ -132,6 +133,7 @@ def main(argv=None):
     parser.add_argument("--core", required=True)
     parser.add_argument("--github-output", default="")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--line", default="main", help="the update line (src/Mod/Fission180/LINE)")
     args = parser.parse_args(argv)
     try:
         with open(args.releases, "r", encoding="utf-8") as handle:
@@ -145,7 +147,7 @@ def main(argv=None):
                 break
             page, at = decoder.raw_decode(text, at)
             data += page if isinstance(page, list) else []
-        releases = releases_of(data)
+        releases = releases_of(data, args.line)
         try:
             version = check_version(args.version, releases)
         except PatchError as exc:
@@ -169,6 +171,7 @@ def main(argv=None):
         return 1
     base_version, base_tag, names = base
     outputs = {
+        "tag": version_core.tag_for(version, args.line),
         "base_tag": base_tag,
         "base_version": base_version,
         "base_portable": names["portable"],
