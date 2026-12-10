@@ -40,7 +40,11 @@ the tests workflow does via gui_env.sh --install; develop has the same gap, its 
 was Nov 4): fixed on experimental-vr (fission180-build.yml "Test packages"); **port it to
 develop** before its next full build. Build run #3 started (48450099785).
 [ ] The full build on `experimental-vr` (run #3). [ ] Luca tries it in the Quest 3.
-[ ] Design doc of the real feature (`docs/superpowers/specs/2026-12-10-vr-view-design.md`), Luca's approval.
+[x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
+move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
+scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
+(Task 1 = Luca's first headset test, a gate). Luca will sketch the UI of the later full VR port
+of Fission: wait for his drafts, do not design that UI without them.
 
 **2026-11-26: 0.1.0-beta.4.3.1 released 23:05 UTC: quitting, and Windows' title bar** (patch
 release run #26; `Release`, the tag and develop at fa2610ca; tests run #222 green; Windows window
