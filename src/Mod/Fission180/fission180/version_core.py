@@ -11,6 +11,16 @@ import re
 
 TAG_PREFIX = "fission180-v"
 
+# Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): each line publishes
+# releases under its own tag prefix. A prefix must never start with TAG_PREFIX: installs from
+# before the lines read every tag starting with it as a normal release.
+MAIN = "main"
+EXPERIMENTAL_VR = "experimental-vr"
+LINES = {
+    MAIN: {"prefix": TAG_PREFIX, "label": "Fission 180"},
+    EXPERIMENTAL_VR: {"prefix": "fission180-exp-vr-v", "label": "Experimental: VR"},
+}
+
 _PATTERN = re.compile(
     r"^(?:fission180-v|v)?"  # a tag name or a leading v
     r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
@@ -22,7 +32,12 @@ _PATTERN = re.compile(
 def _split(text):
     """(major, minor, patch, pre-release text or "") or None."""
     try:
-        match = _PATTERN.match(text.strip())
+        text = text.strip()
+        for line in LINES.values():
+            if line["prefix"] != TAG_PREFIX and text.startswith(line["prefix"]):
+                text = text[len(line["prefix"]) :]
+                break
+        match = _PATTERN.match(text)
     except Exception:
         return None
     if not match:
@@ -67,7 +82,29 @@ def canonical(text):
     return "%d.%d.%d%s" % (major, minor, patch, "-" + pre if pre else "")
 
 
-def tag_for(text):
-    """The release tag of a version: ``fission180-v0.1.0-beta``; None for junk."""
+def tag_for(text, line=MAIN):
+    """The release tag of a version on a line: ``fission180-v0.1.0-beta``,
+    ``fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1``; None for junk or an unknown line."""
     version = canonical(text)
-    return TAG_PREFIX + version if version else None
+    if not version or line not in LINES:
+        return None
+    return LINES[line]["prefix"] + version
+
+
+def line_of(tag):
+    """The line a release tag belongs to, or None when it is no release tag of any line."""
+    if not isinstance(tag, str) or canonical(tag) is None:
+        return None
+    for name, line in LINES.items():
+        if tag.startswith(line["prefix"]) and tag == tag_for(tag, name):
+            return name
+    return None
+
+
+def clean_line(value):
+    """A known line id; anything else is the main line."""
+    return value if isinstance(value, str) and value in LINES else MAIN
+
+
+def line_label(line):
+    return LINES[clean_line(line)]["label"]

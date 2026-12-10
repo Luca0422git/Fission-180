@@ -116,3 +116,36 @@ class OneVersionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinesTest(unittest.TestCase):
+    """Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md)."""
+
+    VR_TAG = "fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1"
+
+    def test_the_two_lines_and_their_prefixes(self):
+        self.assertEqual(vc.LINES[vc.MAIN]["prefix"], "fission180-v")
+        self.assertEqual(vc.LINES[vc.EXPERIMENTAL_VR]["prefix"], "fission180-exp-vr-v")
+        self.assertEqual(vc.line_label(vc.MAIN), "Fission 180")
+        self.assertEqual(vc.line_label(vc.EXPERIMENTAL_VR), "Experimental: VR")
+
+    def test_line_of_a_tag(self):
+        self.assertEqual(vc.line_of(self.VR_TAG), "experimental-vr")
+        self.assertEqual(vc.line_of("fission180-v0.1.0-beta"), "main")
+        for junk in ("junk", "", None, 3, "fission180-exp-vr-vjunk", "sciforge-v0.1.0-beta"):
+            self.assertIsNone(vc.line_of(junk), junk)
+
+    def test_tag_for_each_line(self):
+        self.assertEqual(vc.tag_for("0.1.0-beta.4.3.2.vr.1", vc.EXPERIMENTAL_VR), self.VR_TAG)
+        self.assertEqual(vc.tag_for("0.1.0-beta"), "fission180-v0.1.0-beta")
+        self.assertIsNone(vc.tag_for("0.1.0-beta", "no-such-line"))
+
+    def test_vr_versions_read_and_sort(self):
+        self.assertEqual(vc.canonical(self.VR_TAG), "0.1.0-beta.4.3.2.vr.1")
+        self.assertTrue(vc.newer("0.1.0-beta.4.3.2.vr.1", "0.1.0-beta.4.3.2"))
+        self.assertTrue(vc.newer("0.1.0-beta.4.3.3.vr.1", "0.1.0-beta.4.3.2.vr.9"))
+
+    def test_clean_line(self):
+        self.assertEqual(vc.clean_line("experimental-vr"), "experimental-vr")
+        for junk in ("", None, "develop", 5):
+            self.assertEqual(vc.clean_line(junk), "main")
