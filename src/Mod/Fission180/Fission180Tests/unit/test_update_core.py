@@ -512,13 +512,13 @@ class Network(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def listing(self, *entries):
-        self.fake.routes["/repos/%s/releases?per_page=10" % uc.REPO] = (200, json.dumps(list(entries)).encode())
+        self.fake.routes["/repos/%s/releases?per_page=50" % uc.REPO] = (200, json.dumps(list(entries)).encode())
 
     def test_the_request_names_us_and_nothing_else(self):
         self.listing()
         uc.check("0.1.0-beta", uc.BETA)
         path, headers = self.fake.seen[0]
-        self.assertEqual(path, "/repos/Luca0422git/Fission-180/releases?per_page=10")
+        self.assertEqual(path, "/repos/Luca0422git/Fission-180/releases?per_page=50")
         self.assertEqual(headers["User-Agent"], "Fission180/0.1.0-beta")
         self.assertNotIn("Authorization", headers)
         self.assertNotIn("Cookie", headers)
@@ -561,7 +561,7 @@ class Network(unittest.TestCase):
         self.assertIn("Could not reach GitHub", caught.exception.text)
 
     def test_rate_limited_and_other_http_answers(self):
-        path = "/repos/%s/releases?per_page=10" % uc.REPO
+        path = "/repos/%s/releases?per_page=50" % uc.REPO
         self.fake.routes[path] = (403, b'{"message":"API rate limit exceeded"}')
         with self.assertRaises(uc.UpdateError) as caught:
             uc.check("0.1.0-beta", uc.BETA)
@@ -572,7 +572,7 @@ class Network(unittest.TestCase):
         self.assertEqual(caught.exception.code, "http")
 
     def test_malformed_answers(self):
-        path = "/repos/%s/releases?per_page=10" % uc.REPO
+        path = "/repos/%s/releases?per_page=50" % uc.REPO
         for body in (b"not json", b"{}", b'{"message":"Not Found"}', b"", b"\xff\xfe", b"5"):
             self.fake.routes[path] = (200, body)
             with self.assertRaises(uc.UpdateError, msg=body) as caught:
@@ -671,3 +671,66 @@ class Network(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+VR = "experimental-vr"
+MIXED = [
+    release_entry("fission180-exp-vr-v0.1.0-beta.4.3.2.vr.2", True),
+    release_entry("fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1", True),
+    release_entry("fission180-v0.1.0-beta.4.3.2", True),
+    release_entry("fission180-v0.1.0-beta.4.3.1", True),
+]
+
+
+class Lines(unittest.TestCase):
+    """docs/superpowers/specs/2026-12-10-update-lines-design.md."""
+
+    def check(self, installed_version, channel, line, installed_line, entries=MIXED):
+        body = json.dumps(entries).encode()
+        return uc.check(installed_version, channel, get=lambda url, **_: body, line=line, installed_line=installed_line)
+
+    def test_without_a_line_only_main_releases_count_as_before(self):
+        tags = [r["tag"] for r in uc.parse_releases(MIXED)]
+        self.assertEqual(tags, ["fission180-v0.1.0-beta.4.3.2", "fission180-v0.1.0-beta.4.3.1"])
+
+    def test_an_install_from_before_the_lines_ignores_vr_tags(self):
+        # beta.4.3.1's rule: tags must start with fission180-v and parse as a version
+        old = [e["tag_name"] for e in MIXED if e["tag_name"].startswith("fission180-v")]
+        self.assertEqual(old, ["fission180-v0.1.0-beta.4.3.2", "fission180-v0.1.0-beta.4.3.1"])
+
+    def test_each_entry_knows_its_line(self):
+        found = uc.parse_releases(MIXED, line=VR)
+        self.assertEqual([r["version"] for r in found], ["0.1.0-beta.4.3.2.vr.2", "0.1.0-beta.4.3.2.vr.1"])
+        self.assertEqual({r["line"] for r in found}, {VR})
+
+    def test_main_install_on_main_is_offered_newer_main(self):
+        got = self.check("0.1.0-beta.4.3.1", uc.BETA, "main", "main")
+        self.assertEqual((got["status"], got["release"]["version"]), ("newer", "0.1.0-beta.4.3.2"))
+
+    def test_main_install_choosing_vr_is_a_switch(self):
+        got = self.check("0.1.0-beta.4.3.2", uc.STABLE, VR, "main")
+        self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2.vr.2"))
+
+    def test_vr_install_on_vr_is_offered_newer_vr_and_stable_only_does_not_matter(self):
+        got = self.check("0.1.0-beta.4.3.2.vr.1", uc.STABLE, VR, VR)
+        self.assertEqual((got["status"], got["release"]["version"]), ("newer", "0.1.0-beta.4.3.2.vr.2"))
+
+    def test_vr_install_back_to_main_is_a_switch_even_to_a_lower_number(self):
+        got = self.check("0.1.0-beta.4.3.2.vr.2", uc.BETA, "main", VR)
+        self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2"))
+
+    def test_no_release_on_the_chosen_line(self):
+        only_main = [e for e in MIXED if e["tag_name"].startswith("fission180-v")]
+        got = self.check("0.1.0-beta.4.3.2", uc.BETA, VR, "main", entries=only_main)
+        self.assertEqual(got["status"], "current")
+
+    def test_a_switch_never_uses_the_small_update(self):
+        release = make_release()
+        release["line"] = VR
+        got = uc.plan(dict(OLD, line="main"), release, WINDOWS)
+        self.assertEqual(got["kind"], "installer")
+
+    def test_same_line_same_core_is_still_the_small_update(self):
+        release = make_release()
+        release["line"] = "main"
+        self.assertEqual(uc.plan(dict(OLD, line="main"), release, WINDOWS)["kind"], "module")

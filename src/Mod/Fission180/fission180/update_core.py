@@ -37,7 +37,9 @@ API_BASE = os.environ.get("FISSION180_UPDATE_API") or "https://api.github.com"
 SITE_BASE = "https://github.com"
 TIMEOUT = 5  # seconds, for each request of the check
 DOWNLOAD_TIMEOUT = 20  # seconds without a single byte
-LIST_LIMIT = 10
+# 50, not the 10 of the first versions: the lines share one releases list, and up to 3 VR
+# releases must not push the normal ones out of sight (installs before 0.1.0-beta.4.3.2 read 10).
+LIST_LIMIT = 50
 MANIFEST_NAME = "fission180-release.json"
 MAX_JSON_BYTES = 2 * 1024 * 1024
 CHECK_EVERY = 24 * 3600  # at most one automatic check a day
@@ -167,11 +169,12 @@ def _safe_name(name):
     )
 
 
-def parse_releases(data):
-    """The releases that count, as [{"version", "tag", "prerelease", "page", "assets":
-    {file name: address}, "sizes": {file name: bytes}}] in the order GitHub gave. Drafts,
-    entries that are not Fission 180 release tags (``fission180-v<version>``) and junk are left
-    out; ``data`` is the parsed JSON (anything else gives [])."""
+def parse_releases(data, line=None):
+    """The releases of one update line (default: the main line), as [{"version", "tag", "line",
+    "prerelease", "page", "assets": {file name: address}, "sizes": {file name: bytes}}] in the
+    order GitHub gave. Drafts, other lines' tags, entries that are no release tag and junk are
+    left out; ``data`` is the parsed JSON (anything else gives [])."""
+    line = version_core.clean_line(line)
     found = []
     if not isinstance(data, list):
         return found
@@ -180,7 +183,7 @@ def parse_releases(data):
             if not isinstance(entry, dict) or entry.get("draft"):
                 continue
             tag = entry.get("tag_name")
-            if not isinstance(tag, str) or not tag.startswith(version_core.TAG_PREFIX):
+            if version_core.line_of(tag) != line:
                 continue
             version = version_core.canonical(tag)
             if version is None:
@@ -199,6 +202,7 @@ def parse_releases(data):
                 {
                     "version": version,
                     "tag": tag,
+                    "line": line,
                     "prerelease": bool(entry.get("prerelease")) or version_core.is_prerelease(version),
                     "page": page if isinstance(page, str) and is_web_url(page) else release_page(tag),
                     "assets": assets,
@@ -220,16 +224,18 @@ def clean_channel(value, installed_version):
     return value if value in CHANNELS else default_channel(installed_version)
 
 
-def choose(releases, installed_version, channel):
-    """The newest release that is newer than ``installed_version`` and allowed by the channel
-    (stable: no pre-releases), or None."""
+def choose(releases, installed_version, channel, switch=False):
+    """The newest release that is newer than ``installed_version`` (any version on a ``switch``
+    to another line) and allowed by the channel (stable: no pre-releases; the channel counts on
+    the main line only, every experimental release is a test version), or None."""
     best = None
     for release in releases or []:
         try:
             version = release["version"]
-            if not version_core.newer(version, installed_version):
+            if not switch and not version_core.newer(version, installed_version):
                 continue
-            if channel != BETA and release.get("prerelease"):
+            main = release.get("line", version_core.MAIN) == version_core.MAIN
+            if main and channel != BETA and release.get("prerelease"):
                 continue
             if best is None or version_core.newer(version, best["version"]):
                 best = release
@@ -298,9 +304,13 @@ def fetch_manifest(release, version="", get=None):
     return parse_manifest(get(url, version=version))
 
 
-def check(installed_version, channel, get=None):
-    """Ask GitHub. {"status": "newer" | "current", "release": the release with its manifest or
-    None}. Raises UpdateError ("offline", "rate", "http", "data") with a plain sentence."""
+def check(installed_version, channel, get=None, line=version_core.MAIN, installed_line=version_core.MAIN):
+    """Ask GitHub for the releases of ``line``. {"status": "newer" | "switch" | "current",
+    "release": the release with its manifest or None}: "switch" when ``line`` is not the line
+    this program is on (``installed_line``): its newest release, whatever its number. Raises
+    UpdateError ("offline", "rate", "http", "data") with a plain sentence."""
+    line, installed_line = version_core.clean_line(line), version_core.clean_line(installed_line)
+    switch = line != installed_line
     get = get or http_get
     try:
         body = get(releases_url(), version=installed_version)
@@ -311,7 +321,9 @@ def check(installed_version, channel, get=None):
         raise UpdateError("data", "GitHub's answer could not be read.")
     if not isinstance(data, list):
         raise UpdateError("data", "GitHub's answer was not a list of releases.")
-    release = choose(parse_releases(data), installed_version, clean_channel(channel, installed_version))
+    release = choose(
+        parse_releases(data, line), installed_version, clean_channel(channel, installed_version), switch
+    )
     if release is None:
         return {"status": "current", "release": None}
     manifest = None
@@ -320,7 +332,7 @@ def check(installed_version, channel, get=None):
     except UpdateError as exc:
         if exc.code in ("offline", "rate"):
             raise
-    return {"status": "newer", "release": attach_manifest(release, manifest)}
+    return {"status": "switch" if switch else "newer", "release": attach_manifest(release, manifest)}
 
 
 # -- how to install ------------------------------------------------------------------------
@@ -417,7 +429,8 @@ def plan(installed, release, layout):
     if manifest is None:
         out["reason"] = "This release has no checksum file, so it is not installed from here."
         return out
-    same_core = bool(installed.get("core")) and installed.get("core") == manifest.get("core")
+    same_line = version_core.clean_line(installed.get("line")) == version_core.clean_line(release.get("line"))
+    same_core = same_line and bool(installed.get("core")) and installed.get("core") == manifest.get("core")
     if same_core and layout.get("kind") in ("installed", "portable"):
         found = pick("module")
         if found:

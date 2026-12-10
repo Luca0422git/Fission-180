@@ -27,6 +27,18 @@ def _read_version():
 __version__ = _read_version()
 
 
+def program_line(path=None):
+    """The update line this Fission 180 is on (version_core.LINES): the file LINE next to VERSION
+    (only experimental branches have one; a quick update carries it). No file, or junk: main."""
+    from . import version_core
+
+    try:
+        with open(path or os.path.join(os.path.dirname(ROOT), "LINE"), "r", encoding="utf-8") as handle:
+            return version_core.clean_line(handle.readline().strip())
+    except Exception:
+        return version_core.MAIN
+
+
 def icon_path(name):
     return os.path.join(ROOT, "icons", name)
 

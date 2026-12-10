@@ -149,3 +149,30 @@ class LinesTest(unittest.TestCase):
         self.assertEqual(vc.clean_line("experimental-vr"), "experimental-vr")
         for junk in ("", None, "develop", 5):
             self.assertEqual(vc.clean_line(junk), "main")
+
+
+class ProgramLineTest(unittest.TestCase):
+    def test_this_tree_says_its_line(self):
+        # develop says "main" explicitly (not just no file): a full install over a VR install
+        # must overwrite the VR LINE file, never leave it behind
+        import fission180
+
+        with open(os.path.join(MODULE, "LINE"), "r", encoding="utf-8") as handle:
+            written = handle.readline().strip()
+        self.assertIn(written, ("main", "experimental-vr"))
+        self.assertEqual(fission180.program_line(), written)
+
+    def test_a_line_file_names_the_line_and_junk_is_main(self):
+        import tempfile
+
+        import fission180
+
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "LINE")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("experimental-vr\n")
+        self.assertEqual(fission180.program_line(path), "experimental-vr")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("whatever\n")
+        self.assertEqual(fission180.program_line(path), "main")
+        self.assertEqual(fission180.program_line(os.path.join(folder, "missing")), "main")
