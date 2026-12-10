@@ -20,7 +20,11 @@ so publishing stays Luca's tap. Final review (opus): 4 fixes; deferred minors: i
 (vr-release.yml), the old-install test can't fail, two stale comments, unused tag= output in patch_release.py.
 Also still open from the VR session: the full build's check job lacks numpy (fixed on experimental-vr, port
 here) and scenario window_title step A fails on the compiled Fission 180 (fixed on experimental-vr, port here).
-[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [ ] tests green on develop [ ] Luca runs
+VR build run 48613476837 (bc286229): both compiles green, release files made; scenarios red: update_check
+played the program's own line, which is VR on that build (fixed on experimental-vr: it sets
+update_ui.PROGRAM_LINE = "main"; port to develop with the numpy/window_title fixes), and the known
+drawing_reopen flake. New VR build started for a green run (the VR release refuses a red one).
+[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [x] tests green on develop (5a14fb6a) [ ] Luca runs
 the patch release 0.1.0-beta.4.3.2 [ ] experimental-vr merged, LINE + 0.1.0-beta.4.3.2.vr.1, build [ ] Luca taps VR release.
 **2026-12-10: the VR view, branch `experimental-vr` (Luca's choice; NOT develop, not released).**
 Luca: "a button in the view workspace that launches Fission in openxr and allows me to view the
