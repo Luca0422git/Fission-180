@@ -8,6 +8,19 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2
+
+### Added
+
+- **Experimental update lines: switch to the VR test builds from inside Fission 180.** The
+  **Fission 180 > Diagnostics** window has a new button, **Experimental update lines**. Turn it
+  on and Preferences > General > Updates shows **Updates from**: **Fission 180** (the normal versions) or
+  **Experimental: VR** (test builds of the VR view, less tested than the normal ones). Pick
+  Experimental: VR and press OK: Fission 180 checks at once and offers the newest VR build, which
+  **Update now** downloads and installs like any update (the full installer the first time). Pick
+  Fission 180 again to go back the same way. Nothing changes for anyone who leaves it alone: the
+  normal versions never offer a VR build.
+
 ## 0.1.0-beta.4.3.1
 
 ### Fixed

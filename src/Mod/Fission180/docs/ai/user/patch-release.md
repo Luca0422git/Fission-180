@@ -65,3 +65,23 @@ branch, which is `Release`. The first patch therefore needs `Release` moved to `
 new module in the old downloads: `tools/fission180/repack_module.sh`; the notes say "A patch
 release" (`make_release_files.py --patch-of`). A push to `develop` that changes these files runs a
 trial by itself.
+
+## Experimental: VR releases
+
+The VR test builds (branch `experimental-vr`, Preferences > Updates from > Experimental: VR) are
+published by you too, with a tap; `Release` is never moved for them and GitHub never shows them
+as the "Latest release".
+
+- **A full VR build**: Claude starts **Fission 180 build** on `experimental-vr` (nothing is
+  published). When it is green, Claude says so; then **Actions > Fission 180 VR release > Run
+  workflow > Run workflow** (nothing to fill in: it takes the newest green VR build). About a
+  minute later the release `fission180-exp-vr-v<version>` is on the Releases page and every
+  Fission 180 that follows Experimental: VR offers it.
+- **A quick VR release** (only Fission 180's own files changed since the last VR release):
+  **Actions > Fission 180 patch release > Run workflow**, set **line** to `experimental-vr`.
+- Both keep only the **3 newest VR releases** (older ones and their tags are deleted): Fission 180
+  installs out there look at GitHub's 10 newest releases, and many VR releases would hide the
+  normal ones from them.
+- VR versions are the develop version they are based on plus `.vr.<n>`: `0.1.0-beta.4.3.2.vr.1`,
+  `.vr.2`, ... (`src/Mod/Fission180/VERSION` on `experimental-vr`, with a CHANGELOG section like
+  any release); `src/Mod/Fission180/LINE` there says `experimental-vr`.

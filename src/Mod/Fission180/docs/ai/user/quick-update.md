@@ -67,3 +67,20 @@ The .cmd already starts PowerShell with permission to run the script. The manual
 ```
 powershell -ExecutionPolicy Bypass -File .\install_update.ps1
 ```
+
+## Experimental update lines (switching to the VR test builds)
+
+Fission 180 can follow a test line instead of the normal versions. Today there is one:
+**Experimental: VR** (the VR view, branch `experimental-vr`).
+
+1. **Fission 180 > Diagnostics** > turn on **Experimental update lines**.
+2. **Preferences > General > Updates > Updates from**: pick **Experimental: VR**, press **OK**.
+3. Fission 180 checks at once and offers the newest VR build: **Update now**. The first switch
+   is the full installer (the VR build has its own compiled part); later VR updates are the
+   small one whenever only Fission 180's own files changed.
+4. To go back: **Updates from > Fission 180**, OK, **Update now** (the full installer again).
+
+A VR build always shows Updates from, so the way back is never hidden. VR releases are tagged
+`fission180-exp-vr-v<version>`, are pre-releases, and at most the 3 newest are kept; Fission 180
+versions from before 0.1.0-beta.4.3.2 ignore them. How they are published:
+`docs/fission180/patch-release.md`, "Experimental: VR releases".
