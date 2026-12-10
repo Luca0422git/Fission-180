@@ -331,7 +331,7 @@ def p1_check_does_not_hold_the_window_up():
     h.check("P1 the request named Fission 180's version", fake.agents and fake.agents[0] == "Fission180/" + VERSION, fake.agents)
     h.check(
         "P1 it asked for the newest releases, and for nothing else but the release's json",
-        fake.hits[0] == "/repos/Luca0422git/Fission-180/releases?per_page=10"
+        fake.hits[0] == "/repos/Luca0422git/Fission-180/releases?per_page=50"  # (50 since the update lines)
         and all(p.endswith("fission180-release.json") for p in fake.hits[1:]),
         fake.hits,
     )

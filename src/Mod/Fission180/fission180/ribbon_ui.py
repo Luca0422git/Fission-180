@@ -749,7 +749,7 @@ class RibbonWidget(QtWidgets.QWidget):
 
             version = update_ui.pending()
             self.update_icon.setToolTip(
-                "Fission 180 %s is available. Click to update." % version if version else ""
+                "%s is available. Click to update." % update_ui.offer_name(version) if version else ""
             )
             self.update_icon.setVisible(bool(version))
         except Exception as exc:
@@ -765,7 +765,7 @@ class RibbonWidget(QtWidgets.QWidget):
                 return
             menu = QtWidgets.QMenu(self.update_icon)
             menu.setObjectName("Fission180UpdateMenu")
-            title = menu.addAction("Fission 180 %s is available" % version)
+            title = menu.addAction("%s is available" % update_ui.offer_name(version))
             title.setEnabled(False)
             menu.addSeparator()
             menu.addAction("Update now", lambda: QtCore.QTimer.singleShot(0, update_ui.install_now))

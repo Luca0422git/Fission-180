@@ -78,8 +78,27 @@ def _current_language():
     return "English" if "English" in locales or not locales else sorted(locales)[0]
 
 
+def _shown(condition):
+    """An option's ``shown`` condition (prefs_core): "" always; "experimental_lines" once
+    Diagnostics > Experimental update lines is on, or on an experimental build."""
+    if not condition:
+        return True
+    try:
+        if condition == "experimental_lines":
+            from . import update_ui
+
+            return update_ui.lines_shown()
+    except Exception as exc:
+        warn("preferences: %s: %s" % (condition, exc))
+    return False
+
+
 def value(key):
     """The option's value now (its parameter, else its default)."""
+    if key == "update_line":  # (the default is the line this build is on)
+        from . import update_ui
+
+        return update_ui.line()
     opt = core.option(key)
     store = opt["store"]
     if store is None:
@@ -229,6 +248,10 @@ def _apply(kind):
             from . import start_in
 
             start_in.apply()
+        elif kind == "update_line":  # Updates from: ask the chosen line at once
+            from . import update_ui
+
+            update_ui.line_changed()
         elif kind == "components":  # Active component visibility (components-2)
             from . import component_look
 
@@ -539,6 +562,7 @@ class PreferencesDialog(QtWidgets.QDialog):
             "#Fission180Preferences QScrollArea > QWidget > QWidget { background: transparent; }"
         )
         self.widgets = {}  # key -> widget
+        self.conditional = []  # (shown condition, label, widget): rows shown only sometimes
         self.page_index = {}
         self.restart_note = QtWidgets.QLabel("")
         self.restart_note.setObjectName("Fission180PreferencesNote")
@@ -621,6 +645,8 @@ class PreferencesDialog(QtWidgets.QDialog):
                     widget.setToolTip(opt["tip"])
                     label.setToolTip(opt["tip"])
                 form.addRow(label, widget)
+                if opt.get("shown"):
+                    self.conditional.append((opt["shown"], label, widget))
             layout.addWidget(box)
         if pid == "keyboard":
             self.keyboard = KeyboardPage(inner)
@@ -782,6 +808,10 @@ class PreferencesDialog(QtWidgets.QDialog):
         return widget.text().strip()
 
     def load(self):
+        for condition, label, widget in getattr(self, "conditional", []):
+            shown = _shown(condition)
+            label.setVisible(shown)
+            widget.setVisible(shown)
         self.loaded = {}
         for opt in core.options():
             key = opt["key"]

@@ -72,7 +72,7 @@ class UpdateLine(QtWidgets.QFrame):
             self.text.setText("Updated to %s." % done)
         elif version:
             self.mode = "available"
-            self.text.setText("Fission 180 %s is available." % version)
+            self.text.setText("%s is available." % update_ui.offer_name(version))
         else:
             self.mode = ""
         available = self.mode == "available"

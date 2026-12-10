@@ -385,6 +385,15 @@ class PrefsCore(unittest.TestCase):
         self.assertEqual(
             [c[0] for c in prefs_core.option("update_channel")["choices"]], ["stable", "beta"]
         )
+        # update lines (2026-12-10): the line this program is on, shown only when unlocked
+        line = prefs_core.option("update_line")
+        self.assertEqual(plan["update_line"], __import__("fission180").program_line())
+        self.assertEqual([c[0] for c in line["choices"]], ["main", "experimental-vr"])
+        self.assertEqual([c[1] for c in line["choices"]], ["Fission 180", "Experimental: VR"])
+        self.assertEqual(line["store"][2], "UpdateLine")
+        self.assertEqual(line["shown"], "experimental_lines")
+        self.assertEqual(line["apply"], "update_line")
+        self.assertEqual(prefs_core.option("check_updates")["shown"], "")
         self.assertEqual(prefs_core.changed({"a": 1, "b": 2}, {"a": 1, "b": 3}), ["b"])
 
 
