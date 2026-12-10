@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 # Fission 180's version lives in one file, VERSION next to this package (the C++ build, the
 # installer and the release scripts read the same file). The literal is the fallback if the
 # file is missing; Fission180Tests/unit/test_version_core.py checks both say the same.
-_FALLBACK_VERSION = "0.1.0-beta.4.3.1"
+_FALLBACK_VERSION = "0.1.0-beta.4.3.2.vr.1"
 
 
 def _read_version():
@@ -25,6 +25,18 @@ def _read_version():
 
 
 __version__ = _read_version()
+
+
+def program_line(path=None):
+    """The update line this Fission 180 is on (version_core.LINES): the file LINE next to VERSION
+    (only experimental branches have one; a quick update carries it). No file, or junk: main."""
+    from . import version_core
+
+    try:
+        with open(path or os.path.join(os.path.dirname(ROOT), "LINE"), "r", encoding="utf-8") as handle:
+            return version_core.clean_line(handle.readline().strip())
+    except Exception:
+        return version_core.MAIN
 
 
 def icon_path(name):

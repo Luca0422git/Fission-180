@@ -8,6 +8,35 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.1
+
+The first **Experimental: VR** build (Preferences > Updates from > Experimental: VR). It is
+0.1.0-beta.4.3.2 plus the VR view; test builds like this one are less tested than the normal
+versions. Back to the normal Fission 180 any time: Updates from > Fission 180, then Update now.
+
+### Added
+
+- **VR view (experimental).** The View workspace has a **VR** button: your design in your VR
+  headset (made for a Meta Quest 3 through Virtual Desktop, any OpenXR headset should work), at
+  **true size**, about an arm's length in front of you over a floor grid of 10 cm squares. Hold
+  it with a pinch (hand tracking) or the grip or trigger (controllers) to move and turn it; hold
+  it with both hands and pull apart or together to scale it (it snaps back to exactly 1:1 near
+  true size); A or X puts it back at true size in front of you. Press VR again, Esc, or leave the
+  View workspace to stop. How to try it and what to report: `docs/fission180/vr-view.md`.
+
+## 0.1.0-beta.4.3.2
+
+### Added
+
+- **Experimental update lines: switch to the VR test builds from inside Fission 180.** The
+  **Fission 180 > Diagnostics** window has a new button, **Experimental update lines**. Turn it
+  on and Preferences > General > Updates shows **Updates from**: **Fission 180** (the normal versions) or
+  **Experimental: VR** (test builds of the VR view, less tested than the normal ones). Pick
+  Experimental: VR and press OK: Fission 180 checks at once and offers the newest VR build, which
+  **Update now** downloads and installs like any update (the full installer the first time). Pick
+  Fission 180 again to go back the same way. Nothing changes for anyone who leaves it alone: the
+  normal versions never offer a VR build.
+
 ## 0.1.0-beta.4.3.1
 
 ### Fixed

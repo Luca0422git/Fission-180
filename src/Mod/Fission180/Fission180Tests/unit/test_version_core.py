@@ -116,3 +116,63 @@ class OneVersionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinesTest(unittest.TestCase):
+    """Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md)."""
+
+    VR_TAG = "fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1"
+
+    def test_the_two_lines_and_their_prefixes(self):
+        self.assertEqual(vc.LINES[vc.MAIN]["prefix"], "fission180-v")
+        self.assertEqual(vc.LINES[vc.EXPERIMENTAL_VR]["prefix"], "fission180-exp-vr-v")
+        self.assertEqual(vc.line_label(vc.MAIN), "Fission 180")
+        self.assertEqual(vc.line_label(vc.EXPERIMENTAL_VR), "Experimental: VR")
+
+    def test_line_of_a_tag(self):
+        self.assertEqual(vc.line_of(self.VR_TAG), "experimental-vr")
+        self.assertEqual(vc.line_of("fission180-v0.1.0-beta"), "main")
+        for junk in ("junk", "", None, 3, "fission180-exp-vr-vjunk", "sciforge-v0.1.0-beta"):
+            self.assertIsNone(vc.line_of(junk), junk)
+
+    def test_tag_for_each_line(self):
+        self.assertEqual(vc.tag_for("0.1.0-beta.4.3.2.vr.1", vc.EXPERIMENTAL_VR), self.VR_TAG)
+        self.assertEqual(vc.tag_for("0.1.0-beta"), "fission180-v0.1.0-beta")
+        self.assertIsNone(vc.tag_for("0.1.0-beta", "no-such-line"))
+
+    def test_vr_versions_read_and_sort(self):
+        self.assertEqual(vc.canonical(self.VR_TAG), "0.1.0-beta.4.3.2.vr.1")
+        self.assertTrue(vc.newer("0.1.0-beta.4.3.2.vr.1", "0.1.0-beta.4.3.2"))
+        self.assertTrue(vc.newer("0.1.0-beta.4.3.3.vr.1", "0.1.0-beta.4.3.2.vr.9"))
+
+    def test_clean_line(self):
+        self.assertEqual(vc.clean_line("experimental-vr"), "experimental-vr")
+        for junk in ("", None, "develop", 5):
+            self.assertEqual(vc.clean_line(junk), "main")
+
+
+class ProgramLineTest(unittest.TestCase):
+    def test_this_tree_says_its_line(self):
+        # develop says "main" explicitly (not just no file): a full install over a VR install
+        # must overwrite the VR LINE file, never leave it behind
+        import fission180
+
+        with open(os.path.join(MODULE, "LINE"), "r", encoding="utf-8") as handle:
+            written = handle.readline().strip()
+        self.assertIn(written, ("main", "experimental-vr"))
+        self.assertEqual(fission180.program_line(), written)
+
+    def test_a_line_file_names_the_line_and_junk_is_main(self):
+        import tempfile
+
+        import fission180
+
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "LINE")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("experimental-vr\n")
+        self.assertEqual(fission180.program_line(path), "experimental-vr")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("whatever\n")
+        self.assertEqual(fission180.program_line(path), "main")
+        self.assertEqual(fission180.program_line(os.path.join(folder, "missing")), "main")

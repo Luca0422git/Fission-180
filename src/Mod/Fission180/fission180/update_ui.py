@@ -41,7 +41,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import __version__, home_update_ui, log, update_core as core, version_core, warn
+from . import __version__, home_update_ui, log, program_line as _program_line, update_core as core, version_core, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
@@ -52,12 +52,14 @@ QUIT = None
 OPEN_URL = None
 LAYOUT = None
 INSTALLED = None
+PROGRAM_LINE = None  # test seam: the update line this program is on (else the LINE file)
 
 _state = {
     "on": False,
     "started": False,  # the automatic check of this session was scheduled
     "release": None,  # the newest newer release found this session (with its manifest)
     "version": "",  # its version, also remembered between starts (UpdateAvailable)
+    "switch": False,  # that release is on another update line than this program (a switch)
     "busy": False,
     "manual": False,
     "install": False,
@@ -102,10 +104,53 @@ def channel():
     return core.clean_channel(_get("String", "UpdateChannel", ""), __version__)
 
 
+def program_line():
+    """The update line this Fission 180 is on (version_core.LINES)."""
+    return version_core.clean_line(PROGRAM_LINE) if PROGRAM_LINE else _program_line()
+
+
+def line():
+    """The update line the check follows: Preferences > Updates from, else the program's own."""
+    stored = _get("String", "UpdateLine", "")
+    return version_core.clean_line(stored) if stored else program_line()
+
+
+def lines_shown():
+    """Updates from is shown once Diagnostics > Experimental update lines is on, and always on a
+    build of an experimental line (the way back must never be hidden)."""
+    return (
+        bool(_get("Bool", "ShowExperimentalLines", False))
+        or program_line() != version_core.MAIN
+        or line() != version_core.MAIN  # (a test line still chosen: the way back stays visible)
+    )
+
+
+def offer_name(version):
+    """How a found version is named: "Fission 180 0.1.0-beta.2", "Experimental: VR 0.1.0-..."."""
+    release = _state.get("release") or {}
+    which = release.get("line") if release.get("version") == version else line()
+    return "%s %s" % (version_core.line_label(which), version)
+
+
+def line_changed():
+    """Preferences > Updates from changed: forget what the other line found, ask at once."""
+    try:
+        _set("String", "UpdateLater", "")
+        _set("String", "UpdateAvailable", "")
+        _state["release"], _state["version"], _state["switch"] = None, "", False
+        _changed()
+        log("update line: %s" % version_core.line_label(line()))
+        if _state["busy"]:  # the running check asks the old line: its answer is dropped, then
+            return  # the chosen line is asked (_check_done)
+        start_check(manual=True)
+    except Exception as exc:
+        warn("update line: %s" % exc)
+
+
 def installed():
     if INSTALLED is not None:
-        return dict(INSTALLED)
-    return {"version": __version__, "core": core.installed_core()}
+        return dict(INSTALLED, line=INSTALLED.get("line") or program_line())
+    return {"version": __version__, "core": core.installed_core(), "line": program_line()}
 
 
 def layout():
@@ -122,10 +167,13 @@ def available():
     """The version of a newer release to tell Home about ("" when there is none, or the person
     said Later to this one, or the channel does not take it)."""
     version = _state["version"]
-    if not version or not version_core.newer(version, installed()["version"]):
+    if not version:
         return ""
-    if channel() != core.BETA and version_core.is_prerelease(version):
-        return ""
+    if not _state["switch"]:
+        if not version_core.newer(version, installed()["version"]):
+            return ""
+        if channel() != core.BETA and version_core.is_prerelease(version) and line() == version_core.MAIN:
+            return ""
     if _get("String", "UpdateLater", "") == version:
         return ""
     return version
@@ -136,10 +184,13 @@ def pending():
     takes it. Unlike available() it ignores Later (that only hides Home's line): the icon stays
     until Fission 180 is updated, like Fusion's."""
     version = _state["version"]
-    if not version or not version_core.newer(version, installed()["version"]):
+    if not version:
         return ""
-    if channel() != core.BETA and version_core.is_prerelease(version):
-        return ""
+    if not _state["switch"]:
+        if not version_core.newer(version, installed()["version"]):
+            return ""
+        if channel() != core.BETA and version_core.is_prerelease(version) and line() == version_core.MAIN:
+            return ""
     return version
 
 
@@ -153,7 +204,9 @@ def page_for(version):
     release = _state["release"]
     if release is not None and release.get("version") == version:
         return (release.get("manifest") or {}).get("notes_url") or release["page"]
-    return core.release_page(version_core.tag_for(version))
+    # (the version just installed is on this program's line; an offer is on the chosen line)
+    which = program_line() if version == _state["updated"] else line()
+    return core.release_page(version_core.tag_for(version, which) or version_core.tag_for(version))
 
 
 def whats_new(version=""):
@@ -280,8 +333,9 @@ def _tidy_downloads(keep):
 def _load_remembered():
     """An update an earlier check found (the daily limit keeps the check itself away)."""
     version = _get("String", "UpdateAvailable", "")
-    if version and version_core.newer(version, __version__):
-        _state["version"] = version
+    switch = line() != program_line()
+    if version and (switch or version_core.newer(version, __version__)):
+        _state["version"], _state["switch"] = version, switch
     elif version:
         _set("String", "UpdateAvailable", "")
     _changed()
@@ -320,19 +374,19 @@ def start_check(manual=False, install=False):
     _state["manual"], _state["install"] = manual, install
     if manual or install:
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.BusyCursor)
-    version, chosen = __version__, channel()
+    version, chosen, wanted, own = __version__, channel(), line(), program_line()
     threading.Thread(
-        target=_check_worker, args=(version, chosen), name="Fission180UpdateCheck", daemon=True
+        target=_check_worker, args=(version, chosen, wanted, own), name="Fission180UpdateCheck", daemon=True
     ).start()
     _ensure_timer()
     return True
 
 
-def _check_worker(version, chosen):
+def _check_worker(version, chosen, wanted=version_core.MAIN, own=version_core.MAIN):
     """On the worker thread: no Qt, no FreeCAD in here."""
     try:
-        result = core.check(version, chosen)
-        answer = {"ok": True, "status": result["status"], "release": result["release"]}
+        result = core.check(version, chosen, line=wanted, installed_line=own)
+        answer = {"ok": True, "status": result["status"], "release": result["release"], "line": wanted}
     except core.UpdateError as exc:
         answer = {"ok": False, "code": exc.code, "text": exc.text}
     except Exception as exc:  # (told on the GUI thread)
@@ -372,6 +426,10 @@ def _check_done(answer):
     _state["busy"] = False
     if manual or install:
         QtWidgets.QApplication.restoreOverrideCursor()
+    if answer.get("ok") and answer.get("line", line()) != line():
+        log("update check: the line changed while checking: asking %s" % version_core.line_label(line()))
+        start_check(manual=True)
+        return
     if not answer["ok"]:
         log("update check: %s" % _plain(answer["text"]))
         if manual or install:
@@ -379,14 +437,15 @@ def _check_done(answer):
         return
     _set("Float", "UpdateLastCheck", time.time())
     release = answer["release"]
-    if answer["status"] == "newer" and release is not None:
+    if answer["status"] in ("newer", "switch") and release is not None:
         _state["release"], _state["version"] = release, release["version"]
+        _state["switch"] = answer["status"] == "switch"
         _set("String", "UpdateAvailable", release["version"])
-        log("update check: Fission 180 %s is available" % release["version"])
+        log("update check: %s is available" % offer_name(release["version"]))
     else:
-        _state["release"], _state["version"] = None, ""
+        _state["release"], _state["version"], _state["switch"] = None, "", False
         _set("String", "UpdateAvailable", "")
-        log("update check: Fission 180 %s is up to date" % __version__)
+        log("update check: %s is up to date" % up_to_date_name())
     _changed()
     if install and _state["release"] is not None:
         install_now()
@@ -394,7 +453,10 @@ def _check_done(answer):
         if _state["release"] is not None:
             _answer_available(_state["release"])
         else:
-            _tell("Check for Updates", "Fission 180 %s is up to date." % __version__)
+            if line() != program_line():
+                _tell("Check for Updates", "No %s version is published yet." % version_core.line_label(line()))
+            else:
+                _tell("Check for Updates", "%s is up to date." % up_to_date_name())
 
 
 def _plain(text):
@@ -457,12 +519,25 @@ def _tell(title, text):
     _state["answer"] = _box(title, text, [("OK", None)], "Fission180UpdateAnswer")
 
 
+def up_to_date_name():
+    return "%s %s" % (version_core.line_label(program_line()), __version__)
+
+
 def _answer_available(release):
-    """Help > Check for Updates found a newer version."""
+    """Help > Check for Updates found a newer version (or the newest of the line switched to)."""
     version = release["version"]
+    if _state["switch"]:
+        text = "%s is available (you have %s). Update now installs it in place of this one." % (
+            offer_name(version),
+            up_to_date_name(),
+        )
+    elif program_line() != version_core.MAIN:
+        text = "%s is available (you have %s)." % (offer_name(version), __version__)
+    else:
+        text = "Fission 180 %s is available (you have %s)." % (version, __version__)
     _state["answer"] = _box(
         "Check for Updates",
-        "Fission 180 %s is available (you have %s)." % (version, __version__),
+        text,
         [
             ("Update now", install_now),
             ("What's new", lambda: whats_new(version)),

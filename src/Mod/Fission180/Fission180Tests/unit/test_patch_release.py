@@ -149,3 +149,31 @@ class PatchReleaseTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def vr_release(version):
+    entry, manifest = release(version)
+    tag = "fission180-exp-vr-v" + version
+    entry["tag_name"] = tag
+    for asset in entry["assets"]:
+        asset["browser_download_url"] = asset["browser_download_url"].replace("fission180-v" + version, tag)
+    return entry, manifest
+
+
+class Lines(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tool = load_tool()
+
+    def test_each_line_sees_only_its_releases(self):
+        data = [release("0.1.0-beta.4.3.2")[0], vr_release("0.1.0-beta.4.3.2.vr.1")[0]]
+        self.assertEqual([r[1] for r in self.tool.releases_of(data)], ["fission180-v0.1.0-beta.4.3.2"])
+        vr = self.tool.releases_of(data, line="experimental-vr")
+        self.assertEqual([r[1] for r in vr], ["fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1"])
+
+    def test_a_vr_version_is_checked_against_vr_releases_only(self):
+        data = [release("0.1.0-beta.4.3.3")[0], vr_release("0.1.0-beta.4.3.2.vr.1")[0]]
+        vr = self.tool.releases_of(data, line="experimental-vr")
+        self.assertEqual(self.tool.check_version("0.1.0-beta.4.3.2.vr.2", vr), "0.1.0-beta.4.3.2.vr.2")
+        with self.assertRaises(self.tool.PatchError):
+            self.tool.check_version("0.1.0-beta.4.3.2.vr.1", vr)

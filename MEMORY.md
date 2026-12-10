@@ -4,6 +4,24 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
+experimental vr and download the big updates through fission").** The VR view itself lives on branch
+`experimental-vr` (its MEMORY entry is there; it merges develop). Spec
+`docs/superpowers/specs/2026-12-10-update-lines-design.md`, plan `docs/superpowers/plans/2026-12-10-update-lines.md`.
+`version_core.LINES` (main `fission180-v`, experimental-vr `fission180-exp-vr-v`, versions `<develop>.vr.<n>`);
+`src/Mod/Fission180/LINE` (develop says `main` explicitly so an install over VR replaces it); Preferences >
+Updates from (`UpdateLine`), shown after Fission 180 > Diagnostics > Experimental update lines
+(`ShowExperimentalLines`), on a VR build, or while a test line is chosen; a cross-line answer is a "switch"
+(any number, full installer, channel ignored). Publishing VR: Claude starts the build on experimental-vr,
+Luca taps **Actions > Fission 180 VR release** (new workflow, publishes that run's files, never Latest,
+Release untouched); quick VR releases = patch release with line experimental-vr; both keep the 3 newest VR
+releases (installs before 4.3.2 read only 10 releases; new code reads 50). A cloud session can't create tags,
+so publishing stays Luca's tap. Final review (opus): 4 fixes; deferred minors: inputs.run in a shell line
+(vr-release.yml), the old-install test can't fail, two stale comments, unused tag= output in patch_release.py.
+Also still open from the VR session: the full build's check job lacks numpy (fixed on experimental-vr, port
+here) and scenario window_title step A fails on the compiled Fission 180 (fixed on experimental-vr, port here).
+[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [ ] tests green on develop [ ] Luca runs
+the patch release 0.1.0-beta.4.3.2 [ ] experimental-vr merged, LINE + 0.1.0-beta.4.3.2.vr.1, build [ ] Luca taps VR release.
 **2026-12-10: the VR view, branch `experimental-vr` (Luca's choice; NOT develop, not released).**
 Luca: "a button in the view workspace that launches Fission in openxr and allows me to view the
 bodies ive created in VR ... grab them and move them around and scale them with my hands and

@@ -51,6 +51,7 @@ def report(recent_lines=60):
         "Program: %s in %s" % (program, home),
         "Settings folder: %s" % settings,
         "Update core: %s" % core_id,
+        "Update line: %s" % _line_text(),
         "",
     ]
     if registry.MISSING:
@@ -88,6 +89,41 @@ def run_self_check(dialog, box):
         return ""
 
 
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
+
+
+def _line_text():
+    """This build's update line, and the one the update check follows if another."""
+    try:
+        from . import update_ui, version_core
+
+        own, chosen = update_ui.program_line(), update_ui.line()
+        text = version_core.line_label(own)
+        if chosen != own:
+            text += " (updates from %s)" % version_core.line_label(chosen)
+        return text
+    except Exception:
+        return "unknown"
+
+
+def experimental_lines():
+    try:
+        return bool(App.ParamGet(PARAMS).GetBool("ShowExperimentalLines", False))
+    except Exception:
+        return False
+
+
+def set_experimental_lines(on):
+    """Diagnostics > Experimental update lines: Preferences > Updates shows Updates from."""
+    try:
+        App.ParamGet(PARAMS).SetBool("ShowExperimentalLines", bool(on))
+        App.Console.PrintMessage(
+            "[Fission 180] experimental update lines %s\n" % ("shown" if on else "hidden")
+        )
+    except Exception:
+        pass
+
+
 def show():
     text = report()
     App.Console.PrintMessage("[Fission 180] diagnostics\n%s\n" % text)
@@ -116,6 +152,15 @@ def show():
             "and checks the 3D view's shader (about half a minute). Copy the result and send it."
         )
         check.clicked.connect(lambda: run_self_check(dialog, box))
+        lines = buttons.addButton("Experimental update lines", QtWidgets.QDialogButtonBox.ActionRole)
+        lines.setObjectName("Fission180ExperimentalLines")
+        lines.setCheckable(True)
+        lines.setChecked(experimental_lines())
+        lines.setToolTip(
+            "On: Preferences > General > Updates shows 'Updates from', where you can switch to\n"
+            "a test line such as Experimental: VR (less tested than the normal versions)."
+        )
+        lines.toggled.connect(set_experimental_lines)
         buttons.addButton(QtWidgets.QDialogButtonBox.Close)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)

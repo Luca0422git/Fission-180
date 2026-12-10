@@ -467,16 +467,21 @@ jobs:
       - name: Tag and version
         run: |
           version="$(tr -d '[:space:]' < src/Mod/Fission180/VERSION)"
+          # the update line (src/Mod/Fission180/LINE): its tag prefix, fission180-v for main,
+          # fission180-exp-vr-v for experimental-vr (docs/superpowers/specs/2026-12-10-update-lines-design.md)
+          line="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import program_line; print(program_line())')"
+          want="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], sys.argv[2]) or "")' "${version}" "${line}")"
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             tag="${GITHUB_REF_NAME}"
-            if [ "${tag}" != "fission180-v${version}" ]; then
-              echo "::error::The tag ${tag} does not match src/Mod/Fission180/VERSION (${version}): the tag must be fission180-v${version}."
+            if [ "${tag}" != "${want}" ]; then
+              echo "::error::The tag ${tag} does not match src/Mod/Fission180/VERSION (${version}) and LINE (${line}): the tag must be ${want}."
               exit 1
             fi
           else
-            tag="fission180-v${version}"
+            tag="${want}"
           fi
           echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "LINE=${line}" >> "$GITHUB_ENV"
           echo "TAG=${tag}" >> "$GITHUB_ENV"
           echo "Release ${tag}: publish=${PUBLISH}, platforms=${PLATFORMS}, core=${CORE_ID}"
 
@@ -497,7 +502,7 @@ jobs:
           require=""
           if [ "${PLATFORMS}" = "both" ]; then require="--require-all"; fi
           python3 tools/fission180/make_release_files.py --tag "$TAG" --core "$CORE_ID" \
-            --assets assets --out release-files --list-file attach.txt ${require}
+            --assets assets --out release-files --list-file attach.txt --line "$LINE" ${require}
           cp "assets/quick-update/Fission180-quick-update-${TAG#fission180-}.zip" release-files/
           {
             echo "## Release ${TAG} ($( [ "${PUBLISH}" = "true" ] && echo "published" || echo "dry run: nothing published" ))"
@@ -531,9 +536,14 @@ jobs:
         if: env.PUBLISH == 'true'
         run: |
           flags=()
+          title="Fission 180 ${VERSION}"
           case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
+          if [ "${LINE}" != "main" ]; then  # a test line: never GitHub's "Latest release"
+            flags=(--prerelease --latest=false)
+            title="Fission 180 Experimental: VR ${VERSION}"
+          fi
           mapfile -t files < attach.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Fission 180 ${VERSION}" --notes-file release-files/release-notes.md \
+            --title "${title}" --notes-file release-files/release-notes.md \
             "${flags[@]}" "${files[@]}"
           echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"

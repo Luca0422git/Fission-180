@@ -418,3 +418,19 @@ class CoreId(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Lines(Fixture):
+    """Update lines: a VR release's tag is fission180-exp-vr-v<version>, made with --line."""
+
+    def test_a_vr_tag_with_its_line(self):
+        made = self.build(tag="fission180-exp-vr-v0.1.0-beta", line="experimental-vr")
+        self.assertIn('"tag": "fission180-exp-vr-v0.1.0-beta"', made["fission180-release.json"])
+
+    def test_a_vr_tag_without_its_line_is_refused(self):
+        with self.assertRaises(self.tool.ReleaseFilesError):
+            self.build(tag="fission180-exp-vr-v0.1.0-beta")
+
+    def test_a_main_tag_on_the_vr_line_is_refused(self):
+        with self.assertRaises(self.tool.ReleaseFilesError):
+            self.build(tag="fission180-v0.1.0-beta", line="experimental-vr")

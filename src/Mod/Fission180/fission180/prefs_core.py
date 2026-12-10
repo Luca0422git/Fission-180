@@ -9,7 +9,8 @@ ribbon entries): Fusion's window shows them, and a person looking for one learns
 nothing here. Sources: docs/fission180/parity/misc.md.
 """
 
-from . import __version__ as _version, interface_scale as _interface_scale, update_core as _update_core
+from . import __version__ as _version, program_line as _program_line, version_core as _version_core
+from . import interface_scale as _interface_scale, update_core as _update_core
 from . import titlebar_core as _titlebar
 from . import touch_core as _touch
 from . import touchpad_core as _touchpad
@@ -126,12 +127,14 @@ def _option(
     maximum=None,
     suffix="",
     apply="",
+    shown="",
 ):
     """One row of a page. kind: "choice" | "bool" | "int" | "text" | "folder" | "file".
     store: (parameter group, "Bool" | "Int" | "String", name) or None for a greyed row.
     choices: [(value, label, available, why)]. default None: Restore Defaults removes the
     parameter (FreeCAD's own default applies). apply: what preferences_ui runs after a
-    change (mouse, zoom, orbit, recovery, ...)."""
+    change (mouse, zoom, orbit, recovery, ...). shown: "" (always on its page) or the name of
+    a condition preferences_ui asks before showing the row ("experimental_lines")."""
     return {
         "key": key,
         "page": page,
@@ -149,6 +152,7 @@ def _option(
         "maximum": maximum,
         "suffix": suffix,
         "apply": apply,
+        "shown": shown,
     }
 
 
@@ -438,6 +442,23 @@ OPTIONS = [
         ],
         tip="Stable only: finished versions. Betas too: also the test versions that come before "
         "them. A beta starts with Betas too.",
+    ),
+    # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): shown once
+    # Diagnostics > Experimental update lines is on, or on a build of an experimental line.
+    _option(
+        "update_line",
+        "general",
+        "Updates from",
+        "choice",
+        _program_line(),
+        (FISSION180, "String", "UpdateLine"),
+        group="Updates",
+        choices=[(name, line["label"], True, "") for name, line in _version_core.LINES.items()],
+        tip="Fission 180: the normal versions. Experimental: VR: test builds of the VR view, less "
+        "tested than the normal ones. Switching offers the other one's newest version (the full "
+        "installer); switch back the same way.",
+        apply="update_line",
+        shown="experimental_lines",
     ),
     # -- General > Design -------------------------------------------------------------------
     _option(

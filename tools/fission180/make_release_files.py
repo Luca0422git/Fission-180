@@ -214,13 +214,16 @@ def release_notes(version, tag, section, smartscreen, names, hashes, repo=DEFAUL
     return "\n".join(parts).rstrip() + "\n"
 
 
-def build_all(tag, core, date, repo, files, changelog, smartscreen, require_all=False, patch_of=None):
+def build_all(tag, core, date, repo, files, changelog, smartscreen, require_all=False, patch_of=None, line="main"):
     """{file name: text} for the three generated files. ``files``: {role: path of a built
     file}; ``patch_of``: the version a patch release is built on. Raises ReleaseFilesError
     with a plain sentence."""
     version = version_core.canonical(tag)
-    if version is None or version_core.tag_for(version) != tag:
-        raise ReleaseFilesError("%r is not a release tag like %s0.1.0-beta" % (tag, version_core.TAG_PREFIX))
+    if version is None or version_core.tag_for(version, line) != tag:
+        raise ReleaseFilesError(
+            "%r is not a release tag of the %s line, like %s"
+            % (tag, line, version_core.tag_for("0.1.0-beta", line) or "fission180-v0.1.0-beta")
+        )
     if not str(core or "").strip():
         raise ReleaseFilesError("the core id is empty (tools/fission180/core_id.sh makes it)")
     if not files:
@@ -269,6 +272,7 @@ def main(argv=None):
     parser.add_argument("--smartscreen", default=SMARTSCREEN)
     parser.add_argument("--require-all", action="store_true")
     parser.add_argument("--patch-of", default="", help="a patch release: the version it is built on")
+    parser.add_argument("--line", default="main", help="the update line (src/Mod/Fission180/LINE)")
     parser.add_argument(
         "--list-file", default="", help="write the paths to attach to the GitHub release here, one per line"
     )
@@ -280,6 +284,7 @@ def main(argv=None):
             args.tag, args.core, date, args.repo, files,
             _read(args.changelog), _read(args.smartscreen), args.require_all,
             patch_of=version_core.canonical(args.patch_of) if args.patch_of else None,
+            line=args.line,
         )  # fmt: skip
     except ReleaseFilesError as exc:
         print("[Fission 180] make_release_files: %s" % exc, file=sys.stderr)

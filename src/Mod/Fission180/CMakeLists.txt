@@ -8,6 +8,7 @@ SET(Fission180_Init
     Init.py
     InitGui.py
     VERSION
+    LINE  # the update line this build is on ("main", "experimental-vr"): fission180.program_line()
 )
 
 # Every module, icon and test file in the folder (never a list kept by hand: in October

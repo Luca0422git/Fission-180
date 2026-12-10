@@ -96,9 +96,10 @@ class FakeGitHub:
 
     # -- what is published -----------------------------------------------------------------
     def publish(self, version, core="testcore", prerelease=True, module=True, installer=True,
-                bad_module_hash=False, manifest=True, extra_kb=0, notes_url="", appimage=False):  # fmt: skip
+                bad_module_hash=False, manifest=True, extra_kb=0, notes_url="", appimage=False,
+                tag_prefix="fission180-v"):  # fmt: skip
         """Add a release (newest first) with the files its fission180-release.json describes."""
-        tag = "fission180-v" + version
+        tag = tag_prefix + version  # (fission180-exp-vr-v: the VR line)
         names = {
             "installer": "Fission180_v%s-Windows-x86_64-py311-installer.exe" % version,
             "module": "Fission180-quick-update-v%s.zip" % version,

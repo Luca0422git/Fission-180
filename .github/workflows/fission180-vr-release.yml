@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fission 180: publish an Experimental: VR release from a finished build, in about a minute.
+#
+# Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): Claude starts the
+# Fission 180 build on the experimental-vr branch (nothing published); when it is green, Luca
+# runs this (Actions > Fission 180 VR release > Run workflow, nothing to fill in). It takes that
+# build's files (no rebuild), publishes them as fission180-exp-vr-v<version> on the build's
+# commit (a pre-release, never GitHub's "Latest release"; Release is never touched) and keeps
+# only the 3 newest VR releases (installs in the field read only GitHub's 10 newest releases).
+# Every Fission 180 that chose Preferences > Updates from > Experimental: VR then offers it.
+#
+# It refuses (a red message saying why) when the build is not a green build of experimental-vr,
+# when that commit's src/Mod/Fission180/LINE does not say experimental-vr, or when its version
+# is already released.
+
+name: Fission 180 VR release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "A build run's number in its address (empty: the newest green VR build)"
+        type: string
+        default: ""
+      publish:
+        description: "Publish (untick for a trial run that checks everything and publishes nothing)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: fission180-vr-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH: ${{ inputs.publish }}
+    steps:
+      - name: Checkout (the tools)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: experimental-vr
+          fetch-depth: 0
+          filter: blob:none
+          submodules: false
+
+      - name: The build to publish
+        id: run
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/fission180-build.yml/runs?branch=experimental-vr&per_page=50" > runs.json
+          python3 tools/fission180/vr_release.py pick-run --runs runs.json --run "${{ inputs.run }}" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Its line, version and tag
+        id: what
+        env:
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          git checkout -q "$SHA"
+          line="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import program_line; print(program_line())')"
+          if [ "${line}" != "experimental-vr" ]; then
+            echo "::error::Commit ${SHA:0:8}'s src/Mod/Fission180/LINE says ${line}, not experimental-vr: not a VR build."
+            exit 1
+          fi
+          version="$(tr -d '[:space:]' < src/Mod/Fission180/VERSION)"
+          tag="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], "experimental-vr") or "")' "${version}")"
+          if [ -z "${tag}" ]; then
+            echo "::error::src/Mod/Fission180/VERSION (${version}) is not a version."
+            exit 1
+          fi
+          if gh release view "${tag}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::${tag} is already released: the next VR build needs the next number in VERSION."
+            exit 1
+          fi
+          core="$(tools/fission180/core_id.sh)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "core=${core}" >> "$GITHUB_OUTPUT"
+          echo "VR release ${tag} from build run ${{ steps.run.outputs.run }} (${SHA:0:8}, core ${core}), publish=${PUBLISH}"
+
+      - name: Get the built files
+        run: |
+          gh run download "${{ steps.run.outputs.run }}" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets
+          gh run download "${{ steps.run.outputs.run }}" --repo "$GITHUB_REPOSITORY" --pattern 'release-files-*' --dir built
+          mkdir -p assets/quick-update
+          find built -name 'Fission180-quick-update-*.zip' -exec cp {} assets/quick-update/ \;
+          find assets -type f -exec ls -la {} \;
+
+      - name: Notes, fission180-release.json and SHA256SUMS.txt
+        env:
+          TAG: ${{ steps.what.outputs.tag }}
+          CORE: ${{ steps.what.outputs.core }}
+        run: |
+          python3 tools/fission180/make_release_files.py --tag "$TAG" --core "$CORE" \
+            --assets assets --out release-files --list-file attach.txt --require-all \
+            --repo "$GITHUB_REPOSITORY" --line experimental-vr
+          {
+            echo "## VR release ${TAG} ($( [ "${PUBLISH}" = "true" ] && echo "published" || echo "trial run: nothing published" ))"
+            echo
+            echo "From build run ${{ steps.run.outputs.run }}, commit ${{ steps.run.outputs.sha }}, core id \`${CORE}\`"
+            echo
+            echo "### Release notes"
+            cat release-files/release-notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "---- files to attach:"
+          cat attach.txt
+
+      - name: Publish the GitHub Release (and its tag)
+        if: env.PUBLISH == 'true'
+        env:
+          TAG: ${{ steps.what.outputs.tag }}
+          VERSION: ${{ steps.what.outputs.version }}
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          mapfile -t files < attach.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "Fission 180 Experimental: VR ${VERSION}" --notes-file release-files/release-notes.md \
+            --prerelease --latest=false "${files[@]}"
+          echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the 3 newest VR releases
+        if: env.PUBLISH == 'true'
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate > all-releases.json
+          python3 tools/fission180/vr_release.py prune --releases all-releases.json > old.txt
+          while read -r old; do
+            [ -n "$old" ] || continue
+            gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            echo "Deleted the older VR release ${old}" >> "$GITHUB_STEP_SUMMARY"
+          done < old.txt
