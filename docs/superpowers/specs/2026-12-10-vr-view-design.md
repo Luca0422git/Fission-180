@@ -1,6 +1,6 @@
 # VR view: design (branch `experimental-vr`)
 
-Status: **for Luca's approval** (his answers to the open questions are in). The spike (a throwaway first version) is built and on the
+Status: **approved by Luca (2026-12-10: "i agree with the design for the full VR version").** The spike (a throwaway first version) is built and on the
 branch; this document is the real feature that follows it.
 
 ## 1. Intent
