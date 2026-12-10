@@ -41,9 +41,12 @@ was Nov 4): fixed on experimental-vr (fission180-build.yml "Test packages"); **p
 develop** before its next full build. Runs #3 and #4: Linux hit HTTP 503 from conda.anaconda.org/freecad
 (their outage). Run #4's Windows compile found a real gap: the repo's `.gitignore` ignores every `config.h`,
 so the vendored `src/3rdParty/OpenXR-SDK/src/external/jsoncpp/include/json/config.h` was never committed
-(local checks passed because the file was on disk). Fixed with `git add -f` (cd8ca6af). **When vendoring,
-run `git status --ignored` on the new folders.** Build run #5 started (48467659012).
-[ ] The full build on `experimental-vr` (run #5). [ ] Luca tries it in the Quest 3.
+(local checks passed because the file was on disk). `git add -f` (cd8ca6af) was NOT enough: the build
+recipe copies the source with `use_gitignore: true`, so run #5's Linux compile got FreeCAD's generated
+`build/config.h` instead (JSON_API undefined). Fix: renamed it `json_config.h` (95bfc61f, noted in the
+loader's CMakeLists and core-patches #22). **When vendoring, no file may match `.gitignore`, even if
+committed.** Run #5 cancelled; build run #6 started (48478056996).
+[ ] The full build on `experimental-vr` (run #6). [ ] Luca tries it in the Quest 3.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
