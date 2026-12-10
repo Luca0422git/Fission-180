@@ -47,7 +47,12 @@ recipe copies the source with `use_gitignore: true`, so run #5's Linux compile g
 loader's CMakeLists and core-patches #22). **When vendoring, no file may match `.gitignore`, even if
 committed.** Run #5 cancelled; build run #6 (48478056996) compiled both platforms: `Fission180XR.pyd` sits in
 `Library/lib` next to Part.pyd, links python311, Coin4, OPENGL32 only, and is in the installer and the .7z.
-[x] The full build on `experimental-vr` (run #6; scenarios were still running when Luca was told). [ ] Luca tries it in the Quest 3.
+[x] The full build on `experimental-vr` (run #6). Its scenarios: 7/9 shards green; 2 checks failed, both
+test-side, fixed on experimental-vr (not rebuilt: the installer is unchanged): `view_workspace` counted
+exactly 2 buttons (VR is a 3rd where it is built), and `window_title` step A assumed plain FreeCAD, but a
+full build's scenarios run on the compiled Fission 180 (A now checks its own title there). **window_title
+is broken the same way on develop** (first full build since Nov 4 to run it): port that fix to develop.
+[ ] Luca tries it in the Quest 3.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
