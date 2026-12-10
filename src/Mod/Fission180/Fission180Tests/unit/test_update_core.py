@@ -719,6 +719,11 @@ class Lines(unittest.TestCase):
         got = self.check("0.1.0-beta.4.3.2.vr.2", uc.BETA, "main", VR)
         self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2"))
 
+    def test_back_to_main_with_stable_only_still_finds_the_betas(self):
+        # (review: a switch must never be blocked by the channel; every main release is a beta today)
+        got = self.check("0.1.0-beta.4.3.2.vr.2", uc.STABLE, "main", VR)
+        self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2"))
+
     def test_no_release_on_the_chosen_line(self):
         only_main = [e for e in MIXED if e["tag_name"].startswith("fission180-v")]
         got = self.check("0.1.0-beta.4.3.2", uc.BETA, VR, "main", entries=only_main)

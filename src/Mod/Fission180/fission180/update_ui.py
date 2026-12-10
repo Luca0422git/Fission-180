@@ -118,7 +118,11 @@ def line():
 def lines_shown():
     """Updates from is shown once Diagnostics > Experimental update lines is on, and always on a
     build of an experimental line (the way back must never be hidden)."""
-    return bool(_get("Bool", "ShowExperimentalLines", False)) or program_line() != version_core.MAIN
+    return (
+        bool(_get("Bool", "ShowExperimentalLines", False))
+        or program_line() != version_core.MAIN
+        or line() != version_core.MAIN  # (a test line still chosen: the way back stays visible)
+    )
 
 
 def offer_name(version):
@@ -136,6 +140,8 @@ def line_changed():
         _state["release"], _state["version"], _state["switch"] = None, "", False
         _changed()
         log("update line: %s" % version_core.line_label(line()))
+        if _state["busy"]:  # the running check asks the old line: its answer is dropped, then
+            return  # the chosen line is asked (_check_done)
         start_check(manual=True)
     except Exception as exc:
         warn("update line: %s" % exc)
@@ -198,7 +204,9 @@ def page_for(version):
     release = _state["release"]
     if release is not None and release.get("version") == version:
         return (release.get("manifest") or {}).get("notes_url") or release["page"]
-    return core.release_page(version_core.tag_for(version))
+    # (the version just installed is on this program's line; an offer is on the chosen line)
+    which = program_line() if version == _state["updated"] else line()
+    return core.release_page(version_core.tag_for(version, which) or version_core.tag_for(version))
 
 
 def whats_new(version=""):
@@ -378,7 +386,7 @@ def _check_worker(version, chosen, wanted=version_core.MAIN, own=version_core.MA
     """On the worker thread: no Qt, no FreeCAD in here."""
     try:
         result = core.check(version, chosen, line=wanted, installed_line=own)
-        answer = {"ok": True, "status": result["status"], "release": result["release"]}
+        answer = {"ok": True, "status": result["status"], "release": result["release"], "line": wanted}
     except core.UpdateError as exc:
         answer = {"ok": False, "code": exc.code, "text": exc.text}
     except Exception as exc:  # (told on the GUI thread)
@@ -418,6 +426,10 @@ def _check_done(answer):
     _state["busy"] = False
     if manual or install:
         QtWidgets.QApplication.restoreOverrideCursor()
+    if answer.get("ok") and answer.get("line", line()) != line():
+        log("update check: the line changed while checking: asking %s" % version_core.line_label(line()))
+        start_check(manual=True)
+        return
     if not answer["ok"]:
         log("update check: %s" % _plain(answer["text"]))
         if manual or install:

@@ -245,6 +245,52 @@ def f_a_vr_build():
     close_answer()
 
 
+def g_whats_new_after_a_vr_update():
+    """(review) Home's "Updated to <VR version> · What's new" opens that VR release's page."""
+    from fission180 import update_ui
+
+    reset("0.1.0-beta.4.3.2.vr.2", "experimental-vr", "vrcore")
+    update_ui._state["updated"] = "0.1.0-beta.4.3.2.vr.2"
+    update_ui.whats_new()
+    url = s["opened"][-1] if s["opened"] else ""
+    h.check("G What's new names the VR release", url.endswith("/fission180-exp-vr-v0.1.0-beta.4.3.2.vr.2"), url)
+    update_ui._state["updated"] = ""
+
+
+def h_the_way_back_stays_shown():
+    """(review) A normal build that still follows Experimental: VR shows Updates from, even with
+    the Diagnostics switch off again."""
+    from fission180 import diagnostics, update_ui
+
+    reset()
+    group().SetString("UpdateLine", "experimental-vr")
+    diagnostics.set_experimental_lines(False)
+    h.check("H Updates from stays shown while a test line is chosen", update_ui.lines_shown())
+    group().RemString("UpdateLine")
+    h.check("H ... and hides again on Fission 180", not update_ui.lines_shown())
+
+
+def i_a_line_change_during_a_check():
+    """(review) Picking a line while the start-up check is still running: the chosen line is
+    asked after it, its answer is what counts."""
+    from fission180 import update_ui
+
+    reset()
+    s["fake"].publish(MAIN_VERSION, core="maincore")
+    s["fake"].publish(VR_VERSION, core="vrcore", tag_prefix=VR_PREFIX)
+    s["fake"].delay = 1.5
+    update_ui.start_check()  # the start-up check, on the main line
+    h.check("I the first check is running", update_ui._state["busy"])
+    group().SetString("UpdateLine", "experimental-vr")
+    update_ui.line_changed()
+    h.wait_for(lambda: not update_ui._state["busy"] and answer() is not None, "the check of the chosen line")
+    s["fake"].delay = 0.0
+    box = answer()
+    text = box.text() if box is not None else ""
+    h.check("I the answer is the chosen line's", ("Experimental: VR %s" % VR_VERSION) in text, text)
+    close_answer()
+
+
 def teardown():
     from fission180 import update_core, update_ui
 
@@ -277,6 +323,9 @@ h.run(
         d_back_to_main_up_to_date,
         e_no_vr_release_yet,
         f_a_vr_build,
+        g_whats_new_after_a_vr_update,
+        h_the_way_back_stays_shown,
+        i_a_line_change_during_a_check,
         teardown,
     ],
     paced_by="state",

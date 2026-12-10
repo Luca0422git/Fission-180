@@ -227,7 +227,8 @@ def clean_channel(value, installed_version):
 def choose(releases, installed_version, channel, switch=False):
     """The newest release that is newer than ``installed_version`` (any version on a ``switch``
     to another line) and allowed by the channel (stable: no pre-releases; the channel counts on
-    the main line only, every experimental release is a test version), or None."""
+    the main line only and not on a switch: every experimental release is a test version, and
+    the way back must never be blocked), or None."""
     best = None
     for release in releases or []:
         try:
@@ -235,7 +236,7 @@ def choose(releases, installed_version, channel, switch=False):
             if not switch and not version_core.newer(version, installed_version):
                 continue
             main = release.get("line", version_core.MAIN) == version_core.MAIN
-            if main and channel != BETA and release.get("prerelease"):
+            if main and not switch and channel != BETA and release.get("prerelease"):
                 continue
             if best is None or version_core.newer(version, best["version"]):
                 best = release
