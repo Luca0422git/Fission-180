@@ -4,6 +4,39 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-10: the VR view, branch `experimental-vr` (Luca's choice; NOT develop, not released).**
+Luca: "a button in the view workspace that launches Fission in openxr and allows me to view the
+bodies ive created in VR ... grab them and move them around and scale them with my hands and
+controllers" (Meta Quest 3, Virtual Desktop; "id want to see the model as it is in size ... judge
+how big it is"; passthrough nice, not essential; live updates and a later "openxr port of all of
+fission" wanted, so this is meant as the backbone). Approaches: A (C++ OpenXR inside Fission,
+drawing the 3D view's own scene graph: live updates free, backbone for full VR), B (Python
+OpenXR: stutter, its own copy of the bodies), C (a separate viewer program); Luca picked A, a
+throwaway "spike" first. The old remote branch `experimental` (SciForge era, Oct 23, unrelated
+history) is left alone; git cannot have both `experimental` and `experimental/vr`, hence
+`experimental-vr`. Built: `src/3rdParty/OpenXR-SDK` (Khronos release-1.1.49, Apache-2.0,
+trimmed, our own CMake: a STATIC loader, nothing installed), `src/Mod/Fission180XR/` (C++ module
+`Fission180XR`: xr_view.cpp session / eyes / hands, xr_math.h hold-and-scale math with unit
+tests, module.cpp on Python's stable ABI), `fission180/vr_view.py` (VR's OWN QOpenGLContext in
+FreeCAD's share group on a QOffscreenSurface; a 0 ms QTimer calls frame(), which waits in
+xrWaitFrame), View's VR button (view_ui, only when the module is there), `BUILD_FISSION180_XR`
+(core-patches #22), `docs/fission180/vr-view.md` (Luca's test steps). Why the C++ is not in
+src/Mod/Fission180: core_id.sh and the quick update treat that folder as Python. Findings: VDXR's
+source (mbucchia/VirtualDesktop-OpenXR) offers XR_KHR_opengl_enable, XR_EXT_hand_tracking,
+XR_EXT_local_floor and ONLY the opaque blend mode (no OpenXR see-through for PC apps); PySide may
+hold the 3D view's GL viewport as a plain QWidget (a wrapper made earlier by Fission's code is
+reused by wrapInstance), hence VR's own shared context; Monado's simulated HMD is 128x128 per eye
+(a 40 mm part is ~9 px: the test uses 400 mm) and looks straight ahead (the floor grid is out of
+view); monado-service quits when its stdin is /dev/null (epoll): give it a FIFO; Ubuntu's Coin is
+libCoin.so.80c, the AppImage's libCoin.so.80 (link the latter); openxr_platform.h's WIN32 part
+needs <unknwn.h> under WIN32_LEAN_AND_MEAN (found by a mingw syntax check, before a 4-hour
+build). Checks: `tools/fission180/xr_check.sh` (math 25/25; the module built; real FreeCAD 1.1.4
++ Monado: VR starts from the button, frames, true size, the left eye shows the design, the 3D
+view still draws, stop / restart / leaving View stops it: 13/13), mingw syntax check of the
+Windows code (module and loader), check_install, unit tests.
+[ ] The full build on `experimental-vr` (started by Claude). [ ] Luca tries it in the Quest 3.
+[ ] Design doc of the real feature (`docs/superpowers/specs/2026-12-10-vr-view-design.md`), Luca's approval.
+
 **2026-11-26: 0.1.0-beta.4.3.1 released 23:05 UTC: quitting, and Windows' title bar** (patch
 release run #26; `Release`, the tag and develop at fa2610ca; tests run #222 green; Windows window
 check 34/34, run 14; Luca: "Once it's done, release it"). Two of Luca's reports. (1) Every system: "if i exit out of the app with a design open, no

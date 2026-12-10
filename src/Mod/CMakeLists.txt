@@ -35,6 +35,11 @@ if(BUILD_FISSION180)
   add_subdirectory(Fission180)
 endif(BUILD_FISSION180)
 
+# FISSION180: the VR view's compiled module (experimental-vr; docs/fission180/core-patches.md, VR view).
+if(BUILD_FISSION180 AND BUILD_FISSION180_XR AND BUILD_GUI)
+  add_subdirectory(Fission180XR)
+endif()
+
 if(BUILD_IDF)
   add_subdirectory(Idf)
 endif(BUILD_IDF)

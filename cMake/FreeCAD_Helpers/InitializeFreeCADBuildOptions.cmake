@@ -102,6 +102,8 @@ macro(InitializeFreeCADBuildOptions)
     option(BUILD_FEM "Build the FreeCAD FEM module" ON)
     # FISSION180: Fission 180's own module (docs/fission180/core-patches.md #3).
     option(BUILD_FISSION180 "Build the Fission 180 module (Fusion-style interface layer)" ON)
+    # FISSION180: the VR view (experimental-vr), a compiled module (docs/fission180/core-patches.md, VR view).
+    option(BUILD_FISSION180_XR "Build Fission 180's VR view (OpenXR headset support)" ON)
     # FISSION180: the fork's identity for the build system: the program names (src/Main), the
     # Windows version resource and the Linux desktop entry (src/XDGData, src/Gui). The C++
     # side keeps the same names in src/Main/Fission180Branding.h (core-patches.md #8, #9).

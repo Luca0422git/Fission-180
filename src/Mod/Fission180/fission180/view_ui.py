@@ -44,6 +44,7 @@ NAME = "view"
 CONTROLS = "Fission180ViewControls"
 WORKSPACE_BUTTON = "Fission180ViewWorkspace"
 HOLOGRAM_BUTTON = "Fission180ViewHologram"
+VR_BUTTON = "Fission180ViewVR"  # experimental-vr: the design in a VR headset (vr_view)
 FISSION_BLUE = "#3fa9f5"  # Fission 180's blue (theme.DARK / LIGHT "accent")
 BLACK = "#000000"
 MARGIN = 12  # px from the window's corner to the buttons
@@ -197,6 +198,7 @@ def leave_workspace():
         if not STATE["on"]:
             return True
         STATE["on"] = False
+        _safely(_vr_stop, "VR")  # (first: it draws the 3D view View is about to put back)
         _safely(lambda: _watch(False), "the design")
         _safely(lambda: _panel(False), "the buttons")
         _safely(_hologram_remove, "Hologram")
@@ -695,7 +697,29 @@ def hologram_changed():
         warn("view workspace: Hologram: %s" % exc)
 
 
-# -- the two buttons -------------------------------------------------------------------------------
+# -- VR (experimental-vr) --------------------------------------------------------------------------
+def _vr_stop():
+    from . import vr_view
+
+    vr_view.stop()
+
+
+def toggle_vr():
+    """The VR button: the design shown in View goes into the VR headset (vr_view), or back out."""
+    try:
+        from . import vr_view
+
+        view = _view()
+        if view is None and not vr_view.running():
+            warn("view workspace: VR: no 3D view")
+            return False
+        return vr_view.toggle(view)
+    except Exception as exc:
+        warn("view workspace: VR: %s" % exc)
+        return False
+
+
+# -- the buttons -----------------------------------------------------------------------------------
 class _Button(QtWidgets.QAbstractButton):
     """A button drawn by hand on black (a style sheet would bring the look's light colours into
     Light): a rounded frame and its text or picture in the accent colour, brighter under the
@@ -770,7 +794,8 @@ def _hologram_picture(painter, rect, colour):
 
 
 class _Panel(QtWidgets.QWidget):
-    """View's only controls, at the window's top left: the workspace button and Hologram."""
+    """View's only controls, at the window's top left: the workspace button, Hologram and (builds
+    with the VR module) VR."""
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -787,6 +812,20 @@ class _Panel(QtWidgets.QWidget):
         self.hologram.picture = _hologram_picture
         self.hologram.clicked.connect(self._hologram_clicked)
         row.addWidget(self.hologram)
+        self.vr = None
+        try:
+            from . import vr_view
+
+            if vr_view.available():  # (only builds with the VR module: experimental-vr)
+                self.vr = _Button(VR_BUTTON, "VR\nShow the design in your VR headset, at true size\n"
+                                  "(start Virtual Desktop or SteamVR first)", self)
+                self.vr.setText("VR")
+                self.vr.setCheckable(True)
+                self.vr.clicked.connect(self._vr_clicked)
+                row.addWidget(self.vr)
+                vr_view.STATE["on_change"] = self.sync
+        except Exception as exc:
+            warn("view workspace: VR button: %s" % exc)
         self.sync()
 
     def sync(self):
@@ -794,6 +833,10 @@ class _Panel(QtWidgets.QWidget):
             from . import neon_view
 
             self.hologram.setChecked(bool(neon_view.hologram()))
+            if self.vr is not None:
+                from . import vr_view
+
+                self.vr.setChecked(vr_view.running())
             self.update()
         except Exception as exc:
             warn("view workspace: buttons: %s" % exc)
@@ -817,11 +860,21 @@ class _Panel(QtWidgets.QWidget):
         toggle_hologram()
         self.sync()
 
+    def _vr_clicked(self, _checked=False):
+        toggle_vr()
+        self.sync()
+
 
 def _panel(on):
     panel = STATE.get("panel")
     if not on:
         STATE["panel"] = None
+        try:
+            from . import vr_view
+
+            vr_view.STATE["on_change"] = None
+        except Exception:
+            pass
         if panel is not None:
             try:
                 panel.hide()
