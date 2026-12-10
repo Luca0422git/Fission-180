@@ -38,8 +38,12 @@ Build run #2 (experimental-vr) failed its quick check: GitHub's ubuntu-24.04 run
 numpy (test_ai_workspaces_core, test_ai_drawing_tools; the build's check job never installed it,
 the tests workflow does via gui_env.sh --install; develop has the same gap, its last full build
 was Nov 4): fixed on experimental-vr (fission180-build.yml "Test packages"); **port it to
-develop** before its next full build. Build run #3 started (48450099785).
-[ ] The full build on `experimental-vr` (run #3). [ ] Luca tries it in the Quest 3.
+develop** before its next full build. Runs #3 and #4: Linux hit HTTP 503 from conda.anaconda.org/freecad
+(their outage). Run #4's Windows compile found a real gap: the repo's `.gitignore` ignores every `config.h`,
+so the vendored `src/3rdParty/OpenXR-SDK/src/external/jsoncpp/include/json/config.h` was never committed
+(local checks passed because the file was on disk). Fixed with `git add -f` (cd8ca6af). **When vendoring,
+run `git status --ignored` on the new folders.** Build run #5 started (48467659012).
+[ ] The full build on `experimental-vr` (run #5). [ ] Luca tries it in the Quest 3.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
