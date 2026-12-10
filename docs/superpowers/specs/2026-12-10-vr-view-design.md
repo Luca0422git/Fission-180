@@ -116,16 +116,6 @@ background for Virtual Desktop's own see-through** ("lets add the chroma key").
    puts the design back at true size in front of you.
 5. **Floor grid** as now, plus a 10 cm ruler bar beside the design (another way to judge size).
    See-through used when a runtime offers it (OpenXR's alpha blend; not VDXR).
-8. **Chroma key (Luca: yes).** A VR background setting: *dark room* (as now) or *chroma key*.
-   With chroma key the background is one flat colour that Virtual Desktop's own passthrough
-   replaces with your room; the floor grid is hidden then (your real floor is the reference) and
-   the ruler stays. *My calls:* the colour is a setting (default pure green `#00FF00`, magenta
-   `#FF00FF` offered too) so it can match what Virtual Desktop keys out; nothing VR draws itself
-   (hands, label, ruler) uses a colour near it; the design's own colours are left alone, and a
-   design whose colours come near the key gets one line in the report view saying so (the room
-   may show through it). Smoothed edges against the key colour can leave a faint fringe; the
-   first try is plain, Luca says how it looks. Unverified: which Virtual Desktop versions and
-   settings key out a colour in a PC app's picture (Luca checks his).
 6. **Smoothness first, threads later**: VR keeps drawing on the GUI thread (Coin is not
    thread-safe); it measures its own frame time and the report line says frames per second and
    dropped frames, so Luca's tests give numbers. *My call for the target:* the headset's own rate
@@ -136,6 +126,16 @@ background for Virtual Desktop's own see-through** ("lets add the chroma key").
    that touches "never freeze the desktop").
 7. **Status on the desktop**: while VR runs, View's VR button shows the scale and frame rate in
    its tooltip, and the report view logs changes (as now).
+8. **Chroma key (Luca: yes).** A VR background setting: *dark room* (as now) or *chroma key*.
+   With chroma key the background is one flat colour that Virtual Desktop's own passthrough
+   replaces with your room; the floor grid is hidden then (your real floor is the reference) and
+   the ruler stays. *My calls:* the colour is a setting (default pure green `#00FF00`, magenta
+   `#FF00FF` offered too) so it can match what Virtual Desktop keys out; nothing VR draws itself
+   (hands, label, ruler) uses a colour near it; the design's own colours are left alone, and a
+   design whose colours come near the key gets one line in the report view saying so (the room
+   may show through it). Smoothed edges against the key colour can leave a faint fringe; the
+   first try is plain, Luca says how it looks. Unverified: which Virtual Desktop versions and
+   settings key out a colour in a PC app's picture (Luca checks his).
 
 ## 7. Order of the work (my calls)
 
