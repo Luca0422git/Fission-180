@@ -4,6 +4,14 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-11: the Linux compile cache (Luca: "fixing the linux cache would be huge").** The October
+compile cache was Windows only, so every Linux build compiled all ~2,300 C++ files (2 h 33 min; Windows
+53 min with its cache) and the GUI scenarios waited for it. fission180-build.yml now has the same steps for
+Linux (~/ccache 4G, base_dir $HOME, hash_dir false; restore before, save right after compiling; stats).
+Unproven until two builds ran on a branch (the first fills, the second gains; check "Compile cache
+statistics (Linux)": cacheable calls > 0). Also on experimental-vr, where the full VR port was built today
+(its MEMORY has the entry).
+
 **2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
 experimental vr and download the big updates through fission").** The VR view itself lives on branch
 `experimental-vr` (its MEMORY entry is there; it merges develop). Spec
