@@ -20,6 +20,7 @@ FISSION180_COMMANDS = {
     "Fission180_ToggleTimeline",
     "Fission180_ResetShortcuts",
     "Fission180_Diagnostics",
+    "Fission180_VR",
     "Fission180_PressPull",
     "Fission180_Extrude",
     "Fission180_ChangeParameters",

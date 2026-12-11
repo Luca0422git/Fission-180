@@ -198,7 +198,8 @@ def leave_workspace():
         if not STATE["on"]:
             return True
         STATE["on"] = False
-        _safely(_vr_stop, "VR")  # (first: it draws the 3D view View is about to put back)
+        # (VR is a mode of its own since the VR port: it keeps running in the workspace you go
+        # to; Esc in View still ends it, _escape)
         _safely(lambda: _watch(False), "the design")
         _safely(lambda: _panel(False), "the buttons")
         _safely(_hologram_remove, "Hologram")
@@ -704,8 +705,16 @@ def _vr_stop():
     vr_view.stop()
 
 
+def _escape():
+    """Esc in View: ends VR (when it runs) and leaves View, as before VR became a mode of its
+    own (leaving View another way keeps VR running)."""
+    _safely(_vr_stop, "VR")
+    leave_workspace()
+
+
 def toggle_vr():
-    """The VR button: the design shown in View goes into the VR headset (vr_view), or back out."""
+    """The VR button: the design shown in View goes into the VR headset (vr_view), or back out
+    (the same as the VR command, Fission180_VR)."""
     try:
         from . import vr_view
 
@@ -906,7 +915,7 @@ class _Filter(QtCore.QObject):
             if kind == QtCore.QEvent.KeyPress and event.key() == QtCore.Qt.Key_Escape:
                 app = QtWidgets.QApplication.instance()
                 if app.activePopupWidget() is None and app.activeModalWidget() is None:
-                    QtCore.QTimer.singleShot(0, leave_workspace)
+                    QtCore.QTimer.singleShot(0, _escape)
                     return True
             elif kind == QtCore.QEvent.Show and obj is not STATE.get("panel"):
                 if any(obj is w for w in STATE["hidden"]):

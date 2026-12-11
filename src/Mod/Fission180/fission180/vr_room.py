@@ -1,0 +1,503 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR room: everything the headset shows, as one Coin scene that Python builds and
+Fission180XR draws for each eye (the VR port's contract C4,
+docs/superpowers/plans/2026-12-11-vr-port.md).
+
+What is in it (room space: metres, +Y up, OpenXR's):
+
+- a light that comes from your head (it turns with the head every frame, like the 3D view's
+  head light);
+- the floor grid: 2 m x 2 m of 10 cm squares in Fission blue, on the floor, under where your
+  head was when VR started. It belongs to the room: moving the world never moves it;
+- the WORLD: the 3D view's own scene graph (the design as the desktop draws it, so every change
+  shows at once), placed where the grips put it (ctx.world: a position, a turn and a scale;
+  scale 1.0 is true size), stood upright (CAD's Z up is the room's up) and centred on the
+  design's middle. A 10 cm ruler stands beside the design, in the world (it scales with it);
+- the scale label above the design, turned to your head: "1:1" in Fission blue ONLY at exactly
+  true size, else the scale ("2.4x") in amber;
+- the controllers drawn where they are (our own simple shapes: a ring and a handle), the laser
+  from the right controller (ending where ctx.laser.distance says, with a dot; dimmed while a
+  grip holds the world), small dots on a tracked hand's thumb and index finger tips.
+
+For the other VR modules: Room.overlay (things in room space), Room.left / Room.right (things
+held by a controller: children are in that controller's grip space, metres), Room.world_node
+(children are in the design's millimetres), text_image / texture_from_image / TextQuad (text
+painted with QPainter and shown on a flat quad).
+
+The pure parts (label words, grid, ring, ruler, label spot) are in vr_room_core.py, unit tested.
+"""
+
+import math
+
+from . import vr_app_core
+from . import vr_math as m
+from . import vr_room_core as core
+
+FLOOR_BLUE = (0.25, 0.66, 0.96)  # Fission blue (dimmed by the thin lines)
+CONTROLLER_GREY = (0.62, 0.66, 0.72)
+LASER_COLOUR = (0.25, 0.66, 0.96)
+LASER_DIM = 0.35  # the laser's brightness while a grip holds the world
+TIP_COLOUR = (0.95, 0.95, 0.95)
+LABEL_HEIGHT = 0.035  # metres: the scale label's height
+BUZZ = (0.04, 0.6)  # seconds, strength: the world snapped to 1:1
+
+
+def _qt():
+    from PySide6 import QtCore, QtGui
+
+    return QtCore, QtGui
+
+
+# -- text on a texture (shared with the other VR modules) -----------------------------------------
+def text_image(text, colour="#3fa9f5", px=64, backing="#101418", backing_alpha=210):
+    """A picture of `text` (QImage), `px` pixels high, in `colour` on a rounded dark backing
+    (backing None: on nothing, see-through)."""
+    QtCore, QtGui = _qt()
+    font = QtGui.QFont()
+    font.setPixelSize(max(8, int(px * 0.62)))
+    font.setBold(True)
+    metrics = QtGui.QFontMetrics(font)
+    width = max(px, metrics.horizontalAdvance(text) + int(px * 0.6))
+    image = QtGui.QImage(width, px, QtGui.QImage.Format_ARGB32_Premultiplied)
+    image.fill(QtCore.Qt.transparent)
+    painter = QtGui.QPainter(image)
+    try:
+        painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
+        if backing is not None:
+            fill = QtGui.QColor(backing)
+            fill.setAlpha(int(backing_alpha))
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(QtCore.QRectF(0.5, 0.5, width - 1.0, px - 1.0), px * 0.25, px * 0.25)
+        painter.setPen(QtGui.QColor(colour))
+        painter.setFont(font)
+        painter.drawText(QtCore.QRectF(0, 0, width, px), QtCore.Qt.AlignCenter, text)
+    finally:
+        painter.end()
+    return image
+
+
+def texture_from_image(image, texture=None):
+    """An SoTexture2 showing the QImage (texture: one to fill again, else a new one)."""
+    from pivy import coin
+
+    _QtCore, QtGui = _qt()
+    # OpenGL's rows run from the bottom: the picture's top row goes last.
+    rgba = image.convertToFormat(QtGui.QImage.Format_RGBA8888).mirrored(False, True)
+    data = bytes(rgba.constBits())[: rgba.width() * rgba.height() * 4]
+    if texture is None:
+        texture = coin.SoTexture2()
+        texture.model = coin.SoTexture2.MODULATE
+        texture.wrapS = coin.SoTexture2.CLAMP
+        texture.wrapT = coin.SoTexture2.CLAMP
+    texture.image.setValue(coin.SbVec2s(rgba.width(), rgba.height()), 4, data)
+    return texture
+
+
+class TextQuad:
+    """A flat picture of a line of text, centred on its node's origin in the local XY plane,
+    facing +Z, `height` high (in the units of where it is put: metres in the room,
+    millimetres in the world). Lit by nothing (always its own colours)."""
+
+    def __init__(self, height, px=64, backing="#101418"):
+        from pivy import coin
+
+        self.height = float(height)
+        self.px = int(px)
+        self.backing = backing
+        self.text = None
+        self.colour = None
+        self.width = self.height
+        self.node = coin.SoSeparator()
+        model = coin.SoLightModel()
+        model.model = coin.SoLightModel.BASE_COLOR
+        self.node.addChild(model)
+        white = coin.SoBaseColor()
+        white.rgb.setValue(1.0, 1.0, 1.0)
+        self.node.addChild(white)
+        self.texture = coin.SoTexture2()
+        self.texture.model = coin.SoTexture2.MODULATE
+        self.texture.wrapS = coin.SoTexture2.CLAMP
+        self.texture.wrapT = coin.SoTexture2.CLAMP
+        self.node.addChild(self.texture)
+        uv = coin.SoTextureCoordinate2()
+        uv.point.setValues(0, 4, [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        self.node.addChild(uv)
+        self.corners = coin.SoCoordinate3()
+        self.node.addChild(self.corners)
+        face = coin.SoFaceSet()
+        face.numVertices.setValue(4)
+        self.node.addChild(face)
+        self._size(self.height, self.height)
+
+    def _size(self, width, height):
+        w, h = width / 2.0, height / 2.0
+        self.corners.point.setValues(0, 4, [(-w, -h, 0.0), (w, -h, 0.0), (w, h, 0.0), (-w, h, 0.0)])
+
+    def set_text(self, text, colour="#3fa9f5"):
+        """Paints the text (only when it or its colour changed)."""
+        if text == self.text and colour == self.colour:
+            return
+        image = text_image(text, colour, self.px, self.backing)
+        texture_from_image(image, self.texture)
+        self.width = self.height * image.width() / float(image.height())
+        self._size(self.width, self.height)
+        self.text, self.colour = text, colour
+
+
+# -- small Coin helpers ---------------------------------------------------------------------------
+def _switch(coin, child=None, on=False):
+    sw = coin.SoSwitch()
+    if child is not None:
+        sw.addChild(child)
+    sw.whichChild = coin.SO_SWITCH_ALL if on else coin.SO_SWITCH_NONE
+    return sw
+
+
+def _show(coin, switch, on):
+    want = coin.SO_SWITCH_ALL if on else coin.SO_SWITCH_NONE
+    if switch.whichChild.getValue() != want:
+        switch.whichChild = want
+
+
+def _set_pose(transform, pose):
+    (x, y, z), (qx, qy, qz, qw) = pose
+    transform.translation.setValue(x, y, z)
+    transform.rotation.setValue(qx, qy, qz, qw)
+
+
+def _unlit(coin, sep, rgb, line_width=None):
+    model = coin.SoLightModel()
+    model.model = coin.SoLightModel.BASE_COLOR
+    sep.addChild(model)
+    colour = coin.SoBaseColor()
+    colour.rgb.setValue(*rgb)
+    sep.addChild(colour)
+    if line_width is not None:
+        style = coin.SoDrawStyle()
+        style.lineWidth = line_width
+        sep.addChild(style)
+    return colour
+
+
+def _lines(coin, sep, segments):
+    points = []
+    for a, b in segments:
+        points.append(tuple(a))
+        points.append(tuple(b))
+    coords = coin.SoCoordinate3()
+    coords.point.setValues(0, len(points), points)
+    sep.addChild(coords)
+    lines = coin.SoLineSet()
+    lines.numVertices.setValues(0, len(segments), [2] * len(segments))
+    sep.addChild(lines)
+    return coords
+
+
+def controller_shape(coin):
+    """Our own simple controller: a handle (along the grip's -Z, where OpenXR's grip pose points)
+    and a ring over the knuckles."""
+    shape = coin.SoSeparator()
+    material = coin.SoMaterial()
+    material.diffuseColor.setValue(*CONTROLLER_GREY)
+    material.specularColor.setValue(0.3, 0.3, 0.3)
+    material.shininess = 0.4
+    shape.addChild(material)
+    handle = coin.SoSeparator()
+    place = coin.SoTransform()
+    place.translation.setValue(0.0, -0.005, 0.025)
+    place.rotation.setValue(*m.axis_angle((1.0, 0.0, 0.0), math.radians(80.0)))
+    handle.addChild(place)
+    cylinder = coin.SoCylinder()
+    cylinder.radius = 0.016
+    cylinder.height = 0.1
+    handle.addChild(cylinder)
+    shape.addChild(handle)
+    ring = coin.SoSeparator()
+    place = coin.SoTransform()
+    place.translation.setValue(0.0, 0.035, -0.03)
+    place.rotation.setValue(*m.axis_angle((1.0, 0.0, 0.0), math.radians(40.0)))  # (facing up and back)
+    ring.addChild(place)
+    points, faces = core.ring_mesh(0.042, 0.006, around=24, sides=6)
+    coords = coin.SoCoordinate3()
+    coords.point.setValues(0, len(points), points)
+    ring.addChild(coords)
+    index = []
+    for face in faces:
+        index.extend(face)
+        index.append(-1)
+    mesh = coin.SoIndexedFaceSet()
+    mesh.coordIndex.setValues(0, len(index), index)
+    ring.addChild(mesh)
+    shape.addChild(ring)
+    return shape
+
+
+class _Follow:
+    """A controller's place in the room: switch { transform (grip pose), drawn controller,
+    the children the other modules put there (Room.left / Room.right) }."""
+
+    def __init__(self, coin, shape):
+        self.transform = coin.SoTransform()
+        self.drawn = _switch(coin, shape, on=False)
+        self.node = coin.SoSeparator()  # Room.left / Room.right
+        sep = coin.SoSeparator()
+        sep.addChild(self.transform)
+        sep.addChild(self.drawn)
+        sep.addChild(self.node)
+        self.switch = _switch(coin, sep, on=False)
+
+
+class _Tips:
+    """A tracked hand's thumb and index finger tips, as two small dots."""
+
+    def __init__(self, coin):
+        sep = coin.SoSeparator()
+        _unlit(coin, sep, TIP_COLOUR)
+        self.moves = []
+        for _ in range(2):
+            one = coin.SoSeparator()
+            move = coin.SoTranslation()
+            one.addChild(move)
+            dot = coin.SoSphere()
+            dot.radius = 0.006
+            one.addChild(dot)
+            sep.addChild(one)
+            self.moves.append(move)
+        self.switch = _switch(coin, sep, on=False)
+
+
+# -- the room -------------------------------------------------------------------------------------
+class Room:
+    """The scene the headset shows (see the module's text). root goes to Fission180XR.start."""
+
+    def __init__(self, view, world=None):
+        from pivy import coin
+
+        self.coin = coin
+        self.view = view
+        self.world = world if world is not None else m.World()
+        self.grab = m.WorldGrab(self.world)
+        self.placed = False  # the world was put in front of you (at the first head pose)
+        self.floor = "headset"  # info()["floor"]: "headset" or "guess"
+        self.box = None  # the design's (min, max) in millimetres when it was placed
+        self.size_mm = 1.0
+        self._dim = None
+        self._floor_placed = False
+        self._applied = None
+        self.root = coin.SoSeparator()
+
+        self.light = coin.SoDirectionalLight()
+        self.light.intensity = 0.9
+        self.light.direction.setValue(0.2, -0.3, -1.0)
+        self.root.addChild(self.light)
+
+        floor = coin.SoSeparator()
+        self.floor_at = coin.SoTranslation()
+        floor.addChild(self.floor_at)
+        _unlit(coin, floor, FLOOR_BLUE, line_width=1.0)
+        _lines(coin, floor, [((a[0], 0.0, a[1]), (b[0], 0.0, b[1])) for a, b in core.grid_lines()])
+        self.floor_switch = _switch(coin, floor, on=False)
+        self.root.addChild(self.floor_switch)
+
+        self.world_node = coin.SoSeparator()
+        self.world_transform = coin.SoTransform()
+        self.world_node.addChild(self.world_transform)
+        upright = coin.SoRotationXYZ()  # CAD's +Z (up) is the room's +Y
+        upright.axis = coin.SoRotationXYZ.X
+        upright.angle = -math.pi / 2.0
+        self.world_node.addChild(upright)
+        self.centre = coin.SoTranslation()
+        self.world_node.addChild(self.centre)
+        self.ruler = coin.SoSeparator()
+        self.world_node.addChild(self.ruler)
+        self.scene = None
+        try:
+            self.scene = view.getSceneGraph() if view is not None else None
+        except Exception:
+            self.scene = None
+        if self.scene is not None:
+            self.world_node.addChild(self.scene)
+        self.world_switch = _switch(coin, self.world_node, on=False)  # (shown once placed)
+        self.root.addChild(self.world_switch)
+
+        shape = controller_shape(coin)
+        self._follow = [_Follow(coin, shape), _Follow(coin, shape)]
+        for follow in self._follow:
+            self.root.addChild(follow.switch)
+        self.left = self._follow[0].node
+        self.right = self._follow[1].node
+
+        self._tips = [_Tips(coin), _Tips(coin)]
+        for tips in self._tips:
+            self.root.addChild(tips.switch)
+
+        laser = coin.SoSeparator()
+        self.laser_colour = _unlit(coin, laser, LASER_COLOUR, line_width=2.0)
+        self.laser_line = _lines(coin, laser, [((0.0, 0.0, 0.0), (0.0, 0.0, -3.0))])
+        self.laser_dot = coin.SoTranslation()
+        laser.addChild(self.laser_dot)
+        dot = coin.SoSphere()
+        dot.radius = 0.006
+        laser.addChild(dot)
+        self.laser_switch = _switch(coin, laser, on=False)
+        self.root.addChild(self.laser_switch)
+
+        label = coin.SoSeparator()
+        self.label_transform = coin.SoTransform()
+        label.addChild(self.label_transform)
+        self.label = TextQuad(LABEL_HEIGHT)
+        label.addChild(self.label.node)
+        self.label_switch = _switch(coin, label, on=False)
+        self.root.addChild(self.label_switch)
+
+        self.overlay = coin.SoSeparator()
+        self.root.addChild(self.overlay)
+        self.apply_world()
+
+    # -- the design's size and the world's place ------------------------------------------------
+    def measure(self):
+        """The design's box (millimetres) from the 3D view's scene (as Fit All sees it):
+        ((min), (max)) or None for an empty design."""
+        if self.scene is None:
+            return None
+        coin = self.coin
+        action = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(100, 100))
+        action.apply(self.scene)
+        box = action.getBoundingBox()
+        if box.isEmpty():
+            return None
+        return tuple(box.getMin().getValue()), tuple(box.getMax().getValue())
+
+    def place(self, head):
+        """True size, in front of you (at the start and on reset): the design's middle about
+        35 cm + half its size ahead and a little low, facing you, level."""
+        box = None
+        try:
+            box = self.measure()
+        except Exception:
+            box = None
+        if box is not None:
+            bmin, bmax = box
+            self.world.centre_mm = tuple((a + b) / 2.0 for a, b in zip(bmin, bmax))
+            self.size_mm = max(max(b - a for a, b in zip(bmin, bmax)), 1.0)
+            self.box = box
+        m.place_in_front(self.world, head, self.size_mm)
+        self.grab = m.WorldGrab(self.world)
+        if not self._floor_placed:  # the floor is the room's: placed once, under where you stood
+            y = m.floor_height(self.floor, head)
+            self.floor_at.translation.setValue(head[0][0], y, head[0][2])
+            _show(self.coin, self.floor_switch, True)
+            self._floor_placed = True
+        self.placed = True
+        _show(self.coin, self.world_switch, True)
+        self._build_ruler()
+        self.apply_world()
+
+    def _build_ruler(self):
+        coin = self.coin
+        self.ruler.removeAllChildren()
+        if self.box is None:
+            return
+        r = core.ruler(*self.box)
+        _unlit(coin, self.ruler, (0.92, 0.92, 0.92), line_width=2.0)
+        (x0, y0, z0), end = r["start"], r["end"]
+        segments = [(r["start"], end)] + [((x, y0, z0), (x, y0, z0 + size)) for x, size in r["ticks"]]
+        _lines(coin, self.ruler, segments)
+        text = coin.SoSeparator()
+        at = coin.SoTransform()
+        at.translation.setValue((x0 + end[0]) / 2.0, y0, z0 + 16.0)
+        at.rotation.setValue(*m.axis_angle((1.0, 0.0, 0.0), math.pi / 2.0))  # standing, facing -Y
+        text.addChild(at)
+        quad = TextQuad(15.0, backing=None)
+        quad.set_text(r["text"], "#ebebeb")
+        text.addChild(quad.node)
+        self.ruler.addChild(text)
+        self._ruler_text = quad
+
+    def apply_world(self):
+        """ctx.world into the world's transform (only when it changed: an unchanged world
+        keeps Coin's caches)."""
+        w = self.world
+        now = (tuple(w.position), tuple(w.orientation), float(w.scale), tuple(w.centre_mm))
+        if now == self._applied:
+            return
+        self._applied = now
+        _set_pose(self.world_transform, (w.position, w.orientation))
+        s = w.scale * 0.001  # the design is in millimetres, the room in metres
+        self.world_transform.scaleFactor.setValue(s, s, s)
+        c = w.centre_mm
+        self.centre.translation.setValue(-c[0], -c[1], -c[2])
+
+    # -- every frame -------------------------------------------------------------------------------
+    def update(self, ctx):
+        """Before the layers: the head light, the world put in front at the first head pose,
+        the controllers and finger tips where they are, the world moved by the grips."""
+        coin = self.coin
+        frame = ctx.frame
+        head = frame.head
+        if head is not None:
+            self.light.direction.setValue(*core.head_light(head[1]))
+            if not self.placed:
+                self.place(head)
+        for i, hand in enumerate(frame.hands):
+            follow = self._follow[i]
+            if hand.grip is not None:
+                _set_pose(follow.transform, hand.grip)
+            _show(coin, follow.switch, hand.grip is not None)
+            _show(coin, follow.drawn, hand.source == "controller")
+            tips = self._tips[i]
+            seen = hand.source == "hand" and hand.tip_thumb is not None and hand.tip_index is not None
+            if seen:
+                tips.moves[0].translation.setValue(*hand.tip_thumb)
+                tips.moves[1].translation.setValue(*hand.tip_index)
+            _show(coin, tips.switch, seen)
+        if self.placed:
+            self.grab.update(vr_app_core.grab_hands(frame))
+            if self.grab.snapped:  # a short buzz: exactly true size again
+                for i, (holding, pose) in enumerate(vr_app_core.grab_hands(frame)):
+                    if holding and pose is not None:
+                        ctx.haptic(i, BUZZ[0], BUZZ[1])
+        self.apply_world()
+
+    def after(self, ctx):
+        """After the layers: the laser drawn to ctx.laser.distance, the scale label, the world
+        (a layer may have moved it)."""
+        coin = self.coin
+        laser = ctx.laser
+        if laser.origin is not None and laser.direction is not None:
+            end = m.add(laser.origin, m.mul(laser.direction, float(laser.distance)))
+            self.laser_line.point.setValues(0, 2, [tuple(laser.origin), end])
+            self.laser_dot.translation.setValue(*end)
+            dim = self.grab.holding() > 0
+            if dim != self._dim:
+                k = LASER_DIM if dim else 1.0
+                self.laser_colour.rgb.setValue(*(c * k for c in LASER_COLOUR))
+                self._dim = dim
+            _show(coin, self.laser_switch, True)
+        else:
+            _show(coin, self.laser_switch, False)
+        if self.placed:
+            text, colour = core.scale_label(self.world.scale)
+            self.label.set_text(text, colour)
+            spot = core.label_spot(self.world, *(self.box or (None, None)))
+            head = ctx.frame.head if ctx.frame is not None else None
+            turn = m.billboard(spot, head[0]) if head is not None else (0.0, 0.0, 0.0, 1.0)
+            _set_pose(self.label_transform, (spot, turn))
+            _show(coin, self.label_switch, True)
+        self.apply_world()
+
+    def label_text(self):
+        """What the scale label says now (tests)."""
+        return self.label.text
+
+    def close(self):
+        """VR ends: the 3D view's scene is no longer held by the room."""
+        try:
+            if self.scene is not None:
+                self.world_node.removeChild(self.scene)
+        except Exception:
+            pass
+        self.scene = None
+        self.view = None

@@ -432,3 +432,37 @@ def command_search():
     found["w"]._edit.setText("fil")
     tp.settle()
     return tp.dialog_picture(shown(found["w"]))
+
+
+@tp.picture("util_vr.png")
+def vr():
+    """The part as VR starts it (true size) with the View workspace's buttons, VR ticked. No
+    headset here: a pretend one (Fission180Tests/gui/fake_xr) lets VR start."""
+    from PIL import Image
+
+    from Fission180Tests.gui import fake_xr
+    from fission180 import view_ui, vr_view
+
+    demo_part("VR")
+    tp.camera("iso")
+    shot = tp.render()
+    vr_view.XR_MODULE = fake_xr.FakeXR()
+    try:
+        view_ui.enter_workspace()
+        tp.wait_for(lambda: view_ui.STATE.get("panel") is not None, "View's buttons")
+        vr_view.start()
+        panel = view_ui.STATE["panel"]
+        tp.wait_for(lambda: vr_view.running() and panel.vr.isChecked(), "VR running, its button ticked")
+        tp.settle()
+        tp.wait(200)
+        buttons = tp.grab(panel)
+    finally:
+        vr_view.stop()
+        view_ui.leave_workspace()
+        vr_view.XR_MODULE = None
+        tp.settle()
+    image = tp.finish(shot)
+    scale = min(1.0, (tp.SIZE[0] - 16) / float(buttons.width))
+    buttons = buttons.resize((int(buttons.width * scale), int(buttons.height * scale)), Image.LANCZOS)
+    image.paste(buttons, (8, 8))
+    return image

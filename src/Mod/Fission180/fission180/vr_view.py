@@ -1,68 +1,117 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The VR view (experimental-vr branch): the design in a VR headset, at true size.
+"""VR: the design in a VR headset, at true size, and (step by step) designing in it
+(experimental-vr branch; the VR port's contracts C1 and C4,
+docs/superpowers/plans/2026-12-11-vr-port.md).
 
 Luca (2026-12-10): "a button in the view workspace that launches Fission in openxr and allows
-me to view the bodies ive created in VR. i should be able to grab them and move them around and
-scale them with my hands and controllers" ... "id want to see the model as it is in size. so
-like that i can judge how big it is." He uses a Meta Quest 3 through Virtual Desktop (its
-OpenXR runtime VDXR passes hand tracking to PC apps).
+me to view the bodies ive created in VR" ... (2026-12-11, the full port) "the left controller is
+a paint palette", "the right trigger should be the LEFT click of the mouse", "grips move the
+whole workspace". He uses a Meta Quest 3 through Virtual Desktop (its OpenXR runtime VDXR).
 
-How it works: the VIEW workspace's VR button calls toggle(). The compiled module Fission180XR
-(src/Mod/Fission180XR, C++, OpenXR) draws the 3D view's own scene graph, the same one the 3D
-view draws (in View: the bodies only), once per eye into the headset, in an OpenGL context of
-its own that shares with the 3D views (_Context). A Qt timer calls Fission180XR.frame() as often as the headset wants pictures
-(each call waits for the headset's next frame). Because it draws the 3D view's own scene,
-anything that changes the design shows in the headset at once.
+VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR) or the View
+workspace's VR button, and runs whatever workspace is shown (leaving View does not end it). It
+ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, the
+design closing, or the headset leaving the app.
 
-In the headset: the design starts at true size about an arm's length in front of you, over a
-floor grid of 10 cm squares. Hold it with a pinch (hand tracking) or the grip / trigger
-(controllers) to move and turn it; hold with both hands and pull apart / together to scale it
-(near true size it snaps back to exactly 1:1). A or X on the controllers: back to true size in
-front of you. Display only: nothing in the design changes, no undo step.
+How it works, once per frame of the headset (a Qt timer, _tick):
 
-Ends with the VR button again, Esc / leaving the View workspace, or the headset leaving the
-app. Never lets an exception out of a command, timer or event handler.
+1. Fission180XR.wait() (the compiled module, src/Mod/Fission180XR) waits for the headset's
+   next frame and says where the head, the controllers and the hands are (a dict, contract C1);
+   vr_input.read turns it into a Frame (which buttons went down this frame, how long held...);
+2. the room (vr_room.Room: the floor grid, the design, the drawn controllers, the laser, the
+   scale label) follows: the head light, the controllers, the grips moving the world;
+3. the left hand's panel buttons: X, Y and a SHORT press of ≡ open or close their panel
+   (ctx.open_panel), the left trigger closes it;
+4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_keypad,
+   vr_pointer) does its part with ctx (the Context below). A module that is not there is
+   skipped; one that raises is switched off for the rest of the session (one line in the
+   report view) and VR keeps running;
+5. the laser and the scale label are drawn, and Fission180XR.render() shows both eyes. A frame
+   wait() began is ALWAYS ended with render(), whatever Python raised in between.
+
+The grips (a controller's grip, or a tracked hand's pinch) move the whole world: one hand
+carries it, both hands pulled apart or together zoom it (near true size it snaps to exactly 1:1,
+with a short buzz). The world starts at true size in front of you; ctx.reset_world() puts it
+back. Display only: nothing in the design changes from the grips, no undo step.
+
+Never lets an exception out of a command, timer or event handler.
 """
+
+import time
 
 import FreeCADGui as Gui
 
 from . import log, warn
+from . import vr_app_core, vr_input, vr_settings, vr_settings_core
+from . import vr_math as m
 from .compat import QtCore, QtWidgets
+
+# Tests: the module that drives the headset (None: the real one, Fission180XR). A pretend
+# headset (Fission180Tests/gui/fake_xr.py) runs the whole VR app without one.
+XR_MODULE = None
+# The VR modules that do their part each frame, in this order (each has layer(ctx) -> an
+# object with name, update(ctx) and close()).
+LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
+# Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
+EXTRA_LAYERS = []
+
+IDLE_MS = 20  # while the headset shows no frames yet (no picture wanted): look again in 20 ms
+STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 
 STATE = {
     "timer": None,
+    "xr": None,
     "view": None,  # the 3D view shown in the headset
+    "doc": None,  # the name of its design (VR ends when it closes)
     "gl": None,  # VR's own OpenGL context (_Context), made current around every call
+    "ctx": None,  # the Context of the running session
+    "watch": None,  # the document observer
+    "in_frame": False,  # between wait() and render(): stop() waits for the frame's end
+    "frames": 0,  # frames shown in this session
+    "renders": 0,
+    "last_status": 0.0,
     "status": "",
-    "last_status": 0,
     "on_change": None,  # a function() View's button calls to follow (ticked / not)
 }
 
-STATUS_EVERY_MS = 3000  # how often a changed status line goes to the report view
 
-
+# -- the module ---------------------------------------------------------------------------------
 def _module():
+    if XR_MODULE is not None:
+        return XR_MODULE
     try:
         import Fission180XR  # noqa: F401  (src/Mod/Fission180XR, compiled)
 
         return Fission180XR
     except Exception as exc:
-        warn("VR view: the VR module is not in this build (%s)" % exc)
+        warn("VR: the VR module is not in this build (%s)" % exc)
         return None
+
+
+_AVAILABLE = {}
 
 
 def available():
     """True when this build has the VR module (a headset is not needed to say so)."""
-    try:
-        import importlib.util
+    if XR_MODULE is not None:
+        return True
+    if "found" not in _AVAILABLE:
+        try:
+            import importlib.util
 
-        return importlib.util.find_spec("Fission180XR") is not None
-    except Exception:
-        return False
+            _AVAILABLE["found"] = importlib.util.find_spec("Fission180XR") is not None
+        except Exception:
+            _AVAILABLE["found"] = False
+    return _AVAILABLE["found"]
 
 
 def running():
     return STATE["timer"] is not None
+
+
+def context():
+    """The running session's Context (None when VR is off)."""
+    return STATE["ctx"]
 
 
 class _Context:
@@ -112,25 +161,337 @@ def _cache_context():
 
         return int(coin.SoGLCacheContextElement.getUniqueCacheContext())
     except Exception as exc:
-        warn("VR view: a Coin cache context: %s" % exc)
+        warn("VR: a Coin cache context: %s" % exc)
         return 0
 
 
+def _call(name, *args):
+    """A call into the VR module with VR's OpenGL context current (as every call needs)."""
+    xr, gl = STATE["xr"], STATE["gl"]
+    if xr is None:
+        return None
+    if gl is not None:
+        gl.makeCurrent()
+    try:
+        return getattr(xr, name)(*args)
+    finally:
+        if gl is not None:
+            gl.doneCurrent()
+
+
+# -- what the layers get: the Context -------------------------------------------------------------
+class Laser:
+    """The right controller's laser this frame (room space). origin / direction: from the right
+    aim pose (None when the right hand is not seen). distance: where the drawn laser ends
+    (metres; DEFAULT_DISTANCE unless a layer claimed it). claimed: None, or the name of the
+    layer that owns the laser this frame (a panel it hits); the pointer acts only when nothing
+    claimed it."""
+
+    DEFAULT_DISTANCE = 3.0
+
+    def __init__(self):
+        self.origin = None
+        self.direction = None
+        self.distance = self.DEFAULT_DISTANCE
+        self.claimed = None
+
+    def aim(self, pose):
+        """A new frame: the laser from this aim pose (or none), nobody owns it."""
+        self.claimed = None
+        self.distance = self.DEFAULT_DISTANCE
+        if pose is None:
+            self.origin = self.direction = None
+        else:
+            self.origin = tuple(pose[0])
+            self.direction = m.forward(pose[1])
+
+    def claim(self, name, distance):
+        """A layer takes the laser (it hits something of its own `distance` metres away).
+        The first layer to claim it this frame keeps it (the layers' order is their priority:
+        menus, panels, keypad, pointer); the same layer may claim again (a nearer spot).
+        True when the laser is (now) this layer's."""
+        if self.claimed is not None and self.claimed != name:
+            return False
+        self.claimed = name
+        try:
+            self.distance = max(float(distance), 0.0)
+        except (TypeError, ValueError):
+            pass
+        return True
+
+
+class OpenPanel:
+    """The one left-hand panel that is open: name is None, "x" (browser + timeline), "y"
+    (toolbar palette) or "menu" (≡). open(name) / close() / toggle(name). It compares equal
+    to its name (ctx.open_panel == "x", ctx.open_panel == None), and is false when nothing is
+    open; read .name for the plain value."""
+
+    def __init__(self):
+        self.name = None
+
+    def open(self, name):
+        self.name = name
+
+    def close(self):
+        self.name = None
+
+    def toggle(self, name):
+        self.name = None if self.name == name else name
+
+    def __eq__(self, other):
+        if isinstance(other, OpenPanel):
+            return self.name == other.name
+        return self.name == other
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
+
+    __hash__ = None
+
+    def __bool__(self):
+        return self.name is not None
+
+    def __repr__(self):
+        return "OpenPanel(%r)" % (self.name,)
+
+
+class Context:
+    """What every layer gets each frame (contract C4):
+
+    frame        the vr_input.Frame of this frame (head, hands, buttons)
+    view         the FreeCAD 3D view shown in VR
+    room         the vr_room.Room (root, overlay, left, right, world_node, ...)
+    world        the vr_math.World (where the design is in the room, its scale; 1.0 true size)
+    laser        Laser: origin, direction, distance, claimed, claim(name, distance)
+    open_panel   OpenPanel: the one left-hand panel open (None, "x", "y", "menu")
+    settings     the vr_settings module (BACKGROUNDS, background(), resolution_scale() ...)
+    info         Fission180XR.info() (runtime, eye size, blend, hand tracking, floor)
+    haptic(hand, seconds, amplitude)   a buzz (0 left, 1 right); True when it went out
+    close_vr()   ends VR once this frame is shown
+    reset_world()   true size, in front of you again
+    set_background(colour)   the void colour: a key of vr_settings.BACKGROUNDS ("green"), or
+                 (r, g, b) 0..1 or 0..255; one of the five is remembered for next time
+    """
+
+    def __init__(self, view, room, xr=None):
+        self.frame = None
+        self.view = view
+        self.room = room
+        self.world = room.world
+        self.laser = Laser()
+        self.open_panel = OpenPanel()
+        self.settings = vr_settings
+        self.info = {}
+        self.background = vr_settings.DEFAULT_BACKGROUND
+        self.closing = False
+        self.slots = []  # the layers (vr_app_core.Slot), in order
+        self.buzzes = []  # the last buzzes asked for: (hand, seconds, amplitude) (tests)
+        self._xr = xr
+        self._told = set()
+
+    @property
+    def layers(self):
+        """The layers still on, in order."""
+        return [slot.layer for slot in self.slots if slot.on]
+
+    def once(self, key, text):
+        """A warning the report view gets once per session (a frame that fails every time)."""
+        if key in self._told:
+            return
+        self._told.add(key)
+        warn(text)
+
+    def haptic(self, hand, seconds=0.05, amplitude=0.5):
+        try:
+            self.buzzes.append((int(hand), float(seconds), float(amplitude)))
+            del self.buzzes[:-50]
+            return bool(_call("haptic", int(hand), float(seconds), float(amplitude)))
+        except Exception as exc:
+            self.once("haptic", "VR: a buzz: %s" % exc)
+            return False
+
+    def close_vr(self):
+        self.closing = True
+
+    def reset_world(self):
+        try:
+            head = self.frame.head if self.frame is not None else None
+            if head is None:
+                self.room.placed = False  # (placed at the next head pose)
+                return
+            self.room.place(head)
+        except Exception as exc:
+            self.once("reset", "VR: back to true size: %s" % exc)
+
+    def set_background(self, colour):
+        try:
+            key, rgb = vr_settings_core.colour_of(colour)
+            if key is not None:
+                vr_settings.set_background(key)
+            self.background = key if key is not None else rgb
+            alpha = vr_settings_core.alpha(key, (self.info or {}).get("blend"))
+            _call("set_background", float(rgb[0]), float(rgb[1]), float(rgb[2]), float(alpha))
+        except Exception as exc:
+            self.once("background", "VR: the background colour: %s" % exc)
+
+
+def _add_slot(ctx, name, layer):
+    slot = vr_app_core.Slot(str(getattr(layer, "name", None) or name), layer)
+    ctx.slots.append(slot)
+    return slot
+
+
+def _load_layers(ctx):
+    """The VR modules' layers, in LAYER_MODULES' order, then EXTRA_LAYERS. A module that is
+    not in this build is skipped with an information line, one that fails to load or start with
+    a warning; VR runs on without it."""
+    import importlib.util
+
+    for name in LAYER_MODULES:
+        full = "%s.%s" % (__package__, name)
+        try:
+            if importlib.util.find_spec(full) is None:
+                log("VR: %s is not in this build: VR runs without it" % name)
+                continue
+            module = importlib.import_module(full)
+        except Exception as exc:
+            warn("VR: %s could not be loaded (%s): VR runs without it" % (name, exc))
+            continue
+        try:
+            _add_slot(ctx, name, module.layer(ctx))
+        except Exception as exc:
+            warn("VR: %s could not start (%s): VR runs without it" % (name, exc))
+    for make in list(EXTRA_LAYERS):
+        try:
+            _add_slot(ctx, getattr(make, "__name__", "layer"), make(ctx))
+        except Exception as exc:
+            warn("VR: a layer could not start (%s): VR runs without it" % exc)
+
+
+def add_layer(layer):
+    """Tests: a layer added to the running session (after the others). False when VR is off."""
+    ctx = STATE["ctx"]
+    if ctx is None:
+        return False
+    _add_slot(ctx, "layer", layer)
+    return True
+
+
+def _switched_off(slot, exc):
+    warn("VR: %s stopped working and is switched off until VR starts again: %s" % (slot.name, exc))
+
+
+# -- the frame ----------------------------------------------------------------------------------
+def _frame(ctx, frame_dict):
+    """Everything between wait() and render() (each part on its own: one that raises is
+    reported once and the frame goes on)."""
+    ctx.frame = vr_input.read(frame_dict, ctx.frame)
+    try:
+        ctx.laser.aim(ctx.frame.hands[1].aim)
+    except Exception as exc:
+        ctx.laser.aim(None)
+        ctx.once("laser", "VR: the laser: %s" % exc)
+    try:
+        ctx.room.update(ctx)
+    except Exception as exc:
+        ctx.once("room", "VR: the room: %s" % exc)
+    try:
+        ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0])
+    except Exception as exc:
+        ctx.once("panels", "VR: the left hand's buttons: %s" % exc)
+    vr_app_core.update_layers(ctx.slots, ctx, _switched_off)
+    try:
+        ctx.room.after(ctx)
+    except Exception as exc:
+        ctx.once("room after", "VR: the room: %s" % exc)
+
+
+def _status(ctx):
+    now = time.monotonic()
+    rate = STATE.get("rate")
+    if rate is not None:
+        rate.tick(now)
+    if now - STATE["last_status"] < STATUS_EVERY_S:
+        return
+    STATE["last_status"] = now
+    try:
+        status = _call("status") or ""
+    except Exception:
+        status = ""
+    from . import vr_room_core
+
+    line = "VR: %.0f frames per second, world %s; %s" % (
+        rate.per_second() if rate is not None else 0.0,
+        vr_room_core.scale_text(ctx.world.scale),
+        status,
+    )
+    STATE["status"] = line
+    log(line)
+
+
+def _tick():
+    """One frame of the headset (the timer): wait() -> the app -> render(), never raising. A
+    frame wait() began is always ended with render() (vr_app_core.frame_step)."""
+    ctx, timer = STATE["ctx"], STATE["timer"]
+    if STATE["xr"] is None or ctx is None or timer is None:
+        stop()
+        return
+
+    def work(frame):
+        STATE["in_frame"] = True  # (a stop() asked for now waits for render())
+        try:
+            if timer.interval() != 0:
+                timer.setInterval(0)  # (each wait() waits for the headset's own timing)
+            _frame(ctx, frame)
+        finally:
+            STATE["in_frame"] = False
+
+    def failed(exc):
+        ctx.once("frame", "VR: a frame: %s" % exc)
+
+    try:
+        alive, begun, message = vr_app_core.frame_step(_counted_call, work, failed)
+    except Exception as exc:  # (the module never raises: something is badly wrong)
+        warn("VR: the headset: %s" % exc)
+        stop()
+        return
+    try:
+        if begun:
+            STATE["frames"] += 1
+            _status(ctx)
+        elif alive and timer.interval() != IDLE_MS:  # no frame yet (the headset wakes up)
+            timer.setInterval(IDLE_MS)
+    except Exception as exc:
+        ctx.once("status", "VR: the status line: %s" % exc)
+    if not alive:
+        log("VR ended: %s" % (message or "the headset left"))
+    if not alive or ctx.closing:
+        stop()
+
+
+def _counted_call(name):
+    result = _call(name)
+    if name == "render":
+        STATE["renders"] += 1
+    return result
+
+
+# -- starting and stopping -------------------------------------------------------------------------
 def _changed():
     callback = STATE.get("on_change")
     if callback is not None:
         try:
             callback()
         except Exception as exc:
-            warn("VR view: %s" % exc)
+            warn("VR: %s" % exc)
 
 
 def _tell(text):
     """A message the user should see: the report view, and a small box when it is a problem."""
-    warn("VR view: %s" % text)
+    warn("VR: %s" % text)
     try:
         box = QtWidgets.QMessageBox(Gui.getMainWindow())
-        box.setWindowTitle("VR view")
+        box.setWindowTitle("VR")
         box.setIcon(QtWidgets.QMessageBox.Information)
         box.setText(text)
         box.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
@@ -139,8 +500,45 @@ def _tell(text):
         pass
 
 
-def start(view):
-    """Shows view (a FreeCAD 3D view) in the headset. True when VR started."""
+def active_view():
+    """The 3D view of the design in front (None when there is none)."""
+    try:
+        gdoc = Gui.ActiveDocument
+        if gdoc is None:
+            return None
+        view = gdoc.ActiveView
+        if view is not None and hasattr(view, "getSceneGraph"):
+            return view
+        for view in gdoc.mdiViewsOfType("Gui::View3DInventor"):
+            if hasattr(view, "getSceneGraph"):
+                return view
+    except Exception:
+        pass
+    return None
+
+
+class _Watch:
+    """The design VR shows is closed: VR ends."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            if running() and doc.Name == STATE.get("doc"):
+                log("VR: the design was closed")
+                stop()
+        except Exception as exc:
+            warn("VR: %s" % exc)
+
+
+def _doc_of(view):
+    try:
+        return Gui.ActiveDocument.Document.Name
+    except Exception:
+        return None
+
+
+def start(view=None):
+    """Shows view (a FreeCAD 3D view; None: the design in front) in the headset. True when VR
+    started."""
     try:
         if running():
             return True
@@ -148,70 +546,69 @@ def start(view):
         if xr is None:
             _tell("This build of Fission 180 has no VR support.")
             return False
+        if view is None:
+            view = active_view()
+        if view is None:
+            _tell("Open a design first: VR shows the design in front.")
+            return False
         try:
             gl = _Context()
         except Exception as exc:
             _tell("VR could not get OpenGL: %s" % exc)
             return False
-        scene = view.getSceneGraph()
-        address = int(scene.this)
+        from . import vr_room
+
+        room = vr_room.Room(view)
+        ctx = Context(view, room, xr)
+        STATE["xr"], STATE["gl"] = xr, gl
         cache = _cache_context()
-        gl.makeCurrent()
         try:
-            ok, message = xr.start(address, cache)
-        finally:
-            gl.doneCurrent()
+            ok, message = _call("start", int(room.root.this), cache, float(vr_settings.resolution_scale()))
+        except Exception as exc:
+            ok, message = False, str(exc)
         if not ok:
+            STATE["xr"] = STATE["gl"] = None
+            room.close()
             gl.destroy()
             _tell("VR did not start: %s" % message)
             return False
-        log("VR view: %s" % message)
-        STATE["view"] = view
-        STATE["gl"] = gl
-        STATE["scene"] = scene  # (keeps pivy's wrapper alive; C++ holds its own ref too)
+        log("VR: %s" % message)
+        try:
+            ctx.info = dict(_call("info") or {})
+        except Exception as exc:
+            warn("VR: what the headset offers: %s" % exc)
+        room.floor = ctx.info.get("floor", "headset")
+        ctx.set_background(vr_settings.background())
+        STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="",
+                     last_status=time.monotonic(), rate=vr_app_core.FrameRate())
+        _load_layers(ctx)
+        try:
+            import FreeCAD as App
+
+            STATE["watch"] = _Watch()
+            App.addDocumentObserver(STATE["watch"])
+        except Exception as exc:
+            warn("VR: %s" % exc)
         timer = QtCore.QTimer()
-        timer.setInterval(0)  # every frame waits in xrWaitFrame for the headset's timing
+        timer.setInterval(0)  # every frame waits in wait() for the headset's timing
         timer.timeout.connect(_tick)
         STATE["timer"] = timer
         timer.start()
         _changed()
         return True
     except Exception as exc:
-        warn("VR view: start: %s" % exc)
+        warn("VR: start: %s" % exc)
         stop()
         return False
 
 
-def _tick():
-    try:
-        xr = _module()
-        gl = STATE.get("gl")
-        if xr is None or gl is None:
-            stop()
-            return
-        gl.makeCurrent()
-        try:
-            alive, message = xr.frame()
-        finally:
-            gl.doneCurrent()
-        if not alive:
-            log("VR view ended: %s" % message)
-            stop()
-            return
-        now = QtCore.QDateTime.currentMSecsSinceEpoch()
-        if now - STATE["last_status"] > STATUS_EVERY_MS:
-            STATE["last_status"] = now
-            status = xr.status()
-            if status != STATE["status"]:
-                STATE["status"] = status
-                log("VR view: %s" % status)
-    except Exception as exc:
-        warn("VR view: frame: %s" % exc)
-        stop()
-
-
 def stop():
-    """Ends VR (nothing happens when it is not running)."""
+    """Ends VR (nothing happens when it is not running). Asked during a frame (a layer's own
+    code), it ends right after that frame is shown."""
+    ctx = STATE.get("ctx")
+    if STATE.get("in_frame") and ctx is not None:
+        ctx.closing = True
+        return
     timer, STATE["timer"] = STATE.get("timer"), None
     if timer is not None:
         try:
@@ -219,49 +616,68 @@ def stop():
             timer.deleteLater()
         except Exception:
             pass
-    gl, STATE["gl"] = STATE.get("gl"), None
-    STATE["view"] = None
-    STATE["scene"] = None
-    STATE["status"] = ""
-    xr = None
-    try:
-        import sys
-
-        xr = sys.modules.get("Fission180XR")
-    except Exception:
-        pass
-    if xr is not None and timer is not None:
+    watch, STATE["watch"] = STATE.get("watch"), None
+    if watch is not None:
         try:
-            if gl is not None:
-                gl.makeCurrent()  # (the eye textures belong to this context)
+            import FreeCAD as App
+
+            App.removeDocumentObserver(watch)
+        except Exception:
+            pass
+    if ctx is not None:
+        for slot in ctx.slots:
+            if not slot.on:  # (closed already when it was switched off)
+                continue
             try:
-                xr.stop()
-            finally:
-                if gl is not None:
-                    gl.doneCurrent()
-            log("VR view stopped")
+                slot.layer.close()
+            except Exception as exc:
+                warn("VR: closing %s: %s" % (slot.name, exc))
+    xr = STATE.get("xr")
+    if xr is not None:
+        try:
+            _call("stop")
+            log("VR stopped (%d frames shown)" % STATE.get("frames", 0))
         except Exception as exc:
-            warn("VR view: stop: %s" % exc)
+            warn("VR: stop: %s" % exc)
+    gl = STATE.get("gl")
+    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=False)
+    if ctx is not None:
+        try:
+            ctx.room.close()
+        except Exception:
+            pass
     if gl is not None:
         gl.destroy()
     if timer is not None:
         _changed()
 
 
-def toggle(view):
-    """The VR button: on when off, off when on. Returns True when VR runs afterwards."""
-    if running():
-        stop()
+def toggle(view=None):
+    """The VR command and View's VR button: on when off, off when on. Returns True when VR runs
+    afterwards."""
+    try:
+        if running():
+            stop()
+            return False
+        return start(view)
+    except Exception as exc:
+        warn("VR: %s" % exc)
         return False
-    return start(view)
 
 
 def snapshot(path):
     """Tests: the left eye's latest picture as a PPM file. (ok, message)."""
     try:
-        xr = _module()
-        if xr is None:
-            return False, "no VR module"
-        return xr.snapshot(path)
+        if STATE["xr"] is None:
+            xr = _module()
+            if xr is None:
+                return False, "no VR module"
+            return xr.snapshot(path)
+        return _call("snapshot", path)
     except Exception as exc:
         return False, str(exc)
+
+
+def status():
+    """The last status line (frames per second, the module's own status)."""
+    return STATE.get("status", "")
