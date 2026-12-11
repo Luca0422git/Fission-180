@@ -13,7 +13,7 @@ A  a 400 x 200 x 100 mm design; the VR command is registered and in UTILITIES > 
 B  The VR command starts VR: frames run, each frame begun is shown (render() after every
    wait() that began one, none while the headset wakes up), the design starts at true size
    in front of you, centred on its middle, the label says 1:1, the void is black; (pictures)
-   the left eye sees the design in the middle.
+   the left eye sees the design in the middle, and a panel behind the design over it.
 C  The void colour set to green: remembered, sent to the module; (pictures) the eye's picture
    turns green.
 D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
@@ -243,6 +243,62 @@ def b_picture():
     facts = eye_picture("vr-left")
     if facts is not None:
         h.check("B the eye sees the design in the middle", facts["middle_other"] > 150, facts)
+
+
+def b_panel_over():
+    """(pictures) Review I1: a panel behind the design is drawn over it (VR's own things are in
+    front of the design: vr_room_core.UI_DEPTH), as the laser takes it. A 2 m magenta panel
+    60 cm behind the design's middle, facing you."""
+    if not S["pictures"]:
+        return
+    from PySide import QtGui
+
+    from fission180 import vr_math as m
+    from fission180 import vr_panels, vr_panels_core
+
+    c = ctx()
+    head = c.frame.head
+    at = m.add(c.world.position, m.mul(vr_panels_core.level_forward(head), 0.6))
+    panel = S["panel"] = vr_panels.Panel("test panel behind the design", 2.0, 2.0, c.room.overlay, px_per_m=30)
+    panel.set_pose((at, m.billboard(at, head[0])))
+    panel.paint(lambda p, w, hgt: p.fillRect(0, 0, w, hgt, QtGui.QColor(255, 0, 255)))
+    mark()
+    vv().snapshot(os.path.join(h.OUT_DIR, "vr-panel.ppm"))  # (asks for the next picture)
+
+
+b_panel_over.done = lambda: not S["pictures"] or frames_since(10)()
+b_panel_over.done_what = "10 frames with the panel behind the design"
+
+
+def b_panel_seen():
+    if not S["pictures"]:
+        return
+    path = os.path.join(h.OUT_DIR, "vr-panel.ppm")
+    ok, message = vv().snapshot(path)
+    h.check("B the left eye's picture is kept (vr-panel)", ok, message)
+    if ok:
+        w, hgt, px = read_ppm(path)
+        counts = {"magenta": 0, "void": 0, "design": 0}
+        for y in range(hgt // 4, 3 * hgt // 4, 2):
+            for x in range(w // 4, 3 * w // 4, 2):
+                i = (y * w + x) * 3
+                r, g, b = px[i], px[i + 1], px[i + 2]
+                if r > 200 and b > 200 and g < 80:
+                    counts["magenta"] += 1
+                elif max(r, g, b) < 30:
+                    counts["void"] += 1  # (past the panel's edge: the pretend head sways)
+                else:
+                    counts["design"] += 1  # (or the laser's dot: a few)
+        try:
+            from PySide import QtGui
+
+            QtGui.QImage(path).save(os.path.join(h.OUT_DIR, "vr-panel.png"))
+        except Exception:
+            pass
+        # (the design alone covers more than 150 of these: B the eye sees the design)
+        h.check("B a panel behind the design is drawn over it", counts["design"] < 30 and counts["magenta"] > 500,
+                counts)
+    S.pop("panel").destroy()
 
 
 # -- C --------------------------------------------------------------------------------------------
@@ -856,7 +912,7 @@ def t_checked():
 
 
 STEPS = [
-    a_design, a_ready, b_start, b_running, b_picture, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
+    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
     h_x_again, h_trigger, h_checked, i_layer, j_view, j_in_view, j_left, o_second, o_back, o_home, o_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,

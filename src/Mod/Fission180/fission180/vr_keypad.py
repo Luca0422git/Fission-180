@@ -56,44 +56,93 @@ def _colour(name):
     return QtGui.QColor(*COLOURS[name])
 
 
+# Fission's floating value boxes over the 3D view: Extrude's (taskui.ArrowValueBox) and a sketch
+# tool's (sketch_draw.Boxes). Neither takes the keyboard by itself: on the desktop, numbers typed
+# on the 3D view go to them (taskui.TypeOverView, the sketch's own key filter).
+VIEW_BOX_NAMES = ("Fission180ArrowValue", "Fission180SketchValue")
+# what may start typing into a view's box (the rest would be the 3D view's own keys there)
+VIEW_FIRST_KEYS = set("0123456789.") | {"\u2212", "="}
+
+
+def _numeric(edit):
+    return isinstance(edit.validator(), (QtGui.QIntValidator, QtGui.QDoubleValidator))
+
+
 def value_field(widget):
-    """The value field this widget is (or the spin box whose line edit it is), else None. A
-    file dialog's name and a question asking for a text are names, not values (typed on the
-    keyboard, spec 8b)."""
+    """The value field this widget is (or the spin box whose line edit it is), else None: a spin
+    box (FreeCAD's QuantitySpinBox: every dialog's Distance, Angle...), Fission's value boxes, a
+    line edit that takes numbers only. Any other line edit (a name, a search) is not (review M5):
+    names are typed on the keyboard (spec 8b)."""
     if widget is None or not vp.alive(widget):
         return None
     if isinstance(widget, QtWidgets.QAbstractSpinBox):
         field = widget
     elif isinstance(widget, QtWidgets.QLineEdit):
         parent = widget.parentWidget()
-        field = parent if isinstance(parent, QtWidgets.QAbstractSpinBox) else widget
+        if isinstance(parent, QtWidgets.QAbstractSpinBox):
+            field = parent
+        elif widget.objectName() in VIEW_BOX_NAMES or _numeric(widget):
+            field = widget
+        else:
+            return None
     else:
         return None
     if not field.isEnabled() or not field.isVisible() or field.isReadOnly():
         return None
-    if isinstance(field, QtWidgets.QLineEdit):
-        if field.echoMode() != QtWidgets.QLineEdit.Normal:
-            return None
-        window = field.window()
-        if isinstance(window, QtWidgets.QFileDialog):
-            return None
-        if isinstance(window, QtWidgets.QInputDialog) and window.inputMode() == QtWidgets.QInputDialog.TextInput:
-            return None
     return field
 
 
-def focus_field():
+def view_widgets(view):
+    """(the 3D view's drawing widget, the widget a real keyboard sends its keys to) of a FreeCAD
+    3D view, or (None, None)."""
+    try:
+        viewer = view.graphicsView()
+        return viewer.viewport(), viewer
+    except Exception:
+        return None, None
+
+
+def view_box(view):
+    """The value box shown over this 3D view that typed numbers go to (Extrude's current one, a
+    sketch tool's), or None."""
+    gl, _viewer = view_widgets(view) if view is not None else (None, None)
+    if gl is None:
+        return None
+    shown = [w for w in gl.children() if isinstance(w, QtWidgets.QLineEdit)
+             and w.objectName() in VIEW_BOX_NAMES and w.isVisible()]
+    if not shown:
+        return None
+    try:
+        from . import taskui
+
+        boxes = getattr(taskui.current(), "value_boxes", None)
+        current = boxes.current() if boxes is not None else None
+        if current is not None and any(current is w for w in shown):
+            return current
+    except Exception:
+        pass
+    return shown[0]
+
+
+def focus_field(view=None):
     """(the value field that has the keyboard, the widget key presses go to), or (None, None).
     When no Fission window is the desktop's active one (Windows may keep another program in
-    front while the headset is on), the window the laser last clicked still knows its field."""
+    front while the headset is on), the window the laser last clicked, and the one of the 3D
+    view, still know which of their fields would have it (Extrude's box once a number went in)."""
     focus = QtWidgets.QApplication.focusWidget()
     field = value_field(focus)
     if field is not None:
         return field, focus
     if focus is None:
+        windows = []
         pressed = vp.STATE.get("press_widget")
         if vp.alive(pressed):
-            child = pressed.window().focusWidget()
+            windows.append(pressed.window())
+        gl = view_widgets(view)[0] if view is not None else None
+        if gl is not None:
+            windows.append(gl.window())
+        for window in windows:
+            child = window.focusWidget()
             field = value_field(child)
             if field is not None:
                 return field, child
@@ -120,7 +169,8 @@ class Layer:
         self.typing = core.Typing()
         self.panel = None
         self.field = None  # the value field the pad types into
-        self.target = None  # the widget the key presses go to (the focus widget)
+        self.target = None  # the widget the key presses go to (the focus widget, or the 3D view)
+        self.mode = None  # "field" (it has the keyboard) or "view" (a box over the 3D view)
         self.done = None  # "=" was pressed for this field: the pad waits for a new click on it
         self.done_serial = 0
         self.lit = None  # the key under the laser
@@ -140,12 +190,22 @@ class Layer:
             vp._warn_once("number pad", exc)
 
     def _update(self, ctx):
-        field, target = focus_field()
+        field, target = focus_field(getattr(ctx, "view", None))
+        mode = "field"
+        if field is None:
+            # Extrude's box beside its arrow, a sketch tool's length box (review I2): typed
+            # numbers go to them the way the desktop's do, through the 3D view
+            view = getattr(ctx, "view", None)
+            box = view_box(view)
+            if box is not None:
+                field, target, mode = box, view_widgets(view)[1], "view"
         if field is None:
             self.field = None
+            self.mode = None
             self.done = None
             self._hide()
             return
+        self.mode = mode
         fresh = field is not self.field
         if fresh:
             self.field = field
@@ -180,6 +240,10 @@ class Layer:
         head_position = head[0] if head is not None else (0.0, 1.6, 0.0)
         frame = getattr(ctx, "frame", None)
         now = float(frame.time) if frame is not None else 0.0
+        anchor = self._view_anchor(ctx) if self.mode == "view" else None
+        if anchor is not None:
+            self.panel.set_pose(pcore.beside_point(anchor, head_position, self.panel.width_m, self.panel.height_m))
+            return
         press = vp.STATE.get("last_press")
         if press is not None and press.get("point") is not None and 0.0 <= now - press["time"] <= PRESS_RECENT \
                 and press.get("panel") is not self.panel:
@@ -187,6 +251,28 @@ class Layer:
         else:
             pose = pcore.in_front(head)
         self.panel.set_pose(pose)
+
+    def _view_anchor(self, ctx):
+        """Where in the room the box's handle is: Extrude's arrow (its value point), else where
+        the laser last met the design (a sketch's point); None when unknown."""
+        world = getattr(ctx, "world", None)
+        if world is None:
+            return None
+        try:
+            from . import taskui
+
+            for handle in taskui.live_handles():
+                if getattr(handle, "value_box", None) is self.field:
+                    p = handle.box_geometry()[0]
+                    return world.to_room((float(p[0]), float(p[1]), float(p[2])))
+        except Exception:
+            pass
+        for slot in getattr(ctx, "slots", None) or []:
+            if getattr(slot, "name", "") == "pointer":
+                hit = getattr(getattr(getattr(slot, "layer", None), "pointer", None), "hit", None)
+                if hit is not None:
+                    return world.to_room(tuple(float(c) for c in hit))
+        return None
 
     def _hide(self):
         if self.panel is not None and not self.panel.destroyed:
@@ -269,7 +355,14 @@ class Layer:
             if label is None:
                 return
             self.down = label
+            if self.mode == "view" and self.typing.fresh and label not in VIEW_FIRST_KEYS:
+                self._paint()
+                return  # (a unit, a bracket, ⌫ first: the 3D view would take them as its own keys)
             actions = self.typing.press(label)
+            if self.mode == "view":
+                # the view's box selects its value itself at the first key; Ctrl+A and End
+                # are the 3D view's (select all) there
+                actions = [a for a in actions if a[0] not in ("select_all", "end")]
             self.send(actions)
             if ("enter",) in actions:
                 self.done = self.field

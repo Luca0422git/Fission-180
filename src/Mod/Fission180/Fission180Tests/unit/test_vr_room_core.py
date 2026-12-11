@@ -106,5 +106,25 @@ class LabelSpot(unittest.TestCase):
         self.assertEqual(spot, (0.3, 1.0 + core.LABEL_LIFT, -1.0))
 
 
+class FrontBand(unittest.TestCase):
+    """VR's own things (panels, controllers, the laser) are drawn in the front part of the depth
+    buffer (review I1): in front of every part of the design further than 5 cm from the eye,
+    with the eye cameras' planes (Fission180XR: near 2 cm, far 1000 m)."""
+
+    @staticmethod
+    def depth(z, near=0.02, far=1000.0):
+        return (far / (far - near)) * (1.0 - near / z)
+
+    def test_band_is_the_front_half_at_most(self):
+        low, high = core.UI_DEPTH
+        self.assertEqual(low, 0.0)
+        self.assertLessEqual(high, 0.5)
+
+    def test_design_from_5_cm_on_is_behind_the_band(self):
+        high = core.UI_DEPTH[1]
+        for z in (0.05, 0.3, 1.0, 50.0):
+            self.assertGreater(self.depth(z), high)
+
+
 if __name__ == "__main__":
     unittest.main()

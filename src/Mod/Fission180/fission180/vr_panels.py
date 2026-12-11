@@ -38,6 +38,7 @@ from . import log, warn
 from . import vr_math as m
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .vr_room_core import UI_DEPTH
 
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 MAX_TEXTURE = 4096
@@ -49,6 +50,7 @@ STATE = {
     "last_press": None,  # {"point": room point, "time": frame time, "panel": Panel or None}
     "press_widget": None,  # the widget the last VR press went to (vr_keypad)
     "press_serial": 0,  # counts the VR presses on mirrored widgets
+    "grabs": 0,  # pictures grabbed of mirrored widgets (tests)
     "warned": set(),
     "quit_hooked": False,
 }
@@ -146,6 +148,11 @@ class Panel:
         self._switch = coin.SoSwitch()
         self._switch.whichChild = 0
         body = coin.SoSeparator()
+        # in front of the design, wherever it is (a panel behind the design is seen where the
+        # laser takes it: what you see is what you click), still hidden by a nearer panel
+        band = coin.SoDepthBuffer()
+        band.range.setValue(*UI_DEPTH)
+        body.addChild(band)
         self._transform = coin.SoTransform()
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
@@ -356,6 +363,40 @@ def pending_events():
     return len(_OUTBOX)
 
 
+def _cpp(widget):
+    try:
+        import shiboken6
+
+        return shiboken6.getCppPointer(widget)[0]
+    except Exception:
+        return id(widget)
+
+
+class _PaintWatch(QtCore.QObject):
+    """Tells a mirror panel that its widget (or one inside it) repainted."""
+
+    PAINTED = None
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        if _PaintWatch.PAINTED is None:
+            _PaintWatch.PAINTED = (QtCore.QEvent.Paint, QtCore.QEvent.Resize)
+
+    def eventFilter(self, obj, event):
+        try:
+            kind = event.type()
+            panel = self.panel
+            if kind in _PaintWatch.PAINTED:
+                if not panel._grabbing:
+                    panel._dirty = True
+            elif kind == QtCore.QEvent.ChildAdded:
+                panel._rescan = True  # (watched from the next VR frame, once it is built)
+        except Exception:
+            pass
+        return False
+
+
 def _value(flag):
     return flag.value if hasattr(flag, "value") else int(flag)
 
@@ -404,9 +445,7 @@ class MirrorPanel(Panel):
     follows the widget's); otherwise the width stays width_m and its height follows the
     widget's shape."""
 
-    GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second, while it is used
-    HOT_FOR = 0.6  # seconds after an input that it is looked at that often
-    POLL_EVERY = 0.25  # otherwise (the desktop changed it: a new row, a value)
+    GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second (a widget that keeps repainting)
     HOLD_FOR = 0.3  # seconds a click on another window waits for that window to be the active one
 
     def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None):
@@ -421,9 +460,12 @@ class MirrorPanel(Panel):
         self._wanted_width = float(width_m)
         self._digest = None
         self._grabbed_at = None
-        self._input_at = -1e9
-        self._poll_every = self.POLL_EVERY
-        self._hot_every = self.GRAB_EVERY
+        self._every = self.GRAB_EVERY
+        self._dirty = True  # it repainted since the last picture (the first one is due)
+        self._grabbing = False
+        self._rescan = True
+        self._watch = None
+        self._watched = {}  # widgets told to say when they repaint: key -> widget
         self._under = None  # the widget under the laser (it was sent Enter)
         self._grabber = None  # the widget a held button was pressed on
         self._buttons = QtCore.Qt.NoButton
@@ -438,7 +480,8 @@ class MirrorPanel(Panel):
         self.on_release = self._release
         self.on_leave = self._leave
         self.on_wheel = self._wheel
-        self.refresh(0.0, force=True)
+        self._watch = _PaintWatch(self)
+        self._watch_tree()
 
     # -- the picture ---------------------------------------------------------------------------
     def usable(self):
@@ -471,29 +514,63 @@ class MirrorPanel(Panel):
         return QtCore.QRect(self.widget.mapToGlobal(self._rect.topLeft()), self._rect.size())
 
     def tick(self, now):
+        """Each frame: events waiting for a window go out; widgets added since are watched.
+        (The picture is the panels layer's to ask for: one per frame, see wants_grab.)"""
         self._now = now
         self._flush()
-        self.refresh(now)
+        if self._rescan and self.usable():
+            self._watch_tree()
+
+    def _watch_tree(self):
+        """Every widget of the mirrored one says when it repaints (a picture is grabbed only
+        then: review I4). Run from the VR frame, never while Qt adds a child (a widget being
+        built must not be touched then)."""
+        self._rescan = False
+        try:
+            for widget in [self.widget] + list(self.widget.findChildren(QtWidgets.QWidget)):
+                key = _cpp(widget)
+                if key not in self._watched:
+                    widget.installEventFilter(self._watch)
+                    self._watched[key] = widget
+        except RuntimeError:
+            pass
+
+    def _unwatch(self):
+        for widget in self._watched.values():
+            if alive(widget):
+                try:
+                    widget.removeEventFilter(self._watch)
+                except RuntimeError:
+                    pass
+        self._watched = {}
+
+    def wants_grab(self, now=None):
+        """It repainted since its last picture (and, at `now`, its last one is not too recent)."""
+        if not self._dirty or not self.visible or not self.usable():
+            return False
+        if now is None or self._grabbed_at is None:
+            return True
+        return not 0.0 <= now - self._grabbed_at < self._every
 
     def refresh(self, now, force=False):
-        """A new picture when one is due (often while it is used, else a few times a second);
-        uploaded only when it changed."""
+        """A new picture (the panels layer asks when wants_grab); uploaded only when it changed."""
         if not self.usable():
             return False
-        if not force and self._grabbed_at is not None:
-            every = self._hot_every if now - self._input_at < self.HOT_FOR else self._poll_every
-            if 0.0 <= now - self._grabbed_at < every:
-                return False
         self._grabbed_at = now
+        self._dirty = False
         try:
             started = time.perf_counter()
             rect = self._region()
-            image = self.widget.grab(rect).toImage()
+            self._grabbing = True  # (the grab paints the widgets: no change of their own)
+            try:
+                image = self.widget.grab(rect).toImage()
+            finally:
+                self._grabbing = False
+            STATE["grabs"] += 1
             spent = time.perf_counter() - started
-            # a slow widget (a big dialog) is looked at less often: at most ~12 % of the time
-            # while it is used, ~3 % otherwise (VR's frames must keep coming)
-            self._hot_every = max(self.GRAB_EVERY, 8.0 * spent)
-            self._poll_every = max(self.POLL_EVERY, 30.0 * spent)
+            # a widget that repaints all the time and is slow to grab (a big dialog) gets a new
+            # picture less often: at most ~12 % of the time (VR's frames must keep coming)
+            self._every = max(self.GRAB_EVERY, 8.0 * spent)
             digest = (rect.x(), rect.y(), rect.width(), rect.height(), image.width(), image.height(),
                       zlib.adler32(image.constBits()))
             if digest == self._digest and not force:
@@ -661,7 +738,6 @@ class MirrorPanel(Panel):
                 return
             local = self._local(x, y)
             moved = (local - self._last_local).manhattanLength() >= 0.5
-            self._input_at = self._now
             if self._grabber is not None and self._held:
                 if alive(self._grabber) and moved:
                     self._last_local = local
@@ -691,7 +767,6 @@ class MirrorPanel(Panel):
             if not self.usable():
                 return
             local = self._local(x, y)
-            self._input_at = self._now
             self._last_local = local
             if self._blocked():
                 QtWidgets.QApplication.beep()
@@ -734,7 +809,6 @@ class MirrorPanel(Panel):
             if not self.usable() or button not in self._held:
                 return
             local = QtCore.QPointF(-10000.0, -10000.0) if away else self._local(x, y)
-            self._input_at = self._now
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
             target = self._grabber if alive(self._grabber) else self._target_at(local)
             self._held.discard(button)
@@ -765,7 +839,6 @@ class MirrorPanel(Panel):
         try:
             if not self.usable() or not steps or self._blocked():
                 return
-            self._input_at = self._now
             local = self._last_local
             target = self._grabber if (self._held and alive(self._grabber)) else self._target_at(local)
             inside, _scene, world = self._positions(target, local)
@@ -781,6 +854,7 @@ class MirrorPanel(Panel):
         """VR ends or the panel goes: no button stays held in the widget (review focus 5; a
         button let go away from it, so leaving VR never clicks it), and the hover look goes."""
         try:
+            self._unwatch()
             if not alive(self.widget):
                 return
             self._flush(force=True)
@@ -902,6 +976,7 @@ class Layer:
         self.windows = vr_windows.Windows()
         self.hit = None  # (panel, x_px, y_px, distance) under the laser this frame (tests)
         self._by_key = {}
+        self._grabbed = 0  # the key of the mirror panel grabbed last (they take turns)
         self._closed = False
         native_dialogs_off()
         log("VR panels: on (file dialogs are Qt's own while VR runs)")
@@ -928,6 +1003,7 @@ class Layer:
                 panel.tick(now)
             except Exception as exc:
                 _warn_once("refreshing %s" % panel.name, exc)
+        self._grab_one(panels, now)
         self._by_key = {p.key: p for p in panels}
         for key in [self.router.owner(), self.router.hovered] + list(self.router.captured.values()):
             if key is not None and key not in self._by_key:
@@ -997,6 +1073,22 @@ class Layer:
             reach = getattr(laser, "distance", None) or 0.6
             point = m.add(origin, m.mul(direction, min(max(float(reach), 0.35), 0.8)))
             STATE["last_press"] = {"point": point, "time": now, "panel": None}
+
+    def _grab_one(self, panels, now):
+        """At most one mirrored widget's picture per VR frame (a grab takes a few
+        milliseconds): the next one, in turn, that repainted since its last picture."""
+        mirrors = sorted((p for p in panels if isinstance(p, MirrorPanel)), key=lambda p: p.key)
+        if not mirrors:
+            return
+        start = next((i for i, p in enumerate(mirrors) if p.key > self._grabbed), 0)
+        for panel in mirrors[start:] + mirrors[:start]:
+            if panel.wants_grab(now):
+                self._grabbed = panel.key
+                try:
+                    panel.refresh(now)
+                except Exception as exc:
+                    _warn_once("picture of %s" % panel.name, exc)
+                return
 
     def _dispatch(self, event, ctx, origin, direction, now):
         kind = event[0]

@@ -19,6 +19,9 @@ What is in it (room space: metres, +Y up, OpenXR's):
   from the right controller (ending where ctx.laser.distance says, with a dot; dimmed while a
   grip holds the world), small dots on a tracked hand's thumb and index finger tips.
 
+VR's own things (the overlay, the controllers and what they hold, the laser, finger tips) are
+drawn in front of the design (vr_room_core.UI_DEPTH: what you see is what the laser takes).
+
 For the other VR modules: Room.overlay (things in room space), Room.left / Room.right (things
 held by a controller: children are in that controller's grip space, metres), Room.world_node
 (children are in the design's millimetres), text_image / texture_from_image / TextQuad (text
@@ -169,6 +172,14 @@ def _set_pose(transform, pose):
     transform.rotation.setValue(qx, qy, qz, qw)
 
 
+def in_front(coin, sep):
+    """sep's things are VR's own: drawn in front of the design (vr_room_core.UI_DEPTH)."""
+    band = coin.SoDepthBuffer()
+    band.range.setValue(*core.UI_DEPTH)
+    sep.addChild(band)
+    return band
+
+
 def _unlit(coin, sep, rgb, line_width=None):
     model = coin.SoLightModel()
     model.model = coin.SoLightModel.BASE_COLOR
@@ -245,6 +256,7 @@ class _Follow:
         self.drawn = _switch(coin, shape, on=False)
         self.node = coin.SoSeparator()  # Room.left / Room.right
         sep = coin.SoSeparator()
+        in_front(coin, sep)  # (the controller and what it holds: in front of the design)
         sep.addChild(self.transform)
         sep.addChild(self.drawn)
         sep.addChild(self.node)
@@ -256,6 +268,7 @@ class _Tips:
 
     def __init__(self, coin):
         sep = coin.SoSeparator()
+        in_front(coin, sep)
         _unlit(coin, sep, TIP_COLOUR)
         self.moves = []
         for _ in range(2):
@@ -340,6 +353,7 @@ class Room:
             self.root.addChild(tips.switch)
 
         laser = coin.SoSeparator()
+        in_front(coin, laser)
         self.laser_colour = _unlit(coin, laser, LASER_COLOUR, line_width=2.0)
         self.laser_line = _lines(coin, laser, [((0.0, 0.0, 0.0), (0.0, 0.0, -3.0))])
         self.laser_dot = coin.SoTranslation()
@@ -359,6 +373,7 @@ class Room:
         self.root.addChild(self.label_switch)
 
         self.overlay = coin.SoSeparator()
+        in_front(coin, self.overlay)  # (panels, the number pad, dialogs: in front of the design)
         self.root.addChild(self.overlay)
         self.apply_world()
 
