@@ -25,6 +25,20 @@ hands-first dict. Known limits (Python, patchable): Coin-dragger arrows sized by
 by the laser; selection_ui timers (box select, Select Other) and the Line chain pick with the desktop view;
 real mouse on the 3D view can interrupt a VR drag. Unverified until Luca's headset: touch-controller bindings
 through VDXR (the first VR log line says if refused), the short ≡ press reaching Fission, panel comfort.
+Final review (opus, Python): fixed before the build: panels drawn over the design (VR's own things in the
+front half of the depth buffer, UI_DEPTH) so a hidden panel never takes a click; the number pad also for
+Extrude's arrow box and a sketch tool's length box (keys to the 3D view, as desktop typing); VR follows the
+design in front (document switch, Home: empty world); nested frames safe (depth counter); mirror grabs only
+after a repaint, one per frame; a still laser sends nothing new; the pad only for value fields. Luca during
+the work: "we have three themes ... the vr port need to support all 3" (vr_look) and "the full control of
+Fission will need controllers. Thats a non negotiable ... hand tracking would only be used to resize and move
+the workspace" (bare hands: no laser, no menus; a held controller wins over hand joints).
+Rulings: Esc ends VR only in the View workspace (elsewhere Esc is the tool's cancel); the floor grid stays on
+the real floor (the room's, not the world's); the right stick zooms the VR world, not the desktop camera
+(the stick zoom builds a target scale from the tilt's start, zoom_about per frame would stick at 1:1).
+Deferred minors: the file-dialog setting after a crash comes back at the next VR start, not Fission start;
+a 3D click does not close an open pop-up menu; the left trigger closes the whole palette rather than folding
+an open group; ≡ quick access has no "File" menu.
 [x] built + tested in the sandbox [ ] full build [ ] Luca taps VR release [ ] Luca's headset test.
 
 **2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
