@@ -8,6 +8,42 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.2
+
+**Experimental: VR.** The VR view becomes a way to *design* in VR, following Luca's drafts
+(`docs/fission180/vr-ui-drafts/`). Start it from **UTILITIES > UTILITY > VR** or View's VR button;
+it now stays on in every workspace. How to use it: `docs/fission180/vr-view.md`.
+
+### Added
+
+- **The laser is the mouse.** The right controller's laser works like the mouse on the desktop:
+  hovering lights up faces, the **trigger** is the left mouse button (click, or hold and drag:
+  select, place sketch points, drag Extrude's and Move's arrows), **B** is the right mouse button
+  (the right-click menu), and the right thumbstick zooms the world about where the laser points.
+- **Grips move the whole workspace.** One grip carries the world, both grips pulled apart or
+  together zoom it about your hands and turn it; it snaps to exactly 1:1 near true size (with a
+  short buzz). The scale label above the design always says the scale; a 10 cm ruler stands
+  beside it.
+- **The left controller is a palette.** **Y** opens the toolbar as half circles around the
+  controller: the active tab's pinned tools, the groups around them, and a group fans out all its
+  tools; pick with the laser and trigger, or tilt the left thumbstick like a weapon wheel and
+  click it. **X** opens the browser and the timeline beside the controller. **≡** (a short
+  press; holding it stays Virtual Desktop's) opens the top bar: documents, Home / New / Open /
+  Save / Undo / Redo, the workspaces, the toolbar tabs, and VR's own settings: back to true
+  size, Hologram and the draw styles (wireframe ...), the void colour (black, green, blue,
+  magenta, white: match Virtual Desktop's green screen), and **Close VR**. The left trigger
+  closes an open palette.
+- **Dialogs and pop-ups in VR.** Tool dialogs, messages, menus and lists that open while VR runs
+  are shown in front of you and clicked with the laser; a **number pad** pops up for any value
+  box (Extrude's distance, a line's length ...).
+- **Drawn controllers** (simple shapes of our own) and the laser, so you see your hands without
+  the green screen.
+
+### Changed
+
+- Leaving the View workspace no longer ends VR (Esc in View still does). Reset to true size
+  moved from A / X into the ≡ menu.
+
 ## 0.1.0-beta.4.3.2.vr.1
 
 The first **Experimental: VR** build (Preferences > Updates from > Experimental: VR). It is
