@@ -38,6 +38,7 @@ import FreeCADGui as Gui
 from . import log, warn
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 PRESSES = (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick)
 VERTEX_POSITIONS = {
@@ -941,7 +942,7 @@ class Hint(QtWidgets.QLabel):
         if parent is None:
             return
         if pos is None:
-            pos = parent.mapFromGlobal(QtGui.QCursor.pos())
+            pos = parent.mapFromGlobal(pointer.global_pos())
         px, py = int(pos.x()), int(pos.y())
         right = self._right_limit(parent)
         if px + 18 + self.width() > right:
@@ -1099,7 +1100,7 @@ class DrawTool:
 
         widget = self._cursor_widget()
         try:
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return False
             if widget is None:
                 return False

@@ -20,6 +20,7 @@ import time
 import FreeCAD as App
 
 from . import handle_look_core as core
+from . import pointer
 
 _RATIO = {"time": 0.0, "value": 1.0}
 
@@ -110,12 +111,12 @@ def cursor(view=None):
     try:
         from .compat import QtCore, QtGui, QtWidgets
 
-        if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+        if pointer.buttons() != QtCore.Qt.NoButton:
             return None
         gl = _gl_widget()
         if gl is None or not gl.isVisible():
             return None
-        pos = gl.mapFromGlobal(QtGui.QCursor.pos())
+        pos = gl.mapFromGlobal(pointer.global_pos())
         if not gl.rect().contains(pos):
             return None
         ratio = _pixel_ratio()

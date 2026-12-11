@@ -28,6 +28,7 @@ from . import preview, profile_pick, taskui, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .hole_common import SelectionField
 from .taskui import DistanceField, Panel
+from . import pointer
 
 safe = curve_pick.safe("loft")
 
@@ -608,7 +609,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             if not picks:
                 return
             self._points = _picked_points()
-            self._clicked_at = QtGui.QCursor.pos()  # (where the click was, for _behind)
+            self._clicked_at = pointer.global_pos()  # (where the click was, for _behind)
             Gui.Selection.clearSelection()
             if self.picker is not None and self.picker.clicked_region_recently():
                 return

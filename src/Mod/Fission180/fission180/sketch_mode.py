@@ -37,6 +37,7 @@ import FreeCADGui as Gui
 
 from . import log, theme, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 SKETCHER = "User parameter:BaseApp/Preferences/Mod/Sketcher"
 SKETCHER_GENERAL = SKETCHER + "/General"
@@ -1571,7 +1572,7 @@ class SketchSession:
         else:
             centred = False
             if pos is None:
-                pos = self.last_press or self.gl.mapFromGlobal(QtGui.QCursor.pos())
+                pos = self.last_press or self.gl.mapFromGlobal(pointer.global_pos())
         self.editor = DimensionEditor(self, index, pos, centred)
 
     def show_all_if_outside(self):
@@ -1798,7 +1799,7 @@ class SketchSession:
                 return
             if QtWidgets.QApplication.activePopupWidget() is not None:
                 return  # the right-click menu is open: OK or Cancel is coming
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return
             cursor_on = self.gl is not None and self.gl.cursor().shape() != QtCore.Qt.ArrowCursor
             if (

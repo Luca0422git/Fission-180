@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, sketch_mode, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from . import pointer
 
 NO_SKETCH = "%s works inside a sketch: click Create Sketch (or edit a sketch) first."
 
@@ -218,7 +219,7 @@ class WatchedTool:
             if session.closed or sketch_mode.current() is not session:
                 self.stop()
                 return
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return  # panning or orbiting: FreeCAD shows another pointer meanwhile
             key = self._cursor_key()
             if key[0] == QtCore.Qt.ForbiddenCursor:

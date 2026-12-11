@@ -32,6 +32,7 @@ from . import insert_ui, log, mesh, mesh_pick_ui, mesh_ui, taskui, warn
 from . import mesh_core as core
 from . import mesh_edit_core as ec
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 V = App.Vector
 LEFT = QtCore.Qt.LeftButton
@@ -138,7 +139,7 @@ class _ViewMouse(QtCore.QObject):
         if stroke is None:
             return False
         if not (event.buttons() & LEFT):
-            if QtWidgets.QApplication.mouseButtons() & LEFT:
+            if pointer.buttons() & LEFT:
                 # A move Qt made up in the middle of the drag (a widget shown or hidden under
                 # the mouse): dropping the stroke there lost the box (CI #153).
                 return True

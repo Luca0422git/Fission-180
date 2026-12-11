@@ -21,6 +21,7 @@ from . import (
 )
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
+from . import pointer
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
@@ -403,7 +404,7 @@ class _PlaneHandles:
         try:
             if getattr(self, "_closed", False) or not self.handles or self._drag_start is not None:
                 return
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return  # never under a drag or an orbit in progress
             if self._camera_state() != self._camera_seen:
                 self.make_handles()

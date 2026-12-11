@@ -34,6 +34,7 @@ from .primitives import PrimitiveError
 from .primitives_core import nearest_snap, nice_floor, round_to
 from .taskui import BoxCarrier, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
+from . import pointer
 
 OPERATION_LABELS = [
     ("Join", "join"),
@@ -1403,7 +1404,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.state = "ready"
         # Fusion: once the shape is placed the next number is its height (READY_KEY),
         # wherever the mouse was left: see typing_box().
-        self._placed_at = QtGui.QCursor.pos()
+        self._placed_at = pointer.global_pos()
         self.info.setText("")
         self._show_fields()
         self._changed(new_geometry=True)
@@ -1432,7 +1433,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         if at is None:
             return False
         try:
-            if QtGui.QCursor.pos() != at:
+            if pointer.global_pos() != at:
                 self._placed_at = None
                 return False
         except Exception:

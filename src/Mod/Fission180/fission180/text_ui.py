@@ -31,6 +31,7 @@ from . import commands, log, text, theme, ui_icon_path, warn
 from . import text_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from . import pointer
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchText"
 LINE = Live((0.36, 0.70, 1.0), "sketch_free")  # the sketch's blue for curves that can still move
@@ -562,7 +563,7 @@ class TextLayer(QtCore.QObject):
             return False
         if not event.buttons() & QtCore.Qt.LeftButton:
             if self._resize is not None:
-                if QtWidgets.QApplication.mouseButtons() & QtCore.Qt.LeftButton:
+                if pointer.buttons() & QtCore.Qt.LeftButton:
                     return True  # (xvfb now and then sends a move without the held button)
                 resize, self._resize, self._press = self._resize, None, None
                 return self._released_resize(resize)  # the release never came: keep it
