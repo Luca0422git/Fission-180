@@ -1,0 +1,384 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The pure logic of VR's flat panels (docs/superpowers/plans/2026-12-11-vr-port.md, Task 4).
+
+In VR, Fission's browser, timeline, dialogs and menus are shown as flat pictures ("panels")
+floating in the room or held on the left controller. The right controller's laser is the mouse
+on them. This file has the parts that are plain arithmetic, so they are unit tested without
+FreeCAD (Fission180Tests/unit/test_vr_panels_core.py):
+
+- where the laser meets a panel (plane_hit), and which panel it meets first (nearest);
+- Router: which panel gets the laser's moves and the buttons each frame. The rule that matters
+  most: a press that starts on a panel is released on that same panel, even when the laser has
+  moved off it (a real mouse does the same: the widget you pressed keeps the mouse), and a press
+  that starts in the 3D scene never ends on a panel;
+- WheelStepper: the right thumbstick pushed up / down as a mouse wheel (one step at once, then
+  one every 0.15 s while it stays pushed);
+- Clicks: two quick presses on the same spot are a double click;
+- where floating panels go: dialogs to the right of where you look, pop-up menus where the
+  laser was, the X panel (browser + timeline) as an L beside the left hand.
+
+Words: a pose is (position, rotation) in metres; a panel's own frame has x to the right, y up,
+and its front (the picture) facing +Z. u, v go from 0 to 1 across the panel, starting at its
+top-left corner (like pixels on a screen).
+"""
+
+from . import vr_math as m
+
+UP = (0.0, 1.0, 0.0)
+NO_TURN = (0.0, 0.0, 0.0, 1.0)
+
+# -- the laser on a panel ------------------------------------------------------------------------
+
+AIM_BACK = 0.4  # tests: how far in front of a panel aim_ray starts the laser (metres)
+
+
+def plane_hit(origin, direction, pose, width, height):
+    """Where the ray meets the panel's plane: (distance, u, v). u and v are NOT limited to the
+    panel (a press held while the laser moved off still needs a spot); None when the ray runs
+    parallel to the panel or points away from it."""
+    normal = m.qrot(pose[1], (0.0, 0.0, 1.0))
+    t = m.ray_plane(origin, direction, pose[0], normal)
+    if t is None:
+        return None
+    hit = m.add(origin, m.mul(direction, t))
+    local = m.qrot(m.qconj(pose[1]), m.sub(hit, pose[0]))
+    return (t, local[0] / width + 0.5, 0.5 - local[1] / height)
+
+
+def inside(u, v):
+    return 0.0 <= u <= 1.0 and 0.0 <= v <= 1.0
+
+
+def nearest(hits):
+    """hits: [(key, distance, u, v)]: the nearest one, or None."""
+    best = None
+    for hit in hits:
+        if best is None or hit[1] < best[1]:
+            best = hit
+    return best
+
+
+def pixels(u, v, w_px, h_px):
+    """u, v as pixels of a w_px x h_px picture."""
+    return (u * w_px, v * h_px)
+
+
+def region_pixel(u, v, region):
+    """u, v as a pixel of a widget whose part region = (x, y, w, h) the panel shows."""
+    return (region[0] + u * region[2], region[1] + v * region[3])
+
+
+def panel_point(pose, width, height, u, v):
+    """The room point at u, v on a panel."""
+    return m.pose_apply(pose, ((u - 0.5) * width, (0.5 - v) * height, 0.0))
+
+
+def aim_ray(pose, width, height, u, v, back=AIM_BACK):
+    """A laser (origin, direction) that hits the panel at u, v straight on, from `back` metres
+    in front of it (tests and pretend controllers)."""
+    point = panel_point(pose, width, height, u, v)
+    normal = m.qrot(pose[1], (0.0, 0.0, 1.0))
+    return m.add(point, m.mul(normal, back)), m.mul(normal, -1.0)
+
+
+# -- who gets the laser's moves and buttons -------------------------------------------------------
+
+BUTTONS = ("left", "right")
+
+
+class Router:
+    """Decides each frame which panel gets what, like Qt does for a real mouse.
+
+    frame(hit, down, project, blocked) -> (events, claim):
+      hit      (key, x, y, distance) of the nearest panel under the laser, or None;
+      down     {"left": bool, "right": bool}: the right trigger and B this frame;
+      project  project(key) -> (x, y, distance) where the laser meets that panel's plane, or
+               None: asked for the panel that holds a press while the laser is off it;
+      blocked  another layer owns the laser this frame (no new hover or press is ours; a
+               press already held still ends here).
+    events: ("leave", key), ("hover", key, x, y), ("press", key, button, x, y),
+            ("release", key, button, x, y), in order;
+    claim: the laser's distance when the panels own the laser this frame, else None.
+    """
+
+    def __init__(self):
+        self.hovered = None
+        self.captured = {}  # button -> key of the panel it was pressed on
+        self.outside = set()  # buttons held since a press that was not on a panel
+        self.last = {}  # key -> (x, y, distance): the last spot on that panel
+        self._down = dict.fromkeys(BUTTONS, False)
+
+    def owner(self):
+        """The panel that holds a press now (it gets every move until the release), or None."""
+        for button in BUTTONS:
+            if button in self.captured:
+                return self.captured[button]
+        return None
+
+    def frame(self, hit, down, project, blocked=False):
+        events = []
+        claim = None
+        owner = self.owner()
+        if owner is not None:
+            spot = None
+            try:
+                spot = project(owner)
+            except Exception:
+                spot = None
+            if spot is None:
+                spot = self.last.get(owner, (0.0, 0.0, None))
+            else:
+                self.last[owner] = spot
+            if self.hovered not in (None, owner):
+                events.append(("leave", self.hovered))
+            self.hovered = owner
+            events.append(("hover", owner, spot[0], spot[1]))
+            claim = spot[2]
+        elif self.outside or blocked or hit is None:
+            if self.hovered is not None:
+                events.append(("leave", self.hovered))
+                self.hovered = None
+        else:
+            key, x, y, distance = hit
+            if self.hovered != key:
+                if self.hovered is not None:
+                    events.append(("leave", self.hovered))
+                self.hovered = key
+            events.append(("hover", key, x, y))
+            self.last[key] = (x, y, distance)
+            claim = distance
+        for button in BUTTONS:
+            now, was = bool(down.get(button)), self._down[button]
+            self._down[button] = now
+            if now and not was:
+                target = self.owner() or self.hovered
+                if target is None:
+                    self.outside.add(button)
+                    continue
+                x, y, distance = self.last.get(target, (0.0, 0.0, None))
+                self.captured[button] = target
+                events.append(("press", target, button, x, y))
+                if claim is None:
+                    claim = distance
+            elif was and not now:
+                if button in self.captured:
+                    key = self.captured.pop(button)
+                    x, y, distance = self.last.get(key, (0.0, 0.0, None))
+                    events.append(("release", key, button, x, y))
+                    if claim is None:
+                        claim = distance
+                else:
+                    self.outside.discard(button)
+        if claim is None and (self.captured or any(e[0] == "release" for e in events)):
+            claim = 0.0  # (owned with no known distance: still never the 3D scene's)
+        return events, claim
+
+    def forget(self, key):
+        """A panel went away: nothing more goes to it (it released its own widgets)."""
+        for button in [b for b, k in self.captured.items() if k == key]:
+            del self.captured[button]
+            self.outside.add(button)  # (the button is still held: its release is nobody's)
+        if self.hovered == key:
+            self.hovered = None
+        self.last.pop(key, None)
+
+    def release_all(self):
+        """VR ends: every held press is released where it was, then the laser leaves."""
+        events = []
+        for button in BUTTONS:
+            key = self.captured.pop(button, None)
+            if key is not None:
+                x, y, _d = self.last.get(key, (0.0, 0.0, None))
+                events.append(("release", key, button, x, y))
+        if self.hovered is not None:
+            events.append(("leave", self.hovered))
+            self.hovered = None
+        self.outside.clear()
+        self._down = dict.fromkeys(BUTTONS, False)
+        return events
+
+
+class WheelStepper:
+    """The right thumbstick pushed up or down as a mouse wheel: one step as soon as it is pushed
+    past THRESHOLD, then one every EVERY seconds while it stays pushed. +1 is up (pushed away:
+    the wheel turned away from you, which scrolls up)."""
+
+    THRESHOLD = 0.6
+    EVERY = 0.15
+
+    def __init__(self):
+        self._next = None
+
+    def reset(self):
+        self._next = None
+
+    def update(self, y, now):
+        if abs(y) <= self.THRESHOLD:
+            self._next = None
+            return 0
+        if self._next is None or now >= self._next - 1e-9:
+            self._next = (now if self._next is None else self._next) + self.EVERY
+            if self._next <= now:  # (a long pause: no burst of steps to catch up)
+                self._next = now + self.EVERY
+            return 1 if y > 0 else -1
+        return 0
+
+
+class Clicks:
+    """Two presses of the same button on the same panel, close together in time and place, are
+    a double click (Qt then sends a double-click event after the second press)."""
+
+    SLOP = 6.0  # pixels
+
+    def __init__(self):
+        self._last = None
+
+    def press(self, now, key, button, x, y, interval_s):
+        last = self._last
+        double = (
+            last is not None
+            and last[1] == key
+            and last[2] == button
+            and now - last[0] <= interval_s
+            and abs(x - last[3]) <= self.SLOP
+            and abs(y - last[4]) <= self.SLOP
+        )
+        self._last = None if double else (now, key, button, x, y)
+        return double
+
+
+# -- where floating panels go ---------------------------------------------------------------------
+
+DIALOG_AHEAD = 0.62  # metres in front of the eyes
+DIALOG_RIGHT = 0.30  # to the right of where you look ("right of the work", spec 6.2)
+DIALOG_DOWN = 0.06
+STACK = (0.03, 0.04, 0.05)  # each further dialog: nearer, more to the right, lower (m)
+FRONT_AHEAD = 0.45  # the number pad when there is no press to put it beside
+FRONT_DOWN = 0.18
+
+
+def level_forward(head_pose):
+    """Where the head looks, made level (never straight up or down)."""
+    if head_pose is None:
+        return (0.0, 0.0, -1.0)
+    fwd = m.forward(head_pose[1])
+    fwd = (fwd[0], 0.0, fwd[2])
+    if m.length(fwd) < 1e-3:
+        return (0.0, 0.0, -1.0)
+    return m.normalized(fwd)
+
+
+def right_of(fwd):
+    return m.normalized(m.cross(fwd, UP))
+
+
+def _head(head_pose):
+    return head_pose[0] if head_pose is not None else (0.0, 1.6, 0.0)
+
+
+def beside_gaze(head_pose, index=0):
+    """A dialog's pose: ahead and to the right of where you look, facing you; the index-th
+    dialog open at once a little nearer, further right and lower (they never hide each other)."""
+    head = _head(head_pose)
+    fwd = level_forward(head_pose)
+    right = right_of(fwd)
+    pos = m.add(head, m.mul(fwd, DIALOG_AHEAD - index * STACK[0]))
+    pos = m.add(pos, m.mul(right, DIALOG_RIGHT + index * STACK[1]))
+    pos = m.add(pos, m.mul(UP, -(DIALOG_DOWN + index * STACK[2])))
+    return (pos, m.billboard(pos, head))
+
+
+def in_front(head_pose, ahead=FRONT_AHEAD, down=FRONT_DOWN):
+    head = _head(head_pose)
+    pos = m.add(m.add(head, m.mul(level_forward(head_pose), ahead)), m.mul(UP, -down))
+    return (pos, m.billboard(pos, head))
+
+
+def at_point(point, head_position, toward=0.04):
+    """Centred on a room point (where the laser was), pulled `toward` metres to the head so it
+    floats in front of what is there, facing the head."""
+    to_head = m.normalized(m.sub(head_position, point))
+    pos = m.add(point, m.mul(to_head, toward))
+    return (pos, m.billboard(pos, head_position))
+
+
+def beside_point(point, head_position, width, height, toward=0.05, gap=0.03):
+    """The number pad: its left edge `gap` right of the point (the field you clicked stays in
+    sight), its top a little above the point, pulled towards the head, facing it."""
+    turn = m.billboard(point, head_position)
+    right = m.qrot(turn, (1.0, 0.0, 0.0))
+    to_head = m.normalized(m.sub(head_position, point))
+    pos = m.add(point, m.mul(right, gap + width / 2.0))
+    pos = m.add(pos, m.mul(UP, 0.02 - height / 2.0 + height * 0.25))
+    pos = m.add(pos, m.mul(to_head, toward))
+    return (pos, m.billboard(pos, head_position))
+
+
+def on_anchor(anchor_pose, anchor_px, px_per_m, top_left_px, size_px, lift=0.012):
+    """A pop-up that opened over another mirrored window (a menu from the browser, a combo
+    box's list from a dialog): in that panel's plane, where it is on the desktop relative to
+    that window, `lift` metres in front of it. anchor_px: the anchor's (w, h) in pixels;
+    top_left_px: the pop-up's top-left relative to the anchor's top-left; size_px its (w, h)."""
+    cx = top_left_px[0] + size_px[0] / 2.0 - anchor_px[0] / 2.0
+    cy = top_left_px[1] + size_px[1] / 2.0 - anchor_px[1] / 2.0
+    local = (cx / px_per_m, -cy / px_per_m, lift)
+    return m.pose_mul(anchor_pose, (local, NO_TURN))
+
+
+# -- the X panel: browser and timeline as an L beside the left hand (Luca's sketch 1) -------------
+
+X_WIDTH = 0.40  # the timeline across the top, at most this wide (metres)
+X_GAP = 0.008  # between the timeline and the browser
+BROWSER_PX_PER_M = 2000.0  # 13 px text is 6.5 mm: readable at arm's length
+BROWSER_MAX_H = 0.34
+X_RIGHT = 0.06  # the L's top-left corner: right of the hand,
+X_ABOVE = 0.03  # the browser's bottom this far above it,
+X_AHEAD = 0.04  # and a little ahead
+
+
+def x_sizes(timeline_px, browser_px):
+    """((w, h) of the timeline, (w, h) of the browser) in metres, for their sizes in pixels.
+    The browser keeps BROWSER_PX_PER_M (smaller only when it would be taller than
+    BROWSER_MAX_H); the timeline shares that size per pixel, but is never wider than X_WIDTH."""
+    bw, bh = max(float(browser_px[0]), 1.0), max(float(browser_px[1]), 1.0)
+    density = max(BROWSER_PX_PER_M, bh / BROWSER_MAX_H)
+    tw, th = max(float(timeline_px[0]), 1.0), max(float(timeline_px[1]), 1.0)
+    width = min(X_WIDTH, tw / density)
+    return (width, th * width / tw), (bw / density, bh / density)
+
+
+def x_layout(corner, timeline_m, browser_m, gap=X_GAP):
+    """The poses of the timeline and the browser panels, given the pose of the L's top-left
+    corner (both in the same parent space): the timeline along the top, the browser under its
+    left end."""
+    tw, th = timeline_m
+    bw, bh = browser_m
+    timeline = m.pose_mul(corner, ((tw / 2.0, -th / 2.0, 0.0), NO_TURN))
+    browser = m.pose_mul(corner, ((bw / 2.0, -th - gap - bh / 2.0, 0.0), NO_TURN))
+    return timeline, browser
+
+
+def x_frame(grip_pose, head_pose, l_height):
+    """The pose of the L's top-left corner in the left controller's own space, worked out when
+    X opens: right of and above the hand (the browser's bottom just above it), facing the head;
+    it then stays put on the controller (it moves with the hand)."""
+    head = _head(head_pose)
+    fwd = level_forward(head_pose)
+    right = right_of(fwd)
+    corner = m.add(grip_pose[0], m.mul(right, X_RIGHT))
+    corner = m.add(corner, m.mul(UP, l_height + X_ABOVE))
+    corner = m.add(corner, m.mul(fwd, X_AHEAD))
+    middle = m.add(m.add(corner, m.mul(right, X_WIDTH / 2.0)), m.mul(UP, -l_height / 2.0))
+    room = (corner, m.billboard(middle, head))
+    return m.pose_mul(m.pose_inverse(grip_pose), room)
+
+
+# -- windows that need a typed name ----------------------------------------------------------------
+
+TYPED_NAME_KINDS = ("save_file", "text_input")
+
+
+def needs_typed_name(kind):
+    """Typing names is not done in VR (spec 8b): Save As (a file dialog that saves) and a
+    question that asks for a text get the note "Type the name on the keyboard"."""
+    return kind in TYPED_NAME_KINDS

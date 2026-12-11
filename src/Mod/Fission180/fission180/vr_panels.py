@@ -1,0 +1,1004 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""VR's flat panels: pictures floating in the room or held on a controller, that the right
+controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.md, contract C5).
+
+- Panel(name, width_m, height_m, parent, px_per_m=1600): a flat picture of width_m x height_m
+  metres. parent is ctx.room.overlay (room space), ctx.room.left or ctx.room.right (it then moves
+  with that controller; its pose is in the controller's own space). node (the Coin node under
+  parent), visible, set_pose(pose), paint(fn) (fn(QPainter, w_px, h_px) draws a fresh picture of
+  w_px x h_px pixels, w_px = width_m * px_per_m), set_image(qimage), destroy(). The laser calls
+  on_hover(x_px, y_px), on_press(button, x_px, y_px), on_release(button, x_px, y_px), on_leave()
+  and on_wheel(steps) (assign functions; button is "left" or "right"; steps +1 = wheel up).
+  Callbacks run inside the VR frame: something that can open a modal dialog (a command) is
+  better started with QTimer.singleShot(0, ...).
+- MirrorPanel(name, widget, width_m, parent): a live picture of a real Qt widget (Fission's
+  browser, a dialog, a menu). The laser's moves, clicks and wheel go to the child widget under
+  the spot as real mouse events (posted, so a menu or dialog the click opens runs its own loop
+  outside the VR frame, and VR keeps drawing meanwhile). Desktop widgets are never re-parented.
+- Layer: the panels layer of the VR app (vr_view's contract C4, name "panels"). Each frame it
+  finds the nearest visible panel under the laser, claims the laser for it, and sends it the
+  moves, the right trigger (left button), B (right button) and the right thumbstick (wheel),
+  with a small buzz on a press. A press that starts on a panel is released there (review focus
+  1). It also shows the X panel and every pop-up window as panels (vr_windows.py), and while VR
+  runs FreeCAD's file dialogs are Qt's own (the native Windows one cannot be shown in VR).
+
+Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
+"""
+
+import contextlib
+import itertools
+import time
+import zlib
+
+from pivy import coin
+
+from . import log, warn
+from . import vr_math as m
+from . import vr_panels_core as core
+from .compat import QtCore, QtGui, QtWidgets
+
+NO_TURN = (0.0, 0.0, 0.0, 1.0)
+MAX_TEXTURE = 4096
+LASER_ON_PANEL = 0.5  # metres: the laser's length when a held panel's spot is unknown
+
+_PANELS = []  # every live panel, oldest first
+_SERIAL = itertools.count(1)
+STATE = {
+    "last_press": None,  # {"point": room point, "time": frame time, "panel": Panel or None}
+    "press_widget": None,  # the widget the last VR press went to (vr_keypad)
+    "press_serial": 0,  # counts the VR presses on mirrored widgets
+    "warned": set(),
+    "quit_hooked": False,
+}
+
+
+def _warn_once(what, exc):
+    key = "%s: %s" % (what, exc)
+    if key in STATE["warned"]:
+        return
+    if len(STATE["warned"]) > 200:
+        STATE["warned"].clear()
+    STATE["warned"].add(key)
+    warn("VR panels: %s" % key)
+
+
+def alive(widget):
+    """The Qt object still exists (it may have been deleted behind Python's back)."""
+    if widget is None:
+        return False
+    try:
+        import shiboken6
+
+        return shiboken6.isValid(widget)
+    except Exception:
+        return False
+
+
+def live():
+    """Every panel that has not been destroyed, oldest first."""
+    return [p for p in _PANELS if not p.destroyed]
+
+
+def _same(a, b):
+    try:
+        return a is b or (a is not None and b is not None and a == b)
+    except Exception:
+        return False
+
+
+def room_pose(panel, ctx):
+    """The panel's pose in the room: under ctx.room.left / right its pose is composed with that
+    controller's grip pose; None when that controller is not seen now."""
+    room = getattr(ctx, "room", None)
+    for index, side in ((0, "left"), (1, "right")):
+        node = getattr(room, side, None) if room is not None else None
+        if node is not None and _same(panel.parent, node):
+            frame = getattr(ctx, "frame", None)
+            grip = frame.hands[index].grip if frame is not None else None
+            return m.pose_mul(grip, panel.pose) if grip is not None else None
+    return panel.pose
+
+
+def _pot(n):
+    return 1 << max(int(n) - 1, 0).bit_length()
+
+
+# -- Panel -----------------------------------------------------------------------------------------
+
+
+class Panel:
+    """A flat picture in VR (see the module text)."""
+
+    def __init__(self, name, width_m, height_m, parent, px_per_m=1600):
+        self.name = name
+        self.key = next(_SERIAL)
+        self.width_m = float(width_m)
+        self.height_m = float(height_m)
+        self.px_per_m = float(px_per_m)
+        self.parent = parent
+        self.pose = ((0.0, 0.0, 0.0), NO_TURN)
+        self.on_hover = None
+        self.on_press = None
+        self.on_release = None
+        self.on_leave = None
+        self.on_wheel = None
+        self.destroyed = False
+        self._visible = True
+        self._now = 0.0
+        self._fill = (1.0, 1.0)
+        self._build()
+        if parent is not None:
+            parent.addChild(self.node)
+        _PANELS.append(self)
+
+    @property
+    def w_px(self):
+        return max(1, int(round(self.width_m * self.px_per_m)))
+
+    @property
+    def h_px(self):
+        return max(1, int(round(self.height_m * self.px_per_m)))
+
+    def _build(self):
+        self.node = coin.SoSeparator()
+        self._switch = coin.SoSwitch()
+        self._switch.whichChild = 0
+        body = coin.SoSeparator()
+        self._transform = coin.SoTransform()
+        light = coin.SoLightModel()
+        light.model = coin.SoLightModel.BASE_COLOR
+        material = coin.SoMaterial()
+        material.diffuseColor.setValue(1.0, 1.0, 1.0)
+        material.transparency.setValue(0.0)
+        complexity = coin.SoComplexity()
+        complexity.textureQuality = 0.5  # linear filtering: sharp text, cheap uploads
+        self._texture = coin.SoTexture2()
+        self._texture.model = coin.SoTexture2.MODULATE
+        self._texture.wrapS = coin.SoTexture2.CLAMP
+        self._texture.wrapT = coin.SoTexture2.CLAMP
+        self._texcoords = coin.SoTextureCoordinate2()
+        self._coords = coin.SoCoordinate3()
+        face = coin.SoFaceSet()
+        face.numVertices.setValue(4)
+        for child in (self._transform, light, material, complexity, self._texture, self._texcoords,
+                      self._coords, face):
+            body.addChild(child)
+        self._switch.addChild(body)
+        self.node.addChild(self._switch)
+        self._geometry()
+        blank = QtGui.QImage(4, 4, QtGui.QImage.Format_RGBA8888)
+        blank.fill(QtGui.QColor(38, 40, 46, 235))
+        self._upload(blank)
+
+    def _geometry(self):
+        w, h = self.width_m / 2.0, self.height_m / 2.0
+        self._coords.point.setValues(0, 4, [(-w, -h, 0.0), (w, -h, 0.0), (w, h, 0.0), (-w, h, 0.0)])
+        s, t = self._fill
+        self._texcoords.point.setValues(0, 4, [(0.0, 0.0), (s, 0.0), (s, t), (0.0, t)])
+
+    # -- C5 --------------------------------------------------------------------------------------
+    @property
+    def visible(self):
+        return self._visible and not self.destroyed
+
+    @visible.setter
+    def visible(self, on):
+        on = bool(on)
+        if on == self._visible or self.destroyed:
+            return
+        self._visible = on
+        self._switch.whichChild = 0 if on else -1
+
+    def set_pose(self, pose):
+        """Where the panel is, in its parent's space (its middle; its picture faces +Z)."""
+        position = tuple(float(x) for x in pose[0])
+        turn = tuple(float(x) for x in pose[1])
+        if (position, turn) == self.pose:
+            return
+        self.pose = (position, turn)
+        self._transform.translation.setValue(*position)
+        self._transform.rotation.setValue(coin.SbRotation(*turn))
+
+    def set_size(self, width_m, height_m, px_per_m=None):
+        """A new size in metres (and pixels per metre); the picture is stretched to it until the
+        next one comes."""
+        width_m, height_m = float(width_m), float(height_m)
+        if px_per_m is not None:
+            self.px_per_m = float(px_per_m)
+        if abs(width_m - self.width_m) < 1e-7 and abs(height_m - self.height_m) < 1e-7:
+            return
+        self.width_m, self.height_m = width_m, height_m
+        self._geometry()
+
+    def paint(self, fn):
+        """A fresh picture: fn(QPainter, w_px, h_px) draws it (on transparent). True when done."""
+        if self.destroyed:
+            return False
+        image = QtGui.QImage(self.w_px, self.h_px, QtGui.QImage.Format_ARGB32_Premultiplied)
+        image.fill(QtCore.Qt.transparent)
+        painter = QtGui.QPainter(image)
+        try:
+            painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+            painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
+            fn(painter, self.w_px, self.h_px)
+        except Exception as exc:
+            _warn_once("painting %s" % self.name, exc)
+            return False
+        finally:
+            painter.end()
+        return self.set_image(image)
+
+    def set_image(self, qimage):
+        """Show a QImage (stretched over the panel; its alpha makes it see-through)."""
+        if self.destroyed or qimage is None or qimage.isNull():
+            return False
+        try:
+            return self._upload(qimage)
+        except Exception as exc:
+            _warn_once("picture of %s" % self.name, exc)
+            return False
+
+    def _upload(self, image):
+        """Into Coin's texture: RGBA bytes, rows bottom-up (OpenGL's order, Qt's are top-down),
+        padded to a power of two (the picture fills the s, t part of it)."""
+        img = image.convertToFormat(QtGui.QImage.Format_RGBA8888)
+        w, h = img.width(), img.height()
+        if w < 1 or h < 1:
+            return False
+        if w > MAX_TEXTURE or h > MAX_TEXTURE:
+            img = img.scaled(min(w, MAX_TEXTURE), min(h, MAX_TEXTURE), QtCore.Qt.KeepAspectRatio,
+                             QtCore.Qt.SmoothTransformation)
+            w, h = img.width(), img.height()
+        full_w, full_h = _pot(w), _pot(h)
+        rows = img.mirrored(False, True)
+        if (full_w, full_h) != (w, h):
+            rows = rows.copy(0, 0, full_w, full_h)  # (outside the picture: 0, see-through)
+        data = rows.constBits().tobytes()
+        self._texture.image.setValue(coin.SbVec2s(full_w, full_h), 4, data)
+        fill = (w / float(full_w), h / float(full_h))
+        if fill != self._fill:
+            self._fill = fill
+            self._geometry()
+        return True
+
+    def tick(self, now):
+        """Each frame (the panels layer): nothing for a plain panel."""
+
+    def destroy(self):
+        """Gone from VR (safe to call twice)."""
+        if self.destroyed:
+            return
+        self.destroyed = True
+        self._release_widgets()
+        try:
+            if self.parent is not None:
+                index = self.parent.findChild(self.node)
+                if index >= 0:
+                    self.parent.removeChild(index)
+        except Exception as exc:
+            _warn_once("removing %s" % self.name, exc)
+        try:
+            _PANELS.remove(self)
+        except ValueError:
+            pass
+        self.on_hover = self.on_press = self.on_release = self.on_leave = self.on_wheel = None
+
+    def _release_widgets(self):
+        """(MirrorPanel: let go of the widget's held buttons and hover.)"""
+
+
+# -- MirrorPanel -----------------------------------------------------------------------------------
+
+_POINTER = {"module": None, "tried": False}
+
+
+def _pointer_at(global_point):
+    """Fission's shared pointer module (vr port Task 3), when it is there: during the event,
+    QCursor.pos() questions answer the VR spot."""
+    if not _POINTER["tried"]:
+        _POINTER["tried"] = True
+        try:
+            from . import pointer
+
+            _POINTER["module"] = pointer
+        except Exception:
+            _POINTER["module"] = None
+    module = _POINTER["module"]
+    if module is None:
+        return contextlib.nullcontext()
+    try:
+        return module.at(global_point)
+    except Exception:
+        return contextlib.nullcontext()
+
+
+def _value(flag):
+    return flag.value if hasattr(flag, "value") else int(flag)
+
+
+def _proxy_end(widget):
+    seen = 0
+    while widget is not None and widget.focusProxy() is not None and seen < 20:
+        widget = widget.focusProxy()
+        seen += 1
+    return widget
+
+
+def _takes_click_focus(widget):
+    click = _value(QtCore.Qt.ClickFocus)
+    end = _proxy_end(widget)
+    if (_value(widget.focusPolicy()) & click) != click:
+        return False
+    return end is widget or (_value(end.focusPolicy()) & click) == click
+
+
+def give_focus(target, pos):
+    """What Qt does for a real press (QApplicationPrivate::giveFocusAccordingToFocusPolicy;
+    a posted press does not do it): the first widget from the one pressed up to its window that
+    takes focus by a click gets it. pos: the press in target's coordinates."""
+    widget, point = target, QtCore.QPoint(pos)
+    for _ in range(64):
+        if widget is None:
+            return None
+        if widget.isEnabled() and widget.rect().contains(point) and _takes_click_focus(widget):
+            widget.setFocus(QtCore.Qt.MouseFocusReason)
+            return widget
+        if widget.isWindow():
+            return None
+        if _proxy_end(widget).hasFocus():
+            return None
+        point += widget.pos()
+        widget = widget.parentWidget()
+    return None
+
+
+class MirrorPanel(Panel):
+    """A live picture of a Qt widget, clicked through (see the module text).
+
+    region: optional fn(widget) -> QRect, the part of the widget shown (the timeline's steps
+    only, a dialog's content); px_per_m: keep this many pixels per metre (the panel's width then
+    follows the widget's); otherwise the width stays width_m and its height follows the
+    widget's shape."""
+
+    GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second, while it is used
+    HOT_FOR = 0.6  # seconds after an input that it is looked at that often
+    POLL_EVERY = 0.25  # otherwise (the desktop changed it: a new row, a value)
+    HOLD_FOR = 0.3  # seconds a click on another window waits for that window to be the active one
+
+    def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None):
+        self.name = name
+        self.widget = widget
+        self._region_fn = region
+        self._density = float(px_per_m) if px_per_m else None
+        self._rect = self._region()
+        rw, rh = max(self._rect.width(), 1), max(self._rect.height(), 1)
+        if self._density:
+            width_m = rw / self._density
+        self._wanted_width = float(width_m)
+        self._digest = None
+        self._grabbed_at = None
+        self._input_at = -1e9
+        self._poll_every = self.POLL_EVERY
+        self._under = None  # the widget under the laser (it was sent Enter)
+        self._grabber = None  # the widget a held button was pressed on
+        self._buttons = QtCore.Qt.NoButton
+        self._held = set()
+        self._last_local = QtCore.QPointF(rw / 2.0, rh / 2.0)
+        self._clicks = core.Clicks()
+        self._holding = None  # (window, until): events wait for that window to become active
+        self._queue = []
+        super().__init__(name, width_m, width_m * rh / float(rw), parent, px_per_m=rw / float(width_m))
+        self.on_hover = self._hover
+        self.on_press = self._press
+        self.on_release = self._release
+        self.on_leave = self._leave
+        self.on_wheel = self._wheel
+        self.refresh(0.0, force=True)
+
+    # -- the picture ---------------------------------------------------------------------------
+    def usable(self):
+        return not self.destroyed and alive(self.widget)
+
+    def _region(self):
+        widget = self.widget
+        full = widget.rect()
+        if self._region_fn is not None:
+            try:
+                rect = QtCore.QRect(self._region_fn(widget)).intersected(full)
+                if rect.width() > 0 and rect.height() > 0:
+                    return rect
+            except Exception as exc:
+                _warn_once("the shown part of %s" % self.name, exc)
+        return QtCore.QRect(0, 0, max(full.width(), 1), max(full.height(), 1))
+
+    def region_size(self):
+        return (self._rect.width(), self._rect.height())
+
+    def set_size(self, width_m, height_m, px_per_m=None):
+        if px_per_m is not None and self._density:
+            self._density = float(px_per_m)  # (a panel that keeps its pixels per metre keeps this one)
+        Panel.set_size(self, width_m, height_m, px_per_m)
+
+    def global_rect(self):
+        """Where the shown part is on the desktop (global pixels)."""
+        if not self.usable():
+            return QtCore.QRect()
+        return QtCore.QRect(self.widget.mapToGlobal(self._rect.topLeft()), self._rect.size())
+
+    def tick(self, now):
+        self._now = now
+        self._flush()
+        self.refresh(now)
+
+    def refresh(self, now, force=False):
+        """A new picture when one is due (often while it is used, else a few times a second);
+        uploaded only when it changed."""
+        if not self.usable():
+            return False
+        if not force and self._grabbed_at is not None:
+            every = self.GRAB_EVERY if now - self._input_at < self.HOT_FOR else self._poll_every
+            if 0.0 <= now - self._grabbed_at < every:
+                return False
+        self._grabbed_at = now
+        try:
+            started = time.perf_counter()
+            rect = self._region()
+            image = self.widget.grab(rect).toImage()
+            spent = time.perf_counter() - started
+            # a slow widget is looked at less often (never more than ~3 % of the frame time)
+            self._poll_every = max(self.POLL_EVERY, 30.0 * spent)
+            digest = (rect.x(), rect.y(), rect.width(), rect.height(), image.width(), image.height(),
+                      zlib.adler32(image.constBits()))
+            if digest == self._digest and not force:
+                return False
+            self._digest = digest
+            if rect != self._rect:
+                self._rect = rect
+                rw, rh = max(rect.width(), 1), max(rect.height(), 1)
+                width = rw / self._density if self._density else self._wanted_width
+                self.set_size(width, width * rh / float(rw), px_per_m=rw / float(width))
+            return self._upload(image)
+        except RuntimeError:
+            return False  # (the widget went while it was drawn)
+        except Exception as exc:
+            _warn_once("picture of %s" % self.name, exc)
+            return False
+
+    # -- where a panel pixel is on the widget ----------------------------------------------------
+    def _local(self, x, y):
+        rect = self._rect
+        u = float(x) / max(self.w_px, 1)
+        v = float(y) / max(self.h_px, 1)
+        return QtCore.QPointF(rect.x() + u * rect.width(), rect.y() + v * rect.height())
+
+    def widget_point(self, x, y):
+        """The widget pixel (QPoint) shown at panel pixel x, y."""
+        return self._local(x, y).toPoint()
+
+    def panel_pixel(self, widget_point):
+        """The panel pixel (x, y) that shows a point of the widget (tests aim with it)."""
+        rect = self._rect
+        u = (widget_point.x() - rect.x()) / float(max(rect.width(), 1))
+        v = (widget_point.y() - rect.y()) / float(max(rect.height(), 1))
+        return (u * self.w_px, v * self.h_px)
+
+    def _target_at(self, local):
+        widget = self.widget
+        point = local.toPoint()
+        target = widget.childAt(point) if widget.rect().contains(point) else None
+        target = target or widget
+        if isinstance(target, QtWidgets.QAbstractScrollArea):
+            viewport = target.viewport()
+            if viewport is not None and viewport.rect().contains(viewport.mapFrom(widget, point)):
+                target = viewport
+        return target
+
+    def _positions(self, target, local):
+        """(position in target, position in its window, global position) of a widget point."""
+        offset = QtCore.QPointF(target.mapTo(self.widget, QtCore.QPoint(0, 0))) if target is not self.widget \
+            else QtCore.QPointF(0.0, 0.0)
+        inside = local - offset
+        scene = QtCore.QPointF(target.mapTo(target.window(), QtCore.QPoint(0, 0))) + inside
+        world = QtCore.QPointF(self.widget.mapToGlobal(QtCore.QPoint(0, 0))) + local
+        return inside, scene, world
+
+    def _post(self, target, event):
+        if self._holding is not None:
+            self._queue.append(lambda: QtWidgets.QApplication.postEvent(target, event))
+            self._flush()
+        else:
+            QtWidgets.QApplication.postEvent(target, event)
+
+    def _run(self, fn):
+        """fn() now, or once the window a click activates is active (see _activate)."""
+        if self._holding is not None:
+            self._queue.append(fn)
+            self._flush()
+        else:
+            fn()
+
+    def _activate(self, target):
+        """A click on a window that is not the active one: on the desktop the window becomes
+        active first and the click lands after (Fission's views react to the activation, a click
+        that came before it would be undone: a browser row selected, then let go). So the
+        window is activated and what follows waits until it is (at most HOLD_FOR seconds: a
+        system that refuses, Windows with another program in front, gets the click anyway)."""
+        window = target.window()
+        if self._holding is None and window.windowType() != QtCore.Qt.Popup and not window.isActiveWindow():
+            window.activateWindow()
+            self._holding = (window, time.monotonic() + self.HOLD_FOR)
+
+    def _flush(self, force=False):
+        if self._holding is None:
+            return
+        window, until = self._holding
+        if not (force or not alive(window) or window.isActiveWindow() or time.monotonic() >= until):
+            return
+        self._holding = None
+        queue, self._queue = self._queue, []
+        for fn in queue:
+            try:
+                fn()
+            except RuntimeError:
+                pass
+            except Exception as exc:
+                _warn_once("events of %s" % self.name, exc)
+
+    def _mouse(self, kind, target, local, button, buttons=None):
+        inside, scene, world = self._positions(target, local)
+        buttons = self._buttons if buttons is None else buttons
+        event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, QtCore.Qt.NoModifier)
+        with _pointer_at(world.toPoint()):
+            self._post(target, event)
+        return inside, world
+
+    def _blocked(self):
+        """A modal dialog blocks this window on the desktop (a real click would not reach it)."""
+        modal = QtWidgets.QApplication.activeModalWidget()
+        if modal is None:
+            return False
+        window = self.widget.window()
+        if window is modal or modal.isAncestorOf(window) or window.windowType() == QtCore.Qt.Popup:
+            return False
+        if modal.windowModality() == QtCore.Qt.WindowModal:
+            parent = modal.parentWidget()
+            return parent is not None and parent.window() is window
+        return True
+
+    def _chain(self, widget):
+        chain = []
+        while widget is not None and alive(widget):
+            chain.append(widget)
+            if widget is self.widget or widget.isWindow():
+                break
+            widget = widget.parentWidget()
+        return chain
+
+    def _set_under(self, target, local):
+        """Leave / Enter as the laser goes from widget to widget (hover looks, tooltips)."""
+        old = self._under if alive(self._under) else None
+        if old is target:
+            return
+        old_chain = self._chain(old) if old is not None else []
+        new_chain = self._chain(target) if target is not None else []
+        for widget in old_chain:
+            if not any(widget is w for w in new_chain):
+                if widget.testAttribute(QtCore.Qt.WA_Hover):
+                    self._post(widget, QtGui.QHoverEvent(QtCore.QEvent.HoverLeave, QtCore.QPointF(-1, -1),
+                                                         QtCore.QPointF(-1, -1), QtCore.QPointF(-1, -1),
+                                                         QtCore.Qt.NoModifier))
+                self._post(widget, QtCore.QEvent(QtCore.QEvent.Leave))
+                widget.setAttribute(QtCore.Qt.WA_UnderMouse, False)
+                QtWidgets.QWidget.update(widget)  # (Qt's own: a widget may have an update() of its own)
+        for widget in reversed(new_chain):
+            if not any(widget is w for w in old_chain):
+                inside, scene, world = self._positions(widget, local)
+                self._post(widget, QtGui.QEnterEvent(inside, scene, world))
+                if widget.testAttribute(QtCore.Qt.WA_Hover):
+                    self._post(widget, QtGui.QHoverEvent(QtCore.QEvent.HoverEnter, inside, world,
+                                                         QtCore.QPointF(-1, -1), QtCore.Qt.NoModifier))
+                widget.setAttribute(QtCore.Qt.WA_UnderMouse, True)
+                QtWidgets.QWidget.update(widget)  # (Qt's own: a widget may have an update() of its own)
+        self._under = target
+
+    # -- the laser's events ------------------------------------------------------------------------
+    def _hover(self, x, y):
+        try:
+            if not self.usable():
+                return
+            local = self._local(x, y)
+            moved = (local - self._last_local).manhattanLength() >= 0.5
+            self._input_at = self._now
+            if self._grabber is not None and self._held:
+                if alive(self._grabber) and moved:
+                    self._last_local = local
+                    self._mouse(QtCore.QEvent.MouseMove, self._grabber, local, QtCore.Qt.NoButton)
+                return
+            if self._blocked():
+                self._set_under(None, local)
+                return
+            target = self._target_at(local)
+            fresh = target is not self._under
+            self._set_under(target, local)
+            if moved or fresh:
+                old = self._last_local
+                self._last_local = local
+                inside, world = self._mouse(QtCore.QEvent.MouseMove, target, local, QtCore.Qt.NoButton)
+                if target.testAttribute(QtCore.Qt.WA_Hover):
+                    before, _s, _w = self._positions(target, old)
+                    self._post(target, QtGui.QHoverEvent(QtCore.QEvent.HoverMove, inside, world, before,
+                                                         QtCore.Qt.NoModifier))
+        except RuntimeError:
+            pass  # (a widget went meanwhile)
+        except Exception as exc:
+            _warn_once("hover on %s" % self.name, exc)
+
+    def _press(self, button, x, y):
+        try:
+            if not self.usable():
+                return
+            local = self._local(x, y)
+            self._input_at = self._now
+            self._last_local = local
+            if self._blocked():
+                QtWidgets.QApplication.beep()
+                return
+            popup = QtWidgets.QApplication.activePopupWidget()
+            window = self.widget.window()
+            if popup is not None and popup is not window and window.windowType() != QtCore.Qt.Popup:
+                popup.close()  # (as on the desktop: a click outside an open menu closes it)
+                return
+            qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
+            if self._grabber is not None and self._held and alive(self._grabber):
+                target = self._grabber
+            else:
+                target = self._target_at(local)
+                self._set_under(target, local)
+            self._activate(target)
+            self._grabber = target
+            self._held.add(button)
+            self._buttons = self._buttons | qt_button
+            buttons = self._buttons
+            interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
+            double = self._clicks.press(time.monotonic(), self.key, button, local.x(), local.y(), interval)
+
+            def deliver():
+                inside, _scene, _world = self._positions(target, local)
+                give_focus(target, inside.toPoint())
+                for kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick)[:2 if double else 1]:
+                    self._mouse(kind, target, local, qt_button, buttons)
+
+            self._run(deliver)
+            STATE["press_widget"] = target
+            STATE["press_serial"] = STATE.get("press_serial", 0) + 1
+        except RuntimeError:
+            pass
+        except Exception as exc:
+            _warn_once("press on %s" % self.name, exc)
+
+    def _release(self, button, x, y, away=False):
+        try:
+            if not self.usable() or button not in self._held:
+                return
+            local = QtCore.QPointF(-10000.0, -10000.0) if away else self._local(x, y)
+            self._input_at = self._now
+            qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
+            target = self._grabber if alive(self._grabber) else self._target_at(local)
+            self._held.discard(button)
+            self._buttons = self._buttons & ~qt_button
+            if not self._held:
+                self._grabber = None
+            _inside, world = self._mouse(QtCore.QEvent.MouseButtonRelease, target, local, qt_button)
+            if qt_button == QtCore.Qt.RightButton and not away:
+                # (Windows opens context menus on the release; Qt sends this event after it)
+                inside, _scene, world = self._positions(target, local)
+                self._post(target, QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, inside.toPoint(),
+                                                           world.toPoint(), QtCore.Qt.NoModifier))
+        except RuntimeError:
+            pass
+        except Exception as exc:
+            _warn_once("release on %s" % self.name, exc)
+
+    def _leave(self):
+        try:
+            if self.usable() and not self._held:
+                self._set_under(None, self._last_local)
+        except RuntimeError:
+            pass
+        except Exception as exc:
+            _warn_once("leave %s" % self.name, exc)
+
+    def _wheel(self, steps):
+        try:
+            if not self.usable() or not steps or self._blocked():
+                return
+            self._input_at = self._now
+            local = self._last_local
+            target = self._grabber if (self._held and alive(self._grabber)) else self._target_at(local)
+            inside, _scene, world = self._positions(target, local)
+            event = QtGui.QWheelEvent(inside, world, QtCore.QPoint(0, 0), QtCore.QPoint(0, 120 * int(steps)),
+                                      self._buttons, QtCore.Qt.NoModifier, QtCore.Qt.NoScrollPhase, False)
+            with _pointer_at(world.toPoint()):
+                self._post(target, event)
+        except RuntimeError:
+            pass
+        except Exception as exc:
+            _warn_once("wheel on %s" % self.name, exc)
+
+    def _release_widgets(self):
+        """VR ends or the panel goes: no button stays held in the widget (review focus 5; a
+        button let go away from it, so leaving VR never clicks it), and the hover look goes."""
+        try:
+            if not alive(self.widget):
+                return
+            self._flush(force=True)
+            grabber = self._grabber
+            away = isinstance(grabber, QtWidgets.QAbstractButton)
+            for button in list(self._held):
+                self._release(button, 0, 0, away=away)
+            self._held.clear()
+            self._grabber = None
+            self._buttons = QtCore.Qt.NoButton
+            self._set_under(None, self._last_local)
+        except RuntimeError:
+            pass
+        except Exception as exc:
+            _warn_once("letting go of %s" % self.name, exc)
+
+    def held(self):
+        """The buttons held on this panel's widget now (tests)."""
+        return set(self._held)
+
+
+# -- FreeCAD's file dialogs while VR runs ---------------------------------------------------------
+
+DIALOG_PARAMS = "User parameter:BaseApp/Preferences/Dialog"
+KEEP_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/VR"
+NO_VALUE = "none"
+
+
+def _params(path):
+    import FreeCAD as App
+
+    return App.ParamGet(path)
+
+
+def native_dialogs_off():
+    """While VR runs, file dialogs are Qt's own (the native Windows dialog is a separate program
+    VR cannot show): FreeCAD's DontUseNativeDialog and Qt's AA_DontUseNativeDialogs (Fission's
+    own QFileDialog calls) are switched on. The value before is kept in Fission's settings until
+    native_dialogs_back(), so a VR that ended by a crash still gives it back at the next start."""
+    try:
+        group, keep = _params(DIALOG_PARAMS), _params(KEEP_PARAMS)
+        if not keep.GetBool("DialogKept", False):
+            had = "DontUseNativeDialog" in (group.GetBools() or [])
+            before = (("true" if group.GetBool("DontUseNativeDialog", False) else "false")
+                      if had else NO_VALUE)
+            keep.SetString("DialogBefore", before)
+            keep.SetBool("QtAttributeBefore", QtWidgets.QApplication.testAttribute(
+                QtCore.Qt.AA_DontUseNativeDialogs))
+            keep.SetBool("DialogKept", True)
+        group.SetBool("DontUseNativeDialog", True)
+        QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)
+        if not STATE["quit_hooked"]:
+            app = QtWidgets.QApplication.instance()
+            if app is not None:
+                app.aboutToQuit.connect(native_dialogs_back)
+                STATE["quit_hooked"] = True
+    except Exception as exc:
+        _warn_once("Qt's own file dialog", exc)
+
+
+def native_dialogs_back():
+    """VR ended (any way): the file dialog setting as it was before. Never raises."""
+    try:
+        group, keep = _params(DIALOG_PARAMS), _params(KEEP_PARAMS)
+        if not keep.GetBool("DialogKept", False):
+            return
+        before = keep.GetString("DialogBefore", NO_VALUE)
+        if before == NO_VALUE:
+            group.RemBool("DontUseNativeDialog")
+        else:
+            group.SetBool("DontUseNativeDialog", before == "true")
+        QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs,
+                                            keep.GetBool("QtAttributeBefore", False))
+        keep.RemString("DialogBefore")
+        keep.RemBool("QtAttributeBefore")
+        keep.RemBool("DialogKept")
+    except Exception as exc:
+        _warn_once("putting the file dialog setting back", exc)
+
+
+# -- the layer -------------------------------------------------------------------------------------
+
+
+def _call(panel, name, *args):
+    fn = getattr(panel, name, None)
+    if fn is None:
+        return
+    try:
+        fn(*args)
+    except Exception as exc:
+        _warn_once("%s of %s" % (name, panel.name), exc)
+
+
+def laser_ray(ctx):
+    """(origin, direction) of the laser in the room, or (None, None)."""
+    laser = getattr(ctx, "laser", None)
+    origin = getattr(laser, "origin", None) if laser is not None else None
+    direction = getattr(laser, "direction", None) if laser is not None else None
+    if origin is None or direction is None:
+        return None, None
+    return tuple(origin), m.normalized(tuple(direction))
+
+
+def head_pose(ctx):
+    frame = getattr(ctx, "frame", None)
+    return frame.head if frame is not None else None
+
+
+class Layer:
+    """The panels layer (contract C4): see the module text."""
+
+    name = "panels"
+
+    def __init__(self, ctx=None):
+        from . import vr_windows
+
+        self.router = core.Router()
+        self.wheel = core.WheelStepper()
+        self.windows = vr_windows.Windows()
+        self.hit = None  # (panel, x_px, y_px, distance) under the laser this frame (tests)
+        self._by_key = {}
+        self._closed = False
+        native_dialogs_off()
+        log("VR panels: on (file dialogs are Qt's own while VR runs)")
+
+    def update(self, ctx):
+        if self._closed:
+            return
+        try:
+            self._update(ctx)
+        except Exception as exc:
+            _warn_once("frame", exc)
+
+    def _update(self, ctx):
+        frame = getattr(ctx, "frame", None)
+        now = float(frame.time) if frame is not None else time.monotonic()
+        try:
+            self.windows.update(ctx, now)
+        except Exception as exc:
+            _warn_once("windows", exc)
+        panels = live()
+        for panel in panels:
+            panel._now = now
+            try:
+                panel.tick(now)
+            except Exception as exc:
+                _warn_once("refreshing %s" % panel.name, exc)
+        self._by_key = {p.key: p for p in panels}
+        for key in [self.router.owner(), self.router.hovered] + list(self.router.captured.values()):
+            if key is not None and key not in self._by_key:
+                self.router.forget(key)
+        origin, direction = laser_ray(ctx)
+        self.hit = None
+        hit = None
+        if origin is not None:
+            hits = []
+            for panel in panels:
+                if not panel.visible:
+                    continue
+                pose = room_pose(panel, ctx)
+                if pose is None:
+                    continue
+                spot = core.plane_hit(origin, direction, pose, panel.width_m, panel.height_m)
+                if spot is not None and core.inside(spot[1], spot[2]):
+                    hits.append((panel, spot[0], spot[1], spot[2]))
+            best = core.nearest(hits)
+            if best is not None:
+                panel = best[0]
+                x, y = core.pixels(best[2], best[3], panel.w_px, panel.h_px)
+                self.hit = (panel, x, y, best[1])
+                hit = (panel.key, x, y, best[1])
+        right = frame.hands[1] if frame is not None else None
+        down = {
+            "left": bool(right is not None and right.down("trigger")),
+            "right": bool(right is not None and right.down("secondary")),
+        }
+        laser = getattr(ctx, "laser", None)
+        claimed = getattr(laser, "claimed", None) if laser is not None else None
+        blocked = claimed not in (None, self.name)
+
+        def project(key):
+            panel = self._by_key.get(key)
+            if panel is None or origin is None:
+                return None
+            pose = room_pose(panel, ctx)
+            if pose is None:
+                return None
+            spot = core.plane_hit(origin, direction, pose, panel.width_m, panel.height_m)
+            if spot is None:
+                return None
+            x, y = core.pixels(spot[1], spot[2], panel.w_px, panel.h_px)
+            return (x, y, spot[0])
+
+        events, claim = self.router.frame(hit, down, project, blocked)
+        pressed = False
+        for event in events:
+            pressed = self._dispatch(event, ctx, origin, direction, now) or pressed
+        if claim is not None and laser is not None:
+            try:
+                laser.claim(self.name, claim if claim > 0.0 else LASER_ON_PANEL)
+            except Exception as exc:
+                _warn_once("claiming the laser", exc)
+        # the right thumbstick: the wheel of the panel under the laser (or holding a press)
+        target = self.router.owner() or self.router.hovered
+        if target is not None and right is not None and target in self._by_key:
+            steps = self.wheel.update(right.stick[1], now)
+            if steps:
+                _call(self._by_key[target], "on_wheel", steps)
+        else:
+            self.wheel.reset()
+        # a press that was not on a panel: where it was (a pop-up it opens goes there)
+        if not pressed and right is not None and origin is not None and (
+                right.pressed("trigger") or right.pressed("secondary")):
+            reach = getattr(laser, "distance", None) or 0.6
+            point = m.add(origin, m.mul(direction, min(max(float(reach), 0.35), 0.8)))
+            STATE["last_press"] = {"point": point, "time": now, "panel": None}
+
+    def _dispatch(self, event, ctx, origin, direction, now):
+        kind = event[0]
+        panel = self._by_key.get(event[1])
+        if panel is None:
+            return False
+        if kind == "hover":
+            _call(panel, "on_hover", event[2], event[3])
+        elif kind == "leave":
+            _call(panel, "on_leave")
+        elif kind == "press":
+            _call(panel, "on_press", event[2], event[3], event[4])
+            try:
+                ctx.haptic(1, 0.015, 0.35)
+            except Exception:
+                pass
+            pose = room_pose(panel, ctx)
+            point = None
+            if pose is not None:
+                point = core.panel_point(pose, panel.width_m, panel.height_m, event[3] / float(panel.w_px),
+                                         event[4] / float(panel.h_px))
+            STATE["last_press"] = {"point": point, "time": now, "panel": panel}
+            return True
+        elif kind == "release":
+            _call(panel, "on_release", event[2], event[3], event[4])
+        return False
+
+    def close(self):
+        """VR ends: held presses let go, the X panel and pop-ups gone, the file dialog setting
+        back (also when something here fails)."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            # mirrored widgets first: let go without clicking a button (then their release
+            # below finds nothing held); a plain panel gets its release where it was
+            for panel in live():
+                panel._release_widgets()
+            for event in self.router.release_all():
+                panel = self._by_key.get(event[1])
+                if panel is None:
+                    continue
+                if event[0] == "release":
+                    _call(panel, "on_release", event[2], event[3], event[4])
+                else:
+                    _call(panel, "on_leave")
+            self.windows.close()
+        except Exception as exc:
+            _warn_once("closing", exc)
+        finally:
+            native_dialogs_back()
+            log("VR panels: off")
+
+
+def layer(ctx):
+    """The panels layer for the VR app (vr_view loads it by name)."""
+    return Layer(ctx)
