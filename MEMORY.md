@@ -77,7 +77,12 @@ test-side, fixed on experimental-vr (not rebuilt: the installer is unchanged): `
 exactly 2 buttons (VR is a 3rd where it is built), and `window_title` step A assumed plain FreeCAD, but a
 full build's scenarios run on the compiled Fission 180 (A now checks its own title there). **window_title
 is broken the same way on develop** (first full build since Nov 4 to run it): port that fix to develop.
-[ ] Luca tries it in the Quest 3 (he has the VR version through updates; tests at home with Virtual Desktop).
+[x] Luca tried it in the Quest 3 (2026-12-11, 0.1.0-beta.4.3.2.vr.1 via the VR update line, Virtual Desktop):
+"It fucking worked ... It started. It's the correct size. Pinch and grip and two-hand scaling feels great.
+It's super smooth, and the floor grid looks good." He held a real printed part next to the digital one:
+exactly 1:1, they overlay with no difference. His photo shows his room around the design (a passthrough
+of some kind was on) and the design drawn with the yellow selection/hover highlight (the 3D view's
+highlight shows in VR: hide it in VR in the full version). Plan Task 1 (the gate) passed.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
