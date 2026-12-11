@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR app's pure rules (vr_view.py runs them every frame).
+
+- The left controller is a paint palette (Luca, 2026-12-11): X opens the browser + timeline
+  panel ("x"), Y the toolbar palette ("y"), a SHORT press of ≡ the top-bar menu ("menu").
+  Only one is open at a time: opening one closes the other; pressing its button again closes
+  it; the left trigger closes whatever is open. ≡ acts when it is let go, and only after a press
+  shorter than MENU_TAP_S: holding ≡ is Virtual Desktop's own menu (Luca: it only acts when
+  held).
+- The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch.
+- The frame-rate meter for the report view's status line.
+
+No Qt, no FreeCAD: unit tested in Fission180Tests/unit/test_vr_app_core.py.
+"""
+
+from collections import deque
+
+MENU_TAP_S = 0.6  # ≡ held shorter than this is a tap (ours); longer is Virtual Desktop's
+PANELS = ("x", "y", "menu")
+
+
+def _toggle(current, name):
+    return None if current == name else name
+
+
+def next_panel(current, left):
+    """The open left-hand panel after this frame of the left hand (a vr_input.Hand, or None
+    when the left hand is not there)."""
+    if left is None:
+        return current
+    if left.pressed("trigger"):
+        return None
+    if left.pressed("primary"):
+        current = _toggle(current, "x")
+    if left.pressed("secondary"):
+        current = _toggle(current, "y")
+    if left.released("menu") and left.held_before("menu") < MENU_TAP_S:
+        current = _toggle(current, "menu")
+    return current
+
+
+def grab_hands(frame):
+    """vr_math.WorldGrab's hands: [(holding, grip pose) for the left, the same for the right]."""
+    out = []
+    for hand in frame.hands:
+        if hand is None or hand.source is None:
+            out.append((False, None))
+            continue
+        out.append((bool(hand.down("squeeze") or hand.down("pinch")), hand.grip))
+    return out
+
+
+class FrameRate:
+    """Frames per second over the last `window` seconds."""
+
+    def __init__(self, window=2.0):
+        self.window = float(window)
+        self.times = deque()
+
+    def tick(self, now):
+        self.times.append(float(now))
+        while self.times and self.times[0] < now - self.window:
+            self.times.popleft()
+
+    def per_second(self):
+        if len(self.times) < 2:
+            return 0.0
+        span = self.times[-1] - self.times[0]
+        return (len(self.times) - 1) / span if span > 1e-9 else 0.0
+
+
+# -- one frame of the headset ---------------------------------------------------------------------
+def frame_step(call, work, failed):
+    """wait() -> work(frame) -> render() for one frame. Returns (alive, begun, message).
+
+    call(name) calls the VR module ("wait" -> (alive, message, frame or None); "render" ->
+    (alive, message)); work(frame_dict) is the app's part of the frame; failed(exc) is told
+    what work raised. A frame wait() began is ALWAYS ended with render(), whatever work (or
+    failed) raised; when wait() gave no frame (the headset is not showing yet) there is no
+    render. A session that ends gets no work, only the render of a frame it began."""
+    alive, message, frame = call("wait")
+    begun = frame is not None
+    try:
+        if begun and alive:
+            work(frame)
+    except Exception as exc:
+        try:
+            failed(exc)
+        except Exception:
+            pass
+    finally:
+        if begun:
+            shown, said = call("render")
+            if not shown:
+                alive, message = False, said or message
+    return bool(alive), begun, message
+
+
+class Slot:
+    """A layer of the VR app (vr_view.LAYER_MODULES): on until it raises."""
+
+    def __init__(self, name, layer):
+        self.name = name
+        self.layer = layer
+        self.on = True
+
+
+def update_layers(slots, ctx, switched_off):
+    """Each layer that is on, in order, gets update(ctx). One that raises is switched off for
+    the rest of the session: switched_off(slot, exc) is told once, its close() is called (to
+    clean up), and the others go on."""
+    for slot in list(slots):
+        if not slot.on:
+            continue
+        try:
+            slot.layer.update(ctx)
+        except Exception as exc:
+            slot.on = False
+            try:
+                switched_off(slot, exc)
+            except Exception:
+                pass
+            try:
+                slot.layer.close()
+            except Exception:
+                pass

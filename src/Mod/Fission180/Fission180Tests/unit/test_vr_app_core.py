@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR app's pure rules (fission180/vr_app_core.py): which left-hand panel is open (X, Y, a
+SHORT press of ≡, the left trigger closes), which hands hold the world, the frame-rate meter.
+Runs without FreeCAD."""
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from fission180 import vr_app_core as core  # noqa: E402
+from fission180 import vr_input as vi  # noqa: E402
+
+GRIP = (0.1, 1.0, -0.3, 0, 0, 0, 1)
+
+
+def run(*lefts, step=0.1):
+    """Frames of the left hand (hand_dict keyword dicts), step seconds apart."""
+    out, prev = [], None
+    for i, left in enumerate(lefts):
+        prev = vi.read(vi.frame_dict(i * step, left=vi.hand_dict(grip=GRIP, **left)), prev)
+        out.append(prev)
+    return out
+
+
+def panels(*lefts, start=None, step=0.1):
+    current = start
+    seen = []
+    for f in run(*lefts, step=step):
+        current = core.next_panel(current, f.hands[0])
+        seen.append(current)
+    return seen
+
+
+class LeftHandPanels(unittest.TestCase):
+    def test_x_and_y_toggle_and_replace_each_other(self):
+        seen = panels({}, {"primary": True}, {}, {"secondary": True}, {}, {"secondary": True}, {})
+        self.assertEqual(seen, [None, "x", "x", "y", "y", None, None])
+
+    def test_x_again_closes_it(self):
+        self.assertEqual(panels({"primary": True}, {}, {"primary": True}), ["x", "x", None])
+
+    def test_held_button_acts_once(self):
+        self.assertEqual(panels({"primary": True}, {"primary": True}, {"primary": True}), ["x", "x", "x"])
+
+    def test_menu_short_press_acts_on_release(self):
+        seen = panels({}, {"menu": True}, {"menu": True}, {})
+        self.assertEqual(seen, [None, None, None, "menu"])  # 0.2 s: a tap
+
+    def test_menu_long_hold_is_virtual_desktops(self):
+        held = [{"menu": True}] * 8  # 0.8 s
+        seen = panels({}, *held, {})
+        self.assertEqual(seen[-1], None)
+        self.assertTrue(all(s is None for s in seen))
+
+    def test_menu_just_under_and_over_the_limit(self):
+        self.assertEqual(panels({}, *([{"menu": True}] * 5), {}, step=0.11)[-1], "menu")  # 0.55 s
+        self.assertIsNone(panels({}, *([{"menu": True}] * 7), {}, step=0.1)[-1])  # 0.7 s
+
+    def test_menu_tap_toggles_and_replaces(self):
+        seen = panels({"primary": True}, {}, {"menu": True}, {}, {"menu": True}, {})
+        self.assertEqual(seen, ["x", "x", "x", "menu", "menu", None])
+
+    def test_left_trigger_closes_whatever_is_open(self):
+        seen = panels({"secondary": True}, {}, {"trigger": 1.0}, {}, {"trigger": 1.0})
+        self.assertEqual(seen, ["y", "y", None, None, None])
+
+    def test_right_hand_buttons_do_nothing_here(self):
+        f = vi.read(vi.frame_dict(0.0, right=vi.hand_dict(grip=GRIP, primary=True, secondary=True)))
+        self.assertIsNone(core.next_panel(None, f.hands[0]))
+
+    def test_no_hand_keeps_the_panel(self):
+        self.assertEqual(core.next_panel("x", None), "x")
+
+
+class GrabHands(unittest.TestCase):
+    def test_squeeze_or_pinch_holds(self):
+        f = vi.read(vi.frame_dict(0.0, left=vi.hand_dict(grip=GRIP, squeeze=1.0), right=vi.hand_dict(grip=GRIP)))
+        hands = core.grab_hands(f)
+        self.assertEqual(hands[0][0], True)
+        self.assertEqual(hands[1][0], False)
+        self.assertEqual(hands[0][1], f.hands[0].grip)
+
+    def test_tracked_hand_pinch(self):
+        joints = [(0.0, 1.0, -0.3, 0, 0, 0, 1, 0.01)] * 26
+        f = vi.read(vi.frame_dict(0.0, right={"active": False, "joints": joints}))
+        hands = core.grab_hands(f)
+        self.assertEqual(hands[1][0], True)  # thumb and index tips together: a pinch
+        self.assertEqual(hands[0], (False, None))
+
+
+class FrameRate(unittest.TestCase):
+    def test_frames_per_second_over_the_last_seconds(self):
+        meter = core.FrameRate(window=2.0)
+        self.assertEqual(meter.per_second(), 0.0)
+        for i in range(145):  # 72 a second for 2 s
+            meter.tick(i / 72.0)
+        self.assertAlmostEqual(meter.per_second(), 72.0, delta=0.6)
+
+    def test_a_pause_forgets_old_frames(self):
+        meter = core.FrameRate(window=1.0)
+        for i in range(10):
+            meter.tick(i * 0.1)
+        meter.tick(10.0)
+        self.assertEqual(meter.per_second(), 0.0)  # one frame alone: no rate yet
+
+
+class Module:
+    """A pretend Fission180XR: wait() gives the frames listed (None: no frame yet)."""
+
+    def __init__(self, frames, alive=True, render_alive=True):
+        self.frames = list(frames)
+        self.alive = alive
+        self.render_alive = render_alive
+        self.calls = []
+
+    def call(self, name):
+        self.calls.append(name)
+        if name == "wait":
+            frame = self.frames.pop(0) if self.frames else None
+            return self.alive, "" if self.alive else "the headset left", frame
+        if name == "render":
+            return self.render_alive, ""
+        raise AssertionError(name)
+
+
+class FrameStep(unittest.TestCase):
+    def test_a_frame_is_worked_on_then_rendered(self):
+        xr, seen = Module([{"time": 1.0}]), []
+        alive, begun, _message = core.frame_step(xr.call, seen.append, lambda exc: None)
+        self.assertEqual((alive, begun), (True, True))
+        self.assertEqual(seen, [{"time": 1.0}])
+        self.assertEqual(xr.calls, ["wait", "render"])
+
+    def test_no_frame_no_render(self):
+        xr, seen = Module([None]), []
+        alive, begun, _message = core.frame_step(xr.call, seen.append, lambda exc: None)
+        self.assertEqual((alive, begun), (True, False))
+        self.assertEqual(seen, [])
+        self.assertEqual(xr.calls, ["wait"])
+
+    def test_render_follows_even_when_the_work_raises(self):
+        xr, errors = Module([{"time": 1.0}]), []
+
+        def broken(frame):
+            raise ValueError("a bug")
+
+        alive, begun, _message = core.frame_step(xr.call, broken, errors.append)
+        self.assertEqual(xr.calls, ["wait", "render"])
+        self.assertEqual((alive, begun), (True, True))
+        self.assertEqual([str(e) for e in errors], ["a bug"])
+
+    def test_render_follows_even_when_the_error_report_raises(self):
+        xr = Module([{"time": 1.0}])
+
+        def broken(_frame):
+            raise ValueError("a bug")
+
+        def report(_exc):
+            raise RuntimeError("the report too")
+
+        core.frame_step(xr.call, broken, report)
+        self.assertEqual(xr.calls, ["wait", "render"])
+
+    def test_ended_session(self):
+        xr, seen = Module([None], alive=False), []
+        alive, begun, message = core.frame_step(xr.call, seen.append, lambda exc: None)
+        self.assertEqual((alive, begun), (False, False))
+        self.assertEqual(message, "the headset left")
+        self.assertEqual(xr.calls, ["wait"])
+
+    def test_a_frame_from_an_ending_session_is_still_ended(self):
+        xr, seen = Module([{"time": 1.0}], alive=False), []
+        alive, begun, _message = core.frame_step(xr.call, seen.append, lambda exc: None)
+        self.assertEqual((alive, begun), (False, True))
+        self.assertEqual(seen, [])  # no work for a session that ends
+        self.assertEqual(xr.calls, ["wait", "render"])
+
+    def test_render_says_it_ended(self):
+        xr = Module([{"time": 1.0}], render_alive=False)
+        alive, begun, _message = core.frame_step(xr.call, lambda f: None, lambda exc: None)
+        self.assertEqual((alive, begun), (False, True))
+
+
+class Layer:
+    def __init__(self, name, fail=False):
+        self.name = name
+        self.fail = fail
+        self.updates = 0
+        self.closed = 0
+
+    def update(self, ctx):
+        self.updates += 1
+        if self.fail:
+            raise RuntimeError("%s broke" % self.name)
+
+    def close(self):
+        self.closed += 1
+
+
+class Layers(unittest.TestCase):
+    def test_in_order_and_a_broken_one_is_switched_off_once(self):
+        order = []
+        good, bad, last = Layer("menus"), Layer("panels", fail=True), Layer("pointer")
+        for layer in (good, bad, last):
+            layer.update = (lambda f, n: (lambda ctx: (order.append(n), f(ctx))))(layer.update, layer.name)
+        slots = [core.Slot(x.name, x) for x in (good, bad, last)]
+        told = []
+        for _ in range(3):
+            core.update_layers(slots, "ctx", lambda slot, exc: told.append((slot.name, str(exc))))
+        self.assertEqual(order, ["menus", "panels", "pointer", "menus", "pointer", "menus", "pointer"])
+        self.assertEqual(told, [("panels", "panels broke")])
+        self.assertEqual([s.on for s in slots], [True, False, True])
+        self.assertEqual(bad.closed, 1)  # it cleans up once
+        self.assertEqual(good.closed, 0)
+
+    def test_a_broken_close_or_report_changes_nothing(self):
+        bad = Layer("keypad", fail=True)
+
+        def close():
+            raise RuntimeError("close broke")
+
+        bad.close = close
+        slots = [core.Slot("keypad", bad)]
+
+        def report(slot, exc):
+            raise RuntimeError("report broke")
+
+        core.update_layers(slots, None, report)
+        self.assertFalse(slots[0].on)
+
+
+if __name__ == "__main__":
+    unittest.main()
