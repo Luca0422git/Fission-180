@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Fission 180 VR view (experimental-vr): the pure math of holding a design in your hands.
+// Fission 180 VR (experimental-vr): small vector and rotation maths for the VR module.
 //
-// No OpenXR, no OpenGL, no Coin: vectors, rotations, and the Grab state machine that turns
-// "where are my two hands and is each one holding on" into "where is the design, which way is
-// it turned and how big is it". Unit tested on its own (tests/test_xr_math.cpp).
+// No OpenXR, no OpenGL, no Coin: 3D vectors, rotations (quaternions) and poses, unit tested on
+// their own (tests/test_xr_math.cpp). Holding, turning and scaling the design is Python's job
+// now (fission180/vr_math.py): the C++ module only reports where things are.
 //
-// Units: metres (OpenXR's), rotations as unit quaternions (x, y, z, w). The design's scale is
-// the user's scale: 1.0 is TRUE SIZE (1 mm of the design is 1 mm in the room).
+// Units: metres (OpenXR's), rotations as unit quaternions (x, y, z, w).
 
 #pragma once
 
-#include <algorithm>
 #include <cmath>
 
 namespace Fission180XR
@@ -107,139 +105,11 @@ inline Quat between(const Vec3& from, const Vec3& to)
     return normalized(Quat {c.x, c.y, c.z, 1.0 + d});
 }
 
+// Where something is in the room (metres) and which way it is turned.
 struct Pose
 {
     Vec3 position;
     Quat orientation;
-};
-
-// One hand this frame: is it seen at all, is it holding on (pinch or grip), and where is the
-// point it holds (between thumb and index finger, or the controller's grip).
-struct Hand
-{
-    bool tracked = false;
-    bool grabbing = false;
-    Pose pose;
-};
-
-// Where the design is in the room. scale is the user's scale (1.0 = true size).
-struct ModelPose
-{
-    Vec3 position;  // metres, the design's centre
-    Quat orientation;
-    double scale = 1.0;
-};
-
-// How the design follows the hands:
-// - one hand holding: the design moves and turns with that hand, as if glued to it;
-// - two hands holding: pulling them apart or together scales the design about the point
-//   between them, and turning the line between them turns the design;
-// - near true size, scaling snaps to exactly 1:1 (the whole point is judging real size).
-// When a hand starts or stops holding, the current pose is taken as the new start, so the
-// design never jumps.
-class Grab
-{
-public:
-    static constexpr double MinScale = 0.02;
-    static constexpr double MaxScale = 50.0;
-    static constexpr double SnapBand = 0.06;  // within 6 % of true size: exactly 1:1
-
-    ModelPose model;
-
-    // Feed both hands (0 = left, 1 = right) once per frame.
-    void update(const Hand hands[2])
-    {
-        bool held[2] = {hands[0].tracked && hands[0].grabbing, hands[1].tracked && hands[1].grabbing};
-        int count = int(held[0]) + int(held[1]);
-        if (count != _count || held[0] != _held[0] || held[1] != _held[1]) {
-            begin(hands, held, count);
-        }
-        if (count == 1) {
-            const Pose& h = hands[held[0] ? 0 : 1].pose;
-            model.orientation = normalized(h.orientation * _offsetRot);
-            model.position = h.position + rotate(h.orientation, _offsetPos);
-        }
-        else if (count == 2) {
-            Vec3 a = hands[0].pose.position, b = hands[1].pose.position;
-            double distance = length(b - a);
-            double scale = _startDistance > 1e-4 ? _startScale * distance / _startDistance : _startScale;
-            scale = snap(std::clamp(scale, MinScale, MaxScale));
-            Quat turn = between(_startDir, b - a);
-            Vec3 middle = (a + b) * 0.5;
-            model.scale = scale;
-            model.orientation = normalized(turn * _startModel.orientation);
-            model.position = middle + rotate(turn, (_startModel.position - _startMiddle) * (scale / _startScale));
-        }
-    }
-
-    int handsHolding() const
-    {
-        return _count;
-    }
-
-    static double snap(double scale)
-    {
-        return std::fabs(scale - 1.0) < SnapBand ? 1.0 : scale;
-    }
-
-private:
-    void begin(const Hand hands[2], const bool held[2], int count)
-    {
-        _count = count;
-        _held[0] = held[0];
-        _held[1] = held[1];
-        _startModel = model;
-        _startScale = model.scale;
-        if (count == 1) {
-            const Pose& h = hands[held[0] ? 0 : 1].pose;
-            Quat inv = conjugate(h.orientation);
-            _offsetRot = normalized(inv * model.orientation);
-            _offsetPos = rotate(inv, model.position - h.position);
-        }
-        else if (count == 2) {
-            Vec3 a = hands[0].pose.position, b = hands[1].pose.position;
-            _startDistance = length(b - a);
-            _startDir = b - a;
-            _startMiddle = (a + b) * 0.5;
-        }
-    }
-
-    int _count = 0;
-    bool _held[2] = {false, false};
-    ModelPose _startModel;
-    double _startScale = 1.0;
-    Quat _offsetRot;
-    Vec3 _offsetPos;
-    double _startDistance = 0;
-    Vec3 _startDir;
-    Vec3 _startMiddle;
-};
-
-// A pinch with a dead band, so a hand hovering at the threshold does not flicker between
-// holding and letting go: closes under 2 cm between thumb tip and index tip, opens over 3.5 cm.
-struct Pinch
-{
-    static constexpr double Close = 0.020;
-    static constexpr double Open = 0.035;
-    bool closed = false;
-
-    bool update(double distance)
-    {
-        closed = closed ? distance < Open : distance < Close;
-        return closed;
-    }
-};
-
-// The same for a controller's grip or trigger value (0 .. 1).
-struct Squeeze
-{
-    bool closed = false;
-
-    bool update(double value)
-    {
-        closed = closed ? value > 0.35 : value > 0.65;
-        return closed;
-    }
 };
 
 }  // namespace Fission180XR
