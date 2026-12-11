@@ -137,5 +137,26 @@ class TestHook(unittest.TestCase):
         self.assertIsNone(f.hands[1].grip)
 
 
+class ControllersFirst(unittest.TestCase):
+    """Luca (2026-12-11): "the full control of Fission will need controllers. Thats a non
+    negotiable ... hand tracking would only be used to resize and move the workspace". A runtime
+    that reports hand joints while a controller is held must never make its buttons dead."""
+
+    def test_a_held_controller_wins_over_hand_joints(self):
+        d = vi.frame_dict(0.0, right=vi.hand_dict(grip=GRIP, aim=GRIP, trigger=1.0, secondary=True,
+                                                  joints=joints((0, 1, -0.3), (0.01, 1, -0.3))))
+        r = vi.read(d, None).hands[1]
+        self.assertEqual(r.source, "controller")
+        self.assertTrue(r.down("trigger") and r.down("secondary"))
+        self.assertFalse(r.down("pinch"))
+
+    def test_hands_without_a_tracked_controller(self):
+        for hand in (vi.hand_dict(active=False, joints=joints((0, 1, -0.3), (0.01, 1, -0.3))),
+                     vi.hand_dict(active=True, joints=joints((0, 1, -0.3), (0.01, 1, -0.3)))):  # (no grip pose)
+            h = vi.read(vi.frame_dict(0.0, left=hand), None).hands[0]
+            self.assertEqual(h.source, "hand")
+            self.assertTrue(h.down("pinch"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,7 @@ zoomed from VR). It never lets an exception out: one log line, VR goes on.
 
 import contextlib
 import functools
+import math
 
 from . import pointer as shared
 from . import vr_math
@@ -34,6 +35,13 @@ from . import vr_pointer_core as core
 from . import warn
 
 PICK_M = 0.006  # metres of the room the pick reaches round the laser where it hits (tunable)
+# A laser held still sends no move (a move and a full pick of the scene every frame made VR
+# stutter): still = its start moved less than STILL_M of the room and it turned less than
+# STILL_DEG; it is sent anyway every REFRESH_S (the design may change under it) and before a
+# button changes.
+STILL_M = 0.0003
+STILL_DEG = 0.05
+REFRESH_S = 0.25
 BUTTONS = ("left", "right")
 
 
@@ -400,6 +408,7 @@ class Layer:
         self.held = set()  # the buttons this layer pressed ("left", "right")
         self._zoom = None  # (target scale, scale it was set to) while the stick zooms
         self._error = None
+        self._sent = None  # (origin mm, direction, pick mm, time, hit mm) of the last move sent
 
     def dragging(self):
         """True while a pointer button is held in the 3D scene."""
@@ -447,20 +456,46 @@ class Layer:
         mm_per_m = world.mm_per_m()
         origin = world.to_design(laser.origin)
         direction = world.dir_to_design(laser.direction)
-        hit_mm = self.pointer.move(origin, direction, PICK_M * mm_per_m)
+        pick_mm = PICK_M * mm_per_m
+        right = ctx.frame.hands[1]
+        changes = []  # (button, down) to send this frame
+        for control, button in (("trigger", "left"), ("secondary", "right")):
+            if right.pressed(control) and button not in self.held:
+                changes.append((button, True))
+            elif not right.down(control) and button in self.held:
+                changes.append((button, False))
+        now = float(getattr(ctx.frame, "time", 0.0) or 0.0)
+        if changes or not self._still(origin, direction, pick_mm, mm_per_m, now):
+            hit_mm = self.pointer.move(origin, direction, pick_mm)
+            self._sent = (origin, direction, pick_mm, now, hit_mm)
+        else:
+            hit_mm = self._sent[4]  # held still: the last hit stands
         self.inside = True
         hit_m = hit_mm / mm_per_m if hit_mm is not None else None
         if hit_m is not None:
             laser.distance = hit_m
-        right = ctx.frame.hands[1]
-        for control, button in (("trigger", "left"), ("secondary", "right")):
-            if right.pressed(control) and button not in self.held:
+        for button, down in changes:
+            if down:
                 self.held.add(button)
-                self.pointer.button(button, True)
-            elif not right.down(control) and button in self.held:
+            else:
                 self.held.discard(button)
-                self.pointer.button(button, False)
+            self.pointer.button(button, down)
         self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _still(self, origin, direction, pick_mm, mm_per_m, now):
+        """True when the laser (in the design's mm) is where the last move sent put it, near
+        enough, and that move is less than REFRESH_S old."""
+        sent = self._sent
+        if sent is None or not self.inside:
+            return False
+        last_origin, last_direction, last_pick, last_time, _hit = sent
+        if not 0.0 <= now - last_time < REFRESH_S:
+            return False
+        if abs(pick_mm - last_pick) > 1e-9 * max(pick_mm, 1.0):
+            return False
+        if vr_math.length(vr_math.sub(origin, last_origin)) > STILL_M * mm_per_m:
+            return False
+        return vr_math.dot(direction, last_direction) >= math.cos(math.radians(STILL_DEG))
 
     def _stick_zoom(self, ctx, right, laser, hit_m):
         """The right stick zooms the VR world about the laser's hit (1 m along it with no hit).
@@ -485,6 +520,7 @@ class Layer:
         pointer = self.pointer
         held, self.held = self.held, set()
         inside, self.inside = self.inside, False
+        self._sent = None
         if pointer is None:
             return
         for button in BUTTONS:

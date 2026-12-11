@@ -115,7 +115,7 @@ class Moves(unittest.TestCase):
         drv = Driver()
         drv.frame()
         drv.pointer.hit_mm = None
-        ctx = drv.frame()
+        ctx = drv.frame(aim=(0.01, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0))  # moved off the design
         self.assertEqual(ctx.laser.distance, 3.0)  # left as it was
 
     def test_scaled_world(self):
@@ -154,7 +154,8 @@ class Buttons(unittest.TestCase):
         drv.frame(trigger=0.0)
         self.assertEqual(
             drv.pointer.names(),
-            ["move", "move", ("left", True), "move", "move", ("left", False)],
+            # (the held, still laser of the third frame sends nothing: see StillLaser)
+            ["move", "move", ("left", True), "move", ("left", False)],
         )
 
     def test_b_is_the_right_button(self):
@@ -168,8 +169,8 @@ class Buttons(unittest.TestCase):
         drv = Driver()
         drv.frame(trigger=1.0, claimed="panels")
         drv.frame(trigger=1.0)
-        drv.frame(trigger=0.0)
-        self.assertEqual(drv.pointer.names(), ["move", "move"])
+        drv.frame(trigger=0.0)  # (a still laser: nothing new to send)
+        self.assertEqual(drv.pointer.names(), ["move"])
 
     def test_panel_takes_the_laser_mid_drag(self):
         drv = Driver()
@@ -202,6 +203,51 @@ class Buttons(unittest.TestCase):
         self.assertEqual(drv.pointer.names(), ["move"])  # the held trigger is not pressed again
 
 
+class StillLaser(unittest.TestCase):
+    """A laser held still sends the view nothing new each frame (a move and a full pick of the
+    scene every frame made VR stutter): only when it moved, a button changed, or every
+    REFRESH_S (the design may change under it). The drawn laser keeps the last hit."""
+
+    def test_two_identical_frames_one_move(self):
+        drv = Driver()
+        drv.frame()
+        ctx = drv.frame()
+        self.assertEqual(drv.pointer.names(), ["move"])
+        self.assertAlmostEqual(ctx.laser.distance, 0.4)  # the last hit, reused
+
+    def test_a_press_on_a_still_laser_is_delivered(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(trigger=1.0)
+        self.assertEqual(drv.pointer.names(), ["move", "move", ("left", True)])
+        drv.frame(trigger=0.0)
+        self.assertEqual(drv.pointer.names()[-2:], ["move", ("left", False)])
+
+    def test_tiny_shake_is_still_but_a_real_move_is_not(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(aim=(0.0001, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0))  # 0.1 mm
+        self.assertEqual(drv.pointer.names(), ["move"])
+        drv.frame(aim=(0.001, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0))  # 1 mm
+        self.assertEqual(drv.pointer.names(), ["move", "move"])
+        turned = m.axis_angle((0.0, 1.0, 0.0), math.radians(0.2))
+        drv.frame(aim=(0.001, 1.2, -0.2) + turned)  # turned 0.2 degrees
+        self.assertEqual(drv.pointer.names(), ["move", "move", "move"])
+
+    def test_refreshed_now_and_then(self):
+        drv = Driver()
+        for _ in range(int(vp.REFRESH_S * 72) + 2):  # a little over REFRESH_S at 72 a second
+            drv.frame()
+        self.assertEqual(drv.pointer.names(), ["move", "move"])
+
+    def test_after_a_panel_had_the_laser(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(claimed="panels")
+        drv.frame()
+        self.assertEqual(drv.pointer.names(), ["move", "leave", "move"])
+
+
 class SameView:
     """A view as FreeCAD may hand it out: a new Python wrapper each time, equal to the last."""
 
@@ -223,7 +269,7 @@ class Views(unittest.TestCase):
         drv.frame(trigger=1.0)
         drv.frame(trigger=0.0)
         self.assertEqual(len(drv.made), 1)
-        self.assertEqual(drv.pointer.names(), ["move", ("left", True), "move", "move", ("left", False)])
+        self.assertEqual(drv.pointer.names(), ["move", ("left", True), "move", ("left", False)])
 
 
 class SharedState(unittest.TestCase):
@@ -276,6 +322,8 @@ class StickZoom(unittest.TestCase):
         drv = Driver()
         drv.frame()
         drv.pointer.hit_mm = None
+        for _ in range(int(vp.REFRESH_S * 72) + 2):
+            drv.frame()  # (the still laser's refresh finds nothing hit now)
         point = m.add((0.0, 1.2, -0.2), (0.0, 0.0, -1.0))
         under = drv.world.to_design(point)
         self.hold(drv, -1.0, 20)
@@ -315,8 +363,8 @@ class NeverRaises(unittest.TestCase):
         old = vp.warn
         vp.warn = logged.append
         try:
-            drv.frame()
-            drv.frame()
+            drv.frame(aim=(0.01, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0))
+            drv.frame(aim=(0.02, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0))
         finally:
             vp.warn = old
         self.assertEqual(len(logged), 1)  # one line, not one a frame
