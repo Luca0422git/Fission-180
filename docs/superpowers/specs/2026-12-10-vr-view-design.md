@@ -159,6 +159,11 @@ Luca's requests ("dont work on any of this yet, just make note of it"):
   otherwise there is no reference for where his hands are. Replaces / extends proposal 3's small
   ring at the grip; drawn hands for hand tracking stay. Copy behaviour only, never Meta's assets:
   a simple model of our own.
+- R4. **View options in VR**, the View workspace's viewing options reachable from inside the
+  headset: toggle **Hologram** (View's existing Hologram setting, the same one the desktop button
+  switches) and **wireframe**, and the like ("viewing options for the view tab"). Together with
+  R1 and R2 this suggests a small in-VR panel (void colour, view options, close VR): how it looks
+  and how it is reached waits for Luca (his UI drafts for the full VR port may cover it).
 
 ## 7. Order of the work (my calls)
 

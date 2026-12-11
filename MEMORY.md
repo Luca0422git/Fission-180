@@ -86,7 +86,8 @@ them). He set Virtual Desktop's green screen to key out BLACK, so the dark void 
 video the design was painted black, so only its outlines stayed (a wireframe look he likes).
 **Requests, noted only ("dont work on any of this yet"):** R1 choose the void colour (different green-
 screen settings); R2 a way to close VR from inside VR; R3 draw the Quest controllers (no reference for
-his hands without the green screen). Written up in the design, section 6b.
+his hands without the green screen); R4 View's viewing options in VR (toggle Hologram, wireframe, ...).
+Written up in the design, section 6b. R1/R2/R4 together suggest a small in-VR panel: its look waits for Luca.
 His 11 s video: bare-hand pinch-hold and two-hand scaling work, the design scaled up over his bed next
 to the printed part. Small yellow shapes float near his hands in some frames: unexplained, not asked yet.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
