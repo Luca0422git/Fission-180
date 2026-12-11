@@ -261,12 +261,6 @@ class Layer:
     def _release(self, button, x, y):
         self.down = None
 
-    def press_key(self, label):
-        """Press one of the pad's keys (tests; the laser does the same through the panel)."""
-        x, y, w, h = dict(self._keys or core.layout(self.typing.ops_open)[2])[label]
-        self._press("left", (x + w / 2) * PX_PER_M, (y + h / 2) * PX_PER_M)
-        self._release("left", 0, 0)
-
     def key_pixel(self, label):
         """The panel pixel in the middle of a key (tests aim the laser at it)."""
         _w, _h, keys = core.layout(self.typing.ops_open)

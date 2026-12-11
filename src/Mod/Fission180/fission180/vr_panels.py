@@ -418,6 +418,7 @@ class MirrorPanel(Panel):
         self._grabbed_at = None
         self._input_at = -1e9
         self._poll_every = self.POLL_EVERY
+        self._hot_every = self.GRAB_EVERY
         self._under = None  # the widget under the laser (it was sent Enter)
         self._grabber = None  # the widget a held button was pressed on
         self._buttons = QtCore.Qt.NoButton
@@ -475,7 +476,7 @@ class MirrorPanel(Panel):
         if not self.usable():
             return False
         if not force and self._grabbed_at is not None:
-            every = self.GRAB_EVERY if now - self._input_at < self.HOT_FOR else self._poll_every
+            every = self._hot_every if now - self._input_at < self.HOT_FOR else self._poll_every
             if 0.0 <= now - self._grabbed_at < every:
                 return False
         self._grabbed_at = now
@@ -484,7 +485,9 @@ class MirrorPanel(Panel):
             rect = self._region()
             image = self.widget.grab(rect).toImage()
             spent = time.perf_counter() - started
-            # a slow widget is looked at less often (never more than ~3 % of the frame time)
+            # a slow widget (a big dialog) is looked at less often: at most ~12 % of the time
+            # while it is used, ~3 % otherwise (VR's frames must keep coming)
+            self._hot_every = max(self.GRAB_EVERY, 8.0 * spent)
             self._poll_every = max(self.POLL_EVERY, 30.0 * spent)
             digest = (rect.x(), rect.y(), rect.width(), rect.height(), image.width(), image.height(),
                       zlib.adler32(image.constBits()))
