@@ -15,6 +15,7 @@ editing earlier steps from the timeline) reports as usual.
 import contextlib
 
 import FreeCAD as App
+from . import pointer
 
 _TYPES = ("Err", "Wrn")
 
@@ -417,7 +418,7 @@ class EnterFinishes:
         try:
             if info.get("State") != "UP" or info.get("Key") not in ("RETURN", "PAD_ENTER", "ENTER"):
                 return
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return  # never while a handle is being dragged
             QtCore.QTimer.singleShot(0, self._ok)
         except Exception as exc:

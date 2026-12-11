@@ -27,11 +27,12 @@ import FreeCAD as App
 
 from . import warn
 from .compat import QtCore, QtWidgets
+from . import pointer
 
 
 def left_held():
     try:
-        return bool(QtWidgets.QApplication.mouseButtons() & QtCore.Qt.LeftButton)
+        return bool(pointer.buttons() & QtCore.Qt.LeftButton)
     except Exception:
         return True  # cannot tell: never end a drag on a guess
 

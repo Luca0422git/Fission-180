@@ -24,6 +24,7 @@ from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .inline_edit import InlineEditor
+from . import pointer
 
 
 def _neon(role, literal):
@@ -1372,7 +1373,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             layers.append(neon_paint.colour("primary", alpha=neon_qss_shell.ROW_SELECTED))
         viewport = self.viewport()
         if viewport.underMouse():
-            y = viewport.mapFromGlobal(QtGui.QCursor.pos()).y()
+            y = viewport.mapFromGlobal(pointer.global_pos()).y()
             if top <= y < bottom:
                 hover = neon_paint.colour("primary", alpha=neon_qss_shell.ROW_HOVER)
                 layers += [hover] if selected else [hover, hover]
@@ -2104,7 +2105,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 # a body could do (Fusion itself wants the second click slow: that works
                 # too). On its icon it makes the body the active one, as before (also in
                 # its right-click menu); a command waiting for picks takes neither.
-                pos = self.viewport().mapFromGlobal(QtGui.QCursor.pos())
+                pos = self.viewport().mapFromGlobal(pointer.global_pos())
                 if self._on_name(item, node, pos) and not _command_running():
                     _later(self._rename_key, node["key"])
                 else:

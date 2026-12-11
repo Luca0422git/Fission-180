@@ -35,6 +35,7 @@ import random
 import time
 
 from . import neon_glitch_core, warn
+from . import pointer
 
 NAME = "Fission180NeonEffects"
 BAND_MS = 40  # the rolling band's frame interval (25 frames a second, only while it is on)
@@ -212,7 +213,7 @@ def flags():
     app = QtWidgets.QApplication.instance()
     out = dict.fromkeys(neon_glitch_core.BLOCKERS, False)
     try:
-        out["mouse_down"] = app.mouseButtons() != QtCore.Qt.NoButton
+        out["mouse_down"] = pointer.buttons() != QtCore.Qt.NoButton
     except Exception:
         out["mouse_down"] = True  # cannot tell: hold back
     try:

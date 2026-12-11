@@ -28,6 +28,7 @@ import FreeCADGui as Gui
 from . import animation, animation_view, commands, log, ui_icon_path, warn
 from . import animation_core as core
 from .compat import QtCore, QtWidgets
+from . import pointer
 
 STATE = {
     "on": False,  # the ribbon shows the ANIMATION workspace now
@@ -512,7 +513,7 @@ def _remember_camera():
 
 def _mouse_down():
     try:
-        return bool(QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton)
+        return bool(pointer.buttons() != QtCore.Qt.NoButton)
     except Exception:
         return False
 

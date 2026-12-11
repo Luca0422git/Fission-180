@@ -35,6 +35,7 @@ from . import appearance, appearance_library, appearance_textures, bodies, bodie
 from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 APPLY_TO = [("Bodies/Components", "bodies"), ("Faces", "faces")]
 SWATCH = 28
@@ -547,7 +548,7 @@ class AppearancePanel(BodyPanel):
         widget = self._drop_widget or _gl_widget()
         if widget is None:
             return None
-        return widget.mapFromGlobal(QtGui.QCursor.pos())
+        return widget.mapFromGlobal(pointer.global_pos())
 
     def _hit(self, widget, x, y):
         """(object, short element name) drawn at a pixel of the 3D view, or None."""

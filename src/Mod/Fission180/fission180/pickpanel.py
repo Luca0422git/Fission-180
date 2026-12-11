@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from . import commands, handles3d, hole_common, log, preview, warn
 from .compat import QtCore, QtWidgets
 from .taskui import Panel
+from . import pointer
 
 GHOST = 75  # transparency (%) of the part before the step while the preview is shown
 PRESSED = {"time": 0.0}  # when an Arrow was last pressed (it may be rebuilt right after)
@@ -662,7 +663,7 @@ class Arrow(handles3d.LinearHandle):
 
     def _poll(self):
         try:
-            held = QtWidgets.QApplication.mouseButtons() & QtCore.Qt.LeftButton
+            held = pointer.buttons() & QtCore.Qt.LeftButton
             if self._drag and not held:
                 self._drag = False
                 self._released = True

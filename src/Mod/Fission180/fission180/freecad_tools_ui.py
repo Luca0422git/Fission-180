@@ -14,6 +14,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from . import pointer
 
 FISSION180 = "Fission180Workbench"
 # not offered: Fission 180 itself, FreeCAD's empty one, and the Sketcher (Fission 180's sketches
@@ -153,7 +154,7 @@ class FreeCADToolsCommand:
         try:
             from .compat import QtGui
 
-            menu(_main()).exec_(QtGui.QCursor.pos())
+            menu(_main()).exec_(pointer.global_pos())
         except Exception as exc:
             warn("FreeCAD Tools: %s" % exc)
 

@@ -28,6 +28,7 @@ import FreeCADGui as Gui
 from . import drag_guard, increments, log, warn
 from .shown_names import fit_names, shown_name  # noqa: F401  (taskui.shown_name)
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 _OPEN = {"dialog": None}
 
@@ -89,7 +90,7 @@ def handle_released():
 def button_held():
     """True while a mouse button is down (Qt keeps the state, whatever widget has it)."""
     try:
-        return QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton
+        return pointer.buttons() != QtCore.Qt.NoButton
     except Exception:
         return False
 
@@ -750,7 +751,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         try:
             from . import arrow_box_core
 
-            pos = parent.mapFromGlobal(QtGui.QCursor.pos())
+            pos = parent.mapFromGlobal(pointer.global_pos())
             if not parent.rect().contains(pos):
                 return False
             tail, tip, radius = pixels

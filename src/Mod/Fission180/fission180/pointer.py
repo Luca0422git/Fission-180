@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Where the mouse pointer is, and which of its buttons are held: the one place Fission's own
+code asks (the VR port's contract C6, design section 8b).
+
+On the desktop these are simply Qt's answers (QCursor.pos(), QApplication.mouseButtons()).
+In VR the right controller's laser is a second mouse: vr_pointer sends the 3D view mouse
+events at a spot of the view while the view's camera looks down the laser. While such an
+event is being handled, global_pos() answers that spot (so a tool that asks "where is the
+mouse?" gets the same answer as the event it is handling), and while the VR trigger or B is
+held, buttons() includes that button (so a drag is not taken for a lost release).
+
+Fission's code asks global_pos() instead of QCursor.pos() and buttons() instead of
+QApplication.mouseButtons(); with VR off nothing changes. Qt is imported only when asked, so
+this module loads without Qt (the VR layer's unit tests).
+
+A tool that keeps an event's position and looks under it LATER (after the event, from a timer:
+Extrude's arrow snapping to the face under the mouse) keeps spot() with it and looks inside
+looking_as(spot): for a VR event that puts the view's camera the event was seen with back for
+the look; for the real mouse it does nothing.
+"""
+
+import contextlib
+
+_STATE = {
+    "pos": None,  # global QPoint of the VR pointer event being handled now, or None
+    "spot": None,  # for that event: a function() -> context manager that shows its camera again
+    "buttons": None,  # Qt mouse buttons the VR pointer holds down, or None
+}
+
+
+def global_pos():
+    """The pointer's global position (QPoint): during a VR pointer event the spot it was sent
+    to, otherwise the real mouse (QCursor.pos())."""
+    pos = _STATE["pos"]
+    from .compat import QtCore, QtGui
+
+    if pos is not None:
+        return QtCore.QPoint(pos)
+    return QtGui.QCursor.pos()
+
+
+@contextlib.contextmanager
+def at(global_point, spot=None):
+    """While this block runs, global_pos() answers global_point (a QPoint) and spot() answers
+    spot (a function() -> context manager that puts the event's camera back): vr_pointer wraps
+    every event it sends with it. Nested blocks restore the outer ones."""
+    from .compat import QtCore
+
+    before = _STATE["pos"], _STATE["spot"]
+    _STATE["pos"] = QtCore.QPoint(global_point)
+    _STATE["spot"] = spot
+    try:
+        yield
+    finally:
+        _STATE["pos"], _STATE["spot"] = before
+
+
+def spot():
+    """What the position of the event being handled was seen with: None for the real mouse;
+    during a VR pointer event, something looking_as() can show again later."""
+    return _STATE["spot"]
+
+
+@contextlib.contextmanager
+def looking_as(seen):
+    """While this block runs, the 3D view looks as it did for the event `seen` was taken in
+    (spot()): a VR pointer event's camera is put back for the block, and taken away again after
+    it, whatever the block raises. For the real mouse (None) nothing changes."""
+    if seen is None:
+        yield
+        return
+    with seen():
+        yield
+
+
+def in_event():
+    """True while a VR pointer event is being handled."""
+    return _STATE["pos"] is not None
+
+
+def buttons():
+    """The mouse buttons held: Qt's (QApplication.mouseButtons()) and the VR pointer's."""
+    from .compat import QtWidgets
+
+    held = QtWidgets.QApplication.mouseButtons()
+    extra = _STATE["buttons"]
+    if extra is not None:
+        held = held | extra
+    return held
+
+
+def set_held(qt_buttons):
+    """vr_pointer: the buttons the VR pointer holds now (Qt flags, or None for none)."""
+    _STATE["buttons"] = qt_buttons

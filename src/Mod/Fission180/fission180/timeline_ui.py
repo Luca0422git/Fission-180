@@ -25,6 +25,7 @@ from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
 from .inline_edit import InlineEditor
+from . import pointer
 
 ICON = 24  # step icon size, as in Fusion's timeline
 # (wave 7, library-2) Colour marks along a step's foot, one per component it belongs to
@@ -1707,7 +1708,7 @@ class TimelineWidget(QtWidgets.QWidget):
                 button.mapToGlobal(QtCore.QPoint(0, 0)) - QtCore.QPoint(0, menu.sizeHint().height())
             )
         else:
-            menu.popup(QtGui.QCursor.pos())
+            menu.popup(pointer.global_pos())
 
     def _menu(self, button, global_pos):
         item = button.item

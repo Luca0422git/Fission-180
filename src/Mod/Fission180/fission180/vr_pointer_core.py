@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The maths of the VR pointer (fission180/vr_pointer.py; the VR port's design, section 6.3).
+
+In VR the right controller's laser is the mouse. Fission's tools take a mouse position in the
+3D view and turn it into a ray with the view's camera. So for each pointer event the 3D view's
+camera is briefly swapped for a POINTER CAMERA whose ray through the event's pixel is exactly
+the laser (in the design's millimetres), and the event goes to that pixel. Every tool then gets
+the laser's ray without knowing VR exists. This module works that camera out; it is pure Python
+(no Qt, FreeCAD or Coin) and unit tested (Fission180Tests/unit/test_vr_pointer_core.py).
+
+Words used here:
+- a WIDGET pixel is Qt's (x right, y down, in the 3D view's widget);
+- a COIN pixel is what Coin and FreeCAD use: Quarter turns widget (x, y) into (x, h - y - 1),
+  times the screen's device pixel ratio (whole pixels);
+- a pixel's ray: the camera's view volume at (px / W, py / H), stretched by the view's aspect
+  as FreeCAD does (View3DInventorViewer::getNormalizedPosition); Coin's own pick does the same
+  (checked in the real program by the vr_pointer scenario).
+
+How big a pixel is: FreeCAD picks lines and points within its pick radius (pixels), so the
+pointer camera is made so that radius covers pick_mm where the laser hits (a perspective
+camera: the right field of view at that distance; an orthographic one: the right height).
+Drag handles and their grab zones are measured in pixels too, so they follow the same scale.
+
+The VIRTUAL MOUSE: the pixel the events carry moves the way the laser moves (as seen by the
+last pointer camera), because tools tell a click from a drag by how many pixels the mouse moved
+between press and release. With no button down it jumps back to the middle when it has drifted
+far; with a button down it stays in the view. While a button is down and the laser has not
+moved more than SLOP_PX since the press, nothing moves at all: a shaking hand still clicks
+exactly where it pressed.
+"""
+
+import math
+
+from . import vr_math as m
+
+SLOP_PX = 4.0  # Coin pixels: a held laser this close to where it pressed has not moved
+RECENTRE = 0.25  # share of the view's smaller side: no button down, further than this -> middle
+NEAR_SHARE = 0.1  # a perspective pointer camera's near plane: this share of pick_mm
+FAR_FACTOR = 1.0e4  # its far plane: this many times the hit distance (or pick_mm)
+MAX_HALF = math.tan(math.radians(80.0))  # the widest pointer camera: 160 degrees
+MIN_HALF = 1.0e-7
+DEFAULT_DEPTH_PICKS = 100.0  # nothing hit yet: take the hit this many pick_mm along the laser
+ZOOM_TILT = 0.3  # the right stick's zoom starts past this tilt
+ZOOM_RATE = 1.5  # e-fold of zoom per second at full tilt
+
+
+class Viewport:
+    """The 3D view's size: W x H Coin pixels (what FreeCAD's view.getSize() gives), the
+    screen's device pixel ratio, and the widget's own size (Qt pixels; worked out from the
+    ratio when not given)."""
+
+    def __init__(self, width, height, ratio=1.0, widget=None):
+        self.W = max(int(width), 1)
+        self.H = max(int(height), 1)
+        self.ratio = float(ratio) or 1.0
+        if widget is None:
+            widget = (int(round(self.W / self.ratio)), int(round(self.H / self.ratio)))
+        self.w = max(int(widget[0]), 1)
+        self.h = max(int(widget[1]), 1)
+
+    def widget_size(self):
+        return (self.w, self.h)
+
+    def centre(self):
+        """The widget pixel in the middle of the view."""
+        return (self.w // 2, self.h // 2)
+
+    def coin(self, x, y):
+        """Widget pixel -> Coin pixel, as Quarter makes it (Gui/Quarter/Mouse.cpp)."""
+        return (int(int(x) * self.ratio), int((self.h - int(y) - 1) * self.ratio))
+
+    def normalized(self, x, y):
+        """Widget pixel -> the normalized point of the camera's view volume (FreeCAD's
+        getNormalizedPosition: the longer side is stretched by the aspect)."""
+        cx, cy = self.coin(x, y)
+        nx, ny = cx / float(self.W), cy / float(self.H)
+        aspect = self.W / float(self.H)
+        if aspect > 1.0:
+            nx = (nx - 0.5) * aspect + 0.5
+        elif aspect < 1.0:
+            ny = (ny - 0.5) / aspect + 0.5
+        return (nx, ny)
+
+    def from_normalized(self, nx, ny):
+        """The inverse of normalized(), as a widget pixel with fractions."""
+        aspect = self.W / float(self.H)
+        if aspect > 1.0:
+            nx = (nx - 0.5) / aspect + 0.5
+        elif aspect < 1.0:
+            ny = (ny - 0.5) * aspect + 0.5
+        cx, cy = nx * self.W, ny * self.H
+        return (cx / self.ratio, self.h - 1.0 - cy / self.ratio)
+
+    def clamp(self, x, y):
+        return (min(max(int(x), 0), self.w - 1), min(max(int(y), 0), self.h - 1))
+
+
+class Camera:
+    """A pointer camera, as Coin's camera fields hold it: kind ("perspective" or
+    "orthographic"), position (mm), orientation (quaternion x, y, z, w; it looks along its own
+    -Z, its +Y up), half (perspective: tan of half the height angle; orthographic: half the
+    height in mm), aspect (the camera's aspectRatio field), near, far, focal (mm)."""
+
+    def __init__(self, kind, position, orientation, half, aspect, near, far, focal):
+        self.kind = kind
+        self.position = tuple(position)
+        self.orientation = tuple(orientation)
+        self.half = float(half)
+        self.aspect = float(aspect)
+        self.near = float(near)
+        self.far = float(far)
+        self.focal = float(focal)
+
+    @property
+    def perspective(self):
+        return self.kind == "perspective"
+
+    def height_angle(self):
+        return 2.0 * math.atan(self.half)
+
+    def height(self):
+        return 2.0 * self.half
+
+    def _uv(self, vp, x, y):
+        nx, ny = vp.normalized(x, y)
+        return 2.0 * nx - 1.0, 2.0 * ny - 1.0
+
+    def ray(self, vp, x, y):
+        """(start, direction) of the widget pixel's ray: start on the near plane."""
+        u, v = self._uv(vp, x, y)
+        q = self.orientation
+        if self.perspective:
+            local = (u * self.half * self.aspect, v * self.half, -1.0)
+            start = m.add(self.position, m.qrot(q, m.mul(local, self.near)))
+            return start, m.normalized(m.qrot(q, local))
+        local = (u * self.half * self.aspect, v * self.half, -self.near)
+        return m.add(self.position, m.qrot(q, local)), m.normalized(m.qrot(q, (0.0, 0.0, -1.0)))
+
+    def project(self, vp, point):
+        """The widget pixel (with fractions) where the design point is, or None behind."""
+        local = m.qrot(m.qconj(self.orientation), m.sub(point, self.position))
+        if self.perspective:
+            depth = -local[2]
+            if depth <= 1e-12:
+                return None
+            u = local[0] / (depth * self.half * self.aspect)
+            v = local[1] / (depth * self.half)
+        else:
+            u = local[0] / (self.half * self.aspect)
+            v = local[1] / self.half
+        return vp.from_normalized((u + 1.0) / 2.0, (v + 1.0) / 2.0)
+
+    def mm_per_px(self, vp, point):
+        """Millimetres one Coin pixel covers at the design point."""
+        if self.perspective:
+            local = m.qrot(m.qconj(self.orientation), m.sub(point, self.position))
+            depth = max(-local[2], 0.0)
+            return 2.0 * depth * self.half / min(vp.W, vp.H)
+        return 2.0 * self.half / min(vp.W, vp.H)
+
+
+def carry_up(up, direction):
+    """The camera's up for a laser along direction: the last up, made square to the laser (so
+    the picture does not roll as the laser turns); the design's +Z, +Y or +X when that fails."""
+    for candidate in (up, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)):
+        if candidate is None:
+            continue
+        side = m.sub(candidate, m.mul(direction, m.dot(candidate, direction)))
+        if m.length(side) > 0.1:
+            return m.normalized(side)
+    return (0.0, 1.0, 0.0)
+
+
+def camera_for(kind, origin, direction, pick_mm, pick_radius_px, depth, vp, pixel, up=None, aspect=1.0):
+    """The pointer camera whose ray through widget `pixel` starts at origin (the controller, in
+    the design's mm) and runs along direction (the laser), sized so that pick_radius_px Coin
+    pixels cover pick_mm at depth mm along the laser (where it hits)."""
+    d = m.normalized(direction)
+    up = carry_up(up if up is not None else (0.0, 0.0, 1.0), d)
+    size = max(float(pick_mm), 1e-9) / max(float(pick_radius_px), 1e-6)  # mm a pixel at the hit
+    side = min(vp.W, vp.H)
+    depth = max(float(depth), 1e-9)
+    z = m.mul(d, -1.0)
+    base = m.from_axes(m.cross(up, z), up, z)  # looks along the laser, up kept
+    u, v = (2.0 * c - 1.0 for c in vp.normalized(*pixel))
+    if kind == "perspective":
+        half = min(max(size * side / (2.0 * depth), MIN_HALF), MAX_HALF)
+        local = (u * half * aspect, v * half, -1.0)
+        # turned so the pixel's ray, not the middle's, runs along the laser
+        orientation = m.qnormalized(m.qmul(base, m.between(local, (0.0, 0.0, -1.0))))
+        position = tuple(origin)
+        near = max(float(pick_mm) * NEAR_SHARE, 1e-6)
+    else:
+        half = size * side / 2.0
+        orientation = base
+        # moved sideways so the pixel's ray, not the middle's, starts at the controller
+        position = m.sub(origin, m.qrot(base, (u * half * aspect, v * half, 0.0)))
+        near = 0.0
+    far = max(depth, float(pick_mm)) * FAR_FACTOR
+    return Camera(kind, position, orientation, half, aspect, near, far, depth)
+
+
+def default_depth(pick_mm):
+    return float(pick_mm) * DEFAULT_DEPTH_PICKS
+
+
+def next_pixel(camera, vp, origin, direction, depth, held=False):
+    """Where the virtual mouse goes for the laser (origin, direction): the pixel the last
+    pointer camera sees the laser's point at `depth` (the last hit) on. With no button held it
+    jumps back to the middle once far from it; it always stays in the view."""
+    if camera is None:
+        return vp.centre()
+    target = m.add(origin, m.mul(m.normalized(direction), depth))
+    seen = camera.project(vp, target)
+    if seen is None:
+        return vp.centre()
+    x, y = int(round(seen[0])), int(round(seen[1]))
+    if not held:
+        cx, cy = vp.centre()
+        if math.hypot(x - cx, y - cy) > RECENTRE * min(vp.w, vp.h):
+            return (cx, cy)
+    return vp.clamp(x, y)
+
+
+def within_slop(camera, vp, pixel, origin, direction, depth):
+    """True while the laser's point at depth is still within SLOP_PX of pixel, as the camera
+    of the press sees it (a held laser that has not really moved)."""
+    if camera is None:
+        return False
+    target = m.add(origin, m.mul(m.normalized(direction), depth))
+    seen = camera.project(vp, target)
+    if seen is None:
+        return False
+    return math.hypot(seen[0] - pixel[0], seen[1] - pixel[1]) * vp.ratio <= SLOP_PX
+
+
+def zoom_factor(stick_y, dt):
+    """The right stick's zoom of the VR world this frame (pushed away: bigger), or None while
+    the stick is near the middle."""
+    if abs(stick_y) <= ZOOM_TILT:
+        return None
+    return math.exp(float(stick_y) * float(dt) * ZOOM_RATE)

@@ -4,6 +4,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import config, icon_path, log, registry, warn
+from . import pointer
 
 
 def active_body():
@@ -129,7 +130,7 @@ def tell(msg):
         from .compat import QtCore, QtGui, QtWidgets
 
         def show():
-            QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), msg, Gui.getMainWindow())
+            QtWidgets.QToolTip.showText(pointer.global_pos(), msg, Gui.getMainWindow())
 
         def again():
             try:

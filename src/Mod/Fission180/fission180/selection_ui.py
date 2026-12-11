@@ -40,6 +40,7 @@ import FreeCADGui as Gui
 
 from . import log, selection_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY_MODE = "SelectionMode"
@@ -1716,7 +1717,7 @@ class _ViewFilter(QtCore.QObject):
             # A move without the button: the button went up somewhere else, or a move Qt
             # made up (a widget shown under the pointer, a tooltip): the real state decides.
             try:
-                held = bool(QtWidgets.QApplication.mouseButtons() & LEFT)
+                held = bool(pointer.buttons() & LEFT)
             except Exception:
                 held = False
             if held:
@@ -2290,7 +2291,7 @@ def _hover_moved(view, info):
     of the part: a big part costs no more than a face); the Body priority's gate refuses
     faces, so FreeCAD lit nothing and the view is asked what is under the pointer."""
     try:
-        if not _state["on"] or QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+        if not _state["on"] or pointer.buttons() != QtCore.Qt.NoButton:
             return
         if _state["gate"] is not None and _gate_lost():
             _refresh_gate()
@@ -2639,7 +2640,7 @@ class SelectOtherCommand(_Command):
         if view is None:
             return
         gl = view.graphicsView().viewport()
-        global_pos = QtGui.QCursor.pos()
+        global_pos = pointer.global_pos()
         pos = gl.mapFromGlobal(global_pos)
         if not gl.rect().contains(pos):
             pos = gl.rect().center()

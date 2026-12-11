@@ -25,6 +25,7 @@ import weakref
 
 from . import tips, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 SMALL_MS = 120  # the small tooltip: at once, but not for a pointer only passing over a command
 POLL_MS = 40
@@ -431,13 +432,13 @@ class Hover(QtCore.QObject):
     def begin(self, widget, action, entry, show_now=False):
         if self._is_suppressed(widget, action):
             return
-        if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+        if pointer.buttons() != QtCore.Qt.NoButton:
             return  # (a drag goes on)
         self.target = weakref.ref(widget)
         self.action = action
         self.entry = entry
         self.beside = isinstance(widget, QtWidgets.QMenu)
-        self.rest_pos = QtGui.QCursor.pos()
+        self.rest_pos = pointer.global_pos()
         self.rest_at = time.monotonic() - (SMALL_MS / 1000.0 if show_now else 0.0)
         self.began_at = self.rest_at
         if self.card is not None and self.card.mode:
@@ -475,12 +476,12 @@ class Hover(QtCore.QObject):
         if self.action is None:
             top_left = widget.mapToGlobal(QtCore.QPoint(0, 0))
             rect = QtCore.QRect(top_left, widget.size())
-            return rect if widget.isVisible() and rect.contains(QtGui.QCursor.pos()) else None
+            return rect if widget.isVisible() and rect.contains(pointer.global_pos()) else None
         row = widget.actionGeometry(self.action)
         if not widget.isVisible() or row.isNull():
             return None
         row_global = QtCore.QRect(widget.mapToGlobal(row.topLeft()), row.size())
-        if not row_global.contains(QtGui.QCursor.pos()):
+        if not row_global.contains(pointer.global_pos()):
             return None
         menu_rect = QtCore.QRect(widget.mapToGlobal(QtCore.QPoint(0, 0)), widget.size())
         return QtCore.QRect(menu_rect.x(), row_global.y(), menu_rect.width(), row_global.height())
@@ -495,11 +496,11 @@ class Hover(QtCore.QObject):
                 anchor = self._anchor(widget)
             except RuntimeError:  # (the button was deleted: the ribbon was rebuilt)
                 anchor = None
-            if anchor is None or QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if anchor is None or pointer.buttons() != QtCore.Qt.NoButton:
                 self.end()
                 return
             now = time.monotonic()
-            pos = QtGui.QCursor.pos()
+            pos = pointer.global_pos()
             if (pos - self.rest_pos).manhattanLength() > STILL_PX:
                 self.rest_pos, self.rest_at = pos, now
                 if self.card is None or not self.card.mode:

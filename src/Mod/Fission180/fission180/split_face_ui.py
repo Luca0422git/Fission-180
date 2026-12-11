@@ -17,6 +17,7 @@ import FreeCADGui as Gui
 
 from . import bodies, modify_common as mc, split_face, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
+from . import pointer
 
 TYPES = [(split_face.SPLIT_TYPE_LABELS[k], k) for k in split_face.SPLIT_TYPES]
 
@@ -140,7 +141,7 @@ class SplitFacePanel(BodyPanel):
                 gl = taskui.view_widget()
                 if gl is None:
                     return None
-                pixel = profile_pick.coin_pixel(gl, gl.mapFromGlobal(QtGui.QCursor.pos()))
+                pixel = profile_pick.coin_pixel(gl, gl.mapFromGlobal(pointer.global_pos()))
             found = profile_pick.behind_glyphs(
                 view,
                 pixel,

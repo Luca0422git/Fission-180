@@ -1,0 +1,337 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR pointer layer (fission180/vr_pointer.Layer, the VR port's contract C6): each VR frame it
+turns the right controller's laser into the design's millimetres and drives the 3D view's mouse
+(a Pointer) with it: right trigger = left button, B = right button, the right stick zooms the VR
+world about where the laser hits. Only while no panel has the laser. Runs without FreeCAD: the
+Pointer is a fake that writes down what it was asked."""
+
+import math
+import os
+import sys
+import types
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from fission180 import vr_input as vi  # noqa: E402
+from fission180 import vr_math as m  # noqa: E402
+from fission180 import vr_pointer as vp  # noqa: E402
+from fission180 import vr_pointer_core as core  # noqa: E402
+
+AIM = (0.0, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0)  # straight ahead (-Z) from 1.2 m up
+
+
+class FakePointer:
+    def __init__(self, view):
+        self.view = view
+        self.calls = []
+        self.hit_mm = 400.0  # what move() answers: how far along the laser it hits
+        self.target = None  # or a design point: move() answers how far along the laser it is
+        self.fail = False
+
+    def move(self, origin, direction, pick_mm):
+        if self.fail:
+            raise RuntimeError("the view is gone")
+        self.calls.append(("move", origin, direction, pick_mm))
+        if self.target is not None:
+            return m.dot(m.sub(self.target, origin), direction)
+        return self.hit_mm
+
+    def button(self, name, down):
+        self.calls.append(("button", name, down))
+
+    def wheel(self, steps):
+        self.calls.append(("wheel", steps))
+
+    def leave(self):
+        self.calls.append(("leave",))
+
+    def names(self):
+        return [c[0] if c[0] != "button" else (c[1], c[2]) for c in self.calls]
+
+
+class Laser:
+    def __init__(self, origin, direction):
+        self.origin = origin
+        self.direction = direction
+        self.distance = 3.0
+        self.claimed = None
+
+    def claim(self, name, distance):
+        self.claimed = name
+        self.distance = distance
+
+
+class Driver:
+    """A pretend VR app: frames from vr_input, a world at true size, one layer."""
+
+    def __init__(self, view="view-1"):
+        self.made = []
+        self.layer = vp.Layer(make_pointer=self._make)
+        self.world = m.World()
+        self.world.position = (0.0, 1.0, -0.6)
+        self.previous = None
+        self.time = 0.0
+        self.view = view
+        self.warnings = []
+
+    def _make(self, view):
+        pointer = FakePointer(view)
+        self.made.append(pointer)
+        return pointer
+
+    @property
+    def pointer(self):
+        return self.made[-1] if self.made else None
+
+    def frame(self, aim=AIM, claimed=None, laser=True, **right):
+        self.time += 1.0 / 72.0
+        d = vi.frame_dict(self.time, right=vi.hand_dict(grip=aim, aim=aim, **right))
+        self.previous = vi.read(d, self.previous)
+        hand = self.previous.hands[1]
+        beam = None
+        if laser and hand.aim is not None:
+            beam = Laser(hand.aim[0], m.forward(hand.aim[1]))
+            beam.claimed = claimed
+        ctx = types.SimpleNamespace(frame=self.previous, view=self.view, world=self.world, laser=beam)
+        self.layer.update(ctx)
+        return ctx
+
+
+class Moves(unittest.TestCase):
+    def test_laser_in_design_mm(self):
+        drv = Driver()
+        ctx = drv.frame()
+        kind, origin, direction, pick_mm = drv.pointer.calls[0]
+        self.assertEqual(kind, "move")
+        want = drv.world.to_design((0.0, 1.2, -0.2))
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(origin, want)))
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(direction, drv.world.dir_to_design((0, 0, -1)))))
+        self.assertAlmostEqual(pick_mm, vp.PICK_M * drv.world.mm_per_m())
+        # the laser is drawn to where it hits: 400 mm of the design at true size = 0.4 m
+        self.assertAlmostEqual(ctx.laser.distance, 0.4)
+
+    def test_hits_nothing(self):
+        drv = Driver()
+        drv.frame()
+        drv.pointer.hit_mm = None
+        ctx = drv.frame()
+        self.assertEqual(ctx.laser.distance, 3.0)  # left as it was
+
+    def test_scaled_world(self):
+        drv = Driver()
+        drv.world.scale = 2.0  # twice true size: a metre of the room is 500 mm of the design
+        ctx = drv.frame()
+        self.assertAlmostEqual(drv.pointer.calls[0][3], vp.PICK_M * 500.0)
+        self.assertAlmostEqual(ctx.laser.distance, 0.8)
+
+    def test_claimed_by_a_panel(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(claimed="panels")
+        self.assertEqual(drv.pointer.names(), ["move", "leave"])
+        drv.frame(claimed="panels")  # once
+        self.assertEqual(drv.pointer.names(), ["move", "leave"])
+
+    def test_no_laser(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(laser=False)
+        self.assertEqual(drv.pointer.names(), ["move", "leave"])
+
+    def test_no_view(self):
+        drv = Driver(view=None)
+        drv.frame()
+        self.assertEqual(drv.made, [])
+
+
+class Buttons(unittest.TestCase):
+    def test_trigger_is_the_left_button(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=0.0)
+        self.assertEqual(
+            drv.pointer.names(),
+            ["move", "move", ("left", True), "move", "move", ("left", False)],
+        )
+
+    def test_b_is_the_right_button(self):
+        drv = Driver()
+        drv.frame(secondary=True)
+        drv.frame(secondary=False)
+        self.assertEqual(drv.pointer.names(), ["move", ("right", True), "move", ("right", False)])
+
+    def test_press_that_started_on_a_panel(self):
+        # the trigger went down while a panel had the laser: no release of a press never sent
+        drv = Driver()
+        drv.frame(trigger=1.0, claimed="panels")
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=0.0)
+        self.assertEqual(drv.pointer.names(), ["move", "move"])
+
+    def test_panel_takes_the_laser_mid_drag(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(trigger=1.0)
+        self.assertTrue(drv.layer.dragging())
+        drv.frame(trigger=1.0, claimed="panels")
+        self.assertEqual(drv.pointer.names()[-2:], [("left", False), "leave"])
+        self.assertFalse(drv.layer.dragging())
+
+    def test_close_lets_go(self):
+        drv = Driver()
+        drv.frame(trigger=1.0, secondary=True)
+        drv.layer.close()
+        names = drv.pointer.names()
+        self.assertIn(("left", False), names)
+        self.assertIn(("right", False), names)
+        self.assertEqual(names[-1], "leave")
+        drv.layer.close()  # twice is fine
+        self.assertEqual(drv.pointer.names(), names)
+
+    def test_new_view(self):
+        drv = Driver()
+        drv.frame(trigger=1.0)
+        first = drv.pointer
+        drv.view = "view-2"
+        drv.frame(trigger=1.0)
+        self.assertEqual(first.names()[-2:], [("left", False), "leave"])
+        self.assertIsNot(drv.pointer, first)
+        self.assertEqual(drv.pointer.names(), ["move"])  # the held trigger is not pressed again
+
+
+class SameView:
+    """A view as FreeCAD may hand it out: a new Python wrapper each time, equal to the last."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __eq__(self, other):
+        return isinstance(other, SameView) and other.name == self.name
+
+    def __hash__(self):
+        return hash(self.name)
+
+
+class Views(unittest.TestCase):
+    def test_a_new_wrapper_of_the_same_view_keeps_the_drag(self):
+        drv = Driver(view=SameView("v"))
+        drv.frame(trigger=1.0)
+        drv.view = SameView("v")
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=0.0)
+        self.assertEqual(len(drv.made), 1)
+        self.assertEqual(drv.pointer.names(), ["move", ("left", True), "move", "move", ("left", False)])
+
+
+class SharedState(unittest.TestCase):
+    """The held VR buttons other code sees (pointer.buttons()) never stay held after VR."""
+
+    def test_close_clears_even_when_the_pointer_fails(self):
+        from fission180 import pointer as shared
+
+        drv = Driver()
+        drv.frame(trigger=1.0)
+        shared.set_held(1)  # (as the real Pointer does while the trigger is down)
+        drv.pointer.leave = lambda: (_ for _ in ()).throw(RuntimeError("the view is gone"))
+        logged = []
+        old = vp.warn
+        vp.warn = logged.append
+        try:
+            drv.layer.close()
+        finally:
+            vp.warn = old
+        self.assertIsNone(shared._STATE["buttons"])
+
+
+class StickZoom(unittest.TestCase):
+    """The right stick zooms the VR world about where the laser hits (never the desktop's
+    camera); near true size it snaps to exactly 1:1, as the grips do."""
+
+    def hold(self, drv, y, frames):
+        for _ in range(frames):
+            drv.frame(stick=(0.0, y))
+
+    def test_pushed_away_zooms_in_about_the_hit(self):
+        drv = Driver()
+        drv.frame()
+        hit_room = m.add((0.0, 1.2, -0.2), m.mul((0.0, 0.0, -1.0), 0.4))
+        under = drv.world.to_design(hit_room)
+        drv.pointer.target = under  # a real pick keeps hitting the same spot of the design
+        self.hold(drv, 1.0, 30)  # 30 frames at 72 a second: e^(1.5 * 30/72) ~ 1.87
+        self.assertAlmostEqual(drv.world.scale, math.exp(1.5 * 30 / 72.0), places=6)
+        after = drv.world.to_room(under)
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(after, hit_room)), after)
+        self.assertNotIn("wheel", drv.pointer.names())  # nothing to the desktop's camera
+
+    def test_a_nudge_stays_at_true_size(self):
+        drv = Driver()
+        drv.frame()
+        self.hold(drv, 1.0, 2)  # a few per cent: snapped back to exactly 1:1
+        self.assertEqual(drv.world.scale, 1.0)
+
+    def test_pulled_back_with_no_hit_zooms_out_about_a_metre_along(self):
+        drv = Driver()
+        drv.frame()
+        drv.pointer.hit_mm = None
+        point = m.add((0.0, 1.2, -0.2), (0.0, 0.0, -1.0))
+        under = drv.world.to_design(point)
+        self.hold(drv, -1.0, 20)
+        self.assertLess(drv.world.scale, 0.94)
+        after = drv.world.to_room(under)
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(after, point)), after)
+
+    def test_grips_moved_the_world_meanwhile(self):
+        drv = Driver()
+        drv.frame()
+        self.hold(drv, 1.0, 20)
+        drv.world.scale = 3.0  # the grips zoomed it while the stick was still tilted
+        self.hold(drv, 1.0, 2)
+        self.assertGreater(drv.world.scale, 3.0)
+        self.assertLess(drv.world.scale, 3.2)
+
+    def test_small_tilt_does_nothing(self):
+        drv = Driver()
+        drv.frame()
+        self.hold(drv, 0.25, 40)
+        self.assertEqual(drv.world.scale, 1.0)
+
+    def test_not_while_a_panel_has_the_laser(self):
+        drv = Driver()
+        drv.frame()
+        for _ in range(30):
+            drv.frame(stick=(0.0, 1.0), claimed="panels")
+        self.assertEqual(drv.world.scale, 1.0)
+
+
+class NeverRaises(unittest.TestCase):
+    def test_failing_pointer(self):
+        drv = Driver()
+        drv.frame()
+        drv.pointer.fail = True
+        logged = []
+        old = vp.warn
+        vp.warn = logged.append
+        try:
+            drv.frame()
+            drv.frame()
+        finally:
+            vp.warn = old
+        self.assertEqual(len(logged), 1)  # one line, not one a frame
+        self.assertIn("the view is gone", logged[0])
+
+    def test_broken_context(self):
+        logged = []
+        old = vp.warn
+        vp.warn = logged.append
+        try:
+            vp.Layer(make_pointer=FakePointer).update(object())
+        finally:
+            vp.warn = old
+        self.assertEqual(len(logged), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

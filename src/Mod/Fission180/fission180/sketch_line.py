@@ -25,6 +25,7 @@ import FreeCADGui as Gui
 
 from . import log, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 COMMAND = "Sketcher_CreateLine"
 TOLERANCE = 1e-6
@@ -215,7 +216,7 @@ class LineChain:
 
     def _send_click(self, gl, pos):
         pos = self._aim_at_vertex(pos)
-        hand = gl.mapFromGlobal(QtGui.QCursor.pos())
+        hand = gl.mapFromGlobal(pointer.global_pos())
         left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
         mods = QtCore.Qt.NoModifier
         for kind, button, buttons, at in (

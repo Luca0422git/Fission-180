@@ -1,0 +1,493 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR pointer: the right controller's laser is the mouse of the 3D view (the VR port's
+contract C6; design section 6.3, Luca: "the right trigger should be the LEFT click of the mouse").
+
+Pointer(view) drives one FreeCAD 3D view with a laser given in the design's millimetres:
+  move(origin_mm, direction, pick_mm)  the laser moved; answers how far along it (mm) the
+                                       design is hit, or None
+  button("left" | "right", down)       a mouse button goes down / up where the laser is
+  wheel(steps)                         mouse wheel steps (+ away from you)
+  leave()                              the laser left the 3D scene (onto a panel, or gone)
+
+The trick (vr_pointer_core explains the maths): for each event the view's camera fields are
+set to a POINTER CAMERA whose ray through one pixel of the view is exactly the laser, the Qt
+mouse event is sent to the view's drawing widget at that pixel, and the camera is put back
+before anything draws (in a `finally`, whatever the event's handlers do; with Coin's
+notifications held, so the desktop does not even redraw for it). The event takes the path a
+real mouse's takes: Fission's event filters, Quarter, FreeCAD's navigation and selection, the
+sketcher, the drag handles. pointer.global_pos() answers the event's spot meanwhile, and
+pointer.buttons() includes the held VR buttons until they are let go.
+
+Layer is the VR app's layer (contract C4, name "pointer"): when no panel has the laser it turns
+the laser into the design's millimetres (ctx.world), moves the Pointer, ends the drawn laser
+where it hits, sends the right trigger as the left button and B as the right button, and lets
+the right stick zoom the VR world about where the laser hits (the desktop's camera is never
+zoomed from VR). It never lets an exception out: one log line, VR goes on.
+"""
+
+import contextlib
+import functools
+
+from . import pointer as shared
+from . import vr_math
+from . import vr_pointer_core as core
+from . import warn
+
+PICK_M = 0.006  # metres of the room the pick reaches round the laser where it hits (tunable)
+BUTTONS = ("left", "right")
+
+
+# -- the camera node ---------------------------------------------------------------------------
+def _is_perspective(node):
+    from pivy import coin
+
+    return node.isOfType(coin.SoPerspectiveCamera.getClassTypeId())
+
+
+def _read_camera(node):
+    """Every field of the camera node the pointer camera changes, as plain values."""
+    values = {
+        "position": tuple(node.position.getValue().getValue()),
+        "orientation": tuple(node.orientation.getValue().getValue()),
+        "nearDistance": float(node.nearDistance.getValue()),
+        "farDistance": float(node.farDistance.getValue()),
+        "focalDistance": float(node.focalDistance.getValue()),
+    }
+    if _is_perspective(node):
+        values["heightAngle"] = float(node.heightAngle.getValue())
+    else:
+        values["height"] = float(node.height.getValue())
+    return values
+
+
+def _write_values(node, values):
+    node.position.setValue(*values["position"])
+    node.orientation.setValue(*values["orientation"])
+    node.nearDistance.setValue(values["nearDistance"])
+    node.farDistance.setValue(values["farDistance"])
+    node.focalDistance.setValue(values["focalDistance"])
+    if "heightAngle" in values:
+        node.heightAngle.setValue(values["heightAngle"])
+    if "height" in values:
+        node.height.setValue(values["height"])
+
+
+def _camera_values(camera):
+    values = {
+        "position": camera.position,
+        "orientation": camera.orientation,
+        "nearDistance": camera.near,
+        "farDistance": camera.far,
+        "focalDistance": camera.focal,
+    }
+    if camera.perspective:
+        values["heightAngle"] = camera.height_angle()
+    else:
+        values["height"] = camera.height()
+    return values
+
+
+@contextlib.contextmanager
+def swapped_camera(view, camera):
+    """While the block runs, the view's camera node holds `camera` (a vr_pointer_core.Camera);
+    afterwards it holds exactly what it held before, also when the block raised. Coin is not
+    told of either change (notifications held), so nothing redraws for it."""
+    node = view.getCameraNode()
+    saved = _read_camera(node)
+    notify = node.enableNotify(False)
+    try:
+        _write_values(node, _camera_values(camera))
+        yield node
+    finally:
+        try:
+            _write_values(node, saved)
+        finally:
+            node.enableNotify(notify)
+
+
+# -- the pointer -------------------------------------------------------------------------------
+class Pointer:
+    """One FreeCAD 3D view's mouse, driven by a laser in the design's millimetres."""
+
+    def __init__(self, view):
+        self.view = view
+        self.camera = None  # the pointer camera (vr_pointer_core.Camera) of the last event
+        self.pixel = None  # the widget pixel the last event went to
+        self.depth = None  # mm along the laser to the last hit
+        self.hit = None  # the last hit point (mm), or None
+        self.up = None  # the pointer camera's up (kept from event to event)
+        self.held = []  # buttons down ("left", "right")
+        self.frozen = None  # (camera, pixel) of the press while the laser holds still
+        self.inside = False  # the view has had a move and no leave since
+        self.busy = False  # an event is being handled (a VR frame inside it waits)
+        self.sent = 0  # events sent (tests)
+        self.camera_moved = False  # the last event's handlers changed the pointer camera
+
+    # -- what the view is like now ---------------------------------------------------------
+    def widget(self):
+        """The view's drawing widget (the one that gets the mouse), or None."""
+        try:
+            return self.view.graphicsView().viewport()
+        except Exception:
+            return None
+
+    def viewport(self, widget=None):
+        widget = widget if widget is not None else self.widget()
+        if widget is None:
+            return None
+        size = self.view.getSize()
+        return core.Viewport(
+            size[0], size[1], widget.devicePixelRatioF() or 1.0, (widget.width(), widget.height())
+        )
+
+    def _camera(self, vp, origin, direction, pick_mm, depth, pixel):
+        node = self.view.getCameraNode()
+        kind = "perspective" if _is_perspective(node) else "orthographic"
+        radius = float(self.view.getViewer().getPickRadius())
+        aspect = float(node.aspectRatio.getValue())
+        return core.camera_for(kind, origin, direction, pick_mm, radius, depth, vp, pixel, self.up, aspect)
+
+    # -- the contract ------------------------------------------------------------------------
+    def move(self, origin_mm, direction, pick_mm):
+        """The laser is now at origin_mm along direction (the design's mm); pick_mm: how far
+        round it a pick reaches where it hits. Sends the view a mouse move. Answers how far
+        along the laser (mm) it hits the design, or None."""
+        gl = self.widget()
+        vp = self.viewport(gl)
+        if vp is None or self.busy:
+            return None
+        origin = tuple(float(c) for c in origin_mm)
+        direction = vr_math.normalized(direction)
+        depth = self.depth if self.depth is not None else core.default_depth(pick_mm)
+        if self.frozen is not None:
+            camera, pixel = self.frozen
+            if core.within_slop(camera, vp, pixel, origin, direction, depth):
+                self._send(gl, camera, pixel, self._mouse_event("move"))
+                return self.depth if self.hit is not None else None
+            self.frozen = None  # the laser really moved: the drag starts
+        pixel = core.next_pixel(self.camera, vp, origin, direction, depth, held=bool(self.held))
+        camera = self._camera(vp, origin, direction, pick_mm, depth, pixel)
+
+        def refit(point):
+            """The pick found the hit: a camera sized for that distance when it is far off."""
+            hit = None
+            if point is not None:
+                along = vr_math.dot(vr_math.sub(point, origin), direction)
+                hit = along if along > 0.0 else None
+            self.hit = point if hit is not None else None
+            if hit is None:
+                return None
+            self.depth = hit
+            if abs(hit - depth) <= 0.25 * depth:
+                return None
+            return self._camera(vp, origin, direction, pick_mm, hit, pixel)
+
+        camera = self._send(gl, camera, pixel, self._mouse_event("move"), refit=refit)
+        self.camera, self.pixel = camera, pixel
+        self.up = core.carry_up(self.up, direction)
+        self.inside = True
+        return self.depth if self.hit is not None else None
+
+    def button(self, name, down):
+        """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
+        if name not in BUTTONS:
+            raise ValueError("no mouse button %r" % name)
+        if not down:
+            if name not in self.held:
+                return
+            # let go first (whatever happens to the view): nothing stays held for the others
+            self.held.remove(name)
+            shared.set_held(self._qt_held())
+            camera, pixel = self.frozen or (self.camera, self.pixel)
+            if not self.held:
+                self.frozen = None
+            gl = self.widget()
+            if gl is not None and camera is not None:
+                self._send(gl, camera, pixel, self._mouse_event("release", name))
+            return
+        gl = self.widget()
+        if gl is None or self.camera is None or name in self.held:
+            return
+        if not self.held:
+            self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
+        self.held.append(name)
+        shared.set_held(self._qt_held())
+        camera, pixel = self.frozen or (self.camera, self.pixel)
+        self._send(gl, camera, pixel, self._mouse_event("press", name))
+
+    def wheel(self, steps):
+        """Mouse wheel steps where the laser is (+: away from you, as a wheel turned forward)."""
+        gl = self.widget()
+        if gl is None or self.camera is None or not steps:
+            return
+        self._send(gl, self.camera, self.pixel, self._mouse_event("wheel", steps=int(steps)))
+
+    def leave(self):
+        """The laser left the 3D scene: buttons still held are let go there, the view is told
+        the mouse left it, and nothing stays lit under the gone pointer."""
+        try:
+            for name in list(self.held):
+                self.button(name, False)
+        finally:
+            self.held = []
+            self.frozen = None
+            shared.set_held(None)
+        if not self.inside:
+            return
+        self.inside = False
+        try:
+            from .compat import QtCore, QtWidgets
+
+            gl = self.widget()
+            if gl is not None:
+                QtWidgets.QApplication.sendEvent(gl, QtCore.QEvent(QtCore.QEvent.Leave))
+        finally:
+            import FreeCADGui as Gui
+
+            Gui.Selection.clearPreselection()
+
+    # -- sending ----------------------------------------------------------------------------
+    def _qt_held(self):
+        from .compat import QtCore
+
+        flags = QtCore.Qt.NoButton
+        for name in self.held:
+            flags = flags | _qt_button(name)
+        return flags if self.held else None
+
+    def _mouse_event(self, kind, name=None, steps=0):
+        """A function (local QPointF, global QPointF) -> the Qt event to send."""
+        from .compat import QtCore, QtGui, QtWidgets
+
+        held = QtCore.Qt.NoButton
+        for other in self.held:
+            held = held | _qt_button(other)
+        modifiers = QtWidgets.QApplication.keyboardModifiers()
+
+        def make(local, global_pos):
+            if kind == "move":
+                return QtGui.QMouseEvent(
+                    QtCore.QEvent.MouseMove, local, global_pos, QtCore.Qt.NoButton, held, modifiers
+                )
+            if kind == "press":
+                return QtGui.QMouseEvent(
+                    QtCore.QEvent.MouseButtonPress, local, global_pos, _qt_button(name), held, modifiers
+                )
+            if kind == "release":
+                return QtGui.QMouseEvent(
+                    QtCore.QEvent.MouseButtonRelease, local, global_pos, _qt_button(name), held, modifiers
+                )
+            return QtGui.QWheelEvent(
+                local,
+                global_pos,
+                QtCore.QPoint(0, 0),
+                QtCore.QPoint(0, 120 * steps),
+                held,
+                modifiers,
+                QtCore.Qt.NoScrollPhase,
+                False,
+            )
+
+        return make
+
+    def _pick(self, coin_pixel):
+        """The nearest point of anything drawn in the view (the design, a drag handle, a
+        sketch's grid) on Coin pixel's ray with the camera in place now, or None. (FreeCAD's
+        getObjectInfo answers only for the design's own objects: the laser went through the
+        handles.)"""
+        from pivy import coin
+
+        viewer = self.view.getViewer()
+        manager = viewer.getSoRenderManager()
+        action = coin.SoRayPickAction(manager.getViewportRegion())
+        action.setPoint(coin.SbVec2s(int(coin_pixel[0]), int(coin_pixel[1])))
+        action.setRadius(float(viewer.getPickRadius()))
+        action.apply(manager.getSceneGraph())
+        picked = action.getPickedPoint()
+        if picked is None:
+            return None
+        return tuple(float(c) for c in picked.getPoint().getValue())
+
+    def _send(self, gl, camera, pixel, make, refit=None):
+        """Send one event at widget `pixel` with the view's camera swapped for `camera`.
+        refit(point): called with the nearest point the view picks there first (None: nothing);
+        may answer a better camera for the same pixel. Returns the camera used."""
+        from .compat import QtCore, QtWidgets
+
+        if self.busy:
+            return camera
+        self.busy = True
+        try:
+            with swapped_camera(self.view, camera) as node:
+                if refit is not None:
+                    vp = self.viewport(gl)
+                    better = refit(self._pick(vp.coin(*pixel)))
+                    if better is not None:
+                        camera = better
+                        _write_values(node, _camera_values(camera))
+                local = QtCore.QPointF(float(pixel[0]), float(pixel[1]))
+                global_point = gl.mapToGlobal(QtCore.QPoint(int(pixel[0]), int(pixel[1])))
+                event = make(local, QtCore.QPointF(global_point))
+                before = _read_camera(node)
+                spot = functools.partial(swapped_camera, self.view, camera)
+                with shared.at(global_point, spot):
+                    QtWidgets.QApplication.sendEvent(gl, event)
+                    if event.type() == QtCore.QEvent.Wheel:
+                        _wheel_up(gl, event)
+                self.sent += 1
+                self.camera_moved = _read_camera(node) != before
+        finally:
+            self.busy = False
+        return camera
+
+
+def _wheel_up(widget, event):
+    """A wheel event nobody took goes on to the parent widgets, as Qt does for a real wheel.
+    Qt 6 does not pass a sent (not spontaneous) wheel event on, and FreeCAD's 3D view reads
+    the wheel on the parent of its drawing widget (Quarter's QuarterWidget)."""
+    from .compat import QtGui, QtWidgets
+
+    pos = event.position()
+    while not event.isAccepted() and not widget.isWindow():
+        parent = widget.parentWidget()
+        if parent is None:
+            return
+        pos = pos + widget.pos()
+        widget = parent
+        event = QtGui.QWheelEvent(
+            pos,
+            event.globalPosition(),
+            event.pixelDelta(),
+            event.angleDelta(),
+            event.buttons(),
+            event.modifiers(),
+            event.phase(),
+            event.inverted(),
+        )
+        QtWidgets.QApplication.sendEvent(widget, event)
+
+
+def _qt_button(name):
+    from .compat import QtCore
+
+    return QtCore.Qt.LeftButton if name == "left" else QtCore.Qt.RightButton
+
+
+def _same_view(a, b):
+    """True when a and b are the same 3D view (FreeCAD may hand out a new Python wrapper of a
+    view each time it is asked: equal, not the same object)."""
+    if a is b:
+        return True
+    if a is None or b is None:
+        return False
+    try:
+        return bool(a == b)
+    except Exception:
+        return False
+
+
+# -- the VR app's layer ------------------------------------------------------------------------
+class Layer:
+    """The VR app's pointer layer (contract C4): acts only while no panel has the laser."""
+
+    name = "pointer"
+
+    def __init__(self, make_pointer=None):
+        self._make = make_pointer or Pointer
+        self.pointer = None
+        self.view = None
+        self.inside = False  # the pointer has moved in the view and not left it since
+        self.held = set()  # the buttons this layer pressed ("left", "right")
+        self._zoom = None  # (target scale, scale it was set to) while the stick zooms
+        self._error = None
+
+    def dragging(self):
+        """True while a pointer button is held in the 3D scene."""
+        return bool(self.held)
+
+    def update(self, ctx):
+        try:
+            self._update(ctx)
+        except Exception as exc:
+            text = "VR pointer: %s" % exc
+            if text != self._error:  # once, not once a frame
+                self._error = text
+                warn(text)
+            try:
+                self._let_go()
+            except Exception:
+                pass
+
+    def close(self):
+        """VR ends: no button stays held in the 3D view."""
+        try:
+            self._let_go()
+        except Exception as exc:
+            warn("VR pointer: closing: %s" % exc)
+        finally:
+            shared.set_held(None)
+        self.pointer = None
+        self.view = None
+
+    def _update(self, ctx):
+        laser = ctx.laser
+        view = ctx.view
+        if not _same_view(view, self.view):
+            self._let_go()
+            self.pointer = None
+            self.view = view
+        if laser is None or laser.claimed is not None or view is None:
+            self._let_go()
+            self._zoom = None
+            return
+        if self.pointer is None:
+            self.pointer = self._make(view)
+        world = ctx.world
+        mm_per_m = world.mm_per_m()
+        origin = world.to_design(laser.origin)
+        direction = world.dir_to_design(laser.direction)
+        hit_mm = self.pointer.move(origin, direction, PICK_M * mm_per_m)
+        self.inside = True
+        hit_m = hit_mm / mm_per_m if hit_mm is not None else None
+        if hit_m is not None:
+            laser.distance = hit_m
+        right = ctx.frame.hands[1]
+        for control, button in (("trigger", "left"), ("secondary", "right")):
+            if right.pressed(control) and button not in self.held:
+                self.held.add(button)
+                self.pointer.button(button, True)
+            elif not right.down(control) and button in self.held:
+                self.held.discard(button)
+                self.pointer.button(button, False)
+        self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _stick_zoom(self, ctx, right, laser, hit_m):
+        """The right stick zooms the VR world about the laser's hit (1 m along it with no hit).
+        The wanted scale builds up from where the tilt started, so the snap to exactly 1:1
+        holds near true size and lets go past it, as with the grips."""
+        world = ctx.world
+        factor = core.zoom_factor(right.stick[1], ctx.frame.dt)
+        if factor is None:
+            self._zoom = None
+            return
+        target, applied = self._zoom if self._zoom is not None else (world.scale, world.scale)
+        if abs(world.scale - applied) > 1e-12:
+            target = world.scale  # the grips zoomed it meanwhile: carry on from there
+        target *= factor
+        reach = hit_m if hit_m is not None else 1.0
+        point = vr_math.add(laser.origin, vr_math.mul(laser.direction, reach))
+        vr_math.zoom_about(world, point, target / world.scale)
+        target = min(max(target, vr_math.WorldGrab.MIN_SCALE), vr_math.WorldGrab.MAX_SCALE)
+        self._zoom = (target, world.scale)
+
+    def _let_go(self):
+        pointer = self.pointer
+        held, self.held = self.held, set()
+        inside, self.inside = self.inside, False
+        if pointer is None:
+            return
+        for button in BUTTONS:
+            if button in held:
+                pointer.button(button, False)
+        if inside:
+            pointer.leave()
