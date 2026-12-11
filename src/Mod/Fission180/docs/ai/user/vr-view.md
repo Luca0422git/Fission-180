@@ -9,8 +9,9 @@ works, but it is rough. The full design comes next
 
 ## Trying it (Windows, Meta Quest 3, Virtual Desktop)
 
-1. Download the build of the `experimental-vr` branch (GitHub > Actions > Fission 180 build >
-   the latest run on `experimental-vr` > Artifacts) and install or unzip it.
+1. Get the VR version through Fission's own updates: Fission 180 Diagnostics (press S, type
+   "diagnostics") > **Experimental update lines** on, then Preferences > **Updates from** >
+   **Experimental: VR** > OK > **Update now** (`docs/fission180/quick-update.md`).
 2. On the PC, open the **Virtual Desktop Streamer**. In its settings, make **VDXR** (Virtual
    Desktop's own) the OpenXR runtime, and turn on forwarding **hand tracking** to PC apps if you
    want to use your hands (the exact names depend on your Virtual Desktop version).
