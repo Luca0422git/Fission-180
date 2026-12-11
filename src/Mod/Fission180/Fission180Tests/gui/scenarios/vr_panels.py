@@ -1,0 +1,599 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""VR's panels, X panel, pop-ups and number pad (plan 2026-12-11-vr-port.md, Task 4), without a
+headset: a pretend VR frame (pivy nodes for the room, a vr_input Frame built with frame_dict /
+hand_dict, a laser aimed by the test) drives the real panels and keypad layers in the real
+Fission window, and the checks look at the real Qt widgets.
+
+Proves: a panel under the laser gets hover / press / release at the right pixels and claims the
+laser; its picture is upright (drawn in the 3D view); the nearest panel wins; a press that starts on a panel is released there (and one that
+starts in the 3D scene never ends on a panel); a mirrored QPushButton and QCheckBox on the left
+controller are clicked through; the X panel opens with open_panel "x" on the left controller
+and a click on a browser row selects it, one on its arrow opens it; a QMessageBox and a QMenu
+shown while VR runs become panels and a click on them answers / chooses; a text question gets
+the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
+comes for a focused QLineEdit and for a Fission value box and 1 2 . 5 = types 12.5 and Enter;
+closing VR mid-press leaves no button held and puts the file dialog setting back."""
+import FreeCAD as App
+import FreeCADGui as Gui
+from pivy import coin
+
+from Fission180Tests.gui import harness as h
+from PySide import QtCore, QtGui, QtWidgets
+
+s = {"time": 100.0}
+HEAD = (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)  # looking along -Z
+LEFT_GRIP = (-0.25, 1.15, -0.35, -0.258819, 0.0, 0.0, 0.965926)  # tilted 30 degrees
+RIGHT_GRIP = (0.2, 1.1, -0.3, 0.0, 0.0, 0.0, 1.0)
+NO_TURN = (0.0, 0.0, 0.0, 1.0)
+DIALOG_PARAMS = "User parameter:BaseApp/Preferences/Dialog"
+
+
+def near(a, b, tol=0.6):
+    return abs(a - b) <= tol
+
+
+class Laser:
+    def __init__(self):
+        self.set(None)
+
+    def set(self, ray):
+        self.origin, self.direction = ray if ray is not None else (None, None)
+        self.distance = 3.0
+        self.claimed = None
+
+    def claim(self, name, distance):
+        self.claimed = name
+        self.distance = distance
+
+
+class Room:
+    def __init__(self):
+        self.root = coin.SoSeparator()
+        self.overlay = coin.SoSeparator()
+        self.left = coin.SoSeparator()
+        self.right = coin.SoSeparator()
+        for node in (self.overlay, self.left, self.right):
+            self.root.addChild(node)
+
+
+class Ctx:
+    """What vr_view's Context gives a layer (contract C4), pretended."""
+
+    def __init__(self):
+        from fission180 import vr_math
+
+        self.room = Room()
+        self.laser = Laser()
+        self.open_panel = None
+        self.view = None
+        self.world = vr_math.World()
+        self.frame = None
+        self.buzzes = []
+
+    def haptic(self, hand, seconds, amplitude):
+        self.buzzes.append((hand, seconds, amplitude))
+
+
+def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05):
+    """One VR frame: the controllers as given, the laser along ray, both layers updated, then
+    the events they posted delivered."""
+    from fission180 import vr_input
+
+    ctx = s["ctx"]
+    s["time"] += dt
+    right = vr_input.hand_dict(grip=RIGHT_GRIP, aim=RIGHT_GRIP, trigger=trigger, secondary=b, stick=stick)
+    left = vr_input.hand_dict(grip=LEFT_GRIP)
+    ctx.frame = vr_input.read(vr_input.frame_dict(s["time"], head=HEAD, left=left, right=right), ctx.frame)
+    ctx.laser.set(ray)
+    s["panels"].update(ctx)
+    s["keypad"].update(ctx)
+    QtWidgets.QApplication.processEvents()
+
+
+def aim(panel, x, y):
+    from fission180 import vr_panels, vr_panels_core
+
+    pose = vr_panels.room_pose(panel, s["ctx"])
+    return vr_panels_core.aim_ray(pose, panel.width_m, panel.height_m, x / float(panel.w_px), y / float(panel.h_px))
+
+
+def aim_widget(panel, widget, point=None):
+    """The laser at a point of a widget shown on a mirror panel (its middle by default)."""
+    point = point if point is not None else widget.rect().center()
+    x, y = panel.panel_pixel(widget.mapTo(panel.widget, point))
+    return aim(panel, x, y)
+
+
+def click(ray, button="left"):
+    tick(ray)
+    tick(ray, trigger=1.0 if button == "left" else 0.0, b=button == "right")
+    tick(ray)
+
+
+def hover(panel, widget, point, frames=8):
+    """The laser held on a spot for a few frames (shaking a little, as a hand does)."""
+    for i in range(frames):
+        x, y = panel.panel_pixel(widget.mapTo(panel.widget, point + QtCore.QPoint(i % 2, 0)))
+        tick(aim(panel, x, y))
+
+
+def recorder(panel):
+    seen = []
+    panel.on_hover = lambda x, y: seen.append(("hover", x, y))
+    panel.on_press = lambda b, x, y: seen.append(("press", b, x, y))
+    panel.on_release = lambda b, x, y: seen.append(("release", b, x, y))
+    panel.on_leave = lambda: seen.append(("leave",))
+    panel.on_wheel = lambda steps: seen.append(("wheel", steps))
+    return seen
+
+
+def last(seen, kind):
+    found = [e for e in seen if e[0] == kind]
+    return found[-1] if found else None
+
+
+# -- steps -----------------------------------------------------------------------------------------
+
+
+def setup():
+    from fission180 import commands, extrude, sketch_ui, vr_keypad, vr_panels
+
+    Gui.activateWorkbench("Fission180Workbench")
+    App.newDocument("VRPanels")
+    body = s["body"] = commands.ensure_body()
+    planes = sketch_ui.origin_planes(body)
+    sketch = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
+    h.draw_rectangle(sketch, 0, 0, 40, 30)
+    extrude.make(body, sketch, {"distance": 10.0})
+    App.ActiveDocument.recompute()
+    h.fit()
+    App.ParamGet(DIALOG_PARAMS).SetBool("DontUseNativeDialog", False)  # (the user's own choice)
+    s["qt_attribute"] = QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs)
+    s["ctx"] = Ctx()
+    s["panels"] = vr_panels.layer(s["ctx"])
+    s["keypad"] = vr_keypad.layer(s["ctx"])
+    h.check("the panels layer is named panels", s["panels"].name == "panels")
+    h.check("the keypad layer is named keypad", s["keypad"].name == "keypad")
+    h.check("while VR runs FreeCAD's file dialogs are Qt's own",
+            App.ParamGet(DIALOG_PARAMS).GetBool("DontUseNativeDialog", False))
+    h.check("...and Fission's own file dialogs too",
+            QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs))
+    tick()
+    tick()
+    shown = s["panels"].windows.popups.shown.values()
+    h.check("no window of Fission's own is shown in VR while nothing pops up", not shown,
+            [(i.kind, i.widget.metaObject().className(), i.widget.windowTitle()) for i in shown])
+
+
+def plain_panel():
+    from fission180 import vr_panels
+
+    ctx = s["ctx"]
+    a = s["a"] = vr_panels.Panel("test A", 0.2, 0.1, ctx.room.overlay)
+    a.set_pose(((0.0, 1.5, -0.6), NO_TURN))
+    h.check("a panel paints", a.paint(lambda p, w, h_: p.fillRect(0, 0, w, h_, QtGui.QColor("orange"))))
+    h.check("its pixels: 1600 per metre", (a.w_px, a.h_px) == (320, 160), (a.w_px, a.h_px))
+    seen = s["seen_a"] = recorder(a)
+    ray = aim(a, 80, 40)
+    tick(ray)
+    spot = last(seen, "hover")
+    h.check("the laser on it: a hover at the right pixel",
+            spot is not None and near(spot[1], 80) and near(spot[2], 40), seen)
+    h.check("it claims the laser, which ends on it",
+            ctx.laser.claimed == "panels" and abs(ctx.laser.distance - 0.4) < 1e-3,
+            (ctx.laser.claimed, ctx.laser.distance))
+    tick(ray, trigger=1.0)
+    press = last(seen, "press")
+    h.check("the right trigger presses the left button there",
+            press is not None and press[1] == "left" and near(press[2], 80) and near(press[3], 40), seen)
+    h.check("a small buzz on the press", ctx.buzzes and ctx.buzzes[-1][0] == 1, ctx.buzzes)
+    tick(ray)
+    release = last(seen, "release")
+    h.check("...and lets it go there", release is not None and release[1] == "left" and near(release[2], 80), seen)
+    tick(ray, b=True)
+    tick(ray)
+    h.check("B is the right button", last(seen, "press")[1] == "right" and last(seen, "release")[1] == "right",
+            seen[-4:])
+    tick(ray, stick=(0.0, 0.9))
+    h.check("the right thumbstick pushed up: one wheel step up", last(seen, "wheel") == ("wheel", 1), seen[-3:])
+    tick(ray, stick=(0.0, 0.0))
+    tick(None)
+    h.check("the laser off it: a leave", seen[-1] == ("leave",), seen[-3:])
+    h.check("and the laser is not claimed", ctx.laser.claimed is None, ctx.laser.claimed)
+
+
+def picture_upright():
+    """The panel's picture is the right way up and not mirrored (Qt's rows go down, OpenGL's go
+    up): a panel of four colours put in the 3D view's own scene, seen from the top."""
+    from fission180 import vr_panels
+    from Fission180Tests.gui import sketch_input as si
+
+    view = Gui.ActiveDocument.ActiveView
+    holder = s["holder"] = coin.SoSeparator()
+    view.getSceneGraph().addChild(holder)
+    panel = s["quadrants"] = vr_panels.Panel("quadrants", 200.0, 100.0, holder, px_per_m=3.0)  # (mm here)
+    panel.set_pose(((0.0, 0.0, 50.0), NO_TURN))
+
+    def draw(p, w, h_):
+        for x, y, colour in ((0, 0, "#ff0000"), (1, 0, "#00ff00"), (0, 1, "#0000ff"), (1, 1, "#ffffff")):
+            p.fillRect(x * w // 2, y * h_ // 2, w // 2 + 1, h_ // 2 + 1, QtGui.QColor(colour))
+
+    h.check("a 600 x 300 picture", panel.paint(draw) and (panel.w_px, panel.h_px) == (600, 300))
+    view.viewTop()  # (x to the right, y up)
+    h.fit(iso=False)
+    h.view_drawn("the 3D view to draw the panel")
+    V = App.Vector
+    for x, y, colour, where in ((-50, 25, "#ff0000", "top left"), (50, 25, "#00ff00", "top right"),
+                                (-50, -25, "#0000ff", "bottom left"), (50, -25, "#ffffff", "bottom right")):
+        seen = si.screen_colours(V(x, y, 50), radius=1)
+        h.check("the picture's %s is at the panel's %s" % (colour, where), si.colour_near(colour, seen, 30), seen)
+    panel.destroy()
+    view.getSceneGraph().removeChild(holder)
+    h.fit()
+
+
+def nearest_wins():
+    from fission180 import vr_panels
+
+    ctx = s["ctx"]
+    b = s["b"] = vr_panels.Panel("test B", 0.2, 0.1, ctx.room.overlay)
+    b.set_pose(((0.05, 1.5, -0.5), NO_TURN))
+    seen_a, seen_b = s["seen_a"], recorder(b)
+    del seen_a[:]
+    ray = ((0.0, 1.5, -0.2), (0.0, 0.0, -1.0))  # through both
+    tick(ray)
+    h.check("the nearer panel gets the laser", last(seen_b, "hover") is not None and not seen_a, (seen_a, seen_b))
+    h.check("...and the laser ends on it", abs(ctx.laser.distance - 0.3) < 1e-3, ctx.laser.distance)
+    b.set_pose(((0.05, 1.5, -0.7), NO_TURN))
+    tick(ray)
+    h.check("moved behind: the other one wins", last(seen_a, "hover") is not None and seen_b[-1] == ("leave",),
+            (seen_a, seen_b))
+    b.set_pose(((0.05, 1.5, -0.5), NO_TURN))
+    b.visible = False
+    tick(ray)
+    h.check("a hidden panel is never hit", ("leave",) not in seen_a, seen_a)
+    b.destroy()
+    b.destroy()  # (twice is fine)
+    h.check("a destroyed panel leaves the room", ctx.room.overlay.findChild(b.node) < 0)
+    tick(None)
+
+
+def press_stays():
+    """Review focus 1."""
+    ctx = s["ctx"]
+    a, seen = s["a"], s["seen_a"]
+    del seen[:]
+    on_a = aim(a, 160, 80)
+    off = ((0.5, 1.5, -0.2), (0.0, 0.0, -1.0))  # beside it: no panel
+    tick(on_a)
+    tick(on_a, trigger=1.0)
+    tick(off, trigger=1.0)
+    moved = last(seen, "hover")
+    h.check("a held press follows the laser off the panel (pixels past its edge)",
+            moved is not None and moved[1] > a.w_px, seen[-2:])
+    h.check("...and keeps the laser from the 3D scene", ctx.laser.claimed == "panels", ctx.laser.claimed)
+    tick(off)
+    release = last(seen, "release")
+    h.check("let go off the panel: released on the panel it was pressed on",
+            release is not None and release[2] > a.w_px, seen[-2:])
+    h.check("the release frame is still the panel's", ctx.laser.claimed == "panels", ctx.laser.claimed)
+    tick(off)
+    h.check("then the laser is free again", seen[-1] == ("leave",) and ctx.laser.claimed is None,
+            (seen[-2:], ctx.laser.claimed))
+    del seen[:]
+    tick(off, trigger=1.0)
+    tick(on_a, trigger=1.0)
+    h.check("a press that began in the 3D scene: the panel neither claims nor hears it",
+            not seen and ctx.laser.claimed is None, (seen, ctx.laser.claimed))
+    tick(on_a)
+    h.check("...nor gets its release", not any(e[0] == "release" for e in seen), seen)
+    tick(on_a)
+    h.check("then it hovers again", last(seen, "hover") is not None, seen)
+    a.destroy()
+    tick(None)
+
+
+def mirror_buttons():
+    from fission180 import vr_math, vr_panels
+
+    ctx = s["ctx"]
+    window = s["buttons"] = QtWidgets.QWidget()
+    window.setProperty("fission180_vr_skip", True)  # (not shown as a pop-up: mirrored by hand here)
+    window.setWindowTitle("VR buttons")
+    layout = QtWidgets.QVBoxLayout(window)
+    button = s["button"] = QtWidgets.QPushButton("Press me")
+    box = s["box"] = QtWidgets.QCheckBox("Tick me")
+    layout.addWidget(button)
+    layout.addWidget(box)
+    s["clicks"] = []
+    button.clicked.connect(lambda *_: s["clicks"].append(1))
+    window.resize(300, 120)
+    window.show()
+    h.wait_for(lambda: window.isVisible() and button.width() > 10, "the test buttons are shown")
+    mirror = s["mirror"] = vr_panels.MirrorPanel("buttons", window, 0.3, ctx.room.left)
+    mirror.set_pose(((0.05, 0.12, -0.05), vr_math.axis_angle((0, 1, 0), 0.4)))
+    h.check("a mirror panel keeps the widget's shape", abs(mirror.height_m - 0.3 * 120 / 300.0) < 1e-6,
+            mirror.height_m)
+    h.check("the widget is not re-parented", window.parentWidget() is None and window.isVisible())
+    click(aim_widget(mirror, button))
+    h.wait_for(lambda: s["clicks"] == [1], "a click on the mirrored button (on the left controller) clicks it")
+    click(aim_widget(mirror, box, QtCore.QPoint(10, box.height() // 2)))  # (on its tick mark)
+    h.wait_for(lambda: box.isChecked(), "a click on the mirrored check box ticks it")
+    tick(None)
+
+
+def x_panel_opens():
+    from fission180 import browser_ui
+
+    ctx = s["ctx"]
+    tree = browser_ui.widget()
+    h.check("the browser is there", tree is not None and tree.isVisible())
+    ctx.open_panel = "x"
+    tick()
+    x = s["panels"].windows.x
+    h.check("open_panel x opens the X panel", x.is_open() and x.browser is not None,
+            (x.is_open(), x.browser, x.timeline))
+    if x.browser is None:
+        return
+    h.check("on the left controller", x.browser.parent == ctx.room.left)
+    h.check("at most 40 cm wide", x.timeline is None or x.timeline.width_m <= 0.4 + 1e-9,
+            x.timeline and x.timeline.width_m)
+    h.check("the browser at 2000 px a metre (readable)", abs(x.browser.px_per_m - 2000.0) < 1.0 or
+            x.browser.height_m >= 0.339, (x.browser.px_per_m, x.browser.height_m))
+    if x.timeline is not None:
+        h.check("the timeline across the top of the L, the browser under it",
+                x.timeline.pose[0][1] > x.browser.pose[0][1], (x.timeline.pose, x.browser.pose))
+    else:
+        h.note("vr", "no timeline shown in this design (hidden): the X panel holds the browser only")
+
+
+def x_panel_select():
+    from fission180 import browser_ui
+
+    tree = browser_ui.widget()
+    x = s["panels"].windows.x
+    body = s["body"]
+    tree.refresh() if hasattr(tree, "refresh") else None
+    h.wait_for(lambda: tree.row(body.Label) is not None, "the body's row in the browser")
+    item = tree.row(body.Label)
+    h.check("the body's row is in the browser", item is not None, tree.labels())
+    if item is None or x.browser is None:
+        return
+    Gui.Selection.clearSelection()
+    h.wait_for(lambda: not tree.selectedItems(), "the browser shows nothing selected (it follows the selection)")
+    panel = x.browser
+    point = tree.viewport().mapTo(tree, tree.label_point(item))
+    px, py = panel.panel_pixel(point)
+    click(aim(panel, px, py))
+    h.wait_for(lambda: item.isSelected() or body in Gui.Selection.getSelection(),
+               "a click on the body's row in the X panel selects it")
+
+
+def x_panel_expand():
+    from fission180 import browser_ui
+
+    tree = browser_ui.widget()
+    panel = s["panels"].windows.x.browser
+    closed = None
+    items = QtWidgets.QTreeWidgetItemIterator(tree)
+    while items.value():
+        item = items.value()
+        if item.childCount() and not item.isExpanded() and not tree.visualItemRect(item).isEmpty():
+            closed = item
+            break
+        items += 1
+    h.check("a closed row with rows inside", closed is not None, tree.labels())
+    if closed is None or panel is None:
+        return
+    s["expanded"] = closed.text(1)
+    rect = tree.visualRect(tree.indexFromItem(closed, 1))
+    arrow = tree.viewport().mapTo(tree, QtCore.QPoint(rect.left() - tree.indentation() // 2, rect.center().y()))
+    x, y = panel.panel_pixel(arrow)
+    click(aim(panel, x, y))
+    h.wait_for(lambda: closed.isExpanded(), "a click on its arrow in the X panel opens %s" % closed.text(1))
+
+
+def x_panel_closes():
+    from fission180 import browser_ui
+
+    ctx = s["ctx"]
+    x = s["panels"].windows.x
+    panels = x.panels()
+    ctx.open_panel = None
+    tick()
+    h.check("open_panel None: the X panel goes", not x.is_open() and all(p.destroyed for p in panels))
+    h.check("the browser stays on the desktop", browser_ui.widget().isVisible())
+
+
+def message_box():
+    ctx = s["ctx"]
+    box = s["question"] = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Question, "VR question", "Keep going?",
+                                                QtWidgets.QMessageBox.Ok | QtWidgets.QMessageBox.Cancel)
+    box.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(box) is not None, "the message box becomes a panel in VR")
+    panel = popups.panel_for(box)
+    h.check("a dialog floats right of where you look", panel.pose[0][0] > 0.1 and panel.parent == ctx.room.overlay,
+            panel.pose)
+    ok = box.button(QtWidgets.QMessageBox.Ok)
+    click(aim_widget(panel, ok))
+    h.wait_for(lambda: not box.isVisible(), "a click on OK in VR answers the message box")
+    h.check("...with OK", box.clickedButton() is ok)
+    tick()
+    tick()
+    h.check("its panel goes with it", panel.destroyed)
+
+
+def menu_popup():
+    menu = s["menu"] = QtWidgets.QMenu()
+    s["chosen"] = []
+    for text in ("First", "Second", "Third"):
+        menu.addAction(text, lambda t=text: s["chosen"].append(t))
+    menu.popup(QtCore.QPoint(700, 400))
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(menu) is not None, "the menu becomes a panel in VR")
+    panel = popups.panel_for(menu)
+    second = [a for a in menu.actions() if a.text() == "Second"][0]
+    spot = menu.actionGeometry(second).center()
+    hover(panel, menu, spot)
+    on_second = aim_widget(panel, menu, spot)
+    h.wait_for(lambda: tick(on_second) or menu.activeAction() is second, "the laser on Second lights it")
+    tick(on_second, trigger=1.0)
+    tick(on_second)
+    h.wait_for(lambda: s["chosen"] == ["Second"], "a click on Second in VR chooses it")
+    h.wait_for(lambda: not menu.isVisible(), "the menu closes")
+    tick()
+    tick()
+    h.check("its panel goes with it", panel.destroyed)
+
+
+def typing_note():
+    dialog = s["ask"] = QtWidgets.QInputDialog()
+    dialog.setInputMode(QtWidgets.QInputDialog.TextInput)
+    dialog.setLabelText("Name")
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the text question becomes a panel")
+    item = [i for i in popups.shown.values() if i.widget is dialog][0]
+    h.check("a window that needs a typed name gets the keyboard note", item.note is not None and item.note.visible)
+    h.check("the note sits above its panel", item.note is not None and item.note.pose[0][1] > item.panel.pose[0][1])
+    dialog.reject()
+    tick()
+    tick()
+    h.check("the note goes with it", item.note is not None and item.note.destroyed)
+
+
+def task_panel():
+    from fission180 import taskui
+
+    Gui.Selection.clearSelection()
+    h.ribbon("Fillet")
+    h.wait_for(lambda: taskui.current() is not None, "the Fillet dialog is open")
+    popups = s["panels"].windows.popups
+
+    def task_item():
+        tick()
+        found = [i for i in popups.shown.values() if i.kind == "task"]
+        return found[0] if found else None
+
+    h.wait_for(lambda: task_item() is not None, "the command's task panel becomes a panel in VR")
+    item = task_item()
+    h.check("it floats right of where you look", item.panel.pose[0][0] > 0.1, item.panel.pose)
+    cancel = taskui.dialog_button("reject")
+    h.check("its Cancel button is on it", cancel is not None and item.widget.isAncestorOf(cancel))
+    if cancel is None or not item.widget.isAncestorOf(cancel):
+        return
+    rect = item.panel._rect
+    inside = cancel.mapTo(item.widget, cancel.rect().center())
+    h.check("the panel shows the dialog down to its buttons", rect.contains(inside), (rect, inside))
+    click(aim_widget(item.panel, cancel))
+    h.wait_for(lambda: tick() or not Gui.Control.activeDialog(), "Cancel clicked in VR closes the Fillet dialog")
+    h.wait_for(lambda: task_item() is None, "the task panel's panel goes with it")
+
+
+def type_on_pad(keys):
+    keypad = s["keypad"]
+    for label in keys:
+        x, y = keypad.key_pixel(label)
+        click(aim(keypad.panel, x, y))
+
+
+def keypad_line():
+    dialog = s["value_dialog"] = QtWidgets.QDialog()
+    dialog.setWindowTitle("VR value")
+    layout = QtWidgets.QVBoxLayout(dialog)
+    edit = s["edit"] = QtWidgets.QLineEdit("7")
+    layout.addWidget(edit)
+    layout.addWidget(QtWidgets.QPushButton("Other"))
+    s["returns"] = []
+    edit.returnPressed.connect(lambda: s["returns"].append(edit.text()))
+    dialog.resize(260, 90)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the value dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+    h.check("no number pad before a value field has the keyboard", not s["keypad"].visible())
+    click(aim_widget(panel, edit))
+    h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is edit,
+               "a click in VR gives the line edit the keyboard")
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for the focused line edit")
+    from fission180 import vr_math, vr_panels
+
+    press = vr_panels.STATE["last_press"]["point"]
+    pad = s["keypad"].panel
+    h.check("the pad floats beside where the laser pressed",
+            vr_math.length(vr_math.sub(pad.pose[0], press)) < 0.25, (pad.pose[0], press))
+    h.check("its keys are about 3 cm", abs(s["keypad"].key_pixel("8")[0] - s["keypad"].key_pixel("7")[0] - 68) < 1)
+    type_on_pad(["1", "2", ".", "5", "="])
+    h.wait_for(lambda: tick() or s["returns"], "= on the pad is Enter in the field")
+    h.check("1 2 . 5 = typed 12.5 (the first key replaced the 7)", edit.text() == "12.5" and s["returns"] == ["12.5"],
+            (edit.text(), s["returns"]))
+    tick()
+    h.check("after = the pad steps aside", not s["keypad"].visible())
+    click(aim_widget(panel, edit))
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "a new click on the field brings the pad back")
+    dialog.reject()
+    h.wait_for(lambda: tick() or not s["keypad"].visible(), "the pad goes when the field goes")
+
+
+def keypad_value_box():
+    from fission180 import taskui
+
+    dialog = s["box_dialog"] = QtWidgets.QDialog()
+    dialog.setWindowTitle("VR distance")
+    layout = QtWidgets.QVBoxLayout(dialog)
+    field = s["field"] = taskui.DistanceField(10.0, "mm")
+    layout.addWidget(field.widget)
+    dialog.resize(260, 70)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the distance dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+    click(aim_widget(panel, field.widget))
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for Fission's value box")
+    type_on_pad(["1", "2", ".", "5", "="])
+    h.wait_for(lambda: tick() or abs(field.value() - 12.5) < 1e-9, "1 2 . 5 = sets the value box to 12.5 mm",
+               )
+    h.check("the value box reads 12.5 mm", abs(field.value() - 12.5) < 1e-9, field.widget.text())
+    dialog.reject()
+    tick()
+
+
+def close_vr():
+    """Review focus 5: VR closed mid-press."""
+    from fission180 import vr_panels
+
+    button, mirror = s["button"], s["mirror"]
+    clicks = len(s["clicks"])
+    ray = aim_widget(mirror, button)
+    tick(ray)
+    h.wait_for(lambda: tick(ray, trigger=1.0) or button.isDown(), "the mirrored button is held down by the laser")
+    s["panels"].close()
+    s["keypad"].close()
+    s["panels"].close()  # (twice is fine)
+    h.wait_for(lambda: not button.isDown(), "closing VR lets the held button go")
+    h.check("...without clicking it", len(s["clicks"]) == clicks, s["clicks"])
+    h.check("the file dialog setting is back as it was",
+            "DontUseNativeDialog" in App.ParamGet(DIALOG_PARAMS).GetBools()
+            and not App.ParamGet(DIALOG_PARAMS).GetBool("DontUseNativeDialog", True))
+    h.check("...and Qt's", QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs) == s["qt_attribute"])
+    h.check("nothing kept for a later start", not App.ParamGet(vr_panels.KEEP_PARAMS).GetBool("DialogKept", False))
+    windows = s["panels"].windows
+    h.check("the X panel and the pop-ups are gone", not windows.popups.shown and not windows.x.is_open())
+    h.check("the buttons were never re-parented", s["buttons"].parentWidget() is None)
+    mirror.destroy()
+    h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
+    for name in ("buttons", "menu", "question", "ask", "value_dialog", "box_dialog"):
+        widget = s.get(name)
+        if widget is not None and vr_panels.alive(widget):
+            widget.close()
+            widget.deleteLater()
+
+
+h.run(
+    "vr_panels",
+    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
+     x_panel_expand, x_panel_closes, message_box, menu_popup, typing_note, task_panel, keypad_line,
+     keypad_value_box, close_vr],
+    paced_by="state",
+)
