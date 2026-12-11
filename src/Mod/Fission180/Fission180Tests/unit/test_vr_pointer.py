@@ -230,7 +230,7 @@ class SharedState(unittest.TestCase):
     """The held VR buttons other code sees (pointer.buttons()) never stay held after VR."""
 
     def test_close_clears_even_when_the_pointer_fails(self):
-        from fission180 import pointer as shared
+        shared = vp.shared  # (the copy vr_pointer uses: other test files swap fission180's modules)
 
         drv = Driver()
         drv.frame(trigger=1.0)
