@@ -1,0 +1,30 @@
+# Luca's home server as a build machine (self-hosted runner)
+
+Set up 2026-12-11 (Luca: "Ive got a server at home that would be perfect for this"; done by his
+Master Control session, approved by Amadeus). GitHub's free machines have 4 cores and forget
+everything between builds; the server compiles with 8 threads and keeps its compile cache.
+
+**The runner:** "grid-server", repository level, labels `self-hosted` + `fission180-build`. A Docker
+container on the server (Ryzen 5 3600): Ubuntu 22.04, user uid 2401 without sudo, 8 threads
+(`--cpuset-cpus`, so `nproc` says 8), 18 GB RAM, internet only (no LAN, no Tailscale), persistent
+`/ccache` (10 GB), `~/.cache` (pixi / rattler packages) and `/runner/_work`. Its image has python3,
+python3-numpy, xvfb, xauth, libgl1, libegl1, libgl1-mesa-dri, fonts-dejavu-core, file, zsync;
+`APPIMAGE_EXTRACT_AND_RUN=1`, `LANG=C.UTF-8`. The server restarts Sundays 03:30 Pacific: a build
+running then fails; the runner comes back by itself.
+
+**The owner's rule (binding):** the `fission180-build` label is used only by jobs started by
+`workflow_dispatch` or a `fission180-v*` tag push, never in a `pull_request` or
+`pull_request_target` workflow. `fission180-tests.yml` stays on GitHub's runners. The repository is
+public: pull requests from outside contributors need Luca's approval before any workflow runs.
+Changing this needs a new plan with Luca and the server's sessions.
+
+**What uses it:** only the Linux build job of `fission180-build.yml` (compile, package, its own
+tests). The Windows build and the 9 GUI scenario parts stay on GitHub. Which machine:
+- the run's `linux_runner` choice: `home-server`, `github`, or `auto` (the default);
+- `auto`: the home server when the repository variable `FISSION180_SELF_HOSTED` is `true`
+  (Settings > Secrets and variables > Actions > Variables), else GitHub's. A tag push uses `auto`.
+If the server is off, a job sent to it waits (up to a day): start the run again with `github`.
+
+On the home server the workflow skips "Maximize build space" (it deletes system folders with
+sudo), GitHub's cache upload / download (the server's /ccache replaces it) and installing the
+test packages (they are in the image).
