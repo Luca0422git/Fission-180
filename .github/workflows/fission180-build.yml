@@ -40,6 +40,13 @@ on:
         type: choice
         default: both
         options: [both, windows, linux]
+      linux_runner:
+        description: >-
+          Where the Linux build compiles: auto (Luca's home server when the repository variable
+          FISSION180_SELF_HOSTED is "true", else GitHub's), home-server, or github
+        type: choice
+        default: auto
+        options: [auto, home-server, github]
       publish:
         description: >-
           Publish the GitHub Release. Only a run on a TAG can publish (choose the tag in "Use
@@ -145,12 +152,33 @@ jobs:
     outputs:
       include: ${{ steps.pick.outputs.include }}
     steps:
+      # The Linux build may compile on Luca's home server (a self-hosted runner, label
+      # fission180-build, set up 2026-12-11; docs/fission180/self-hosted-runner.md). Its owner's
+      # binding rule: only jobs started by workflow_dispatch or a fission180-v* tag push use it,
+      # never a pull_request / pull_request_target workflow (this workflow has neither; the
+      # event check below makes it explicit). The tests workflow stays on GitHub's runners.
       - id: pick
         env:
           CHOICE: ${{ github.event.inputs.platforms || 'both' }}
+          LINUX_RUNNER: ${{ github.event.inputs.linux_runner || 'auto' }}
+          SELF_HOSTED: ${{ vars.FISSION180_SELF_HOSTED }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           win='{"target":"win-64","os":"windows-2022"}'
           lin='{"target":"linux-64","os":"ubuntu-22.04"}'
+          allowed=false
+          case "$EVENT" in
+            workflow_dispatch) allowed=true ;;
+            push) case "$REF" in refs/tags/fission180-v*) allowed=true ;; esac ;;
+          esac
+          home=false
+          if [ "$LINUX_RUNNER" = "home-server" ]; then home=true; fi
+          if [ "$LINUX_RUNNER" = "auto" ] && [ "$SELF_HOSTED" = "true" ]; then home=true; fi
+          if [ "$allowed" = true ] && [ "$home" = true ]; then
+            lin='{"target":"linux-64","os":["self-hosted","fission180-build"]}'
+          fi
+          echo "[Fission 180] Linux build on: $lin"
           case "$CHOICE" in
             windows) echo "include=[$win]" >> "$GITHUB_OUTPUT" ;;
             linux) echo "include=[$lin]" >> "$GITHUB_OUTPUT" ;;
@@ -168,7 +196,7 @@ jobs:
     steps:
       # Prevent running out of disk space on Ubuntu runners.
       - name: Maximize build space
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted'
         uses: AdityaGarg8/remove-unwanted-software@90e01b21170618765a73370fcc3abbd1684a7793 # v5
         with:
           remove-android: 'true'
@@ -268,16 +296,26 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
         run: |
-          mkdir -p "$HOME/.config/ccache" "$HOME/ccache"
-          printf 'cache_dir = %s\nmax_size = 4G\nbase_dir = %s\nhash_dir = false\n' "$HOME/ccache" "$HOME" \
+          # GitHub's runner: ~/ccache, brought and kept by GitHub's cache (the steps below).
+          # Luca's home server: its own persistent /ccache (CCACHE_DIR in the container), 10 GB.
+          if [ "$RUNNER_KIND" = "self-hosted" ]; then
+            dir="${CCACHE_DIR:-/ccache}"; size="${CCACHE_MAXSIZE:-10G}"; base="/runner"
+          else
+            dir="$HOME/ccache"; size=4G; base="$HOME"
+          fi
+          mkdir -p "$HOME/.config/ccache" "$dir"
+          printf 'cache_dir = %s\nmax_size = %s\nbase_dir = %s\nhash_dir = false\n' "$dir" "$size" "$base" \
             > "$HOME/.config/ccache/ccache.conf"
           echo "CCACHE_CONFIGPATH=$HOME/.config/ccache/ccache.conf" >> "$GITHUB_ENV"
-          echo "CCACHE_DIR=$HOME/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$dir" >> "$GITHUB_ENV"
+          echo "FISSION180_CCACHE=$dir" >> "$GITHUB_ENV"
           cat "$HOME/.config/ccache/ccache.conf"
 
       - name: Restore the compile cache (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted'
         continue-on-error: true
         timeout-minutes: 20
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -295,7 +333,7 @@ jobs:
         run: |
           pixi exec --spec ccache -- ccache --zero-stats
           pixi exec --spec ccache -- ccache --show-config | grep -E "cache_dir|max_size|base_dir|hash_dir" || true
-          du -sh "$HOME/ccache" 2>/dev/null || echo "[Fission 180] no compile cache yet (this build fills it)"
+          du -sh "${FISSION180_CCACHE:-$HOME/ccache}" 2>/dev/null || echo "[Fission 180] no compile cache yet (this build fills it)"
 
       - name: Compile Fission 180 (takes a long time)
         id: compile
@@ -329,7 +367,7 @@ jobs:
           du -sh /d/ccache 2>/dev/null || true
 
       - name: Save the compile cache (Linux)
-        if: always() && runner.os == 'Linux' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
+        if: always() && runner.os == 'Linux' && runner.environment == 'github-hosted' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
         continue-on-error: true
         timeout-minutes: 20
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -346,7 +384,7 @@ jobs:
         shell: bash
         run: |
           pixi exec --spec ccache -- ccache --show-stats --verbose
-          du -sh "$HOME/ccache" 2>/dev/null || true
+          du -sh "${FISSION180_CCACHE:-$HOME/ccache}" 2>/dev/null || true
           find "$HOME" /tmp -maxdepth 4 -type d -name ccache 2>/dev/null | head -5
 
       # Windows: the portable .7z and then the NSIS installer from the same folder
@@ -381,7 +419,8 @@ jobs:
       - name: Test the Linux build (unit, golden models, GUI smoke and journey)
         if: runner.os == 'Linux'
         run: |
-          tools/fission180/gui_env.sh --install
+          # (Luca's home server has these packages in its image and no sudo: nothing to install)
+          if [ "${{ runner.environment }}" != "self-hosted" ]; then tools/fission180/gui_env.sh --install; fi
           image=$(ls package/rattler-build/linux/Fission180_*.AppImage | head -1)
           mkdir -p .fission180-cache/fission180
           (cd .fission180-cache/fission180 && "$GITHUB_WORKSPACE/$image" --appimage-extract >/dev/null)
