@@ -384,6 +384,7 @@ class Room:
             self.size_mm = max(max(b - a for a, b in zip(bmin, bmax)), 1.0)
             self.box = box
         m.place_in_front(self.world, head, self.size_mm)
+        self.placed_head = head  # (tests: where you were when it was put in front of you)
         self.grab = m.WorldGrab(self.world)
         if not self._floor_placed:  # the floor is the room's: placed once, under where you stood
             y = m.floor_height(self.floor, head)

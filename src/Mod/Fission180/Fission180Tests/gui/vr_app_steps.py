@@ -206,14 +206,15 @@ def b_running():
     w = c.world
     h.check("B it starts at true size", w.scale == 1.0, w.scale)
     h.check("B the label says 1:1", c.room.label_text() == "1:1", c.room.label_text())
-    head = head_xyz()
+    placed = c.room.placed_head  # (the head when VR put the design in front: Monado's sways)
+    head = placed[0]
     ahead = m.sub(w.position, head)
     h.check("B the design is in front of you", ahead[2] < -0.3 and abs(ahead[0]) < 0.01, ahead)
     h.check("B the world is centred on the design's middle", close(w.centre_mm, (200.0, 100.0, 50.0), 1.0),
             w.centre_mm)
     top = c.room.label_transform.translation.getValue().getValue()
     h.check("B the scale label floats above the design", top[1] > w.position[1] + 0.05, (top, w.position))
-    floor = (head[0], m.floor_height(c.room.floor, c.frame.head), head[2])
+    floor = (head[0], m.floor_height(c.room.floor, placed), head[2])
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
@@ -223,6 +224,7 @@ def b_running():
         h.check("B ... and the module was told", xr.background == (0.0, 0.0, 0.0, 1.0), xr.background)
     mark()
     if S["pictures"]:
+        c.reset_world()  # (in front of where the swaying pretend head is now, for the picture)
         vv().snapshot(os.path.join(h.OUT_DIR, "vr-left.ppm"))  # (asks for the next picture)
 
 

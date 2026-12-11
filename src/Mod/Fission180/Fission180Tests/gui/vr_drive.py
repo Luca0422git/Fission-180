@@ -28,6 +28,9 @@ class Hands:
         self.script = []  # [frames left, left changes, right changes]
         self.frames = 0  # frames seen
         self.head = None  # the head's position in the last frame
+        # where the hands are measured from: the head's first position, then kept (Monado's
+        # simulated head sways by several cm; hands that followed it would move on their own)
+        self.anchor = None
 
     def then(self, frames, left=None, right=None):
         for changes in (left, right):
@@ -60,6 +63,8 @@ class Hands:
         self.frames += 1
         head = frame_dict.get("head") or (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)
         self.head = tuple(head[:3])
+        if self.anchor is None:
+            self.anchor = tuple(head[:3])
         if self.script:
             step = self.script[0]
             if not step[3]:  # its first frame: the changes take effect
@@ -70,5 +75,5 @@ class Hands:
             if step[0] <= 0:
                 self.script.pop(0)
         out = dict(frame_dict)
-        out["hands"] = [self._hand(self.state[0], head), self._hand(self.state[1], head)]
+        out["hands"] = [self._hand(self.state[0], self.anchor), self._hand(self.state[1], self.anchor)]
         return out
