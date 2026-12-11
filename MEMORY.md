@@ -47,6 +47,15 @@ Linux (~/ccache, 4G, base_dir $HOME, hash_dir false, CCACHE_CONFIGPATH + CCACHE_
 before / save right after compiling, stats with a find for where ccache wrote if the folder stayed empty).
 Unproven until two builds ran: the first fills it (check "Compile cache statistics (Linux)": cacheable calls
 > 0), the second shows the gain. Caches are per branch (+ the default branch's).
+**Self-hosted runner, planned (Luca: "Ive got a server at home that would be perfect for this").** GitHub Pro
+gives no larger runners on his account (Settings shows only self-hosted). Plan sent to his "Master Control"
+session (session_01FXUmC4twGjF2tnu9ARy4Gx, on his own machine): public repo, so security first (require
+approval for outside contributors' PR workflows; repository-level runner with label `fission180-build`; only
+the build workflow's dispatch/tag jobs use it; dedicated non-admin user in a VM/container; persistent ccache);
+Linux build first (Ubuntu 22.04), later maybe the GUI shards and Windows (VS 2022 Build Tools); the workflow
+gets `runs-on` from repository variable FISSION180_SELF_HOSTED ("true": [self-hosted, fission180-build], else
+ubuntu-22.04) once the runner shows Idle. Waiting for Master Control's server report; the registration token
+goes from GitHub to the server only.
 
 **2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
 experimental vr and download the big updates through fission").** The VR view itself lives on branch
