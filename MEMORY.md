@@ -4,6 +4,29 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-11: the full VR port, 0.1.0-beta.4.3.2.vr.2 on `experimental-vr` (Luca: "agreed. everything
+looks good. instead of just working on one thing, you have the whole plan. So work on the whole thing. Get
+some agents to work in parallel. I want a build by the end of the day").** Spec
+`docs/superpowers/specs/2026-12-11-vr-port-design.md` (approved), plan `docs/superpowers/plans/2026-12-11-vr-port.md`
+(contracts C1-C6), Luca's drafts + words `docs/fission180/vr-ui-drafts/`, user guide `docs/fission180/vr-view.md`.
+Built by 5 parallel agents in worktrees (C++ module, app core, pointer, panels/keypad/X/pop-ups, menus) on
+shared `vr_math.py` / `vr_input.py` the controller wrote first, then merged. **Architecture: C++ thin**
+(`Fission180XR`: start(room, cache, scale) / wait() -> frame dict of every input / render() / set_background /
+haptic / info / status / snapshot), **everything else Python** (`vr_*.py`), so later fixes ship as VR patch
+releases without a 4-hour build (core id unchanged). Layers in order menus, panels, keypad, pointer; the first
+layer to claim the laser wins; a press that starts in the 3D view keeps panels from claiming until let go.
+Pointer = camera swap per event (pointer.py: every QCursor.pos()/mouseButtons() routed; looking_as for
+Extrude's delayed snap). VR follows Dark / Light / Neon Lights (`vr_look.py`, Luca's reminder). Tests:
+unit (vr_math, vr_input, vr_*_core, vr_look, vr_pointer), scenarios vr_app (fake module; also the three
+looks), vr_pointer (25), vr_panels (70), vr_menus (84); `xr_check.sh` 3a (module API, Monado simulated
+controllers) + 3b (vr_app steps with the real module): all passed. C++ reviewed (opus): nothing severe; applied
+far clip 1000 m, see-through flag only with background alpha < 1, swapchain image held only after a good wait,
+hands-first dict. Known limits (Python, patchable): Coin-dragger arrows sized by the desktop zoom and not lit
+by the laser; selection_ui timers (box select, Select Other) and the Line chain pick with the desktop view;
+real mouse on the 3D view can interrupt a VR drag. Unverified until Luca's headset: touch-controller bindings
+through VDXR (the first VR log line says if refused), the short ≡ press reaching Fission, panel comfort.
+[x] built + tested in the sandbox [ ] full build [ ] Luca taps VR release [ ] Luca's headset test.
+
 **2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
 experimental vr and download the big updates through fission").** The VR view itself lives on branch
 `experimental-vr` (its MEMORY entry is there; it merges develop). Spec

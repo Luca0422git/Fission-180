@@ -668,7 +668,7 @@ void Session::buildEyeRoot(SoNode* room)
     _camera = new SoFrustumCamera;
     _camera->viewportMapping = SoCamera::LEAVE_ALONE;
     _camera->nearDistance = 0.02f;
-    _camera->farDistance = 100.0f;
+    _camera->farDistance = 1000.0f;  // (a 2 m design zoomed 50 times reaches 100 m; depth precision is set by near)
     _eyeRoot->addChild(_camera);
     _eyeRoot->addChild(_room);
 
@@ -993,10 +993,14 @@ bool Session::drawEyes(XrCompositionLayerProjectionView projected[2])
         if (XR_FAILED(xrAcquireSwapchainImage(t.swapchain, &acquire, &index))) {
             return false;
         }
-        ImageHold hold(t.swapchain);  // (given back when this eye is done, whatever happens)
         XrSwapchainImageWaitInfo wait {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
         wait.timeout = XR_INFINITE_DURATION;
-        if (XR_FAILED(xrWaitSwapchainImage(t.swapchain, &wait)) || index >= t.images.size()) {
+        if (XR_FAILED(xrWaitSwapchainImage(t.swapchain, &wait))) {
+            // (an image whose wait failed cannot be released: the runtime takes it back)
+            return false;
+        }
+        ImageHold hold(t.swapchain);  // (given back when this eye is done, whatever happens)
+        if (index >= t.images.size()) {
             return false;
         }
         renderEye(eye, _views[eye], index);
@@ -1022,7 +1026,9 @@ bool Session::endFrame(const XrCompositionLayerProjectionView* projected, std::s
         layer.space = _world;
         layer.viewCount = 2;
         layer.views = projected;
-        if (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND) {
+        // See-through only where Python asked for it (a background alpha under 1): otherwise
+        // the alpha Coin's blending leaves would punch holes where panels are translucent.
+        if (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND && background[3] < 1.0f) {
             layer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
         }
         end.layerCount = 1;

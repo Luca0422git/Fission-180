@@ -150,8 +150,9 @@ PyObject* frameDict(const FrameInput& f)
         Py_DECREF(hands);
         return nullptr;
     }
-    bool ok = put(d, "render", boolean(f.render)) && put(d, "time", PyFloat_FromDouble(f.time))
-        && put(d, "head", pose(f.head)) && put(d, "hands", hands);
+    // ("hands" first: put() always takes its value, so nothing is left over when a later one fails)
+    bool ok = put(d, "hands", hands) && put(d, "render", boolean(f.render))
+        && put(d, "time", PyFloat_FromDouble(f.time)) && put(d, "head", pose(f.head));
     if (!ok) {
         Py_DECREF(d);
         return nullptr;
