@@ -20,3 +20,19 @@ well. Using the 3 lined button (menu button?) gives you the option to select the
 3. `3-menu-workspaces-tabs.png`: the menu button opens the document tabs, the quick-access bar,
    the workspace switch (DESIGN) and the toolbar tabs (SOLID, SURFACE, MESH, UTILITIES); a tab
    changes which tools the toolbar palette holds.
+
+## Luca's answers, same day
+
+"the reset model can be moved to a menu. and the 3 line button only activated virtual desktop if
+held. The functionality of using the grips should not just scale the model, but the whole
+workspace. By doing this, it would give me the option to pan around work planes and zoom in. the
+trigger on the right controller should be the right click. Clicking on faces should work exactly
+like fission on desktop because of the pointer. It would work the same way. in theory. i hsould be
+able to put points down, click and drag sketches just like desktop. And drag extrude. the hard
+part is typing in exact numbers. but mobile cad programs have already solved this. Where the text
+box would appear (the floating text box that can be typed into to change the size of the
+operation) should have a "calculator"-like UI field that pops up. the buttons would be decently
+big because theres only a limited amount of numbers to press."
+
+4. `4-keypad-reference.png`: the look he means for the number pad (a desktop calculator as a
+   reference for layout only; copy nothing from it).
