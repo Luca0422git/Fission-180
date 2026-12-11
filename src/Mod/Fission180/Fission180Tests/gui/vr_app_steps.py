@@ -209,7 +209,11 @@ def b_running():
     placed = c.room.placed_head  # (the head when VR put the design in front: Monado's sways)
     head = placed[0]
     ahead = m.sub(w.position, head)
-    h.check("B the design is in front of you", ahead[2] < -0.3 and abs(ahead[0]) < 0.01, ahead)
+    heading = m.forward(placed[1])  # (where the head looked then: Monado's turns a little too)
+    heading = m.normalized((heading[0], 0.0, heading[2]))
+    flat = (ahead[0], 0.0, ahead[2])
+    h.check("B the design is in front of you", m.length(flat) > 0.3 and m.dot(m.normalized(flat), heading) > 0.9999,
+            (ahead, heading))
     h.check("B the world is centred on the design's middle", close(w.centre_mm, (200.0, 100.0, 50.0), 1.0),
             w.centre_mm)
     top = c.room.label_transform.translation.getValue().getValue()
