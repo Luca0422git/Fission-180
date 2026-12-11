@@ -30,6 +30,8 @@ The pure parts (label words, grid, ring, ruler, label spot) are in vr_room_core.
 import math
 
 from . import vr_app_core
+from . import vr_look
+from . import warn
 from . import vr_math as m
 from . import vr_room_core as core
 
@@ -284,6 +286,9 @@ class Room:
         self.box = None  # the design's (min, max) in millimetres when it was placed
         self.size_mm = 1.0
         self._dim = None
+        self._look_key = None  # the look (Dark, Light, Neon Lights) the colours are in
+        self._look = None
+        self._look_count = 0
         self._floor_placed = False
         self._applied = None
         self.root = coin.SoSeparator()
@@ -296,7 +301,7 @@ class Room:
         floor = coin.SoSeparator()
         self.floor_at = coin.SoTranslation()
         floor.addChild(self.floor_at)
-        _unlit(coin, floor, FLOOR_BLUE, line_width=1.0)
+        self.floor_colour = _unlit(coin, floor, FLOOR_BLUE, line_width=1.0)
         _lines(coin, floor, [((a[0], 0.0, a[1]), (b[0], 0.0, b[1])) for a, b in core.grid_lines()])
         self.floor_switch = _switch(coin, floor, on=False)
         self.root.addChild(self.floor_switch)
@@ -323,6 +328,7 @@ class Room:
         self.root.addChild(self.world_switch)
 
         shape = controller_shape(coin)
+        self.controller_material = shape.getChild(0)  # (its SoMaterial: the look's colour)
         self._follow = [_Follow(coin, shape), _Follow(coin, shape)]
         for follow in self._follow:
             self.root.addChild(follow.switch)
@@ -432,12 +438,39 @@ class Room:
         self.centre.translation.setValue(-c[0], -c[1], -c[2])
 
     # -- every frame -------------------------------------------------------------------------------
+    def _laser_rgb(self):
+        return vr_look.rgb01(self._look["laser"]) if self._look else LASER_COLOUR
+
+    def _follow_look(self):
+        """VR's own colours in the look Fission uses (Dark, Light, Neon Lights): the floor grid,
+        the laser, the drawn controllers, the scale label's backing. Looked at every 30 frames
+        (the look can change in Preferences while VR runs)."""
+        self._look_count -= 1
+        if self._look_count > 0 and self._look is not None:
+            return
+        self._look_count = 30
+        try:
+            key = vr_look.key()
+            if key == self._look_key:
+                return
+            look = vr_look.current()
+            self._look_key, self._look = key, look
+            self.floor_colour.rgb.setValue(*vr_look.rgb01(look["grid"]))
+            k = LASER_DIM if self._dim else 1.0
+            self.laser_colour.rgb.setValue(*(c * k for c in vr_look.rgb01(look["laser"])))
+            self.controller_material.diffuseColor.setValue(*vr_look.rgb01(look["controller"]))
+            self.label.backing = look["label_backing"]
+            self.label.text = None  # (painted again, on the new backing)
+        except Exception as exc:
+            warn("VR room: the look's colours: %s" % exc)
+
     def update(self, ctx):
         """Before the layers: the head light, the world put in front at the first head pose,
         the controllers and finger tips where they are, the world moved by the grips."""
         coin = self.coin
         frame = ctx.frame
         head = frame.head
+        self._follow_look()
         if head is not None:
             self.light.direction.setValue(*core.head_light(head[1]))
             if not self.placed:
@@ -474,13 +507,15 @@ class Room:
             dim = self.grab.holding() > 0
             if dim != self._dim:
                 k = LASER_DIM if dim else 1.0
-                self.laser_colour.rgb.setValue(*(c * k for c in LASER_COLOUR))
+                self.laser_colour.rgb.setValue(*(c * k for c in self._laser_rgb()))
                 self._dim = dim
             _show(coin, self.laser_switch, True)
         else:
             _show(coin, self.laser_switch, False)
         if self.placed:
-            text, colour = core.scale_label(self.world.scale)
+            look = self._look or {}
+            text, colour = core.scale_label(self.world.scale, look.get("accent", core.TRUE_COLOUR),
+                                            look.get("warn", core.SCALED_COLOUR))
             self.label.set_text(text, colour)
             spot = core.label_spot(self.world, *(self.box or (None, None)))
             head = ctx.frame.head if ctx.frame is not None else None

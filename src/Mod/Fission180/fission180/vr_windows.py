@@ -47,19 +47,29 @@ def open_panel_name(ctx):
     return None
 
 
+def _look(role, alpha, fallback):
+    """A colour of the look Fission uses (Dark, Light, Neon Lights: vr_look)."""
+    try:
+        from . import vr_look
+
+        return vr_look.colour(role, alpha)
+    except Exception:
+        return QtGui.QColor(fallback[0], fallback[1], fallback[2], alpha)
+
+
 def _note(panel_parent):
     """A small panel that says the window needs typing on the real keyboard."""
     note = vp.Panel("note", NOTE_SIZE[0], NOTE_SIZE[1], panel_parent, px_per_m=2000)
 
     def draw(painter, w, h):
-        painter.setBrush(QtGui.QColor(255, 196, 64, 240))
+        painter.setBrush(_look("warn", 240, (255, 196, 64)))
         painter.setPen(QtCore.Qt.NoPen)
         painter.drawRoundedRect(QtCore.QRectF(0, 0, w, h), h * 0.3, h * 0.3)
         font = painter.font()
         font.setPixelSize(int(h * 0.5))
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QtGui.QColor(30, 30, 30))
+        painter.setPen(_look("warn_text", 255, (30, 30, 30)))
         painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, NOTE_TEXT)
 
     note.paint(draw)
@@ -205,13 +215,13 @@ class XPanel:
 
 
 def _empty_note(painter, w, h):
-    painter.setBrush(QtGui.QColor(38, 40, 46, 235))
+    painter.setBrush(_look("panel", 235, (38, 40, 46)))
     painter.setPen(QtCore.Qt.NoPen)
     painter.drawRoundedRect(QtCore.QRectF(0, 0, w, h), 12, 12)
     font = painter.font()
     font.setPixelSize(int(h * 0.3))
     painter.setFont(font)
-    painter.setPen(QtGui.QColor(230, 230, 230))
+    painter.setPen(_look("panel_text", 255, (230, 230, 230)))
     painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, "Open a design to see\nits browser and timeline")
 
 

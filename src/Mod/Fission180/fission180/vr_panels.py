@@ -169,7 +169,12 @@ class Panel:
         self.node.addChild(self._switch)
         self._geometry()
         blank = QtGui.QImage(4, 4, QtGui.QImage.Format_RGBA8888)
-        blank.fill(QtGui.QColor(38, 40, 46, 235))
+        try:
+            from . import vr_look
+
+            blank.fill(vr_look.colour("panel", 235))  # (the look's panel colour until painted)
+        except Exception:
+            blank.fill(QtGui.QColor(38, 40, 46, 235))
         self._upload(blank)
 
     def _geometry(self):

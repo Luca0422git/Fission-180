@@ -11,6 +11,7 @@ the value field. The layout and the typing rules: vr_keypad_core.py.
 """
 
 from . import vr_keypad_core as core
+from . import vr_look
 from . import vr_panels as vp
 from . import vr_panels_core as pcore
 from .compat import QtCore, QtGui, QtWidgets
@@ -32,7 +33,26 @@ COLOURS = {
 }
 
 
+# The pad in the look Fission uses (Dark, Light, Neon Lights: vr_look); COLOURS stays the fallback.
+_ROLES = {
+    "pad": ("panel", 242),
+    "display": ("field", 255),
+    "display_text": ("field_text", 255),
+    "digit": ("key", 255),
+    "other": ("key_other", 255),
+    "op": ("key_op", 255),
+    "equals": ("accent", 255),
+    "text": ("panel_text", 255),
+}
+
+
 def _colour(name):
+    role = _ROLES.get(name)
+    if role is not None:
+        try:
+            return vr_look.colour(role[0], role[1])
+        except Exception:
+            pass
     return QtGui.QColor(*COLOURS[name])
 
 

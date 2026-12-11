@@ -333,5 +333,30 @@ class NeverRaises(unittest.TestCase):
         self.assertEqual(len(logged), 1)
 
 
+class Loading(unittest.TestCase):
+    """vr_view loads the pointer by vr_pointer.layer(ctx), like the other VR modules (C4)."""
+
+    def test_layer_function(self):
+        layer = vp.layer(None)
+        self.assertIsInstance(layer, vp.Layer)
+        self.assertEqual(layer.name, "pointer")
+
+
+class NoRightHand(unittest.TestCase):
+    """vr_view's ctx.laser is always there; with no right controller seen its origin and direction
+    are None (found by the vr_app scenario: the pointer raised "'NoneType' object is not
+    subscriptable" and was switched off)."""
+
+    def test_a_laser_with_no_ray_lets_go(self):
+        drv = Driver()
+        drv.frame(trigger=1.0)
+        ctx = drv.frame(trigger=1.0)
+        ctx.laser.origin = ctx.laser.direction = None
+        drv.layer.update(ctx)  # (no exception)
+        names = drv.pointer.names()
+        self.assertIn(("left", False), names[names.index(("left", True)):], "the held button is let go")
+        self.assertEqual(names[-1], "leave", "and the pointer left the 3D view")
+
+
 if __name__ == "__main__":
     unittest.main()

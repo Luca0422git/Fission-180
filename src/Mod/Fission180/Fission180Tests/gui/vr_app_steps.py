@@ -610,8 +610,75 @@ def m_end():
     vv().XR_MODULE = None
 
 
+# -- T: the three looks (Luca, 2026-12-11: "we have three themes. Light, Dark, and Neon Lights. The
+# vr port need to support all 3") ----------------------------------------------------------------
+def _look_check(name):
+    from fission180 import theme, vr_look
+
+    c = ctx()
+    look = vr_look.current()
+    room = c.room
+
+    def rgb(field):
+        return tuple(field[0].getValue())
+
+    h.check("T %s: the floor grid in the look's colour" % name,
+            close(rgb(room.floor_colour.rgb), vr_look.rgb01(look["grid"]), 1e-3), (rgb(room.floor_colour.rgb), look["grid"]))
+    h.check("T %s: the drawn controllers in the look's colour" % name,
+            close(rgb(room.controller_material.diffuseColor), vr_look.rgb01(look["controller"]), 1e-3),
+            look["controller"])
+    h.check("T %s: the scale label on the look's panel colour" % name, room.label.backing == look["label_backing"],
+            (room.label.backing, look["label_backing"]))
+    h.check("T %s: VR's colours are this look's" % name, theme.name() == name, theme.name())
+
+
+def t_light():
+    from fission180 import theme
+
+    S["look_before"] = theme.name()
+    theme.set_theme("light")
+    mark()
+
+
+t_light.done = frames_since(40)
+t_light.done_what = "40 frames in the Light look"
+
+
+def t_neon():
+    _look_check("light")
+    from fission180 import theme
+
+    theme.set_theme("neon")
+    mark()
+
+
+t_neon.done = frames_since(40)
+t_neon.done_what = "40 frames in Neon Lights"
+
+
+def t_dark():
+    _look_check("neon")
+    from fission180 import theme
+
+    theme.set_theme("dark")
+    mark()
+
+
+t_dark.done = frames_since(40)
+t_dark.done_what = "40 frames in the Dark look"
+
+
+def t_checked():
+    _look_check("dark")
+    from fission180 import theme
+
+    before = S.get("look_before") or "dark"
+    if theme.name() != before:
+        theme.set_theme(before)
+
+
 STEPS = [
-    a_design, a_ready, b_start, b_running, b_picture, c_green, c_black, d_grab, d_move, d_let_go, d_checked,
+    a_design, a_ready, b_start, b_running, b_picture, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     e_apart, e_back, e_let_go, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
     h_x_again, h_trigger, h_checked, i_layer, j_view, j_in_view, j_left, k_stop, k_checked, l_view, l_button,
     l_escape, l_checked, m_again, m_close, m_end,

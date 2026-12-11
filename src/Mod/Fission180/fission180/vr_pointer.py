@@ -436,7 +436,8 @@ class Layer:
             self._let_go()
             self.pointer = None
             self.view = view
-        if laser is None or laser.claimed is not None or view is None:
+        no_ray = laser is None or getattr(laser, "origin", None) is None or getattr(laser, "direction", None) is None
+        if no_ray or laser.claimed is not None or view is None:
             self._let_go()
             self._zoom = None
             return
@@ -491,3 +492,8 @@ class Layer:
                 pointer.button(button, False)
         if inside:
             pointer.leave()
+
+
+def layer(ctx):
+    """The pointer's layer, for vr_view (it loads every VR module by its layer(ctx), contract C4)."""
+    return Layer()
