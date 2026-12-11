@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Reading the headset's controllers and hands once per frame (fission180/vr_input.py): buttons
+with "went down this frame" / "let go" / "held for", trigger and grip with a dead band, a tracked
+hand's pinch. Runs without FreeCAD."""
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from fission180 import vr_input as vi  # noqa: E402
+
+GRIP = (0.1, 1.0, -0.3, 0, 0, 0, 1)
+
+
+def frames(*dicts):
+    out, prev = [], None
+    for d in dicts:
+        prev = vi.read(d, prev)
+        out.append(prev)
+    return out
+
+
+class Basics(unittest.TestCase):
+    def test_blank_frame(self):
+        f = vi.read(vi.frame_dict(1.0), None)
+        self.assertEqual(f.time, 1.0)
+        self.assertEqual(f.dt, 0.0)
+        self.assertTrue(f.render)
+        self.assertIsNone(f.head)
+        self.assertEqual([h.index for h in f.hands], [0, 1])
+        self.assertTrue(all(h.source is None and h.grip is None for h in f.hands))
+        self.assertFalse(f.hands[1].down("trigger"))
+
+    def test_controller(self):
+        d = vi.frame_dict(2.0, head=(0, 1.6, 0, 0, 0, 0, 1), right=vi.hand_dict(grip=GRIP, aim=GRIP, trigger=0.9, stick=(0.2, -0.5)))
+        f = vi.read(d, None)
+        r = f.hands[1]
+        self.assertEqual(r.source, "controller")
+        self.assertEqual(r.grip, ((0.1, 1.0, -0.3), (0, 0, 0, 1)))
+        self.assertEqual(f.head[0], (0, 1.6, 0))
+        self.assertTrue(r.down("trigger"))
+        self.assertTrue(r.pressed("trigger"))
+        self.assertEqual(r.stick, (0.2, -0.5))
+        self.assertEqual(r.trigger, 0.9)
+
+    def test_dt(self):
+        a, b = frames(vi.frame_dict(1.0), vi.frame_dict(1.011))
+        self.assertAlmostEqual(b.dt, 0.011)
+        c = vi.read(vi.frame_dict(5.0), b)
+        self.assertLessEqual(c.dt, 0.1, "a long pause never makes one huge step")
+
+
+class Edges(unittest.TestCase):
+    def test_press_hold_release(self):
+        up = vi.hand_dict(grip=GRIP, secondary=False)
+        down = vi.hand_dict(grip=GRIP, secondary=True)
+        f1, f2, f3, f4 = frames(
+            vi.frame_dict(0.0, right=up),
+            vi.frame_dict(0.1, right=down),
+            vi.frame_dict(0.5, right=down),
+            vi.frame_dict(0.6, right=up),
+        )
+        r2, r3, r4 = f2.hands[1], f3.hands[1], f4.hands[1]
+        self.assertTrue(r2.pressed("secondary") and not r2.released("secondary"))
+        self.assertTrue(r3.down("secondary") and not r3.pressed("secondary"))
+        self.assertAlmostEqual(r3.held("secondary"), 0.4)
+        self.assertTrue(r4.released("secondary"))
+        self.assertAlmostEqual(r4.held_before("secondary"), 0.5, msg="how long it was held, at the release")
+        self.assertEqual(r4.held("secondary"), 0.0)
+
+    def test_trigger_dead_band(self):
+        values = [0.0, 0.5, 0.6, 0.4, 0.3, 0.5]
+        fs = frames(*[vi.frame_dict(i * 0.01, right=vi.hand_dict(grip=GRIP, trigger=v)) for i, v in enumerate(values)])
+        self.assertEqual([f.hands[1].down("trigger") for f in fs], [False, False, True, True, False, False])
+
+    def test_squeeze_dead_band(self):
+        values = [0.6, 0.4, 0.3]
+        fs = frames(*[vi.frame_dict(i * 0.01, left=vi.hand_dict(grip=GRIP, squeeze=v)) for i, v in enumerate(values)])
+        self.assertEqual([f.hands[0].down("squeeze") for f in fs], [True, True, False])
+
+    def test_lost_controller_lets_go(self):
+        f1, f2 = frames(
+            vi.frame_dict(0.0, right=vi.hand_dict(grip=GRIP, trigger=1.0)),
+            vi.frame_dict(0.1, right=vi.hand_dict(active=False)),
+        )
+        self.assertTrue(f2.hands[1].released("trigger"))
+        self.assertFalse(f2.hands[1].down("trigger"))
+
+
+def joints(thumb_tip, index_tip):
+    js = [(0.0, 1.0, -0.3, 0, 0, 0, 1, 0.01)] * 26
+    js = list(js)
+    js[1] = (0.0, 1.0, -0.2, 0, 0, 0, 1, 0.01)  # wrist, nearer the body
+    js[7] = (0.0, 1.0, -0.3, 0, 0, 0, 1, 0.01)  # index knuckle, further ahead
+    js[5] = thumb_tip + (0, 0, 0, 1, 0.01)
+    js[10] = index_tip + (0, 0, 0, 1, 0.01)
+    return js
+
+
+class Hands(unittest.TestCase):
+    def test_pinch_dead_band(self):
+        gaps = [0.05, 0.019, 0.03, 0.036]
+        fs = frames(*[vi.frame_dict(i * 0.01, left=vi.hand_dict(joints=joints((0, 1, -0.3), (g, 1, -0.3)))) for i, g in enumerate(gaps)])
+        self.assertEqual([f.hands[0].down("pinch") for f in fs], [False, True, True, False])
+        self.assertEqual(fs[0].hands[0].source, "hand")
+
+    def test_hand_poses(self):
+        f = vi.read(vi.frame_dict(0.0, left=vi.hand_dict(joints=joints((0, 1, -0.3), (0.01, 1, -0.3)))), None)
+        h = f.hands[0]
+        self.assertEqual(h.grip[0], (0.0, 1.0, -0.3))  # the palm
+        from fission180 import vr_math as m
+
+        fwd = m.forward(h.aim[1])
+        self.assertAlmostEqual(fwd[2], -1.0, places=6)  # wrist to knuckle: straight ahead
+        self.assertEqual(h.aim[0], (0.0, 1.0, -0.3))
+        self.assertEqual(h.tip_thumb, (0, 1, -0.3))
+        self.assertEqual(h.tip_index, (0.01, 1, -0.3))
+
+
+class TestHook(unittest.TestCase):
+    def tearDown(self):
+        vi.TEST = None
+
+    def test_override(self):
+        vi.TEST = lambda d: dict(d, hands=[vi.hand_dict(), vi.hand_dict(grip=GRIP, secondary=True)])
+        f = vi.read(vi.frame_dict(0.0), None)
+        self.assertTrue(f.hands[1].down("secondary"))
+
+    def test_override_failure_is_ignored(self):
+        def broken(d):
+            raise RuntimeError("test hook broke")
+
+        vi.TEST = broken
+        f = vi.read(vi.frame_dict(0.0), None)
+        self.assertIsNone(f.hands[1].grip)
+
+
+if __name__ == "__main__":
+    unittest.main()
