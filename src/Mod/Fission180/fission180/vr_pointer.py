@@ -192,27 +192,28 @@ class Pointer:
         """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
         if name not in BUTTONS:
             raise ValueError("no mouse button %r" % name)
-        gl = self.widget()
-        if gl is None or self.camera is None:
-            return
-        if down:
-            if name in self.held:
+        if not down:
+            if name not in self.held:
                 return
-            if not self.held:
-                self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
-            self.held.append(name)
+            # let go first (whatever happens to the view): nothing stays held for the others
+            self.held.remove(name)
             shared.set_held(self._qt_held())
             camera, pixel = self.frozen or (self.camera, self.pixel)
-            self._send(gl, camera, pixel, self._mouse_event("press", name))
+            if not self.held:
+                self.frozen = None
+            gl = self.widget()
+            if gl is not None and camera is not None:
+                self._send(gl, camera, pixel, self._mouse_event("release", name))
             return
-        if name not in self.held:
+        gl = self.widget()
+        if gl is None or self.camera is None or name in self.held:
             return
-        self.held.remove(name)
+        if not self.held:
+            self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
+        self.held.append(name)
         shared.set_held(self._qt_held())
         camera, pixel = self.frozen or (self.camera, self.pixel)
-        if not self.held:
-            self.frozen = None
-        self._send(gl, camera, pixel, self._mouse_event("release", name))
+        self._send(gl, camera, pixel, self._mouse_event("press", name))
 
     def wheel(self, steps):
         """Mouse wheel steps where the laser is (+: away from you, as a wheel turned forward)."""
@@ -224,11 +225,13 @@ class Pointer:
     def leave(self):
         """The laser left the 3D scene: buttons still held are let go there, the view is told
         the mouse left it, and nothing stays lit under the gone pointer."""
-        for name in list(self.held):
-            self.button(name, False)
-        self.held = []
-        self.frozen = None
-        shared.set_held(None)
+        try:
+            for name in list(self.held):
+                self.button(name, False)
+        finally:
+            self.held = []
+            self.frozen = None
+            shared.set_held(None)
         if not self.inside:
             return
         self.inside = False
@@ -370,6 +373,19 @@ def _qt_button(name):
     return QtCore.Qt.LeftButton if name == "left" else QtCore.Qt.RightButton
 
 
+def _same_view(a, b):
+    """True when a and b are the same 3D view (FreeCAD may hand out a new Python wrapper of a
+    view each time it is asked: equal, not the same object)."""
+    if a is b:
+        return True
+    if a is None or b is None:
+        return False
+    try:
+        return bool(a == b)
+    except Exception:
+        return False
+
+
 # -- the VR app's layer ------------------------------------------------------------------------
 class Layer:
     """The VR app's pointer layer (contract C4): acts only while no panel has the laser."""
@@ -408,13 +424,15 @@ class Layer:
             self._let_go()
         except Exception as exc:
             warn("VR pointer: closing: %s" % exc)
+        finally:
+            shared.set_held(None)
         self.pointer = None
         self.view = None
 
     def _update(self, ctx):
         laser = ctx.laser
         view = ctx.view
-        if view is not self.view:
+        if not _same_view(view, self.view):
             self._let_go()
             self.pointer = None
             self.view = view

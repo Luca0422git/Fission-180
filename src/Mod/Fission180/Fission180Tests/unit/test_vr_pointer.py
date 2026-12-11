@@ -202,6 +202,50 @@ class Buttons(unittest.TestCase):
         self.assertEqual(drv.pointer.names(), ["move"])  # the held trigger is not pressed again
 
 
+class SameView:
+    """A view as FreeCAD may hand it out: a new Python wrapper each time, equal to the last."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __eq__(self, other):
+        return isinstance(other, SameView) and other.name == self.name
+
+    def __hash__(self):
+        return hash(self.name)
+
+
+class Views(unittest.TestCase):
+    def test_a_new_wrapper_of_the_same_view_keeps_the_drag(self):
+        drv = Driver(view=SameView("v"))
+        drv.frame(trigger=1.0)
+        drv.view = SameView("v")
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=0.0)
+        self.assertEqual(len(drv.made), 1)
+        self.assertEqual(drv.pointer.names(), ["move", ("left", True), "move", "move", ("left", False)])
+
+
+class SharedState(unittest.TestCase):
+    """The held VR buttons other code sees (pointer.buttons()) never stay held after VR."""
+
+    def test_close_clears_even_when_the_pointer_fails(self):
+        from fission180 import pointer as shared
+
+        drv = Driver()
+        drv.frame(trigger=1.0)
+        shared.set_held(1)  # (as the real Pointer does while the trigger is down)
+        drv.pointer.leave = lambda: (_ for _ in ()).throw(RuntimeError("the view is gone"))
+        logged = []
+        old = vp.warn
+        vp.warn = logged.append
+        try:
+            drv.layer.close()
+        finally:
+            vp.warn = old
+        self.assertIsNone(shared._STATE["buttons"])
+
+
 class StickZoom(unittest.TestCase):
     """The right stick zooms the VR world about where the laser hits (never the desktop's
     camera); near true size it snaps to exactly 1:1, as the grips do."""
