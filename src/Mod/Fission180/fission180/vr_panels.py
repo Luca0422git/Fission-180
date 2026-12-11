@@ -13,8 +13,9 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
   better started with QTimer.singleShot(0, ...).
 - MirrorPanel(name, widget, width_m, parent): a live picture of a real Qt widget (Fission's
   browser, a dialog, a menu). The laser's moves, clicks and wheel go to the child widget under
-  the spot as real mouse events (posted, so a menu or dialog the click opens runs its own loop
-  outside the VR frame, and VR keeps drawing meanwhile). Desktop widgets are never re-parented.
+  the spot as real mouse events (handed over just after the VR frame, so a menu or dialog the
+  click opens runs its own loop outside it, and VR keeps drawing meanwhile). Desktop widgets are
+  never re-parented.
 - Layer: the panels layer of the VR app (vr_view's contract C4, name "panels"). Each frame it
   finds the nearest visible panel under the laser, claims the laser for it, and sends it the
   moves, the right trigger (left button), B (right button) and the right thumbstick (wheel),
@@ -25,6 +26,7 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
 Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
 """
 
+import collections
 import contextlib
 import itertools
 import time
@@ -151,7 +153,7 @@ class Panel:
         material.diffuseColor.setValue(1.0, 1.0, 1.0)
         material.transparency.setValue(0.0)
         complexity = coin.SoComplexity()
-        complexity.textureQuality = 0.5  # linear filtering: sharp text, cheap uploads
+        complexity.textureQuality = 0.4  # linear filtering, no mipmaps: sharp text, cheap uploads
         self._texture = coin.SoTexture2()
         self._texture.model = coin.SoTexture2.MODULATE
         self._texture.wrapS = coin.SoTexture2.CLAMP
@@ -290,6 +292,7 @@ class Panel:
 # -- MirrorPanel -----------------------------------------------------------------------------------
 
 _POINTER = {"module": None, "tried": False}
+_REFUSED = {}  # id(window) -> until when a window that would not become active is not waited for
 
 
 def _pointer_at(global_point):
@@ -310,6 +313,42 @@ def _pointer_at(global_point):
         return module.at(global_point)
     except Exception:
         return contextlib.nullcontext()
+
+
+_OUTBOX = collections.deque()  # (widget, event, global point or None), oldest first
+_DELIVERY = {"due": False}
+
+
+def send_later(target, event, global_point=None):
+    """Hand an event to a widget from the event loop, just after this VR frame (in the order
+    given, for every panel). Never inside the frame: a click that opens a menu or a modal dialog
+    runs that window's own loop from there, and VR keeps drawing meanwhile (the VR timer runs in
+    that loop). With a global_point, Fission's shared pointer (pointer.at) answers that spot to
+    QCursor.pos() questions while the event is handled."""
+    _OUTBOX.append((target, event, global_point))
+    if not _DELIVERY["due"]:
+        _DELIVERY["due"] = True
+        QtCore.QTimer.singleShot(0, _deliver)
+
+
+def _deliver():
+    _DELIVERY["due"] = False  # (a loop opened by an event below delivers what comes meanwhile)
+    while _OUTBOX:
+        target, event, point = _OUTBOX.popleft()
+        if not alive(target):
+            continue
+        try:
+            with _pointer_at(point) if point is not None else contextlib.nullcontext():
+                QtWidgets.QApplication.sendEvent(target, event)
+        except RuntimeError:
+            pass  # (the widget went while it handled it)
+        except Exception as exc:
+            _warn_once("handing an event to %s" % type(target).__name__, exc)
+
+
+def pending_events():
+    """Events waiting to be handed to widgets (tests)."""
+    return len(_OUTBOX)
 
 
 def _value(flag):
@@ -334,7 +373,7 @@ def _takes_click_focus(widget):
 
 def give_focus(target, pos):
     """What Qt does for a real press (QApplicationPrivate::giveFocusAccordingToFocusPolicy;
-    a posted press does not do it): the first widget from the one pressed up to its window that
+    a press sent by VR does not do it): the first widget from the one pressed up to its window that
     takes focus by a click gets it. pos: the press in target's coordinates."""
     widget, point = target, QtCore.QPoint(pos)
     for _ in range(64):
@@ -502,12 +541,12 @@ class MirrorPanel(Panel):
         world = QtCore.QPointF(self.widget.mapToGlobal(QtCore.QPoint(0, 0))) + local
         return inside, scene, world
 
-    def _post(self, target, event):
+    def _post(self, target, event, point=None):
         if self._holding is not None:
-            self._queue.append(lambda: QtWidgets.QApplication.postEvent(target, event))
+            self._queue.append(lambda: send_later(target, event, point))
             self._flush()
         else:
-            QtWidgets.QApplication.postEvent(target, event)
+            send_later(target, event, point)
 
     def _run(self, fn):
         """fn() now, or once the window a click activates is active (see _activate)."""
@@ -519,21 +558,28 @@ class MirrorPanel(Panel):
 
     def _activate(self, target):
         """A click on a window that is not the active one: on the desktop the window becomes
-        active first and the click lands after (Fission's views react to the activation, a click
-        that came before it would be undone: a browser row selected, then let go). So the
-        window is activated and what follows waits until it is (at most HOLD_FOR seconds: a
-        system that refuses, Windows with another program in front, gets the click anyway)."""
+        active first and the click lands after (Fission's views react to the activation: the
+        3D view takes the keyboard). So the window is activated and what follows waits until it
+        is, at most HOLD_FOR seconds: a system that refuses (Windows, with another program in
+        front) gets the click anyway, and is not waited for again for a while."""
         window = target.window()
-        if self._holding is None and window.windowType() != QtCore.Qt.Popup and not window.isActiveWindow():
-            window.activateWindow()
-            self._holding = (window, time.monotonic() + self.HOLD_FOR)
+        if self._holding is not None or window.windowType() == QtCore.Qt.Popup or window.isActiveWindow():
+            return
+        window.activateWindow()
+        key = id(window)
+        if _REFUSED.get(key, 0.0) > time.monotonic():
+            return
+        self._holding = (window, time.monotonic() + self.HOLD_FOR)
 
     def _flush(self, force=False):
         if self._holding is None:
             return
         window, until = self._holding
-        if not (force or not alive(window) or window.isActiveWindow() or time.monotonic() >= until):
+        late = time.monotonic() >= until
+        if not (force or not alive(window) or window.isActiveWindow() or late):
             return
+        if late and alive(window) and not window.isActiveWindow():
+            _REFUSED[id(window)] = time.monotonic() + 10.0
         self._holding = None
         queue, self._queue = self._queue, []
         for fn in queue:
@@ -548,8 +594,7 @@ class MirrorPanel(Panel):
         inside, scene, world = self._positions(target, local)
         buttons = self._buttons if buttons is None else buttons
         event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, QtCore.Qt.NoModifier)
-        with _pointer_at(world.toPoint()):
-            self._post(target, event)
+        self._post(target, event, world.toPoint())
         return inside, world
 
     def _blocked(self):
@@ -593,7 +638,7 @@ class MirrorPanel(Panel):
         for widget in reversed(new_chain):
             if not any(widget is w for w in old_chain):
                 inside, scene, world = self._positions(widget, local)
-                self._post(widget, QtGui.QEnterEvent(inside, scene, world))
+                self._post(widget, QtGui.QEnterEvent(inside, scene, world), world.toPoint())
                 if widget.testAttribute(QtCore.Qt.WA_Hover):
                     self._post(widget, QtGui.QHoverEvent(QtCore.QEvent.HoverEnter, inside, world,
                                                          QtCore.QPointF(-1, -1), QtCore.Qt.NoModifier))
@@ -627,7 +672,7 @@ class MirrorPanel(Panel):
                 if target.testAttribute(QtCore.Qt.WA_Hover):
                     before, _s, _w = self._positions(target, old)
                     self._post(target, QtGui.QHoverEvent(QtCore.QEvent.HoverMove, inside, world, before,
-                                                         QtCore.Qt.NoModifier))
+                                                         QtCore.Qt.NoModifier), world.toPoint())
         except RuntimeError:
             pass  # (a widget went meanwhile)
         except Exception as exc:
@@ -693,7 +738,7 @@ class MirrorPanel(Panel):
                 # (Windows opens context menus on the release; Qt sends this event after it)
                 inside, _scene, world = self._positions(target, local)
                 self._post(target, QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, inside.toPoint(),
-                                                           world.toPoint(), QtCore.Qt.NoModifier))
+                                                           world.toPoint(), QtCore.Qt.NoModifier), world.toPoint())
         except RuntimeError:
             pass
         except Exception as exc:
@@ -718,8 +763,7 @@ class MirrorPanel(Panel):
             inside, _scene, world = self._positions(target, local)
             event = QtGui.QWheelEvent(inside, world, QtCore.QPoint(0, 0), QtCore.QPoint(0, 120 * int(steps)),
                                       self._buttons, QtCore.Qt.NoModifier, QtCore.Qt.NoScrollPhase, False)
-            with _pointer_at(world.toPoint()):
-                self._post(target, event)
+            self._post(target, event, world.toPoint())
         except RuntimeError:
             pass
         except Exception as exc:

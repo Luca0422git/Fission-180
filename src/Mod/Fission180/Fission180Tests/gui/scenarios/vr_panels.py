@@ -5,14 +5,14 @@ hand_dict, a laser aimed by the test) drives the real panels and keypad layers i
 Fission window, and the checks look at the real Qt widgets.
 
 Proves: a panel under the laser gets hover / press / release at the right pixels and claims the
-laser; the nearest panel wins; a press that starts on a panel is released there (and one that
+laser; its picture is upright (drawn in the 3D view); the nearest panel wins; a press that starts on a panel is released there (and one that
 starts in the 3D scene never ends on a panel); a mirrored QPushButton and QCheckBox on the left
 controller are clicked through; the X panel opens with open_panel "x" on the left controller
 and a click on a browser row selects it, one on its arrow opens it; a QMessageBox and a QMenu
 shown while VR runs become panels and a click on them answers / chooses; a text question gets
-the typing note; the number pad comes for a focused QLineEdit and for a Fission value box and
-1 2 . 5 = types 12.5 and Enter; closing VR mid-press leaves no button held and puts the file
-dialog setting back."""
+the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
+comes for a focused QLineEdit and for a Fission value box and 1 2 . 5 = types 12.5 and Enter;
+closing VR mid-press leaves no button held and puts the file dialog setting back."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
@@ -159,6 +159,10 @@ def setup():
     h.check("...and Fission's own file dialogs too",
             QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs))
     tick()
+    tick()
+    shown = s["panels"].windows.popups.shown.values()
+    h.check("no window of Fission's own is shown in VR while nothing pops up", not shown,
+            [(i.kind, i.widget.metaObject().className(), i.widget.windowTitle()) for i in shown])
 
 
 def plain_panel():
@@ -196,6 +200,36 @@ def plain_panel():
     tick(None)
     h.check("the laser off it: a leave", seen[-1] == ("leave",), seen[-3:])
     h.check("and the laser is not claimed", ctx.laser.claimed is None, ctx.laser.claimed)
+
+
+def picture_upright():
+    """The panel's picture is the right way up and not mirrored (Qt's rows go down, OpenGL's go
+    up): a panel of four colours put in the 3D view's own scene, seen from the top."""
+    from fission180 import vr_panels
+    from Fission180Tests.gui import sketch_input as si
+
+    view = Gui.ActiveDocument.ActiveView
+    holder = s["holder"] = coin.SoSeparator()
+    view.getSceneGraph().addChild(holder)
+    panel = s["quadrants"] = vr_panels.Panel("quadrants", 200.0, 100.0, holder, px_per_m=3.0)  # (mm here)
+    panel.set_pose(((0.0, 0.0, 50.0), NO_TURN))
+
+    def draw(p, w, h_):
+        for x, y, colour in ((0, 0, "#ff0000"), (1, 0, "#00ff00"), (0, 1, "#0000ff"), (1, 1, "#ffffff")):
+            p.fillRect(x * w // 2, y * h_ // 2, w // 2 + 1, h_ // 2 + 1, QtGui.QColor(colour))
+
+    h.check("a 600 x 300 picture", panel.paint(draw) and (panel.w_px, panel.h_px) == (600, 300))
+    view.viewTop()  # (x to the right, y up)
+    h.fit(iso=False)
+    h.view_drawn("the 3D view to draw the panel")
+    V = App.Vector
+    for x, y, colour, where in ((-50, 25, "#ff0000", "top left"), (50, 25, "#00ff00", "top right"),
+                                (-50, -25, "#0000ff", "bottom left"), (50, -25, "#ffffff", "bottom right")):
+        seen = si.screen_colours(V(x, y, 50), radius=1)
+        h.check("the picture's %s is at the panel's %s" % (colour, where), si.colour_near(colour, seen, 30), seen)
+    panel.destroy()
+    view.getSceneGraph().removeChild(holder)
+    h.fit()
 
 
 def nearest_wins():
@@ -429,6 +463,34 @@ def typing_note():
     h.check("the note goes with it", item.note is not None and item.note.destroyed)
 
 
+def task_panel():
+    from fission180 import taskui
+
+    Gui.Selection.clearSelection()
+    h.ribbon("Fillet")
+    h.wait_for(lambda: taskui.current() is not None, "the Fillet dialog is open")
+    popups = s["panels"].windows.popups
+
+    def task_item():
+        tick()
+        found = [i for i in popups.shown.values() if i.kind == "task"]
+        return found[0] if found else None
+
+    h.wait_for(lambda: task_item() is not None, "the command's task panel becomes a panel in VR")
+    item = task_item()
+    h.check("it floats right of where you look", item.panel.pose[0][0] > 0.1, item.panel.pose)
+    cancel = taskui.dialog_button("reject")
+    h.check("its Cancel button is on it", cancel is not None and item.widget.isAncestorOf(cancel))
+    if cancel is None or not item.widget.isAncestorOf(cancel):
+        return
+    rect = item.panel._rect
+    inside = cancel.mapTo(item.widget, cancel.rect().center())
+    h.check("the panel shows the dialog down to its buttons", rect.contains(inside), (rect, inside))
+    click(aim_widget(item.panel, cancel))
+    h.wait_for(lambda: tick() or not Gui.Control.activeDialog(), "Cancel clicked in VR closes the Fillet dialog")
+    h.wait_for(lambda: task_item() is None, "the task panel's panel goes with it")
+
+
 def type_on_pad(keys):
     keypad = s["keypad"]
     for label in keys:
@@ -530,8 +592,8 @@ def close_vr():
 
 h.run(
     "vr_panels",
-    [setup, plain_panel, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
-     x_panel_expand, x_panel_closes, message_box, menu_popup, typing_note, keypad_line, keypad_value_box,
-     close_vr],
+    [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
+     x_panel_expand, x_panel_closes, message_box, menu_popup, typing_note, task_panel, keypad_line,
+     keypad_value_box, close_vr],
     paced_by="state",
 )

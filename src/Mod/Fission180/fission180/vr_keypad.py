@@ -275,8 +275,8 @@ class Layer:
 
     # -- typing into the field ------------------------------------------------------------------------
     def send(self, actions):
-        """Real key presses to the widget that has the keyboard (posted: a field's Enter may open
-        a dialog of its own, which then runs outside the VR frame)."""
+        """Real key presses to the widget that has the keyboard (handed over just after the VR
+        frame: a field's Enter may open a dialog of its own, which then runs outside it)."""
         target = self.target if vp.alive(self.target) else QtWidgets.QApplication.focusWidget()
         if target is None:
             return
@@ -299,7 +299,7 @@ class Layer:
     @staticmethod
     def _key(target, key, text, modifiers=QtCore.Qt.NoModifier):
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-            QtWidgets.QApplication.postEvent(target, QtGui.QKeyEvent(kind, key, modifiers, text))
+            vp.send_later(target, QtGui.QKeyEvent(kind, key, modifiers, text))
 
     def close(self):
         self._closed = True
