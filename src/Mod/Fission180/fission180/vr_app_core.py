@@ -7,7 +7,8 @@
   it; the left trigger closes whatever is open. ≡ acts when it is let go, and only after a press
   shorter than MENU_TAP_S: holding ≡ is Virtual Desktop's own menu (Luca: it only acts when
   held).
-- The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch.
+- The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch. Bare
+  hands do nothing else: no laser, no panel buttons (only controllers drive Fission).
 - The frame-rate meter for the report view's status line.
 
 No Qt, no FreeCAD: unit tested in Fission180Tests/unit/test_vr_app_core.py.
@@ -26,7 +27,7 @@ def _toggle(current, name):
 def next_panel(current, left):
     """The open left-hand panel after this frame of the left hand (a vr_input.Hand, or None
     when the left hand is not there)."""
-    if left is None:
+    if left is None or left.source != "controller":  # (bare hands only move the world)
         return current
     if left.pressed("trigger"):
         return None
@@ -37,6 +38,18 @@ def next_panel(current, left):
     if left.released("menu") and left.held_before("menu") < MENU_TAP_S:
         current = _toggle(current, "menu")
     return current
+
+
+def laser_pose(frame):
+    """The aim pose the laser starts from: the RIGHT controller's, or None. A bare hand (hand
+    tracking) gives no laser: Luca (2026-12-11) "the full control of Fission will need
+    controllers ... hand tracking would only be used to resize and move the workspace"."""
+    if frame is None:
+        return None
+    right = frame.hands[1]
+    if right is None or right.source != "controller":
+        return None
+    return right.aim
 
 
 def grab_hands(frame):
@@ -105,11 +118,14 @@ class Slot:
         self.on = True
 
 
-def update_layers(slots, ctx, switched_off):
+def update_layers(slots, ctx, switched_off, alive=None):
     """Each layer that is on, in order, gets update(ctx). One that raises is switched off for
     the rest of the session: switched_off(slot, exc) is told once, its close() is called (to
-    clean up), and the others go on."""
+    clean up), and the others go on. alive(): False once VR was closed meanwhile (a modal
+    dialog's own event loop inside a layer can end it): the later layers are then left alone."""
     for slot in list(slots):
+        if alive is not None and not alive():
+            return
         if not slot.on:
             continue
         try:

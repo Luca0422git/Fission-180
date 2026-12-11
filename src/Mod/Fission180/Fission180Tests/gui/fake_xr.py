@@ -15,8 +15,9 @@ vr_input.TEST (Fission180Tests/gui/vr_drive.py). It draws nothing: snapshot() sa
 picture checks are skipped when it is used (xr_check.sh's vr_gui.py looks at real pictures).
 
 What it records, for the checks: every call (calls), frames begun / rendered, a render() without
-a begun frame (stray_renders), a wait() while a frame was still begun (problems), the clear
-colour, the buzzes.
+a begun frame (stray_renders), frames begun inside a frame (nested: a modal dialog's event loop
+inside a frame; each still gets its own render()), a stop() while a frame was begun (problems),
+the clear colour, the buzzes.
 """
 
 import time
@@ -46,7 +47,8 @@ class FakeXR:
         self.renders = 0  # frames ended by render()
         self.stray_renders = 0  # render() without a begun frame
         self.problems = []  # contract broken by the caller
-        self.begun = False
+        self.begun = 0  # frames begun and not rendered yet (more than one: frames inside a frame)
+        self.nested = 0  # wait()s that began a frame inside another (a modal dialog's event loop)
         self.end = None  # a message: the next wait() says the session ended (the headset left)
         self.time = 0.0
 
@@ -77,8 +79,6 @@ class FakeXR:
         self._note("wait")
         if not self.running:
             return False, "not running", None
-        if self.begun:
-            self.problems.append("wait() while a frame was begun (render() was not called)")
         self.waits += 1
         if self.end is not None:
             message, self.end = self.end, None
@@ -90,7 +90,9 @@ class FakeXR:
             return True, "", None
         time.sleep(PACE_S)  # input pace: a headset's frame timing (wait() blocks until it is due)
         self.time += 1.0 / HZ
-        self.begun = True
+        if self.begun:
+            self.nested += 1
+        self.begun += 1
         self.frames += 1
         return True, "", vr_input.frame_dict(self.time, head=self.head)
 
@@ -99,7 +101,7 @@ class FakeXR:
         if not self.begun:
             self.stray_renders += 1
             return True, ""
-        self.begun = False
+        self.begun -= 1
         self.renders += 1
         return True, ""
 
@@ -123,8 +125,10 @@ class FakeXR:
         self._note("stop")
         if self.running:
             self.stops += 1
+        if self.begun:
+            self.problems.append("stop() while a frame was begun (render() was not called)")
         self.running = False
-        self.begun = False
+        self.begun = 0
 
     def status(self):
         self._note("status")

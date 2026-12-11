@@ -222,7 +222,8 @@ def b_running():
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
-    h.check("B the VR modules in this build run", all(slot.on for slot in c.slots), names)
+    h.check("B the four VR modules run, in order", names == ["menus", "panels", "keypad", "pointer"], names)
+    h.check("B ... none switched off", all(slot.on for slot in c.slots), names)
     h.check("B the void is black by default", c.background == "black", c.background)
     if xr is not None:
         h.check("B ... and the module was told", xr.background == (0.0, 0.0, 0.0, 1.0), xr.background)
@@ -357,6 +358,54 @@ def e_let_go():
 
 e_let_go.done = lambda: hands().done()
 e_let_go.done_what = "both grips let go"
+
+
+# -- P: bare hands (hand tracking) only move and zoom the world (Luca, 2026-12-11: "the full control
+# of Fission will need controllers ... hand tracking would only be used to resize and move the
+# workspace") -----------------------------------------------------------------------------------
+def p_hands():
+    hands().then(3, left=dict(tracked=True, pinch=False, at=(-0.15, -0.3, -0.4)),
+                 right=dict(tracked=True, pinch=False, at=(0.15, -0.3, -0.4), trigger=1.0))
+
+
+p_hands.done = lambda: hands().done()
+p_hands.done_what = "two tracked bare hands"
+
+
+def p_pinch():
+    c = ctx()
+    h.check("P a tracked right hand is a hand, not a controller", c.frame.hands[1].source == "hand",
+            c.frame.hands[1].source)
+    h.check("P ... and gives no laser", c.laser.origin is None and c.laser.direction is None, c.laser.origin)
+    h.check("P ... none drawn", c.room.laser_switch.whichChild.getValue() == -1,
+            c.room.laser_switch.whichChild.getValue())
+    S["scale"] = c.world.scale
+    hands().then(3, left=dict(pinch=True), right=dict(pinch=True))
+    hands().then(3, left=dict(at=(-0.3, -0.3, -0.4)), right=dict(at=(0.3, -0.3, -0.4)))
+
+
+p_pinch.done = lambda: hands().done()
+p_pinch.done_what = "both hands pinching, pulled apart"
+
+
+def p_controllers():
+    c = ctx()
+    h.check("P pinching both hands still zooms the world", abs(c.world.scale - 2.0 * S["scale"]) < 1e-9,
+            (c.world.scale, S["scale"]))
+    hands().then(3, left=dict(at=(-0.155, -0.3, -0.4)), right=dict(at=(0.155, -0.3, -0.4)))
+    hands().then(3, left=dict(pinch=False), right=dict(pinch=False))
+    hands().then(3, left=dict(tracked=False, trigger=0.0), right=dict(tracked=False, trigger=0.0))
+
+
+p_controllers.done = lambda: hands().done()
+p_controllers.done_what = "the controllers back"
+
+
+def p_checked():
+    c = ctx()
+    h.check("P ... and snaps back to exactly 1:1", c.world.scale == 1.0, repr(c.world.scale))
+    h.check("P the controllers back: the laser again", c.laser.origin is not None
+            and c.room.laser_switch.whichChild.getValue() != -1)
 
 
 # -- F --------------------------------------------------------------------------------------------
@@ -529,6 +578,76 @@ j_left.done = frames_since(10)
 j_left.done_what = "10 frames after leaving View"
 
 
+# -- O: another design in front (the ≡ menu's document tabs, New, Open, Home) ----------------------
+def _scene_of(view):
+    return int(view.getSceneGraph().this)
+
+
+def _under_world(view):
+    """The view's scene graph is what VR shows: a child of the world node."""
+    room = ctx().room
+    scene = view.getSceneGraph()
+    return any(int(room.world_node.getChild(i).this) == int(scene.this) for i in range(room.world_node.getNumChildren()))
+
+
+def o_second():
+    import Part
+
+    S["first_doc"] = App.ActiveDocument.Name
+    S["first_view"] = Gui.ActiveDocument.ActiveView
+    doc = App.newDocument("VrSecond")
+    box = doc.addObject("Part::Box", "Small")
+    box.Length, box.Width, box.Height = 100.0, 50.0, 30.0
+    doc.recompute()
+    _unused = Part
+    S["second_view"] = Gui.getDocument("VrSecond").ActiveView
+
+
+o_second.done = lambda: ctx() is not None and _scene_of(ctx().view) == _scene_of(S["second_view"])
+o_second.done_what = "VR showing the second design"
+
+
+def o_back():
+    c = ctx()
+    h.check("O another design in front: VR shows it", _under_world(S["second_view"]))
+    h.check("O ... and no longer the first", not _under_world(S["first_view"]))
+    h.check("O ... ctx.view is its 3D view", _scene_of(c.view) == _scene_of(S["second_view"]))
+    h.check("O ... centred on its middle", close(c.world.centre_mm, (50.0, 25.0, 15.0), 1.0), c.world.centre_mm)
+    h.check("O ... at true size, in front of you", c.world.scale == 1.0, c.world.scale)
+    from PySide import QtWidgets
+
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    for sub in area.subWindowList():
+        if S["first_doc"] in sub.windowTitle() or sub.widget() is not None and App.getDocument(S["first_doc"]).Label in sub.windowTitle():
+            area.setActiveSubWindow(sub)
+            break
+
+
+o_back.done = lambda: _scene_of(ctx().view) == _scene_of(S["first_view"])
+o_back.done_what = "VR showing the first design again"
+
+
+def o_home():
+    h.check("O back to the first design: VR shows it again", _under_world(S["first_view"]))
+    h.check("O ... and no longer the second", not _under_world(S["second_view"]))
+    h.check("O ... centred on its middle", close(ctx().world.centre_mm, (200.0, 100.0, 50.0), 1.0),
+            ctx().world.centre_mm)
+    App.closeDocument("VrSecond")
+
+
+o_home.done = lambda: vv().running() and _scene_of(ctx().view) == _scene_of(S["first_view"])
+o_home.done_what = "the second design closed, VR on the first"
+
+
+def o_checked():
+    h.check("O closing the other design keeps VR running", vv().running())
+    mark()
+
+
+o_checked.done = frames_since(5)
+o_checked.done_what = "5 more frames"
+
+
 # -- K --------------------------------------------------------------------------------------------
 def k_stop():
     Gui.runCommand("Fission180_VR")
@@ -580,6 +699,65 @@ l_escape.done_what = "Esc to end VR and View"
 def l_checked():
     h.check("L Esc in View ends VR", not vv().running())
     h.check("L ... and View", not vu().active())
+
+
+# -- N: frames inside a frame (a tool's modal dialog runs its own event loop) -----------------------
+class _Nesting:
+    """A layer that does what a modal dialog opened by a pointer click does: Qt's event loop
+    runs inside this frame (two VR frames run in it), then Close VR is asked for."""
+
+    name = "test_nesting"
+
+    def __init__(self):
+        self.seen = None
+        self.closed = 0
+
+    def update(self, ctx_now):
+        if self.seen is not None:
+            return
+        self.seen = {}
+        before = frames()
+        vv()._tick()  # (what the dialog's event loop runs: the VR timer)
+        vv()._tick()
+        self.seen["nested"] = frames() - before
+        vv().stop()  # Close VR, inside the frame
+        self.seen["still"] = vv().running() and vv().context() is ctx_now
+
+    def close(self):
+        self.closed += 1
+
+
+def n_again():
+    Gui.runCommand("Fission180_VR")
+
+
+n_again.done = lambda: vv().running() and frames() >= 5
+n_again.done_what = "VR running again"
+
+
+def n_nested():
+    h.new_errors()
+    S["nesting"] = _Nesting()
+    vv().add_layer(S["nesting"])
+
+
+n_nested.done = lambda: not vv().running()
+n_nested.done_what = "VR ended after the frame that asked"
+
+
+def n_checked():
+    seen = S["nesting"].seen or {}
+    h.check("N frames run inside a frame (a modal dialog's event loop)", seen.get("nested") == 2, seen)
+    h.check("N a stop asked inside the frame waits for its render", seen.get("still") is True, seen)
+    h.check("N VR ended cleanly after it", not vv().running() and S["nesting"].closed == 1, S["nesting"].closed)
+    h.check("N every frame begun was shown", vv().STATE["renders"] == frames(), (vv().STATE["renders"], frames()))
+    if S["xr"] is not None:
+        xr = S["xr"]
+        h.check("N ... the module saw frames inside a frame, each rendered, none stopped half-way",
+                xr.nested >= 2 and xr.stray_renders == 0 and not xr.problems and xr.renders == xr.frames,
+                (xr.nested, xr.stray_renders, xr.problems, xr.renders, xr.frames))
+    said = h.new_errors()
+    h.check("N no warning", not said, said)
 
 
 # -- M --------------------------------------------------------------------------------------------
@@ -679,9 +857,10 @@ def t_checked():
 
 STEPS = [
     a_design, a_ready, b_start, b_running, b_picture, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
-    e_apart, e_back, e_let_go, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
-    h_x_again, h_trigger, h_checked, i_layer, j_view, j_in_view, j_left, k_stop, k_checked, l_view, l_button,
-    l_escape, l_checked, m_again, m_close, m_end,
+    e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
+    h_x_again, h_trigger, h_checked, i_layer, j_view, j_in_view, j_left, o_second, o_back, o_home, o_checked,
+    k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
+    m_end,
 ]  # fmt: skip
 
 

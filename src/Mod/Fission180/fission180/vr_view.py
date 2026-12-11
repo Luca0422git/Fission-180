@@ -10,8 +10,12 @@ whole workspace". He uses a Meta Quest 3 through Virtual Desktop (its OpenXR run
 
 VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR) or the View
 workspace's VR button, and runs whatever workspace is shown (leaving View does not end it). It
-ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, the
-design closing, or the headset leaving the app.
+shows the design in front: another design brought to the front (the ≡ menu's document tabs, New,
+Open, or the desktop) is shown instead, at true size in front of you; with no design in front
+(Home, the design closed) the world is empty until one is. It ends with the command or the
+button again, Esc in the View workspace, Close VR in its ≡ menu, or the headset leaving the app.
+Bare hands (hand tracking) only move and zoom the world: the laser, the panels and the clicks
+are the controllers' (Luca, 2026-12-11: "the full control of Fission will need controllers").
 
 How it works, once per frame of the headset (a Qt timer, _tick):
 
@@ -56,6 +60,7 @@ LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
 EXTRA_LAYERS = []
 
 IDLE_MS = 20  # while the headset shows no frames yet (no picture wanted): look again in 20 ms
+FOLLOW_EVERY_S = 0.5  # how often VR looks which design is in front (it shows that one)
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 
 STATE = {
@@ -66,7 +71,9 @@ STATE = {
     "gl": None,  # VR's own OpenGL context (_Context), made current around every call
     "ctx": None,  # the Context of the running session
     "watch": None,  # the document observer
-    "in_frame": False,  # between wait() and render(): stop() waits for the frame's end
+    "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
+    # frame runs frames in it); while one is, stop() waits for the frame's end
+    "followed": 0.0,  # when VR last looked which design is in front
     "frames": 0,  # frames shown in this session
     "renders": 0,
     "last_status": 0.0,
@@ -387,7 +394,11 @@ def _frame(ctx, frame_dict):
     reported once and the frame goes on)."""
     ctx.frame = vr_input.read(frame_dict, ctx.frame)
     try:
-        ctx.laser.aim(ctx.frame.hands[1].aim)
+        _follow_view(ctx)
+    except Exception as exc:
+        ctx.once("follow", "VR: the design in front: %s" % exc)
+    try:
+        ctx.laser.aim(vr_app_core.laser_pose(ctx.frame))  # (the right controller only)
     except Exception as exc:
         ctx.laser.aim(None)
         ctx.once("laser", "VR: the laser: %s" % exc)
@@ -399,7 +410,9 @@ def _frame(ctx, frame_dict):
         ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0])
     except Exception as exc:
         ctx.once("panels", "VR: the left hand's buttons: %s" % exc)
-    vr_app_core.update_layers(ctx.slots, ctx, _switched_off)
+    vr_app_core.update_layers(ctx.slots, ctx, _switched_off, alive=lambda: STATE["ctx"] is ctx)
+    if STATE["ctx"] is not ctx:  # (VR was closed meanwhile: nothing more to draw)
+        return
     try:
         ctx.room.after(ctx)
     except Exception as exc:
@@ -431,29 +444,39 @@ def _status(ctx):
 
 def _tick():
     """One frame of the headset (the timer): wait() -> the app -> render(), never raising. A
-    frame wait() began is always ended with render() (vr_app_core.frame_step)."""
+    frame wait() began is always ended with render() (vr_app_core.frame_step). A tool's modal
+    dialog opened inside a frame runs Qt's event loop, and with it more frames, inside this one
+    (good: its panel can be clicked in VR): STATE["in_frame"] counts how deep, and a stop()
+    asked for meanwhile waits until the outermost frame is shown."""
     ctx, timer = STATE["ctx"], STATE["timer"]
     if STATE["xr"] is None or ctx is None or timer is None:
         stop()
         return
 
     def work(frame):
-        STATE["in_frame"] = True  # (a stop() asked for now waits for render())
+        STATE["in_frame"] += 1  # (a stop() asked for now waits for render())
         try:
             if timer.interval() != 0:
                 timer.setInterval(0)  # (each wait() waits for the headset's own timing)
             _frame(ctx, frame)
         finally:
-            STATE["in_frame"] = False
+            STATE["in_frame"] = max(STATE["in_frame"] - 1, 0)
 
     def failed(exc):
         ctx.once("frame", "VR: a frame: %s" % exc)
 
+    def call(name):
+        if STATE["ctx"] is not ctx:  # VR ended meanwhile: this frame's render is a quiet no-op
+            return (False, "") if name == "render" else (False, "", None)
+        return _counted_call(name)
+
     try:
-        alive, begun, message = vr_app_core.frame_step(_counted_call, work, failed)
+        alive, begun, message = vr_app_core.frame_step(call, work, failed)
     except Exception as exc:  # (the module never raises: something is badly wrong)
         warn("VR: the headset: %s" % exc)
         stop()
+        return
+    if STATE["ctx"] is not ctx:  # (ended meanwhile, cleanly)
         return
     try:
         if begun:
@@ -517,14 +540,52 @@ def active_view():
     return None
 
 
+def _scene_key(view):
+    """Which design a 3D view shows (its scene graph's address; None for no view): FreeCAD may
+    hand out a new Python wrapper of the same view each time it is asked."""
+    if view is None:
+        return None
+    try:
+        return int(view.getSceneGraph().this)
+    except Exception:
+        return None
+
+
+def show_view(ctx, view):
+    """VR shows another 3D view (None: no design in front, nothing in the world): its scene
+    under the world node, true size in front of you again, ctx.view the new one."""
+    ctx.room.set_scene(view)
+    ctx.view = view if ctx.room.scene is not None else None
+    STATE["view"] = ctx.view
+    STATE["doc"] = _doc_of(ctx.view) if ctx.view is not None else None
+    if ctx.view is not None:
+        ctx.reset_world()
+    log("VR: now showing %s" % (STATE["doc"] or "nothing (no design in front)"))
+
+
+def _follow_view(ctx, force=False):
+    """Every FOLLOW_EVERY_S: the design in front changed (the ≡ menu's document tabs, New,
+    Open, Home; or on the desktop)? Then VR shows that one."""
+    now = time.monotonic()
+    if not force and now - STATE.get("followed", 0.0) < FOLLOW_EVERY_S:
+        return
+    STATE["followed"] = now
+    view = active_view()
+    if _scene_key(view) != _scene_key(ctx.view):
+        show_view(ctx, view)
+
+
 class _Watch:
-    """The design VR shows is closed: VR ends."""
+    """The design VR shows is closed: VR shows nothing until another design is in front (it
+    keeps running: the ≡ menu can open or switch to one)."""
 
     def slotDeletedDocument(self, doc):
         try:
-            if running() and doc.Name == STATE.get("doc"):
-                log("VR: the design was closed")
-                stop()
+            ctx = STATE.get("ctx")
+            if running() and ctx is not None and doc.Name == STATE.get("doc"):
+                log("VR: the design shown was closed")
+                show_view(ctx, None)
+                STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
         except Exception as exc:
             warn("VR: %s" % exc)
 
@@ -579,8 +640,8 @@ def start(view=None):
             warn("VR: what the headset offers: %s" % exc)
         room.floor = ctx.info.get("floor", "headset")
         ctx.set_background(vr_settings.background())
-        STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="",
-                     last_status=time.monotonic(), rate=vr_app_core.FrameRate())
+        STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
+                     followed=time.monotonic(), last_status=time.monotonic(), rate=vr_app_core.FrameRate())
         _load_layers(ctx)
         try:
             import FreeCAD as App
@@ -640,7 +701,7 @@ def stop():
         except Exception as exc:
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
-    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=False)
+    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
     if ctx is not None:
         try:
             ctx.room.close()

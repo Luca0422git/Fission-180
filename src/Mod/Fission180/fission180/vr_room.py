@@ -398,9 +398,35 @@ class Room:
             _show(self.coin, self.floor_switch, True)
             self._floor_placed = True
         self.placed = True
-        _show(self.coin, self.world_switch, True)
+        _show(self.coin, self.world_switch, self.scene is not None)
         self._build_ruler()
         self.apply_world()
+
+    def set_scene(self, view):
+        """Another design in front (the ≡ menu's document tabs, New, Open): VR shows view's
+        scene graph in the world instead (placed in front again by the caller: ctx.reset_world).
+        view None (Home, no design in front): nothing in the world; the room, the controllers
+        and the panels stay."""
+        scene = None
+        if view is not None:
+            try:
+                scene = view.getSceneGraph()
+            except Exception:
+                scene = None
+        if self.scene is not None:
+            try:
+                self.world_node.removeChild(self.scene)
+            except Exception:
+                pass
+        self.scene = scene
+        self.view = view if scene is not None else None
+        self.box = None
+        self.ruler.removeAllChildren()
+        if scene is not None:
+            self.world_node.addChild(scene)
+        _show(self.coin, self.world_switch, scene is not None and self.placed)
+        if scene is None:
+            _show(self.coin, self.label_switch, False)
 
     def _build_ruler(self):
         coin = self.coin
@@ -512,7 +538,7 @@ class Room:
             _show(coin, self.laser_switch, True)
         else:
             _show(coin, self.laser_switch, False)
-        if self.placed:
+        if self.placed and self.scene is not None:
             look = self._look or {}
             text, colour = core.scale_label(self.world.scale, look.get("accent", core.TRUE_COLOUR),
                                             look.get("warn", core.SCALED_COLOUR))

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from fission180 import vr_app_core as core  # noqa: E402
 from fission180 import vr_input as vi  # noqa: E402
+from fission180 import vr_math as m  # noqa: E402
 
 GRIP = (0.1, 1.0, -0.3, 0, 0, 0, 1)
 
@@ -72,6 +73,32 @@ class LeftHandPanels(unittest.TestCase):
 
     def test_no_hand_keeps_the_panel(self):
         self.assertEqual(core.next_panel("x", None), "x")
+
+    def test_only_a_controller_switches_panels(self):
+        # Luca (2026-12-11): bare hands (hand tracking) only move and zoom the world
+        hand = vi.Hand(0)
+        hand.source = "hand"
+        hand._down = {"primary": True, "secondary": True, "trigger": True}
+        self.assertEqual(core.next_panel(None, hand), None)
+        self.assertEqual(core.next_panel("y", hand), "y")
+        hand.source = "controller"
+        self.assertEqual(core.next_panel(None, hand), None)  # (the trigger closes)
+        hand._down = {"primary": True}
+        self.assertEqual(core.next_panel(None, hand), "x")
+
+
+class Laser(unittest.TestCase):
+    def test_only_a_right_controller_has_a_laser(self):
+        aim = (0.2, 1.3, -0.3, 0.0, 0.0, 0.0, 1.0)
+        f = vi.read(vi.frame_dict(0.0, right=vi.hand_dict(grip=aim, aim=aim)))
+        self.assertEqual(core.laser_pose(f), m.pose_from7(aim))
+        joints = [(0.2, 1.3, -0.3, 0, 0, 0, 1, 0.01)] * 26
+        f = vi.read(vi.frame_dict(0.0, right={"active": False, "joints": joints}))
+        self.assertEqual(f.hands[1].source, "hand")
+        self.assertIsNone(core.laser_pose(f))  # a bare hand: no laser
+        f = vi.read(vi.frame_dict(0.0, left=vi.hand_dict(grip=aim, aim=aim)))
+        self.assertIsNone(core.laser_pose(f))  # the left controller has none
+        self.assertIsNone(core.laser_pose(None))
 
 
 class GrabHands(unittest.TestCase):
@@ -214,6 +241,21 @@ class Layers(unittest.TestCase):
         self.assertEqual([s.on for s in slots], [True, False, True])
         self.assertEqual(bad.closed, 1)  # it cleans up once
         self.assertEqual(good.closed, 0)
+
+    def test_stops_when_vr_was_closed_meanwhile(self):
+        # a modal dialog's event loop inside a layer can end VR: the later layers are left alone
+        state = {"on": True}
+        first, second = Layer("menus"), Layer("pointer")
+
+        def closes(ctx):
+            first.updates += 1
+            state["on"] = False
+
+        first.update = closes
+        slots = [core.Slot("menus", first), core.Slot("pointer", second)]
+        core.update_layers(slots, "ctx", lambda slot, exc: None, alive=lambda: state["on"])
+        self.assertEqual((first.updates, second.updates), (1, 0))
+        self.assertTrue(all(s.on for s in slots))
 
     def test_a_broken_close_or_report_changes_nothing(self):
         bad = Layer("keypad", fail=True)

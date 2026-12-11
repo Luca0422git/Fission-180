@@ -28,7 +28,10 @@ It works in all three looks (Dark, Light, Neon Lights).
 - Your controllers are drawn where they are (simple shapes of our own); the right one has a laser.
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
-  With hand tracking, a pinch does the same.
+  With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the
+  palette and every click need the controllers.
+- VR shows the design in front: switch documents (≡ menu or on the desktop) and VR shows the
+  new one, at true size in front of you; on Home it shows no design until you open one.
 - **Right thumbstick** up / down: zoom about where the laser points (on a panel: scroll it).
 
 **The laser is the mouse (right controller)**
