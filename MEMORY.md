@@ -80,15 +80,15 @@ is broken the same way on develop** (first full build since Nov 4 to run it): po
 [x] Luca tried it in the Quest 3 (2026-12-11, 0.1.0-beta.4.3.2.vr.1 via the VR update line, Virtual Desktop):
 "It fucking worked ... It started. It's the correct size. Pinch and grip and two-hand scaling feels great.
 It's super smooth, and the floor grid looks good." He held a real printed part next to the digital one:
-exactly 1:1, they overlay with no difference. His photo shows his room around the design (a passthrough
-of some kind was on) and the design drawn with the yellow selection/hover highlight (the 3D view's
-highlight shows in VR: hide it in VR in the full version). Plan Task 1 (the gate) passed.
-His 11 s video (hand tracking, room passthrough, the design scaled up over a bed next to the printed part):
-pinch-hold and two-hand scaling work with bare hands. Most faces show the room through them (only edges
-and a few light-grey faces stay solid): Virtual Desktop's passthrough evidently keys out dark pixels, so
-dark-shaded faces vanish. The plan's chroma-key background (only the key colour becomes the room) should
-fix this; check with Luca which VD passthrough mode he used. Small yellow shapes float near his hands in
-some frames: unexplained (part of the design? VD?), ask.
+exactly 1:1, they overlay with no difference. Plan Task 1 (the gate) passed.
+**Luca's corrections:** the yellow outlines are his Neon Lights "Johnny" theme (not a highlight: leave
+them). He set Virtual Desktop's green screen to key out BLACK, so the dark void shows his room; in the
+video the design was painted black, so only its outlines stayed (a wireframe look he likes).
+**Requests, noted only ("dont work on any of this yet"):** R1 choose the void colour (different green-
+screen settings); R2 a way to close VR from inside VR; R3 draw the Quest controllers (no reference for
+his hands without the green screen). Written up in the design, section 6b.
+His 11 s video: bare-hand pinch-hold and two-hand scaling work, the design scaled up over his bed next
+to the printed part. Small yellow shapes float near his hands in some frames: unexplained, not asked yet.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`

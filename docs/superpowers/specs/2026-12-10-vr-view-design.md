@@ -137,6 +137,29 @@ background for Virtual Desktop's own see-through** ("lets add the chroma key").
    first try is plain, Luca says how it looks. Unverified: which Virtual Desktop versions and
    settings key out a colour in a PC app's picture (Luca checks his).
 
+## 6b. Luca's first headset test (2026-12-11): findings and requests (noted, not started)
+
+What it showed: true size exactly 1:1 against a printed part, pinch / grip / two-hand scaling feel
+great, smooth, floor grid good. Facts behind what the video shows (Luca's corrections):
+- The yellow outlines are Luca's **Neon Lights "Johnny" theme**, not a selection highlight: leave
+  them alone (no "hide the highlight in VR").
+- Luca already uses Virtual Desktop's chroma key with the **dark void (black) as the key colour**.
+  In the video the design was painted black, so only its yellow outlines stayed (a wireframe look
+  he likes); with the default grey look the design was solid. So keying already works with VDXR.
+
+Luca's requests ("dont work on any of this yet, just make note of it"):
+- R1. **Choose the void colour**, so he can use different green-screen settings in Virtual
+  Desktop. Changes proposal 8: not a two-way "dark room / chroma key" switch but a background
+  colour setting (black stays the default since it is what he keys today); the rest of 8 stands
+  (nothing VR draws near the key colour; a report line when the design comes near it).
+- R2. **A way to close VR from inside VR** (today only the desktop button, Esc or leaving View
+  stop it; in the headset there is nothing but the model and the grid). Needs a design: a
+  controller button, a hand gesture, a floating button, or more than one.
+- R3. **Draw the Quest controllers** (where they really are), above all without the green screen:
+  otherwise there is no reference for where his hands are. Replaces / extends proposal 3's small
+  ring at the grip; drawn hands for hand tracking stay. Copy behaviour only, never Meta's assets:
+  a simple model of our own.
+
 ## 7. Order of the work (my calls)
 
 1. **Luca's first try of the spike in the Quest 3 comes first** (the build on `experimental-vr`).
