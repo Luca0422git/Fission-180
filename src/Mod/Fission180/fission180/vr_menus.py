@@ -1,0 +1,1169 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR menus on the left controller (the VR port's Task 5; Luca's sketches 2 and 3 in
+docs/fission180/vr-ui-drafts/): the Y toolbar palette and the ≡ menu.
+
+Luca (2026-12-11): "I want the left controller to act as a digital 'paint pallet' that is
+connected to the rendered controller. Everything starts hidden, and pressing the button expands
+the menu. for the toolbar, it starts with the pinned tools which can be selected in one of two
+ways. either using the right controller as a pointer and selecting the tool with the trigger, or
+using the thumbstick as a sort of 'thumbstick weapon selection wheel'. to access the deeper
+dropdown of the list, a push in the direction of the dropdown button or a click with the pointer
+would expand another half circle with all tools in the dropdown."
+
+- **Y palette** (while ctx.open_panel is "y"): the desktop ribbon's ACTIVE tab, as arcs around
+  the left controller: the pinned tools (each group's big icons, ribbon_ui.big_entries), the
+  ring of groups, and a group picked fanned out with its whole drop-down. The icons are the
+  ribbon's own (ui_icon); a command the desktop greys is greyed. Picking: the laser + right
+  trigger, or the left thumbstick (tilt highlights, all the way on a group fans it out, pressed
+  in chooses). Choosing a tool runs exactly what the ribbon's button runs (ribbon_ui.resolve +
+  ribbon_ui.run), then the palette closes.
+- **≡ menu** (while ctx.open_panel is "menu"): the document tabs (switch, x to close, Home is a
+  tab too), quick access (Home, New, Open, Save, Undo, Redo: the quick-access bar's own
+  commands), the workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
+  toolbar tabs (a click on the desktop ribbon's own tab button, so the Y palette shows it too),
+  and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
+  FreeCAD's draw styles, the background (void) colour.
+
+The arcs and the menu's rows are worked out in vr_menus_core (pure, unit tested); here they are
+painted with QPainter on panels (vr_panels.Panel, contract C5) in the look's colours (theme), and
+what is chosen is run. Commands run from Qt's event loop after the VR frame (never inside it: a
+command that opens a dialog would hold the headset's frame). Nothing here lets an exception out
+of a frame or a callback: it is reported once, VR keeps running.
+"""
+
+import time
+
+from . import log, ribbon_config as cfg, vr_menus_core as core, warn
+from .compat import QtCore, QtGui
+
+PANELS = None  # tests: a module with a Panel class (contract C5); None: fission180.vr_panels
+
+PALETTE = "vr palette"
+PALETTE_FAN = "vr palette fan"
+MENU = "vr menu"
+REFRESH_S = 0.5  # how often an open menu re-reads what is greyed / ticked / open
+_WARNED = set()
+
+
+def layer(ctx):
+    """The menus layer for vr_view (name "menus"): update(ctx) every frame, close() at the end."""
+    return MenusLayer(ctx)
+
+
+# -- small helpers -------------------------------------------------------------------------------
+
+
+def _panels():
+    if PANELS is not None:
+        return PANELS
+    from . import vr_panels
+
+    return vr_panels
+
+
+def _warn_once(what, exc):
+    key = "%s: %s" % (what, exc)
+    if key not in _WARNED:
+        _WARNED.add(key)
+        warn("VR menus: %s" % key)
+
+
+def _safely(what, fn, *args):
+    try:
+        return fn(*args)
+    except Exception as exc:
+        _warn_once(what, exc)
+        return None
+
+
+def _later(what, fn, *args):
+    """fn(*args) from Qt's event loop, right after this VR frame."""
+    try:
+        QtCore.QTimer.singleShot(0, lambda: _safely(what, fn, *args))
+    except Exception as exc:
+        _warn_once(what, exc)
+
+
+def _open_name(ctx):
+    """Which left-hand panel is open: "x", "y", "menu" or None (ctx.open_panel, C4)."""
+    op = getattr(ctx, "open_panel", None)
+    if op is None or isinstance(op, str):
+        return op
+    for name in ("y", "menu", "x"):
+        if op == name:
+            return name
+    return getattr(op, "name", None)
+
+
+def _close_panel(ctx):
+    """The open left-hand panel closed (ctx.open_panel.close(), C4)."""
+    op = getattr(ctx, "open_panel", None)
+    if op is not None and hasattr(op, "close"):
+        op.close()
+    elif hasattr(ctx, "close_panel"):
+        ctx.close_panel()
+    else:
+        ctx.open_panel = None
+
+
+def _is_left(button):
+    """The left mouse button (the right trigger, C5), however the panels name it."""
+    if button is None:
+        return True
+    if isinstance(button, str):
+        return button.lower() in ("left", "leftbutton", "trigger")
+    try:
+        return int(button) == 1 or button == QtCore.Qt.LeftButton
+    except Exception:
+        return "left" in str(button).lower()
+
+
+def _buzz(ctx, strength=0.25, seconds=0.015):
+    """A short buzz in the left hand (the palette's hand)."""
+    haptic = getattr(ctx, "haptic", None)
+    if haptic is not None:
+        _safely("buzz", haptic, 0, seconds, strength)
+
+
+def _left_hand(ctx):
+    frame = getattr(ctx, "frame", None)
+    if frame is None:
+        return None, None
+    hands = getattr(frame, "hands", None) or [None]
+    head = getattr(frame, "head", None)
+    return hands[0], (head[0] if head is not None else None)
+
+
+def _ribbon():
+    try:
+        from . import shell
+
+        return shell.ribbon()
+    except Exception:
+        return None
+
+
+def _colours():
+    """The look's colours (theme.palette(); Dark's names, Neon Lights adds its own)."""
+    from . import theme
+
+    p = dict(theme.DARK)
+    try:
+        p.update(theme.palette())
+    except Exception:
+        pass
+    return {k: QtGui.QColor(v) for k, v in p.items() if isinstance(v, str) and v.startswith("#")}
+
+
+def _alpha(colour, a):
+    c = QtGui.QColor(colour)
+    c.setAlphaF(a)
+    return c
+
+
+def _font(px, bold=False):
+    font = QtGui.QFont()
+    font.setPixelSize(int(px))
+    font.setBold(bool(bold))
+    return font
+
+
+def _icon(name):
+    from . import ui_icon
+
+    return ui_icon(name)
+
+
+def _flags(*flags):
+    """Qt flags of different kinds as one int (PySide6's enums do not mix with |)."""
+    out = 0
+    for flag in flags:
+        out |= int(getattr(flag, "value", flag))
+    return out
+
+
+def _clear(painter, w, h):
+    painter.save()
+    painter.setCompositionMode(QtGui.QPainter.CompositionMode_Source)
+    painter.fillRect(QtCore.QRectF(0, 0, w, h), QtCore.Qt.transparent)
+    painter.restore()
+
+
+class _Command:
+    """A ribbon entry and what it runs: resolved as the ribbon resolves it."""
+
+    __slots__ = ("entry", "resolved", "enabled", "checked")
+
+    def __init__(self, entry, available):
+        from . import ribbon_ui
+
+        self.entry = entry
+        self.resolved = ribbon_ui.resolve(entry.get("command"), available)
+        self.enabled = bool(self.resolved)
+        self.checked = None
+
+    @property
+    def label(self):
+        return self.entry.get("label", "")
+
+    def refresh(self, busy):
+        """Greyed as the ribbon's drop-down greys it (unavailable, or FreeCAD says it cannot run
+        now, unless a command is running: a click then ends that one first); ticked as there."""
+        from . import ribbon_ui
+
+        before = (self.enabled, self.checked)
+        self.enabled = bool(self.resolved) and (busy or ribbon_ui.is_active(self.resolved))
+        spec = self.entry.get("checked") or self.entry.get("toggle")
+        self.checked = ribbon_ui.is_checked(spec) if spec and self.resolved else None
+        return before != (self.enabled, self.checked)
+
+    def run(self):
+        """Exactly what the ribbon's button runs."""
+        from . import ribbon_ui
+
+        log("VR menus: %s" % self.label)
+        ribbon_ui.run(self.resolved, self.label)
+
+
+def _flat_items(entries):
+    """A group's drop-down in order, submenus opened in place; None for a separator."""
+    out = []
+    for entry in entries:
+        if entry is cfg.SEP:
+            out.append(None)
+        elif "submenu" in entry:
+            out.extend(_flat_items(entry["submenu"]))
+        else:
+            out.append(entry)
+    return out
+
+
+def _busy():
+    from . import ribbon_ui
+
+    try:
+        return ribbon_ui._command_running()
+    except Exception:
+        return False
+
+
+# -- the layer -----------------------------------------------------------------------------------
+
+
+class MenusLayer:
+    """vr_view's "menus" layer: the Y palette and the ≡ menu, shown while ctx.open_panel says."""
+
+    name = "menus"
+
+    def __init__(self, ctx=None):
+        self.ctx = ctx
+        self.palette = PaletteUI(self)
+        self.menu = MenuUI(self)
+
+    def update(self, ctx):
+        self.ctx = ctx
+        which = _safely("which panel is open", _open_name, ctx)
+        _safely("palette", self.palette.update, ctx, which == "y")
+        _safely("menu", self.menu.update, ctx, which == "menu")
+
+    def close(self):
+        for part in (self.palette, self.menu):
+            _safely("close", part.destroy)
+
+    def state(self):
+        """What the menus show now (tests, and the VR check's test hook)."""
+        out = {"open": _open_name(self.ctx)}
+        _safely("state", self.palette.state, out)
+        _safely("state", self.menu.state, out)
+        return out
+
+
+# -- the Y palette -------------------------------------------------------------------------------
+
+
+class PaletteUI:
+    def __init__(self, owner):
+        self.owner = owner
+        self.shown = False
+        self.tab_id = None
+        self.signature = None
+        self.palette = None  # vr_menus_core.Palette
+        self.tools = []  # _Command per tool slot
+        self.items = []  # per group: _Command per fanned-out item (separators left out)
+        self.titles = []
+        self.base = None  # the panel without a fan (smaller)
+        self.fan = None  # the panel with room for any group fanned out
+        self.frame = core.DEFAULT_FRAME
+        self.hover = None
+        self.pressed = None
+        self.dirty = True
+        self.checked_at = 0.0
+
+    # -- building --
+    def _read_tab(self):
+        """(tab id, [(group, [(label, entry)])]) of the desktop ribbon's active tab."""
+        from . import ribbon_ui
+
+        ribbon = _ribbon()
+        tab_id = None
+        if ribbon is not None:
+            tab_id = _safely("the active tab", ribbon.current_tab)
+        tabs = {t["id"]: t for t in cfg.TABS}
+        if tab_id not in tabs:
+            tab_id = "solid"
+        groups = []
+        for group in tabs[tab_id]["groups"]:
+            bigs = ribbon_ui.big_entries(group, tab_id, report=False)
+            groups.append((group, [(label, entry) for label, entry, _pinned in bigs]))
+        return tab_id, groups
+
+    @staticmethod
+    def _signature(tab_id, groups):
+        return (tab_id, tuple((g["id"], tuple(label for label, _e in bigs)) for g, bigs in groups))
+
+    def _build(self, ctx):
+        from . import registry
+
+        tab_id, groups = self._read_tab()
+        signature = self._signature(tab_id, groups)
+        if signature == self.signature and self.palette is not None:
+            return
+        available = registry.available_commands()
+        self.destroy()
+        self.tab_id, self.signature = tab_id, signature
+        core_groups, self.tools, self.items, self.titles = [], [], [], []
+        for group, bigs in groups:
+            flat = _flat_items(group["items"])
+            core_groups.append((group["title"], [label for label, _e in bigs],
+                                [None if e is None else e["label"] for e in flat]))
+            self.tools.extend(_Command(entry, available) for _label, entry in bigs)
+            self.items.append([_Command(e, available) for e in flat if e is not None])
+            self.titles.append(group["title"])
+        self.palette = core.Palette(core_groups)
+        module = _panels()
+        parent = ctx.room.left
+        self.base = self._panel(module, PALETTE, parent, self.palette.layout.radius)
+        self.fan = self._panel(module, PALETTE_FAN, parent, self.palette.max_radius())
+        log("VR menus: the palette of the %s tab (%d tools)" % (tab_id, len(self.tools)))
+
+    def _panel(self, module, name, parent, radius):
+        """A panel for the arcs out to radius (their centre: the middle of its left edge)."""
+        w, h = core.panel_size(radius)
+        panel = module.Panel(name, w, h, parent, core.PX_PER_M)
+        panel.visible = False
+        panel.on_hover = lambda x, y: _safely("palette", self._hover, h, x, y)
+        panel.on_press = lambda b, x, y: _safely("palette", self._press, h, b, x, y)
+        panel.on_release = lambda b, x, y: _safely("palette", self._release, h, b, x, y)
+        panel.on_leave = lambda: _safely("palette", self._leave)
+        panel.on_wheel = lambda steps: None
+        return panel
+
+    def destroy(self):
+        for panel in (self.base, self.fan):
+            if panel is not None:
+                _safely("palette", panel.destroy)
+        self.base = self.fan = None
+        self.palette = None
+        self.signature = None
+        self.shown = False
+
+    # -- every frame --
+    def update(self, ctx, want):
+        if want and not self.shown:
+            self._open(ctx)
+        elif not want and self.shown:
+            self._hide()
+        if not self.shown or self.palette is None:
+            return
+        hand, _head = _left_hand(ctx)
+        if hand is not None and getattr(hand, "source", None) == "controller":
+            event = self.palette.stick(hand.stick)
+            if event is not None:
+                self.dirty = True
+                _buzz(ctx, 0.45 if event == "fan" else 0.2)
+            if hand.pressed("stick") and self.palette.highlight is not None:
+                self.choose(self.palette.highlight)
+                if not self.shown:
+                    return
+        now = time.monotonic()
+        if now - self.checked_at > REFRESH_S:
+            self.checked_at = now
+            if self._signature(*self._read_tab()) != self.signature:
+                # the desktop's ribbon went to another tab (a sketch started: SKETCH) or a tool
+                # was pinned: the palette follows
+                self._hide()
+                self._open(ctx)
+                return
+            self._refresh_states()
+        self._show()
+
+    def _open(self, ctx):
+        self._build(ctx)
+        if self.palette is None:
+            return
+        self.palette.fanned = None
+        self.palette.highlight = None
+        self.hover = self.pressed = None
+        hand, head = _left_hand(ctx)
+        self.frame = core.palette_frame(getattr(hand, "grip", None), head)
+        self.base.set_pose(core.palette_panel_pose(self.frame, self.palette.layout.radius))
+        self.fan.set_pose(core.palette_panel_pose(self.frame, self.palette.max_radius()))
+        self.shown = True
+        self.checked_at = time.monotonic()
+        self._refresh_states()
+        self.dirty = True
+        self._show()
+
+    def _hide(self):
+        self.shown = False
+        for panel in (self.base, self.fan):
+            if panel is not None:
+                panel.visible = False
+        if self.palette is not None:
+            self.palette.fanned = None
+            self.palette.highlight = None
+        self.hover = self.pressed = None
+
+    def _refresh_states(self):
+        busy = _busy()
+        changed = False
+        for command in self.tools:
+            changed = command.refresh(busy) or changed
+        if self.palette.fanned is not None:
+            for command in self.items[self.palette.fanned]:
+                changed = command.refresh(busy) or changed
+        if changed:
+            self.dirty = True
+
+    def _show(self):
+        fanned = self.palette.fanned is not None
+        visible, hidden = (self.fan, self.base) if fanned else (self.base, self.fan)
+        if hidden.visible:
+            hidden.visible = False
+        if not visible.visible:
+            visible.visible = True
+            self.dirty = True
+        if self.dirty:
+            self.dirty = False
+            visible.paint(self._paint)
+
+    # -- the laser --
+    def _target(self, height, x, y):
+        px, py = core.to_plane(x, y, height)
+        return self.palette.hit(px, py)
+
+    def _hover(self, height, x, y):
+        if self.palette is None:
+            return
+        target = self._target(height, x, y)
+        if target != self.hover:
+            self.hover = target
+            if target is not None:
+                self.palette.highlight = target
+            self.dirty = True
+
+    def _leave(self):
+        if self.hover is not None:
+            self.hover = None
+            self.dirty = True
+        self.pressed = None
+
+    def _press(self, height, button, x, y):
+        if self.palette is not None and _is_left(button):
+            self.pressed = self._target(height, x, y)
+
+    def _release(self, height, button, x, y):
+        if self.palette is None or not _is_left(button):
+            return
+        target = self._target(height, x, y)
+        pressed, self.pressed = self.pressed, None
+        if target is not None and target == pressed:
+            self.choose(target)
+
+    # -- choosing --
+    def command(self, target):
+        """The _Command of a tool / fanned-out item target, or None."""
+        try:
+            if target[0] == "tool":
+                return self.tools[target[1]]
+            if target[0] == "item":
+                return self.items[target[1]][target[2]]
+        except (IndexError, TypeError):
+            pass
+        return None
+
+    def choose(self, target):
+        """A target chosen (trigger released on it, or the stick pressed in): a group fans out
+        or folds back; an enabled tool runs and the palette closes; a greyed one does nothing."""
+        ctx = self.owner.ctx
+        if target is None or self.palette is None:
+            return
+        if target[0] == "group":
+            self.palette.choose_group(target[1])
+            if self.palette.fanned is not None:
+                busy = _busy()
+                for command in self.items[self.palette.fanned]:
+                    command.refresh(busy)
+            self.dirty = True
+            _buzz(ctx, 0.4)
+            return
+        command = self.command(target)
+        if command is None:
+            return
+        busy = _busy()
+        command.refresh(busy)
+        if not command.enabled:
+            self.dirty = True
+            _buzz(ctx, 0.1, 0.03)  # (a dull buzz: nothing happens)
+            return
+        _buzz(ctx, 0.5)
+        _close_panel(ctx)
+        self._hide()
+        _later(command.label, command.run)
+
+    # -- painting --
+    def _paint(self, painter, w, h):
+        """The arcs (the centre: the middle of the picture's left edge)."""
+        _clear(painter, w, h)
+        painter.save()
+        try:
+            painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+            painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
+            s = core.PX_PER_M
+            cy = h / 2.0
+            c = _colours()
+            layout = self.palette.layout
+            highlight = self.palette.highlight
+            fanned = self.palette.fanned
+            # the tools
+            for slot in layout.tools.slots:
+                command = self.tools[slot.index]
+                lit = highlight == ("tool", slot.index)
+                _sector(painter, s, cy, layout.tools.r0, layout.tools.r1, slot, c, lit)
+                _icon_at(painter, s, cy, layout.tools.mid, slot.centre, command)
+            # the groups
+            for slot in layout.groups.slots:
+                lit = fanned == slot.index or highlight == ("group", slot.index)
+                fill = _alpha(c["accent"], 0.85) if fanned == slot.index else None
+                _sector(painter, s, cy, layout.groups.r0, layout.groups.r1, slot, c, lit, fill=fill,
+                        base=c.get("header", c["chrome"]))
+                _arc_text(painter, s, cy, layout.groups.mid, slot, slot.label, c["text"])
+            # the group fanned out
+            if fanned is not None:
+                fan = self.palette.fan()
+                for slot in fan.slots:
+                    if slot.kind != "item":
+                        continue
+                    command = self.items[fanned][slot.index]
+                    lit = highlight == ("item", fanned, slot.index)
+                    _sector(painter, s, cy, fan.r0, fan.r1, slot, c, lit)
+                    _icon_at(painter, s, cy, fan.mid, slot.centre, command)
+                    _radial_text(painter, s, cy, fan.r1 + 0.004, slot.centre, command, c, lit)
+            # the name of what is highlighted, in the middle
+            _caption(painter, s, cy, layout.tools.r0, self.palette.label(highlight) if highlight else "", c)
+        finally:
+            painter.restore()
+
+    # -- tests --
+    def spot(self, target):
+        """(panel, x_px, y_px): where the laser has to point to hit target now."""
+        slot = self.palette.slot(target)
+        if target[0] == "tool":
+            ring = self.palette.layout.tools
+        elif target[0] == "group":
+            ring = self.palette.layout.groups
+        else:
+            ring = self.palette.fans[target[1]]
+        x, y = core.at(ring.mid, slot.centre)
+        fanned = self.palette.fanned is not None
+        panel = self.fan if fanned else self.base
+        height = core.panel_size(self.palette.max_radius() if fanned else self.palette.layout.radius)[1]
+        px, py = core.to_px(x, y, height)
+        return panel, px, py
+
+    def state(self, out):
+        out["tab"] = self.tab_id
+        if self.palette is None:
+            return
+        out["tools"] = [c.label for c in self.tools]
+        out["groups"] = list(self.titles)
+        out["enabled"] = {c.label: c.enabled for c in self.tools}
+        fanned = self.palette.fanned
+        out["fanned"] = self.titles[fanned] if fanned is not None else None
+        out["fan"] = [c.label for c in self.items[fanned]] if fanned is not None else []
+        out["fan_enabled"] = {c.label: c.enabled for c in self.items[fanned]} if fanned is not None else {}
+        out["fan_gaps"] = len([s for s in self.palette.fan().slots if s.kind == "gap"]) if fanned is not None else 0
+        out["highlight"] = self.palette.label(self.palette.highlight) if self.palette.highlight else None
+        out["palette_shown"] = self.shown
+
+
+def _sector_path(s, cy, r0, r1, lo, hi):
+    import math
+
+    path = QtGui.QPainterPath()
+    outer = QtCore.QRectF(-r1 * s, cy - r1 * s, 2 * r1 * s, 2 * r1 * s)
+    inner = QtCore.QRectF(-r0 * s, cy - r0 * s, 2 * r0 * s, 2 * r0 * s)
+    a, b = math.degrees(lo), math.degrees(hi)
+    path.arcMoveTo(outer, a)
+    path.arcTo(outer, a, b - a)
+    path.arcTo(inner, b, a - b)
+    path.closeSubpath()
+    return path
+
+
+def _sector(painter, s, cy, r0, r1, slot, c, lit, fill=None, base=None):
+    """One slot of a ring: a piece of the half circle, with a hair of space round it."""
+    pad = 0.0012 / max((r0 + r1) / 2.0, 1e-3)  # (radians: about 1.2 mm)
+    path = _sector_path(s, cy, r0 + 0.001, r1 - 0.001, slot.lo + pad, slot.hi - pad)
+    colour = fill or (c["hover"] if lit else (base or c["chrome"]))
+    painter.setBrush(_alpha(colour, 0.94))
+    painter.setPen(QtGui.QPen(c["accent"] if lit else c["line"], 2.0 if lit else 1.0))
+    painter.drawPath(path)
+
+
+def _icon_at(painter, s, cy, radius, angle, command):
+    x, y = core.at(radius, angle)
+    size = core.ICON_M * s
+    rect = QtCore.QRectF(x * s - size / 2.0, cy - y * s - size / 2.0, size, size)
+    icon = _icon(command.entry.get("icon"))
+    mode = QtGui.QIcon.Normal if command.enabled else QtGui.QIcon.Disabled
+    painter.save()
+    if not command.enabled:
+        painter.setOpacity(0.5)
+    icon.paint(painter, rect.toRect(), QtCore.Qt.AlignCenter, mode)
+    painter.restore()
+    if command.checked:
+        painter.save()
+        painter.setPen(QtCore.Qt.NoPen)
+        painter.setBrush(QtGui.QColor("#3fa9f5"))
+        painter.drawEllipse(QtCore.QPointF(rect.right(), rect.top()), size * 0.14, size * 0.14)
+        painter.restore()
+
+
+def _arc_text(painter, s, cy, radius, slot, text, colour):
+    """A group's name along its stretch of the ring, readable: on the upper half the letters
+    stand outwards and run clockwise; on the lower half they stand inwards and run the other
+    way, so the name never reads upside down."""
+    import math
+
+    font = _font(core.TITLE_PX, bold=True)
+    metrics = QtGui.QFontMetricsF(font)
+    room = (slot.hi - slot.lo) * radius * s - 6
+    text = metrics.elidedText(text, QtCore.Qt.ElideRight, max(room, 1.0))
+    width = metrics.horizontalAdvance(text)
+    r = radius * s
+    upper = slot.centre >= 0
+    sign = -1.0 if upper else 1.0  # angle change as the text runs on
+    angle = slot.centre - sign * (width / 2.0) / r
+    shift = (metrics.ascent() - metrics.descent()) / 2.0
+    painter.save()
+    painter.setFont(font)
+    painter.setPen(colour)
+    for char in text:
+        advance = metrics.horizontalAdvance(char)
+        middle = angle + sign * (advance / 2.0) / r
+        x, y = r * math.cos(middle), cy - r * math.sin(middle)
+        painter.save()
+        painter.translate(x, y)
+        painter.rotate(90.0 - math.degrees(middle) if upper else -90.0 - math.degrees(middle))
+        painter.drawText(QtCore.QPointF(-advance / 2.0, shift), char)
+        painter.restore()
+        angle += sign * advance / r
+    painter.restore()
+
+
+def _radial_text(painter, s, cy, radius, angle, command, c, lit):
+    """A fanned-out tool's name, written outwards from its icon."""
+    import math
+
+    font = _font(core.SMALL_TEXT_PX, bold=lit)
+    metrics = QtGui.QFontMetricsF(font)
+    text = metrics.elidedText(command.label, QtCore.Qt.ElideRight, core.FAN_LABEL_M * s - 8)
+    painter.save()
+    painter.translate(radius * s * math.cos(angle), cy - radius * s * math.sin(angle))
+    painter.rotate(-math.degrees(angle))
+    box = QtCore.QRectF(-2, -metrics.height() / 2.0 - 2, metrics.horizontalAdvance(text) + 10, metrics.height() + 4)
+    painter.setPen(QtCore.Qt.NoPen)
+    painter.setBrush(_alpha(c["hover"] if lit else c["chrome"], 0.85))
+    painter.drawRoundedRect(box, 4, 4)
+    painter.setFont(font)
+    painter.setPen(c["text"] if command.enabled else c.get("disabled", c["text_dim"]))
+    painter.drawText(QtCore.QPointF(3, (metrics.ascent() - metrics.descent()) / 2.0), text)
+    painter.restore()
+
+
+def _caption(painter, s, cy, inner_radius, text, c):
+    """The highlighted thing's name in the hole of the arcs, right of the controller."""
+    if not text:
+        return
+    left = 0.035 * s
+    right = (inner_radius - 0.008) * s
+    if right - left < 40:
+        return
+    rect = QtCore.QRectF(left, cy - 0.03 * s, right - left, 0.06 * s)
+    font = _font(core.TEXT_PX + 2, bold=True)
+    painter.save()
+    painter.setFont(font)
+    flags = _flags(QtCore.Qt.AlignCenter, QtCore.Qt.TextWordWrap)
+    bound = painter.boundingRect(rect, flags, text)
+    painter.setPen(QtCore.Qt.NoPen)
+    painter.setBrush(_alpha(c["chrome"], 0.9))
+    painter.drawRoundedRect(bound.adjusted(-8, -5, 8, 5), 6, 6)
+    painter.setPen(c["text"])
+    painter.drawText(rect, flags, text)
+    painter.restore()
+
+
+# -- the ≡ menu ----------------------------------------------------------------------------------
+
+
+class MenuUI:
+    def __init__(self, owner):
+        self.owner = owner
+        self.shown = False
+        self.panel = None
+        self.panel_size = None
+        self.model = None  # vr_menus_core.Menu
+        self.data = None  # what the model was made from
+        self.icons = []  # the document tabs' icons
+        self.hover = None
+        self.pressed = None
+        self.scroll = 0
+        self.doc_rows = core.MIN_DOC_ROWS
+        self.frame = core.DEFAULT_FRAME
+        self.style = "as_is"  # the draw style VR chose last (FreeCAD has no getter for it)
+        self.background = "black"
+        self.read_at = 0.0
+        self.dirty = True
+
+    def destroy(self):
+        self._drop_panel()
+        self.shown = False
+
+    def _drop_panel(self):
+        if self.panel is not None:
+            _safely("menu", self.panel.destroy)
+        self.panel = None
+        self.panel_size = None
+
+    # -- what the menu shows --
+    def _read(self, ctx):
+        """Everything the menu shows, read from the desktop now."""
+        from . import doc_tabs, ribbon_ui
+
+        ribbon = _ribbon()
+        docs, icons, current = [], [], -1
+        tabs_widget = getattr(ribbon, "doc_tabs", None) if ribbon is not None else None
+        try:
+            if tabs_widget is not None:
+                entries, current = tabs_widget.entries()
+            else:
+                bar = doc_tabs.mdi_tabs()
+                entries = [(doc_tabs._clean(bar.tabText(i)), bar.tabIcon(i)) for i in range(bar.count())] if bar else []
+                current = bar.currentIndex() if bar else -1
+            docs = [text for text, _icon in entries]
+            icons = [icon for _text, icon in entries]
+        except Exception as exc:
+            _warn_once("document tabs", exc)
+        workspace = "design"
+        try:
+            from . import workspace_switch
+
+            workspace = workspace_switch.current()
+        except Exception as exc:
+            _warn_once("workspace", exc)
+        tabs, tab = [], None
+        if ribbon is not None:
+            tab = _safely("tabs", ribbon.current_tab)
+            buttons = getattr(ribbon, "tab_buttons", {})
+            tabs = [(t["id"], t["title"]) for t in cfg.TABS if t["id"] in buttons and not buttons[t["id"]].isHidden()]
+        else:
+            tabs = [(t["id"], t["title"]) for t in cfg.TABS if not t.get("contextual")]
+        hologram = False
+        try:
+            from . import neon_view
+
+            hologram = bool(neon_view.hologram())
+        except Exception as exc:
+            _warn_once("hologram", exc)
+        background = self._background_now(ctx)
+        data = (tuple(docs), current, tuple(ribbon_ui.WORKSPACES), workspace, tuple(tabs), tab, hologram,
+                self.style, background)
+        return data, icons
+
+    def _background_now(self, ctx):
+        """The background colour VR has: from its settings when they say, else VR's last choice."""
+        settings = getattr(ctx, "settings", None)
+        for name in ("background", "BACKGROUND"):
+            value = getattr(settings, name, None) if settings is not None else None
+            try:
+                value = value() if callable(value) else value
+            except Exception:
+                value = None
+            if isinstance(value, str) and core.background_rgb(value) is not None:
+                return value
+            if isinstance(value, (tuple, list)) and core.background_name(value):
+                return core.background_name(value)
+        return self.background
+
+    def _remodel(self, ctx, force=False, read=None):
+        """The menu's buttons again when anything they show changed (or force). More documents
+        than it has rows for: more rows (up to MAX_DOC_ROWS, then the wheel scrolls them); the
+        document in front is always among the rows shown."""
+        data, icons = read or self._read(ctx)
+        if data == self.data and self.model is not None and not force:
+            return False
+        before = self.data
+        self.data, self.icons = data, icons
+        docs, current, workspaces, workspace, tabs, tab, hologram, style, background = data
+        self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
+        if before is None or before[1] != current or before[0] != docs:
+            if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
+                self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
+        self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
+                               background=background, doc_rows=self.doc_rows, scroll=self.scroll)
+        self.scroll = self.model.scroll
+        self.dirty = True
+        return True
+
+    def _fit_panel(self, ctx):
+        """A panel of the model's size (a new one when the size changed: more documents)."""
+        size = (self.model.width, self.model.height)
+        if self.panel is not None and self.panel_size == size:
+            return
+        self._drop_panel()
+        self.panel = _panels().Panel(MENU, size[0], size[1], ctx.room.left, core.PX_PER_M)
+        self.panel_size = size
+        self.panel.on_hover = lambda x, y: _safely("menu", self._hover, x, y)
+        self.panel.on_press = lambda b, x, y: _safely("menu", self._press, b, x, y)
+        self.panel.on_release = lambda b, x, y: _safely("menu", self._release, b, x, y)
+        self.panel.on_leave = lambda: _safely("menu", self._leave)
+        self.panel.on_wheel = lambda steps: _safely("menu", self._wheel, steps)
+        self.panel.set_pose(core.menu_pose(self.frame, size[0], size[1]))
+        self.panel.visible = self.shown
+        self.dirty = True
+
+    # -- every frame --
+    def update(self, ctx, want):
+        if want and not self.shown:
+            self._open(ctx)
+        elif not want and self.shown:
+            self._hide()
+        if not self.shown:
+            return
+        now = time.monotonic()
+        if now - self.read_at > REFRESH_S:
+            self.read_at = now
+            if self._remodel(ctx):
+                self._fit_panel(ctx)
+        if self.dirty and self.panel is not None:
+            self.dirty = False
+            self.panel.paint(self._paint)
+
+    def _open(self, ctx):
+        self.scroll = 0
+        self.hover = self.pressed = None
+        hand, head = _left_hand(ctx)
+        self.frame = core.palette_frame(getattr(hand, "grip", None), head)
+        data, icons = self._read(ctx)
+        self.data = None
+        self.doc_rows = core.doc_rows_for(len(data[0]))
+        self._remodel(ctx, force=True, read=(data, icons))
+        self._fit_panel(ctx)
+        self.panel.set_pose(core.menu_pose(self.frame, self.model.width, self.model.height))
+        self.panel.visible = True
+        self.shown = True
+        self.read_at = time.monotonic()
+        self.dirty = True
+
+    def _hide(self):
+        self.shown = False
+        self.hover = self.pressed = None
+        if self.panel is not None:
+            self.panel.visible = False
+
+    # -- the laser --
+    def _button(self, x, y):
+        if self.model is None:
+            return None
+        return self.model.hit(x / float(core.PX_PER_M), y / float(core.PX_PER_M))
+
+    def _hover(self, x, y):
+        button = self._button(x, y)
+        action = button.action if button is not None else None
+        if action != self.hover:
+            self.hover = action
+            self.dirty = True
+
+    def _leave(self):
+        if self.hover is not None:
+            self.hover = None
+            self.dirty = True
+        self.pressed = None
+
+    def _press(self, button, x, y):
+        if _is_left(button):
+            hit = self._button(x, y)
+            self.pressed = hit.action if hit is not None else None
+
+    def _release(self, button, x, y):
+        if not _is_left(button):
+            return
+        hit = self._button(x, y)
+        pressed, self.pressed = self.pressed, None
+        if hit is not None and hit.action == pressed:
+            self.do(hit.action)
+
+    def _wheel(self, steps):
+        if self.model is None or not self.model.scroll_limit:
+            return
+        self.scroll = min(max(self.scroll - int(steps), 0), self.model.scroll_limit)
+        self._remodel(self.owner.ctx, force=True)
+
+    # -- what a button does --
+    def do(self, action):
+        """Runs a button's action (the desktop's own code; anything that may open a dialog runs
+        right after the VR frame)."""
+        ctx = self.owner.ctx
+        kind = action[0]
+        _buzz(ctx, 0.35)
+        log("VR menus: %s" % (" ".join(str(a) for a in action),))
+        if kind == "doc":
+            _later("document tab", _switch_document, action[1])
+        elif kind == "doc_close":
+            _later("close the document", _close_document, action[1])
+        elif kind == "quick":
+            _later(action[1], _quick, action[1])
+        elif kind == "workspace":
+            from . import ribbon_ui
+
+            _later("workspace", ribbon_ui.switch_workspace, action[1])
+        elif kind == "tab":
+            _later("toolbar tab", _choose_tab, action[1])
+        elif kind == "reset":
+            _safely("reset", ctx.reset_world)
+        elif kind == "close_vr":
+            _later("close VR", ctx.close_vr)
+        elif kind == "hologram":
+            from . import view_ui
+
+            _later("Hologram", view_ui.toggle_hologram)
+        elif kind == "style":
+            self.style = action[1]
+            _later("draw style", _draw_style, action[1])
+        elif kind == "background":
+            rgb = core.background_rgb(action[1])
+            if rgb is not None:
+                self.background = action[1]
+                _safely("background", ctx.set_background, rgb)
+        self.read_at = 0.0  # (read again at the next frame)
+        self.dirty = True
+
+    # -- painting --
+    def _paint(self, painter, w, h):
+        _clear(painter, w, h)
+        painter.save()
+        try:
+            painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+            painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
+            s = w / float(self.model.width)
+            c = _colours()
+            painter.setPen(QtGui.QPen(c["line"], 1.5))
+            painter.setBrush(_alpha(c.get("menu", c["chrome"]), 0.96))
+            painter.drawRoundedRect(QtCore.QRectF(1, 1, w - 2, h - 2), 12, 12)
+            painter.setFont(_font(core.SMALL_TEXT_PX, bold=True))
+            painter.setPen(c["text_dim"])
+            for (x, y, bw, bh), text in self.model.headers:
+                painter.drawText(QtCore.QRectF(x * s + 4, y * s, bw * s - 4, bh * s),
+                                 QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
+            for button in self.model.buttons:
+                _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
+            if self.model.scroll_limit:
+                _scroll_marks(painter, s, self.model, c)
+        finally:
+            painter.restore()
+
+    def _icon_for(self, button):
+        kind = button.action[0]
+        if kind == "doc":
+            i = button.action[1]
+            return self.icons[i] if 0 <= i < len(self.icons) else None
+        if kind == "quick":
+            entry = _quick_entry(button.action[1])
+            return _icon(entry.get("icon")) if entry else None
+        return None
+
+    # -- tests --
+    def spot(self, action):
+        """(panel, x_px, y_px) of a button's middle."""
+        button = self.model.find(action)
+        x, y, w, h = button.rect
+        return self.panel, (x + w / 2.0) * core.PX_PER_M, (y + h / 2.0) * core.PX_PER_M
+
+    def state(self, out):
+        if self.model is None:
+            return
+        out["menu"] = [(b.action, b.label, b.checked) for b in self.model.buttons]
+        out["menu_shown"] = self.shown
+
+
+def _menu_button(painter, s, button, c, hovered, icon):
+    x, y, w, h = button.rect
+    rect = QtCore.QRectF(x * s, y * s, w * s, h * s)
+    kind = button.kind
+    painter.save()
+    if kind == "swatch":
+        rgb = core.background_rgb(button.action[1]) or (0, 0, 0)
+        painter.setBrush(QtGui.QColor.fromRgbF(*rgb))
+        edge = c["accent"] if (button.checked or hovered) else c["line"]
+        painter.setPen(QtGui.QPen(edge, 3.0 if button.checked else 1.5))
+        painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), 5, 5)
+        painter.restore()
+        return
+    if button.checked:
+        fill = _alpha(c["accent"], 0.55)
+    elif hovered:
+        fill = c["hover"]
+    else:
+        fill = _alpha(c.get("button", c["chrome"]), 0.95)
+    painter.setBrush(fill)
+    painter.setPen(QtGui.QPen(c["accent"] if hovered else c["line"], 2.0 if hovered else 1.0))
+    painter.drawRoundedRect(rect, 5, 5)
+    painter.setPen(c["text"])
+    if kind == "quick":
+        size = 0.018 * s
+        if icon is not None:
+            icon.paint(painter, QtCore.QRectF(rect.center().x() - size / 2, rect.top() + 4, size, size).toRect())
+        painter.setFont(_font(core.SMALL_TEXT_PX))
+        painter.drawText(QtCore.QRectF(rect.left(), rect.top() + size + 4, rect.width(), rect.height() - size - 6),
+                         QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter, button.label)
+    elif kind == "close":
+        painter.setFont(_font(core.TEXT_PX + 4, bold=True))
+        painter.drawText(rect, QtCore.Qt.AlignCenter, "×")
+    else:
+        painter.setFont(_font(core.TEXT_PX, bold=button.checked))
+        text_rect = rect.adjusted(8, 0, -8, 0)
+        if kind == "doc" and icon is not None:
+            size = 0.016 * s
+            icon.paint(painter, QtCore.QRectF(rect.left() + 6, rect.center().y() - size / 2, size, size).toRect())
+            text_rect = rect.adjusted(size + 14, 0, -8, 0)
+        if kind == "toggle":
+            mark = "☑ " if button.checked else "☐ "
+            text = mark + button.label
+        else:
+            text = button.label
+        metrics = QtGui.QFontMetricsF(painter.font())
+        text = metrics.elidedText(text, QtCore.Qt.ElideRight, text_rect.width())
+        align = QtCore.Qt.AlignLeft if kind == "doc" else QtCore.Qt.AlignHCenter
+        painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
+    painter.restore()
+
+
+def _scroll_marks(painter, s, model, c):
+    """▲ / ▼ at the document rows when more documents are open than shown (the wheel scrolls)."""
+    painter.save()
+    painter.setFont(_font(core.SMALL_TEXT_PX))
+    painter.setPen(c["text_dim"])
+    top = core.PAD * s
+    bottom = (core.PAD + model.doc_rows * (core.ROW_M + core.GAP)) * s
+    x = (core.MENU_W - core.PAD - core.ROW_M - core.GAP) * s - 18
+    if model.scroll > 0:
+        painter.drawText(QtCore.QPointF(x, top + 14), "▲")
+    if model.scroll < model.scroll_limit:
+        painter.drawText(QtCore.QPointF(x, bottom - 4), "▼")
+    painter.restore()
+
+
+# -- what the ≡ menu's buttons run (the desktop's own code) --------------------------------------
+
+
+def _switch_document(index):
+    """A document tab chosen: as a click on the top bar's tab (doc_tabs)."""
+    ribbon = _ribbon()
+    tabs = getattr(ribbon, "doc_tabs", None) if ribbon is not None else None
+    if tabs is not None:
+        tabs.sync()
+        if 0 <= index < tabs.count() and tabs.currentIndex() != index:
+            tabs.setCurrentIndex(index)  # (DocumentTabs: FreeCAD's own tab bar activates it)
+        return
+    from . import doc_tabs
+
+    bar = doc_tabs.mdi_tabs()
+    if bar is not None and 0 <= index < bar.count():
+        bar.setCurrentIndex(index)
+
+
+def _close_document(index):
+    """A document tab's x: as the top bar's x (FreeCAD's own: it may ask to save first)."""
+    ribbon = _ribbon()
+    tabs = getattr(ribbon, "doc_tabs", None) if ribbon is not None else None
+    if tabs is not None:
+        tabs.sync()
+        if 0 <= index < tabs.count():
+            tabs.tabCloseRequested.emit(index)
+        return
+    from . import doc_tabs
+
+    bar = doc_tabs.mdi_tabs()
+    if bar is not None and 0 <= index < bar.count():
+        bar.tabCloseRequested.emit(index)
+
+
+def _quick_entry(label):
+    for entry in cfg.QUICK_ACCESS:
+        if entry.get("label") == label:
+            return entry
+    return None
+
+
+def _quick(label):
+    """A quick-access button: what the desktop's quick-access bar runs for it."""
+    from . import registry, ribbon_ui
+
+    entry = _quick_entry(label)
+    if entry is None:
+        return
+    resolved = ribbon_ui.resolve(entry["command"], registry.available_commands())
+    if resolved:
+        ribbon_ui.run(resolved, label)
+
+
+def _choose_tab(tab_id):
+    """A toolbar tab: a click on the desktop ribbon's own tab button (so the Y palette, which
+    shows the ribbon's active tab, follows)."""
+    ribbon = _ribbon()
+    button = getattr(ribbon, "tab_buttons", {}).get(tab_id) if ribbon is not None else None
+    if button is not None:
+        button.click()
+
+
+# FreeCAD's View > Draw style entries (the actions of Std_DrawStyle, CommandView.cpp)
+_STYLE_ACTIONS = {
+    "as_is": "Std_DrawStyleAsIs",
+    "shaded": "Std_DrawStyleShaded",
+    "wireframe": "Std_DrawStyleWireframe",
+    "flat_lines": "Std_DrawStyleFlatLines",
+    "hidden_line": "Std_DrawStyleHiddenLine",
+}
+
+
+def _draw_style(name):
+    """FreeCAD's View > Draw style entry: its own action when it can be found (so the desktop's
+    draw-style button shows it ticked too), else Std_DrawStyle with the entry's number."""
+    import FreeCADGui as Gui
+
+    index = dict((n, i) for n, _label, i in core.DRAW_STYLES).get(name)
+    if index is None:
+        return
+    try:
+        actions = Gui.Command.get("Std_DrawStyle").getAction() or []
+    except Exception:
+        actions = []
+    for action in actions:
+        try:
+            if action is not None and action.objectName() == _STYLE_ACTIONS.get(name):
+                action.trigger()
+                return
+        except RuntimeError:
+            continue
+    Gui.runCommand("Std_DrawStyle", index)
