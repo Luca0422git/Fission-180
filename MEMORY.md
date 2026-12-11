@@ -23,9 +23,12 @@ here) and scenario window_title step A fails on the compiled Fission 180 (fixed 
 VR build run 48613476837 (bc286229): both compiles green, release files made; scenarios red: update_check
 played the program's own line, which is VR on that build (fixed on experimental-vr: it sets
 update_ui.PROGRAM_LINE = "main"; port to develop with the numpy/window_title fixes), and the known
-drawing_reopen flake. New VR build started for a green run (the VR release refuses a red one).
-[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [x] tests green on develop (5a14fb6a) [ ] Luca runs
-the patch release 0.1.0-beta.4.3.2 [ ] experimental-vr merged, LINE + 0.1.0-beta.4.3.2.vr.1, build [ ] Luca taps VR release.
+drawing_reopen flake. VR build run 48643380357 (2d659ab6) fully green.
+[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [x] tests green on develop (5a14fb6a) [x] Luca ran
+the patch release 0.1.0-beta.4.3.2 (published 2026-12-10 19:39 UTC) [x] experimental-vr merged, LINE + 0.1.0-beta.4.3.2.vr.1,
+build [x] Luca tapped VR release and switched his work laptop to the VR line through Fission's own update (2026-12-11):
+the VR button is there and, with no OpenXR runtime on that laptop, says so (as designed). Diagnostics is easy to
+miss: Luca looked for it in Preferences; it is UTILITIES > UTILITY drop-down, the Fission 180 menu, or S > "diagnostics".
 **2026-12-10: the VR view, branch `experimental-vr` (Luca's choice; NOT develop, not released).**
 Luca: "a button in the view workspace that launches Fission in openxr and allows me to view the
 bodies ive created in VR ... grab them and move them around and scale them with my hands and
@@ -74,7 +77,7 @@ test-side, fixed on experimental-vr (not rebuilt: the installer is unchanged): `
 exactly 2 buttons (VR is a 3rd where it is built), and `window_title` step A assumed plain FreeCAD, but a
 full build's scenarios run on the compiled Fission 180 (A now checks its own title there). **window_title
 is broken the same way on develop** (first full build since Nov 4 to run it): port that fix to develop.
-[ ] Luca tries it in the Quest 3.
+[ ] Luca tries it in the Quest 3 (he has the VR version through updates; tests at home with Virtual Desktop).
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
