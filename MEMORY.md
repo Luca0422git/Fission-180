@@ -83,6 +83,12 @@ It's super smooth, and the floor grid looks good." He held a real printed part n
 exactly 1:1, they overlay with no difference. His photo shows his room around the design (a passthrough
 of some kind was on) and the design drawn with the yellow selection/hover highlight (the 3D view's
 highlight shows in VR: hide it in VR in the full version). Plan Task 1 (the gate) passed.
+His 11 s video (hand tracking, room passthrough, the design scaled up over a bed next to the printed part):
+pinch-hold and two-hand scaling work with bare hands. Most faces show the room through them (only edges
+and a few light-grey faces stay solid): Virtual Desktop's passthrough evidently keys out dark pixels, so
+dark-shaded faces vanish. The plan's chroma-key background (only the key colour becomes the room) should
+fix this; check with Luca which VD passthrough mode he used. Small yellow shapes float near his hands in
+some frames: unexplained (part of the design? VD?), ask.
 [x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
 move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
 scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
