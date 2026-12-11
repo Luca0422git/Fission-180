@@ -1,36 +1,61 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Fission 180 VR view (experimental-vr): see xr_view.h.
+// Fission 180 VR (experimental-vr): see xr_view.h.
+//
+// One frame, as Python drives it (fission180/vr_view.py):
+//   wait()   events; then xrWaitFrame (waits for the headset's moment), xrBeginFrame,
+//            xrSyncActions and every location (head, eyes, controllers, hand joints) at the
+//            moment the pictures will be shown;
+//   (Python changes its room: the design, menus, the laser, from what wait() read)
+//   render() both eyes drawn by Coin from Python's room, then xrEndFrame.
 
 #include "xr_platform.h"  // first: windows.h / GLX before OpenXR's platform header
 
 #include "xr_view.h"
-#include "xr_math.h"
 
 #include <Inventor/SbViewportRegion.h>
-#include <Inventor/actions/SoGetBoundingBoxAction.h>
 #include <Inventor/actions/SoGLRenderAction.h>
-#include <Inventor/nodes/SoBaseColor.h>
-#include <Inventor/nodes/SoCoordinate3.h>
-#include <Inventor/nodes/SoDirectionalLight.h>
-#include <Inventor/nodes/SoDrawStyle.h>
 #include <Inventor/nodes/SoFrustumCamera.h>
-#include <Inventor/nodes/SoLightModel.h>
-#include <Inventor/nodes/SoLineSet.h>
-#include <Inventor/nodes/SoRotationXYZ.h>
 #include <Inventor/nodes/SoSeparator.h>
-#include <Inventor/nodes/SoTransform.h>
-#include <Inventor/nodes/SoTranslation.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <sstream>
 #include <vector>
 
 namespace Fission180XR
 {
 
+// Runs fn; a C++ exception becomes a message instead of escaping (into Python, or out of a
+// frame half done). False when fn failed or threw.
+template<typename Fn>
+static bool guarded(const char* what, std::string& message, Fn fn)
+{
+    try {
+        return fn();
+    }
+    catch (const std::exception& e) {
+        message = std::string(what) + ": " + e.what();
+    }
+    catch (...) {
+        message = std::string(what) + ": unknown error";
+    }
+    return false;
+}
+
+static float clamp01(double v)
+{
+    if (!(v >= 0.0)) {  // (also "not a number")
+        return 0.0f;
+    }
+    return v > 1.0 ? 1.0f : float(v);
+}
+
 #if FISSION180_XR_SUPPORTED
+
+static_assert(JointCount == XR_HAND_JOINT_COUNT_EXT, "xr_view.h's JointCount is XR_EXT_hand_tracking's joint count");
 
 // -- small helpers -------------------------------------------------------------------------------
 static std::string resultText(XrInstance instance, XrResult result)
@@ -109,6 +134,24 @@ struct GLFunctions
     }
 };
 
+// Gives a swapchain image back to the runtime when it goes out of scope (also when drawing
+// stopped half way), so the next frame can have it again.
+struct ImageHold
+{
+    explicit ImageHold(XrSwapchain s)
+        : swapchain(s)
+    {}
+    ~ImageHold()
+    {
+        XrSwapchainImageReleaseInfo release {XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
+        xrReleaseSwapchainImage(swapchain, &release);
+    }
+    ImageHold(const ImageHold&) = delete;
+    ImageHold& operator=(const ImageHold&) = delete;
+
+    XrSwapchain swapchain;
+};
+
 // -- the session ---------------------------------------------------------------------------------
 struct EyeTarget
 {
@@ -127,13 +170,17 @@ public:
         destroy();
     }
 
-    bool create(SoNode* scene, unsigned int cacheContext, std::string& message);
-    bool frame(std::string& message);
+    bool create(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message);
+    bool wait(FrameInput& frame, bool& begun, std::string& message);
+    bool render(std::string& message);
+    bool haptic(int hand, double seconds, double amplitude);
+    void info(SessionInfo& out) const;
     void destroy();
     std::string status() const;
     bool snapshot(const std::string& path, std::string& message);
 
     bool over = false;
+    float background[4] = {0.02f, 0.02f, 0.03f, 1.0f};  // the clear colour (VrView sets it)
 
 private:
     bool fail(const char* what, XrResult result, std::string& message)
@@ -144,15 +191,17 @@ private:
     bool createInstance(std::string& message);
     bool createSession(std::string& message);
     bool createSpaces(std::string& message);
-    bool createSwapchains(std::string& message);
+    bool createSwapchains(double resolutionScale, std::string& message);
     bool createActions(std::string& message);
     void createHandTrackers();
-    void buildScene(SoNode* scene);
+    void buildEyeRoot(SoNode* room);
     void handleEvents(std::string& message);
-    void readHands(XrTime time, Hand hands[2]);
-    void placeInFront(const Pose& head);
+    bool locate(XrSpace space, XrTime time, MaybePose& out) const;
+    void readController(int hand, XrTime time, HandInput& out);
+    void readJoints(int hand, XrTime time, HandInput& out);
+    bool drawEyes(XrCompositionLayerProjectionView projected[2]);
     void renderEye(int eye, const XrView& view, uint32_t imageIndex);
-    void applyModel();
+    bool endFrame(const XrCompositionLayerProjectionView* projected, std::string& message);
 
     XrInstance _instance = XR_NULL_HANDLE;
     XrSystemId _system = XR_NULL_SYSTEM_ID;
@@ -168,39 +217,45 @@ private:
     EyeTarget _eyes[2];
     int64_t _format = 0;
 
-    // input
+    // input: one action per control, each for both hands (subaction paths left, right)
     XrActionSet _actionSet = XR_NULL_HANDLE;
-    XrAction _grabAction = XR_NULL_HANDLE;
-    XrAction _poseAction = XR_NULL_HANDLE;
-    XrAction _resetAction = XR_NULL_HANDLE;
+    XrAction _trigger = XR_NULL_HANDLE;
+    XrAction _squeeze = XR_NULL_HANDLE;
+    XrAction _stick = XR_NULL_HANDLE;
+    XrAction _stickClick = XR_NULL_HANDLE;
+    XrAction _primary = XR_NULL_HANDLE;
+    XrAction _secondary = XR_NULL_HANDLE;
+    XrAction _menu = XR_NULL_HANDLE;
+    XrAction _gripPose = XR_NULL_HANDLE;
+    XrAction _aimPose = XR_NULL_HANDLE;
+    XrAction _buzz = XR_NULL_HANDLE;
     XrPath _handPaths[2] = {XR_NULL_PATH, XR_NULL_PATH};
     XrSpace _gripSpaces[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
+    XrSpace _aimSpaces[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
+    std::string _bindingProblems;  // controller profiles the runtime refused (for the start message)
     bool _handTrackingExt = false;
     bool _localFloorExt = false;
     XrHandTrackerEXT _handTrackers[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
     PFN_xrCreateHandTrackerEXT _createHandTracker = nullptr;
     PFN_xrDestroyHandTrackerEXT _destroyHandTracker = nullptr;
     PFN_xrLocateHandJointsEXT _locateHandJoints = nullptr;
-    Pinch _pinch[2];
-    Squeeze _squeeze[2];
-    bool _usingHands[2] = {false, false};
-    bool _resetWasDown = false;
 
-    // what is shown
+    // the frame between wait() and render()
+    bool _frameBegun = false;
+    XrFrameState _frameState {XR_TYPE_FRAME_STATE};
+    XrView _views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
+    bool _viewsValid = false;
+    XrTime _lastDisplayTime = 0;
+    long long _framesShown = 0;
+    long long _framesLate = 0;
+
+    // what is shown: per eye, SoSeparator { its camera, Python's room }
     GLFunctions _gl;
-    Grab _grab;
-    bool _placed = false;
-    double _floorY = 0.0;
-    SoSeparator* _root = nullptr;
+    SoSeparator* _eyeRoot = nullptr;
     SoFrustumCamera* _camera = nullptr;
-    SoDirectionalLight* _light = nullptr;
-    SoTransform* _place = nullptr;
-    SoTranslation* _centre = nullptr;
-    SoTranslation* _floorAt = nullptr;
-    SoNode* _scene = nullptr;
+    SoNode* _room = nullptr;
     SoGLRenderAction* _render = nullptr;
     unsigned int _cacheContext = 0;
-    double _sizeMm = 100.0;  // the design's largest side (mm), for placing it in front
 
     bool _wantSnapshot = false;
     int _shotW = 0, _shotH = 0;
@@ -367,7 +422,7 @@ bool Session::createSpaces(std::string& message)
         return false;
     };
     // The floor matters (the grid on it is the size reference): LOCAL_FLOOR, else STAGE, else
-    // LOCAL with the floor guessed 1.5 m under the head.
+    // LOCAL (then Python guesses the floor under the head: info()["floor"] is "guess").
     const XrReferenceSpaceType localFloor = static_cast<XrReferenceSpaceType>(1000426000);  // XR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR_EXT
     if (_localFloorExt && has(localFloor)) {
         _worldType = localFloor;
@@ -393,7 +448,7 @@ bool Session::createSpaces(std::string& message)
     return true;
 }
 
-bool Session::createSwapchains(std::string& message)
+bool Session::createSwapchains(double resolutionScale, std::string& message)
 {
     uint32_t count = 0;
     xrEnumerateViewConfigurationViews(_instance, _system, XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, 0, &count, nullptr);
@@ -426,10 +481,13 @@ bool Session::createSwapchains(std::string& message)
             break;
         }
     }
+    // Smaller eye pictures draw faster (a slow PC): 0.5 .. 1.0 of the size the runtime
+    // recommends; anything else (or not a number) is brought back into that range.
+    double scale = std::isnan(resolutionScale) ? 1.0 : std::min(1.0, std::max(0.5, resolutionScale));
     for (int eye = 0; eye < 2; ++eye) {
         EyeTarget& t = _eyes[eye];
-        t.width = int32_t(_configViews[eye].recommendedImageRectWidth);
-        t.height = int32_t(_configViews[eye].recommendedImageRectHeight);
+        t.width = std::max(1, int(double(_configViews[eye].recommendedImageRectWidth) * scale + 0.5));
+        t.height = std::max(1, int(double(_configViews[eye].recommendedImageRectHeight) * scale + 0.5));
         XrSwapchainCreateInfo info {XR_TYPE_SWAPCHAIN_CREATE_INFO};
         info.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT;
         info.format = _format;
@@ -458,6 +516,9 @@ bool Session::createSwapchains(std::string& message)
     return true;
 }
 
+// Every control of both hands, as Python's frame dict reports it. The runtime maps them to
+// the controllers it has: Quest's touch controllers, or any controller through Khronos'
+// simple profile (its select button is the trigger).
 bool Session::createActions(std::string& message)
 {
     XrActionSetCreateInfo setInfo {XR_TYPE_ACTION_SET_CREATE_INFO};
@@ -470,19 +531,36 @@ bool Session::createActions(std::string& message)
     xrStringToPath(_instance, "/user/hand/left", &_handPaths[0]);
     xrStringToPath(_instance, "/user/hand/right", &_handPaths[1]);
 
-    auto action = [&](const char* name, const char* label, XrActionType type, XrAction* out) {
+    struct ActionInfo
+    {
+        const char* name;   // OpenXR's name: lower case, no spaces
+        const char* label;  // what the runtime shows (each label once)
+        XrActionType type;
+        XrAction* out;
+    };
+    const ActionInfo actions[] = {
+        {"trigger", "Trigger", XR_ACTION_TYPE_FLOAT_INPUT, &_trigger},
+        {"squeeze", "Grip button", XR_ACTION_TYPE_FLOAT_INPUT, &_squeeze},
+        {"stick", "Thumbstick", XR_ACTION_TYPE_VECTOR2F_INPUT, &_stick},
+        {"stick_click", "Thumbstick press", XR_ACTION_TYPE_BOOLEAN_INPUT, &_stickClick},
+        {"primary", "A or X", XR_ACTION_TYPE_BOOLEAN_INPUT, &_primary},
+        {"secondary", "B or Y", XR_ACTION_TYPE_BOOLEAN_INPUT, &_secondary},
+        {"menu", "Menu button", XR_ACTION_TYPE_BOOLEAN_INPUT, &_menu},
+        {"grip_pose", "Controller position", XR_ACTION_TYPE_POSE_INPUT, &_gripPose},
+        {"aim_pose", "Pointer direction", XR_ACTION_TYPE_POSE_INPUT, &_aimPose},
+        {"buzz", "Buzz", XR_ACTION_TYPE_VIBRATION_OUTPUT, &_buzz},
+    };
+    for (const ActionInfo& a : actions) {
         XrActionCreateInfo info {XR_TYPE_ACTION_CREATE_INFO};
-        std::strcpy(info.actionName, name);
-        std::strcpy(info.localizedActionName, label);
-        info.actionType = type;
+        std::strcpy(info.actionName, a.name);
+        std::strcpy(info.localizedActionName, a.label);
+        info.actionType = a.type;
         info.countSubactionPaths = 2;
         info.subactionPaths = _handPaths;
-        return xrCreateAction(_actionSet, &info, out);
-    };
-    if (XR_FAILED(r = action("grab", "Hold the design", XR_ACTION_TYPE_FLOAT_INPUT, &_grabAction))
-        || XR_FAILED(r = action("hand", "Hand position", XR_ACTION_TYPE_POSE_INPUT, &_poseAction))
-        || XR_FAILED(r = action("reset", "Back to true size in front of you", XR_ACTION_TYPE_BOOLEAN_INPUT, &_resetAction))) {
-        return fail("xrCreateAction", r, message);
+        r = xrCreateAction(_actionSet, &info, a.out);
+        if (XR_FAILED(r)) {
+            return fail((std::string("xrCreateAction (") + a.name + ")").c_str(), r, message);
+        }
     }
     auto path = [&](const char* text) {
         XrPath p = XR_NULL_PATH;
@@ -494,33 +572,55 @@ bool Session::createActions(std::string& message)
         info.interactionProfile = path(profile);
         info.countSuggestedBindings = uint32_t(bindings.size());
         info.suggestedBindings = bindings.data();
-        xrSuggestInteractionProfileBindings(_instance, &info);  // (a profile the runtime lacks is skipped)
+        XrResult result = xrSuggestInteractionProfileBindings(_instance, &info);
+        if (XR_FAILED(result)) {  // (said in the start message; the other profile may still work)
+            _bindingProblems += std::string(_bindingProblems.empty() ? "" : ", ") + profile + " ("
+                + resultText(_instance, result) + ")";
+        }
     };
-    // Quest controllers: the grip (middle finger) or the trigger holds; A or X: back to 1:1.
+    // Quest's touch controllers: everything. The menu button (three lines) is on the left controller only
+    // (the right one's is the system's).
     suggest("/interaction_profiles/oculus/touch_controller",
-            {{_grabAction, path("/user/hand/left/input/squeeze/value")},
-             {_grabAction, path("/user/hand/right/input/squeeze/value")},
-             {_grabAction, path("/user/hand/left/input/trigger/value")},
-             {_grabAction, path("/user/hand/right/input/trigger/value")},
-             {_poseAction, path("/user/hand/left/input/grip/pose")},
-             {_poseAction, path("/user/hand/right/input/grip/pose")},
-             {_resetAction, path("/user/hand/left/input/x/click")},
-             {_resetAction, path("/user/hand/right/input/a/click")}});
-    // Any other controller: its select button holds, its menu button resets.
+            {{_trigger, path("/user/hand/left/input/trigger/value")},
+             {_trigger, path("/user/hand/right/input/trigger/value")},
+             {_squeeze, path("/user/hand/left/input/squeeze/value")},
+             {_squeeze, path("/user/hand/right/input/squeeze/value")},
+             {_stick, path("/user/hand/left/input/thumbstick")},
+             {_stick, path("/user/hand/right/input/thumbstick")},
+             {_stickClick, path("/user/hand/left/input/thumbstick/click")},
+             {_stickClick, path("/user/hand/right/input/thumbstick/click")},
+             {_primary, path("/user/hand/left/input/x/click")},
+             {_primary, path("/user/hand/right/input/a/click")},
+             {_secondary, path("/user/hand/left/input/y/click")},
+             {_secondary, path("/user/hand/right/input/b/click")},
+             {_menu, path("/user/hand/left/input/menu/click")},
+             {_gripPose, path("/user/hand/left/input/grip/pose")},
+             {_gripPose, path("/user/hand/right/input/grip/pose")},
+             {_aimPose, path("/user/hand/left/input/aim/pose")},
+             {_aimPose, path("/user/hand/right/input/aim/pose")},
+             {_buzz, path("/user/hand/left/output/haptic")},
+             {_buzz, path("/user/hand/right/output/haptic")}});
+    // Any other controller: its select button is the trigger; the menu button counts on the
+    // left only, as on Quest's controllers (Python's frame: the right hand's menu is always off).
     suggest("/interaction_profiles/khr/simple_controller",
-            {{_grabAction, path("/user/hand/left/input/select/click")},
-             {_grabAction, path("/user/hand/right/input/select/click")},
-             {_poseAction, path("/user/hand/left/input/grip/pose")},
-             {_poseAction, path("/user/hand/right/input/grip/pose")},
-             {_resetAction, path("/user/hand/left/input/menu/click")},
-             {_resetAction, path("/user/hand/right/input/menu/click")}});
+            {{_trigger, path("/user/hand/left/input/select/click")},
+             {_trigger, path("/user/hand/right/input/select/click")},
+             {_menu, path("/user/hand/left/input/menu/click")},
+             {_gripPose, path("/user/hand/left/input/grip/pose")},
+             {_gripPose, path("/user/hand/right/input/grip/pose")},
+             {_aimPose, path("/user/hand/left/input/aim/pose")},
+             {_aimPose, path("/user/hand/right/input/aim/pose")},
+             {_buzz, path("/user/hand/left/output/haptic")},
+             {_buzz, path("/user/hand/right/output/haptic")}});
 
     for (int hand = 0; hand < 2; ++hand) {
         XrActionSpaceCreateInfo info {XR_TYPE_ACTION_SPACE_CREATE_INFO};
-        info.action = _poseAction;
         info.subactionPath = _handPaths[hand];
         info.poseInActionSpace.orientation.w = 1.0f;
+        info.action = _gripPose;
         xrCreateActionSpace(_session, &info, &_gripSpaces[hand]);
+        info.action = _aimPose;
+        xrCreateActionSpace(_session, &info, &_aimSpaces[hand]);
     }
     XrSessionActionSetsAttachInfo attach {XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
     attach.countActionSets = 1;
@@ -552,126 +652,32 @@ void Session::createHandTrackers()
             _handTrackers[hand] = XR_NULL_HANDLE;
         }
     }
+    if (_handTrackers[0] == XR_NULL_HANDLE && _handTrackers[1] == XR_NULL_HANDLE) {
+        _handTrackingExt = false;
+    }
 }
 
-// The scene the eyes see: a light on the head, the floor grid (10 cm squares, the size
-// reference), and the design: placed (where the hands put it), stood upright (CAD's Z up is
-// the room's up), centred on its own middle, in millimetres.
-void Session::buildScene(SoNode* scene)
+// What each eye draws: its own camera (moved to the eye before each picture), then Python's
+// room (everything else: lights, floor, the design, menus, in room metres).
+void Session::buildEyeRoot(SoNode* room)
 {
-    _scene = scene;
-    _scene->ref();
-    _root = new SoSeparator;
-    _root->ref();
+    _room = room;
+    _room->ref();
+    _eyeRoot = new SoSeparator;
+    _eyeRoot->ref();
     _camera = new SoFrustumCamera;
     _camera->viewportMapping = SoCamera::LEAVE_ALONE;
     _camera->nearDistance = 0.02f;
     _camera->farDistance = 100.0f;
-    _root->addChild(_camera);
-    _light = new SoDirectionalLight;
-    _light->intensity = 0.9f;
-    _root->addChild(_light);
-
-    SoSeparator* floor = new SoSeparator;
-    _floorAt = new SoTranslation;
-    floor->addChild(_floorAt);
-    SoLightModel* flat = new SoLightModel;
-    flat->model = SoLightModel::BASE_COLOR;
-    floor->addChild(flat);
-    SoBaseColor* colour = new SoBaseColor;
-    colour->rgb.setValue(0.25f, 0.66f, 0.96f);  // Fission blue, dimmed by the line width
-    floor->addChild(colour);
-    SoDrawStyle* style = new SoDrawStyle;
-    style->lineWidth = 1.0f;
-    floor->addChild(style);
-    SoCoordinate3* points = new SoCoordinate3;
-    SoLineSet* lines = new SoLineSet;
-    const int half = 10;  // 2 m x 2 m, lines every 10 cm
-    int n = 0;
-    for (int i = -half; i <= half; ++i) {
-        float a = 0.1f * float(i);
-        points->point.set1Value(n++, a, 0.0f, -0.1f * half);
-        points->point.set1Value(n++, a, 0.0f, 0.1f * half);
-        points->point.set1Value(n++, -0.1f * half, 0.0f, a);
-        points->point.set1Value(n++, 0.1f * half, 0.0f, a);
-    }
-    floor->addChild(points);
-    for (int i = 0; i < n / 2; ++i) {
-        lines->numVertices.set1Value(i, 2);
-    }
-    floor->addChild(lines);
-    _root->addChild(floor);
-
-    SoSeparator* model = new SoSeparator;
-    _place = new SoTransform;
-    model->addChild(_place);
-    SoRotationXYZ* upright = new SoRotationXYZ;
-    upright->axis = SoRotationXYZ::X;
-    upright->angle = float(-3.14159265358979323846 / 2);
-    model->addChild(upright);
-    _centre = new SoTranslation;
-    model->addChild(_centre);
-    model->addChild(_scene);
-    _root->addChild(model);
-
-    // The design's middle and size (mm): it turns about its middle, and is put in front of you
-    // with its near side about 35 cm away.
-    SoGetBoundingBoxAction box(SbViewportRegion(100, 100));
-    box.apply(_scene);
-    SbBox3f b = box.getBoundingBox();
-    if (!b.isEmpty()) {
-        SbVec3f c = b.getCenter();
-        _centre->translation.setValue(-c[0], -c[1], -c[2]);
-        float dx, dy, dz;
-        b.getSize(dx, dy, dz);
-        _sizeMm = std::max({double(dx), double(dy), double(dz), 1.0});
-    }
+    _eyeRoot->addChild(_camera);
+    _eyeRoot->addChild(_room);
 
     _render = new SoGLRenderAction(SbViewportRegion(_eyes[0].width, _eyes[0].height));
     _render->setCacheContext(_cacheContext);
     _render->setTransparencyType(SoGLRenderAction::SORTED_OBJECT_BLEND);
-    applyModel();
 }
 
-void Session::applyModel()
-{
-    const ModelPose& m = _grab.model;
-    _place->translation.setValue(float(m.position.x), float(m.position.y), float(m.position.z));
-    _place->rotation.setValue(float(m.orientation.x), float(m.orientation.y), float(m.orientation.z), float(m.orientation.w));
-    float s = float(m.scale * 0.001);  // the design is in millimetres, the room in metres
-    _place->scaleFactor.setValue(s, s, s);
-}
-
-// At the start and on reset: true size, centred about 35 cm + half its size in front of the
-// eyes, a little lower, facing you (turned with the head's heading only, never tilted).
-void Session::placeInFront(const Pose& head)
-{
-    Vec3 forward = rotate(head.orientation, Vec3 {0, 0, -1});
-    forward.y = 0;
-    if (length(forward) < 1e-3) {
-        forward = {0, 0, -1};
-    }
-    forward = normalized(forward);
-    double distance = 0.35 + 0.0005 * std::min(_sizeMm, 1500.0);
-    ModelPose m;
-    m.scale = 1.0;
-    m.position = head.position + forward * distance + Vec3 {0, -0.15, 0};
-    double yaw = std::atan2(-forward.x, -forward.z);
-    m.orientation = axisAngle({0, 1, 0}, yaw);
-    _grab = Grab();
-    _grab.model = m;
-    if (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL) {
-        _floorY = head.position.y - 1.5;
-    }
-    else {
-        _floorY = 0.0;
-    }
-    _floorAt->translation.setValue(float(m.position.x), float(_floorY), float(m.position.z));
-    applyModel();
-    _placed = true;
-}
-
-bool Session::create(SoNode* scene, unsigned int cacheContext, std::string& message)
+bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message)
 {
     _cacheContext = cacheContext;
     if (!_gl.load()) {
@@ -679,18 +685,20 @@ bool Session::create(SoNode* scene, unsigned int cacheContext, std::string& mess
         return false;
     }
     if (!createInstance(message) || !createSession(message) || !createSpaces(message)
-        || !createSwapchains(message) || !createActions(message)) {
+        || !createSwapchains(resolutionScale, message) || !createActions(message)) {
         return false;
     }
     createHandTrackers();
-    buildScene(scene);
+    buildEyeRoot(room);
     std::ostringstream s;
     s << "VR session started on " << (_runtime.empty() ? std::string("the VR runtime") : _runtime) << ": "
       << _eyes[0].width << "x" << _eyes[0].height << " per eye, "
-      << (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND ? "see-through (passthrough)"
-                                                           : "no see-through (the room is dark, the floor grid shows)")
+      << (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND ? "see-through (passthrough) possible" : "no see-through")
       << ", hand tracking " << (_handTrackingExt ? "available" : "not offered (controllers only)")
-      << ", floor from " << (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "a guess (1.5 m under your head)" : "the headset");
+      << ", floor from " << (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "a guess (the headset gives none)" : "the headset");
+    if (!_bindingProblems.empty()) {
+        s << "; controller bindings refused: " << _bindingProblems;
+    }
     message = s.str();
     return true;
 }
@@ -735,117 +743,120 @@ void Session::handleEvents(std::string& message)
     }
 }
 
-void Session::readHands(XrTime time, Hand hands[2])
+// Where space is in the room at time; out.valid false when the runtime does not know (both
+// position and orientation are needed).
+bool Session::locate(XrSpace space, XrTime time, MaybePose& out) const
 {
-    XrActiveActionSet active {_actionSet, XR_NULL_PATH};
-    XrActionsSyncInfo sync {XR_TYPE_ACTIONS_SYNC_INFO};
-    sync.countActiveActionSets = 1;
-    sync.activeActionSets = &active;
-    xrSyncActions(_session, &sync);
-
-    bool reset = false;
-    for (int hand = 0; hand < 2; ++hand) {
-        hands[hand] = Hand {};
-        _usingHands[hand] = false;
-        // Tracked hands first: a pinch (thumb tip to index tip) holds, at the point between them.
-        if (_handTrackers[hand] != XR_NULL_HANDLE) {
-            XrHandJointLocationEXT joints[XR_HAND_JOINT_COUNT_EXT];
-            XrHandJointLocationsEXT locations {XR_TYPE_HAND_JOINT_LOCATIONS_EXT};
-            locations.jointCount = XR_HAND_JOINT_COUNT_EXT;
-            locations.jointLocations = joints;
-            XrHandJointsLocateInfoEXT info {XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT};
-            info.baseSpace = _world;
-            info.time = time;
-            if (XR_SUCCEEDED(_locateHandJoints(_handTrackers[hand], &info, &locations)) && locations.isActive) {
-                const auto& thumb = joints[XR_HAND_JOINT_THUMB_TIP_EXT];
-                const auto& index = joints[XR_HAND_JOINT_INDEX_TIP_EXT];
-                const auto& palm = joints[XR_HAND_JOINT_PALM_EXT];
-                const XrSpaceLocationFlags valid = XR_SPACE_LOCATION_POSITION_VALID_BIT;
-                if ((thumb.locationFlags & valid) && (index.locationFlags & valid) && (palm.locationFlags & valid)) {
-                    Vec3 a = toVec(thumb.pose.position), b = toVec(index.pose.position);
-                    hands[hand].tracked = true;
-                    hands[hand].grabbing = _pinch[hand].update(length(b - a));
-                    hands[hand].pose.position = (a + b) * 0.5;
-                    hands[hand].pose.orientation = toQuat(palm.pose.orientation);
-                    _usingHands[hand] = true;
-                    continue;
-                }
-            }
-        }
-        // Controllers: the grip or the trigger holds, at the controller's grip.
-        XrActionStateGetInfo get {XR_TYPE_ACTION_STATE_GET_INFO};
-        get.action = _grabAction;
-        get.subactionPath = _handPaths[hand];
-        XrActionStateFloat grab {XR_TYPE_ACTION_STATE_FLOAT};
-        xrGetActionStateFloat(_session, &get, &grab);
-        XrSpaceLocation where {XR_TYPE_SPACE_LOCATION};
-        if (_gripSpaces[hand] != XR_NULL_HANDLE && XR_SUCCEEDED(xrLocateSpace(_gripSpaces[hand], _world, time, &where))
-            && (where.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)
-            && (where.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
-            hands[hand].tracked = true;
-            hands[hand].grabbing = _squeeze[hand].update(grab.isActive ? grab.currentState : 0.0f);
-            hands[hand].pose = toPose(where.pose);
-        }
-        get.action = _resetAction;
-        XrActionStateBoolean pressed {XR_TYPE_ACTION_STATE_BOOLEAN};
-        if (XR_SUCCEEDED(xrGetActionStateBoolean(_session, &get, &pressed)) && pressed.isActive && pressed.currentState) {
-            reset = true;
-        }
+    out.valid = false;
+    if (space == XR_NULL_HANDLE) {
+        return false;
     }
-    if (reset && !_resetWasDown) {
-        _placed = false;  // placed again in front, at true size, this frame
+    XrSpaceLocation where {XR_TYPE_SPACE_LOCATION};
+    if (XR_SUCCEEDED(xrLocateSpace(space, _world, time, &where))
+        && (where.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)
+        && (where.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)) {
+        out.valid = true;
+        out.pose = toPose(where.pose);
     }
-    _resetWasDown = reset;
+    return out.valid;
 }
 
-void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
+// One controller's buttons, stick and poses (after xrSyncActions). A control the controller
+// does not have, or a controller that is off, reads as 0 / not pressed.
+void Session::readController(int hand, XrTime time, HandInput& out)
 {
-    EyeTarget& t = _eyes[eye];
-    GLint previous = 0;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
-    _gl.bindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
-    _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.images[imageIndex].image, 0);
-    _gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
-    if (_gl.checkFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
-        glViewport(0, 0, t.width, t.height);
-        glDisable(GL_SCISSOR_TEST);
-        glDepthMask(GL_TRUE);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        if (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND) {
-            glClearColor(0.0f, 0.0f, 0.0f, 0.0f);  // see-through where nothing is drawn
+    XrActionStateGetInfo get {XR_TYPE_ACTION_STATE_GET_INFO};
+    get.subactionPath = _handPaths[hand];
+    auto number = [&](XrAction action) {
+        get.action = action;
+        XrActionStateFloat state {XR_TYPE_ACTION_STATE_FLOAT};
+        if (XR_SUCCEEDED(xrGetActionStateFloat(_session, &get, &state)) && state.isActive) {
+            return double(clamp01(state.currentState));
         }
-        else {
-            glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
-        }
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        return 0.0;
+    };
+    auto button = [&](XrAction action) {
+        get.action = action;
+        XrActionStateBoolean state {XR_TYPE_ACTION_STATE_BOOLEAN};
+        return XR_SUCCEEDED(xrGetActionStateBoolean(_session, &get, &state)) && state.isActive
+            && state.currentState == XR_TRUE;
+    };
+    auto poseActive = [&](XrAction action) {
+        get.action = action;
+        XrActionStatePose state {XR_TYPE_ACTION_STATE_POSE};
+        return XR_SUCCEEDED(xrGetActionStatePose(_session, &get, &state)) && state.isActive == XR_TRUE;
+    };
 
-        float n = _camera->nearDistance.getValue();
-        _camera->position.setValue(view.pose.position.x, view.pose.position.y, view.pose.position.z);
-        _camera->orientation.setValue(view.pose.orientation.x, view.pose.orientation.y, view.pose.orientation.z,
-                                      view.pose.orientation.w);
-        _camera->left = n * std::tan(view.fov.angleLeft);
-        _camera->right = n * std::tan(view.fov.angleRight);
-        _camera->top = n * std::tan(view.fov.angleUp);
-        _camera->bottom = n * std::tan(view.fov.angleDown);
-        _camera->aspectRatio = float(t.width) / float(t.height);
-        _render->setViewportRegion(SbViewportRegion(t.width, t.height));
-        _render->apply(_root);
-
-        if (eye == 0 && _wantSnapshot) {
-            _shotW = t.width;
-            _shotH = t.height;
-            _shot.assign(size_t(t.width) * size_t(t.height) * 4, 0);
-            glPixelStorei(GL_PACK_ALIGNMENT, 1);
-            glReadPixels(0, 0, t.width, t.height, GL_RGBA, GL_UNSIGNED_BYTE, _shot.data());
-            _wantSnapshot = false;
-        }
+    bool gripOn = poseActive(_gripPose);
+    bool aimOn = poseActive(_aimPose);
+    out.active = gripOn || aimOn;
+    out.trigger = number(_trigger);
+    out.squeeze = number(_squeeze);
+    get.action = _stick;
+    XrActionStateVector2f stick {XR_TYPE_ACTION_STATE_VECTOR2F};
+    if (XR_SUCCEEDED(xrGetActionStateVector2f(_session, &get, &stick)) && stick.isActive) {
+        out.stickX = std::min(1.0, std::max(-1.0, double(stick.currentState.x)));
+        out.stickY = std::min(1.0, std::max(-1.0, double(stick.currentState.y)));  // (OpenXR: +y is pushed away)
     }
-    _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
-    _gl.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+    out.stickClick = button(_stickClick);
+    out.primary = button(_primary);
+    out.secondary = button(_secondary);
+    out.menu = hand == 0 && button(_menu);
+    if (gripOn) {
+        locate(_gripSpaces[hand], time, out.grip);
+    }
+    if (aimOn) {
+        locate(_aimSpaces[hand], time, out.aim);
+    }
 }
 
-bool Session::frame(std::string& message)
+// A tracked hand's 26 joints (hand tracking). Only a whole hand counts: when the runtime does
+// not know where one of its joints is, the hand is reported as not tracked this frame.
+void Session::readJoints(int hand, XrTime time, HandInput& out)
 {
+    out.tracked = false;
+    if (_handTrackers[hand] == XR_NULL_HANDLE || _locateHandJoints == nullptr) {
+        return;
+    }
+    XrHandJointLocationEXT joints[XR_HAND_JOINT_COUNT_EXT];
+    XrHandJointLocationsEXT locations {XR_TYPE_HAND_JOINT_LOCATIONS_EXT};
+    locations.jointCount = XR_HAND_JOINT_COUNT_EXT;
+    locations.jointLocations = joints;
+    XrHandJointsLocateInfoEXT info {XR_TYPE_HAND_JOINTS_LOCATE_INFO_EXT};
+    info.baseSpace = _world;
+    info.time = time;
+    if (XR_FAILED(_locateHandJoints(_handTrackers[hand], &info, &locations)) || !locations.isActive) {
+        return;
+    }
+    for (int i = 0; i < JointCount; ++i) {
+        if (!(joints[i].locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) {
+            return;
+        }
+    }
+    for (int i = 0; i < JointCount; ++i) {
+        out.joints[i].pose.position = toVec(joints[i].pose.position);
+        // (a joint without a known turn is reported unturned rather than with a made-up one)
+        out.joints[i].pose.orientation = (joints[i].locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT)
+            ? toQuat(joints[i].pose.orientation)
+            : Quat {};
+        out.joints[i].radius = joints[i].radius;
+    }
+    out.tracked = true;
+}
+
+bool Session::wait(FrameInput& frame, bool& begun, std::string& message)
+{
+    begun = false;
+    frame = FrameInput();
+    if (over) {
+        message = "the VR session has ended";
+        return false;
+    }
+    // A frame begun by the last wait() that was never rendered (Python skipped render()): end
+    // it now, without pictures, or the runtime would refuse the next one.
+    if (_frameBegun && !endFrame(nullptr, message)) {
+        return false;
+    }
     handleEvents(message);
     if (over) {
         return false;
@@ -866,83 +877,222 @@ bool Session::frame(std::string& message)
         over = true;
         return false;
     }
+    _frameBegun = true;
+    begun = true;
+    _frameState = state;
+    _viewsValid = false;
 
-    std::vector<XrCompositionLayerBaseHeader*> layers;
-    XrCompositionLayerProjection layer {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
-    XrCompositionLayerProjectionView projected[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},
-                                                     {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
-    if (state.shouldRender) {
-        XrSpaceLocation head {XR_TYPE_SPACE_LOCATION};
-        bool headValid = XR_SUCCEEDED(xrLocateSpace(_head, _world, state.predictedDisplayTime, &head))
-            && (head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT);
-        Hand hands[2];
-        readHands(state.predictedDisplayTime, hands);
-        if (!_placed && headValid) {
-            placeInFront(toPose(head.pose));
-        }
-        if (_placed) {
-            _grab.update(hands);
-            applyModel();
-        }
-        if (headValid) {  // the light comes from the head, like the 3D view's headlight
-            Vec3 d = rotate(toQuat(head.pose.orientation), Vec3 {0.2, -0.3, -1});
-            _light->direction.setValue(float(d.x), float(d.y), float(d.z));
-        }
+    // Late: this frame is shown more than one headset frame after the last one, so the headset
+    // showed an old picture again in between (Fission was too slow for its moment).
+    if (_lastDisplayTime != 0 && state.predictedDisplayPeriod > 0
+        && state.predictedDisplayTime - _lastDisplayTime > state.predictedDisplayPeriod * 3 / 2) {
+        ++_framesLate;
+    }
+    _lastDisplayTime = state.predictedDisplayTime;
 
-        XrViewLocateInfo locate {XR_TYPE_VIEW_LOCATE_INFO};
-        locate.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
-        locate.displayTime = state.predictedDisplayTime;
-        locate.space = _world;
-        XrViewState viewState {XR_TYPE_VIEW_STATE};
-        XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
-        uint32_t viewCount = 0;
-        r = xrLocateViews(_session, &locate, &viewState, 2, &viewCount, views);
-        bool viewsValid = XR_SUCCEEDED(r) && viewCount == 2
-            && (viewState.viewStateFlags & XR_VIEW_STATE_POSITION_VALID_BIT)
-            && (viewState.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT);
-        if (viewsValid) {
-            for (int eye = 0; eye < 2; ++eye) {
-                EyeTarget& t = _eyes[eye];
-                uint32_t index = 0;
-                XrSwapchainImageAcquireInfo acquire {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
-                xrAcquireSwapchainImage(t.swapchain, &acquire, &index);
-                XrSwapchainImageWaitInfo wait {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
-                wait.timeout = XR_INFINITE_DURATION;
-                xrWaitSwapchainImage(t.swapchain, &wait);
-                renderEye(eye, views[eye], index);
-                XrSwapchainImageReleaseInfo release {XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
-                xrReleaseSwapchainImage(t.swapchain, &release);
-                projected[eye].pose = views[eye].pose;
-                projected[eye].fov = views[eye].fov;
-                projected[eye].subImage.swapchain = t.swapchain;
-                projected[eye].subImage.imageRect.offset = {0, 0};
-                projected[eye].subImage.imageRect.extent = {t.width, t.height};
-            }
-            layer.space = _world;
-            layer.viewCount = 2;
-            layer.views = projected;
+    // Every input, where it will be when this frame's pictures are shown.
+    XrActiveActionSet active {_actionSet, XR_NULL_PATH};
+    XrActionsSyncInfo sync {XR_TYPE_ACTIONS_SYNC_INFO};
+    sync.countActiveActionSets = 1;
+    sync.activeActionSets = &active;
+    xrSyncActions(_session, &sync);  // (not focused: every action reads as inactive)
+
+    const XrTime time = state.predictedDisplayTime;
+    frame.render = state.shouldRender == XR_TRUE;
+    frame.time = double(time) * 1e-9;  // (OpenXR counts nanoseconds)
+    locate(_head, time, frame.head);
+    for (int hand = 0; hand < 2; ++hand) {
+        readController(hand, time, frame.hands[hand]);
+        readJoints(hand, time, frame.hands[hand]);
+    }
+
+    // The eyes, for render().
+    XrViewLocateInfo where {XR_TYPE_VIEW_LOCATE_INFO};
+    where.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+    where.displayTime = time;
+    where.space = _world;
+    XrViewState viewState {XR_TYPE_VIEW_STATE};
+    _views[0] = {XR_TYPE_VIEW};
+    _views[1] = {XR_TYPE_VIEW};
+    uint32_t viewCount = 0;
+    r = xrLocateViews(_session, &where, &viewState, 2, &viewCount, _views);
+    _viewsValid = XR_SUCCEEDED(r) && viewCount == 2 && (viewState.viewStateFlags & XR_VIEW_STATE_POSITION_VALID_BIT)
+        && (viewState.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT);
+    return true;
+}
+
+void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
+{
+    EyeTarget& t = _eyes[eye];
+    GLint previous = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
+    _gl.bindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+    _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.images[imageIndex].image, 0);
+    _gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+    try {
+        if (_gl.checkFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+            glViewport(0, 0, t.width, t.height);
+            glDisable(GL_SCISSOR_TEST);
+            // Near things hide far ones. Coin's viewers switch this on before they draw; VR's own
+            // context starts with it off, and Python's room need not contain anything that
+            // switches it on (FreeCAD's 3D view scene does).
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_LEQUAL);
+            glDepthMask(GL_TRUE);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
             if (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND) {
-                layer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+                // See-through runtime: alpha 0 shows the real room. The runtime expects colours
+                // already multiplied by their alpha.
+                float a = background[3];
+                glClearColor(background[0] * a, background[1] * a, background[2] * a, a);
             }
-            layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&layer));
+            else {
+                glClearColor(background[0], background[1], background[2], 1.0f);
+            }
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+            float n = _camera->nearDistance.getValue();
+            _camera->position.setValue(view.pose.position.x, view.pose.position.y, view.pose.position.z);
+            _camera->orientation.setValue(view.pose.orientation.x, view.pose.orientation.y, view.pose.orientation.z,
+                                          view.pose.orientation.w);
+            _camera->left = n * std::tan(view.fov.angleLeft);
+            _camera->right = n * std::tan(view.fov.angleRight);
+            _camera->top = n * std::tan(view.fov.angleUp);
+            _camera->bottom = n * std::tan(view.fov.angleDown);
+            _camera->aspectRatio = float(t.width) / float(t.height);
+            _render->setViewportRegion(SbViewportRegion(t.width, t.height));
+            _render->apply(_eyeRoot);
+
+            if (eye == 0 && _wantSnapshot) {
+                _shotW = t.width;
+                _shotH = t.height;
+                _shot.assign(size_t(t.width) * size_t(t.height) * 4, 0);
+                glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                glReadPixels(0, 0, t.width, t.height, GL_RGBA, GL_UNSIGNED_BYTE, _shot.data());
+                _wantSnapshot = false;
+            }
         }
     }
+    catch (...) {
+        _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+        _gl.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+        throw;
+    }
+    _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    _gl.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+}
+
+// Both eyes drawn into the runtime's pictures; projected says where each was seen from. False
+// when the runtime gave no picture to draw into (the frame then ends without pictures).
+bool Session::drawEyes(XrCompositionLayerProjectionView projected[2])
+{
+    for (int eye = 0; eye < 2; ++eye) {
+        EyeTarget& t = _eyes[eye];
+        uint32_t index = 0;
+        XrSwapchainImageAcquireInfo acquire {XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+        if (XR_FAILED(xrAcquireSwapchainImage(t.swapchain, &acquire, &index))) {
+            return false;
+        }
+        ImageHold hold(t.swapchain);  // (given back when this eye is done, whatever happens)
+        XrSwapchainImageWaitInfo wait {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+        wait.timeout = XR_INFINITE_DURATION;
+        if (XR_FAILED(xrWaitSwapchainImage(t.swapchain, &wait)) || index >= t.images.size()) {
+            return false;
+        }
+        renderEye(eye, _views[eye], index);
+        projected[eye].pose = _views[eye].pose;
+        projected[eye].fov = _views[eye].fov;
+        projected[eye].subImage.swapchain = t.swapchain;
+        projected[eye].subImage.imageRect.offset = {0, 0};
+        projected[eye].subImage.imageRect.extent = {t.width, t.height};
+    }
+    return true;
+}
+
+// Ends the frame wait() began: with the two eye pictures (projected), or none (nullptr).
+bool Session::endFrame(const XrCompositionLayerProjectionView* projected, std::string& message)
+{
+    _frameBegun = false;
+    XrCompositionLayerProjection layer {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
+    const XrCompositionLayerBaseHeader* layers[1] = {reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer)};
     XrFrameEndInfo end {XR_TYPE_FRAME_END_INFO};
-    end.displayTime = state.predictedDisplayTime;
+    end.displayTime = _frameState.predictedDisplayTime;
     end.environmentBlendMode = _blend;
-    end.layerCount = uint32_t(layers.size());
-    end.layers = layers.data();
-    r = xrEndFrame(_session, &end);
+    if (projected != nullptr) {
+        layer.space = _world;
+        layer.viewCount = 2;
+        layer.views = projected;
+        if (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND) {
+            layer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        }
+        end.layerCount = 1;
+        end.layers = layers;
+    }
+    XrResult r = xrEndFrame(_session, &end);
     if (XR_FAILED(r)) {
         message = "xrEndFrame failed: " + resultText(_instance, r);
         over = true;
         return false;
     }
+    if (projected != nullptr) {
+        ++_framesShown;
+    }
     return true;
+}
+
+bool Session::render(std::string& message)
+{
+    if (!_frameBegun) {
+        return true;  // no frame begun (wait() had none, or render() came twice): nothing to do
+    }
+    XrCompositionLayerProjectionView projected[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},
+                                                     {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
+    bool drawn = false;
+    std::string problem;
+    if (_frameState.shouldRender && _viewsValid) {
+        drawn = guarded("drawing the eyes", problem, [&] { return drawEyes(projected); });
+    }
+    // The frame is always ended, also when drawing failed: the runtime waits for it.
+    if (!endFrame(drawn ? projected : nullptr, message)) {
+        return false;
+    }
+    if (!problem.empty()) {
+        message = problem;  // (VR goes on: Python logs it)
+    }
+    return true;
+}
+
+bool Session::haptic(int hand, double seconds, double amplitude)
+{
+    if (over || !_sessionRunning || hand < 0 || hand > 1 || _buzz == XR_NULL_HANDLE) {
+        return false;
+    }
+    XrHapticVibration buzz {XR_TYPE_HAPTIC_VIBRATION};
+    // (at most 10 s; 0 or less: the shortest buzz the controller can do)
+    buzz.duration = seconds > 0.0 ? XrDuration(std::min(seconds, 10.0) * 1e9) : XrDuration(XR_MIN_HAPTIC_DURATION);
+    buzz.frequency = XR_FREQUENCY_UNSPECIFIED;
+    buzz.amplitude = clamp01(amplitude);
+    XrHapticActionInfo info {XR_TYPE_HAPTIC_ACTION_INFO};
+    info.action = _buzz;
+    info.subactionPath = _handPaths[hand];
+    return xrApplyHapticFeedback(_session, &info, reinterpret_cast<const XrHapticBaseHeader*>(&buzz)) == XR_SUCCESS;
+}
+
+void Session::info(SessionInfo& out) const
+{
+    out.runtime = _runtime;
+    out.eyeWidth = _eyes[0].width;
+    out.eyeHeight = _eyes[0].height;
+    out.blend = _blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND ? "alpha"
+        : _blend == XR_ENVIRONMENT_BLEND_MODE_ADDITIVE           ? "additive"
+                                                                 : "opaque";
+    out.handTracking = _handTrackingExt;
+    out.floor = _worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "guess" : "headset";
 }
 
 void Session::destroy()
 {
+    _frameBegun = false;  // (destroying the session ends a begun frame too)
     for (auto& t : _eyes) {
         if (t.framebuffer != 0 && _gl.deleteFramebuffers) {
             _gl.deleteFramebuffers(1, &t.framebuffer);
@@ -965,6 +1115,10 @@ void Session::destroy()
             xrDestroySpace(_gripSpaces[hand]);
         }
         _gripSpaces[hand] = XR_NULL_HANDLE;
+        if (_aimSpaces[hand] != XR_NULL_HANDLE) {
+            xrDestroySpace(_aimSpaces[hand]);
+        }
+        _aimSpaces[hand] = XR_NULL_HANDLE;
     }
     if (_head != XR_NULL_HANDLE) {
         xrDestroySpace(_head);
@@ -993,34 +1147,24 @@ void Session::destroy()
     }
     delete _render;
     _render = nullptr;
-    if (_root != nullptr) {
-        _root->unref();
-        _root = nullptr;
+    if (_eyeRoot != nullptr) {
+        _eyeRoot->unref();
+        _eyeRoot = nullptr;
+        _camera = nullptr;
     }
-    if (_scene != nullptr) {
-        _scene->unref();
-        _scene = nullptr;
+    if (_room != nullptr) {
+        _room->unref();
+        _room = nullptr;
     }
 }
 
 std::string Session::status() const
 {
     std::ostringstream s;
-    double scale = _grab.model.scale;
-    if (scale == 1.0) {
-        s << "true size (1:1)";
-    }
-    else {
-        s.precision(scale < 10 ? 2 : 3);
-        s << scale << "x true size";
-    }
-    s << "; " << (_sessionRunning ? "showing" : "waiting for the headset");
-    int holding = _grab.handsHolding();
-    if (holding) {
-        s << "; held with " << holding << (holding == 1 ? " hand" : " hands");
-    }
-    if (_usingHands[0] || _usingHands[1]) {
-        s << "; hands tracked";
+    s << (_runtime.empty() ? std::string("VR runtime") : _runtime) << ": " << _eyes[0].width << "x"
+      << _eyes[0].height << " per eye, " << _framesShown << " frames shown, " << _framesLate << " late";
+    if (!_sessionRunning) {
+        s << "; waiting for the headset";
     }
     return s.str();
 }
@@ -1089,48 +1233,81 @@ bool VrView::probe(std::string& message)
     return ok;
 }
 
-bool VrView::start(SoNode* scene, unsigned int cacheContext, std::string& message)
+bool VrView::start(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message)
 {
     stop();
-    if (scene == nullptr) {
-        message = "nothing to show (no scene)";
+    if (room == nullptr) {
+        message = "nothing to show (no room)";
         return false;
     }
-    _session = new Session;
-    bool ok = false;
-    try {
-        ok = _session->create(scene, cacheContext, message);
-    }
-    catch (const std::exception& e) {
-        message = std::string("starting VR: ") + e.what();
-    }
-    catch (...) {
-        message = "starting VR: unknown error";
-    }
+    bool ok = guarded("starting VR", message, [&] {
+        _session = new Session;
+        for (int i = 0; i < 4; ++i) {
+            _session->background[i] = _background[i];
+        }
+        return _session->create(room, cacheContext, resolutionScale, message);
+    });
     if (!ok) {
-        delete _session;
-        _session = nullptr;
+        stop();
     }
     return ok;
 }
 
-bool VrView::frame(std::string& message)
+bool VrView::wait(FrameInput& frame, bool& begun, std::string& message)
 {
+    begun = false;
     if (_session == nullptr) {
         message = "VR is not running";
         return false;
     }
-    try {
-        return _session->frame(message);
+    bool ok = guarded("VR frame", message, [&] { return _session->wait(frame, begun, message); });
+    if (!ok) {
+        _session->over = true;
     }
-    catch (const std::exception& e) {
-        message = std::string("VR frame: ") + e.what();
+    return ok;
+}
+
+bool VrView::render(std::string& message)
+{
+    if (_session == nullptr) {
+        return true;  // no frame begun: nothing to do
     }
-    catch (...) {
-        message = "VR frame: unknown error";
+    bool ok = guarded("VR frame", message, [&] { return _session->render(message); });
+    if (!ok) {
+        _session->over = true;
     }
-    _session->over = true;
-    return false;
+    return ok;
+}
+
+void VrView::setBackground(double r, double g, double b, double a)
+{
+    _background[0] = clamp01(r);
+    _background[1] = clamp01(g);
+    _background[2] = clamp01(b);
+    _background[3] = clamp01(a);
+    if (_session != nullptr) {
+        for (int i = 0; i < 4; ++i) {
+            _session->background[i] = _background[i];
+        }
+    }
+}
+
+bool VrView::haptic(int hand, double seconds, double amplitude)
+{
+    if (_session == nullptr) {
+        return false;
+    }
+    std::string ignored;
+    return guarded("VR buzz", ignored, [&] { return _session->haptic(hand, seconds, amplitude); });
+}
+
+bool VrView::info(SessionInfo& out) const
+{
+    if (_session == nullptr || _session->over) {
+        return false;
+    }
+    _session->info(out);
+    return true;
 }
 
 void VrView::stop()
@@ -1180,14 +1357,35 @@ bool VrView::probe(std::string& message)
     message = Unsupported;
     return false;
 }
-bool VrView::start(SoNode*, unsigned int, std::string& message)
+bool VrView::start(SoNode*, unsigned int, double, std::string& message)
 {
     message = Unsupported;
     return false;
 }
-bool VrView::frame(std::string& message)
+bool VrView::wait(FrameInput& frame, bool& begun, std::string& message)
 {
+    frame = FrameInput();
+    begun = false;
     message = Unsupported;
+    return false;
+}
+bool VrView::render(std::string&)
+{
+    return true;
+}
+void VrView::setBackground(double r, double g, double b, double a)
+{
+    _background[0] = clamp01(r);
+    _background[1] = clamp01(g);
+    _background[2] = clamp01(b);
+    _background[3] = clamp01(a);
+}
+bool VrView::haptic(int, double, double)
+{
+    return false;
+}
+bool VrView::info(SessionInfo&) const
+{
     return false;
 }
 void VrView::stop()

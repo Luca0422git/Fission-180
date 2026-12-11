@@ -73,10 +73,12 @@ second and the scale you are looking at.
 The VR port (`docs/superpowers/plans/2026-12-11-vr-port.md`): the C++ module is thin, Python
 builds the scene and does everything else, so most fixes ship as quick updates.
 
-- `src/Mod/Fission180XR/` (C++): the OpenXR session (`xr_view.cpp`), the Python module
-  `Fission180XR` (`module.cpp`): `start`, `wait` (one frame's head, controllers and hands as a
-  dict), `render` (both eyes of the scene Python built), `set_background`, `haptic`, `info`,
-  `stop`, `status`, `snapshot`.
+- `src/Mod/Fission180XR/` (C++, the Python module `Fission180XR`): the OpenXR session; every
+  input read once per frame (head, both controllers' buttons, sticks, grip and aim poses, tracked
+  hands' joints); drawing the Coin scene Python builds (the "room") once per eye under its own
+  camera; the background colour; the controllers' buzz. `xr_view.cpp` (session, input, drawing),
+  `xr_math.h` (vector maths, unit tested), `module.cpp` (`probe`, `start`, `wait`, `render`,
+  `set_background`, `haptic`, `info`, `stop`, `status`, `snapshot`: contract C1 in the plan).
 - `src/3rdParty/OpenXR-SDK/`: Khronos' OpenXR loader (Apache-2.0), built static.
 - `src/Mod/Fission180/fission180/vr_view.py`: the VR app: VR's own OpenGL context (shared with
   the 3D views), the frame timer (wait, the room, the left hand's panel buttons, the layers
@@ -91,5 +93,6 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   whole app with a pretend headset, `Fission180Tests/gui/fake_xr.py`, and pretend controllers,
   `vr_drive.py`; the steps are in `vr_app_steps.py`); `tools/fission180/xr_check.sh` (the C++,
   the module built against the FreeCAD AppImage's Coin, and real FreeCAD with Monado's simulated
-  headset: `Fission180Tests/gui/vr_gui.py` runs the same steps with the real module and looks at
-  the pictures).
+  headset: 3a the module's own API with Monado's simulated controllers
+  (`Fission180Tests/gui/xr_api_gui.py`), 3b `Fission180Tests/gui/vr_gui.py` runs the same steps
+  as `vr_app` with the real module and looks at the pictures).

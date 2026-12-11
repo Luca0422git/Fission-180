@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Fission 180 VR view (experimental-vr): one OpenXR session that shows a Coin scene (the 3D
-// view's own scene graph: what the 3D view shows, the headset shows, live) at true size, and
-// lets the hands or controllers hold, turn and scale it.
+// Fission 180 VR (experimental-vr): one OpenXR session that reads the headset, the controllers
+// and the tracked hands once per frame, and draws a Coin scene that Python built (the "room")
+// once per eye into the headset.
+//
+// The split: this module owns only what Python cannot do quickly or at all: the OpenXR
+// session, reading every input, drawing Python's room per eye under its own camera, the clear
+// colour and the controllers' buzz. Python (fission180/vr_*.py) owns everything else: what the
+// room shows (lights, floor grid, the design, menus), what the inputs mean, the timing.
 //
 // Everything runs on the GUI thread, in VR's own OpenGL context (Python makes it
 // current before every call; it shares with the 3D views): Coin draws the pictures into
@@ -9,6 +14,8 @@
 // No call throws: every failure becomes a message (Python logs it, prefixed "[Fission 180]").
 
 #pragma once
+
+#include "xr_math.h"
 
 #include <string>
 
@@ -18,6 +25,59 @@ namespace Fission180XR
 {
 
 class Session;
+
+// A pose this frame, or "not known this frame" (valid false: the headset lost it, or the
+// controller is off).
+struct MaybePose
+{
+    bool valid = false;
+    Pose pose;
+};
+
+// Hand tracking (XR_EXT_hand_tracking): 26 joints in the extension's order (palm, wrist, then
+// thumb to little finger, each finger from its base out to its tip).
+const int JointCount = 26;
+
+struct Joint
+{
+    Pose pose;
+    double radius = 0;  // how thick the finger is there (metres)
+};
+
+// One hand this frame: its controller (buttons, poses) and, with hand tracking, its joints.
+struct HandInput
+{
+    bool active = false;  // a controller is connected and its actions are active
+    MaybePose grip;       // where the controller is held (/input/grip/pose)
+    MaybePose aim;        // the laser (/input/aim/pose): -Z of its orientation is forward
+    double trigger = 0, squeeze = 0;  // 0 .. 1
+    double stickX = 0, stickY = 0;    // -1 .. 1, +y = pushed away
+    bool stickClick = false;
+    bool primary = false;    // X (left) / A (right)
+    bool secondary = false;  // Y (left) / B (right)
+    bool menu = false;       // the menu button (left hand only)
+    bool tracked = false;    // joints hold this frame's tracked hand
+    Joint joints[JointCount];
+};
+
+// Everything read for one frame, at the time its pictures will be shown.
+struct FrameInput
+{
+    bool render = false;  // the runtime wants pictures this frame
+    double time = 0;      // predicted display time, seconds
+    MaybePose head;
+    HandInput hands[2];  // 0 left, 1 right
+};
+
+// What the running session is like (Python's info()).
+struct SessionInfo
+{
+    std::string runtime;
+    int eyeWidth = 0, eyeHeight = 0;
+    std::string blend;  // "opaque", "alpha" or "additive"
+    bool handTracking = false;
+    std::string floor;  // "headset" (the room's y = 0 is the real floor) or "guess"
+};
 
 class VrView
 {
@@ -29,20 +89,36 @@ public:
     // headset)? Never needs a GL context. message says what was found or what is missing.
     static bool probe(std::string& message);
 
-    // Starts the session showing scene (the 3D view's scene graph, ref'd until stop()).
-    // cacheContext: the 3D view's Coin cache context. The 3D view's GL context must be current.
-    bool start(SoNode* scene, unsigned int cacheContext, std::string& message);
+    // Starts the session showing room (Python's scene, in room metres; ref'd until stop()).
+    // cacheContext: VR's Coin cache context. resolutionScale (0.5 .. 1.0) multiplies the eye
+    // picture size the runtime recommends. VR's GL context must be current.
+    bool start(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message);
 
-    // One step: events, and when the headset wants a frame, the frame (waits for the headset's
-    // next frame, about 11 ms at 90 Hz). Returns false once the session is over (the headset
-    // left the app, or a failure: message says which). The GL context must be current.
-    bool frame(std::string& message);
+    // Events, then (once the headset runs the session) waits for the headset's next frame
+    // (about 11 ms at 90 Hz), begins it and reads every input into frame. begun says whether a
+    // frame was begun: then exactly one render() must follow. Returns false once the session is
+    // over (the headset left the app, or a failure: message says which).
+    bool wait(FrameInput& frame, bool& begun, std::string& message);
+
+    // Draws both eyes (when the runtime wants pictures) and ends the frame wait() began.
+    // Without a begun frame it does nothing and returns true. The GL context must be current.
+    bool render(std::string& message);
+
+    // The colour behind everything (0 .. 1). alpha only counts with a see-through runtime.
+    // Kept until changed, also across stop() and start().
+    void setBackground(double r, double g, double b, double a);
+
+    // A buzz on a controller (hand 0 left, 1 right). False when it could not be sent.
+    bool haptic(int hand, double seconds, double amplitude);
+
+    // What the session is like; false (and nothing filled in) when VR is not running.
+    bool info(SessionInfo& out) const;
 
     // Ends the session and frees everything (GL context current, or textures are leaked).
     void stop();
 
     bool running() const;
-    // A short line for the status bar: runtime, size ("true size" or "2.4x"), hands.
+    // A short line for the report view: runtime, eye size, frames shown, late frames.
     std::string status() const;
     // Tests: the next picture of the left eye is kept; writes it as a PPM file. False before
     // one was drawn.
@@ -50,6 +126,7 @@ public:
 
 private:
     Session* _session = nullptr;
+    float _background[4] = {0.02f, 0.02f, 0.03f, 1.0f};
 };
 
 }  // namespace Fission180XR

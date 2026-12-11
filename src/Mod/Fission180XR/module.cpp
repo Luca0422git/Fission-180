@@ -1,19 +1,33 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-// Fission 180 VR view (experimental-vr): the Python module Fission180XR.
+// Fission 180 VR (experimental-vr): the Python module Fission180XR.
 //
-// Python (fission180/vr_view.py) owns the when: the VR button, a timer that calls frame(), the
-// messages. This module owns the how (xr_view.cpp). Only Python's stable ABI is used, so the
-// same code builds in FreeCAD's build and, for the sandbox tests, against another Python 3.
+// Python (fission180/vr_view.py) owns the when and the what: the VR button, a timer that calls
+// wait() and render(), the room it draws (a Coin scene Python builds and changes every frame),
+// what the controllers do. This module owns the how (xr_view.cpp): the OpenXR session, reading
+// the inputs, drawing the room into the headset. Only Python's stable ABI is used, so the same
+// code builds in FreeCAD's build and, for the sandbox tests, against another Python 3.
 //
-//   probe() -> (ok, message)                       is a VR runtime with a headset there?
-//   start(scene_address, cache_context) -> (ok, message)   the 3D view's GL context current
-//   frame() -> (running, message)                  the GL context current
+//   probe() -> (ok, message)                  is a VR runtime with a headset there?
+//   start(root_address, cache_context, resolution_scale=1.0) -> (ok, message)
+//   wait() -> (running, message, frame)       frame: a dict, or None (no frame begun)
+//   render() -> (running, message)            after every wait() that gave a frame
+//   set_background(r, g, b, a=1.0)           the colour behind everything (0 .. 1)
+//   haptic(hand, seconds, amplitude) -> bool  a buzz (hand 0 left, 1 right)
+//   info() -> dict                            runtime, eye size, blend, hand tracking, floor
 //   stop()
 //   status() -> str
-//   snapshot(path) -> (ok, message)                tests: the left eye's last picture (PPM)
+//   snapshot(path) -> (ok, message)           tests: the left eye's last picture (PPM)
 //
-// scene_address: int(node.this) of a pivy SoNode (the 3D view's getSceneGraph()); it is ref'd
-// while VR runs. Nothing here raises into Python except on wrong arguments.
+// root_address: int(node.this) of a pivy SoSeparator Python built (the room, in metres); it is
+// ref'd while VR runs. Every call but probe() wants VR's GL context current (Python makes it
+// current). Nothing here raises into Python except on wrong arguments.
+//
+// frame (room metres; a pose is (x, y, z, qx, qy, qz, qw), or None when not known):
+//   {"render": bool, "time": float (seconds), "head": pose,
+//    "hands": [left, right], each {"active": bool, "grip": pose, "aim": pose,
+//        "trigger": float, "squeeze": float, "stick": (x, y), "stick_click": bool,
+//        "primary": bool, "secondary": bool, "menu": bool,
+//        "joints": None or 26 tuples (x, y, z, qx, qy, qz, qw, radius)}}
 
 #include <Python.h>
 
@@ -27,23 +41,131 @@ class SoNode;
 namespace
 {
 
-Fission180XR::VrView* view()
+using namespace Fission180XR;
+
+VrView* view()
 {
-    static Fission180XR::VrView* instance = new Fission180XR::VrView;  // (never freed: Coin may be gone at exit)
+    static VrView* instance = new VrView;  // (never freed: Coin may be gone at exit)
     return instance;
+}
+
+// A Python str from text the runtime may have written (its name, its error texts): bytes that
+// are not UTF-8 become a replacement character instead of an error in Python.
+PyObject* text(const std::string& value)
+{
+    return PyUnicode_DecodeUTF8(value.data(), Py_ssize_t(value.size()), "replace");
 }
 
 PyObject* answer(bool ok, const std::string& message)
 {
-    return Py_BuildValue("(Os)", ok ? Py_True : Py_False, message.c_str());
+    return Py_BuildValue("(ON)", ok ? Py_True : Py_False, text(message));  // (N: takes the str)
 }
 
+// -- building the frame dict ---------------------------------------------------------------------
+// put(): sets dict[key] = value and lets go of value. False when value is missing (Python ran
+// out of memory) or could not be set.
+bool put(PyObject* dict, const char* key, PyObject* value)
+{
+    if (value == nullptr) {
+        return false;
+    }
+    int failed = PyDict_SetItemString(dict, key, value);
+    Py_DECREF(value);
+    return failed == 0;
+}
+
+PyObject* boolean(bool value)
+{
+    return PyBool_FromLong(value ? 1 : 0);
+}
+
+PyObject* pose(const MaybePose& p)
+{
+    if (!p.valid) {
+        Py_RETURN_NONE;
+    }
+    const Pose& q = p.pose;
+    return Py_BuildValue("(ddddddd)", q.position.x, q.position.y, q.position.z, q.orientation.x, q.orientation.y,
+                         q.orientation.z, q.orientation.w);
+}
+
+PyObject* joints(const HandInput& h)
+{
+    if (!h.tracked) {
+        Py_RETURN_NONE;
+    }
+    PyObject* list = PyList_New(JointCount);
+    if (list == nullptr) {
+        return nullptr;
+    }
+    for (int i = 0; i < JointCount; ++i) {
+        const Joint& j = h.joints[i];
+        PyObject* item = Py_BuildValue("(dddddddd)", j.pose.position.x, j.pose.position.y, j.pose.position.z,
+                                       j.pose.orientation.x, j.pose.orientation.y, j.pose.orientation.z,
+                                       j.pose.orientation.w, j.radius);
+        if (item == nullptr) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        PyList_SetItem(list, i, item);  // (takes item)
+    }
+    return list;
+}
+
+PyObject* hand(const HandInput& h)
+{
+    PyObject* d = PyDict_New();
+    if (d == nullptr) {
+        return nullptr;
+    }
+    bool ok = put(d, "active", boolean(h.active)) && put(d, "grip", pose(h.grip)) && put(d, "aim", pose(h.aim))
+        && put(d, "trigger", PyFloat_FromDouble(h.trigger)) && put(d, "squeeze", PyFloat_FromDouble(h.squeeze))
+        && put(d, "stick", Py_BuildValue("(dd)", h.stickX, h.stickY))
+        && put(d, "stick_click", boolean(h.stickClick)) && put(d, "primary", boolean(h.primary))
+        && put(d, "secondary", boolean(h.secondary)) && put(d, "menu", boolean(h.menu))
+        && put(d, "joints", joints(h));
+    if (!ok) {
+        Py_DECREF(d);
+        return nullptr;
+    }
+    return d;
+}
+
+PyObject* frameDict(const FrameInput& f)
+{
+    PyObject* hands = PyList_New(2);
+    if (hands == nullptr) {
+        return nullptr;
+    }
+    for (int i = 0; i < 2; ++i) {
+        PyObject* h = hand(f.hands[i]);
+        if (h == nullptr) {
+            Py_DECREF(hands);
+            return nullptr;
+        }
+        PyList_SetItem(hands, i, h);  // (takes h)
+    }
+    PyObject* d = PyDict_New();
+    if (d == nullptr) {
+        Py_DECREF(hands);
+        return nullptr;
+    }
+    bool ok = put(d, "render", boolean(f.render)) && put(d, "time", PyFloat_FromDouble(f.time))
+        && put(d, "head", pose(f.head)) && put(d, "hands", hands);
+    if (!ok) {
+        Py_DECREF(d);
+        return nullptr;
+    }
+    return d;
+}
+
+// -- the module's functions ----------------------------------------------------------------------
 PyObject* xr_probe(PyObject*, PyObject*)
 {
     std::string message;
     bool ok = false;
     try {
-        ok = Fission180XR::VrView::probe(message);
+        ok = VrView::probe(message);
     }
     catch (...) {
         message = "probe: unknown error";
@@ -51,35 +173,154 @@ PyObject* xr_probe(PyObject*, PyObject*)
     return answer(ok, message);
 }
 
-PyObject* xr_start(PyObject*, PyObject* args)
+PyObject* xr_start(PyObject*, PyObject* args, PyObject* kwargs)
 {
+    static const char* names[] = {"root_address", "cache_context", "resolution_scale", nullptr};
     unsigned long long address = 0;
     unsigned int cacheContext = 0;
-    if (!PyArg_ParseTuple(args, "KI", &address, &cacheContext)) {
+    double scale = 1.0;
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "KI|d", const_cast<char**>(names), &address, &cacheContext,
+                                     &scale)) {
         return nullptr;
     }
     std::string message;
-    bool ok = view()->start(reinterpret_cast<SoNode*>(static_cast<uintptr_t>(address)), cacheContext, message);
+    bool ok = false;
+    try {
+        ok = view()->start(reinterpret_cast<SoNode*>(static_cast<uintptr_t>(address)), cacheContext, scale, message);
+    }
+    catch (...) {
+        message = "start: unknown error";
+        ok = false;
+    }
     return answer(ok, message);
 }
 
-PyObject* xr_frame(PyObject*, PyObject*)
+PyObject* xr_wait(PyObject*, PyObject*)
 {
     std::string message;
-    bool running = view()->frame(message);
+    bool running = false;
+    bool begun = false;
+    FrameInput* frame = nullptr;
+    try {
+        frame = new FrameInput;  // (on the heap: 2 x 26 joints)
+        running = view()->wait(*frame, begun, message);
+    }
+    catch (...) {
+        message = "wait: unknown error";
+        running = false;
+    }
+    PyObject* result = nullptr;
+    if (running && begun && frame != nullptr) {
+        PyObject* d = frameDict(*frame);
+        if (d == nullptr) {
+            // (Python is out of memory: no frame for it; the next wait() ends this one)
+            PyErr_Clear();
+            result = Py_BuildValue("(OsO)", Py_True, "out of memory building the frame", Py_None);
+        }
+        else {
+            result = Py_BuildValue("(ONN)", Py_True, text(message), d);  // (N: takes the str and d)
+        }
+    }
+    else {
+        result = Py_BuildValue("(ONO)", running ? Py_True : Py_False, text(message), Py_None);
+    }
+    delete frame;
+    return result;
+}
+
+PyObject* xr_render(PyObject*, PyObject*)
+{
+    std::string message;
+    bool running = false;
+    try {
+        running = view()->render(message);
+    }
+    catch (...) {
+        message = "render: unknown error";
+        running = false;
+    }
     return answer(running, message);
+}
+
+PyObject* xr_set_background(PyObject*, PyObject* args, PyObject* kwargs)
+{
+    static const char* names[] = {"r", "g", "b", "a", nullptr};
+    double r = 0, g = 0, b = 0, a = 1.0;
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "ddd|d", const_cast<char**>(names), &r, &g, &b, &a)) {
+        return nullptr;
+    }
+    try {
+        view()->setBackground(r, g, b, a);
+    }
+    catch (...) {
+    }
+    Py_RETURN_NONE;
+}
+
+PyObject* xr_haptic(PyObject*, PyObject* args, PyObject* kwargs)
+{
+    static const char* names[] = {"hand", "seconds", "amplitude", nullptr};
+    int which = 0;
+    double seconds = 0, amplitude = 0;
+    if (!PyArg_ParseTupleAndKeywords(args, kwargs, "idd", const_cast<char**>(names), &which, &seconds, &amplitude)) {
+        return nullptr;
+    }
+    bool ok = false;
+    try {
+        ok = view()->haptic(which, seconds, amplitude);
+    }
+    catch (...) {
+        ok = false;
+    }
+    return boolean(ok);
+}
+
+PyObject* xr_info(PyObject*, PyObject*)
+{
+    SessionInfo info;
+    bool known = false;
+    try {
+        known = view()->info(info);
+    }
+    catch (...) {
+        known = false;
+    }
+    PyObject* d = PyDict_New();
+    if (d == nullptr || !known) {
+        return d;  // ({} when VR is not running)
+    }
+    bool ok = put(d, "runtime", text(info.runtime))
+        && put(d, "eye", Py_BuildValue("(ii)", info.eyeWidth, info.eyeHeight))
+        && put(d, "blend", PyUnicode_FromString(info.blend.c_str()))
+        && put(d, "hand_tracking", boolean(info.handTracking))
+        && put(d, "floor", PyUnicode_FromString(info.floor.c_str()));
+    if (!ok) {
+        Py_DECREF(d);
+        return nullptr;
+    }
+    return d;
 }
 
 PyObject* xr_stop(PyObject*, PyObject*)
 {
-    view()->stop();
+    try {
+        view()->stop();
+    }
+    catch (...) {
+    }
     Py_RETURN_NONE;
 }
 
 PyObject* xr_status(PyObject*, PyObject*)
 {
-    std::string text = view()->status();
-    return PyUnicode_FromString(text.c_str());
+    std::string line;
+    try {
+        line = view()->status();
+    }
+    catch (...) {
+        line = "status: unknown error";
+    }
+    return text(line);
 }
 
 PyObject* xr_snapshot(PyObject*, PyObject* args)
@@ -89,22 +330,46 @@ PyObject* xr_snapshot(PyObject*, PyObject* args)
         return nullptr;
     }
     std::string message;
-    bool ok = view()->snapshot(path, message);
+    bool ok = false;
+    try {
+        ok = view()->snapshot(path, message);
+    }
+    catch (...) {
+        message = "snapshot: unknown error";
+        ok = false;
+    }
     return answer(ok, message);
+}
+
+// (functions that take keywords are stored as a plain PyCFunction, as Python's docs do)
+template<typename Fn>
+PyCFunction keywords(Fn fn)
+{
+    return reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)(void)>(fn));
 }
 
 PyMethodDef methods[] = {
     {"probe", xr_probe, METH_NOARGS, "probe() -> (ok, message): is a VR runtime with a headset there?"},
-    {"start", xr_start, METH_VARARGS, "start(scene_address, cache_context) -> (ok, message)"},
-    {"frame", xr_frame, METH_NOARGS, "frame() -> (running, message)"},
+    {"start", keywords(xr_start), METH_VARARGS | METH_KEYWORDS,
+     "start(root_address, cache_context, resolution_scale=1.0) -> (ok, message): VR shows the room "
+     "(int(node.this) of a pivy SoSeparator, in metres)"},
+    {"wait", xr_wait, METH_NOARGS,
+     "wait() -> (running, message, frame): waits for the headset's next frame and reads every input; "
+     "frame is None when no frame was begun, else render() must follow"},
+    {"render", xr_render, METH_NOARGS, "render() -> (running, message): draws both eyes and ends the frame"},
+    {"set_background", keywords(xr_set_background), METH_VARARGS | METH_KEYWORDS,
+     "set_background(r, g, b, a=1.0): the colour behind everything (0 .. 1)"},
+    {"haptic", keywords(xr_haptic), METH_VARARGS | METH_KEYWORDS,
+     "haptic(hand, seconds, amplitude) -> bool: a buzz on a controller (0 left, 1 right)"},
+    {"info", xr_info, METH_NOARGS, "info() -> dict: runtime, eye, blend, hand_tracking, floor ({} when not running)"},
     {"stop", xr_stop, METH_NOARGS, "stop(): end the VR session"},
-    {"status", xr_status, METH_NOARGS, "status() -> str"},
+    {"status", xr_status, METH_NOARGS, "status() -> str: runtime, eye size, frames shown, late frames"},
     {"snapshot", xr_snapshot, METH_VARARGS, "snapshot(path) -> (ok, message): the left eye's last picture"},
     {nullptr, nullptr, 0, nullptr}};
 
 PyModuleDef moduleDef = {PyModuleDef_HEAD_INIT, "Fission180XR",
-                         "Fission 180's VR view (OpenXR): the design at true size in a headset.", -1, methods,
-                         nullptr, nullptr, nullptr, nullptr};
+                         "Fission 180's VR module (OpenXR): the headset, controllers and hands, and a room drawn in it.",
+                         -1, methods, nullptr, nullptr, nullptr, nullptr};
 
 }  // namespace
 
