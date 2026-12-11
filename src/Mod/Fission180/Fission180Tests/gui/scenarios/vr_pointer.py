@@ -1,0 +1,583 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR pointer is the mouse (fission180/vr_pointer.py; the VR port's design, section 6.3), on
+the real 3D view, without a headset: a vr_pointer.Pointer is driven with laser rays worked out
+from known points of the design, as the right controller would send them, from a pretend
+controller up, in front and to the right of the work (EYE). No real mouse input at all: the
+screen's own pointer is parked outside the window first.
+
+Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
+
+  A  the laser comes onto the top face: FreeCAD lights it (preselection), the pointer says how
+     far along the laser it hit (the distance to the face); the pointer camera's ray IS the
+     laser in FreeCAD's own maths (orthographic, then perspective); while a pointer event is
+     handled the camera never tells Coin it changed (the desktop does not redraw for it) and a
+     tool that fails inside the swap still gets the camera put back. Trigger (left button): the
+     top face is selected. B (right button): Fission's marking menu opens round the laser's
+     spot; closed again. Wheel steps reach the view (its navigation zooms the pointer camera,
+     never the desktop's).
+  B  M with the face selected: the Move tool takes the body; the laser on the X arrow lights it;
+     trigger down, the laser along X by 8 mm in steps, up: X Distance 8, the body follows; OK.
+  C  E on a rectangle sketch beside the box: the laser on Extrude's arrow, trigger down, the
+     laser up by 6 mm in steps, up: the distance is 6. Dragged again with the laser onto the
+     box's top face: it snaps to that face's height, 20 (Extrude looks under the pointer after
+     the event, with the pointer camera put back: pointer.looking_as). Esc.
+  D  a sketch on XY, L: two trigger clicks draw one line, ending where the laser met the
+     sketch's plane; the chain goes on from its end: a trigger press there, the laser dragged
+     away, let go: a tangent arc (FreeCAD's Line tool takes a point on each press; a press and
+     drag on the chain's end is Fusion's tangent arc), ending where the laser was let go.
+  Throughout: after every pointer call the desktop camera is exactly what it was before; at the
+  end no VR button is held and pointer.global_pos() is the real mouse again.
+"""
+
+import math
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
+
+from Fission180Tests.gui import arrow_input as a
+from Fission180Tests.gui import bodies_steps as s
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import selection_input as si
+from Fission180Tests.gui import sketch_input as ski
+
+V = App.Vector
+st = {"calls": 0, "camera_changed": [], "wheels": []}
+CENTRE = V(20, 15, 10)
+EYE = CENTRE + V(160, -215, 180)  # the pretend controller (design mm)
+PICK = 1.0  # mm round the laser a pick reaches where it hits (0.2 mm a pointer pixel)
+TOP = V(20, 15, 20)
+
+
+# -- the pretend controller ------------------------------------------------------------------
+def pointer():
+    return st["pointer"]
+
+
+def camera_key():
+    """Every field the pointer camera swaps, exactly (no rounding)."""
+    cam = h.view().getCameraNode()
+    key = [cam.getTypeId().getName().__str__()]
+    key += list(cam.position.getValue().getValue())
+    key += list(cam.orientation.getValue().getValue())
+    for name in ("nearDistance", "farDistance", "focalDistance", "height", "heightAngle"):
+        field = getattr(cam, name, None)
+        if field is not None:
+            key.append(field.getValue())
+    return tuple(key)
+
+
+def vr(action, *args):
+    """One Pointer call; the desktop camera must be exactly what it was before."""
+    before = camera_key()
+    result = getattr(pointer(), action)(*args)
+    st["calls"] += 1
+    after = camera_key()
+    if after != before:
+        st["camera_changed"].append((action, before, after))
+    return result
+
+
+def laser(target, origin=None):
+    origin = EYE if origin is None else origin
+    d = V(target) - V(origin)
+    d.normalize()
+    return (origin.x, origin.y, origin.z), (d.x, d.y, d.z)
+
+
+def aim(target, origin=None):
+    """The laser onto the 3D point; how far along it the pointer says it hits (mm)."""
+    o, d = laser(target, origin)
+    return vr("move", o, d, PICK)
+
+
+def approach(target, towards=V(1.0, 0.6, 0.0), steps=(3.0, 2.0, 1.0, 0.0)):
+    """The laser comes onto the point in a few steps, as a hand brings it."""
+    hit = None
+    for f in steps:
+        hit = aim(V(target) + towards * f)
+    return hit
+
+
+def trigger(down):
+    if down:
+        h.press_pace()  # (the app times the gap between two clicks in the view)
+    vr("button", "left", down)
+
+
+def click(target):
+    approach(target)
+    trigger(True)
+    trigger(False)
+
+
+def drag(points):
+    """Trigger down where the laser is, the laser through `points`, trigger up. The app runs
+    between two moves, as between two VR frames (the handles' polls look at the held button
+    then: a drag Qt thinks has no button held would be ended there)."""
+    trigger(True)
+    h.settle()
+    for point in points:
+        aim(point)
+        h.settle()
+    trigger(False)
+
+
+def face_at_z(sub_name, z):
+    """True when the element named (object, sub) is a flat face at height z."""
+    if not sub_name:
+        return False
+    try:
+        obj = App.ActiveDocument.getObject(sub_name[0])
+        face = obj.getSubObject(sub_name[1])
+        box = face.BoundBox
+        return face.ShapeType == "Face" and abs(box.ZMin - z) < 1e-6 and abs(box.ZMax - z) < 1e-6
+    except Exception:
+        return False
+
+
+def top_lit():
+    return face_at_z(si.preselected(), 20.0)
+
+
+def top_selected():
+    return any(face_at_z((o.ObjectName, sub), 20.0) for o in Gui.Selection.getSelectionEx("", 0) for sub in o.SubElementNames)
+
+
+def coin_pixel():
+    return pointer().viewport().coin(*pointer().pixel)
+
+
+def ray_is_laser(target, what):
+    """Inside the swap, FreeCAD's own maths for the event's pixel give the laser: the point
+    FreeCAD puts on the focal plane lies on it, and the laser's point lands on that pixel."""
+    from fission180 import vr_pointer
+
+    o, d = laser(target)
+    o, d = V(*o), V(*d)
+    view = h.view()
+    with vr_pointer.swapped_camera(view, pointer().camera):
+        focal = V(view.getPoint(coin_pixel()))
+        back = view.getPointOnViewport(V(target))
+    w = focal - o
+    off = (w - d * w.dot(d)).Length
+    h.check("%s: FreeCAD's ray through the event's pixel is the laser" % what, off < 0.01, off)
+    px = coin_pixel()
+    h.check(
+        "%s: the laser's point is on the event's pixel" % what,
+        abs(back[0] - px[0]) <= 1 and abs(back[1] - px[1]) <= 1,
+        (back, px),
+    )
+
+
+# -- A: the box, hover, click, marking menu, wheel ------------------------------------------------
+def setup():
+    from fission180 import commands, extrude, sketch_ui, vr_pointer
+
+    # the screen's own pointer away from the window: nothing here is real mouse input
+    QtGui.QCursor.setPos(1915, 1195)
+    Gui.activateWorkbench("Fission180Workbench")
+    App.newDocument("VrPointer")
+    first = commands.ensure_body()
+    planes = sketch_ui.origin_planes(first)
+    sketch = sketch_ui.create_sketch(first, (planes["XY_Plane"], ""))
+    h.draw_rectangle(sketch, 0, 0, 40, 30)
+    extrude.make(first, sketch, {"distance": 20.0, "operation": "join"})
+    App.ActiveDocument.recompute()
+    Gui.Selection.clearSelection()
+    h.fit()
+    h.check("a box 40 x 30 x 20", s.close(s.volume(s.bodies()[0]), 24000.0), s.volume(s.bodies()[0]))
+    st["pointer"] = vr_pointer.Pointer(h.view())
+
+
+def a_hover():
+    st["hit"] = approach(TOP)
+
+
+a_hover.done = top_lit
+a_hover.done_what = "the top face lit under the laser"
+
+
+def a_hover_check():
+    want = (TOP - EYE).Length
+    hit = st.get("hit")
+    h.check("A: the pointer says where the laser hits", hit is not None and abs(hit - want) < 0.05, (hit, want))
+    h.check("A: one pointer pixel is 0.2 mm there (pick 1 mm, radius 5 px)",
+            abs(pointer().camera.mm_per_px(pointer().viewport(), TOP) - 0.2) < 0.01)
+    ray_is_laser(TOP, "A orthographic")
+
+
+def a_no_redraw():
+    """The swap is never told to Coin: a sensor on the camera does not fire for a move."""
+    from pivy import coin
+
+    fired = []
+    sensor = coin.SoNodeSensor(lambda *_: fired.append(1), None)
+    sensor.attach(h.view().getCameraNode())
+    try:
+        aim(TOP + V(0.4, 0.0, 0.0))
+        aim(TOP)
+        QtWidgets.QApplication.processEvents()
+        coin.SoDB.getSensorManager().processDelayQueue(True)
+    finally:
+        sensor.detach()
+    h.check("A: the desktop's camera never tells Coin of the swap", not fired, len(fired))
+
+
+def a_raises():
+    """A tool that fails while the pointer camera is in: the camera is put back anyway."""
+    from fission180 import vr_pointer
+
+    before = camera_key()
+    try:
+        with vr_pointer.swapped_camera(h.view(), pointer().camera):
+            raise RuntimeError("a tool fails in the middle of a pointer event")
+    except RuntimeError:
+        pass
+    h.check("A: the camera is put back when a tool raises inside the swap", camera_key() == before)
+
+
+def a_perspective():
+    h.view().setCameraType("Perspective")
+    h.view_still()
+    st["hit_p"] = approach(TOP + V(-6, -4, 0))
+
+
+a_perspective.done = top_lit
+a_perspective.done_what = "the top face lit under the laser (perspective)"
+
+
+def a_perspective_check():
+    want = (TOP + V(-6, -4, 0) - EYE).Length
+    hit = st.get("hit_p")
+    h.check("A perspective: the hit", hit is not None and abs(hit - want) < 0.05, (hit, want))
+    ray_is_laser(TOP + V(-6, -4, 0), "A perspective")
+    h.view().setCameraType("Orthographic")
+    h.view_still()
+    approach(TOP)
+
+
+a_perspective_check.done = top_lit
+a_perspective_check.done_what = "the top face lit again (orthographic)"
+
+
+def a_click():
+    Gui.Selection.clearSelection()
+    trigger(True)
+    trigger(False)
+
+
+a_click.done = top_selected
+a_click.done_what = "the top face selected by the trigger"
+
+
+def a_marking():
+    h.press_pace()
+    vr("button", "right", True)
+    vr("button", "right", False)
+
+
+a_marking.done = lambda: ski.marking_menu() is not None
+a_marking.done_what = "Fission's marking menu open after B"
+
+
+def a_marking_check():
+    menu = ski.marking_menu()
+    gl = pointer().widget()
+    spot = gl.mapToGlobal(QtCore.QPoint(*pointer().pixel))
+    size = menu.width()
+    centre = menu.pos() + QtCore.QPoint(size // 2, size // 2)
+    h.check("A: the marking menu is round the laser's spot", (centre - spot).manhattanLength() <= 2, (centre, spot))
+    h.check("A: the top face stays selected", top_selected())
+    menu.close()
+
+
+a_marking_check.done = lambda: ski.marking_menu() is None
+a_marking_check.done_what = "the marking menu closed"
+
+
+class _WheelTap(QtCore.QObject):
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Wheel:
+            st["wheels"].append((event.position().toPoint(), event.angleDelta().y()))
+        return False
+
+
+def a_wheel():
+    tap = _WheelTap()
+    gl = pointer().widget()
+    gl.installEventFilter(tap)
+    try:
+        vr("wheel", 2)
+        moved = pointer().camera_moved
+    finally:
+        gl.removeEventFilter(tap)
+    spot = QtCore.QPoint(*pointer().pixel)
+    h.check("A: the wheel steps reach the 3D view at the laser's spot", st["wheels"] == [(spot, 240)], st["wheels"])
+    h.check("A: ...through FreeCAD's navigation (it zoomed the pointer camera)", moved)
+
+
+# -- B: the Move tool's arrow ---------------------------------------------------------------------
+def b_move():
+    h.press("m")
+
+
+b_move.done = lambda: s.panel() is not None and getattr(s.panel(), "triad", None) is not None
+b_move.done_what = "the Move dialog with its arrows"
+
+
+def b_onto_arrow():
+    p = s.panel()
+    h.check("B: the selected face's body is taken", p.options["bodies"] == [s.bodies()[0]], p.options)
+    triad = p.triad
+    centre = V(triad.center)
+    aim(centre)  # the pointer camera round the middle first: its arrows' size there
+    size = 96.0 * pointer().camera.mm_per_px(pointer().viewport(), centre)
+    st["grab"] = centre + V(1, 0, 0) * (0.6 * size)
+    approach(st["grab"], towards=V(0.0, 0.0, 0.8))
+
+
+b_onto_arrow.done = lambda: s.panel().triad._hover == ("move", 0)
+b_onto_arrow.done_what = "the X arrow lit under the laser"
+
+
+def b_drag():
+    grab = st["grab"]
+    drag([grab + V(k, 0, 0) for k in range(1, 9)])
+
+
+def b_moved():
+    """(X Distance, the body's XMin): both 8 once the drag is let go. (0.01 mm: the camera's
+    fields are 32-bit floats.)"""
+    p = s.panel()
+    dx = p.options["dx"] if p is not None else None
+    st["b_seen"] = (dx, s.bodies()[0].Shape.BoundBox.XMin, getattr(p.triad, "_drag", "?") if p else None)
+    return dx is not None and abs(dx - 8.0) < 0.01 and abs(st["b_seen"][1] - dx) < 1e-6
+
+
+b_drag.done = b_moved
+b_drag.done_what = "X Distance 8 and the body 8 mm along X (seen: X Distance, XMin, drag)"
+
+
+def b_ok():
+    h.task_button("OK")
+
+
+b_ok.done = lambda: s.panel() is None
+b_ok.done_what = "the Move dialog closed"
+
+
+def b_check():
+    box = s.bodies()[0].Shape.BoundBox
+    h.check("B: the body moved 8 mm in X", abs(box.XMin - 8.0) < 0.01 and abs(box.XMax - box.XMin - 40.0) < 1e-6, (box.XMin, box.XMax))
+
+
+# -- C: Extrude's arrow ---------------------------------------------------------------------------
+def c_sketch():
+    from fission180 import sketch_ui
+
+    body = s.bodies()[0]
+    planes = sketch_ui.origin_planes(body)
+    sketch = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
+    st["profile"] = sketch
+    place = sketch.getGlobalPlacement().inverse()
+    lo, hi = place.multVec(V(70, 40, 0)), place.multVec(V(100, 60, 0))
+    h.draw_rectangle(sketch, min(lo.x, hi.x), min(lo.y, hi.y), max(lo.x, hi.x), max(lo.y, hi.y))
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(sketch)
+    h.press("e")
+
+
+def c_open():
+    from fission180 import extrude_ui
+
+    p = extrude_ui.ExtrudePanel.last
+    return p if p is not None and not p._closed and p.dragger is not None else None
+
+
+c_sketch.done = lambda: c_open() is not None
+c_sketch.done_what = "the Extrude dialog with its arrow"
+
+
+def c_onto_arrow():
+    p = c_open()
+    st["d0"] = p.distance.value()
+    st["head"] = a.head_point(p.dragger)
+    st["arrow_hit"] = approach(st["head"], towards=V(0.6, 0.0, 0.0))
+
+
+def c_drag():
+    head = st["head"]
+    h.check("C: the laser hits Extrude's arrow", st["arrow_hit"] is not None and abs(st["arrow_hit"] - (head - EYE).Length) < 2.0, st["arrow_hit"])
+    drag([head + V(0, 0, k) for k in range(1, 7)])
+
+
+c_drag.done = lambda: c_open() is not None and abs(c_open().distance.value() - (st["d0"] + 6.0)) < 0.3
+c_drag.done_what = "Extrude's distance 6 mm more after the drag"
+
+
+def c_snap():
+    """Dragged with the laser onto the box's top: the arrow snaps to that face's height (the
+    snap looks under the remembered pointer spot after the event: pointer.looking_as)."""
+    p = c_open()
+    head = a.head_point(p.dragger)
+    approach(head, towards=V(0.6, 0.0, 0.0))
+    top = s.bodies()[0].Shape.BoundBox.XMin + 20.0
+    goal = V(top, 15.0, 20.0)
+    drag([head + (goal - head) * (k / 6.0) for k in range(1, 7)])
+
+
+c_snap.done = lambda: c_open() is not None and abs(c_open().distance.value() - 20.0) < 1e-6
+c_snap.done_what = "Extrude's distance snapped to the box's top (20) where the laser let go"
+
+
+def c_close():
+    h.press(QtCore.Qt.Key_Escape)
+
+
+c_close.done = lambda: c_open() is None
+c_close.done_what = "the Extrude dialog closed"
+
+
+# -- D: sketch lines -------------------------------------------------------------------------------
+def d_sketch():
+    from fission180 import sketch_ui
+
+    body = s.bodies()[0]
+    planes = sketch_ui.origin_planes(body)
+    sketch = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
+    st["sk"] = sketch
+    sketch_ui.open_sketch(sketch)
+
+
+d_sketch.done = lambda: h.in_sketch() is not None
+d_sketch.done_what = "the sketch open"
+
+
+def g(x, y):
+    return st["sk"].getGlobalPlacement().multVec(V(x, y, 0))
+
+
+def local(point):
+    return st["sk"].getGlobalPlacement().inverse().multVec(point)
+
+
+def d_view():
+    """The desktop shows where the lines go (the Line tool clicks a line's end on it to go on)."""
+    view = h.view()
+    view.viewTop()
+    cam = view.getCameraNode()
+    cam.height.setValue(160.0)
+    centre = g(70, -10)
+    cam.position.setValue(centre.x, centre.y, 100.0)
+    h.view_still()
+    st["n0"] = len(st["sk"].Geometry)
+    h.press("l")
+
+
+d_view.done = lambda: ski.drawing()
+d_view.done_what = "the Line tool running"
+
+
+def d_first():
+    click(g(50, -20))
+
+
+def d_second():
+    click(g(80, -20))
+
+
+d_second.done = lambda: len(st["sk"].Geometry) == st["n0"] + 1
+d_second.done_what = "one line after two trigger clicks"
+
+
+def d_line_check():
+    line = st["sk"].Geometry[st["n0"]]
+    a_, b_ = line.StartPoint, line.EndPoint
+    h.check(
+        "D: the line runs between the two spots the laser clicked",
+        (a_ - V(50, -20, 0)).Length < 0.01 and (b_ - V(80, -20, 0)).Length < 0.01,
+        (a_, b_),
+    )
+
+
+def d_arc():
+    approach(g(80, -20), towards=V(0.0, -0.6, 0.0))
+    st["arc_end"] = g(95, -5)
+    end = st["arc_end"]
+    start = g(80, -20)
+    drag([start + (end - start) * (k / 8.0) for k in range(1, 9)])
+
+
+d_arc.done = lambda: len(st["sk"].Geometry) == st["n0"] + 2
+d_arc.done_what = "a tangent arc after the trigger was pressed, dragged and let go"
+
+
+def d_arc_check():
+    arc = st["sk"].Geometry[st["n0"] + 1]
+    h.check("D: the press-drag-release drew an arc", arc.TypeId == "Part::GeomArcOfCircle", arc.TypeId)
+    ends = [arc.StartPoint, arc.EndPoint]
+    want = local(st["arc_end"])
+    h.check(
+        "D: ...from the line's end to where the laser was let go",
+        min((p - V(80, -20, 0)).Length for p in ends) < 0.01 and min((p - want).Length for p in ends) < 0.01,
+        (ends, want),
+    )
+    h.press(QtCore.Qt.Key_Escape)
+    h.press(QtCore.Qt.Key_Escape)
+
+
+# -- the end -------------------------------------------------------------------------------------
+def e_leave():
+    from fission180 import pointer as shared
+
+    vr("leave")
+    h.check(
+        "every pointer call left the desktop camera exactly as it was (%d calls)" % st["calls"],
+        not st["camera_changed"],
+        st["camera_changed"][:2],
+    )
+    h.check("no VR button held at the end", shared.buttons() == QtCore.Qt.NoButton and not pointer().held)
+    h.check("pointer.global_pos() is the real mouse again", shared.global_pos() == QtGui.QCursor.pos())
+
+
+def done():
+    h.check("vr_pointer ran to the end", True)
+
+
+h.run(
+    "vr_pointer",
+    [
+        setup,
+        a_hover,
+        a_hover_check,
+        a_no_redraw,
+        a_raises,
+        a_perspective,
+        a_perspective_check,
+        a_click,
+        a_marking,
+        a_marking_check,
+        a_wheel,
+        b_move,
+        b_onto_arrow,
+        b_drag,
+        b_ok,
+        b_check,
+        c_sketch,
+        c_onto_arrow,
+        c_drag,
+        c_snap,
+        c_close,
+        d_sketch,
+        d_view,
+        d_first,
+        d_second,
+        d_line_check,
+        d_arc,
+        d_arc_check,
+        e_leave,
+        done,
+    ],
+    paced_by="state",
+)

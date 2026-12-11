@@ -41,6 +41,7 @@ from . import extrude_to_face_core as to_face
 from . import plastic  # plastic rule defaults (plastic-1)
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, BoxCarrier, DistanceField, Panel, ValueBoxes
+from . import pointer
 
 ZERO_HINT = "Drag the arrow, type a distance, or click a face to extrude up to it."
 # Seconds after an arrow drag is let go during which a selection is the release's, no click.
@@ -1272,6 +1273,8 @@ class ExtrudePanel(
                     if event.type() in kinds:
                         where = event.position() if hasattr(event, "position") else event.pos()
                         panel._mouse = QtCore.QPoint(int(where.x()), int(where.y()))
+                        # what the position was seen with (the VR pointer's camera)
+                        panel._mouse_spot = pointer.spot()
                 except Exception:
                     pass
                 return False
@@ -1860,6 +1863,12 @@ class ExtrudePanel(
         return value, words
 
     def _snap_under_mouse(self, key):
+        # The look under the mouse runs after the event (the arrow's poll): a VR pointer
+        # event's position means something only with the camera it was seen with.
+        with pointer.looking_as(getattr(self, "_mouse_spot", None)):
+            return self._snap_under(key)
+
+    def _snap_under(self, key):
         gl = taskui.view_widget()
         view = self._view()
         if gl is None or view is None:
