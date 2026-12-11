@@ -111,6 +111,11 @@ def _read_hand(index, d, previous, time):
     joints = d.get("joints")
     active = bool(d.get("active"))
     states = dict.fromkeys(BUTTONS, False)
+    # Controllers first (Luca: full control needs controllers; hands only move and resize the
+    # workspace): a runtime that also reports hand joints while a controller is held never makes
+    # its buttons dead. A tracked hand counts only when no controller is seen there.
+    if active and d.get("grip") is not None:
+        joints = None
     if joints:
         hand.source = "hand"
         hand.joints = joints

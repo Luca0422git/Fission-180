@@ -163,7 +163,11 @@ the design comes back to Luca before anything else is built.
   the world's scale ("1:1" / "2.4x"); near 1:1 it snaps (as the VR view does today).
 - Grabbing the model alone is gone (*call*, from Luca's "only when the move tool is selected"):
   the Move tool's arrows, dragged with the trigger, move a part.
-- Hand tracking without controllers keeps today's behaviour (pinch moves / scales the world).
+- Hand tracking without controllers keeps today's behaviour (pinch moves / scales the world), and
+  only that: Luca (2026-12-11): "the full control of Fission will need controllers. Thats a non
+  negotiable ... hand tracking would only be used to resize and move the workspace". A bare hand
+  has no laser and opens no menu; a held controller always wins over hand joints reported for
+  the same hand.
 
 ### 6.6 VR is its own mode
 
