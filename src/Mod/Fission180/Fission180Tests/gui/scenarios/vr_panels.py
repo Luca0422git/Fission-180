@@ -11,7 +11,9 @@ controller are clicked through; the X panel opens with open_panel "x" on the lef
 and a click on a browser row selects it, one on its arrow opens it; a QMessageBox and a QMenu
 shown while VR runs become panels and a click on them answers / chooses; a text question gets
 the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
-comes for a focused QLineEdit and for a Fission value box and 1 2 . 5 = types 12.5 and Enter;
+comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5 =
+types 12.5 and Enter; it comes for Extrude's arrow box (2 5 = is 25 mm) and a sketch tool's length
+box (3 0 = draws a 30 mm line), the keys going the way typing on the 3D view goes;
 closing VR mid-press leaves no button held and puts the file dialog setting back."""
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -227,6 +229,17 @@ def picture_upright():
                                 (-50, -25, "#0000ff", "bottom left"), (50, -25, "#ffffff", "bottom right")):
         seen = si.screen_colours(V(x, y, 50), radius=1)
         h.check("the picture's %s is at the panel's %s" % (colour, where), si.colour_near(colour, seen, 30), seen)
+    # What you see is what you click (review I1): a panel is drawn in VR's front depth band, so
+    # one behind the design is drawn over it, as the laser takes it. (Only the eyes' perspective
+    # puts the design past the band; the real VR module's picture is checked by xr_check:
+    # vr_app_steps' b_panel_over.)
+    from fission180 import vr_room_core
+
+    band = panel.node.getChild(0).getChild(0).getChild(0)
+    h.check("a panel is drawn in front of the design (VR's front depth band)",
+            band.isOfType(coin.SoDepthBuffer.getClassTypeId())
+            and tuple(band.range.getValue().getValue()) == vr_room_core.UI_DEPTH,
+            band.getTypeId().getName().getString())
     panel.destroy()
     view.getSceneGraph().removeChild(holder)
     h.fit()
@@ -345,6 +358,25 @@ def x_panel_opens():
                 x.timeline.pose[0][1] > x.browser.pose[0][1], (x.timeline.pose, x.browser.pose))
     else:
         h.note("vr", "no timeline shown in this design (hidden): the X panel holds the browser only")
+    from fission180 import vr_panels
+
+    h.wait_for(lambda: tick() or not any(p.wants_grab() for p in x.panels()), "the X panel's pictures are made")
+    h.settle()
+    tick()  # (a repaint the first pictures set going)
+    grabs = []
+    for _ in range(10):
+        before = vr_panels.STATE["grabs"]
+        tick()
+        grabs.append(vr_panels.STATE["grabs"] - before)
+    h.check("while nothing changes, no picture is grabbed (review I4)", not any(grabs), grabs)
+    for panel in x.panels():
+        panel._dirty = True  # (both changed at once)
+    before = vr_panels.STATE["grabs"]
+    tick()
+    h.check("at most one picture grabbed per VR frame", vr_panels.STATE["grabs"] - before == 1,
+            vr_panels.STATE["grabs"] - before)
+    tick()
+    h.check("...the other one the next frame", not any(p.wants_grab() for p in x.panels()))
 
 
 def x_panel_select():
@@ -491,6 +523,81 @@ def task_panel():
     h.wait_for(lambda: task_item() is None, "the task panel's panel goes with it")
 
 
+def extrude_pad():
+    """Review I2: Extrude's value box beside its arrow never takes the keyboard (numbers typed on
+    the 3D view go to it): the pad comes for it, and 2 5 = extrudes 25 mm (Enter in the box is OK,
+    as on the desktop)."""
+    from fission180 import taskui, vr_math
+
+    ctx = s["ctx"]
+    ctx.view = Gui.ActiveDocument.ActiveView
+    s["volume"] = h.solid_volume()
+    tip = s["body"].Tip
+    top = [i + 1 for i, f in enumerate(tip.Shape.Faces) if abs(f.CenterOfMass.z - 10.0) < 1e-6]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.ActiveDocument.Name, tip.Name, "Face%d" % top[0])
+    h.fit()
+    h.ribbon("Extrude")
+    h.wait_for(lambda: taskui.current() is not None and taskui.current().value_boxes.current() is not None,
+               "Extrude's dialog with the value box beside its arrow")
+    box = taskui.current().value_boxes.current()
+    h.check("the box does not have the keyboard", QtWidgets.QApplication.focusWidget() is not box)
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for Extrude's value box")
+    h.check("...typing the way typing on the 3D view goes", s["keypad"].mode == "view", s["keypad"].mode)
+    anchor = [hd.box_geometry()[0] for hd in taskui.live_handles() if getattr(hd, "value_box", None) is box]
+    if anchor:
+        near_arrow = vr_math.length(vr_math.sub(s["keypad"].panel.pose[0], ctx.world.to_room(tuple(anchor[0]))))
+        h.check("the pad floats beside the arrow", near_arrow < 0.25, near_arrow)
+    type_on_pad(["2"])
+    h.wait_for(lambda: tick() or box.text() == "2", "2 on the pad goes into the arrow's box")
+    type_on_pad(["5", "="])
+    h.wait_for(lambda: tick() or taskui.current() is None, "= on the pad is Enter in the box: Extrude is done")
+    h.wait_for(lambda: abs(h.solid_volume() - s["volume"] * 3.5) < 1e-6,
+               "2 5 = on the pad extruded the 40 x 30 top 25 mm (40 x 30 x 35)")
+    h.wait_for(lambda: tick() or not s["keypad"].visible(), "no box shown: the pad goes")
+
+
+def sketch_pad_start():
+    App.newDocument("VRSketch")
+    h.fit()
+    h.ribbon("Create Sketch")
+
+
+def sketch_pad_plane():
+    from Fission180Tests.gui import plane_input as pl
+
+    pl.click_square("XY_Plane")
+
+
+sketch_pad_plane.done = lambda: h.in_sketch() is not None
+sketch_pad_plane.done_what = "a sketch open on XY"
+
+
+def sketch_pad_line():
+    """Review I2: a sketch tool's length box (it never takes the keyboard) gets the pad."""
+    from Fission180Tests.gui import sketch_input as si
+    from Fission180Tests.gui import sketch_tools_steps as st
+
+    ctx = s["ctx"]
+    ctx.view = Gui.ActiveDocument.ActiveView
+    st.s["sk"] = h.in_sketch()
+    s["geometry"] = len(st.sketch().Geometry)
+    si.menu_item("CREATE", "Midpoint Line")
+    h.wait_for(lambda: st.tool_title() == "Midpoint Line", "Midpoint Line runs")
+    st.click(App.Vector(-35, 25, 0))
+    st.hover(App.Vector(-15, 26, 0))
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for the line's length box")
+    h.check("...in the 3D view's typing", s["keypad"].mode == "view", s["keypad"].mode)
+    type_on_pad(["3", "0", "="])
+    h.wait_for(lambda: tick() or len(st.sketch().Geometry) > s["geometry"], "3 0 = on the pad draws the line")
+    lines = [g for g in st.sketch().Geometry[s["geometry"]:] if g.TypeId == "Part::GeomLineSegment"]
+    h.check("the line is 30 mm long", lines and abs(lines[0].length() - 30.0) < 1e-6,
+            [g.length() for g in lines])
+    st.esc()
+    h.wait_for(lambda: tick() or st.tool() is None, "Esc ends Midpoint Line")
+    h.wait_for(lambda: tick() or not s["keypad"].visible(), "no box shown: the pad goes")
+
+
 def type_on_pad(keys):
     keypad = s["keypad"]
     for label in keys:
@@ -502,17 +609,25 @@ def keypad_line():
     dialog = s["value_dialog"] = QtWidgets.QDialog()
     dialog.setWindowTitle("VR value")
     layout = QtWidgets.QVBoxLayout(dialog)
+    name = s["name_edit"] = QtWidgets.QLineEdit("Bracket")  # (a name: typed on the keyboard)
+    layout.addWidget(name)
     edit = s["edit"] = QtWidgets.QLineEdit("7")
+    edit.setValidator(QtGui.QDoubleValidator(edit))  # (a number)
     layout.addWidget(edit)
     layout.addWidget(QtWidgets.QPushButton("Other"))
     s["returns"] = []
     edit.returnPressed.connect(lambda: s["returns"].append(edit.text()))
-    dialog.resize(260, 90)
+    dialog.resize(260, 120)
     dialog.show()
     popups = s["panels"].windows.popups
     h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the value dialog becomes a panel")
     panel = popups.panel_for(dialog)
     h.check("no number pad before a value field has the keyboard", not s["keypad"].visible())
+    click(aim_widget(panel, name))
+    h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is name, "the name field has the keyboard")
+    tick()
+    tick()
+    h.check("no number pad for a name field (review M5)", not s["keypad"].visible())
     click(aim_widget(panel, edit))
     h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is edit,
                "a click in VR gives the line edit the keyboard")
@@ -594,6 +709,6 @@ h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, message_box, menu_popup, typing_note, task_panel, keypad_line,
-     keypad_value_box, close_vr],
+     keypad_value_box, extrude_pad, sketch_pad_start, sketch_pad_plane, sketch_pad_line, close_vr],
     paced_by="state",
 )

@@ -17,6 +17,14 @@ import math
 
 from . import vr_math as m
 
+# VR's own things (panels, menus, the number pad, the drawn controllers, the laser, finger tips)
+# are drawn in this front part of the depth buffer, the design and the floor in all of it: so
+# they are always in front of the design (a panel behind the design is seen where the laser
+# takes it: what you see is what you click; review I1) and still hide each other as they
+# should (the laser's dot on a panel, a hand in front of a dialog). The design keeps the whole
+# depth range: from 5 cm on its depth is past 0.5 with the eye cameras' 2 cm near plane.
+UI_DEPTH = (0.0, 0.5)
+
 TRUE_COLOUR = "#3fa9f5"  # Fission blue (theme.DARK "accent"): true size
 SCALED_COLOUR = "#ffb000"  # amber: not true size
 LABEL_LIFT = 0.06  # metres between the design's top and the scale label's middle

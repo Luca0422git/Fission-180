@@ -103,18 +103,34 @@ def _timeline_widget():
         return None
 
 
+def _last_shown(parent_count, child_at):
+    for i in range(parent_count - 1, -1, -1):
+        item = child_at(i)
+        if item is not None and not item.isHidden():
+            return item
+    return None
+
+
+def last_row(tree):
+    """The browser's last row on show: the last top row, then while it is open its last row,
+    and so on (a few steps, never every row: review I4)."""
+    item = _last_shown(tree.topLevelItemCount(), tree.topLevelItem)
+    for _ in range(64):
+        if item is None or not item.isExpanded():
+            break
+        child = _last_shown(item.childCount(), item.child)
+        if child is None:
+            break
+        item = child
+    return item
+
+
 def browser_region(tree):
     """The browser down to its last row (its empty bottom is left out, so the L stays short)."""
     full = tree.rect()
-    bottom = 0
-    viewport = tree.viewport()
-    items = QtWidgets.QTreeWidgetItemIterator(tree)
-    while items.value():
-        rect = tree.visualItemRect(items.value())
-        if not rect.isEmpty():
-            bottom = max(bottom, rect.bottom())
-        items += 1
-    bottom = viewport.mapTo(tree, QtCore.QPoint(0, bottom)).y() + 10
+    item = last_row(tree)
+    bottom = tree.visualItemRect(item).bottom() if item is not None else 0
+    bottom = tree.viewport().mapTo(tree, QtCore.QPoint(0, bottom)).y() + 10
     return QtCore.QRect(0, 0, full.width(), max(min(full.height(), bottom), min(full.height(), 160)))
 
 
