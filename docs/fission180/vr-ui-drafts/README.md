@@ -34,5 +34,10 @@ box would appear (the floating text box that can be typed into to change the siz
 operation) should have a "calculator"-like UI field that pops up. the buttons would be decently
 big because theres only a limited amount of numbers to press."
 
+Asked about "right click": "Yes, the right trigger should be the LEFT click of the mouse." Move tool:
+"Moving the part and not the workspace should only work when the move tool is selected. and the same
+move arrows should appear. and i will use the right trigger to click and drag the arrows." Pointer:
+"However you implement it is fine with me. Just make it work."
+
 4. `4-keypad-reference.png`: the look he means for the number pad (a desktop calculator as a
    reference for layout only; copy nothing from it).
