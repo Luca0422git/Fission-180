@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Checks the VR view (experimental-vr) on Linux without a headset:
-#   1. the hand math's unit tests (src/Mod/Fission180XR/tests/test_xr_math.cpp);
+# Checks VR (experimental-vr) on Linux without a headset:
+#   1. the C++ module's vector maths unit tests (src/Mod/Fission180XR/tests/test_xr_math.cpp);
 #   2. the module Fission180XR built for this machine against the FreeCAD AppImage's own Coin
 #      (tools/fission180/get_freecad.sh), with Khronos' loader from src/3rdParty/OpenXR-SDK;
 #   3. a real FreeCAD window (xvfb, GLX) with Monado as the OpenXR runtime: its simulated
 #      headset and its null compositor (no screen, no GPU: Mesa's llvmpipe and lavapipe):
-#      Fission180Tests/gui/vr_gui.py presses View's VR button and looks at the left eye.
+#      3a. the module's own API (Fission180Tests/gui/xr_api_gui.py drives Fission180XR
+#          directly: a room of its own, wait / render, info, background, haptic, stop / start),
+#          with Monado's simulated controllers too (Khronos' simple controller: the hands' input);
+#      3b. the VR view in Fission (Fission180Tests/gui/vr_gui.py: the VR button, the left eye).
+#      Each gets a fresh Monado and its own log and result (xr_api.log / .json, vr.log / .json);
+#      the summary says which passed.
 #
 #   tools/fission180/xr_check.sh [--install] [OUT_DIR]
 #
@@ -27,13 +32,13 @@ FREECAD_DIR="${REPO}/.fission180-cache/freecad"
 APPDIR="${FREECAD_DIR}/squashfs-root"
 FAILED=()
 
-echo "[Fission 180] xr_check: 1. the hand math"
+echo "[Fission 180] xr_check: 1. the vector maths"
 if g++ -std=c++17 -Wall -Wextra -o "${OUT}/test_xr_math" "${REPO}/src/Mod/Fission180XR/tests/test_xr_math.cpp" \
     && "${OUT}/test_xr_math" > "${OUT}/math.log"; then
     tail -1 "${OUT}/math.log"
 else
     cat "${OUT}/math.log" 2>/dev/null
-    FAILED+=("hand math")
+    FAILED+=("1. the vector maths")
 fi
 
 echo "[Fission 180] xr_check: 2. the module"
@@ -46,53 +51,93 @@ project(Fission180XRCheck C CXX)
 set(FISSION180_XR_STANDALONE ON)
 add_subdirectory("${REPO}/src/Mod/Fission180XR" xr)
 EOF
+BUILT=0
 if cmake -S "${BUILD}" -B "${BUILD}/b" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DCOIN3D_LIBRARIES="${APPDIR}/usr/lib/libCoin.so.80" -DCOIN3D_INCLUDE_DIRS=/usr/include > "${OUT}/cmake.log" 2>&1 \
     && cmake --build "${BUILD}/b" -j"$(nproc)" > "${OUT}/build.log" 2>&1; then
     echo "[Fission 180] xr_check: built ${BUILD}/b/xr/Fission180XR.so"
+    BUILT=1
 else
     tail -30 "${OUT}/cmake.log" "${OUT}/build.log"
-    FAILED+=("build")
+    FAILED+=("2. the module (build)")
 fi
 
-echo "[Fission 180] xr_check: 3. FreeCAD with a pretend headset"
-if [ ${#FAILED[@]} -eq 0 ]; then
+# run_with_headset NAME SCRIPT [CONTROLLERS]: SCRIPT in a real FreeCAD window with a fresh
+# Monado (its pretend headset) as the OpenXR runtime. CONTROLLERS: Monado's simulated controllers
+# of that kind in both hands ("simple"; none when left out), told to the script in
+# FISSION180_XR_CONTROLLERS. FreeCAD's output goes to ${OUT}/NAME.log, Monado's to
+# ${OUT}/monado-NAME.log; the script writes its result to ${OUT}/NAME.json.
+run_with_headset() {
+    local name="$1" script="$2" controllers="${3:-}"
+    local monado_env=()
+    [ -n "${controllers}" ] && monado_env=(SIMULATED_LEFT="${controllers}" SIMULATED_RIGHT="${controllers}")
     export XDG_RUNTIME_DIR="${OUT}/runtime"
     mkdir -p "${XDG_RUNTIME_DIR}" && chmod 700 "${XDG_RUNTIME_DIR}"
     rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
     # (monado-service watches its standard input: a pipe, never /dev/null, which epoll refuses)
     mkfifo "${XDG_RUNTIME_DIR}/monado-stdin"
-    XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 XRT_LOG=warning monado-service \
-        < "${XDG_RUNTIME_DIR}/monado-stdin" > "${OUT}/monado.log" 2>&1 &
-    MONADO=$!
+    XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 XRT_LOG=warning env ${monado_env[@]+"${monado_env[@]}"} monado-service \
+        < "${XDG_RUNTIME_DIR}/monado-stdin" > "${OUT}/monado-${name}.log" 2>&1 &
+    local monado=$!
     exec 9> "${XDG_RUNTIME_DIR}/monado-stdin"  # (held open until the end: no EOF for Monado)
     sleep 3
-    PROFILE="$(mktemp -d)"
-    mkdir -p "${PROFILE}/Mod"
-    ln -s "${REPO}/src/Mod/Fission180" "${PROFILE}/Mod/Fission180"
-    source "${REPO}/tools/fission180/gui_env.sh"
-    export FISSION180_NO_INTERNET=1
-    rm -f "${OUT}/vr.json"
+    local profile
+    profile="$(mktemp -d)"
+    mkdir -p "${profile}/Mod"
+    ln -s "${REPO}/src/Mod/Fission180" "${profile}/Mod/Fission180"
+    rm -f "${OUT}/${name}.json"
     # GLX, not EGL: OpenXR's Linux OpenGL binding takes a GLX context.
-    FREECAD_USER_HOME="${PROFILE}" QT_XCB_GL_INTEGRATION=xcb_glx FISSION180_SMOKE_OUT="${OUT}" \
+    FREECAD_USER_HOME="${profile}" QT_XCB_GL_INTEGRATION=xcb_glx FISSION180_SMOKE_OUT="${OUT}" \
+        FISSION180_XR_CONTROLLERS="${controllers}" \
         FISSION180_XR_PATH="${BUILD}/b/xr" XR_RUNTIME_JSON="${XR_RUNTIME_JSON:-/usr/share/openxr/1/openxr_monado.json}" \
         timeout 300 xvfb-run -a -s "${FISSION180_XVFB_ARGS:--screen 0 1600x1000x24}" \
-        "${APPDIR}/AppRun" "${REPO}/src/Mod/Fission180/Fission180Tests/gui/vr_gui.py" > "${OUT}/vr.log" 2>&1
+        "${APPDIR}/AppRun" "${script}" > "${OUT}/${name}.log" 2>&1
     exec 9>&-
-    kill "${MONADO}" 2>/dev/null
-    wait "${MONADO}" 2>/dev/null
-    rm -rf "${PROFILE}"
-    grep -aoE "\[Fission 180\] (vr |VR ).*" "${OUT}/vr.log"
-    if grep -aq "Traceback (most recent call last)" "${OUT}/vr.log"; then
-        grep -a -A 8 "Traceback (most recent call last)" "${OUT}/vr.log" | head -40
-        FAILED+=("Python errors")
+    kill "${monado}" 2>/dev/null
+    wait "${monado}" 2>/dev/null
+    rm -rf "${profile}"
+}
+
+# report NAME LABEL PATTERN: the test's own lines ("[Fission 180] PATTERN..."), any Python
+# error, and whether it passed (its NAME.json says so and no Python error was printed).
+report() {
+    local name="$1" label="$2" pattern="$3" ok=1
+    grep -aoE "\[Fission 180\] ${pattern}.*" "${OUT}/${name}.log"
+    if grep -aq "Traceback (most recent call last)" "${OUT}/${name}.log"; then
+        grep -a -A 8 "Traceback (most recent call last)" "${OUT}/${name}.log" | head -40
+        ok=0
     fi
-    python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))['passed'] else 1)" "${OUT}/vr.json" 2>/dev/null \
-        || FAILED+=("VR in FreeCAD (see ${OUT}/vr.log, ${OUT}/monado.log)")
+    python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))['passed'] else 1)" "${OUT}/${name}.json" \
+        2>/dev/null || ok=0
+    if [ "${ok}" = 1 ]; then
+        echo "[Fission 180] xr_check: ${label}: passed"
+    else
+        echo "[Fission 180] xr_check: ${label}: FAILED (see ${OUT}/${name}.log, ${OUT}/monado-${name}.log)"
+        FAILED+=("${label}")
+    fi
+}
+
+echo "[Fission 180] xr_check: 3. FreeCAD with a pretend headset"
+if [ "${BUILT}" = 1 ]; then
+    source "${REPO}/tools/fission180/gui_env.sh"
+    export FISSION180_NO_INTERNET=1
+    GUI="${REPO}/src/Mod/Fission180/Fission180Tests/gui"
+
+    echo "[Fission 180] xr_check: 3a. the module API"
+    run_with_headset xr_api "${GUI}/xr_api_gui.py" simple
+    report xr_api "3a. the module API" "xr api "
+
+    echo "[Fission 180] xr_check: 3b. the VR view"
+    run_with_headset vr "${GUI}/vr_gui.py"
+    report vr "3b. the VR view" "(vr |VR )"
+else
+    echo "[Fission 180] xr_check: 3a and 3b skipped (no module)"
+    FAILED+=("3a. the module API (not run)" "3b. the VR view (not run)")
 fi
 
 if [ ${#FAILED[@]} -gt 0 ]; then
-    echo "[Fission 180] xr_check: FAILED: ${FAILED[*]}"
+    joined="$(printf '%s, ' "${FAILED[@]}")"
+    echo "[Fission 180] xr_check: FAILED: ${joined%, }"
     exit 1
 fi
 echo "[Fission 180] xr_check: passed (pictures in ${OUT})"

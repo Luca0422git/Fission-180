@@ -57,12 +57,21 @@ see-through is offered, whether hand tracking is there, the size you are looking
 
 ## How it is built (for the next developer)
 
-- `src/Mod/Fission180XR/` (C++): `xr_view.cpp` (OpenXR session, one picture per eye drawn by
-  Coin from the 3D view's own scene graph, hands and controllers), `xr_math.h` (holding and
-  scaling, unit tested), `module.cpp` (the Python module `Fission180XR`).
+- The split (since the full VR port, `docs/superpowers/plans/2026-12-11-vr-port.md`): the C++
+  module is thin and general; everything else is Python, so later fixes ship as quick updates
+  without a full build.
+  - **C++** (`src/Mod/Fission180XR/`, the Python module `Fission180XR`): the OpenXR session; every
+    input read once per frame (head, both controllers' buttons, sticks, grip and aim poses, tracked
+    hands' joints); drawing a Coin scene that Python builds (the "room") once per eye under its own
+    camera; the background colour; the controllers' buzz. `xr_view.cpp` (session, input, drawing),
+    `xr_math.h` (vector maths, unit tested), `module.cpp` (`probe`, `start`, `wait`, `render`,
+    `set_background`, `haptic`, `info`, `stop`, `status`, `snapshot`: contract C1 in the plan).
+  - **Python** (`src/Mod/Fission180/fission180/vr_*.py`): VR's own OpenGL context (shared with the
+    3D views), the frame timer (`wait()`, then `render()` in a `finally`), the room (lights, floor
+    grid, the design, menus, drawn controllers), what every control does, holding and scaling.
+    `view_ui.py`: the VR button.
 - `src/3rdParty/OpenXR-SDK/`: Khronos' OpenXR loader (Apache-2.0), built static.
-- `src/Mod/Fission180/fission180/vr_view.py`: VR's own OpenGL context (shared with the 3D views),
-  the frame timer, messages. `view_ui.py`: the VR button.
-- Tests: `tools/fission180/xr_check.sh` (hand math, the module built against the FreeCAD
-  AppImage's Coin, and real FreeCAD with Monado's simulated headset; `--install` for the
-  packages). `Fission180Tests/gui/vr_gui.py` is its GUI part.
+- Tests: `tools/fission180/xr_check.sh` (`--install` for the packages): 1. the vector maths;
+  2. the module built against the FreeCAD AppImage's Coin; 3. real FreeCAD with Monado's
+  simulated headset: 3a the module's own API with Monado's simulated controllers
+  (`Fission180Tests/gui/xr_api_gui.py`), 3b the VR view (`Fission180Tests/gui/vr_gui.py`).
