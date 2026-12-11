@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A pretend VR headset for tests: the compiled module Fission180XR's calls (the VR port's
+contract C1, docs/superpowers/plans/2026-12-11-vr-port.md) in plain Python, so the whole VR app
+(fission180/vr_view.py and its layers) runs in the normal GUI test harness without OpenXR, a
+runtime or a headset:
+
+    from Fission180Tests.gui import fake_xr
+    from fission180 import vr_view
+    xr = fake_xr.FakeXR()
+    vr_view.XR_MODULE = xr          # vr_view takes this instead of Fission180XR
+
+wait() gives frames (vr_input.frame_dict) with a head at HEAD, 72 a second of pretend time (the
+first `waking` waits give no frame: the headset wakes up); the controllers are driven with
+vr_input.TEST (Fission180Tests/gui/vr_drive.py). It draws nothing: snapshot() says so, so
+picture checks are skipped when it is used (xr_check.sh's vr_gui.py looks at real pictures).
+
+What it records, for the checks: every call (calls), frames begun / rendered, a render() without
+a begun frame (stray_renders), a wait() while a frame was still begun (problems), the clear
+colour, the buzzes.
+"""
+
+import time
+
+from fission180 import vr_input
+
+HEAD = (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)  # standing, looking straight ahead (-Z)
+HZ = 72.0
+PACE_S = 0.004  # a real wait() blocks until the headset's next frame
+
+
+class FakeXR:
+    def __init__(self, waking=3, head=HEAD):
+        self.running = False
+        self.waking = int(waking)
+        self.head = tuple(head)
+        self.root = None
+        self.cache_context = None
+        self.resolution_scale = None
+        self.background = (0.02, 0.02, 0.03, 1.0)
+        self.haptics = []  # (hand, seconds, amplitude)
+        self.calls = []  # (name, time.monotonic()) of every call (the last 200)
+        self.starts = self.stops = 0
+        self.waits = 0  # every wait()
+        self.idle = 0  # wait()s that gave no frame
+        self.frames = 0  # frames begun (wait() gave one)
+        self.renders = 0  # frames ended by render()
+        self.stray_renders = 0  # render() without a begun frame
+        self.problems = []  # contract broken by the caller
+        self.begun = False
+        self.end = None  # a message: the next wait() says the session ended (the headset left)
+        self.time = 0.0
+
+    def _note(self, name):
+        self.calls.append((name, time.monotonic()))
+        del self.calls[:-200]
+
+    # -- contract C1 ------------------------------------------------------------------------------
+    def probe(self):
+        self._note("probe")
+        return True, "a pretend headset"
+
+    def start(self, root_address, cache_context, resolution_scale=1.0):
+        self._note("start")
+        if not isinstance(root_address, int) or not isinstance(cache_context, int):
+            raise TypeError("start(root_address: int, cache_context: int, resolution_scale: float)")
+        if self.running:
+            return False, "already running"
+        self.running = True
+        self.starts += 1
+        self.root = root_address
+        self.cache_context = cache_context
+        self.resolution_scale = float(resolution_scale)
+        self.end = None
+        return True, "VR session started on a pretend headset: 128x128 per eye, no see-through"
+
+    def wait(self):
+        self._note("wait")
+        if not self.running:
+            return False, "not running", None
+        if self.begun:
+            self.problems.append("wait() while a frame was begun (render() was not called)")
+        self.waits += 1
+        if self.end is not None:
+            message, self.end = self.end, None
+            self.running = False
+            return False, message, None
+        if self.waking > 0:
+            self.waking -= 1
+            self.idle += 1
+            return True, "", None
+        time.sleep(PACE_S)  # input pace: a headset's frame timing (wait() blocks until it is due)
+        self.time += 1.0 / HZ
+        self.begun = True
+        self.frames += 1
+        return True, "", vr_input.frame_dict(self.time, head=self.head)
+
+    def render(self):
+        self._note("render")
+        if not self.begun:
+            self.stray_renders += 1
+            return True, ""
+        self.begun = False
+        self.renders += 1
+        return True, ""
+
+    def set_background(self, r, g, b, a=1.0):
+        self._note("set_background")
+        self.background = (float(r), float(g), float(b), float(a))
+
+    def haptic(self, hand, seconds, amplitude):
+        self._note("haptic")
+        self.haptics.append((int(hand), float(seconds), float(amplitude)))
+        return True
+
+    def info(self):
+        self._note("info")
+        if not self.running:
+            return {}
+        return {"runtime": "a pretend headset", "eye": (128, 128), "blend": "opaque",
+                "hand_tracking": False, "floor": "headset"}
+
+    def stop(self):
+        self._note("stop")
+        if self.running:
+            self.stops += 1
+        self.running = False
+        self.begun = False
+
+    def status(self):
+        self._note("status")
+        return "a pretend headset: %d frames shown" % self.renders
+
+    def snapshot(self, path):
+        self._note("snapshot")
+        return False, "a pretend headset draws no pictures"

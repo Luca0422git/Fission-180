@@ -1,0 +1,621 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The VR app (fission180/vr_view.py, vr_room.py, vr_settings.py; the VR port's Task 2) used
+like a person in a headset would: the steps shared by
+
+- the GUI scenario vr_app (scenarios/vr_app.py): a pretend headset (fake_xr: the module's calls
+  in Python, no pictures), in the normal GUI test harness;
+- xr_check.sh's stage 3b (vr_gui.py): the real module Fission180XR with Monado's simulated
+  headset (pictures too: the left eye's picture is looked at).
+
+Pretend controllers (vr_drive, through vr_input.TEST) do the handling. What is checked:
+
+A  a 400 x 200 x 100 mm design; the VR command is registered and in UTILITIES > UTILITY.
+B  The VR command starts VR: frames run, each frame begun is shown (render() after every
+   wait() that began one, none while the headset wakes up), the design starts at true size
+   in front of you, centred on its middle, the label says 1:1, the void is black; (pictures)
+   the left eye sees the design in the middle.
+C  The void colour set to green: remembered, sent to the module; (pictures) the eye's picture
+   turns green.
+D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
+E  Both grips pulled apart: the world zooms (2x, amber label); back near true size: exactly 1:1
+   again, the label 1:1, a buzz in both hands.
+F  Reset: true size in front of you again.
+G  ≡: a short press opens the menu panel, a long hold (Virtual Desktop's) does not.
+H  X / Y open and replace each other; again closes; the left trigger closes what is open.
+I  A layer that raises is switched off (once, one warning); VR and the other layers go on.
+J  VR survives entering and leaving the View workspace; View's VR button is ticked.
+K  The VR command stops VR; the 3D view still draws.
+L  View's VR button starts it; Esc in View ends VR (and View).
+M  Close VR (from inside VR) ends it after the frame.
+"""
+
+import os
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+from PySide6 import QtTest
+
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import vr_drive
+
+S = {"pictures": False, "xr": None, "hands": None, "mark": 0, "before": None}
+
+R0 = (0.25, -0.3, -0.35)  # the right hand, metres from the head
+R1 = (0.35, -0.25, -0.35)
+LEFT = (-0.25, -0.3, -0.35)  # the left hand (its panel buttons)
+
+
+def vv():
+    from fission180 import vr_view
+
+    return vr_view
+
+
+def vu():
+    from fission180 import view_ui
+
+    return view_ui
+
+
+def ctx():
+    return vv().context()
+
+
+def frames():
+    return vv().STATE["frames"]
+
+
+def hands():
+    return S["hands"]
+
+
+def mark():
+    S["mark"] = frames()
+
+
+def frames_since(n):
+    """A done: n frames shown since the step marked."""
+    return lambda: vv().running() and frames() >= S["mark"] + n
+
+
+def close(a, b, tol=1e-6):
+    return all(abs(x - y) <= tol for x, y in zip(a, b))
+
+
+def head_xyz():
+    return ctx().frame.head[0]
+
+
+# -- pictures (the real module only) --------------------------------------------------------------
+def read_ppm(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    parts = data.split(b"\n", 3)
+    w, hgt = (int(x) for x in parts[1].split())
+    return w, hgt, parts[3]
+
+
+def picture_facts(path):
+    """Pixels of the dark room, of the blue floor grid, of green, and of anything else (the
+    design), in the middle half of the picture and in all of it."""
+    w, hgt, px = read_ppm(path)
+    counts = {"room": 0, "grid": 0, "green": 0, "other": 0, "middle_other": 0, "pixels": 0}
+    for y in range(0, hgt, 2):
+        for x in range(0, w, 2):
+            i = (y * w + x) * 3
+            r, g, b = px[i], px[i + 1], px[i + 2]
+            counts["pixels"] += 1
+            if r < 16 and g < 16 and b < 20:
+                kind = "room"
+            elif g > 200 and r < 60 and b < 60:
+                kind = "green"
+            elif b > 150 and b > r + 60 and g > r:
+                kind = "grid"
+            else:
+                kind = "other"
+            counts[kind] += 1
+            if kind == "other" and w / 4 < x < 3 * w / 4 and hgt / 4 < y < 3 * hgt / 4:
+                counts["middle_other"] += 1
+    return counts
+
+
+def eye_picture(name):
+    path = os.path.join(h.OUT_DIR, name + ".ppm")
+    ok, message = vv().snapshot(path)
+    h.check("the left eye's picture is kept (%s)" % name, ok, message)
+    if not ok:
+        return None
+    try:
+        from PySide import QtGui
+
+        QtGui.QImage(path).save(os.path.join(h.OUT_DIR, name + ".png"))
+    except Exception:
+        pass
+    return picture_facts(path)
+
+
+# -- A --------------------------------------------------------------------------------------------
+def a_design():
+    import Part
+
+    from fission180 import commands
+
+    Gui.runCommand("Fission180_NewDesign")
+    body = commands.active_body()
+    doc = App.ActiveDocument
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.AttachmentSupport = (body.Origin.OriginFeatures[3], [""])
+    sketch.MapMode = "FlatFace"
+    v = App.Vector
+    corners = [v(0, 0, 0), v(400, 0, 0), v(400, 200, 0), v(0, 200, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(corners[i], corners[(i + 1) % 4]))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 100
+    doc.recompute()
+    sketch.ViewObject.Visibility = False
+    h.fit()
+
+
+a_design.done = lambda: App.ActiveDocument is not None and App.ActiveDocument.getObject("Pad") is not None
+a_design.done_what = "the 400 x 200 x 100 mm design"
+
+
+def a_ready():
+    from fission180 import ribbon_config, vr_input
+
+    if S["xr"] is not None:
+        vv().XR_MODULE = S["xr"]
+    S["hands"] = vr_drive.Hands()
+    vr_input.TEST = S["hands"]
+    h.check("A the VR command is registered", "Fission180_VR" in Gui.listCommands())
+    h.check("A this build has VR (or the pretend headset)", vv().available())
+    utility = [i.get("command") for i in ribbon_config.UTIL_UTILITY["items"] if i]
+    h.check("A VR is in UTILITIES > UTILITY", "Fission180_VR" in utility, utility)
+    tab = [t for t in ribbon_config.TABS if t["title"] == "UTILITIES"]
+    h.check("A ... in the UTILITIES tab", bool(tab) and ribbon_config.UTIL_UTILITY in tab[0]["groups"])
+
+
+# -- B --------------------------------------------------------------------------------------------
+def b_start():
+    Gui.runCommand("Fission180_VR")
+
+
+b_start.done = lambda: vv().running() and frames() >= 30 and ctx() is not None and ctx().room.placed
+b_start.done_what = "VR running, 30 frames shown"
+
+
+def b_running():
+    from fission180 import vr_math as m
+
+    c = ctx()
+    h.check("B VR runs after the command", vv().running())
+    h.check("B frames are shown", frames() >= 30, frames())
+    h.check("B every frame begun is shown (render after wait)", vv().STATE["renders"] == frames(),
+            (vv().STATE["renders"], frames()))
+    xr = S["xr"]
+    if xr is not None:
+        h.check("B no frame while the headset wakes up, and then no render", xr.idle >= 3 and xr.stray_renders == 0,
+                (xr.idle, xr.stray_renders))
+        h.check("B the module's contract is kept", not xr.problems and xr.renders == xr.frames,
+                (xr.problems, xr.renders, xr.frames))
+        h.check("B the module draws the room", xr.root == int(c.room.root.this))
+        h.check("B the resolution scale is the setting's (1.0)", xr.resolution_scale == 1.0, xr.resolution_scale)
+    w = c.world
+    h.check("B it starts at true size", w.scale == 1.0, w.scale)
+    h.check("B the label says 1:1", c.room.label_text() == "1:1", c.room.label_text())
+    head = head_xyz()
+    ahead = m.sub(w.position, head)
+    h.check("B the design is in front of you", ahead[2] < -0.3 and abs(ahead[0]) < 0.01, ahead)
+    h.check("B the world is centred on the design's middle", close(w.centre_mm, (200.0, 100.0, 50.0), 1.0),
+            w.centre_mm)
+    top = c.room.label_transform.translation.getValue().getValue()
+    h.check("B the scale label floats above the design", top[1] > w.position[1] + 0.05, (top, w.position))
+    floor = (head[0], m.floor_height(c.room.floor, c.frame.head), head[2])
+    h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
+                                                                 floor, 1e-5))
+    names = [slot.name for slot in c.slots]
+    h.check("B the VR modules in this build run", all(slot.on for slot in c.slots), names)
+    h.check("B the void is black by default", c.background == "black", c.background)
+    if xr is not None:
+        h.check("B ... and the module was told", xr.background == (0.0, 0.0, 0.0, 1.0), xr.background)
+    mark()
+    if S["pictures"]:
+        vv().snapshot(os.path.join(h.OUT_DIR, "vr-left.ppm"))  # (asks for the next picture)
+
+
+b_running.done = frames_since(10)
+b_running.done_what = "10 more frames"
+
+
+def b_picture():
+    if not S["pictures"]:
+        return
+    facts = eye_picture("vr-left")
+    if facts is not None:
+        h.check("B the eye sees the design in the middle", facts["middle_other"] > 150, facts)
+
+
+# -- C --------------------------------------------------------------------------------------------
+def c_green():
+    from fission180 import vr_settings
+
+    c = ctx()
+    c.set_background("green")
+    h.check("C the void colour is green", c.background == "green", c.background)
+    h.check("C ... remembered for next time", vr_settings.background() == "green", vr_settings.background())
+    if S["xr"] is not None:
+        h.check("C ... and the module was told", S["xr"].background == (0.0, 1.0, 0.0, 1.0), S["xr"].background)
+    mark()
+    if S["pictures"]:
+        vv().snapshot(os.path.join(h.OUT_DIR, "vr-green.ppm"))
+
+
+c_green.done = frames_since(10)
+c_green.done_what = "10 frames on green"
+
+
+def c_black():
+    from fission180 import vr_settings
+
+    if S["pictures"]:
+        facts = eye_picture("vr-green")
+        if facts is not None:
+            h.check("C the eye's picture turned green", facts["green"] > facts["pixels"] * 0.4, facts)
+    ctx().set_background("black")
+    h.check("C black again", vr_settings.background() == "black")
+
+
+# -- D --------------------------------------------------------------------------------------------
+def d_grab():
+    S["before"] = ctx().world.position
+    hands().then(3, right=dict(at=R0)).then(3, right=dict(squeeze=1.0))
+
+
+d_grab.done = lambda: hands().done()
+d_grab.done_what = "the right grip held"
+
+
+def d_move():
+    h.check("D holding alone does not move the world", close(ctx().world.position, S["before"]),
+            (ctx().world.position, S["before"]))
+    hands().then(5, right=dict(at=R1))
+
+
+d_move.done = lambda: hands().done()
+d_move.done_what = "the right hand moved"
+
+
+def d_let_go():
+    from fission180 import vr_math as m
+
+    c = ctx()
+    moved = m.sub(c.world.position, S["before"])
+    h.check("D the world moved with the hand, exactly", close(moved, m.sub(R1, R0)), moved)
+    h.check("D still true size", c.world.scale == 1.0, c.world.scale)
+    h.check("D the laser dims while a grip holds the world", c.room._dim is True)
+    S["before"] = c.world.position
+    hands().then(3, right=dict(squeeze=0.0))
+
+
+d_let_go.done = lambda: hands().done()
+d_let_go.done_what = "the right grip let go"
+
+
+def d_checked():
+    c = ctx()
+    h.check("D let go: the world stays", close(c.world.position, S["before"]), c.world.position)
+    h.check("D ... and nothing holds it", c.room.grab.holding() == 0)
+
+
+# -- E --------------------------------------------------------------------------------------------
+def e_apart():
+    hands().then(3, left=dict(at=(-0.15, -0.3, -0.4), squeeze=1.0), right=dict(at=(0.15, -0.3, -0.4), squeeze=1.0))
+    hands().then(3, left=dict(at=(-0.3, -0.3, -0.4)), right=dict(at=(0.3, -0.3, -0.4)))
+
+
+e_apart.done = lambda: hands().done()
+e_apart.done_what = "both grips pulled apart"
+
+
+def e_back():
+    from fission180 import vr_room_core
+
+    c = ctx()
+    h.check("E pulled apart: twice the size", abs(c.world.scale - 2.0) < 1e-9, c.world.scale)
+    h.check("E the label says 2x", c.room.label_text() == "2x", c.room.label_text())
+    h.check("E ... in amber, not Fission blue", c.room.label.colour == vr_room_core.SCALED_COLOUR, c.room.label.colour)
+    S["buzzes"] = len(c.buzzes)
+    hands().then(3, left=dict(at=(-0.155, -0.3, -0.4)), right=dict(at=(0.155, -0.3, -0.4)))
+
+
+e_back.done = lambda: hands().done()
+e_back.done_what = "both grips back near true size"
+
+
+def e_let_go():
+    from fission180 import vr_room_core
+
+    c = ctx()
+    h.check("E near true size it snaps to exactly 1:1", c.world.scale == 1.0, repr(c.world.scale))
+    h.check("E the label says 1:1", c.room.label_text() == "1:1", c.room.label_text())
+    h.check("E ... in Fission blue", c.room.label.colour == vr_room_core.TRUE_COLOUR, c.room.label.colour)
+    buzzed = sorted({b[0] for b in c.buzzes[S["buzzes"]:]})
+    h.check("E a buzz in both hands when it snapped", buzzed == [0, 1], c.buzzes[S["buzzes"]:])
+    if S["xr"] is not None:
+        h.check("E ... sent to the module", len({x[0] for x in S["xr"].haptics}) == 2, S["xr"].haptics)
+    hands().then(3, left=dict(squeeze=0.0), right=dict(squeeze=0.0))
+
+
+e_let_go.done = lambda: hands().done()
+e_let_go.done_what = "both grips let go"
+
+
+# -- F --------------------------------------------------------------------------------------------
+def f_reset():
+    from fission180 import vr_math as m
+
+    c = ctx()
+    c.world.scale = 3.0
+    c.world.position = m.add(c.world.position, (0.4, 0.3, 0.2))
+    expected = c.world.copy()
+    m.place_in_front(expected, c.frame.head, c.room.size_mm)
+    c.reset_world()
+    h.check("F reset: true size", c.world.scale == 1.0, c.world.scale)
+    h.check("F ... in front of you again", close(c.world.position, expected.position)
+            and close(c.world.orientation, expected.orientation), (c.world.position, expected.position))
+    mark()
+
+
+f_reset.done = frames_since(3)
+f_reset.done_what = "3 frames after the reset"
+
+
+def f_checked():
+    h.check("F the label says 1:1 after the reset", ctx().room.label_text() == "1:1", ctx().room.label_text())
+
+
+# -- G, H -----------------------------------------------------------------------------------------
+def press(name, frames_down=3, value=True):
+    """The left hand's button `name` down for frames_down frames, then up."""
+    up = 0.0 if name == "trigger" else False
+    hands().then(frames_down, left={"at": LEFT, name: value}).then(3, left={name: up})
+
+
+def g_menu_tap():
+    hands().then(2, left=dict(at=LEFT))
+    press("menu", 10)  # 10 / 72 s: a tap
+
+
+g_menu_tap.done = lambda: hands().done()
+g_menu_tap.done_what = "a short press of ≡"
+
+
+def g_menu_hold():
+    h.check("G a short press of ≡ opens the menu", ctx().open_panel == "menu", ctx().open_panel)
+    press("menu", 60)  # 60 / 72 s: held (Virtual Desktop's menu)
+
+
+g_menu_hold.done = lambda: hands().done()
+g_menu_hold.done_what = "≡ held"
+
+
+def g_menu_again():
+    h.check("G holding ≡ does nothing (Virtual Desktop's own menu)", ctx().open_panel == "menu", ctx().open_panel)
+    press("menu", 10)
+
+
+g_menu_again.done = lambda: hands().done()
+g_menu_again.done_what = "a short press of ≡"
+
+
+def h_x():
+    h.check("G ≡ again closes the menu", ctx().open_panel.name is None, ctx().open_panel)
+    press("primary")
+
+
+h_x.done = lambda: hands().done()
+h_x.done_what = "X pressed"
+
+
+def h_y():
+    h.check("H X opens the browser panel", ctx().open_panel == "x", ctx().open_panel)
+    press("secondary")
+
+
+h_y.done = lambda: hands().done()
+h_y.done_what = "Y pressed"
+
+
+def h_y_again():
+    h.check("H Y replaces it with the palette", ctx().open_panel == "y", ctx().open_panel)
+    press("secondary")
+
+
+h_y_again.done = lambda: hands().done()
+h_y_again.done_what = "Y pressed again"
+
+
+def h_x_again():
+    h.check("H Y again closes it", not ctx().open_panel, ctx().open_panel)
+    press("primary")
+
+
+h_x_again.done = lambda: hands().done()
+h_x_again.done_what = "X pressed"
+
+
+def h_trigger():
+    h.check("H X opens it again", ctx().open_panel == "x", ctx().open_panel)
+    press("trigger", value=1.0)
+
+
+h_trigger.done = lambda: hands().done()
+h_trigger.done_what = "the left trigger pulled"
+
+
+def h_checked():
+    h.check("H the left trigger closes what is open", ctx().open_panel.name is None, ctx().open_panel)
+
+
+# -- I --------------------------------------------------------------------------------------------
+class _Counting:
+    def __init__(self, name, fail_at=None):
+        self.name = name
+        self.fail_at = fail_at
+        self.updates = 0
+        self.closed = 0
+
+    def update(self, _ctx):
+        self.updates += 1
+        if self.fail_at is not None and self.updates >= self.fail_at:
+            raise RuntimeError("a pretend bug in a VR layer")
+
+    def close(self):
+        self.closed += 1
+
+
+def i_layer():
+    broken, good = _Counting("test_broken", fail_at=5), _Counting("test_good")
+    S["layers"] = broken, good
+    h.new_errors()
+    vv().add_layer(broken)
+    vv().add_layer(good)
+    h.wait_for(lambda: good.updates >= 30, "30 frames after a layer broke")
+    slots = {s.name: s for s in ctx().slots}
+    h.check("I VR keeps running when a layer raises", vv().running())
+    h.check("I the broken layer is switched off", not slots["test_broken"].on)
+    h.check("I ... asked to clean up, once", broken.closed == 1, broken.closed)
+    h.check("I ... and not asked again", broken.updates == 5, broken.updates)
+    h.check("I the other layers go on", slots["test_good"].on and good.updates >= 30, good.updates)
+    said = [line for line in h.new_errors() if "switched off" in line]
+    h.check("I one line in the report view says so", len(said) == 1, said)
+
+
+# -- J --------------------------------------------------------------------------------------------
+def j_view():
+    vu().enter_workspace()
+
+
+j_view.done = lambda: vu().active()
+j_view.done_what = "the VIEW workspace"
+
+
+def j_in_view():
+    panel = vu().STATE.get("panel")
+    h.check("J VR keeps running in View", vv().running())
+    h.check("J View shows its VR button, ticked", panel is not None and panel.vr is not None and panel.vr.isChecked())
+    vu().leave_workspace()
+
+
+j_in_view.done = lambda: not vu().active()
+j_in_view.done_what = "the DESIGN workspace again"
+
+
+def j_left():
+    h.check("J VR survives leaving the View workspace", vv().running())
+    mark()
+
+
+j_left.done = frames_since(10)
+j_left.done_what = "10 frames after leaving View"
+
+
+# -- K --------------------------------------------------------------------------------------------
+def k_stop():
+    Gui.runCommand("Fission180_VR")
+
+
+k_stop.done = lambda: not vv().running()
+k_stop.done_what = "VR stopped by the command"
+
+
+def k_checked():
+    h.check("K the command stops VR", not vv().running() and vv().context() is None)
+    xr = S["xr"]
+    if xr is not None:
+        h.check("K the module was stopped", xr.stops == 1 and not xr.running, xr.stops)
+        h.check("K every frame begun was shown, none twice", xr.renders == xr.frames and xr.stray_renders == 0
+                and not xr.problems, (xr.renders, xr.frames, xr.stray_renders, xr.problems))
+    h.check("K the layers were closed", S["layers"][1].closed == 1, S["layers"][1].closed)
+    shot = os.path.join(h.OUT_DIR, "vr-desktop-after.png")
+    Gui.ActiveDocument.ActiveView.saveImage(shot, 400, 300, "Black")
+    h.check("K the 3D view still draws after VR", os.path.exists(shot) and os.path.getsize(shot) > 1000)
+
+
+# -- L --------------------------------------------------------------------------------------------
+def l_view():
+    vu().enter_workspace()
+
+
+l_view.done = lambda: vu().active() and vu().STATE.get("panel") is not None
+l_view.done_what = "the VIEW workspace"
+
+
+def l_button():
+    vu().STATE["panel"].vr.click()
+
+
+l_button.done = lambda: vv().running() and frames() >= 5
+l_button.done_what = "VR started from View's button"
+
+
+def l_escape():
+    h.check("L View's VR button starts VR, ticked", vv().running() and vu().STATE["panel"].vr.isChecked())
+    QtTest.QTest.keyClick(h.gl_widget(), QtCore.Qt.Key_Escape)
+
+
+l_escape.done = lambda: not vv().running() and not vu().active()
+l_escape.done_what = "Esc to end VR and View"
+
+
+def l_checked():
+    h.check("L Esc in View ends VR", not vv().running())
+    h.check("L ... and View", not vu().active())
+
+
+# -- M --------------------------------------------------------------------------------------------
+def m_again():
+    Gui.runCommand("Fission180_VR")
+
+
+m_again.done = lambda: vv().running() and frames() >= 5
+m_again.done_what = "VR running again"
+
+
+def m_close():
+    ctx().close_vr()
+
+
+m_close.done = lambda: not vv().running()
+m_close.done_what = "Close VR to end VR"
+
+
+def m_end():
+    from fission180 import vr_input
+
+    h.check("M Close VR (from inside VR) ends it", not vv().running())
+    if S["xr"] is not None:
+        h.check("M ... the module's contract kept to the end", S["xr"].stray_renders == 0 and not S["xr"].problems,
+                (S["xr"].stray_renders, S["xr"].problems))
+    vr_input.TEST = None
+    vv().XR_MODULE = None
+
+
+STEPS = [
+    a_design, a_ready, b_start, b_running, b_picture, c_green, c_black, d_grab, d_move, d_let_go, d_checked,
+    e_apart, e_back, e_let_go, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
+    h_x_again, h_trigger, h_checked, i_layer, j_view, j_in_view, j_left, k_stop, k_checked, l_view, l_button,
+    l_escape, l_checked, m_again, m_close, m_end,
+]  # fmt: skip
+
+
+def steps(xr=None, pictures=False):
+    """The steps; xr: a pretend module (fake_xr.FakeXR) or None for the real one; pictures:
+    look at the left eye's pictures (the real module only)."""
+    S["xr"] = xr
+    S["pictures"] = bool(pictures) and xr is None
+    return list(STEPS)
+
