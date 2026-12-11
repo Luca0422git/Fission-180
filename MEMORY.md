@@ -40,6 +40,13 @@ Deferred minors: the file-dialog setting after a crash comes back at the next VR
 a 3D click does not close an open pop-up menu; the left trigger closes the whole palette rather than folding
 an open group; ≡ quick access has no "File" menu.
 [x] built + tested in the sandbox [ ] full build [ ] Luca taps VR release [ ] Luca's headset test.
+**Linux compile cache (2026-12-11, Luca: "fixing the linux cache would be huge").** The October compile cache
+was Windows only: every Linux build compiled all ~2,300 C++ files (2 h 33 min in VR build 48643380357, Windows
+53 min with its cache) and the GUI scenarios wait for Linux. fission180-build.yml now has the same steps for
+Linux (~/ccache, 4G, base_dir $HOME, hash_dir false, CCACHE_CONFIGPATH + CCACHE_DIR in GITHUB_ENV, restore
+before / save right after compiling, stats with a find for where ccache wrote if the folder stayed empty).
+Unproven until two builds ran: the first fills it (check "Compile cache statistics (Linux)": cacheable calls
+> 0), the second shows the gain. Caches are per branch (+ the default branch's).
 
 **2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
 experimental vr and download the big updates through fission").** The VR view itself lives on branch
