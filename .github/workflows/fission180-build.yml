@@ -106,6 +106,12 @@ jobs:
       - name: Every Fission 180 file is installed by the build
         run: tools/fission180/check_install.sh
 
+      # numpy for the unit tests that need it (test_ai_workspaces_core, test_ai_drawing_tools):
+      # GitHub's ubuntu-24.04 runner no longer has it (build run #2, 2026-12-10). The same
+      # packages as the tests workflow (fission180-tests.yml).
+      - name: Test packages
+        run: tools/fission180/gui_env.sh --install
+
       - name: Unit tests
         run: tools/fission180/run_tests.sh --only unit --out test-output
 
