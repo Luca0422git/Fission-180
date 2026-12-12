@@ -17,8 +17,10 @@ Rules that are easy to forget:
   commit to it directly or force-push it (`docs/fission180/dev/briefs/beta-release.md`).
 - Bug fixes in Fission 180's own files go out as **patch releases** (no 4-hour build): set the next
   number in `src/Mod/Fission180/VERSION` (`0.1.0-beta.2` -> `0.1.0-beta.2.1`) and its
-  `_FALLBACK_VERSION`, add its CHANGELOG section, push `develop`; when the tests are green Luca
-  runs Actions > Fission 180 patch release, which tags, publishes and moves `Release` itself
+  `_FALLBACK_VERSION`, add its CHANGELOG section, push `develop`; when the tests are green on that
+  commit and Luca has said to release it, **Claude starts Actions > Fission 180 patch release
+  itself** (`gh api` dispatch: the command is in `docs/fission180/dev/lessons.md`), which tags,
+  publishes and moves `Release`. Do not send Luca to the Actions tab
   (`docs/fission180/patch-release.md`).
 
 - New code goes in `src/Mod/Fission180/`. Any change to FreeCAD's own files gets a `FISSION180:`
@@ -34,3 +36,18 @@ Rules that are easy to forget:
   old designs, settings, keys and installs are read: `fission180/legacy.py`,
   `secrets_store.OLD_SERVICE`, the installer's `Fission180RemoveSciForge`, the tags of releases
   published as SciForge (`sciforge-v...`) and `Fission180Tests/fixtures/before_rename_*.FCStd`. Keep them.
+
+Lessons learned the hard way (the stories and commands: `docs/fission180/dev/lessons.md`; add to it):
+
+- Luca wants results, not instructions: do what you can do yourself (builds, releases, checks).
+- Anything that must look like a real thing (a controller, a device): start from a reference
+  (an openly licensed model, photos, measurements), never from memory; compare the result with
+  it before showing Luca; layout tests come from the reference's data. Low poly means low.
+- Code that only runs on Windows (ctypes names, DLLs): check it against the published Windows
+  build; the sandbox is Linux.
+- GUI tests: no fixed waits (`check_waits.py`, run it before pushing); time-based behaviour
+  reads a clock the test drives. A flaky test has a cause: find it before retrying.
+- After merging parallel work run `xr_check.sh` too (some VR checks run only there).
+- Before a release: tests green on that exact commit, then push nothing to that branch until it
+  has finished (a push restarts the tests and moves what the release takes).
+- `gh release download` / `gh pr` (GraphQL) are refused here: use `gh api` REST.

@@ -18,13 +18,14 @@ Timeline and VEX, nothing compiled) can go out the same quick way: its notes the
    (`0.1.0-beta.2` becomes `0.1.0-beta.2.1`, then `.2`, ...) and writes what was fixed in
    `CHANGELOG.md` (only a "### Fixed" list: the release notes say "A patch release" by
    themselves). Several fixes can go into one patch.
-2. Wait until **Actions > Fission 180 tests** has a green tick for that commit (about 75
-   minutes; Claude says when).
-3. On GitHub (the phone app or the website): **Actions > Fission 180 patch release > Run
-   workflow > Run workflow**. Leave "Use workflow from" as it is: the patch is always
+2. **Actions > Fission 180 tests** goes green for that commit (about 75 minutes).
+3. You say "release it" (in chat), and Claude starts **Fission 180 patch release** itself
+   (the command is in `docs/fission180/dev/lessons.md`). You can still start it yourself on
+   GitHub (**Actions > Fission 180 patch release > Run workflow**); the patch is always
    `develop`'s newest commit.
 4. About half an hour later the new version is on the Releases page, and Fission 180 offers it
-   (at its next start, or right away with **Help > Check for Updates**).
+   (at its next start, or right away with **Help > Check for Updates**). Claude checks that it
+   arrived and tells you.
 
 Untick **publish** for a trial run: everything is built and checked, nothing is published.
 
@@ -67,8 +68,8 @@ trial by itself.
 ## Experimental: VR releases
 
 The VR test builds (branch `experimental-vr`, Preferences > Updates from > Experimental: VR) are
-published by you too, with a tap; `Release` is never moved for them and GitHub never shows them
-as the "Latest release".
+published by Claude when you say so (or by you, with a tap); `Release` is never moved for them
+and GitHub never shows them as the "Latest release".
 
 - **A full VR build**: Claude starts **Fission 180 build** on `experimental-vr` (nothing is
   published). When it is green, Claude says so; then **Actions > Fission 180 VR release > Run
@@ -78,7 +79,9 @@ as the "Latest release".
   minute later the release `fission180-exp-vr-v<version>` is on the Releases page and every
   Fission 180 that follows Experimental: VR offers it.
 - **A quick VR release** (only Fission 180's own files changed since the last VR release):
-  **Actions > Fission 180 patch release > Run workflow**, set **line** to `experimental-vr`.
+  **Fission 180 patch release** run from the `experimental-vr` branch ("Use workflow from":
+  `Release`'s copy has no **line** choice) with **line** set to `experimental-vr`. Claude starts
+  it with `gh api` (`docs/fission180/dev/lessons.md`).
 - Both keep only the **3 newest VR releases** (older ones and their tags are deleted): Fission 180
   installs out there look at GitHub's 10 newest releases, and many VR releases would hide the
   normal ones from them.
