@@ -8,6 +8,65 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.2.2
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.2.1, after the first modelling
+test in the headset.
+
+### Added
+
+- **Real Quest 3 controllers in VR**: the Touch Plus model (Meta's, from the WebXR Input Profiles
+  project, MIT licence; 4,470 triangles each), so the stick, the buttons and their letters are
+  exactly where your thumbs find them. The Fission logo replaces Meta's on the right one's system
+  button. The trigger, grip and stick move with your fingers and what you press lights up. They
+  follow the look: the real white controllers in Light, dark plastic in Dark, neon letters and
+  edges in Neon Lights.
+- **Smoothing** for the laser, the controllers and moving the world, so shaky hands don't
+  shake the design. ≡ > VR: Off, Normal (the default) or Strong.
+- **Skyboxes**: gradient, vaporwave, matrix (falling text) and geometric city, or none. ≡ > VR.
+  They hide while a green-screen colour is on.
+- **Green screen in any colour**: ≡ > VR has red, green and blue sliders (0-255, the same numbers
+  as Virtual Desktop), presets, and Keying on/off. VR's own colours step away from the key colour,
+  and a warning shows when the theme uses a colour close to it.
+- **A Next key** on the number pad moves to the next value (a rectangle's second side after its
+  first), like Tab on the desktop.
+
+### Changed
+
+- **Every toolbar tab's rings are the same size** as SOLID's.
+- **The palette, the ≡ menu, dialogs and the number pad stay fixed to the left controller**; they
+  no longer turn to face your head. Dialogs sit on its left side.
+- **The number pad sits between the controller and the tool ring**, with + − × ÷ always shown,
+  minus working as the first key (a negative number, to cut into a body) and Enter in place of =.
+  Its keys are about 2.3 cm.
+- **The scale (1:1, 2.4×) shows on the right controller**, like a small status display.
+- **The floor grid shows only in the View workspace.**
+- **The laser's dot is 60 % smaller.**
+- **The left stick** shows a marker where it points, ignores small drift and never opens a group's
+  drop-down (only the laser does); inside an open group it walks that group's tools.
+
+### Fixed
+
+- **Typing a sketch value on the pad**: several digits now go in (the pad used to start over after
+  each one), and the shape stays where the laser left it while you type.
+- **Drag arrows, Revolve's handles and Create Sketch's plane squares show in the headset** (they
+  were drawn a thousand times too small, and behind the design) and the laser grabs them where
+  they are drawn.
+- **The face under the laser lights up**, not only its edges.
+- **Sketch lines show in the headset** after a sketch is finished, not as a few scattered dots.
+- **One trigger click picks a face in Extrude** (pulling the trigger jerked the laser a little,
+  which turned the click into an empty selection box).
+
+### Known problems
+
+- Touched controls do not glow yet (it needs the controllers' touch sensors from the next full
+  VR build); the thumb rest never glows.
+- With the browser open (X) while a value field is waiting for a number, the number pad covers
+  the browser's lower left corner.
+- Dragging the green-screen sliders can stutter a little while the key colour is near VR's own
+  colours.
+
+
 ## 0.1.0-beta.4.3.2.vr.2.1
 
 **Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.2: the laser works more like the
