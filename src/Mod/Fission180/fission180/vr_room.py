@@ -19,7 +19,8 @@ What is in it (room space: metres, +Y up, OpenXR's):
 - the scale label: a small status display on the right controller (Luca, 2026-12-12: the
   floating one "gets in the way ... anchor that to the right controller"), static to it, facing
   up and back: "1:1" in Fission blue ONLY at exactly true size, else the scale ("2.4x") in amber;
-- the controllers drawn where they are (our own simple shapes: a ring and a handle), the laser
+- the controllers drawn where they are (our own Quest-style model, vr_controller: the trigger,
+  the grip, the stick and the buttons move and light up with the hand's input), the laser
   from the right controller (ending where ctx.laser.distance says, with a 2.4 mm dot; dimmed
   while a grip holds the world), small dots on a tracked hand's thumb and index finger tips.
 
@@ -41,6 +42,7 @@ vr_room_core.py, unit tested.
 import math
 
 from . import vr_app_core
+from . import vr_controller
 from . import vr_look
 from . import vr_settings_core
 from . import vr_skybox
@@ -223,8 +225,8 @@ def _lines(coin, sep, segments):
 
 
 def controller_shape(coin):
-    """Our own simple controller: a handle (along the grip's -Z, where OpenXR's grip pose points)
-    and a ring over the knuckles."""
+    """The simple controller (only when vr_controller's model cannot be read): a handle (along
+    the grip's -Z, where OpenXR's grip pose points) and a ring over the knuckles."""
     shape = coin.SoSeparator()
     material = coin.SoMaterial()
     material.diffuseColor.setValue(*CONTROLLER_GREY)
@@ -360,9 +362,12 @@ class Room:
         self.world_switch = _switch(coin, self.world_node, on=False)  # (shown once placed)
         self.root.addChild(self.world_switch)
 
-        shape = controller_shape(coin)
-        self.controller_material = shape.getChild(0)  # (its SoMaterial: the look's colour)
-        self._follow = [_Follow(coin, shape), _Follow(coin, shape)]
+        # the drawn controllers (vr_controller: left, right); the simple shape when a model's data
+        # cannot be read
+        self.controllers = [vr_controller.make(coin, "left"), vr_controller.make(coin, "right")]
+        simple = controller_shape(coin) if None in self.controllers else None
+        self.controller_material = simple.getChild(0) if simple is not None else None  # (its SoMaterial)
+        self._follow = [_Follow(coin, c.node if c is not None else simple) for c in self.controllers]
         for follow in self._follow:
             self.root.addChild(follow.switch)
         self.left = self._follow[0].node
@@ -524,7 +529,11 @@ class Room:
             self.floor_colour.rgb.setValue(*vr_look.rgb01(look["grid"]))
             k = LASER_DIM if self._dim else 1.0
             self.laser_colour.rgb.setValue(*(c * k for c in vr_look.rgb01(look["laser"])))
-            self.controller_material.diffuseColor.setValue(*vr_look.rgb01(look["controller"]))
+            if self.controller_material is not None:
+                self.controller_material.diffuseColor.setValue(*vr_look.rgb01(look["controller"]))
+            for controller in self.controllers:
+                if controller is not None:
+                    controller.set_look(key[0] if key else "dark", look)
             self.label.backing = look["label_backing"]
             self.label.text = None  # (painted again, on the new backing)
             tip = vr_look.rgb01(vr_look.safe(_hex01(TIP_COLOUR)))
@@ -595,6 +604,8 @@ class Room:
                 _set_pose(follow.transform, hand.grip)
             _show(coin, follow.switch, hand.grip is not None)
             _show(coin, follow.drawn, hand.source == "controller")
+            if hand.source == "controller" and self.controllers[i] is not None:
+                self.controllers[i].update(hand)  # (its trigger, grip, stick, buttons; never raises)
             tips = self._tips[i]
             seen = hand.source == "hand" and hand.tip_thumb is not None and hand.tip_index is not None
             if seen:

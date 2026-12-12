@@ -10,6 +10,7 @@ hands, frame by frame, from a little script.
     ... h.wait_for(hands.done, "the pretend hands' script")
 
 Each step changes some of a hand's state (at: the grip and aim position, metres from the head;
+turn: the grip and aim turn, a quaternion (x, y, z, w), straight ahead when left out;
 trigger / squeeze 0..1; primary / secondary / menu / stick_click; active; tracked: a bare hand
 seen by hand tracking instead of a controller, with pinch True / False) and holds it for its
 number of frames; what a step does not change stays as it was, also after the script ends. A
@@ -20,8 +21,8 @@ headset's time (fake_xr), whatever the machine's speed.
 
 from fission180 import vr_input
 
-KEYS = ("at", "trigger", "squeeze", "primary", "secondary", "menu", "stick", "stick_click", "active", "tracked",
-        "pinch")
+KEYS = ("at", "turn", "trigger", "squeeze", "primary", "secondary", "menu", "stick", "stick_click", "active",
+        "tracked", "pinch")
 
 
 def joints_at(pose, pinch):
@@ -71,7 +72,8 @@ class Hands:
         if "at" not in state or not state.get("active", True):
             return vr_input.hand_dict()
         dx, dy, dz = state["at"]
-        pose = (head[0] + dx, head[1] + dy, head[2] + dz, 0.0, 0.0, 0.0, 1.0)
+        turn = tuple(state.get("turn") or (0.0, 0.0, 0.0, 1.0))
+        pose = (head[0] + dx, head[1] + dy, head[2] + dz) + turn
         if state.get("tracked"):  # a bare hand (hand tracking), no controller
             return vr_input.hand_dict(active=False, joints=joints_at(pose, state.get("pinch", False)))
         return vr_input.hand_dict(
