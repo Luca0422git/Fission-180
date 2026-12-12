@@ -253,6 +253,16 @@ jobs:
       # Every cache step may fail without failing the build: ccache then compiles as before.
       # The cache folder is set in ccache's system-wide config file, which the build reads
       # whatever environment pixi and rattler-build pass on to it.
+      # Luca's home server: tools GitHub's Ubuntu image has and the build needs, installed for the
+      # runner's own user (no sudo there): rattler-build looks for patchelf on the PATH (the first
+      # build there compiled everything in 43 min, then stopped: "failed to find `patchelf`").
+      - name: Tools GitHub's runners have (home server)
+        if: runner.os == 'Linux' && runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          if ! command -v patchelf >/dev/null 2>&1; then pixi global install patchelf; fi
+          command -v patchelf && patchelf --version
+
       - name: Compile cache settings (Windows)
         if: runner.os == 'Windows'
         continue-on-error: true
