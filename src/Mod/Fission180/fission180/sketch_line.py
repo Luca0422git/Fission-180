@@ -113,11 +113,14 @@ class LineChain:
 
     def committed(self):
         """Something was committed in the sketch (FreeCAD's document signal): look at it
-        later, from a timer."""
+        later, from a timer. A click of the VR pointer committed it: the chain goes on as
+        the pointer saw it (pointer.seen: its camera and spot), not on the desktop's
+        picture, which may not even show the line's end."""
         if self.active:
-            QtCore.QTimer.singleShot(0, self._continue)
+            seen = pointer.seen()
+            QtCore.QTimer.singleShot(0, lambda: self._continue(seen))
 
-    def _continue(self):
+    def _continue(self, seen=None):
         if not self.active or self.session.closed:
             return
         try:
@@ -164,7 +167,10 @@ class LineChain:
                     "Line: this chain ends on the geometry it met. Click to start the next line."
                 )
                 return
-            if self._click_at(end):
+            # (the real mouse: seen is None and nothing changes)
+            with pointer.as_seen(seen):
+                clicked = self._click_at(end)
+            if clicked:
                 self.current = end
                 if self.session.infer is not None:
                     # the chain's point, for a press-and-drag there before any move

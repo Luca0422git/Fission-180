@@ -53,6 +53,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, warn
+from . import pointer
 from . import sketch_explain as explain
 from . import sketch_infer_core as core
 from .compat import QtCore, QtGui, QtWidgets
@@ -1630,9 +1631,12 @@ class TangentArc:
             % (index + 1, ", ".join(names), prev[0] + 1)
         )
         free = vertex_point(sketch.Geometry[index], arc.free_pos)
-        QtCore.QTimer.singleShot(0, lambda: self._go_on(free))
+        # a VR pointer's release: the arc's end is clicked later as the laser saw it, not on
+        # the desktop's picture (which may not show it); the real mouse: None, nothing changes
+        seen = pointer.seen()
+        QtCore.QTimer.singleShot(0, lambda: self._go_on(free, seen))
 
-    def _go_on(self, point):
+    def _go_on(self, point, seen=None):
         """The line tool starts again from the arc's free end (FreeCAD's line tool is
         still waiting for the old line's end: restarting it clears that)."""
         session = self.infer.session
@@ -1640,7 +1644,9 @@ class TangentArc:
             if session.closed or point is None:
                 return
             Gui.runCommand("Sketcher_CreateLine")
-            if session.line._click_at(App.Vector(point[0], point[1], 0)):
+            with pointer.as_seen(seen):
+                clicked = session.line._click_at(App.Vector(point[0], point[1], 0))
+            if clicked:
                 # the chain's point, for a press there before any move (no preview then)
                 self.infer.last_start = (point[0], point[1])
                 if session.line.active:

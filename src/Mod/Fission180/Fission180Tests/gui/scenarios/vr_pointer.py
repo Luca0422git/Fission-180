@@ -21,10 +21,14 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
      laser up by 6 mm in steps, up: the distance is 6. Dragged again with the laser onto the
      box's top face: it snaps to that face's height, 20 (Extrude looks under the pointer after
      the event, with the pointer camera put back: pointer.looking_as). Esc.
-  D  a sketch on XY, L: two trigger clicks draw one line, ending where the laser met the
-     sketch's plane; the chain goes on from its end: a trigger press there, the laser dragged
+  D  a sketch on XY, the desktop camera looking far off it, L: four trigger clicks draw three
+     lines joined end to end (the Line tool's chain clicks the last line's end as the pointer
+     saw it, not on the desktop's picture), each ending where the laser met the sketch's
+     plane; the chain goes on from the last end: a trigger press there, the laser dragged
      away, let go: a tangent arc (FreeCAD's Line tool takes a point on each press; a press and
-     drag on the chain's end is Fusion's tangent arc), ending where the laser was let go.
+     drag on the chain's end is Fusion's tangent arc), ending where the laser was let go; one
+     more trigger click: a line from the arc's free end, joined to it (the Line tool went on
+     from there, clicking it as the pointer saw it too).
   Throughout: after every pointer call the desktop camera is exactly what it was before; at the
   end no VR button is held and pointer.global_pos() is the real mouse again.
 """
@@ -121,6 +125,22 @@ def drag(points):
         aim(point)
         h.settle()
     trigger(False)
+
+
+def desktop_away():
+    """The desktop camera looks 5 m off the design (kept to be put back): what a tool picks
+    with the desktop's camera finds nothing; VR's picks must use the pointer's own camera."""
+    view = h.view()
+    st["desktop"] = view.getCamera()
+    cam = view.getCameraNode()
+    x, y, z = cam.position.getValue().getValue()
+    cam.position.setValue(x + 5000.0, y + 5000.0, z)
+    h.view_still()
+
+
+def desktop_back():
+    h.view().setCamera(st.pop("desktop"))
+    h.view_still()
 
 
 def face_at_z(sub_name, z):
@@ -462,8 +482,14 @@ def local(point):
     return st["sk"].getGlobalPlacement().inverse().multVec(point)
 
 
+CHAIN = [(50, -20), (80, -20), (80, -40), (100, -40)]  # the four clicks: three joined lines
+ARC_END = (115, -25)
+AFTER_ARC = (130, -25)  # one more click after the tangent arc: a line from the arc's end
+
+
 def d_view():
-    """The desktop shows where the lines go (the Line tool clicks a line's end on it to go on)."""
+    """The desktop camera looks far off the sketch: the Line tool's chain must click the last
+    line's end as the pointer saw it (it used the desktop's picture, and stopped there)."""
     view = h.view()
     view.viewTop()
     cam = view.getCameraNode()
@@ -471,6 +497,7 @@ def d_view():
     centre = g(70, -10)
     cam.position.setValue(centre.x, centre.y, 100.0)
     h.view_still()
+    desktop_away()
     st["n0"] = len(st["sk"].Geometry)
     h.press("l")
 
@@ -479,52 +506,95 @@ d_view.done = lambda: ski.drawing()
 d_view.done_what = "the Line tool running"
 
 
-def d_first():
-    click(g(50, -20))
+def d_click(i):
+    def step():
+        click(g(*CHAIN[i]))
 
-
-def d_second():
-    click(g(80, -20))
-
-
-d_second.done = lambda: len(st["sk"].Geometry) == st["n0"] + 1
-d_second.done_what = "one line after two trigger clicks"
+    step.__name__ = "d_click_%d" % (i + 1)
+    if i:
+        step.done = lambda: len(st["sk"].Geometry) == st["n0"] + i
+        step.done_what = "%d line(s) after %d trigger clicks" % (i, i + 1)
+    return step
 
 
 def d_line_check():
-    line = st["sk"].Geometry[st["n0"]]
-    a_, b_ = line.StartPoint, line.EndPoint
-    h.check(
-        "D: the line runs between the two spots the laser clicked",
-        (a_ - V(50, -20, 0)).Length < 0.01 and (b_ - V(80, -20, 0)).Length < 0.01,
-        (a_, b_),
-    )
+    sk = st["sk"]
+    lines = sk.Geometry[st["n0"]: st["n0"] + 3]
+    for i, line in enumerate(lines):
+        a_, b_ = line.StartPoint, line.EndPoint
+        h.check(
+            "D: line %d runs between the two spots the laser clicked" % (i + 1),
+            (a_ - V(*CHAIN[i], 0)).Length < 0.01 and (b_ - V(*CHAIN[i + 1], 0)).Length < 0.01,
+            (a_, b_),
+        )
+    joined = []
+    for i in range(2):
+        first, second = st["n0"] + i, st["n0"] + i + 1
+        joined.append(any(
+            c.Type == "Coincident" and {(c.First, c.FirstPos), (c.Second, c.SecondPos)} == {(first, 2), (second, 1)}
+            for c in sk.Constraints
+        ))
+    h.check("D: the three lines are one chain (each starts on the last one's end)", all(joined), joined)
 
 
 def d_arc():
-    approach(g(80, -20), towards=V(0.0, -0.6, 0.0))
-    st["arc_end"] = g(95, -5)
+    last = g(*CHAIN[-1])
+    approach(last, towards=V(0.0, -0.6, 0.0))
+    st["arc_end"] = g(*ARC_END)
     end = st["arc_end"]
-    start = g(80, -20)
-    drag([start + (end - start) * (k / 8.0) for k in range(1, 9)])
+    drag([last + (end - last) * (k / 8.0) for k in range(1, 9)])
 
 
-d_arc.done = lambda: len(st["sk"].Geometry) == st["n0"] + 2
+d_arc.done = lambda: len(st["sk"].Geometry) == st["n0"] + 4
 d_arc.done_what = "a tangent arc after the trigger was pressed, dragged and let go"
 
 
 def d_arc_check():
-    arc = st["sk"].Geometry[st["n0"] + 1]
+    arc = st["sk"].Geometry[st["n0"] + 3]
     h.check("D: the press-drag-release drew an arc", arc.TypeId == "Part::GeomArcOfCircle", arc.TypeId)
     ends = [arc.StartPoint, arc.EndPoint]
     want = local(st["arc_end"])
     h.check(
-        "D: ...from the line's end to where the laser was let go",
-        min((p - V(80, -20, 0)).Length for p in ends) < 0.01 and min((p - want).Length for p in ends) < 0.01,
+        "D: ...from the last line's end to where the laser was let go",
+        min((p - V(*CHAIN[-1], 0)).Length for p in ends) < 0.01 and min((p - want).Length for p in ends) < 0.01,
         (ends, want),
+    )
+    st["arc_free"] = min(ends, key=lambda p: (p - want).Length)
+
+
+def d_after_arc():
+    """One more trigger click: the Line tool went on from the arc's free end (it clicked that
+    end as the laser saw it, not on the desktop's picture), so a line runs from there."""
+    click(g(*AFTER_ARC))
+
+
+d_after_arc.done = lambda: len(st["sk"].Geometry) == st["n0"] + 5
+d_after_arc.done_what = "a line after the tangent arc and one more trigger click"
+
+
+def d_after_arc_check():
+    sk = st["sk"]
+    arc_i, line_i = st["n0"] + 3, st["n0"] + 4
+    line = sk.Geometry[line_i]
+    free = st["arc_free"]
+    h.check(
+        "D: the click after the arc draws a line from the arc's free end",
+        line.TypeId == "Part::GeomLineSegment" and (line.StartPoint - free).Length < 0.01
+        and (line.EndPoint - V(*AFTER_ARC, 0)).Length < 0.01,
+        (line.TypeId, getattr(line, "StartPoint", None), getattr(line, "EndPoint", None), free),
+    )
+    h.check(
+        "D: ...joined to it (the chain goes on through the arc)",
+        any(
+            c.Type == "Coincident" and (line_i, 1) in {(c.First, c.FirstPos), (c.Second, c.SecondPos)}
+            and arc_i in (c.First, c.Second)
+            for c in sk.Constraints
+        ),
+        [(c.Type, c.First, c.FirstPos, c.Second, c.SecondPos) for c in sk.Constraints if line_i in (c.First, c.Second)],
     )
     h.press(QtCore.Qt.Key_Escape)
     h.press(QtCore.Qt.Key_Escape)
+    desktop_back()
 
 
 # -- the end -------------------------------------------------------------------------------------
@@ -571,11 +641,15 @@ h.run(
         c_close,
         d_sketch,
         d_view,
-        d_first,
-        d_second,
+        d_click(0),
+        d_click(1),
+        d_click(2),
+        d_click(3),
         d_line_check,
         d_arc,
         d_arc_check,
+        d_after_arc,
+        d_after_arc_check,
         e_leave,
         done,
     ],

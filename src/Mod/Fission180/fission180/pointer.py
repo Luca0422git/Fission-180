@@ -16,7 +16,9 @@ this module loads without Qt (the VR layer's unit tests).
 A tool that keeps an event's position and looks under it LATER (after the event, from a timer:
 Extrude's arrow snapping to the face under the mouse) keeps spot() with it and looks inside
 looking_as(spot): for a VR event that puts the view's camera the event was seen with back for
-the look; for the real mouse it does nothing.
+the look; for the real mouse it does nothing. A tool that also needs
+"where the mouse is" later (the Line tool's chain clicking the last line's end, then putting
+the mouse back where the hand is) keeps seen() and works inside as_seen(seen).
 """
 
 import contextlib
@@ -71,6 +73,30 @@ def looking_as(seen):
         return
     with seen():
         yield
+
+
+def seen():
+    """What a tool keeps of the event it is handling to act on it later as the pointer saw it:
+    None for the real mouse; during a VR pointer event, its (global position, spot())."""
+    if _STATE["pos"] is None:
+        return None
+    from .compat import QtCore
+
+    return (QtCore.QPoint(_STATE["pos"]), _STATE["spot"])
+
+
+@contextlib.contextmanager
+def as_seen(event_seen):
+    """While this block runs, it is as when the event `event_seen` (seen()) was handled:
+    global_pos() answers its position and the 3D view looks as it did (looking_as). For the
+    real mouse (None) nothing changes."""
+    if event_seen is None:
+        yield
+        return
+    pos, spot_ = event_seen
+    with at(pos, spot_):
+        with looking_as(spot_):
+            yield
 
 
 def in_event():
