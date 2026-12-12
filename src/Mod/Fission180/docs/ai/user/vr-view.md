@@ -40,7 +40,10 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 - Point at the design: faces light up as under the mouse. **Trigger** = left mouse button: click
   to select, click to place sketch points, hold and drag (Extrude's arrow, the Move tool's
-  arrows, sketch geometry). **B** = right mouse button (the right-click menu).
+  arrows, sketch geometry). **B** = right mouse button (the right-click menu). Pulling the
+  trigger jerks the controller a little: a click stays a click when the laser turns up to 2
+  degrees in its first 0.4 seconds (one click picks a face, also in Extrude); a drag starts once
+  it turns or moves further, or after that.
 - These work as with the mouse on the desktop, whatever the desktop window shows: lines
   drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
   hold the trigger still on the design for about a second for **Select Other**; hold it on empty
@@ -108,6 +111,8 @@ hand tracking) and, now and then, the frames per second and the scale.
   Linux only; the Windows name is FreeCAD's exported one, not yet tried on Luca's PC.
 - Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
   sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
+- A very short, quick drag (under 2 degrees, 6 mm of hand movement and 0.4 seconds) counts as
+  a click: hold the trigger a moment, or move further, to drag.
 - See-through shapes are sorted triangle by triangle in each eye's picture, as the desktop does
   when it redraws: a design with many large see-through bodies costs VR more time per frame.
 
