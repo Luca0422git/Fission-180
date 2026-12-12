@@ -1195,6 +1195,13 @@ def k_checked():
         h.check("K every frame begun was shown, none twice", xr.renders == xr.frames and xr.stray_renders == 0
                 and not xr.problems, (xr.renders, xr.frames, xr.stray_renders, xr.problems))
     h.check("K the layers were closed", S["layers"][1].closed == 1, S["layers"][1].closed)
+    try:
+        from fission180 import vr_scene
+
+        h.check("K VR's scene was closed (it keeps nothing of the stopped VR)", vr_scene._STATE["scene"] is None,
+                vr_scene._STATE["scene"])
+    except ImportError:
+        pass
     shot = os.path.join(h.OUT_DIR, "vr-desktop-after.png")
     Gui.ActiveDocument.ActiveView.saveImage(shot, 400, 300, "Black")
     h.check("K the 3D view still draws after VR", os.path.exists(shot) and os.path.getsize(shot) > 1000)

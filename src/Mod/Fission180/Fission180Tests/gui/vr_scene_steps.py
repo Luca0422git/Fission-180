@@ -271,6 +271,74 @@ s1_on_head.done = lambda: extrude_panel() is not None and extrude_panel().dragge
 s1_on_head.done_what = "Extrude's arrow lit with the laser on its drawn head"
 
 
+def s1_untouched():
+    """Between VR's pictures the desktop's scene is exactly the desktop's (the review of round 2:
+    the property vr_scene is built on): no VR group left in a handle, FreeCAD's on-top flag off,
+    every handle active and telling Coin of its changes; around a VR pointer event the separators
+    above a handle drawn bigger than the desktop's do not cull the pick by their old boxes, and
+    are put back afterwards."""
+    from pivy import coin
+
+    vr_scene = _vr_scene()
+    scene = vr_scene._STATE["scene"]
+    view = h.view()
+    search = coin.SoSearchAction()
+    search.setName(coin.SbName(vr_scene.PIXELS))
+    search.setInterest(coin.SoSearchAction.ALL)
+    search.setSearchingAll(True)
+    search.apply(view.getSceneGraph())
+    h.check("S1 desktop untouched: no VR group left in a handle", search.getPaths().getLength() == 0,
+            search.getPaths().getLength())
+    flag = vr_scene._on_top_flag().value
+    h.check("S1 ... FreeCAD's on-top flag off between VR's pictures", flag is None or not flag.value,
+            flag and flag.value)
+    kits = list(scene.kits) if scene is not None else []
+    h.check("S1 ... VR knows the arrow's handles", bool(kits), len(kits))
+    h.check("S1 ... every handle active and telling Coin of its changes",
+            all(k.active.getValue() and k.kit.isNotifyEnabled() and k.top.isNotifyEnabled()
+                and k.inner.isNotifyEnabled() for k in kits),
+            [(k.active.getValue(), k.kit.isNotifyEnabled(), k.top.isNotifyEnabled(), k.inner.isNotifyEnabled())
+             for k in kits])
+
+    def culling():
+        out = []
+        for k in kits:
+            if k.drawn is None:
+                continue
+            nodes = [k.full.getNode(i) for i in range(k.full.getLength())] + [k.top]
+            out += [n.pickCulling.getValue() for n in nodes if n.isOfType(coin.SoSeparator.getClassTypeId())]
+        return out
+
+    before = culling()
+    with vr_scene.picking(view):
+        during = culling()
+    after = culling()
+    h.check("S1 ... a VR pointer event: no pick culled by the handles' desktop-sized boxes",
+            bool(during) and all(v == coin.SoSeparator.OFF for v in during), during)
+    h.check("S1 ... and the desktop's culling put back afterwards", after == before, (before, after))
+
+
+def s1_shown():
+    """A handle switched on (handles3d's dots, a sketch's move arrows) is found at once, not at
+    the next search a few seconds later (it would be drawn 1000 times too small until then)."""
+    from fission180 import handle_look
+
+    scene = _vr_scene()._STATE["scene"]
+    W["found"] = scene.found
+    handle_look.shown_changed()
+    a.mark()
+
+
+s1_shown.done = a.frames_since(2)
+s1_shown.done_what = "2 frames after a handle was switched on"
+
+
+def s1_shown_checked():
+    scene = _vr_scene()._STATE["scene"]
+    h.check("S1 a handle switched on is looked for again at once", scene.found is not W["found"]
+            and scene.found[2] > W["found"][2], (W["found"], scene.found))
+
+
 def s1_drag():
     hands = a.hands()
     at = hands.state[1]["at"]
@@ -544,7 +612,7 @@ def s_done():
 
 STEPS = (
     [s1_extrude, s1_magenta] + picture_steps("vr-extrude-arrow", look_at_arrow)
-    + [s1_seen, s1_past_tip, s1_on_head, s1_drag, s1_dragged, s1_clean]
+    + [s1_seen, s1_past_tip, s1_on_head, s1_untouched, s1_shown, s1_shown_checked, s1_drag, s1_dragged, s1_clean]
     + [s2_create_sketch] + picture_steps("vr-plane-squares", look_at_squares) + [s2_seen]
     + [s3_aim] + picture_steps("vr-face-lit", look_at_top) + [s3_seen]
     + picture_steps("vr-face-plain", lambda: look_at_top(laser=False)) + [s3_compared]

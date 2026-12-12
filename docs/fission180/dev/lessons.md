@@ -88,6 +88,9 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - VR (branch `experimental-vr`): some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- `run_tests.sh` runs FreeCAD on a **link to the live source** (not a copy): do not edit the code
+  while a run is going, or it tests a mix of old and new. The run that clears a release is one
+  started after the last edit, with nothing changed until it ends.
 - Running `pytest` inside `src/Mod/Fission180` leaves a `.pytest_cache` folder that
   `check_install.sh` reports: use `python3 -m pytest -p no:cacheprovider`, or delete it.
 
