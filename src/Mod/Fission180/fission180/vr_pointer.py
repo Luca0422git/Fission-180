@@ -34,9 +34,10 @@ import collections
 import contextlib
 import functools
 import math
+import time
 
 from . import pointer as shared
-from . import vr_math
+from . import vr_math, vr_scene
 from . import vr_pointer_core as core
 from . import warn
 
@@ -264,6 +265,8 @@ class Pointer:
         self.sent = 0  # events sent (tests)
         self.camera_moved = False  # the last event's handlers changed the pointer camera
         self.guard = RealMouseGuard()  # the real mouse kept out while a button is held
+        self.ray = None  # (origin mm, direction, pick mm) of the last move
+        self.pressed = None  # (time, origin, direction) of the press that froze the laser
 
     # -- what the view is like now ---------------------------------------------------------
     def widget(self):
@@ -301,9 +304,10 @@ class Pointer:
         origin = tuple(float(c) for c in origin_mm)
         direction = vr_math.normalized(direction)
         depth = self.depth if self.depth is not None else core.default_depth(pick_mm)
+        self.ray = (origin, direction, float(pick_mm))
         if self.frozen is not None:
             camera, pixel = self.frozen
-            if core.within_slop(camera, vp, pixel, origin, direction, depth):
+            if core.within_slop(camera, vp, pixel, origin, direction, depth) or self._clicking(origin, direction, pick_mm):
                 self._send(gl, camera, pixel, self._mouse_event("move"))
                 return self.depth if self.hit is not None else None
             self.frozen = None  # the laser really moved: the drag starts
@@ -330,6 +334,14 @@ class Pointer:
         self.inside = True
         return self.depth if self.hit is not None else None
 
+    def _clicking(self, origin, direction, pick_mm):
+        """True while the press is young and the laser has only jerked (a trigger pull):
+        vr_pointer_core.click_still."""
+        if self.pressed is None:
+            return False
+        when, start, start_direction = self.pressed
+        return core.click_still(start, start_direction, origin, direction, pick_mm, time.monotonic() - when)
+
     def button(self, name, down):
         """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
         if name not in BUTTONS:
@@ -343,6 +355,7 @@ class Pointer:
             camera, pixel = self.frozen or (self.camera, self.pixel)
             if not self.held:
                 self.frozen = None
+                self.pressed = None
             try:
                 gl = self.widget()
                 if gl is not None and camera is not None:
@@ -356,6 +369,8 @@ class Pointer:
             return
         if not self.held:
             self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
+            ray = self.ray
+            self.pressed = (time.monotonic(), ray[0], ray[1]) if ray is not None else None
         self.held.append(name)
         shared.set_held(self._qt_held())
         self.guard.hold(gl)  # from the press on, the real mouse stays out of the view
@@ -378,6 +393,7 @@ class Pointer:
         finally:
             self.held = []
             self.frozen = None
+            self.pressed = None
             shared.set_held(None)
             shared.note_recent(None, None)  # the handles look at the real mouse again
             self.guard.release()
@@ -467,7 +483,8 @@ class Pointer:
             return camera
         self.busy = True
         try:
-            with swapped_camera(self.view, camera) as node:
+            # (in VR the handles FreeCAD picks are at the size the headset drew them: vr_scene)
+            with vr_scene.picking(self.view), swapped_camera(self.view, camera) as node:
                 if refit is not None:
                     vp = self.viewport(gl)
                     better = refit(self._pick(vp.coin(*pixel)))

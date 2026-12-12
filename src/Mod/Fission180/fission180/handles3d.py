@@ -525,7 +525,9 @@ class LinearHandle(_Handle):
             px, py = float(position[0]), float(position[1])
             ax, ay = _screen(self.view, self.base_point())
             bx, by = _screen(self.view, self.tip_point())
-            reach = handle_look.core.grab_px("arrow", at_least=self.GRAB_PIXELS)
+            reach = handle_look.reach_px(
+                self.view, self.base_point(), handle_look.core.grab_px("arrow", at_least=self.GRAB_PIXELS)
+            )
             return _segment_distance(px, py, ax, ay, bx, by) <= reach
         except Exception:
             return False
@@ -628,7 +630,7 @@ class PathHandle(_Handle):
     def hit(self, position):
         try:
             bx, by = _screen(self.view, self.point())
-            reach = handle_look.core.grab_px("ball", at_least=self.GRAB_PIXELS)
+            reach = handle_look.reach_px(self.view, self.point(), handle_look.core.grab_px("ball", at_least=self.GRAB_PIXELS))
             return math.hypot(float(position[0]) - bx, float(position[1]) - by) <= reach
         except Exception:
             return False

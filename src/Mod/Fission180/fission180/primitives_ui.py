@@ -391,7 +391,9 @@ class LinearHandle(BoxCarrier):
         try:
             bx, by = self._screen(self.position())
             tx, ty = self._screen(self.tip())
-            reach = handle_look.core.grab_px(self.SHAPE, at_least=self.GRAB_PIXELS)
+            reach = handle_look.reach_px(
+                self.view, self.position(), handle_look.core.grab_px(self.SHAPE, at_least=self.GRAB_PIXELS)
+            )
             mx, my = float(position[0]), float(position[1])
             return handle_look.core.segment_distance((mx, my), (bx, by), (tx, ty)) <= reach
         except Exception:

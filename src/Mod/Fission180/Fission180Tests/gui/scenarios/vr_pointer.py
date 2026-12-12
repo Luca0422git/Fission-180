@@ -38,6 +38,10 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
      drag on the chain's end is Fusion's tangent arc), ending where the laser was let go; one
      more trigger click: a line from the arc's free end, joined to it (the Line tool went on
      from there, clicking it as the pointer saw it too).
+  E  E with nothing selected: one trigger click on the box's top face makes it Extrude's profile,
+     also when the laser jerks 1.2 degrees between press and release, as a trigger pulled with
+     the whole hand does (Luca, 2026-12-12: "it takes two clicks to select a face": the jerk made
+     the click a drag, a selection window that found nothing). Esc.
   Throughout: after every pointer call the desktop camera is exactly what it was before; at the
   end no VR button is held and pointer.global_pos() is the real mouse again.
 """
@@ -123,12 +127,23 @@ def click(target):
     trigger(False)
 
 
+def past_a_click():
+    """Held as long as a click lasts at most (vr_pointer_core.CLICK_S): the laser's small turns
+    after this drag (before it, a trigger pull's jerk is still a click)."""
+    from PySide6 import QtTest
+
+    from fission180 import vr_pointer_core
+
+    QtTest.QTest.qWait(int(vr_pointer_core.CLICK_S * 1000) + 50)
+
+
 def drag(points):
-    """Trigger down where the laser is, the laser through `points`, trigger up. The app runs
-    between two moves, as between two VR frames (the handles' polls look at the held button
-    then: a drag Qt thinks has no button held would be ended there)."""
+    """Trigger down where the laser is, held a moment, the laser through `points`, trigger up.
+    The app runs between two moves, as between two VR frames (the handles' polls look at the
+    held button then: a drag Qt thinks has no button held would be ended there)."""
     trigger(True)
     h.settle()
+    past_a_click()
     for point in points:
         aim(point)
         h.settle()
@@ -591,6 +606,7 @@ def c_drag():
     try:
         trigger(True)
         h.settle()
+        past_a_click()
         for k in range(1, 4):
             aim(head + V(0, 0, k))
             h.settle()
@@ -785,6 +801,65 @@ def d_after_arc_check():
     desktop_back()
 
 
+# -- E: Extrude takes a face with one jerky trigger click ---------------------------------------------
+def extrude_open():
+    from fission180 import extrude_ui
+
+    p = extrude_ui.ExtrudePanel.last
+    return p if p is not None and not p._closed else None
+
+
+def top_profile():
+    p = extrude_open()
+    return p is not None and any(face_at_z((obj.Name, sub), 20.0) for obj, sub in p.profiles)
+
+
+def x_extrude():
+    Gui.Selection.clearSelection()
+    h.press("e")
+
+
+x_extrude.done = lambda: extrude_open() is not None
+x_extrude.done_what = "Extrude's dialog, nothing picked"
+
+
+def x_onto_top():
+    h.check("E: Extrude starts with no profile", not extrude_open().profiles, extrude_open().profiles)
+    approach(TOP)
+
+
+x_onto_top.done = top_lit
+x_onto_top.done_what = "the top face lit under the laser"
+
+
+def x_jerky_click():
+    """Trigger down, the laser turned 1.2 degrees about the controller, trigger up, a click's
+    time in all (the app runs between them for a few VR frames)."""
+    from PySide6 import QtTest
+
+    trigger(True)
+    QtTest.QTest.qWait(40)
+    d = TOP - EYE
+    side = V(-d.y, d.x, 0.0)
+    side.normalize()
+    aim(TOP - side * (d.Length * math.tan(math.radians(1.2))))
+    QtTest.QTest.qWait(60)
+    trigger(False)
+
+
+x_jerky_click.done = top_profile
+x_jerky_click.done_what = "the top face Extrude's profile after one jerky trigger click"
+x_jerky_click.timeout_s = 8
+
+
+def x_close():
+    h.press(QtCore.Qt.Key_Escape)
+
+
+x_close.done = lambda: extrude_open() is None
+x_close.done_what = "the Extrude dialog closed"
+
+
 # -- the end -------------------------------------------------------------------------------------
 def e_leave():
     from fission180 import pointer as shared
@@ -848,6 +923,10 @@ h.run(
         d_arc_check,
         d_after_arc,
         d_after_arc_check,
+        x_extrude,
+        x_onto_top,
+        x_jerky_click,
+        x_close,
         e_leave,
         done,
     ],

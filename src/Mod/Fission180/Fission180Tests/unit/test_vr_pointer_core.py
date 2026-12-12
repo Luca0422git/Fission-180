@@ -176,6 +176,20 @@ class VirtualMouse(unittest.TestCase):
         self.assertTrue(core.within_slop(self.cam, self.vp, (769, 385), (1.0, -200.0, 0.5), (0, 1, 0), 200.0))
         self.assertFalse(core.within_slop(self.cam, self.vp, (769, 385), (3.0, -200.0, 0.0), (0, 1, 0), 200.0))
 
+    def test_a_trigger_pulls_jerk_is_still_a_click(self):
+        """Luca: "it takes two clicks to select a face": the controller jerks a degree or two
+        when the trigger is pulled; a young press stays a click through that, a drag does not."""
+        start, ahead = (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+        jerked = m.normalized((math.tan(math.radians(1.2)), 1.0, 0.0))
+        turned = m.normalized((math.tan(math.radians(3.0)), 1.0, 0.0))
+        pick = 6.0
+        self.assertTrue(core.click_still(start, ahead, start, jerked, pick, 0.1))
+        self.assertTrue(core.click_still(start, ahead, (4.0, 0.0, 0.0), ahead, pick, 0.1))
+        self.assertFalse(core.click_still(start, ahead, start, turned, pick, 0.1))  # a drag
+        self.assertFalse(core.click_still(start, ahead, (10.0, 0.0, 0.0), ahead, pick, 0.1))  # moved
+        self.assertFalse(core.click_still(start, ahead, start, jerked, pick, core.CLICK_S))  # held: slow drag
+        self.assertFalse(core.click_still(None, None, start, jerked, pick, 0.1))
+
     def test_no_camera_yet(self):
         self.assertEqual(core.next_pixel(None, self.vp, (0, 0, 0), (0, 1, 0), 200.0), self.vp.centre())
 

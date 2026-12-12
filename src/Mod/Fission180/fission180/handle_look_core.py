@@ -33,6 +33,9 @@ OUTLINE_PX = 1.5  # the light outline round the arrow and the disc
 GRAB_SLACK_PX = 4.0  # a press this far off the drawn handle still takes it
 # Where a person aims at an arrow (a share of its length from the foot): on the head.
 HEAD_AIM = 0.75
+# The name of the node handle_look.top_root puts in every handle's root: nothing on the desktop,
+# in front of the design in VR (fission180/vr_scene.py)
+ON_TOP_NAME = "Fission180VrOnTop"
 
 # -- the angle handle (pixels) --------------------------------------------------------------
 DISC_RADIUS_PX = 9.5  # a 19 px disc

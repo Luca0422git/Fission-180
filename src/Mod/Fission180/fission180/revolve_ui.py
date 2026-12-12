@@ -294,8 +294,9 @@ class AngleHandle(BoxCarrier):
         """True if the mouse at `position` (viewport pixels) is on the disc (a few pixels
         of slack round it)."""
         try:
-            bx, by = self._screen(self.point_at(self._value))
-            reach = handle_look.core.grab_px("disc", at_least=self.GRAB_PIXELS)
+            spot = self.point_at(self._value)
+            bx, by = self._screen(spot)
+            reach = handle_look.reach_px(self.view, spot, handle_look.core.grab_px("disc", at_least=self.GRAB_PIXELS))
             return math.hypot(float(position[0]) - bx, float(position[1]) - by) <= reach
         except Exception:
             return False

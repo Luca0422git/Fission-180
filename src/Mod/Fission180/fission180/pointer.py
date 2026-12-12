@@ -23,7 +23,9 @@ the mouse back where the hand is) keeps seen() and works inside as_seen(seen).
 A drag handle that looks at the mouse on its own timer (Coin's arrows: lit under the mouse,
 grabbed at the size the zoom gives them) asks recent(view): the VR pointer's last event in that
 view while the laser is on it, or None (VR off, the laser elsewhere: the desktop mouse), and
-works inside as_seen(recent(view)).
+works inside as_seen(recent(view)). In VR a handle is drawn at the headset's size, not the
+pointer camera's: pixel_mm(view, point) says how big one of its pixels is there
+(handle_look.mm_per_px asks it; vr_scene answers).
 """
 
 import contextlib
@@ -33,6 +35,7 @@ _STATE = {
     "spot": None,  # for that event: a function() -> context manager that shows its camera again
     "buttons": None,  # Qt mouse buttons the VR pointer holds down, or None
     "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
+    "pixel": None,  # VR: function(view, point) -> mm one handle pixel covers there as VR draws it
 }
 
 
@@ -128,6 +131,27 @@ def recent(view):
 def in_event():
     """True while a VR pointer event is being handled."""
     return _STATE["pos"] is not None
+
+
+def set_pixel_size(fn):
+    """vr_scene: fn(view, point) -> the millimetres one handle pixel covers at the 3D point as VR
+    draws handles (None: not known), or None when VR is off."""
+    _STATE["pixel"] = fn
+
+
+def pixel_mm(view, point):
+    """While a VR pointer event is handled (and inside as_seen of one): the millimetres one handle
+    pixel covers at `point` of `view` as VR draws handles there (a handle is grabbed where it is
+    drawn, not at the pointer camera's pixel); None otherwise (the view's own camera says: the
+    desktop, a pointer without VR)."""
+    fn = _STATE["pixel"]
+    if fn is None or _STATE["pos"] is None:
+        return None
+    try:
+        value = fn(view, point)
+    except Exception:
+        return None
+    return value if value else None
 
 
 def buttons():

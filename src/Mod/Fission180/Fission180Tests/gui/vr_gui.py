@@ -12,9 +12,11 @@ starts VR with the 400 x 200 x 100 mm design, frames run, the grips move and zoo
 it snaps to exactly 1:1, reset, the ≡ / X / Y / left trigger panel rule, a layer that raises is
 switched off, VR survives leaving View, the command / View's button / Esc / Close VR end it), here
 with the real module, and the pictures looked at: the left eye sees the design in the middle; the
-void set to green turns the picture green. The controllers are pretend ones (vr_input.TEST), so
-the checks do not depend on what Monado's simulated controllers can do. Monado's simulated
-headset has 128 x 128 pixels per eye and looks straight ahead (not down at the floor grid).
+void set to green turns the picture green; what the design shows in the headset (drag arrows,
+plane squares ...: vr_scene_steps.py). The controllers are pretend ones (vr_input.TEST), so the
+checks do not depend on what Monado's simulated controllers can do. Monado's simulated headset
+has 128 x 128 pixels per eye (xr_check.sh asks for 256 x 256: OXR_VIEWPORT_SCALE_PERCENTAGE=200),
+about 105 degrees wide, and looks straight ahead (not down at the floor grid).
 
 The result: vr.json in FISSION180_SMOKE_OUT ({"passed": ..., "checks": [...]}, what xr_check.sh
 reads), vr-result.json beside it (the harness's own), the pictures as .ppm / .png.

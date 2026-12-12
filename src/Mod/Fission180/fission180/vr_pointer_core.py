@@ -26,7 +26,11 @@ last pointer camera), because tools tell a click from a drag by how many pixels 
 between press and release. With no button down it jumps back to the middle when it has drifted
 far; with a button down it stays in the view. While a button is down and the laser has not
 moved more than SLOP_PX since the press, nothing moves at all: a shaking hand still clicks
-exactly where it pressed.
+exactly where it pressed. A trigger pulled with the whole hand jerks the controller a degree or
+two (Luca, 2026-12-12: "it takes two clicks to select a face": the jerk turned the click into a
+selection window that found nothing), far more than SLOP_PX: for the first CLICK_S of a press the
+laser may turn CLICK_DEG (and its start move CLICK_PICKS pick reaches) and it is still a click
+(click_still).
 """
 
 import math
@@ -40,6 +44,9 @@ FAR_FACTOR = 1.0e4  # its far plane: this many times the hit distance (or pick_m
 MAX_HALF = math.tan(math.radians(80.0))  # the widest pointer camera: 160 degrees
 MIN_HALF = 1.0e-7
 DEFAULT_DEPTH_PICKS = 100.0  # nothing hit yet: take the hit this many pick_mm along the laser
+CLICK_S = 0.4  # a press this young ...
+CLICK_DEG = 2.0  # ... whose laser turned less than this (a trigger pull's jerk) ...
+CLICK_PICKS = 1.0  # ... and whose start moved less than this many pick reaches (6 mm) is still a click
 ZOOM_TILT = 0.3  # the right stick's zoom starts past this tilt
 ZOOM_RATE = 1.5  # e-fold of zoom per second at full tilt
 
@@ -232,6 +239,18 @@ def within_slop(camera, vp, pixel, origin, direction, depth):
     if seen is None:
         return False
     return math.hypot(seen[0] - pixel[0], seen[1] - pixel[1]) * vp.ratio <= SLOP_PX
+
+
+def click_still(start, start_direction, origin, direction, pick_mm, held_s):
+    """True while a press is a click whatever the pixels say: held less than CLICK_S, the laser
+    turned less than CLICK_DEG and its start moved less than CLICK_PICKS * pick_mm since the press
+    (start, start_direction: the laser then). A real drag turns or moves further, or lasts."""
+    if start is None or start_direction is None or not 0.0 <= float(held_s) < CLICK_S:
+        return False
+    cos_turn = m.dot(m.normalized(start_direction), m.normalized(direction))
+    if cos_turn < math.cos(math.radians(CLICK_DEG)):
+        return False
+    return m.length(m.sub(origin, start)) <= CLICK_PICKS * max(float(pick_mm), 0.0)
 
 
 def zoom_factor(stick_y, dt):
