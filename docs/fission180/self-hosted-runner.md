@@ -30,3 +30,18 @@ and setup-pixi will not install over it), installs `patchelf` for the runner's u
 rattler-build needs it, GitHub's image has it) and skips "Maximize build space" (it deletes system folders with
 sudo), GitHub's cache upload / download (the server's /ccache replaces it) and installing the
 test packages (they are in the image).
+
+**Compile cache findings (2026-12-12).** The server's first two builds compiled everything (43 min
+each; ccache 0 of 2,571 hits): the conda compiler is installed afresh for every build (copied across
+the container's volumes, so its file time changes) and ccache's default `compiler_check = mtime`
+then treats it as a new compiler. Fixed with `compiler_check = content` (a local simulation: two
+builds with a freshly copied compiler hit 0/2 with mtime, 1/2 with content). `ignore_options` for
+conda's `*-prefix-map` flags is kept as a safety net. The `skip_scenarios` choice of the build
+workflow runs a build-machine test without the 9 GUI scenario parts (never on experimental-vr).
+
+**Result (2026-12-12, build run 48922882727 on develop):** with `compiler_check = content` the
+second build on the server hit 2,530 of 2,571 compiles (98.4 %): the compile took **6 min**
+(GitHub: 119 min; the server's full compile: 43 min). The whole Linux build job: ~32 min
+(package 5, upload 3, its own tests 17) against ~2.5 h on GitHub. The 9 GUI scenario parts still
+run on GitHub (~50 min, in parallel), so a full build is now about 1.5 h, led by those tests.
+
