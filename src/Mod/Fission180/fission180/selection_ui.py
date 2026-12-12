@@ -1556,13 +1556,15 @@ def _close_menu():
             pass
 
 
-def show_select_other(gl, pos, global_pos, plan):
+def show_select_other(gl, pos, global_pos, plan, spot=None):
     """Open the Select Other list for widget pixel `pos` of the drawing area `gl`. False
-    when nothing is under the pointer."""
+    when nothing is under the pointer. spot: what the press was seen with (pointer.spot():
+    the VR pointer's camera; None for the real mouse)."""
     view = _view_for(gl)
     if view is None:
         return False
-    rows = _rows_under(view, gl, pos)
+    with pointer.looking_as(spot):
+        rows = _rows_under(view, gl, pos)
     if not rows:
         return False
     _close_menu()
@@ -1582,6 +1584,9 @@ class _Press:
     def __init__(self, event, gl):
         self.pos = QtCore.QPointF(event.position())
         self.global_pos = QtCore.QPointF(event.globalPosition())
+        # what the position was seen with: the long press picks there later, from a timer
+        # (a VR pointer press: its own camera, not the desktop's; the real mouse: None)
+        self.spot = pointer.spot()
         self.modifiers = event.modifiers()
         self.time = time.time()
         self.gl = gl
@@ -1858,13 +1863,14 @@ class _ViewFilter(QtCore.QObject):
             polygon = band.shape()
             crossing = band.crossing
             band.stop()
+            spot = pointer.spot()  # the box is looked into later, as the release saw it
             QtCore.QTimer.singleShot(
-                0, lambda: _safely(self._finish_box, obj, press, polygon, crossing)
+                0, lambda: _safely(self._finish_box, obj, press, polygon, crossing, spot)
             )
             return True
         return self._click(obj, event, press)
 
-    def _finish_box(self, gl, press, polygon, crossing):
+    def _finish_box(self, gl, press, polygon, crossing, spot=None):
         view = _view_for(gl)
         if view is None or App.ActiveDocument is None:
             return
@@ -1872,9 +1878,12 @@ class _ViewFilter(QtCore.QObject):
             bool(press.modifiers & SHIFT), bool(press.modifiers & CTRL), press.in_dialog
         )
         filters_ = filters()
-        elements = _elements_in(view, gl, polygon, crossing, filters_)
-        if press.in_dialog and filters_.select_through:
-            elements = _shown_faces_first(view, gl, elements)
+        # the box's pixels mean something only with the camera they were seen with (a VR
+        # pointer's own; the desktop's for the real mouse: spot None changes nothing)
+        with pointer.looking_as(spot):
+            elements = _elements_in(view, gl, polygon, crossing, filters_)
+            if press.in_dialog and filters_.select_through:
+                elements = _shown_faces_first(view, gl, elements)
         picked = _apply(elements, plan, App.ActiveDocument.Name)
         _state["last"] = {
             "kind": "box",
@@ -1922,9 +1931,12 @@ class _ViewFilter(QtCore.QObject):
                     return True  # FreeCAD must not select on this release
             else:
                 before = _selection_keys()
+                spot = pointer.spot()  # (later, as this release saw it: a VR pointer's camera)
                 QtCore.QTimer.singleShot(
                     0,
-                    lambda: _safely(self._unless_taken, view, gl, pos, info, before, shift, ctrl),
+                    lambda: _safely(
+                        self._unless_taken, view, gl, pos, info, before, shift, ctrl, spot
+                    ),
                 )
         if info:
             kind = _kind_of_info(info)
@@ -1959,15 +1971,16 @@ class _ViewFilter(QtCore.QObject):
             QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
         return True
 
-    def _unless_taken(self, view, gl, pos, info, before, shift, ctrl):
+    def _unless_taken(self, view, gl, pos, info, before, shift, ctrl, spot=None):
         """After FreeCAD's own click in a command: when it changed nothing (its pick met a
         corner the command refuses, while the edge the mouse is over is taken), select
-        what the command takes there."""
+        what the command takes there. spot: what the release was seen with (pointer.spot())."""
         if before is None or _selection_keys() != before or not _state["on"]:
             return
         if not str(info.get("Component", "")).startswith(("Edge", "Face")):
             return
-        self._take_instead(view, gl, pos, info, shift, ctrl, True, other=_element_of(info))
+        with pointer.looking_as(spot):
+            self._take_instead(view, gl, pos, info, shift, ctrl, True, other=_element_of(info))
 
     def _release_for_freecad(self, gl, event):
         """FreeCAD's navigation got this press (every drag starts as one: a click, a box or
@@ -2027,7 +2040,7 @@ class _ViewFilter(QtCore.QObject):
             plan = core.click_plan(
                 bool(press.modifiers & SHIFT), bool(press.modifiers & CTRL), press.in_dialog, False
             )
-            if show_select_other(gl, press.pos, press.global_pos.toPoint(), plan):
+            if show_select_other(gl, press.pos, press.global_pos.toPoint(), plan, press.spot):
                 press.listed = True
         except Exception as exc:
             warn("Select Other: %s" % exc)

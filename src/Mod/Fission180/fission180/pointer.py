@@ -14,9 +14,9 @@ QApplication.mouseButtons(); with VR off nothing changes. Qt is imported only wh
 this module loads without Qt (the VR layer's unit tests).
 
 A tool that keeps an event's position and looks under it LATER (after the event, from a timer:
-Extrude's arrow snapping to the face under the mouse) keeps spot() with it and looks inside
-looking_as(spot): for a VR event that puts the view's camera the event was seen with back for
-the look; for the real mouse it does nothing. A tool that also needs
+Extrude's arrow snapping to the face under the mouse, Select Other's long press) keeps spot()
+with it and looks inside looking_as(spot): for a VR event that puts the view's camera the event
+was seen with back for the look; for the real mouse it does nothing. A tool that also needs
 "where the mouse is" later (the Line tool's chain clicking the last line's end, then putting
 the mouse back where the hand is) keeps seen() and works inside as_seen(seen).
 """

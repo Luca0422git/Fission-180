@@ -13,7 +13,11 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
      handled the camera never tells Coin it changed (the desktop does not redraw for it) and a
      tool that fails inside the swap still gets the camera put back. Trigger (left button): the
      top face is selected. B (right button): Fission's marking menu opens round the laser's
-     spot; closed again. Wheel steps reach the view (its navigation zooms the pointer camera,
+     spot; closed again. With the desktop camera looking far off the design, the trigger held
+     about a second on the top face: Select Other lists the top face (its timer picks with
+     the camera the press was seen with, not the desktop's); a box drawn with the trigger
+     held, from empty space across the box, finds it (looked into after the release, as the
+     release saw it). Wheel steps reach the view (its navigation zooms the pointer camera,
      never the desktop's).
   B  M with the face selected: the Move tool takes the body; the laser on the X arrow lights it;
      trigger down, the laser along X by 8 mm in steps, up: X Distance 8, the body follows; OK.
@@ -314,6 +318,76 @@ def a_marking_check():
 
 a_marking_check.done = lambda: ski.marking_menu() is None
 a_marking_check.done_what = "the marking menu closed"
+
+
+def other_menu():
+    from fission180 import selection_ui
+
+    return selection_ui.select_other_menu()
+
+
+def a_other():
+    """The trigger held on the top face (the desktop looking elsewhere): Fusion's Select Other
+    after about a second (selection_ui's long-press timer, after the press event)."""
+    desktop_away()
+    approach(TOP)
+    trigger(True)
+
+
+a_other.done = lambda: other_menu() is not None
+a_other.done_what = "Select Other's list after a long trigger press (the desktop camera looking elsewhere)"
+a_other.timeout_s = 15
+
+
+def a_other_check():
+    menu = other_menu()
+    rows = [(r.obj, r.sub) for r in menu.rows]
+    h.check("A: Select Other lists the top face under the laser", any(face_at_z(r, 20.0) for r in rows), rows)
+    menu.close()
+    trigger(False)
+
+
+a_other_check.done = lambda: other_menu() is None and not pointer().held
+a_other_check.done_what = "Select Other's list closed, the trigger let go"
+
+
+def a_other_after():
+    h.check("A: the top face stays selected after Select Other closed", top_selected())
+    desktop_back()
+
+
+def last_selection():
+    from fission180 import selection_ui
+
+    return selection_ui._state["last"] or {}
+
+
+def a_box():
+    """The trigger held on empty space beside the box, the laser swept across over it to
+    the other side, let go (the desktop looking elsewhere): a crossing box, looked into
+    after the release (a timer) as the release saw it."""
+    desktop_away()
+    Gui.Selection.clearSelection()
+    start, end = V(70, 45, 20), V(-15, -10, 20)
+    approach(start, towards=V(0.0, 0.0, 1.0))
+    st["box_before"] = last_selection()
+    drag([start + (end - start) * (k / 8.0) for k in range(1, 9)])
+
+
+a_box.done = lambda: last_selection() is not st["box_before"] and last_selection().get("kind") == "box"
+a_box.done_what = "a selection box drawn with the laser"
+
+
+def a_box_check():
+    last = last_selection()
+    h.check("A: the box drawn with the laser finds the box under it", bool(last.get("found")), last)
+    desktop_back()
+    Gui.Selection.clearSelection()
+    click(TOP)
+
+
+a_box_check.done = top_selected
+a_box_check.done_what = "the top face selected again by the trigger"
 
 
 class _WheelTap(QtCore.QObject):
@@ -628,6 +702,11 @@ h.run(
         a_click,
         a_marking,
         a_marking_check,
+        a_other,
+        a_other_check,
+        a_other_after,
+        a_box,
+        a_box_check,
         a_wheel,
         b_move,
         b_onto_arrow,
