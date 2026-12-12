@@ -36,10 +36,32 @@ the workspace" (bare hands: no laser, no menus; a held controller wins over hand
 Rulings: Esc ends VR only in the View workspace (elsewhere Esc is the tool's cancel); the floor grid stays on
 the real floor (the room's, not the world's); the right stick zooms the VR world, not the desktop camera
 (the stick zoom builds a target scale from the tilt's start, zoom_about per frame would stick at 1:1).
-Deferred minors: the file-dialog setting after a crash comes back at the next VR start, not Fission start;
-a 3D click does not close an open pop-up menu; the left trigger closes the whole palette rather than folding
-an open group; ≡ quick access has no "File" menu.
-[x] built + tested in the sandbox [ ] full build [ ] Luca taps VR release [ ] Luca's headset test.
+Deferred minors (all four fixed in vr.2.1). Still open: Undo while drawing lines in VR restarts the
+chain only when the desktop view shows its end; a tool arrow's grab size follows the laser while its
+drawn size follows the headset view (up to ~3x close up: Luca's headset decides); a B press on VR's own
+panels while a pop-up is open does not close the pop-up.
+[x] built + tested in the sandbox [x] full build (run 48886378127, #10, green 02:0x UTC 2026-12-12)
+[x] **0.1.0-beta.4.3.2.vr.2 published 2026-12-12 07:15 UTC** (Luca's VR release tap) [x] **quick update
+0.1.0-beta.4.3.2.vr.2.1 published 07:56 UTC** (patch release, line experimental-vr; checked with update_core
+against the live releases: an installed vr.2 is offered vr.2.1 as the small module update, sha256 from the
+manifest; vr.1 gets vr.2.1's full installer) [ ] Luca's headset test.
+**vr.2.1** (quick update): the laser keeps Line chains, Select Other, box selection and tool (Coin dragger)
+arrows working as the laser sees them (pointer.looking_as), the real mouse is ignored during a VR drag, a
+3D trigger press closes an open pop-up, the left trigger backs out one step, File in the ≡ menu, the
+file-dialog setting is restored at Fission start after a crash. xr_api_gui waits for frames (the tests'
+fixed-waits rule had failed GitHub's base part).
+**Publishing broke on 2026-12-12 and how it was fixed:** the VR release's `gh release create` got 403
+"Resource not accessible by integration" with GITHUB_TOKEN although it had contents: write (same workflow,
+branch and actor as vr.1's working run; no rulesets, immutability off; "Read and write" workflow
+permissions did not help; cause unknown). Both release workflows now publish with the repository secret
+FISSION180_RELEASE_TOKEN when it is set (a classic token, repo + workflow, Luca's; a fine-grained one
+without Contents failed with "Resource not accessible by personal access token"). Until the next main
+release moves `Release`, run VR release / patch release with **Use workflow from: experimental-vr**
+(Release still has the old workflows). Later: swap the classic token for a narrower one (Luca agreed to a
+reminder).
+Also now on experimental-vr: the release takes only a build that made both platforms (vr_release.py,
+65e29315f5); the build workflow's cache fix and skip_scenarios (port of develop 72eb54fdea; Luca's home
+server: compile 6 min warm, 98.4 % ccache hits, see docs/fission180/self-hosted-runner.md).
 **Linux compile cache (2026-12-11, Luca: "fixing the linux cache would be huge").** The October compile cache
 was Windows only: every Linux build compiled all ~2,300 C++ files (2 h 33 min in VR build 48643380357, Windows
 53 min with its cache) and the GUI scenarios wait for Linux. fission180-build.yml now has the same steps for
