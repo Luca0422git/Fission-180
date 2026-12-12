@@ -136,7 +136,9 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   `handle_look.top_root` nodes put them in front of the design), and FreeCAD's SoShapeScale
   handles drawn at VR's own handle size (it works a pixel out in the room's metres, 1000 times too
   small in the design's millimetres). Fission's handle maths gets the same size through
-  `pointer.pixel_mm` (`handle_look.mm_per_px`, `handle_look.reach_px`).
+  `pointer.pixel_mm` (`handle_look.mm_per_px`, `handle_look.reach_px`). The world is drawn with
+  the depth test FreeCAD's 3D view uses (GL_LESS: with VR's GL_LEQUAL a face covered its own
+  preselection colour, drawn first at the same depth).
 - `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
   view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
   looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.

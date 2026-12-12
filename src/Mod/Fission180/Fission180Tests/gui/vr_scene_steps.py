@@ -17,6 +17,9 @@ S1 Extrude's arrow (Luca: "no arrows (Move, Extrude)"): a rectangle sketch besid
    trigger up: the distance is 10 mm more. Esc.
 S2 Create Sketch's plane squares (Luca: "there is no way of selecting the X, Y, or Z plane. They
    exist, I just can't see them"): (pictures) the red and green squares are seen. Esc.
+S3 The face under the laser lights up (Luca: "the face under the pointer does not highlight (its
+   edges do)"): the laser on the box's top face preselects it; (pictures) the face's pixels round
+   the laser's spot are in FreeCAD's preselection colour, and not once the laser has left.
 """
 
 import os
@@ -333,6 +336,104 @@ s2_seen.done = lambda: picker() is None
 s2_seen.done_what = "Create Sketch cancelled"
 
 
+# -- S3: the face under the laser lights up ---------------------------------------------------------
+TOP = (200.0, 100.0, 100.0)  # the middle of the box's top face
+
+
+def top_lit():
+    sel = Gui.Selection.getPreselection()
+    if sel is None or not sel.ObjectName:
+        return False
+    try:
+        face = sel.Object.getSubObject(sel.SubElementNames[0])
+        box = face.BoundBox
+        return face.ShapeType == "Face" and abs(box.ZMin - 100.0) < 1e-6 and abs(box.ZMax - 100.0) < 1e-6
+    except Exception:
+        return False
+
+
+def look_at_top(laser=True):
+    return place(TOP, dist=0.3, tilt=40.0, turn=0.0, laser=laser)
+
+
+def s3_aim():
+    look_at_top()
+
+
+s3_aim.done = top_lit
+s3_aim.done_what = "the box's top face preselected under the laser"
+
+
+def highlight_rgb():
+    packed = App.ParamGet("User parameter:BaseApp/Preferences/View").GetUnsigned("HighlightColor", 0xE1E114FF)
+    return ((packed >> 24) & 255, (packed >> 16) & 255, (packed >> 8) & 255)
+
+
+def round_the_middle(picture, inner=6, outer=40):
+    """The pixels between `inner` and `outer` pixels from the middle that are not the laser's
+    (the laser comes from behind the head to the middle) nor the void."""
+    from fission180 import vr_look
+
+    w, hgt, px = picture
+    try:
+        laser = tuple(int(c * 255) for c in vr_look.rgb01(vr_look.current()["laser"]))
+    except Exception:
+        laser = (64, 168, 245)
+    found = []
+    for y in range(hgt // 2 - outer, hgt // 2 + outer):
+        for x in range(w // 2 - outer, w // 2 + outer):
+            if (x - w // 2) ** 2 + (y - hgt // 2) ** 2 < inner * inner:
+                continue
+            i = (y * w + x) * 3
+            rgb = (px[i], px[i + 1], px[i + 2])
+            if max(rgb) < 30 or sum(abs(a_ - b_) for a_, b_ in zip(rgb, laser)) < 90:
+                continue
+            found.append(rgb)
+    return found
+
+
+def s3_seen():
+    lit = W["pictures"].get("vr-face-lit")
+    h.check("S3 the top face is still preselected under the laser", top_lit())
+    look_at_top(laser=False)
+    if lit is None:
+        return
+    W["lit"] = round_the_middle(lit)
+
+
+s3_seen.done = lambda: not top_lit()
+s3_seen.done_what = "the laser gone: nothing preselected"
+
+
+def s3_compared():
+    plain = W["pictures"].get("vr-face-plain")
+    lit = W.pop("lit", None)
+    if plain is None or lit is None:
+        return
+    plain = round_the_middle(plain)
+    want = highlight_rgb()
+
+    def tint(rgb):
+        mean = sum(rgb) / 3.0
+        return tuple(c - mean for c in rgb)
+
+    hue = tint(want)
+    size = max(sum(c * c for c in hue) ** 0.5, 1e-9)
+
+    def tinted(rgb):
+        """The colour leans the way the preselection colour does (lit, it comes out lighter)."""
+        t = tint(rgb)
+        length = sum(c * c for c in t) ** 0.5
+        return length > 25 and sum(a_ * b_ for a_, b_ in zip(t, hue)) / (length * size) > 0.8
+
+    def near(pixels):
+        return sum(1 for p in pixels if tinted(p)) / float(max(len(pixels), 1))
+
+    h.check("S3 the face under the laser lights up in the headset (in the preselection colour)",
+            len(lit) > 200 and near(lit) > 0.5, (len(lit), round(near(lit), 2), want))
+    h.check("S3 ... and not once the laser has left it", near(plain) < 0.1, round(near(plain), 2))
+
+
 def s_done():
     a.hands().state[1]["active"] = False
     a.ctx().reset_world()
@@ -342,5 +443,7 @@ STEPS = (
     [s1_extrude, s1_magenta] + picture_steps("vr-extrude-arrow", look_at_arrow)
     + [s1_seen, s1_past_tip, s1_on_head, s1_drag, s1_dragged, s1_clean]
     + [s2_create_sketch] + picture_steps("vr-plane-squares", look_at_squares) + [s2_seen]
+    + [s3_aim] + picture_steps("vr-face-lit", look_at_top) + [s3_seen]
+    + picture_steps("vr-face-plain", lambda: look_at_top(laser=False)) + [s3_compared]
     + [s_done]
 )

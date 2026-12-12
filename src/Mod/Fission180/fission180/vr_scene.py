@@ -28,6 +28,11 @@ it and draws exactly as before):
    (picking(): FreeCAD's own picks, datum planes) and Fission's handle maths gets it through
    pointer.pixel_mm (handle_look.mm_per_px, handle_look.reach_px). So the laser grabs what is
    drawn.
+3. The depth test. FreeCAD's 3D view draws with OpenGL's GL_LESS; VR's eyes start with GL_LEQUAL.
+   FreeCAD draws a preselected (or selected) face's colour first and the face over it at the very
+   same depth: with LEQUAL the face covered its own highlight (Luca: "the face under the pointer
+   does not highlight (its edges do)"). The world (the design) is drawn with GL_LESS: two
+   SoDepthBuffer nodes at its start (DEPTH_TEST), in the room for the whole session.
 
 Never lets an exception out: one line in the report view, VR draws on without it.
 """
@@ -44,6 +49,7 @@ from . import vr_scene_core as core
 REFRESH_S = 0.5  # how often the scene is searched again for the nodes this module changes
 PROBE_M = 1.0  # the probe's distance in front of the head (metres)
 PIXELS = "Fission180VrPixels"  # the name of the scale VR puts in a handle while it draws
+DEPTH_TEST = "Fission180VrDepthTest"  # the nodes at the start of the world: GL_LESS, as FreeCAD
 
 _STATE = {"scene": None, "told": set()}
 
@@ -217,7 +223,9 @@ class Scene:
         self.probe_at = None
         self._region = coin.SbViewportRegion(100, 100)
         self._kit_type = coin.SoType.fromName("SoShapeScale")
+        self.world_nodes = []  # what this module put at the start of the world
         self._add_probe()
+        self._add_world_nodes()
 
     # -- set up ------------------------------------------------------------------------------
     def _add_probe(self):
@@ -237,6 +245,25 @@ class Scene:
         scale = _private_parts(kit, coin)[1]
         self.ctx.room.root.addChild(sep)
         self.probe = (sep, scale)
+
+    def _world_nodes(self):
+        """The nodes at the start of the world (the design), in order: the depth test FreeCAD's
+        3D view draws with (GL_LESS). Two nodes: Coin sends the depth function to OpenGL only
+        when it changes, and it takes GL_LESS (its default) to be in use already."""
+        coin = self.coin
+        nodes = []
+        for function in (coin.SoDepthBuffer.LEQUAL, coin.SoDepthBuffer.LESS):
+            node = coin.SoDepthBuffer()
+            node.setName(DEPTH_TEST)
+            node.getField("function").setValue(function)
+            nodes.append(node)
+        return nodes
+
+    def _add_world_nodes(self):
+        world = self.ctx.room.world_node
+        self.world_nodes = self._world_nodes()
+        for node in reversed(self.world_nodes):
+            world.insertChild(node, 0)
 
     def alive(self):
         room = getattr(self.ctx, "room", None)
@@ -482,6 +509,11 @@ class Scene:
                 root = self.ctx.room.root
                 if root.findChild(self.probe[0]) >= 0:
                     root.removeChild(self.probe[0])
+            world = self.ctx.room.world_node
+            for node in self.world_nodes:
+                if world.findChild(node) >= 0:
+                    world.removeChild(node)
+            self.world_nodes = []
         except Exception:
             pass
         self._drop()
