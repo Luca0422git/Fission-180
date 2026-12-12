@@ -19,8 +19,8 @@ shading) under its own SoTransform and SoMaterial:
 Every frame update(hand) moves the trigger, the grip button, the stick and the buttons with the
 hand's input and lights up what is pressed (the look's accent colour) or touched (a soft glow);
 nothing is touched when nothing changed (Coin keeps its caches). set_look(name, roles) takes
-the look's colours. Never raises out of update / set_look (one warning, the controller stays
-as it was).
+the look's colours. Never raises out of update / set_look (one warning per kind of trouble, the
+controller stays as it was).
 """
 
 from . import warn
@@ -108,6 +108,7 @@ class Controller:
         self.palette = core.colours("dark", {})
         self.look = None
         self._state = None
+        self._told = set()
         self._letters()
         self.set_look("dark", {})
 
@@ -184,14 +185,20 @@ class Controller:
             self._state = None
             self._apply(core.State())
         except Exception as exc:
-            warn("VR: the controller's colours: %s" % exc)
+            self._once("look", "VR: the %s controller's colours: %s" % (self.side, exc))
 
     def update(self, hand):
         """The hand's input this frame (a vr_input.Hand; None: at rest)."""
         try:
             self._apply(core.state_of(hand))
         except Exception as exc:
-            warn("VR: the drawn %s controller: %s" % (self.side, exc))
+            self._once("update", "VR: the drawn %s controller: %s" % (self.side, exc))
+
+    def _once(self, key, text):
+        """A warning once per kind (a frame that fails every time would flood the report view)."""
+        if key not in self._told:
+            self._told.add(key)
+            warn(text)
 
     def _apply(self, state):
         key = state.key()
