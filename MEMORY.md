@@ -4,6 +4,15 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-12: Luca's first modelling test in VR (vr.2.1): "this is great. It's smooth, it works."** His notes:
+`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`; draft plan (more notes coming):
+`docs/superpowers/plans/2026-12-12-vr-round-2.md`. Root cause found for the invisible arrows / revolve
+handles / plane pickers: FreeCAD's SoShapeScale computes a pixel in world units (room metres in VR) and
+applies it in local units (design mm), ~1000x too small; fix in Python around xr.render() and pointer
+events. Open: faces don't highlight under the laser (edges do) — not yet reproduced. Also: smoothing
+(One Euro filter), palette stick indicator + no drop-down by stick, RGB green-screen colour, dialogs and
+number pad on the left controller, pad keys (ops shown, leading minus, Enter), laser dot 60 % smaller.
+
 **2026-12-11: the full VR port, 0.1.0-beta.4.3.2.vr.2 on `experimental-vr` (Luca: "agreed. everything
 looks good. instead of just working on one thing, you have the whole plan. So work on the whole thing. Get
 some agents to work in parallel. I want a build by the end of the day").** Spec
