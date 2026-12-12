@@ -12,12 +12,15 @@ would expand another half circle with all tools in the dropdown."
 
 - **Y palette** (while ctx.open_panel is "y"): the desktop ribbon's ACTIVE tab, as arcs around
   the left controller: the pinned tools (each group's big icons, ribbon_ui.big_entries), the
-  ring of groups, and a group picked fanned out with its whole drop-down. The icons are the
-  ribbon's own (ui_icon); a command the desktop greys is greyed. Picking: the laser + right
-  trigger, or the left thumbstick (tilt highlights, all the way on a group fans it out, pressed
-  in chooses). Choosing a tool runs exactly what the ribbon's button runs (ribbon_ui.resolve +
-  ribbon_ui.run), then the palette closes. The left trigger backs out: a group fanned out folds
-  back first, a second pull closes the palette (OpenPanel.on_back, vr_view).
+  ring of groups, and a group picked fanned out with its whole drop-down. Every tab's rings are
+  SOLID's size (Luca, 2026-12-12). The icons are the ribbon's own (ui_icon); a command the
+  desktop greys is greyed. Picking: the laser + right trigger, or the left thumbstick (tilt
+  highlights, a marker on the ring shows where it points, pressed in chooses). Only the laser
+  opens a group's drop-down (Luca: "Only with the pointer can you open the drop down, and then
+  you can select the options from the drop down using the joystick"). Choosing a tool runs
+  exactly what the ribbon's button runs (ribbon_ui.resolve + ribbon_ui.run), then the palette
+  closes. The left trigger backs out: a group fanned out folds back first, a second pull closes
+  the palette (OpenPanel.on_back, vr_view).
 - **≡ menu** (while ctx.open_panel is "menu"): the document tabs (switch, x to close, Home is a
   tab too), quick access (Home, New, Open, Save, Undo, Redo: the quick-access bar's own
   commands; and File: a page with the desktop's File menu, ribbon_config.FILE_MENU, whose
@@ -25,7 +28,14 @@ would expand another half circle with all tools in the dropdown."
   workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
   toolbar tabs (a click on the desktop ribbon's own tab button, so the Y palette shows it too),
   and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
-  FreeCAD's draw styles, the background (void) colour.
+  FreeCAD's draw styles, and the VR page: the green-screen colour as R, G, B sliders (dragged
+  with the laser + trigger; the left stick left / right nudges the one the laser last touched by
+  1), Keying on / off, presets, a warning when the look uses a colour near the key
+  (vr_look.key_conflicts); the skybox; smoothing. They are vr_settings' (core.Settings), and VR
+  reads them again at once (ctx.apply_settings, else ctx.set_background).
+
+Both stay where they are on the left controller (vr_menus_core.PALETTE_FRAME): they never turn
+to face the head (Luca: "I don't want it to follow my gaze").
 
 The arcs and the menu's rows are worked out in vr_menus_core (pure, unit tested); here they are
 painted with QPainter on panels (vr_panels.Panel, contract C5) in the look's colours (theme), and
@@ -45,6 +55,8 @@ PALETTE = "vr palette"
 PALETTE_FAN = "vr palette fan"
 MENU = "vr menu"
 REFRESH_S = 0.5  # how often an open menu re-reads what is greyed / ticked / open
+PAINT_EVERY_S = 0.04  # a panel is painted again at most this often (a stick or a drag moving)
+APPLY_EVERY_S = 0.05  # a slider being dragged: VR reads its settings again at most this often
 _WARNED = set()
 
 
@@ -129,12 +141,20 @@ def _buzz(ctx, strength=0.25, seconds=0.015):
 
 
 def _left_hand(ctx):
+    """The left vr_input.Hand this frame, or None."""
     frame = getattr(ctx, "frame", None)
     if frame is None:
-        return None, None
+        return None
     hands = getattr(frame, "hands", None) or [None]
-    head = getattr(frame, "head", None)
-    return hands[0], (head[0] if head is not None else None)
+    return hands[0]
+
+
+def _now(ctx):
+    """This VR frame's time (seconds), or the clock's when there is no frame."""
+    try:
+        return float(ctx.frame.time)
+    except Exception:
+        return time.monotonic()
 
 
 def _ribbon():
@@ -303,11 +323,12 @@ class PaletteUI:
         self.titles = []
         self.base = None  # the panel without a fan (smaller)
         self.fan = None  # the panel with room for any group fanned out
-        self.frame = core.DEFAULT_FRAME
+        self.frame = core.PALETTE_FRAME  # fixed in the left controller's space
         self.hover = None
         self.pressed = None
         self.dirty = True
         self.checked_at = 0.0
+        self.painted_at = None
 
     # -- building --
     def _read_tab(self):
@@ -385,13 +406,15 @@ class PaletteUI:
             self._hide()
         if not self.shown or self.palette is None:
             return
-        hand, _head = _left_hand(ctx)
+        hand = _left_hand(ctx)
         if hand is not None and getattr(hand, "source", None) == "controller":
             event = self.palette.stick(hand.stick)
             if event is not None:
                 self.dirty = True
-                _buzz(ctx, 0.45 if event == "fan" else 0.2)
-            if hand.pressed("stick") and self.palette.highlight is not None:
+                if event == "highlight":
+                    _buzz(ctx, 0.2)
+            # pressed in: a tool, or a tool of the group the laser opened (never a group)
+            if hand.pressed("stick") and core.stick_can_choose(self.palette.highlight):
                 self.choose(self.palette.highlight)
                 if not self.shown:
                     return
@@ -405,7 +428,7 @@ class PaletteUI:
                 self._open(ctx)
                 return
             self._refresh_states()
-        self._show()
+        self._show(_now(ctx))
 
     def _open(self, ctx):
         self._build(ctx)
@@ -413,16 +436,17 @@ class PaletteUI:
             return
         self.palette.fanned = None
         self.palette.highlight = None
+        self.palette.pointer = None
         self.hover = self.pressed = None
-        hand, head = _left_hand(ctx)
-        self.frame = core.palette_frame(getattr(hand, "grip", None), head)
+        self.frame = core.PALETTE_FRAME  # (where it is on the controller: never turned to the head)
         self.base.set_pose(core.palette_panel_pose(self.frame, self.palette.layout.radius))
         self.fan.set_pose(core.palette_panel_pose(self.frame, self.palette.max_radius()))
         self.shown = True
         self.checked_at = time.monotonic()
         self._refresh_states()
         self.dirty = True
-        self._show()
+        self.painted_at = None
+        self._show(_now(ctx))
 
     def _hide(self):
         self.shown = False
@@ -432,6 +456,7 @@ class PaletteUI:
         if self.palette is not None:
             self.palette.fanned = None
             self.palette.highlight = None
+            self.palette.pointer = None
         self.hover = self.pressed = None
 
     def _refresh_states(self):
@@ -445,16 +470,23 @@ class PaletteUI:
         if changed:
             self.dirty = True
 
-    def _show(self):
+    def _show(self, now=None):
+        """The panel for now (with or without a group fanned out) shown, and painted again when
+        anything on it changed: at most every PAINT_EVERY_S while the stick moves (a picture is
+        a few milliseconds), at once when the other panel shows."""
         fanned = self.palette.fanned is not None
         visible, hidden = (self.fan, self.base) if fanned else (self.base, self.fan)
         if hidden.visible:
             hidden.visible = False
-        if not visible.visible:
+        swapped = not visible.visible
+        if swapped:
             visible.visible = True
             self.dirty = True
-        if self.dirty:
+        now = time.monotonic() if now is None else now
+        due = swapped or self.painted_at is None or not (0.0 <= now - self.painted_at < PAINT_EVERY_S)
+        if self.dirty and due:
             self.dirty = False
+            self.painted_at = now
             visible.paint(self._paint)
 
     # -- the laser --
@@ -582,6 +614,11 @@ class PaletteUI:
                     _sector(painter, s, cy, fan.r0, fan.r1, slot, c, lit)
                     _icon_at(painter, s, cy, fan.mid, slot.centre, command)
                     _radial_text(painter, s, cy, fan.r1 + 0.004, slot.centre, command, c, lit)
+            # where the stick points: a marker just inside the ring it walks
+            if self.palette.pointer is not None:
+                ring = self.palette.pointer_ring()
+                inside = layout.groups.r1 if ring is not layout.tools else 0.0
+                _pointer(painter, s, cy, ring.r0, inside, self.palette.pointer, c)
             # the name of what is highlighted, in the middle
             _caption(painter, s, cy, layout.tools.r0, self.palette.label(highlight) if highlight else "", c)
         finally:
@@ -617,6 +654,8 @@ class PaletteUI:
         out["fan_enabled"] = {c.label: c.enabled for c in self.items[fanned]} if fanned is not None else {}
         out["fan_gaps"] = len([s for s in self.palette.fan().slots if s.kind == "gap"]) if fanned is not None else 0
         out["highlight"] = self.palette.label(self.palette.highlight) if self.palette.highlight else None
+        out["pointer"] = self.palette.pointer
+        out["rings"] = (self.palette.layout.tools.r0, self.palette.layout.groups.r1)
         out["palette_shown"] = self.shown
 
 
@@ -635,13 +674,54 @@ def _sector_path(s, cy, r0, r1, lo, hi):
 
 
 def _sector(painter, s, cy, r0, r1, slot, c, lit, fill=None, base=None):
-    """One slot of a ring: a piece of the half circle, with a hair of space round it."""
+    """One slot of a ring: a piece of the half circle, with a hair of space round it. Lit (the
+    highlight): filled with the accent and outlined thick, to be seen at a glance."""
     pad = 0.0012 / max((r0 + r1) / 2.0, 1e-3)  # (radians: about 1.2 mm)
     path = _sector_path(s, cy, r0 + 0.001, r1 - 0.001, slot.lo + pad, slot.hi - pad)
-    colour = fill or (c["hover"] if lit else (base or c["chrome"]))
-    painter.setBrush(_alpha(colour, 0.94))
-    painter.setPen(QtGui.QPen(c["accent"] if lit else c["line"], 2.0 if lit else 1.0))
+    if fill is not None:
+        brush = _alpha(fill, 0.94)
+    elif lit:
+        brush = _mix(c["hover"], c["accent"], 0.45)
+    else:
+        brush = _alpha(base or c["chrome"], 0.94)
+    painter.setBrush(brush)
+    painter.setPen(QtGui.QPen(c["accent"] if lit else c["line"], 3.5 if lit else 1.0))
     painter.drawPath(path)
+
+
+def _mix(a, b, t):
+    """The colour t of the way from a to b (opaque)."""
+    a, b = QtGui.QColor(a), QtGui.QColor(b)
+    return QtGui.QColor(int(a.red() + (b.red() - a.red()) * t), int(a.green() + (b.green() - a.green()) * t),
+                        int(a.blue() + (b.blue() - a.blue()) * t))
+
+
+def _pointer(painter, s, cy, ring_r0, inside_r, angle, c):
+    """Where the stick points: a small triangle just inside the ring it walks, its tip at the
+    ring (Luca: "There has to be some sort of indication where the thumbstick is pointing")."""
+    import math
+
+    tip = ring_r0 - 0.0015
+    length = min(core.POINTER_M, max(tip - inside_r - 0.001, 0.004))
+    base = tip - length
+    half = length * 0.5
+    dx, dy = math.cos(angle), math.sin(angle)
+    nx, ny = -dy, dx
+
+    def point(r, side):
+        x, y = r * dx + side * nx, r * dy + side * ny
+        return QtCore.QPointF(x * s, cy - y * s)
+
+    path = QtGui.QPainterPath()
+    path.moveTo(point(tip, 0.0))
+    path.lineTo(point(base, half))
+    path.lineTo(point(base, -half))
+    path.closeSubpath()
+    painter.save()
+    painter.setBrush(c["accent"])
+    painter.setPen(QtGui.QPen(c.get("text", QtGui.QColor("#ffffff")), 1.5))
+    painter.drawPath(path)
+    painter.restore()
 
 
 def _icon_at(painter, s, cy, radius, angle, command):
@@ -746,8 +826,8 @@ class MenuUI:
         self.shown = False
         self.panel = None
         self.panel_size = None
-        self.model = None  # vr_menus_core.Menu (or FileMenu on the File page)
-        self.page = "main"  # or "file": the desktop's File menu
+        self.model = None  # vr_menus_core.Menu (FileMenu on the File page, VrMenu on the VR page)
+        self.page = "main"  # or "file": the desktop's File menu; or "vr": the VR page
         self.file_entries = None  # the File page's _Command per entry (None: a separator)
         self.data = None  # what the model was made from
         self.icons = []  # the document tabs' icons
@@ -755,10 +835,16 @@ class MenuUI:
         self.pressed = None
         self.scroll = 0
         self.doc_rows = core.MIN_DOC_ROWS
-        self.frame = core.DEFAULT_FRAME
+        self.frame = core.PALETTE_FRAME  # fixed in the left controller's space
         self.style = "as_is"  # the draw style VR chose last (FreeCAD has no getter for it)
-        self.background = "black"
+        self.settings = None  # vr_menus_core.Settings over ctx.settings (vr_settings)
+        self.focus = None  # the VR page's slider the stick nudges (the laser's last), or None
+        self.dragging = None  # the slider the laser + trigger drags, or None
+        self.nudger = core.Nudger()
+        self.unapplied = False  # a colour set that VR has not read yet (a drag going on)
+        self.applied_at = None
         self.read_at = 0.0
+        self.painted_at = None
         self.dirty = True
 
     def destroy(self):
@@ -776,6 +862,8 @@ class MenuUI:
         """Everything the menu shows, read from the desktop now."""
         if self.page == "file":
             return self._read_file(), []
+        if self.page == "vr":
+            return self._read_vr(ctx), []
         from . import doc_tabs, ribbon_ui
 
         ribbon = _ribbon()
@@ -813,10 +901,37 @@ class MenuUI:
             hologram = bool(neon_view.hologram())
         except Exception as exc:
             _warn_once("hologram", exc)
-        background = self._background_now(ctx)
+        settings = self._settings(ctx)
+        key = settings.rgb() if settings.keying() else None
+        self._report(settings)
         data = (tuple(docs), current, tuple(ribbon_ui.WORKSPACES), workspace, tuple(tabs), tab, hologram,
-                self.style, background)
+                self.style, key)
         return data, icons
+
+    def _settings(self, ctx):
+        """VR's settings (core.Settings over ctx.settings, the vr_settings module)."""
+        module = getattr(ctx, "settings", None)
+        if module is None:
+            from . import vr_settings as module
+        if self.settings is None or self.settings.module is not module:
+            self.settings = core.Settings(module)
+        return self.settings
+
+    def _report(self, settings):
+        """What failed in VR's settings, once each (the page works on with what it keeps)."""
+        while settings.errors:
+            _warn_once("VR settings", settings.errors.pop(0))
+
+    def _read_vr(self, ctx):
+        """The VR page: the green screen, the skybox, smoothing (vr_settings), and the warning
+        when the look uses a colour near the key."""
+        st = self._settings(ctx)
+        rgb, keying = st.rgb(), st.keying()
+        warning = core.warning_text(_key_conflicts(rgb)) if keying else ""
+        data = ("vr", rgb, keying, st.skybox(), st.smoothing(), tuple(st.skyboxes()), tuple(st.smoothings()),
+                warning, self.focus)
+        self._report(st)
+        return data
 
     def _read_file(self):
         """The File page: the desktop's File menu (what the quick-access Menu button's File holds,
@@ -841,9 +956,12 @@ class MenuUI:
         return entries[index] if 0 <= index < len(entries) else None
 
     def _turn(self, page):
-        """The ≡ menu shows its main page or its File page (from the next frame on)."""
+        """The ≡ menu shows its main page, its File page or its VR page (from the next frame on)."""
+        self._flush()
         self.page = page
         self.hover = self.pressed = None
+        self.focus = self.dragging = None
+        self.nudger.reset()
         self.data = None
         if page == "file":
             self.file_entries = None  # (resolved afresh each time it opens)
@@ -851,28 +969,13 @@ class MenuUI:
         self.dirty = True
 
     def back(self):
-        """The left trigger (it backs out): on the File page, back to the ≡ menu, which stays open
-        (True); on the main page False (the menu closes)."""
-        if not self.shown or self.page != "file":
+        """The left trigger (it backs out): on the File or the VR page, back to the ≡ menu, which
+        stays open (True); on the main page False (the menu closes)."""
+        if not self.shown or self.page not in ("file", "vr"):
             return False
         self._turn("main")
         _buzz(self.owner.ctx, 0.3)
         return True
-
-    def _background_now(self, ctx):
-        """The background colour VR has: from its settings when they say, else VR's last choice."""
-        settings = getattr(ctx, "settings", None)
-        for name in ("background", "BACKGROUND"):
-            value = getattr(settings, name, None) if settings is not None else None
-            try:
-                value = value() if callable(value) else value
-            except Exception:
-                value = None
-            if isinstance(value, str) and core.background_rgb(value) is not None:
-                return value
-            if isinstance(value, (tuple, list)) and core.background_name(value):
-                return core.background_name(value)
-        return self.background
 
     def _remodel(self, ctx, force=False, read=None):
         """The menu's buttons again when anything they show changed (or force). More documents
@@ -886,15 +989,21 @@ class MenuUI:
             self.model = core.FileMenu(data[1])
             self.dirty = True
             return True
+        if self.page == "vr":
+            self.data, self.icons = data, icons
+            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus = data
+            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus)
+            self.dirty = True
+            return True
         before = self.data
         self.data, self.icons = data, icons
-        docs, current, workspaces, workspace, tabs, tab, hologram, style, background = data
+        docs, current, workspaces, workspace, tabs, tab, hologram, style, key = data
         self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
         if before is None or before[1] != current or before[0] != docs:
             if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
                 self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
         self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
-                               background=background, doc_rows=self.doc_rows, scroll=self.scroll)
+                               key=key, doc_rows=self.doc_rows, scroll=self.scroll)
         self.scroll = self.model.scroll
         self.dirty = True
         return True
@@ -915,6 +1024,7 @@ class MenuUI:
         self.panel.set_pose(core.menu_pose(self.frame, size[0], size[1]))
         self.panel.visible = self.shown
         self.dirty = True
+        self.painted_at = None  # (a new panel: painted at once)
 
     # -- every frame --
     def update(self, ctx, want):
@@ -924,21 +1034,45 @@ class MenuUI:
             self._hide()
         if not self.shown:
             return
+        if self.page == "vr":
+            self._stick(ctx)
         now = time.monotonic()
         if now - self.read_at > REFRESH_S:
             self.read_at = now
             if self._remodel(ctx):
                 self._fit_panel(ctx)
-        if self.dirty and self.panel is not None:
-            self.dirty = False
-            self.panel.paint(self._paint)
+        self._paint_now(_now(ctx))
+
+    def _paint_now(self, now):
+        """Painted again when anything on it changed, at most every PAINT_EVERY_S (a slider being
+        dragged changes it every frame; the picture is a few milliseconds)."""
+        if not self.dirty or self.panel is None:
+            return
+        if self.painted_at is not None and 0.0 <= now - self.painted_at < PAINT_EVERY_S:
+            return
+        self.dirty = False
+        self.painted_at = now
+        self.panel.paint(self._paint)
+
+    def _stick(self, ctx):
+        """The VR page: the left stick left / right nudges the slider the laser last touched."""
+        hand = _left_hand(ctx)
+        if self.focus is None or hand is None or getattr(hand, "source", None) != "controller":
+            self.nudger.reset()
+            return
+        steps = self.nudger.update(hand.stick[0], _now(ctx))
+        if steps:
+            rgb = self._settings(ctx).rgb()
+            self._set_rgb(core.nudge(rgb, self.focus, steps))
+            _buzz(ctx, 0.12, 0.01)
 
     def _open(self, ctx):
         self.scroll = 0
         self.page = "main"
         self.hover = self.pressed = None
-        hand, head = _left_hand(ctx)
-        self.frame = core.palette_frame(getattr(hand, "grip", None), head)
+        self.focus = self.dragging = None
+        self.nudger.reset()
+        self.frame = core.PALETTE_FRAME  # (where it is on the controller: never turned to the head)
         data, icons = self._read(ctx)
         self.data = None
         self.doc_rows = core.doc_rows_for(len(data[0]))
@@ -949,10 +1083,13 @@ class MenuUI:
         self.shown = True
         self.read_at = time.monotonic()
         self.dirty = True
+        self.painted_at = None
 
     def _hide(self):
+        self._flush()
         self.shown = False
         self.hover = self.pressed = None
+        self.focus = self.dragging = None
         if self.panel is not None:
             self.panel.visible = False
 
@@ -963,30 +1100,89 @@ class MenuUI:
         return self.model.hit(x / float(core.PX_PER_M), y / float(core.PX_PER_M))
 
     def _hover(self, x, y):
+        if self.dragging is not None:  # (the trigger held on a slider: it follows the laser)
+            self._drag(x)
+            return
         button = self._button(x, y)
         action = button.action if button is not None else None
         if action != self.hover:
             self.hover = action
             self.dirty = True
+        if button is not None and button.kind == "slider":
+            self._focus(button.action[1])
 
     def _leave(self):
         if self.hover is not None:
             self.hover = None
             self.dirty = True
         self.pressed = None
+        self.dragging = None
 
     def _press(self, button, x, y):
         if _is_left(button):
             hit = self._button(x, y)
             self.pressed = hit.action if hit is not None else None
+            if hit is not None and hit.kind == "slider":
+                self._focus(hit.action[1])
+                self.dragging = hit.action[1]
+                self._drag(x)
 
     def _release(self, button, x, y):
         if not _is_left(button):
+            return
+        if self.dragging is not None:
+            self._drag(x)
+            self.dragging = self.pressed = None
+            self._flush()
             return
         hit = self._button(x, y)
         pressed, self.pressed = self.pressed, None
         if hit is not None and hit.action == pressed:
             self.do(hit.action)
+
+    # -- the VR page's sliders --
+    def _focus(self, channel):
+        """The slider the stick nudges (lit on the page)."""
+        if channel != self.focus:
+            self.focus = channel
+            self.nudger.reset()
+            self._remodel(self.owner.ctx, force=True)
+
+    def _drag(self, x):
+        """The dragged slider's value where the laser is (x: pixels of the panel)."""
+        if self.model is None or self.dragging is None or self.page != "vr":
+            return
+        button = self.model.find(("rgb", self.dragging))
+        if button is None:
+            return
+        rgb = list(self._settings(self.owner.ctx).rgb())
+        rgb[self.dragging] = core.slider_value(button, x / float(core.PX_PER_M))
+        self._set_rgb(tuple(rgb), dragging=True)
+
+    def _set_rgb(self, rgb, dragging=False):
+        """A new green-screen colour: into vr_settings, VR reads it again (while a slider is
+        dragged at most every APPLY_EVERY_S, and once more when it is let go); the page follows."""
+        ctx = self.owner.ctx
+        settings = self._settings(ctx)
+        if core.clean_rgb(rgb) != settings.rgb():
+            settings.set_rgb(rgb)
+            self.unapplied = True
+            self._remodel(ctx, force=True)
+        due = self.applied_at is None or not (0.0 <= _now(ctx) - self.applied_at < APPLY_EVERY_S)
+        if self.unapplied and (not dragging or due):
+            self._flush()
+        self._report(settings)
+
+    def _flush(self):
+        """VR reads its settings again if a colour was set that it has not read yet."""
+        if not self.unapplied:
+            return
+        ctx = self.owner.ctx
+        self.unapplied = False
+        self.applied_at = _now(ctx)
+        settings = self._settings(ctx)
+        settings.apply(ctx)
+        self._report(settings)
 
     def _wheel(self, steps):
         if self.model is None or not self.model.scroll_limit:
@@ -1020,6 +1216,8 @@ class MenuUI:
             _later(action[1], _quick, action[1])
         elif kind == "file_menu":
             self._turn("file")
+        elif kind == "vr_page":
+            self._turn("vr")
         elif kind == "back":
             self._turn("main")
         elif kind == "file":
@@ -1042,13 +1240,30 @@ class MenuUI:
         elif kind == "style":
             self.style = action[1]
             _later("draw style", _draw_style, action[1])
-        elif kind == "background":
-            rgb = core.background_rgb(action[1])
-            if rgb is not None:
-                self.background = action[1]
-                _safely("background", ctx.set_background, rgb)
+        elif kind in ("keying", "preset", "skybox", "smoothing"):
+            self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
         self.dirty = True
+
+    def _setting(self, ctx, action):
+        """A VR page's button: into vr_settings, then VR reads its settings again."""
+        settings = self._settings(ctx)
+        kind = action[0]
+        if kind == "preset":
+            colour = dict((name, rgb) for name, _label, rgb in core.KEY_PRESETS).get(action[1])
+            if colour is not None:
+                settings.set_rgb(colour)
+                if not settings.keying():  # (a key colour chosen: it is keyed)
+                    settings.set_keying(True)
+        elif kind == "keying":
+            settings.set_keying(not settings.keying())
+        elif kind == "skybox":
+            settings.set_skybox(action[1])
+        elif kind == "smoothing":
+            settings.set_smoothing(action[1])
+        settings.apply(ctx)
+        self._report(settings)
+        self._remodel(ctx, force=True)
 
     # -- painting --
     def _paint(self, painter, w, h):
@@ -1071,6 +1286,8 @@ class MenuUI:
                 _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
             if self.model.scroll_limit:
                 _scroll_marks(painter, s, self.model, c)
+            if isinstance(self.model, core.VrMenu):
+                _vr_page_extras(painter, s, self.model, c)
         finally:
             painter.restore()
 
@@ -1104,6 +1321,20 @@ class MenuUI:
         out["menu_page"] = self.page
         if self.page == "file":
             out["file_enabled"] = {b.label: b.enabled for b in self.model.buttons if b.kind == "file"}
+        if isinstance(self.model, core.VrMenu):
+            model = self.model
+            checked = lambda kind: next((b.action[1] for b in model.buttons  # noqa: E731
+                                         if b.action[0] == kind and b.checked), None)
+            out["vr"] = {
+                "rgb": model.rgb,
+                "keying": model.keying,
+                "numbers": [text for _rect, text in model.numbers],
+                "note": model.note[1],
+                "warning": model.note[2],
+                "skybox": checked("skybox"),
+                "smoothing": checked("smoothing"),
+                "focus": self.focus,
+            }
 
 
 def _menu_button(painter, s, button, c, hovered, icon):
@@ -1112,11 +1343,14 @@ def _menu_button(painter, s, button, c, hovered, icon):
     kind = button.kind
     painter.save()
     if kind == "swatch":
-        rgb = core.background_rgb(button.action[1]) or (0, 0, 0)
-        painter.setBrush(QtGui.QColor.fromRgbF(*rgb))
+        painter.setBrush(QtGui.QColor(*(button.value or (0, 0, 0))))
         edge = c["accent"] if (button.checked or hovered) else c["line"]
         painter.setPen(QtGui.QPen(edge, 3.0 if button.checked else 1.5))
         painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), 5, 5)
+        painter.restore()
+        return
+    if kind == "slider":
+        _slider(painter, s, button, c, hovered)
         painter.restore()
         return
     if button.checked:
@@ -1155,6 +1389,15 @@ def _menu_button(painter, s, button, c, hovered, icon):
                 icon.paint(painter, spot, QtCore.Qt.AlignCenter, QtGui.QIcon.Disabled)
                 painter.restore()
             text_rect = rect.adjusted(size + 14, 0, -8, 0)
+        if kind == "page":  # the VR page's button: the key colour (keying off: an empty box)
+            size = 0.016 * s
+            spot = QtCore.QRectF(rect.left() + 8, rect.center().y() - size / 2, size, size)
+            painter.save()
+            painter.setBrush(QtGui.QColor(*button.value) if button.value is not None else QtCore.Qt.NoBrush)
+            painter.setPen(QtGui.QPen(c["line"], 1.5))
+            painter.drawRoundedRect(spot, 3, 3)
+            painter.restore()
+            text_rect = rect.adjusted(size + 18, 0, -8, 0)
         if kind == "toggle":
             mark = "☑ " if button.checked else "☐ "
             text = mark + button.label
@@ -1162,9 +1405,72 @@ def _menu_button(painter, s, button, c, hovered, icon):
             text = button.label
         metrics = QtGui.QFontMetricsF(painter.font())
         text = metrics.elidedText(text, QtCore.Qt.ElideRight, text_rect.width())
-        align = QtCore.Qt.AlignLeft if kind in ("doc", "file") else QtCore.Qt.AlignHCenter
+        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page") else QtCore.Qt.AlignHCenter
         painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
     painter.restore()
+
+
+_CHANNEL_COLOURS = ("#ff3b30", "#34c759", "#0a84ff")  # the sliders' own colours: R, G, B
+
+
+def _slider(painter, s, button, c, hovered):
+    """A slider of the VR page: its rail filled up to its value in its channel's colour, the
+    knob, and (the one the stick nudges) an accent outline."""
+    x, y, w, h = button.rect
+    mid = (y + h / 2.0) * s
+    left, right = (x + core.KNOB_R) * s, (x + w - core.KNOB_R) * s
+    knob = core.knob_x(button, button.value or 0) * s
+    rail = 0.0022 * s
+    if button.checked or hovered:
+        painter.setBrush(QtCore.Qt.NoBrush)
+        painter.setPen(QtGui.QPen(c["accent"], 2.5 if button.checked else 1.5))
+        painter.drawRoundedRect(QtCore.QRectF(x * s, y * s, w * s, h * s).adjusted(1, 1, -1, -1), 6, 6)
+    painter.setPen(QtCore.Qt.NoPen)
+    painter.setBrush(_alpha(c["line"], 0.9))
+    painter.drawRoundedRect(QtCore.QRectF(left, mid - rail / 2, right - left, rail), rail / 2, rail / 2)
+    painter.setBrush(QtGui.QColor(_CHANNEL_COLOURS[button.action[1] % 3]))
+    painter.drawRoundedRect(QtCore.QRectF(left, mid - rail / 2, max(knob - left, 0.0), rail), rail / 2, rail / 2)
+    radius = core.KNOB_R * s
+    painter.setBrush(c["text"])
+    painter.setPen(QtGui.QPen(c["accent"] if (button.checked or hovered) else c["line"], 2.0))
+    painter.drawEllipse(QtCore.QPointF(knob, mid), radius, radius)
+
+
+def _vr_page_extras(painter, s, model, c):
+    """The VR page's letters and numbers beside the sliders, the colour, the note line."""
+    painter.save()
+    painter.setFont(_font(core.TEXT_PX, bold=True))
+    painter.setPen(c["text"])
+    for (x, y, w, h), text in model.labels:
+        painter.drawText(QtCore.QRectF(x * s, y * s, w * s, h * s), QtCore.Qt.AlignCenter, text)
+    painter.setFont(_font(core.TEXT_PX))
+    for (x, y, w, h), text in model.numbers:
+        painter.drawText(QtCore.QRectF(x * s, y * s, w * s - 2, h * s), QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter,
+                         text)
+    x, y, w, h = model.swatch
+    painter.setBrush(_alpha(QtGui.QColor(*model.rgb), 1.0 if model.keying else 0.35))
+    painter.setPen(QtGui.QPen(c["line"], 1.5))
+    painter.drawRoundedRect(QtCore.QRectF(x * s, y * s, w * s, h * s), 6, 6)
+    (x, y, w, h), text, warning = model.note
+    painter.setFont(_font(core.SMALL_TEXT_PX, bold=warning))
+    painter.setPen(QtGui.QColor("#ffb000") if warning else c["text_dim"])
+    rect = QtCore.QRectF(x * s + 4, y * s, w * s - 8, h * s)
+    text = QtGui.QFontMetricsF(painter.font()).elidedText(text, QtCore.Qt.ElideRight, rect.width())
+    painter.drawText(rect, QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
+    painter.restore()
+
+
+def _key_conflicts(rgb):
+    """What of the look is near the green-screen colour: vr_look.key_conflicts(rgb) (another
+    workstream adds it; nothing until then)."""
+    try:
+        from . import vr_look
+
+        fn = getattr(vr_look, "key_conflicts", None)
+        return list(fn(tuple(rgb)) or []) if callable(fn) else []
+    except Exception as exc:
+        _warn_once("the look's colours near the key", exc)
+        return []
 
 
 def _scroll_marks(painter, s, model, c):

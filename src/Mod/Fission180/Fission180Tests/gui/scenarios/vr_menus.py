@@ -5,20 +5,27 @@ Coin room, the controllers driven through vr_input's frame_dict / hand_dict), st
 (Fission180Tests/gui/fake_panels.py: the test is the laser) and the real desktop behind them.
 
 A  Y opens the palette on the left controller: the SOLID tab's pinned tools on the inner arc
-   in the ribbon's order, the ring of its groups (CREATE ... SELECT); it is painted.
-B  The left stick as a selection wheel: tilted towards Fillet it highlights Fillet; back in
-   the middle the highlight stays.
-C  Tilted all the way on MODIFY: MODIFY fans out with all its tools (its separators as gaps). The
-   left trigger first folds MODIFY back (the palette stays open); with nothing fanned out it
-   closes the palette (E).
+   in the ribbon's order, the ring of its groups (CREATE ... SELECT); it is painted. Its rings
+   are the fixed ones (RING_INNER_M .. RING_OUTER_M) and it lies fixed in the controller's
+   space (PALETTE_FRAME): wherever the head is, it never turns to face it.
+B  The left stick as a selection wheel: tilted towards Fillet it highlights Fillet and a marker
+   shows where it points; back in the middle the highlight stays and the marker goes. A
+   drifting stick (inside the dead zone) changes nothing; a wobble on a border keeps the tool.
+C  Tilted all the way on MODIFY (held, and over every group): nothing fans out, the stick stays
+   on the tools (Luca: only the laser opens a drop-down). The laser + trigger on MODIFY fans it
+   out with all its tools (its separators as gaps); the stick then walks MODIFY's tools; the
+   stick pressed in on the group does nothing. The left trigger first folds MODIFY back (the
+   palette stays open); with nothing fanned out it closes the palette (E).
 D  The laser + trigger on Extrude: the same command the ribbon's Extrude button runs (through
    the ribbon's own run, resolved as the ribbon resolves it): Extrude's dialog opens and the
    palette closes. The dialog is cancelled. Again with the stick: tilted to Extrude, back to
-   the middle, pressed in.
+   the middle, pressed in. Again inside CREATE opened by the laser: the stick highlights CREATE's
+   Extrude, pressed in it runs Extrude.
 E  A greyed tool (SELECT > Components: not in Fission 180 yet) does nothing: nothing runs, the
    palette stays open.
 F  ≡ opens the menu: SURFACE in its toolbar tabs makes SURFACE the desktop ribbon's tab, and the
-   palette then shows SURFACE's tools (and follows the desktop to MESH while open); SOLID again.
+   palette then shows SURFACE's tools (and follows the desktop to MESH and UTILITIES while open),
+   every tab's rings as big as SOLID's; SOLID again. The menu, too, is fixed to the controller.
 G  New makes a new design; the VrMenus document's tab brings it back to the front; the new
    design's x closes it.
 H  Undo takes back the last change.
@@ -27,8 +34,11 @@ I  Wireframe draws the box as wires (FreeCAD's draw style); As is puts it back. 
 I2 Quick access has File (Home, File, New, Open, Save, Undo, Redo): it opens the File page, every
    entry of the desktop's File menu in its order, greyed as there; Back and the left trigger go
    back to the ≡ menu; New Design runs what the desktop's File > New Design runs.
-J  Background colour green asks VR for (0, 1, 0); Reset to true size resets the world; Close VR
-   closes VR.
+J  The VR section opens the VR page: R, G, B sliders dragged with the laser change the green-screen
+   colour (vr_settings, then VR reads its settings again), the left stick nudges the slider the
+   laser is on by 1, the presets, Keying off and on, a skybox, a smoothing; the look using a
+   colour near the key shows the warning. The left trigger goes back to the ≡ menu. Reset to
+   true size resets the world; Close VR closes VR.
 K  The layer closed: its panels are gone; no error anywhere.
 """
 
@@ -45,10 +55,51 @@ from Fission180Tests.gui import harness as h
 
 DOC = "VrMenus"
 HEAD = (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)
-LEFT_GRIP = (-0.15, 1.15, -0.35, 0.0, 0.0, 0.0, 1.0)
+# the left controller held as you hold it to look at it: OpenXR's grip -z (up the handle) leaning
+# forward 30 degrees from upright (a turn of 60 degrees about x)
+LEFT_GRIP = (-0.15, 1.15, -0.35, math.sin(math.radians(30.0)), 0.0, 0.0, math.cos(math.radians(30.0)))
 RIGHT_AIM = (0.15, 1.15, -0.35, 0.0, 0.0, 0.0, 1.0)
 
-s = {"runs": [], "t": 0.0, "prev": None}
+s = {"runs": [], "t": 0.0, "prev": None, "head": HEAD, "grip": LEFT_GRIP}
+
+
+class Settings:
+    """vr_settings as the round-2 plan's contracts say (W2 writes the real one): what the VR page
+    sets is recorded."""
+
+    SKYBOXES = ("off", "gradient", "vaporwave", "matrix", "city")
+
+    def __init__(self):
+        self.rgb, self.on, self.sky, self.smooth = (0, 0, 0), True, "off", "normal"
+        self.calls = []
+
+    def background_rgb(self):
+        return self.rgb
+
+    def set_background_rgb(self, rgb):
+        self.rgb = tuple(rgb)
+        self.calls.append(("rgb", self.rgb))
+
+    def keying(self):
+        return self.on
+
+    def set_keying(self, on):
+        self.on = bool(on)
+        self.calls.append(("keying", self.on))
+
+    def skybox(self):
+        return self.sky
+
+    def set_skybox(self, name):
+        self.sky = name
+        self.calls.append(("skybox", name))
+
+    def smoothing(self):
+        return self.smooth
+
+    def set_smoothing(self, level):
+        self.smooth = level
+        self.calls.append(("smoothing", level))
 
 
 # -- the pretend VR app ------------------------------------------------------------------------------
@@ -101,7 +152,7 @@ class Ctx:
         self.frame = None
         self.room = Room()
         self.open_panel = OpenPanel()
-        self.settings = None
+        self.settings = Settings()
         self.calls = []
 
     def reset_world(self):
@@ -112,6 +163,9 @@ class Ctx:
 
     def set_background(self, rgb):
         self.calls.append(("set_background", tuple(rgb)))
+
+    def apply_settings(self):
+        self.calls.append(("apply_settings", ctx().settings.rgb, ctx().settings.on))
 
     def haptic(self, hand, seconds, amplitude):
         self.calls.append(("haptic", hand))
@@ -147,15 +201,15 @@ def state():
     return layer().state()
 
 
-def tick(stick=(0.0, 0.0), click=False, trigger=0.0):
+def tick(stick=(0.0, 0.0), click=False, trigger=0.0, dt=0.6):
     """One VR frame: the controllers as given, the left hand's panel buttons as vr_view reads
     them (vr_app_core.next_panel: the left trigger backs out), then the menus layer's update."""
     from fission180 import vr_app_core
 
-    s["t"] += 0.6  # (more than the menus' refresh interval: each frame re-reads the desktop)
-    left = vi().hand_dict(grip=LEFT_GRIP, aim=LEFT_GRIP, stick=stick, stick_click=click, trigger=trigger)
+    s["t"] += dt  # (0.6: more than the menus' refresh interval: each frame re-reads the desktop)
+    left = vi().hand_dict(grip=s["grip"], aim=s["grip"], stick=stick, stick_click=click, trigger=trigger)
     right = vi().hand_dict(grip=RIGHT_AIM, aim=RIGHT_AIM)
-    frame = vi().read(vi().frame_dict(s["t"], head=HEAD, left=left, right=right), s["prev"])
+    frame = vi().read(vi().frame_dict(s["t"], head=s["head"], left=left, right=right), s["prev"])
     s["prev"] = frame
     ctx().frame = frame
     op = ctx().open_panel
@@ -192,6 +246,42 @@ def laser_click(spot):
     panel, x, y = spot
     if h.check("the laser has a panel to point at", panel is not None and panel.visible, spot):
         panel.click(x, y)
+
+
+def laser_drag(panel, start, end, steps=4):
+    """The laser pressed at start (px), moved to end with the trigger held, let go there."""
+    panel.hover(*start)
+    panel.on_press("left", *start)
+    for k in range(1, steps + 1):
+        t = k / float(steps)
+        panel.on_hover(start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t)
+    panel.on_release("left", *end)
+
+
+def near(a, b, tol=1e-6):
+    if isinstance(a, (tuple, list)):
+        return a is not None and b is not None and len(a) == len(b) and all(near(x, y, tol) for x, y in zip(a, b))
+    return abs(a - b) < tol
+
+
+def core():
+    from fission180 import vr_menus_core
+
+    return vr_menus_core
+
+
+def fixed_palette_pose():
+    return core().palette_panel_pose(core().PALETTE_FRAME, core().RING_OUTER_M)
+
+
+def check_rings(what):
+    rings = state().get("rings")
+    h.check("%s: the rings as big as SOLID's" % what,
+            rings is not None and near(rings, (core().RING_INNER_M, core().RING_OUTER_M)), rings)
+    panel = fake_panels.find(vm().PALETTE)
+    size = core().panel_size(core().RING_OUTER_M)
+    h.check("%s: the palette's picture the same size" % what,
+            panel is not None and near((panel.width_m, panel.height_m), size), panel and (panel.width_m, panel.height_m))
 
 
 def solid_groups():
@@ -267,31 +357,89 @@ def a_open_palette():
     h.check("A the ≡ menu is not shown", fake_panels.find(vm().MENU) is None or not fake_panels.find(vm().MENU).visible)
     h.check("A every SOLID tool with a command is offered (not greyed)", st["enabled"].get("Extrude") is True,
             st.get("enabled"))
+    check_rings("A SOLID")
+    h.check("A no marker before the stick moves", st.get("pointer") is None, st.get("pointer"))
     h.shot("a-palette")
     picture(vm().PALETTE, "a-palette")
 
 
+def a_static():
+    """Luca: "make the appearance of the toolbars and all the UI elements static to wherever the
+    controller is rotated. I don't want it to follow my gaze"."""
+    panel = fake_panels.find(vm().PALETTE)
+    want = fixed_palette_pose()
+    h.check("A2 the palette lies fixed in the controller's space", panel is not None and near(panel.pose, want),
+            (panel and panel.pose, want))
+    # the head moves round (and the controller turns) while it is open: it stays where it is
+    for head in ((0.6, 1.7, 0.4, 0.0, 0.0, 0.0, 1.0), (-0.5, 1.2, -0.9, 0.0, 0.7071, 0.0, 0.7071)):
+        s["head"] = head
+        tick()
+    s["grip"] = (-0.15, 1.15, -0.35, 0.0, 0.3827, 0.0, 0.9239)
+    tick()
+    h.check("A2 the head moving round never turns it", all(near(p, want) for p in panel.poses),
+            [p for p in panel.poses if not near(p, want)])
+    # opened again with the head elsewhere and the controller turned: the same place on the controller
+    ctx().open_panel.close()
+    tick()
+    s["head"] = (0.3, 1.5, 0.2, 0.0, 0.0, 0.0, 1.0)
+    ctx().open_panel.open("y")
+    tick()
+    h.check("A2 opened again elsewhere: the same place on the controller", near(panel.pose, want), panel.pose)
+    h.check("A2 still shown", state().get("palette_shown") is True)
+    s["head"], s["grip"] = HEAD, LEFT_GRIP
+    tick()
+
+
 def b_wheel():
+    slots = palette().palette.layout.tools.slots
+    tick(stick=(0.25, 0.3))  # a drifting stick (inside the dead zone)
+    h.check("B a drifting stick changes nothing", state().get("highlight") is None and state().get("pointer") is None,
+            (state().get("highlight"), state().get("pointer")))
     i = tool_index("Fillet")
-    angle = palette().palette.layout.tools.slots[i].centre
+    angle = slots[i].centre
     tick(stick=stick_at(angle, 0.6))
-    h.check("B the stick towards Fillet highlights Fillet", state().get("highlight") == "Fillet",
-            state().get("highlight"))
+    st = state()
+    h.check("B the stick towards Fillet highlights Fillet", st.get("highlight") == "Fillet", st.get("highlight"))
+    h.check("B a marker shows where the stick points", st.get("pointer") is not None
+            and abs(st["pointer"] - angle) <= core().POINTER_STEP, (st.get("pointer"), angle))
+    panel = fake_panels.find(vm().PALETTE)
+    h.check("B painted with the marker", not panel.paint_errors and panel.image is not None, panel.paint_errors)
+    picture(vm().PALETTE, "b-stick")
+    # a wobble just past Fillet's edge keeps Fillet
+    width = slots[i].hi - slots[i].lo
+    tick(stick=stick_at(slots[i].lo - 0.15 * width, 0.7))
+    h.check("B a wobble on the border keeps Fillet", state().get("highlight") == "Fillet", state().get("highlight"))
     tick(stick=(0.05, 0.1))
-    h.check("B back in the middle: Fillet stays highlighted", state().get("highlight") == "Fillet",
-            state().get("highlight"))
-    tick(stick=stick_at(palette().palette.layout.tools.slots[0].centre, 0.6))
+    st = state()
+    h.check("B back in the middle: Fillet stays highlighted", st.get("highlight") == "Fillet", st.get("highlight"))
+    h.check("B back in the middle: the marker goes", st.get("pointer") is None, st.get("pointer"))
+    tick(stick=stick_at(slots[0].centre, 0.6))
     h.check("B towards the top: Create Sketch", state().get("highlight") == "Create Sketch",
             state().get("highlight"))
     h.check("B a buzz in the left hand when the highlight moves", ("haptic", 0) in ctx().calls)
+    tick()
 
 
 def c_full_tilt():
     g = group_index("MODIFY")
     angle = palette().palette.layout.groups.slots[g].centre
-    tick(stick=stick_at(angle, 1.0))
+    for _k in range(3):  # held all the way, frame after frame
+        tick(stick=stick_at(angle, 1.0))
     st = state()
-    h.check("C all the way on MODIFY fans it out", st.get("fanned") == "MODIFY", st.get("fanned"))
+    h.check("C all the way on MODIFY: nothing fans out", st.get("fanned") is None, st.get("fanned"))
+    h.check("C ...the stick stays on the tools", st.get("highlight") in st.get("tools", []), st.get("highlight"))
+    for group in palette().palette.layout.groups.slots:
+        tick(stick=stick_at(group.centre, 1.0))
+    h.check("C swept all the way over every group: nothing fans out", state().get("fanned") is None,
+            state().get("fanned"))
+    tick()
+    base, fan = fake_panels.find(vm().PALETTE), fake_panels.find(vm().PALETTE_FAN)
+    h.check("C the fanned-out panel stays hidden", base.visible and not fan.visible, (base.visible, fan.visible))
+    # only the laser opens a drop-down
+    laser_click(palette().spot(("group", g)))
+    tick()
+    st = state()
+    h.check("C the laser + trigger on MODIFY fans it out", st.get("fanned") == "MODIFY", st.get("fanned"))
     from fission180 import ribbon_config as cfg
 
     modify = [grp for grp in solid_groups() if grp["title"] == "MODIFY"][0]
@@ -299,10 +447,24 @@ def c_full_tilt():
     h.check("C all MODIFY's tools, in order", st.get("fan") == expected, (st.get("fan"), expected))
     seps = sum(1 for e in modify["items"][1:-1] if e is cfg.SEP)
     h.check("C its separators are gaps", st.get("fan_gaps") == seps, (st.get("fan_gaps"), seps))
-    base, fan = fake_panels.find(vm().PALETTE), fake_panels.find(vm().PALETTE_FAN)
     h.check("C the fanned-out panel shows instead", fan.visible and not base.visible and fan.paints > 0)
     h.check("C painted without errors", not fan.paint_errors, fan.paint_errors)
-    h.check("C the stick now walks MODIFY's tools", (st.get("highlight") or "") in expected, st.get("highlight"))
+    h.check("C the fanned-out panel fixed in the controller's space too", all(
+        near(p, core().palette_panel_pose(core().PALETTE_FRAME, palette().palette.max_radius())) for p in fan.poses))
+    runs = len(s["runs"])
+    tick(click=True)  # the stick pressed in with the group (not a tool) highlighted
+    tick()
+    h.check("C the stick pressed in on the group does nothing", state().get("fanned") == "MODIFY"
+            and len(s["runs"]) == runs and ctx().open_panel.name == "y", (state().get("fanned"), s["runs"][runs:]))
+    # the stick walks MODIFY's tools
+    items = [sl for sl in palette().palette.fan().slots if sl.kind == "item"]
+    shell = [sl for sl in items if sl.label == "Shell"][0]
+    tick(stick=stick_at(shell.centre, 0.8))
+    st = state()
+    h.check("C the stick walks MODIFY's tools: Shell", st.get("highlight") == "Shell", st.get("highlight"))
+    h.check("C the marker on the fanned-out ring", st.get("pointer") is not None
+            and abs(st["pointer"] - shell.centre) <= core().POINTER_STEP, (st.get("pointer"), shell.centre))
+    h.check("C still MODIFY (full tilt changes no group)", st.get("fanned") == "MODIFY", st.get("fanned"))
     h.shot("c-fanned")
     picture(vm().PALETTE_FAN, "c-fanned")
     tick()
@@ -313,8 +475,9 @@ def c_full_tilt():
             (ctx().open_panel.name, st.get("palette_shown")))
     h.check("C ...without its fanned-out tools", base.visible and not fan.visible, (base.visible, fan.visible))
     tick()
-    tick(stick=stick_at(angle, 1.0))
-    h.check("C fanned out again", state().get("fanned") == "MODIFY", state().get("fanned"))
+    laser_click(palette().spot(("group", g)))
+    tick()
+    h.check("C fanned out again (the laser)", state().get("fanned") == "MODIFY", state().get("fanned"))
     tick()
     ctx().open_panel.close()
     tick()
@@ -392,6 +555,43 @@ d_stick_click_check.done = lambda: not Gui.Control.activeDialog()
 d_stick_click_check.done_what = "Extrude's dialog closed"
 
 
+def d_stick_in_group():
+    """Luca: "Only with the pointer can you open the drop down, and then you can select the
+    options from the drop down using the joystick"."""
+    s["runs_before"] = len(s["runs"])
+    ctx().open_panel.open("y")
+    tick()
+    laser_click(palette().spot(("group", group_index("CREATE"))))
+    tick()
+    h.check("D3 the laser opened CREATE", state().get("fanned") == "CREATE", state().get("fanned"))
+    items = [sl for sl in palette().palette.fan().slots if sl.kind == "item"]
+    extrude = [sl for sl in items if sl.label == "Extrude"][0]
+    tick(stick=stick_at(extrude.centre, 0.7))
+    st = state()
+    h.check("D3 the stick highlights CREATE's Extrude", st.get("highlight") == "Extrude"
+            and (palette().palette.highlight or ("",))[0] == "item", (st.get("highlight"), palette().palette.highlight))
+    tick(stick=(0.0, 0.0))
+    tick(stick=(0.0, 0.0), click=True)
+
+
+d_stick_in_group.done = _extrude_open
+d_stick_in_group.done_what = "Extrude's dialog open (from the stick, inside CREATE)"
+
+
+def d_stick_in_group_check():
+    runs = s["runs"][s["runs_before"]:]
+    h.check("D3 the stick pressed in ran Extrude", [label for _r, label in runs] == ["Extrude"], runs)
+    h.check("D3 and closed the palette", ctx().open_panel.name is None)
+    tick()
+    from fission180 import taskui
+
+    taskui.current().reject()
+
+
+d_stick_in_group_check.done = lambda: not Gui.Control.activeDialog()
+d_stick_in_group_check.done_what = "Extrude's dialog closed"
+
+
 def e_greyed():
     s["runs_before"] = len(s["runs"])
     ctx().open_panel.open("y")
@@ -429,6 +629,9 @@ def f_menu():
     h.check("F visible, placed, painted", panel.visible and panel.pose is not None and panel.paints > 0)
     h.check("F painted without errors", not panel.paint_errors, panel.paint_errors)
     h.check("F the palette is hidden", not fake_panels.find(vm().PALETTE).visible)
+    want = core().menu_pose(core().PALETTE_FRAME, panel.width_m, panel.height_m)
+    h.check("F the menu fixed in the controller's space (no facing the head)",
+            all(near(p, want) for p in panel.poses), (panel.poses[-3:], want))
     actions = [a for a, _label, _checked in state().get("menu", [])]
     for tid in ("solid", "surface", "mesh", "sheet_metal", "plastic", "utilities"):
         h.check("F the toolbar tab %s" % tid, ("tab", tid) in actions)
@@ -457,10 +660,21 @@ def f_palette_follows():
     h.check("F the palette shows SURFACE", st.get("tab") == "surface", st.get("tab"))
     h.check("F with SURFACE's tools", st.get("tools") == tab_bigs("surface"), (st.get("tools"), tab_bigs("surface")))
     h.check("F painted without errors", not fake_panels.find(vm().PALETTE).paint_errors)
+    check_rings("F SURFACE")
     ribbon().select_tab("mesh", user=True)  # (the desktop's tab changed while the palette shows)
     tick()
     h.check("F the open palette follows the desktop to MESH", state().get("tools") == tab_bigs("mesh"),
             state().get("tools"))
+    check_rings("F MESH")
+    ribbon().select_tab("utilities", user=True)
+    tick()
+    h.check("F ... and to UTILITIES", state().get("tools") == tab_bigs("utilities"), state().get("tools"))
+    check_rings("F UTILITIES")
+    h.check("F UTILITIES fixed in the controller's space", near(fake_panels.find(vm().PALETTE).pose,
+                                                                fixed_palette_pose()))
+    tick(stick=stick_at(palette().palette.layout.tools.slots[1].centre, 0.8))
+    picture(vm().PALETTE, "f-utilities")
+    tick()
     ctx().open_panel.open("menu")
     tick()
     laser_click(layer().menu.spot(("tab", "solid")))
@@ -655,13 +869,120 @@ i_file_check.done = lambda: set(App.listDocuments()) == s["docs_before"]
 i_file_check.done_what = "the new design closed"
 
 
+def vr_state():
+    return state().get("vr") or {}
+
+
+def j_vr_page():
+    tick()
+    button = layer().menu.model.find(("vr_page",))
+    h.check("J the VR section has the VR page's button", button is not None)
+    laser_click(layer().menu.spot(("vr_page",)))
+    tick()
+    st = state()
+    h.check("J it opens the VR page", st.get("menu_page") == "vr", st.get("menu_page"))
+    actions = [a for a, _label, _c in st.get("menu", [])]
+    for action in [("keying",), ("preset", "green"), ("preset", "blue"), ("preset", "magenta"), ("preset", "black"),
+                   ("rgb", 0), ("rgb", 1), ("rgb", 2), ("skybox", "off"), ("skybox", "vaporwave"),
+                   ("skybox", "matrix"), ("skybox", "city"), ("skybox", "gradient"), ("smoothing", "off"),
+                   ("smoothing", "normal"), ("smoothing", "strong")]:
+        h.check("J the VR page has %s" % (action,), action in actions)
+    h.check("J the numbers shown: vr_settings' colour", vr_state().get("numbers") == ["0", "0", "0"],
+            vr_state().get("numbers"))
+    panel = fake_panels.find(vm().MENU)
+    h.check("J the page's panel fixed in the controller's space", near(
+        panel.pose, core().menu_pose(core().PALETTE_FRAME, panel.width_m, panel.height_m)))
+    # drag G from the left end to the right end with the laser + trigger
+    menu = layer().menu
+    green = menu.model.find(("rgb", 1))
+    x, y, w, hh = [v * core().PX_PER_M for v in green.rect]
+    s["applied"] = len([c for c in ctx().calls if c[0] == "apply_settings"])
+    laser_drag(panel, (x + 2, y + hh / 2), (x + w + 40, y + hh / 2))
+    tick()
+    h.check("J dragging G all the way: vr_settings gets (0, 255, 0)", ctx().settings.rgb == (0, 255, 0),
+            ctx().settings.calls[-3:])
+    applied = [c for c in ctx().calls if c[0] == "apply_settings"][s["applied"]:]
+    h.check("J ...and VR reads its settings again", applied, ctx().calls[-3:])
+    h.check("J ...a few times during the drag, not at every move", len(applied) <= 2, applied)
+    h.check("J ...the last time with the colour let go on", applied and applied[-1][1] == (0, 255, 0), applied[-1:])
+    h.check("J the numbers follow", vr_state().get("numbers") == ["0", "255", "0"], vr_state().get("numbers"))
+    # R half way
+    red = menu.model.find(("rgb", 0))
+    x, y, w, hh = [v * core().PX_PER_M for v in red.rect]
+    laser_drag(panel, (x + w - 2, y + hh / 2), (core().knob_x(red, 128) * core().PX_PER_M, y + hh / 2))
+    tick()
+    h.check("J R dragged to the middle: 128", ctx().settings.rgb == (128, 255, 0), ctx().settings.rgb)
+    h.check("J R is the highlighted slider", vr_state().get("focus") == 0, vr_state().get("focus"))
+    # the left stick nudges it by 1 (right +1, left -1)
+    tick(stick=(0.9, 0.0), dt=0.02)
+    tick(stick=(0.0, 0.0), dt=0.02)
+    h.check("J the stick right: R 129", ctx().settings.rgb == (129, 255, 0), ctx().settings.rgb)
+    tick(stick=(-0.9, 0.0), dt=0.02)
+    tick(stick=(-0.9, 0.0), dt=0.02)
+    tick(stick=(0.0, 0.0), dt=0.02)
+    h.check("J the stick left (one push): R 128", ctx().settings.rgb == (128, 255, 0), ctx().settings.rgb)
+    tick(stick=(0.3, 0.0), dt=0.02)  # a drift
+    h.check("J a drift nudges nothing", ctx().settings.rgb == (128, 255, 0), ctx().settings.rgb)
+    tick()
+    # the presets
+    laser_click(menu.spot(("preset", "magenta")))
+    tick()
+    h.check("J Magenta: (255, 0, 255)", ctx().settings.rgb == (255, 0, 255), ctx().settings.rgb)
+    h.check("J the numbers show magenta", vr_state().get("numbers") == ["255", "0", "255"], vr_state().get("numbers"))
+    # the warning: the look uses a colour near the key (vr_look.key_conflicts, another workstream's)
+    from fission180 import vr_look
+
+    s["had_conflicts"] = getattr(vr_look, "key_conflicts", None)
+    vr_look.key_conflicts = lambda rgb: ["accent", "primary"] if tuple(rgb) == (0, 255, 0) else []
+    h.check("J no warning for magenta", not vr_state().get("warning"), vr_state().get("note"))
+    laser_click(menu.spot(("preset", "green")))
+    tick()
+    st = vr_state()
+    h.check("J Green: (0, 255, 0)", ctx().settings.rgb == (0, 255, 0), ctx().settings.rgb)
+    h.check("J the look uses a colour near green: the warning", st.get("warning") is True
+            and "accent" in (st.get("note") or ""), st.get("note"))
+    h.check("J painted without errors", not panel.paint_errors, panel.paint_errors)
+    h.shot("j-vr-page")
+    picture(vm().MENU, "j-vr-page")
+    # keying off: a plain dark void, no warning
+    laser_click(menu.spot(("keying",)))
+    tick()
+    h.check("J Keying off", ctx().settings.on is False and vr_state().get("keying") is False,
+            (ctx().settings.on, vr_state().get("keying")))
+    h.check("J keying off: no warning", not vr_state().get("warning"), vr_state().get("note"))
+    applied = [c for c in ctx().calls if c[0] == "apply_settings"]
+    h.check("J ...and VR told", applied and applied[-1][2] is False, applied[-2:])
+    laser_click(menu.spot(("keying",)))
+    tick()
+    h.check("J Keying on again", ctx().settings.on is True, ctx().settings.on)
+    # the skybox and smoothing
+    laser_click(menu.spot(("skybox", "vaporwave")))
+    tick()
+    h.check("J Skybox vaporwave", ctx().settings.sky == "vaporwave" and vr_state().get("skybox") == "vaporwave",
+            (ctx().settings.sky, vr_state().get("skybox")))
+    laser_click(menu.spot(("smoothing", "strong")))
+    tick()
+    h.check("J Smoothing strong", ctx().settings.smooth == "strong" and vr_state().get("smoothing") == "strong",
+            (ctx().settings.smooth, vr_state().get("smoothing")))
+    h.check("J no exception anywhere in the page", not panel.paint_errors)
+    if s["had_conflicts"] is None:
+        del vr_look.key_conflicts
+    else:
+        vr_look.key_conflicts = s["had_conflicts"]
+    # the left trigger: back to the ≡ menu, which stays open
+    tick(trigger=1.0)
+    h.check("J the left trigger backs out of the VR page to the ≡ menu",
+            state().get("menu_page") == "main" and ctx().open_panel.name == "menu",
+            (state().get("menu_page"), ctx().open_panel.name))
+    tick()
+    picture(vm().MENU, "j-menu")
+    page = layer().menu.model.find(("vr_page",))
+    h.check("J the VR section's button shows the key colour", page is not None and page.value == (0, 255, 0),
+            page and page.value)
+
+
 def j_vr_section():
     tick()
-    laser_click(layer().menu.spot(("background", "green")))
-    h.check("J green: VR asked for (0, 1, 0)", ("set_background", (0.0, 1.0, 0.0)) in ctx().calls, ctx().calls[-3:])
-    tick()
-    ticked = [a for a, _label, checked in state()["menu"] if checked]
-    h.check("J green ticked", ("background", "green") in ticked, ticked)
     laser_click(layer().menu.spot(("reset",)))
     h.check("J Reset to true size resets the world", ("reset_world",) in ctx().calls, ctx().calls[-3:])
     tick()
@@ -689,12 +1010,15 @@ h.run(
     [
         a_start,
         a_open_palette,
+        a_static,
         b_wheel,
         c_full_tilt,
         d_extrude,
         d_extrude_check,
         d_stick_click,
         d_stick_click_check,
+        d_stick_in_group,
+        d_stick_in_group_check,
         e_greyed,
         e_nothing,
         f_menu,
@@ -709,6 +1033,7 @@ h.run(
         i_hologram_back,
         i_file,
         i_file_check,
+        j_vr_page,
         j_vr_section,
         k_close,
     ],

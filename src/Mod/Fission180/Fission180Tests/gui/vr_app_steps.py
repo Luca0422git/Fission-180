@@ -21,9 +21,10 @@ E  Both grips pulled apart: the world zooms (2x, amber label); back near true si
    again, the label 1:1, a buzz in both hands.
 F  Reset: true size in front of you again.
 G  ≡: a short press opens the menu panel, a long hold (Virtual Desktop's) does not.
-H  X / Y open and replace each other; again closes; the left trigger closes what is open; with a
-   group of the Y palette fanned out (the left stick tilted all the way), it first folds the group
-   back and only a second pull closes the palette.
+H  X / Y open and replace each other; again closes; the left trigger closes what is open; the left
+   stick tilted all the way opens no group of the Y palette (only the laser does); with a group
+   fanned out (as the laser + trigger fan it out), the left trigger first folds the group back
+   and only a second pull closes the palette.
 I  A layer that raises is switched off (once, one warning); VR and the other layers go on.
 J  VR survives entering and leaving the View workspace; View's VR button is ticked.
 K  The VR command stops VR; the 3D view still draws.
@@ -578,15 +579,21 @@ h_checked.done = lambda: hands().done()
 h_checked.done_what = "Y pressed"
 
 
+def _menus():
+    """The menus layer (vr_menus), or None."""
+    menus = [slot.layer for slot in ctx().slots if slot.name == "menus" and slot.on]
+    return menus[0] if menus else None
+
+
 def _palette():
     """What the Y palette shows (the menus layer's state), or {}."""
-    menus = [slot.layer for slot in ctx().slots if slot.name == "menus" and slot.on]
-    return menus[0].state() if menus else {}
+    menus = _menus()
+    return menus.state() if menus is not None else {}
 
 
 def h_fan():
     h.check("H2 Y opens the palette", ctx().open_panel == "y", ctx().open_panel)
-    # the left stick tilted all the way up: the top group fans out
+    # the left stick tilted all the way up (Luca's stick drifts: it never opens a group)
     hands().then(4, left={"stick": (0.0, 1.0)}).then(3, left={"stick": (0.0, 0.0)})
 
 
@@ -595,6 +602,13 @@ h_fan.done_what = "the left stick tilted all the way"
 
 
 def h_fold():
+    h.check("H2 the stick all the way opens no group", _palette().get("fanned") is None, _palette().get("fanned"))
+    h.check("H2 ...it highlights a tool", _palette().get("highlight") in (_palette().get("tools") or []),
+            _palette().get("highlight"))
+    # the top group opened as the laser + trigger open it (vr_menus' own scenario aims the laser)
+    menus = _menus()
+    if menus is not None:
+        menus.palette.choose(("group", 0))
     h.check("H2 a group fanned out", _palette().get("fanned") is not None, _palette().get("fanned"))
     press("trigger", value=1.0)
 
