@@ -106,6 +106,8 @@ hand tracking) and, now and then, the frames per second and the scale.
   Linux only; the Windows name is FreeCAD's exported one, not yet tried on Luca's PC.
 - Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
   sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
+- See-through shapes are sorted triangle by triangle in each eye's picture, as the desktop does
+  when it redraws: a design with many large see-through bodies costs VR more time per frame.
 
 ## How it is built (for the next developer)
 
@@ -136,7 +138,9 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   small in the design's millimetres). Fission's handle maths gets the same size through
   `pointer.pixel_mm` (`handle_look.mm_per_px`, `handle_look.reach_px`). The world is drawn with
   the depth test FreeCAD's 3D view uses (GL_LESS: with VR's GL_LEQUAL a face covered its own
-  preselection colour, drawn first at the same depth).
+  preselection colour, drawn first at the same depth) and sorts see-through shapes as it does
+  (triangle by triangle: sorted object by object, a finished sketch's areas and Extrude's picked
+  profile covered the sketch's lines, which showed as a few dots).
 - `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
   view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
   looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.

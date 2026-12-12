@@ -20,6 +20,12 @@ S2 Create Sketch's plane squares (Luca: "there is no way of selecting the X, Y, 
 S3 The face under the laser lights up (Luca: "the face under the pointer does not highlight (its
    edges do)"): the laser on the box's top face preselects it; (pictures) the face's pixels round
    the laser's spot are in FreeCAD's preselection colour, and not once the laser has left.
+S4 A sketch's lines show (Luca: "Sketches don't show their lines", his picture, in Neon Lights: a
+   sketch on the box's top face as scattered dots over Extrude's blue profile): in Neon Lights, a
+   sketch of lines on the top face, opened and finished (its areas made), E (its area picked: blue
+   over the face); (pictures) seen
+   at a slant, the lines stand out from the blue as on the desktop, not as a few dots. Esc, the
+   look as it was.
 """
 
 import os
@@ -434,6 +440,103 @@ def s3_compared():
     h.check("S3 ... and not once the laser has left it", near(plain) < 0.1, round(near(plain), 2))
 
 
+# -- S4: a sketch's lines show over Extrude's picked profiles ---------------------------------------
+def top_face_name():
+    from fission180 import commands
+
+    tip = commands.find_body().Tip
+    for i, face in enumerate(tip.Shape.Faces):
+        box = face.BoundBox
+        if abs(box.ZMin - 100.0) < 1e-6 and abs(box.ZMax - 100.0) < 1e-6:
+            return tip, "Face%d" % (i + 1)
+    return None
+
+
+def s4_sketch():
+    import Part
+
+    from fission180 import commands, sketch_ui, theme
+
+    W["look"] = theme.name()
+    theme.set_theme("neon")  # (its lines glow: drawn see-through, sorted with the blue)
+    sketch = sketch_ui.create_sketch(commands.find_body(), top_face_name())
+    for i in range(8):
+        y = 15.0 + 24.0 * i
+        sketch.addGeometry(Part.LineSegment(App.Vector(20, y, 0), App.Vector(380, y, 0)))
+    App.ActiveDocument.recompute()
+    W["sketch"] = sketch.Name
+    sketch_ui.open_sketch(sketch)
+
+
+s4_sketch.done = lambda: h.in_sketch() is not None
+s4_sketch.done_what = "the sketch on the top face open"
+
+
+def s4_finish():
+    Gui.ActiveDocument.resetEdit()
+    App.ActiveDocument.recompute()
+
+
+s4_finish.done = lambda: h.in_sketch() is None
+s4_finish.done_what = "the sketch finished"
+
+
+def s4_extrude():
+    Gui.Selection.clearSelection()
+    h.press("e")
+
+
+s4_extrude.done = lambda: extrude_panel() is not None and bool(extrude_panel().profiles)
+s4_extrude.done_what = "Extrude open with the sketch's area picked"
+
+
+def look_at_sketch():
+    return place(TOP, dist=0.35, tilt=45.0, turn=0.0)
+
+
+def s4_seen():
+    picture = W["pictures"].get("vr-sketch-lines")
+    a.hands().state[1]["active"] = False
+    h.press(QtCore.Qt.Key_Escape)
+    if picture is None:
+        return
+    w, hgt, px = picture
+    fill = pixels_where(picture, lambda r, g, b: b > 150 and b > r + 40)
+    if len(fill) < 500:
+        h.check("S4 Extrude's picked profiles are seen over the face", False, len(fill))
+        return
+    xs, ys = sorted(p[0] for p in fill), sorted(p[1] for p in fill)
+    x0, x1 = xs[len(xs) // 10], xs[-len(xs) // 10]
+    y0, y1 = ys[len(ys) // 10], ys[-len(ys) // 10]
+    colours = sorted(tuple(px[(y * w + x) * 3:(y * w + x) * 3 + 3]) for x, y in fill)
+    middle = colours[len(colours) // 2]
+    lines = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            i = (y * w + x) * 3
+            if sum(abs(px[i + k] - middle[k]) for k in range(3)) > 90:
+                lines += 1
+    h.check("S4 the sketch's lines stand out over Extrude's picked profiles (not a few dots)", lines >= 150,
+            (lines, (x0, x1, y0, y1), middle))
+
+
+s4_seen.done = lambda: extrude_panel() is None
+s4_seen.done_what = "Extrude closed"
+
+
+def s4_clean():
+    from fission180 import theme
+
+    if theme.name() != W.get("look", "dark"):
+        theme.set_theme(W.pop("look", "dark"))
+    doc = App.ActiveDocument
+    if doc.getObject(W.get("sketch", "")) is not None:
+        doc.openTransaction("Delete the test's sketch")
+        doc.removeObject(W.pop("sketch"))
+        doc.recompute()
+        doc.commitTransaction()
+
+
 def s_done():
     a.hands().state[1]["active"] = False
     a.ctx().reset_world()
@@ -445,5 +548,6 @@ STEPS = (
     + [s2_create_sketch] + picture_steps("vr-plane-squares", look_at_squares) + [s2_seen]
     + [s3_aim] + picture_steps("vr-face-lit", look_at_top) + [s3_seen]
     + picture_steps("vr-face-plain", lambda: look_at_top(laser=False)) + [s3_compared]
+    + [s4_sketch, s4_finish, s4_extrude] + picture_steps("vr-sketch-lines", look_at_sketch) + [s4_seen, s4_clean]
     + [s_done]
 )

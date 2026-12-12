@@ -33,6 +33,11 @@ it and draws exactly as before):
    same depth: with LEQUAL the face covered its own highlight (Luca: "the face under the pointer
    does not highlight (its edges do)"). The world (the design) is drawn with GL_LESS: two
    SoDepthBuffer nodes at its start (DEPTH_TEST), in the room for the whole session.
+4. See-through things. FreeCAD's 3D view sorts see-through shapes triangle by triangle
+   (SORTED_OBJECT_SORTED_TRIANGLE_BLEND); VR's eyes sorted them object by object. A finished
+   sketch's areas and Extrude's picked profile then covered the sketch's lines, which showed as a
+   few dots (Luca: "Sketches don't show their lines", his picture). The world is drawn the
+   desktop's way (an SoTransparencyType node at its start).
 
 Never lets an exception out: one line in the report view, VR draws on without it.
 """
@@ -50,6 +55,7 @@ REFRESH_S = 0.5  # how often the scene is searched again for the nodes this modu
 PROBE_M = 1.0  # the probe's distance in front of the head (metres)
 PIXELS = "Fission180VrPixels"  # the name of the scale VR puts in a handle while it draws
 DEPTH_TEST = "Fission180VrDepthTest"  # the nodes at the start of the world: GL_LESS, as FreeCAD
+SEE_THROUGH = "Fission180VrSeeThrough"  # ... and see-through shapes sorted as FreeCAD's 3D view does
 
 _STATE = {"scene": None, "told": set()}
 
@@ -248,8 +254,9 @@ class Scene:
 
     def _world_nodes(self):
         """The nodes at the start of the world (the design), in order: the depth test FreeCAD's
-        3D view draws with (GL_LESS). Two nodes: Coin sends the depth function to OpenGL only
-        when it changes, and it takes GL_LESS (its default) to be in use already."""
+        3D view draws with (GL_LESS; two nodes: Coin sends the depth function to OpenGL only
+        when it changes, and it takes GL_LESS, its default, to be in use already), and the way
+        it sorts see-through shapes (View3DInventorViewer: SORTED_OBJECT_SORTED_TRIANGLE_BLEND)."""
         coin = self.coin
         nodes = []
         for function in (coin.SoDepthBuffer.LEQUAL, coin.SoDepthBuffer.LESS):
@@ -257,6 +264,10 @@ class Scene:
             node.setName(DEPTH_TEST)
             node.getField("function").setValue(function)
             nodes.append(node)
+        sorting = coin.SoTransparencyType()
+        sorting.setName(SEE_THROUGH)
+        sorting.value.setValue(coin.SoTransparencyType.SORTED_OBJECT_SORTED_TRIANGLE_BLEND)
+        nodes.append(sorting)
         return nodes
 
     def _add_world_nodes(self):
