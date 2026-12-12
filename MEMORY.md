@@ -21,8 +21,8 @@ two batches of notes (`docs/fission180/vr-feedback/2026-12-12-first-modelling-te
   `docs/fission180/dev/lessons.md` (+ CLAUDE.md): references not memory, Windows checks, no fixed waits,
   releases started by Claude (Luca: "you're not going to tell me what buttons to press").
 - Final review (fresh reviewer): no critical; fixed: pick culling round handles, switched-on handles found at
-  once, scene closed on stop; being fixed by a helper (merge before the release): keypad stale typing, menus
-  clear of the key colour, small drags on a handle not held as clicks. Open (known problems in the CHANGELOG): pad overlaps the X panel's browser; slider stutter
+  once, scene closed on stop, keypad stale typing (and keys only to their own field), the Y palette and ≡
+  menu clear of the key colour, a press that grabbed a drag handle is a drag at once (no click forgiveness). Open (known problems in the CHANGELOG): pad overlaps the X panel's browser; slider stutter
   near the key colour; thumb rest never glows; Windows display scaling vs handle grab reach unverified.
 - Found in passing (not VR): Mesh Join can return a closed but wrong body (rare MeshCore nondeterminism):
   suggested task "Catch closed-but-wrong mesh Join results".
