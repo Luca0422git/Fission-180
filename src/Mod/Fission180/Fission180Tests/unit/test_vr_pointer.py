@@ -381,6 +381,49 @@ class SharedState(unittest.TestCase):
             vp.warn = old
         self.assertIsNone(shared._STATE["buttons"])
 
+    def test_close_forgets_the_last_event(self):
+        """The drag handles look at the VR pointer's last event in a view (pointer.recent)
+        only while the laser is on it: after VR, the real mouse again."""
+        shared = vp.shared
+        drv = Driver()
+        drv.frame()
+        shared.note_recent("view-1", ("spot", None))
+        drv.pointer.leave = lambda: (_ for _ in ()).throw(RuntimeError("the view is gone"))
+        old = vp.warn
+        vp.warn = lambda *_: None
+        try:
+            drv.layer.close()
+        finally:
+            vp.warn = old
+        self.assertIsNone(shared.recent("view-1"))
+
+
+class Recent(unittest.TestCase):
+    """pointer.recent(view): the VR pointer's last event in that 3D view, for the handles that
+    look at the mouse on their own timer (Coin's arrows); None on the desktop."""
+
+    def tearDown(self):
+        vp.shared.note_recent(None, None)
+
+    def test_none_without_vr(self):
+        self.assertIsNone(vp.shared.recent("view-1"))
+
+    def test_the_same_view_or_an_equal_wrapper(self):
+        seen = ("global point", "spot")
+        vp.shared.note_recent(SameView("v"), seen)
+        self.assertIs(vp.shared.recent(SameView("v")), seen)
+        self.assertIsNone(vp.shared.recent(SameView("w")))  # another 3D view
+        self.assertIsNone(vp.shared.recent(None))
+
+    def test_left_the_view(self):
+        vp.shared.note_recent("view-1", ("global point", "spot"))
+        vp.shared.note_recent("view-1", None)  # (the laser left: leave())
+        self.assertIsNone(vp.shared.recent("view-1"))
+
+    def test_as_seen_of_nothing_changes_nothing(self):
+        with vp.shared.as_seen(None):
+            self.assertFalse(vp.shared.in_event())
+
 
 class StickZoom(unittest.TestCase):
     """The right stick zooms the VR world about where the laser hits (never the desktop's

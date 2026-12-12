@@ -19,6 +19,11 @@ with it and looks inside looking_as(spot): for a VR event that puts the view's c
 was seen with back for the look; for the real mouse it does nothing. A tool that also needs
 "where the mouse is" later (the Line tool's chain clicking the last line's end, then putting
 the mouse back where the hand is) keeps seen() and works inside as_seen(seen).
+
+A drag handle that looks at the mouse on its own timer (Coin's arrows: lit under the mouse,
+grabbed at the size the zoom gives them) asks recent(view): the VR pointer's last event in that
+view while the laser is on it, or None (VR off, the laser elsewhere: the desktop mouse), and
+works inside as_seen(recent(view)).
 """
 
 import contextlib
@@ -27,6 +32,7 @@ _STATE = {
     "pos": None,  # global QPoint of the VR pointer event being handled now, or None
     "spot": None,  # for that event: a function() -> context manager that shows its camera again
     "buttons": None,  # Qt mouse buttons the VR pointer holds down, or None
+    "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
 }
 
 
@@ -97,6 +103,26 @@ def as_seen(event_seen):
     with at(pos, spot_):
         with looking_as(spot_):
             yield
+
+
+def note_recent(view, event_seen):
+    """vr_pointer: the VR pointer's last event in `view` (seen() of it), or None when the
+    laser left the view or VR ended."""
+    _STATE["recent"] = (view, event_seen) if event_seen is not None else None
+
+
+def recent(view):
+    """The VR pointer's last event in the 3D view `view` (as seen() gave it) while the laser
+    is on that view; None otherwise (VR off, the laser on a panel or another view)."""
+    last = _STATE["recent"]
+    if last is None or view is None:
+        return None
+    other, event_seen = last
+    try:
+        same = other is view or bool(other == view)
+    except Exception:
+        same = False
+    return event_seen if same else None
 
 
 def in_event():

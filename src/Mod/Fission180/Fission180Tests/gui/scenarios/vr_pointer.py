@@ -21,10 +21,13 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
      never the desktop's).
   B  M with the face selected: the Move tool takes the body; the laser on the X arrow lights it;
      trigger down, the laser along X by 8 mm in steps, up: X Distance 8, the body follows; OK.
-  C  E on a rectangle sketch beside the box: the laser on Extrude's arrow, trigger down, the
-     laser up by 6 mm in steps, up: the distance is 6. Dragged again with the laser onto the
-     box's top face: it snaps to that face's height, 20 (Extrude looks under the pointer after
-     the event, with the pointer camera put back: pointer.looking_as). Esc.
+  C  E on a rectangle sketch beside the box, the desktop zoomed 40 times further out (its arrow
+     far bigger than the laser's): the laser on Extrude's arrow lights it and hits it at its
+     head (the arrow is grabbed at the pointer's size), trigger down, the laser up by 6 mm in
+     steps, up: the distance is 6. The desktop zoomed far in (its arrow tiny), dragged again
+     with the laser onto the box's top face: grabbed all the same, it snaps to that face's
+     height, 20 (Extrude looks under the pointer after the event, with the pointer camera put
+     back: pointer.looking_as). Esc.
   D  a sketch on XY, the desktop camera looking far off it, L: four trigger clicks draw three
      lines joined end to end (the Line tool's chain clicks the last line's end as the pointer
      saw it, not on the desktop's picture), each ending where the laser met the sketch's
@@ -43,7 +46,6 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 
-from Fission180Tests.gui import arrow_input as a
 from Fission180Tests.gui import bodies_steps as s
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import selection_input as si
@@ -493,16 +495,51 @@ c_sketch.done = lambda: c_open() is not None
 c_sketch.done_what = "the Extrude dialog with its arrow"
 
 
+def c_zoom_out():
+    """The desktop zoomed 40 times further out: its arrows are sized for that zoom, far bigger
+    than the laser's (0.2 mm a pointer pixel)."""
+    cam = h.view().getCameraNode()
+    st["c_height"] = cam.height.getValue()
+    cam.height.setValue(st["c_height"] * 40.0)
+    h.view_still()
+
+
+def c_zoom_in():
+    """The desktop zoomed far in (a fortieth of where it started): its arrows are tiny there,
+    the laser must still grab Extrude's arrow at its own size."""
+    h.view().getCameraNode().height.setValue(st["c_height"] / 40.0)
+    h.view_still()
+
+
+def vr_head(p):
+    """A point on Extrude's arrow head as the laser sees it: the arrow's size in the pointer
+    camera's pixels (the desktop's zoom plays no part in VR)."""
+    from fission180 import handle_look_core as look
+
+    d = p.dragger
+    anchor = d.anchor()
+    aim(anchor)  # the pointer camera round the arrow's foot first
+    vp = pointer().viewport()
+    per_px = pointer().camera.mm_per_px(vp, anchor) * vp.ratio
+    return anchor + d.pointing() * (look.HEAD_AIM * look.ARROW_PX * per_px)
+
+
 def c_onto_arrow():
     p = c_open()
     st["d0"] = p.distance.value()
-    st["head"] = a.head_point(p.dragger)
+    st["head"] = vr_head(p)
     st["arrow_hit"] = approach(st["head"], towards=V(0.6, 0.0, 0.0))
+
+
+c_onto_arrow.done = lambda: c_open() is not None and c_open().dragger._hover
+c_onto_arrow.done_what = "Extrude's arrow lit under the laser, as under the mouse"
 
 
 def c_drag():
     head = st["head"]
-    h.check("C: the laser hits Extrude's arrow", st["arrow_hit"] is not None and abs(st["arrow_hit"] - (head - EYE).Length) < 2.0, st["arrow_hit"])
+    h.check("C: the laser hits Extrude's arrow at its head (the desktop zoomed far out)",
+            st["arrow_hit"] is not None and abs(st["arrow_hit"] - (head - EYE).Length) < 2.0,
+            (st["arrow_hit"], (head - EYE).Length))
     drag([head + V(0, 0, k) for k in range(1, 7)])
 
 
@@ -511,10 +548,11 @@ c_drag.done_what = "Extrude's distance 6 mm more after the drag"
 
 
 def c_snap():
-    """Dragged with the laser onto the box's top: the arrow snaps to that face's height (the
-    snap looks under the remembered pointer spot after the event: pointer.looking_as)."""
+    """Dragged with the laser onto the box's top (the desktop zoomed far in): the arrow snaps
+    to that face's height (the snap looks under the remembered pointer spot after the event:
+    pointer.looking_as)."""
     p = c_open()
-    head = a.head_point(p.dragger)
+    head = vr_head(p)
     approach(head, towards=V(0.6, 0.0, 0.0))
     top = s.bodies()[0].Shape.BoundBox.XMin + 20.0
     goal = V(top, 15.0, 20.0)
@@ -527,6 +565,8 @@ c_snap.done_what = "Extrude's distance snapped to the box's top (20) where the l
 
 def c_close():
     h.press(QtCore.Qt.Key_Escape)
+    h.view().getCameraNode().height.setValue(st["c_height"])
+    h.view_still()
 
 
 c_close.done = lambda: c_open() is None
@@ -683,6 +723,7 @@ def e_leave():
     )
     h.check("no VR button held at the end", shared.buttons() == QtCore.Qt.NoButton and not pointer().held)
     h.check("pointer.global_pos() is the real mouse again", shared.global_pos() == QtGui.QCursor.pos())
+    h.check("the drag handles look at the real mouse again (pointer.recent)", shared.recent(h.view()) is None)
 
 
 def done():
@@ -714,8 +755,10 @@ h.run(
         b_ok,
         b_check,
         c_sketch,
+        c_zoom_out,
         c_onto_arrow,
         c_drag,
+        c_zoom_in,
         c_snap,
         c_close,
         d_sketch,

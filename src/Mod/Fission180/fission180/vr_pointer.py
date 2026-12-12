@@ -242,6 +242,7 @@ class Pointer:
             self.held = []
             self.frozen = None
             shared.set_held(None)
+            shared.note_recent(None, None)  # the handles look at the real mouse again
         if not self.inside:
             return
         self.inside = False
@@ -340,6 +341,9 @@ class Pointer:
                 event = make(local, QtCore.QPointF(global_point))
                 before = _read_camera(node)
                 spot = functools.partial(swapped_camera, self.view, camera)
+                # the handles that look at the mouse on their own timer (Coin's arrows: lit
+                # under it, grabbed at its scale) look at this event until the next one
+                shared.note_recent(self.view, (QtCore.QPoint(global_point), spot))
                 with shared.at(global_point, spot):
                     QtWidgets.QApplication.sendEvent(gl, event)
                     if event.type() == QtCore.QEvent.Wheel:
@@ -450,6 +454,7 @@ class Layer:
             warn("VR pointer: closing: %s" % exc)
         finally:
             shared.set_held(None)
+            shared.note_recent(None, None)
         self.pointer = None
         self.view = None
 

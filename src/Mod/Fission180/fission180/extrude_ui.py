@@ -384,12 +384,15 @@ class AngleDragger(BoxCarrier):
         from . import handle_look
 
         point = self.point_at(self.angle())
-        hover = not active and handle_look.hovered(self.view, point, point, "disc")
+        # while the VR laser is on this view, its last event is the mouse and its camera the
+        # scale the disc is grabbed at (pointer.recent; nothing changes on the desktop)
+        with pointer.as_seen(pointer.recent(self.view)):
+            hover = not active and handle_look.hovered(self.view, point, point, "disc")
+            for scale in self.scales + self.grabs:
+                scale.update(self.view, point)
         if hover != self._hover:
             self._hover = hover
             self.paints[0].set(hover)
-        for scale in self.scales + self.grabs:
-            scale.update(self.view, point)
         self._shape_arc()
 
     def remove(self):

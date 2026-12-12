@@ -1487,8 +1487,11 @@ class ArrowDragger(BoxCarrier):
                 handle_released()
             self._was_active = active
             self._draw()
-            # lighter under the mouse (the dragged arrow is the dragger's own lit part)
-            hover = not active and handle_look.hovered(self.view, self.anchor(), self.tip())
+            # lighter under the mouse (the dragged arrow is the dragger's own lit part); while
+            # the VR laser is on this view its last event is the mouse (pointer.recent), seen
+            # with its own camera
+            with pointer.as_seen(pointer.recent(self.view)):
+                hover = not active and handle_look.hovered(self.view, self.anchor(), self.tip())
             if hover != self._hover:
                 self._hover = hover
                 self.paints[0].set(hover)
@@ -1498,10 +1501,13 @@ class ArrowDragger(BoxCarrier):
             warn("drag: %s" % exc)
 
     def _follow_zoom(self):
-        """Keep the picked shape (and a drawing without SoShapeScale) at the view's scale."""
+        """Keep the picked shape (and a drawing without SoShapeScale) at the view's scale:
+        while the VR laser is on this view, at its pointer camera's scale (the laser grabs
+        the arrow at the size the pointer picks with, whatever the desktop's zoom)."""
         anchor = self.anchor()
-        for scale in self.scales + self.grabs:
-            scale.update(self.view, anchor)
+        with pointer.as_seen(pointer.recent(self.view)):
+            for scale in self.scales + self.grabs:
+                scale.update(self.view, anchor)
 
     def remove(self):
         if self._view_gone():
