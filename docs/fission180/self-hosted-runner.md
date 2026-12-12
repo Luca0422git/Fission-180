@@ -25,6 +25,7 @@ tests). The Windows build and the 9 GUI scenario parts stay on GitHub. Which mac
   (Settings > Secrets and variables > Actions > Variables), else GitHub's. A tag push uses `auto`.
 If the server is off, a job sent to it waits (up to a day): start the run again with `github`.
 
-On the home server the workflow skips "Maximize build space" (it deletes system folders with
+On the home server the workflow installs `patchelf` for the runner's user (`pixi global install`;
+rattler-build needs it, GitHub's image has it) and skips "Maximize build space" (it deletes system folders with
 sudo), GitHub's cache upload / download (the server's /ccache replaces it) and installing the
 test packages (they are in the image).
