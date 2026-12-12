@@ -91,7 +91,13 @@ def finish():
     QtCore.QTimer.singleShot(0, QtWidgets.QApplication.instance().quit)
 
 
-def later(seconds, fn):
+def when(condition, fn, what, timeout_s=60.0):
+    """Run the step fn once condition() is true: wait for the module's state (frames shown),
+    never for a time (docs/fission180/dev/gui-tests.md, tools/fission180/check_waits.py). Only a
+    hang reaches timeout_s: the check "waited for <what>" fails and fn runs anyway, so its own
+    checks say what was seen."""
+    end = time.monotonic() + timeout_s
+
     def step():
         try:
             fn()
@@ -100,7 +106,25 @@ def later(seconds, fn):
             check("no exception in %s" % fn.__name__, False, exc)
             finish()
 
-    QtCore.QTimer.singleShot(int(seconds * 1000), step)
+    def look():
+        try:
+            ok = bool(condition())
+        except Exception:
+            ok = False
+        if ok or time.monotonic() > end:
+            if not ok:
+                check("waited for %s" % what, False, "not within %d s" % timeout_s)
+            step()
+        else:
+            h._later(h.POLL_MS, look)
+
+    h._later(0, look)
+
+
+def frames_since(n):
+    """A condition: n more frames shown from now (or VR ended / the loop failed: no use waiting)."""
+    mark = STATE["frames"]
+    return lambda: STATE["frames"] >= mark + n or bool(STATE["ended"]) or bool(STATE["errors"])
 
 
 class _Context:
@@ -444,7 +468,8 @@ def run():
     check("info() says runtime, eye size, blend, hand tracking, floor", good, info)
     r = with_gl(xr.render)
     check("render() before any wait() does nothing", r == (True, ""), r)
-    later(4.0, frames_arrive)
+    when(lambda: (STATE["frames"] > 10 and bool(STATE.get("placed_first"))) or bool(STATE["ended"])
+         or bool(STATE["errors"]), frames_arrive, "frames and the cube placed")
 
 
 def frames_arrive():
@@ -483,7 +508,7 @@ def frames_arrive():
         pass
     check("status() counts the frames shown", "frames shown" in status and " late" in status and shown > 0, status)
     xr.snapshot(os.path.join(OUT_DIR, "xr-api-left.ppm"))  # (asks for the next picture)
-    later(1.0, cube_seen)
+    when(frames_since(5), cube_seen, "5 more frames (the picture asked for is kept)")
 
 
 def cube_seen():
@@ -497,7 +522,7 @@ def cube_seen():
         save_png(path, "xr-api-left.png")
     xr.set_background(0.0, 1.0, 0.0)
     xr.snapshot(os.path.join(OUT_DIR, "xr-api-discard.ppm"))  # (writes the picture kept before; keeps the next)
-    later(1.0, green_seen)
+    when(frames_since(5), green_seen, "5 frames on green")
 
 
 def green_seen():
@@ -533,7 +558,7 @@ def green_seen():
     check("render() twice after one wait(): the second does nothing", again == (True, ""), again)
     STATE["timer"].start()
     STATE["frames_before"] = STATE["frames"]
-    later(1.0, still_running)
+    when(frames_since(5), still_running, "5 more frames after the forgotten render()")
 
 
 def still_running():
@@ -546,7 +571,7 @@ def still_running():
     w = xr.wait()
     check("wait() after stop(): not running, no frame", w[0] is False and w[2] is None, w)
     check("render() after stop() does nothing", xr.render() == (True, ""), xr.render())
-    later(1.0, second_start)
+    when(lambda: True, second_start, "VR stopped")  # (stop() is done when it returns)
 
 
 def second_start():
@@ -560,7 +585,8 @@ def second_start():
     eye = with_gl(xr.info).get("eye", (0, 0))
     check("resolution_scale=0.5 halves the eye pictures", all(abs(e - round(f * 0.5)) <= 1 for e, f in zip(eye, first_eye)),
           "%s -> %s" % (first_eye, eye))
-    later(3.0, second_frames)
+    when(lambda: STATE["frames"] > 10 or bool(STATE["ended"]) or bool(STATE["errors"]), second_frames,
+         "frames the second time")
 
 
 def second_frames():
@@ -582,7 +608,7 @@ def start():
     def look():
         main = Gui.getMainWindow()
         if main is not None and main.isVisible() and calm():
-            later(0, run)
+            when(lambda: True, run, "FreeCAD is up")
         elif time.monotonic() > end:
             check("FreeCAD started", False, h.busy())
             finish()
