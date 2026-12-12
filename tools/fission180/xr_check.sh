@@ -62,15 +62,17 @@ else
     FAILED+=("2. the module (build)")
 fi
 
-# run_with_headset NAME SCRIPT [CONTROLLERS]: SCRIPT in a real FreeCAD window with a fresh
-# Monado (its pretend headset) as the OpenXR runtime. CONTROLLERS: Monado's simulated controllers
-# of that kind in both hands ("simple"; none when left out), told to the script in
-# FISSION180_XR_CONTROLLERS. FreeCAD's output goes to ${OUT}/NAME.log, Monado's to
+# run_with_headset NAME SCRIPT [CONTROLLERS [EYE_PERCENT]]: SCRIPT in a real FreeCAD window with a
+# fresh Monado (its pretend headset) as the OpenXR runtime. CONTROLLERS: Monado's simulated
+# controllers of that kind in both hands ("simple"; none when empty), told to the script in
+# FISSION180_XR_CONTROLLERS. EYE_PERCENT: the eye pictures that many percent of Monado's 128 x 128
+# (its most: 200, 256 x 256). FreeCAD's output goes to ${OUT}/NAME.log, Monado's to
 # ${OUT}/monado-NAME.log; the script writes its result to ${OUT}/NAME.json.
 run_with_headset() {
-    local name="$1" script="$2" controllers="${3:-}"
-    local monado_env=()
+    local name="$1" script="$2" controllers="${3:-}" eye="${4:-}"
+    local monado_env=() eye_env=()
     [ -n "${controllers}" ] && monado_env=(SIMULATED_LEFT="${controllers}" SIMULATED_RIGHT="${controllers}")
+    [ -n "${eye}" ] && eye_env=(OXR_VIEWPORT_SCALE_PERCENTAGE="${eye}")
     export XDG_RUNTIME_DIR="${OUT}/runtime"
     mkdir -p "${XDG_RUNTIME_DIR}" && chmod 700 "${XDG_RUNTIME_DIR}"
     rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
@@ -90,7 +92,7 @@ run_with_headset() {
     FREECAD_USER_HOME="${profile}" QT_XCB_GL_INTEGRATION=xcb_glx FISSION180_SMOKE_OUT="${OUT}" \
         FISSION180_XR_CONTROLLERS="${controllers}" \
         FISSION180_XR_PATH="${BUILD}/b/xr" XR_RUNTIME_JSON="${XR_RUNTIME_JSON:-/usr/share/openxr/1/openxr_monado.json}" \
-        timeout 300 xvfb-run -a -s "${FISSION180_XVFB_ARGS:--screen 0 1600x1000x24}" \
+        env ${eye_env[@]+"${eye_env[@]}"} timeout 300 xvfb-run -a -s "${FISSION180_XVFB_ARGS:--screen 0 1600x1000x24}" \
         "${APPDIR}/AppRun" "${script}" > "${OUT}/${name}.log" 2>&1
     exec 9>&-
     kill "${monado}" 2>/dev/null
@@ -128,7 +130,8 @@ if [ "${BUILT}" = 1 ]; then
     report xr_api "3a. the module API" "xr api "
 
     echo "[Fission 180] xr_check: 3b. the VR view"
-    run_with_headset vr "${GUI}/vr_gui.py"
+    # (256 x 256 eyes: a drag arrow is a few eye pixels, not one)
+    run_with_headset vr "${GUI}/vr_gui.py" "" 200
     report vr "3b. the VR view" "(vr |VR )"
 else
     echo "[Fission 180] xr_check: 3a and 3b skipped (no module)"

@@ -32,7 +32,7 @@ import functools
 import math
 
 from . import pointer as shared
-from . import vr_math
+from . import vr_math, vr_scene
 from . import vr_pointer_core as core
 from . import warn
 
@@ -463,7 +463,8 @@ class Pointer:
             return camera
         self.busy = True
         try:
-            with swapped_camera(self.view, camera) as node:
+            # (in VR the handles FreeCAD picks are at the size the headset drew them: vr_scene)
+            with vr_scene.picking(self.view), swapped_camera(self.view, camera) as node:
                 if refit is not None:
                     vp = self.viewport(gl)
                     better = refit(self._pick(vp.coin(*pixel)))

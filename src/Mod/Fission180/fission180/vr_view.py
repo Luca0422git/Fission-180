@@ -47,7 +47,7 @@ import time
 import FreeCADGui as Gui
 
 from . import log, warn
-from . import vr_app_core, vr_input, vr_settings, vr_settings_core
+from . import vr_app_core, vr_input, vr_scene, vr_settings, vr_settings_core
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
 
@@ -518,9 +518,12 @@ def _tick():
 
 
 def _counted_call(name):
-    result = _call(name)
-    if name == "render":
-        STATE["renders"] += 1
+    if name != "render":
+        return _call(name)
+    # the design as the 3D view shows it: its on-top layer and pixel-sized handles (vr_scene)
+    with vr_scene.drawing(STATE["ctx"]):
+        result = _call(name)
+    STATE["renders"] += 1
     return result
 
 

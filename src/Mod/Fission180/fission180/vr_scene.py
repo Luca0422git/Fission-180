@@ -1,0 +1,537 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""VR shows the design as the 3D view does (VR round 2, workstream W1 "Scene";
+docs/superpowers/plans/2026-12-12-vr-round-2.md). Luca, 2026-12-12: "None of the in-workspace UI
+models load: no arrows (Move, Extrude), no construction planes, the axis tool has no way to
+revolve ... They exist, I just can't see them."
+
+VR draws the 3D view's own scene graph (vr_room's world) with eye cameras of its own. Some of what
+the desktop shows is not in that scene graph but in how FreeCAD's viewer draws it; this module
+does that part for VR, around each picture (drawing(), which vr_view puts round
+Fission180XR.render()) and each VR pointer event (picking(), which vr_pointer puts round each
+event), and puts everything back afterwards without telling Coin (the desktop does not redraw for
+it and draws exactly as before):
+
+1. The on-top layer. FreeCAD draws So3DAnnotation nodes (Fission's drag arrows and angle discs,
+   the Move tool, Create Sketch's plane squares: handle_look.top_root) in a pass of its own after
+   the design (View3DInventorViewer::renderScene sets So3DAnnotation::render for it). Any other
+   drawing, VR's eyes too, only queues them for a pass that never comes. While VR draws, that flag
+   is set (found in FreeCAD's library: _OnTopFlag), so they are drawn where they are; the ON_TOP
+   node handle_look.top_root puts in each of Fission's (it does nothing on the desktop) puts them
+   in front of the design (vr_scene_core.ON_TOP_RANGE), as the desktop's own pass does.
+2. Pixel-sized handles. FreeCAD's SoShapeScale works out one pixel in the camera's world (room
+   metres in VR) and applies it in its own units (the design's millimetres): handles came out
+   about 1000 times too small. (Multiplying its scaleFactor does not do: Coin works the size out
+   by projecting an offset that many screen widths away, which is far from linear.) While VR
+   draws, each one is switched to a plain scale of 1 and a scale of ours inside it (PIXELS) gives
+   it vr_scene_core.mm_per_px at its centre: one handle pixel is DEG_PER_PX degrees in the
+   headset. The same size is what VR's pointer events use: the SoShapeScales hold it then
+   (picking(): FreeCAD's own picks, datum planes) and Fission's handle maths gets it through
+   pointer.pixel_mm (handle_look.mm_per_px, handle_look.reach_px). So the laser grabs what is
+   drawn.
+
+Never lets an exception out: one line in the report view, VR draws on without it.
+"""
+
+import contextlib
+import math
+import sys
+import time
+
+from . import handle_look_core, log, pointer, warn
+from . import vr_math as m
+from . import vr_scene_core as core
+
+REFRESH_S = 0.5  # how often the scene is searched again for the nodes this module changes
+PROBE_M = 1.0  # the probe's distance in front of the head (metres)
+PIXELS = "Fission180VrPixels"  # the name of the scale VR puts in a handle while it draws
+
+_STATE = {"scene": None, "told": set()}
+
+
+def _once(key, text):
+    if key in _STATE["told"]:
+        return
+    _STATE["told"].add(key)
+    warn("VR scene: %s" % text)
+
+
+# -- FreeCAD's on-top pass flag ------------------------------------------------------------------
+class _OnTopFlag:
+    """So3DAnnotation::render, a static bool of FreeCAD's Gui library (exported: GuiExport), as a
+    ctypes value. None where it cannot be found (another build's names): the on-top layer then
+    stays out of VR, as before (one line in the report view)."""
+
+    SYMBOLS = (
+        "_ZN3Gui14So3DAnnotation6renderE",  # GCC / Clang (Linux, macOS)
+        "?render@So3DAnnotation@Gui@@2_NA",  # MSVC (Windows)
+    )
+
+    def __init__(self):
+        self.value = None
+        self.where = ""
+        try:
+            self.value, self.where = self._find()
+        except Exception as exc:
+            self.value, self.where = None, str(exc)
+
+    def _libraries(self):
+        import ctypes
+
+        if sys.platform.startswith("win"):
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.GetModuleHandleW.restype = ctypes.c_void_p
+            kernel.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]
+            for name in ("FreeCADGui.dll", "FreeCADGuiD.dll"):
+                handle = kernel.GetModuleHandleW(name)
+                if handle:
+                    yield name, ctypes.CDLL(name, handle=handle)
+            return
+        yield "the program", ctypes.CDLL(None)  # (its libraries' exported names too)
+        for name in ("libFreeCADGui.so", "libFreeCADGui.dylib"):
+            try:
+                yield name, ctypes.CDLL(name)
+            except OSError:
+                continue
+
+    def _find(self):
+        import ctypes
+
+        for where, library in self._libraries():
+            for symbol in self.SYMBOLS:
+                try:
+                    return ctypes.c_bool.in_dll(library, symbol), where
+                except (ValueError, AttributeError, OSError):
+                    continue
+        return None, "So3DAnnotation::render is not in FreeCAD's library"
+
+    @contextlib.contextmanager
+    def on(self):
+        """FreeCAD's on-top pass flag set while the block runs (as it was afterwards)."""
+        flag = self.value
+        if flag is None:
+            yield
+            return
+        before = bool(flag.value)
+        flag.value = True
+        try:
+            yield
+        finally:
+            flag.value = before
+
+
+_FLAG = {"flag": None}
+
+
+def _on_top_flag():
+    if _FLAG["flag"] is None:
+        _FLAG["flag"] = _OnTopFlag()
+        if _FLAG["flag"].value is None:
+            _once("flag", "drag arrows and plane squares cannot be drawn in VR in this build (%s)" % _FLAG["flag"].where)
+    return _FLAG["flag"]
+
+
+# -- the handles: FreeCAD's SoShapeScale -----------------------------------------------------------
+def _private_parts(kit, coin):
+    """An SoShapeScale's private parts (Coin's getPart refuses them): its top separator and the
+    SoScale in it, before the shape (SoAxisCrossKit.cpp's catalog)."""
+    children = kit.getChildren()
+    top = children[0] if children is not None and children.getLength() else None
+    if top is None or not top.isOfType(coin.SoSeparator.getClassTypeId()):
+        raise ValueError("an SoShapeScale without its separator")
+    for i in range(top.getNumChildren()):
+        child = top.getChild(i)
+        if child.isOfType(coin.SoScale.getClassTypeId()):
+            return top, child
+    raise ValueError("an SoShapeScale without its scale")
+
+
+class _Kit:
+    """An SoShapeScale of the design's scene, and what VR puts in it while it draws: a group of
+    an SoCallback (so no separator above caches the handle: its size changes on every picture
+    without Coin being told) and the scale it is drawn at (PIXELS)."""
+
+    def __init__(self, kit, path, coin):
+        self.kit = kit
+        self.top, self.inner = _private_parts(kit, coin)
+        self.path = path.copy()  # from the scene's root: where its centre is
+        self.group = coin.SoGroup()
+        self.group.setName(PIXELS)
+        self.group.addChild(coin.SoCallback())
+        self.scale = coin.SoScale()
+        self.group.addChild(self.scale)
+        self.drawn = None  # the scale VR drew it with (the design's mm per unit of its shape)
+        for node in (self.kit, self.top, self.inner, self.path, self.group):
+            node.ref()  # (pivy does not hold what a search found: kept alive while it is used)
+
+    def centre(self, coin, region):
+        """Where its centre is (the design's mm), as the scene has it now."""
+        action = coin.SoGetMatrixAction(region)
+        action.apply(self.path)
+        return tuple(action.getMatrix().multVecMatrix(coin.SbVec3f(0.0, 0.0, 0.0)).getValue())
+
+    def release(self):
+        for node in (self.group, self.path, self.inner, self.top, self.kit):
+            try:
+                node.unref()
+            except Exception:
+                pass
+
+
+def _unref(paths):
+    for path in paths:
+        try:
+            path.unref()
+        except Exception:
+            pass
+
+
+def _key(node):
+    try:
+        return int(node.this)
+    except Exception:
+        return id(node)
+
+
+def _vec(field):
+    return tuple(float(c) for c in field.getValue().getValue())
+
+
+class Scene:
+    """What this module changes in one VR session: found in the 3D view's scene (kits, on-top
+    nodes), put right for each picture and each pointer event."""
+
+    def __init__(self, ctx):
+        from pivy import coin
+
+        self.coin = coin
+        self.ctx = ctx
+        self.kits = []
+        self.bands = []
+        self.found = None  # (scene key, its number of children, its last child), when
+        self.head = None  # (position, forward) of the head for the last picture
+        self.world = None  # the world (vr_math.World copy) of the last picture
+        eye = (getattr(ctx, "info", None) or {}).get("eye") or (None,)
+        self.tan_per_px = core.default_tan_per_px(eye[0])
+        self.measured = False
+        self.probe = None
+        self.probe_at = None
+        self._region = coin.SbViewportRegion(100, 100)
+        self._kit_type = coin.SoType.fromName("SoShapeScale")
+        self._add_probe()
+
+    # -- set up ------------------------------------------------------------------------------
+    def _add_probe(self):
+        """An SoShapeScale of one pixel PROBE_M in front of the head in the room: after a
+        picture it holds the width of one eye pixel there (the report view says how big an eye
+        pixel is; the tests compare a handle's size in the eye's picture with it)."""
+        coin = self.coin
+        if self._kit_type.isBad():
+            return
+        sep = coin.SoSeparator()
+        self.probe_at = coin.SoTranslation()
+        sep.addChild(self.probe_at)
+        kit = self._kit_type.createInstance()
+        kit.setPart("shape", coin.SoSeparator())
+        kit.scaleFactor.setValue(1.0)
+        sep.addChild(kit)
+        scale = _private_parts(kit, coin)[1]
+        self.ctx.room.root.addChild(sep)
+        self.probe = (sep, scale)
+
+    def alive(self):
+        room = getattr(self.ctx, "room", None)
+        return room is not None and room.scene is not None and self.ctx.view is not None
+
+    def shows(self, view):
+        """True when `view` is the 3D view VR shows."""
+        shown = self.ctx.view if self.alive() else None
+        if shown is None or view is None:
+            return False
+        if view is shown:
+            return True
+        try:
+            return bool(view == shown)
+        except Exception:
+            return False
+
+    # -- finding the nodes ---------------------------------------------------------------------
+    def _search(self, node, kind=None, name=None, everywhere=False, find=None):
+        """Full paths (from `node`) to what is looked for: copies the caller owns (ref'd: they
+        outlive the search; _unref them)."""
+        coin = self.coin
+        action = coin.SoSearchAction()
+        if find is not None:
+            action.setNode(find)
+        elif kind is not None:
+            action.setType(kind)
+        else:
+            action.setName(coin.SbName(name))
+        action.setInterest(coin.SoSearchAction.FIRST if find is not None else coin.SoSearchAction.ALL)
+        action.setSearchingAll(everywhere)
+        was = coin.SoBaseKit.isSearchingChildren()
+        coin.SoBaseKit.setSearchingChildren(True)  # (handles are parts of Coin's draggers)
+        try:
+            action.apply(node)
+        finally:
+            coin.SoBaseKit.setSearchingChildren(was)
+        if find is not None:
+            found = [action.getPath()] if action.getPath() is not None else []
+        else:
+            paths = action.getPaths()
+            found = [paths[i] for i in range(paths.getLength())]
+        copies = []
+        for path in found:  # (the search's own paths go with it)
+            copy = path.copy()
+            copy.ref()
+            copies.append(coin.cast(copy, "SoFullPath"))
+        return copies
+
+    def _find(self, scene):
+        """The kits drawn (a dragger's parts all: a grab swaps them) and Fission's on-top nodes."""
+        coin = self.coin
+        kits, seen, used = [], set(), []
+        try:
+            if not self._kit_type.isBad():
+                paths = self._search(scene, kind=self._kit_type)
+                used += paths
+                draggers = self._search(scene, kind=coin.SoDragger.getClassTypeId())
+                used += draggers
+                for dragger in draggers:
+                    inside = self._search(dragger.getTail(), kind=self._kit_type, everywhere=True)
+                    used += inside
+                    for one in inside:
+                        full = self._search(scene, find=one.getTail(), everywhere=True)
+                        used += full
+                        paths += full
+                for path in paths:
+                    kit = path.getTail()
+                    key = _key(kit)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    try:
+                        kits.append(_Kit(kit, path, coin))
+                    except Exception as exc:
+                        _once("kit", "a handle VR cannot size: %s" % exc)
+            found = self._search(scene, name=handle_look_core.ON_TOP_NAME, everywhere=True)
+            used += found
+            bands = [path.getTail() for path in found]
+            for band in bands:
+                band.ref()
+        finally:
+            _unref(used)
+        self._drop()
+        self.kits, self.bands = kits, bands
+
+    def _drop(self):
+        """Let go of the nodes found last time (a handle closed meanwhile is freed now)."""
+        kits, bands = self.kits, self.bands
+        self.kits, self.bands = [], []
+        for kit in kits:
+            kit.release()
+        for band in bands:
+            try:
+                band.unref()
+            except Exception:
+                pass
+
+    def _refresh(self, now):
+        scene = self.ctx.room.scene if self.alive() else None
+        if scene is None:
+            self._drop()
+            self.found = None
+            return
+        count = scene.getNumChildren()
+        # (handles are added at the end of the scene: a new one changes the count or the last)
+        key = (_key(scene), count, _key(scene.getChild(count - 1)) if count else None)
+        if self.found is not None and self.found[0] == key and now - self.found[1] < REFRESH_S:
+            return
+        self._find(scene)
+        self.found = (key, now)
+
+    # -- a picture ---------------------------------------------------------------------------------
+    @contextlib.contextmanager
+    def drawing(self):
+        """Around Fission180XR.render(): the scene as VR should draw it, put back afterwards."""
+        undo = []
+        flag = _on_top_flag()
+        try:
+            self._before(undo)
+        except Exception as exc:
+            _once("before", "getting the design ready to draw: %s" % exc)
+        try:
+            with flag.on():
+                yield
+        finally:
+            try:
+                self._after(undo)
+            except Exception as exc:
+                _once("after", "putting the design back after drawing: %s" % exc)
+
+    def _before(self, undo):
+        self._refresh(time.monotonic())
+        ctx = self.ctx
+        frame = getattr(ctx, "frame", None)
+        head = getattr(frame, "head", None)
+        if head is not None:
+            forward = m.forward(head[1])
+            self.head = (tuple(head[0]), forward)
+            if self.probe_at is not None:
+                self.probe_at.translation.setValue(*m.add(head[0], m.mul(forward, PROBE_M)))
+        self.world = ctx.world.copy()
+        coin = self.coin
+        view = ctx.view
+        for kit in self.kits:
+            per_px = self.pixel_mm(view, kit.centre(coin, self._region))
+            if per_px is None:
+                continue
+            size = per_px * float(kit.kit.scaleFactor.getValue())
+            notes = (kit.kit.enableNotify(False), kit.inner.enableNotify(False), kit.top.enableNotify(False))
+            entry = (kit, notes, _vec(kit.inner.scaleFactor), kit.top.renderCaching.getValue(),
+                     kit.kit.active.getValue())
+            undo.append(entry)
+            kit.scale.scaleFactor.setValue(size, size, size)
+            kit.top.insertChild(kit.group, kit.top.findChild(kit.inner) + 1)
+            kit.kit.active.setValue(False)  # (its own scale: 1, ours gives the size)
+            kit.top.renderCaching.setValue(coin.SoSeparator.OFF)
+            kit.drawn = size
+        lo, hi = core.ON_TOP_RANGE
+        for band in self.bands:
+            note = band.enableNotify(False)
+            undo.append((band, note))
+            # (getField: pivy's band.write is SoNode.write, not the field)
+            band.getField("test").setValue(True)
+            band.getField("write").setValue(True)
+            band.getField("function").setValue(coin.SoDepthBuffer.LESS)
+            band.getField("range").setValue(lo, hi)
+            for name in ("test", "write", "function", "range"):
+                band.getField(name).setIgnored(False)
+
+    def _after(self, undo):
+        problem = None
+        for entry in reversed(undo):
+            try:
+                if len(entry) == 2:
+                    band, note = entry
+                    for name in ("test", "write", "function", "range"):
+                        band.getField(name).setIgnored(True)
+                    band.enableNotify(note)
+                    continue
+                kit, notes, scale, caching, active = entry
+                index = kit.top.findChild(kit.group)
+                if index >= 0:
+                    kit.top.removeChild(index)
+                kit.kit.active.setValue(active)
+                kit.inner.scaleFactor.setValue(*scale)
+                kit.top.renderCaching.setValue(caching)
+                kit.kit.enableNotify(notes[0])
+                kit.inner.enableNotify(notes[1])
+                kit.top.enableNotify(notes[2])
+            except Exception as exc:  # (the others are put back all the same)
+                problem = exc
+        if problem is not None:
+            _once("restore", "putting a handle back after drawing: %s" % problem)
+        if self.probe is not None and self.head is not None:
+            value = self.probe[1].scaleFactor.getValue()[0]
+            tan = core.measured_tan_per_px(value, PROBE_M)
+            if tan is not None:
+                if not self.measured:
+                    log("VR: one eye pixel is %.3f degrees; a handle pixel is drawn %.2f degrees"
+                        % (math.degrees(math.atan(tan)), core.DEG_PER_PX))
+                self.measured = True
+                self.tan_per_px = tan
+
+    # -- a pointer event -------------------------------------------------------------------------
+    @contextlib.contextmanager
+    def picking(self, view):
+        """Around a VR pointer event in `view`: the SoShapeScales hold what VR drew (FreeCAD picks
+        them at that size), put back afterwards."""
+        undo = []
+        try:
+            if self.shows(view):
+                for kit in self.kits:
+                    if kit.drawn is None:
+                        continue
+                    note = kit.inner.enableNotify(False)
+                    undo.append((kit, note, _vec(kit.inner.scaleFactor)))
+                    kit.inner.scaleFactor.setValue(kit.drawn, kit.drawn, kit.drawn)
+        except Exception as exc:
+            _once("picking", "a VR pointer event at the drawn handles' size: %s" % exc)
+        try:
+            yield
+        finally:
+            for kit, note, scale in reversed(undo):
+                try:
+                    kit.inner.scaleFactor.setValue(*scale)
+                    kit.inner.enableNotify(note)
+                except Exception as exc:
+                    _once("picked", "after a VR pointer event: %s" % exc)
+
+    def pixel_mm(self, view, point):
+        """The design's mm one handle pixel covers at `point` (mm) as VR draws it, or None (not
+        the view VR shows, nothing drawn yet)."""
+        if self.head is None or self.world is None or not self.shows(view):
+            return None
+        room = self.world.to_room(tuple(float(c) for c in point))
+        depth = core.depth_ahead(room, self.head[0], self.head[1])
+        return core.mm_per_px(depth, self.world.scale)
+
+    def close(self):
+        try:
+            if self.probe is not None:
+                root = self.ctx.room.root
+                if root.findChild(self.probe[0]) >= 0:
+                    root.removeChild(self.probe[0])
+        except Exception:
+            pass
+        self._drop()
+        self.probe = None
+
+
+# -- what vr_view and vr_pointer call ----------------------------------------------------------------
+def _scene_for(ctx):
+    scene = _STATE["scene"]
+    if scene is not None and scene.ctx is ctx:
+        return scene
+    if scene is not None:
+        scene.close()
+        _STATE["scene"] = None
+        pointer.set_pixel_size(None)
+    if ctx is None:
+        return None
+    try:
+        scene = Scene(ctx)
+    except Exception as exc:
+        _once("start", "VR draws the design without its on-top layer and pixel sizes: %s" % exc)
+        return None
+    _STATE["scene"] = scene
+    pointer.set_pixel_size(pixel_mm)
+    return scene
+
+
+def drawing(ctx):
+    """vr_view, around Fission180XR.render() of the session `ctx`."""
+    try:
+        scene = _scene_for(ctx)
+    except Exception as exc:
+        _once("drawing", str(exc))
+        scene = None
+    return scene.drawing() if scene is not None else contextlib.nullcontext()
+
+
+def picking(view):
+    """vr_pointer, around each event it sends to `view`."""
+    scene = _STATE["scene"]
+    return scene.picking(view) if scene is not None else contextlib.nullcontext()
+
+
+def pixel_mm(view, point):
+    """The design's mm one handle pixel covers at `point` of `view` as VR draws it, or None."""
+    scene = _STATE["scene"]
+    if scene is None:
+        return None
+    try:
+        return scene.pixel_mm(view, point)
+    except Exception as exc:
+        _once("pixel", "a handle's size in VR: %s" % exc)
+        return None

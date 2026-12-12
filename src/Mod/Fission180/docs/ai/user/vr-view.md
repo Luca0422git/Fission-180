@@ -44,8 +44,11 @@ It works in all three looks (Dark, Light, Neon Lights).
 - These work as with the mouse on the desktop, whatever the desktop window shows: lines
   drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
   hold the trigger still on the design for about a second for **Select Other**; hold it on empty
-  space and sweep for a selection box. A tool's arrows light up under the laser and are grabbed
-  at the laser's size.
+  space and sweep for a selection box. A tool's arrows (Extrude, Move, Revolve's disc) and
+  Create Sketch's plane squares are drawn in front of the design, as on the desktop, at a size
+  of their own in the headset (a desktop pixel of a handle is 0.08 degrees: Extrude's arrow is
+  about 2 cm long at arm's length, whatever the zoom); they light up under the laser and are
+  grabbed exactly where they are drawn.
 - While you hold the trigger or B in the 3D scene, the real mouse is ignored there: a hand
   resting on the mouse cannot interrupt a drag in VR.
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
@@ -98,6 +101,13 @@ hand tracking) and, now and then, the frames per second and the scale.
 - **The 3D window keeps working**, but Fission's window can feel less smooth while VR runs (the
   VR pictures are drawn on the same thread).
 - Linux: works with a GLX desktop (`QT_XCB_GL_INTEGRATION=xcb_glx`); Wayland is not supported.
+- The drag arrows and plane squares are drawn in VR by switching on FreeCAD's own "on-top" pass
+  while VR draws (its flag is found in FreeCAD's library by name). A FreeCAD build where it cannot
+  be found draws them not at all, as before, and says so once in the report view
+  (`VR scene: drag arrows and plane squares cannot be drawn in VR in this build`). Checked on
+  Linux only; the Windows name is FreeCAD's exported one, not yet tried on Luca's PC.
+- Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
+  sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
 
 ## How it is built (for the next developer)
 
@@ -119,6 +129,14 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   ruler, scale label, controllers, laser, finger tips); `vr_math.py`, `vr_input.py`,
   `vr_app_core.py`, `vr_room_core.py`, `vr_settings_core.py`: the pure parts, unit tested;
   `vr_settings.py`: the void colour and resolution scale in FreeCAD's parameters.
+- `vr_scene.py` (the maths in `vr_scene_core.py`): what FreeCAD's desktop viewer does for the 3D
+  view's scene and VR's eyes do not, done around each picture (`drawing()`, round
+  `Fission180XR.render()`) and each VR pointer event (`picking()`), put back afterwards without
+  telling Coin: FreeCAD's on-top pass (So3DAnnotation: drag arrows, plane squares; Fission's
+  `handle_look.top_root` nodes put them in front of the design), and FreeCAD's SoShapeScale
+  handles drawn at VR's own handle size (it works a pixel out in the room's metres, 1000 times too
+  small in the design's millimetres). Fission's handle maths gets the same size through
+  `pointer.pixel_mm` (`handle_look.mm_per_px`, `handle_look.reach_px`).
 - `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
   view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
   looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.

@@ -26,6 +26,8 @@ H  X / Y open and replace each other; again closes; the left trigger closes what
    back and only a second pull closes the palette.
 I  A layer that raises is switched off (once, one warning); VR and the other layers go on.
 J  VR survives entering and leaving the View workspace; View's VR button is ticked.
+S  What the design shows in the headset (vr_scene_steps.py): Extrude's arrow and Create Sketch's
+   plane squares are seen, the laser grabs the arrow as it is drawn...
 K  The VR command stops VR; the 3D view still draws.
 L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
@@ -971,8 +973,12 @@ STEPS = [
 
 def steps(xr=None, pictures=False):
     """The steps; xr: a pretend module (fake_xr.FakeXR) or None for the real one; pictures:
-    look at the left eye's pictures (the real module only)."""
+    look at the left eye's pictures (the real module only). What the design shows in the
+    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O."""
+    from Fission180Tests.gui import vr_scene_steps
+
     S["xr"] = xr
     S["pictures"] = bool(pictures) and xr is None
-    return list(STEPS)
+    at = STEPS.index(o_checked) + 1
+    return STEPS[:at] + list(vr_scene_steps.STEPS) + STEPS[at:]
 
