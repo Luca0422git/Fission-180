@@ -41,6 +41,13 @@ It works in all three looks (Dark, Light, Neon Lights).
 - Point at the design: faces light up as under the mouse. **Trigger** = left mouse button: click
   to select, click to place sketch points, hold and drag (Extrude's arrow, the Move tool's
   arrows, sketch geometry). **B** = right mouse button (the right-click menu).
+- These work as with the mouse on the desktop, whatever the desktop window shows: lines
+  drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
+  hold the trigger still on the design for about a second for **Select Other**; hold it on empty
+  space and sweep for a selection box. A tool's arrows light up under the laser and are grabbed
+  at the laser's size.
+- While you hold the trigger or B in the 3D scene, the real mouse is ignored there: a hand
+  resting on the mouse cannot interrupt a drag in VR.
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
 
 **The palette (left controller)**: one panel at a time; the **left trigger** backs out: with a
@@ -85,11 +92,8 @@ hand tracking) and, now and then, the frames per second and the scale.
 ## Known limits of this version
 
 - **No OpenXR see-through with Virtual Desktop**: use its green screen on the void colour.
-- A tool's own 3D arrows (Coin draggers, e.g. Extrude's) are sized for the desktop's zoom, and
-  do not light up under the laser; they still drag.
-- Box selection, "Select Other" (a long press) and a sketch line's chain use the desktop's view
-  for their later picks; they may miss in VR.
-- If the real mouse rests on the 3D view while you drag in VR, its moves could interrupt the drag.
+- Undo while drawing lines: the Line tool goes on from the last line's end only when the
+  desktop window shows that end; otherwise click where the next line starts.
 - Typing names (Save As, renaming) is on the real keyboard.
 - **The 3D window keeps working**, but Fission's window can feel less smooth while VR runs (the
   VR pictures are drawn on the same thread).
@@ -115,6 +119,13 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   ruler, scale label, controllers, laser, finger tips); `vr_math.py`, `vr_input.py`,
   `vr_app_core.py`, `vr_room_core.py`, `vr_settings_core.py`: the pure parts, unit tested;
   `vr_settings.py`: the void colour and resolution scale in FreeCAD's parameters.
+- `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
+  view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
+  looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.
+  Code that acts on an event later, from a timer (Select Other's long press, the selection box,
+  the Line tool's chain, Extrude's snap), keeps `spot()` or `seen()` and works inside
+  `looking_as()` or `as_seen()`; Coin draggers' polls (hover, grab size) look at `recent(view)`.
+  While a VR button is held, `RealMouseGuard` keeps the real mouse's events out of the 3D view.
 - The command `Fission180_VR` (`commands.py`, UTILITIES > UTILITY); `view_ui.py`: View's VR button.
 - Tests: the unit tests (`Fission180Tests/unit/test_vr_*.py`); the GUI scenario `vr_app` (the
   whole app with a pretend headset, `Fission180Tests/gui/fake_xr.py`, and pretend controllers,
