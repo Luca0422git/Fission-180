@@ -24,9 +24,13 @@ where it hits, sends the right trigger as the left button and B as the right but
 the right stick zoom the VR world about where the laser hits (the desktop's camera is never
 zoomed from VR). A press while a pop-up window is open (a menu, the marking menu) only closes it,
 as a real mouse click outside a menu does: the 3D view gets neither the press nor its release.
-It never lets an exception out: one log line, VR goes on.
+When the laser swept quickly from the design onto a panel (the number pad on the left hand),
+the view gets one more move back where the laser rested before it is told the laser left: what
+follows the pointer (a sketch tool's shape) stays where it was pointed at (vr_pointer_core.
+rest_sample). It never lets an exception out: one log line, VR goes on.
 """
 
+import collections
 import contextlib
 import functools
 import math
@@ -566,6 +570,7 @@ class Layer:
         self._zoom = None  # (target scale, scale it was set to) while the stick zooms
         self._error = None
         self._sent = None  # (origin mm, direction, pick mm, time, hit mm) of the last move sent
+        self._trail = collections.deque()  # (time, origin mm, direction, pick mm) in the view
 
     def dragging(self):
         """True while a pointer button is held in the 3D scene."""
@@ -611,6 +616,8 @@ class Layer:
             self.view = view
         no_ray = laser is None or getattr(laser, "origin", None) is None or getattr(laser, "direction", None) is None
         if no_ray or laser.claimed is not None or view is None:
+            if not no_ray and view is not None:
+                self._back_where_it_rested()  # (onto a panel)
             self._let_go()
             self._zoom = None
             return
@@ -633,6 +640,7 @@ class Layer:
             # gets neither the press nor (the button never held here) its release
             changes = [(button, down) for button, down in changes if not down]
         now = float(getattr(ctx.frame, "time", 0.0) or 0.0)
+        self._remember(now, origin, direction, pick_mm, mm_per_m)
         if changes or not self._still(origin, direction, pick_mm, mm_per_m, now):
             hit_mm = self.pointer.move(origin, direction, pick_mm)
             self._sent = (origin, direction, pick_mm, now, hit_mm)
@@ -649,6 +657,27 @@ class Layer:
                 self.held.discard(button)
             self.pointer.button(button, down)
         self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _remember(self, now, origin, direction, pick_mm, mm_per_m):
+        """The laser in the view this frame, for _back_where_it_rested (the last TRAIL_S)."""
+        self._mm_per_m = mm_per_m
+        trail = self._trail
+        trail.append((now, origin, direction, pick_mm))
+        while trail and not 0.0 <= now - trail[0][0] <= core.TRAIL_S:
+            trail.popleft()
+
+    def _back_where_it_rested(self):
+        """The laser left the view for a panel: when it swept there quickly, the view gets one
+        more move, back where it rested (no button held: a drag ends where it was let go)."""
+        trail, self._trail = self._trail, collections.deque()
+        if not self.inside or self.held or self.pointer is None or len(trail) < 2:
+            return
+        rest = core.rest_sample(list(trail), mm_per_m=getattr(self, "_mm_per_m", 1000.0))
+        if rest is None or rest is trail[-1]:
+            return
+        _time, origin, direction, pick_mm = rest
+        self.pointer.move(origin, direction, pick_mm)
+        self._sent = None
 
     def _close_popup(self):
         """A press is about to go to the 3D view: an open pop-up window (a menu) is closed
@@ -708,6 +737,7 @@ class Layer:
         held, self.held = self.held, set()
         inside, self.inside = self.inside, False
         self._sent = None
+        self._trail.clear()
         if pointer is None:
             return
         for button in BUTTONS:

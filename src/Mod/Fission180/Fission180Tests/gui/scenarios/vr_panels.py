@@ -866,10 +866,12 @@ def field_now():
 def rectangle(name, away):
     """FreeCAD's 2-Point Rectangle (a multi-point sketch tool with FreeCAD's own value boxes) with
     the real VR pointer: Luca's "entirely broken" pad, reproduced and fixed. A click at 0, 0, the
-    laser at 30, 20; then on the pad: 1 2 5 is 125 (it was 5), ⌫ ⌫ ⌫ 4 0, Next (the second
-    value: Tab), 2 5, Enter: a 40 x 25 rectangle from 0, 0 towards where the laser pointed, and
-    the 3D view got no pointer move while the laser was on the pad. away: another program in
-    front (Fission not the desktop's active window, as with the headset on)."""
+    laser resting at 30, 20, then brought over to the pad (on its way it crosses the sketch far
+    to the left); on the pad: 1 2 5 is 125 (it was 5), ⌫ ⌫ ⌫ 4 0, Next (the second value: Tab),
+    2 5, Enter: a 40 x 25 rectangle from 0, 0 towards where the laser rested (FreeCAD takes the
+    direction from the pointer: it went to -40 when the shape followed the laser's way to the
+    pad), and the 3D view got no pointer move while the laser was on the pad. away: another
+    program in front (Fission not the desktop's active window, as with the headset on)."""
 
     def step():
         from fission180 import vr_pointer
@@ -900,6 +902,18 @@ def rectangle(name, away):
                 tick(at_sketch(*point), pointer=layer)
             h.wait_for(lambda: tick(at_sketch(30, 20), pointer=layer) or s["keypad"].visible(),
                        "%s: the number pad comes for the rectangle's value box" % name)
+            for _ in range(4):
+                tick(at_sketch(30, 20), pointer=layer, dt=1.0 / 72)  # (resting there a moment)
+            # the hand brings the laser over to the pad on the left hand in a quarter of a second:
+            # on its way it crosses the sketch's plane far to the left of the first corner
+            start, end = at_sketch(30, 20), pad_ray()
+            for i in range(1, 19):
+                f = i / 19.0
+                ray = (tuple(a + (b - a) * f for a, b in zip(start[0], end[0])),
+                       tuple(a + (b - a) * f for a, b in zip(start[1], end[1])))
+                tick(ray, pointer=layer, dt=1.0 / 72)
+            tick(pad_ray(), pointer=layer, dt=1.0 / 72)  # (landed: the view's pointer went back
+            # where the laser rested, vr_pointer_core.rest_sample)
             first = s["keypad"].field
             sent = layer.pointer.sent if layer.pointer is not None else 0
             h.check("%s: FreeCAD's own value box, typed into as a field" % name,

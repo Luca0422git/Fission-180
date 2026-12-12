@@ -240,3 +240,34 @@ def zoom_factor(stick_y, dt):
     if abs(stick_y) <= ZOOM_TILT:
         return None
     return math.exp(float(stick_y) * float(dt) * ZOOM_RATE)
+
+
+# -- where the laser rested before it went onto a panel -----------------------------------------
+# Going from the design to a VR panel (the number pad on the left hand) the laser sweeps across
+# the 3D view, and every frame of that sweep moved what follows the pointer (a sketch tool's
+# shape: FreeCAD's rectangle then took its direction from wherever the sweep left it, Luca
+# 2026-12-12). When the laser lands on a panel the view gets one more move: back where it rested.
+FAST_DEG_S = 40.0  # the laser turning faster than this (degrees a second) is on its way somewhere
+FAST_M_S = 0.4  # ... or the hand moving faster than this (room metres a second)
+TRAIL_S = 1.0  # how far back the trail of the laser in the view goes (seconds)
+
+
+def _fast(before, after, fast_deg_s, fast_m_s, mm_per_m):
+    dt = max(float(after[0]) - float(before[0]), 1e-3)
+    turn = math.degrees(math.acos(max(-1.0, min(1.0, m.dot(m.normalized(before[2]), m.normalized(after[2]))))))
+    moved = m.length(m.sub(after[1], before[1])) / float(mm_per_m)
+    return turn / dt > fast_deg_s or moved / dt > fast_m_s
+
+
+def rest_sample(trail, fast_deg_s=FAST_DEG_S, fast_m_s=FAST_M_S, mm_per_m=1000.0):
+    """trail: [(time, origin_mm, direction, pick_mm)], oldest first: the laser in the 3D view,
+    frame by frame. The newest sample the laser came to slowly (it turned slower than fast_deg_s
+    and the hand moved slower than fast_m_s since the one before): where it rested before a
+    quick move at the end; the newest itself when it ends slowly; the oldest when it moved
+    quickly all along; None for an empty trail."""
+    if not trail:
+        return None
+    for i in range(len(trail) - 1, 0, -1):
+        if not _fast(trail[i - 1], trail[i], fast_deg_s, fast_m_s, mm_per_m):
+            return trail[i]
+    return trail[0]

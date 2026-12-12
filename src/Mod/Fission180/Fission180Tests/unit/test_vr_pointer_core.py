@@ -199,5 +199,50 @@ class StickZoom(unittest.TestCase):
         self.assertLess(core.zoom_factor(-0.8, 0.1), 1.0)  # pulled back: smaller
 
 
+def sample(t, degrees, origin=(0.0, 0.0, 0.0)):
+    """A laser at time t turned `degrees` from +Y towards +X."""
+    a = math.radians(degrees)
+    return (t, origin, (math.sin(a), math.cos(a), 0.0), 1.0)
+
+
+class RestBeforeAPanel(unittest.TestCase):
+    """The laser goes from the 3D view onto a VR panel (the number pad on the left hand): the
+    view gets back where the laser rested before the quick move there, not where that move left
+    it (Luca: the shape "follows the pointer while I use the pad"; FreeCAD's rectangle then went
+    the other way)."""
+
+    def test_rest_before_a_quick_sweep(self):
+        trail = [sample(i / 72.0, 0.2 * (i % 2)) for i in range(10)]  # resting (a hand shakes)
+        rest = trail[-1]
+        trail += [sample((10 + i) / 72.0, 2.5 * (i + 1)) for i in range(18)]  # 180 degrees a second
+        self.assertIs(core.rest_sample(trail), rest)
+
+    def test_no_sweep_no_change(self):
+        trail = [sample(i / 72.0, 0.1 * i) for i in range(20)]  # a slow drift (7 degrees a second)
+        self.assertIs(core.rest_sample(trail), trail[-1])
+
+    def test_a_short_trail(self):
+        self.assertIsNone(core.rest_sample([]))
+        only = sample(0.0, 0.0)
+        self.assertIs(core.rest_sample([only]), only)
+
+    def test_swept_all_along_the_trail(self):
+        trail = [sample(i / 72.0, 3.0 * i) for i in range(30)]
+        self.assertIs(core.rest_sample(trail), trail[0])  # (the oldest it knows)
+
+    def test_a_stop_on_the_way_is_a_rest(self):
+        trail = [sample(i / 72.0, 2.5 * i) for i in range(10)]
+        trail += [sample((10 + i) / 72.0, 22.5) for i in range(10)]  # stopped there a moment
+        stop = trail[-1]
+        trail += [sample((20 + i) / 72.0, 22.5 + 2.5 * (i + 1)) for i in range(10)]
+        self.assertIs(core.rest_sample(trail), stop)
+
+    def test_the_hand_moving_counts_too(self):
+        trail = [sample(i / 72.0, 0.0) for i in range(10)]
+        rest = trail[-1]
+        trail += [sample((10 + i) / 72.0, 0.0, (40.0 * (i + 1), 0.0, 0.0)) for i in range(10)]  # mm
+        self.assertIs(core.rest_sample(trail, mm_per_m=1000.0), rest)
+
+
 if __name__ == "__main__":
     unittest.main()

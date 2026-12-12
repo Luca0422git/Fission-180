@@ -65,12 +65,18 @@ group of the Y palette fanned out it folds the group back first, the next pull c
 
 **Dialogs and numbers**
 
-- A tool's dialog, a message, a menu or a list that opens while VR runs floats in front of you:
-  click it with the laser. Windows that need a typed name say "Type the name on the keyboard".
-  A trigger press on the design while a menu is open (the right-click menu, a list) only closes
-  the menu, as a mouse click beside a menu does.
-- A **number pad** pops up for any value box (Extrude's distance, a line's length ...): type
-  with the laser, **unit** cycles mm / cm / m / in / ft, **=** applies.
+- A tool's dialog, a message, a menu or a list that opens while VR runs sits on the **left side
+  of your left controller**, tilted for reading and fixed to the controller (it moves with your
+  hand, never with your head); several sit side by side, the newest nearest the controller; a
+  tall dialog is shown smaller. A drop-down list stays on its dialog. Click them with the laser.
+  Windows that need a typed name say "Type the name on the keyboard". A trigger press on the
+  design while a menu is open (the right-click menu, a list) only closes the menu, as a mouse
+  click beside a menu does.
+- A **number pad** shows up for any value box (Extrude's distance, a line's length, a
+  rectangle's sides ...) on your left controller, between the controller and the tool ring:
+  type with the laser; **+ − × ÷ ( )** are always there, **−** first types a negative number
+  (Extrude into the body), **unit** cycles mm / cm / m / in / ft, **Next** goes to the next value
+  (Tab: a rectangle's second side), **Enter** applies.
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
 ending the app from Virtual Desktop's menu.
