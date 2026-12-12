@@ -47,7 +47,7 @@ import math
 import sys
 import time
 
-from . import handle_look, handle_look_core, log, pointer, warn
+from . import handle_look_core, log, pointer, warn
 from . import vr_math as m
 from . import vr_scene_core as core
 
@@ -415,7 +415,7 @@ class Scene:
             self.found = None
             return
         count = scene.getNumChildren()
-        key = (_key(scene), count, handle_look.shown_count())  # (a handle switched on: at once)
+        key = (_key(scene), count, handle_look_core.shown_count())  # (a handle switched on: at once)
         self._pictures += 1
         last = self.found[1] if self.found is not None else None
         if self._pictures % LAST_CHILD_EVERY == 0 or self.found is None:
