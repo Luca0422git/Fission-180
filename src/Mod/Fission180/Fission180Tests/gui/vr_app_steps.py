@@ -25,8 +25,8 @@ S  The settings round trip (vr_settings: colour, keying, skybox, smoothing; ctx.
    the matrix falls; the skybox follows the head; (pictures) the vaporwave sky is seen.
 D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
 S  Smoothing on ("normal"): a hand moved and held still: the world follows smoothly (part of the
-   way after two frames) and settles exactly where the hand put it; the drawn controller (our
-   own model) squeezes its grip button in and lights it, pulls its trigger. (The other steps run
+   way after two frames) and settles exactly where the hand put it; the drawn controller (the
+   Quest Touch Plus model) turns its grip button in and lights it, pulls its trigger. (The other steps run
    with smoothing off: they check exact positions frame by frame.) (pictures) The right
    controller held up in front of the eyes: the eye sees it (vr-controller.png).
 E  Both grips pulled apart: the world zooms (2x, amber label); back near true size: exactly 1:1
@@ -45,6 +45,7 @@ L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
 """
 
+import math
 import os
 
 import FreeCAD as App
@@ -663,8 +664,11 @@ def s_following():
             bool(arrived) and not close(rows[arrived[0]][2][0], target, 1e-4), [rows[i][1:] for i in arrived[:1]])
     drawn = c.room.controllers[1]
     grip = drawn.parts["grip"] if drawn is not None else None
-    h.check("S the drawn controller squeezes its grip button in", grip is not None and grip.moved is not None
-            and m.length(grip.moved[0]) > 0.0005, grip.moved if grip is not None else None)
+    turned = None
+    if grip is not None and grip.moved is not None:
+        turned = 2.0 * math.acos(min(abs(grip.moved[1][3]), 1.0))
+    h.check("S the drawn controller turns its grip button in (as the real one's)",
+            turned is not None and turned > 0.1, (turned, grip.moved if grip is not None else None))
     h.check("S ... and lights it in the look's accent colour", grip is not None and grip.level == 1.0,
             grip.level if grip is not None else None)
     hands().then(90, right=dict(trigger=1.0))
@@ -1327,11 +1331,14 @@ def _look_check(name):
 
     palette = vr_controller_core.colours(name, look)
     drawn = [c for c in room.controllers if c is not None]
-    h.check("T %s: both drawn controllers are our own model" % name, len(drawn) == 2, room.controllers)
+    h.check("T %s: both drawn controllers are the Quest model" % name, len(drawn) == 2, room.controllers)
+    as255 = lambda c: tuple(int(round(v * 255)) for v in c)  # noqa: E731
     for c in drawn:
-        h.check("T %s: the %s controller in the look's colours" % (name, c.side),
-                close(rgb(c.body_material.diffuseColor), palette["body"], 1e-3) and c.look == name,
-                (rgb(c.body_material.diffuseColor), palette["body"], c.look))
+        shown = set(c.texture_colours or [])
+        h.check("T %s: the %s controller's texture in the look's colours" % (name, c.side),
+                c.look == name and as255(palette["light"]) in shown and as255(palette["dark"]) in shown
+                and as255(palette["label"]) in shown,
+                (c.look, as255(palette["light"]), as255(palette["dark"]), as255(palette["label"]), len(shown)))
         on = c.lines is not None and c.lines.whichChild.getValue() != -1
         h.check("T %s: ... its neon edges only in Neon Lights" % name, on == (name == "neon"), on)
     h.check("T %s: the scale label on the look's panel colour" % name, room.label.backing == look["label_backing"],
