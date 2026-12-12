@@ -4,6 +4,29 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-12 (evening): VR round 2 = 0.1.0-beta.4.3.2.vr.2.2 (quick update, `experimental-vr`).** All of Luca's
+two batches of notes (`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`, plan
+`docs/superpowers/plans/2026-12-12-vr-round-2.md`) except capacitive-touch glow (W5, C++: next full build).
+- W1 scene (`vr_scene.py`): FreeCAD's on-top pass run for VR (So3DAnnotation::render via ctypes; the MSVC name
+  `?render@So3DAnnotation@Gui@@2_NA` checked in the shipped Windows FreeCADGui.dll), SoShapeScale handles drawn
+  and picked at VR's size, GL_LESS depth (face highlight), desktop's triangle sorting (sketch lines; measured:
+  no cost even at 66k see-through triangles), one-click Extrude (a press stays a click 0.4 s / 2 deg, timed by
+  the VR frame clock). W2 room: scale on the right controller, grid only in View, dot 60 % smaller, RGB
+  green screen + keying, skyboxes, One Euro smoothing. W3 menus: all rings SOLID's size, stick marker, static
+  to the controller, VR settings page. W4: dialogs + number pad on the left controller, Next key, sketch pad
+  fixed (multi-digit, shape stays put).
+- Controllers: Luca rejected our look-alike (buttons and stick swapped, 10,888 triangles): now Meta's Quest
+  Touch Plus model (WebXR Input Profiles, MIT, 4,470 tris), `tools/fission180/import_vr_controller.py`,
+  Fission logo on the system button, recoloured per look (texture colour table). Lessons in
+  `docs/fission180/dev/lessons.md` (+ CLAUDE.md): references not memory, Windows checks, no fixed waits,
+  releases started by Claude (Luca: "you're not going to tell me what buttons to press").
+- Final review (fresh reviewer): no critical; fixed: pick culling round handles, switched-on handles found at
+  once, scene closed on stop; being fixed by a helper (merge before the release): keypad stale typing, menus
+  clear of the key colour, small drags on a handle not held as clicks. Open (known problems in the CHANGELOG): pad overlaps the X panel's browser; slider stutter
+  near the key colour; thumb rest never glows; Windows display scaling vs handle grab reach unverified.
+- Found in passing (not VR): Mesh Join can return a closed but wrong body (rare MeshCore nondeterminism):
+  suggested task "Catch closed-but-wrong mesh Join results".
+
 **2026-12-12: Luca's first modelling test in VR (vr.2.1): "this is great. It's smooth, it works."** His notes:
 `docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`; draft plan (more notes coming):
 `docs/superpowers/plans/2026-12-12-vr-round-2.md`. Root cause found for the invisible arrows / revolve
