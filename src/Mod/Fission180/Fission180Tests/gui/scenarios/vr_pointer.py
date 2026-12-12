@@ -839,16 +839,18 @@ x_onto_top.done_what = "the top face lit under the laser"
 
 def x_jerky_click():
     """Trigger down, the laser turned 1.2 degrees about the controller, trigger up, a click's
-    time in all (0.1 s of VR frames; the app runs between them)."""
+    time in all (0.1 s of VR frames). The app handles what is waiting between them but no real
+    time passes: a press held for real (settling the app) opens Select Other, a long press."""
+    app = QtWidgets.QApplication.instance()
     trigger(True)
     later(0.04)
-    h.settle()
+    app.processEvents()
     d = TOP - EYE
     side = V(-d.y, d.x, 0.0)
     side.normalize()
     aim(TOP - side * (d.Length * math.tan(math.radians(1.2))))
     later(0.06)
-    h.settle()
+    app.processEvents()
     trigger(False)
 
 
