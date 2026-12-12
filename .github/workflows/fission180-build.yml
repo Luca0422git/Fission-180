@@ -47,6 +47,10 @@ on:
         type: choice
         default: auto
         options: [auto, home-server, github]
+      skip_scenarios:
+        description: "Skip the GUI scenario parts (a build-machine test only; never for a release)"
+        type: boolean
+        default: false
       publish:
         description: >-
           Publish the GitHub Release. Only a run on a TAG can publish (choose the tag in "Use
@@ -325,8 +329,12 @@ jobs:
             dir="$HOME/ccache"; size=4G; base="$HOME"
           fi
           mkdir -p "$HOME/.config/ccache" "$dir"
-          printf 'cache_dir = %s\nmax_size = %s\nbase_dir = %s\nhash_dir = false\n' "$dir" "$size" "$base" \
-            > "$HOME/.config/ccache/ccache.conf"
+          # compiler_check content: the conda compiler is installed afresh for every build (on the
+          # home server copied across volumes, so its file time changes); ignore_options: conda's
+          # *-prefix-map flags carry the build folder's path and only rename paths in the output.
+          # (The second home-server build, 2026-12-12, hit 0 of 2,571 without these.)
+          printf 'cache_dir = %s\nmax_size = %s\nbase_dir = %s\nhash_dir = false\ncompiler_check = content\nignore_options = -fdebug-prefix-map=* -ffile-prefix-map=* -fmacro-prefix-map=*\n' \
+            "$dir" "$size" "$base" > "$HOME/.config/ccache/ccache.conf"
           echo "CCACHE_CONFIGPATH=$HOME/.config/ccache/ccache.conf" >> "$GITHUB_ENV"
           echo "CCACHE_DIR=$dir" >> "$GITHUB_ENV"
           echo "FISSION180_CCACHE=$dir" >> "$GITHUB_ENV"
@@ -508,7 +516,11 @@ jobs:
   # nothing is compiled (docs/fission180/dev/gui-tests.md).
   scenarios:
     needs: [matrix, build]
-    if: ${{ !cancelled() && contains(needs.matrix.outputs.include, 'linux-64') }}
+    # skip_scenarios (a build-machine test) never applies to experimental-vr, whose green builds
+    # the VR release publishes, nor to tag builds (they have no inputs)
+    if: >-
+      ${{ !cancelled() && contains(needs.matrix.outputs.include, 'linux-64')
+      && !(github.event.inputs.skip_scenarios == 'true' && github.ref != 'refs/heads/experimental-vr') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
