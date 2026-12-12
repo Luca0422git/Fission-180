@@ -394,12 +394,14 @@ def c_clear_of_key():
             h.check("C clear of the key colour: the %s controller (simple)" % side, ok, rgb)
             continue
         palette = controller.palette or {}
-        near = [(n, palette.get(n)) for n in ("body", "button", "rest", "accent", "line")
+        near = [(n, palette.get(n)) for n in ("light", "dark", "label", "accent", "line")
                 if palette.get(n) is None
                 or vr_look.distance(tuple(int(round(v * 255)) for v in palette[n]), key) < vr_look.KEY_DISTANCE - 1.0]
-        h.check("C clear of the key colour: the %s controller's plastic, buttons and lights" % side, not near, near)
-        body = controller.body_material.diffuseColor[0].getValue() if controller.body_material is not None else None
-        h.check("C ... its body as drawn", body is not None and far(controller.body_material.diffuseColor)[0], body)
+        h.check("C clear of the key colour: the %s controller's plastic, face, letters and lights" % side, not near, near)
+        shown = controller.texture_colours or []
+        nearest = min((vr_look.distance(c, key) for c in shown), default=None)
+        h.check("C ... its texture as drawn", nearest is not None and nearest >= 0.9 * vr_look.KEY_DISTANCE,
+                (nearest, len(shown)))
     h.check("C ... the scale label too", vr_look.distance(room.label.colour, key) >= vr_look.KEY_DISTANCE
             and vr_look.distance(room.label.backing, key) >= vr_look.KEY_DISTANCE, (room.label.colour, room.label.backing))
     h.check("C the look's colours near the key are listed (the ≡ menu's warning)",
@@ -422,15 +424,14 @@ def c_black_clear():
     room = ctx().room
     key = (0, 0, 0)
     for side, controller in zip(("left", "right"), room.controllers):
-        if controller is None or controller.body_material is None:
-            h.check("C black key: the %s controller is the drawn one" % side, False, controller)
+        if controller is None or not controller.texture_colours:
+            h.check("C black key: the %s controller is the drawn, textured one" % side, False, controller)
             continue
-        body = tuple(int(round(v * 255)) for v in controller.body_material.diffuseColor[0].getValue())
-        letters = (controller.palette or {}).get("letters")
-        h.check("C black key: the %s controller's plastic is not keyed out" % side,
-                vr_look.distance(body, key) >= vr_look.KEY_DISTANCE - 1.0, body)
-        h.check("C ... nor its letters", letters is not None
-                and vr_look.distance(letters, key) >= vr_look.KEY_DISTANCE - 1.0, letters)
+        dark = tuple(int(round(v * 255)) for v in controller.palette["dark"])
+        h.check("C black key: the %s controller's dark face is not keyed out" % side,
+                vr_look.distance(dark, key) >= vr_look.KEY_DISTANCE - 1.0, dark)
+        nearest = min(vr_look.distance(c, key) for c in controller.texture_colours)
+        h.check("C ... nor anything on its texture", nearest >= 0.9 * vr_look.KEY_DISTANCE, nearest)
     ctx().set_background((63, 169, 245))  # (back to the colour c_off expects to be kept)
     mark()
 

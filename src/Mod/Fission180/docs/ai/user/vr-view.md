@@ -31,7 +31,12 @@ It works in all three looks (Dark, Light, Neon Lights).
   the design is (for example **2.4x**).
 - **Something to look at** instead of the dark void: a **skybox** (gradient, vaporwave, matrix,
   geometric city; off by default). None while a green-screen colour is in use.
-- Your controllers are drawn where they are (simple shapes of our own); the right one has a laser.
+- Your controllers are drawn where they are, as real Quest 3 (Touch Plus) controllers, so you can
+  see where every button is: the stick outside, the buttons inside, the menu button (≡) under the
+  left stick, the Fission logo on the right one's system button. The trigger, the grip and the
+  stick move with your fingers and what you press lights up. They follow the look: the real white
+  ones in Light, dark plastic in Dark, neon letters and edges in Neon Lights. The right one has a
+  laser. (The model is Meta's, from the WebXR Input Profiles project, under the MIT licence.)
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
   With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the

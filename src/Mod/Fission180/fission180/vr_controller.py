@@ -1,33 +1,38 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""VR's drawn controllers: our own Quest 3 "Touch Plus" look-alike, as Coin nodes (vr_room puts
-one in each hand's grip space).
+"""VR's drawn controllers: the Meta Quest Touch Plus model (the Quest 3's controllers, MIT:
+vr_assets/controller-model-LICENSE.md), as Coin nodes (vr_room puts one in each hand's grip space).
 
-Luca (2026-12-12): "they aren't Quest controllers at all ... not the shitty stick in a ring", and
-"The controller should react to how I'm pressing it, how I'm moving it". The model is real CAD
-(tools/fission180/make_vr_controller.py, FreeCAD), shipped as data (vr_assets/controller_*.json,
-read by vr_controller_core). Each part is one SoIndexedFaceSet with a normal per vertex (smooth
-shading) under its own SoTransform and SoMaterial:
+Luca (2026-12-12): "The whole point of having a Quest 3 style controller is that you are able to
+look at it and know where the buttons are", "if you can just use a pre-existing model, that
+would be great. Something low poly count is fine", "In place of the meta logo, use the Fission
+logo", and "The controller should react to how I'm pressing it, how I'm moving it". The data is
+vr_assets/controller_*.json and controller_*.png (tools/fission180/import_vr_controller.py), read
+by vr_controller_core. Each part is one SoIndexedFaceSet with a normal and a texture point per
+vertex under its own SoTransform and SoMaterial:
 
     node: SoSeparator
       SoShapeHints (counter-clockwise, solid: the back faces are skipped), SoPolygonOffset
-      one SoSeparator per part: SoTransform (how it moves), SoMaterial (its colour, its glow),
-                                 SoIndexedFaceSet (with its SoVertexProperty)
-                                 [+ the letter on A / B / X / Y]
-      lines: the face's rim, the wells' rims, the handle's end (Neon Lights' neon edges; a
-             fine parting line in Dark and Light)
+      one SoSeparator per part: SoTransform (how it moves),
+                                SoSwitch (the texture, shared: on at rest, off while it glows),
+                                SoMaterial (white under the texture; its colour and glow when lit),
+                                SoIndexedFaceSet (with its SoVertexProperty)
+      lines: where the white plastic meets the face, the rims of the holes (Neon Lights only)
 
-Every frame update(hand) moves the trigger, the grip button, the stick and the buttons with the
-hand's input and lights up what is pressed (the look's accent colour) or touched (a soft glow);
-nothing is touched when nothing changed (Coin keeps its caches). set_look(name, roles, key) takes
-the look's colours, kept clear of the green-screen key colour. Never raises out of update / set_look (one warning per kind of trouble, the
-controller stays as it was).
+The texture is the model's, its colour table recoloured for the look (vr_controller_core.
+texture_table: Light the real white Quest 3, Dark dark plastic, Neon Lights near-black with neon
+letters), with the letters printed on the buttons. Every frame update(hand) moves the trigger,
+the grip button, the stick and the buttons with the hand's input and lights up what is pressed
+(the look's accent colour) or touched (a soft glow); nothing is touched when nothing changed
+(Coin keeps its caches). set_look(name, roles, key) takes the look's colours, kept clear of the
+green-screen key colour. Never raises out of update / set_look (one warning per kind of trouble,
+the controller stays as it was).
 """
 
 from . import warn
 from . import vr_controller_core as core
 
 LINE_WIDTH = 1.6
-LETTER_HEIGHT = 0.0042  # metres: the letters on A / B / X / Y
+WHITE = (1.0, 1.0, 1.0)
 
 
 def _vec(coin, v):
@@ -35,11 +40,17 @@ def _vec(coin, v):
 
 
 class _PartNode:
-    def __init__(self, coin, part):
+    def __init__(self, coin, part, texture):
+        self.coin = coin
         self.part = part
         self.node = coin.SoSeparator()
         self.transform = coin.SoTransform()
         self.node.addChild(self.transform)
+        self.textured = coin.SoSwitch()  # (the shared texture: on at rest, off while lit)
+        if texture is not None:
+            self.textured.addChild(texture)
+            self.textured.whichChild = 0
+        self.node.addChild(self.textured)
         self.material = coin.SoMaterial()
         self.material.shininess = 0.28
         self.node.addChild(self.material)
@@ -47,15 +58,19 @@ class _PartNode:
         props.vertex.setValues(0, len(part.vertices), part.vertices)
         props.normal.setValues(0, len(part.normals), part.normals)
         props.normalBinding = coin.SoVertexProperty.PER_VERTEX_INDEXED
+        if part.uvs:
+            # (glTF's v runs down from the image's top; OpenGL's t up from its bottom row)
+            uvs = [(u, 1.0 - v) for u, v in part.uvs]
+            props.texCoord.setValues(0, len(uvs), uvs)
         faces = coin.SoIndexedFaceSet()
         faces.vertexProperty = props
         index = part.coord_index()
         faces.coordIndex.setValues(0, len(index), index)
         self.node.addChild(faces)
+        self.has_texture = texture is not None and bool(part.uvs)
         self.base = (0.5, 0.5, 0.5)
         self.level = None
         self.moved = None
-        self.letter = None
 
     def colour(self, base, specular):
         self.base = base
@@ -63,12 +78,22 @@ class _PartNode:
         self.level = None  # (applied again by the next glow)
 
     def glow(self, level, accent):
+        """At rest: the texture (white under it: its colours as painted). Lit: the part's own
+        colour glowing in the accent colour (the texture off: it would darken the glow)."""
         if level == self.level:
             return
-        diffuse, emissive = core.lit(self.base, accent, level)
+        if level <= 0.0 and self.has_texture:
+            diffuse, emissive, ambient = WHITE, (0.0, 0.0, 0.0), (0.35, 0.35, 0.35)
+            want = 0
+        else:
+            diffuse, emissive = core.lit(self.base, accent, level)
+            ambient = tuple(c * 0.35 for c in self.base)
+            want = self.coin.SO_SWITCH_NONE
         self.material.diffuseColor.setValue(*diffuse)
         self.material.emissiveColor.setValue(*emissive)
-        self.material.ambientColor.setValue(*(c * 0.35 for c in self.base))
+        self.material.ambientColor.setValue(*ambient)
+        if self.has_texture and self.textured.whichChild.getValue() != want:
+            self.textured.whichChild = want
         self.level = level
 
     def move(self, where):
@@ -97,26 +122,70 @@ class Controller:
         offset.factor = 1.0
         offset.units = 2.0
         self.node.addChild(offset)
+        self._told = set()
+        self.image = None  # (the texture's picture, its colour table as the model has it)
+        self.table = None
+        self.texture = self._texture()
         self.parts = {}
         for part in self.model.parts:
-            pn = _PartNode(coin, part)
+            pn = _PartNode(coin, part, self.texture)
             self.parts[part.name] = pn
             self.node.addChild(pn.node)
         self.body_material = self.parts["body"].material if "body" in self.parts else None
         self.line_colour = None
         self.lines = self._lines()
         self.palette = core.colours("dark", {})
+        self.texture_colours = None  # (the colour table the texture shows now)
         self.look = None
         self._state = None
-        self._told = set()
-        self._letters()
         self.set_look("dark", {})
 
     # -- building ---------------------------------------------------------------------------------
+    def _texture(self):
+        """The model's texture as an SoTexture2 (painted by set_look), or None without Qt or the
+        picture (the parts then show their plain colours)."""
+        try:
+            from .compat import QtGui
+
+            image = QtGui.QImage(self.model.texture_path)
+            if image.isNull():
+                raise ValueError("cannot read %s" % self.model.texture_path)
+            if image.format() != QtGui.QImage.Format_Indexed8:
+                image = image.convertToFormat(QtGui.QImage.Format_Indexed8)
+            self.image = image
+            self.table = [((c >> 16) & 255, (c >> 8) & 255, c & 255) for c in image.colorTable()]
+            texture = self.coin.SoTexture2()
+            texture.model = self.coin.SoTexture2.MODULATE
+            texture.wrapS = self.coin.SoTexture2.CLAMP
+            texture.wrapT = self.coin.SoTexture2.CLAMP
+            return texture
+        except Exception as exc:
+            self._once("texture", "VR: the %s controller's texture: %s" % (self.side, exc))
+            return None
+
+    def _paint(self, palette):
+        """The texture in the look's colours (its colour table recoloured: no pixel touched)."""
+        if self.texture is None or self.image is None:
+            return
+        colours = core.texture_table(self.table, self.model.tones, palette)
+        if colours == self.texture_colours:
+            return
+        from .compat import QtGui
+
+        image = QtGui.QImage(self.image)
+        image.setColorTable([0xFF000000 | (r << 16) | (g << 8) | b for r, g, b in colours])
+        rgb = image.convertToFormat(QtGui.QImage.Format_RGB888).mirrored(False, True)  # (OpenGL: bottom row first)
+        w, h = rgb.width(), rgb.height()
+        line = rgb.bytesPerLine()
+        raw = bytes(rgb.constBits())[: line * h]
+        if line != w * 3:
+            raw = b"".join(raw[y * line : y * line + w * 3] for y in range(h))
+        self.texture.image.setValue(self.coin.SbVec2s(w, h), 3, raw[: w * h * 3])
+        self.texture_colours = colours
+
     def _lines(self):
         coin = self.coin
-        polylines = [p for name in ("rim", "wells", "belt", "end") for p in self.model.lines.get(name, [])
-                     if len(p) > 1]
+        polylines = [p for name in sorted(self.model.lines) for p in self.model.lines[name] if len(p) > 1]
         if not polylines:
             return None
         sep = coin.SoSeparator()
@@ -137,34 +206,9 @@ class Controller:
         sep.addChild(lines)
         switch = coin.SoSwitch()
         switch.addChild(sep)
-        switch.whichChild = coin.SO_SWITCH_ALL
+        switch.whichChild = coin.SO_SWITCH_NONE
         self.node.addChild(switch)
         return switch
-
-    def _letters(self):
-        """A / B (X / Y) on the face buttons, as on the real ones (painted with Qt: skipped
-        when Qt is not there)."""
-        coin = self.coin
-        for pn in self.parts.values():
-            part = pn.part
-            if not part.label or part.top is None:
-                continue
-            try:
-                from . import vr_room
-
-                quad = vr_room.TextQuad(LETTER_HEIGHT, px=48, backing=None)
-                quad.set_text(part.label, "#c8ccd2")
-                sep = coin.SoSeparator()
-                at = coin.SoTransform()
-                at.translation.setValue(*part.top)
-                at.rotation.setValue(*core.face_turn(part))
-                sep.addChild(at)
-                sep.addChild(quad.node)
-                pn.node.addChild(sep)
-                pn.letter = quad
-            except Exception as exc:
-                warn("VR: the letter on %s: %s" % (part.label, exc))
-                return
 
     # -- every frame ------------------------------------------------------------------------------
     def set_look(self, name, roles, key=None):
@@ -176,8 +220,7 @@ class Controller:
             self.look = name
             for pn in self.parts.values():
                 pn.colour(core.part_colour(pn.part, palette), palette["specular"])
-                if pn.letter is not None:
-                    pn.letter.set_text(pn.part.label, core.letter_colour(palette))
+            self._paint(palette)
             if self.lines is not None:
                 self.line_colour.rgb.setValue(*palette["line"])
                 want = self.coin.SO_SWITCH_ALL if palette["lines_on"] else self.coin.SO_SWITCH_NONE

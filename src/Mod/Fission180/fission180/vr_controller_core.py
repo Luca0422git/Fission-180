@@ -1,22 +1,30 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """VR's drawn controllers, the pure part (vr_controller.py draws them with Coin).
 
-Luca (2026-12-12): "they aren't Quest controllers at all ... not the shitty stick in a ring" and
-"it needs to be a good quality model, but also not so geometrically complex that it burns a hole
-into my cpu". The model is our own Quest 3 "Touch Plus" look-alike, made as real CAD in FreeCAD by
-tools/fission180/make_vr_controller.py and shipped as data: vr_assets/controller_left.json and
-controller_right.json. Each holds the parts in the OpenXR grip space of its hand (metres; +X
-right, +Y back, -Z up the handle): the body, the trigger, the grip button, the thumbstick, the
-two face buttons (X / Y on the left, A / B on the right), the small button (≡ menu on the left,
-the system button on the right) and the thumb rest, with how each one moves.
+Luca (2026-12-12): "The whole point of having a Quest 3 style controller is that you are able to
+look at it and know where the buttons are" and "if you can just use a pre-existing model, that
+would be great. Something low poly count is fine." The model is the Meta Quest Touch Plus
+controller from the WebXR Input Profiles project (MIT: vr_assets/controller-model-LICENSE.md;
+tools/fission180/vr_controller_model/SOURCE.md), 4,470 triangles a controller, turned into
+vr_assets/controller_left.json / controller_right.json and their textures controller_left.png /
+controller_right.png by tools/fission180/import_vr_controller.py (the Meta logo on the right
+one's system button replaced by the Fission 180 logo). Each holds the parts in the OpenXR grip
+space of its hand (metres; +X right, +Y back, -Z up the handle): the body, the trigger, the grip
+button, the thumbstick, the two face buttons (X / Y on the left, A / B on the right) and the
+menu button (left only), each with its texture coordinates, its tone (the texture's
+light plastic, dark face, or both) and how it moves (read from the model's own animation).
 
-Here: reading that data (load), and what each part does this frame for a hand (vr_input.Hand):
-- the trigger turns about its pivot with hand.trigger (0..1), the grip button slides in with
-  hand.squeeze, the stick tilts with hand.stick and goes in when clicked, the buttons go in while
-  down (motion);
+Here: reading that data (load), what each part does this frame for a hand (vr_input.Hand), and
+the colours of each look:
+- the trigger and the grip button turn about their pivots with hand.trigger / hand.squeeze
+  (0..1), the stick tilts with hand.stick and goes in when clicked, the buttons go in while down
+  (motion);
 - a pressed control lights up in the look's accent colour, a touched one (capacitive touch:
   hand.touched(name)) glows softly; the trigger and the grip light up as far as they are pulled
-  (glow, colours).
+  (glow, colours);
+- the texture is recoloured for the look (texture_table): Light shows the real white Quest 3,
+  Dark dark plastic, Neon Lights near-black with neon edges and letters; every colour kept clear
+  of the green-screen key colour.
 
 No Qt, no FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_controller.py.
 """
@@ -33,11 +41,11 @@ from . import vr_math as m
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vr_assets")
 SIDES = ("left", "right")
-FORMAT = 1
-BUDGET = 12000  # triangles per controller (Luca: "not so geometrically complex ...")
+FORMAT = 2
+BUDGET = 5000  # triangles per controller (Luca: "Something low poly count is fine"; the model: 4,470)
 PART_NAMES = {
-    "left": ("body", "trigger", "grip", "stick", "primary", "secondary", "menu", "thumbrest"),
-    "right": ("body", "trigger", "grip", "stick", "primary", "secondary", "system", "thumbrest"),
+    "left": ("body", "trigger", "grip", "stick", "primary", "secondary", "menu"),
+    "right": ("body", "trigger", "grip", "stick", "primary", "secondary"),
 }
 TOUCH_NAMES = ("trigger", "stick", "primary", "secondary", "thumbrest")
 
@@ -74,11 +82,13 @@ def _unit(v):
 
 class Part:
     """One part of a controller: vertices (x, y, z) in metres, normals (unit, one per vertex),
-    triangles (a flat list, three vertex numbers each, counter-clockwise from outside), and how
-    it moves: motion "fixed", "turn" (pivot, axis, angle: radians at a full pull), "slide"
-    (direction, travel: metres) or "tilt" (pivot, x, y, z: the stick's own axes, angle: the most
-    it tilts, travel: how far a click pushes it in). input / touch: the vr_input names that move
-    it and that it reports touched (None for none). label: "A", "B", "X", "Y" or None."""
+    uvs (u, v: the texture's, v down from its top as in glTF), triangles (a flat list, three
+    vertex numbers each, counter-clockwise from outside), tone ("light", "dark" or "two": the
+    body), and how it moves: motion "fixed", "turn" (pivot, axis, angle: radians at a full pull
+    of its input, the trigger or the grip), "slide" (direction, travel: metres) or "tilt" (pivot,
+    x, y, z: the stick's own axes, angle: the most it tilts, travel: how far a click pushes it
+    in). input / touch: the vr_input names that move it and that it reports touched (None for
+    none). label: "A", "B", "X", "Y" or None (printed on the texture)."""
 
     def __init__(self, record):
         self.name = record["name"]
@@ -88,6 +98,9 @@ class Part:
         self.label = record.get("label")
         self.vertices = _triples(_unpack(record["vertices"], "f"))
         self.normals = [_unit(n) for n in _triples(_unpack(record["normals"], "h"))]
+        flat = _unpack(record["uvs"], "f") if record.get("uvs") else []
+        self.uvs = list(zip(flat[0::2], flat[1::2]))
+        self.tone = record.get("tone", "dark")
         self.triangles = list(_unpack(record["triangles"], "I" if record.get("index_type") == "uint32" else "H"))
         self.pivot = tuple(record.get("pivot") or (0.0, 0.0, 0.0))
         self.axis = _unit(record.get("axis") or (1.0, 0.0, 0.0))
@@ -97,8 +110,6 @@ class Part:
         self.x = _unit(record.get("x") or (1.0, 0.0, 0.0))
         self.y = _unit(record.get("y") or (0.0, 1.0, 0.0))
         self.z = _unit(record.get("z") or (0.0, 0.0, 1.0))
-        self.top = tuple(record["top"]) if record.get("top") else None
-        self.up = _unit(record.get("up") or (0.0, 0.0, -1.0))
 
     @property
     def triangle_count(self):
@@ -114,11 +125,16 @@ class Part:
 
 
 class Model:
-    """A whole controller: side ("left" / "right"), parts (in drawing order), lines (accent
-    lines: name -> list of polylines, each a list of (x, y, z))."""
+    """A whole controller: side ("left" / "right"), parts (in drawing order), lines (Neon
+    Lights' outlines: name -> list of polylines, each a list of (x, y, z)), texture_path (its
+    PNG) and tones (the texture's colours: light, dark, label: (r, g, b) 0..255)."""
 
-    def __init__(self, data):
+    def __init__(self, data, folder=ASSETS):
         self.side = data.get("side")
+        self.texture_path = os.path.join(folder, data.get("texture") or "")
+        self.tones = {name: tuple(int(c) for c in data.get("tones", {}).get(name, fallback))
+                      for name, fallback in (("light", (226, 226, 226)), ("dark", (35, 35, 35)),
+                                             ("label", (163, 170, 177)))}
         self.parts = [Part(record) for record in data.get("parts") or []]
         self.lines = {}
         for line in data.get("lines") or []:
@@ -146,7 +162,7 @@ def load(side, path=None):
             data = json.load(handle)
         if data.get("format") != FORMAT:
             raise ValueError("controller data format %r, expected %r" % (data.get("format"), FORMAT))
-        _CACHE[key] = Model(data)
+        _CACHE[key] = Model(data, os.path.dirname(os.path.abspath(path or asset_path(side))))
     return _CACHE[key]
 
 
@@ -207,7 +223,7 @@ def motion(part, state):
     """Where the part is this frame: (translation, rotation (x, y, z, w), centre of the
     rotation), as Coin's SoTransform takes them."""
     if part.motion == "turn":
-        value = state.trigger if part.input == "trigger" else 0.0
+        value = state.trigger if part.input == "trigger" else state.squeeze if part.input == "squeeze" else 0.0
         return (0.0, 0.0, 0.0), m.axis_angle(part.axis, part.angle * value), part.pivot
     if part.motion == "slide":
         if part.input == "squeeze":
@@ -269,27 +285,27 @@ def _rgb(value):
 
 
 # What is kept clear of a green-screen key colour (vr_look.away_from_key).
-_KEYED = ("body", "button", "rest", "accent", "line")
+_KEYED = ("light", "dark", "label", "accent", "line")
+# The texture as Meta made it (the Light look shows it so): white plastic, dark face, letters.
+REAL = {"light": (226, 226, 226), "dark": (35, 35, 35), "label": (163, 170, 177)}
 
 
 def colours(look_name, roles, key=None):
-    """The controller's colours (0..1) in a look: body, button (the face buttons, the stick's
-    cap, the trigger, the grip: a little lighter), rest (the thumb rest), accent (what a pressed
-    control lights up in), line (the accent lines), lines_on (drawn at all: Neon Lights' neon
-    edges) and letters (the face buttons' letters, "#rrggbb"). Like the real one: dark plastic in
-    Dark and Light; Neon Lights: darker still, with neon edges. roles: vr_look.roles(...).
-    key: the green-screen colour in use ((r, g, b) 0..255) or None; every colour is kept clear
-    of it, as all of VR's own colours are (a black key would otherwise make the dark plastic
-    see-through)."""
+    """The controller's colours (0..1) in a look: light (the texture's white plastic: the body's
+    shell, the trigger, the grip), dark (its face, the buttons, the stick), label (the printed
+    letters and logo), accent (what a pressed control lights up in), line (Neon Lights'
+    outlines), lines_on (drawn at all) and specular. Light: the real white Quest 3; Dark: dark
+    plastic; Neon Lights: near-black with neon outlines and letters. roles: vr_look.roles(...).
+    key: the green-screen colour in use ((r, g, b) 0..255) or None; every colour is kept clear of
+    it, as all of VR's own colours are (a black key would otherwise make the dark face
+    see-through, a white one the Light look's plastic)."""
     palette = _plain_colours(look_name, roles)
-    palette["letters"] = _plain_letters(palette)
     if key is None:
         return palette
     from . import vr_look
 
     for name in _KEYED:
-        palette[name] = _rgb(vr_look.away_from_key(_hex(palette[name]), key))
-    palette["letters"] = vr_look.away_from_key(palette["letters"], key)
+        palette[name] = _rgb(vr_look.away_from_key(hex_colour(palette[name]), key))
     return palette
 
 
@@ -298,59 +314,51 @@ def _plain_colours(look_name, roles):
     accent = _rgb(roles.get("accent", "#3fa9f5"))
     if look_name == "neon":
         edge = _rgb(roles.get("controller") or roles.get("accent", "#3fa9f5"))
-        return {
-            "body": (0.075, 0.075, 0.095),
-            "button": (0.12, 0.12, 0.15),
-            "rest": (0.10, 0.10, 0.13),
-            "accent": accent,
-            "line": edge,
-            "lines_on": True,
-            "specular": (0.35, 0.35, 0.42),
-        }
-    body = (0.135, 0.14, 0.15) if look_name != "light" else (0.17, 0.175, 0.185)
-    return {
-        "body": body,
-        "button": _mix(body, (1.0, 1.0, 1.0), 0.09),
-        "rest": _mix(body, (1.0, 1.0, 1.0), 0.05),
-        "accent": accent,
-        "line": _mix(body, (1.0, 1.0, 1.0), 0.16),
-        "lines_on": False,
-        "specular": (0.32, 0.32, 0.34),
-    }
+        return {"light": (0.075, 0.075, 0.095), "dark": (0.11, 0.11, 0.14), "label": edge, "accent": accent,
+                "line": edge, "lines_on": True, "specular": (0.35, 0.35, 0.42)}
+    if look_name == "light":
+        light, dark, label = (tuple(c / 255.0 for c in REAL[n]) for n in ("light", "dark", "label"))
+        return {"light": light, "dark": dark, "label": label, "accent": accent, "line": dark,
+                "lines_on": False, "specular": (0.30, 0.30, 0.32)}
+    return {"light": (0.17, 0.175, 0.185), "dark": (0.085, 0.087, 0.095), "label": (0.706, 0.729, 0.761),
+            "accent": accent, "line": (0.30, 0.31, 0.33), "lines_on": False, "specular": (0.32, 0.32, 0.34)}
 
 
 def part_colour(part, palette):
-    """The resting colour of a part."""
-    if part.name == "body":
-        return palette["body"]
-    if part.name == "thumbrest":
-        return palette["rest"]
-    return palette["button"]
+    """The resting colour of a part: its tone's (the body: the light plastic's)."""
+    return palette["dark"] if part.tone == "dark" else palette["light"]
 
 
-def _hex(rgb):
+def hex_colour(rgb):
+    """"#rrggbb" of a colour (0..1)."""
     return "#%02x%02x%02x" % tuple(int(round(min(max(c, 0.0), 1.0) * 255)) for c in rgb)
 
 
-def letter_colour(palette):
-    """The letters on the face buttons: light grey, neon in Neon Lights ("#rrggbb"), kept clear
-    of the key colour (colours())."""
-    return palette.get("letters") or _plain_letters(palette)
-
-
-def _plain_letters(palette):
-    if palette.get("lines_on") and palette.get("line") and palette.get("body", (0, 0, 0))[0] < 0.1:
-        return _hex(palette["line"])
-    return "#b4bac2"
-
-
-def face_turn(part):
-    """The turn of a button's letter: facing out of the button (-direction), upright along
-    part.up (the face's forward direction)."""
-    z = m.mul(part.direction, -1.0)
-    y = m.normalized(m.sub(part.up, m.mul(z, m.dot(part.up, z))))
-    x = m.cross(y, z)
-    return m.from_axes(x, y, z)
+def texture_table(table, tones, palette):
+    """The texture's colour table [(r, g, b) 0..255] recoloured for a look: its light plastic,
+    dark face and printed letters (tones: (r, g, b) 0..255 each, as the model has them) become
+    palette's light, dark and label; the smooth edges between them in between."""
+    light = tuple(float(c) for c in tones["light"])
+    dark = tuple(float(c) for c in tones["dark"])
+    label = tuple(float(c) for c in tones["label"])
+    to_light = tuple(c * 255.0 for c in palette["light"])
+    to_dark = tuple(c * 255.0 for c in palette["dark"])
+    to_label = tuple(c * 255.0 for c in palette["label"])
+    towards_label = tuple(b - a for a, b in zip(dark, label))
+    label_size = sum(c * c for c in towards_label)
+    span = sum(light) / 3.0 - sum(dark) / 3.0
+    out = []
+    for entry in table:
+        c = tuple(float(v) for v in entry[:3])
+        if max(c) - min(c) > 3.0 and label_size > 0.0:  # (the letters' blue-grey, and their edges)
+            t = sum((a - b) * d for a, b, d in zip(c, dark, towards_label)) / label_size
+            ends = (to_dark, to_label)
+        else:
+            t = (sum(c) / 3.0 - sum(dark) / 3.0) / span if span else 0.0
+            ends = (to_dark, to_light)
+        t = min(max(t, 0.0), 1.0)
+        out.append(tuple(int(round(a + (b - a) * t)) for a, b in zip(*ends)))
+    return out
 
 
 def lit(base, accent, level):

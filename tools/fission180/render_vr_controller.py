@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Pictures of VR's drawn controllers (fission180/vr_controller.py, the data that
-tools/fission180/make_vr_controller.py makes), drawn by Coin exactly as VR draws them, for Luca to
-look at: docs/fission180/vr-feedback/controller-*.png.
+"""Pictures of VR's drawn controllers (fission180/vr_controller.py: the Meta Quest Touch Plus
+model that tools/fission180/import_vr_controller.py imports), drawn by Coin exactly as VR draws
+them, for Luca to look at: docs/fission180/vr-feedback/controller-*.png.
 
     xvfb-run -a -s "-screen 0 1600x1000x24" .fission180-cache/freecad/squashfs-root/AppRun freecad \\
         tools/fission180/render_vr_controller.py
@@ -9,7 +9,7 @@ look at: docs/fission180/vr-feedback/controller-*.png.
 (FISSION180_RENDER_OUT: another folder for the pictures.) Each picture shows the pair as held
 (the left one on the left), the face level as when you point straight ahead: from the front, from
 above as you see them in your hands, from the outer side, and from below (the triggers and the
-grip buttons); then Neon Lights, and the controls in use (trigger pulled, grip squeezed, stick
+grip buttons); then the Light look (the real white Quest 3), Neon Lights, and the controls in use (trigger pulled, grip squeezed, stick
 tilted and A / X pressed: lit in the accent colour; Y / B touched: a soft glow). The window quits
 when done; the log lines start with "[Fission 180] render_vr_controller".
 """
@@ -193,6 +193,13 @@ def run():
             "B / Y touched (soft glow)")
     picture(Gui, coin, view, controllers, "in-use-above", VIEWS["user"],
             "In use, from above: stick tilted forward right, A / X pressed, B / Y touched")
+    light = vr_look.roles("light", None)
+    for c in controllers:
+        c.set_look("light", light)
+        c.update(_Hand())
+    picture(Gui, coin, view, controllers, "light", VIEWS["front"], "Light: the real white Quest 3 controllers")
+    picture(Gui, coin, view, controllers, "light-user", VIEWS["user"],
+            "Light, from above as you hold them: the stick outside, the buttons inside, the Fission logo")
     neon = vr_look.roles("neon", neon_palette.derive(neon_palette.roles(neon_palette.DEFAULT)))
     for c in controllers:
         c.set_look("neon", neon)

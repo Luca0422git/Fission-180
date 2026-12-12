@@ -39,9 +39,10 @@ FILE(GLOB Fission180_Fonts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPEND
     fission180/fonts/*.ttf fission180/fonts/*.txt)
 FILE(GLOB Fission180_Sounds RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
     fission180/sounds/*.wav)  # Neon Lights' UI sounds (tools/fission180/make_sounds.py)
-# VR's drawn controllers: the model data tools/fission180/make_vr_controller.py makes (fission180/vr_controller.py)
+# VR's drawn controllers (fission180/vr_controller.py): the Meta Quest Touch Plus model, its
+# textures and its MIT licence (which must ship with it), made by tools/fission180/import_vr_controller.py
 FILE(GLOB Fission180_VrAssets RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
-    fission180/vr_assets/*.json)
+    fission180/vr_assets/*.json fission180/vr_assets/*.png fission180/vr_assets/*.md)
 FILE(GLOB Fission180_LookBaseline RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
     Fission180Tests/fixtures/look_baseline/*.png)
 
