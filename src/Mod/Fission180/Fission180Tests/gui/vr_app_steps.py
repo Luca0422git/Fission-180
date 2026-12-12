@@ -17,6 +17,11 @@ B  The VR command starts VR: frames run, each frame begun is shown (render() aft
 C  The void colour set to green: remembered, sent to the module; (pictures) the eye's picture
    turns green.
 D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
+S  Smoothing on ("normal"): a hand moved and held still: the world follows smoothly (part of the
+   way after two frames) and settles exactly where the hand put it; the drawn controller (our
+   own model) squeezes its grip button in and lights it, pulls its trigger. (The other steps run
+   with smoothing off: they check exact positions frame by frame.) (pictures) The right
+   controller held up in front of the eyes: the eye sees it (vr-controller.png).
 E  Both grips pulled apart: the world zooms (2x, amber label); back near true size: exactly 1:1
    again, the label 1:1, a buzz in both hands.
 F  Reset: true size in front of you again.
@@ -172,6 +177,7 @@ def a_ready():
         vv().XR_MODULE = S["xr"]
     S["hands"] = vr_drive.Hands()
     vr_input.TEST = S["hands"]
+    vr_input.SMOOTHING = "off"  # (the steps check exact positions; S turns smoothing on)
     h.check("A the VR command is registered", "Fission180_VR" in Gui.listCommands())
     h.check("A this build has VR (or the pretend headset)", vv().available())
     utility = [i.get("command") for i in ribbon_config.UTIL_UTILITY["items"] if i]
@@ -373,6 +379,162 @@ def d_checked():
     c = ctx()
     h.check("D let go: the world stays", close(c.world.position, S["before"]), c.world.position)
     h.check("D ... and nothing holds it", c.room.grab.holding() == 0)
+
+
+# -- S --------------------------------------------------------------------------------------------
+class _Recorder:
+    """A layer that writes down, every frame: the world's position, the right hand's raw grip and
+    its smoothed grip (the steps then look at exactly which frame did what)."""
+
+    name = "test_recorder"
+
+    def __init__(self):
+        self.rows = []
+        self.on = True
+
+    def update(self, ctx):
+        if self.on:
+            hand = ctx.frame.hands[1]
+            self.rows.append((ctx.world.position, hand.raw_grip, hand.grip))
+
+    def close(self):
+        self.on = False
+
+
+def s_smooth():
+    from fission180 import vr_input
+
+    vr_input.SMOOTHING = "normal"
+    S["before"] = ctx().world.position
+    S["recorder"] = _Recorder()
+    vv().add_layer(S["recorder"])
+    hands().then(3, right=dict(at=R1, squeeze=1.0)).then(2, right=dict(at=R0))
+
+
+s_smooth.done = lambda: hands().done()
+s_smooth.done_what = "smoothing on: the right grip held, the hand moved"
+
+
+def s_following():
+    from fission180 import vr_math as m
+
+    c = ctx()
+    rows = S["recorder"].rows
+    target = m.add(head_anchor(), R0)
+    arrived = [i for i, row in enumerate(rows) if row[1] is not None and close(row[1][0], target, 1e-6)]
+    want = m.sub(R0, R1)
+    parts = [m.dot(m.sub(rows[i][0], S["before"]), want) / m.dot(want, want) for i in arrived[:2]]
+    h.check("S smoothed: in the frames the hand moved, the world followed part of the way",
+            len(parts) == 2 and 0.02 < parts[0] < parts[1] < 0.99, parts)
+    h.check("S ... the hand's raw pose was where the hand is, the smoothed one on its way",
+            bool(arrived) and not close(rows[arrived[0]][2][0], target, 1e-4), [rows[i][1:] for i in arrived[:1]])
+    drawn = c.room.controllers[1]
+    grip = drawn.parts["grip"] if drawn is not None else None
+    h.check("S the drawn controller squeezes its grip button in", grip is not None and grip.moved is not None
+            and m.length(grip.moved[0]) > 0.0005, grip.moved if grip is not None else None)
+    h.check("S ... and lights it in the look's accent colour", grip is not None and grip.level == 1.0,
+            grip.level if grip is not None else None)
+    hands().then(90, right=dict(trigger=1.0))
+
+
+s_following.done = lambda: hands().done()
+s_following.done_what = "the hand held still for 90 frames, the trigger pulled"
+
+
+def s_settled():
+    from fission180 import vr_input
+    from fission180 import vr_math as m
+
+    c = ctx()
+    moved = m.sub(c.world.position, S["before"])
+    h.check("S held still: the world settles where the hand put it", close(moved, m.sub(R0, R1), 2e-4), moved)
+    trigger = c.room.controllers[1].parts["trigger"] if c.room.controllers[1] is not None else None
+    turned = trigger is not None and trigger.moved is not None and abs(trigger.moved[1][3]) < 0.999
+    h.check("S the drawn trigger is pulled", turned, trigger.moved if trigger is not None else None)
+    S["recorder"].close()
+    vr_input.SMOOTHING = "off"
+    hands().then(3, right=dict(squeeze=0.0, trigger=0.0))
+
+
+s_settled.done = lambda: hands().done()
+s_settled.done_what = "the right grip and trigger let go, smoothing off again"
+
+
+SHOW_AT = (0.07, -0.07, -0.22)  # the right hand held up in front of the eyes
+SHOW_TURN = (0.7660444, 0.0, 0.0, 0.6427876)  # (a turn of 100 degrees about X: its face towards you)
+
+
+def _shot_path(name):
+    return os.path.join(h.OUT_DIR, name + ".ppm")
+
+
+def s_hide():
+    if S["pictures"]:
+        hands().then(10, right=dict(active=False))
+
+
+s_hide.done = lambda: not S["pictures"] or hands().done()
+s_hide.done_what = "(pictures) the right controller away"
+
+
+def s_hidden():
+    if S["pictures"]:
+        vv().snapshot(_shot_path("vr-no-controller"))  # (asks for the next picture)
+        mark()
+
+
+s_hidden.done = lambda: not S["pictures"] or frames_since(5)()
+s_hidden.done_what = "(pictures) 5 frames without the right controller"
+
+
+def s_show():
+    if not S["pictures"]:
+        return
+    S["no_controller"] = eye_picture("vr-no-controller")
+    hands().then(12, right=dict(active=True, at=SHOW_AT, turn=SHOW_TURN))
+
+
+s_show.done = lambda: not S["pictures"] or hands().done()
+s_show.done_what = "(pictures) the right controller held up in front of the eyes"
+
+
+def s_shown():
+    if S["pictures"]:
+        vv().snapshot(_shot_path("vr-controller"))  # (asks for the next picture)
+        mark()
+
+
+s_shown.done = lambda: not S["pictures"] or frames_since(5)()
+s_shown.done_what = "(pictures) 5 frames with the right controller in view"
+
+
+def s_seen():
+    if not S["pictures"]:
+        return
+    eye_picture("vr-controller")
+    try:
+        w, hgt, without = read_ppm(_shot_path("vr-no-controller"))
+        w2, hgt2, with_it = read_ppm(_shot_path("vr-controller"))
+        changed = 0
+        if (w, hgt) == (w2, hgt2):
+            for i in range(0, len(with_it) - 2, 3):
+                if sum(abs(with_it[i + k] - without[i + k]) for k in range(3)) > 30:
+                    changed += 1
+        h.check("S the eye sees the drawn controller in front of it", changed > w * hgt * 0.02, (changed, w, hgt))
+    except Exception as exc:
+        h.check("S the eye sees the drawn controller in front of it", False, exc)
+    hands().then(3, right=dict(at=R0, turn=(0.0, 0.0, 0.0, 1.0)))
+
+
+s_seen.done = lambda: not S["pictures"] or hands().done()
+s_seen.done_what = "(pictures) the right hand back"
+
+
+def head_anchor():
+    """Where the pretend hands are measured from (vr_drive.Hands.anchor: the head's first
+    position)."""
+    anchor = getattr(hands(), "anchor", None)
+    return tuple(anchor) if anchor is not None else head_xyz()
 
 
 # -- E --------------------------------------------------------------------------------------------
@@ -890,6 +1052,7 @@ def m_end():
         h.check("M ... the module's contract kept to the end", S["xr"].stray_renders == 0 and not S["xr"].problems,
                 (S["xr"].stray_renders, S["xr"].problems))
     vr_input.TEST = None
+    vr_input.SMOOTHING = None
     vv().XR_MODULE = None
 
 
@@ -907,9 +1070,17 @@ def _look_check(name):
 
     h.check("T %s: the floor grid in the look's colour" % name,
             close(rgb(room.floor_colour.rgb), vr_look.rgb01(look["grid"]), 1e-3), (rgb(room.floor_colour.rgb), look["grid"]))
-    h.check("T %s: the drawn controllers in the look's colour" % name,
-            close(rgb(room.controller_material.diffuseColor), vr_look.rgb01(look["controller"]), 1e-3),
-            look["controller"])
+    from fission180 import vr_controller_core
+
+    palette = vr_controller_core.colours(name, look)
+    drawn = [c for c in room.controllers if c is not None]
+    h.check("T %s: both drawn controllers are our own model" % name, len(drawn) == 2, room.controllers)
+    for c in drawn:
+        h.check("T %s: the %s controller in the look's colours" % (name, c.side),
+                close(rgb(c.body_material.diffuseColor), palette["body"], 1e-3) and c.look == name,
+                (rgb(c.body_material.diffuseColor), palette["body"], c.look))
+        on = c.lines is not None and c.lines.whichChild.getValue() != -1
+        h.check("T %s: ... its neon edges only in Neon Lights" % name, on == (name == "neon"), on)
     h.check("T %s: the scale label on the look's panel colour" % name, room.label.backing == look["label_backing"],
             (room.label.backing, look["label_backing"]))
     h.check("T %s: VR's colours are this look's" % name, theme.name() == name, theme.name())
@@ -962,6 +1133,7 @@ def t_checked():
 
 STEPS = [
     a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
+    s_smooth, s_following, s_settled, s_hide, s_hidden, s_show, s_shown, s_seen,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
     h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, i_layer, j_view, j_in_view, j_left, o_second, o_back, o_home, o_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,

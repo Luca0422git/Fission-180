@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""VR's drawn controllers: our own Quest 3 "Touch Plus" look-alike, as Coin nodes (vr_room puts
+one in each hand's grip space).
+
+Luca (2026-12-12): "they aren't Quest controllers at all ... not the shitty stick in a ring", and
+"The controller should react to how I'm pressing it, how I'm moving it". The model is real CAD
+(tools/fission180/make_vr_controller.py, FreeCAD), shipped as data (vr_assets/controller_*.json,
+read by vr_controller_core). Each part is one SoIndexedFaceSet with a normal per vertex (smooth
+shading) under its own SoTransform and SoMaterial:
+
+    node: SoSeparator
+      SoShapeHints (counter-clockwise, solid: the back faces are skipped), SoPolygonOffset
+      one SoSeparator per part: SoTransform (how it moves), SoMaterial (its colour, its glow),
+                                 SoIndexedFaceSet (with its SoVertexProperty)
+                                 [+ the letter on A / B / X / Y]
+      lines: the face's rim, the wells' rims, the handle's end (Neon Lights' neon edges; a
+             fine parting line in Dark and Light)
+
+Every frame update(hand) moves the trigger, the grip button, the stick and the buttons with the
+hand's input and lights up what is pressed (the look's accent colour) or touched (a soft glow);
+nothing is touched when nothing changed (Coin keeps its caches). set_look(name, roles) takes
+the look's colours. Never raises out of update / set_look (one warning, the controller stays
+as it was).
+"""
+
+from . import warn
+from . import vr_controller_core as core
+
+LINE_WIDTH = 1.6
+LETTER_HEIGHT = 0.0042  # metres: the letters on A / B / X / Y
+
+
+def _vec(coin, v):
+    return coin.SbVec3f(float(v[0]), float(v[1]), float(v[2]))
+
+
+class _PartNode:
+    def __init__(self, coin, part):
+        self.part = part
+        self.node = coin.SoSeparator()
+        self.transform = coin.SoTransform()
+        self.node.addChild(self.transform)
+        self.material = coin.SoMaterial()
+        self.material.shininess = 0.28
+        self.node.addChild(self.material)
+        props = coin.SoVertexProperty()
+        props.vertex.setValues(0, len(part.vertices), part.vertices)
+        props.normal.setValues(0, len(part.normals), part.normals)
+        props.normalBinding = coin.SoVertexProperty.PER_VERTEX_INDEXED
+        faces = coin.SoIndexedFaceSet()
+        faces.vertexProperty = props
+        index = part.coord_index()
+        faces.coordIndex.setValues(0, len(index), index)
+        self.node.addChild(faces)
+        self.base = (0.5, 0.5, 0.5)
+        self.level = None
+        self.moved = None
+        self.letter = None
+
+    def colour(self, base, specular):
+        self.base = base
+        self.material.specularColor.setValue(*specular)
+        self.level = None  # (applied again by the next glow)
+
+    def glow(self, level, accent):
+        if level == self.level:
+            return
+        diffuse, emissive = core.lit(self.base, accent, level)
+        self.material.diffuseColor.setValue(*diffuse)
+        self.material.emissiveColor.setValue(*emissive)
+        self.material.ambientColor.setValue(*(c * 0.35 for c in self.base))
+        self.level = level
+
+    def move(self, where):
+        if where == self.moved:
+            return
+        translation, rotation, centre = where
+        self.transform.translation.setValue(*translation)
+        self.transform.rotation.setValue(*rotation)
+        self.transform.center.setValue(*centre)
+        self.moved = where
+
+
+class Controller:
+    """One drawn controller ("left" or "right"); node goes into the hand's grip space."""
+
+    def __init__(self, coin, side, model=None):
+        self.coin = coin
+        self.side = side
+        self.model = model if model is not None else core.load(side)
+        self.node = coin.SoSeparator()
+        hints = coin.SoShapeHints()
+        hints.vertexOrdering = coin.SoShapeHints.COUNTERCLOCKWISE
+        hints.shapeType = coin.SoShapeHints.SOLID
+        self.node.addChild(hints)
+        offset = coin.SoPolygonOffset()  # (the lines drawn on the surfaces stay in front of them)
+        offset.factor = 1.0
+        offset.units = 2.0
+        self.node.addChild(offset)
+        self.parts = {}
+        for part in self.model.parts:
+            pn = _PartNode(coin, part)
+            self.parts[part.name] = pn
+            self.node.addChild(pn.node)
+        self.body_material = self.parts["body"].material if "body" in self.parts else None
+        self.line_colour = None
+        self.lines = self._lines()
+        self.palette = core.colours("dark", {})
+        self.look = None
+        self._state = None
+        self._letters()
+        self.set_look("dark", {})
+
+    # -- building ---------------------------------------------------------------------------------
+    def _lines(self):
+        coin = self.coin
+        polylines = [p for name in ("rim", "wells", "belt", "end") for p in self.model.lines.get(name, [])
+                     if len(p) > 1]
+        if not polylines:
+            return None
+        sep = coin.SoSeparator()
+        model = coin.SoLightModel()
+        model.model = coin.SoLightModel.BASE_COLOR
+        sep.addChild(model)
+        self.line_colour = coin.SoBaseColor()
+        sep.addChild(self.line_colour)
+        style = coin.SoDrawStyle()
+        style.lineWidth = LINE_WIDTH
+        sep.addChild(style)
+        points = [p for line in polylines for p in line]
+        coords = coin.SoCoordinate3()
+        coords.point.setValues(0, len(points), points)
+        sep.addChild(coords)
+        lines = coin.SoLineSet()
+        lines.numVertices.setValues(0, len(polylines), [len(p) for p in polylines])
+        sep.addChild(lines)
+        switch = coin.SoSwitch()
+        switch.addChild(sep)
+        switch.whichChild = coin.SO_SWITCH_ALL
+        self.node.addChild(switch)
+        return switch
+
+    def _letters(self):
+        """A / B (X / Y) on the face buttons, as on the real ones (painted with Qt: skipped
+        when Qt is not there)."""
+        coin = self.coin
+        for pn in self.parts.values():
+            part = pn.part
+            if not part.label or part.top is None:
+                continue
+            try:
+                from . import vr_room
+
+                quad = vr_room.TextQuad(LETTER_HEIGHT, px=48, backing=None)
+                quad.set_text(part.label, "#c8ccd2")
+                sep = coin.SoSeparator()
+                at = coin.SoTransform()
+                at.translation.setValue(*part.top)
+                at.rotation.setValue(*core.face_turn(part))
+                sep.addChild(at)
+                sep.addChild(quad.node)
+                pn.node.addChild(sep)
+                pn.letter = quad
+            except Exception as exc:
+                warn("VR: the letter on %s: %s" % (part.label, exc))
+                return
+
+    # -- every frame ------------------------------------------------------------------------------
+    def set_look(self, name, roles):
+        """The look's colours (name: "dark", "light", "neon"; roles: vr_look.roles)."""
+        try:
+            palette = core.colours(name, roles)
+            self.palette = palette
+            self.look = name
+            for pn in self.parts.values():
+                pn.colour(core.part_colour(pn.part, palette), palette["specular"])
+                if pn.letter is not None:
+                    pn.letter.set_text(pn.part.label, core.letter_colour(palette))
+            if self.lines is not None:
+                self.line_colour.rgb.setValue(*palette["line"])
+                want = self.coin.SO_SWITCH_ALL if palette["lines_on"] else self.coin.SO_SWITCH_NONE
+                if self.lines.whichChild.getValue() != want:
+                    self.lines.whichChild = want
+            self._state = None
+            self._apply(core.State())
+        except Exception as exc:
+            warn("VR: the controller's colours: %s" % exc)
+
+    def update(self, hand):
+        """The hand's input this frame (a vr_input.Hand; None: at rest)."""
+        try:
+            self._apply(core.state_of(hand))
+        except Exception as exc:
+            warn("VR: the drawn %s controller: %s" % (self.side, exc))
+
+    def _apply(self, state):
+        key = state.key()
+        if key == self._state:
+            return
+        self._state = key
+        accent = self.palette["accent"]
+        for pn in self.parts.values():
+            pn.move(core.motion(pn.part, state))
+            pn.glow(core.glow(pn.part, state), accent)
+
+
+def make(coin, side):
+    """The drawn controller of one hand, or None when its data cannot be read (one warning: VR
+    then draws the simple one)."""
+    try:
+        return Controller(coin, side)
+    except Exception as exc:
+        warn("VR: the %s controller's model: %s" % (side, exc))
+        return None
