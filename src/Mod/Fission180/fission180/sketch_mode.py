@@ -586,6 +586,20 @@ def current():
     return session
 
 
+def watch_field(widget):
+    """VR's number pad types into `widget`. When it is one of FreeCAD's on-screen value fields
+    of the open sketch, Fission's keys for it (Enter draws the shape, Esc stops the tool, a name
+    typed...) are put on it, as when it takes the keyboard on the desktop: while no Fission
+    window is the desktop's active one (the headset on), Qt tells nobody that it did. Does
+    nothing for any other widget; never raises."""
+    try:
+        session = current()
+        if session is not None and widget is not None:
+            session._focus_changed(None, widget)
+    except Exception as exc:
+        warn("sketch value field: %s" % exc)
+
+
 def picked_areas(sketch):
     """The areas picked inside the open sketch `sketch` (a point inside each, sketch mm),
     for E / Q to extrude (sketch_areas.profiles turns them into the sketch's areas once

@@ -4,17 +4,19 @@
 - The X panel: Fission's browser (the tree at the top left of the main window) and timeline
   (the history bar at its bottom) as the L of Luca's sketch 1 (docs/fission180/vr-ui-drafts/
   1-x-browser-timeline.png): the timeline along the top, the browser hanging under its left
-  end, beside the LEFT controller, while ctx.open_panel is "x". It faces the head when it opens,
-  then stays put on the controller. The widgets stay where they are on the desktop: VR shows a
-  live picture of them and clicks through it.
+  end, on the right of the LEFT controller, while ctx.open_panel is "x". It lies in the Y
+  palette's plane and never turns to face the head. The widgets stay where they are on the
+  desktop: VR shows a live picture of them and clicks through it.
 - Pop-ups and dialogs: while VR runs, every visible window other than the main window (a
   question such as "Save changes?", a file dialog, a menu, Fission's right-click marking menu, a
   drop-down list) and the open command's dialog (FreeCAD's task panel, where Fission's dialogs
-  are) is a panel. Dialogs float to the right of where you look, facing you, until they close;
-  a menu or list that opened over another panel (the browser's right-click menu, a drop-down of
-  a dialog) sits on that panel where it is on the desktop; another pop-up (the marking menu)
-  appears where the laser last pressed. Typing names is not done in VR: Save As and questions
-  asking for a text get the note "Type the name on the keyboard".
+  are) is a panel. Round 2 (Luca: "I want all the dialog boxes and options to be anchored to
+  the left controller ... I don't want it to follow my gaze"): they sit on the left side of the
+  left controller, static to it, side by side (the newest nearest the controller), tilted for
+  reading as the palette is; a tall one is shown at most DIALOG_MAX_H tall. A menu or list
+  that opened over another panel (the browser's right-click menu, a drop-down of a dialog) sits
+  on that panel where it is on the desktop. Typing names is not done in VR: Save As and
+  questions asking for a text get the note "Type the name on the keyboard".
 """
 
 import FreeCADGui as Gui
@@ -26,7 +28,6 @@ from .compat import QtCore, QtGui, QtWidgets
 
 DIALOG_PX_PER_M = 1800.0  # a 450 px dialog is 25 cm wide
 SCAN_EVERY = 0.1  # seconds between looks for new windows
-PRESS_RECENT = 3.0  # a pop-up within this many seconds of a press opens where it was
 ANCHOR_REACH = 24  # pixels: a pop-up this close to a mirrored window belongs to it
 SKIP_PROPERTY = "fission180_vr_skip"  # a window with this property set is never shown in VR
 NOTE_TEXT = "Type the name on the keyboard"
@@ -196,14 +197,9 @@ class XPanel:
             self.timeline.set_size(timeline_m[0], timeline_m[1], px_per_m=tl_px[0] / max(timeline_m[0], 1e-6))
         if self.browser is not None:
             self.browser.set_size(browser_m[0], browser_m[1], px_per_m=br_px[0] / max(browser_m[0], 1e-6))
-        if self.corner is None:
-            grip = ctx.frame.hands[0].grip if ctx.frame is not None else None
-            if grip is None:
-                for panel in self.panels() + ([self.note] if self.note else []):
-                    panel.visible = False
-                return  # (the left controller is not seen: opens once it is)
+        if self.corner is None:  # (placed when it opens; it then grows downwards)
             height = timeline_m[1] + core.X_GAP + browser_m[1]
-            self.corner = core.x_frame(grip, ctx.frame.head, max(height, 0.05))
+            self.corner = core.x_frame(max(height, 0.05), vp.hand_frame())
         tl_pose, br_pose = core.x_layout(self.corner, timeline_m, browser_m)
         for panel, pose in ((self.timeline, tl_pose), (self.browser, br_pose)):
             if panel is not None:
@@ -344,11 +340,17 @@ def task_region(view):
 
 
 class Shown:
-    def __init__(self, widget, kind, panel, note):
+    def __init__(self, widget, kind, panel, note, anchor=None, local=None):
         self.widget = widget
         self.kind = kind
         self.panel = panel
         self.note = note
+        self.anchor = anchor  # the panel a pop-up opened over (it stays on it), or None
+        self.local = local  # its pose relative to that panel's
+
+    def stacked(self):
+        """On the left side of the left controller with the other windows (not on a panel)."""
+        return self.anchor is None
 
     def destroy(self):
         for panel in (self.panel, self.note):
@@ -393,17 +395,25 @@ class Popups:
         self._follow()
 
     def _follow(self):
+        """Each frame: the windows on the left controller side by side (the newest nearest it;
+        their sizes change as their pictures do), a pop-up on its panel, each note on its
+        window."""
+        stack = [item for item in self.shown.values() if item.stacked()]
+        stack.reverse()  # (newest first: nearest the controller)
+        poses = core.left_stack([(i.panel.width_m, i.panel.height_m) for i in stack], vp.hand_frame())
+        for item, pose in zip(stack, poses):
+            item.panel.set_pose(pose)
         for item in self.shown.values():
+            if not item.stacked() and item.anchor is not None and not item.anchor.destroyed:
+                item.panel.set_pose(m.pose_mul(item.anchor.pose, item.local))
             if item.note is not None:
                 _place_note(item.note, item.panel)
 
     def _show(self, ctx, widget, kind, anchors):
-        head = vp.head_pose(ctx)
-        overlay = ctx.room.overlay
-        options = dict(px_per_m=DIALOG_PX_PER_M)
+        options = dict(px_per_m=DIALOG_PX_PER_M, max_height=core.DIALOG_MAX_H)
         if kind == "task":
             options["region"] = task_region
-        pose, parent = None, overlay
+        parent, anchor, local = ctx.room.left, None, None
         if kind == "popup":
             anchor = self._anchor(widget, anchors)
             if anchor is not None:
@@ -411,22 +421,13 @@ class Popups:
                 top_left = widget.mapToGlobal(QtCore.QPoint(0, 0)) - rect.topLeft()
                 pose = core.on_anchor(anchor.pose, (rect.width(), rect.height()), anchor.px_per_m,
                                       (top_left.x(), top_left.y()), (widget.width(), widget.height()))
+                local = m.pose_mul(m.pose_inverse(anchor.pose), pose)
                 parent = anchor.parent
-                options["px_per_m"] = anchor.px_per_m
-            else:
-                press = vp.STATE.get("last_press")
-                if press is not None and press.get("point") is not None and \
-                        0.0 <= vp_time(ctx) - press["time"] <= PRESS_RECENT:
-                    pose = core.at_point(press["point"], head[0] if head else (0.0, 1.6, 0.0))
-        if pose is None:
-            index = sum(1 for i in self.shown.values() if i.kind != "popup" and i.panel.parent is overlay)
-            pose = core.beside_gaze(head, index)
+                options = dict(px_per_m=anchor.px_per_m)
         panel = vp.MirrorPanel("VR " + kind, widget, 0.25, parent, **options)
-        panel.set_pose(pose)
         note = _note(parent) if core.needs_typed_name(kind) else None
-        if note is not None:
-            _place_note(note, panel)
-        self.shown[_key(widget)] = Shown(widget, kind, panel, note)
+        self.shown[_key(widget)] = Shown(widget, kind, panel, note, anchor, local)
+        self._follow()
 
     @staticmethod
     def _anchor(widget, anchors):
@@ -447,11 +448,6 @@ class Popups:
         for item in self.shown.values():
             item.destroy()
         self.shown.clear()
-
-
-def vp_time(ctx):
-    frame = getattr(ctx, "frame", None)
-    return float(frame.time) if frame is not None else 0.0
 
 
 class Windows:

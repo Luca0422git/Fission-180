@@ -1,23 +1,35 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""VR's number pad (spec 6.4; plan Task 4): the keypad layer of the VR app.
+"""VR's number pad (spec 6.4; plan Task 4; round 2, W4): the keypad layer of the VR app.
 
 While a value field has the keyboard (a QLineEdit or a spin box: a dialog's Distance field,
-FreeCAD's QuantitySpinBox, the value box Fission shows next to a drag arrow), a pad of big keys
-floats beside where the laser last pressed (or in front of you), facing you. Its keys are pressed
-with the laser and the right trigger and type into the desktop's own field with real key presses
-(vr_keypad_core.py says what each key types); "=" is Enter, and the pad then steps aside until
-the field is clicked again or another field gets the keyboard. It goes when the keyboard leaves
-the value field. The layout and the typing rules: vr_keypad_core.py.
+FreeCAD's QuantitySpinBox, the value box Fission shows next to a drag arrow, a sketch tool's
+box), a pad of keys sits on the LEFT controller, in the hole of the Y palette's ring (Luca: "in
+between the controller and the selection wheel of all the tools. There's some empty space that
+it could fit in"), static to the controller, as big as fits there. Its keys are pressed with the
+laser and the right trigger and type into the desktop's own field with real key presses
+(vr_keypad_core.py says what each key types): the operations are always shown, "-" first is a
+negative number, Enter takes the value (the pad then steps aside until the field is clicked
+again or another field gets the keyboard), Next is Tab (the next value).
+
+The pad holds on to its field while the field loses the keyboard for a while: FreeCAD's sketch
+tools hand the keyboard to the 3D view a moment after a typed digit and take it back at the next
+pointer move. Before (Luca, 2026-12-12: the sketch pad "entirely broken"), the pad went for a
+frame, the laser that was on it went through to the 3D view (the shape jumped to where the
+laser met the sketch plane behind the pad) and the pad came back starting afresh (the next key
+replaced the number: "I can only say up to 9 millimeters"). It now goes when the field goes,
+another value field takes the keyboard, Enter or Next was pressed, or the trigger is pressed
+anywhere but on the pad; and it stays GRACE_S more without a field (a tool making its next
+boxes), so the laser on it never falls through.
 """
 
 from . import vr_keypad_core as core
 from . import vr_look
 from . import vr_panels as vp
-from . import vr_panels_core as pcore
 from .compat import QtCore, QtGui, QtWidgets
 
-PX_PER_M = 2000.0  # a 3 cm key is 60 pixels
-PRESS_RECENT = 5.0  # seconds: the pad goes beside a press this recent, else in front of you
+PX_PER_M = 2000.0  # the picture: a 3 cm key of the true-size layout is 60 pixels (the pad is
+# shown smaller, so its picture keeps its pixels: PX_PER_M / scale pixels per metre)
+GRACE_S = 0.5  # the pad stays this long once its field is gone (the next one may come)
 
 COLOURS = {
     "pad": (30, 33, 39, 242),
@@ -60,8 +72,6 @@ def _colour(name):
 # tool's (sketch_draw.Boxes). Neither takes the keyboard by itself: on the desktop, numbers typed
 # on the 3D view go to them (taskui.TypeOverView, the sketch's own key filter).
 VIEW_BOX_NAMES = ("Fission180ArrowValue", "Fission180SketchValue")
-# what may start typing into a view's box (the rest would be the 3D view's own keys there)
-VIEW_FIRST_KEYS = set("0123456789.") | {"\u2212", "="}
 
 
 def _numeric(edit):
@@ -160,6 +170,76 @@ def _key_code(char):
     return getattr(QtCore.Qt, core.key_name(char), QtCore.Qt.Key_unknown)
 
 
+def editor_of(field):
+    """The line edit that holds a field's text (the field itself, or a spin box's), or None."""
+    if isinstance(field, QtWidgets.QLineEdit):
+        return field
+    try:
+        for edit in field.findChildren(QtWidgets.QLineEdit):
+            if edit.parentWidget() is field:
+                return edit
+    except RuntimeError:
+        pass
+    return None
+
+
+def _restore(field, target, typed):
+    """Before a key: the field's caret right after `typed` (what the pad typed so far), nothing
+    selected (FreeCAD's sketch box selects its number again after every key while Fission is
+    not the active window). A field that no longer starts with it (the app wrote its own text:
+    FreeCAD's sketch box, emptied, shows the pointer's value again) gets it typed again first;
+    with nothing typed, all of it is selected (the key replaces it)."""
+    edit = editor_of(field) if vp.alive(field) else None
+    if edit is None:
+        return
+    if not typed:
+        edit.selectAll()
+        return
+    if edit.text().startswith(typed):
+        edit.setCursorPosition(len(typed))
+        return
+    edit.selectAll()
+    receiver = target if vp.alive(target) else field
+    for index, char in enumerate(typed):
+        if index:
+            edit.setCursorPosition(min(index, len(edit.text())))
+        for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            QtWidgets.QApplication.sendEvent(receiver, QtGui.QKeyEvent(kind, _key_code(char), QtCore.Qt.NoModifier,
+                                                                        char))
+
+
+def _select_all(field):
+    edit = editor_of(field) if vp.alive(field) else None
+    if edit is not None:
+        edit.selectAll()
+
+
+def _end(field):
+    edit = editor_of(field) if vp.alive(field) else None
+    if edit is not None:
+        edit.end(False)
+
+
+def _sketch_keys(field):
+    """Fission's sketch keys on FreeCAD's on-screen field (sketch_mode.watch_field): Qt does
+    not tell Fission a field took the keyboard while Fission is not the desktop's active
+    window, and FreeCAD's own Enter there then needed every value finished first."""
+    try:
+        from . import sketch_mode
+
+        sketch_mode.watch_field(field)
+    except Exception as exc:
+        vp._warn_once("sketch field keys", exc)
+
+
+def _frame_time(ctx):
+    frame = getattr(ctx, "frame", None)
+    try:
+        return float(frame.time) if frame is not None else 0.0
+    except Exception:
+        return 0.0
+
+
 class Layer:
     """The keypad layer (contract C4, name "keypad")."""
 
@@ -168,16 +248,21 @@ class Layer:
     def __init__(self, ctx=None):
         self.typing = core.Typing()
         self.panel = None
-        self.field = None  # the value field the pad types into
+        self.scale = 1.0  # the pad's size against the true-size layout
+        self.field = None  # the value field the pad types into now (None: between fields)
         self.target = None  # the widget the key presses go to (the focus widget, or the 3D view)
         self.mode = None  # "field" (it has the keyboard) or "view" (a box over the 3D view)
-        self.done = None  # "=" was pressed for this field: the pad waits for a new click on it
+        self.held = None  # the field typed into: the same one coming back goes on with it
+        self.sticky = False  # the pad holds on to its field while it loses the keyboard
+        self.until = 0.0  # frame time until which the pad stays without a field
+        self.done = None  # Enter was pressed for this field: the pad waits for a new click on it
         self.done_serial = 0
         self.lit = None  # the key under the laser
         self.down = None  # the key held down
         self.sent = []  # every action sent (tests)
+        self._press_mark = None  # the last VR press seen (vr_panels.STATE["last_press"])
         self._painted = None
-        self._keys = []
+        self._keys = core.layout()[2]
         self._closed = False
 
     # -- each frame -------------------------------------------------------------------------------
@@ -189,90 +274,81 @@ class Layer:
         except Exception as exc:
             vp._warn_once("number pad", exc)
 
+    def _find(self, ctx):
+        """(field, the widget its keys go to, mode) of the value field to type into now, or None:
+        the one with the keyboard; else the pad's own while it holds on; else a value box over
+        the 3D view (Extrude's beside its arrow, a sketch tool's)."""
+        view = getattr(ctx, "view", None)
+        field, target = focus_field(view)
+        if field is not None:
+            return field, target, "field"
+        held = self.field
+        if self.sticky and self.mode == "field" and held is not None and value_field(held) is held:
+            return held, self.target, "field"
+        box = view_box(view)
+        if box is not None:
+            return box, view_widgets(view)[1], "view"
+        return None
+
     def _update(self, ctx):
-        field, target = focus_field(getattr(ctx, "view", None))
-        mode = "field"
-        if field is None:
-            # Extrude's box beside its arrow, a sketch tool's length box (review I2): typed
-            # numbers go to them the way the desktop's do, through the 3D view
-            view = getattr(ctx, "view", None)
-            box = view_box(view)
-            if box is not None:
-                field, target, mode = box, view_widgets(view)[1], "view"
-        if field is None:
-            self.field = None
+        now = _frame_time(ctx)
+        press = vp.STATE.get("last_press")
+        if press is not self._press_mark:
+            self._press_mark = press
+            if press is not None and (self.panel is None or press.get("panel") is not self.panel):
+                self.sticky = False  # the trigger went down elsewhere: the pad lets go
+        found = self._find(ctx)
+        if found is None:
+            if self.field is not None:
+                self.field = None
+                self.sticky = False
+                self.until = now + GRACE_S
+            if self.visible() and 0.0 <= self.until - now <= GRACE_S:
+                self._paint()  # (a moment more: the laser on it stays on it)
+                return
             self.mode = None
             self.done = None
             self._hide()
             return
-        self.mode = mode
-        fresh = field is not self.field
-        if fresh:
-            self.field = field
+        field, target, mode = found
+        if field is not self.held:
+            self.held = field
             self.done = None
             self.typing.reset()
+            if mode == "field":
+                _sketch_keys(field)
         if self.done is field:
             pressed = vp.STATE.get("press_widget")
             again = vp.STATE.get("press_serial", 0) > self.done_serial and vp.alive(pressed) and (
                 pressed is field or field.isAncestorOf(pressed))
             if not again:
+                self.field = None
                 self._hide()
                 return
             self.done = None
             self.typing.reset()
-            fresh = True
-        self.target = target
+        self.field, self.target, self.mode = field, target, mode
+        self.sticky = mode == "field"
+        self.until = now + GRACE_S
         if self.panel is None or self.panel.destroyed:
-            width, height, _keys = core.layout(False)
-            self.panel = vp.Panel("number pad", width, height, ctx.room.overlay, px_per_m=PX_PER_M)
-            self.panel.on_hover = self._hover
-            self.panel.on_leave = self._leave
-            self.panel.on_press = self._press
-            self.panel.on_release = self._release
-            fresh = True
-        if fresh or not self.panel.visible:
-            self._place(ctx)
+            self._make(ctx)
+        self.panel.set_pose(core.pad_pose(vp.hand_frame(), self.panel.width_m))
         self.panel.visible = True
         self._paint()
 
-    def _place(self, ctx):
-        head = vp.head_pose(ctx)
-        head_position = head[0] if head is not None else (0.0, 1.6, 0.0)
-        frame = getattr(ctx, "frame", None)
-        now = float(frame.time) if frame is not None else 0.0
-        anchor = self._view_anchor(ctx) if self.mode == "view" else None
-        if anchor is not None:
-            self.panel.set_pose(pcore.beside_point(anchor, head_position, self.panel.width_m, self.panel.height_m))
-            return
-        press = vp.STATE.get("last_press")
-        if press is not None and press.get("point") is not None and 0.0 <= now - press["time"] <= PRESS_RECENT \
-                and press.get("panel") is not self.panel:
-            pose = pcore.beside_point(press["point"], head_position, self.panel.width_m, self.panel.height_m)
-        else:
-            pose = pcore.in_front(head)
-        self.panel.set_pose(pose)
+    def _make(self, ctx):
+        """The pad's panel on the left controller, as big as fits in the ring's hole."""
+        from . import vr_menus_core
 
-    def _view_anchor(self, ctx):
-        """Where in the room the box's handle is: Extrude's arrow (its value point), else where
-        the laser last met the design (a sketch's point); None when unknown."""
-        world = getattr(ctx, "world", None)
-        if world is None:
-            return None
-        try:
-            from . import taskui
-
-            for handle in taskui.live_handles():
-                if getattr(handle, "value_box", None) is self.field:
-                    p = handle.box_geometry()[0]
-                    return world.to_room((float(p[0]), float(p[1]), float(p[2])))
-        except Exception:
-            pass
-        for slot in getattr(ctx, "slots", None) or []:
-            if getattr(slot, "name", "") == "pointer":
-                hit = getattr(getattr(getattr(slot, "layer", None), "pointer", None), "hit", None)
-                if hit is not None:
-                    return world.to_room(tuple(float(c) for c in hit))
-        return None
+        width, height, self._keys = core.layout()
+        self.scale = core.fit_scale(core.ring_inner(vr_menus_core), width, height)
+        self.panel = vp.Panel("number pad", width * self.scale, height * self.scale, ctx.room.left,
+                              px_per_m=PX_PER_M / self.scale)
+        self.panel.on_hover = self._hover
+        self.panel.on_leave = self._leave
+        self.panel.on_press = self._press
+        self.panel.on_release = self._release
+        self._painted = None
 
     def _hide(self):
         if self.panel is not None and not self.panel.destroyed:
@@ -280,16 +356,15 @@ class Layer:
         self.lit = self.down = None
 
     def visible(self):
-        return self.panel is not None and self.panel.visible
+        return self.panel is not None and not self.panel.destroyed and self.panel.visible
 
     # -- the picture ------------------------------------------------------------------------------
     def _paint(self):
-        text = field_text(self.field)
-        look = (text, self.typing.ops_open, self.lit, self.down)
+        text = field_text(self.field) if self.field is not None else ""
+        look = (text, self.lit, self.down)
         if look == self._painted:
             return
         self._painted = look
-        _w, _h, self._keys = core.layout(self.typing.ops_open)
         self.panel.paint(lambda painter, w, h: self._draw(painter, w, h, text))
 
     def _draw(self, painter, w, h, text):
@@ -301,14 +376,14 @@ class Layer:
         painter.setBrush(_colour("display"))
         painter.drawRoundedRect(QtCore.QRectF(dx, dy, dw, dh), 6, 6)
         font = painter.font()
-        font.setPixelSize(int(dh * 0.55))
+        font.setPixelSize(int(dh * 0.6))
         painter.setFont(font)
         painter.setPen(_colour("display_text"))
         shown = painter.fontMetrics().elidedText(text, QtCore.Qt.ElideLeft, int(dw - 16))
         painter.drawText(QtCore.QRectF(dx + 8, dy, dw - 16, dh), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignRight, shown)
         for label, (x, y, kw, kh) in self._keys:
             rect = QtCore.QRectF(x * s, y * s, kw * s, kh * s)
-            if label == "=":
+            if label == core.ENTER:
                 colour = "equals"
             elif label in core.OPS:
                 colour = "op"
@@ -326,8 +401,8 @@ class Layer:
                 painter.setBrush(_colour("lit"))
                 painter.drawRoundedRect(rect, 8, 8)
             key_font = painter.font()
-            key_font.setPixelSize(int(kh * s * (0.32 if len(label) > 1 else 0.46)))
-            key_font.setBold(label == "=")
+            key_font.setPixelSize(int(kh * s * (0.34 if len(label) > 1 else 0.5)))
+            key_font.setBold(label in (core.ENTER, core.NEXT))
             painter.setFont(key_font)
             painter.setPen(_colour("text"))
             painter.drawText(rect, QtCore.Qt.AlignCenter, label)
@@ -339,7 +414,7 @@ class Layer:
     def _hover(self, x, y):
         try:
             self.lit = self._key_at(x, y)
-            if self.field is not None:
+            if self.panel is not None:
                 self._paint()
         except Exception as exc:
             vp._warn_once("number pad hover", exc)
@@ -349,21 +424,26 @@ class Layer:
 
     def _press(self, button, x, y):
         try:
-            if button != "left" or self.field is None:
+            if button != "left":
                 return
             label = self._key_at(x, y)
             if label is None:
                 return
             self.down = label
-            if self.mode == "view" and self.typing.fresh and label not in VIEW_FIRST_KEYS:
+            if self.field is None or (self.mode == "view" and self.typing.fresh
+                                      and label not in core.VIEW_FIRST_KEYS):
+                # (no field this moment; or on the 3D view a unit, a bracket, ⌫ first: the
+                # view would take them as its own keys)
                 self._paint()
-                return  # (a unit, a bracket, ⌫ first: the 3D view would take them as its own keys)
-            actions = self.typing.press(label)
+                return
+            actions = self.typing.press(label, field_text(self.field))
             if self.mode == "view":
-                # the view's box selects its value itself at the first key; Ctrl+A and End
-                # are the 3D view's (select all) there
-                actions = [a for a in actions if a[0] not in ("select_all", "end")]
+                # the view's box selects its value itself at the first key, and puts what is
+                # typed where it goes; Ctrl+A and End are the 3D view's own keys there
+                actions = [a for a in actions if a[0] not in ("select_all", "end", "caret")]
             self.send(actions)
+            if ("enter",) in actions or ("tab",) in actions:
+                self.sticky = False  # (the typing starts afresh: Typing.press reset it)
             if ("enter",) in actions:
                 self.done = self.field
                 self.done_serial = vp.STATE.get("press_serial", 0)
@@ -376,17 +456,18 @@ class Layer:
 
     def key_pixel(self, label):
         """The panel pixel in the middle of a key (tests aim the laser at it)."""
-        _w, _h, keys = core.layout(self.typing.ops_open)
-        x, y, w, h = dict(keys)[label]
+        x, y, w, h = dict(self._keys)[label]
         return ((x + w / 2) * PX_PER_M, (y + h / 2) * PX_PER_M)
 
     # -- typing into the field ------------------------------------------------------------------------
     def send(self, actions):
         """Real key presses to the widget that has the keyboard (handed over just after the VR
-        frame: a field's Enter may open a dialog of its own, which then runs outside it)."""
+        frame: a field's Enter may open a dialog of its own, which then runs outside it); the
+        caret and the selection set on the field's own text in between, in order."""
         target = self.target if vp.alive(self.target) else QtWidgets.QApplication.focusWidget()
         if target is None:
             return
+        field = self.field
         for action in actions:
             self.sent.append(action)
             kind = action[0]
@@ -397,11 +478,15 @@ class Layer:
                 for _ in range(int(action[1])):
                     self._key(target, QtCore.Qt.Key_Backspace, "\b")
             elif kind == "select_all":
-                self._key(target, QtCore.Qt.Key_A, "\x01", QtCore.Qt.ControlModifier)
+                vp.call_later(lambda f=field: _select_all(f))
             elif kind == "end":
-                self._key(target, QtCore.Qt.Key_End, "")
+                vp.call_later(lambda f=field: _end(f))
+            elif kind == "caret":
+                vp.call_later(lambda f=field, r=target, typed=action[1]: _restore(f, r, typed))
             elif kind == "enter":
                 self._key(target, QtCore.Qt.Key_Return, "\r")
+            elif kind == "tab":
+                self._key(target, QtCore.Qt.Key_Tab, "\t")
 
     @staticmethod
     def _key(target, key, text, modifiers=QtCore.Qt.NoModifier):
@@ -416,7 +501,7 @@ class Layer:
         except Exception as exc:
             vp._warn_once("closing the number pad", exc)
         self.panel = None
-        self.field = self.target = None
+        self.field = self.target = self.held = None
 
 
 def layer(ctx):

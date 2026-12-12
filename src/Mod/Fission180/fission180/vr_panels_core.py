@@ -14,17 +14,19 @@ FreeCAD (Fission180Tests/unit/test_vr_panels_core.py):
 - WheelStepper: the right thumbstick pushed up / down as a mouse wheel (one step at once, then
   one every 0.15 s while it stays pushed);
 - Clicks: two quick presses on the same spot are a double click;
-- where floating panels go: dialogs to the right of where you look, pop-up menus where the
-  laser was, the X panel (browser + timeline) as an L beside the left hand.
+- where panels go: dialogs, messages, pop-up menus and lists on the left side of the left
+  controller, side by side (left_stack), a pop-up of another panel on that panel (on_anchor), the
+  X panel (browser + timeline) as an L on the controller's right; all static to the controller.
 
 Words: a pose is (position, rotation) in metres; a panel's own frame has x to the right, y up,
 and its front (the picture) facing +Z. u, v go from 0 to 1 across the panel, starting at its
 top-left corner (like pixels on a screen).
 """
 
+import math
+
 from . import vr_math as m
 
-UP = (0.0, 1.0, 0.0)
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
 # -- the laser on a panel ------------------------------------------------------------------------
@@ -247,71 +249,45 @@ class Clicks:
         return double
 
 
-# -- where floating panels go ---------------------------------------------------------------------
+# -- where dialogs go: on the left controller (round 2, Luca 2026-12-12) ---------------------------
+# "I would like them to be connected to my left controller. If we could align that box to the left
+# side of the left controller ... I want all the dialog boxes and options to be anchored to the
+# left controller ... I don't want it to follow my gaze": every dialog, message, pop-up menu and
+# list sits on the left side of the left controller, static to it (no turning to face the head).
 
-DIALOG_AHEAD = 0.62  # metres in front of the eyes
-DIALOG_RIGHT = 0.30  # to the right of where you look ("right of the work", spec 6.2)
-DIALOG_DOWN = 0.06
-STACK = (0.03, 0.04, 0.05)  # each further dialog: nearer, more to the right, lower (m)
-FRONT_AHEAD = 0.45  # the number pad when there is no press to put it beside
-FRONT_DOWN = 0.18
-
-
-def level_forward(head_pose):
-    """Where the head looks, made level (never straight up or down)."""
-    if head_pose is None:
-        return (0.0, 0.0, -1.0)
-    fwd = m.forward(head_pose[1])
-    fwd = (fwd[0], 0.0, fwd[2])
-    if m.length(fwd) < 1e-3:
-        return (0.0, 0.0, -1.0)
-    return m.normalized(fwd)
+_S = math.sqrt(0.5)
+# The plane things on the left controller lie in, in its own space (the Y palette's plane,
+# vr_menus_core.DEFAULT_FRAME): a little above the grip, facing up and back (towards the eyes of
+# someone looking at their left hand), x to the controller's right, its top forward.
+READ_FRAME = ((0.0, 0.03, 0.0), m.from_axes((1.0, 0.0, 0.0), (0.0, _S, -_S), (0.0, _S, _S)))
+LEFT_GAP = 0.05  # from the controller to the nearest dialog's right edge (metres)
+LEFT_TOP = 0.12  # the dialogs' top edges, up the plane from the controller
+LEFT_STACK_GAP = 0.02  # between two dialogs side by side
+LEFT_TURN = math.radians(20.0)  # each turned towards the controller's right (where the head is)
+DIALOG_MAX_H = 0.30  # a taller dialog is shown smaller (more pixels per metre)
 
 
-def right_of(fwd):
-    return m.normalized(m.cross(fwd, UP))
+def left_stack(sizes, frame=READ_FRAME):
+    """The poses, in the left controller's space, of panels of sizes [(width, height)] side by
+    side on the left of the controller, the first nearest it: in the plane `frame`, their tops in
+    a line LEFT_TOP up it, each one's right edge in the plane and the panel turned LEFT_TURN about
+    its upright towards the controller's right (where the head is when it is held normally).
+    Nothing here knows the head: they move and turn with the controller only."""
+    turn = m.axis_angle((0.0, 1.0, 0.0), LEFT_TURN)
+    across, depth = math.cos(LEFT_TURN), math.sin(LEFT_TURN)
+    poses = []
+    right = -LEFT_GAP
+    for width, height in sizes:
+        middle = (right - width * across / 2.0, LEFT_TOP - height / 2.0, width * depth / 2.0)
+        poses.append(m.pose_mul(frame, (middle, turn)))
+        right = middle[0] - width * across / 2.0 - LEFT_STACK_GAP
+    return poses
 
 
-def _head(head_pose):
-    return head_pose[0] if head_pose is not None else (0.0, 1.6, 0.0)
-
-
-def beside_gaze(head_pose, index=0):
-    """A dialog's pose: ahead and to the right of where you look, facing you; the index-th
-    dialog open at once a little nearer, further right and lower (they never hide each other)."""
-    head = _head(head_pose)
-    fwd = level_forward(head_pose)
-    right = right_of(fwd)
-    pos = m.add(head, m.mul(fwd, DIALOG_AHEAD - index * STACK[0]))
-    pos = m.add(pos, m.mul(right, DIALOG_RIGHT + index * STACK[1]))
-    pos = m.add(pos, m.mul(UP, -(DIALOG_DOWN + index * STACK[2])))
-    return (pos, m.billboard(pos, head))
-
-
-def in_front(head_pose, ahead=FRONT_AHEAD, down=FRONT_DOWN):
-    head = _head(head_pose)
-    pos = m.add(m.add(head, m.mul(level_forward(head_pose), ahead)), m.mul(UP, -down))
-    return (pos, m.billboard(pos, head))
-
-
-def at_point(point, head_position, toward=0.04):
-    """Centred on a room point (where the laser was), pulled `toward` metres to the head so it
-    floats in front of what is there, facing the head."""
-    to_head = m.normalized(m.sub(head_position, point))
-    pos = m.add(point, m.mul(to_head, toward))
-    return (pos, m.billboard(pos, head_position))
-
-
-def beside_point(point, head_position, width, height, toward=0.05, gap=0.03):
-    """The number pad: its left edge `gap` right of the point (the field you clicked stays in
-    sight), its top a little above the point, pulled towards the head, facing it."""
-    turn = m.billboard(point, head_position)
-    right = m.qrot(turn, (1.0, 0.0, 0.0))
-    to_head = m.normalized(m.sub(head_position, point))
-    pos = m.add(point, m.mul(right, gap + width / 2.0))
-    pos = m.add(pos, m.mul(UP, 0.02 - height / 2.0 + height * 0.25))
-    pos = m.add(pos, m.mul(to_head, toward))
-    return (pos, m.billboard(pos, head_position))
+def fit_density(px_height, px_per_m, max_height=DIALOG_MAX_H):
+    """The pixels per metre for a picture px_height tall: px_per_m, or more for a tall one so it
+    is at most max_height metres tall."""
+    return max(float(px_per_m), float(px_height) / float(max_height))
 
 
 def on_anchor(anchor_pose, anchor_px, px_per_m, top_left_px, size_px, lift=0.012):
@@ -332,8 +308,7 @@ X_GAP = 0.008  # between the timeline and the browser
 BROWSER_PX_PER_M = 2000.0  # 13 px text is 6.5 mm: readable at arm's length
 BROWSER_MAX_H = 0.34
 X_RIGHT = 0.06  # the L's top-left corner: right of the hand,
-X_ABOVE = 0.03  # the browser's bottom this far above it,
-X_AHEAD = 0.04  # and a little ahead
+X_ABOVE = 0.03  # the browser's bottom this far up the plane from it
 
 
 def x_sizes(timeline_px, browser_px):
@@ -358,19 +333,11 @@ def x_layout(corner, timeline_m, browser_m, gap=X_GAP):
     return timeline, browser
 
 
-def x_frame(grip_pose, head_pose, l_height):
-    """The pose of the L's top-left corner in the left controller's own space, worked out when
-    X opens: right of and above the hand (the browser's bottom just above it), facing the head;
-    it then stays put on the controller (it moves with the hand)."""
-    head = _head(head_pose)
-    fwd = level_forward(head_pose)
-    right = right_of(fwd)
-    corner = m.add(grip_pose[0], m.mul(right, X_RIGHT))
-    corner = m.add(corner, m.mul(UP, l_height + X_ABOVE))
-    corner = m.add(corner, m.mul(fwd, X_AHEAD))
-    middle = m.add(m.add(corner, m.mul(right, X_WIDTH / 2.0)), m.mul(UP, -l_height / 2.0))
-    room = (corner, m.billboard(middle, head))
-    return m.pose_mul(m.pose_inverse(grip_pose), room)
+def x_frame(l_height, frame=READ_FRAME):
+    """The pose of the L's top-left corner in the left controller's space: right of the
+    controller and above it (the browser's bottom X_ABOVE up the plane `frame`), in that plane.
+    Static to the controller: it never turns to face the head (round 2, Luca)."""
+    return m.pose_mul(frame, ((X_RIGHT, X_ABOVE + l_height, 0.0), NO_TURN))
 
 
 # -- windows that need a typed name ----------------------------------------------------------------

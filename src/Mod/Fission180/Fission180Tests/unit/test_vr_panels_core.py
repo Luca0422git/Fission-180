@@ -14,7 +14,6 @@ from fission180 import vr_math as m  # noqa: E402
 from fission180 import vr_panels_core as core  # noqa: E402
 
 FACING_US = ((0.0, 1.5, -1.0), (0.0, 0.0, 0.0, 1.0))  # a panel 1 m ahead, facing +Z (us)
-HEAD = ((0.0, 1.6, 0.0), (0.0, 0.0, 0.0, 1.0))  # looking along -Z
 
 
 def near(a, b, tol=1e-6):
@@ -188,48 +187,68 @@ class DoubleClick(unittest.TestCase):
         self.assertFalse(c.press(1.7, "b", "left", 40, 10, 0.4))
 
 
+_S = math.sqrt(0.5)
+# the Y palette's plane on the left controller (vr_menus_core.DEFAULT_FRAME)
+FRAME = ((0.0, 0.03, 0.0), m.from_axes((1.0, 0.0, 0.0), (0.0, _S, -_S), (0.0, _S, _S)))
+GRIP = ((-0.2, 1.1, -0.4), m.axis_angle((0.2, 1.0, 0.1), 0.7))  # the left controller, turned
+
+
+def plane_point(pose, x, y):
+    """A point of a panel (its own x, y in metres from its middle) in the palette's plane."""
+    return m.pose_apply(m.pose_inverse(FRAME), m.pose_apply(pose, (x, y, 0.0)))
+
+
 class Placement(unittest.TestCase):
-    def facing(self, pose, head):
-        """The panel's front (+Z) points at the head, and its x axis is level."""
-        to_head = m.normalized(m.sub(head, pose[0]))
-        front = m.qrot(pose[1], (0, 0, 1))
-        return near(front, to_head, 1e-6) and abs(m.qrot(pose[1], (1, 0, 0))[1]) < 1e-9
+    """Luca: "I would like them to be connected to my left controller. If we could align that box
+    to the left side of the left controller ... I want all the dialog boxes and options to be
+    anchored to the left controller ... I don't want it to follow my gaze"."""
 
-    def test_beside_gaze_is_right_and_ahead(self):
-        pose = core.beside_gaze(HEAD)
-        self.assertGreater(pose[0][0], 0.1)  # right
-        self.assertLess(pose[0][2], -0.3)  # ahead
-        self.assertTrue(self.facing(pose, HEAD[0]))
+    def test_reading_frame_is_the_palettes(self):
+        self.assertTrue(near(core.READ_FRAME[0], FRAME[0]))
+        self.assertTrue(near(core.READ_FRAME[1], FRAME[1]))
 
-    def test_beside_gaze_turns_with_the_head(self):
-        turned = (HEAD[0], m.axis_angle((0, 1, 0), math.pi / 2))  # looking along -X
-        pose = core.beside_gaze(turned)
-        self.assertLess(pose[0][0], -0.3)  # ahead is -X now
-        self.assertLess(pose[0][2], -0.1)  # right is -Z
+    def test_a_dialog_left_of_the_controller(self):
+        (pose,) = core.left_stack([(0.25, 0.2)], FRAME)
+        right = plane_point(pose, 0.125, 0.0)
+        left = plane_point(pose, -0.125, 0.0)
+        self.assertTrue(near(right[0], -core.LEFT_GAP))  # its right edge LEFT_GAP left of it
+        self.assertLess(left[0], right[0])
+        top = plane_point(pose, 0.125, 0.1)
+        self.assertTrue(near(top[1], core.LEFT_TOP))  # its top edge LEFT_TOP up the plane
+        self.assertTrue(near(right[2], 0.0))  # its right edge in the palette's plane
 
-    def test_stacking(self):
-        a, b = core.beside_gaze(HEAD, 0), core.beside_gaze(HEAD, 1)
-        self.assertGreater(m.length(m.sub(a[0], b[0])), 0.03)
+    def test_tilted_for_reading_turned_towards_the_body(self):
+        (pose,) = core.left_stack([(0.25, 0.2)], FRAME)
+        front = m.qrot(m.qconj(FRAME[1]), m.qrot(pose[1], (0.0, 0.0, 1.0)))  # in the plane's axes
+        self.assertTrue(near(front, (math.sin(core.LEFT_TURN), 0.0, math.cos(core.LEFT_TURN))))
+        up = m.qrot(m.qconj(FRAME[1]), m.qrot(pose[1], (0.0, 1.0, 0.0)))
+        self.assertTrue(near(up, (0.0, 1.0, 0.0)))  # upright in the plane (no roll)
 
-    def test_in_front(self):
-        pose = core.in_front(HEAD)
-        self.assertTrue(near(pose[0][0], 0.0))
-        self.assertLess(pose[0][2], -0.3)
-        self.assertTrue(self.facing(pose, HEAD[0]))
+    def test_static_to_the_controller(self):
+        """The poses are in the controller's own space and know nothing of the head: turning the
+        head (or the controller) never turns them."""
+        a = core.left_stack([(0.25, 0.2), (0.2, 0.1)], FRAME)
+        b = core.left_stack([(0.25, 0.2), (0.2, 0.1)], FRAME)
+        self.assertEqual(a, b)
+        room = m.pose_mul(GRIP, a[0])
+        self.assertTrue(near(m.pose_mul(m.pose_inverse(GRIP), room)[0], a[0][0]))
 
-    def test_at_point_comes_towards_the_head(self):
-        point = (0.2, 1.4, -0.8)
-        pose = core.at_point(point, HEAD[0], toward=0.05)
-        self.assertTrue(near(m.length(m.sub(pose[0], point)), 0.05))
-        self.assertLess(m.length(m.sub(pose[0], HEAD[0])), m.length(m.sub(point, HEAD[0])))
+    def test_several_side_by_side_without_overlapping(self):
+        sizes = [(0.25, 0.3), (0.18, 0.08), (0.3, 0.12)]
+        poses = core.left_stack(sizes, FRAME)
+        for (pose, (w, _h)), (other, (w2, _h2)) in zip(zip(poses, sizes), zip(poses[1:], sizes[1:])):
+            left_edge = plane_point(pose, -w / 2.0, 0.0)[0]
+            next_right = plane_point(other, w2 / 2.0, 0.0)[0]
+            self.assertGreaterEqual(left_edge - next_right, core.LEFT_STACK_GAP - 1e-9)
+        tops = [plane_point(p, 0.0, h / 2.0)[1] for p, (_w, h) in zip(poses, sizes)]
+        self.assertTrue(all(near(top, core.LEFT_TOP) for top in tops))  # their tops in a line
 
-    def test_beside_point(self):
-        point = (0.0, 1.4, -0.8)
-        pose = core.beside_point(point, HEAD[0], 0.14, 0.2)
-        right = m.qrot(pose[1], (1, 0, 0))
-        offset = m.sub(pose[0], point)
-        self.assertGreater(m.dot(offset, right), 0.07)  # its left edge is right of the point
-        self.assertTrue(self.facing(pose, HEAD[0]))
+    def test_tall_dialog_is_scaled_to_the_maximum_height(self):
+        self.assertEqual(core.fit_density(400, 1800.0, core.DIALOG_MAX_H), 1800.0)
+        density = core.fit_density(1200, 1800.0, core.DIALOG_MAX_H)
+        self.assertTrue(near(1200 / density, core.DIALOG_MAX_H))
+        self.assertGreater(core.DIALOG_MAX_H, 0.2)
+        self.assertLess(core.DIALOG_MAX_H, 0.4)
 
     def test_on_anchor(self):
         anchor = ((0.0, 1.0, -1.0), (0.0, 0.0, 0.0, 1.0))
@@ -260,14 +279,13 @@ class XPanel(unittest.TestCase):
         self.assertTrue(near(tl[0], (0.2, -0.01, 0.0)))
         self.assertTrue(near(br[0], (0.075, -0.02 - core.X_GAP - 0.125, 0.0)))
 
-    def test_frame_faces_the_head_and_sits_above_right_of_the_hand(self):
-        grip = ((-0.2, 1.1, -0.4), m.axis_angle((1, 0, 0), -0.6))
-        local = core.x_frame(grip, HEAD, 0.3)
-        room = m.pose_mul(grip, local)
-        self.assertGreater(room[0][0], grip[0][0])  # right of the hand
-        self.assertGreater(room[0][1], grip[0][1] + 0.25)  # its top above the hand
-        front = m.qrot(room[1], (0, 0, 1))
-        self.assertGreater(m.dot(front, m.normalized(m.sub(HEAD[0], room[0]))), 0.8)
+    def test_frame_is_static_right_of_and_above_the_hand(self):
+        """The X panel stays on the left controller's right (Luca's sketch 1), in the palette's
+        plane, never turned to face the head."""
+        corner = core.x_frame(0.3, FRAME)
+        local = m.pose_mul(m.pose_inverse(FRAME), corner)
+        self.assertTrue(near(local[0], (core.X_RIGHT, core.X_ABOVE + 0.3, 0.0)))
+        self.assertTrue(near(local[1], (0.0, 0.0, 0.0, 1.0)))
 
 
 class Typing(unittest.TestCase):
