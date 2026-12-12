@@ -47,7 +47,8 @@ Lessons learned the hard way (the stories and commands: `docs/fission180/dev/les
   build; the sandbox is Linux.
 - GUI tests: no fixed waits (`check_waits.py`, run it before pushing); time-based behaviour
   reads a clock the test drives. A flaky test has a cause: find it before retrying.
-- After merging parallel work run `xr_check.sh` too (some VR checks run only there).
+- VR work (`experimental-vr`): after merging parallel work run `tools/fission180/xr_check.sh` too
+  (some VR checks run only there).
 - Before a release: tests green on that exact commit, then push nothing to that branch until it
   has finished (a push restarts the tests and moves what the release takes).
 - `gh release download` / `gh pr` (GraphQL) are refused here: use `gh api` REST.
