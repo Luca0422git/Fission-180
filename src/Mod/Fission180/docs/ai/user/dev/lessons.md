@@ -84,8 +84,8 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - **A flaky test has a cause: find it before retrying.** Example: a VR panels check failed only
   while another helper ran heavy tests on the 4-core sandbox: the panels deliberately grab a
   slow-to-capture panel less often, and the check assumed captures are always fast.
-- Some checks run only in `tools/fission180/xr_check.sh` stage 3b (the real VR module, with eye
-  pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
+- VR (branch `experimental-vr`): some checks run only in `tools/fission180/xr_check.sh` stage 3b
+  (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
 - Running `pytest` inside `src/Mod/Fission180` leaves a `.pytest_cache` folder that
   `check_install.sh` reports: use `python3 -m pytest -p no:cacheprovider`, or delete it.
