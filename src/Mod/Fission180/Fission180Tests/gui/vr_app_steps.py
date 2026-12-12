@@ -288,11 +288,15 @@ def b_panel_over():
     from PySide import QtGui
 
     from fission180 import vr_math as m
-    from fission180 import vr_panels, vr_panels_core
+    from fission180 import vr_panels
 
     c = ctx()
     head = c.frame.head
-    at = m.add(c.world.position, m.mul(vr_panels_core.level_forward(head), 0.6))
+    # where the head looks, made level (the panels themselves sit on the left controller now)
+    fwd = m.forward(head[1])
+    fwd = (fwd[0], 0.0, fwd[2])
+    fwd = m.normalized(fwd) if m.length(fwd) > 1e-3 else (0.0, 0.0, -1.0)
+    at = m.add(c.world.position, m.mul(fwd, 0.6))
     panel = S["panel"] = vr_panels.Panel("test panel behind the design", 2.0, 2.0, c.room.overlay, px_per_m=30)
     panel.set_pose((at, m.billboard(at, head[0])))
     panel.paint(lambda p, w, hgt: p.fillRect(0, 0, w, hgt, QtGui.QColor(255, 0, 255)))
