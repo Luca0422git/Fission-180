@@ -115,6 +115,133 @@ def swapped_camera(view, camera):
             node.enableNotify(notify)
 
 
+# -- the real mouse, kept out while VR drags -----------------------------------------------------
+class RealMouseGuard:
+    """While a VR button is held in the 3D view, the real mouse is kept out of the view's
+    drawing widget. A mouse resting on the desk still sends a move now and then: it reached
+    FreeCAD between two VR events, seen with the desktop's camera, and moved the dragged
+    arrow somewhere else or ended the drag. Only events sent while a VR pointer event is
+    handled go through (pointer.in_event(): vr_pointer's own, and what their handlers send
+    on); an event from the window system (spontaneous: the real mouse, also when an event
+    loop runs inside a VR event's handling) never does.
+
+    An application event filter, so it runs before the view's own filters and the handles'
+    release watchers (application filters too); hold() puts it in front again on every VR
+    event while a button is held. Qt hands the window system's mouse to the top-level window
+    first and only then to the drawing widget, and application filters see both (the Move
+    tool's release watcher ends a drag on a release anywhere): a real mouse event for the
+    view's window is kept out too when it is over the view. Once no VR button is held it lets
+    everything through and takes itself out (release(), also called when the button is let
+    go or VR ends)."""
+
+    KINDS = ("MouseMove", "MouseButtonPress", "MouseButtonRelease", "MouseButtonDblClick")
+
+    def __init__(self):
+        self.widget = None  # the view's drawing widget while guarded, else None
+        self.window = None  # its top-level window (Qt's QWindow) while guarded, else None
+        self.filter = None
+        self.eaten = 0  # real mouse events kept out since the last hold began
+
+    def hold(self, widget):
+        """Keep the real mouse out of `widget` (again in front of filters put in since)."""
+        try:
+            from .compat import QtWidgets
+
+            app = QtWidgets.QApplication.instance()
+            if app is None or widget is None:
+                return
+            if self.filter is None:
+                self.filter = _guard_filter(self)
+            if self.widget is None:
+                self.eaten = 0
+            if self.widget is not widget:
+                self.window = _window_of(widget)
+            self.widget = widget
+            app.installEventFilter(self.filter)
+        except Exception as exc:
+            warn("VR pointer: the real mouse cannot be kept out of the view: %s" % exc)
+
+    def over(self, event):
+        """True when the mouse event (for the view's window) is over the guarded view."""
+        widget = self.widget
+        if widget is None:
+            return False
+        pos = widget.mapFromGlobal(event.globalPosition().toPoint())
+        return widget.rect().contains(pos)
+
+    def _at_view(self, obj, event):
+        """True when `event` goes to the guarded view: to its drawing widget, or to its window
+        while over it."""
+        if obj is self.widget:
+            return True
+        if obj is None or obj is not self.window:
+            return False
+        try:
+            return bool(self.over(event))
+        except Exception:
+            return False
+
+    def release(self):
+        """Let the real mouse in again (safe to call when not holding)."""
+        guarded, self.widget = self.widget, None
+        self.window = None
+        if self.filter is None:
+            return
+        try:
+            from .compat import QtWidgets
+
+            app = QtWidgets.QApplication.instance()
+            if app is not None:
+                app.removeEventFilter(self.filter)
+        except Exception as exc:
+            warn("VR pointer: %s" % exc)
+        if guarded is not None and self.eaten:
+            from . import log
+
+            log("VR pointer: the real mouse was kept out of the 3D view during the VR drag "
+                "(%d events)" % self.eaten)
+        self.eaten = 0
+
+    def keeps_out(self, obj, event, kinds):
+        """True when `event` for `obj` is the real mouse on the guarded view while a VR
+        button is held (the filter then drops it)."""
+        if self.widget is None or event.type() not in kinds:
+            return False
+        if not self._at_view(obj, event):
+            return False
+        if shared.in_event() and not event.spontaneous():
+            return False  # sent by vr_pointer, or by what handles its event
+        if not shared.vr_held():
+            self.release()  # the VR button is up (VR ended): nothing to keep out any more
+            return False
+        self.eaten += 1
+        return True
+
+
+def _window_of(widget):
+    """The top-level window (QWindow) Qt hands `widget`'s mouse events to first, or None."""
+    try:
+        return widget.window().windowHandle()
+    except Exception:
+        return None
+
+
+def _guard_filter(guard):
+    """The Qt event filter of a RealMouseGuard (Qt is imported only when VR drags)."""
+    from .compat import QtCore
+
+    kinds = tuple(getattr(QtCore.QEvent, name) for name in RealMouseGuard.KINDS)
+
+    class Filter(QtCore.QObject):
+        def eventFilter(self, obj, event):
+            try:
+                return guard.keeps_out(obj, event, kinds)
+            except Exception:
+                return False  # never an exception out of an event filter; let it through
+
+    return Filter()
+
+
 # -- the pointer -------------------------------------------------------------------------------
 class Pointer:
     """One FreeCAD 3D view's mouse, driven by a laser in the design's millimetres."""
@@ -132,6 +259,7 @@ class Pointer:
         self.busy = False  # an event is being handled (a VR frame inside it waits)
         self.sent = 0  # events sent (tests)
         self.camera_moved = False  # the last event's handlers changed the pointer camera
+        self.guard = RealMouseGuard()  # the real mouse kept out while a button is held
 
     # -- what the view is like now ---------------------------------------------------------
     def widget(self):
@@ -211,9 +339,13 @@ class Pointer:
             camera, pixel = self.frozen or (self.camera, self.pixel)
             if not self.held:
                 self.frozen = None
-            gl = self.widget()
-            if gl is not None and camera is not None:
-                self._send(gl, camera, pixel, self._mouse_event("release", name))
+            try:
+                gl = self.widget()
+                if gl is not None and camera is not None:
+                    self._send(gl, camera, pixel, self._mouse_event("release", name))
+            finally:
+                if not self.held:
+                    self.guard.release()  # the real mouse gets in again
             return
         gl = self.widget()
         if gl is None or self.camera is None or name in self.held:
@@ -222,6 +354,7 @@ class Pointer:
             self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
         self.held.append(name)
         shared.set_held(self._qt_held())
+        self.guard.hold(gl)  # from the press on, the real mouse stays out of the view
         camera, pixel = self.frozen or (self.camera, self.pixel)
         self._send(gl, camera, pixel, self._mouse_event("press", name))
 
@@ -243,6 +376,7 @@ class Pointer:
             self.frozen = None
             shared.set_held(None)
             shared.note_recent(None, None)  # the handles look at the real mouse again
+            self.guard.release()
         if not self.inside:
             return
         self.inside = False
@@ -352,6 +486,10 @@ class Pointer:
                 self.camera_moved = _read_camera(node) != before
         finally:
             self.busy = False
+            if self.held:
+                # in front again of filters the event's handlers put in (a handle's release
+                # watcher): the real mouse must not reach them either
+                self.guard.hold(gl)
         return camera
 
 
@@ -455,6 +593,12 @@ class Layer:
         finally:
             shared.set_held(None)
             shared.note_recent(None, None)
+            guard = getattr(self.pointer, "guard", None)
+            if guard is not None:
+                try:
+                    guard.release()  # the real mouse gets in again, whatever failed above
+                except Exception as exc:
+                    warn("VR pointer: closing: %s" % exc)
         self.pointer = None
         self.view = None
 

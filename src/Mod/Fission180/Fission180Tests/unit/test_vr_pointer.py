@@ -425,6 +425,99 @@ class Recent(unittest.TestCase):
             self.assertFalse(vp.shared.in_event())
 
 
+class FakeEvent:
+    def __init__(self, kind="move", spontaneous=True, over=True):
+        self.kind = kind
+        self._spontaneous = spontaneous
+        self.over = over  # (for the view's window: over the 3D view)
+
+    def type(self):
+        return self.kind
+
+    def spontaneous(self):
+        return self._spontaneous
+
+
+class RealMouseKeptOut(unittest.TestCase):
+    """While a VR button is held, the real mouse's events to the 3D view are dropped (they
+    reached FreeCAD between two VR events, with the desktop's camera, and moved or ended the
+    VR drag); vr_pointer's own events go through. RealMouseGuard.keeps_out decides."""
+
+    KINDS = ("move", "press", "release", "double")
+
+    def setUp(self):
+        self.shared = vp.shared
+        self.guard = vp.RealMouseGuard()
+        self.gl = object()
+        self.window = object()
+        self.guard.widget = self.gl  # (hold() without Qt)
+        self.guard.window = self.window
+        self.guard.over = lambda event: event.over
+        self.shared.set_held(1)
+
+    def tearDown(self):
+        self.shared.set_held(None)
+        self.shared._STATE["pos"] = None
+
+    def decide(self, event, obj=None):
+        return self.guard.keeps_out(self.gl if obj is None else obj, event, self.KINDS)
+
+    def test_a_real_move_during_a_vr_drag_is_dropped(self):
+        self.assertTrue(self.decide(FakeEvent("move")))
+        self.assertTrue(self.decide(FakeEvent("press", spontaneous=False)))  # sent by other code
+        self.assertEqual(self.guard.eaten, 2)
+
+    def test_the_vr_pointers_own_events_go_through(self):
+        self.shared._STATE["pos"] = "the VR spot"  # (inside pointer.at: an event being sent)
+        self.assertFalse(self.decide(FakeEvent("move", spontaneous=False)))
+        # the real mouse while an event loop runs inside a VR event's handling: still dropped
+        self.assertTrue(self.decide(FakeEvent("move", spontaneous=True)))
+
+    def test_other_widgets_and_other_events_are_left_alone(self):
+        self.assertFalse(self.decide(FakeEvent("move"), obj=object()))
+        self.assertFalse(self.decide(FakeEvent("paint")))
+
+    def test_the_views_window_over_the_view(self):
+        """Qt hands the real mouse to the top-level window first (application filters, such
+        as the Move tool's release watcher, see it there): kept out there too, over the view."""
+        self.assertTrue(self.decide(FakeEvent("release"), obj=self.window))
+        self.assertFalse(self.decide(FakeEvent("release", over=False), obj=self.window))  # a panel
+        self.shared._STATE["pos"] = "the VR spot"
+        self.assertFalse(self.decide(FakeEvent("move", spontaneous=False), obj=self.window))
+
+    def test_a_failing_over_lets_the_event_through(self):
+        def broken(event):
+            raise RuntimeError("the widget is gone")
+
+        self.guard.over = broken
+        self.assertFalse(self.decide(FakeEvent("move"), obj=self.window))
+
+    def test_lets_go_once_no_vr_button_is_held(self):
+        self.shared.set_held(None)  # (VR ended without the guard being told)
+        self.assertFalse(self.decide(FakeEvent("move")))
+        self.assertIsNone(self.guard.widget)
+        self.assertIsNone(self.guard.window)
+        self.assertFalse(self.decide(FakeEvent("move")))
+
+    def test_vr_closing_lets_the_real_mouse_in_even_when_the_pointer_fails(self):
+        drv = Driver()
+        drv.frame()
+        drv.pointer.guard = self.guard
+        drv.pointer.leave = lambda: (_ for _ in ()).throw(RuntimeError("the view is gone"))
+        old = vp.warn
+        vp.warn = lambda *_: None
+        try:
+            drv.layer.close()
+        finally:
+            vp.warn = old
+        self.assertIsNone(self.guard.widget)
+        self.assertFalse(self.decide(FakeEvent("move")))
+
+    def test_not_guarding(self):
+        self.guard.widget = None
+        self.assertFalse(self.decide(FakeEvent("move")))
+
+
 class StickZoom(unittest.TestCase):
     """The right stick zooms the VR world about where the laser hits (never the desktop's
     camera); near true size it snaps to exactly 1:1, as the grips do."""

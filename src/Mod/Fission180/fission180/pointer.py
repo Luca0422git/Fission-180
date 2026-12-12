@@ -144,3 +144,8 @@ def buttons():
 def set_held(qt_buttons):
     """vr_pointer: the buttons the VR pointer holds now (Qt flags, or None for none)."""
     _STATE["buttons"] = qt_buttons
+
+
+def vr_held():
+    """True while the VR pointer holds a mouse button down."""
+    return _STATE["buttons"] is not None

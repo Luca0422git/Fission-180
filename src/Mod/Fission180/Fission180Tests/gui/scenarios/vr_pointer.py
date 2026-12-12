@@ -24,10 +24,12 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
   C  E on a rectangle sketch beside the box, the desktop zoomed 40 times further out (its arrow
      far bigger than the laser's): the laser on Extrude's arrow lights it and hits it at its
      head (the arrow is grabbed at the pointer's size), trigger down, the laser up by 6 mm in
-     steps, up: the distance is 6. The desktop zoomed far in (its arrow tiny), dragged again
-     with the laser onto the box's top face: grabbed all the same, it snaps to that face's
-     height, 20 (Extrude looks under the pointer after the event, with the pointer camera put
-     back: pointer.looking_as). Esc.
+     steps, up: the distance is 6. Halfway, the real mouse moves on the 3D view: the drag does
+     not notice (the real mouse is kept out of the view while a VR button is held; it gets in
+     again after). The desktop zoomed far in (its arrow tiny), dragged again with the laser
+     onto the box's top face: grabbed all the same, it snaps to that face's height, 20
+     (Extrude looks under the pointer after the event, with the pointer camera put back:
+     pointer.looking_as). Esc.
   D  a sketch on XY, the desktop camera looking far off it, L: four trigger clicks draw three
      lines joined end to end (the Line tool's chain clicks the last line's end as the pointer
      saw it, not on the desktop's picture), each ending where the laser met the sketch's
@@ -535,16 +537,88 @@ c_onto_arrow.done = lambda: c_open() is not None and c_open().dragger._hover
 c_onto_arrow.done_what = "Extrude's arrow lit under the laser, as under the mouse"
 
 
+class _MouseTap(QtCore.QObject):
+    """An application filter (as the handles' release watchers are) that counts the real
+    mouse's moves (not the VR pointer's) for the 3D view or its window."""
+
+    def __init__(self, gl):
+        super().__init__()
+        self.moves = 0
+        self.targets = (gl, gl.window().windowHandle())
+
+    def eventFilter(self, obj, event):
+        from fission180 import pointer as shared
+
+        if event.type() == QtCore.QEvent.MouseMove and not shared.in_event() and any(obj is t for t in self.targets):
+            self.moves += 1
+        return False
+
+
+def bare_spot(gl, nth=0):
+    """A pixel of the 3D view's drawing widget with nothing over it (no overlay widget): the
+    window hands a mouse event there to the drawing widget itself."""
+    top = gl.window()
+    w, h_ = gl.width(), gl.height()
+    spots = [(30, 30), (w - 30, 30), (30, h_ - 30), (w - 30, h_ - 30), (w // 3, h_ // 3)]
+    bare = [p for p in spots if top.childAt(gl.mapTo(top, QtCore.QPoint(*p))) is gl] or spots
+    x, y = bare[min(nth, len(bare) - 1)]
+    return x, y + 2 * nth
+
+
+def real_move(gl, x, y):
+    """The real mouse moves on the 3D view (no button: a hand resting on it), not sent by the
+    VR pointer: as the window system hands it to Qt, to the top-level window, which passes it
+    on to the 3D view's drawing widget under it."""
+    top = gl.window()
+    at = QtCore.QPointF(gl.mapTo(top, QtCore.QPoint(x, y)))
+    event = QtGui.QMouseEvent(
+        QtCore.QEvent.MouseMove, at, QtCore.QPointF(gl.mapToGlobal(QtCore.QPoint(x, y))),
+        QtCore.Qt.NoButton, QtCore.Qt.NoButton, QtCore.Qt.NoModifier,
+    )
+    QtWidgets.QApplication.sendEvent(top.windowHandle(), event)
+    QtWidgets.QApplication.processEvents()
+
+
 def c_drag():
     head = st["head"]
     h.check("C: the laser hits Extrude's arrow at its head (the desktop zoomed far out)",
             st["arrow_hit"] is not None and abs(st["arrow_hit"] - (head - EYE).Length) < 2.0,
             (st["arrow_hit"], (head - EYE).Length))
-    drag([head + V(0, 0, k) for k in range(1, 7)])
+    gl = pointer().widget()
+    tap = _MouseTap(gl)
+    app = QtWidgets.QApplication.instance()
+    app.installEventFilter(tap)  # (before the press: the guard is put in front of it then)
+    try:
+        trigger(True)
+        h.settle()
+        for k in range(1, 4):
+            aim(head + V(0, 0, k))
+            h.settle()
+        before = c_open().dragger.distance()
+        real_move(gl, *bare_spot(gl))
+        h.settle()
+        during = (before, c_open().dragger.distance(), tap.moves)
+        for k in range(4, 7):
+            aim(head + V(0, 0, k))
+            h.settle()
+        trigger(False)
+        h.settle()
+        moves = tap.moves
+        real_move(gl, *bare_spot(gl, 1))
+        st["c_real"] = during + (tap.moves - moves,)
+    finally:
+        app.removeEventFilter(tap)
 
 
 c_drag.done = lambda: c_open() is not None and abs(c_open().distance.value() - (st["d0"] + 6.0)) < 0.3
 c_drag.done_what = "Extrude's distance 6 mm more after the drag"
+
+
+def c_real_check():
+    before, after, seen, later = st["c_real"]
+    h.check("C: a real mouse move during the VR drag does not move the arrow", abs(after - before) < 1e-9, (before, after))
+    h.check("C: ...it never reached the 3D view nor its window while the trigger was held", seen == 0, seen)
+    h.check("C: the real mouse reaches the 3D view again once the trigger is let go", later >= 1, later)
 
 
 def c_snap():
@@ -724,6 +798,7 @@ def e_leave():
     h.check("no VR button held at the end", shared.buttons() == QtCore.Qt.NoButton and not pointer().held)
     h.check("pointer.global_pos() is the real mouse again", shared.global_pos() == QtGui.QCursor.pos())
     h.check("the drag handles look at the real mouse again (pointer.recent)", shared.recent(h.view()) is None)
+    h.check("the real mouse is let into the 3D view again", pointer().guard.widget is None)
 
 
 def done():
@@ -758,6 +833,7 @@ h.run(
         c_zoom_out,
         c_onto_arrow,
         c_drag,
+        c_real_check,
         c_zoom_in,
         c_snap,
         c_close,
