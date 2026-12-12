@@ -58,6 +58,8 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 - A tool's dialog, a message, a menu or a list that opens while VR runs floats in front of you:
   click it with the laser. Windows that need a typed name say "Type the name on the keyboard".
+  A trigger press on the design while a menu is open (the right-click menu, a list) only closes
+  the menu, as a mouse click beside a menu does.
 - A **number pad** pops up for any value box (Extrude's distance, a line's length ...): type
   with the laser, **unit** cycles mm / cm / m / in / ft, **=** applies.
 

@@ -9,7 +9,8 @@ laser; its picture is upright (drawn in the 3D view); the nearest panel wins; a 
 starts in the 3D scene never ends on a panel); a mirrored QPushButton and QCheckBox on the left
 controller are clicked through; the X panel opens with open_panel "x" on the left controller
 and a click on a browser row selects it, one on its arrow opens it; a QMessageBox and a QMenu
-shown while VR runs become panels and a click on them answers / chooses; a text question gets
+shown while VR runs become panels and a click on them answers / chooses; a trigger press in the 3D
+scene while a menu is open closes the menu and goes no further; a text question gets
 the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
 comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5 =
 types 12.5 and Enter; it comes for Extrude's arrow box (2 5 = is 25 mm) and a sketch tool's length
@@ -78,9 +79,9 @@ class Ctx:
         self.buzzes.append((hand, seconds, amplitude))
 
 
-def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05):
-    """One VR frame: the controllers as given, the laser along ray, both layers updated, then
-    the events they posted delivered."""
+def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None):
+    """One VR frame: the controllers as given, the laser along ray, both layers updated (and a
+    pointer layer after them, when given), then the events they posted delivered."""
     from fission180 import vr_input
 
     ctx = s["ctx"]
@@ -91,6 +92,8 @@ def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05):
     ctx.laser.set(ray)
     s["panels"].update(ctx)
     s["keypad"].update(ctx)
+    if pointer is not None:
+        pointer.update(ctx)
     QtWidgets.QApplication.processEvents()
 
 
@@ -487,6 +490,71 @@ def menu_popup():
     h.check("its panel goes with it", panel.destroyed)
 
 
+class PointerRecorder:
+    """The 3D view's mouse as the pointer layer drives it (vr_pointer.Pointer), written down."""
+
+    def __init__(self, view):
+        self.view = view
+        self.calls = []
+
+    def move(self, origin, direction, pick_mm):
+        self.calls.append(("move",))
+        return None
+
+    def button(self, name, down):
+        self.calls.append((name, down))
+
+    def wheel(self, steps):
+        self.calls.append(("wheel", steps))
+
+    def leave(self):
+        self.calls.append(("leave",))
+
+
+def menu_closed_by_3d_press():
+    """A trigger press in the 3D scene while a pop-up menu is open closes the menu and goes no
+    further, as a real mouse click outside a menu does (the pointer layer: vr_pointer)."""
+    from fission180 import vr_pointer
+
+    ctx = s["ctx"]
+    menu = s["menu2"] = QtWidgets.QMenu()
+    s["chosen2"] = []
+    for text in ("Alpha", "Beta"):
+        menu.addAction(text, lambda t=text: s["chosen2"].append(t))
+    menu.popup(QtCore.QPoint(700, 400))
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(menu) is not None, "the second menu becomes a panel in VR")
+    panel = popups.panel_for(menu)
+    h.check("the menu is the open pop-up", QtWidgets.QApplication.activePopupWidget() is menu,
+            QtWidgets.QApplication.activePopupWidget())
+    made = []
+    layer = vr_pointer.Layer(make_pointer=lambda view: made.append(PointerRecorder(view)) or made[-1])
+    ctx.view = "the 3D view"  # (the recorder stands in for it)
+    scene = ((2.0, 1.5, 2.0), (0.0, -1.0, 0.0))  # behind you, down at the floor: no panel there
+    try:
+        tick(scene, pointer=layer)
+        h.check("the laser is in the 3D scene (no panel has it)", ctx.laser.claimed is None, ctx.laser.claimed)
+        tick(scene, trigger=1.0, pointer=layer)
+        h.wait_for(lambda: tick(scene, trigger=1.0, pointer=layer) or not menu.isVisible(),
+                   "a trigger press in the 3D scene closes the open menu")
+        tick(scene, pointer=layer)
+        calls = made[-1].calls if made else []
+        h.check("...and goes no further: the 3D view gets neither the press nor its release",
+                made and not [c for c in calls if c[0] in ("left", "right")], calls)
+        h.check("nothing of the menu was chosen", not s["chosen2"], s["chosen2"])
+        tick(scene, trigger=1.0, pointer=layer)
+        tick(scene, pointer=layer)
+        calls = made[-1].calls if made else []
+        h.check("no pop-up open: the next press goes to the 3D view",
+                ("left", True) in calls and ("left", False) in calls, calls)
+    finally:
+        layer.close()
+        ctx.view = None
+    tick()
+    tick()
+    h.check("the menu's panel goes with it", panel.destroyed)
+
+
 def typing_note():
     dialog = s["ask"] = QtWidgets.QInputDialog()
     dialog.setInputMode(QtWidgets.QInputDialog.TextInput)
@@ -706,7 +774,7 @@ def close_vr():
     h.check("the buttons were never re-parented", s["buttons"].parentWidget() is None)
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
-    for name in ("buttons", "menu", "question", "ask", "value_dialog", "box_dialog"):
+    for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
             widget.close()
@@ -716,7 +784,7 @@ def close_vr():
 h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
-     x_panel_expand, x_panel_closes, message_box, menu_popup, typing_note, task_panel, keypad_line,
-     keypad_value_box, extrude_pad, sketch_pad_start, sketch_pad_plane, sketch_pad_line, close_vr],
+     x_panel_expand, x_panel_closes, message_box, menu_popup, menu_closed_by_3d_press, typing_note, task_panel,
+     keypad_line, keypad_value_box, extrude_pad, sketch_pad_start, sketch_pad_plane, sketch_pad_line, close_vr],
     paced_by="state",
 )

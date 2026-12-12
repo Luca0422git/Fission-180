@@ -22,7 +22,9 @@ Layer is the VR app's layer (contract C4, name "pointer"): when no panel has the
 the laser into the design's millimetres (ctx.world), moves the Pointer, ends the drawn laser
 where it hits, sends the right trigger as the left button and B as the right button, and lets
 the right stick zoom the VR world about where the laser hits (the desktop's camera is never
-zoomed from VR). It never lets an exception out: one log line, VR goes on.
+zoomed from VR). A press while a pop-up window is open (a menu, the marking menu) only closes it,
+as a real mouse click outside a menu does: the 3D view gets neither the press nor its release.
+It never lets an exception out: one log line, VR goes on.
 """
 
 import contextlib
@@ -381,6 +383,18 @@ def _qt_button(name):
     return QtCore.Qt.LeftButton if name == "left" else QtCore.Qt.RightButton
 
 
+def open_popup():
+    """The pop-up window open now (a QMenu, Fission's marking menu, a drop-down list), or None."""
+    try:
+        from .compat import QtWidgets
+
+        if QtWidgets.QApplication.instance() is None:
+            return None
+        return QtWidgets.QApplication.activePopupWidget()
+    except Exception:
+        return None
+
+
 def _same_view(a, b):
     """True when a and b are the same 3D view (FreeCAD may hand out a new Python wrapper of a
     view each time it is asked: equal, not the same object)."""
@@ -400,8 +414,9 @@ class Layer:
 
     name = "pointer"
 
-    def __init__(self, make_pointer=None):
+    def __init__(self, make_pointer=None, popup=None):
         self._make = make_pointer or Pointer
+        self._popup = popup or open_popup  # () -> the pop-up window open now, or None
         self.pointer = None
         self.view = None
         self.inside = False  # the pointer has moved in the view and not left it since
@@ -464,6 +479,10 @@ class Layer:
                 changes.append((button, True))
             elif not right.down(control) and button in self.held:
                 changes.append((button, False))
+        if any(down for _button, down in changes) and self._close_popup():
+            # a click outside an open pop-up only closes it, as with a real mouse: the 3D view
+            # gets neither the press nor (the button never held here) its release
+            changes = [(button, down) for button, down in changes if not down]
         now = float(getattr(ctx.frame, "time", 0.0) or 0.0)
         if changes or not self._still(origin, direction, pick_mm, mm_per_m, now):
             hit_mm = self.pointer.move(origin, direction, pick_mm)
@@ -481,6 +500,25 @@ class Layer:
                 self.held.discard(button)
             self.pointer.button(button, down)
         self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _close_popup(self):
+        """A press is about to go to the 3D view: an open pop-up window (a menu) is closed
+        instead. True when there was one (the press then goes no further, even when the
+        pop-up would not close: one log line)."""
+        try:
+            popup = self._popup()
+        except Exception:
+            return False
+        if popup is None:
+            return False
+        try:
+            popup.close()
+        except Exception as exc:
+            text = "VR pointer: closing the open menu: %s" % exc
+            if text != self._error:
+                self._error = text
+                warn(text)
+        return True
 
     def _still(self, origin, direction, pick_mm, mm_per_m, now):
         """True when the laser (in the design's mm) is where the last move sent put it, near

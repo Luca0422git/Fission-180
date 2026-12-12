@@ -62,12 +62,31 @@ class Laser:
         self.distance = distance
 
 
+class FakePopup:
+    """An open pop-up window (a QMenu, the marking menu) as the pointer layer sees it."""
+
+    def __init__(self, fail=False):
+        self.open = True
+        self.closes = 0
+        self.fail = fail
+
+    def close(self):
+        self.closes += 1
+        if self.fail:
+            raise RuntimeError("the menu is gone")
+        self.open = False
+
+    def __call__(self):
+        return self if self.open else None
+
+
 class Driver:
     """A pretend VR app: frames from vr_input, a world at true size, one layer."""
 
-    def __init__(self, view="view-1"):
+    def __init__(self, view="view-1", popup=None):
         self.made = []
-        self.layer = vp.Layer(make_pointer=self._make)
+        # (popup: the open pop-up window, or None; none by default, without asking Qt)
+        self.layer = vp.Layer(make_pointer=self._make, popup=popup or (lambda: None))
         self.world = m.World()
         self.world.position = (0.0, 1.0, -0.6)
         self.previous = None
@@ -201,6 +220,77 @@ class Buttons(unittest.TestCase):
         self.assertEqual(first.names()[-2:], [("left", False), "leave"])
         self.assertIsNot(drv.pointer, first)
         self.assertEqual(drv.pointer.names(), ["move"])  # the held trigger is not pressed again
+
+
+class PopUps(unittest.TestCase):
+    """A press in the 3D scene while a pop-up window is open (a QMenu, Fission's marking menu)
+    closes the pop-up and goes no further, as Qt does for a real mouse click outside it: the
+    3D view gets neither that press nor its release."""
+
+    def test_the_trigger_closes_the_popup_and_is_swallowed(self):
+        popup = FakePopup()
+        drv = Driver(popup=popup)
+        drv.frame()
+        drv.frame(trigger=1.0)
+        self.assertEqual(popup.closes, 1)
+        self.assertFalse(drv.layer.dragging())
+        drv.frame(trigger=1.0, aim=(0.01, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0))  # (held and moved: no drag)
+        drv.frame(trigger=0.0)
+        self.assertEqual([n for n in drv.pointer.names() if n != "move"], [])  # (the laser still moves)
+        # the pop-up gone, the next press goes to the 3D view as always
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=0.0)
+        self.assertEqual(drv.pointer.names()[-3:], [("left", True), "move", ("left", False)])
+        self.assertEqual(popup.closes, 1)
+
+    def test_b_closes_it_too(self):
+        popup = FakePopup()
+        drv = Driver(popup=popup)
+        drv.frame(secondary=True)
+        drv.frame(secondary=False)
+        self.assertEqual(popup.closes, 1)
+        self.assertNotIn(("right", True), drv.pointer.names())
+        self.assertNotIn(("right", False), drv.pointer.names())
+
+    def test_a_release_still_goes_out(self):
+        # B let go opens the marking menu (on the release): the press it ends went to the view
+        popup = FakePopup()
+        popup.open = False
+        drv = Driver(popup=popup)
+        drv.frame(secondary=True)
+        popup.open = True  # (the release opens it; here it is open already)
+        drv.frame(secondary=False)
+        self.assertEqual(drv.pointer.names(), ["move", ("right", True), "move", ("right", False)])
+        self.assertEqual(popup.closes, 0)
+
+    def test_not_when_a_panel_has_the_laser(self):
+        # (a press on a panel is the panels' to handle: a click on the pop-up's own panel)
+        popup = FakePopup()
+        drv = Driver(popup=popup)
+        drv.frame()
+        drv.frame(trigger=1.0, claimed="panels")
+        self.assertEqual(popup.closes, 0)
+
+    def test_a_popup_that_will_not_close_never_raises(self):
+        popup = FakePopup(fail=True)
+        drv = Driver(popup=popup)
+        logged = []
+        old = vp.warn
+        vp.warn = logged.append
+        try:
+            drv.frame()
+            drv.frame(trigger=1.0)
+            drv.frame(trigger=0.0)
+        finally:
+            vp.warn = old
+        self.assertNotIn(("left", True), drv.pointer.names())
+        self.assertEqual(len(logged), 1)
+        self.assertIn("the menu is gone", logged[0])
+
+    def test_the_question_failing_counts_as_no_popup(self):
+        drv = Driver(popup=lambda: (_ for _ in ()).throw(RuntimeError("Qt is gone")))
+        drv.frame(trigger=1.0)
+        self.assertIn(("left", True), drv.pointer.names())
 
 
 class StillLaser(unittest.TestCase):
