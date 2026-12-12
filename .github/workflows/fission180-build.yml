@@ -235,6 +235,14 @@ jobs:
           CORE_ID: ${{ needs.core.outputs.core }}
         run: bash tools/fission180/write_build_info.sh --module src/Mod/Fission180 --commit "$GITHUB_SHA" --date "$(date -u +%Y-%m-%d)" --core "$CORE_ID"
 
+      # Luca's home server keeps its home folder between builds (GitHub's runners start empty):
+      # setup-pixi refuses to install over the pixi the last build left there ("Destination file
+      # path /home/runner/.pixi/bin/pixi already exists").
+      - name: Clear the last build's pixi (home server)
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: rm -f "$HOME/.pixi/bin/pixi"
+
       - uses: prefix-dev/setup-pixi@82d477f15f3a381dbcc8adc1206ce643fe110fb7 # v0.9.3
         with:
           pixi-version: v0.59.0
