@@ -41,3 +41,9 @@ builds with a freshly copied compiler hit 0/2 with mtime, 1/2 with content). `ig
 conda's `*-prefix-map` flags is kept as a safety net. The `skip_scenarios` choice of the build
 workflow runs a build-machine test without the 9 GUI scenario parts (never on experimental-vr).
 
+**Result (2026-12-12, build run 48922882727 on develop):** with `compiler_check = content` the
+second build on the server hit 2,530 of 2,571 compiles (98.4 %): the compile took **6 min**
+(GitHub: 119 min; the server's full compile: 43 min). The whole Linux build job: ~32 min
+(package 5, upload 3, its own tests 17) against ~2.5 h on GitHub. The 9 GUI scenario parts still
+run on GitHub (~50 min, in parallel), so a full build is now about 1.5 h, led by those tests.
+

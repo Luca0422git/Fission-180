@@ -4,6 +4,18 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-12: Luca's home server builds Linux, with a working compile cache.** Runner "grid-server"
+(Docker on Luca's Ryzen 5 3600, 8 threads, 18 GB; set up by his Master Control session, Amadeus's rule: only
+workflow_dispatch / fission180-v* tag jobs, never pull_request; docs/fission180/self-hosted-runner.md).
+fission180-build.yml: input linux_runner (auto | home-server | github; auto = repository variable
+FISSION180_SELF_HOSTED == "true"), skip_scenarios (build-machine tests only, never on experimental-vr).
+Server fixes found by real runs: patchelf (pixi global install), clear the previous pixi (the home folder
+persists), compiler_check = content (the conda compiler is copied fresh each build: 0 hits with mtime).
+Result: compile 43 min cold, **6 min warm (98.4 % hits)**; Linux job ~32 min vs ~2.5 h on GitHub.
+Not yet on experimental-vr: the compiler_check / skip_scenarios commit (72eb54fdea) — port it after Luca's
+VR release taps (a push there starts a new tests run the patch release waits for). The develop check job
+now installs numpy (ported). Open: Luca may set FISSION180_SELF_HOSTED=true so tag builds use the server.
+
 **2026-12-11: the Linux compile cache (Luca: "fixing the linux cache would be huge").** The October
 compile cache was Windows only, so every Linux build compiled all ~2,300 C++ files (2 h 33 min; Windows
 53 min with its cache) and the GUI scenarios waited for it. fission180-build.yml now has the same steps for
