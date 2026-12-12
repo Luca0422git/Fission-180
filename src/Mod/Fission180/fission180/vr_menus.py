@@ -38,8 +38,9 @@ Both stay where they are on the left controller (vr_menus_core.PALETTE_FRAME): t
 to face the head (Luca: "I don't want it to follow my gaze").
 
 The arcs and the menu's rows are worked out in vr_menus_core (pure, unit tested); here they are
-painted with QPainter on panels (vr_panels.Panel, contract C5) in the look's colours (theme), and
-what is chosen is run. Commands run from Qt's event loop after the VR frame (never inside it: a
+painted with QPainter on panels (vr_panels.Panel, contract C5) in the look's colours (theme; while
+the green screen keys, moved clear of its colour: vr_look.palette_for_key), and what is chosen is
+run. Commands run from Qt's event loop after the VR frame (never inside it: a
 command that opens a dialog would hold the headset's frame). Nothing here lets an exception out
 of a frame or a callback: it is reported once, VR keeps running.
 """
@@ -167,7 +168,10 @@ def _ribbon():
 
 
 def _colours():
-    """The look's colours (theme.palette(); Dark's names, Neon Lights adds its own)."""
+    """The look's colours (theme.palette(); Dark's names, Neon Lights adds its own), kept clear
+    of the green-screen colour while keying is on, as VR's other own colours are (vr_look.
+    palette_for_key: Virtual Desktop keys out every pixel of that colour, and a black key made
+    the dark fills see-through); keying off, exactly the look's."""
     from . import theme
 
     p = dict(theme.DARK)
@@ -175,7 +179,32 @@ def _colours():
         p.update(theme.palette())
     except Exception:
         pass
+    try:
+        from . import vr_look
+
+        p = vr_look.palette_for_key(p, vr_look.key_rgb())
+    except Exception as exc:
+        _warn_once("the menus' colours off the green-screen colour", exc)
     return {k: QtGui.QColor(v) for k, v in p.items() if isinstance(v, str) and v.startswith("#")}
+
+
+def _own(colour):
+    """A colour of the menus' own ("#rrggbb": a ticked tool's dot, the warning, a slider's
+    channel) kept clear of the green-screen colour while keying is on (vr_look.safe)."""
+    try:
+        from . import vr_look
+
+        return QtGui.QColor(vr_look.safe(colour))
+    except Exception:
+        return QtGui.QColor(colour)
+
+
+def _look_key():
+    """Something that changes when the look or the green-screen colour does (vr_look.key()):
+    the menus are painted again then."""
+    from . import vr_look
+
+    return vr_look.key()
 
 
 def _alpha(colour, a):
@@ -282,6 +311,7 @@ class MenusLayer:
         self.ctx = ctx
         self.palette = PaletteUI(self)
         self.menu = MenuUI(self)
+        self.look = None  # vr_look.key() when last painted (_look_key)
         # the left trigger backs out (Luca's drafts): in the palette it first folds a fanned-out
         # group back (vr_view's OpenPanel asks before it closes the panel)
         register = getattr(getattr(ctx, "open_panel", None), "on_back", None)
@@ -292,6 +322,11 @@ class MenusLayer:
 
     def update(self, ctx):
         self.ctx = ctx
+        look = _safely("the look", _look_key)
+        if look != self.look:
+            # the look or the green-screen colour changed: painted again in the new colours
+            self.look = look
+            self.palette.dirty = self.menu.dirty = True
         which = _safely("which panel is open", _open_name, ctx)
         _safely("palette", self.palette.update, ctx, which == "y")
         _safely("menu", self.menu.update, ctx, which == "menu")
@@ -738,7 +773,7 @@ def _icon_at(painter, s, cy, radius, angle, command):
     if command.checked:
         painter.save()
         painter.setPen(QtCore.Qt.NoPen)
-        painter.setBrush(QtGui.QColor("#3fa9f5"))
+        painter.setBrush(_own("#3fa9f5"))
         painter.drawEllipse(QtCore.QPointF(rect.right(), rect.top()), size * 0.14, size * 0.14)
         painter.restore()
 
@@ -1428,7 +1463,7 @@ def _slider(painter, s, button, c, hovered):
     painter.setPen(QtCore.Qt.NoPen)
     painter.setBrush(_alpha(c["line"], 0.9))
     painter.drawRoundedRect(QtCore.QRectF(left, mid - rail / 2, right - left, rail), rail / 2, rail / 2)
-    painter.setBrush(QtGui.QColor(_CHANNEL_COLOURS[button.action[1] % 3]))
+    painter.setBrush(_own(_CHANNEL_COLOURS[button.action[1] % 3]))
     painter.drawRoundedRect(QtCore.QRectF(left, mid - rail / 2, max(knob - left, 0.0), rail), rail / 2, rail / 2)
     radius = core.KNOB_R * s
     painter.setBrush(c["text"])
@@ -1453,7 +1488,7 @@ def _vr_page_extras(painter, s, model, c):
     painter.drawRoundedRect(QtCore.QRectF(x * s, y * s, w * s, h * s), 6, 6)
     (x, y, w, h), text, warning = model.note
     painter.setFont(_font(core.SMALL_TEXT_PX, bold=warning))
-    painter.setPen(QtGui.QColor("#ffb000") if warning else c["text_dim"])
+    painter.setPen(_own("#ffb000") if warning else c["text_dim"])
     rect = QtCore.QRectF(x * s + 4, y * s, w * s - 8, h * s)
     text = QtGui.QFontMetricsF(painter.font()).elidedText(text, QtCore.Qt.ElideRight, rect.width())
     painter.drawText(rect, QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)

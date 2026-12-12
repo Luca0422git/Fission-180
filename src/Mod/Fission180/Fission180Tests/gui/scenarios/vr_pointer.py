@@ -26,7 +26,9 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
      head (the arrow is grabbed at the pointer's size), trigger down, the laser up by 6 mm in
      steps, up: the distance is 6. Halfway, the real mouse moves on the 3D view: the drag does
      not notice (the real mouse is kept out of the view while a VR button is held; it gets in
-     again after). The desktop zoomed far in (its arrow tiny), dragged again with the laser
+     again after). A small, slow drag of the arrow (the laser turned less than a trigger pull's
+     jerk, within a click's time) moves it from the first move: a press that grabbed a handle
+     is never held back as a click. The desktop zoomed far in (its arrow tiny), dragged again with the laser
      onto the box's top face: grabbed all the same, it snaps to that face's height, 20
      (Extrude looks under the pointer after the event, with the pointer camera put back:
      pointer.looking_as). Esc.
@@ -642,6 +644,52 @@ def c_real_check():
     h.check("C: the real mouse reaches the 3D view again once the trigger is let go", later >= 1, later)
 
 
+def c_small_drag():
+    """A small, slow drag of Extrude's arrow (review, 2026-12-12): trigger down on the arrow's
+    head, the laser up by 1.5 mm three times, 0.05 s apart: in all it turns less than a trigger
+    pull's jerk (vr_pointer_core.CLICK_DEG) and well within a click's time (CLICK_S). The arrow
+    follows from the first move (it froze for CLICK_S, then jumped): a press that grabbed a
+    handle is a drag from the start. No real time passes while the trigger is held (the app
+    handles what is waiting with processEvents)."""
+    app = QtWidgets.QApplication.instance()
+    p = c_open()
+    head = vr_head(p)
+    approach(head, towards=V(0.6, 0.0, 0.0))
+    before = p.dragger.distance()
+    start = st["t"]
+    trigger(True)
+    app.processEvents()
+    steps = []
+    for k in (1, 2, 3):
+        later(0.05)
+        aim(head + V(0, 0, 1.5 * k))
+        app.processEvents()
+        steps.append(p.dragger.distance() - before)
+    held = st["t"] - start
+    trigger(False)
+    app.processEvents()
+    a, b = laser(head)[1], laser(head + V(0, 0, 4.5))[1]
+    turned = math.degrees(math.acos(min(1.0, sum(x * y for x, y in zip(a, b)))))
+    st["c_small"] = (steps, turned, held)
+
+
+c_small_drag.done = lambda: c_open() is not None and not c_open().dragger.box_active()
+c_small_drag.done_what = "the small drag of Extrude's arrow let go"
+
+
+def c_small_check():
+    from fission180 import vr_pointer_core
+
+    steps, turned, held = st["c_small"]
+    h.check("C: the small drag turned the laser less than a trigger pull's jerk (%.2f degrees) within a "
+            "click's time (%.2f s)" % (turned, held),
+            turned < vr_pointer_core.CLICK_DEG and held < vr_pointer_core.CLICK_S, (turned, held))
+    h.check("C: Extrude's arrow follows a small slow drag from the first move (a handle's press is a drag "
+            "at once, never held back as a click)",
+            len(steps) == 3 and steps[0] > 0.5 and steps[1] > steps[0] + 0.5 and abs(steps[2] - 4.5) < 0.5,
+            steps)
+
+
 def c_snap():
     """Dragged with the laser onto the box's top (the desktop zoomed far in): the arrow snaps
     to that face's height (the snap looks under the remembered pointer spot after the event:
@@ -916,6 +964,8 @@ h.run(
         c_onto_arrow,
         c_drag,
         c_real_check,
+        c_small_drag,
+        c_small_check,
         c_zoom_in,
         c_snap,
         c_close,

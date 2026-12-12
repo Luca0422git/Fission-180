@@ -7,7 +7,10 @@ Coin room, the controllers driven through vr_input's frame_dict / hand_dict), st
 A  Y opens the palette on the left controller: the SOLID tab's pinned tools on the inner arc
    in the ribbon's order, the ring of its groups (CREATE ... SELECT); it is painted. Its rings
    are the fixed ones (RING_INNER_M .. RING_OUTER_M) and it lies fixed in the controller's
-   space (PALETTE_FRAME): wherever the head is, it never turns to face it.
+   space (PALETTE_FRAME): wherever the head is, it never turns to face it. While the green
+   screen keys (black, and colours the look paints the rings and the ≡ menu with), the palette's
+   rings and the ≡ menu's ground are painted clear of the key colour; keying off, in the look's
+   own colours exactly.
 B  The left stick as a selection wheel: tilted towards Fillet it highlights Fillet and a marker
    shows where it points; back in the middle the highlight stays and the marker goes. A
    drifting stick (inside the dead zone) changes nothing; a wobble on a border keeps the tool.
@@ -48,7 +51,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
-from PySide import QtWidgets
+from PySide import QtGui, QtWidgets
 
 from Fission180Tests.gui import fake_panels
 from Fission180Tests.gui import harness as h
@@ -388,6 +391,84 @@ def a_static():
     h.check("A2 still shown", state().get("palette_shown") is True)
     s["head"], s["grip"] = HEAD, LEFT_GRIP
     tick()
+
+
+def painted(name, spot):
+    """(r, g, b) of the panel's latest picture at pixel `spot` (its alpha left out: the colour VR
+    is told to draw there), or None."""
+    panel = fake_panels.find(name)
+    if panel is None or panel.image is None:
+        return None
+    image = panel.image.convertToFormat(QtGui.QImage.Format_ARGB32)
+    c = image.pixelColor(int(spot[0]), int(spot[1]))
+    return (c.red(), c.green(), c.blue())
+
+
+def palette_spots():
+    """A pixel of the palette's tools ring and one of its groups ring: 3 mm inside each ring's
+    inner edge, in the middle of a slot (clear of the icons, the names and the stick's marker)."""
+    pal = palette().palette
+    height = core().panel_size(pal.layout.radius)[1]
+    spots = {}
+    for ring_name, ring in (("tools", pal.layout.tools), ("groups", pal.layout.groups)):
+        slot = ring.slots[len(ring.slots) // 2]
+        spots[ring_name] = core().to_px(*core().at(ring.r0 + 0.003, slot.centre), height)
+    return spots
+
+
+def _rgb(value):
+    return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _close(a, b, tol=2):
+    return a is not None and b is not None and all(abs(x - y) <= tol for x, y in zip(a, b))
+
+
+def a_key_colour():
+    """The green screen (review, 2026-12-12; Luca: the palette went see-through in the headset):
+    while keying is on, the palette and the ≡ menu paint the look's colours kept clear of the key
+    colour (vr_look.palette_for_key), as VR's other own colours are; keying off, exactly the
+    look's own. The keys: black (the default) and colours the look itself paints these with (the
+    groups ring's, the menu's ground): with those the ring and the menu were keyed out."""
+    from fission180 import theme, vr_look
+
+    look = dict(theme.DARK)
+    look.update(theme.palette())
+    grounds = {"tools": "chrome", "groups": "header", "menu": "menu"}
+
+    def paint_with(key):
+        vr_look.set_key(key)
+        ctx().open_panel.open("y")
+        tick()
+        out = {ring: painted(vm().PALETTE, spot) for ring, spot in palette_spots().items()}
+        ctx().open_panel.open("menu")
+        tick()
+        panel = fake_panels.find(vm().MENU)
+        out["menu"] = painted(vm().MENU, (5, panel.size_px[1] // 2)) if panel is not None else None
+        return out
+
+    try:
+        plain = paint_with(None)
+        for part, role in grounds.items():
+            h.check("A3 keying off: the %s painted with the look's own %s" % (part, role),
+                    _close(plain[part], _rgb(look[role])), (plain[part], look[role]))
+        for what, key in (("black (the default key)", (0, 0, 0)), ("the groups ring's own colour", _rgb(look["header"])),
+                          ("the menu's own ground", _rgb(look["menu"]))):
+            keyed = paint_with(key)
+            for part, role in grounds.items():
+                h.check("A3 keyed on %s: the %s keeps clear of it" % (what, part),
+                        keyed[part] is not None and vr_look.distance(keyed[part], key) >= vr_look.KEY_DISTANCE - 3,
+                        (keyed[part], key))
+            fn = getattr(vr_look, "palette_for_key", None)
+            want = fn(look, key) if fn is not None else {}
+            for part, role in grounds.items():
+                h.check("A3 keyed on %s: the %s painted with the look's %s moved off the key" % (what, part, role),
+                        role in want and _close(keyed[part], _rgb(want[role])), (keyed[part], want.get(role)))
+    finally:
+        vr_look.set_key(None)
+        ctx().open_panel.open("y")
+        tick()
+    picture(vm().PALETTE, "a-keying-off")
 
 
 def b_wheel():
@@ -1011,6 +1092,7 @@ h.run(
         a_start,
         a_open_palette,
         a_static,
+        a_key_colour,
         b_wheel,
         c_full_tilt,
         d_extrude,

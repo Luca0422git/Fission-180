@@ -4,9 +4,10 @@
 Luca (2026-12-11): "we have three themes. Light, Dark, and Neon Lights. The vr port need to
 support all 3". The windows VR shows as they are (the browser, the timeline, dialogs) follow
 the look by themselves; this is for what VR paints itself: the number pad, notes, the scale
-label, the laser, the floor grid, the drawn controllers. (The Y palette and the ≡ menu read
-theme.palette() directly.) The void (the background) is not part of the look: it is VR's own
-setting, so it can match Virtual Desktop's green screen.
+label, the laser, the floor grid, the drawn controllers; the Y palette and the ≡ menu paint with
+the look's palette itself (theme.palette()'s names, kept clear of the key by palette_for_key).
+The void (the background) is not part of the look: it is VR's own setting, so it can match
+Virtual Desktop's green screen.
 
 The green screen (Luca, 2026-12-12): Virtual Desktop keys out every pixel of the colour it is
 told, wherever it is. While keying is on (vr_settings.keying(); the VR app calls set_key), VR's
@@ -15,9 +16,9 @@ KEY_DISTANCE to the key straight away from it (or lighter, or darker) until it i
 different. key_conflicts(key) lists the colours of the look in use near a key colour: the
 windows VR shows as they are (the browser, dialogs) keep them, so the ≡ menu can warn.
 
-roles(name, palette), away_from_key, roles_for_key and conflicts are pure (unit tested in
-Fission180Tests/unit/test_vr_look.py); current() reads the look in use (and the key); key()
-changes when the look or the key does, so painted things can repaint.
+roles(name, palette), away_from_key, roles_for_key, palette_for_key and conflicts are pure (unit
+tested in Fission180Tests/unit/test_vr_look.py); current() reads the look in use (and the key);
+key() changes when the look or the key does, so painted things can repaint.
 """
 
 import math
@@ -202,6 +203,47 @@ def roles_for_key(r, key):
                     moved = away_from_key(other, key)
                     if contrast(moved, out[ground]) > contrast(out[text], out[ground]):
                         out[text] = moved
+    return out
+
+
+# The Y palette and the ≡ menu (vr_menus) paint with the look's own palette (theme.palette()'s
+# names): its text on the grounds it is written on, kept as readable when the key moves either.
+PALETTE_TEXT_ON = (("text", ("chrome", "menu", "button", "header")), ("text_dim", ("chrome", "menu")))
+_PALETTE_CACHE = {"in": None, "out": None}
+
+
+def palette_for_key(palette, key):
+    """A look's palette (theme.palette(): name -> "#rrggbb"), what the Y palette and the ≡ menu
+    paint with, with every colour kept clear of the key colour ((r, g, b) 0..255), as VR's other
+    own colours are (roles_for_key). When that makes the text harder to read on the grounds it is
+    written on (PALETTE_TEXT_ON) than the look made it (or than contrast 4.5), the most readable
+    of it, black and white (each kept clear of the key) is taken. Only the palette's "#..."
+    colours are kept; key None (keying off): those exactly as they are."""
+    colours = {k: v for k, v in (palette or {}).items() if isinstance(v, str) and v.startswith("#")}
+    if key is None:
+        return colours
+    key = _rgb255(key)
+    marker = (tuple(sorted(colours.items())), key)
+    if _PALETTE_CACHE["in"] == marker:
+        return dict(_PALETTE_CACHE["out"])
+    out = {}
+    for name, value in colours.items():
+        clean = _hex(value, None)
+        out[name] = away_from_key(clean, key) if clean else value
+    for text, grounds in PALETTE_TEXT_ON:
+        grounds = [g for g in grounds if g in out and _hex(colours[g], None)]
+        if text not in out or not _hex(colours[text], None) or not grounds:
+            continue
+
+        def worst(colour, table):
+            return min(contrast(colour, table[g]) for g in grounds)
+
+        wanted = min(4.5, worst(colours[text], colours))
+        if worst(out[text], out) >= wanted - 1e-9:
+            continue
+        choices = [out[text]] + [away_from_key(c, key) for c in ("#000000", "#ffffff")]
+        out[text] = max(choices, key=lambda c: worst(c, out))
+    _PALETTE_CACHE["in"], _PALETTE_CACHE["out"] = marker, dict(out)
     return out
 
 

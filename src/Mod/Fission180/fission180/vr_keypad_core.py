@@ -25,12 +25,15 @@ Fission180Tests/unit/test_vr_keypad_core.py.
   to it instead ("× 2" doubles the value).
 - Every later key first puts the field's caret back after what the pad typed: FreeCAD's sketch
   box selects its whole number again after each key while Fission is not the desktop's active
-  window, and the next key then replaced it (Luca: "I can only say up to 9 millimeters").
+  window, and the next key then replaced it (Luca: "I can only say up to 9 millimeters"). A
+  field that no longer shows exactly what the pad typed (a unit after it aside: caret_after)
+  gets it typed again first.
 - "unit" types mm; pressed again at once it becomes cm, m, in, ft, then mm again.
 - Enter takes the value; Next is Tab: the next value (a rectangle's width after its height).
 """
 
 import math
+import re
 
 from . import vr_math as m
 
@@ -204,6 +207,26 @@ class Typing:
             actions += [("caret", self.text), ("backspace", 1)]
             self.text = self.text[:-1]
         return actions
+
+
+# A unit a field shows after its number ("12 mm", "12mm", "45 °", "3 in", "2 mm^2", "5 mm/s"):
+# letters (no digits, but a power), or a degree, inch or foot sign; spaces before it.
+UNIT_TAIL = re.compile(r"\s*(?:[^\W\d_]+(?:/[^\W\d_]+)?(?:\^-?\d+|[\u00b2\u00b3])?|\u00b0|\"|')\Z")
+
+
+def caret_after(current, typed):
+    """Where the pad's next key goes in the field's text `current` (what it shows now): right
+    after `typed` (what the pad typed so far) when the field shows exactly that, or that and a
+    unit after it (a spin box's "12 mm" after 1 2); None when it shows anything else (the app
+    wrote its own text: "13.27 mm" is not the pad's "1", nor is "12.00 mm" its "12"). The pad
+    then types its text again first (vr_keypad._restore)."""
+    current = current or ""
+    if not typed or not current.startswith(typed):
+        return None
+    rest = current[len(typed):]
+    if not rest or UNIT_TAIL.match(rest):
+        return len(typed)
+    return None
 
 
 _KEY_NAMES = {

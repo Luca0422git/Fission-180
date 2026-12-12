@@ -30,7 +30,8 @@ exactly where it pressed. A trigger pulled with the whole hand jerks the control
 two (Luca, 2026-12-12: "it takes two clicks to select a face": the jerk turned the click into a
 selection window that found nothing), far more than SLOP_PX: for the first CLICK_S of a press the
 laser may turn CLICK_DEG (and its start move CLICK_PICKS pick reaches) and it is still a click
-(click_still).
+(click_still). Not when the press grabbed a drag handle (an arrow, a disc): that is a drag from
+the start, and a slow, precise one must move the handle at once.
 """
 
 import math
@@ -241,10 +242,15 @@ def within_slop(camera, vp, pixel, origin, direction, depth):
     return math.hypot(seen[0] - pixel[0], seen[1] - pixel[1]) * vp.ratio <= SLOP_PX
 
 
-def click_still(start, start_direction, origin, direction, pick_mm, held_s):
+def click_still(start, start_direction, origin, direction, pick_mm, held_s, on_handle=False):
     """True while a press is a click whatever the pixels say: held less than CLICK_S, the laser
     turned less than CLICK_DEG and its start moved less than CLICK_PICKS * pick_mm since the press
-    (start, start_direction: the laser then). A real drag turns or moves further, or lasts."""
+    (start, start_direction: the laser then). A real drag turns or moves further, or lasts.
+    on_handle: the press grabbed a drag handle (an arrow, a disc): a drag from the start, never
+    held back (a slow, precise drag of less than CLICK_DEG froze for CLICK_S, then jumped); only
+    a press on a face or on empty space is forgiven the trigger's jerk."""
+    if on_handle:
+        return False
     if start is None or start_direction is None or not 0.0 <= float(held_s) < CLICK_S:
         return False
     cos_turn = m.dot(m.normalized(start_direction), m.normalized(direction))
