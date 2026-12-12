@@ -106,7 +106,7 @@ class Driver:
     def frame(self, aim=AIM, claimed=None, laser=True, **right):
         self.time += 1.0 / 72.0
         d = vi.frame_dict(self.time, right=vi.hand_dict(grip=aim, aim=aim, **right))
-        self.previous = vi.read(d, self.previous)
+        self.previous = vi.read(d, self.previous, smoothing="off")  # (the raw laser: exact steps)
         hand = self.previous.hands[1]
         beam = None
         if laser and hand.aim is not None:
