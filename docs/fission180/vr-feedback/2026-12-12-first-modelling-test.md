@@ -44,3 +44,34 @@ His notes, kept close to his words (more to come: "I have more stuff to add"):
 - Number pad: show the operations by default (no button for them); the operations only work after
   a number is typed, so no negative numbers ("which sucks if I want to extrude into a body"); the
   equal button should be an Enter button.
+
+## Second batch (same day, while modelling)
+
+Picture: `2026-12-12-sketch-in-vr.jpg` (Neon Lights; a sketch on the box's top face shows only as
+scattered dots, its lines are not visible; the drawn controllers are the stick and ring).
+
+- **Controllers**: "they aren't Quest controllers at all": make them look like Quest controllers
+  ("maybe even take a model from a free model website"), "not the shitty stick in a ring". Quest
+  controllers have capacitive touch: a touched button should light up even when not pressed. "The
+  controller should react to how I'm pressing it, how I'm moving it. Maybe some smoothing on the
+  controllers too."
+- **Toolbar ring size**: a tab with few groups (UTILITIES) gets a much smaller ring than SOLID: all
+  rings the same size, as big as SOLID's.
+- **Neon Lights in VR**: "I don't have any complaints."
+- **UI facing**: the toolbar turns to face him when he turns the controller; make the toolbar "and
+  all the UI elements static to wherever the controller is rotated. I don't want it to follow my gaze."
+- **Extrude**: it takes two clicks to select a face.
+- **Number pad in sketches** (2-point rectangle, any multi-point shape): "entirely broken":
+  - the shape follows the pointer while he uses the pad (it should stay put; anchoring the pad to
+    his hand might fix it);
+  - no way to get to the second value (only the height, not the width);
+  - only one digit goes in ("I can only say up to 9 millimeters").
+  Outside sketches the pad works.
+- **Sketches** don't show their lines (the picture): maybe the same cause as the missing arrows.
+- **Scale label** (1:1, 3x) floats and gets in the way: show it on the right controller, as a status
+  display.
+- **Floor grid**: good in View, but it fights the sketch planes while building: only in the View
+  workspace.
+- **Something to look at** in the void: "maybe a skybox", with a toggle: a vaporwave skybox, a
+  matrix one with falling text, a gradient, "maybe a geometric city. Nothing crazy. Nothing that's
+  going to take away from GPU and CPU resources."
