@@ -1,26 +1,42 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """VR's own settings, kept in FreeCAD's parameters (so they are there next time):
 
-- VRBackground: the void colour ("black" by default; "green", "blue", "magenta", "white"),
-  the colour VR shows where there is nothing. Virtual Desktop can key a colour out (Luca keys
-  black out);
+- VRKeyColour ("r,g,b", 0..255) and VRKeying (on / off): the green-screen colour Virtual Desktop
+  keys out, and whether the void shows it (Luca, 2026-12-12: "sliders to select the different
+  amounts of red, green, and blue ... if we're able to match the values, then we would have a
+  perfect green screen"). Keying off (the default): a plain dark void, no colour to key. Green
+  (0, 255, 0) until one is chosen;
+- VRSkybox: something to look at in the void (SKYBOXES; off by default), hidden while keying;
+- VRSmoothing: how much the controllers' poses are smoothed (SMOOTHING_LEVELS; normal);
 - VRResolutionScale: how much of the headset's own picture size VR draws (0.5 to 1.0; 1.0 by
   default). Read when VR starts.
 
-The rules (names, colours, limits) are in vr_settings_core.py, unit tested. The VR menu (≡)
-lists BACKGROUNDS and calls the VR app's ctx.set_background(key), which uses set_background
-here. Never raises: a broken parameter file gives the defaults.
+Before round 2, VRBackground held a preset's name ("black", "green" ...): the first time the new
+settings are read it is migrated (vr_settings_core.migrate) and removed.
+
+The VR app applies them with ctx.apply_settings() (after any change made here) or
+ctx.set_background(rgb) (a green-screen colour: remembered, keying on). The rules (names,
+colours, limits) are in vr_settings_core.py, unit tested. Never raises: a broken parameter file
+gives the defaults.
 """
 
-from . import warn
+from . import log, warn
 from . import vr_settings_core as core
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
-BACKGROUND_KEY = "VRBackground"
+KEY_COLOUR_KEY = "VRKeyColour"
+KEYING_KEY = "VRKeying"
+SKYBOX_KEY = "VRSkybox"
+SMOOTHING_KEY = "VRSmoothing"
 RESOLUTION_KEY = "VRResolutionScale"
+OLD_BACKGROUND_KEY = "VRBackground"  # (before round 2: a preset's name; migrated, then removed)
 
-BACKGROUNDS = core.BACKGROUNDS  # (key, label, (r, g, b) 0..255), in menu order
-DEFAULT_BACKGROUND = core.DEFAULT_BACKGROUND
+BACKGROUNDS = core.BACKGROUNDS  # presets of the green-screen colour: (key, label, (r, g, b) 0..255)
+SKYBOXES = core.SKYBOXES  # (key, label), in menu order; "off" first
+SMOOTHING_LEVELS = core.SMOOTHING_LEVELS  # (key, label): "off", "normal", "strong"
+DEFAULT_KEY_RGB = core.DEFAULT_KEY_RGB
+DEFAULT_SKYBOX = core.DEFAULT_SKYBOX
+DEFAULT_SMOOTHING = core.DEFAULT_SMOOTHING
 
 
 def _params():
@@ -29,37 +45,136 @@ def _params():
     return App.ParamGet(PARAMS)
 
 
-def background():
-    """The chosen void colour's key."""
+def _migrated(params):
+    """The green-screen settings exist (made from the old VRBackground the first time)."""
+    if params.GetString(KEY_COLOUR_KEY, ""):
+        return
+    old = params.GetString(OLD_BACKGROUND_KEY, "")
+    found = core.migrate(old)
+    colour, keying = found if found is not None else (core.DEFAULT_KEY_RGB, core.DEFAULT_KEYING)
+    params.SetString(KEY_COLOUR_KEY, core.rgb_text(colour))
+    params.SetBool(KEYING_KEY, bool(keying))
+    if old:
+        params.RemString(OLD_BACKGROUND_KEY)
+        log("VR: the old background setting %r is now the green-screen colour %s, keying %s"
+            % (old, core.rgb_text(colour), "on" if keying else "off"))
+
+
+# -- the green screen ----------------------------------------------------------------------------------
+def background_rgb():
+    """The green-screen colour, (r, g, b) 0..255 (kept while keying is off too)."""
     try:
-        return core.clean_background(_params().GetString(BACKGROUND_KEY, DEFAULT_BACKGROUND))
+        params = _params()
+        _migrated(params)
+        colour = core.parse_rgb_text(params.GetString(KEY_COLOUR_KEY, ""))
+        return colour if colour is not None else core.DEFAULT_KEY_RGB
     except Exception as exc:
-        warn("VR: the background setting: %s" % exc)
-        return DEFAULT_BACKGROUND
+        warn("VR: the green-screen colour setting: %s" % exc)
+        return core.DEFAULT_KEY_RGB
+
+
+def set_background_rgb(rgb):
+    """Remembers the green-screen colour ((r, g, b) 0..255; see vr_settings_core.clean_rgb for
+    what else it takes). Keying is left as it is. Returns the colour kept."""
+    colour = core.clean_rgb(rgb, fallback=background_rgb())
+    try:
+        params = _params()
+        _migrated(params)
+        params.SetString(KEY_COLOUR_KEY, core.rgb_text(colour))
+    except Exception as exc:
+        warn("VR: the green-screen colour setting: %s" % exc)
+    return colour
+
+
+def keying():
+    """True: the void shows the green-screen colour (for Virtual Desktop to key out); False: a
+    plain dark void."""
+    try:
+        params = _params()
+        _migrated(params)
+        return bool(params.GetBool(KEYING_KEY, core.DEFAULT_KEYING))
+    except Exception as exc:
+        warn("VR: the keying setting: %s" % exc)
+        return core.DEFAULT_KEYING
+
+
+def set_keying(on):
+    on = bool(on)
+    try:
+        params = _params()
+        _migrated(params)
+        params.SetBool(KEYING_KEY, on)
+    except Exception as exc:
+        warn("VR: the keying setting: %s" % exc)
+    return on
+
+
+def void_rgb():
+    """What the void shows now, (r, g, b) 0..255: the green-screen colour while keying, else the
+    plain dark void."""
+    return core.void(keying(), background_rgb(), None)[0]
+
+
+# -- the skybox and the smoothing ----------------------------------------------------------------------
+def skybox():
+    """The skybox chosen (a key of SKYBOXES; "off" by default). Not drawn while keying is on."""
+    try:
+        return core.clean_skybox(_params().GetString(SKYBOX_KEY, core.DEFAULT_SKYBOX))
+    except Exception as exc:
+        warn("VR: the skybox setting: %s" % exc)
+        return core.DEFAULT_SKYBOX
+
+
+def set_skybox(name):
+    name = core.clean_skybox(name)
+    try:
+        _params().SetString(SKYBOX_KEY, name)
+    except Exception as exc:
+        warn("VR: the skybox setting: %s" % exc)
+    return name
+
+
+def smoothing():
+    """How much the controllers' poses are smoothed: "off", "normal" (default) or "strong"."""
+    try:
+        return core.clean_smoothing(_params().GetString(SMOOTHING_KEY, core.DEFAULT_SMOOTHING))
+    except Exception as exc:
+        warn("VR: the smoothing setting: %s" % exc)
+        return core.DEFAULT_SMOOTHING
+
+
+def set_smoothing(level):
+    level = core.clean_smoothing(level)
+    try:
+        _params().SetString(SMOOTHING_KEY, level)
+    except Exception as exc:
+        warn("VR: the smoothing setting: %s" % exc)
+    return level
+
+
+def label(key, table=BACKGROUNDS):
+    """What people see for a key of BACKGROUNDS (or of SKYBOXES / SMOOTHING_LEVELS as table)."""
+    for row in table:
+        if row[0] == key:
+            return row[1]
+    return key
+
+
+# -- the names before round 2 (the ≡ menu of round 1 calls them) ---------------------------------------
+def background():
+    """The preset key ("green") of the green-screen colour while keying is on; None otherwise
+    (no preset, or keying off)."""
+    return core.preset_of(background_rgb()) if keying() else None
 
 
 def set_background(key):
-    """Remembers the void colour (a key of BACKGROUNDS; anything else is black)."""
-    key = core.clean_background(key)
-    try:
-        _params().SetString(BACKGROUND_KEY, key)
-    except Exception as exc:
-        warn("VR: the background setting: %s" % exc)
-    return key
+    """A preset ("green") as the green-screen colour, keying on. Returns its key."""
+    colour = set_background_rgb(core.rgb(key))
+    set_keying(True)
+    return core.preset_of(colour)
 
 
-def background_rgb(key=None):
-    """The void colour, 0..1 (the chosen one when key is None)."""
-    return core.rgb01(background() if key is None else key)
-
-
-def label(key):
-    for k, text, _colour in BACKGROUNDS:
-        if k == key:
-            return text
-    return key
-
-
+# -- the resolution --------------------------------------------------------------------------------------
 def resolution_scale():
     try:
         return core.clean_scale(_params().GetFloat(RESOLUTION_KEY, core.DEFAULT_RESOLUTION_SCALE))

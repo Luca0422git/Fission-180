@@ -4,11 +4,14 @@
 - the scale label's words: "1:1" in Fission blue ONLY when the world is at exactly true size
   (scale 1.0); any other scale says how big it is ("2.4x", "0.5x") in amber, with as many
   digits as it takes never to read as true size (1.04 is "1.04x", never "1x");
-- the floor grid: 2 m x 2 m of 10 cm squares (the size reference on the floor);
+- the floor grid: 2 m x 2 m of 10 cm squares (the size reference on the floor), shown only in
+  the View workspace (Luca, 2026-12-12: it fights the sketch planes while building);
 - the drawn controllers' ring (our own simple shape, never Meta's models);
 - the 10 cm ruler beside the design (in the design's millimetres: it scales with the world, so
   it shows what 10 cm of the design looks like at the scale you see);
-- where the scale label floats: above the design's top, over its middle.
+- where the scale label sits: a small status display on the right controller (Luca,
+  2026-12-12: the floating one "gets in the way ... anchor that to the right controller");
+- the laser's dot: 2.4 mm (Luca, 2026-12-12: "shrunk down maybe 60%" from 6 mm).
 
 No Qt, no FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_room_core.py.
 """
@@ -27,8 +30,16 @@ UI_DEPTH = (0.0, 0.5)
 
 TRUE_COLOUR = "#3fa9f5"  # Fission blue (theme.DARK "accent"): true size
 SCALED_COLOUR = "#ffb000"  # amber: not true size
-LABEL_LIFT = 0.06  # metres between the design's top and the scale label's middle
 MAX_DIGITS = 6
+
+# The status display (the scale) on the right controller, in its grip space (OpenXR's grip pose:
+# -Z along the handle, where the controller points; +Y over the knuckles; metres): over the
+# back of the controller, towards the wrist (the laser starts in front), tilted 45 degrees to
+# face up and back, at your eyes when you look at the controller in your hand.
+STATUS_HEIGHT = 0.02  # metres: the text's height
+STATUS_AT = (0.0, 0.05, 0.045)
+STATUS_TILT_DEG = 45.0
+LASER_DOT_RADIUS = 0.0024  # metres (was 6 mm)
 
 
 def scale_text(scale):
@@ -88,10 +99,6 @@ def ring_mesh(radius, tube, around=24, sides=8):
     return points, faces
 
 
-def box_corners(bmin, bmax):
-    return [(x, y, z) for x in (bmin[0], bmax[0]) for y in (bmin[1], bmax[1]) for z in (bmin[2], bmax[2])]
-
-
 def ruler(bmin, bmax, gap=20.0, length=100.0):
     """The 10 cm ruler, in the design's millimetres: along the design's X, starting `gap` mm
     right of the design, at its front (lowest Y) and its bottom (lowest Z). ticks: (x along the
@@ -105,14 +112,15 @@ def ruler(bmin, bmax, gap=20.0, length=100.0):
     return {"start": start, "end": end, "ticks": ticks, "text": "10 cm"}
 
 
-def label_spot(world, bmin, bmax):
-    """Where the scale label floats (room metres): over the design's middle, LABEL_LIFT above
-    its highest corner as the world shows it now."""
-    x, y, z = world.position
-    if bmin is None or bmax is None:
-        return (x, y + LABEL_LIFT, z)
-    top = max(world.to_room(c)[1] for c in box_corners(bmin, bmax))
-    return (x, top + LABEL_LIFT, z)
+def status_pose():
+    """Where the status display sits on the right controller: (position, orientation) in the
+    grip's space. Its text faces +Z before the turn: turned about X so it faces up and back."""
+    return STATUS_AT, m.axis_angle((1.0, 0.0, 0.0), -math.radians(STATUS_TILT_DEG))
+
+
+def grid_shown(on_floor, in_view):
+    """The floor grid is drawn once it is on the floor, and only in the View workspace."""
+    return bool(on_floor) and bool(in_view)
 
 
 def head_light(head_orientation):

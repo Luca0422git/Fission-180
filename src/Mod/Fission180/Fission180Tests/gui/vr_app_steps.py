@@ -12,10 +12,17 @@ Pretend controllers (vr_drive, through vr_input.TEST) do the handling. What is c
 A  a 400 x 200 x 100 mm design; the VR command is registered and in UTILITIES > UTILITY.
 B  The VR command starts VR: frames run, each frame begun is shown (render() after every
    wait() that began one, none while the headset wakes up), the design starts at true size
-   in front of you, centred on its middle, the label says 1:1, the void is black; (pictures)
-   the left eye sees the design in the middle, and a panel behind the design over it.
-C  The void colour set to green: remembered, sent to the module; (pictures) the eye's picture
-   turns green.
+   in front of you, centred on its middle, the label says 1:1 on the right controller (a
+   status display, nothing floating), the floor grid is hidden outside View, the laser's dot is
+   2.4 mm, keying is off (a plain dark void), no skybox; (pictures) the left eye sees the
+   design in the middle, and a panel behind the design over it.
+C  A green-screen colour (Luca, 2026-12-12: "sliders ... red, green, and blue ... to match the
+   values"): remembered, keying on, sent to the module; VR's own colours (laser, grid,
+   controllers, label) keep clear of a key colour near them; Off: the dark void again;
+   (pictures) the eye's picture turns green.
+S  The settings round trip (vr_settings: colour, keying, skybox, smoothing; ctx.apply_settings),
+   the old VRBackground names migrated; every skybox switches on and off, none while keying;
+   the matrix falls; the skybox follows the head; (pictures) the vaporwave sky is seen.
 D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
 E  Both grips pulled apart: the world zooms (2x, amber label); back near true size: exactly 1:1
    again, the label 1:1, a buzz in both hands.
@@ -25,7 +32,8 @@ H  X / Y open and replace each other; again closes; the left trigger closes what
    group of the Y palette fanned out (the left stick tilted all the way), it first folds the group
    back and only a second pull closes the palette.
 I  A layer that raises is switched off (once, one warning); VR and the other layers go on.
-J  VR survives entering and leaving the View workspace; View's VR button is ticked.
+J  VR survives entering and leaving the View workspace; View's VR button is ticked; the floor
+   grid shows only in View.
 K  The VR command stops VR; the 3D view still draws.
 L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
@@ -218,17 +226,31 @@ def b_running():
             (ahead, heading))
     h.check("B the world is centred on the design's middle", close(w.centre_mm, (200.0, 100.0, 50.0), 1.0),
             w.centre_mm)
-    top = c.room.label_transform.translation.getValue().getValue()
-    h.check("B the scale label floats above the design", top[1] > w.position[1] + 0.05, (top, w.position))
+    from fission180 import vr_room_core, vr_settings_core
+
+    room = c.room
+    h.check("B the scale label is on the right controller (a status display)",
+            room.right.findChild(room.label_switch) >= 0 and room.label_switch.whichChild.getValue() == -3)
+    h.check("B ... nothing floats in the room any more", room.root.findChild(room.label_switch) < 0)
+    at, turn = vr_room_core.status_pose()
+    h.check("B ... where the status display sits, static to the controller",
+            close(room.label_transform.translation.getValue().getValue(), at)
+            and close(room.label_transform.rotation.getValue().getValue(), turn, 1e-5))
+    h.check("B the floor grid is hidden outside the View workspace", room.floor_switch.whichChild.getValue() == -1)
+    h.check("B the laser's dot is 60 % smaller (2.4 mm)", abs(room.laser_dot_shape.radius.getValue() - 0.0024) < 1e-9,
+            room.laser_dot_shape.radius.getValue())
+    h.check("B no skybox by default", room.skybox.kind is None and not room.skybox.shown(), room.skybox.kind)
     floor = (head[0], m.floor_height(c.room.floor, placed), head[2])
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
     h.check("B the four VR modules run, in order", names == ["menus", "panels", "keypad", "pointer"], names)
     h.check("B ... none switched off", all(slot.on for slot in c.slots), names)
-    h.check("B the void is black by default", c.background == "black", c.background)
+    h.check("B keying is off by default: a plain dark void", c.keying is False and c.background == vr_settings_core.VOID_RGB,
+            (c.keying, c.background))
     if xr is not None:
-        h.check("B ... and the module was told", xr.background == (0.0, 0.0, 0.0, 1.0), xr.background)
+        void = vr_settings_core.rgb01(vr_settings_core.VOID_RGB) + (1.0,)
+        h.check("B ... and the module was told", close(xr.background, void), xr.background)
     mark()
     if S["pictures"]:
         c.reset_world()  # (in front of where the swaying pretend head is now, for the picture)
@@ -308,9 +330,10 @@ def c_green():
     from fission180 import vr_settings
 
     c = ctx()
-    c.set_background("green")
-    h.check("C the void colour is green", c.background == "green", c.background)
-    h.check("C ... remembered for next time", vr_settings.background() == "green", vr_settings.background())
+    c.set_background((0, 255, 0))
+    h.check("C the void shows the green-screen colour", c.background == (0, 255, 0) and c.keying, (c.background, c.keying))
+    h.check("C ... remembered for next time, keying on", vr_settings.background_rgb() == (0, 255, 0)
+            and vr_settings.keying(), (vr_settings.background_rgb(), vr_settings.keying()))
     if S["xr"] is not None:
         h.check("C ... and the module was told", S["xr"].background == (0.0, 1.0, 0.0, 1.0), S["xr"].background)
     mark()
@@ -322,15 +345,178 @@ c_green.done = frames_since(10)
 c_green.done_what = "10 frames on green"
 
 
-def c_black():
+def c_near_key():
+    """A key colour right on VR's own colours (Fission blue: the laser, the grid in Dark)."""
     from fission180 import vr_settings
 
     if S["pictures"]:
         facts = eye_picture("vr-green")
         if facts is not None:
             h.check("C the eye's picture turned green", facts["green"] > facts["pixels"] * 0.4, facts)
-    ctx().set_background("black")
-    h.check("C black again", vr_settings.background() == "black")
+    c = ctx()
+    c.set_background((63, 169, 245))
+    h.check("C any red, green and blue: (63, 169, 245)", vr_settings.background_rgb() == (63, 169, 245)
+            and c.background == (63, 169, 245), (vr_settings.background_rgb(), c.background))
+    if S["xr"] is not None:
+        h.check("C ... sent to the module", close(S["xr"].background, (63 / 255.0, 169 / 255.0, 245 / 255.0, 1.0)),
+                S["xr"].background)
+    mark()
+
+
+c_near_key.done = frames_since(5)
+c_near_key.done_what = "5 frames with a key colour near VR's own"
+
+
+def c_clear_of_key():
+    from fission180 import vr_look
+
+    room = ctx().room
+    key = (63, 169, 245)
+
+    def far(field):
+        rgb = tuple(int(round(v * 255)) for v in field[0].getValue())
+        return vr_look.distance(rgb, key) >= vr_look.KEY_DISTANCE - 1.0, rgb
+
+    for name, field in (("laser", room.laser_colour.rgb), ("floor grid", room.floor_colour.rgb),
+                        ("drawn controllers", room.controller_material.diffuseColor)):
+        ok, rgb = far(field)
+        h.check("C clear of the key colour: the %s" % name, ok, rgb)
+    h.check("C ... the scale label too", vr_look.distance(room.label.colour, key) >= vr_look.KEY_DISTANCE
+            and vr_look.distance(room.label.backing, key) >= vr_look.KEY_DISTANCE, (room.label.colour, room.label.backing))
+    h.check("C the look's colours near the key are listed (the ≡ menu's warning)",
+            "accent" in [n for n, _c in vr_look.key_conflicts(key)], vr_look.key_conflicts(key))
+
+
+def c_off():
+    from fission180 import vr_settings, vr_settings_core
+
+    c = ctx()
+    c.set_background(None)  # Off
+    h.check("C Off: the plain dark void again", not c.keying and c.background == vr_settings_core.VOID_RGB,
+            (c.keying, c.background))
+    h.check("C ... remembered, the colour kept", not vr_settings.keying() and vr_settings.background_rgb() == (63, 169, 245))
+    mark()
+
+
+c_off.done = frames_since(5)
+c_off.done_what = "5 frames with keying off"
+
+
+def c_back():
+    from fission180 import vr_look
+
+    look = vr_look.current()
+    h.check("C keying off: VR's colours are the look's own again",
+            close(ctx().room.laser_colour.rgb[0].getValue(), vr_look.rgb01(look["laser"]), 1e-3) and look["laser"] == "#3fa9f5",
+            look["laser"])
+
+
+# -- S: the settings and the skyboxes --------------------------------------------------------------
+def _params():
+    from fission180 import vr_settings
+
+    return App.ParamGet(vr_settings.PARAMS)
+
+
+def s_settings():
+    from fission180 import vr_look, vr_settings, vr_settings_core
+
+    c = ctx()
+    # the old names migrate: a chosen preset becomes the colour, keying on; black (stored at every
+    # start before round 2) becomes keying off
+    p = _params()
+    for old, colour, keying in (("magenta", (255, 0, 255), True), ("black", vr_settings_core.DEFAULT_KEY_RGB, False)):
+        p.RemString(vr_settings.KEY_COLOUR_KEY)
+        p.SetString(vr_settings.OLD_BACKGROUND_KEY, old)
+        h.check("S the old VRBackground %r migrates" % old,
+                vr_settings.keying() is keying and vr_settings.background_rgb() == colour, (vr_settings.keying(),
+                                                                                            vr_settings.background_rgb()))
+        h.check("S ... and is removed", p.GetString(vr_settings.OLD_BACKGROUND_KEY, "") == "")
+    vr_settings.set_background_rgb((12, 200, 3))
+    vr_settings.set_keying(True)
+    vr_settings.set_skybox("matrix")
+    vr_settings.set_smoothing("strong")
+    c.apply_settings()
+    h.check("S the settings round trip", (vr_settings.background_rgb(), vr_settings.keying(), vr_settings.skybox(),
+                                          vr_settings.smoothing()) == ((12, 200, 3), True, "matrix", "strong"))
+    h.check("S ... ctx.apply_settings() applies them", c.keying and c.background == (12, 200, 3)
+            and c.smoothing == "strong" and c.skybox == "matrix" and vr_look.key_rgb() == (12, 200, 3),
+            (c.keying, c.background, c.smoothing, c.skybox, vr_look.key_rgb()))
+    if S["xr"] is not None:
+        h.check("S ... the module was told", close(S["xr"].background, (12 / 255.0, 200 / 255.0, 3 / 255.0, 1.0)),
+                S["xr"].background)
+    h.check("S no skybox while keying (a green-screen colour in use)", not c.room.skybox.shown(), c.room.skybox.kind)
+    vr_settings.set_keying(False)
+    c.apply_settings()
+    h.check("S keying off: the matrix skybox shows", c.room.skybox.kind == "matrix" and c.room.skybox.shown(),
+            c.room.skybox.kind)
+    h.check("S ... over the plain dark void", c.background == vr_settings_core.VOID_RGB and vr_look.key_rgb() is None)
+    S["offset"] = c.room.skybox.offset()
+    mark()
+
+
+s_settings.done = frames_since(20)
+s_settings.done_what = "20 frames of the matrix skybox"
+
+
+def s_falls():
+    from fission180 import vr_settings
+
+    c = ctx()
+    now = c.room.skybox.offset()
+    h.check("S the matrix's characters fall (its texture slides)", now is not None and now != S["offset"]
+            and now[0] == 0.0, (S["offset"], now))
+    at = tuple(c.room.skybox.place.translation.getValue().getValue())
+    h.check("S the skybox follows the head's position", close(at, c.frame.head[0], 1e-4), (at, c.frame.head[0]))
+    h.new_errors()
+    seen = {}
+    for kind, _label in vr_settings.SKYBOXES:
+        vr_settings.set_skybox(kind)
+        c.apply_settings()
+        seen[kind] = (c.room.skybox.kind, c.room.skybox.shown())
+    h.check("S every skybox switches on, Off switches it off",
+            seen == {"off": (None, False), "gradient": ("gradient", True), "vaporwave": ("vaporwave", True),
+                     "matrix": ("matrix", True), "city": ("city", True)}, seen)
+    vr_settings.set_skybox("vaporwave")
+    c.apply_settings()
+    mark()
+    if S["pictures"]:
+        vv().snapshot(os.path.join(h.OUT_DIR, "vr-vaporwave.ppm"))
+
+
+s_falls.done = frames_since(10)
+s_falls.done_what = "10 frames of the vaporwave skybox"
+
+
+def s_done():
+    from fission180 import vr_settings
+
+    said = h.new_errors()
+    h.check("S the skyboxes drew without a warning", not said, said)
+    if S["pictures"]:
+        path = os.path.join(h.OUT_DIR, "vr-vaporwave.ppm")
+        ok, message = vv().snapshot(path)
+        h.check("S the left eye's picture is kept (vr-vaporwave)", ok, message)
+        if ok:
+            w, hgt, px = read_ppm(path)
+            pink = total = 0
+            for y in range(0, hgt, 2):
+                for x in range(0, w, 2):
+                    i = (y * w + x) * 3
+                    r, g, b = px[i], px[i + 1], px[i + 2]
+                    total += 1
+                    pink += r > 40 and b > 30 and r > g + 25  # (the purple sky, the pink glow and grid)
+            try:
+                from PySide import QtGui
+
+                QtGui.QImage(path).save(os.path.join(h.OUT_DIR, "vr-vaporwave.png"))
+            except Exception:
+                pass
+            h.check("S (picture) the vaporwave sky is seen around the design", pink > total * 0.25, (pink, total))
+    vr_settings.set_skybox("off")
+    vr_settings.set_smoothing("normal")
+    ctx().apply_settings()
+    h.check("S back to no skybox", not ctx().room.skybox.shown())
 
 
 # -- D --------------------------------------------------------------------------------------------
@@ -657,16 +843,18 @@ def i_layer():
 # -- J --------------------------------------------------------------------------------------------
 def j_view():
     vu().enter_workspace()
+    mark()
 
 
-j_view.done = lambda: vu().active()
-j_view.done_what = "the VIEW workspace"
+j_view.done = lambda: vu().active() and frames_since(3)()
+j_view.done_what = "the VIEW workspace, 3 frames"
 
 
 def j_in_view():
     panel = vu().STATE.get("panel")
     h.check("J VR keeps running in View", vv().running())
     h.check("J View shows its VR button, ticked", panel is not None and panel.vr is not None and panel.vr.isChecked())
+    h.check("J the floor grid shows in the View workspace", ctx().room.floor_switch.whichChild.getValue() == -3)
     vu().leave_workspace()
 
 
@@ -681,6 +869,11 @@ def j_left():
 
 j_left.done = frames_since(10)
 j_left.done_what = "10 frames after leaving View"
+
+
+def j_grid_gone():
+    # Luca (2026-12-12): the grid fights the sketch planes while building
+    h.check("J ... and hides again outside it", ctx().room.floor_switch.whichChild.getValue() == -1)
 
 
 # -- O: another design in front (the ≡ menu's document tabs, New, Open, Home) ----------------------
@@ -961,9 +1154,10 @@ def t_checked():
 
 
 STEPS = [
-    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
+    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_near_key, c_clear_of_key,
+    c_off, c_back, s_settings, s_falls, s_done, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
-    h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, i_layer, j_view, j_in_view, j_left, o_second, o_back, o_home, o_checked,
+    h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
     m_end,
 ]  # fmt: skip

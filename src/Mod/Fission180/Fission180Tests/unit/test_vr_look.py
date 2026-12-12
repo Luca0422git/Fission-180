@@ -61,5 +61,101 @@ class Roles(unittest.TestCase):
         self.assertEqual(vr_look.roles("something", {}), vr_look.roles("dark", theme.DARK))
 
 
+def _rgb(hex_colour):
+    return tuple(int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+
+
+class AwayFromTheKey(unittest.TestCase):
+    """Luca (2026-12-12): the green screen keys out every pixel of its colour, so VR's own colours
+    (the laser, the grid, the controllers, the panels, the label) stay clear of it while keying
+    is on."""
+
+    def test_distance(self):
+        self.assertEqual(vr_look.distance((0, 0, 0), (0, 0, 0)), 0.0)
+        self.assertAlmostEqual(vr_look.distance((0, 0, 0), (255, 255, 255)), 441.67, places=1)
+        self.assertAlmostEqual(vr_look.distance("#000000", (3, 4, 0)), 5.0)
+
+    def test_far_colours_are_untouched(self):
+        self.assertEqual(vr_look.away_from_key("#3fa9f5", (0, 255, 0)), "#3fa9f5")
+        self.assertEqual(vr_look.away_from_key("#ffb000", (0, 0, 0)), "#ffb000")
+
+    def test_near_colours_are_nudged_until_clearly_different(self):
+        keys = [(0, 0, 0), (255, 255, 255), (0, 255, 0), (0, 177, 64), (255, 0, 255), (0, 0, 255), (128, 128, 128),
+                (63, 169, 245)]
+        colours = ["#000000", "#ffffff", "#00ff00", "#10e010", "#3fa9f5", "#2a2a2a", "#808080", "#00b140", "#f0f2f5",
+                   "#ff2bd6", "#7f7f7f"]
+        for key in keys:
+            for colour in colours:
+                out = vr_look.away_from_key(colour, key)
+                self.assertRegex(out, r"^#[0-9a-f]{6}$")
+                self.assertGreaterEqual(vr_look.distance(out, key), vr_look.KEY_DISTANCE, (colour, key, out))
+                if vr_look.distance(colour, key) >= vr_look.KEY_DISTANCE:
+                    self.assertEqual(out, colour)
+
+    def test_nudged_no_further_than_needed(self):
+        # straight away from the key: a dark grey on a black key becomes a lighter grey
+        out = _rgb(vr_look.away_from_key("#202020", (0, 0, 0)))
+        self.assertEqual(out[0], out[1])
+        self.assertEqual(out[1], out[2])
+        self.assertLess(vr_look.distance(out, (0, 0, 0)), vr_look.KEY_DISTANCE + 2.0)
+        # a green near a green key keeps its hue as far as it can
+        out = _rgb(vr_look.away_from_key("#20e020", (0, 255, 0)))
+        self.assertGreater(out[1], out[0])
+
+    def test_the_key_itself_moves(self):
+        for key in ((0, 0, 0), (255, 255, 255), (0, 255, 0), (128, 128, 128)):
+            hex_key = "#%02x%02x%02x" % key
+            self.assertGreaterEqual(vr_look.distance(vr_look.away_from_key(hex_key, key), key), vr_look.KEY_DISTANCE)
+
+    def test_roles_for_a_key(self):
+        for name, palette in (("dark", theme.DARK), ("light", theme.LIGHT), ("neon", NEON)):
+            plain = vr_look.roles(name, palette)
+            for key in ((0, 0, 0), (255, 255, 255), (0, 255, 0), _rgb(plain["laser"]), _rgb(plain["panel"])):
+                r = vr_look.roles_for_key(plain, key)
+                self.assertEqual(set(r), set(plain))
+                for role, value in r.items():
+                    self.assertGreaterEqual(vr_look.distance(value, key), vr_look.KEY_DISTANCE, (name, key, role))
+                for text, ground in (("panel_text", "panel"), ("field_text", "field"), ("warn_text", "warn")):
+                    self.assertGreater(vr_look.contrast(r[text], r[ground]), 3.0, (name, key, text, ground))
+        self.assertEqual(vr_look.roles_for_key(plain, None), plain)
+
+    def test_conflicts_list_the_looks_colours_near_the_key(self):
+        near = vr_look.conflicts(theme.DARK, (40, 40, 40))
+        names = [n for n, _c in near]
+        self.assertIn("view", names)  # #2a2a2a
+        self.assertNotIn("accent", names)
+        self.assertEqual(near[0][0], "view", "nearest first")
+        for name, colour in near:
+            self.assertEqual(theme.DARK[name], colour)
+        self.assertEqual(vr_look.conflicts(theme.DARK, (0, 255, 0)), [])
+        self.assertIn("primary", [n for n, _c in vr_look.conflicts(NEON, (255, 40, 214))])
+        self.assertEqual(vr_look.conflicts({"x": "not a colour", "y": 3}, (0, 0, 0)), [])
+
+
+class TheKeyInUse(unittest.TestCase):
+    def tearDown(self):
+        vr_look.set_key(None)
+
+    def test_current_follows_the_key(self):
+        vr_look.set_key(None)
+        plain = vr_look.current()
+        before = vr_look.key()
+        vr_look.set_key((63, 169, 245))  # Fission blue as the green-screen colour
+        self.assertEqual(vr_look.key_rgb(), (63, 169, 245))
+        self.assertNotEqual(vr_look.key(), before, "painted things repaint")
+        shifted = vr_look.current()
+        self.assertNotEqual(shifted["laser"], plain["laser"])
+        self.assertGreaterEqual(vr_look.distance(shifted["laser"], (63, 169, 245)), vr_look.KEY_DISTANCE)
+        self.assertEqual(vr_look.safe("#3fa9f5"), shifted["accent"])
+        vr_look.set_key(None)
+        self.assertEqual(vr_look.current(), plain)
+        self.assertEqual(vr_look.safe("#3fa9f5"), "#3fa9f5")
+
+    def test_key_conflicts_of_the_current_look(self):
+        near = vr_look.key_conflicts((63, 169, 245))
+        self.assertIn("accent", [n for n, _c in near])
+        self.assertEqual(vr_look.key_conflicts(None), [])
+
+
 if __name__ == "__main__":
     unittest.main()

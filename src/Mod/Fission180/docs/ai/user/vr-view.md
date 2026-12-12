@@ -24,9 +24,13 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 **Looking and getting around**
 
-- The design starts **at true size** in front of you, over a floor grid of **10 cm squares**
-  (the grid stays on your real floor). A **10 cm ruler** stands beside the design and a **label
-  above it** says **1:1** at true size, or how big it is (for example **2.4x**).
+- The design starts **at true size** in front of you. In the View workspace a floor grid of
+  **10 cm squares** lies on your real floor (only there: it would fight the sketch planes while
+  you build). A **10 cm ruler** stands beside the design, and a small **status display on the
+  right controller** (look at the controller to read it) says **1:1** at true size, or how big
+  the design is (for example **2.4x**).
+- **Something to look at** instead of the dark void: a **skybox** (gradient, vaporwave, matrix,
+  geometric city; off by default). None while a green-screen colour is in use.
 - Your controllers are drawn where they are (simple shapes of our own); the right one has a laser.
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
@@ -62,8 +66,9 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
   tabs (they change what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
-  (**Wireframe** ...), the **void colour** (black, green, blue, magenta, white: match Virtual
-  Desktop's green screen; black is the default) and **Close VR**.
+  (**Wireframe** ...), the **green-screen colour** (any red, green and blue 0-255: set Virtual
+  Desktop's green screen to the same values; off by default, a plain dark void; while it is on,
+  VR's own colours keep clear of it) and **Close VR**.
 
 **Dialogs and numbers**
 
@@ -115,10 +120,14 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   the 3D views), the frame timer (wait, the room, the left hand's panel buttons, the layers
   `vr_menus`, `vr_panels`, `vr_keypad`, `vr_pointer` in that order, render), the `Context` every
   layer gets. A layer that raises is switched off with one line in the report view.
-- `vr_room.py`: the scene (head light, floor grid, the world with the 3D view's own scene graph,
-  ruler, scale label, controllers, laser, finger tips); `vr_math.py`, `vr_input.py`,
-  `vr_app_core.py`, `vr_room_core.py`, `vr_settings_core.py`: the pure parts, unit tested;
-  `vr_settings.py`: the void colour and resolution scale in FreeCAD's parameters.
+- `vr_room.py`: the scene (head light, skybox, floor grid, the world with the 3D view's own scene
+  graph, ruler, the scale on the right controller, controllers, laser, finger tips);
+  `vr_skybox.py`: the skyboxes (pictures: `docs/fission180/vr-feedback/skybox-*.png`, made by
+  `tools/fission180/vr_skybox_pictures.py`); `vr_math.py`, `vr_input.py`, `vr_app_core.py`,
+  `vr_room_core.py`, `vr_settings_core.py`, `vr_skybox_core.py`: the pure parts, unit tested;
+  `vr_settings.py`: the green-screen colour and keying, the skybox, the smoothing and the
+  resolution scale in FreeCAD's parameters; `vr_look.py`: VR's colours in the look, kept clear
+  of the green-screen colour.
 - `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
   view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
   looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.

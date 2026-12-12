@@ -8,11 +8,29 @@ label, the laser, the floor grid, the drawn controllers. (The Y palette and the 
 theme.palette() directly.) The void (the background) is not part of the look: it is VR's own
 setting, so it can match Virtual Desktop's green screen.
 
-roles(name, palette) is pure (unit tested in Fission180Tests/unit/test_vr_look.py); current()
-reads the look in use; key() changes when the look does, so painted things can repaint.
+The green screen (Luca, 2026-12-12): Virtual Desktop keys out every pixel of the colour it is
+told, wherever it is. While keying is on (vr_settings.keying(); the VR app calls set_key), VR's
+own colours are moved away from the key colour: away_from_key nudges a colour closer than
+KEY_DISTANCE to the key straight away from it (or lighter, or darker) until it is clearly
+different. key_conflicts(key) lists the colours of the look in use near a key colour: the
+windows VR shows as they are (the browser, dialogs) keep them, so the ≡ menu can warn.
+
+roles(name, palette), away_from_key, roles_for_key and conflicts are pure (unit tested in
+Fission180Tests/unit/test_vr_look.py); current() reads the look in use (and the key); key()
+changes when the look or the key does, so painted things can repaint.
 """
 
+import math
+
 AMBER = "#ffb000"  # not true size (Dark and Light)
+# How far (0..255 red, green, blue: straight-line distance) VR's colours keep from the key colour
+# while keying is on: clearly different, even for a chroma key with some tolerance.
+KEY_DISTANCE = 100.0
+# Text on a ground (role pairs): kept readable when the key moves either of them.
+TEXT_ON = (("panel_text", "panel"), ("field_text", "field"), ("warn_text", "warn"))
+
+_KEY = {"rgb": None}  # the green-screen colour while keying is on (set_key), else None
+_CACHE = {"key": None, "roles": None}
 
 
 def _hex(value, fallback):
@@ -95,27 +113,175 @@ def roles(name, palette):
     return r
 
 
-def current():
-    """The roles of the look in use now (Dark when the look cannot be read)."""
+# -- the green screen's colour ----------------------------------------------------------------------
+def _rgb255(value):
+    """(r, g, b) 0..255 of "#rrggbb" or of three numbers 0..255."""
+    if isinstance(value, str):
+        return tuple(int(round(c * 255.0)) for c in rgb01(value))
+    return tuple(int(round(float(c))) for c in tuple(value)[:3])
+
+
+def _hex255(colour):
+    return "#%02x%02x%02x" % tuple(int(min(max(c, 0), 255)) for c in colour)
+
+
+def distance(a, b):
+    """How different two colours are ("#rrggbb" or (r, g, b) 0..255): the straight-line
+    distance between them in red, green and blue 0..255 (0 the same, 441.7 black to white)."""
+    a, b = _rgb255(a), _rgb255(b)
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+
+# The ways a colour can move, after straight away from the key: lighter, darker (both keep its
+# hue), then along one of red, green or blue (a change of hue: only when nothing else works).
+_LIGHTER_DARKER = ((1.0, 1.0, 1.0), (-1.0, -1.0, -1.0))
+_CHANNELS = ((1.0, 0.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (0.0, 0.0, -1.0))
+_HUE_COST = 1.15  # a change of hue counts as moving 15 % further
+
+
+def _unit(v):
+    n = math.sqrt(sum(c * c for c in v))
+    return tuple(c / n for c in v) if n > 1e-9 else None
+
+
+def _walk(start, direction, key, far):
+    """The first colour along direction (whole numbers, kept within 0..255) at least `far`
+    from key, or None when that way runs out first."""
+    last = None
+    for t in range(1, 443):
+        p = tuple(int(min(max(math.floor(s + d * t + 0.5), 0), 255)) for s, d in zip(start, direction))
+        if math.sqrt(sum((x - y) ** 2 for x, y in zip(p, key))) >= far:
+            return p
+        if p == last and t > 1:
+            stuck = all(c in (0, 255) or abs(d) < 1e-9 for c, d in zip(p, direction))
+            if stuck:
+                return None
+        last = p
+    return None
+
+
+def away_from_key(colour, key, far=KEY_DISTANCE):
+    """colour ("#rrggbb") kept clearly different from the key colour ((r, g, b) 0..255): a
+    colour at least `far` from it is returned as it is; a nearer one is nudged the shortest way
+    that gets it there: straight away from the key, lighter or darker (its hue kept), else along
+    one of red, green or blue. Returns "#rrggbb"."""
+    c = _rgb255(colour)
+    k = _rgb255(key)
+    if distance(c, k) >= far:
+        return _hex255(c)
+    ways = []
+    away = _unit(tuple(a - b for a, b in zip(c, k)))
+    if away is not None:
+        ways.append((away, 1.0))
+    ways += [(_unit(v), 1.0) for v in _LIGHTER_DARKER]
+    ways += [(v, _HUE_COST) for v in _CHANNELS]
+    best, cost = None, None
+    for direction, weight in ways:
+        p = _walk(c, direction, k, far)
+        if p is None:
+            continue
+        here = distance(p, c) * weight
+        if cost is None or here < cost - 1e-9:
+            best, cost = p, here
+    if best is None:  # (cannot happen: black or white is always far enough from any key)
+        best = (255, 255, 255) if sum(k) < 383 else (0, 0, 0)
+    return _hex255(best)
+
+
+def roles_for_key(r, key):
+    """VR's colour roles `r` (roles()) with every colour kept clear of the key colour ((r, g, b)
+    0..255; None: no keying, r as it is). Text stays readable on its ground."""
+    if key is None:
+        return dict(r)
+    out = {role: away_from_key(value, key) for role, value in r.items()}
+    for text, ground in TEXT_ON:
+        if text in out and ground in out and contrast(out[text], out[ground]) < 4.5:
+            out[text] = away_from_key(_on(out[ground], r[text]), key)
+            if contrast(out[text], out[ground]) < 4.5:  # (black or white was the key)
+                for other in ("#000000", "#ffffff"):
+                    moved = away_from_key(other, key)
+                    if contrast(moved, out[ground]) > contrast(out[text], out[ground]):
+                        out[text] = moved
+    return out
+
+
+def conflicts(palette, key, far=KEY_DISTANCE):
+    """The colours of a look's palette (name -> "#rrggbb") nearer than `far` to the key colour
+    ((r, g, b) 0..255): [(name, "#rrggbb")], the nearest first."""
+    k = _rgb255(key)
+    near = []
+    for name, value in (palette or {}).items():
+        if not isinstance(value, str):
+            continue
+        clean = _hex(value, None) if value else None
+        if clean is None:
+            continue
+        d = distance(clean, k)
+        if d < far:
+            near.append((d, str(name), clean))
+    near.sort()
+    return [(name, value) for _d, name, value in near]
+
+
+def set_key(rgb):
+    """The green-screen colour in use ((r, g, b) 0..255) while keying is on; None: keying off.
+    VR's colours (current(), colour(), safe()) stay clear of it."""
+    _KEY["rgb"] = None if rgb is None else _rgb255(rgb)
+
+
+def key_rgb():
+    return _KEY["rgb"]
+
+
+def safe(colour):
+    """A colour of VR's own ("#rrggbb") kept clear of the key colour in use (as it is when
+    keying is off)."""
+    k = _KEY["rgb"]
+    return _hex(colour, "#808080") if k is None else away_from_key(colour, k)
+
+
+def key_conflicts(key):
+    """The colours of the look in use (theme.palette()) near the key colour ((r, g, b) 0..255):
+    [(name, "#rrggbb")], the nearest first; [] for no key. For the ≡ menu's warning: the windows
+    VR shows as they are (the browser, the timeline, dialogs) use these colours, and Virtual
+    Desktop would key them out too."""
+    if key is None:
+        return []
     try:
         from . import theme
 
-        return roles(theme.name(), theme.palette())
+        return conflicts(theme.palette(), key)
     except Exception:
-        from . import theme
+        return []
 
-        return roles("dark", theme.DARK)
+
+# -- the look in use --------------------------------------------------------------------------------
+def current():
+    """The roles of the look in use now (Dark when the look cannot be read), kept clear of the
+    key colour while keying is on."""
+    k = key()
+    if _CACHE["key"] == k and _CACHE["roles"] is not None:
+        return dict(_CACHE["roles"])
+    from . import theme
+
+    try:
+        plain = roles(theme.name(), theme.palette())
+    except Exception:
+        plain = roles("dark", theme.DARK)
+    r = roles_for_key(plain, _KEY["rgb"])
+    _CACHE["key"], _CACHE["roles"] = k, r
+    return dict(r)
 
 
 def key():
-    """Something that changes when the look does (its name and its colours)."""
+    """Something that changes when the look does (its name and its colours) or the key colour."""
     try:
         from . import theme
 
         p = theme.palette()
-        return (theme.name(), tuple(sorted((k, v) for k, v in p.items() if isinstance(v, str))))
+        return (theme.name(), tuple(sorted((k, v) for k, v in p.items() if isinstance(v, str))), _KEY["rgb"])
     except Exception:
-        return ("dark",)
+        return ("dark", _KEY["rgb"])
 
 
 def colour(role, alpha=255):
