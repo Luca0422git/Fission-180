@@ -267,6 +267,10 @@ class Pointer:
         self.guard = RealMouseGuard()  # the real mouse kept out while a button is held
         self.ray = None  # (origin mm, direction, pick mm) of the last move
         self.pressed = None  # (time, origin, direction) of the press that froze the laser
+        # what times a press (a click lasts at most vr_pointer_core.CLICK_S): the VR layer gives
+        # it the VR frame's time (Layer.update), as everything else it times; tests a clock of
+        # their own (no waiting in real time)
+        self.clock = time.monotonic
 
     # -- what the view is like now ---------------------------------------------------------
     def widget(self):
@@ -340,7 +344,7 @@ class Pointer:
         if self.pressed is None:
             return False
         when, start, start_direction = self.pressed
-        return core.click_still(start, start_direction, origin, direction, pick_mm, time.monotonic() - when)
+        return core.click_still(start, start_direction, origin, direction, pick_mm, self.clock() - when)
 
     def button(self, name, down):
         """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
@@ -370,7 +374,7 @@ class Pointer:
         if not self.held:
             self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
             ray = self.ray
-            self.pressed = (time.monotonic(), ray[0], ray[1]) if ray is not None else None
+            self.pressed = (self.clock(), ray[0], ray[1]) if ray is not None else None
         self.held.append(name)
         shared.set_held(self._qt_held())
         self.guard.hold(gl)  # from the press on, the real mouse stays out of the view
@@ -588,6 +592,10 @@ class Layer:
         self._error = None
         self._sent = None  # (origin mm, direction, pick mm, time, hit mm) of the last move sent
         self._trail = collections.deque()  # (time, origin mm, direction, pick mm) in the view
+        self._now = 0.0  # the VR frame's time (the pointer's clock: _frame_time)
+
+    def _frame_time(self):
+        return self._now
 
     def dragging(self):
         """True while a pointer button is held in the 3D scene."""
@@ -640,6 +648,7 @@ class Layer:
             return
         if self.pointer is None:
             self.pointer = self._make(view)
+            self.pointer.clock = self._frame_time
         world = ctx.world
         mm_per_m = world.mm_per_m()
         origin = world.to_design(laser.origin)
@@ -657,6 +666,7 @@ class Layer:
             # gets neither the press nor (the button never held here) its release
             changes = [(button, down) for button, down in changes if not down]
         now = float(getattr(ctx.frame, "time", 0.0) or 0.0)
+        self._now = now
         self._remember(now, origin, direction, pick_mm, mm_per_m)
         if changes or not self._still(origin, direction, pick_mm, mm_per_m, now):
             hit_mm = self.pointer.move(origin, direction, pick_mm)

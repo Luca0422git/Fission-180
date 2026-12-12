@@ -293,6 +293,24 @@ class PopUps(unittest.TestCase):
         self.assertIn(("left", True), drv.pointer.names())
 
 
+class ClickClock(unittest.TestCase):
+    """A press is timed by the VR frame's time (vr_pointer_core.CLICK_S), not the wall clock: the
+    frames are what the hand's input is about, and tests drive them without waiting."""
+
+    def test_the_pointer_times_presses_by_the_frames(self):
+        drv = Driver()
+        drv.frame()
+        self.assertEqual(drv.pointer.clock(), drv.time)
+        for _ in range(5):
+            drv.frame()
+            self.assertEqual(drv.pointer.clock(), drv.time)
+
+    def test_a_real_pointer_has_a_clock_before_vr_gives_it_one(self):
+        pointer = vp.Pointer.__new__(vp.Pointer)  # (no 3D view: only the clock is looked at)
+        vp.Pointer.__init__(pointer, None)
+        self.assertGreater(pointer.clock(), 0.0)
+
+
 class StillLaser(unittest.TestCase):
     """A laser held still sends the view nothing new each frame (a move and a full pick of the
     scene every frame made VR stutter): only when it moved, a button changed, or every

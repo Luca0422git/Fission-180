@@ -127,14 +127,17 @@ def click(target):
     trigger(False)
 
 
+def later(seconds):
+    """The pointer's clock (the VR frame's time in VR) moves on: no waiting in real time."""
+    st["t"] += seconds
+
+
 def past_a_click():
     """Held as long as a click lasts at most (vr_pointer_core.CLICK_S): the laser's small turns
     after this drag (before it, a trigger pull's jerk is still a click)."""
-    from PySide6 import QtTest
-
     from fission180 import vr_pointer_core
 
-    QtTest.QTest.qWait(int(vr_pointer_core.CLICK_S * 1000) + 50)
+    later(vr_pointer_core.CLICK_S + 0.05)
 
 
 def drag(points):
@@ -231,6 +234,8 @@ def setup():
     h.fit()
     h.check("a box 40 x 30 x 20", s.close(s.volume(s.bodies()[0]), 24000.0), s.volume(s.bodies()[0]))
     st["pointer"] = vr_pointer.Pointer(h.view())
+    st["t"] = 0.0
+    st["pointer"].clock = lambda: st["t"]  # (VR gives it the frame's time; here the steps move it)
 
 
 def a_hover():
@@ -834,16 +839,16 @@ x_onto_top.done_what = "the top face lit under the laser"
 
 def x_jerky_click():
     """Trigger down, the laser turned 1.2 degrees about the controller, trigger up, a click's
-    time in all (the app runs between them for a few VR frames)."""
-    from PySide6 import QtTest
-
+    time in all (0.1 s of VR frames; the app runs between them)."""
     trigger(True)
-    QtTest.QTest.qWait(40)
+    later(0.04)
+    h.settle()
     d = TOP - EYE
     side = V(-d.y, d.x, 0.0)
     side.normalize()
     aim(TOP - side * (d.Length * math.tan(math.radians(1.2))))
-    QtTest.QTest.qWait(60)
+    later(0.06)
+    h.settle()
     trigger(False)
 
 
