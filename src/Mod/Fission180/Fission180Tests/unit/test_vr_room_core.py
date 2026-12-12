@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The VR room's pure parts (fission180/vr_room_core.py): the scale label's words (never "1:1"
 unless the world is at exactly true size), the floor grid, the drawn controller's ring, the 10 cm
-ruler beside the design, where the scale label floats. Runs without FreeCAD."""
+ruler beside the design, the status display on the right controller, the laser's dot, the floor
+grid only in View. Runs without FreeCAD."""
 
 import os
 import sys
@@ -79,31 +80,44 @@ class Ruler(unittest.TestCase):
         self.assertGreater(r["ticks"][5][1], r["ticks"][4][1])  # the 5 cm one is longer
 
 
-class LabelSpot(unittest.TestCase):
-    def test_above_the_design(self):
-        w = m.World()
-        w.position = (0.0, 1.2, -0.6)
-        w.centre_mm = (200.0, 100.0, 50.0)
-        corners = core.box_corners((0.0, 0.0, 0.0), (400.0, 200.0, 100.0))
-        self.assertEqual(len(corners), 8)
-        spot = core.label_spot(w, (0.0, 0.0, 0.0), (400.0, 200.0, 100.0))
-        self.assertAlmostEqual(spot[0], 0.0)
-        self.assertAlmostEqual(spot[2], -0.6)
-        self.assertAlmostEqual(spot[1], 1.2 + 0.05 + core.LABEL_LIFT)  # 50 mm half height at 1:1
+class StatusDisplay(unittest.TestCase):
+    """Luca (2026-12-12): the scale label "is kind of just floating ... it gets in the way ...
+    anchor that to the right controller": a small status display in the right controller's grip
+    space (OpenXR's grip: -Z along the handle, +Y over the knuckles), static to the controller."""
 
-    def test_scales_with_the_world(self):
-        w = m.World()
-        w.position = (0.0, 1.0, -1.0)
-        w.centre_mm = (0.0, 0.0, 0.0)
-        w.scale = 2.0
-        spot = core.label_spot(w, (-50.0, -50.0, -50.0), (50.0, 50.0, 50.0))
-        self.assertAlmostEqual(spot[1], 1.0 + 0.1 + core.LABEL_LIFT)
+    def test_above_and_behind_the_controllers_face(self):
+        (x, y, z), _turn = core.status_pose()
+        self.assertAlmostEqual(x, 0.0)
+        self.assertGreater(y, 0.03)  # over the knuckles, clear of the controller
+        self.assertGreater(z, 0.02)  # towards the wrist: clear of the laser, which starts in front
+        self.assertLess(m.length((x, y, z)), 0.12)  # on the controller, not floating away
 
-    def test_no_box_puts_it_just_above_the_middle(self):
-        w = m.World()
-        w.position = (0.3, 1.0, -1.0)
-        spot = core.label_spot(w, None, None)
-        self.assertEqual(spot, (0.3, 1.0 + core.LABEL_LIFT, -1.0))
+    def test_faces_up_and_back_towards_your_eyes(self):
+        _at, turn = core.status_pose()
+        facing = m.qrot(turn, (0.0, 0.0, 1.0))
+        self.assertGreater(facing[1], 0.5)
+        self.assertGreater(facing[2], 0.5)
+        up = m.qrot(turn, (0.0, 1.0, 0.0))  # the text's up: away from you, as on a phone in your hand
+        self.assertGreater(up[1], 0.5)
+        self.assertLess(up[2], 0.0)
+
+    def test_small(self):
+        self.assertGreaterEqual(core.STATUS_HEIGHT, 0.015)
+        self.assertLessEqual(core.STATUS_HEIGHT, 0.03)
+
+
+class LaserDot(unittest.TestCase):
+    def test_sixty_percent_smaller(self):
+        # Luca (2026-12-12): the dot "shrunk down maybe 60%": 6 mm -> 2.4 mm
+        self.assertAlmostEqual(core.LASER_DOT_RADIUS, 0.006 * 0.4)
+
+
+class GridOnlyInView(unittest.TestCase):
+    def test_only_in_the_view_workspace(self):
+        # Luca (2026-12-12): good in View, but it fights the sketch planes while building
+        self.assertTrue(core.grid_shown(True, True))
+        self.assertFalse(core.grid_shown(True, False))
+        self.assertFalse(core.grid_shown(False, True))  # (not on the floor yet)
 
 
 class FrontBand(unittest.TestCase):

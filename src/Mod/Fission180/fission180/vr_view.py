@@ -47,7 +47,7 @@ import time
 import FreeCADGui as Gui
 
 from . import log, warn
-from . import vr_app_core, vr_input, vr_settings, vr_settings_core
+from . import vr_app_core, vr_input, vr_look, vr_settings, vr_settings_core
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
 
@@ -295,13 +295,23 @@ class Context:
     laser        Laser: origin, direction, distance, claimed, claim(name, distance)
     open_panel   OpenPanel: the one left-hand panel open (None, "x", "y", "menu");
                  on_back(name, fn): the left trigger steps back inside that panel first
-    settings     the vr_settings module (BACKGROUNDS, background(), resolution_scale() ...)
+    settings     the vr_settings module (background_rgb(), keying(), skybox(), smoothing(),
+                 SKYBOXES, SMOOTHING_LEVELS, BACKGROUNDS (colour presets), resolution_scale() ...)
     info         Fission180XR.info() (runtime, eye size, blend, hand tracking, floor)
+    keying       True while the void shows the green-screen colour (for Virtual Desktop to key out)
+    background   what the void shows now: (r, g, b) 0..255 (the green-screen colour while
+                 keying, else vr_settings_core.VOID_RGB, a plain dark void)
+    skybox       the skybox chosen (vr_settings.SKYBOXES' key; not drawn while keying)
+    smoothing    the controllers' smoothing: "off", "normal" or "strong"
     haptic(hand, seconds, amplitude)   a buzz (0 left, 1 right); True when it went out
     close_vr()   ends VR once this frame is shown
     reset_world()   true size, in front of you again
-    set_background(colour)   the void colour: a key of vr_settings.BACKGROUNDS ("green"), or
-                 (r, g, b) 0..1 or 0..255; one of the five is remembered for next time
+    set_background(rgb)   a green-screen colour, (r, g, b) 0..255 (or a preset's key, "#rrggbb";
+                 three floats all 0..1 are read as 0..1): remembered, keying on, shown at once.
+                 None (or "off"): keying off, the plain dark void (the colour is kept)
+    apply_settings()   re-reads every VR setting (vr_settings) and applies it now: the void, VR's
+                 own colours kept clear of the key colour (vr_look), the skybox, the smoothing.
+                 Call it after changing a setting with vr_settings' set_... functions
     """
 
     def __init__(self, view, room, xr=None):
@@ -313,7 +323,10 @@ class Context:
         self.open_panel = OpenPanel()
         self.settings = vr_settings
         self.info = {}
-        self.background = vr_settings.DEFAULT_BACKGROUND
+        self.keying = False
+        self.background = vr_settings_core.VOID_RGB
+        self.skybox = vr_settings_core.DEFAULT_SKYBOX
+        self.smoothing = vr_settings_core.DEFAULT_SMOOTHING
         self.closing = False
         self.slots = []  # the layers (vr_app_core.Slot), in order
         self.buzzes = []  # the last buzzes asked for: (hand, seconds, amplitude) (tests)
@@ -356,14 +369,35 @@ class Context:
 
     def set_background(self, colour):
         try:
-            key, rgb = vr_settings_core.colour_of(colour)
-            if key is not None:
-                vr_settings.set_background(key)
-            self.background = key if key is not None else rgb
-            alpha = vr_settings_core.alpha(key, (self.info or {}).get("blend"))
-            _call("set_background", float(rgb[0]), float(rgb[1]), float(rgb[2]), float(alpha))
+            off = colour is None or colour is False
+            if isinstance(colour, str) and colour.strip().lower() in ("", "off", "none"):
+                off = True
+            if off:
+                vr_settings.set_keying(False)
+            else:
+                vr_settings.set_background_rgb(colour)
+                vr_settings.set_keying(True)
         except Exception as exc:
-            self.once("background", "VR: the background colour: %s" % exc)
+            self.once("background", "VR: the green-screen colour: %s" % exc)
+        self.apply_settings()
+
+    def apply_settings(self):
+        try:
+            self.keying = bool(vr_settings.keying())
+            key = vr_settings.background_rgb()
+            rgb, alpha = vr_settings_core.void(self.keying, key, (self.info or {}).get("blend"))
+            self.background = tuple(rgb)
+            vr_look.set_key(key if self.keying else None)  # (VR's own colours keep clear of it)
+            r, g, b = vr_settings_core.rgb01(rgb)
+            _call("set_background", float(r), float(g), float(b), float(alpha))
+        except Exception as exc:
+            self.once("background", "VR: the green-screen colour: %s" % exc)
+        try:
+            self.skybox = vr_settings.skybox()
+            self.smoothing = vr_settings.smoothing()
+            self.room.apply_settings(self.keying, self.skybox)
+        except Exception as exc:
+            self.once("settings", "VR: the skybox and smoothing settings: %s" % exc)
 
 
 def _add_slot(ctx, name, layer):
@@ -664,7 +698,7 @@ def start(view=None):
         except Exception as exc:
             warn("VR: what the headset offers: %s" % exc)
         room.floor = ctx.info.get("floor", "headset")
-        ctx.set_background(vr_settings.background())
+        ctx.apply_settings()
         STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
                      followed=time.monotonic(), last_status=time.monotonic(), rate=vr_app_core.FrameRate())
         _load_layers(ctx)
@@ -734,6 +768,7 @@ def stop():
             pass
     if gl is not None:
         gl.destroy()
+    vr_look.set_key(None)  # (VR's colours as the look has them: no key colour without VR)
     if timer is not None:
         _changed()
 

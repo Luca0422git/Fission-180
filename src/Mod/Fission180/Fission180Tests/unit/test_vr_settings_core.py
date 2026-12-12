@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""VR's own settings (fission180/vr_settings_core.py): the void (background) colour Virtual
-Desktop can key out, black by default, and the resolution scale. Runs without FreeCAD."""
+"""VR's own settings (fission180/vr_settings_core.py): the green-screen colour Virtual Desktop
+keys out (any red, green and blue 0-255, Luca's "sliders ... to match the values"), keying on or
+off (off: a plain dark void, no colour to key), the old VRBackground names migrated, the skybox,
+the smoothing and the resolution scale. Runs without FreeCAD."""
 
 import os
 import sys
@@ -11,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from fission180 import vr_settings_core as core  # noqa: E402
 
 
-class Backgrounds(unittest.TestCase):
+class Presets(unittest.TestCase):
     def test_the_five_colours_in_order(self):
         self.assertEqual([b[0] for b in core.BACKGROUNDS], ["black", "green", "blue", "magenta", "white"])
         self.assertEqual(core.rgb("black"), (0, 0, 0))
@@ -25,37 +27,121 @@ class Backgrounds(unittest.TestCase):
             self.assertTrue(label and label[0].isupper(), key)
             self.assertEqual(len(colour), 3)
 
-    def test_black_is_the_default(self):
-        self.assertEqual(core.DEFAULT_BACKGROUND, "black")
-        self.assertEqual(core.clean_background(None), "black")
-        self.assertEqual(core.clean_background(""), "black")
-        self.assertEqual(core.clean_background("purple"), "black")
-        self.assertEqual(core.clean_background(" Green "), "green")
-        self.assertEqual(core.rgb("nonsense"), (0, 0, 0))
+    def test_preset_of_a_colour(self):
+        self.assertEqual(core.preset_of((0, 255, 0)), "green")
+        self.assertEqual(core.preset_of((0, 0, 0)), "black")
+        self.assertIsNone(core.preset_of((0, 177, 64)))
+        self.assertIsNone(core.preset_of(None))
+
+
+class KeyColour(unittest.TestCase):
+    def test_default_is_green_and_keying_off(self):
+        self.assertEqual(core.DEFAULT_KEY_RGB, (0, 255, 0))
+        self.assertIs(core.DEFAULT_KEYING, False)
+
+    def test_any_rgb_0_to_255(self):
+        self.assertEqual(core.clean_rgb((0, 177, 64)), (0, 177, 64))
+        self.assertEqual(core.clean_rgb([12, 200, 3]), (12, 200, 3))
+        self.assertEqual(core.clean_rgb((300, -5, 0)), (255, 0, 0))  # clamped
+        self.assertEqual(core.clean_rgb((10.4, 10.6, 0)), (10, 11, 0))  # whole numbers
+        # (0, 1, 0) in whole numbers is 0..255 (almost black), never pure green
+        self.assertEqual(core.clean_rgb((0, 1, 0)), (0, 1, 0))
+
+    def test_older_callers_0_to_1(self):
+        # the ≡ menu before round 2 gives (r, g, b) as floats 0..1
+        self.assertEqual(core.clean_rgb((0.0, 1.0, 0.0)), (0, 255, 0))
+        self.assertEqual(core.clean_rgb((1.0, 1.0, 1.0)), (255, 255, 255))
+        self.assertEqual(core.clean_rgb((0.5, 0.25, 0.0)), (128, 64, 0))
+        self.assertEqual(core.clean_rgb((128.0, 0.0, 0.0)), (128, 0, 0))  # over 1: 0..255
+
+    def test_names_web_colours_and_text(self):
+        self.assertEqual(core.clean_rgb("magenta"), (255, 0, 255))
+        self.assertEqual(core.clean_rgb(" Green "), (0, 255, 0))
+        self.assertEqual(core.clean_rgb("#00b140"), (0, 177, 64))
+        self.assertEqual(core.clean_rgb("0, 177, 64"), (0, 177, 64))
+
+    def test_junk_gives_the_fallback(self):
+        for junk in (None, "", "purple", "#12345", (1, 2), ("a", 1, 2), (float("nan"), 0, 0), object()):
+            self.assertEqual(core.clean_rgb(junk), core.DEFAULT_KEY_RGB, junk)
+        self.assertEqual(core.clean_rgb(None, fallback=(1, 2, 3)), (1, 2, 3))
+
+    def test_stored_as_text_and_back(self):
+        self.assertEqual(core.rgb_text((0, 177, 64)), "0,177,64")
+        self.assertEqual(core.parse_rgb_text("0,177,64"), (0, 177, 64))
+        self.assertEqual(core.parse_rgb_text(" 255 , 0 ,  255 "), (255, 0, 255))
+        for junk in ("", None, "1,2", "a,b,c", "1,2,3,4", "300,0,0"):
+            self.assertIsNone(core.parse_rgb_text(junk), junk)
+
+
+class Void(unittest.TestCase):
+    def test_keying_on_shows_the_key_colour(self):
+        self.assertEqual(core.void(True, (0, 177, 64), "opaque"), ((0, 177, 64), 1.0))
+
+    def test_keying_off_is_a_plain_dark_void(self):
+        rgb, alpha = core.void(False, (0, 255, 0), "opaque")
+        self.assertEqual(rgb, core.VOID_RGB)
+        self.assertEqual(alpha, 1.0)
+        self.assertLess(max(core.VOID_RGB), 24, "dark")
+        self.assertNotEqual(core.VOID_RGB, (0, 0, 0), "not black: no colour meant to be keyed out")
+
+    def test_see_through_only_for_a_black_key_on_a_see_through_runtime(self):
+        self.assertEqual(core.void(True, (0, 0, 0), "alpha"), ((0, 0, 0), 0.0))
+        self.assertEqual(core.void(True, (0, 0, 0), "opaque")[1], 1.0)
+        self.assertEqual(core.void(True, (0, 255, 0), "alpha")[1], 1.0)
+        self.assertEqual(core.void(False, (0, 0, 0), "alpha")[1], 1.0)
+        self.assertEqual(core.void(True, (0, 0, 0), None)[1], 1.0)
 
     def test_rgb01(self):
-        self.assertEqual(core.rgb01("green"), (0.0, 1.0, 0.0))
-        self.assertEqual(core.rgb01("black"), (0.0, 0.0, 0.0))
+        self.assertEqual(core.rgb01((0, 255, 0)), (0.0, 1.0, 0.0))
+        self.assertEqual(core.rgb01((0, 0, 0)), (0.0, 0.0, 0.0))
 
-    def test_colour_from_a_name_or_numbers(self):
-        self.assertEqual(core.colour_of("magenta"), ("magenta", (1.0, 0.0, 1.0)))
-        self.assertEqual(core.colour_of((0, 255, 0)), ("green", (0.0, 1.0, 0.0)))  # 0..255
-        self.assertEqual(core.colour_of((0.0, 1.0, 0.0)), ("green", (0.0, 1.0, 0.0)))  # 0..1
-        key, rgb = core.colour_of((0.5, 0.25, 0.0))
-        self.assertIsNone(key)  # not one of the five: used, but not remembered by name
-        self.assertEqual(rgb, (0.5, 0.25, 0.0))
-        self.assertEqual(core.colour_of((128, 0, 0))[1], (128 / 255.0, 0.0, 0.0))
-        self.assertEqual(core.colour_of("#00ff00"), ("green", (0.0, 1.0, 0.0)))
-        self.assertEqual(core.colour_of(None), ("black", (0.0, 0.0, 0.0)))
-        self.assertEqual(core.colour_of("nonsense"), ("black", (0.0, 0.0, 0.0)))
-        self.assertEqual(core.colour_of((300, -5, 0)), (None, (1.0, 0.0, 0.0)))  # 0..255, clamped
-        self.assertEqual(core.colour_of((1.0, -1.0, 0.5)), (None, (1.0, 0.0, 0.5)))  # 0..1, clamped
 
-    def test_alpha_see_through_only_for_black_on_a_see_through_runtime(self):
-        self.assertEqual(core.alpha("black", "alpha"), 0.0)
-        self.assertEqual(core.alpha("black", "opaque"), 1.0)
-        self.assertEqual(core.alpha("green", "alpha"), 1.0)
-        self.assertEqual(core.alpha("black", None), 1.0)
+class Migration(unittest.TestCase):
+    """Before round 2 VRBackground held a name; VR stored "black" at every start, so black was
+    never a choice: it becomes keying off. Any other name was chosen: that colour, keying on."""
+
+    def test_black_becomes_keying_off(self):
+        self.assertEqual(core.migrate("black"), (core.DEFAULT_KEY_RGB, False))
+
+    def test_a_chosen_colour_becomes_the_key_colour_keying_on(self):
+        self.assertEqual(core.migrate("green"), ((0, 255, 0), True))
+        self.assertEqual(core.migrate("Magenta"), ((255, 0, 255), True))
+        self.assertEqual(core.migrate("white"), ((255, 255, 255), True))
+        self.assertEqual(core.migrate("blue"), ((0, 0, 255), True))
+
+    def test_nothing_to_migrate(self):
+        for old in ("", None, "purple"):
+            self.assertIsNone(core.migrate(old), old)
+
+
+class Skyboxes(unittest.TestCase):
+    def test_all_of_them_off_first(self):
+        self.assertEqual([k for k, _label in core.SKYBOXES], ["off", "gradient", "vaporwave", "matrix", "city"])
+        for key, label in core.SKYBOXES:
+            self.assertTrue(label and label[0].isupper(), key)
+        self.assertEqual(core.DEFAULT_SKYBOX, "off")
+
+    def test_clean_skybox(self):
+        self.assertEqual(core.clean_skybox("Matrix"), "matrix")
+        self.assertEqual(core.clean_skybox(" city "), "city")
+        for junk in (None, "", "stars", 3):
+            self.assertEqual(core.clean_skybox(junk), "off", junk)
+
+    def test_hidden_while_keying(self):
+        self.assertEqual(core.skybox_shown("vaporwave", False), "vaporwave")
+        self.assertIsNone(core.skybox_shown("vaporwave", True), "a green-screen colour in use")
+        self.assertIsNone(core.skybox_shown("off", False))
+        self.assertIsNone(core.skybox_shown("nonsense", False))
+
+
+class Smoothing(unittest.TestCase):
+    def test_levels(self):
+        self.assertEqual([k for k, _label in core.SMOOTHING_LEVELS], ["off", "normal", "strong"])
+        self.assertEqual(core.DEFAULT_SMOOTHING, "normal")
+        self.assertEqual(core.clean_smoothing("Strong"), "strong")
+        self.assertEqual(core.clean_smoothing("off"), "off")
+        for junk in (None, "", "max", 2):
+            self.assertEqual(core.clean_smoothing(junk), "normal", junk)
 
 
 class ResolutionScale(unittest.TestCase):

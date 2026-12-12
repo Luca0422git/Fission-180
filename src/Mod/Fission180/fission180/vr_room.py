@@ -7,17 +7,24 @@ What is in it (room space: metres, +Y up, OpenXR's):
 
 - a light that comes from your head (it turns with the head every frame, like the 3D view's
   head light);
+- the skybox (vr_skybox: off, gradient, vaporwave, matrix, city; vr_settings.skybox()), drawn
+  first, behind everything, around your head; none while a green-screen colour is keyed out;
 - the floor grid: 2 m x 2 m of 10 cm squares in Fission blue, on the floor, under where your
-  head was when VR started. It belongs to the room: moving the world never moves it;
+  head was when VR started, shown only in the View workspace (Luca, 2026-12-12: it fights the
+  sketch planes while building). It belongs to the room: moving the world never moves it;
 - the WORLD: the 3D view's own scene graph (the design as the desktop draws it, so every change
   shows at once), placed where the grips put it (ctx.world: a position, a turn and a scale;
   scale 1.0 is true size), stood upright (CAD's Z up is the room's up) and centred on the
   design's middle. A 10 cm ruler stands beside the design, in the world (it scales with it);
-- the scale label above the design, turned to your head: "1:1" in Fission blue ONLY at exactly
-  true size, else the scale ("2.4x") in amber;
+- the scale label: a small status display on the right controller (Luca, 2026-12-12: the
+  floating one "gets in the way ... anchor that to the right controller"), static to it, facing
+  up and back: "1:1" in Fission blue ONLY at exactly true size, else the scale ("2.4x") in amber;
 - the controllers drawn where they are (our own simple shapes: a ring and a handle), the laser
-  from the right controller (ending where ctx.laser.distance says, with a dot; dimmed while a
-  grip holds the world), small dots on a tracked hand's thumb and index finger tips.
+  from the right controller (ending where ctx.laser.distance says, with a 2.4 mm dot; dimmed
+  while a grip holds the world), small dots on a tracked hand's thumb and index finger tips.
+
+While keying is on (vr_settings.keying(): the void shows a green-screen colour), VR's own colours
+here are kept clear of it (vr_look.set_key, set by ctx.apply_settings) and the skybox is hidden.
 
 VR's own things (the overlay, the controllers and what they hold, the laser, finger tips) are
 drawn in front of the design (vr_room_core.UI_DEPTH: what you see is what the laser takes).
@@ -27,13 +34,16 @@ held by a controller: children are in that controller's grip space, metres), Roo
 (children are in the design's millimetres), text_image / texture_from_image / TextQuad (text
 painted with QPainter and shown on a flat quad).
 
-The pure parts (label words, grid, ring, ruler, label spot) are in vr_room_core.py, unit tested.
+The pure parts (label words, grid, ring, ruler, the status display's place) are in
+vr_room_core.py, unit tested.
 """
 
 import math
 
 from . import vr_app_core
 from . import vr_look
+from . import vr_settings_core
+from . import vr_skybox
 from . import warn
 from . import vr_math as m
 from . import vr_room_core as core
@@ -43,7 +53,7 @@ CONTROLLER_GREY = (0.62, 0.66, 0.72)
 LASER_COLOUR = (0.25, 0.66, 0.96)
 LASER_DIM = 0.35  # the laser's brightness while a grip holds the world
 TIP_COLOUR = (0.95, 0.95, 0.95)
-LABEL_HEIGHT = 0.035  # metres: the scale label's height
+RULER_COLOUR = "#ebebeb"
 BUZZ = (0.04, 0.6)  # seconds, strength: the world snapped to 1:1
 
 
@@ -152,6 +162,10 @@ class TextQuad:
 
 
 # -- small Coin helpers ---------------------------------------------------------------------------
+def _hex01(rgb):
+    return "#%02x%02x%02x" % tuple(int(round(c * 255.0)) for c in rgb)
+
+
 def _switch(coin, child=None, on=False):
     sw = coin.SoSwitch()
     if child is not None:
@@ -269,7 +283,7 @@ class _Tips:
     def __init__(self, coin):
         sep = coin.SoSeparator()
         in_front(coin, sep)
-        _unlit(coin, sep, TIP_COLOUR)
+        self.colour = _unlit(coin, sep, TIP_COLOUR)
         self.moves = []
         for _ in range(2):
             one = coin.SoSeparator()
@@ -304,12 +318,18 @@ class Room:
         self._look_count = 0
         self._floor_placed = False
         self._applied = None
+        self._view_ui = None
+        self.keying = False  # a green-screen colour is keyed out (apply_settings)
+        self.skybox_choice = vr_settings_core.DEFAULT_SKYBOX
         self.root = coin.SoSeparator()
 
         self.light = coin.SoDirectionalLight()
         self.light.intensity = 0.9
         self.light.direction.setValue(0.2, -0.3, -1.0)
         self.root.addChild(self.light)
+
+        self.skybox = vr_skybox.Skybox()  # (first: behind everything)
+        self.root.addChild(self.skybox.switch)
 
         floor = coin.SoSeparator()
         self.floor_at = coin.SoTranslation()
@@ -359,18 +379,20 @@ class Room:
         self.laser_dot = coin.SoTranslation()
         laser.addChild(self.laser_dot)
         dot = coin.SoSphere()
-        dot.radius = 0.006
+        dot.radius = core.LASER_DOT_RADIUS
         laser.addChild(dot)
+        self.laser_dot_shape = dot
         self.laser_switch = _switch(coin, laser, on=False)
         self.root.addChild(self.laser_switch)
 
-        label = coin.SoSeparator()
+        label = coin.SoSeparator()  # the status display, in the right controller's grip space
         self.label_transform = coin.SoTransform()
+        _set_pose(self.label_transform, core.status_pose())
         label.addChild(self.label_transform)
-        self.label = TextQuad(LABEL_HEIGHT)
+        self.label = TextQuad(core.STATUS_HEIGHT)
         label.addChild(self.label.node)
         self.label_switch = _switch(coin, label, on=False)
-        self.root.addChild(self.label_switch)
+        self.right.addChild(self.label_switch)
 
         self.overlay = coin.SoSeparator()
         in_front(coin, self.overlay)  # (panels, the number pad, dialogs: in front of the design)
@@ -410,8 +432,8 @@ class Room:
         if not self._floor_placed:  # the floor is the room's: placed once, under where you stood
             y = m.floor_height(self.floor, head)
             self.floor_at.translation.setValue(head[0][0], y, head[0][2])
-            _show(self.coin, self.floor_switch, True)
             self._floor_placed = True
+            self._grid()
         self.placed = True
         _show(self.coin, self.world_switch, self.scene is not None)
         self._build_ruler()
@@ -449,7 +471,8 @@ class Room:
         if self.box is None:
             return
         r = core.ruler(*self.box)
-        _unlit(coin, self.ruler, (0.92, 0.92, 0.92), line_width=2.0)
+        colour = vr_look.safe(RULER_COLOUR)  # (clear of a green-screen colour)
+        _unlit(coin, self.ruler, vr_look.rgb01(colour), line_width=2.0)
         (x0, y0, z0), end = r["start"], r["end"]
         segments = [(r["start"], end)] + [((x, y0, z0), (x, y0, z0 + size)) for x, size in r["ticks"]]
         _lines(coin, self.ruler, segments)
@@ -459,7 +482,7 @@ class Room:
         at.rotation.setValue(*m.axis_angle((1.0, 0.0, 0.0), math.pi / 2.0))  # standing, facing -Y
         text.addChild(at)
         quad = TextQuad(15.0, backing=None)
-        quad.set_text(r["text"], "#ebebeb")
+        quad.set_text(r["text"], colour)
         text.addChild(quad.node)
         self.ruler.addChild(text)
         self._ruler_text = quad
@@ -483,9 +506,11 @@ class Room:
         return vr_look.rgb01(self._look["laser"]) if self._look else LASER_COLOUR
 
     def _follow_look(self):
-        """VR's own colours in the look Fission uses (Dark, Light, Neon Lights): the floor grid,
-        the laser, the drawn controllers, the scale label's backing. Looked at every 30 frames
-        (the look can change in Preferences while VR runs)."""
+        """VR's own colours in the look Fission uses (Dark, Light, Neon Lights), kept clear of a
+        green-screen colour (vr_look): the floor grid, the laser, the drawn controllers, the
+        scale label's backing, the ruler, the finger tips; the skybox in the look's colours.
+        Looked at every 30 frames (the look can change in Preferences while VR runs) and at
+        once after apply_settings."""
         self._look_count -= 1
         if self._look_count > 0 and self._look is not None:
             return
@@ -502,8 +527,49 @@ class Room:
             self.controller_material.diffuseColor.setValue(*vr_look.rgb01(look["controller"]))
             self.label.backing = look["label_backing"]
             self.label.text = None  # (painted again, on the new backing)
+            tip = vr_look.rgb01(vr_look.safe(_hex01(TIP_COLOUR)))
+            for tips in self._tips:
+                tips.colour.rgb.setValue(*tip)
+            if self.box is not None:
+                self._build_ruler()
+            self._show_skybox()
         except Exception as exc:
             warn("VR room: the look's colours: %s" % exc)
+
+    # -- the settings: keying, the skybox ------------------------------------------------------------
+    def apply_settings(self, keying, skybox):
+        """ctx.apply_settings: keying on or off (VR's colours then follow vr_look's key colour at
+        the next frame) and the skybox chosen (none while keying)."""
+        self.keying = bool(keying)
+        self.skybox_choice = vr_settings_core.clean_skybox(skybox)
+        self._look_count = 0  # (the colours again at the next frame)
+        self._show_skybox()
+
+    def _show_skybox(self):
+        kind = vr_settings_core.skybox_shown(self.skybox_choice, self.keying)
+        if kind is None:
+            self.skybox.show(None)
+            return
+        from . import theme
+
+        try:
+            look = theme.name()
+        except Exception:
+            look = "dark"
+        self.skybox.show(kind, look, vr_look.current())  # (built again only when the look changed)
+
+    def _grid(self):
+        """The floor grid only in the View workspace (and once it is on the floor)."""
+        in_view = False
+        try:
+            if self._view_ui is None:
+                from . import view_ui
+
+                self._view_ui = view_ui
+            in_view = bool(self._view_ui.active())
+        except Exception:
+            in_view = False
+        _show(self.coin, self.floor_switch, core.grid_shown(self._floor_placed, in_view))
 
     def update(self, ctx):
         """Before the layers: the head light, the world put in front at the first head pose,
@@ -512,8 +578,15 @@ class Room:
         frame = ctx.frame
         head = frame.head
         self._follow_look()
+        self._grid()
         if head is not None:
             self.light.direction.setValue(*core.head_light(head[1]))
+            if self.skybox.kind is not None:
+                try:
+                    self.skybox.update(head, frame.time)
+                except Exception as exc:  # (never the rest of the room's frame: no skybox then)
+                    warn("VR room: the skybox: %s; it is switched off" % exc)
+                    self.skybox.show(None)
             if not self.placed:
                 self.place(head)
         for i, hand in enumerate(frame.hands):
@@ -557,11 +630,7 @@ class Room:
             look = self._look or {}
             text, colour = core.scale_label(self.world.scale, look.get("accent", core.TRUE_COLOUR),
                                             look.get("warn", core.SCALED_COLOUR))
-            self.label.set_text(text, colour)
-            spot = core.label_spot(self.world, *(self.box or (None, None)))
-            head = ctx.frame.head if ctx.frame is not None else None
-            turn = m.billboard(spot, head[0]) if head is not None else (0.0, 0.0, 0.0, 1.0)
-            _set_pose(self.label_transform, (spot, turn))
+            self.label.set_text(text, colour)  # (on the right controller: it moves with it)
             _show(coin, self.label_switch, True)
         self.apply_world()
 
