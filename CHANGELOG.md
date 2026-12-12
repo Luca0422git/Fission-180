@@ -8,6 +8,30 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.2.1
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.2: the laser works more like the
+mouse, and the palette backs out one step at a time.
+
+### Fixed
+
+- **Lines in a row**: drawing a chain of sketch lines with the laser joins each line to the last
+  one, also when the desktop's 3D view looks somewhere else.
+- **Select Other and the selection box** work from the laser (they used to look through the
+  desktop's view a moment later).
+- **Tool arrows** (Extrude, Fillet, Hole, Press Pull, Draft, Pattern) light up under the laser
+  and are grabbed at the laser's size, however the desktop's view is zoomed.
+- **The real mouse can't disturb a VR drag**: while the trigger or B is held, the mouse resting on
+  the 3D view is ignored.
+- **A trigger press in the 3D scene while a menu is open** only closes the menu (as with a mouse).
+- **The left trigger backs out one step**: a fanned-out toolbar group folds back first, a second
+  pull closes the palette.
+- After a crash during VR, the file dialog setting VR changes comes back when Fission starts.
+
+### Added
+
+- **File** in the ≡ menu's quick access: the desktop's File menu, in VR.
+
 ## 0.1.0-beta.4.3.2.vr.2
 
 **Experimental: VR.** The VR view becomes a way to *design* in VR, following Luca's drafts
