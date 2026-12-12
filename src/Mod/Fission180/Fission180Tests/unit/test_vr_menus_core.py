@@ -72,17 +72,48 @@ class PaletteArcs(unittest.TestCase):
 
     def test_rings_outwards(self):
         tools, groups = self.layout.tools, self.layout.groups
-        self.assertGreaterEqual(tools.r0, core.MIN_TOOL_RADIUS - 1e-9)
         self.assertLess(tools.r0, tools.r1)
         self.assertLess(tools.r1, groups.r0)
         self.assertLess(groups.r0, groups.r1)
         self.assertTrue(near(self.layout.radius, groups.r1))
 
+    def test_every_tab_gets_the_same_rings(self):
+        """Luca (2026-12-12): UTILITIES' ring was much smaller than SOLID's: "make them as big as
+        possible. Probably match the solid toolbar in size". Fixed radii, whatever the tab holds."""
+        few = core.palette_layout([("UTILITY", ["a", "b"]), ("ADD-INS", ["c"])])
+        for layout in (self.layout, few):
+            self.assertTrue(near(layout.tools.r0, core.RING_INNER_M))
+            self.assertTrue(near(layout.groups.r1, core.RING_OUTER_M))
+            self.assertTrue(near(layout.radius, core.RING_OUTER_M))
+        self.assertTrue(near(few.tools.r1, self.layout.tools.r1))
+        self.assertTrue(near(few.groups.r0, self.layout.groups.r0))
+
+    def test_fewer_items_spread_over_the_same_arc(self):
+        few = core.palette_layout([("UTILITY", ["a", "b"]), ("ADD-INS", ["c"])])
+        self.assertTrue(near(few.groups.slots[0].hi, HALF))
+        self.assertTrue(near(few.groups.slots[-1].lo, -HALF))
+        width = lambda layout: layout.tools.slots[0].hi - layout.tools.slots[0].lo  # noqa: E731
+        self.assertGreater(width(few), width(self.layout))
+
+    def test_the_rings_are_solids(self):
+        """The fixed rings hold SOLID's pinned tools (the biggest everyday tab) at full size."""
+        from fission180 import ribbon_config as cfg
+
+        solid = [t for t in cfg.TABS if t["id"] == "solid"][0]
+        layout = core.palette_layout([(g["title"], list(g["big"])) for g in solid["groups"]])
+        self.assertTrue(near(layout.tools.r0, core.RING_INNER_M))
+        slot = layout.tools.slots[0]
+        self.assertGreaterEqual((slot.hi - slot.lo) * layout.tools.mid, core.SLOT_M - 1e-4)
+        # a number pad fits in the hole (another workstream puts it there)
+        self.assertGreater(core.RING_INNER_M, 0.12)
+        self.assertLess(core.RING_OUTER_M, 0.25)
+
     def test_many_tools_push_the_ring_out(self):
-        many = core.palette_layout([("A", ["t%d" % i for i in range(30)])])
+        many = core.palette_layout([("A", ["t%d" % i for i in range(40)])])
         slot = many.tools.slots[0]
-        self.assertGreaterEqual((slot.hi - slot.lo) * many.tools.mid, core.SLOT_M - 1e-9)
-        self.assertGreater(many.tools.r0, core.MIN_TOOL_RADIUS)
+        self.assertGreaterEqual((slot.hi - slot.lo) * many.tools.mid, core.MIN_SLOT_M - 1e-9)
+        self.assertGreater(many.tools.r0, core.RING_INNER_M)
+        self.assertGreater(many.radius, core.RING_OUTER_M)
 
     def test_a_group_without_big_tools_still_has_its_place(self):
         layout = core.palette_layout([("A", ["x"]), ("EMPTY", []), ("B", ["y"])])
@@ -183,8 +214,17 @@ class Wheel(unittest.TestCase):
         self.palette.stick((0.0, 0.2))  # let go: back in the middle
         self.assertEqual(self.palette.highlight, ("tool", 1))
 
+    def test_a_drifting_stick_changes_nothing(self):
+        """Luca's left stick drifts: the dead zone is big (0.45)."""
+        self.assertGreaterEqual(core.DEAD_ZONE, 0.45)
+        for drift in ((0.3, 0.3), (0.0, 0.44), (-0.4, 0.1)):
+            self.palette.stick(drift)
+            self.assertIsNone(self.palette.highlight, drift)
+            self.assertIsNone(self.palette.pointer, drift)
+
     def test_angle_picks_the_tool(self):
         for i, s in enumerate(self.tools):
+            self.palette.stick((0.0, 0.0))
             self.palette.stick(stick_at(s.centre, 0.7))
             self.assertEqual(self.palette.highlight, ("tool", i), s.label)
 
@@ -210,19 +250,25 @@ class Wheel(unittest.TestCase):
         empty = palette.layout.groups.slots[1]
         palette.stick(stick_at(empty.hi - 1e-3, 0.7))
         self.assertEqual(palette.highlight, ("tool", 0))
-        palette.stick(stick_at(empty.centre, 1.0))  # its drop-down still fans out
-        self.assertEqual(palette.fanned, 1)
 
-    def test_full_tilt_fans_the_group_out(self):
-        modify = self.palette.layout.groups.slots[1]
-        self.assertEqual(self.palette.stick(stick_at(modify.centre, 1.0)), "fan")
-        self.assertEqual(self.palette.fanned, 1)
+    def test_the_stick_never_opens_a_group(self):
+        """Luca: "Only with the pointer can you open the drop down": full tilt on a group, held,
+        swept over every group: nothing fans out, the stick stays on the tools."""
+        for group in self.palette.layout.groups.slots:
+            for magnitude in (0.96, 1.0, 1.4):
+                self.assertNotEqual(self.palette.stick(stick_at(group.centre, magnitude)), "fan")
+                self.assertIsNone(self.palette.fanned)
+                self.assertEqual(self.palette.highlight[0], "tool")
+
+    def test_inside_a_group_the_laser_opened_the_stick_walks_its_tools(self):
+        self.palette.choose_group(1)  # (the laser + trigger on MODIFY)
         fan = self.palette.fan()
-        # the stick now walks the fanned-out tools
-        target = [s for s in fan.slots if s.kind == "item"][0]
-        self.palette.stick(stick_at(target.centre, 0.6))
-        self.assertEqual(self.palette.highlight, ("item", 1, 0))
-        self.palette.stick(stick_at(target.centre, 1.0))  # full tilt again: no other group
+        items = [s for s in fan.slots if s.kind == "item"]
+        for slot in items:
+            self.palette.stick((0.0, 0.0))
+            self.palette.stick(stick_at(slot.centre, 0.7))
+            self.assertEqual(self.palette.highlight, ("item", 1, slot.index), slot.label)
+        self.palette.stick(stick_at(items[0].centre, 1.0))  # full tilt: still MODIFY's tools
         self.assertEqual(self.palette.fanned, 1)
         self.assertEqual(self.palette.highlight, ("item", 1, 0))
 
@@ -232,6 +278,47 @@ class Wheel(unittest.TestCase):
         self.palette.stick(stick_at(gap.centre + 1e-4, 0.6))
         self.assertEqual(self.palette.highlight[0], "item")
 
+    def test_sticky_against_a_wobble(self):
+        """The highlight moves on only when the stick clearly points at another tool."""
+        a, b = self.tools[0], self.tools[1]  # Sketch above Extrude, side by side
+        self.palette.stick(stick_at(a.centre, 0.7))
+        self.assertEqual(self.palette.highlight, ("tool", 0))
+        width = a.hi - a.lo
+        just_over = a.lo - 0.15 * width  # a hair into Extrude
+        self.assertEqual(self.palette.stick(stick_at(just_over, 0.7)), "pointer")
+        self.assertEqual(self.palette.highlight, ("tool", 0))
+        self.assertEqual(self.palette.stick(stick_at(b.centre, 0.7)), "highlight")
+        self.assertEqual(self.palette.highlight, ("tool", 1))
+        # and back the other way the same
+        self.palette.stick(stick_at(b.hi + 0.15 * width, 0.7))
+        self.assertEqual(self.palette.highlight, ("tool", 1))
+        self.palette.stick(stick_at(a.centre, 0.7))
+        self.assertEqual(self.palette.highlight, ("tool", 0))
+
+    def test_the_pointer_shows_where_the_stick_points(self):
+        """Luca: "There has to be some sort of indication where the thumbstick is pointing"."""
+        self.assertIsNone(self.palette.pointer)
+        angle = self.tools[2].centre
+        self.assertEqual(self.palette.stick(stick_at(angle, 0.8)), "highlight")
+        self.assertTrue(near(self.palette.pointer, angle, core.POINTER_STEP))
+        # a small move: the marker follows, the highlight stays
+        self.assertEqual(self.palette.stick(stick_at(angle + 3 * core.POINTER_STEP, 0.8)), "pointer")
+        self.assertTrue(near(self.palette.pointer, angle + 3 * core.POINTER_STEP, core.POINTER_STEP))
+        # the same spot again: nothing to repaint
+        self.assertIsNone(self.palette.stick(stick_at(angle + 3 * core.POINTER_STEP, 0.8)))
+        # let go: the marker goes, the highlight stays
+        self.assertEqual(self.palette.stick((0.0, 0.0)), "pointer")
+        self.assertIsNone(self.palette.pointer)
+        self.assertEqual(self.palette.highlight, ("tool", 2))
+        self.assertIsNone(self.palette.stick((0.0, 0.0)))
+
+    def test_the_pointer_ring(self):
+        """The marker sits just inside the ring the stick walks."""
+        ring = self.palette.pointer_ring()
+        self.assertIs(ring, self.palette.layout.tools)
+        self.palette.choose_group(1)
+        self.assertIs(self.palette.pointer_ring(), self.palette.fan())
+
     def test_magnitude_and_angle(self):
         mag, angle = core.stick_angle((0.0, 0.5))
         self.assertTrue(near(mag, 0.5))
@@ -239,12 +326,18 @@ class Wheel(unittest.TestCase):
         self.assertTrue(near(core.stick_angle((1.0, 0.0))[1], 0.0))
         self.assertTrue(near(core.stick_angle((-1.0, -0.01))[1], -HALF))
 
+    def test_only_tools_are_chosen_by_the_stick(self):
+        self.assertTrue(core.stick_can_choose(("tool", 0)))
+        self.assertTrue(core.stick_can_choose(("item", 1, 2)))
+        self.assertFalse(core.stick_can_choose(("group", 1)))
+        self.assertFalse(core.stick_can_choose(None))
+
 
 class ControllerSpace(unittest.TestCase):
     def test_arc_poses_on_a_half_circle(self):
         poses = core.arc_poses(5, 0.2)
         self.assertEqual(len(poses), 5)
-        frame = core.DEFAULT_FRAME
+        frame = core.PALETTE_FRAME
         normal = m.qrot(frame[1], (0, 0, 1))
         for position, turn in poses:
             local = m.sub(position, frame[0])
@@ -257,29 +350,36 @@ class ControllerSpace(unittest.TestCase):
         self.assertGreater(m.dot(m.sub(poses[0][0], frame[0]), top), 0.15)
         self.assertLess(m.dot(m.sub(poses[-1][0], frame[0]), top), -0.15)
 
-    def test_default_frame_faces_up_and_back(self):
-        normal = m.qrot(core.DEFAULT_FRAME[1], (0, 0, 1))
-        self.assertGreater(normal[1], 0.5)  # up
-        self.assertGreater(normal[2], 0.5)  # back, towards the eyes
-        right = m.qrot(core.DEFAULT_FRAME[1], (1, 0, 0))
-        self.assertTrue(near(right, (1, 0, 0)))
+    def test_fixed_in_the_controllers_grip_space(self):
+        """Luca: "static to wherever the controller is rotated. I don't want it to follow my
+        gaze". OpenXR's grip space: x right, -z along the handle towards the thumb, +y from the
+        handle towards you. The palette faces +y, leaned up by TILT; its top towards the thumb."""
+        frame = core.PALETTE_FRAME
+        self.assertTrue(near(m.qrot(frame[1], (1, 0, 0)), (1, 0, 0)))
+        normal = m.qrot(frame[1], (0, 0, 1))
+        self.assertTrue(near(normal, (0.0, math.cos(core.TILT), -math.sin(core.TILT))))
+        top = m.qrot(frame[1], (0, 1, 0))
+        self.assertLess(top[2], -0.8)  # along the handle, towards the thumbstick
+        self.assertEqual(core.DEFAULT_FRAME, frame)  # (its old name)
+        self.assertFalse(hasattr(core, "palette_frame"))  # (nothing faces the head any more)
 
-    def test_frame_faces_the_head(self):
-        grip = ((0.2, 1.0, -0.4), m.axis_angle((1, 0, 0), -0.7))
+    def test_held_normally_it_faces_the_eyes(self):
+        """Holding the controller as you do to look at it (handle leaning forward), the palette
+        faces your eyes closely enough to read, without ever turning to them."""
         head = (0.0, 1.6, 0.0)
-        frame = core.palette_frame(grip, head)
-        room = m.pose_mul(grip, frame)
-        normal = m.qrot(room[1], (0, 0, 1))
-        self.assertTrue(near(normal, m.normalized(m.sub(head, room[0])), 1e-6))
-        right = m.qrot(room[1], (1, 0, 0))
-        self.assertTrue(near(right[1], 0.0))  # level: no roll
-        self.assertEqual(core.palette_frame(grip, None), core.DEFAULT_FRAME)
-        self.assertEqual(core.palette_frame(None, head), core.DEFAULT_FRAME)
+        for lean in (20.0, 30.0, 45.0):
+            grip = ((-0.15, 1.15, -0.35), m.axis_angle((1, 0, 0), math.radians(90.0 - lean)))
+            room = m.pose_mul(grip, core.palette_panel_pose(core.PALETTE_FRAME, core.RING_OUTER_M))
+            normal = m.qrot(room[1], (0, 0, 1))
+            eyes = m.normalized(m.sub(head, room[0]))
+            self.assertGreater(m.dot(normal, eyes), math.cos(math.radians(40.0)), lean)
+            right = m.qrot(room[1], (1, 0, 0))
+            self.assertGreater(right[0], 0.99)  # its writing level
 
     def test_panel_pose_in_the_plane(self):
-        pose = core.panel_pose(core.DEFAULT_FRAME, 0.1, -0.02)
-        self.assertTrue(near(pose[0], core.in_controller(core.DEFAULT_FRAME, 0.1, -0.02)))
-        self.assertTrue(near(pose[1], core.DEFAULT_FRAME[1]))
+        pose = core.panel_pose(core.PALETTE_FRAME, 0.1, -0.02)
+        self.assertTrue(near(pose[0], core.in_controller(core.PALETTE_FRAME, 0.1, -0.02)))
+        self.assertTrue(near(pose[1], core.PALETTE_FRAME[1]))
 
 
 DOCS = ["Home", "Untitled", "Bracket"]
@@ -319,8 +419,8 @@ class MenuModel(unittest.TestCase):
             self.assertIn(action, actions)
         for name, _label, _index in core.DRAW_STYLES:
             self.assertIn(("style", name), actions)
-        for name, _label, _rgb in core.BACKGROUNDS:
-            self.assertIn(("background", name), actions)
+        self.assertIn(("vr_page",), actions)
+        self.assertFalse([a for a in actions if a[0] == "background"])
 
     def test_rows_in_order(self):
         mm = menu()
@@ -330,6 +430,7 @@ class MenuModel(unittest.TestCase):
         self.assertLess(y(("workspace", "view")), y(("tab", "solid")))
         self.assertLess(y(("tab", "utilities")), y(("reset",)))
         self.assertLessEqual(y(("reset",)), y(("style", "wireframe")))
+        self.assertLess(y(("style", "wireframe")), y(("vr_page",)))
 
     def test_hit_gives_the_button(self):
         mm = menu()
@@ -357,13 +458,15 @@ class MenuModel(unittest.TestCase):
 
     def test_what_is_ticked(self):
         mm = menu(current_workspace="simulation", current_tab="mesh", hologram=True, style="wireframe",
-                  background="green")
+                  key=(0, 255, 0))
         ticked = sorted(b.action for b in mm.buttons if b.checked)
         self.assertEqual(
             ticked,
             sorted([("doc", 1), ("workspace", "simulation"), ("tab", "mesh"), ("hologram",),
-                    ("style", "wireframe"), ("background", "green")]),
+                    ("style", "wireframe")]),
         )
+        self.assertEqual(mm.find(("vr_page",)).value, (0, 255, 0))  # (its swatch: the key)
+        self.assertIsNone(menu(key=None).find(("vr_page",)).value)  # keying off
 
     def test_readable(self):
         self.assertGreaterEqual(core.TEXT_PX, 14)
@@ -390,21 +493,15 @@ class MenuModel(unittest.TestCase):
         self.assertEqual(core.doc_rows_for(3), 3)
         self.assertEqual(core.doc_rows_for(40), core.MAX_DOC_ROWS)
 
-    def test_backgrounds_and_styles(self):
-        self.assertEqual([b[0] for b in core.BACKGROUNDS], ["black", "green", "blue", "magenta", "white"])
-        self.assertEqual(core.background_rgb("green"), (0.0, 1.0, 0.0))
-        self.assertEqual(core.background_rgb("magenta"), (1.0, 0.0, 1.0))
-        self.assertIsNone(core.background_rgb("plaid"))
-        self.assertEqual(core.background_name((0.0, 0.0, 1.0)), "blue")
-        self.assertEqual(core.background_name((0.3, 0.3, 0.3)), None)
+    def test_styles(self):
         self.assertEqual(dict((n, i) for n, _l, i in core.DRAW_STYLES),
                          {"as_is": 0, "shaded": 5, "wireframe": 2, "flat_lines": 6, "hidden_line": 3})
 
     def test_menu_pose(self):
         mm = menu()
-        pose = core.menu_pose(core.DEFAULT_FRAME, mm.width, mm.height)
-        left_edge = core.in_controller(core.DEFAULT_FRAME, core.MENU_GAP, 0.0)
-        right = m.qrot(core.DEFAULT_FRAME[1], (1, 0, 0))
+        pose = core.menu_pose(core.PALETTE_FRAME, mm.width, mm.height)
+        left_edge = core.in_controller(core.PALETTE_FRAME, core.MENU_GAP, 0.0)
+        right = m.qrot(core.PALETTE_FRAME[1], (1, 0, 0))
         # its left edge just right of the controller
         self.assertTrue(near(m.dot(m.sub(pose[0], left_edge), right), mm.width / 2))
 
@@ -490,10 +587,318 @@ class FileMenuModel(unittest.TestCase):
 
     def test_its_pose_keeps_the_menus_corner(self):
         fm, mm = core.FileMenu(FILE), menu()
-        a = core.menu_pose(core.DEFAULT_FRAME, fm.width, fm.height)
-        b = core.menu_pose(core.DEFAULT_FRAME, mm.width, mm.height)
+        a = core.menu_pose(core.PALETTE_FRAME, fm.width, fm.height)
+        b = core.menu_pose(core.PALETTE_FRAME, mm.width, mm.height)
         corner = lambda pose, w, h: m.add(pose[0], m.qrot(pose[1], (-w / 2, h / 2, 0.0)))  # noqa: E731
         self.assertTrue(all(near(p, q) for p, q in zip(corner(a, fm.width, fm.height), corner(b, mm.width, mm.height))))
+
+
+# -- the ≡ menu's VR page: the green screen, the skybox, smoothing ------------------------------------
+
+
+def vr_page(**kw):
+    args = dict(rgb=(0, 255, 0), keying=True, skybox="off", smoothing="normal")
+    args.update(kw)
+    return core.VrMenu(**args)
+
+
+class VrPage(unittest.TestCase):
+    """Luca: "a color selection wheel or sliders to select the different amounts of red, green,
+    and blue. That's technically how virtual desktop does it. So if we're able to match the
+    values, then we would have a perfect green screen." The ≡ menu's VR section opens it."""
+
+    def test_every_control(self):
+        page = vr_page()
+        actions = [b.action for b in page.buttons]
+        self.assertIn(("back",), actions)
+        self.assertIn(("keying",), actions)
+        for name in ("green", "blue", "magenta", "black"):
+            self.assertIn(("preset", name), actions)
+        for i in range(3):
+            self.assertIn(("rgb", i), actions)
+        for name in ("off", "gradient", "vaporwave", "matrix", "city"):
+            self.assertIn(("skybox", name), actions)
+        for name in ("off", "normal", "strong"):
+            self.assertIn(("smoothing", name), actions)
+        self.assertTrue(any(text == "VR" for _rect, text in page.headers))
+
+    def test_presets(self):
+        self.assertEqual(dict((n, rgb) for n, _l, rgb in core.KEY_PRESETS),
+                         {"green": (0, 255, 0), "blue": (0, 0, 255), "magenta": (255, 0, 255), "black": (0, 0, 0)})
+        page = vr_page(rgb=(255, 0, 255))
+        self.assertEqual([b.action for b in page.buttons if b.kind == "swatch" and b.checked], [("preset", "magenta")])
+        self.assertEqual(page.find(("preset", "blue")).value, (0, 0, 255))
+        self.assertFalse([b for b in vr_page(rgb=(1, 254, 0)).buttons if b.kind == "swatch" and b.checked])
+
+    def test_sliders_show_their_numbers(self):
+        page = vr_page(rgb=(12, 200, 255))
+        sliders = [b for b in page.buttons if b.kind == "slider"]
+        self.assertEqual([b.label for b in sliders], ["R", "G", "B"])
+        self.assertEqual([b.value for b in sliders], [12, 200, 255])
+        self.assertEqual([text for _rect, text in page.numbers], ["12", "200", "255"])
+        self.assertEqual(page.rgb, (12, 200, 255))
+        # one above the other, the swatch beside them
+        ys = [b.rect[1] for b in sliders]
+        self.assertEqual(ys, sorted(ys))
+        sx, sy, sw, sh = page.swatch
+        self.assertGreaterEqual(sx, max(b.rect[0] + b.rect[2] for b in sliders))
+        self.assertLessEqual(sy, ys[0] + 1e-9)
+        self.assertGreaterEqual(sy + sh, ys[-1] + sliders[-1].rect[3] - 1e-9)
+
+    def test_a_slider_from_end_to_end(self):
+        page = vr_page()
+        red = page.find(("rgb", 0))
+        x, y, w, h = red.rect
+        self.assertEqual(page.slider_value(red, x), 0)
+        self.assertEqual(page.slider_value(red, x + w), 255)
+        self.assertEqual(page.slider_value(red, x + w / 2.0), 128)
+        self.assertEqual(page.slider_value(red, x - 0.05), 0)  # (dragged past the end)
+        self.assertEqual(page.slider_value(red, x + w + 0.05), 255)
+        # where its knob is drawn and the value agree
+        for value in (0, 77, 255):
+            self.assertEqual(page.slider_value(red, core.knob_x(red, value)), value)
+
+    def test_the_focused_slider_is_lit(self):
+        page = vr_page(focus=1)
+        self.assertEqual([b.action for b in page.buttons if b.kind == "slider" and b.checked], [("rgb", 1)])
+        self.assertFalse([b for b in vr_page().buttons if b.kind == "slider" and b.checked])
+
+    def test_what_is_ticked(self):
+        page = vr_page(keying=True, skybox="matrix", smoothing="strong")
+        ticked = sorted(b.action for b in page.buttons if b.checked)
+        self.assertEqual(ticked, sorted([("keying",), ("preset", "green"), ("skybox", "matrix"),
+                                         ("smoothing", "strong")]))
+        self.assertFalse(vr_page(keying=False).find(("keying",)).checked)
+
+    def test_the_note_line(self):
+        warned = vr_page(warning="Near the key: accent")
+        rect, text, is_warning = warned.note
+        self.assertEqual(text, "Near the key: accent")
+        self.assertTrue(is_warning)
+        calm = vr_page()
+        self.assertFalse(calm.note[2])
+        self.assertIn("Virtual Desktop", calm.note[1])
+        off = vr_page(keying=False, warning="Near the key: accent")
+        self.assertFalse(off.note[2])  # keying off: nothing is keyed, nothing to warn about
+        self.assertIn("dark", off.note[1])
+        # the line is always there: a warning never changes the page's size (a drag goes on)
+        self.assertEqual(warned.height, calm.height)
+        self.assertEqual(warned.note[0], calm.note[0])
+
+    def test_skyboxes_from_vr_settings(self):
+        page = vr_page(skyboxes=core.choices(("off", "stars"), core.SKYBOXES), skybox="stars")
+        self.assertEqual([b.label for b in page.buttons if b.action[0] == "skybox"], ["Off", "Stars"])
+        self.assertTrue(page.find(("skybox", "stars")).checked)
+
+    def test_inside_apart_hit_and_readable(self):
+        page = vr_page(warning="x")
+        for b in page.buttons:
+            x, y, w, h = b.rect
+            self.assertGreaterEqual(x, 0.0)
+            self.assertGreaterEqual(y, 0.0)
+            self.assertLessEqual(x + w, page.width + 1e-9)
+            self.assertLessEqual(y + h, page.height + 1e-9)
+            self.assertIs(page.hit(*centre(b)), b, b.action)
+        for a in page.buttons:
+            for b in page.buttons:
+                if a is b:
+                    continue
+                ax, ay, aw, ah = a.rect
+                bx, by, bw, bh = b.rect
+                apart = ax + aw <= bx + 1e-9 or bx + bw <= ax + 1e-9 or ay + ah <= by + 1e-9 or by + bh <= ay + 1e-9
+                self.assertTrue(apart, (a.action, b.action))
+        self.assertIsNone(page.hit(-0.01, 0.01))
+        self.assertLess(page.height, 0.6)  # fits in front of you at arm's length
+        self.assertGreaterEqual(page.find(("rgb", 0)).rect[3] * core.PX_PER_M, core.TEXT_PX * 1.5)
+
+    def test_its_pose_keeps_the_menus_corner(self):
+        page, mm = vr_page(), menu()
+        a = core.menu_pose(core.PALETTE_FRAME, page.width, page.height)
+        b = core.menu_pose(core.PALETTE_FRAME, mm.width, mm.height)
+        corner = lambda pose, w, h: m.add(pose[0], m.qrot(pose[1], (-w / 2, h / 2, 0.0)))  # noqa: E731
+        self.assertTrue(near(corner(a, page.width, page.height), corner(b, mm.width, mm.height)))
+
+
+class Colours(unittest.TestCase):
+    def test_clean_rgb(self):
+        self.assertEqual(core.clean_rgb((0, 255, 0)), (0, 255, 0))
+        self.assertEqual(core.clean_rgb([300, -4, 12.6]), (255, 0, 13))
+        self.assertEqual(core.clean_rgb("#ff00ff"), (255, 0, 255))
+        self.assertIsNone(core.clean_rgb(None))
+        self.assertIsNone(core.clean_rgb("plaid"))
+        self.assertIsNone(core.clean_rgb((1, 2)))
+        self.assertIsNone(core.clean_rgb((float("nan"), 0, 0)))
+
+    def test_nudge(self):
+        self.assertEqual(core.nudge((10, 20, 30), 1, +1), (10, 21, 30))
+        self.assertEqual(core.nudge((10, 255, 30), 1, +1), (10, 255, 30))
+        self.assertEqual(core.nudge((0, 20, 30), 0, -1), (0, 20, 30))
+        self.assertEqual(core.nudge((10, 20, 30), 2, -3), (10, 20, 27))
+
+    def test_warning_text(self):
+        self.assertEqual(core.warning_text([]), "")
+        self.assertEqual(core.warning_text(None), "")
+        text = core.warning_text(["accent", ("primary", "#00ff00"), "secondary", "grid"])
+        self.assertIn("accent", text)
+        self.assertIn("primary", text)
+        self.assertIn("near", text.lower())
+
+    def test_choices(self):
+        self.assertEqual(core.choices(None, core.SMOOTHINGS), list(core.SMOOTHINGS))
+        self.assertEqual(core.choices(("off", "city"), ()), [("off", "Off"), ("city", "City")])
+        self.assertEqual(core.choices((("a", "Ay", 1), ("b", "Bee")), ()), [("a", "Ay"), ("b", "Bee")])
+        self.assertEqual(core.choices({"x": 1}, core.SKYBOXES)[0][0], "x")
+        self.assertEqual([n for n, _l in core.SKYBOXES], ["off", "gradient", "vaporwave", "matrix", "city"])
+        self.assertEqual([n for n, _l in core.SMOOTHINGS], ["off", "normal", "strong"])
+
+
+class StickNudges(unittest.TestCase):
+    """The left stick left / right nudges the highlighted slider by 1 (held: again and again)."""
+
+    def test_a_push_one_step(self):
+        n = core.Nudger()
+        self.assertEqual(n.update(0.2, 0.0), 0)
+        self.assertEqual(n.update(0.8, 0.0), 1)
+        self.assertEqual(n.update(0.9, 0.1), 0)  # held: not yet again
+        self.assertEqual(n.update(0.1, 0.2), 0)  # let go
+        self.assertEqual(n.update(-0.8, 0.3), -1)
+
+    def test_held_it_repeats(self):
+        n = core.Nudger()
+        self.assertEqual(n.update(1.0, 0.0), 1)
+        t = core.NUDGE_DELAY_S + 0.001
+        self.assertEqual(n.update(1.0, t), 1)
+        self.assertEqual(n.update(1.0, t + core.NUDGE_EVERY_S / 2), 0)
+        self.assertEqual(n.update(1.0, t + core.NUDGE_EVERY_S + 0.001), 1)
+
+    def test_a_drift_never_nudges(self):
+        n = core.Nudger()
+        for t, x in enumerate((0.3, 0.45, -0.4, 0.5)):
+            self.assertEqual(n.update(x, t * 0.1), 0)
+
+
+class NewSettings:
+    """vr_settings as the round-2 plan's contracts say (another workstream writes it)."""
+
+    SKYBOXES = ("off", "gradient", "vaporwave", "matrix", "city")
+
+    def __init__(self):
+        self.rgb, self.on, self.sky, self.smooth = (0, 255, 0), True, "off", "normal"
+
+    def background_rgb(self):
+        return self.rgb
+
+    def set_background_rgb(self, rgb):
+        self.rgb = tuple(rgb)
+
+    def keying(self):
+        return self.on
+
+    def set_keying(self, on):
+        self.on = bool(on)
+
+    def skybox(self):
+        return self.sky
+
+    def set_skybox(self, name):
+        self.sky = name
+
+    def smoothing(self):
+        return self.smooth
+
+    def set_smoothing(self, level):
+        self.smooth = level
+
+
+class OldSettings:
+    """vr_settings before round 2: five named colours, 0..1."""
+
+    def background(self):
+        return "blue"
+
+    def background_rgb(self, key=None):
+        return (0.0, 0.0, 1.0)
+
+
+class Broken:
+    def __getattr__(self, name):
+        def fail(*args):
+            raise RuntimeError("broken %s" % name)
+
+        return fail
+
+
+class Ctx:
+    def __init__(self, apply=True):
+        self.calls = []
+        if apply:
+            self.apply_settings = lambda: self.calls.append(("apply_settings",))
+
+    def set_background(self, rgb):
+        self.calls.append(("set_background", tuple(rgb)))
+
+
+class SettingsAdapter(unittest.TestCase):
+    def test_the_contracts_api(self):
+        module = NewSettings()
+        st = core.Settings(module)
+        self.assertEqual(st.rgb(), (0, 255, 0))
+        st.set_rgb((255, 0, 255))
+        self.assertEqual(module.rgb, (255, 0, 255))
+        self.assertEqual(st.rgb(), (255, 0, 255))
+        st.set_keying(False)
+        self.assertFalse(module.on)
+        self.assertFalse(st.keying())
+        st.set_skybox("matrix")
+        self.assertEqual((module.sky, st.skybox()), ("matrix", "matrix"))
+        st.set_smoothing("strong")
+        self.assertEqual((module.smooth, st.smoothing()), ("strong", "strong"))
+        self.assertEqual([n for n, _l in st.skyboxes()], list(NewSettings.SKYBOXES))
+        self.assertEqual([n for n, _l in st.smoothings()], ["off", "normal", "strong"])
+
+    def test_apply_asks_vr_to_read_them_again(self):
+        ctx = Ctx(apply=True)
+        core.Settings(NewSettings()).apply(ctx)
+        self.assertEqual(ctx.calls, [("apply_settings",)])
+
+    def test_apply_without_apply_settings_sets_the_background(self):
+        ctx = Ctx(apply=False)
+        st = core.Settings(NewSettings())
+        st.set_rgb((255, 0, 255))
+        st.apply(ctx)
+        self.assertEqual(ctx.calls, [("set_background", (1.0, 0.0, 1.0))])
+        st.set_keying(False)
+        st.apply(ctx)
+        self.assertEqual(ctx.calls[-1], ("set_background", core.DARK_VOID))
+
+    def test_an_older_vr_settings(self):
+        st = core.Settings(OldSettings())
+        self.assertEqual(st.rgb(), (0, 0, 255))  # (0..1 there)
+        self.assertTrue(st.keying())
+        st.set_rgb((12, 34, 56))  # kept here, the room told through set_background
+        self.assertEqual(st.rgb(), (12, 34, 56))
+        st.set_skybox("city")
+        self.assertEqual(st.skybox(), "city")
+        self.assertEqual([n for n, _l in st.skyboxes()], [n for n, _l in core.SKYBOXES])
+        ctx = Ctx(apply=False)
+        st.apply(ctx)
+        self.assertEqual(ctx.calls, [("set_background", (12 / 255.0, 34 / 255.0, 56 / 255.0))])
+
+    def test_none_and_broken_never_raise(self):
+        for module in (None, Broken()):
+            st = core.Settings(module)
+            self.assertEqual(st.rgb(), core.DEFAULT_KEY)
+            self.assertTrue(st.keying())
+            self.assertEqual(st.skybox(), "off")
+            self.assertEqual(st.smoothing(), "normal")
+            st.set_rgb((1, 2, 3))
+            st.set_keying(False)
+            st.set_skybox("city")
+            st.set_smoothing("off")
+            self.assertEqual((st.rgb(), st.keying(), st.skybox(), st.smoothing()), ((1, 2, 3), False, "city", "off"))
+            st.apply(Ctx(apply=False))
+            st.apply(Broken())
+            st.apply(None)
 
 
 if __name__ == "__main__":

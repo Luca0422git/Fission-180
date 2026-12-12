@@ -11,20 +11,34 @@ The Y palette ("like a paint pallet", Luca): half circles around the left contro
   - a group picked: a bigger half circle "fans out" with all its tools (the group's drop-down;
     the separators of the drop-down become small gaps), names written outwards.
 
-The palette lies in a flat plane at the controller. In that plane x goes right and y up, in
-metres, with the arcs' centre at the controller. Angles: +90 degrees is the top of the palette,
-0 straight right, -90 the bottom (the half circle opens to the right of the left hand).
+Every tab's rings are the same size (Luca, 2026-12-12: UTILITIES' ring was much smaller than
+SOLID's, "make them as big as possible. Probably match the solid toolbar in size"): the tools
+ring starts at RING_INNER_M and the groups ring ends at RING_OUTER_M; a tab with fewer tools
+spreads them over the same half circle. (The number pad goes in the hole inside RING_INNER_M.)
+
+The palette lies in a flat plane fixed in the left controller's space (PALETTE_FRAME; Luca:
+"static to wherever the controller is rotated. I don't want it to follow my gaze"). In that
+plane x goes right and y up, in metres, with the arcs' centre at the controller. Angles: +90
+degrees is the top of the palette, 0 straight right, -90 the bottom (the half circle opens to the
+right of the left hand).
 
 The thumbstick is a selection wheel: tilted past DEAD_ZONE it highlights the tool in that
-direction (pushed away = the top, pulled back = the bottom), tilted all the way (FULL_TILT) on a
-group it fans that group out, the stick pressed in chooses. Inside the dead zone the highlight
-stays, so letting the stick go back to the middle and pressing it chooses what was highlighted.
+direction (pushed away = the top, pulled back = the bottom) and a marker on the ring shows where
+it points (Palette.pointer); pressed in, it chooses. It never opens a group's drop-down (Luca: his
+stick drifts; "Only with the pointer can you open the drop down, and then you can select the
+options from the drop down using the joystick"): a group the laser opened, the stick walks its
+tools. Against drift: a big dead zone, and the highlight moves on only when the stick clearly
+points at another tool (STICKY). Inside the dead zone the highlight stays, so letting the stick
+go back to the middle and pressing it chooses what was highlighted.
 
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
 access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3), the workspaces, the toolbar
-tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, the
-background colour). File turns the menu to its File page (FileMenu): the desktop's File menu
-(ribbon_config.FILE_MENU), two to a row, with Back.
+tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, and the
+VR page). File turns the menu to its File page (FileMenu): the desktop's File menu
+(ribbon_config.FILE_MENU), two to a row, with Back. The VR page (VrMenu): the green-screen colour
+as three sliders R, G, B (0-255, Virtual Desktop's own numbers), Keying on / off, presets, a
+warning when the look uses a colour near the key; the skybox; smoothing. It reads and changes
+vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
 Sizes are in metres; with 1600 pixels per metre (the panels' resolution) its text is at least
 14 pixels tall, about 9 mm: readable at arm's length.
 
@@ -37,26 +51,32 @@ from . import vr_math as vm
 
 PX_PER_M = 1600  # the panels' pixels per metre (vr_panels.Panel's default)
 
-DEAD_ZONE = 0.3  # the stick tilted less than this: nothing changes
-FULL_TILT = 0.95  # tilted this far on a group: the group fans out
+DEAD_ZONE = 0.45  # the stick tilted less than this: nothing changes (Luca's stick drifts)
+STICKY = 0.3  # the highlight stays while the stick points this much of its width past it...
+STICKY_MIN = math.radians(3.0)  # ... and at least this far
+POINTER_STEP = math.radians(2.0)  # the stick's marker moves in steps this big (fewer repaints)
 
 TOP = math.pi / 2
 BOTTOM = -math.pi / 2
 
 # -- sizes of the palette (metres; Luca can have them changed after trying them) ----------------
-SLOT_M = 0.020  # arc length a tool's icon gets on its ring
+SLOT_M = 0.020  # arc length a tool's icon gets on its ring (SOLID's, and a drop-down's)
+MIN_SLOT_M = 0.018  # never less (a tab with more tools than SOLID: its rings grow)
 ICON_M = 0.016  # an icon's size (about 26 px)
 TOOL_DEPTH = 0.030  # the tools ring's width (inner to outer edge)
-MIN_TOOL_RADIUS = 0.075  # the hole round the controller (the controller sits in it)
 RING_GAP = 0.004  # between the tools ring and the groups ring
 GROUP_DEPTH = 0.022  # the groups ring's width (one line of the group's name)
+# The rings of every tab: SOLID's (28 slots of SLOT_M on the half circle). Inside RING_INNER_M
+# is the hole round the controller (the controller and the number pad sit in it).
+RING_INNER_M = 0.163
+RING_OUTER_M = RING_INNER_M + TOOL_DEPTH + RING_GAP + GROUP_DEPTH
 TITLE_CHAR_M = 0.0066  # how wide a capital of a group's name is drawn (TITLE_PX, bold)
 SEP_SLOTS = 0.5  # a separator of a drop-down: a gap half a tool wide
 FAN_GAP = 0.010  # between the groups ring and a fanned-out group
 FAN_DEPTH = 0.030  # the fanned-out tools' ring
 FAN_LABEL_M = 0.085  # room for a fanned-out tool's name, written outwards
 MARGIN = 0.006  # round the palette's picture
-LIFT = (0.0, 0.03, 0.0)  # the arcs' centre: a little above the controller's grip
+POINTER_M = 0.012  # the stick's marker: a small triangle just inside the ring it walks
 
 # -- the ≡ menu ----------------------------------------------------------------------------------
 TEXT_PX = 15  # button text (px at PX_PER_M: about 9.4 mm tall)
@@ -90,35 +110,6 @@ DRAW_STYLES = (
     ("flat_lines", "Flat lines", 6),
     ("hidden_line", "Hidden line", 3),
 )
-
-# The void's colours (Luca's R1: Virtual Desktop keys one colour out; the plan's vr_settings
-# list): (name, what the menu says, (r, g, b) 0..1)
-BACKGROUNDS = (
-    ("black", "Black", (0.0, 0.0, 0.0)),
-    ("green", "Green", (0.0, 1.0, 0.0)),
-    ("blue", "Blue", (0.0, 0.0, 1.0)),
-    ("magenta", "Magenta", (1.0, 0.0, 1.0)),
-    ("white", "White", (1.0, 1.0, 1.0)),
-)
-
-
-def background_rgb(name):
-    for key, _label, rgb in BACKGROUNDS:
-        if key == name:
-            return rgb
-    return None
-
-
-def background_name(rgb):
-    """The name of a background colour (r, g, b), or None when it is none of them."""
-    try:
-        for key, _label, value in BACKGROUNDS:
-            if all(abs(float(a) - b) < 0.02 for a, b in zip(tuple(rgb)[:3], value)):
-                return key
-    except Exception:
-        pass
-    return None
-
 
 # -- arcs ----------------------------------------------------------------------------------------
 
@@ -197,11 +188,12 @@ def _title_slots(title):
 def palette_layout(groups):
     """groups: [(title, [labels of its pinned tools])] in the ribbon's order. Each group gets as
     many slots as it has tools (at least one, more when its name needs them); its tools sit in
-    the middle of them. The half circle is shared out by slots; the tools ring lies far enough
-    out that a slot is SLOT_M long (never nearer than MIN_TOOL_RADIUS)."""
+    the middle of them. The half circle is shared out by slots. The rings are the same for every
+    tab (RING_INNER_M to RING_OUTER_M): fewer slots are wider; only a tab with so many that a
+    slot would be shorter than MIN_SLOT_M gets rings further out."""
     units = [max(len(tools), _title_slots(title), 1) for title, tools in groups]
     total = float(sum(units))
-    mid = max(MIN_TOOL_RADIUS + TOOL_DEPTH / 2.0, total * SLOT_M / math.pi)
+    mid = max(RING_INNER_M + TOOL_DEPTH / 2.0, total * MIN_SLOT_M / math.pi)
     tool_r0, tool_r1 = mid - TOOL_DEPTH / 2.0, mid + TOOL_DEPTH / 2.0
     group_r0 = tool_r1 + RING_GAP
     group_r1 = group_r0 + GROUP_DEPTH
@@ -310,6 +302,7 @@ class Palette:
         self.fans = [fan_ring(list(items), r_min) for _title, _tools, items in groups]
         self.fanned = None
         self.highlight = None
+        self.pointer = None  # where the stick points (an angle, in POINTER_STEPs), None: let go
 
     def fan(self):
         """The fanned-out group's ring, or None."""
@@ -380,53 +373,80 @@ class Palette:
                 return slot
         return self.layout.tools.nearest(angle)
 
-    def stick(self, stick):
-        """The stick this frame. Returns "fan" when a full tilt fanned a group out, "highlight"
-        when the highlight moved, else None (in the dead zone the highlight stays)."""
-        magnitude, angle = stick_angle(stick)
-        if magnitude < DEAD_ZONE:
-            return None
+    def pointer_ring(self):
+        """The ring the stick walks (its marker sits just inside it): the tools ring, or the
+        group the laser fanned out."""
         fan = self.fan()
-        if fan is None and magnitude > FULL_TILT:
-            group = self.layout.groups.nearest(angle)
-            if group is not None:
-                self.fanned = group.index
-                fan = self.fan()
-                slot = fan.nearest(angle) if fan.slots else None
-                self.highlight = ("item", self.fanned, slot.index) if slot is not None else None
-                return "fan"
+        return fan if fan is not None else self.layout.tools
+
+    def _walk(self, angle):
+        """What the stick points at: a tool, or a tool of the group fanned out (never a group)."""
+        fan = self.fan()
         if fan is not None:
             slot = fan.nearest(angle)
-            target = ("item", self.fanned, slot.index) if slot is not None else None
-        else:
-            slot = self._tool_towards(angle)
-            target = ("tool", slot.index) if slot is not None else None
-        if target is None or target == self.highlight:
-            return None
-        self.highlight = target
-        return "highlight"
+            return ("item", self.fanned, slot.index) if slot is not None else None
+        slot = self._tool_towards(angle)
+        return ("tool", slot.index) if slot is not None else None
+
+    def _keeps(self, angle):
+        """The highlight stays while the stick points at it or only a little past it (STICKY):
+        a stick that wobbles on a border never makes it flicker."""
+        target = self.highlight
+        if target is None:
+            return False
+        if self.fanned is not None:
+            if target[0] != "item" or target[1] != self.fanned:
+                return False
+        elif target[0] != "tool":
+            return False
+        slot = self.slot(target)
+        if slot is None:
+            return False
+        margin = max(STICKY * (slot.hi - slot.lo), STICKY_MIN)
+        return slot.lo - margin <= angle <= slot.hi + margin
+
+    def stick(self, stick):
+        """The stick this frame. Returns "highlight" when the highlight moved, "pointer" when only
+        the marker of where it points moved (or went: back in the dead zone), else None. In the
+        dead zone the highlight stays. It never fans a group out (only the laser does)."""
+        magnitude, angle = stick_angle(stick)
+        if magnitude < DEAD_ZONE:
+            if self.pointer is None:
+                return None
+            self.pointer = None
+            return "pointer"
+        pointer = round(angle / POINTER_STEP) * POINTER_STEP
+        moved = pointer != self.pointer
+        self.pointer = pointer
+        if not self._keeps(angle):
+            target = self._walk(angle)
+            if target is not None and target != self.highlight:
+                self.highlight = target
+                return "highlight"
+        return "pointer" if moved else None
+
+
+def stick_can_choose(target):
+    """The stick pressed in chooses a tool or a tool of an open group; a group never (only the
+    laser opens one)."""
+    return target is not None and target[0] in ("tool", "item")
 
 
 # -- controller space ----------------------------------------------------------------------------
 
-_S = math.sqrt(0.5)
-# Without a head to face: the palette's plane faces up and back (towards the eyes of someone
-# looking down at their left hand), its x to the controller's right, its top forward.
-DEFAULT_FRAME = (LIFT, vm.from_axes((1.0, 0.0, 0.0), (0.0, _S, -_S), (0.0, _S, _S)))
-
-
-def palette_frame(grip, head_position):
-    """Where the palette's plane lies in the left controller's space when it opens: its centre
-    a little above the grip, facing the head (upright, no roll) as it was at that moment; then
-    it moves with the controller. grip: the left grip pose in the room; head_position: the
-    head's position in the room. Either missing: DEFAULT_FRAME."""
-    if grip is None or head_position is None:
-        return DEFAULT_FRAME
-    centre = vm.pose_apply(grip, LIFT)
-    if vm.length(vm.sub(head_position, centre)) < 1e-6:
-        return DEFAULT_FRAME
-    turn = vm.billboard(centre, head_position)
-    return (LIFT, vm.qnormalized(vm.qmul(vm.qconj(grip[1]), turn)))
+# The palette's plane in the left controller's own space, fixed (no turning to the head: Luca,
+# 2026-12-12, "static to wherever the controller is rotated. I don't want it to follow my gaze").
+# vr_room.Room.left is OpenXR's grip space: x to the right, -z along the handle from the little
+# finger to the thumb (up the controller), +y from the handle towards you. The palette faces +y,
+# leaned up by TILT towards the thumb end: held as you hold a controller to look at it (its top
+# leaning forward), it faces your eyes. Its x is the controller's x (its writing level), its top
+# towards the thumbstick; its centre LIFT a little towards you and up the handle.
+TILT = math.radians(20.0)
+LIFT = (0.0, 0.03, -0.03)
+_FACE = (0.0, math.cos(TILT), -math.sin(TILT))
+_TOP = (0.0, -math.sin(TILT), -math.cos(TILT))
+PALETTE_FRAME = (LIFT, vm.from_axes((1.0, 0.0, 0.0), _TOP, _FACE))
+DEFAULT_FRAME = PALETTE_FRAME  # (its name before round 2)
 
 
 def in_controller(frame, x, y):
@@ -447,7 +467,7 @@ def slot_pose(frame, angle, radius):
     return (in_controller(frame, x, y), turn)
 
 
-def arc_poses(n, radius, frame=DEFAULT_FRAME):
+def arc_poses(n, radius, frame=PALETTE_FRAME):
     """n things side by side on a half circle around the controller, from the top down: their
     centres and turns in the controller's space."""
     if n <= 0:
@@ -475,14 +495,18 @@ def menu_pose(frame, width, height):
 class Button:
     """A place on the ≡ menu that does something when clicked. rect: (x, y, w, h) in metres from
     the menu's top-left corner; action: a tuple (vr_menus runs it); kind: "doc", "close", "quick",
-    "choice", "toggle", "action", "swatch", "file" (an entry of the File page); checked: shown as
-    the current choice; enabled: False shows it greyed (it does nothing)."""
+    "choice", "toggle", "action", "swatch" (a colour preset), "slider" (dragged with the laser),
+    "page" (opens the VR page), "file" (an entry of the File page); checked: shown as the current
+    choice (a slider: the one the stick nudges); enabled: False shows it greyed (it does nothing);
+    value: a slider's number (0-255), a swatch's colour (r, g, b) 0-255 (the VR page's button: the
+    key colour, None with keying off)."""
 
-    __slots__ = ("rect", "action", "label", "kind", "checked", "enabled")
+    __slots__ = ("rect", "action", "label", "kind", "checked", "enabled", "value")
 
-    def __init__(self, rect, action, label, kind="choice", checked=False, enabled=True):
+    def __init__(self, rect, action, label, kind="choice", checked=False, enabled=True, value=None):
         self.rect, self.action, self.label, self.kind, self.checked = rect, action, label, kind, checked
         self.enabled = bool(enabled)
+        self.value = value
 
     def contains(self, x, y):
         bx, by, bw, bh = self.rect
@@ -502,11 +526,12 @@ class Menu:
 
     docs: the document tabs' names (Home included, in the tabs' order), current_doc: the index of
     the one in front; workspaces / tabs: [(id, label)], current_workspace / current_tab: ids;
-    hologram: on; style: a DRAW_STYLES name; background: a BACKGROUNDS name; doc_rows: room for
-    this many documents (doc_rows_for by default; scroll: the first one shown)."""
+    hologram: on; style: a DRAW_STYLES name; key: the green-screen colour (r, g, b) 0-255, None
+    with keying off (the VR page's button shows it); doc_rows: room for this many documents
+    (doc_rows_for by default; scroll: the first one shown)."""
 
     def __init__(self, docs, current_doc, workspaces, current_workspace, tabs, current_tab, hologram=False,
-                 style="as_is", background="black", doc_rows=None, scroll=0):
+                 style="as_is", key=None, doc_rows=None, scroll=0):
         docs = list(docs)
         self.doc_rows = doc_rows_for(len(docs)) if doc_rows is None else max(1, int(doc_rows))
         self.scroll_limit = max(0, len(docs) - self.doc_rows)
@@ -546,16 +571,12 @@ class Menu:
             row, col = divmod(k, COLUMNS)
             self._add((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label, kind, checked)
         y += ((len(views) + COLUMNS - 1) // COLUMNS) * (ROW_M + GAP)
-        self.headers.append(((PAD, y, cell, ROW_M), "Background"))
-        swatch = (inner - cell - GAP - (len(BACKGROUNDS) - 1) * GAP) / len(BACKGROUNDS)
-        for k, (name, label, _rgb) in enumerate(BACKGROUNDS):
-            x = PAD + cell + GAP + k * (swatch + GAP)
-            self._add((x, y, swatch, ROW_M), ("background", name), label, "swatch", name == background)
+        self._add((PAD, y, inner, ROW_M), ("vr_page",), VR_PAGE_LABEL, "page", value=clean_rgb(key))
         y += ROW_M + PAD
         self.height = y
 
-    def _add(self, rect, action, label, kind="choice", checked=False):
-        self.buttons.append(Button(rect, action, label, kind, checked))
+    def _add(self, rect, action, label, kind="choice", checked=False, value=None):
+        self.buttons.append(Button(rect, action, label, kind, checked, value=value))
 
     def _grid(self, y, title, entries):
         inner = MENU_W - 2 * PAD
@@ -636,3 +657,359 @@ class FileMenu:
             if button.action == action:
                 return button
         return None
+
+
+# -- the ≡ menu's VR page: the green screen, the skybox, smoothing --------------------------------
+
+VR_PAGE_LABEL = "Green screen · Skybox · Smoothing  ›"
+# Virtual Desktop keys out one colour (its "green screen"); the presets (name, label, colour)
+KEY_PRESETS = (
+    ("green", "Green", (0, 255, 0)),
+    ("blue", "Blue", (0, 0, 255)),
+    ("magenta", "Magenta", (255, 0, 255)),
+    ("black", "Black", (0, 0, 0)),
+)
+CHANNELS = ("R", "G", "B")
+DEFAULT_KEY = (0, 0, 0)  # (vr_settings' own default, black, when it cannot be read)
+DARK_VOID = (0.03, 0.03, 0.04)  # keying off: a plain dark void (0..1)
+# (name, label) of what vr_settings offers, when it does not say (the round-2 plan)
+SKYBOXES = (("off", "Off"), ("gradient", "Gradient"), ("vaporwave", "Vaporwave"), ("matrix", "Matrix"),
+            ("city", "City"))
+SMOOTHINGS = (("off", "Off"), ("normal", "Normal"), ("strong", "Strong"))
+
+SLIDER_LABEL_M = 0.016  # "R" left of its slider
+SLIDER_NUMBER_M = 0.030  # "255" right of it
+SWATCH_M = 0.036  # the colour, beside the three sliders
+KNOB_R = 0.005  # the knob's radius (its middle never leaves the slider)
+NOTE_M = 0.018  # the line under the sliders: the warning, or what the numbers are for
+
+NOTE_MATCH = "Set Virtual Desktop's green screen to these numbers"
+NOTE_OFF = "Keying off: a plain dark void"
+
+# the left stick left / right nudges the highlighted slider by 1; held, again and again
+NUDGE_AT = 0.6
+NUDGE_LET_GO = 0.3
+NUDGE_DELAY_S = 0.45
+NUDGE_EVERY_S = 0.08
+
+
+def clean_rgb(value):
+    """(r, g, b) whole numbers 0-255 from numbers (rounded, kept in range) or "#rrggbb"; None
+    for anything else."""
+    try:
+        if isinstance(value, str):
+            text = value.strip()
+            if len(text) == 7 and text.startswith("#"):
+                return tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
+            return None
+        numbers = [float(v) for v in value]
+        if len(numbers) != 3 or any(math.isnan(n) or math.isinf(n) for n in numbers):
+            return None
+        return tuple(int(min(max(math.floor(n + 0.5), 0), 255)) for n in numbers)
+    except (TypeError, ValueError):
+        return None
+
+
+def nudge(rgb, channel, steps):
+    """rgb with one channel moved by steps (kept 0-255)."""
+    out = list(clean_rgb(rgb) or DEFAULT_KEY)
+    out[channel] = int(min(max(out[channel] + int(steps), 0), 255))
+    return tuple(out)
+
+
+def warning_text(conflicts):
+    """The VR page's warning for vr_look.key_conflicts(rgb): what of the look is near the key
+    (names, or (name, colour) pairs); "" when nothing is."""
+    names = []
+    for item in conflicts or ():
+        if isinstance(item, (tuple, list)) and item:
+            item = item[0]
+        name = str(item)
+        if name and name not in names:
+            names.append(name)
+    if not names:
+        return ""
+    more = "…" if len(names) > 3 else ""
+    return "⚠ Near the key in this look: %s%s" % (", ".join(names[:3]), more)
+
+
+def _label(name):
+    return str(name).replace("_", " ").capitalize()
+
+
+def choices(entries, fallback):
+    """[(name, label)] of what vr_settings lists (names, (name, label, ...) tuples, or a dict of
+    names); fallback when it lists nothing usable."""
+    try:
+        if not entries:
+            return list(fallback)
+        if isinstance(entries, dict):
+            entries = list(entries)
+        out = []
+        for entry in entries:
+            if isinstance(entry, (tuple, list)):
+                name = str(entry[0])
+                out.append((name, str(entry[1]) if len(entry) > 1 and isinstance(entry[1], str) else _label(name)))
+            else:
+                out.append((str(entry), _label(entry)))
+        return out or list(fallback)
+    except Exception:
+        return list(fallback)
+
+
+def knob_x(button, value):
+    """Where a slider's knob is drawn for value (metres, the menu's x)."""
+    x, _y, w, _h = button.rect
+    return x + KNOB_R + (w - 2.0 * KNOB_R) * min(max(float(value), 0.0), 255.0) / 255.0
+
+
+def slider_value(button, x):
+    """The value (0-255) of a slider for the laser at x (dragged past an end: that end)."""
+    bx, _y, bw, _h = button.rect
+    t = (float(x) - bx - KNOB_R) / max(bw - 2.0 * KNOB_R, 1e-9)
+    return int(min(max(math.floor(t * 255.0 + 0.5), 0), 255))
+
+
+class VrMenu:
+    """The ≡ menu's VR page (Back, or the left trigger, goes back to the ≡ menu):
+
+    GREEN SCREEN: Keying (on / off: off is a plain dark void), the presets; R, G and B as sliders
+    with their numbers (Virtual Desktop's own 0-255, so the two can be matched) and the colour
+    beside them; a note line: the warning when the look uses a colour near the key, else what
+    the numbers are for (always there: a warning never resizes the page during a drag).
+    SKYBOX: vr_settings' skyboxes. SMOOTHING: off, normal, strong.
+
+    rgb: the key colour 0-255; keying: on; skyboxes / smoothings: [(name, label)]; skybox /
+    smoothing: the current names; warning: warning_text(...); focus: the slider (0, 1, 2) the
+    stick nudges, or None. The same reading as Menu (width, height, buttons, headers, scroll_limit,
+    hit, find); numbers: [(rect, text)] of the sliders' numbers, labels: [(rect, text)] of their
+    letters, swatch: its rect, note: (rect, text, is_warning)."""
+
+    def __init__(self, rgb, keying=True, skybox="off", smoothing="normal", skyboxes=SKYBOXES, smoothings=SMOOTHINGS,
+                 warning="", focus=None):
+        self.width = MENU_W
+        self.buttons = []
+        self.headers = []
+        self.numbers = []
+        self.labels = []
+        self.doc_rows = 0
+        self.scroll = self.scroll_limit = 0
+        self.rgb = clean_rgb(rgb) or DEFAULT_KEY
+        self.keying = bool(keying)
+        inner = MENU_W - 2 * PAD
+        cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+        y = PAD
+        self.buttons.append(Button((PAD, y, cell, ROW_M), ("back",), "‹ Back", "action"))
+        self.headers.append(((PAD + cell + GAP, y, inner - cell - GAP, ROW_M), "VR"))
+        y += ROW_M + PAD
+        # the green screen
+        self.headers.append(((PAD, y, inner, HEAD_M), "GREEN SCREEN"))
+        y += HEAD_M
+        self.buttons.append(Button((PAD, y, cell, ROW_M), ("keying",), "Keying", "toggle", self.keying))
+        room = inner - cell - GAP
+        width = (room - (len(KEY_PRESETS) - 1) * GAP) / len(KEY_PRESETS)
+        for k, (name, label, colour) in enumerate(KEY_PRESETS):
+            self.buttons.append(Button((PAD + cell + GAP + k * (width + GAP), y, width, ROW_M), ("preset", name), label,
+                                       "swatch", colour == self.rgb, value=colour))
+        y += ROW_M + GAP
+        top = y
+        track_x = PAD + SLIDER_LABEL_M + GAP
+        swatch_x = PAD + inner - SWATCH_M
+        number_x = swatch_x - GAP - SLIDER_NUMBER_M
+        track_w = number_x - GAP - track_x
+        for i, name in enumerate(CHANNELS):
+            self.labels.append(((PAD, y, SLIDER_LABEL_M, ROW_M), name))
+            self.buttons.append(Button((track_x, y, track_w, ROW_M), ("rgb", i), name, "slider", focus == i,
+                                       value=self.rgb[i]))
+            self.numbers.append(((number_x, y, SLIDER_NUMBER_M, ROW_M), str(self.rgb[i])))
+            y += ROW_M + GAP
+        self.swatch = (swatch_x, top, SWATCH_M, y - GAP - top)
+        if warning and self.keying:
+            self.note = ((PAD, y, inner, NOTE_M), warning, True)
+        else:
+            self.note = ((PAD, y, inner, NOTE_M), NOTE_MATCH if self.keying else NOTE_OFF, False)
+        y += NOTE_M + PAD
+        y = self._grid(y, "SKYBOX", [(("skybox", name), label, name == skybox) for name, label in skyboxes])
+        y = self._grid(y, "SMOOTHING", [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
+        self.height = y
+
+    def _grid(self, y, title, entries):
+        inner = MENU_W - 2 * PAD
+        self.headers.append(((PAD, y, inner, HEAD_M), title))
+        y += HEAD_M
+        cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+        for k, (action, label, checked) in enumerate(entries):
+            row, col = divmod(k, COLUMNS)
+            self.buttons.append(Button((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label,
+                                       "choice", checked))
+        rows = (len(entries) + COLUMNS - 1) // COLUMNS
+        return y + rows * (ROW_M + GAP) - GAP + PAD
+
+    def slider_value(self, button, x):
+        return slider_value(button, x)
+
+    def hit(self, x, y):
+        for button in self.buttons:
+            if button.contains(x, y):
+                return button
+        return None
+
+    def find(self, action):
+        for button in self.buttons:
+            if button.action == action:
+                return button
+        return None
+
+
+class Nudger:
+    """The left stick left / right as steps for a slider: past NUDGE_AT one step at once, held
+    NUDGE_DELAY_S one more every NUDGE_EVERY_S; back under NUDGE_LET_GO it is let go. A drift
+    smaller than NUDGE_AT never steps."""
+
+    def __init__(self):
+        self.direction = 0
+        self.next_at = 0.0
+
+    def reset(self):
+        self.direction = 0
+
+    def update(self, x, now):
+        """Steps this frame: -1, 0 or +1."""
+        try:
+            x, now = float(x), float(now)
+        except (TypeError, ValueError):
+            return 0
+        if self.direction and self.direction * x < NUDGE_LET_GO:
+            self.direction = 0
+        if not self.direction:
+            if abs(x) < NUDGE_AT:
+                return 0
+            self.direction = 1 if x > 0 else -1
+            self.next_at = now + NUDGE_DELAY_S
+            return self.direction
+        if now >= self.next_at:
+            self.next_at += NUDGE_EVERY_S
+            if self.next_at < now:
+                self.next_at = now + NUDGE_EVERY_S
+            return self.direction
+        return 0
+
+
+_MISSING = object()
+
+
+class Settings:
+    """VR's settings as the VR page reads and changes them, through vr_settings (module: the
+    module, ctx.settings, or None). The round-2 plan's contracts: background_rgb() /
+    set_background_rgb((r, g, b)) 0-255, keying() / set_keying(on), skybox() / set_skybox(name)
+    with SKYBOXES, smoothing() / set_smoothing(level). What the module cannot keep (an older
+    vr_settings: five named colours, 0..1; or none) is kept here, so the page still works.
+    Nothing here raises; errors: what failed (vr_menus reports each once)."""
+
+    def __init__(self, module):
+        self.module = module
+        self.own = {}
+        self.errors = []
+
+    def _fn(self, name):
+        module = self.module
+        fn = getattr(module, name, None) if module is not None else None
+        return fn if callable(fn) else None
+
+    def _call(self, name, *args):
+        fn = self._fn(name)
+        if fn is None:
+            return _MISSING
+        try:
+            return fn(*args)
+        except Exception as exc:
+            self.errors.append("%s: %s" % (name, exc))
+            return _MISSING
+
+    def _read(self, getter, setter, default, clean, legacy=None):
+        if self._fn(setter) is not None:
+            value = clean(self._call(getter))
+            if value is not None:
+                return value
+            return self.own.get(setter, default)
+        if setter in self.own:
+            return self.own[setter]
+        if legacy is not None:
+            value = legacy()
+            if value is not None:
+                return value
+        return default
+
+    def _write(self, setter, value):
+        self.own[setter] = value
+        self._call(setter, value)
+
+    @staticmethod
+    def _name(value):
+        return value if isinstance(value, str) and value else None
+
+    def rgb(self):
+        def legacy():  # (vr_settings before round 2: background_rgb() is 0..1)
+            value = self._call("background_rgb")
+            try:
+                return clean_rgb([float(c) * 255.0 for c in value]) if value is not _MISSING else None
+            except (TypeError, ValueError):
+                return None
+
+        return self._read("background_rgb", "set_background_rgb", DEFAULT_KEY,
+                          lambda v: clean_rgb(v) if v is not _MISSING else None, legacy)
+
+    def set_rgb(self, rgb):
+        rgb = clean_rgb(rgb)
+        if rgb is not None:
+            self._write("set_background_rgb", rgb)
+
+    def keying(self):
+        return self._read("keying", "set_keying", True, lambda v: bool(v) if v is not _MISSING else None)
+
+    def set_keying(self, on):
+        self._write("set_keying", bool(on))
+
+    def skyboxes(self):
+        return choices(getattr(self.module, "SKYBOXES", None) if self.module is not None else None, SKYBOXES)
+
+    def skybox(self):
+        return self._read("skybox", "set_skybox", "off", lambda v: self._name(v) if v is not _MISSING else None)
+
+    def set_skybox(self, name):
+        self._write("set_skybox", str(name))
+
+    def smoothings(self):
+        module = self.module
+        for name in ("SMOOTHING_LEVELS", "SMOOTHINGS", "SMOOTHING"):
+            entries = getattr(module, name, None) if module is not None else None
+            if entries and not callable(entries):
+                return choices(entries, SMOOTHINGS)
+        return list(SMOOTHINGS)
+
+    def smoothing(self):
+        return self._read("smoothing", "set_smoothing", "normal",
+                          lambda v: self._name(v) if v is not _MISSING else None)
+
+    def set_smoothing(self, level):
+        self._write("set_smoothing", str(level))
+
+    def apply(self, ctx):
+        """VR shows the settings now: ctx.apply_settings() (it reads them all again) when VR has
+        it, else ctx.set_background with the key colour (0..1), or a plain dark void with keying
+        off. True when one of them went through."""
+        if ctx is None:
+            return False
+        for name in ("apply_settings", "set_background"):
+            try:
+                fn = getattr(ctx, name, None)
+                if not callable(fn):
+                    continue
+                if name == "apply_settings":
+                    fn()
+                else:
+                    fn(tuple(c / 255.0 for c in self.rgb()) if self.keying() else DARK_VOID)
+                return True
+            except Exception as exc:
+                self.errors.append("%s: %s" % (name, exc))
+        return False

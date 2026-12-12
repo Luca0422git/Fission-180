@@ -57,18 +57,25 @@ It works in all three looks (Dark, Light, Neon Lights).
 **The palette (left controller)**: one panel at a time; the **left trigger** backs out: with a
 group of the Y palette fanned out it folds the group back first, the next pull closes the panel.
 
-- **Y**: the toolbar as half circles around the controller: the active tab's pinned tools, the
-  groups (CREATE, MODIFY ...) around them; pick a group and it fans out all its tools. Pick with
-  the laser and trigger, or tilt the **left thumbstick** like a weapon wheel and click it in;
-  tilt it all the way towards a group to fan it out.
+- **Y**: the toolbar as half circles around the controller (every tab the same size): the active
+  tab's pinned tools, the groups (CREATE, MODIFY ...) around them. Pick with the laser and
+  trigger, or tilt the **left thumbstick** like a weapon wheel (the tool lights up and a small
+  arrow on the ring shows where the stick points) and click it in. Only the laser opens a
+  group's full list (it fans out); in an open list the stick picks its tools. A drifting stick
+  does nothing: the stick has to be tilted about halfway.
 - **X**: the browser and the timeline beside the controller (click them with the laser).
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
   Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
   tabs (they change what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
-  (**Wireframe** ...), the **green-screen colour** (any red, green and blue 0-255: set Virtual
-  Desktop's green screen to the same values; off by default, a plain dark void; while it is on,
-  VR's own colours keep clear of it) and **Close VR**.
+  (**Wireframe** ...), **Close VR**, and **Green screen · Skybox · Smoothing**: the colour Virtual
+  Desktop keys out as **R, G, B** sliders 0-255 (drag with the laser and trigger; the left
+  stick left / right moves the slider you pointed at by 1; set the same numbers in Virtual
+  Desktop), presets (green, blue, magenta, black), **Keying** (off by default: a plain dark void;
+  while it is on, VR's own colours keep clear of the key), a warning when the look uses a colour near the key; the skybox; the smoothing of the
+  controllers. Back or the left trigger return.
+- The palette and the menus stay put on the left controller: they turn with it, never towards
+  your head.
 
 **Dialogs and numbers**
 
