@@ -52,8 +52,9 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   tilt it all the way towards a group to fan it out.
 - **X**: the browser and the timeline beside the controller (click them with the laser).
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
-  Home), Home / New / Open / Save / Undo / Redo, the workspaces, the toolbar tabs (they change
-  what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
+  Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
+  Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
+  tabs (they change what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
   (**Wireframe** ...), the **void colour** (black, green, blue, magenta, white: match Virtual
   Desktop's green screen; black is the default) and **Close VR**.
 

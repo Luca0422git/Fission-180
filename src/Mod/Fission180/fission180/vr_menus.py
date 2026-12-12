@@ -20,7 +20,9 @@ would expand another half circle with all tools in the dropdown."
   back first, a second pull closes the palette (OpenPanel.on_back, vr_view).
 - **≡ menu** (while ctx.open_panel is "menu"): the document tabs (switch, x to close, Home is a
   tab too), quick access (Home, New, Open, Save, Undo, Redo: the quick-access bar's own
-  commands), the workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
+  commands; and File: a page with the desktop's File menu, ribbon_config.FILE_MENU, whose
+  entries run what the desktop's run, greyed as there; Back or the left trigger go back), the
+  workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
   toolbar tabs (a click on the desktop ribbon's own tab button, so the Y palette shows it too),
   and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
   FreeCAD's draw styles, the background (void) colour.
@@ -265,6 +267,8 @@ class MenusLayer:
         register = getattr(getattr(ctx, "open_panel", None), "on_back", None)
         if callable(register):
             _safely("the left trigger", register, "y", lambda: bool(_safely("palette", self.palette.back)))
+            # ... and in the ≡ menu it goes back from its File page
+            _safely("the left trigger", register, "menu", lambda: bool(_safely("menu", self.menu.back)))
 
     def update(self, ctx):
         self.ctx = ctx
@@ -742,7 +746,9 @@ class MenuUI:
         self.shown = False
         self.panel = None
         self.panel_size = None
-        self.model = None  # vr_menus_core.Menu
+        self.model = None  # vr_menus_core.Menu (or FileMenu on the File page)
+        self.page = "main"  # or "file": the desktop's File menu
+        self.file_entries = None  # the File page's _Command per entry (None: a separator)
         self.data = None  # what the model was made from
         self.icons = []  # the document tabs' icons
         self.hover = None
@@ -768,6 +774,8 @@ class MenuUI:
     # -- what the menu shows --
     def _read(self, ctx):
         """Everything the menu shows, read from the desktop now."""
+        if self.page == "file":
+            return self._read_file(), []
         from . import doc_tabs, ribbon_ui
 
         ribbon = _ribbon()
@@ -810,6 +818,47 @@ class MenuUI:
                 self.style, background)
         return data, icons
 
+    def _read_file(self):
+        """The File page: the desktop's File menu (what the quick-access Menu button's File holds,
+        ribbon_ui._fill_file_menu), each entry resolved and greyed as it is there."""
+        if self.file_entries is None:
+            from . import registry
+
+            available = registry.available_commands()
+            self.file_entries = [None if e is cfg.SEP else _Command(e, available) for e in cfg.FILE_MENU]
+        out = []
+        for command in self.file_entries:
+            if command is None:
+                out.append(None)
+                continue
+            command.refresh(False)  # (the desktop's File menu: available and able to run now)
+            out.append((command.label, command.enabled))
+        return ("file", tuple(out))
+
+    def _file_command(self, index):
+        """The File page's index-th entry (separators not counted), or None."""
+        entries = [c for c in self.file_entries or [] if c is not None]
+        return entries[index] if 0 <= index < len(entries) else None
+
+    def _turn(self, page):
+        """The ≡ menu shows its main page or its File page (from the next frame on)."""
+        self.page = page
+        self.hover = self.pressed = None
+        self.data = None
+        if page == "file":
+            self.file_entries = None  # (resolved afresh each time it opens)
+        self.read_at = 0.0
+        self.dirty = True
+
+    def back(self):
+        """The left trigger (it backs out): on the File page, back to the ≡ menu, which stays open
+        (True); on the main page False (the menu closes)."""
+        if not self.shown or self.page != "file":
+            return False
+        self._turn("main")
+        _buzz(self.owner.ctx, 0.3)
+        return True
+
     def _background_now(self, ctx):
         """The background colour VR has: from its settings when they say, else VR's last choice."""
         settings = getattr(ctx, "settings", None)
@@ -832,6 +881,11 @@ class MenuUI:
         data, icons = read or self._read(ctx)
         if data == self.data and self.model is not None and not force:
             return False
+        if self.page == "file":
+            self.data, self.icons = data, icons
+            self.model = core.FileMenu(data[1])
+            self.dirty = True
+            return True
         before = self.data
         self.data, self.icons = data, icons
         docs, current, workspaces, workspace, tabs, tab, hologram, style, background = data
@@ -881,6 +935,7 @@ class MenuUI:
 
     def _open(self, ctx):
         self.scroll = 0
+        self.page = "main"
         self.hover = self.pressed = None
         hand, head = _left_hand(ctx)
         self.frame = core.palette_frame(getattr(hand, "grip", None), head)
@@ -945,6 +1000,16 @@ class MenuUI:
         right after the VR frame)."""
         ctx = self.owner.ctx
         kind = action[0]
+        command = None
+        if kind == "file":
+            command = self._file_command(action[1])
+            if command is None:
+                return
+            command.refresh(False)
+            if not command.enabled:  # (greyed, as on the desktop: a dull buzz, nothing happens)
+                self.dirty = True
+                _buzz(ctx, 0.1, 0.03)
+                return
         _buzz(ctx, 0.35)
         log("VR menus: %s" % (" ".join(str(a) for a in action),))
         if kind == "doc":
@@ -953,6 +1018,13 @@ class MenuUI:
             _later("close the document", _close_document, action[1])
         elif kind == "quick":
             _later(action[1], _quick, action[1])
+        elif kind == "file_menu":
+            self._turn("file")
+        elif kind == "back":
+            self._turn("main")
+        elif kind == "file":
+            _later(command.label, command.run)  # (exactly what the desktop's File menu runs)
+            self._turn("main")
         elif kind == "workspace":
             from . import ribbon_ui
 
@@ -1007,9 +1079,14 @@ class MenuUI:
         if kind == "doc":
             i = button.action[1]
             return self.icons[i] if 0 <= i < len(self.icons) else None
+        if kind == "file_menu":
+            return _icon("document")  # (the icon of the desktop's File menu)
         if kind == "quick":
             entry = _quick_entry(button.action[1])
             return _icon(entry.get("icon")) if entry else None
+        if kind == "file":
+            command = self._file_command(button.action[1])
+            return _icon(command.entry.get("icon")) if command is not None else None
         return None
 
     # -- tests --
@@ -1024,6 +1101,9 @@ class MenuUI:
             return
         out["menu"] = [(b.action, b.label, b.checked) for b in self.model.buttons]
         out["menu_shown"] = self.shown
+        out["menu_page"] = self.page
+        if self.page == "file":
+            out["file_enabled"] = {b.label: b.enabled for b in self.model.buttons if b.kind == "file"}
 
 
 def _menu_button(painter, s, button, c, hovered, icon):
@@ -1062,9 +1142,18 @@ def _menu_button(painter, s, button, c, hovered, icon):
     else:
         painter.setFont(_font(core.TEXT_PX, bold=button.checked))
         text_rect = rect.adjusted(8, 0, -8, 0)
-        if kind == "doc" and icon is not None:
+        if not button.enabled:  # (greyed, as the desktop greys it)
+            painter.setPen(c.get("disabled", c["text_dim"]))
+        if kind in ("doc", "file") and icon is not None:
             size = 0.016 * s
-            icon.paint(painter, QtCore.QRectF(rect.left() + 6, rect.center().y() - size / 2, size, size).toRect())
+            spot = QtCore.QRectF(rect.left() + 6, rect.center().y() - size / 2, size, size).toRect()
+            if button.enabled:
+                icon.paint(painter, spot)
+            else:
+                painter.save()
+                painter.setOpacity(0.5)
+                icon.paint(painter, spot, QtCore.Qt.AlignCenter, QtGui.QIcon.Disabled)
+                painter.restore()
             text_rect = rect.adjusted(size + 14, 0, -8, 0)
         if kind == "toggle":
             mark = "☑ " if button.checked else "☐ "
@@ -1073,7 +1162,7 @@ def _menu_button(painter, s, button, c, hovered, icon):
             text = button.label
         metrics = QtGui.QFontMetricsF(painter.font())
         text = metrics.elidedText(text, QtCore.Qt.ElideRight, text_rect.width())
-        align = QtCore.Qt.AlignLeft if kind == "doc" else QtCore.Qt.AlignHCenter
+        align = QtCore.Qt.AlignLeft if kind in ("doc", "file") else QtCore.Qt.AlignHCenter
         painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
     painter.restore()
 

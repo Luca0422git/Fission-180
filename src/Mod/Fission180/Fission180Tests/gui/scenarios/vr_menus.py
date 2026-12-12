@@ -24,6 +24,9 @@ G  New makes a new design; the VrMenus document's tab brings it back to the fron
 H  Undo takes back the last change.
 I  Wireframe draws the box as wires (FreeCAD's draw style); As is puts it back. Hologram (View's
    switch) goes on and off again.
+I2 Quick access has File (Home, File, New, Open, Save, Undo, Redo): it opens the File page, every
+   entry of the desktop's File menu in its order, greyed as there; Back and the left trigger go
+   back to the ≡ menu; New Design runs what the desktop's File > New Design runs.
 J  Background colour green asks VR for (0, 1, 0); Reset to true size resets the world; Close VR
    closes VR.
 K  The layer closed: its panels are gone; no error anywhere.
@@ -576,6 +579,82 @@ i_hologram_back.done = lambda: _hologram() == s["holo"]
 i_hologram_back.done_what = "Hologram back as it was"
 
 
+def _file_labels():
+    return [label for a, label, _c in state()["menu"] if a[0] == "file"]
+
+
+def i_file():
+    """Luca's sketch 3: quick access has File, the desktop's File menu (ribbon_config.FILE_MENU,
+    what the quick-access Menu button's File holds)."""
+    from fission180 import registry, ribbon_config as cfg, ribbon_ui
+
+    tick()
+    quick = [label for a, label, _c in state()["menu"] if a[0] in ("quick", "file_menu")]
+    h.check("I2 quick access: Home, File, New, Open, Save, Undo, Redo",
+            quick == ["Home", "File", "New", "Open", "Save", "Undo", "Redo"], quick)
+    menu = layer().menu
+    bare = [b.label for b in menu.model.buttons if b.kind == "quick"
+            and (menu._icon_for(b) is None or menu._icon_for(b).isNull())]
+    h.check("I2 each with its icon (File: the desktop's File menu's)", not bare, bare)
+    laser_click(layer().menu.spot(("file_menu",)))
+    tick()
+    st = state()
+    h.check("I2 File opens the File page of the ≡ menu", st.get("menu_page") == "file", st.get("menu_page"))
+    want = [e for e in cfg.FILE_MENU if e is not cfg.SEP]
+    h.check("I2 every entry of the desktop's File menu, in its order", _file_labels() == [e["label"] for e in want],
+            _file_labels())
+    available = registry.available_commands()
+    desktop = {}
+    for e in want:
+        resolved = ribbon_ui.resolve(e["command"], available)
+        desktop[e["label"]] = bool(resolved) and bool(ribbon_ui.is_active(resolved))
+    h.check("I2 greyed as the desktop's File menu greys them", st.get("file_enabled") == desktop,
+            (st.get("file_enabled"), desktop))
+    panel = fake_panels.find(vm().MENU)
+    h.check("I2 shown and painted without errors", panel is not None and panel.visible and not panel.paint_errors,
+            panel and panel.paint_errors)
+    h.shot("i2-file")
+    picture(vm().MENU, "i2-file")
+    laser_click(layer().menu.spot(("back",)))
+    tick()
+    h.check("I2 Back: the ≡ menu again", state().get("menu_page") == "main", state().get("menu_page"))
+    laser_click(layer().menu.spot(("file_menu",)))
+    tick()
+    tick(trigger=1.0)
+    h.check("I2 the left trigger backs out of File to the ≡ menu, which stays open",
+            state().get("menu_page") == "main" and ctx().open_panel.name == "menu",
+            (state().get("menu_page"), ctx().open_panel.name))
+    tick()
+    laser_click(layer().menu.spot(("file_menu",)))
+    tick()
+    s["runs_before"] = len(s["runs"])
+    s["docs_before"] = set(App.listDocuments())
+    laser_click(layer().menu.spot(("file", _file_labels().index("New Design"))))
+
+
+i_file.done = lambda: len(set(App.listDocuments()) - s["docs_before"]) == 1
+i_file.done_what = "a new design from File > New Design"
+
+
+def i_file_check():
+    from fission180 import registry, ribbon_config as cfg, ribbon_ui
+
+    entry = [e for e in cfg.FILE_MENU if e is not cfg.SEP and e["label"] == "New Design"][0]
+    desktop = ribbon_ui.resolve(entry["command"], registry.available_commands())
+    runs = s["runs"][s["runs_before"]:]
+    h.check("I2 New Design ran what the desktop's File > New Design runs", runs == [(desktop, "New Design")],
+            (runs, desktop))
+    tick()
+    h.check("I2 after choosing, the ≡ menu again", state().get("menu_page") == "main", state().get("menu_page"))
+    for name in set(App.listDocuments()) - s["docs_before"]:
+        App.closeDocument(name)
+    App.setActiveDocument(DOC)
+
+
+i_file_check.done = lambda: set(App.listDocuments()) == s["docs_before"]
+i_file_check.done_what = "the new design closed"
+
+
 def j_vr_section():
     tick()
     laser_click(layer().menu.spot(("background", "green")))
@@ -628,6 +707,8 @@ h.run(
         i_as_is,
         i_hologram,
         i_hologram_back,
+        i_file,
+        i_file_check,
         j_vr_section,
         k_close,
     ],

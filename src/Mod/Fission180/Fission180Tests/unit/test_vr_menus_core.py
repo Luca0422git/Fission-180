@@ -310,6 +310,7 @@ class MenuModel(unittest.TestCase):
             self.assertIn(("doc_close", i), actions)
         for label in ("Home", "New", "Open", "Save", "Undo", "Redo"):
             self.assertIn(("quick", label), actions)
+        self.assertIn(("file_menu",), actions)
         for wid, _label in WORKSPACES:
             self.assertIn(("workspace", wid), actions)
         for tid, _title in TABS:
@@ -406,6 +407,93 @@ class MenuModel(unittest.TestCase):
         right = m.qrot(core.DEFAULT_FRAME[1], (1, 0, 0))
         # its left edge just right of the controller
         self.assertTrue(near(m.dot(m.sub(pose[0], left_edge), right), mm.width / 2))
+
+
+# the desktop's File menu as vr_menus hands it over: (label, enabled), None for a separator
+FILE = [("Home", True), None, ("New Design", True), ("New Drawing", False), ("Open", True), None, None,
+        ("Save", True), ("Save As", True), ("Version History", True), None]
+
+
+def file_entries(fm):
+    return [b for b in fm.buttons if b.action[0] == "file"]
+
+
+class FileMenuModel(unittest.TestCase):
+    """The ≡ menu's quick access has File (Luca's sketch 3: home, file, new, open, save, undo,
+    redo): the desktop's File menu (ribbon_config.FILE_MENU), as a page of the ≡ menu."""
+
+    def test_quick_access_has_file_after_home(self):
+        mm = menu()
+        quick = [b for b in mm.buttons if b.kind == "quick"]
+        self.assertEqual([b.label for b in quick], ["Home", "File", "New", "Open", "Save", "Undo", "Redo"])
+        self.assertEqual(quick[1].action, ("file_menu",))
+        self.assertEqual(len({b.rect[1] for b in quick}), 1)  # one row
+        xs = [b.rect[0] for b in quick]
+        self.assertEqual(xs, sorted(xs))
+
+    def test_every_entry_in_order(self):
+        fm = core.FileMenu(FILE)
+        entries = file_entries(fm)
+        self.assertEqual([b.label for b in entries],
+                         ["Home", "New Design", "New Drawing", "Open", "Save", "Save As", "Version History"])
+        self.assertEqual([b.action for b in entries], [("file", i) for i in range(7)])
+        self.assertEqual([b.enabled for b in entries], [True, True, False, True, True, True, True])
+        self.assertEqual(fm.scroll_limit, 0)
+
+    def test_back_at_the_top(self):
+        fm = core.FileMenu(FILE)
+        back = fm.find(("back",))
+        self.assertIsNotNone(back)
+        self.assertTrue(all(back.rect[1] + back.rect[3] <= b.rect[1] + 1e-9 for b in file_entries(fm)))
+        self.assertTrue(any(text == "FILE" for _rect, text in fm.headers))
+
+    def test_a_separator_starts_a_new_row(self):
+        fm = core.FileMenu(FILE)
+        rect = dict((b.label, b.rect) for b in file_entries(fm))
+        self.assertLess(rect["Home"][1], rect["New Design"][1])  # Home alone on its row
+        self.assertEqual(rect["New Design"][1], rect["New Drawing"][1])  # side by side
+        self.assertLess(rect["New Drawing"][1], rect["Open"][1])
+        self.assertEqual(rect["Open"][0], rect["Home"][0])
+        self.assertLess(rect["Open"][1], rect["Save"][1])  # (the next part below a half row)
+        self.assertEqual(rect["Save"][0], rect["Home"][0])
+
+    def test_buttons_inside_apart_and_hit(self):
+        fm = core.FileMenu(FILE)
+        for b in fm.buttons:
+            x, y, w, h = b.rect
+            self.assertGreaterEqual(x, 0.0)
+            self.assertGreaterEqual(y, 0.0)
+            self.assertLessEqual(x + w, fm.width + 1e-9)
+            self.assertLessEqual(y + h, fm.height + 1e-9)
+            self.assertIs(fm.hit(*centre(b)), b, b.action)
+        for a in fm.buttons:
+            for b in fm.buttons:
+                if a is b:
+                    continue
+                ax, ay, aw, ah = a.rect
+                bx, by, bw, bh = b.rect
+                apart = ax + aw <= bx + 1e-9 or bx + bw <= ax + 1e-9 or ay + ah <= by + 1e-9 or by + bh <= ay + 1e-9
+                self.assertTrue(apart, (a.action, b.action))
+        self.assertIsNone(fm.hit(-0.01, 0.01))
+
+    def test_the_desktops_file_menu_fits_and_reads(self):
+        from fission180 import ribbon_config as cfg
+
+        fm = core.FileMenu([None if e is cfg.SEP else (e["label"], True) for e in cfg.FILE_MENU])
+        entries = file_entries(fm)
+        self.assertEqual([b.label for b in entries], [e["label"] for e in cfg.FILE_MENU if e is not cfg.SEP])
+        self.assertLess(fm.height, 0.6)  # fits in front of you at arm's length
+        # room for the longest name beside its icon (about 0.55 of the text's height a letter)
+        longest = max(len(b.label) for b in entries)
+        room = entries[0].rect[2] * core.PX_PER_M - 0.016 * core.PX_PER_M - 22
+        self.assertGreaterEqual(room, 0.55 * core.TEXT_PX * longest)
+
+    def test_its_pose_keeps_the_menus_corner(self):
+        fm, mm = core.FileMenu(FILE), menu()
+        a = core.menu_pose(core.DEFAULT_FRAME, fm.width, fm.height)
+        b = core.menu_pose(core.DEFAULT_FRAME, mm.width, mm.height)
+        corner = lambda pose, w, h: m.add(pose[0], m.qrot(pose[1], (-w / 2, h / 2, 0.0)))  # noqa: E731
+        self.assertTrue(all(near(p, q) for p, q in zip(corner(a, fm.width, fm.height), corner(b, mm.width, mm.height))))
 
 
 if __name__ == "__main__":

@@ -21,8 +21,10 @@ group it fans that group out, the stick pressed in chooses. Inside the dead zone
 stays, so letting the stick go back to the middle and pressing it chooses what was highlighted.
 
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
-access (Home, New, Open, Save, Undo, Redo), the workspaces, the toolbar tabs, and VR's own
-section (reset to true size, close VR, Hologram and the draw styles, the background colour).
+access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3), the workspaces, the toolbar
+tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, the
+background colour). File turns the menu to its File page (FileMenu): the desktop's File menu
+(ribbon_config.FILE_MENU), two to a row, with Back.
 Sizes are in metres; with 1600 pixels per metre (the panels' resolution) its text is at least
 14 pixels tall, about 9 mm: readable at arm's length.
 
@@ -72,7 +74,12 @@ MAX_DOC_ROWS = 5
 MENU_GAP = 0.05  # from the controller to the menu's left edge
 MENU_TOP = 0.10  # the menu's top edge above the controller
 
-QUICK = ("Home", "New", "Open", "Save", "Undo", "Redo")  # labels of ribbon_config.QUICK_ACCESS
+# quick access: labels of ribbon_config.QUICK_ACCESS, and File (the desktop's quick-access Menu
+# button holds it; here it opens the File page)
+QUICK = ("Home", "File", "New", "Open", "Save", "Undo", "Redo")
+FILE = "File"
+FILE_W = 0.40  # the File page: two to a row, room for "Project and Recovery Settings"
+FILE_COLUMNS = 2
 
 # FreeCAD's Std_DrawStyle entries (CommandView.cpp: 0 As Is, 2 Wireframe, 3 Hidden Line,
 # 5 Shaded, 6 Flat Lines): (name, what the menu says, the command's index)
@@ -468,12 +475,14 @@ def menu_pose(frame, width, height):
 class Button:
     """A place on the ≡ menu that does something when clicked. rect: (x, y, w, h) in metres from
     the menu's top-left corner; action: a tuple (vr_menus runs it); kind: "doc", "close", "quick",
-    "choice", "toggle", "action", "swatch"; checked: shown as the current choice."""
+    "choice", "toggle", "action", "swatch", "file" (an entry of the File page); checked: shown as
+    the current choice; enabled: False shows it greyed (it does nothing)."""
 
-    __slots__ = ("rect", "action", "label", "kind", "checked")
+    __slots__ = ("rect", "action", "label", "kind", "checked", "enabled")
 
-    def __init__(self, rect, action, label, kind="choice", checked=False):
+    def __init__(self, rect, action, label, kind="choice", checked=False, enabled=True):
         self.rect, self.action, self.label, self.kind, self.checked = rect, action, label, kind, checked
+        self.enabled = bool(enabled)
 
     def contains(self, x, y):
         bx, by, bw, bh = self.rect
@@ -518,7 +527,8 @@ class Menu:
         # quick access
         width = (inner - (len(QUICK) - 1) * GAP) / len(QUICK)
         for k, label in enumerate(QUICK):
-            self._add((PAD + k * (width + GAP), y, width, QUICK_H), ("quick", label), label, "quick")
+            action = ("file_menu",) if label == FILE else ("quick", label)
+            self._add((PAD + k * (width + GAP), y, width, QUICK_H), action, label, "quick")
         y += QUICK_H + PAD
         y = self._grid(y, "WORKSPACE", [(("workspace", w), label, "choice", w == current_workspace)
                                         for w, label in workspaces])
@@ -560,6 +570,62 @@ class Menu:
 
     def hit(self, x, y):
         """The button at a spot (metres from the top-left corner), or None."""
+        for button in self.buttons:
+            if button.contains(x, y):
+                return button
+        return None
+
+    def find(self, action):
+        for button in self.buttons:
+            if button.action == action:
+                return button
+        return None
+
+
+class FileMenu:
+    """The ≡ menu's File page: the desktop's File menu in its order, FILE_COLUMNS to a row; each
+    part between the desktop menu's separators starts a new row, a little apart. Back at the top
+    (the left trigger goes back too). entries: [(label, enabled), or None for a separator]; the
+    entries' actions are ("file", i), i counting the entries only. The same reading as Menu
+    (width, height, buttons, headers, scroll_limit, hit, find)."""
+
+    def __init__(self, entries):
+        self.width = FILE_W
+        self.buttons = []
+        self.headers = []
+        self.doc_rows = 0
+        self.scroll = self.scroll_limit = 0
+        inner = FILE_W - 2 * PAD
+        cell = (inner - (FILE_COLUMNS - 1) * GAP) / FILE_COLUMNS
+        y = PAD
+        back = (inner - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
+        self.buttons.append(Button((PAD, y, back, ROW_M), ("back",), "‹ Back", "action"))
+        self.headers.append(((PAD + back + GAP, y, inner - back - GAP, ROW_M), "FILE"))
+        y += ROW_M + PAD
+        col, index, apart = 0, 0, False
+        for entry in entries:
+            if entry is None:
+                if col:  # a separator: the next part starts a new row...
+                    y += ROW_M + GAP
+                    col = 0
+                apart = index > 0  # ... a little apart
+                continue
+            if apart:
+                y += PAD - GAP
+                apart = False
+            label, enabled = entry
+            self.buttons.append(Button((PAD + col * (cell + GAP), y, cell, ROW_M), ("file", index), label, "file",
+                                       enabled=enabled))
+            index += 1
+            col += 1
+            if col == FILE_COLUMNS:
+                y += ROW_M + GAP
+                col = 0
+        if col:
+            y += ROW_M + GAP
+        self.height = y - GAP + PAD
+
+    def hit(self, x, y):
         for button in self.buttons:
             if button.contains(x, y):
                 return button
