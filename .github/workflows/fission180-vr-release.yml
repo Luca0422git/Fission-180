@@ -10,8 +10,10 @@
 # Every Fission 180 that chose Preferences > Updates from > Experimental: VR then offers it.
 #
 # It refuses (a red message saying why) when the build is not a green build of experimental-vr,
-# when that commit's src/Mod/Fission180/LINE does not say experimental-vr, or when its version
-# is already released.
+# when it did not make both platforms (a build started with platforms windows or linux is green
+# too, but has no Linux AppImage or no Windows installer: tools/fission180/vr_release.py), when
+# that commit's src/Mod/Fission180/LINE does not say experimental-vr, or when its version is
+# already released.
 
 name: Fission 180 VR release
 
@@ -19,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: "A build run's number in its address (empty: the newest green VR build)"
+        description: "A build run's number in its address (empty: the newest green VR build of both platforms)"
         type: string
         default: ""
       publish:
@@ -55,9 +57,19 @@ jobs:
 
       - name: The build to publish
         id: run
+        env:
+          RUN: ${{ inputs.run }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/fission180-build.yml/runs?branch=experimental-vr&per_page=50" > runs.json
-          python3 tools/fission180/vr_release.py pick-run --runs runs.json --run "${{ inputs.run }}" \
+          # what each candidate build made: a VR release needs both the Windows installer and
+          # the Linux AppImage (a build of one platform is green too)
+          mkdir -p artifacts
+          python3 tools/fission180/vr_release.py candidates --runs runs.json --run "$RUN" > candidates.txt
+          while read -r id; do
+            [ -n "$id" ] || continue
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?per_page=100" > "artifacts/${id}.json"
+          done < candidates.txt
+          python3 tools/fission180/vr_release.py pick-run --runs runs.json --artifacts artifacts --run "$RUN" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Its line, version and tag

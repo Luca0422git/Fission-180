@@ -72,7 +72,9 @@ as the "Latest release".
 
 - **A full VR build**: Claude starts **Fission 180 build** on `experimental-vr` (nothing is
   published). When it is green, Claude says so; then **Actions > Fission 180 VR release > Run
-  workflow > Run workflow** (nothing to fill in: it takes the newest green VR build). About a
+  workflow > Run workflow** (nothing to fill in: it takes the newest green VR build that made
+  both the Windows installer and the Linux AppImage; a build of one platform only is skipped,
+  with a line saying so, and a build named in its box that lacks one is refused). About a
   minute later the release `fission180-exp-vr-v<version>` is on the Releases page and every
   Fission 180 that follows Experimental: VR offers it.
 - **A quick VR release** (only Fission 180's own files changed since the last VR release):
