@@ -893,7 +893,8 @@ def native_dialogs_off():
     """While VR runs, file dialogs are Qt's own (the native Windows dialog is a separate program
     VR cannot show): FreeCAD's DontUseNativeDialog and Qt's AA_DontUseNativeDialogs (Fission's
     own QFileDialog calls) are switched on. The value before is kept in Fission's settings until
-    native_dialogs_back(), so a VR that ended by a crash still gives it back at the next start."""
+    native_dialogs_back(), so a VR that ended by a crash still gives it back when Fission starts
+    again (shell.startup)."""
     try:
         group, keep = _params(DIALOG_PARAMS), _params(KEEP_PARAMS)
         if not keep.GetBool("DialogKept", False):
@@ -916,11 +917,13 @@ def native_dialogs_off():
 
 
 def native_dialogs_back():
-    """VR ended (any way): the file dialog setting as it was before. Never raises."""
+    """VR ended (any way), or Fission starts after a VR session that crashed (shell.startup):
+    the file dialog setting as it was before VR. True when there was one to give back. Never
+    raises."""
     try:
         group, keep = _params(DIALOG_PARAMS), _params(KEEP_PARAMS)
         if not keep.GetBool("DialogKept", False):
-            return
+            return False
         before = keep.GetString("DialogBefore", NO_VALUE)
         if before == NO_VALUE:
             group.RemBool("DontUseNativeDialog")
@@ -931,8 +934,10 @@ def native_dialogs_back():
         keep.RemString("DialogBefore")
         keep.RemBool("QtAttributeBefore")
         keep.RemBool("DialogKept")
+        return True
     except Exception as exc:
         _warn_once("putting the file dialog setting back", exc)
+        return False
 
 
 # -- the layer -------------------------------------------------------------------------------------

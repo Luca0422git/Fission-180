@@ -14,7 +14,9 @@ the typing note; a command's task panel (Fillet) is a panel whose Cancel works; 
 comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5 =
 types 12.5 and Enter; it comes for Extrude's arrow box (2 5 = is 25 mm) and a sketch tool's length
 box (3 0 = draws a 30 mm line), the keys going the way typing on the 3D view goes;
-closing VR mid-press leaves no button held and puts the file dialog setting back."""
+closing VR mid-press leaves no button held and puts the file dialog setting back; and a VR
+session that crashed (this run's starting settings: Fission180Tests/fixtures/vr_panels.user.cfg)
+gets that setting back when Fission starts, not only at the next VR start."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
@@ -140,6 +142,12 @@ def last(seen, kind):
 def setup():
     from fission180 import commands, extrude, sketch_ui, vr_keypad, vr_panels
 
+    # This run starts with what a VR session that crashed leaves (Fission180Tests/fixtures/
+    # vr_panels.user.cfg): Qt's own file dialogs still forced, the user's own choice (none) kept
+    h.check("Fission's start gave back the file dialog setting a crashed VR session left",
+            "DontUseNativeDialog" not in (App.ParamGet(DIALOG_PARAMS).GetBools() or []),
+            App.ParamGet(DIALOG_PARAMS).GetBools())
+    h.check("...and keeps nothing for a later start", not App.ParamGet(vr_panels.KEEP_PARAMS).GetBool("DialogKept", False))
     Gui.activateWorkbench("Fission180Workbench")
     App.newDocument("VRPanels")
     body = s["body"] = commands.ensure_body()
