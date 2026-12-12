@@ -27,7 +27,10 @@ as a real mouse click outside a menu does: the 3D view gets neither the press no
 When the laser swept quickly from the design onto a panel (the number pad on the left hand),
 the view gets one more move back where the laser rested before it is told the laser left: what
 follows the pointer (a sketch tool's shape) stays where it was pointed at (vr_pointer_core.
-rest_sample). It never lets an exception out: one log line, VR goes on.
+rest_sample). A young press whose laser only jerked stays a click (vr_pointer_core.click_still),
+unless the press grabbed a drag handle (handle_grabbed): that is a drag from the start, so a
+slow, precise one moves the handle at once. It never lets an exception out: one log line, VR
+goes on.
 """
 
 import collections
@@ -247,6 +250,36 @@ def _guard_filter(guard):
     return Filter()
 
 
+def handle_grabbed():
+    """True when the press just sent grabbed a drag handle: one of Fission's own that follows
+    the mouse through the view's callbacks (a drag under way: handles3d.dragging(); Move's
+    arrows, Revolve's angle disc, the primitives' handles) or a Coin dragger that became active
+    at the press (a live handle's `dragger`, taskui.live_handles(): Extrude's arrow and angle
+    disc, every dialog's distance arrow, Hole's point). (The viewer's event grabber is not
+    seen from Python: it read None while Extrude's arrow was being dragged.) False when it
+    cannot tell: the press then keeps a click's forgiveness. Never raises."""
+    try:
+        from . import handles3d
+
+        if handles3d.dragging():
+            return True
+    except Exception:
+        pass
+    try:
+        from . import taskui
+
+        for handle in taskui.live_handles():
+            dragger = getattr(handle, "dragger", None)
+            try:
+                if dragger is not None and bool(dragger.isActive.getValue()):
+                    return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
+
+
 # -- the pointer -------------------------------------------------------------------------------
 class Pointer:
     """One FreeCAD 3D view's mouse, driven by a laser in the design's millimetres."""
@@ -266,7 +299,9 @@ class Pointer:
         self.camera_moved = False  # the last event's handlers changed the pointer camera
         self.guard = RealMouseGuard()  # the real mouse kept out while a button is held
         self.ray = None  # (origin mm, direction, pick mm) of the last move
-        self.pressed = None  # (time, origin, direction) of the press that froze the laser
+        # (time, origin, direction, on a handle) of the press that froze the laser; on a handle:
+        # the press grabbed a drag handle (a drag from the start: vr_pointer_core.click_still)
+        self.pressed = None
         # what times a press (a click lasts at most vr_pointer_core.CLICK_S): the VR layer gives
         # it the VR frame's time (Layer.update), as everything else it times; tests a clock of
         # their own (no waiting in real time)
@@ -343,8 +378,8 @@ class Pointer:
         vr_pointer_core.click_still."""
         if self.pressed is None:
             return False
-        when, start, start_direction = self.pressed
-        return core.click_still(start, start_direction, origin, direction, pick_mm, self.clock() - when)
+        when, start, start_direction, on_handle = self.pressed
+        return core.click_still(start, start_direction, origin, direction, pick_mm, self.clock() - when, on_handle)
 
     def button(self, name, down):
         """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
@@ -374,12 +409,17 @@ class Pointer:
         if not self.held:
             self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
             ray = self.ray
-            self.pressed = (self.clock(), ray[0], ray[1]) if ray is not None else None
+            self.pressed = (self.clock(), ray[0], ray[1], False) if ray is not None else None
         self.held.append(name)
         shared.set_held(self._qt_held())
         self.guard.hold(gl)  # from the press on, the real mouse stays out of the view
         camera, pixel = self.frozen or (self.camera, self.pixel)
         self._send(gl, camera, pixel, self._mouse_event("press", name))
+        pressed = self.pressed
+        if pressed is not None and not pressed[3] and handle_grabbed():
+            # the press took a drag handle: a slow, precise drag moves it at once (it is not a
+            # trigger pull's jerk to forgive: vr_pointer_core.click_still)
+            self.pressed = pressed[:3] + (True,)
 
     def wheel(self, steps):
         """Mouse wheel steps where the laser is (+: away from you, as a wheel turned forward)."""

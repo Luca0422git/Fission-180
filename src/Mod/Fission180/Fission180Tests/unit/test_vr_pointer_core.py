@@ -190,6 +190,18 @@ class VirtualMouse(unittest.TestCase):
         self.assertFalse(core.click_still(start, ahead, start, jerked, pick, core.CLICK_S))  # held: slow drag
         self.assertFalse(core.click_still(None, None, start, jerked, pick, 0.1))
 
+    def test_a_press_that_grabbed_a_handle_is_a_drag_at_once(self):
+        """Review (2026-12-12): a press that grabbed a drag handle (Extrude's arrow, Revolve's
+        disc) is never held back as a click: a slow, precise drag of less than CLICK_DEG froze
+        for CLICK_S and then jumped. Only presses on faces or empty space are forgiven the jerk."""
+        start, ahead = (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+        nudged = m.normalized((math.tan(math.radians(0.5)), 1.0, 0.0))
+        pick = 6.0
+        self.assertTrue(core.click_still(start, ahead, start, nudged, pick, 0.1))  # (on a face)
+        self.assertTrue(core.click_still(start, ahead, start, nudged, pick, 0.1, on_handle=False))
+        self.assertFalse(core.click_still(start, ahead, start, nudged, pick, 0.1, on_handle=True))
+        self.assertFalse(core.click_still(start, ahead, start, ahead, pick, 0.0, on_handle=True))
+
     def test_no_camera_yet(self):
         self.assertEqual(core.next_pixel(None, self.vp, (0, 0, 0), (0, 1, 0), 200.0), self.vp.centre())
 
