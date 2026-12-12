@@ -21,7 +21,9 @@ E  Both grips pulled apart: the world zooms (2x, amber label); back near true si
    again, the label 1:1, a buzz in both hands.
 F  Reset: true size in front of you again.
 G  ≡: a short press opens the menu panel, a long hold (Virtual Desktop's) does not.
-H  X / Y open and replace each other; again closes; the left trigger closes what is open.
+H  X / Y open and replace each other; again closes; the left trigger closes what is open; with a
+   group of the Y palette fanned out (the left stick tilted all the way), it first folds the group
+   back and only a second pull closes the palette.
 I  A layer that raises is switched off (once, one warning); VR and the other layers go on.
 J  VR survives entering and leaving the View workspace; View's VR button is ticked.
 K  The VR command stops VR; the 3D view still draws.
@@ -569,6 +571,53 @@ h_trigger.done_what = "the left trigger pulled"
 
 def h_checked():
     h.check("H the left trigger closes what is open", ctx().open_panel.name is None, ctx().open_panel)
+    press("secondary")
+
+
+h_checked.done = lambda: hands().done()
+h_checked.done_what = "Y pressed"
+
+
+def _palette():
+    """What the Y palette shows (the menus layer's state), or {}."""
+    menus = [slot.layer for slot in ctx().slots if slot.name == "menus" and slot.on]
+    return menus[0].state() if menus else {}
+
+
+def h_fan():
+    h.check("H2 Y opens the palette", ctx().open_panel == "y", ctx().open_panel)
+    # the left stick tilted all the way up: the top group fans out
+    hands().then(4, left={"stick": (0.0, 1.0)}).then(3, left={"stick": (0.0, 0.0)})
+
+
+h_fan.done = lambda: hands().done()
+h_fan.done_what = "the left stick tilted all the way"
+
+
+def h_fold():
+    h.check("H2 a group fanned out", _palette().get("fanned") is not None, _palette().get("fanned"))
+    press("trigger", value=1.0)
+
+
+h_fold.done = lambda: hands().done()
+h_fold.done_what = "the left trigger pulled"
+
+
+def h_fold_checked():
+    """Luca's drafts: the left trigger backs out, one step at a time."""
+    h.check("H2 the left trigger first folds the group back", _palette().get("fanned") is None,
+            _palette().get("fanned"))
+    h.check("H2 ...and the palette stays open", ctx().open_panel == "y" and _palette().get("palette_shown"),
+            (ctx().open_panel, _palette().get("palette_shown")))
+    press("trigger", value=1.0)
+
+
+h_fold_checked.done = lambda: hands().done()
+h_fold_checked.done_what = "the left trigger pulled again"
+
+
+def h_back_closed():
+    h.check("H2 a second pull closes the palette", ctx().open_panel.name is None, ctx().open_panel)
 
 
 # -- I --------------------------------------------------------------------------------------------
@@ -914,7 +963,7 @@ def t_checked():
 STEPS = [
     a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_black, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
-    h_x_again, h_trigger, h_checked, i_layer, j_view, j_in_view, j_left, o_second, o_back, o_home, o_checked,
+    h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, i_layer, j_view, j_in_view, j_left, o_second, o_back, o_home, o_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
     m_end,
 ]  # fmt: skip

@@ -8,7 +8,9 @@ A  Y opens the palette on the left controller: the SOLID tab's pinned tools on t
    in the ribbon's order, the ring of its groups (CREATE ... SELECT); it is painted.
 B  The left stick as a selection wheel: tilted towards Fillet it highlights Fillet; back in
    the middle the highlight stays.
-C  Tilted all the way on MODIFY: MODIFY fans out with all its tools (its separators as gaps).
+C  Tilted all the way on MODIFY: MODIFY fans out with all its tools (its separators as gaps). The
+   left trigger first folds MODIFY back (the palette stays open); with nothing fanned out it
+   closes the palette (E).
 D  The laser + trigger on Extrude: the same command the ribbon's Extrude button runs (through
    the ribbon's own run, resolved as the ribbon resolves it): Extrude's dialog opens and the
    palette closes. The dialog is cancelled. Again with the stick: tilted to Extrude, back to
@@ -50,11 +52,13 @@ s = {"runs": [], "t": 0.0, "prev": None}
 
 
 class OpenPanel:
-    """ctx.open_panel (contract C4): which left-hand panel is open; open(name) / close()."""
+    """ctx.open_panel (contract C4): which left-hand panel is open; open(name) / close(); the
+    owner of a panel steps back in it first when the left trigger is pulled (on_back / back)."""
 
     def __init__(self):
         self.name = None
         self.closes = 0
+        self.backs = {}
 
     def open(self, name):
         self.name = name
@@ -62,6 +66,13 @@ class OpenPanel:
     def close(self):
         self.name = None
         self.closes += 1
+
+    def on_back(self, name, fn):
+        self.backs[name] = fn
+
+    def back(self, name):
+        fn = self.backs.get(name)
+        return bool(fn()) if fn is not None else False
 
     def __eq__(self, other):
         return self.name == (other.name if isinstance(other, OpenPanel) else other)
@@ -133,14 +144,19 @@ def state():
     return layer().state()
 
 
-def tick(stick=(0.0, 0.0), click=False):
-    """One VR frame: the controllers as given, then the menus layer's update."""
+def tick(stick=(0.0, 0.0), click=False, trigger=0.0):
+    """One VR frame: the controllers as given, the left hand's panel buttons as vr_view reads
+    them (vr_app_core.next_panel: the left trigger backs out), then the menus layer's update."""
+    from fission180 import vr_app_core
+
     s["t"] += 0.6  # (more than the menus' refresh interval: each frame re-reads the desktop)
-    left = vi().hand_dict(grip=LEFT_GRIP, aim=LEFT_GRIP, stick=stick, stick_click=click)
+    left = vi().hand_dict(grip=LEFT_GRIP, aim=LEFT_GRIP, stick=stick, stick_click=click, trigger=trigger)
     right = vi().hand_dict(grip=RIGHT_AIM, aim=RIGHT_AIM)
     frame = vi().read(vi().frame_dict(s["t"], head=HEAD, left=left, right=right), s["prev"])
     s["prev"] = frame
     ctx().frame = frame
+    op = ctx().open_panel
+    op.name = vr_app_core.next_panel(op.name, frame.hands[0], back=op.back)
     layer().menu.read_at = 0.0  # (what the menus show: read again this frame)
     layer().palette.checked_at = 0.0
     layer().update(ctx())
@@ -287,6 +303,16 @@ def c_full_tilt():
     h.shot("c-fanned")
     picture(vm().PALETTE_FAN, "c-fanned")
     tick()
+    tick(trigger=1.0)  # the left trigger backs out (Luca's drafts): one step at a time
+    st = state()
+    h.check("C the left trigger first folds MODIFY back", st.get("fanned") is None, st.get("fanned"))
+    h.check("C ...and the palette stays open", ctx().open_panel.name == "y" and st.get("palette_shown"),
+            (ctx().open_panel.name, st.get("palette_shown")))
+    h.check("C ...without its fanned-out tools", base.visible and not fan.visible, (base.visible, fan.visible))
+    tick()
+    tick(stick=stick_at(angle, 1.0))
+    h.check("C fanned out again", state().get("fanned") == "MODIFY", state().get("fanned"))
+    tick()
     ctx().open_panel.close()
     tick()
     h.check("C closed: nothing of the palette shows", not base.visible and not fan.visible)
@@ -384,7 +410,9 @@ def e_nothing():
     laser_click(palette().spot(("group", group_index("SELECT"))))
     tick()
     h.check("E SELECT picked again folds back", state().get("fanned") is None, state().get("fanned"))
-    ctx().open_panel.close()
+    tick(trigger=1.0)
+    h.check("E nothing fanned out: the left trigger closes the palette", ctx().open_panel.name is None,
+            ctx().open_panel.name)
     tick()
 
 

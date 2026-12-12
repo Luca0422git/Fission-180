@@ -25,7 +25,8 @@ How it works, once per frame of the headset (a Qt timer, _tick):
 2. the room (vr_room.Room: the floor grid, the design, the drawn controllers, the laser, the
    scale label) follows: the head light, the controllers, the grips moving the world;
 3. the left hand's panel buttons: X, Y and a SHORT press of ≡ open or close their panel
-   (ctx.open_panel), the left trigger closes it;
+   (ctx.open_panel), the left trigger backs out: the panel's owner steps back inside it first
+   (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes;
 4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_keypad,
    vr_pointer) does its part with ctx (the Context below). A module that is not there is
    skipped; one that raises is switched off for the rest of the session (one line in the
@@ -231,10 +232,32 @@ class OpenPanel:
     """The one left-hand panel that is open: name is None, "x" (browser + timeline), "y"
     (toolbar palette) or "menu" (≡). open(name) / close() / toggle(name). It compares equal
     to its name (ctx.open_panel == "x", ctx.open_panel == None), and is false when nothing is
-    open; read .name for the plain value."""
+    open; read .name for the plain value.
+
+    The left trigger backs out (Luca's drafts): the layer that draws a panel can say
+    on_back(name, fn); with that panel open, the left trigger first asks fn(), which steps back
+    inside the panel and answers True (the Y palette folds a fanned-out group back: the panel
+    stays open), or False (nothing to step back from: the panel closes, as before)."""
 
     def __init__(self):
         self.name = None
+        self._backs = {}
+
+    def on_back(self, name, fn):
+        self._backs[name] = fn
+
+    def back(self, name=None):
+        """The left trigger with panel `name` (the open one) open: True when its owner stepped
+        back inside it. Never raises (a failing owner: one warning, the panel closes)."""
+        name = self.name if name is None else name
+        fn = self._backs.get(name)
+        if fn is None:
+            return False
+        try:
+            return bool(fn())
+        except Exception as exc:
+            warn("VR: the left trigger in the %s panel: %s" % (name, exc))
+            return False
 
     def open(self, name):
         self.name = name
@@ -270,7 +293,8 @@ class Context:
     room         the vr_room.Room (root, overlay, left, right, world_node, ...)
     world        the vr_math.World (where the design is in the room, its scale; 1.0 true size)
     laser        Laser: origin, direction, distance, claimed, claim(name, distance)
-    open_panel   OpenPanel: the one left-hand panel open (None, "x", "y", "menu")
+    open_panel   OpenPanel: the one left-hand panel open (None, "x", "y", "menu");
+                 on_back(name, fn): the left trigger steps back inside that panel first
     settings     the vr_settings module (BACKGROUNDS, background(), resolution_scale() ...)
     info         Fission180XR.info() (runtime, eye size, blend, hand tracking, floor)
     haptic(hand, seconds, amplitude)   a buzz (0 left, 1 right); True when it went out
@@ -407,7 +431,8 @@ def _frame(ctx, frame_dict):
     except Exception as exc:
         ctx.once("room", "VR: the room: %s" % exc)
     try:
-        ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0])
+        ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0],
+                                                     back=ctx.open_panel.back)
     except Exception as exc:
         ctx.once("panels", "VR: the left hand's buttons: %s" % exc)
     vr_app_core.update_layers(ctx.slots, ctx, _switched_off, alive=lambda: STATE["ctx"] is ctx)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The VR app's pure rules (fission180/vr_app_core.py): which left-hand panel is open (X, Y, a
-SHORT press of ≡, the left trigger closes), which hands hold the world, the frame-rate meter.
+SHORT press of ≡, the left trigger backs out: the open panel's owner steps back first, else it
+closes), which hands hold the world, the frame-rate meter.
 Runs without FreeCAD."""
 
 import os
@@ -25,11 +26,12 @@ def run(*lefts, step=0.1):
     return out
 
 
-def panels(*lefts, start=None, step=0.1):
+def panels(*lefts, start=None, step=0.1, back=None):
     current = start
     seen = []
     for f in run(*lefts, step=step):
-        current = core.next_panel(current, f.hands[0])
+        current = core.next_panel(current, f.hands[0]) if back is None else \
+            core.next_panel(current, f.hands[0], back=back)
         seen.append(current)
     return seen
 
@@ -85,6 +87,53 @@ class LeftHandPanels(unittest.TestCase):
         self.assertEqual(core.next_panel(None, hand), None)  # (the trigger closes)
         hand._down = {"primary": True}
         self.assertEqual(core.next_panel(None, hand), "x")
+
+
+class LeftTriggerBacksOut(unittest.TestCase):
+    """The left trigger backs out (Luca's drafts): the layer that owns the open panel steps back
+    inside it first (the Y palette folds a fanned-out group back); only when it has nothing to
+    step back from does the panel close."""
+
+    def owner(self, steps):
+        """A back(name) that steps back `steps` times, then has nothing left."""
+        asked = []
+
+        def back(name):
+            asked.append(name)
+            if len(asked) <= steps:
+                return True
+            return False
+
+        return back, asked
+
+    def test_a_fanned_group_folds_back_then_the_palette_closes(self):
+        back, asked = self.owner(1)
+        seen = panels({"secondary": True}, {}, {"trigger": 1.0}, {}, {"trigger": 1.0}, {}, back=back)
+        self.assertEqual(seen, ["y", "y", "y", "y", None, None])
+        self.assertEqual(asked, ["y", "y"])
+
+    def test_a_held_trigger_backs_out_once(self):
+        back, asked = self.owner(5)
+        seen = panels({"secondary": True}, {}, {"trigger": 1.0}, {"trigger": 1.0}, {"trigger": 1.0}, back=back)
+        self.assertEqual(seen, ["y", "y", "y", "y", "y"])
+        self.assertEqual(asked, ["y"])
+
+    def test_nothing_open_asks_nobody(self):
+        back, asked = self.owner(5)
+        self.assertEqual(panels({"trigger": 1.0}, {}, back=back), [None, None])
+        self.assertEqual(asked, [])
+
+    def test_a_failing_owner_lets_the_panel_close(self):
+        def back(name):
+            raise RuntimeError("a pretend bug")
+
+        self.assertEqual(panels({"primary": True}, {}, {"trigger": 1.0}, back=back), ["x", "x", None])
+
+    def test_x_y_and_menu_otherwise_unchanged(self):
+        back, asked = self.owner(0)
+        seen = panels({}, {"primary": True}, {}, {"secondary": True}, {}, {"menu": True}, {}, back=back)
+        self.assertEqual(seen, [None, "x", "x", "y", "y", "y", "menu"])
+        self.assertEqual(asked, [])
 
 
 class Laser(unittest.TestCase):

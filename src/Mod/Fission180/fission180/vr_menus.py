@@ -16,7 +16,8 @@ would expand another half circle with all tools in the dropdown."
   ribbon's own (ui_icon); a command the desktop greys is greyed. Picking: the laser + right
   trigger, or the left thumbstick (tilt highlights, all the way on a group fans it out, pressed
   in chooses). Choosing a tool runs exactly what the ribbon's button runs (ribbon_ui.resolve +
-  ribbon_ui.run), then the palette closes.
+  ribbon_ui.run), then the palette closes. The left trigger backs out: a group fanned out folds
+  back first, a second pull closes the palette (OpenPanel.on_back, vr_view).
 - **≡ menu** (while ctx.open_panel is "menu"): the document tabs (switch, x to close, Home is a
   tab too), quick access (Home, New, Open, Save, Undo, Redo: the quick-access bar's own
   commands), the workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
@@ -259,6 +260,11 @@ class MenusLayer:
         self.ctx = ctx
         self.palette = PaletteUI(self)
         self.menu = MenuUI(self)
+        # the left trigger backs out (Luca's drafts): in the palette it first folds a fanned-out
+        # group back (vr_view's OpenPanel asks before it closes the panel)
+        register = getattr(getattr(ctx, "open_panel", None), "on_back", None)
+        if callable(register):
+            _safely("the left trigger", register, "y", lambda: bool(_safely("palette", self.palette.back)))
 
     def update(self, ctx):
         self.ctx = ctx
@@ -479,6 +485,19 @@ class PaletteUI:
         pressed, self.pressed = self.pressed, None
         if target is not None and target == pressed:
             self.choose(target)
+
+    def back(self):
+        """The left trigger (it backs out, one step at a time): a group fanned out folds back
+        and the palette stays open (True); nothing fanned out: False (the palette closes)."""
+        if not self.shown or self.palette is None or self.palette.fanned is None:
+            return False
+        self.palette.fanned = None
+        if self.palette.highlight is not None and self.palette.highlight[0] == "item":
+            self.palette.highlight = None
+        self.pressed = None
+        self.dirty = True
+        _buzz(self.owner.ctx, 0.3)
+        return True
 
     # -- choosing --
     def command(self, target):

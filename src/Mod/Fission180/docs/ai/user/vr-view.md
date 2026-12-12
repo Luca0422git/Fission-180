@@ -43,7 +43,8 @@ It works in all three looks (Dark, Light, Neon Lights).
   arrows, sketch geometry). **B** = right mouse button (the right-click menu).
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
 
-**The palette (left controller)**: one panel at a time; the **left trigger** closes it.
+**The palette (left controller)**: one panel at a time; the **left trigger** backs out: with a
+group of the Y palette fanned out it folds the group back first, the next pull closes the panel.
 
 - **Y**: the toolbar as half circles around the controller: the active tab's pinned tools, the
   groups (CREATE, MODIFY ...) around them; pick a group and it fans out all its tools. Pick with

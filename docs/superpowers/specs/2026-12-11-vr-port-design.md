@@ -99,7 +99,7 @@ Luca handed the "how" over ("Just make it work"). Considered:
 | Left **Y** | Toolbar palette open / close |
 | Left **≡** short press | Top-bar menu open / close (long hold: Virtual Desktop) |
 | Left thumbstick | In an open palette: the selection wheel (tilt highlights, click chooses; tilt to the outer edge on a group fans it out) (*call*) |
-| Left trigger | Closes the open palette (a "back" / "cancel" for menus) (*call*) |
+| Left trigger | Backs out (a "back" / "cancel" for menus) (*call*): a fanned-out group of the Y palette folds back first, the next pull closes the open palette (Luca's drafts) |
 | Esc on the keyboard, the desktop VR button | Still end VR |
 
 - Only one left-hand panel is open at a time (*call*: X, Y and ≡ replace each other), so the

@@ -4,7 +4,9 @@
 - The left controller is a paint palette (Luca, 2026-12-11): X opens the browser + timeline
   panel ("x"), Y the toolbar palette ("y"), a SHORT press of ≡ the top-bar menu ("menu").
   Only one is open at a time: opening one closes the other; pressing its button again closes
-  it; the left trigger closes whatever is open. ≡ acts when it is let go, and only after a press
+  it; the left trigger backs out (Luca's drafts): the open panel's owner steps back inside it
+  first (a fanned-out group of the Y palette folds back), else the panel closes. ≡ acts when it
+  is let go, and only after a press
   shorter than MENU_TAP_S: holding ≡ is Virtual Desktop's own menu (Luca: it only acts when
   held).
 - The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch. Bare
@@ -24,12 +26,23 @@ def _toggle(current, name):
     return None if current == name else name
 
 
-def next_panel(current, left):
+def _stepped_back(back, current):
+    try:
+        return bool(back(current))
+    except Exception:
+        return False
+
+
+def next_panel(current, left, back=None):
     """The open left-hand panel after this frame of the left hand (a vr_input.Hand, or None
-    when the left hand is not there)."""
+    when the left hand is not there). back(name), when given: the left trigger was pulled with
+    panel `name` open; its owner steps back inside it and answers True (the Y palette folds a
+    fanned-out group back: the panel stays open), or False (nothing to step back: it closes)."""
     if left is None or left.source != "controller":  # (bare hands only move the world)
         return current
     if left.pressed("trigger"):
+        if current is not None and back is not None and _stepped_back(back, current):
+            return current
         return None
     if left.pressed("primary"):
         current = _toggle(current, "x")
