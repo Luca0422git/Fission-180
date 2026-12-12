@@ -132,6 +132,65 @@ class AwayFromTheKey(unittest.TestCase):
         self.assertEqual(vr_look.conflicts({"x": "not a colour", "y": 3}, (0, 0, 0)), [])
 
 
+def _neon(preset):
+    """The colours the Y palette and the ≡ menu paint with in a Neon Lights preset (vr_menus:
+    Dark's names, the look's palette on top)."""
+    from fission180 import neon_palette
+
+    return dict(theme.DARK, **neon_palette.derive(neon_palette.roles(preset)))
+
+
+class TheMenusColours(unittest.TestCase):
+    """Review (2026-12-12): the Y palette and the ≡ menu painted the look's palette as it is,
+    so with the green screen on, dark fills of Dark and of every Neon Lights preset were keyed
+    out by a black key (the palette went see-through in the headset: Luca's complaint), Red
+    Pill's accent by the default green one, Judy's by a magenta one. palette_for_key keeps them
+    clear of the key, as VR's other own colours (the number pad, the laser, the label)."""
+
+    GROUNDS = ("chrome", "menu", "button", "header")
+
+    def assertClear(self, palette, key, what):
+        out = vr_look.palette_for_key(palette, key)
+        self.assertEqual(set(out), {k for k, v in palette.items() if isinstance(v, str) and v.startswith("#")})
+        for name, value in out.items():
+            self.assertGreaterEqual(vr_look.distance(value, key), vr_look.KEY_DISTANCE, (what, key, name, value))
+        for ground in self.GROUNDS:  # the text stays readable (even when the key is the text's colour)
+            before = vr_look.contrast(palette["text"], palette[ground])
+            self.assertGreaterEqual(vr_look.contrast(out["text"], out[ground]), min(3.0, before) - 1e-6,
+                                    (what, key, ground))
+        return out
+
+    def test_dark_with_a_black_key(self):
+        black = (0, 0, 0)
+        near = [n for n, _c in vr_look.conflicts(theme.DARK, black)]
+        self.assertIn("header", near)  # (the groups' ring: within the key's reach as it is)
+        out = self.assertClear(theme.DARK, black, "dark")
+        self.assertEqual(out["chrome"], theme.DARK["chrome"], "a colour far from the key is kept")
+        self.assertEqual(out["accent"], theme.DARK["accent"])
+
+    def test_every_neon_preset_with_a_black_key(self):
+        from fission180 import neon_palette
+
+        for preset in neon_palette.ORDER:
+            self.assertClear(_neon(preset), (0, 0, 0), preset)
+
+    def test_neon_accents_near_their_keys(self):
+        self.assertLess(vr_look.distance(_neon("red_pill")["accent"], (0, 255, 0)), vr_look.KEY_DISTANCE)
+        self.assertClear(_neon("red_pill"), (0, 255, 0), "red_pill")
+        self.assertLess(vr_look.distance(_neon("judy")["accent"], (255, 0, 255)), vr_look.KEY_DISTANCE)
+        self.assertClear(_neon("judy"), (255, 0, 255), "judy")
+
+    def test_light_and_other_keys(self):
+        for key in ((255, 255, 255), (0, 255, 0), _rgb(theme.DARK["chrome"]), _rgb(theme.DARK["text"])):
+            self.assertClear(theme.DARK, key, "dark")
+            self.assertClear(theme.LIGHT, key, "light")
+
+    def test_keying_off_keeps_the_look_exactly(self):
+        for palette in (theme.DARK, theme.LIGHT, _neon("red_pill")):
+            self.assertEqual(vr_look.palette_for_key(palette, None), palette)
+        self.assertEqual(vr_look.palette_for_key({"a": "#ABCDEF", "b": 3, "c": "none"}, None), {"a": "#ABCDEF"})
+
+
 class TheKeyInUse(unittest.TestCase):
     def tearDown(self):
         vr_look.set_key(None)
