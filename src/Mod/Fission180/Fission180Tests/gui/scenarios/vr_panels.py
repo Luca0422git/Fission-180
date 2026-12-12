@@ -415,7 +415,8 @@ def x_panel_opens():
             x.browser.height_m >= 0.339, (x.browser.px_per_m, x.browser.height_m))
     if x.timeline is not None:
         h.check("the timeline across the top of the L, the browser under it",
-                x.timeline.pose[0][1] > x.browser.pose[0][1], (x.timeline.pose, x.browser.pose))
+                in_plane(x.timeline)[1] > in_plane(x.browser)[1],  # (up the palette's plane)
+                (in_plane(x.timeline), in_plane(x.browser)))
     else:
         h.note("vr", "no timeline shown in this design (hidden): the X panel holds the browser only")
     from fission180 import vr_panels
@@ -701,7 +702,9 @@ def typing_note():
     h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the text question becomes a panel")
     item = [i for i in popups.shown.values() if i.widget is dialog][0]
     h.check("a window that needs a typed name gets the keyboard note", item.note is not None and item.note.visible)
-    h.check("the note sits above its panel", item.note is not None and item.note.pose[0][1] > item.panel.pose[0][1])
+    h.check("the note sits above its panel (up the palette's plane)", item.note is not None
+            and item.note.parent == item.panel.parent and in_plane(item.note)[1] > in_plane(item.panel)[1],
+            item.note and (item.note.parent == item.panel.parent, in_plane(item.note), in_plane(item.panel)))
     dialog.reject()
     tick()
     tick()
