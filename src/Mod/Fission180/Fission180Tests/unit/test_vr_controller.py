@@ -275,6 +275,31 @@ class Colours(unittest.TestCase):
         self.assertEqual(core.letter_colour(core.colours("neon", self.ROLES)), "#ff2a6d")
         self.assertEqual(core.letter_colour(core.colours("dark", self.ROLES)), "#b4bac2")
 
+    def test_clear_of_a_black_key(self):
+        # The green-screen presets include black; the controller's dark plastic must not be
+        # keyed out with it (it would turn see-through in passthrough).
+        from fission180 import vr_look
+
+        key = (0, 0, 0)
+        for look in ("dark", "light", "neon"):
+            c = core.colours(look, self.ROLES, key)
+            for name in ("body", "button", "rest", "accent", "line"):
+                rgb = tuple(int(round(v * 255)) for v in c[name])
+                self.assertGreaterEqual(vr_look.distance(rgb, key), vr_look.KEY_DISTANCE - 1.0, (look, name, rgb))
+            self.assertGreaterEqual(vr_look.distance(core.letter_colour(c), key), vr_look.KEY_DISTANCE - 1.0, look)
+
+    def test_clear_of_a_grey_key(self):
+        # A light grey key against the letters and the Light look's buttons.
+        from fission180 import vr_look
+
+        key = (180, 186, 194)
+        c = core.colours("dark", self.ROLES, key)
+        self.assertGreaterEqual(vr_look.distance(core.letter_colour(c), key), vr_look.KEY_DISTANCE - 1.0)
+
+    def test_no_key_changes_nothing(self):
+        for look in ("dark", "light", "neon"):
+            self.assertEqual(core.colours(look, self.ROLES, None), core.colours(look, self.ROLES), look)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -268,12 +268,32 @@ def _rgb(value):
     return (0.25, 0.66, 0.96)
 
 
-def colours(look_name, roles):
+# What is kept clear of a green-screen key colour (vr_look.away_from_key).
+_KEYED = ("body", "button", "rest", "accent", "line")
+
+
+def colours(look_name, roles, key=None):
     """The controller's colours (0..1) in a look: body, button (the face buttons, the stick's
     cap, the trigger, the grip: a little lighter), rest (the thumb rest), accent (what a pressed
-    control lights up in), line (the accent lines) and lines_on (drawn at all: Neon Lights' neon
-    edges). Like the real one: dark plastic in Dark and Light; Neon Lights: darker still, with
-    neon edges. roles: vr_look.roles(...)."""
+    control lights up in), line (the accent lines), lines_on (drawn at all: Neon Lights' neon
+    edges) and letters (the face buttons' letters, "#rrggbb"). Like the real one: dark plastic in
+    Dark and Light; Neon Lights: darker still, with neon edges. roles: vr_look.roles(...).
+    key: the green-screen colour in use ((r, g, b) 0..255) or None; every colour is kept clear
+    of it, as all of VR's own colours are (a black key would otherwise make the dark plastic
+    see-through)."""
+    palette = _plain_colours(look_name, roles)
+    palette["letters"] = _plain_letters(palette)
+    if key is None:
+        return palette
+    from . import vr_look
+
+    for name in _KEYED:
+        palette[name] = _rgb(vr_look.away_from_key(_hex(palette[name]), key))
+    palette["letters"] = vr_look.away_from_key(palette["letters"], key)
+    return palette
+
+
+def _plain_colours(look_name, roles):
     roles = roles or {}
     accent = _rgb(roles.get("accent", "#3fa9f5"))
     if look_name == "neon":
@@ -313,7 +333,12 @@ def _hex(rgb):
 
 
 def letter_colour(palette):
-    """The letters on the face buttons: light grey, neon in Neon Lights ("#rrggbb")."""
+    """The letters on the face buttons: light grey, neon in Neon Lights ("#rrggbb"), kept clear
+    of the key colour (colours())."""
+    return palette.get("letters") or _plain_letters(palette)
+
+
+def _plain_letters(palette):
     if palette.get("lines_on") and palette.get("line") and palette.get("body", (0, 0, 0))[0] < 0.1:
         return _hex(palette["line"])
     return "#b4bac2"

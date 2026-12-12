@@ -533,7 +533,7 @@ class Room:
                 self.controller_material.diffuseColor.setValue(*vr_look.rgb01(look["controller"]))
             for controller in self.controllers:
                 if controller is not None:
-                    controller.set_look(key[0] if key else "dark", look)
+                    controller.set_look(key[0] if key else "dark", look, vr_look.key_rgb())
             self.label.backing = look["label_backing"]
             self.label.text = None  # (painted again, on the new backing)
             tip = vr_look.rgb01(vr_look.safe(_hex01(TIP_COLOUR)))

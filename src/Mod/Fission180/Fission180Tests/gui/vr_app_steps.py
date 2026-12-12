@@ -384,14 +384,59 @@ def c_clear_of_key():
         rgb = tuple(int(round(v * 255)) for v in field[0].getValue())
         return vr_look.distance(rgb, key) >= vr_look.KEY_DISTANCE - 1.0, rgb
 
-    for name, field in (("laser", room.laser_colour.rgb), ("floor grid", room.floor_colour.rgb),
-                        ("drawn controllers", room.controller_material.diffuseColor)):
+    for name, field in (("laser", room.laser_colour.rgb), ("floor grid", room.floor_colour.rgb)):
         ok, rgb = far(field)
         h.check("C clear of the key colour: the %s" % name, ok, rgb)
+    # the drawn controllers (vr_controller): every resting colour, and the letters
+    for side, controller in zip(("left", "right"), room.controllers):
+        if controller is None:  # (the simple shape: its material)
+            ok, rgb = far(room.controller_material.diffuseColor)
+            h.check("C clear of the key colour: the %s controller (simple)" % side, ok, rgb)
+            continue
+        palette = controller.palette or {}
+        near = [(n, palette.get(n)) for n in ("body", "button", "rest", "accent", "line")
+                if palette.get(n) is None
+                or vr_look.distance(tuple(int(round(v * 255)) for v in palette[n]), key) < vr_look.KEY_DISTANCE - 1.0]
+        h.check("C clear of the key colour: the %s controller's plastic, buttons and lights" % side, not near, near)
+        body = controller.body_material.diffuseColor[0].getValue() if controller.body_material is not None else None
+        h.check("C ... its body as drawn", body is not None and far(controller.body_material.diffuseColor)[0], body)
     h.check("C ... the scale label too", vr_look.distance(room.label.colour, key) >= vr_look.KEY_DISTANCE
             and vr_look.distance(room.label.backing, key) >= vr_look.KEY_DISTANCE, (room.label.colour, room.label.backing))
     h.check("C the look's colours near the key are listed (the ≡ menu's warning)",
             "accent" in [n for n, _c in vr_look.key_conflicts(key)], vr_look.key_conflicts(key))
+
+
+def c_black():
+    """The black preset: the drawn controllers' dark plastic must not be keyed out with it."""
+    ctx().set_background((0, 0, 0))
+    mark()
+
+
+c_black.done = frames_since(5)
+c_black.done_what = "5 frames with a black key"
+
+
+def c_black_clear():
+    from fission180 import vr_look
+
+    room = ctx().room
+    key = (0, 0, 0)
+    for side, controller in zip(("left", "right"), room.controllers):
+        if controller is None or controller.body_material is None:
+            h.check("C black key: the %s controller is the drawn one" % side, False, controller)
+            continue
+        body = tuple(int(round(v * 255)) for v in controller.body_material.diffuseColor[0].getValue())
+        letters = (controller.palette or {}).get("letters")
+        h.check("C black key: the %s controller's plastic is not keyed out" % side,
+                vr_look.distance(body, key) >= vr_look.KEY_DISTANCE - 1.0, body)
+        h.check("C ... nor its letters", letters is not None
+                and vr_look.distance(letters, key) >= vr_look.KEY_DISTANCE - 1.0, letters)
+    ctx().set_background((63, 169, 245))  # (back to the colour c_off expects to be kept)
+    mark()
+
+
+c_black_clear.done = frames_since(5)
+c_black_clear.done_what = "5 frames back on (63, 169, 245)"
 
 
 def c_off():
@@ -1339,7 +1384,7 @@ def t_checked():
 
 
 STEPS = [
-    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_near_key, c_clear_of_key,
+    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_near_key, c_clear_of_key, c_black, c_black_clear,
     c_off, c_back, s_settings, s_falls, s_done, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     s_smooth, s_following, s_settled, s_hide, s_hidden, s_show, s_shown, s_seen,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,

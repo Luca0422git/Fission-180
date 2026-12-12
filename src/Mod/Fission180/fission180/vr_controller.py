@@ -18,8 +18,8 @@ shading) under its own SoTransform and SoMaterial:
 
 Every frame update(hand) moves the trigger, the grip button, the stick and the buttons with the
 hand's input and lights up what is pressed (the look's accent colour) or touched (a soft glow);
-nothing is touched when nothing changed (Coin keeps its caches). set_look(name, roles) takes
-the look's colours. Never raises out of update / set_look (one warning per kind of trouble, the
+nothing is touched when nothing changed (Coin keeps its caches). set_look(name, roles, key) takes
+the look's colours, kept clear of the green-screen key colour. Never raises out of update / set_look (one warning per kind of trouble, the
 controller stays as it was).
 """
 
@@ -167,10 +167,11 @@ class Controller:
                 return
 
     # -- every frame ------------------------------------------------------------------------------
-    def set_look(self, name, roles):
-        """The look's colours (name: "dark", "light", "neon"; roles: vr_look.roles)."""
+    def set_look(self, name, roles, key=None):
+        """The look's colours (name: "dark", "light", "neon"; roles: vr_look.roles), kept clear
+        of key (the green-screen colour (r, g, b) 0..255 while keying; None: no keying)."""
         try:
-            palette = core.colours(name, roles)
+            palette = core.colours(name, roles, key)
             self.palette = palette
             self.look = name
             for pn in self.parts.values():
