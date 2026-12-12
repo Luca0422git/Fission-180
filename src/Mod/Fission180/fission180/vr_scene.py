@@ -51,7 +51,8 @@ from . import handle_look_core, log, pointer, warn
 from . import vr_math as m
 from . import vr_scene_core as core
 
-REFRESH_S = 0.5  # how often the scene is searched again for the nodes this module changes
+REFRESH_S = 3.0  # how often the scene is searched again anyway (a handle shown by a switch)
+LAST_CHILD_EVERY = 5  # pictures: how often the scene's last child is looked at (a handle swapped)
 PROBE_M = 1.0  # the probe's distance in front of the head (metres)
 PIXELS = "Fission180VrPixels"  # the name of the scale VR puts in a handle while it draws
 DEPTH_TEST = "Fission180VrDepthTest"  # the nodes at the start of the world: GL_LESS, as FreeCAD
@@ -166,6 +167,9 @@ class _Kit:
         self.kit = kit
         self.top, self.inner = _private_parts(kit, coin)
         self.path = path.copy()  # from the scene's root: where its centre is
+        # (Coin shortens it when a node on it is taken out: counted with the kits' insides)
+        self.full = coin.cast(self.path, "SoFullPath")
+        self.length = self.full.getLength()
         self.group = coin.SoGroup()
         self.group.setName(PIXELS)
         self.group.addChild(coin.SoCallback())
@@ -174,10 +178,17 @@ class _Kit:
         self.drawn = None  # the scale VR drew it with (the design's mm per unit of its shape)
         for node in (self.kit, self.top, self.inner, self.path, self.group):
             node.ref()  # (pivy does not hold what a search found: kept alive while it is used)
+        # the fields used on every picture, looked up once (pivy's kit.field looks it up by name
+        # each time: most of this module's time per picture)
+        self.size = kit.getField("scaleFactor")
+        self.active = kit.getField("active")
+        self.inner_scale = self.inner.getField("scaleFactor")
+        self.caching = self.top.getField("renderCaching")
+        self.our_scale = self.scale.getField("scaleFactor")
 
-    def centre(self, coin, region):
-        """Where its centre is (the design's mm), as the scene has it now."""
-        action = coin.SoGetMatrixAction(region)
+    def centre(self, coin, action):
+        """Where its centre is (the design's mm), as the scene has it now (action: an
+        SoGetMatrixAction)."""
         action.apply(self.path)
         return tuple(action.getMatrix().multVecMatrix(coin.SbVec3f(0.0, 0.0, 0.0)).getValue())
 
@@ -208,6 +219,24 @@ def _vec(field):
     return tuple(float(c) for c in field.getValue().getValue())
 
 
+class _Band:
+    """An ON_TOP node of handle_look.top_root and its fields (looked up once)."""
+
+    NAMES = ("test", "write", "function", "range")
+
+    def __init__(self, node):
+        self.node = node
+        node.ref()
+        # (getField: pivy's node.write is SoNode.write, not the field)
+        self.fields = [node.getField(name) for name in self.NAMES]
+
+    def release(self):
+        try:
+            self.node.unref()
+        except Exception:
+            pass
+
+
 class Scene:
     """What this module changes in one VR session: found in the 3D view's scene (kits, on-top
     nodes), put right for each picture and each pointer event."""
@@ -219,7 +248,8 @@ class Scene:
         self.ctx = ctx
         self.kits = []
         self.bands = []
-        self.found = None  # (scene key, its number of children, its last child), when
+        self.found = None  # (scene key, its number of children), its last child, when
+        self._pictures = 0
         self.head = None  # (position, forward) of the head for the last picture
         self.world = None  # the world (vr_math.World copy) of the last picture
         eye = (getattr(ctx, "info", None) or {}).get("eye") or (None,)
@@ -227,7 +257,7 @@ class Scene:
         self.measured = False
         self.probe = None
         self.probe_at = None
-        self._region = coin.SbViewportRegion(100, 100)
+        self._matrix = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
         self._kit_type = coin.SoType.fromName("SoShapeScale")
         self.world_nodes = []  # what this module put at the start of the world
         self._add_probe()
@@ -250,7 +280,7 @@ class Scene:
         sep.addChild(kit)
         scale = _private_parts(kit, coin)[1]
         self.ctx.room.root.addChild(sep)
-        self.probe = (sep, scale)
+        self.probe = (sep, scale.getField("scaleFactor"), self.probe_at.getField("translation"))
 
     def _world_nodes(self):
         """The nodes at the start of the world (the design), in order: the depth test FreeCAD's
@@ -325,9 +355,12 @@ class Scene:
         return copies
 
     def _find(self, scene):
-        """The kits drawn (a dragger's parts all: a grab swaps them) and Fission's on-top nodes."""
+        """The kits drawn (a dragger's parts all: a grab swaps them) and Fission's on-top nodes.
+        Those found last time are kept as they were (their fields looked up once)."""
         coin = self.coin
-        kits, seen, used = [], set(), []
+        kept = dict((_key(kit.kit), kit) for kit in self.kits)
+        kept_bands = dict((_key(band.node), band) for band in self.bands)
+        kits, bands, used = [], [], []
         try:
             if not self._kit_type.isBad():
                 paths = self._search(scene, kind=self._kit_type)
@@ -337,28 +370,33 @@ class Scene:
                 for dragger in draggers:
                     inside = self._search(dragger.getTail(), kind=self._kit_type, everywhere=True)
                     used += inside
-                    for one in inside:
-                        full = self._search(scene, find=one.getTail(), everywhere=True)
-                        used += full
-                        paths += full
+                    for one in inside:  # (the dragger's path, then the part's inside it)
+                        full = dragger.copy()
+                        full.ref()
+                        used.append(full)
+                        for i in range(1, one.getLength()):
+                            full.append(one.getIndex(i))
+                        paths.append(coin.cast(full, "SoFullPath"))
                 for path in paths:
                     kit = path.getTail()
                     key = _key(kit)
-                    if key in seen:
+                    if any(_key(k.kit) == key for k in kits):
                         continue
-                    seen.add(key)
+                    if key in kept:
+                        kits.append(kept.pop(key))
+                        continue
                     try:
                         kits.append(_Kit(kit, path, coin))
                     except Exception as exc:
                         _once("kit", "a handle VR cannot size: %s" % exc)
-            found = self._search(scene, name=handle_look_core.ON_TOP_NAME, everywhere=True)
-            used += found
-            bands = [path.getTail() for path in found]
-            for band in bands:
-                band.ref()
+            for path in self._search(scene, name=handle_look_core.ON_TOP_NAME, everywhere=True):
+                used.append(path)
+                key = _key(path.getTail())
+                bands.append(kept_bands.pop(key) if key in kept_bands else _Band(path.getTail()))
         finally:
             _unref(used)
-        self._drop()
+        self.kits, self.bands = list(kept.values()), list(kept_bands.values())
+        self._drop()  # (the ones not found again)
         self.kits, self.bands = kits, bands
 
     def _drop(self):
@@ -368,10 +406,7 @@ class Scene:
         for kit in kits:
             kit.release()
         for band in bands:
-            try:
-                band.unref()
-            except Exception:
-                pass
+            band.release()
 
     def _refresh(self, now):
         scene = self.ctx.room.scene if self.alive() else None
@@ -380,12 +415,19 @@ class Scene:
             self.found = None
             return
         count = scene.getNumChildren()
-        # (handles are added at the end of the scene: a new one changes the count or the last)
-        key = (_key(scene), count, _key(scene.getChild(count - 1)) if count else None)
-        if self.found is not None and self.found[0] == key and now - self.found[1] < REFRESH_S:
+        key = (_key(scene), count)
+        self._pictures += 1
+        last = self.found[1] if self.found is not None else None
+        if self._pictures % LAST_CHILD_EVERY == 0 or self.found is None:
+            last = _key(scene.getChild(count - 1)) if count else None
+        # a handle is added at the end of the scene (the count or the last child changes), one
+        # taken out shortens the paths through it (a dragger's rebuilt part too)
+        if (self.found is not None and self.found[0] == key and self.found[1] == last
+                and now - self.found[2] < REFRESH_S
+                and all(kit.full.getLength() == kit.length for kit in self.kits)):
             return
         self._find(scene)
-        self.found = (key, now)
+        self.found = (key, last, now)
 
     # -- a picture ---------------------------------------------------------------------------------
     @contextlib.contextmanager
@@ -414,36 +456,34 @@ class Scene:
         if head is not None:
             forward = m.forward(head[1])
             self.head = (tuple(head[0]), forward)
-            if self.probe_at is not None:
-                self.probe_at.translation.setValue(*m.add(head[0], m.mul(forward, PROBE_M)))
+            if self.probe is not None:
+                self.probe[2].setValue(*m.add(head[0], m.mul(forward, PROBE_M)))
         self.world = ctx.world.copy()
         coin = self.coin
         view = ctx.view
         for kit in self.kits:
-            per_px = self.pixel_mm(view, kit.centre(coin, self._region))
+            per_px = self.pixel_mm(view, kit.centre(coin, self._matrix))
             if per_px is None:
                 continue
-            size = per_px * float(kit.kit.scaleFactor.getValue())
+            size = per_px * float(kit.size.getValue())
             notes = (kit.kit.enableNotify(False), kit.inner.enableNotify(False), kit.top.enableNotify(False))
-            entry = (kit, notes, _vec(kit.inner.scaleFactor), kit.top.renderCaching.getValue(),
-                     kit.kit.active.getValue())
+            entry = (kit, notes, _vec(kit.inner_scale), kit.caching.getValue(), kit.active.getValue())
             undo.append(entry)
-            kit.scale.scaleFactor.setValue(size, size, size)
+            kit.our_scale.setValue(size, size, size)
             kit.top.insertChild(kit.group, kit.top.findChild(kit.inner) + 1)
-            kit.kit.active.setValue(False)  # (its own scale: 1, ours gives the size)
-            kit.top.renderCaching.setValue(coin.SoSeparator.OFF)
+            kit.active.setValue(False)  # (its own scale: 1, ours gives the size)
+            kit.caching.setValue(coin.SoSeparator.OFF)
             kit.drawn = size
         lo, hi = core.ON_TOP_RANGE
+        values = (True, True, coin.SoDepthBuffer.LESS)
         for band in self.bands:
-            note = band.enableNotify(False)
+            note = band.node.enableNotify(False)
             undo.append((band, note))
-            # (getField: pivy's band.write is SoNode.write, not the field)
-            band.getField("test").setValue(True)
-            band.getField("write").setValue(True)
-            band.getField("function").setValue(coin.SoDepthBuffer.LESS)
-            band.getField("range").setValue(lo, hi)
-            for name in ("test", "write", "function", "range"):
-                band.getField(name).setIgnored(False)
+            for field, value in zip(band.fields, values):
+                field.setValue(value)
+            band.fields[3].setValue(lo, hi)
+            for field in band.fields:
+                field.setIgnored(False)
 
     def _after(self, undo):
         problem = None
@@ -451,17 +491,17 @@ class Scene:
             try:
                 if len(entry) == 2:
                     band, note = entry
-                    for name in ("test", "write", "function", "range"):
-                        band.getField(name).setIgnored(True)
-                    band.enableNotify(note)
+                    for field in band.fields:
+                        field.setIgnored(True)
+                    band.node.enableNotify(note)
                     continue
                 kit, notes, scale, caching, active = entry
                 index = kit.top.findChild(kit.group)
                 if index >= 0:
                     kit.top.removeChild(index)
-                kit.kit.active.setValue(active)
-                kit.inner.scaleFactor.setValue(*scale)
-                kit.top.renderCaching.setValue(caching)
+                kit.active.setValue(active)
+                kit.inner_scale.setValue(*scale)
+                kit.caching.setValue(caching)
                 kit.kit.enableNotify(notes[0])
                 kit.inner.enableNotify(notes[1])
                 kit.top.enableNotify(notes[2])
@@ -470,7 +510,7 @@ class Scene:
         if problem is not None:
             _once("restore", "putting a handle back after drawing: %s" % problem)
         if self.probe is not None and self.head is not None:
-            value = self.probe[1].scaleFactor.getValue()[0]
+            value = self.probe[1].getValue()[0]
             tan = core.measured_tan_per_px(value, PROBE_M)
             if tan is not None:
                 if not self.measured:
@@ -491,8 +531,8 @@ class Scene:
                     if kit.drawn is None:
                         continue
                     note = kit.inner.enableNotify(False)
-                    undo.append((kit, note, _vec(kit.inner.scaleFactor)))
-                    kit.inner.scaleFactor.setValue(kit.drawn, kit.drawn, kit.drawn)
+                    undo.append((kit, note, _vec(kit.inner_scale)))
+                    kit.inner_scale.setValue(kit.drawn, kit.drawn, kit.drawn)
         except Exception as exc:
             _once("picking", "a VR pointer event at the drawn handles' size: %s" % exc)
         try:
@@ -500,7 +540,7 @@ class Scene:
         finally:
             for kit, note, scale in reversed(undo):
                 try:
-                    kit.inner.scaleFactor.setValue(*scale)
+                    kit.inner_scale.setValue(*scale)
                     kit.inner.enableNotify(note)
                 except Exception as exc:
                     _once("picked", "after a VR pointer event: %s" % exc)

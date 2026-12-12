@@ -501,7 +501,7 @@ def press(name, frames_down=3, value=True):
 
 def g_menu_tap():
     hands().then(2, left=dict(at=LEFT))
-    press("menu", 10)  # 10 / 72 s: a tap
+    press("menu", 4)  # a tap: under MENU_TAP_S also at xr_check's ~15 pictures a second
 
 
 g_menu_tap.done = lambda: hands().done()
@@ -519,7 +519,7 @@ g_menu_hold.done_what = "≡ held"
 
 def g_menu_again():
     h.check("G holding ≡ does nothing (Virtual Desktop's own menu)", ctx().open_panel == "menu", ctx().open_panel)
-    press("menu", 10)
+    press("menu", 4)
 
 
 g_menu_again.done = lambda: hands().done()
