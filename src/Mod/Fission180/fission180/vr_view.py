@@ -764,6 +764,7 @@ def stop():
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
     STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
+    vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
     if ctx is not None:
         try:
             ctx.room.close()

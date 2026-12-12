@@ -733,8 +733,11 @@ class PointDots:
             dot[3].emissiveColor.setValue(*[c * 0.6 for c in color])
 
     def set_enabled(self, enabled):
+        changed = bool(enabled) != bool(getattr(self, "enabled", None))
         self.enabled = bool(enabled)
         self.switch.whichChild = self.coin.SO_SWITCH_ALL if enabled else self.coin.SO_SWITCH_NONE
+        if changed:
+            handle_look.shown_changed()
 
     def dot_at(self, position):
         if not self.enabled:

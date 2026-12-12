@@ -23,6 +23,18 @@ from . import handle_look_core as core
 from . import pointer
 
 _RATIO = {"time": 0.0, "value": 1.0}
+_SHOWN = [0]  # handles switched on or off so far (vr_scene looks for handles again when it changes)
+
+
+def shown_changed():
+    """A handle was switched on or off (a switch above it): VR looks for the handles again at
+    its next picture (it sizes each one it finds; one it has not found is drawn at the desktop's
+    size, 1000 times too small in the headset)."""
+    _SHOWN[0] += 1
+
+
+def shown_count():
+    return _SHOWN[0]
 
 
 def _pixel_ratio():

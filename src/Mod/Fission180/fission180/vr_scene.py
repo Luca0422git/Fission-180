@@ -47,7 +47,7 @@ import math
 import sys
 import time
 
-from . import handle_look_core, log, pointer, warn
+from . import handle_look, handle_look_core, log, pointer, warn
 from . import vr_math as m
 from . import vr_scene_core as core
 
@@ -415,7 +415,7 @@ class Scene:
             self.found = None
             return
         count = scene.getNumChildren()
-        key = (_key(scene), count)
+        key = (_key(scene), count, handle_look.shown_count())  # (a handle switched on: at once)
         self._pictures += 1
         last = self.found[1] if self.found is not None else None
         if self._pictures % LAST_CHILD_EVERY == 0 or self.found is None:
@@ -491,20 +491,24 @@ class Scene:
             try:
                 if len(entry) == 2:
                     band, note = entry
-                    for field in band.fields:
-                        field.setIgnored(True)
-                    band.node.enableNotify(note)
+                    try:
+                        for field in band.fields:
+                            field.setIgnored(True)
+                    finally:
+                        band.node.enableNotify(note)
                     continue
                 kit, notes, scale, caching, active = entry
-                index = kit.top.findChild(kit.group)
-                if index >= 0:
-                    kit.top.removeChild(index)
-                kit.active.setValue(active)
-                kit.inner_scale.setValue(*scale)
-                kit.caching.setValue(caching)
-                kit.kit.enableNotify(notes[0])
-                kit.inner.enableNotify(notes[1])
-                kit.top.enableNotify(notes[2])
+                try:
+                    index = kit.top.findChild(kit.group)
+                    if index >= 0:
+                        kit.top.removeChild(index)
+                    kit.active.setValue(active)
+                    kit.inner_scale.setValue(*scale)
+                    kit.caching.setValue(caching)
+                finally:  # (told again whatever happened above: Coin must hear of its changes)
+                    kit.kit.enableNotify(notes[0])
+                    kit.inner.enableNotify(notes[1])
+                    kit.top.enableNotify(notes[2])
             except Exception as exc:  # (the others are put back all the same)
                 problem = exc
         if problem is not None:
@@ -523,27 +527,53 @@ class Scene:
     @contextlib.contextmanager
     def picking(self, view):
         """Around a VR pointer event in `view`: the SoShapeScales hold what VR drew (FreeCAD picks
-        them at that size), put back afterwards."""
+        them at that size), put back afterwards. The separators above each of them do not cull
+        the pick by their bounding boxes meanwhile: those were cached at the desktop's size and
+        Coin is not told of the change, so a pick on the part of a handle VR draws bigger than
+        the desktop would be skipped."""
+        coin = self.coin
         undo = []
+        culled = []
         try:
             if self.shows(view):
+                seen = set()
                 for kit in self.kits:
                     if kit.drawn is None:
                         continue
                     note = kit.inner.enableNotify(False)
                     undo.append((kit, note, _vec(kit.inner_scale)))
                     kit.inner_scale.setValue(kit.drawn, kit.drawn, kit.drawn)
+                    nodes = [kit.full.getNode(i) for i in range(kit.full.getLength())] + [kit.top]
+                    for node in nodes:
+                        if node is None or not node.isOfType(coin.SoSeparator.getClassTypeId()):
+                            continue
+                        key = _key(node)
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        field = node.getField("pickCulling")
+                        note = node.enableNotify(False)
+                        culled.append((node, note, field, field.getValue()))
+                        field.setValue(coin.SoSeparator.OFF)
         except Exception as exc:
             _once("picking", "a VR pointer event at the drawn handles' size: %s" % exc)
         try:
             yield
         finally:
+            for node, note, field, value in reversed(culled):
+                try:
+                    field.setValue(value)
+                except Exception as exc:
+                    _once("culled", "after a VR pointer event: %s" % exc)
+                finally:
+                    node.enableNotify(note)
             for kit, note, scale in reversed(undo):
                 try:
                     kit.inner_scale.setValue(*scale)
-                    kit.inner.enableNotify(note)
                 except Exception as exc:
                     _once("picked", "after a VR pointer event: %s" % exc)
+                finally:
+                    kit.inner.enableNotify(note)
 
     def pixel_mm(self, view, point):
         """The design's mm one handle pixel covers at `point` (mm) as VR draws it, or None (not
@@ -590,6 +620,19 @@ def _scene_for(ctx):
     _STATE["scene"] = scene
     pointer.set_pixel_size(pixel_mm)
     return scene
+
+
+def close():
+    """vr_view, when VR stops: the scene forgets the stopped VR (its room, its textures) and the
+    desktop's handles go back to the desktop alone (VR's pixel size no longer asked)."""
+    scene, _STATE["scene"] = _STATE["scene"], None
+    try:
+        if scene is not None:
+            scene.close()
+    except Exception as exc:
+        _once("close", "closing VR's scene: %s" % exc)
+    finally:
+        pointer.set_pixel_size(None)
 
 
 def drawing(ctx):
