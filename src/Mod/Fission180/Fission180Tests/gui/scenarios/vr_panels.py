@@ -12,12 +12,27 @@ and a click on a browser row selects it, one on its arrow opens it; a QMessageBo
 shown while VR runs become panels and a click on them answers / chooses; a trigger press in the 3D
 scene while a menu is open closes the menu and goes no further; a text question gets
 the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
-comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5 =
-types 12.5 and Enter; it comes for Extrude's arrow box (2 5 = is 25 mm) and a sketch tool's length
-box (3 0 = draws a 30 mm line), the keys going the way typing on the 3D view goes;
-closing VR mid-press leaves no button held and puts the file dialog setting back; and a VR
+comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5
+Enter types 12.5 and Enter; it comes for Extrude's arrow box (2 5 Enter is 25 mm) and a sketch
+tool's length box (3 0 Enter draws a 30 mm line), the keys going the way typing on the 3D view
+goes; closing VR mid-press leaves no button held and puts the file dialog setting back; and a VR
 session that crashed (this run's starting settings: Fission180Tests/fixtures/vr_panels.user.cfg)
-gets that setting back when Fission starts, not only at the next VR start."""
+gets that setting back when Fission starts, not only at the next VR start.
+
+Round 2 (Luca's first modelling test, 2026-12-12: "I want all the dialog boxes and options to be
+anchored to the left controller ... I don't want it to follow my gaze"; the number pad "in between
+the controller and the selection wheel"; the sketch pad "entirely broken"): every dialog, message,
+pop-up menu and list sits on the left side of the LEFT controller, static to it (the head turned:
+nothing moves), several side by side without overlapping, a tall one at most DIALOG_MAX_H tall; a
+combo box's list sits on its dialog; the number pad sits on the left controller inside the Y
+palette's ring, static, its operations always shown, "−" first a negative number (Extrude −5
+Enter cuts 5 mm into the box), Enter, Next (Tab: the next field). FreeCAD's 2-Point Rectangle with
+the real VR pointer: a click, 1 2 5 typed is 125 (it was 5: the pad went for a frame when FreeCAD
+moved the keyboard to the 3D view, and started afresh), back to 40, Next, 2 5, Enter: a 40 x 25
+rectangle where the laser pointed, and the 3D view got no pointer move while the laser was on the
+pad (the shape stays put); the same with another program in front (Fission not the active
+window: FreeCAD's box selected its number again after each key). Pictures of the pad and a
+dialog in place: vr_panels-left-hand.png, vr_panels-sketch-pad.png in the test output folder."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
@@ -25,8 +40,12 @@ from pivy import coin
 from Fission180Tests.gui import harness as h
 from PySide import QtCore, QtGui, QtWidgets
 
+import math
+import os
+
 s = {"time": 100.0}
 HEAD = (0.0, 1.6, 0.0, 0.0, 0.0, 0.0, 1.0)  # looking along -Z
+TURNED_HEAD = (0.1, 1.55, 0.05, 0.0, 0.3826834, 0.0, 0.9238795)  # moved, looking 45 degrees left
 LEFT_GRIP = (-0.25, 1.15, -0.35, -0.258819, 0.0, 0.0, 0.965926)  # tilted 30 degrees
 RIGHT_GRIP = (0.2, 1.1, -0.3, 0.0, 0.0, 0.0, 1.0)
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
@@ -79,7 +98,7 @@ class Ctx:
         self.buzzes.append((hand, seconds, amplitude))
 
 
-def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None):
+def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None, head=HEAD):
     """One VR frame: the controllers as given, the laser along ray, both layers updated (and a
     pointer layer after them, when given), then the events they posted delivered."""
     from fission180 import vr_input
@@ -88,7 +107,7 @@ def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None
     s["time"] += dt
     right = vr_input.hand_dict(grip=RIGHT_GRIP, aim=RIGHT_GRIP, trigger=trigger, secondary=b, stick=stick)
     left = vr_input.hand_dict(grip=LEFT_GRIP)
-    ctx.frame = vr_input.read(vr_input.frame_dict(s["time"], head=HEAD, left=left, right=right), ctx.frame)
+    ctx.frame = vr_input.read(vr_input.frame_dict(s["time"], head=head, left=left, right=right), ctx.frame)
     ctx.laser.set(ray)
     s["panels"].update(ctx)
     s["keypad"].update(ctx)
@@ -132,6 +151,35 @@ def recorder(panel):
     panel.on_leave = lambda: seen.append(("leave",))
     panel.on_wheel = lambda steps: seen.append(("wheel", steps))
     return seen
+
+
+def in_plane(panel, x=0.0, y=0.0):
+    """A point of a panel on the left controller (its own metres from its middle) in the Y
+    palette's plane there: x to the controller's right, y up the plane, z towards the eyes."""
+    from fission180 import vr_math as vm
+    from fission180 import vr_panels
+
+    frame = vr_panels.hand_frame()
+    return vm.pose_apply(vm.pose_inverse(frame), vm.pose_apply(panel.pose, (x, y, 0.0)))
+
+
+def left_side(panel):
+    """On the left controller, on its left side (its right edge LEFT_GAP left of it)."""
+    from fission180 import vr_panels_core
+
+    right_edge = in_plane(panel, panel.width_m / 2.0)[0]
+    return panel.parent == s["ctx"].room.left and right_edge <= -vr_panels_core.LEFT_GAP + 1e-6
+
+
+def stays_put(panels, what):
+    """The head moves and turns: nothing on the left controller moves or turns with it."""
+    before = [p.pose for p in panels]
+    for _ in range(3):
+        tick(head=TURNED_HEAD)
+    after = [p.pose for p in panels]
+    tick()
+    h.check("%s: static to the controller (the head turned 45 degrees, it did not move)" % what,
+            before == after, (before, after))
 
 
 def last(seen, kind):
@@ -343,6 +391,7 @@ def mirror_buttons():
     h.wait_for(lambda: s["clicks"] == [1], "a click on the mirrored button (on the left controller) clicks it")
     click(aim_widget(mirror, box, QtCore.QPoint(10, box.height() // 2)))  # (on its tick mark)
     h.wait_for(lambda: box.isChecked(), "a click on the mirrored check box ticks it")
+    mirror.visible = False  # (out of the way of the X panel and the pad until close_vr)
     tick(None)
 
 
@@ -386,8 +435,17 @@ def x_panel_opens():
     tick()
     h.check("at most one picture grabbed per VR frame", vr_panels.STATE["grabs"] - before == 1,
             vr_panels.STATE["grabs"] - before)
-    tick()
-    h.check("...the other one the next frame", not any(p.wants_grab() for p in x.panels()))
+    first, per_frame = s["panels"]._grabbed, []
+    for _ in range(12):
+        before = vr_panels.STATE["grabs"]
+        tick()
+        per_frame.append(vr_panels.STATE["grabs"] - before)
+        if s["panels"]._grabbed != first:
+            break
+    # (in its turn: a widget slow to grab waits a little longer between its pictures, and the
+    # first grab may set a repaint going that marks its panel again; never two in one frame)
+    h.check("...the other one in its turn, one picture a frame at most",
+            s["panels"]._grabbed != first and max(per_frame) <= 1, (first, s["panels"]._grabbed, per_frame))
 
 
 def x_panel_select():
@@ -456,8 +514,9 @@ def message_box():
     popups = s["panels"].windows.popups
     h.wait_for(lambda: tick() or popups.panel_for(box) is not None, "the message box becomes a panel in VR")
     panel = popups.panel_for(box)
-    h.check("a dialog floats right of where you look", panel.pose[0][0] > 0.1 and panel.parent == ctx.room.overlay,
-            panel.pose)
+    h.check("a message box sits on the left side of the left controller (Luca)", left_side(panel),
+            (panel.parent == ctx.room.left, in_plane(panel, panel.width_m / 2.0)))
+    stays_put([panel], "the message box")
     ok = box.button(QtWidgets.QMessageBox.Ok)
     click(aim_widget(panel, ok))
     h.wait_for(lambda: not box.isVisible(), "a click on OK in VR answers the message box")
@@ -476,6 +535,8 @@ def menu_popup():
     popups = s["panels"].windows.popups
     h.wait_for(lambda: tick() or popups.panel_for(menu) is not None, "the menu becomes a panel in VR")
     panel = popups.panel_for(menu)
+    h.check("a pop-up menu sits on the left side of the left controller", left_side(panel),
+            (panel.parent == s["ctx"].room.left, in_plane(panel, panel.width_m / 2.0)))
     second = [a for a in menu.actions() if a.text() == "Second"][0]
     spot = menu.actionGeometry(second).center()
     hover(panel, menu, spot)
@@ -488,6 +549,82 @@ def menu_popup():
     tick()
     tick()
     h.check("its panel goes with it", panel.destroyed)
+
+
+def dialogs_side_by_side():
+    """Several windows at once: side by side on the left of the left controller (the newest
+    nearest it), their tops in a line, never overlapping; a tall one at most DIALOG_MAX_H tall;
+    none moves when the head turns."""
+    from fission180 import vr_panels_core
+
+    ctx = s["ctx"]
+    tall = s["tall"] = QtWidgets.QDialog()
+    tall.setWindowTitle("VR tall")
+    layout = QtWidgets.QVBoxLayout(tall)
+    for i in range(14):
+        layout.addWidget(QtWidgets.QCheckBox("Option %d" % (i + 1)))
+    tall.resize(280, 900)
+    tall.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(tall) is not None, "the tall dialog becomes a panel")
+    note = s["note_box"] = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "VR note", "Second window",
+                                                 QtWidgets.QMessageBox.Ok)
+    note.show()
+    h.wait_for(lambda: tick() or popups.panel_for(note) is not None, "the message box becomes a panel too")
+    tick()
+    first, second = popups.panel_for(tall), popups.panel_for(note)
+    h.check("both on the left side of the left controller", left_side(first) and left_side(second),
+            (in_plane(first, first.width_m / 2.0), in_plane(second, second.width_m / 2.0)))
+    near_edge = in_plane(second, second.width_m / 2.0)[0]
+    h.check("the newest nearest the controller", abs(near_edge + vr_panels_core.LEFT_GAP) < 1e-6, near_edge)
+    gap = in_plane(second, -second.width_m / 2.0)[0] - in_plane(first, first.width_m / 2.0)[0]
+    h.check("side by side, not overlapping", gap >= vr_panels_core.LEFT_STACK_GAP - 1e-6, gap)
+    tops = (in_plane(first, 0.0, first.height_m / 2.0)[1], in_plane(second, 0.0, second.height_m / 2.0)[1])
+    h.check("their tops in a line", abs(tops[0] - tops[1]) < 1e-6, tops)
+    h.check("the tall dialog is at most %.2f m tall (readable, not reaching the floor)" % vr_panels_core.DIALOG_MAX_H,
+            abs(first.height_m - vr_panels_core.DIALOG_MAX_H) < 1e-6, first.height_m)
+    stays_put([first, second], "two dialogs")
+    note.button(QtWidgets.QMessageBox.Ok).click()
+    h.wait_for(lambda: tick() or second.destroyed, "the message box's panel goes when it closes")
+    tick()
+    edge = in_plane(first, first.width_m / 2.0)[0]
+    h.check("the other moves in next to the controller", abs(edge + vr_panels_core.LEFT_GAP) < 1e-6, edge)
+    tall.reject()
+    h.wait_for(lambda: tick() or first.destroyed, "the tall dialog's panel goes")
+
+
+def combo_list():
+    """A drop-down list of a dialog on the left controller sits on that dialog (where it is on
+    the desktop) and a click in VR chooses from it."""
+    from fission180 import vr_panels_core
+
+    ctx = s["ctx"]
+    dialog = s["combo_dialog"] = QtWidgets.QDialog()
+    dialog.setWindowTitle("VR combo")
+    layout = QtWidgets.QVBoxLayout(dialog)
+    combo = s["combo"] = QtWidgets.QComboBox()
+    combo.addItems(["Join", "Cut", "Intersect", "New Body"])
+    layout.addWidget(combo)
+    dialog.resize(240, 80)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the combo's dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+    click(aim_widget(panel, combo))
+    h.wait_for(lambda: tick() or combo.view().isVisible(), "a click in VR opens the combo's list")
+    container = combo.view().window()
+    h.wait_for(lambda: tick() or popups.panel_for(container) is not None, "the list becomes a panel")
+    listed = popups.panel_for(container)
+    h.check("the list sits on its dialog, on the left controller",
+            listed.parent == ctx.room.left and abs(in_plane(listed)[2] - in_plane(panel)[2]) < 0.05,
+            (listed.parent == ctx.room.left, in_plane(listed), in_plane(panel)))
+    view = combo.view()
+    rect = view.visualRect(view.model().index(1, 0))
+    hover(listed, view.viewport(), rect.center())
+    click(aim_widget(listed, view.viewport(), rect.center()))
+    h.wait_for(lambda: tick() or combo.currentText() == "Cut", "a click on Cut in VR chooses it")
+    dialog.reject()
+    h.wait_for(lambda: tick() or panel.destroyed, "the combo's dialog's panel goes")
 
 
 class PointerRecorder:
@@ -586,7 +723,12 @@ def task_panel():
 
     h.wait_for(lambda: task_item() is not None, "the command's task panel becomes a panel in VR")
     item = task_item()
-    h.check("it floats right of where you look", item.panel.pose[0][0] > 0.1, item.panel.pose)
+    h.check("it sits on the left side of the left controller", left_side(item.panel),
+            in_plane(item.panel, item.panel.width_m / 2.0))
+    from fission180 import vr_panels_core
+
+    h.check("...at most %.2f m tall (a tall dialog is shown smaller)" % vr_panels_core.DIALOG_MAX_H,
+            item.panel.height_m <= vr_panels_core.DIALOG_MAX_H + 1e-6, item.panel.height_m)
     cancel = taskui.dialog_button("reject")
     h.check("its Cancel button is on it", cancel is not None and item.widget.isAncestorOf(cancel))
     if cancel is None or not item.widget.isAncestorOf(cancel):
@@ -603,7 +745,7 @@ def extrude_pad():
     """Review I2: Extrude's value box beside its arrow never takes the keyboard (numbers typed on
     the 3D view go to it): the pad comes for it, and 2 5 = extrudes 25 mm (Enter in the box is OK,
     as on the desktop)."""
-    from fission180 import taskui, vr_math
+    from fission180 import taskui
 
     ctx = s["ctx"]
     ctx.view = Gui.ActiveDocument.ActiveView
@@ -620,17 +762,41 @@ def extrude_pad():
     h.check("the box does not have the keyboard", QtWidgets.QApplication.focusWidget() is not box)
     h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for Extrude's value box")
     h.check("...typing the way typing on the 3D view goes", s["keypad"].mode == "view", s["keypad"].mode)
-    anchor = [hd.box_geometry()[0] for hd in taskui.live_handles() if getattr(hd, "value_box", None) is box]
-    if anchor:
-        near_arrow = vr_math.length(vr_math.sub(s["keypad"].panel.pose[0], ctx.world.to_room(tuple(anchor[0]))))
-        h.check("the pad floats beside the arrow", near_arrow < 0.25, near_arrow)
+    h.check("...on the left controller as always (not beside the arrow)", s["keypad"].panel.parent == ctx.room.left)
     type_on_pad(["2"])
     h.wait_for(lambda: tick() or box.text() == "2", "2 on the pad goes into the arrow's box")
-    type_on_pad(["5", "="])
-    h.wait_for(lambda: tick() or taskui.current() is None, "= on the pad is Enter in the box: Extrude is done")
+    type_on_pad(["5", "Enter"])
+    h.wait_for(lambda: tick() or taskui.current() is None, "Enter on the pad is Enter in the box: Extrude is done")
     h.wait_for(lambda: abs(h.solid_volume() - s["volume"] * 3.5) < 1e-6,
-               "2 5 = on the pad extruded the 40 x 30 top 25 mm (40 x 30 x 35)")
+               "2 5 Enter on the pad extruded the 40 x 30 top 25 mm (40 x 30 x 35)")
     h.wait_for(lambda: tick() or not s["keypad"].visible(), "no box shown: the pad goes")
+
+
+def extrude_negative():
+    """Luca: "I can't do any negative numbers, which sucks if I want to extrude into a body":
+    "−" is the first key: Extrude on the top face, − 5 Enter cuts 5 mm into the box."""
+    from fission180 import taskui
+
+    ctx = s["ctx"]
+    ctx.view = Gui.ActiveDocument.ActiveView
+    volume = h.solid_volume()
+    tip = s["body"].Tip
+    zs = [f.CenterOfMass.z for f in tip.Shape.Faces]
+    top = [i + 1 for i, f in enumerate(tip.Shape.Faces) if abs(f.CenterOfMass.z - max(zs)) < 1e-6]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.ActiveDocument.Name, tip.Name, "Face%d" % top[0])
+    h.fit()
+    h.ribbon("Extrude")
+    h.wait_for(lambda: taskui.current() is not None and taskui.current().value_boxes.current() is not None,
+               "Extrude's dialog with the value box beside its arrow")
+    box = taskui.current().value_boxes.current()
+    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for Extrude's value box")
+    type_on_pad(["−"])
+    h.wait_for(lambda: tick() or box.text() == "-", "− as the first key on the pad: a minus sign in the box")
+    type_on_pad(["5", "Enter"])
+    h.wait_for(lambda: tick() or taskui.current() is None, "Enter: Extrude is done")
+    h.wait_for(lambda: abs(h.solid_volume() - (volume - 40 * 30 * 5)) < 1e-6,
+               "− 5 Enter on the pad cut 5 mm into the box (40 x 30 x 5 less)")
 
 
 def sketch_pad_start():
@@ -664,14 +830,210 @@ def sketch_pad_line():
     st.hover(App.Vector(-15, 26, 0))
     h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for the line's length box")
     h.check("...in the 3D view's typing", s["keypad"].mode == "view", s["keypad"].mode)
-    type_on_pad(["3", "0", "="])
-    h.wait_for(lambda: tick() or len(st.sketch().Geometry) > s["geometry"], "3 0 = on the pad draws the line")
+    type_on_pad(["3", "0", "Enter"])
+    h.wait_for(lambda: tick() or len(st.sketch().Geometry) > s["geometry"], "3 0 Enter on the pad draws the line")
     lines = [g for g in st.sketch().Geometry[s["geometry"]:] if g.TypeId == "Part::GeomLineSegment"]
     h.check("the line is 30 mm long", lines and abs(lines[0].length() - 30.0) < 1e-6,
             [g.length() for g in lines])
     st.esc()
     h.wait_for(lambda: tick() or st.tool() is None, "Esc ends Midpoint Line")
     h.wait_for(lambda: tick() or not s["keypad"].visible(), "no box shown: the pad goes")
+
+
+EYE = (0.15, 1.45, -0.25)  # where the laser starts for the sketch (room)
+SKETCH_AT = (0.0, 1.0, -0.6)  # the sketch's origin in the room while the rectangle is drawn
+
+
+def at_sketch(x, y):
+    """The laser from EYE onto the sketch point (mm)."""
+    from fission180 import vr_math as vm
+
+    target = s["ctx"].world.to_room((x, y, 0.0))
+    return EYE, vm.normalized(vm.sub(target, EYE))
+
+
+def field_now():
+    """The value field the pad types into and its text (FreeCAD's box of the rectangle)."""
+    from fission180 import vr_keypad
+
+    field = s["keypad"].field
+    try:
+        return field, vr_keypad.field_text(field) if field is not None else None
+    except RuntimeError:
+        return None, None
+
+
+def rectangle(name, away):
+    """FreeCAD's 2-Point Rectangle (a multi-point sketch tool with FreeCAD's own value boxes) with
+    the real VR pointer: Luca's "entirely broken" pad, reproduced and fixed. A click at 0, 0, the
+    laser resting at 30, 20, then brought over to the pad (on its way it crosses the sketch far
+    to the left); on the pad: 1 2 5 is 125 (it was 5), ⌫ ⌫ ⌫ 4 0, Next (the second value: Tab),
+    2 5, Enter: a 40 x 25 rectangle from 0, 0 towards where the laser rested (FreeCAD takes the
+    direction from the pointer: it went to -40 when the shape followed the laser's way to the
+    pad), and the 3D view got no pointer move while the laser was on the pad. away: another
+    program in front (Fission not the desktop's active window, as with the headset on)."""
+
+    def step():
+        from fission180 import vr_pointer
+        from Fission180Tests.gui import sketch_tools_steps as st
+
+        ctx = s["ctx"]
+        ctx.view = Gui.ActiveDocument.ActiveView
+        st.s["sk"] = sk = h.in_sketch()
+        other = None
+        if away:
+            other = s["other"] = QtWidgets.QWidget()
+            other.setWindowTitle("Another program")
+            other.resize(220, 100)
+            other.show()
+            other.activateWindow()
+            h.wait_for(lambda: QtWidgets.QApplication.activeWindow() is other, "another window is the active one")
+        count = len(sk.Geometry)
+        ctx.world.position = SKETCH_AT
+        layer = s["pointer_layer"] = vr_pointer.Layer()
+        try:
+            h.ribbon("2-Point Rectangle")
+            h.settle()
+            for point in ((-20, -15), (-8, -6), (0, 0), (0, 0)):
+                tick(at_sketch(*point), pointer=layer)
+            tick(at_sketch(0, 0), trigger=1.0, pointer=layer)
+            tick(at_sketch(0, 0), pointer=layer)
+            for point in ((6, 4), (15, 10), (30, 20), (30, 20)):
+                tick(at_sketch(*point), pointer=layer)
+            h.wait_for(lambda: tick(at_sketch(30, 20), pointer=layer) or s["keypad"].visible(),
+                       "%s: the number pad comes for the rectangle's value box" % name)
+            for _ in range(4):
+                tick(at_sketch(30, 20), pointer=layer, dt=1.0 / 72)  # (resting there a moment)
+            # the hand brings the laser over to the pad on the left hand in a quarter of a second:
+            # on its way it crosses the sketch's plane far to the left of the first corner
+            start, end = at_sketch(30, 20), pad_ray()
+            for i in range(1, 19):
+                f = i / 19.0
+                ray = (tuple(a + (b - a) * f for a, b in zip(start[0], end[0])),
+                       tuple(a + (b - a) * f for a, b in zip(start[1], end[1])))
+                tick(ray, pointer=layer, dt=1.0 / 72)
+            tick(pad_ray(), pointer=layer, dt=1.0 / 72)  # (landed: the view's pointer went back
+            # where the laser rested, vr_pointer_core.rest_sample)
+            first = s["keypad"].field
+            sent = layer.pointer.sent if layer.pointer is not None else 0
+            h.check("%s: FreeCAD's own value box, typed into as a field" % name,
+                    s["keypad"].mode == "field" and isinstance(first, QtWidgets.QAbstractSpinBox),
+                    (s["keypad"].mode, first))
+            for key, want in (("1", "1"), ("2", "12"), ("5", "125")):
+                type_on_pad([key])
+                for _ in range(4):
+                    tick(pad_ray(), pointer=layer)  # (the laser stays on the pad between keys)
+                h.check("%s: %s on the pad, the box reads %s" % (name, key, want), field_now()[1] == want, field_now())
+            if not away:
+                picture("sketch-pad", (-0.05, 0.0, 0.0))
+            type_on_pad(["⌫", "⌫", "⌫", "4", "0"])
+            h.wait_for(lambda: tick(pad_ray(), pointer=layer) or field_now()[1] == "40", "%s: back to 40" % name)
+            type_on_pad(["Next"])
+            h.wait_for(lambda: tick(pad_ray(), pointer=layer) or (s["keypad"].field is not None
+                                                                   and s["keypad"].field is not first),
+                       "%s: Next goes to the rectangle's second value (Tab)" % name)
+            type_on_pad(["2", "5"])
+            h.wait_for(lambda: tick(pad_ray(), pointer=layer) or field_now()[1] == "25", "%s: 25 there" % name)
+            now = layer.pointer.sent if layer.pointer is not None else 0
+            h.check("%s: no pointer move reached the 3D view while the laser was on the pad (the shape "
+                    "stays put)" % name, now == sent, (sent, now))
+            type_on_pad(["Enter"])
+            h.wait_for(lambda: tick(pad_ray(), pointer=layer) or len(sk.Geometry) >= count + 4,
+                       "%s: Enter on the pad draws the rectangle" % name)
+            lines = [g for g in sk.Geometry[count:] if g.TypeId == "Part::GeomLineSegment"]
+            xs = [c for g in lines for c in (g.StartPoint.x, g.EndPoint.x)]
+            ys = [c for g in lines for c in (g.StartPoint.y, g.EndPoint.y)]
+            box = (round(min(xs), 6), round(max(xs), 6), round(min(ys), 6), round(max(ys), 6)) if xs else None
+            h.check("%s: a 40 x 25 rectangle from 0, 0 towards where the laser pointed" % name,
+                    box == (0.0, 40.0, 0.0, 25.0), box)
+        finally:
+            layer.close()
+            ctx.world.position = (0.0, 0.0, 0.0)
+            st.esc()
+            h.wait_for(lambda: tick() or not s["keypad"].visible(), "%s: Esc ends the tool, the pad goes" % name)
+            if other is not None:
+                other.close()
+                other.deleteLater()
+                Gui.getMainWindow().activateWindow()
+                h.wait_for(lambda: QtWidgets.QApplication.activeWindow() is Gui.getMainWindow(),
+                           "Fission's window is the active one again")
+
+    step.__name__ = "rectangle_" + name
+    return step
+
+
+def pad_ray(label="5"):
+    """The laser resting on the pad (on a key, no press)."""
+    keypad = s["keypad"]
+    x, y = keypad.key_pixel(label)
+    return aim(keypad.panel, x, y)
+
+
+def picture(name, look_at):
+    """What the left hand holds (the pad and the dialogs in place), seen square to the Y
+    palette's plane from 45 cm, look_at (x, y in that plane) in the middle; saved in the test
+    output folder as vr_panels-<name>.png. A plain box stands in for the controller and a thin
+    half circle shows the ring's inner edge."""
+    from fission180 import vr_keypad_core, vr_math as vm, vr_menus_core, vr_panels
+
+    try:
+        tick()
+        grip = (LEFT_GRIP[:3], LEFT_GRIP[3:])
+        # the eye 45 cm in front of the palette's plane, square to it (its x to the right, its
+        # y up): the panels as they are read
+        eye = vm.pose_mul(grip, vm.pose_mul(vr_panels.hand_frame(), ((look_at[0], look_at[1], 0.45), NO_TURN)))
+        root = coin.SoSeparator()
+        camera = coin.SoPerspectiveCamera()
+        camera.position.setValue(*eye[0])
+        camera.orientation.setValue(coin.SbRotation(*eye[1]))
+        camera.heightAngle = 0.75
+        camera.nearDistance = 0.05
+        camera.farDistance = 5.0
+        root.addChild(camera)
+        root.addChild(coin.SoDirectionalLight())
+        hand = coin.SoSeparator()
+        place = coin.SoTransform()
+        place.translation.setValue(*grip[0])
+        place.rotation.setValue(coin.SbRotation(*grip[1]))
+        hand.addChild(place)
+        stand_in = coin.SoSeparator()
+        colour = coin.SoMaterial()
+        colour.diffuseColor.setValue(0.55, 0.57, 0.62)
+        stand_in.addChild(colour)
+        cube = coin.SoCube()
+        cube.width, cube.height, cube.depth = 0.035, 0.035, 0.11
+        stand_in.addChild(cube)
+        hand.addChild(stand_in)
+        ring = coin.SoSeparator()
+        frame = vr_panels.hand_frame()
+        ring_place = coin.SoTransform()
+        ring_place.translation.setValue(*frame[0])
+        ring_place.rotation.setValue(coin.SbRotation(*frame[1]))
+        ring.addChild(ring_place)
+        ring_colour = coin.SoBaseColor()
+        ring_colour.rgb.setValue(0.25, 0.65, 0.95)
+        ring.addChild(ring_colour)
+        radius = vr_keypad_core.ring_inner(vr_menus_core)
+        points = coin.SoCoordinate3()
+        points.point.setValues(0, 65, [(radius * math.cos(math.pi * (i / 64.0 - 0.5)),
+                                        radius * math.sin(math.pi * (i / 64.0 - 0.5)), 0.0) for i in range(65)])
+        ring.addChild(points)
+        ring.addChild(coin.SoLineSet())
+        hand.addChild(ring)
+        hand.addChild(s["ctx"].room.left)
+        root.addChild(hand)
+        renderer = Gui.SoQtOffscreenRenderer(1200, 900)
+        try:
+            renderer.setBackgroundColor(0.08, 0.09, 0.11)
+        except Exception:
+            pass
+        path = os.path.join(h.OUT_DIR, "vr_panels-%s.png" % name)
+        ok = renderer.render(root)
+        renderer.writeToImage(path)
+        h.check("a picture of %s saved" % name, ok and os.path.exists(path), path)
+        h.note("vr", "picture: %s" % path)
+    except Exception as exc:
+        h.check("a picture of %s saved" % name, False, exc)
 
 
 def type_on_pad(keys):
@@ -681,7 +1043,20 @@ def type_on_pad(keys):
         click(aim(keypad.panel, x, y))
 
 
+def pad_in_ring(pad):
+    """The pad's corners inside the Y palette's ring's inner radius, right of the controller."""
+    from fission180 import vr_keypad_core, vr_menus_core
+
+    ring = vr_keypad_core.ring_inner(vr_menus_core)
+    corners = [in_plane(pad, sx * pad.width_m / 2.0, sy * pad.height_m / 2.0) for sx in (-1, 1) for sy in (-1, 1)]
+    inside = all(math.hypot(c[0], c[1]) <= ring - vr_keypad_core.PAD_EDGE + 1e-6 for c in corners)
+    right = all(c[0] >= vr_keypad_core.PAD_GAP - 1e-6 for c in corners)
+    return pad.parent == s["ctx"].room.left and inside and right, (ring, corners)
+
+
 def keypad_line():
+    from fission180 import vr_keypad_core
+
     dialog = s["value_dialog"] = QtWidgets.QDialog()
     dialog.setWindowTitle("VR value")
     layout = QtWidgets.QVBoxLayout(dialog)
@@ -690,10 +1065,14 @@ def keypad_line():
     edit = s["edit"] = QtWidgets.QLineEdit("7")
     edit.setValidator(QtGui.QDoubleValidator(edit))  # (a number)
     layout.addWidget(edit)
+    edit2 = s["edit2"] = QtWidgets.QLineEdit("1")
+    edit2.setValidator(QtGui.QDoubleValidator(edit2))
+    layout.addWidget(edit2)
     layout.addWidget(QtWidgets.QPushButton("Other"))
     s["returns"] = []
     edit.returnPressed.connect(lambda: s["returns"].append(edit.text()))
-    dialog.resize(260, 120)
+    edit2.returnPressed.connect(lambda: s["returns"].append(edit2.text()))
+    dialog.resize(260, 150)
     dialog.show()
     popups = s["panels"].windows.popups
     h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the value dialog becomes a panel")
@@ -708,21 +1087,34 @@ def keypad_line():
     h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is edit,
                "a click in VR gives the line edit the keyboard")
     h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for the focused line edit")
-    from fission180 import vr_math, vr_panels
-
-    press = vr_panels.STATE["last_press"]["point"]
     pad = s["keypad"].panel
-    h.check("the pad floats beside where the laser pressed",
-            vr_math.length(vr_math.sub(pad.pose[0], press)) < 0.25, (pad.pose[0], press))
-    h.check("its keys are about 3 cm", abs(s["keypad"].key_pixel("8")[0] - s["keypad"].key_pixel("7")[0] - 68) < 1)
-    type_on_pad(["1", "2", ".", "5", "="])
-    h.wait_for(lambda: tick() or s["returns"], "= on the pad is Enter in the field")
-    h.check("1 2 . 5 = typed 12.5 (the first key replaced the 7)", edit.text() == "12.5" and s["returns"] == ["12.5"],
+    inside, detail = pad_in_ring(pad)
+    h.check("the pad sits on the left controller, inside the Y palette's ring (Luca)", inside, detail)
+    labels = [label for label, _rect in s["keypad"]._keys]
+    h.check("its operations are always shown (no ops key), = is Enter, and there is Next",
+            all(k in labels for k in ("+", "−", "×", "÷", "(", ")", "Enter", "Next"))
+            and "ops" not in labels and "=" not in labels, labels)
+    key_m = vr_keypad_core.KEY_M * s["keypad"].scale
+    h.check("its keys are at least 8 mm (%.1f mm)" % (key_m * 1000), key_m >= 0.008, key_m)
+    stays_put([pad, panel], "the number pad and the dialog")
+    picture("left-hand", (-0.11, 0.0, 0.0))
+    type_on_pad(["1", "2", ".", "5", "Enter"])
+    h.wait_for(lambda: tick() or s["returns"], "Enter on the pad is Enter in the field")
+    h.check("1 2 . 5 Enter typed 12.5 (the first key replaced the 7)", edit.text() == "12.5" and s["returns"] == ["12.5"],
             (edit.text(), s["returns"]))
     tick()
-    h.check("after = the pad steps aside", not s["keypad"].visible())
+    h.check("after Enter the pad steps aside", not s["keypad"].visible())
     click(aim_widget(panel, edit))
     h.wait_for(lambda: tick() or s["keypad"].visible(), "a new click on the field brings the pad back")
+    type_on_pad(["−", "3"])
+    h.wait_for(lambda: tick() or edit.text() == "-3", "− first on the pad: a negative number (-3)")
+    type_on_pad(["Next"])
+    h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is edit2,
+               "Next on the pad goes to the next value (Tab)")
+    h.wait_for(lambda: tick() or s["keypad"].field is edit2, "...and the pad types there")
+    type_on_pad(["4", "Enter"])
+    h.wait_for(lambda: tick() or s["returns"][-1:] == ["4"], "4 Enter: the next value is 4 (the 1 replaced)")
+    h.check("the first value kept its -3", edit.text() == "-3", edit.text())
     dialog.reject()
     h.wait_for(lambda: tick() or not s["keypad"].visible(), "the pad goes when the field goes")
 
@@ -742,9 +1134,8 @@ def keypad_value_box():
     panel = popups.panel_for(dialog)
     click(aim_widget(panel, field.widget))
     h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for Fission's value box")
-    type_on_pad(["1", "2", ".", "5", "="])
-    h.wait_for(lambda: tick() or abs(field.value() - 12.5) < 1e-9, "1 2 . 5 = sets the value box to 12.5 mm",
-               )
+    type_on_pad(["1", "2", ".", "5", "Enter"])
+    h.wait_for(lambda: tick() or abs(field.value() - 12.5) < 1e-9, "1 2 . 5 Enter sets the value box to 12.5 mm")
     h.check("the value box reads 12.5 mm", abs(field.value() - 12.5) < 1e-9, field.widget.text())
     dialog.reject()
     tick()
@@ -756,6 +1147,7 @@ def close_vr():
 
     button, mirror = s["button"], s["mirror"]
     clicks = len(s["clicks"])
+    mirror.visible = True
     ray = aim_widget(mirror, button)
     tick(ray)
     h.wait_for(lambda: tick(ray, trigger=1.0) or button.isDown(), "the mirrored button is held down by the laser")
@@ -774,7 +1166,8 @@ def close_vr():
     h.check("the buttons were never re-parented", s["buttons"].parentWidget() is None)
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
-    for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog"):
+    for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
+                 "combo_dialog", "other"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
             widget.close()
@@ -784,7 +1177,9 @@ def close_vr():
 h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
-     x_panel_expand, x_panel_closes, message_box, menu_popup, menu_closed_by_3d_press, typing_note, task_panel,
-     keypad_line, keypad_value_box, extrude_pad, sketch_pad_start, sketch_pad_plane, sketch_pad_line, close_vr],
+     x_panel_expand, x_panel_closes, message_box, dialogs_side_by_side, combo_list, menu_popup,
+     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_value_box, extrude_pad, extrude_negative,
+     sketch_pad_start, sketch_pad_plane, sketch_pad_line, rectangle("active", False), rectangle("away", True),
+     close_vr],
     paced_by="state",
 )

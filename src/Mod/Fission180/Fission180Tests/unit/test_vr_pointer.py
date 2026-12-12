@@ -338,6 +338,71 @@ class StillLaser(unittest.TestCase):
         self.assertEqual(drv.pointer.names(), ["move", "leave", "move"])
 
 
+def turned_aim(degrees):
+    """AIM turned `degrees` to the left (about the room's up)."""
+    return AIM[:3] + m.axis_angle((0.0, 1.0, 0.0), math.radians(degrees))
+
+
+class BackWhereItRested(unittest.TestCase):
+    """The laser swept quickly from the design onto a panel (the number pad on the left hand):
+    the 3D view gets one more move, back where the laser rested, before it is told the laser
+    left (Luca: the shape "follows the pointer while I use the pad")."""
+
+    def sweep_onto_a_panel(self, drv, **buttons):
+        for _ in range(8):
+            drv.frame(**buttons)  # resting on the design
+        for i in range(1, 15):
+            drv.frame(aim=turned_aim(3.0 * i), **buttons)  # 3 degrees a frame: 216 a second
+        before = len(drv.pointer.calls)
+        drv.frame(aim=turned_aim(45.0), claimed="panels", **buttons)
+        return before
+
+    def test_back_where_it_rested(self):
+        drv = Driver()
+        self.sweep_onto_a_panel(drv)
+        calls = drv.pointer.calls
+        self.assertEqual([c[0] for c in calls[-2:]], ["move", "leave"])
+        rested = m.forward(AIM[3:])
+        self.assertTrue(near(calls[-2][2], m.normalized(drv.world.dir_to_design(rested))))
+
+    def test_not_after_a_slow_move(self):
+        drv = Driver()
+        for _ in range(8):
+            drv.frame()
+        for i in range(1, 15):
+            drv.frame(aim=turned_aim(0.2 * i))  # 14 degrees a second: pointing, not sweeping
+        sent = len(drv.pointer.calls)
+        drv.frame(aim=turned_aim(3.0), claimed="panels")
+        self.assertEqual([c[0] for c in drv.pointer.calls[sent:]], ["leave"])
+
+    def test_not_while_dragging(self):
+        drv = Driver()
+        drv.frame()
+        before = self.sweep_onto_a_panel(drv, trigger=1.0)  # a drag ends where it was let go
+        self.assertEqual(drv.pointer.names()[before:], [("left", False), "leave"])
+
+    def test_once(self):
+        drv = Driver()
+        self.sweep_onto_a_panel(drv)
+        count = len(drv.pointer.calls)
+        drv.frame(aim=turned_aim(45.0), claimed="panels")
+        drv.frame(aim=turned_aim(45.0), claimed="panels")
+        self.assertEqual(len(drv.pointer.calls), count)
+
+    def test_the_pointer_failing_never_raises(self):
+        drv = Driver()
+        for _ in range(8):
+            drv.frame()
+        for i in range(1, 15):
+            drv.frame(aim=turned_aim(3.0 * i))
+        drv.pointer.fail = True
+        drv.frame(aim=turned_aim(45.0), claimed="panels")  # (no exception out of the layer)
+
+
+def near(a, b, tol=1e-6):
+    return all(abs(x - y) < tol for x, y in zip(a, b))
+
+
 class SameView:
     """A view as FreeCAD may hand it out: a new Python wrapper each time, equal to the last."""
 

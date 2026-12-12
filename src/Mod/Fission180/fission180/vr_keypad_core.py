@@ -1,62 +1,87 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The pure logic of VR's number pad (spec 6.4; plan Task 4).
+"""The pure logic of VR's number pad (spec 6.4; plan Task 4; round 2: W4).
 
 Luca (2026-12-11): "the hard part is typing in exact numbers ... Where the text box would appear
-... should have a "calculator"-like UI field that pops up. the buttons would be decently big".
-While a value field has the keyboard in VR, a pad of big keys (about 3 cm) floats beside it:
+... should have a "calculator"-like UI field that pops up". Round 2 (2026-12-12): it sits on the
+left controller "in between the controller and the selection wheel of all the tools", the
+operations are always shown, "-" works as the first key (negative numbers: "if I want to
+extrude into a body"), "=" became Enter, and Next goes to the next value (Tab on the desktop):
 
-    [ the field's text           ]
-    [ +    −    ×    ÷ ]   (only after "ops")
-    [ 7    8    9    ⌫ ]
-    [ 4    5    6  unit]
-    [ 1    2    3   ops]
-    [ .    0    (    ) ]
-    [         =        ]
+    [ the field's text         ]
+    [ (     )     ⌫     ÷      ]
+    [ 7     8     9     ×      ]
+    [ 4     5     6     −      ]
+    [ 1     2     3     +      ]
+    [ 0     .    unit  Next    ]
+    [          Enter           ]
 
 Its keys type into the desktop's own field with real key presses, so the field does what it
-always does with them (25, 1 in, 10+5 ...). This file only says which key is where and what a
-key types (Typing.press): unit tested in Fission180Tests/unit/test_vr_keypad_core.py.
+always does with them (25, 1 in, 10+5 ...). This file says which key is where, what a key types
+(Typing.press) and where the pad goes (fit_scale, pad_pose): unit tested in
+Fission180Tests/unit/test_vr_keypad_core.py.
 
-- The first key after the pad opens replaces what the field holds (as a calculator does); an
-  operator or "unit" first adds to it instead.
+- The first key after the pad opens replaces what the field holds (as a calculator does): a
+  digit, the point, "−" (a negative number) or "(" (a formula). "+", "×", "÷" or "unit" first add
+  to it instead ("× 2" doubles the value).
+- Every later key first puts the field's caret back after what the pad typed: FreeCAD's sketch
+  box selects its whole number again after each key while Fission is not the desktop's active
+  window, and the next key then replaced it (Luca: "I can only say up to 9 millimeters").
 - "unit" types mm; pressed again at once it becomes cm, m, in, ft, then mm again.
-- "ops" shows (or hides) the row + − × ÷; they type + - * / (what FreeCAD's fields understand).
-- "=" is Enter: the field takes the value.
+- Enter takes the value; Next is Tab: the next value (a rectangle's width after its height).
 """
 
+import math
+
+from . import vr_math as m
+
 BACKSPACE = "⌫"  # ⌫
-ROWS = (
-    ("7", "8", "9", BACKSPACE),
-    ("4", "5", "6", "unit"),
-    ("1", "2", "3", "ops"),
-    (".", "0", "(", ")"),
-    ("=",),
-)
+ENTER = "Enter"
+NEXT = "Next"
 OPS = ("+", "−", "×", "÷")  # + − × ÷
+ROWS = (
+    ("(", ")", BACKSPACE, "÷"),
+    ("7", "8", "9", "×"),
+    ("4", "5", "6", "−"),
+    ("1", "2", "3", "+"),
+    ("0", ".", "unit", NEXT),
+    (ENTER,),
+)
 TYPED = {"−": "-", "×": "*", "÷": "/"}
 UNITS = ("mm", "cm", "m", "in", "ft")
+CHARS = "0123456789.()"
+REPLACING_FIRST = set(CHARS) | {"−"}  # a first key that replaces the field's value
+# what may start typing into a value box over the 3D view (Extrude's, a sketch tool's): the rest
+# would be the 3D view's own keys there
+VIEW_FIRST_KEYS = set("0123456789.") | {"−", ENTER, NEXT}
 
-KEY_M = 0.03  # a key is 3 cm square at true size (spec 6.4)
+# The pad is laid out at true size (3 cm keys, spec 6.4) and shown scaled down to fit the hole
+# of the Y palette's ring (fit_scale).
+KEY_M = 0.03
 GAP_M = 0.004
-MARGIN_M = 0.008
-DISPLAY_M = 0.026  # the line that shows the field's text
+MARGIN_M = 0.005
+DISPLAY_M = 0.022  # the line that shows the field's text
 COLUMNS = 4
 
+# -- where it goes: in the hole of the Y palette's ring, on the left controller --------------------
+RING_INNER_FALLBACK = 0.09  # the ring's inner radius before vr_menus_core says it (RING_INNER_M)
+PAD_GAP = 0.02  # from the ring's centre (at the controller) to the pad's left edge
+PAD_EDGE = 0.004  # kept free inside the ring's inner edge
+PAD_LIFT = 0.006  # in front of the palette's picture (the laser meets the pad first)
+NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
-def layout(ops_open):
-    """(width, height, [(label, (x, y, w, h))]) in metres from the pad's top-left corner. The
-    pad keeps one size; the operator row's place stays empty while it is closed."""
+
+def layout():
+    """(width, height, [(label, (x, y, w, h))]) in metres (at true size) from the pad's top-left
+    corner."""
     width = 2 * MARGIN_M + COLUMNS * KEY_M + (COLUMNS - 1) * GAP_M
     keys = []
     y = MARGIN_M + DISPLAY_M + GAP_M
-    rows = [OPS] + list(ROWS)
-    for index, row in enumerate(rows):
-        if index > 0 or ops_open:
-            if len(row) == 1:
-                keys.append((row[0], (MARGIN_M, y, width - 2 * MARGIN_M, KEY_M)))
-            else:
-                for column, label in enumerate(row):
-                    keys.append((label, (MARGIN_M + column * (KEY_M + GAP_M), y, KEY_M, KEY_M)))
+    for row in ROWS:
+        if len(row) == 1:
+            keys.append((row[0], (MARGIN_M, y, width - 2 * MARGIN_M, KEY_M)))
+        else:
+            for column, label in enumerate(row):
+                keys.append((label, (MARGIN_M + column * (KEY_M + GAP_M), y, KEY_M, KEY_M)))
         y += KEY_M + GAP_M
     height = y - GAP_M + MARGIN_M
     return width, height, keys
@@ -64,7 +89,7 @@ def layout(ops_open):
 
 def display_rect():
     """(x, y, w, h) in metres of the line that shows the field's text."""
-    width, _h, _k = layout(False)
+    width, _h, _k = layout()
     return (MARGIN_M, MARGIN_M, width - 2 * MARGIN_M, DISPLAY_M)
 
 
@@ -76,45 +101,108 @@ def key_at(keys, x, y):
     return None
 
 
+def ring_inner(menus_core):
+    """The Y palette's ring's inner radius (vr_menus_core.RING_INNER_M), or the fallback."""
+    try:
+        value = float(getattr(menus_core, "RING_INNER_M"))
+        return value if value > 0.0 else RING_INNER_FALLBACK
+    except Exception:
+        return RING_INNER_FALLBACK
+
+
+def fit_scale(radius, width, height, gap=PAD_GAP, edge=PAD_EDGE):
+    """The largest scale (at most 1: never bigger than true size) at which a width x height pad,
+    its left edge `gap` right of the ring's centre and its middle level with it, stays inside
+    the ring's inner radius less `edge`: (gap + s w)^2 + (s h / 2)^2 <= (radius - edge)^2."""
+    reach = float(radius) - edge
+    a = width * width + (height / 2.0) ** 2
+    b = 2.0 * gap * width
+    c = gap * gap - reach * reach
+    if reach <= gap or a <= 0.0:
+        return 0.05
+    s = (-b + math.sqrt(b * b - 4.0 * a * c)) / (2.0 * a)
+    return max(min(s, 1.0), 0.05)
+
+
+def pad_pose(frame, width_m, gap=PAD_GAP, lift=PAD_LIFT):
+    """The pad's pose in the left controller's space: in the palette's plane `frame` (its
+    centre at the controller, x to the right, the picture facing +z), its left edge `gap`
+    right of the centre, its middle level with it, `lift` in front of the plane. It never
+    turns to face the head (Luca: "static to wherever the controller is rotated")."""
+    return m.pose_mul(frame, ((gap + width_m / 2.0, 0.0, lift), NO_TURN))
+
+
 class Typing:
-    """What each key types. press(label) -> actions, each one of
-    ("select_all",)  ("end",)  ("type", text)  ("backspace", count)  ("enter",)."""
+    """What each key types. press(label, current) -> actions, each one of ("select_all",)
+    ("end",) ("caret", text) ("type", chars) ("backspace", count) ("enter",) ("tab",);
+    current: what the field shows now (a key that adds to the value needs it). text: the
+    field's text after the pad's keys (None until a key typed).
+
+    ("caret", text) comes before each later key: the field should start with `text` (what the
+    pad typed so far) and the key goes right after it. When the field does not (the app wrote
+    its own: FreeCAD's sketch box, emptied, shows the pointer's value again), `text` is put back
+    first; an empty `text` selects all (the key replaces what is there)."""
 
     def __init__(self):
         self.reset()
 
     def reset(self):
         self.fresh = True  # the next key replaces what the field holds
+        self.text = None
         self.unit = None  # index in UNITS of the unit "unit" typed last (while it is the last key)
-        self.ops_open = False
 
-    def press(self, label):
-        if label == "ops":
-            self.ops_open = not self.ops_open
-            self.unit = None
-            return []
-        if label == "=":
+    def press(self, label, current=""):
+        if label == ENTER:
             self.reset()
             return [("enter",)]
+        if label == NEXT:
+            self.reset()
+            return [("tab",)]
+        current = current or ""
         if label == "unit":
-            if self.unit is not None:
+            if self.unit is not None and self.text is not None:
                 before = UNITS[self.unit]
                 self.unit = (self.unit + 1) % len(UNITS)
-                return [("backspace", len(before)), ("type", UNITS[self.unit])]
-            actions = [("end",)] if self.fresh else []
+                return self._erase(len(before)) + self._add(UNITS[self.unit])
+            if self.fresh:
+                self.text = current
             self.fresh = False
             self.unit = 0
-            return actions + [("type", UNITS[0])]
+            return self._add(UNITS[0])
         self.unit = None
         if label == BACKSPACE:
-            actions = [("select_all",), ("backspace", 1)] if self.fresh else [("backspace", 1)]
-        elif label in OPS:
-            actions = ([("end",)] if self.fresh else []) + [("type", TYPED.get(label, label))]
-        elif label in "0123456789.()" and len(label) == 1:
-            actions = ([("select_all",)] if self.fresh else []) + [("type", label)]
-        else:
+            if self.fresh:
+                self.fresh = False
+                self.text = ""
+                return [("select_all",), ("backspace", 1)]
+            return self._erase(1)
+        char = TYPED.get(label, label)
+        if label not in OPS and not (len(label) == 1 and label in CHARS):
             return []
-        self.fresh = False
+        if self.fresh:
+            self.fresh = False
+            if label in REPLACING_FIRST:
+                self.text = char
+                return [("select_all",), ("type", char)]
+            self.text = current  # (+ × ÷ first: on the value the field holds)
+        return self._add(char)
+
+    def _add(self, chars):
+        """Each character, after ("caret", what the pad typed so far): the field may have
+        selected its number again, or the app put its own text in (see Typing)."""
+        actions = []
+        for char in chars:
+            actions += [("caret", self.text), ("type", char)]
+            self.text += char
+        return actions
+
+    def _erase(self, count):
+        actions = []
+        for _ in range(count):
+            if not self.text:
+                break
+            actions += [("caret", self.text), ("backspace", 1)]
+            self.text = self.text[:-1]
         return actions
 
 

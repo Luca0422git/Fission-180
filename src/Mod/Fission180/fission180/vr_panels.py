@@ -343,10 +343,27 @@ def send_later(target, event, global_point=None):
         QtCore.QTimer.singleShot(0, _deliver)
 
 
+def call_later(fn):
+    """Run fn() from the event loop just after this VR frame, in order with the events
+    send_later hands over (the number pad puts a field's caret back between its keys)."""
+    _OUTBOX.append((None, fn, None))
+    if not _DELIVERY["due"]:
+        _DELIVERY["due"] = True
+        QtCore.QTimer.singleShot(0, _deliver)
+
+
 def _deliver():
     _DELIVERY["due"] = False  # (a loop opened by an event below delivers what comes meanwhile)
     while _OUTBOX:
         target, event, point = _OUTBOX.popleft()
+        if target is None and callable(event):
+            try:
+                event()
+            except RuntimeError:
+                pass  # (the widget went meanwhile)
+            except Exception as exc:
+                _warn_once("a step between events", exc)
+            continue
         if not alive(target):
             continue
         try:
@@ -443,21 +460,22 @@ class MirrorPanel(Panel):
     region: optional fn(widget) -> QRect, the part of the widget shown (the timeline's steps
     only, a dialog's content); px_per_m: keep this many pixels per metre (the panel's width then
     follows the widget's); otherwise the width stays width_m and its height follows the
-    widget's shape."""
+    widget's shape. max_height: a taller picture is shown at this height (more pixels per
+    metre: a tall dialog on the left controller)."""
 
     GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second (a widget that keeps repainting)
     HOLD_FOR = 0.3  # seconds a click on another window waits for that window to be the active one
 
-    def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None):
+    def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None, max_height=None):
         self.name = name
         self.widget = widget
         self._region_fn = region
         self._density = float(px_per_m) if px_per_m else None
+        self._max_height = float(max_height) if max_height else None
+        self._wanted_width = float(width_m)
         self._rect = self._region()
         rw, rh = max(self._rect.width(), 1), max(self._rect.height(), 1)
-        if self._density:
-            width_m = rw / self._density
-        self._wanted_width = float(width_m)
+        width_m = self._width_for(rw, rh)
         self._digest = None
         self._grabbed_at = None
         self._every = self.GRAB_EVERY
@@ -484,6 +502,18 @@ class MirrorPanel(Panel):
         self._watch_tree()
 
     # -- the picture ---------------------------------------------------------------------------
+    def _width_for(self, rw, rh):
+        """The panel's width in metres for a shown part rw x rh pixels (see the class text)."""
+        if self._density:
+            density = self._density
+            if self._max_height:
+                density = core.fit_density(rh, density, self._max_height)
+            return rw / density
+        width = self._wanted_width
+        if self._max_height and width * rh / float(rw) > self._max_height:
+            width = self._max_height * rw / float(rh)
+        return width
+
     def usable(self):
         return not self.destroyed and alive(self.widget)
 
@@ -579,8 +609,9 @@ class MirrorPanel(Panel):
             if rect != self._rect:
                 self._rect = rect
                 rw, rh = max(rect.width(), 1), max(rect.height(), 1)
-                width = rw / self._density if self._density else self._wanted_width
-                self.set_size(width, width * rh / float(rw), px_per_m=rw / float(width))
+                width = self._width_for(rw, rh)
+                # (Panel's own: the pixels per metre asked for stay the panel's own choice)
+                Panel.set_size(self, width, width * rh / float(rw), px_per_m=rw / float(width))
             return self._upload(image)
         except RuntimeError:
             return False  # (the widget went while it was drawn)
@@ -966,6 +997,20 @@ def laser_ray(ctx):
 def head_pose(ctx):
     frame = getattr(ctx, "frame", None)
     return frame.head if frame is not None else None
+
+
+def hand_frame():
+    """The plane things on the left controller lie in, in its own space: the Y palette's
+    (vr_menus_core.DEFAULT_FRAME), so dialogs, the number pad and the palette agree."""
+    try:
+        from . import vr_menus_core
+
+        frame = getattr(vr_menus_core, "DEFAULT_FRAME", None)
+        if frame is not None:
+            return (tuple(float(c) for c in frame[0]), tuple(float(c) for c in frame[1]))
+    except Exception:
+        pass
+    return core.READ_FRAME
 
 
 class Layer:

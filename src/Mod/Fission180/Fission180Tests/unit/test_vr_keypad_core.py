@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""VR's number pad (fission180/vr_keypad_core.py): its keys, where each one is, and what a key
-types into the value field. Runs without FreeCAD."""
+"""VR's number pad (fission180/vr_keypad_core.py): its keys, where each one is, what a key
+types into the value field, and where the pad sits (in the hole of the Y palette's ring, on the
+left controller). Runs without FreeCAD."""
 
+import math
 import os
 import sys
 import unittest
@@ -9,57 +11,109 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from fission180 import vr_keypad_core as core  # noqa: E402
+from fission180 import vr_math as m  # noqa: E402
 
 
-def typed(keys):
-    """What the field shows after these keys, starting from "10 mm" with the pad fresh (a
-    small model of a line edit: select all, end, type, backspace)."""
-    text, selected = "10 mm", False
-    t = core.Typing()
-    enters = 0
-    for key in keys:
-        for action in t.press(key):
-            if action[0] == "select_all":
-                selected = True
-            elif action[0] == "end":
-                selected = False
-            elif action[0] == "type":
-                text = action[1] if selected else text + action[1]
-                selected = False
-            elif action[0] == "backspace":
+class Field:
+    """A small model of a line edit: its text, everything selected or not, the caret."""
+
+    def __init__(self, text="10 mm", reselect=False, refill=None):
+        self.text = text
+        self.selected = False
+        self.caret = len(text)
+        self.reselect = reselect  # FreeCAD's box while Fission is not the active window:
+        # after every key it selects its number again (EditableDatumLabel.setFocusToSpinbox)
+        self.refill = refill  # FreeCAD's sketch box emptied: it shows the pointer's value again
+        self.enters = 0
+        self.tabs = 0
+
+    def apply(self, actions):
+        for action in actions:
+            kind = action[0]
+            if kind == "select_all":
+                self.selected = True
+            elif kind == "end":
+                self.selected, self.caret = False, len(self.text)
+            elif kind == "caret":
+                # the pad's text so far: the caret after it; an empty one: all selected (the
+                # next key replaces what the app put back); else the app changed it: retyped
+                expected = action[1]
+                if not expected:
+                    self.selected = True
+                    continue
+                if not self.text.startswith(expected):
+                    self.text = expected
+                self.selected, self.caret = False, len(expected)
+            elif kind == "type":
+                for char in action[1]:
+                    if self.selected:
+                        self.text, self.caret, self.selected = char, 1, False
+                    else:
+                        self.text = self.text[: self.caret] + char + self.text[self.caret:]
+                        self.caret += 1
+                    if self.reselect:
+                        self.selected = True
+            elif kind == "backspace":
                 for _ in range(action[1]):
-                    text = "" if selected else text[:-1]
-                    selected = False
-            elif action[0] == "enter":
-                enters += 1
-    return text, enters
+                    if self.selected:
+                        self.text, self.caret, self.selected = "", 0, False
+                    elif self.caret > 0:
+                        self.text = self.text[: self.caret - 1] + self.text[self.caret:]
+                        self.caret -= 1
+                    if not self.text and self.refill is not None:
+                        self.text, self.caret = self.refill, len(self.refill)
+                    if self.reselect:
+                        self.selected = True
+            elif kind == "enter":
+                self.enters += 1
+            elif kind == "tab":
+                self.tabs += 1
+
+
+def typed(keys, text="10 mm", reselect=False, refill=None):
+    """What the field shows after these keys, starting from `text` with the pad fresh."""
+    field = Field(text, reselect, refill)
+    t = core.Typing()
+    for key in keys:
+        field.apply(t.press(key, field.text))
+    return field.text, field.enters
 
 
 class Keys(unittest.TestCase):
-    def test_rows(self):
-        self.assertEqual(core.ROWS[0], ("7", "8", "9", core.BACKSPACE))
-        self.assertEqual(core.ROWS[-1], ("=",))
-        self.assertEqual(core.OPS, ("+", "−", "×", "÷"))
+    def test_operations_always_shown_no_ops_or_equals_key(self):
+        _w, _h, keys = core.layout()
+        labels = [label for label, _rect in keys]
+        for op in ("+", "−", "×", "÷", "(", ")"):
+            self.assertIn(op, labels)
+        self.assertNotIn("ops", labels)
+        self.assertNotIn("=", labels)
 
-    def test_layout_keys_are_about_3_cm(self):
-        width, height, keys = core.layout(ops_open=True)
-        seven = dict(keys)["7"]
-        self.assertAlmostEqual(seven[2], core.KEY_M)
-        self.assertAlmostEqual(seven[3], core.KEY_M)
-        self.assertLess(width, 0.16)
-        self.assertLess(height, 0.26)
-        equals = dict(keys)["="]
-        self.assertGreater(equals[2], 3 * core.KEY_M)  # a wide = bar
+    def test_enter_and_next(self):
+        _w, _h, keys = core.layout()
+        rects = dict(keys)
+        self.assertIn(core.ENTER, rects)
+        self.assertIn(core.NEXT, rects)
+        self.assertGreater(rects[core.ENTER][2], 3 * core.KEY_M)  # a wide Enter bar
+        self.assertEqual(core.ROWS[-1], (core.ENTER,))
 
-    def test_ops_row_only_when_open(self):
-        _w, h1, closed = core.layout(ops_open=False)
-        _w, h2, opened = core.layout(ops_open=True)
-        self.assertNotIn("+", dict(closed))
-        self.assertIn("+", dict(opened))
-        self.assertEqual(h1, h2)  # the pad keeps its size
+    def test_every_key_once(self):
+        _w, _h, keys = core.layout()
+        labels = [label for label, _rect in keys]
+        self.assertEqual(len(labels), len(set(labels)))
+        for digit in "0123456789.":
+            self.assertIn(digit, labels)
+        self.assertIn(core.BACKSPACE, labels)
+        self.assertIn("unit", labels)
+
+    def test_keys_do_not_overlap(self):
+        _w, _h, keys = core.layout()
+        for i, (_a, (ax, ay, aw, ah)) in enumerate(keys):
+            for _b, (bx, by, bw, bh) in keys[i + 1:]:
+                apart = ax + aw <= bx or bx + bw <= ax or ay + ah <= by or by + bh <= ay
+                self.assertTrue(apart)
 
     def test_key_at(self):
-        _w, _h, keys = core.layout(ops_open=False)
+        _w, _h, keys = core.layout()
         x, y, w, h = dict(keys)["5"]
         self.assertEqual(core.key_at(keys, x + w / 2, y + h / 2), "5")
         self.assertIsNone(core.key_at(keys, x - core.GAP_M / 2, y + h / 2))
@@ -68,7 +122,48 @@ class Keys(unittest.TestCase):
 
 class TypingKeys(unittest.TestCase):
     def test_first_key_replaces(self):
-        self.assertEqual(typed(["1", "2", ".", "5", "="]), ("12.5", 1))
+        self.assertEqual(typed(["1", "2", ".", "5", core.ENTER]), ("12.5", 1))
+
+    def test_several_digits_even_when_the_field_selects_its_number_again(self):
+        """Luca: "I can only say up to 9 millimeters". FreeCAD's sketch box selects its
+        number again after every key while Fission is not the active window: the pad puts the
+        caret back after what it typed, so 1 2 5 is 125, not 5."""
+        self.assertEqual(typed(["1", "2", "5"], reselect=True), ("125", 0))
+        self.assertEqual(typed(["1", "2", core.BACKSPACE, "3"], reselect=True), ("13", 0))
+
+    def test_erased_then_typed_again(self):
+        """FreeCAD's sketch box, emptied, shows the pointer's value again: the next key replaces
+        it (it went in front of it: a 40 typed became 4030)."""
+        keys = ["1", "2", "5", core.BACKSPACE, core.BACKSPACE, core.BACKSPACE, "4", "0"]
+        self.assertEqual(typed(keys, "30.00 mm", refill="30.00 mm"), ("40", 0))
+        self.assertEqual(typed(keys, "30.00 mm", reselect=True, refill="30.00 mm"), ("40", 0))
+
+    def test_field_changed_meanwhile_gets_the_pads_text_again(self):
+        field = Field("10 mm")
+        t = core.Typing()
+        field.apply(t.press("1", field.text))
+        field.apply(t.press("2", field.text))
+        field.text = "12.00 mm"  # (the app wrote the value its own way)
+        field.apply(t.press("5", field.text))
+        self.assertEqual(field.text, "125.00 mm")
+        field.text = "something else"
+        field.apply(t.press("0", field.text))
+        self.assertEqual(field.text, "1250")
+
+    def test_minus_first_is_a_negative_number(self):
+        """Luca: "I can't do any negative numbers ... if I want to extrude into a body"."""
+        self.assertEqual(typed(["−", "5"]), ("-5", 0))
+        self.assertEqual(typed(["−", "2", ".", "5"], reselect=True), ("-2.5", 0))
+
+    def test_bracket_first_starts_a_formula(self):
+        self.assertEqual(typed(["(", "2", "+", "3", ")", "×", "4"]), ("(2+3)*4", 0))
+
+    def test_other_operations_first_work_on_the_value(self):
+        self.assertEqual(typed(["×", "2"]), ("10 mm*2", 0))
+        self.assertEqual(typed(["+", "1"]), ("10 mm+1", 0))
+
+    def test_operations_after_a_number(self):
+        self.assertEqual(typed(["5", "−", "(", "1", "÷", "2", ")"]), ("5-(1/2)", 0))
 
     def test_backspace(self):
         self.assertEqual(typed(["1", "2", core.BACKSPACE, "3"]), ("13", 0))
@@ -88,26 +183,48 @@ class TypingKeys(unittest.TestCase):
     def test_unit_first_keeps_the_value(self):
         self.assertEqual(typed(["unit"]), ("10 mmmm", 0))  # (appended: the value stays)
 
-    def test_operators(self):
-        self.assertEqual(typed(["ops", "×", "2"]), ("10 mm*2", 0))
-        self.assertEqual(typed(["5", "ops", "−", "(", "1", "÷", "2", ")"]), ("5-(1/2)", 0))
-
-    def test_ops_toggles(self):
+    def test_text_is_what_the_pad_typed(self):
         t = core.Typing()
-        self.assertEqual(t.press("ops"), [])
-        self.assertTrue(t.ops_open)
-        t.press("ops")
-        self.assertFalse(t.ops_open)
+        self.assertIsNone(t.text)
+        t.press("−", "10 mm")
+        t.press("4", "-")
+        self.assertEqual(t.text, "-4")
+        t.press(core.BACKSPACE, "-4")
+        self.assertEqual(t.text, "-")
+        t.press("×", "x")
+        self.assertEqual(t.text, "-*")
 
-    def test_equals_resets(self):
+    def test_enter_resets(self):
         t = core.Typing()
         t.press("1")
-        self.assertEqual(t.press("="), [("enter",)])
+        self.assertEqual(t.press(core.ENTER), [("enter",)])
+        self.assertTrue(t.fresh)
+        self.assertIsNone(t.text)
+        self.assertEqual(t.press("2"), [("select_all",), ("type", "2")])
+
+    def test_next_is_tab_and_the_next_field_starts_fresh(self):
+        """Luca chose Next for a rectangle's width after its height: Tab, as on the desktop."""
+        t = core.Typing()
+        t.press("4")
+        t.press("0")
+        self.assertEqual(t.press(core.NEXT), [("tab",)])
         self.assertTrue(t.fresh)
         self.assertEqual(t.press("2"), [("select_all",), ("type", "2")])
 
     def test_unknown_key(self):
         self.assertEqual(core.Typing().press("nonsense"), [])
+        self.assertEqual(core.Typing().press("ops"), [])
+        self.assertEqual(core.Typing().press("="), [])
+
+    def test_view_first_keys(self):
+        """On the 3D view (Extrude's box, a sketch tool's box) a first key is one the view
+        hands to the box: a digit, the point, minus (a negative value), Enter or Next."""
+        for key in "0123456789.":
+            self.assertIn(key, core.VIEW_FIRST_KEYS)
+        for key in ("−", core.ENTER, core.NEXT):
+            self.assertIn(key, core.VIEW_FIRST_KEYS)
+        for key in ("(", ")", "×", "unit", core.BACKSPACE):
+            self.assertNotIn(key, core.VIEW_FIRST_KEYS)
 
 
 class KeyCodes(unittest.TestCase):
@@ -115,8 +232,62 @@ class KeyCodes(unittest.TestCase):
         self.assertEqual(core.key_name("7"), "Key_7")
         self.assertEqual(core.key_name("."), "Key_Period")
         self.assertEqual(core.key_name("*"), "Key_Asterisk")
+        self.assertEqual(core.key_name("-"), "Key_Minus")
         self.assertEqual(core.key_name("m"), "Key_M")
         self.assertEqual(core.key_name("("), "Key_ParenLeft")
+
+
+_S = math.sqrt(0.5)
+FRAME = ((0.0, 0.03, 0.0), m.from_axes((1.0, 0.0, 0.0), (0.0, _S, -_S), (0.0, _S, _S)))
+
+
+class Place(unittest.TestCase):
+    """Luca: "in between the controller and the selection wheel of all the tools. There's some
+    empty space that it could fit in": inside the tool ring's inner radius, static to the
+    left controller."""
+
+    def corners(self, radius):
+        width, height, _keys = core.layout()
+        scale = core.fit_scale(radius, width, height)
+        w, h = width * scale, height * scale
+        pose = core.pad_pose(FRAME, w)
+        local = m.pose_mul(m.pose_inverse(FRAME), pose)  # in the palette's plane
+        cx, cy, cz = local[0]
+        return scale, [(cx + sx * w / 2, cy + sy * h / 2, cz) for sx in (-1, 1) for sy in (-1, 1)], local
+
+    def test_fits_inside_the_ring(self):
+        for radius in (0.075, 0.09, 0.12):
+            scale, corners, local = self.corners(radius)
+            for x, y, _z in corners:
+                self.assertLessEqual(math.hypot(x, y), radius - core.PAD_EDGE + 1e-9)
+                self.assertGreaterEqual(x, core.PAD_GAP - 1e-9)  # right of the controller
+            self.assertGreater(scale, 0.2)
+
+    def test_as_big_as_fits(self):
+        scale, corners, _local = self.corners(0.09)
+        far = max(math.hypot(x, y) for x, y, _z in corners)
+        self.assertAlmostEqual(far, 0.09 - core.PAD_EDGE, places=6)
+
+    def test_never_bigger_than_true_size(self):
+        width, height, _keys = core.layout()
+        self.assertEqual(core.fit_scale(5.0, width, height), 1.0)
+
+    def test_in_the_palettes_plane_in_front_of_it(self):
+        _scale, _corners, local = self.corners(0.09)
+        self.assertAlmostEqual(local[0][2], core.PAD_LIFT)
+        self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(local[1], (0.0, 0.0, 0.0, 1.0))))
+        self.assertAlmostEqual(local[0][1], 0.0)  # level with the ring's centre
+
+    def test_ring_radius_fallback(self):
+        class NoRing:
+            pass
+
+        class Ring:
+            RING_INNER_M = 0.11
+
+        self.assertEqual(core.ring_inner(NoRing()), core.RING_INNER_FALLBACK)
+        self.assertEqual(core.ring_inner(Ring()), 0.11)
+        self.assertEqual(core.RING_INNER_FALLBACK, 0.09)
 
 
 if __name__ == "__main__":
