@@ -31,8 +31,12 @@ the real VR pointer: a click, 1 2 5 typed is 125 (it was 5: the pad went for a f
 moved the keyboard to the 3D view, and started afresh), back to 40, Next, 2 5, Enter: a 40 x 25
 rectangle where the laser pointed, and the 3D view got no pointer move while the laser was on the
 pad (the shape stays put); the same with another program in front (Fission not the active
-window: FreeCAD's box selected its number again after each key). Pictures of the pad and a
-dialog in place: vr_panels-left-hand.png, vr_panels-sketch-pad.png in the test output folder."""
+window: FreeCAD's box selected its number again after each key). What the pad typed never
+comes back (review, 2026-12-12): 1 2 typed without Enter, then a button pressed (the field
+changed meanwhile or not), a label pressed, or the field away until the pad went: back on the
+field, 5 is 5, not 125; and with the widget its keys go to gone, a key goes nowhere, not into the
+name field that has the keyboard. Pictures of the pad and a dialog in place:
+vr_panels-left-hand.png, vr_panels-sketch-pad.png in the test output folder."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
@@ -1122,6 +1126,97 @@ def keypad_line():
     h.wait_for(lambda: tick() or not s["keypad"].visible(), "the pad goes when the field goes")
 
 
+def keypad_fresh():
+    """Review (2026-12-12): what the pad typed never comes back. 1 2 typed without Enter, then:
+    a button of the dialog pressed (it takes the keyboard, the pad goes), the field clicked
+    again: 5 is 5 (it was 125: the pad went on with its 12; and with the field changed meanwhile
+    it typed its 12 again first); the trigger pressed on a label of the dialog (the field keeps
+    the keyboard, the pad stays): 5 is 5; no press at all, the field greyed until the pad has
+    gone and back with the keyboard: 5 is 5. Each case in a field of its own. And a key
+    never goes to another widget: with the widget the pad's keys go to gone, the name field that
+    has the keyboard gets nothing."""
+    import shiboken6
+
+    keypad = s["keypad"]
+    dialog = s["fresh_dialog"] = QtWidgets.QDialog()
+    dialog.setWindowTitle("VR fresh typing")
+    layout = QtWidgets.QVBoxLayout(dialog)
+    name = QtWidgets.QLineEdit("Bracket")  # (a name: typed on the keyboard)
+    layout.addWidget(name)
+    fields = []
+    for _ in range(4):
+        edit = QtWidgets.QLineEdit("7")
+        edit.setValidator(QtGui.QDoubleValidator(edit))
+        layout.addWidget(edit)
+        fields.append(edit)
+    other = QtWidgets.QPushButton("Other")
+    layout.addWidget(other)
+    label = QtWidgets.QLabel("A label: a press here leaves the keyboard where it is")
+    layout.addWidget(label)
+    dialog.resize(320, 280)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the fresh-typing dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+
+    # a key never goes to another widget: the widget the pad's keys go to is gone (its window
+    # closed between two frames) while the name field has the keyboard
+    click(aim_widget(panel, name))
+    h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is name, "the name field has the keyboard")
+    gone = QtWidgets.QLineEdit()
+    shiboken6.delete(gone)
+    keypad.target = gone
+    keypad.send([("type", "5")])
+    for _ in range(3):
+        QtWidgets.QApplication.processEvents()
+    h.check("its target gone, the pad's key went nowhere (not into the name field)", name.text() == "Bracket",
+            name.text())
+
+    def start(what, edit):
+        click(aim_widget(panel, edit))
+        h.wait_for(lambda: tick() or (QtWidgets.QApplication.focusWidget() is edit and keypad.visible()
+                                      and keypad.field is edit), "%s: the pad comes for the field" % what)
+        type_on_pad(["1", "2"])
+        h.wait_for(lambda: tick() or edit.text() == "12", "%s: 1 2 on the pad, no Enter" % what)
+
+    def five(what, edit):
+        type_on_pad(["5"])
+        h.wait_for(lambda: tick() or edit.text() not in ("12", "7.5"), "%s: 5 on the pad" % what)
+        h.check("%s: 5 replaces what the field holds (5, not 125)" % what, edit.text() == "5", edit.text())
+
+    for edit, changed in ((fields[0], False), (fields[1], True)):
+        what = "a button pressed%s" % (", the field changed meanwhile" if changed else "")
+        start(what, edit)
+        click(aim_widget(panel, other))
+        h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is other, "%s: the button has the keyboard"
+                   % what)
+        h.wait_for(lambda: tick() or not keypad.visible(), "%s: the pad goes" % what)
+        if changed:
+            edit.setText("7.5")  # (the app wrote its own value)
+        click(aim_widget(panel, edit))
+        h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is edit),
+                   "%s: the field clicked again, the pad comes back" % what)
+        five(what, edit)
+    what, edit = "a label pressed", fields[2]
+    start(what, edit)
+    click(aim_widget(panel, label))
+    tick()
+    h.check("%s: the field keeps the keyboard, the pad stays" % what,
+            QtWidgets.QApplication.focusWidget() is edit and keypad.visible(), QtWidgets.QApplication.focusWidget())
+    five(what, edit)
+    what, edit = "no press, the field away a while", fields[3]
+    start(what, edit)
+    edit.setEnabled(False)  # (as a tool's box goes and comes back)
+    h.wait_for(lambda: tick() or not keypad.visible(), "%s: the field greyed, the pad goes" % what)
+    edit.setEnabled(True)
+    edit.setFocus()
+    h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is edit), "%s: the field back with the keyboard, "
+               "the pad comes back" % what)
+    five(what, edit)
+    dialog.reject()
+    h.wait_for(lambda: tick() or not keypad.visible(), "the dialog closed: the pad goes")
+
+
 def keypad_value_box():
     from fission180 import taskui
 
@@ -1170,7 +1265,7 @@ def close_vr():
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
     for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
-                 "combo_dialog", "other"):
+                 "combo_dialog", "other", "fresh_dialog"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
             widget.close()
@@ -1181,7 +1276,7 @@ h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, message_box, dialogs_side_by_side, combo_list, menu_popup,
-     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_value_box, extrude_pad, extrude_negative,
+     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box, extrude_pad, extrude_negative,
      sketch_pad_start, sketch_pad_plane, sketch_pad_line, rectangle("active", False), rectangle("away", True),
      close_vr],
     paced_by="state",

@@ -19,7 +19,10 @@ laser met the sketch plane behind the pad) and the pad came back starting afresh
 replaced the number: "I can only say up to 9 millimeters"). It now goes when the field goes,
 another value field takes the keyboard, Enter or Next was pressed, or the trigger is pressed
 anywhere but on the pad; and it stays GRACE_S more without a field (a tool making its next
-boxes), so the laser on it never falls through.
+boxes), so the laser on it never falls through. What it typed ends with it (review, 2026-12-12:
+1 2 typed, something else clicked, back on the field, 5 made 125): once it has gone, or the
+trigger went down anywhere but on the pad, the next key replaces the value, as the first does.
+A key goes only to its field's widget, never to whatever else has the keyboard.
 """
 
 from . import vr_keypad_core as core
@@ -186,17 +189,19 @@ def editor_of(field):
 def _restore(field, target, typed):
     """Before a key: the field's caret right after `typed` (what the pad typed so far), nothing
     selected (FreeCAD's sketch box selects its number again after every key while Fission is
-    not the active window). A field that no longer starts with it (the app wrote its own text:
-    FreeCAD's sketch box, emptied, shows the pointer's value again) gets it typed again first;
-    with nothing typed, all of it is selected (the key replaces it)."""
+    not the active window). A field that no longer shows exactly that (a unit after it aside:
+    vr_keypad_core.caret_after) has its own text from the app (FreeCAD's sketch box, emptied,
+    shows the pointer's value again; "13.27 mm" only starts with the pad's "1") and gets it
+    typed again first; with nothing typed, all of it is selected (the key replaces it)."""
     edit = editor_of(field) if vp.alive(field) else None
     if edit is None:
         return
     if not typed:
         edit.selectAll()
         return
-    if edit.text().startswith(typed):
-        edit.setCursorPosition(len(typed))
+    at = core.caret_after(edit.text(), typed)
+    if at is not None:
+        edit.setCursorPosition(at)
         return
     edit.selectAll()
     receiver = target if vp.alive(target) else field
@@ -252,7 +257,8 @@ class Layer:
         self.field = None  # the value field the pad types into now (None: between fields)
         self.target = None  # the widget the key presses go to (the focus widget, or the 3D view)
         self.mode = None  # "field" (it has the keyboard) or "view" (a box over the 3D view)
-        self.held = None  # the field typed into: the same one coming back goes on with it
+        self.held = None  # the field typed into: the same one coming back goes on with it, until
+        # the pad has gone (GRACE_S after its field) or the trigger went down elsewhere
         self.sticky = False  # the pad holds on to its field while it loses the keyboard
         self.until = 0.0  # frame time until which the pad stays without a field
         self.done = None  # Enter was pressed for this field: the pad waits for a new click on it
@@ -296,7 +302,10 @@ class Layer:
         if press is not self._press_mark:
             self._press_mark = press
             if press is not None and (self.panel is None or press.get("panel") is not self.panel):
-                self.sticky = False  # the trigger went down elsewhere: the pad lets go
+                # the trigger went down elsewhere: the pad lets go, and what it typed is done
+                # (the next key replaces the value, as the first one does)
+                self.sticky = False
+                self.typing.reset()
         found = self._find(ctx)
         if found is None:
             if self.field is not None:
@@ -308,6 +317,8 @@ class Layer:
                 return
             self.mode = None
             self.done = None
+            self.held = None  # gone: the field coming back later starts afresh
+            self.typing.reset()
             self._hide()
             return
         field, target, mode = found
@@ -430,8 +441,8 @@ class Layer:
             if label is None:
                 return
             self.down = label
-            if self.field is None or (self.mode == "view" and self.typing.fresh
-                                      and label not in core.VIEW_FIRST_KEYS):
+            if self.field is None or not vp.alive(self.field) or (
+                    self.mode == "view" and self.typing.fresh and label not in core.VIEW_FIRST_KEYS):
                 # (no field this moment; or on the 3D view a unit, a bracket, ⌫ first: the
                 # view would take them as its own keys)
                 self._paint()
@@ -461,10 +472,12 @@ class Layer:
 
     # -- typing into the field ------------------------------------------------------------------------
     def send(self, actions):
-        """Real key presses to the widget that has the keyboard (handed over just after the VR
-        frame: a field's Enter may open a dialog of its own, which then runs outside it); the
-        caret and the selection set on the field's own text in between, in order."""
-        target = self.target if vp.alive(self.target) else QtWidgets.QApplication.focusWidget()
+        """Real key presses to the widget the pad's field takes its keys from (handed over just
+        after the VR frame: a field's Enter may open a dialog of its own, which then runs outside
+        it); the caret and the selection set on the field's own text in between, in order. That
+        widget gone, nothing is sent: a key never goes to another widget (whatever has the
+        keyboard then: a name field, another dialog's value)."""
+        target = self.target if vp.alive(self.target) else None
         if target is None:
             return
         field = self.field

@@ -35,15 +35,17 @@ class Field:
             elif kind == "end":
                 self.selected, self.caret = False, len(self.text)
             elif kind == "caret":
-                # the pad's text so far: the caret after it; an empty one: all selected (the
-                # next key replaces what the app put back); else the app changed it: retyped
+                # the pad's text so far: the caret after it (a unit the field shows after it
+                # stays after it); an empty one: all selected (the next key replaces what the app
+                # put back); else the app changed it: retyped (vr_keypad._restore)
                 expected = action[1]
                 if not expected:
                     self.selected = True
                     continue
-                if not self.text.startswith(expected):
-                    self.text = expected
-                self.selected, self.caret = False, len(expected)
+                at = core.caret_after(self.text, expected)
+                if at is None:
+                    self.text, at = expected, len(expected)
+                self.selected, self.caret = False, at
             elif kind == "type":
                 for char in action[1]:
                     if self.selected:
@@ -145,10 +147,31 @@ class TypingKeys(unittest.TestCase):
         field.apply(t.press("2", field.text))
         field.text = "12.00 mm"  # (the app wrote the value its own way)
         field.apply(t.press("5", field.text))
-        self.assertEqual(field.text, "125.00 mm")
+        self.assertEqual(field.text, "125")
         field.text = "something else"
         field.apply(t.press("0", field.text))
         self.assertEqual(field.text, "1250")
+
+    def test_a_field_that_only_starts_with_the_pads_text_gets_it_again(self):
+        """Review (2026-12-12): the app put its own number in the field (FreeCAD's sketch box
+        showing the pointer's 13.27 mm again) and it happens to start with what the pad typed
+        ("1"): the next key went after that 1, into the app's number (123.27 mm). The field
+        must show exactly what the pad typed (a unit after it allowed) to go on from it."""
+        field = Field("10 mm")
+        t = core.Typing()
+        field.apply(t.press("1", field.text))
+        field.text = "13.27 mm"
+        field.apply(t.press("2", field.text))
+        self.assertEqual(field.text, "12")
+
+    def test_a_unit_the_field_shows_after_the_number_stays_after_it(self):
+        field = Field("10 mm")
+        t = core.Typing()
+        field.apply(t.press("1", field.text))
+        field.text = "1 mm"  # (a spin box that shows its unit after the number)
+        field.apply(t.press("2", field.text))
+        self.assertEqual(field.text, "12 mm")
+
 
     def test_minus_first_is_a_negative_number(self):
         """Luca: "I can't do any negative numbers ... if I want to extrude into a body"."""
@@ -225,6 +248,24 @@ class TypingKeys(unittest.TestCase):
             self.assertIn(key, core.VIEW_FIRST_KEYS)
         for key in ("(", ")", "×", "unit", core.BACKSPACE):
             self.assertNotIn(key, core.VIEW_FIRST_KEYS)
+
+
+class CaretBack(unittest.TestCase):
+    """caret_after: where the pad's next key goes in what the field shows now."""
+
+    def test_exactly_what_the_pad_typed(self):
+        self.assertEqual(core.caret_after("12", "12"), 2)
+        self.assertEqual(core.caret_after("-2.5", "-2.5"), 4)
+        self.assertEqual(core.caret_after("4mm", "4mm"), 3)
+
+    def test_a_unit_after_it_is_left_out(self):
+        for shown in ("12 mm", "12mm", "12 °", "12°", '12"', "12 in", "12 mm^2", "12 mm²", "12 µm", "12 mm/s"):
+            self.assertEqual(core.caret_after(shown, "12"), 2, shown)
+
+    def test_anything_else_is_the_apps_own_text(self):
+        for shown, pad in (("13.27 mm", "1"), ("12.00 mm", "12"), ("125", "12"), ("1e3", "1"), ("12 + 3", "12"),
+                           ("", "1"), ("7", "1"), ("12 mm 3", "12")):
+            self.assertIsNone(core.caret_after(shown, pad), (shown, pad))
 
 
 class KeyCodes(unittest.TestCase):
