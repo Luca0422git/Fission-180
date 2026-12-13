@@ -24,17 +24,21 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 - The design starts **at true size** in front of you. In the View workspace a floor grid of
   **10 cm squares** lies on your real floor (only there: it would fight the sketch planes while
-  you build). A **10 cm ruler** stands beside the design, and a small **status display on the
-  right controller** (look at the controller to read it) says **1:1** at true size, or how big
-  the design is (for example **2.4x**).
+  you build). A **10 cm ruler** stands beside the design (not in View: there only the bodies
+  show), and a small **status display on the right controller** says **1:1** at true size, or how
+  big the design is (for example **2.4x**): it faces you when you hold the right controller as you
+  hold the left one to read its palette.
 - **Something to look at** instead of the dark void: a **skybox** (gradient, vaporwave, matrix,
   geometric city; off by default). None while a green-screen colour is in use.
 - Your controllers are drawn where they are, as real Quest 3 (Touch Plus) controllers, so you can
   see where every button is: the stick outside, the buttons inside, the menu button (≡) under the
   left stick, the Fission logo on the right one's system button. The trigger, the grip and the
-  stick move with your fingers and what you press lights up. They follow the look: the real white
+  stick move with your fingers, what you press lights up and what your thumb or finger rests on
+  glows softly (the controllers' touch sensors). They follow the look: the real white
   ones in Light, dark plastic in Dark, neon letters and edges in Neon Lights. The right one has a
   laser. (The model is Meta's, from the WebXR Input Profiles project, under the MIT licence.)
+  ≡ > VR > **Controller size** (115 % unless you change it): Virtual Desktop reports the Quest 3
+  controllers' grip a little off, so at 100 % the drawn ones look a bit small over the real ones.
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
   With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the
@@ -128,8 +132,9 @@ hand tracking) and, now and then, the frames per second and the scale.
 - The drag arrows and plane squares are drawn in VR by switching on FreeCAD's own "on-top" pass
   while VR draws (its flag is found in FreeCAD's library by name). A FreeCAD build where it cannot
   be found draws them not at all, as before, and says so once in the report view
-  (`VR scene: drag arrows and plane squares cannot be drawn in VR in this build`). Checked on
-  Linux only; the Windows name is FreeCAD's exported one, not yet tried on Luca's PC.
+  (`VR scene: drag arrows and plane squares cannot be drawn in VR in this build`). The Windows
+  name (`?render@So3DAnnotation@Gui@@2_NA`) is exported by the shipped FreeCADGui.dll (checked).
+- The thumb rest has no glow of its own (on the real controller it is a plain part of the face).
 - Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
   sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
 - A very short, quick drag (under 2 degrees, 6 mm of hand movement and 0.4 seconds) counts as
