@@ -11,7 +11,8 @@ releases published under the old name (their tags are `sciforge-v...`).
 ## 0.1.0-beta.4.3.2.vr.3.1
 
 **Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3: Extrude no longer freezes on
-a detailed body, better crash reports.
+a detailed body, the controllers sit where the real ones are, A is the right click and the
+toolbar's tools can be pinned and unpinned in VR, better crash reports.
 
 ### Fixed
 
@@ -21,12 +22,25 @@ a detailed body, better crash reports.
   body or starts a new one tested thousands of points one by one. They now skip every point
   whose answer is already clear, and each check has a limit, so Extrude can no longer hang there.
   On that platter the checks take 3 seconds instead of several minutes.
+- **The VR controllers sit where your real ones are.** Through Virtual Desktop they were drawn
+  about 2 cm down the handle from the real controllers. They are moved up by that much now, with
+  the laser and the panels on the left controller. If they still sit off yours: ≡ > VR >
+  **Controller position** moves them half a centimetre a press (Lower / Higher, Back / Forward).
 - **A problem report after a crash quotes that session's crash log**, and says plainly when it is
   empty (the program froze and was closed, or was stopped from outside). It used to quote an
   older, unrelated crash log instead.
 
+### Changed
+
+- **A is the right click in VR** (it was B): on the design it opens the right-click menu, on a
+  panel it right-clicks. B does nothing now.
+
 ### Added
 
+- **Pin and unpin the toolbar's tools in VR.** In the Y toolbar, point at a tool (a big one, or
+  any tool of a group you opened) and press **A**: a small menu offers **Pin to Toolbar** or
+  **Unpin from Toolbar**, as the desktop's right-click does; pick it with the trigger. The desktop
+  toolbar changes too. A again, the left trigger, or pointing away closes the menu.
 - **A freeze while VR runs leaves a trace**: if VR stops responding for 30 seconds, Fission 180
   writes where every part of it was at that moment into the crash log, for the next problem
   report.

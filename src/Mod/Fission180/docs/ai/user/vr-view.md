@@ -41,6 +41,11 @@ It works in all three looks (Dark, Light, Neon Lights).
   laser. (The model is Meta's, from the WebXR Input Profiles project, under the MIT licence.)
   ≡ > VR > **Controller size** (115 % unless you change it): Virtual Desktop reports the Quest 3
   controllers' grip a little off, so at 100 % the drawn ones look a bit small over the real ones.
+  Virtual Desktop also reports them about 2 cm down the handle from where they are, so Fission
+  moves them 2 cm up the handle when it runs through Virtual Desktop (the laser and the panels on
+  the left controller move with them). If they still sit off your real ones: ≡ > VR > **Controller
+  position**: **Lower** / **Higher** and **Back** / **Forward** move them half a centimetre a press
+  (the middle buttons show how far, and a press on one puts it back).
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
   The workspace has **weight**: it lags a little behind your hand and settles exactly where you
@@ -199,7 +204,8 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   `vr_settings.py`: the green-screen colour and keying, the skybox, the smoothing and the
   resolution scale in FreeCAD's parameters; `vr_look.py`: VR's colours in the look, kept clear
   of the green-screen colour. Smoothing is weight on what follows the hands, never on the
-  controllers' poses (`vr_input` gives the headset's own): the world follows the grab
+  controllers' poses (`vr_input` gives the headset's own, moved by `vr_input.FIT`: the runtime's
+  own fix plus the VR page's Controller position, `vr_settings_core.controller_fit_m`): the world follows the grab
   (`vr_math.WorldGrab`, `follow_world`: about the hands, settling exactly on the target) and the
   laser's direction follows the aim (`vr_math.WeightedDirection`, in `vr_view.Laser`: the laser
   as drawn is the one every layer picks with; click or drag is judged by the hand's own aim,
