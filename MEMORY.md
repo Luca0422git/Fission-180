@@ -4,6 +4,12 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-13 00:03 UTC: 0.1.0-beta.4.3.2.vr.2.2 published** (patch release run 49041143083, line experimental-vr,
+started by Claude with `gh api` dispatch after Luca's "you have access to put out quick updates"; tested commit
+0c2b21b595: local unit + 14 scenarios + xr_check, GitHub tests green). Checked with update_core against the live
+releases: an installed vr.2.1 (Windows, line experimental-vr, core 0e6acbb68b) is offered the 19 MB module update.
+[ ] Luca's headset test of vr.2.2. Next: W5 capacitive touch (C++, full build vr.3).
+
 **2026-12-12 (evening): VR round 2 = 0.1.0-beta.4.3.2.vr.2.2 (quick update, `experimental-vr`).** All of Luca's
 two batches of notes (`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`, plan
 `docs/superpowers/plans/2026-12-12-vr-round-2.md`) except capacitive-touch glow (W5, C++: next full build).
