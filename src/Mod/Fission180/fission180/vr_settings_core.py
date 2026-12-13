@@ -210,6 +210,69 @@ def clean_scale(value):
     return min(max(scale, low), high)
 
 
+# -- where the drawn controllers sit ----------------------------------------------------------------
+# Luca (2026-12-13, pictures of his real controllers behind the drawn ones, in passthrough): "the
+# size is perfect, but their location in real space is definitely off". Through Virtual Desktop the
+# drawn ones sat about 2 cm down the handle from the real ones, in every picture whichever way he
+# held them: its runtime (VDXR) gives every Quest's controllers the grip it calibrated on the older
+# Touch controllers (VirtualDesktop-OpenXR action.cpp, rebindControllerActions), not the Quest 3's
+# Touch Plus. vr_input.FIT moves them (and the laser and what sits on them) by RUNTIME_FIT, plus
+# what the VR page's CONTROLLER POSITION nudges: (up the handle, forward) in cm.
+# A shift in the RIGHT hand's grip space, metres: +X right, +Y back, -Z up the handle.
+RUNTIME_FIT = (("VirtualDesktopXR", (0.0, 0.0, -0.02)),)
+FIT_STEP_CM = 0.5
+FIT_LIMIT_CM = 5.0
+FIT_AXES = ("up", "forward")
+
+
+def clean_controller_fit(value):
+    """(up cm, forward cm) on FIT_STEP_CM steps within +-FIT_LIMIT_CM; also as stored ("1.5,-0.5");
+    nothing or junk: (0, 0)."""
+    if isinstance(value, str):
+        value = value.split(",")
+    try:
+        parts = [float(v) for v in value][:2]
+    except (TypeError, ValueError):
+        return (0.0, 0.0)
+    parts += [0.0] * (2 - len(parts))
+    out = []
+    for v in parts:
+        if math.isnan(v) or math.isinf(v):
+            v = 0.0
+        v = min(max(round(v / FIT_STEP_CM) * FIT_STEP_CM, -FIT_LIMIT_CM), FIT_LIMIT_CM)
+        out.append(v + 0.0)  # (no -0.0)
+    return tuple(out)
+
+
+def fit_text(fit):
+    """How vr_settings stores it."""
+    up, forward = clean_controller_fit(fit)
+    return "%g,%g" % (up, forward)
+
+
+def nudge_fit(fit, axis, step):
+    """The VR page's buttons: `axis` ("up", "forward") one FIT_STEP_CM step (step +1 / -1) further,
+    or back to 0 (step 0)."""
+    up, forward = clean_controller_fit(fit)
+    if axis not in FIT_AXES:
+        return (up, forward)
+    value = up if axis == "up" else forward
+    value = 0.0 if not step else value + (FIT_STEP_CM if step > 0 else -FIT_STEP_CM)
+    return clean_controller_fit((value, forward) if axis == "up" else (up, value))
+
+
+def controller_fit_m(runtime, fit):
+    """vr_input.FIT for the runtime (Fission180XR.info()["runtime"], "VirtualDesktopXR 1.0.10")
+    and the VR page's (up cm, forward cm)."""
+    base = (0.0, 0.0, 0.0)
+    name = str(runtime or "")
+    for prefix, shift in RUNTIME_FIT:
+        if name.startswith(prefix):
+            base = shift
+    up, forward = clean_controller_fit(fit)
+    return (base[0] + 0.0, base[1] - forward / 100.0, base[2] - up / 100.0)
+
+
 # -- the drawn controllers' size ------------------------------------------------------------------
 # Luca (2026-12-13): "they're just a tad bit small". Measured on his picture (the real controllers
 # behind the drawn ones in passthrough): about 15 %. The model is the real controller's size; the

@@ -634,6 +634,20 @@ class VrPage(unittest.TestCase):
                          [core.DEFAULT_CONTROLLER_SIZE])
         self.assertGreater(page.height, vr_page().height - 1e-9)  # (fits: the page grows with it)
 
+    def test_controller_position(self):
+        # Luca (2026-12-13): "their location in real space is definitely off": nudged here, half a
+        # centimetre a press, on top of the runtime's own fix (vr_settings_core.controller_fit_m)
+        page = vr_page(controller_fit=(1.5, -0.5))
+        self.assertTrue(any(text == "CONTROLLER POSITION" for _rect, text in page.headers))
+        actions = [b.action for b in page.buttons if b.action[0] == "controller_fit"]
+        self.assertEqual(actions, [("controller_fit", "up", -1), ("controller_fit", "up", 0), ("controller_fit", "up", 1),
+                                   ("controller_fit", "forward", -1), ("controller_fit", "forward", 0),
+                                   ("controller_fit", "forward", 1)])
+        labels = [b.label for b in page.buttons if b.action[0] == "controller_fit"]
+        self.assertEqual(labels, ["Lower", "Up +1.5 cm", "Higher", "Back", "Fwd -0.5 cm", "Forward"])
+        self.assertEqual(vr_page().find(("controller_fit", "up", 0)).label, "Up 0.0 cm")
+        self.assertGreater(page.height, vr_page(controller_fit=None).height - 1e-9)
+
     def test_presets(self):
         self.assertEqual(dict((n, rgb) for n, _l, rgb in core.KEY_PRESETS),
                          {"green": (0, 255, 0), "blue": (0, 0, 255), "magenta": (255, 0, 255), "black": (0, 0, 0)})

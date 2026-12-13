@@ -540,6 +540,22 @@ def s_settings():
             [d.size.scaleFactor.getValue().getValue() for d in drawn])
     _params().RemFloat(vr_settings.CONTROLLER_SIZE_KEY)  # (as it was: the default)
     c.apply_settings()
+    # where the drawn controllers sit (Luca, 2026-12-13: "their location in real space is
+    # definitely off"): the runtime's own fix (Virtual Desktop: 2 cm up the handle) + the VR page's
+    from fission180 import vr_input
+
+    runtime = (c.info or {}).get("runtime")
+    h.check("S the controllers' fit follows the runtime (%s)" % runtime,
+            close(vr_input.FIT, vr_settings_core.controller_fit_m(runtime, (0.0, 0.0)))
+            and vr_settings.controller_fit() == (0.0, 0.0), vr_input.FIT)
+    vr_settings.set_controller_fit((1.0, -0.5))
+    c.apply_settings()
+    want = vr_settings_core.controller_fit_m(runtime, (0.0, 0.0))
+    want = (want[0], want[1] + 0.005, want[2] - 0.01)
+    h.check("S ... nudged on the VR page: 1 cm up the handle, half a cm back",
+            close(vr_input.FIT, want) and vr_settings.controller_fit() == (1.0, -0.5), (vr_input.FIT, want))
+    _params().RemString(vr_settings.CONTROLLER_FIT_KEY)  # (as it was)
+    c.apply_settings()
     vr_settings.set_keying(False)
     c.apply_settings()
     h.check("S keying off: the matrix skybox shows", c.room.skybox.kind == "matrix" and c.room.skybox.shown(),

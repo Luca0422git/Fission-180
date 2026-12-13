@@ -790,7 +790,8 @@ class VrMenu:
     letters, swatch: its rect, note: (rect, text, is_warning)."""
 
     def __init__(self, rgb, keying=True, skybox="off", smoothing=vr_settings_core.DEFAULT_SMOOTHING, skyboxes=SKYBOXES,
-                 smoothings=SMOOTHINGS, warning="", focus=None, controller_size=DEFAULT_CONTROLLER_SIZE):
+                 smoothings=SMOOTHINGS, warning="", focus=None, controller_size=DEFAULT_CONTROLLER_SIZE,
+                 controller_fit=(0.0, 0.0)):
         self.width = MENU_W
         self.buttons = []
         self.headers = []
@@ -838,7 +839,27 @@ class VrMenu:
         y = self._grid(y, "CONTROLLER SIZE", [(("controller_size", size), label, abs(size - controller_size) < 1e-9)
                                               for size, label in CONTROLLER_SIZES])
         self.controller_size = controller_size
+        y = self._fit_rows(y, vr_settings_core.clean_controller_fit(controller_fit))
         self.height = y
+
+    def _fit_rows(self, y, fit):
+        """CONTROLLER POSITION (Luca, 2026-12-13: "their location in real space is definitely
+        off"): the drawn controllers half a centimetre lower / higher, back / forward a press, on top
+        of the runtime's own fix (vr_settings_core.controller_fit_m); the middle button shows how
+        far and puts it back to 0."""
+        up, forward = fit
+        rows = (("up", ("Lower", "Up %+.1f cm" % up if up else "Up 0.0 cm", "Higher")),
+                ("forward", ("Back", "Fwd %+.1f cm" % forward if forward else "Fwd 0.0 cm", "Forward")))
+        inner = MENU_W - 2 * PAD
+        self.headers.append(((PAD, y, inner, HEAD_M), "CONTROLLER POSITION"))
+        y += HEAD_M
+        cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+        for axis, labels in rows:
+            for col, (step, label) in enumerate(zip((-1, 0, 1), labels)):
+                self.buttons.append(Button((PAD + col * (cell + GAP), y, cell, ROW_M), ("controller_fit", axis, step),
+                                           label, "action"))
+            y += ROW_M + GAP
+        return y - GAP + PAD
 
     def _grid(self, y, title, entries):
         inner = MENU_W - 2 * PAD
@@ -1014,6 +1035,17 @@ class Settings:
 
     def set_controller_size(self, size):
         self._write("set_controller_size", float(size))
+
+    def controller_fit(self):
+        def clean(value):
+            if value is _MISSING or value is None:
+                return None
+            return vr_settings_core.clean_controller_fit(value)
+
+        return self._read("controller_fit", "set_controller_fit", (0.0, 0.0), clean)
+
+    def set_controller_fit(self, fit):
+        self._write("set_controller_fit", vr_settings_core.clean_controller_fit(fit))
 
     def apply(self, ctx):
         """VR shows the settings now: ctx.apply_settings() (it reads them all again) when VR has

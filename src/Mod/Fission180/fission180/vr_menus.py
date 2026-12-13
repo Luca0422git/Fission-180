@@ -964,7 +964,7 @@ class MenuUI:
         rgb, keying = st.rgb(), st.keying()
         warning = core.warning_text(_key_conflicts(rgb)) if keying else ""
         data = ("vr", rgb, keying, st.skybox(), st.smoothing(), tuple(st.skyboxes()), tuple(st.smoothings()),
-                warning, self.focus, st.controller_size())
+                warning, self.focus, st.controller_size(), st.controller_fit())
         self._report(st)
         return data
 
@@ -1026,8 +1026,8 @@ class MenuUI:
             return True
         if self.page == "vr":
             self.data, self.icons = data, icons
-            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size = data
-            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size)
+            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit = data
+            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit)
             self.dirty = True
             return True
         before = self.data
@@ -1275,7 +1275,7 @@ class MenuUI:
         elif kind == "style":
             self.style = action[1]
             _later("draw style", _draw_style, action[1])
-        elif kind in ("keying", "preset", "skybox", "smoothing", "controller_size"):
+        elif kind in ("keying", "preset", "skybox", "smoothing", "controller_size", "controller_fit"):
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
         self.dirty = True
@@ -1298,6 +1298,8 @@ class MenuUI:
             settings.set_smoothing(action[1])
         elif kind == "controller_size":
             settings.set_controller_size(action[1])
+        elif kind == "controller_fit":
+            settings.set_controller_fit(core.vr_settings_core.nudge_fit(settings.controller_fit(), action[1], action[2]))
         settings.apply(ctx)
         self._report(settings)
         self._remodel(ctx, force=True)
@@ -1371,6 +1373,8 @@ class MenuUI:
                 "skybox": checked("skybox"),
                 "smoothing": checked("smoothing"),
                 "controller_size": checked("controller_size"),
+                "controller_fit": next((b.label for b in model.buttons if b.action[:3] == ("controller_fit", "up", 0)),
+                                       None),
                 "focus": self.focus,
             }
 
