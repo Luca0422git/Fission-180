@@ -172,6 +172,47 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ControllerFit(unittest.TestCase):
+    """Luca (2026-12-13, pictures of the real controllers behind the drawn ones): "the size is
+    perfect, but their location in real space is definitely off": drawn about 2 cm down the
+    handle from the real ones through Virtual Desktop. vr_input.FIT moves them; the VR page
+    nudges them on top of the runtime's own fix."""
+
+    def test_virtual_desktop_fix(self):
+        # 2 cm up the handle: -Z of the grip space (+X right, +Y back, -Z up the handle)
+        self.assertEqual(core.controller_fit_m("VirtualDesktopXR 1.0.10", (0.0, 0.0)), (0.0, 0.0, -0.02))
+        for other in ("Oculus 1.0.3", "SteamVR/OpenXR 2.7.4", "Monado(XRT) 21.0.0", "", None):
+            self.assertEqual(core.controller_fit_m(other, (0.0, 0.0)), (0.0, 0.0, 0.0), other)
+
+    def test_nudged_on_the_vr_page(self):
+        # (up the handle cm, forward cm): up is -Z, forward is -Y
+        x, y, z = core.controller_fit_m("VirtualDesktopXR 1.0.10", (1.0, 0.5))
+        self.assertAlmostEqual(x, 0.0)
+        self.assertAlmostEqual(y, -0.005)
+        self.assertAlmostEqual(z, -0.03)
+        x, y, z = core.controller_fit_m(None, (-1.5, -2.0))
+        self.assertAlmostEqual(y, 0.02)
+        self.assertAlmostEqual(z, 0.015)
+
+    def test_clean(self):
+        self.assertEqual(core.clean_controller_fit(None), (0.0, 0.0))
+        self.assertEqual(core.clean_controller_fit("junk"), (0.0, 0.0))
+        self.assertEqual(core.clean_controller_fit((float("nan"), 1.0)), (0.0, 1.0))
+        self.assertEqual(core.clean_controller_fit((1.2, -0.4)), (1.0, -0.5))  # (FIT_STEP_CM steps)
+        self.assertEqual(core.clean_controller_fit((99, -99)), (core.FIT_LIMIT_CM, -core.FIT_LIMIT_CM))
+        self.assertEqual(core.clean_controller_fit("1.5,-0.5"), (1.5, -0.5))  # (as stored)
+        self.assertEqual(core.fit_text((1.5, -0.5)), "1.5,-0.5")
+        self.assertEqual(core.clean_controller_fit(core.fit_text((2.0, 0.0))), (2.0, 0.0))
+
+    def test_nudge(self):
+        self.assertEqual(core.nudge_fit((0.0, 0.0), "up", 1), (0.5, 0.0))
+        self.assertEqual(core.nudge_fit((0.5, 0.0), "up", -1), (0.0, 0.0))
+        self.assertEqual(core.nudge_fit((0.0, 0.0), "forward", -1), (0.0, -0.5))
+        self.assertEqual(core.nudge_fit((core.FIT_LIMIT_CM, 0.0), "up", 1), (core.FIT_LIMIT_CM, 0.0))
+        self.assertEqual(core.nudge_fit((1.0, 1.0), "up", 0), (0.0, 1.0))  # (0: back to the fix)
+        self.assertEqual(core.nudge_fit((1.0, 1.0), "junk", 1), (1.0, 1.0))
+
+
 class ControllerSize(unittest.TestCase):
     """Luca (2026-12-13): the drawn controllers are "just a tad bit small". Measured on his
     picture (the real ones behind them in passthrough): about 15 % (Virtual Desktop's grip pose,

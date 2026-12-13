@@ -206,6 +206,26 @@ def set_resolution_scale(value):
 
 
 CONTROLLER_SIZE_KEY = "VRControllerSize"
+CONTROLLER_FIT_KEY = "VRControllerFit"
+
+
+def controller_fit():
+    """The VR page's CONTROLLER POSITION: (up the handle cm, forward cm) on top of the runtime's
+    own fix (vr_settings_core.controller_fit_m)."""
+    try:
+        return core.clean_controller_fit(_params().GetString(CONTROLLER_FIT_KEY, "0,0"))
+    except Exception as exc:
+        warn("VR: the controller position setting: %s" % exc)
+        return (0.0, 0.0)
+
+
+def set_controller_fit(fit):
+    fit = core.clean_controller_fit(fit)
+    try:
+        _params().SetString(CONTROLLER_FIT_KEY, core.fit_text(fit))
+    except Exception as exc:
+        warn("VR: the controller position setting: %s" % exc)
+    return fit
 
 
 def controller_size():

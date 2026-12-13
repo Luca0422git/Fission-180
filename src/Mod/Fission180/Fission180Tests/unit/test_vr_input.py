@@ -3,6 +3,7 @@
 with "went down this frame" / "let go" / "held for", trigger and grip with a dead band, a tracked
 hand's pinch. Runs without FreeCAD."""
 
+import math
 import os
 import random
 import sys
@@ -52,6 +53,51 @@ class Basics(unittest.TestCase):
         self.assertAlmostEqual(b.dt, 0.011)
         c = vi.read(vi.frame_dict(5.0), b)
         self.assertLessEqual(c.dt, 0.1, "a long pause never makes one huge step")
+
+
+class Fit(unittest.TestCase):
+    """vr_input.FIT: the drawn controllers (and everything on them: the laser, the palette) where
+    the real ones are (Virtual Desktop reports them ~2 cm down the handle: Luca, 2026-12-13)."""
+
+    def tearDown(self):
+        vi.FIT = (0.0, 0.0, 0.0)
+
+    def _read(self, **kw):
+        turned = m.axis_angle((1, 0, 0), math.radians(90))  # (grip -Z turned to the room's +Y)
+        grip = (0.1, 1.0, -0.3) + tuple(turned)
+        aim = (0.1, 1.05, -0.35) + tuple(turned)
+        d = vi.frame_dict(1.0, left=vi.hand_dict(grip=grip, aim=aim), right=vi.hand_dict(grip=grip, aim=aim), **kw)
+        return vi.read(d, None), turned
+
+    def test_none_by_default(self):
+        f, _q = self._read()
+        self.assertEqual(f.hands[1].grip[0], (0.1, 1.0, -0.3))
+
+    def test_grip_and_aim_move_together(self):
+        vi.FIT = (0.0, 0.0, -0.02)  # 2 cm up the handle
+        f, q = self._read()
+        r = f.hands[1]
+        for got, was in ((r.grip[0], (0.1, 1.0, -0.3)), (r.aim[0], (0.1, 1.05, -0.35))):
+            for a, b in zip(got, (was[0], was[1] + 0.02, was[2])):  # (-Z turned to +Y: up 2 cm)
+                self.assertAlmostEqual(a, b)
+        self.assertEqual(r.grip[1], tuple(q))  # (turned no differently)
+
+    def test_left_is_the_mirror(self):
+        vi.FIT = (0.01, 0.0, 0.0)  # 1 cm to the right of the right hand's grip
+        f, _q = self._read()
+        self.assertAlmostEqual(f.hands[1].grip[0][0], 0.11)
+        self.assertAlmostEqual(f.hands[0].grip[0][0], 0.09)
+
+    def test_tracked_hands_untouched(self):
+        vi.FIT = (0.0, 0.0, -0.02)
+        joints = [(0.0, 1.0, -0.3, 0, 0, 0, 1, 0.01)] * 26
+        f = vi.read(vi.frame_dict(1.0, right=vi.hand_dict(joints=joints)), None)
+        self.assertEqual(f.hands[1].source, "hand")
+        plain = vi.FIT
+        vi.FIT = (0.0, 0.0, 0.0)
+        g = vi.read(vi.frame_dict(1.0, right=vi.hand_dict(joints=joints)), None)
+        vi.FIT = plain
+        self.assertEqual(f.hands[1].grip, g.hands[1].grip)
 
 
 class Edges(unittest.TestCase):

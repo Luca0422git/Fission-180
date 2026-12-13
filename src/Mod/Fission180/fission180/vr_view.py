@@ -411,6 +411,11 @@ class Context:
             self.room.apply_settings(self.keying, self.skybox)
         except Exception as exc:
             self.once("settings", "VR: the skybox and smoothing settings: %s" % exc)
+        try:  # where the drawn controllers sit (the runtime's own fix + the VR page's nudges)
+            vr_input.FIT = vr_settings_core.controller_fit_m((self.info or {}).get("runtime"),
+                                                             vr_settings.controller_fit())
+        except Exception as exc:
+            self.once("controller fit", "VR: the controller position setting: %s" % exc)
 
 
 def _add_slot(ctx, name, layer):
@@ -794,6 +799,7 @@ def stop():
     gl = STATE.get("gl")
     STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
+    vr_input.FIT = (0.0, 0.0, 0.0)  # (where the controllers sit: set again from the runtime at the next start)
     if STATE.get("watched") is not None:  # (no freeze watch without VR)
         STATE["watched"] = None
         try:

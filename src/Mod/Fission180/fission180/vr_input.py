@@ -22,7 +22,8 @@ control without pressing it): "trigger", "stick", "primary", "secondary", "thumb
 frame dict's hand["touch"] (a name missing, or no "touch" at all: not touched).
 
 Hand.grip and Hand.aim are the headset's own poses, unsmoothed: the drawn controllers are exactly
-where the hands are. Smoothing is WEIGHT on what follows the hands (Luca, 2026-12-13: "Instead of
+where the hands are (moved by FIT, the same for grip and aim: where the runtime reports the
+controllers against where they are, vr_settings_core.controller_fit_m). Smoothing is WEIGHT on what follows the hands (Luca, 2026-12-13: "Instead of
 the controllers being smoothed, the workspace should lag behind the movement of the controller.
 Same thing with the pointer"): the world (vr_math.WorldGrab) and the laser's direction
 (vr_math.WeightedDirection), by the VR setting vr_settings.smoothing().
@@ -46,6 +47,22 @@ TEST = None
 LAST_ERROR = None  # what the TEST function raised last (it is then ignored)
 
 TOUCH_NAMES = ("trigger", "stick", "primary", "secondary", "thumbrest")
+
+# A controller's grip and aim moved by this shift (metres, in the RIGHT hand's grip space: +X right,
+# +Y back, -Z up the handle; the left hand's mirrored), the same room shift for both: Virtual
+# Desktop reports the Quest 3's controllers about 2 cm down the handle (Luca, 2026-12-13). vr_view
+# sets it (vr_settings_core.controller_fit_m); tracked hands are not moved.
+FIT = (0.0, 0.0, 0.0)
+
+
+def _fit(hand):
+    fit = FIT
+    if hand.grip is None or not any(fit):
+        return
+    shift = m.qrot(hand.grip[1], (-fit[0] if hand.index == 0 else fit[0], fit[1], fit[2]))
+    hand.grip = (m.add(hand.grip[0], shift), hand.grip[1])
+    if hand.aim is not None:
+        hand.aim = (m.add(hand.aim[0], shift), hand.aim[1])
 
 
 class Hand:
@@ -144,6 +161,7 @@ def _read_hand(index, d, previous, time):
         hand.source = "controller"
         hand.grip = m.pose_from7(d.get("grip"))
         hand.aim = m.pose_from7(d.get("aim"))
+        _fit(hand)
         hand.trigger = float(d.get("trigger") or 0.0)
         hand.squeeze = float(d.get("squeeze") or 0.0)
         stick = d.get("stick") or (0.0, 0.0)
