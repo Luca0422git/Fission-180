@@ -113,6 +113,23 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 
+## A freeze or a slow command
+
+- **Find where it hangs before guessing.** (2026-12-13, Luca's turntable: Extrude froze on a
+  platter with engraved letters.) Run the design in headless FreeCAD (`freecadcmd -c` with a
+  script that opens it and calls the command, writing progress lines to a file: stdout is lost
+  when the run is killed), then `py-spy dump --pid <pid>` (`pip install py-spy` in a venv; add
+  `--native` for the OpenCASCADE frames). The hang was Fission's own Python, not OpenCASCADE.
+- A profiler stopped by `signal.alarm` must raise a **BaseException**: the code under test
+  catches `Exception` everywhere, swallowed the stop and ran on.
+- OpenCASCADE costs to know: `Shape.isInside` builds a classifier of the whole solid on **every
+  call** (0.17 s on an 831-face body); `Face.isPartOfDomain` builds a face classifier every call
+  (1 ms on a letter's spline wall). Test boxes first, remember sample points, and count the
+  costly calls (`extrude_bodies.WORK`): a test that checks the count is the same on every
+  machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
+- Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
+  test design that has the same trouble (`extrude_beside_check._platter`).
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on
