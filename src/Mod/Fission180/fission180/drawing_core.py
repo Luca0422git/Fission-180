@@ -1418,3 +1418,15 @@ def csv_text(cells):
     for row in cells:
         writer.writerow(["" if cell is None else str(cell) for cell in row])
     return handle.getvalue()
+
+
+def same_color(a, b):
+    """True when colours a and b are one colour as FreeCAD keeps it: 0-255 a channel (a colour
+    saved as 0.13 comes back 33/255 = 0.1294). Only the channels both have are compared (an
+    (r, g, b) and an (r, g, b, a)); None or junk: False."""
+    try:
+        a, b = tuple(a), tuple(b)
+        n = min(len(a), len(b))
+        return n >= 3 and all(int(round(float(x) * 255)) == int(round(float(y) * 255)) for x, y in zip(a[:n], b[:n]))
+    except (TypeError, ValueError):
+        return False

@@ -26,6 +26,9 @@ toolbar's tools can be pinned and unpinned in VR, better crash reports.
   about 2 cm down the handle from the real controllers. They are moved up by that much now, with
   the laser and the panels on the left controller. If they still sit off yours: ≡ > VR >
   **Controller position** moves them half a centimetre a press (Lower / Higher, Back / Forward).
+- **Opening a saved design with a section drawing no longer marks it as changed.** Fission 180
+  compared the section's hatch colour too finely: the colour read back from the file looked
+  different, was set again, and closing then asked to save a design nobody had changed.
 - **A problem report after a crash quotes that session's crash log**, and says plainly when it is
   empty (the program froze and was closed, or was stopped from outside). It used to quote an
   older, unrelated crash log instead.

@@ -471,6 +471,24 @@ class BreakoutBoundaryTests(unittest.TestCase):
         self.assertFalse(core.is_iso_kind("Right"))
         self.assertFalse(core.is_iso_kind("Bottom"))
 
+class SameColor(unittest.TestCase):
+    """FreeCAD keeps a colour as 0-255 a channel: 0.13 saved comes back 33/255 = 0.1294. Compared
+    at 3 decimals, the reopened section's hatching looked "different", was set again and marked
+    the design as changed (drawing_reopen, flaky on CI 2026-12-13)."""
+
+    def test_as_freecad_keeps_it(self):
+        self.assertTrue(core.same_color((33 / 255, 37 / 255, 41 / 255, 1.0), (0.13, 0.145, 0.16, 1.0)))
+        self.assertTrue(core.same_color((209 / 255, 219 / 255, 230 / 255), (0.82, 0.86, 0.9)))
+
+    def test_different(self):
+        self.assertFalse(core.same_color((0.0, 1.0, 0.0, 0.0), (0.13, 0.145, 0.16, 1.0)))
+        self.assertFalse(core.same_color((34 / 255, 37 / 255, 41 / 255, 1.0), (0.13, 0.145, 0.16, 1.0)))
+        self.assertFalse(core.same_color((33 / 255, 37 / 255, 41 / 255, 0.0), (0.13, 0.145, 0.16, 1.0)))
+
+    def test_channels_both_have(self):
+        self.assertTrue(core.same_color((0.82, 0.86, 0.9, 0.0), (0.82, 0.86, 0.9)))
+        self.assertFalse(core.same_color(None, (0.82, 0.86, 0.9)))
+
 
 if __name__ == "__main__":
     unittest.main()
