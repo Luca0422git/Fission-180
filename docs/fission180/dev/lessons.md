@@ -97,6 +97,38 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   file) after changing imports.
 - Running `pytest` inside `src/Mod/Fission180` leaves a `.pytest_cache` folder that
   `check_install.sh` reports: use `python3 -m pytest -p no:cacheprovider`, or delete it.
+- **Check the result against the input the test gave, not against the code's own reading of
+  it.** (2026-12-13) "The drawn controller is exactly at the hand" compared the drawing with
+  `hand.grip`, which the old code itself smoothed: the check passed on the old code. Running the
+  new steps on the old code (a `git worktree add --detach` of the base commit, the new steps
+  copied in) showed it; the check now compares with the pose the pretend headset was told
+  (`vr_drive`'s script).
+- **VR eye pictures in xr_check are 256 x 256 (0.41 degrees a pixel).** Text in them is a few
+  pixels high and one pixel thin: a check on it makes the text big on purpose (S5: a 96-pixel
+  sketch font) and compares it with Qt's own drawing of the same text (and its mirror image),
+  not with another eye picture (two noisy pictures matched by chance or not at all, 2026-12-13).
+- A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
+  every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
+  sketch, and the one that takes it away, need `while_busy`.
+- pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
+  again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+
+## A freeze or a slow command
+
+- **Find where it hangs before guessing.** (2026-12-13, Luca's turntable: Extrude froze on a
+  platter with engraved letters.) Run the design in headless FreeCAD (`freecadcmd -c` with a
+  script that opens it and calls the command, writing progress lines to a file: stdout is lost
+  when the run is killed), then `py-spy dump --pid <pid>` (`pip install py-spy` in a venv; add
+  `--native` for the OpenCASCADE frames). The hang was Fission's own Python, not OpenCASCADE.
+- A profiler stopped by `signal.alarm` must raise a **BaseException**: the code under test
+  catches `Exception` everywhere, swallowed the stop and ran on.
+- OpenCASCADE costs to know: `Shape.isInside` builds a classifier of the whole solid on **every
+  call** (0.17 s on an 831-face body); `Face.isPartOfDomain` builds a face classifier every call
+  (1 ms on a letter's spline wall). Test boxes first, remember sample points, and count the
+  costly calls (`extrude_bodies.WORK`): a test that checks the count is the same on every
+  machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
+- Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
+  test design that has the same trouble (`extrude_beside_check._platter`).
 
 ## Helpers (subagents)
 
