@@ -61,6 +61,10 @@ It works in all three looks (Dark, Light, Neon Lights).
   of their own in the headset (a desktop pixel of a handle is 0.08 degrees: Extrude's arrow is
   about 2 cm long at arm's length, whatever the zoom); they light up under the laser and are
   grabbed exactly where they are drawn.
+- A sketch's **dimensions show their values**, at a size of their own in the headset (a
+  desktop pixel of the text is 0.08 degrees, like the handles: a value about 1 cm high at
+  arm's length, whatever the zoom), the right way round from either side of the sketch. Point
+  the laser at a value to light the dimension up; click it as with the mouse.
 - While you hold the trigger or B in the 3D scene, the real mouse is ignored there: a hand
   resting on the mouse cannot interrupt a drag in VR.
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
@@ -101,7 +105,9 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   rectangle's sides ...) on your left controller, between the controller and the tool ring:
   type with the laser; **+ − × ÷ ( )** are always there, **−** first types a negative number
   (Extrude into the body), **unit** cycles mm / cm / m / in / ft, **Next** goes to the next value
-  (Tab: a rectangle's second side), **Enter** applies.
+  (Tab: a rectangle's second side), **Enter** applies. The value boxes the desktop shows beside
+  the shape (a sketch tool's, Extrude's next to its arrow) are not drawn in the headset: their
+  value is the line at the top of the number pad.
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
 ending the app from Virtual Desktop's menu.
@@ -134,6 +140,14 @@ hand tracking) and, now and then, the frames per second and the scale.
   Linux only; the Windows name is FreeCAD's exported one, not yet tried on Luca's PC.
 - Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
   sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
+- A sketch's **constraint icons** (horizontal, vertical, parallel ...) are drawn on their lines
+  in the headset, not beside them as on the desktop, and at the headset's own pixel size
+  (small): FreeCAD places them by a pixel it works out from the camera, which in VR is in the
+  room's metres.
+- FreeCAD keeps one text size per dimension, from the last picture drawn (VR's or the
+  desktop's): while VR runs, the desktop's mouse finds a dimension's value at the size VR drew
+  it, and the laser, just after the desktop window redrew, at the desktop's size. Hold the laser
+  still on a value to click it.
 - A very short, quick drag (under 2 degrees, 6 mm of hand movement and 0.4 seconds) counts as
   a click: hold the trigger a moment, or move further, to drag.
 - See-through shapes are sorted triangle by triangle in each eye's picture, as the desktop does
@@ -174,7 +188,12 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   the depth test FreeCAD's 3D view uses (GL_LESS: with VR's GL_LEQUAL a face covered its own
   preselection colour, drawn first at the same depth) and sorts see-through shapes as it does
   (triangle by triangle: sorted object by object, a finished sketch's areas and Extrude's picked
-  profile covered the sketch's lines, which showed as a few dots).
+  profile covered the sketch's lines, which showed as a few dots). FreeCAD's dimension labels
+  (SoDatumLabel) size their text from the camera's focal distance (the eye cameras keep Coin's
+  5 m: the text came out 0.005 mm a pixel, a speck): while VR draws, an SoCallback in VR's world
+  (only while the scene shows dimensions) gives them `vr_scene_core.label_focal`, a label pixel
+  being a handle pixel at the labels' middle, and each label its sketch normal in the room (it
+  picks which way round to draw the text from that and the camera's direction).
 - `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
   view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
   looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.
