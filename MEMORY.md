@@ -4,6 +4,23 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-13 (night): VR round 3 = 0.1.0-beta.4.3.2.vr.3, a FULL build** (Luca: "merge all of those things
+into the full build ... make sure you're running this on my server"): Luca's third batch
+(`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`, pictures `2026-12-13-vr22-*.jpg`):
+- W5 capacitive touch (C++: oculus/touch_controller trigger/thumbstick/x|a/y|b/thumbrest touch -> hand["touch"]);
+  VDXR's mappings.cpp checked: it accepts all five paths.
+- Controller size (≡ > VR, default 115 %): measured on Luca's picture; cause found in VirtualDesktop-OpenXR
+  (action.cpp): its grip offset was calibrated against Meta's PC runtime with the older Touch controllers.
+- Smoothing = weight (vr_math.WorldGrab follows with exp(-t/w), the laser's direction too; Strong default,
+  world 0.14 s / laser 0.09 s; Off exact); controllers raw; click or drag judged by the hand's own aim
+  (vr_pointer_core.press_holds); old VRSmoothing key dropped once.
+- Scale display turned like the left palette; no ruler in View.
+- Sketch dimensions: SoDatumLabel sized from the camera's focal distance (VR's eye camera: Coin's 5 m
+  default) -> 1000x too small; vr_scene gives labels VR's focal distance, the room normal (never mirrored)
+  and moves constraint icons (SoZoomTranslation). Open: value boxes (Qt widgets) not in VR; icons half size;
+  SoAutoZoomTranslation (axis origin, datum CS) likely 1000x too small in VR; a value's pick size shared
+  between desktop and VR (C++ to fix).
+
 **2026-12-13 00:03 UTC: 0.1.0-beta.4.3.2.vr.2.2 published** (patch release run 49041143083, line experimental-vr,
 started by Claude with `gh api` dispatch after Luca's "you have access to put out quick updates"; tested commit
 0c2b21b595: local unit + 14 scenarios + xr_check, GitHub tests green). Checked with update_core against the live

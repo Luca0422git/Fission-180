@@ -8,6 +8,48 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.3
+
+**Experimental: VR**, a full build (the VR module changed), after the headset test of
+0.1.0-beta.4.3.2.vr.2.2.
+
+### Added
+
+- **Touch glow**: what your thumb or finger rests on (the trigger, the stick, A / B / X / Y)
+  glows softly on the drawn controllers: the Quest controllers' touch sensors, read by the VR
+  module.
+- **Controller size** (≡ > VR, 100-130 %, 115 % unless you change it): Virtual Desktop reports
+  the Quest 3 controllers' grip a little off, so at true size the drawn ones looked a bit small
+  over the real ones.
+
+### Changed
+
+- **Smoothing is weight now** (≡ > VR > Smoothing, **Strong** by default): the controllers are
+  drawn exactly where your hands are; the workspace follows a grab with weight and settles
+  exactly where you put it; the laser has weight and trails slightly behind where you point.
+  What lights up and what the trigger picks is the laser you see; whether a press is a click or a
+  drag goes by your hand, so a quick point-and-click is still a click.
+- **The scale on the right controller** faces you when you hold that controller the way you hold
+  the left one to read its palette.
+- **View shows only the bodies**: no 10 cm ruler there.
+
+### Fixed
+
+- **Sketch dimensions show their values in the headset** (they were drawn about 1000 times too
+  small, so only their lines showed, like white rectangles), the right way round from either
+  side, and the sketch's constraint icons sit beside their lines as on the desktop.
+
+### Known problems
+
+- With the browser open (X) while a value field is waiting for a number, the number pad covers
+  the browser's lower left corner.
+- Dragging the green-screen sliders can stutter a little while the key colour is near VR's own
+  colours.
+- The thumb rest has no glow of its own.
+- A sketch tool's value boxes beside the shape (and Extrude's box by its arrow) are not drawn in
+  VR: their value shows on the number pad's top line.
+- Sketch constraint icons are about half the size of the handles in the headset.
+
 ## 0.1.0-beta.4.3.2.vr.2.2
 
 **Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.2.1, after the first modelling
