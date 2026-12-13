@@ -11,7 +11,12 @@
 - Before round 2 the setting VRBackground held a preset's name; migrate() says what it becomes.
 - The skybox: something to look at in the void (off / gradient / vaporwave / matrix / geometric
   city); hidden whenever keying is on.
-- The smoothing of the controllers' poses: off / normal / strong.
+- Smoothing: off / normal / strong, the WEIGHT of the workspace and of the laser (Luca,
+  2026-12-13: "Instead of the controllers being smoothed, the workspace should lag behind the
+  movement of the controller. Same thing with the pointer. The pointer should have weight to it
+  ... the strong setting of the smoothing should probably be the default"): the drawn
+  controllers stay exactly where the hands are; the world and the laser follow them with a
+  weight (smoothing_weights, vr_math.follow_part). Strong is the default.
 - The resolution scale: how many of the pixels the headset asks for VR draws (0.5 to 1.0;
   less is smoother on a slow graphics card, more is sharper).
 
@@ -50,7 +55,21 @@ SMOOTHING_LEVELS = (
     ("normal", "Normal"),
     ("strong", "Strong"),
 )
-DEFAULT_SMOOTHING = "normal"
+DEFAULT_SMOOTHING = "strong"
+# A level's weights in seconds, (the world, the laser): the time a weighted thing takes to close
+# all but 1/e (37 %) of what is left of its way (vr_math.follow_part); 95 % takes three times as
+# long, and behind a hand moving steadily it trails by the hand's speed times the weight.
+# Strong: the world 0.14 s (a quick 20 cm move is 95 % made up in 0.42 s, a slow 10 cm/s drag
+# trails 1.4 cm: clearly heavy, still easy to place; the hand's tremor, 8 to 12 shakes a second,
+# is cut 7 to 10 times), the laser 0.09 s (lighter: pointing must keep up with the eye; a sweep
+# at 30 degrees a second trails 2.7 degrees, the dot settles in about a quarter of a second, the
+# tremor is cut 5 to 7 times).
+# Normal: half of Strong. Off: none (exactly the hands).
+SMOOTHING_WEIGHTS = {
+    "off": (0.0, 0.0),
+    "normal": (0.07, 0.045),
+    "strong": (0.14, 0.09),
+}
 
 DEFAULT_RESOLUTION_SCALE = 1.0
 RESOLUTION_LIMITS = (0.5, 1.0)
@@ -171,6 +190,12 @@ def skybox_shown(skybox, keying):
 def clean_smoothing(value):
     key = _key(value)
     return key if key in dict(SMOOTHING_LEVELS) else DEFAULT_SMOOTHING
+
+
+def smoothing_weights(level):
+    """(the world's, the laser's) weight in seconds for a smoothing level (an unknown one: the
+    default's)."""
+    return SMOOTHING_WEIGHTS[clean_smoothing(level)]
 
 
 def clean_scale(value):

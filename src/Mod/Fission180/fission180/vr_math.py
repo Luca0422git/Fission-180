@@ -15,6 +15,15 @@ WorldGrab is the VR view's "hold it in your hands" (it worked in Luca's Quest 3 
 now moving the whole world with the grips: one hand carries it as if glued to the hand, two
 hands pulled apart or together zoom it about the point between them and turn it, and near true
 size it snaps to exactly 1:1.
+
+WEIGHT (Luca, 2026-12-13: "Instead of the controllers being smoothed, the workspace should lag
+behind the movement of the controller. Same thing with the pointer. The pointer should have
+weight to it"): the world (WorldGrab) and the laser's direction (WeightedDirection) follow the
+hands with a weight, a time in seconds. What is left of the way closes as exp(-t / weight) (a
+first-order lag, follow_part): never past where it is going, a held target reached on the same
+path at 72, 90 or 120 frames a second, and behind a hand moving steadily it trails by the hand's
+speed times the weight. Once what is left is too small to see it is closed at once, so it
+settles EXACTLY there. Weight 0: no lag at all.
 """
 
 import math
@@ -111,6 +120,25 @@ def between(frm, to):
 def forward(q):
     """Where a thing turned by q points: OpenXR's forward is -Z (the laser of an aim pose)."""
     return qrot(q, (0.0, 0.0, -1.0))
+
+
+def qangle(a, b):
+    """How far (radians) the turn b is from the turn a (unit quaternions)."""
+    d = abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])
+    return 2.0 * math.acos(min(d, 1.0))
+
+
+def slerp(a, b, t):
+    """The turn t of the way from a to b (unit quaternions, the shortest way)."""
+    d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+    if d < 0.0:
+        b, d = (-b[0], -b[1], -b[2], -b[3]), -d
+    if d > 1.0 - 1e-9:  # (a two-hundredth of a degree apart or less: a straight blend is exact enough)
+        return qnormalized(tuple(x + (y - x) * t for x, y in zip(a, b)))
+    theta = math.acos(min(d, 1.0))
+    s = math.sin(theta)
+    wa, wb = math.sin((1.0 - t) * theta) / s, math.sin(t * theta) / s
+    return qnormalized(tuple(wa * x + wb * y for x, y in zip(a, b)))
 
 
 def from_axes(x, y, z):
@@ -252,6 +280,95 @@ class World:
         w.position, w.orientation, w.scale, w.centre_mm = self.position, self.orientation, self.scale, self.centre_mm
         return w
 
+    def state(self):
+        """(position, orientation, scale, centre_mm): equal states, the same place."""
+        return (tuple(self.position), tuple(self.orientation), float(self.scale), tuple(self.centre_mm))
+
+    def take(self, other):
+        """Exactly where `other` is."""
+        self.position, self.orientation = other.position, other.orientation
+        self.scale, self.centre_mm = other.scale, other.centre_mm
+
+
+# -- weight (see the module's text) ------------------------------------------------------------
+SETTLED_M = 1e-5  # metres of the room: closer than this is there (a hundredth of a millimetre)
+SETTLED_RAD = 1e-5  # radians: a turn this small is there (a hundredth of a millimetre a metre out)
+SETTLED_SCALE = 1e-6  # a scale this close (a millionth) is there
+
+
+def follow_part(dt, weight):
+    """The part (0..1) of what is left of the way that a thing with this weight (seconds)
+    closes in dt seconds: 1 - exp(-dt / weight). No weight: all of it; no time: nothing."""
+    if weight <= 0.0:
+        return 1.0
+    if dt <= 0.0:
+        return 0.0
+    return 1.0 - math.exp(-dt / weight)
+
+
+def follow_direction(direction, target, part):
+    """`direction` (a unit vector) turned the `part` (0..1) of the way to `target` along the
+    shortest way; exactly the target (made unit) once what is left is too small to see."""
+    target = normalized(target)
+    gap = math.acos(max(-1.0, min(1.0, dot(direction, target))))
+    if part >= 1.0 or gap * (1.0 - part) < SETTLED_RAD:
+        return target
+    if part <= 0.0:
+        return direction
+    axis = cross(direction, target)
+    if length(axis) < 1e-9:  # (half a turn apart: any axis square to it)
+        axis = cross(direction, (1.0, 0.0, 0.0))
+        if length(axis) < 1e-6:
+            axis = cross(direction, (0.0, 1.0, 0.0))
+    return normalized(qrot(axis_angle(axis, gap * part), direction))
+
+
+class WeightedDirection:
+    """A direction that follows another with weight (the laser's: Luca, "the pointer should
+    have weight to it. Slightly lag behind where the controller is actually pointing").
+    update(target, dt, weight) -> the direction now (unit). It starts exactly at the first
+    target, and again after a None (nothing to follow: the laser was gone)."""
+
+    def __init__(self):
+        self.direction = None
+
+    def update(self, target, dt, weight):
+        if target is None:
+            self.direction = None
+        elif self.direction is None:
+            self.direction = normalized(target)
+        else:
+            self.direction = follow_direction(self.direction, target, follow_part(dt, weight))
+        return self.direction
+
+
+def follow_world(shown, target, pivot, part):
+    """Moves the World `shown` the `part` (0..1) of the way to the World `target` (the same
+    design) about the room point `pivot` (where the hands hold it): the turn and the zoom
+    between them happen round the pivot (a turn of the hand swings the world round the hand, a
+    two-handed zoom grows it about the point between the hands), the rest is a straight move.
+    Exactly the target once what is left is too small to see. True when it is the target."""
+    if part >= 1.0 or shown.centre_mm != target.centre_mm:
+        shown.take(target)
+        return True
+    if part > 0.0:
+        zoom = target.scale / shown.scale
+        turn = qnormalized(qmul(target.orientation, qconj(shown.orientation)))
+        # target = shown taken by the map x -> zoom * turn(x - shown.position) + target.position;
+        # about the pivot that is a turn and a zoom round it plus `drift` (where the pivot goes)
+        drift = sub(add(target.position, mul(qrot(turn, sub(pivot, shown.position)), zoom)), pivot)
+        turn_part = slerp((0.0, 0.0, 0.0, 1.0), turn, part)
+        zoom_part = zoom**part
+        shown.position = add(add(pivot, mul(qrot(turn_part, sub(shown.position, pivot)), zoom_part)), mul(drift, part))
+        shown.orientation = qnormalized(qmul(turn_part, shown.orientation))
+        shown.scale = shown.scale * zoom_part
+    if (length(sub(shown.position, target.position)) < SETTLED_M
+            and qangle(shown.orientation, target.orientation) < SETTLED_RAD
+            and abs(shown.scale / target.scale - 1.0) < SETTLED_SCALE):
+        shown.take(target)
+        return True
+    return False
+
 
 class WorldGrab:
     """Moving the world with the hands (the grips; with hand tracking, the pinch).
@@ -262,16 +379,28 @@ class WorldGrab:
     - near true size the zoom snaps to exactly 1:1 (the whole point is judging real size);
     - when a hand starts or stops holding, the current pose becomes the new start, so the world
       never jumps.
-    update(hands): hands = [(holding, pose) for the left hand, the same for the right]; a pose
-    may be None for a hand that is not seen (it then does not hold)."""
+    update(hands, dt): hands = [(holding, pose) for the left hand, the same for the right]; a pose
+    may be None for a hand that is not seen (it then does not hold); dt: the seconds since the
+    update before (the VR frame's time).
+
+    With weight (seconds, the VR setting Smoothing: vr_settings_core.smoothing_weights) the hands
+    move the TARGET (where the world should be) and `world`, the world as seen (and picked), follows
+    it with that weight about the hands (follow_world): it lags behind and settles exactly at the
+    target, also after the hands let go. What you see near true size clicks into exactly 1:1 as
+    well (`snapped`: the update it did, for a buzz). Weight 0: the world is the target, every
+    update. Something else may move the world between updates (the right stick's zoom_about): the
+    target is moved the same way, so the world settles on from there and a grab carries on from
+    there."""
 
     MIN_SCALE = 0.02
     MAX_SCALE = 50.0
     SNAP_BAND = 0.06  # within 6 % of true size: exactly 1:1
 
-    def __init__(self, world):
-        self.world = world
-        self.snapped = False  # True only on the update that snapped to exactly 1:1 (a buzz)
+    def __init__(self, world, weight=0.0):
+        self.world = world  # as seen
+        self.target = world.copy()  # where the hands put it
+        self.weight = float(weight)
+        self.snapped = False  # True only on the update the world (as seen) snapped to exactly 1:1 (a buzz)
         self._count = 0
         self._held = (False, False)
         self._start = None
@@ -280,6 +409,8 @@ class WorldGrab:
         self._start_distance = 0.0
         self._start_dir = (1.0, 0.0, 0.0)
         self._start_middle = (0.0, 0.0, 0.0)
+        self._pivot = world.position  # where the hands hold it (the last place they did)
+        self._left = world.state()  # the world as the last update left it
 
     @staticmethod
     def snap(scale):
@@ -288,40 +419,71 @@ class WorldGrab:
     def holding(self):
         return self._count
 
-    def update(self, hands):
+    def settled(self):
+        """The world (as seen) is exactly where the hands put it."""
+        return self.world.state() == self.target.state()
+
+    def update(self, hands, dt=0.0):
         self.snapped = False
+        self._moved_by_others()
         held = tuple(bool(h[0]) and h[1] is not None for h in hands)
         count = int(held[0]) + int(held[1])
         if count != self._count or held != self._held:
             self._begin(hands, held, count)
-        w = self.world
+        t = self.target
         if count == 1:
             pose = hands[0][1] if held[0] else hands[1][1]
-            w.orientation = qnormalized(qmul(pose[1], self._offset_rot))
-            w.position = add(pose[0], qrot(pose[1], self._offset_pos))
+            t.orientation = qnormalized(qmul(pose[1], self._offset_rot))
+            t.position = add(pose[0], qrot(pose[1], self._offset_pos))
+            self._pivot = pose[0]
         elif count == 2:
             a, b = hands[0][1][0], hands[1][1][0]
             distance = length(sub(b, a))
             start_scale = self._start.scale
             scale = start_scale * distance / self._start_distance if self._start_distance > 1e-4 else start_scale
-            before = w.scale
             scale = self.snap(min(max(scale, self.MIN_SCALE), self.MAX_SCALE))
             turn = between(self._start_dir, sub(b, a))
             middle = mul(add(a, b), 0.5)
-            w.scale = scale
-            w.orientation = qnormalized(qmul(turn, self._start.orientation))
-            w.position = add(middle, qrot(turn, mul(sub(self._start.position, self._start_middle), scale / start_scale)))
-            self.snapped = scale == 1.0 and before != 1.0
+            t.scale = scale
+            t.orientation = qnormalized(qmul(turn, self._start.orientation))
+            t.position = add(middle, qrot(turn, mul(sub(self._start.position, self._start_middle), scale / start_scale)))
+            self._pivot = middle
+        w = self.world
+        before = w.scale
+        follow_world(w, t, self._pivot, follow_part(dt, self.weight))
+        if t.scale == 1.0 and w.scale != 1.0 and abs(w.scale - 1.0) < self.SNAP_BAND:
+            zoom_about(w, self._pivot, 1.0 / w.scale)  # (what you see clicks into true size too)
+        self.snapped = w.scale == 1.0 and before != 1.0
+        self._left = w.state()
+
+    def _moved_by_others(self):
+        """The world was moved since the last update by something else (the right stick's zoom):
+        the target is moved the same way, and a grab starts again from there."""
+        w, left = self.world, self._left
+        if w.state() == left:
+            return
+        position, orientation, scale, centre = left
+        if left == self.target.state() or w.centre_mm != centre:
+            self.target = w.copy()  # (it was where the hands put it: it is now here)
+        else:
+            t = self.target
+            turn = qnormalized(qmul(w.orientation, qconj(orientation)))
+            zoom = w.scale / scale
+            t.position = add(w.position, mul(qrot(turn, sub(t.position, position)), zoom))
+            t.orientation = qnormalized(qmul(turn, t.orientation))
+            t.scale = t.scale * zoom
+        self._count = -1  # (a hand holding takes hold again, of the target as it is now)
 
     def _begin(self, hands, held, count):
         self._count = count
         self._held = held
-        self._start = self.world.copy()
+        t = self.target
+        self._start = t.copy()
         if count == 1:
             pose = hands[0][1] if held[0] else hands[1][1]
             inv = qconj(pose[1])
-            self._offset_rot = qnormalized(qmul(inv, self.world.orientation))
-            self._offset_pos = qrot(inv, sub(self.world.position, pose[0]))
+            self._offset_rot = qnormalized(qmul(inv, t.orientation))
+            self._offset_pos = qrot(inv, sub(t.position, pose[0]))
         elif count == 2:
             a, b = hands[0][1][0], hands[1][1][0]
             self._start_distance = length(sub(b, a))

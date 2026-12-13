@@ -39,6 +39,12 @@ carries it, both hands pulled apart or together zoom it (near true size it snaps
 with a short buzz). The world starts at true size in front of you; ctx.reset_world() puts it
 back. Display only: nothing in the design changes from the grips, no undo step.
 
+Smoothing (the VR setting, Strong by default) is WEIGHT (Luca, 2026-12-13: "the workspace should
+lag behind the movement of the controller. Same thing with the pointer"): the drawn controllers
+are exactly where the hands are, the world follows the grips with weight (vr_room: the grab's
+weight) and the laser's direction follows the aim with weight (Laser). The laser as drawn is the
+laser every layer uses: what it lights and what a trigger press picks is what you see.
+
 Never lets an exception out of a command, timer or event handler.
 """
 
@@ -189,11 +195,13 @@ def _call(name, *args):
 
 # -- what the layers get: the Context -------------------------------------------------------------
 class Laser:
-    """The right controller's laser this frame (room space). origin / direction: from the right
-    aim pose (None when the right hand is not seen). distance: where the drawn laser ends
-    (metres; DEFAULT_DISTANCE unless a layer claimed it). claimed: None, or the name of the
-    layer that owns the laser this frame (a panel it hits); the pointer acts only when nothing
-    claimed it."""
+    """The right controller's laser this frame (room space), as drawn: every layer uses it, so
+    what the laser lights and what a trigger press picks is what you see. origin: the right aim
+    pose's position (on the drawn controller); direction: where the aim points, followed with
+    the smoothing's weight (vr_math.WeightedDirection: it lags a little behind and settles);
+    both None when the right hand is not seen. distance: where the drawn laser ends (metres;
+    DEFAULT_DISTANCE unless a layer claimed it). claimed: None, or the name of the layer that
+    owns the laser this frame (a panel it hits); the pointer acts only when nothing claimed it."""
 
     DEFAULT_DISTANCE = 3.0
 
@@ -202,16 +210,19 @@ class Laser:
         self.direction = None
         self.distance = self.DEFAULT_DISTANCE
         self.claimed = None
+        self._swing = m.WeightedDirection()
 
-    def aim(self, pose):
-        """A new frame: the laser from this aim pose (or none), nobody owns it."""
+    def aim(self, pose, dt=0.0, weight=0.0):
+        """A new frame: the laser from this aim pose (or none), nobody owns it. dt: seconds since
+        the frame before; weight: the laser's (seconds; 0: exactly where the aim points)."""
         self.claimed = None
         self.distance = self.DEFAULT_DISTANCE
         if pose is None:
+            self._swing.update(None, dt, weight)  # (the next aim starts afresh, no sweep from before)
             self.origin = self.direction = None
         else:
             self.origin = tuple(pose[0])
-            self.direction = m.forward(pose[1])
+            self.direction = self._swing.update(m.forward(pose[1]), dt, weight)
 
     def claim(self, name, distance):
         """A layer takes the laser (it hits something of its own `distance` metres away).
@@ -302,7 +313,8 @@ class Context:
     background   what the void shows now: (r, g, b) 0..255 (the green-screen colour while
                  keying, else vr_settings_core.VOID_RGB, a plain dark void)
     skybox       the skybox chosen (vr_settings.SKYBOXES' key; not drawn while keying)
-    smoothing    the controllers' smoothing: "off", "normal" or "strong"
+    smoothing    the smoothing: "off", "normal" or "strong": the weight of the world and of the
+                 laser (vr_settings_core.smoothing_weights); the controllers are never smoothed
     haptic(hand, seconds, amplitude)   a buzz (0 left, 1 right); True when it went out
     close_vr()   ends VR once this frame is shown
     reset_world()   true size, in front of you again
@@ -456,7 +468,8 @@ def _frame(ctx, frame_dict):
     except Exception as exc:
         ctx.once("follow", "VR: the design in front: %s" % exc)
     try:
-        ctx.laser.aim(vr_app_core.laser_pose(ctx.frame))  # (the right controller only)
+        laser_weight = vr_settings_core.smoothing_weights(ctx.smoothing)[1]
+        ctx.laser.aim(vr_app_core.laser_pose(ctx.frame), ctx.frame.dt, laser_weight)  # (the right controller only)
     except Exception as exc:
         ctx.laser.aim(None)
         ctx.once("laser", "VR: the laser: %s" % exc)

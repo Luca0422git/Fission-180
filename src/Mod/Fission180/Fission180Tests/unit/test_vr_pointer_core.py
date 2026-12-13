@@ -206,6 +206,56 @@ class VirtualMouse(unittest.TestCase):
         self.assertEqual(core.next_pixel(None, self.vp, (0, 0, 0), (0, 1, 0), 200.0), self.vp.centre())
 
 
+def yawed(degrees):
+    """Straight along +Y (the design's ahead in these tests), turned `degrees` about Z."""
+    return m.normalized((math.tan(math.radians(degrees)), 1.0, 0.0))
+
+
+class PressHolds(unittest.TestCase):
+    """A press stays where it was pressed (a click, not yet a drag) judged by the HAND's own aim
+    since the press, never by the drawn laser: the drawn laser has weight (vr_math.
+    WeightedDirection) and may still be settling behind a hand that stopped dead and pressed
+    (Luca: what you see is what you click; the coordinator, 2026-12-13: such a press must stay a
+    click). The press itself lands where the drawn laser is (the frozen pixel)."""
+
+    def setUp(self):
+        self.vp = WIDE
+        # the press's camera, made for the DRAWN laser, which lagged 5 degrees behind the hand
+        self.drawn = yawed(-5.0)
+        self.cam = core.camera_for("perspective", (0, -200, 0), self.drawn, 3.0, 5.0, 200.0, WIDE, WIDE.centre())
+        self.pixel = WIDE.centre()
+        self.start, self.hand = (0.0, -200.0, 0.0), yawed(0.0)  # the hand's own aim at the press
+
+    def holds(self, origin, direction, held_s, on_handle=False, start=True):
+        s, sd = (self.start, self.hand) if start else (None, None)
+        return core.press_holds(self.cam, self.vp, self.pixel, s, sd, origin, direction, 6.0, 200.0, held_s,
+                                on_handle)
+
+    def test_a_still_hand_holds_the_press_while_the_drawn_laser_settles(self):
+        # (the hand's ray is 5 degrees off the frozen pixel: the drawn laser was behind it)
+        self.assertFalse(core.within_slop(self.cam, self.vp, self.pixel, self.start, self.hand, 200.0))
+        self.assertTrue(self.holds(self.start, self.hand, 0.1))
+        self.assertTrue(self.holds(self.start, self.hand, 1.0), "also held past CLICK_S (Select Other)")
+
+    def test_the_trigger_pulls_jerk_is_forgiven_a_real_turn_is_a_drag(self):
+        self.assertTrue(self.holds(self.start, yawed(1.2), 0.1))
+        self.assertFalse(self.holds(self.start, yawed(3.0), 0.1), "the hand turned: a drag")
+        self.assertFalse(self.holds((10.0, -200.0, 0.0), self.hand, 0.1), "the hand moved: a drag")
+
+    def test_past_click_s_only_the_slop(self):
+        self.assertFalse(self.holds(self.start, yawed(1.2), core.CLICK_S), "a slow drag after the press")
+        self.assertTrue(self.holds((0.5, -200.0, 0.3), self.hand, core.CLICK_S), "within a few pixels")
+
+    def test_a_press_that_grabbed_a_handle_is_a_drag_at_once(self):
+        self.assertFalse(self.holds(self.start, yawed(1.0), 0.1, on_handle=True))
+        self.assertTrue(self.holds(self.start, self.hand, 0.1, on_handle=True), "(not moved at all)")
+
+    def test_no_aim_at_the_press_the_pixel_it_went_to(self):
+        drawn_now = self.drawn
+        self.assertTrue(self.holds(self.start, drawn_now, 0.1, start=False))
+        self.assertFalse(self.holds(self.start, self.hand, 0.1, start=False))
+
+
 class Up(unittest.TestCase):
     def test_carried_along(self):
         up = core.carry_up((0.0, 0.0, 1.0), m.normalized((0.0, 1.0, 0.2)))

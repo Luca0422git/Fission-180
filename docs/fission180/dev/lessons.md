@@ -97,6 +97,12 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   file) after changing imports.
 - Running `pytest` inside `src/Mod/Fission180` leaves a `.pytest_cache` folder that
   `check_install.sh` reports: use `python3 -m pytest -p no:cacheprovider`, or delete it.
+- **Check the result against the input the test gave, not against the code's own reading of
+  it.** (2026-12-13) "The drawn controller is exactly at the hand" compared the drawing with
+  `hand.grip`, which the old code itself smoothed: the check passed on the old code. Running the
+  new steps on the old code (a `git worktree add --detach` of the base commit, the new steps
+  copied in) showed it; the check now compares with the pose the pretend headset was told
+  (`vr_drive`'s script).
 
 ## Helpers (subagents)
 

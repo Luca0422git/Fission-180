@@ -259,6 +259,24 @@ def click_still(start, start_direction, origin, direction, pick_mm, held_s, on_h
     return m.length(m.sub(origin, start)) <= CLICK_PICKS * max(float(pick_mm), 0.0)
 
 
+def press_holds(camera, vp, pixel, start, start_direction, origin, direction, pick_mm, depth, held_s,
+                on_handle=False):
+    """True while a press stays where it went (frozen at `pixel`: a click, not yet a drag),
+    judged by the HAND's own aim, never by the drawn laser: the drawn laser has weight
+    (vr_math.WeightedDirection) and may still be catching up with a hand that stopped dead and
+    pressed; that press is a click (2026-12-13). (start, start_direction): the hand's aim at the
+    press; (origin, direction): the hand's aim now (the design's mm). It holds while the hand's
+    aim is within SLOP_PX of where it pointed at the press (as the press's camera sees it, at
+    `depth`), or the press is still a click by click_still (young, turned and moved little; never
+    on a drag handle). start None: the aim now against `pixel` (within_slop) alone."""
+    if start is None or start_direction is None:
+        return within_slop(camera, vp, pixel, origin, direction, depth)
+    at_press = camera.project(vp, m.add(start, m.mul(m.normalized(start_direction), depth))) if camera else None
+    if at_press is not None and within_slop(camera, vp, at_press, origin, direction, depth):
+        return True
+    return click_still(start, start_direction, origin, direction, pick_mm, held_s, on_handle)
+
+
 def zoom_factor(stick_y, dt):
     """The right stick's zoom of the VR world this frame (pushed away: bigger), or None while
     the stick is near the middle."""
