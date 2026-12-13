@@ -20,6 +20,11 @@ scaleFactor screen pixels, which for a thousand screen widths is far from linear
 mm_per_px() gives the same size for Fission's own handle maths (where to grab, how long an arrow
 is), so what the laser grabs is what is drawn.
 
+FreeCAD's dimension labels (SoDatumLabel: a sketch's dimensions) work their pixel out another
+way, from the camera's focal distance (one eye pixel that far ahead), and the eye cameras keep
+Coin's 5 m: label_focal() is the focal distance VR gives them instead, so a label pixel is a
+handle pixel too (Luca, 2026-12-13: the dimensions showed no values).
+
 No FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_scene_core.py.
 """
 
@@ -36,6 +41,9 @@ MIN_DEPTH_M = 0.02  # the eye cameras' near plane: nothing is drawn nearer
 # panels (vr_room_core.UI_DEPTH, 0 .. 0.5): over the design, as on the desktop (FreeCAD draws
 # that layer in a pass of its own with the depth buffer cleared), under VR's panels.
 ON_TOP_RANGE = (0.5, 0.75)
+# a sketch constraint icon's offset from its line: FreeCAD's unit is 0.02 of the 3D view's height
+# (20 pixels of a 1000-pixel view); in VR a unit is this many handle pixels
+ICON_UNIT_PX = 20.0
 
 
 def target_tan(deg_per_px=DEG_PER_PX):
@@ -82,6 +90,40 @@ def mm_per_px(depth_m, world_scale, deg_per_px=DEG_PER_PX):
 def depth_ahead(point_room, head_position, head_forward):
     """How far the room point is in front of the head, along where it looks (metres)."""
     return sum((p - h) * f for p, h, f in zip(point_room, head_position, head_forward))
+
+
+def label_focal(depth_m, world_scale, tan_per_px, deg_per_px=DEG_PER_PX):
+    """The focal distance (room metres) VR's eyes give FreeCAD's dimension labels (SoDatumLabel:
+    a sketch's dimensions, a sketch tool's value lines). A label sizes its text, gaps and arrows
+    in pixels of the camera's focal point (SoDatumLabel::getScaleFactor: one eye pixel `focal`
+    metres ahead, i.e. focal x tan_per_px, taken as the design's mm). The eye cameras keep
+    Coin's 5 m: a label pixel came out 0.005 mm, the text a speck, the dimension a bare
+    rectangle (Luca, 2026-12-13). With this focal distance a label pixel is mm_per_px() at
+    depth_m: a handle pixel, deg_per_px degrees there. None without a sensible eye pixel."""
+    try:
+        tan = float(tan_per_px)
+    except (TypeError, ValueError):
+        return None
+    if not tan > 0.0 or math.isinf(tan):
+        return None
+    return mm_per_px(depth_m, world_scale, deg_per_px) / tan
+
+
+def icon_unit_mm(depth_m, world_scale):
+    """The design's mm of one unit of a sketch constraint icon's offset from its line, in VR at
+    depth_m: ICON_UNIT_PX handle pixels. (FreeCAD's SoZoomTranslation makes a unit 0.02 of the
+    3D view's height, worked out from the camera; with VR's camera in the room's metres it came
+    out ~1000 times too small: the icons sat on their lines.)"""
+    return ICON_UNIT_PX * mm_per_px(depth_m, world_scale)
+
+
+def middle(points):
+    """The mean of the points (x, y, z), or None for none."""
+    points = list(points)
+    if not points:
+        return None
+    n = float(len(points))
+    return tuple(sum(p[i] for p in points) / n for i in range(3))
 
 
 def stretch(vr_mm, camera_mm):

@@ -105,6 +105,15 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   new steps on the old code (a `git worktree add --detach` of the base commit, the new steps
   copied in) showed it; the check now compares with the pose the pretend headset was told
   (`vr_drive`'s script).
+- **VR eye pictures in xr_check are 256 x 256 (0.41 degrees a pixel).** Text in them is a few
+  pixels high and one pixel thin: a check on it makes the text big on purpose (S5: a 96-pixel
+  sketch font) and compares it with Qt's own drawing of the same text (and its mirror image),
+  not with another eye picture (two noisy pictures matched by chance or not at all, 2026-12-13).
+- A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
+  every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
+  sketch, and the one that takes it away, need `while_busy`.
+- pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
+  again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 
 ## Helpers (subagents)
 

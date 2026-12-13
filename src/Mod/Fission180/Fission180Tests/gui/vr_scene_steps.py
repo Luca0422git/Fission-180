@@ -26,6 +26,17 @@ S4 A sketch's lines show (Luca: "Sketches don't show their lines", his picture, 
    over the face); (pictures) seen
    at a slant, the lines stand out from the blue as on the desktop, not as a few dots. Esc, the
    look as it was.
+S5 A sketch dimension shows its value (Luca, 2026-12-13, picture vr22-13: "the measurement lines
+   that show up does not have a value attached to them. So they just appear like white
+   rectangles next to my sketch"): a 200 mm wide rectangle sketch with its width dimension, open,
+   the dimension painted magenta, its text bigger than usual (Monado's eyes are 256 pixels; the
+   setting is put back); (pictures) seen face on, the value's text is in the gap of the
+   dimension line, at the headset's size (a text pixel is a handle pixel,
+   vr_scene_core.DEG_PER_PX); seen from behind (the design turned round), it reads the same way
+   (not mirrored: FreeCAD decides which way round to draw it from the design's and the camera's
+   directions, and VR's camera is in the room); the laser on the value lights the dimension up
+   (it can be clicked); the desktop's scene is as it was between pictures. The sketch closed and
+   deleted.
 """
 
 import os
@@ -605,6 +616,394 @@ def s4_clean():
         doc.commitTransaction()
 
 
+# -- S5: a sketch dimension's value ---------------------------------------------------------------
+DIM_FONT_PX = 96  # the dimension's text in the test (desktop pixels; usually the app's font size):
+# its strokes two eye pixels wide in Monado's 256-pixel eyes, so which way round it reads is seen
+FONT_PARAM = ("User parameter:BaseApp/Preferences/View", "EditSketcherFontSize")
+DIM_WIDTH = 300.0  # the rectangle's width (mm): the dimension's text fits between its ends
+
+
+def dimension_label():
+    """The open sketch's width dimension as FreeCAD draws it (a Gui::SoDatumLabel in the 3D
+    view's scene, one per dimension) and its full path from the scene's root, or None."""
+    from pivy import coin
+
+    kind = coin.SoType.fromName("SoDatumLabel")
+    view = h.view()
+    if kind.isBad() or view is None:
+        return None
+    search = coin.SoSearchAction()
+    search.setType(kind)
+    search.setInterest(coin.SoSearchAction.ALL)
+    search.setSearchingAll(True)
+    search.apply(view.getSceneGraph())
+    paths = search.getPaths()
+    for i in range(paths.getLength()):
+        path = paths[i]
+        text = path.getTail().getField("string")
+        if text is not None and text.getNum() and str(int(DIM_WIDTH)) in str(text.getValues()[0]):
+            return path.getTail(), path.copy()
+    return None
+
+
+def text_centre(node, path):
+    """Where the label's text is drawn (the design's mm): SoDatumLabel's own sums for a distance
+    (getLabelTextCenterDistance), through the path's transforms."""
+    from pivy import coin
+
+    points = [tuple(float(c) for c in p.getValue()) for p in node.getField("pnts").getValues()]
+    p1, p2 = points[0], points[1]
+    kind = node.getField("datumtype").getValue()  # (ANGLE, DISTANCE, DISTANCEX, DISTANCEY, ...)
+    if kind == 2:
+        d = (1.0 if p2[0] - p1[0] >= 1e-7 else -1.0, 0.0, 0.0)
+    elif kind == 3:
+        d = (0.0, 1.0 if p2[1] - p1[1] >= 1e-7 else -1.0, 0.0)
+    else:
+        d = tuple(b - a_ for a_, b in zip(p1, p2))
+        size = sum(c * c for c in d) ** 0.5
+        d = tuple(c / size for c in d)
+    n = (-d[1], d[0], 0.0)
+    across = sum((b - a_) * c for a_, b, c in zip(p1, p2, n))
+    q1 = tuple(p + across * c for p, c in zip(p1, n))
+    middle = tuple((a_ + b) / 2.0 for a_, b in zip(q1, p2))
+    length, length2 = node.getField("param1").getValue(), node.getField("param2").getValue()
+    local = tuple(m_ + c * length + e * length2 for m_, c, e in zip(middle, n, d))
+    action = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
+    action.apply(path)
+    return tuple(action.getMatrix().multVecMatrix(coin.SbVec3f(*local)).getValue())
+
+
+def text_picture(node):
+    """The label's text as SoDatumLabel draws it (Qt, its font and size: SoDatumLabel::drawImage):
+    (width, height in desktop pixels, the QImage)."""
+    from PySide import QtCore, QtGui
+
+    font = QtGui.QFont(str(node.getField("name").getValue().getString()), int(node.getField("size").getValue()))
+    metrics = QtGui.QFontMetrics(font)
+    text = str(node.getField("string").getValues()[0])
+    w, hgt = metrics.horizontalAdvance(text), metrics.height()
+    image = QtGui.QImage(w, hgt, QtGui.QImage.Format_ARGB32_Premultiplied)
+    image.fill(0)
+    painter = QtGui.QPainter(image)
+    painter.setPen(QtGui.QColor(255, 0, 255))
+    painter.setFont(font)
+    box = metrics.boundingRect(text)
+    painter.drawText(0, metrics.ascent() + box.y(), w, box.height(), QtCore.Qt.AlignLeft, text)
+    painter.end()
+    return w, hgt, image
+
+
+def text_pattern(image, width, height):
+    """The text's ink (0..255 a pixel, rows from the top) at width x height eye pixels."""
+    from PySide import QtCore, QtGui
+
+    small = image.scaled(max(1, int(round(width))), max(1, int(round(height))), QtCore.Qt.IgnoreAspectRatio,
+                         QtCore.Qt.SmoothTransformation)
+    return [[QtGui.qAlpha(small.pixel(x, y)) for x in range(small.width())] for y in range(small.height())]
+
+
+def s5_sketch():
+    import Sketcher
+
+    from fission180 import commands, sketch_ui
+
+    group = App.ParamGet(FONT_PARAM[0])
+    W["font"] = group.GetInt(FONT_PARAM[1], -1) if FONT_PARAM[1] in group.GetInts() else None
+    group.SetInt(FONT_PARAM[1], DIM_FONT_PX)
+    body = commands.find_body()
+    planes = sketch_ui.origin_planes(body)
+    sketch = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
+    h.draw_rectangle(sketch, 450, -300, 450 + DIM_WIDTH, -200)
+    first = sketch.GeometryCount - 4
+    index = sketch.addConstraint(Sketcher.Constraint("DistanceX", first, 1, first, 2, DIM_WIDTH))
+    sketch.setLabelDistance(index, -40.0)  # (below the rectangle, clear of its lines)
+    App.ActiveDocument.recompute()
+    W["dim_sketch"] = sketch.Name
+    Gui.Selection.clearSelection()
+    sketch_ui.open_sketch(sketch)
+
+
+s5_sketch.done = lambda: h.in_sketch() is not None and dimension_label() is not None
+s5_sketch.done_what = "the sketch with its width dimension open"
+
+
+def s5_paint():
+    """The dimension painted magenta (its lines and its text: one colour), where its text is."""
+    node, path = dimension_label()
+    W["dim_colour"] = tuple(node.getField("textColor").getValue().getValue())
+    node.getField("textColor").setValue(1.0, 0.0, 1.0)
+    W["dim_at"] = text_centre(node, path)
+    w, hgt, W["dim_image"] = text_picture(node)
+    W["dim_px"] = (w, hgt)
+    W["dim_norm"] = tuple(node.getField("norm").getValue().getValue())
+    W["icons"] = icon_places()
+
+
+def icon_places():
+    """[(abPos, translation, telling Coin of its changes)] of the sketch's constraint icons'
+    places (Sketcher's SoZoomTranslation nodes), as the desktop has them."""
+    from pivy import coin
+
+    kind = coin.SoType.fromName("SoZoomTranslation")
+    if kind.isBad():
+        return []
+    search = coin.SoSearchAction()
+    search.setType(kind)
+    search.setInterest(coin.SoSearchAction.ALL)
+    search.setSearchingAll(True)
+    search.apply(h.view().getSceneGraph())
+    paths = search.getPaths()
+    out = []
+    for i in range(paths.getLength()):
+        node = paths[i].getTail()
+        out.append((tuple(round(v, 6) for v in node.getField("abPos").getValue().getValue()),
+                    tuple(round(v, 6) for v in node.getField("translation").getValue().getValue()),
+                    node.isNotifyEnabled()))
+    return out
+
+
+def look_at_dimension(back=False):
+    """The dimension's text straight ahead, the sketch face on: from its front (the sketch's +Y up)
+    or from behind (turned round: +Y up, +X to the left)."""
+    if back:
+        return place(W["dim_at"], dist=0.25, tilt=-90.0, turn=180.0)
+    return place(W["dim_at"], dist=0.25, tilt=90.0, turn=0.0)
+
+
+def dimension_text(picture):
+    """What the eye's picture shows of the magenta dimension: where its line runs, the pixels
+    of its text (in the gap of its line, off the line's own rows) and the patch of the picture
+    round the text (magenta-ness, for comparing two pictures)."""
+    w, hgt, px = picture
+    found = pixels_where(picture, magenta)
+    facts = {"magenta": len(found)}
+    per_px = eye_degrees_per_px()
+    if len(found) < 10 or per_px is None:
+        return facts
+    from fission180 import vr_scene_core
+
+    want_w, want_h = (s * vr_scene_core.DEG_PER_PX / per_px for s in W["dim_px"])
+    xs = [p[0] for p in found]
+    x_mid = (min(xs) + max(xs)) / 2.0
+    half = (max(xs) - min(xs)) / 2.0
+    beside = sorted(y for x, y in found if want_w / 2.0 + 3.0 <= abs(x - x_mid) <= half - 4.0)
+    rows = beside or sorted(p[1] for p in found)
+    y_line = rows[len(rows) // 2]
+    text = [(x, y) for x, y in found
+            if abs(x - x_mid) <= want_w / 2.0 and 2 <= abs(y - y_line) <= want_h / 2.0 + 2.0]
+    inside = [y for x, y in found if abs(x - x_mid) <= want_w / 2.0]
+    facts.update(x_mid=x_mid, y_line=y_line, text=len(text), want=(round(want_w, 1), round(want_h, 1)),
+                 rows=(max(inside) - min(inside) + 1) if inside else 0)
+    rx, ry = int(want_w * 0.55) + 3, int(want_h * 0.6) + 3  # (the text a little bigger fits too)
+    patch = []
+    for y in range(int(y_line) - ry, int(y_line) + ry + 1):
+        row = []
+        for x in range(int(x_mid) - rx, int(x_mid) + rx + 1):
+            if 0 <= x < w and 0 <= y < hgt:
+                i = (y * w + x) * 3
+                row.append(max(0, min(px[i], px[i + 2]) - px[i + 1]))
+            else:
+                row.append(0)
+        patch.append(row)
+    facts["patch"] = patch
+    return facts
+
+
+def match(patch, pattern):
+    """How well the pattern matches the patch at its best place in it (1: the same shape)."""
+    ph, pw = len(pattern), len(pattern[0])
+    flat = [v for row in pattern for v in row]
+    mean = sum(flat) / float(len(flat))
+    pat = [[v - mean for v in row] for row in pattern]
+    pat_norm = sum(v * v for row in pat for v in row) ** 0.5
+    best = 0.0
+    for top in range(0, len(patch) - ph + 1):
+        for left in range(0, len(patch[0]) - pw + 1):
+            window = [patch[top + y][left:left + pw] for y in range(ph)]
+            wmean = sum(v for row in window for v in row) / float(ph * pw)
+            num = norm = 0.0
+            for y in range(ph):
+                for x in range(pw):
+                    d = window[y][x] - wmean
+                    num += d * pat[y][x]
+                    norm += d * d
+            if norm > 0 and pat_norm > 0:
+                best = max(best, num / (norm ** 0.5 * pat_norm))
+    return best
+
+
+def reads(facts):
+    """(how well the picture's text matches the value as it reads, ... as its mirror image), the
+    best over a few sizes round the one wanted (the size is checked on its own)."""
+    want_w, want_h = facts["want"]
+    ok = mirrored = 0.0
+    for size in (0.85, 1.0, 1.1):
+        pattern = text_pattern(W["dim_image"], want_w * size, want_h * size)
+        ok = max(ok, match(facts["patch"], pattern))
+        mirrored = max(mirrored, match(facts["patch"], [row[::-1] for row in pattern]))
+    return ok, mirrored
+
+
+def edge_icon(picture, x_mid, y_line):
+    """The rectangle's bottom edge (blue) above the dimension and its horizontal-constraint icon
+    (light green) near the edge's middle: (the edge's row, how far above it the icon's pixels
+    are on average, how many), in eye pixels; None when the edge is not seen."""
+    w, hgt, px = picture
+
+    def rgb(x, y):
+        i = (y * w + x) * 3
+        return px[i], px[i + 1], px[i + 2]
+
+    def blue(c):
+        return c[2] > 120 and c[2] > c[0] + 40
+
+    def green(c):
+        return c[1] > 120 and c[1] > c[0] + 30 and c[1] > c[2] + 10
+
+    xs = range(max(0, int(x_mid) - 30), min(w, int(x_mid) + 31))
+    rows = [(sum(1 for x in xs if blue(rgb(x, y))), y) for y in range(max(0, y_line - 30), y_line - 2)]
+    count, y_edge = max(rows) if rows else (0, None)
+    if count < 10:
+        return None
+    icon = [y for y in range(max(0, y_edge - 14), min(hgt, y_edge + 4))
+            for x in range(max(0, int(x_mid) - 20), min(w, int(x_mid) + 21)) if green(rgb(x, y))]
+    if not icon:
+        return y_edge, None, 0
+    return y_edge, y_edge - sum(icon) / float(len(icon)), len(icon)
+
+
+def s5_seen():
+    from fission180 import vr_scene_core
+
+    front = W["pictures"].get("vr-dimension-front")
+    back = W["pictures"].get("vr-dimension-back")
+    if front is None:
+        return
+    f = dimension_text(front)
+    detail = {k: v for k, v in f.items() if k != "patch"}
+    h.check("S5 the sketch's dimension is seen in the headset", f["magenta"] >= 10, detail)
+    if "text" not in f:
+        return
+    h.check("S5 ... with its value: the text's pixels in the gap of its line", f["text"] >= 12, detail)
+    want_h = f["want"][1]
+    h.check("S5 ... at the headset's text size (a text pixel is %.2f degrees: %.1f eye pixels high)"
+            % (vr_scene_core.DEG_PER_PX, want_h), 0.4 * want_h <= f["rows"] <= 1.3 * want_h + 2.0, detail)
+    icon = edge_icon(front, f["x_mid"], f["y_line"])
+    h.check("S5 the bottom edge's constraint icon is drawn beside its line, inside the rectangle (as on the "
+            "desktop), not on it", icon is not None and icon[1] is not None and icon[1] >= 2.0, icon)
+    ok, mirrored = reads(f)
+    h.check("S5 ... the right way round (as the value reads, not its mirror image)", ok > mirrored + 0.05,
+            (round(ok, 2), round(mirrored, 2)))
+    if back is None:
+        return
+    b = dimension_text(back)
+    detail_b = {k: v for k, v in b.items() if k != "patch"}
+    if "patch" not in b or b["text"] < 12:
+        h.check("S5 seen from behind, the dimension's value is seen too", False, detail_b)
+        return
+    ok, mirrored = reads(b)
+    h.check("S5 seen from behind (turned round), the value reads the right way round, not mirrored",
+            ok > mirrored + 0.05, (round(ok, 2), round(mirrored, 2), detail_b))
+
+
+def dimension_lit():
+    """The open sketch's dimension preselected (under the laser, as under the mouse)."""
+    sel = Gui.Selection.getPreselection()
+    try:
+        return sel is not None and sel.ObjectName == W.get("dim_sketch") and any(
+            name.startswith("Constraint") for name in sel.SubElementNames)
+    except Exception:
+        return False
+
+
+def s5_aim():
+    """The laser on the value's text (in the gap of the dimension line: only the text is there):
+    it lights the dimension up, so it can be clicked (double-clicked to change it)."""
+    a.hands().state[1]["active"] = False
+    place(W["dim_at"], dist=0.25, tilt=90.0, turn=0.0, laser=True)
+
+
+s5_aim.done = dimension_lit
+s5_aim.done_what = "the dimension lit with the laser on its value"
+# (a laser held on an open sketch never lets the app settle: VR sends its move again every
+# vr_pointer.REFRESH_S and the sketch answers each with a short timer)
+s5_aim.while_busy = True
+
+
+def s5_aimed():
+    h.check("S5 the laser on the value lights the dimension (it can be clicked)", dimension_lit(),
+            Gui.Selection.getPreselection().SubElementNames if Gui.Selection.getPreselection() else None)
+    a.hands().state[1]["active"] = False
+
+
+s5_aimed.while_busy = True  # (the laser is still on the sketch until this step takes it away)
+
+
+def desktop_picture(path):
+    """The desktop's 3D view of the sketch from above, kept beside the eye's pictures (what VR
+    should show)."""
+    from pivy import coin
+
+    try:
+        view = h.view()
+        view.getCameraNode().orientation.setValue(coin.SbRotation())  # (looking down at the sketch)
+        view.fitAll()
+        view.saveImage(path, 800, 600, "Current")
+    except Exception as exc:
+        h.note("picture", "the desktop's picture of the dimension: %s" % exc)
+
+
+def s5_untouched():
+    """Between VR's pictures the desktop's dimension and constraint icons are as FreeCAD left them
+    (the sketch normal, the icons' places, telling Coin of their changes); VR's own node is not
+    in the desktop's scene."""
+    found = dimension_label()
+    h.check("S5 desktop untouched: the dimension is still there", found is not None)
+    if found is None:
+        return
+    node = found[0]
+    norm = tuple(node.getField("norm").getValue().getValue())
+    h.check("S5 ... its sketch normal as FreeCAD set it, telling Coin of its changes",
+            all(abs(p - q) < 1e-6 for p, q in zip(norm, W["dim_norm"])) and node.isNotifyEnabled(),
+            (norm, W["dim_norm"], node.isNotifyEnabled()))
+    icons = icon_places()
+    h.check("S5 ... the constraint icons' places as FreeCAD set them, telling Coin of their changes",
+            bool(icons) and icons == W["icons"] and all(i[2] for i in icons), (icons, W["icons"]))
+    vr_scene = _vr_scene()
+    name = getattr(vr_scene, "LABELS", None)
+    if name:
+        from pivy import coin
+
+        search = coin.SoSearchAction()
+        search.setName(coin.SbName(name))
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(h.view().getSceneGraph())
+        h.check("S5 ... no VR node in the desktop's scene", search.getPaths().getLength() == 0)
+    desktop_picture(os.path.join(h.OUT_DIR, "desktop-dimension.png"))
+    node.getField("textColor").setValue(*W.pop("dim_colour"))
+    Gui.ActiveDocument.resetEdit()
+
+
+s5_untouched.done = lambda: h.in_sketch() is None
+s5_untouched.done_what = "the sketch closed"
+
+
+def s5_clean():
+    group = App.ParamGet(FONT_PARAM[0])
+    font = W.pop("font", None)
+    if font is None:
+        group.RemInt(FONT_PARAM[1])
+    else:
+        group.SetInt(FONT_PARAM[1], font)
+    doc = App.ActiveDocument
+    if doc.getObject(W.get("dim_sketch", "")) is not None:
+        doc.openTransaction("Delete the test's sketch")
+        doc.removeObject(W.pop("dim_sketch"))
+        doc.recompute()
+        doc.commitTransaction()
+
+
 def s_done():
     a.hands().state[1]["active"] = False
     a.ctx().reset_world()
@@ -617,5 +1016,8 @@ STEPS = (
     + [s3_aim] + picture_steps("vr-face-lit", look_at_top) + [s3_seen]
     + picture_steps("vr-face-plain", lambda: look_at_top(laser=False)) + [s3_compared]
     + [s4_sketch, s4_finish, s4_extrude] + picture_steps("vr-sketch-lines", look_at_sketch) + [s4_seen, s4_clean]
+    + [s5_sketch, s5_paint] + picture_steps("vr-dimension-front", look_at_dimension)
+    + picture_steps("vr-dimension-back", lambda: look_at_dimension(back=True))
+    + [s5_seen, s5_aim, s5_aimed, s5_untouched, s5_clean]
     + [s_done]
 )
