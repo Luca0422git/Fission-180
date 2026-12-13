@@ -78,6 +78,7 @@ STATE = {
     "gl": None,  # VR's own OpenGL context (_Context), made current around every call
     "ctx": None,  # the Context of the running session
     "watch": None,  # the document observer
+    "watched": None,  # when the freeze watch was armed last (crashlog.watch; None: not armed)
     "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
     # frame runs frames in it); while one is, stop() waits for the frame's end
     "followed": 0.0,  # when VR last looked which design is in front
@@ -514,6 +515,20 @@ def _status(ctx):
     log(line)
 
 
+def _watch_for_freeze():
+    """While VR runs: a frame stuck for vr_app_core.HANG_S writes every thread's place into the
+    crash log (crashlog.watch, armed again about once a second). Never raises."""
+    try:
+        now = time.monotonic()
+        if vr_app_core.watch_due(now, STATE.get("watched")):
+            from . import crashlog
+
+            crashlog.watch(vr_app_core.HANG_S)
+            STATE["watched"] = now
+    except Exception:
+        pass
+
+
 def _tick():
     """One frame of the headset (the timer): wait() -> the app -> render(), never raising. A
     frame wait() began is always ended with render() (vr_app_core.frame_step). A tool's modal
@@ -524,6 +539,7 @@ def _tick():
     if STATE["xr"] is None or ctx is None or timer is None:
         stop()
         return
+    _watch_for_freeze()
 
     def work(frame):
         STATE["in_frame"] += 1  # (a stop() asked for now waits for render())
@@ -778,6 +794,14 @@ def stop():
     gl = STATE.get("gl")
     STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
+    if STATE.get("watched") is not None:  # (no freeze watch without VR)
+        STATE["watched"] = None
+        try:
+            from . import crashlog
+
+            crashlog.watch(None)
+        except Exception:
+            pass
     if ctx is not None:
         try:
             ctx.room.close()

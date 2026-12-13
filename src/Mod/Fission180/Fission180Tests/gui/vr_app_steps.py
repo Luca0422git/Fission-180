@@ -205,6 +205,17 @@ def a_ready():
 
 # -- B --------------------------------------------------------------------------------------------
 def b_start():
+    from fission180 import crashlog
+
+    # the freeze watch (vr_app_core.HANG_S): what VR asks of crashlog.watch, recorded (and done)
+    original = crashlog.watch
+    S["watch_calls"], S["watch_original"] = [], original
+
+    def recorded(seconds):
+        S["watch_calls"].append(seconds)
+        return original(seconds)
+
+    crashlog.watch = recorded
     Gui.runCommand("Fission180_VR")
 
 
@@ -218,6 +229,12 @@ def b_running():
     c = ctx()
     h.check("B VR runs after the command", vv().running())
     h.check("B frames are shown", frames() >= 30, frames())
+    from fission180 import vr_app_core
+
+    calls = S.get("watch_calls") or []
+    h.check("B while VR runs, a freeze writes every thread's place (the watch armed for HANG_S, "
+            "not every frame)", calls and all(c == vr_app_core.HANG_S for c in calls) and len(calls) < frames(),
+            (calls[:5], len(calls), frames()))
     h.check("B every frame begun is shown (render after wait)", vv().STATE["renders"] == frames(),
             (vv().STATE["renders"], frames()))
     xr = S["xr"]
@@ -1283,6 +1300,12 @@ def k_checked():
         h.check("K every frame begun was shown, none twice", xr.renders == xr.frames and xr.stray_renders == 0
                 and not xr.problems, (xr.renders, xr.frames, xr.stray_renders, xr.problems))
     h.check("K the layers were closed", S["layers"][1].closed == 1, S["layers"][1].closed)
+    calls = S.get("watch_calls") or []
+    h.check("K the freeze watch cancelled with VR", bool(calls) and calls[-1] is None, calls[-3:])
+    if S.get("watch_original") is not None:
+        from fission180 import crashlog
+
+        crashlog.watch = S.pop("watch_original")
     try:
         from fission180 import vr_scene
 

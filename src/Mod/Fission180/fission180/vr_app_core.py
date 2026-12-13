@@ -153,3 +153,17 @@ def update_layers(slots, ctx, switched_off, alive=None):
                 slot.layer.close()
             except Exception:
                 pass
+
+
+# -- a freeze while VR runs ----------------------------------------------------------------------
+# Luca's report of 2026-12-13: a VR session ended badly and its crash log was empty (a freeze
+# closed by force writes nothing). While VR runs, vr_view arms crashlog.watch(HANG_S) again about
+# once a second (WATCH_EVERY_S): a frame stuck for HANG_S writes every thread's place into the
+# crash log. Long enough for a slow recompute of a big design not to look like a freeze.
+HANG_S = 30.0
+WATCH_EVERY_S = 1.0
+
+
+def watch_due(now, last, every=WATCH_EVERY_S):
+    """Arm the freeze watch again now (`last`: when it was armed last, None: never)."""
+    return last is None or now < last or now - last >= every

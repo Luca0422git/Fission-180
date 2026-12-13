@@ -324,3 +324,19 @@ class Layers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HangWatch(unittest.TestCase):
+    """Luca's report of 2026-12-13: a VR session ended badly and its crash log was empty (a
+    freeze closed by force writes nothing). While VR runs, a dump of every thread's place is
+    armed for HANG_S from now, again about once a second: a frame stuck that long writes it."""
+
+    def test_long_enough_for_a_slow_recompute(self):
+        self.assertGreaterEqual(core.HANG_S, 20.0)
+        self.assertLessEqual(core.HANG_S, 60.0)
+
+    def test_armed_again_about_once_a_second(self):
+        self.assertTrue(core.watch_due(100.0, None))  # (the first frame)
+        self.assertFalse(core.watch_due(100.5, 100.0))
+        self.assertTrue(core.watch_due(101.0, 100.0))
+        self.assertTrue(core.watch_due(99.0, 100.0))  # (a clock that went back: arm again)

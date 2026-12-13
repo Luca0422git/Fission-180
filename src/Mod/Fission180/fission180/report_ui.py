@@ -163,11 +163,12 @@ def version_text():
 
 
 def crash_file():
-    """(session id, path) of the last crash log, or None."""
+    """(session id, path) of the crash log a report quotes (the session that ended badly, else
+    the newest one with something in it), or None."""
     try:
         from . import crashlog
 
-        return crashlog.last_crash_log()
+        return crashlog.report_log()
     except Exception:
         return None
 
@@ -207,7 +208,7 @@ def build(parts, what, expected, include_crash):
         try:
             from . import crashlog
 
-            crash_text = crashlog.tail(path) or "(the crash log is empty)"
+            crash_text = crashlog.tail(path) or crashlog.core.EMPTY_LOG_TEXT
             crash_name = os.path.basename(path)
         except Exception:
             crash_text = ""
