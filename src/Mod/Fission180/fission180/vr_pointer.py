@@ -29,8 +29,11 @@ the view gets one more move back where the laser rested before it is told the la
 follows the pointer (a sketch tool's shape) stays where it was pointed at (vr_pointer_core.
 rest_sample). A young press whose laser only jerked stays a click (vr_pointer_core.click_still),
 unless the press grabbed a drag handle (handle_grabbed): that is a drag from the start, so a
-slow, precise one moves the handle at once. It never lets an exception out: one log line, VR
-goes on.
+slow, precise one moves the handle at once. Click or drag is judged by the HAND's own aim (the
+right aim pose: Pointer.hand_ray, vr_pointer_core.press_holds), never by the drawn laser, which
+has weight and may still be catching up with a hand that stopped dead and pressed: that press is
+a click. The press itself lands where the drawn laser is. It never lets an exception out: one
+log line, VR goes on.
 """
 
 import collections
@@ -299,8 +302,11 @@ class Pointer:
         self.camera_moved = False  # the last event's handlers changed the pointer camera
         self.guard = RealMouseGuard()  # the real mouse kept out while a button is held
         self.ray = None  # (origin mm, direction, pick mm) of the last move
-        # (time, origin, direction, on a handle) of the press that froze the laser; on a handle:
-        # the press grabbed a drag handle (a drag from the start: vr_pointer_core.click_still)
+        # (origin mm, direction) of the HAND's own aim this frame (hand_ray), or None: the drawn
+        # laser's (the last move's). Click or drag is judged by it (vr_pointer_core.press_holds)
+        self.hand = None
+        # (time, origin, direction, on a handle) of the press that froze the laser: the hand's aim
+        # then; on a handle: the press grabbed a drag handle (a drag from the start)
         self.pressed = None
         # what times a press (a click lasts at most vr_pointer_core.CLICK_S): the VR layer gives
         # it the VR frame's time (Layer.update), as everything else it times; tests a clock of
@@ -332,6 +338,16 @@ class Pointer:
         return core.camera_for(kind, origin, direction, pick_mm, radius, depth, vp, pixel, self.up, aspect)
 
     # -- the contract ------------------------------------------------------------------------
+    def hand_ray(self, origin_mm, direction):
+        """The hand's own aim this frame (the design's mm), given before move(): a press is judged
+        click or drag by it, never by the drawn laser, which has weight and may still be catching
+        up with a hand that stopped dead and pressed (vr_pointer_core.press_holds). The press
+        itself lands where the drawn laser is. None (or never given): the drawn laser's."""
+        if origin_mm is None or direction is None:
+            self.hand = None
+        else:
+            self.hand = (tuple(float(c) for c in origin_mm), vr_math.normalized(direction))
+
     def move(self, origin_mm, direction, pick_mm):
         """The laser is now at origin_mm along direction (the design's mm); pick_mm: how far
         round it a pick reaches where it hits. Sends the view a mouse move. Answers how far
@@ -346,10 +362,10 @@ class Pointer:
         self.ray = (origin, direction, float(pick_mm))
         if self.frozen is not None:
             camera, pixel = self.frozen
-            if core.within_slop(camera, vp, pixel, origin, direction, depth) or self._clicking(origin, direction, pick_mm):
+            if self._holds(camera, vp, pixel, origin, direction, pick_mm, depth):
                 self._send(gl, camera, pixel, self._mouse_event("move"))
                 return self.depth if self.hit is not None else None
-            self.frozen = None  # the laser really moved: the drag starts
+            self.frozen = None  # the hand really moved: the drag starts (where the drawn laser is)
         pixel = core.next_pixel(self.camera, vp, origin, direction, depth, held=bool(self.held))
         camera = self._camera(vp, origin, direction, pick_mm, depth, pixel)
 
@@ -373,13 +389,13 @@ class Pointer:
         self.inside = True
         return self.depth if self.hit is not None else None
 
-    def _clicking(self, origin, direction, pick_mm):
-        """True while the press is young and the laser has only jerked (a trigger pull):
-        vr_pointer_core.click_still."""
-        if self.pressed is None:
-            return False
-        when, start, start_direction, on_handle = self.pressed
-        return core.click_still(start, start_direction, origin, direction, pick_mm, self.clock() - when, on_handle)
+    def _holds(self, camera, vp, pixel, origin, direction, pick_mm, depth):
+        """True while the press stays where it went (frozen): the hand's own aim (hand_ray; else
+        the drawn laser, origin / direction) has not left it, vr_pointer_core.press_holds."""
+        hand_origin, hand_direction = self.hand if self.hand is not None else (origin, direction)
+        when, start, start_direction, on_handle = self.pressed or (self.clock(), None, None, False)
+        return core.press_holds(camera, vp, pixel, start, start_direction, hand_origin, hand_direction, pick_mm,
+                                depth, self.clock() - when, on_handle)
 
     def button(self, name, down):
         """Mouse button `name` ("left" or "right") goes down / up where the laser last was."""
@@ -407,9 +423,9 @@ class Pointer:
         if gl is None or self.camera is None or name in self.held:
             return
         if not self.held:
-            self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed
-            ray = self.ray
-            self.pressed = (self.clock(), ray[0], ray[1], False) if ray is not None else None
+            self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed (the drawn laser)
+            aim = self.hand if self.hand is not None else (self.ray[:2] if self.ray is not None else None)
+            self.pressed = (self.clock(), aim[0], aim[1], False) if aim is not None else None
         self.held.append(name)
         shared.set_held(self._qt_held())
         self.guard.hold(gl)  # from the press on, the real mouse stays out of the view
@@ -695,6 +711,7 @@ class Layer:
         direction = world.dir_to_design(laser.direction)
         pick_mm = PICK_M * mm_per_m
         right = ctx.frame.hands[1]
+        self._hand_ray(world, right)
         changes = []  # (button, down) to send this frame
         for control, button in (("trigger", "left"), ("secondary", "right")):
             if right.pressed(control) and button not in self.held:
@@ -724,6 +741,19 @@ class Layer:
                 self.held.discard(button)
             self.pointer.button(button, down)
         self._stick_zoom(ctx, right, laser, hit_m)
+
+    def _hand_ray(self, world, right):
+        """The pointer gets the hand's own aim this frame (the right aim pose, not the drawn
+        laser), in the design's mm: it judges click or drag by it (Pointer.hand_ray). A pointer
+        without hand_ray judges by the drawn laser."""
+        give = getattr(self.pointer, "hand_ray", None)
+        if give is None:
+            return
+        aim = getattr(right, "aim", None)
+        if aim is None:
+            give(None, None)
+        else:
+            give(world.to_design(aim[0]), world.dir_to_design(vr_math.forward(aim[1])))
 
     def _remember(self, now, origin, direction, pick_mm, mm_per_m):
         """The laser in the view this frame, for _back_where_it_rested (the last TRAIL_S)."""

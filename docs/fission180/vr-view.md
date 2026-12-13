@@ -56,7 +56,10 @@ It works in all three looks (Dark, Light, Neon Lights).
   it turns or moves further, or after that.
 - The laser has **weight** too: it swings slightly behind where the controller points and settles
   on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
-  both). What it lights up and what the trigger picks is always the laser as you see it.
+  both). What it lights up and what the trigger picks is always the laser as you see it. Whether
+  a press is a click or a drag goes by your hand, not by the laser: press as soon as your hand
+  stops, while the laser is still catching up, and it is a click (the 2 degrees above are your
+  hand's).
 - These work as with the mouse on the desktop, whatever the desktop window shows: lines
   drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
   hold the trigger still on the design for about a second for **Select Other**; hold it on empty
@@ -174,8 +177,10 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   controllers' poses (`vr_input` gives the headset's own): the world follows the grab
   (`vr_math.WorldGrab`, `follow_world`: about the hands, settling exactly on the target) and the
   laser's direction follows the aim (`vr_math.WeightedDirection`, in `vr_view.Laser`: the laser
-  as drawn is the one every layer picks with); a first-order lag by the VR frame's time
-  (`vr_math.follow_part`), the weights per level in `vr_settings_core.SMOOTHING_WEIGHTS`.
+  as drawn is the one every layer picks with; click or drag is judged by the hand's own aim,
+  `vr_pointer.Pointer.hand_ray`, `vr_pointer_core.press_holds`); a first-order lag by the VR
+  frame's time (`vr_math.follow_part`), the weights per level in
+  `vr_settings_core.SMOOTHING_WEIGHTS`.
 - `vr_scene.py` (the maths in `vr_scene_core.py`): what FreeCAD's desktop viewer does for the 3D
   view's scene and VR's eyes do not, done around each picture (`drawing()`, round
   `Fission180XR.render()`) and each VR pointer event (`picking()`), put back afterwards without

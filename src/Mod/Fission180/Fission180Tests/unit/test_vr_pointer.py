@@ -28,6 +28,10 @@ class FakePointer:
         self.hit_mm = 400.0  # what move() answers: how far along the laser it hits
         self.target = None  # or a design point: move() answers how far along the laser it is
         self.fail = False
+        self.hands = []  # the hand's own aims it was given (hand_ray), one a frame
+
+    def hand_ray(self, origin, direction):
+        self.hands.append((origin, direction, len(self.calls)))
 
     def move(self, origin, direction, pick_mm):
         if self.fail:
@@ -697,6 +701,170 @@ class Loading(unittest.TestCase):
         layer = vp.layer(None)
         self.assertIsInstance(layer, vp.Layer)
         self.assertEqual(layer.name, "pointer")
+
+
+# -- click or drag: judged by the hand's own aim (the drawn laser has weight) --------------------
+class DeskFreePointer(vp.Pointer):
+    """The real Pointer (its press, its freeze, click or drag) with only what touches Qt and Coin
+    stood in: an 800 x 600 view, a perspective pointer camera, every event written down as
+    (kind, widget pixel) instead of sent."""
+
+    def __init__(self, view):
+        vp.Pointer.__init__(self, view)
+        self.guard = types.SimpleNamespace(hold=lambda widget: None, release=lambda: None)
+        self.events = []
+
+    def widget(self):
+        return "the view's drawing widget"
+
+    def viewport(self, widget=None):
+        return core.Viewport(800, 600)
+
+    def _camera(self, vp_, origin, direction, pick_mm, depth, pixel):
+        return core.camera_for("perspective", origin, direction, pick_mm, 5.0, depth, vp_, pixel, self.up, 800 / 600.0)
+
+    def _qt_held(self):
+        return None
+
+    def _mouse_event(self, kind, name=None, steps=0):
+        return kind
+
+    def _send(self, gl, camera, pixel, make, refit=None):
+        if refit is not None:
+            refit(None)  # (nothing picked)
+        self.events.append((make, tuple(pixel)))
+        return camera
+
+
+LASER_WEIGHT = 0.09  # (Strong's)
+
+
+class WeightedDriver(Driver):
+    """Driver with the real Pointer (DeskFreePointer) and the laser as VR draws it: its origin on
+    the controller, its direction following the hand's aim with weight (vr_view.Laser)."""
+
+    def __init__(self):
+        Driver.__init__(self)
+        self.swing = m.WeightedDirection()
+
+    def _make(self, view):
+        pointer = DeskFreePointer(view)
+        self.made.append(pointer)
+        return pointer
+
+    def frame(self, aim=AIM, claimed=None, laser=True, **right):
+        self.time += 1.0 / 72.0
+        d = vi.frame_dict(self.time, right=vi.hand_dict(grip=aim, aim=aim, **right))
+        self.previous = vi.read(d, self.previous)
+        hand = self.previous.hands[1]
+        beam = Laser(hand.aim[0], self.swing.update(m.forward(hand.aim[1]), self.previous.dt, LASER_WEIGHT))
+        ctx = types.SimpleNamespace(frame=self.previous, view=self.view, world=self.world, laser=beam)
+        self.layer.update(ctx)
+        return ctx
+
+    def drawn_behind(self, aim):
+        """Degrees the drawn laser is behind the hand's aim now."""
+        return math.degrees(math.acos(min(1.0, m.dot(self.swing.direction, m.forward(aim[3:])))))
+
+
+def after_the_press(events):
+    """The widget pixels of what the view got from the press on: (the press's, [the others'])."""
+    kinds = [kind for kind, _pixel in events]
+    at = kinds.index("press")
+    return events[at][1], [pixel for _kind, pixel in events[at + 1:]]
+
+
+class ClickOrDrag(unittest.TestCase):
+    """The coordinator (2026-12-13): a press while the drawn laser is still catching up must stay
+    a click. Click or drag is judged by the HAND's own aim (vr_pointer_core.press_holds); the
+    press lands where the drawn laser is (what you see is what you click)."""
+
+    def setUp(self):
+        self._grabbed = vp.handle_grabbed
+        vp.handle_grabbed = lambda: False
+
+    def tearDown(self):
+        vp.handle_grabbed = self._grabbed
+
+    def sweep_and_stop(self, drv):
+        """The hand sweeps to the left (60 degrees a second for a quarter of a second) and stops
+        dead: the hand's aim then, the drawn laser still behind it."""
+        for _ in range(5):
+            drv.frame()
+        for i in range(1, 19):
+            drv.frame(aim=turned_aim(60.0 * i / 72.0))
+        return turned_aim(60.0 * 18 / 72.0)
+
+    def test_the_layer_gives_the_pointer_the_hands_own_aim(self):
+        drv = Driver()
+        drv.frame()
+        aim = turned_aim(10.0)
+        ctx = drv.frame(aim=aim)
+        ctx.laser.direction = m.forward(AIM[3:])  # (the drawn laser, still behind the hand)
+        drv.layer.update(ctx)
+        origin, direction, before = drv.pointer.hands[-1]
+        self.assertTrue(near(origin, drv.world.to_design(aim[:3])))
+        hands = drv.world.dir_to_design(m.forward(aim[3:]))
+        self.assertTrue(near(direction, hands), "the hand's, not the drawn laser's")
+        move = drv.pointer.calls[-1]
+        self.assertEqual(move[0], "move")
+        self.assertTrue(near(move[2], drv.world.dir_to_design(m.forward(AIM[3:]))), "the move is the drawn laser's")
+        self.assertEqual(before, len(drv.pointer.calls) - 1, "given before the move")
+
+    def test_a_pointer_without_hand_ray_still_works(self):
+        class Plain(FakePointer):
+            hand_ray = None
+
+        drv = Driver()
+        drv._make = lambda view: drv.made.append(Plain(view)) or drv.made[-1]
+        drv.layer = vp.Layer(make_pointer=drv._make, popup=lambda: None)
+        drv.frame()
+        drv.frame(trigger=1.0)
+        self.assertEqual(drv.pointer.names(), ["move", "move", ("left", True)])
+        self.assertIsNone(drv.layer._error)
+
+    def test_the_hand_stops_dead_and_presses_while_the_drawn_laser_catches_up_a_click(self):
+        drv = WeightedDriver()
+        aim = self.sweep_and_stop(drv)
+        self.assertGreater(drv.drawn_behind(aim), 2.0, "the drawn laser is well behind the hand")
+        drv.frame(aim=aim, trigger=1.0)
+        for _ in range(10):  # (0.14 s held: a click's length)
+            drv.frame(aim=aim, trigger=1.0)
+        moved = drv.drawn_behind(aim)
+        drv.frame(aim=aim)
+        pressed, after = after_the_press(drv.pointer.events)
+        self.assertLess(moved, 1.5, "the drawn laser kept moving after the press, over 2 degrees")
+        self.assertTrue(after and all(px == pressed for px in after), "a click: let go where it was pressed")
+        self.assertEqual(drv.pointer.events[-1][0], "release")
+
+    def test_held_still_past_a_clicks_time_while_the_laser_settles_no_drag(self):
+        drv = WeightedDriver()
+        aim = self.sweep_and_stop(drv)
+        for _ in range(60):  # (0.83 s: a long press, Select Other's)
+            drv.frame(aim=aim, trigger=1.0)
+        pressed, after = after_the_press(drv.pointer.events)
+        self.assertTrue(all(px == pressed for px in after), "the hand held still: no drag")
+
+    def test_the_hand_turns_after_the_press_a_drag(self):
+        drv = WeightedDriver()
+        for _ in range(40):
+            drv.frame()  # (the drawn laser on the aim)
+        drv.frame(trigger=1.0)
+        for i in range(1, 15):
+            drv.frame(aim=turned_aim(min(i * 0.5, 4.0)), trigger=1.0)  # 4 degrees in 0.11 s
+        pressed, after = after_the_press(drv.pointer.events)
+        self.assertTrue(any(px != pressed for px in after), "a drag: the view follows the laser")
+
+    def test_a_press_that_grabbed_a_handle_drags_at_once(self):
+        vp.handle_grabbed = lambda: True
+        drv = WeightedDriver()
+        for _ in range(40):
+            drv.frame()
+        drv.frame(trigger=1.0)
+        for i in range(1, 15):
+            drv.frame(aim=turned_aim(min(i * 0.25, 1.0)), trigger=1.0)  # 1 degree: no click's turn
+        pressed, after = after_the_press(drv.pointer.events)
+        self.assertTrue(any(px != pressed for px in after), "a handle drags from the start")
 
 
 class NoRightHand(unittest.TestCase):
