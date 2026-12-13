@@ -82,6 +82,17 @@ class DimensionText(unittest.TestCase):
         for tan in (0.0, -1.0, None, "x", float("inf")):
             self.assertIsNone(core.label_focal(0.5, 1.0, tan), tan)
 
+    def test_a_constraint_icons_offset_is_the_same_angle_at_any_distance_and_zoom(self):
+        # FreeCAD moves an icon off its line by units of 0.02 of the 3D view's height (20 pixels
+        # in a 1000-pixel view); in VR a unit is ICON_UNIT_PX handle pixels
+        for depth in (0.2, 0.5, 3.0):
+            for scale in (0.05, 1.0, 6.0):
+                mm = core.icon_unit_mm(depth, scale)
+                self.assertAlmostEqual(mm, core.ICON_UNIT_PX * core.mm_per_px(depth, scale), places=9)
+                angle = math.degrees(math.atan(mm * scale / 1000.0 / depth))
+                self.assertAlmostEqual(angle, core.ICON_UNIT_PX * core.DEG_PER_PX, places=2)
+        self.assertEqual(core.ICON_UNIT_PX, 20.0)
+
     def test_the_labels_middle(self):
         self.assertEqual(core.middle([(0.0, 0.0, 0.0), (2.0, 4.0, -6.0)]), (1.0, 2.0, -3.0))
         self.assertIsNone(core.middle([]))

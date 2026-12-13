@@ -140,10 +140,9 @@ hand tracking) and, now and then, the frames per second and the scale.
   Linux only; the Windows name is FreeCAD's exported one, not yet tried on Luca's PC.
 - Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
   sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
-- A sketch's **constraint icons** (horizontal, vertical, parallel ...) are drawn on their lines
-  in the headset, not beside them as on the desktop, and at the headset's own pixel size
-  (small): FreeCAD places them by a pixel it works out from the camera, which in VR is in the
-  room's metres.
+- A sketch's **constraint icons** (horizontal, vertical, parallel ...) are drawn beside their
+  lines as on the desktop, but at the headset's own pixel size (small: Coin draws a picture
+  pixel for pixel, and the headset's pixels are finer than the desktop's).
 - FreeCAD keeps one text size per dimension, from the last picture drawn (VR's or the
   desktop's): while VR runs, the desktop's mouse finds a dimension's value at the size VR drew
   it, and the laser, just after the desktop window redrew, at the desktop's size. Hold the laser
@@ -193,7 +192,10 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   5 m: the text came out 0.005 mm a pixel, a speck): while VR draws, an SoCallback in VR's world
   (only while the scene shows dimensions) gives them `vr_scene_core.label_focal`, a label pixel
   being a handle pixel at the labels' middle, and each label its sketch normal in the room (it
-  picks which way round to draw the text from that and the camera's direction).
+  picks which way round to draw the text from that and the camera's direction). The sketch's
+  constraint icons are moved off their lines by Sketcher's SoZoomTranslation, whose unit comes
+  from the camera too (they sat on their lines): while VR draws, each move is made at
+  `vr_scene_core.icon_unit_mm` for the icons' middle.
 - `vr_pointer.py` (the maths in `vr_pointer_core.py`) and `pointer.py`: the laser is the 3D
   view's mouse. Each Qt mouse event is sent with the view's camera swapped for a pointer camera
   looking down the laser; `pointer.global_pos()`, `buttons()` and `spot()` answer for that event.

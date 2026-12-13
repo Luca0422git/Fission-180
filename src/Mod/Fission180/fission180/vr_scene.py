@@ -49,7 +49,10 @@ it and draws exactly as before):
    pixel is a handle pixel (DEG_PER_PX degrees) at the labels' middle. A label also decides
    which way round to draw its text from its sketch's normal (the design's) and the camera's
    direction (the room's): VR gives each label its normal in the room while it draws, so the
-   value never shows mirrored.
+   value never shows mirrored. A sketch's constraint icons are moved off their lines by a unit
+   FreeCAD works out from the camera too (SoZoomTranslation: 0.02 of the view's height, at the
+   world's origin): in VR they sat on their lines; while VR draws, each move is made at VR's
+   unit (vr_scene_core.icon_unit_mm).
 
 Never lets an exception out: one line in the report view, VR draws on without it.
 """
@@ -71,6 +74,7 @@ DEPTH_TEST = "Fission180VrDepthTest"  # the nodes at the start of the world: GL_
 SEE_THROUGH = "Fission180VrSeeThrough"  # ... and see-through shapes sorted as FreeCAD's 3D view does
 LABELS = "Fission180VrLabels"  # ... and dimension labels told VR's focal distance (an SoCallback)
 LABEL_TYPE = "SoDatumLabel"  # FreeCAD's dimension label (Gui::SoDatumLabel)
+SHIFT_TYPE = "SoZoomTranslation"  # where Sketcher draws a constraint icon
 
 _STATE = {"scene": None, "told": set()}
 
@@ -251,20 +255,38 @@ class _Band:
             pass
 
 
-class _Label:
-    """A dimension label of the design's scene (Gui::SoDatumLabel) and where it is: its points'
-    middle in the design's mm (VR's labels are sized for there). While VR draws, its normal is
-    the room's (the text not mirrored)."""
+class _Placed:
+    """A node of a sketch drawn in the design's scene, the path it was found by (Coin shortens it
+    when FreeCAD builds the sketch's nodes again: moved()) and where it is (`at`, the design's
+    mm: VR sizes the sketch's pixels for there)."""
 
-    def __init__(self, node, path, coin, action):
+    def __init__(self, node, path, coin):
         self.node = node
         self.path = path.copy()
         self.full = coin.cast(self.path, "SoFullPath")
-        self.length = self.full.getLength()  # (Coin shortens the path when FreeCAD rebuilds it)
+        self.length = self.full.getLength()
         for one in (self.node, self.path):
             one.ref()
-        self.norm = node.getField("norm")
         self.at = None
+
+    def moved(self):
+        return self.full.getLength() != self.length
+
+    def release(self):
+        for one in (self.path, self.node):
+            try:
+                one.unref()
+            except Exception:
+                pass
+
+
+class _Label(_Placed):
+    """A dimension label (Gui::SoDatumLabel), at its points' middle. While VR draws, its normal
+    is the room's (the text not mirrored)."""
+
+    def __init__(self, node, path, coin, action):
+        super().__init__(node, path, coin)
+        self.norm = node.getField("norm")
         try:
             points = node.getField("pnts").getValues()
             if points:
@@ -274,12 +296,32 @@ class _Label:
         except Exception as exc:
             _once("label at", "where a dimension is: %s" % exc)
 
-    def release(self):
-        for one in (self.path, self.node):
-            try:
-                one.unref()
-            except Exception:
-                pass
+
+class _Shift(_Placed):
+    """Where a sketch's constraint icon is drawn (Sketcher's SoZoomTranslation): at abPos, moved
+    by translation's x and y times a unit FreeCAD works out from the camera
+    (SoZoomTranslation::calculateScaleFactor: 0.02 of the view's height in pixels, from the view
+    volume at the world's origin; in VR the room's metres taken as mm, so the icons sat on their
+    lines). While VR draws, the move is put in abPos at VR's unit (vr_scene_core.icon_unit_mm)
+    and translation keeps only its z. `at`: where the icon was when found (None for one that
+    does nothing: an icon's unused second place)."""
+
+    def __init__(self, node, path, coin, action):
+        super().__init__(node, path, coin)
+        self.ab = node.getField("abPos")
+        self.rel = node.getField("translation")
+        try:
+            ab, rel = _vec(self.ab), _vec(self.rel)
+            if self.length > 1 and (any(ab) or rel[0] or rel[1]):
+                parent = self.path.copy(0, self.length - 1)  # (its separator: abPos is in its space)
+                parent.ref()
+                try:
+                    action.apply(parent)
+                    self.at = tuple(action.getMatrix().multVecMatrix(coin.SbVec3f(*ab)).getValue())
+                finally:
+                    parent.unref()
+        except Exception as exc:
+            _once("icon at", "where a constraint icon is: %s" % exc)
 
 
 def _focal(data, action):
@@ -322,6 +364,7 @@ class Scene:
         self.kits = []
         self.bands = []
         self.labels = []
+        self.shifts = []
         self.found = None  # (scene key, its number of children), its last child, when, in edit
         self._pictures = 0
         self.head = None  # (position, forward) of the head for the last picture
@@ -334,6 +377,7 @@ class Scene:
         self._matrix = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
         self._kit_type = coin.SoType.fromName("SoShapeScale")
         self._label_type = coin.SoType.fromName(LABEL_TYPE)
+        self._shift_type = coin.SoType.fromName(SHIFT_TYPE)  # (bad until the Sketcher is loaded)
         # the LABELS node, in the world (after world_nodes) while the scene shows dimension
         # labels (an SoCallback: no separator above it caches), and its data: the focal
         # distance while VR draws (None otherwise)
@@ -439,13 +483,15 @@ class Scene:
 
     def _find(self, scene):
         """The kits drawn (a dragger's parts all: a grab swaps them), Fission's on-top nodes and
-        the dimension labels shown. Those found last time are kept as they were (their fields
-        looked up once)."""
+        the sketch's dimension labels and constraint icons shown. Those found last time are kept
+        as they were (their fields looked up once)."""
         coin = self.coin
         kept = dict((_key(kit.kit), kit) for kit in self.kits)
         kept_bands = dict((_key(band.node), band) for band in self.bands)
-        kept_labels = dict((_key(label.node), label) for label in self.labels)
-        kits, bands, labels, used = [], [], [], []
+        kept_placed = dict((_key(one.node), one) for one in self.labels + self.shifts)
+        kits, bands, labels, shifts, used = [], [], [], [], []
+        if self._shift_type.isBad():  # (the Sketcher loads when a sketch is first opened)
+            self._shift_type = coin.SoType.fromName(SHIFT_TYPE)
         try:
             if not self._kit_type.isBad():
                 paths = self._search(scene, kind=self._kit_type)
@@ -478,33 +524,35 @@ class Scene:
                 used.append(path)
                 key = _key(path.getTail())
                 bands.append(kept_bands.pop(key) if key in kept_bands else _Band(path.getTail()))
-            if not self._label_type.isBad():
-                for path in self._search(scene, kind=self._label_type):  # (those shown)
+            for kind, cls, found in ((self._label_type, _Label, labels), (self._shift_type, _Shift, shifts)):
+                if kind.isBad():
+                    continue
+                seen = set()
+                for path in self._search(scene, kind=kind):  # (those shown)
                     used.append(path)
                     key = _key(path.getTail())
-                    if any(_key(label.node) == key for label in labels):
+                    if key in seen:
                         continue
-                    if key in kept_labels:
-                        labels.append(kept_labels.pop(key))
-                        continue
-                    labels.append(_Label(path.getTail(), path, coin, self._matrix))
+                    seen.add(key)
+                    found.append(kept_placed.pop(key) if key in kept_placed
+                                 else cls(path.getTail(), path, coin, self._matrix))
         finally:
             _unref(used)
         self.kits, self.bands = list(kept.values()), list(kept_bands.values())
-        self.labels = list(kept_labels.values())
+        self.labels, self.shifts = list(kept_placed.values()), []
         self._drop()  # (the ones not found again)
-        self.kits, self.bands, self.labels = kits, bands, labels
+        self.kits, self.bands, self.labels, self.shifts = kits, bands, labels, shifts
 
     def _drop(self):
         """Let go of the nodes found last time (a handle closed meanwhile is freed now)."""
-        kits, bands, labels = self.kits, self.bands, self.labels
-        self.kits, self.bands, self.labels = [], [], []
+        kits, bands, placed = self.kits, self.bands, self.labels + self.shifts
+        self.kits, self.bands, self.labels, self.shifts = [], [], [], []
         for kit in kits:
             kit.release()
         for band in bands:
             band.release()
-        for label in labels:
-            label.release()
+        for one in placed:
+            one.release()
 
     def _refresh(self, now):
         scene = self.ctx.room.scene if self.alive() else None
@@ -528,7 +576,7 @@ class Scene:
         if (self.found is not None and self.found[0] == key and self.found[1] == last
                 and self.found[3] == edit and now - self.found[2] < REFRESH_S
                 and all(kit.full.getLength() == kit.length for kit in self.kits)
-                and all(label.full.getLength() == label.length for label in self.labels)):
+                and not any(one.moved() for one in self.labels + self.shifts)):
             return
         self._find(scene)
         self.found = (key, last, now, edit)
@@ -601,18 +649,34 @@ class Scene:
             band.fields[3].setValue(lo, hi)
             for field in band.fields:
                 field.setIgnored(False)
-        self._labels_before(undo)
+        self._sketch_before(undo)
 
-    def _labels_before(self, undo):
-        """The dimension labels as VR draws them: sized for where they are (the focal distance
-        the LABELS node gives them) and their normal in the room (each the right way round)."""
-        if not self.labels:
+    def _sketch_before(self, undo):
+        """A sketch's pixel-sized things as VR draws them: the dimension labels (sized for the
+        middle of their points by the focal distance the LABELS node gives them; each with its
+        normal in the room, the right way round) and the constraint icons' offsets from their
+        lines (sized for the icons' middle)."""
+        if not self.labels and not self.shifts:
             return
-        world = self.world
-        at = core.middle(label.at for label in self.labels if label.at is not None)
-        if at is not None and self.head is not None:
-            depth = core.depth_ahead(world.to_room(at), self.head[0], self.head[1])
-            self.focal[0] = core.label_focal(depth, world.scale, self.tan_per_px)
+        world, head = self.world, self.head
+        if head is not None:
+            at = core.middle(label.at for label in self.labels if label.at is not None)
+            if at is not None:
+                depth = core.depth_ahead(world.to_room(at), head[0], head[1])
+                self.focal[0] = core.label_focal(depth, world.scale, self.tan_per_px)
+            icons = core.middle(shift.at for shift in self.shifts if shift.at is not None) or at
+            if icons is not None and self.shifts:
+                depth = core.depth_ahead(world.to_room(icons), head[0], head[1])
+                unit = core.icon_unit_mm(depth, world.scale)
+                for shift in self.shifts:
+                    rel = _vec(shift.rel)
+                    if rel[0] == 0.0 and rel[1] == 0.0:
+                        continue  # (no move: an icon's unused second place)
+                    ab = _vec(shift.ab)
+                    note = shift.node.enableNotify(False)
+                    undo.append((shift, note, ab, rel))
+                    shift.ab.setValue(ab[0] + rel[0] * unit, ab[1] + rel[1] * unit, ab[2])
+                    shift.rel.setValue(0.0, 0.0, rel[2])
         turned = {}
         for label in self.labels:
             norm = _vec(label.norm)
@@ -633,6 +697,14 @@ class Scene:
                         label.norm.setValue(*norm)
                     finally:
                         label.node.enableNotify(note)
+                    continue
+                if isinstance(entry[0], _Shift):
+                    shift, note, ab, rel = entry
+                    try:
+                        shift.ab.setValue(*ab)
+                        shift.rel.setValue(*rel)
+                    finally:
+                        shift.node.enableNotify(note)
                     continue
                 if isinstance(entry[0], _Band):
                     band, note = entry
@@ -657,7 +729,7 @@ class Scene:
             except Exception as exc:  # (the others are put back all the same)
                 problem = exc
         if problem is not None:
-            _once("restore", "putting a handle or a dimension back after drawing: %s" % problem)
+            _once("restore", "putting a handle or a sketch's dimension or icon back after drawing: %s" % problem)
         if self.probe is not None and self.head is not None:
             value = self.probe[1].getValue()[0]
             tan = core.measured_tan_per_px(value, PROBE_M)

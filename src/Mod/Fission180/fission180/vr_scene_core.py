@@ -41,6 +41,9 @@ MIN_DEPTH_M = 0.02  # the eye cameras' near plane: nothing is drawn nearer
 # panels (vr_room_core.UI_DEPTH, 0 .. 0.5): over the design, as on the desktop (FreeCAD draws
 # that layer in a pass of its own with the depth buffer cleared), under VR's panels.
 ON_TOP_RANGE = (0.5, 0.75)
+# a sketch constraint icon's offset from its line: FreeCAD's unit is 0.02 of the 3D view's height
+# (20 pixels of a 1000-pixel view); in VR a unit is this many handle pixels
+ICON_UNIT_PX = 20.0
 
 
 def target_tan(deg_per_px=DEG_PER_PX):
@@ -104,6 +107,14 @@ def label_focal(depth_m, world_scale, tan_per_px, deg_per_px=DEG_PER_PX):
     if not tan > 0.0 or math.isinf(tan):
         return None
     return mm_per_px(depth_m, world_scale, deg_per_px) / tan
+
+
+def icon_unit_mm(depth_m, world_scale):
+    """The design's mm of one unit of a sketch constraint icon's offset from its line, in VR at
+    depth_m: ICON_UNIT_PX handle pixels. (FreeCAD's SoZoomTranslation makes a unit 0.02 of the
+    3D view's height, worked out from the camera; with VR's camera in the room's metres it came
+    out ~1000 times too small: the icons sat on their lines.)"""
+    return ICON_UNIT_PX * mm_per_px(depth_m, world_scale)
 
 
 def middle(points):
