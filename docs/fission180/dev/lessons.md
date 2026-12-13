@@ -79,12 +79,22 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
   depends on time must read a clock the test can drive (in VR: the frame's time), never the
   wall clock: then the test moves the clock instead of sleeping.
+- Some app behaviour still runs on real time: a press held for real opens Select Other (a long
+  press). A test click must not let real time pass between press and release: handle what is
+  waiting with `QApplication.processEvents()`, not `h.settle()` (which can take a second).
 - **A flaky test has a cause: find it before retrying.** Example: a VR panels check failed only
   while another helper ran heavy tests on the 4-core sandbox: the panels deliberately grab a
   slow-to-capture panel less often, and the check assumed captures are always fast.
 - VR (branch `experimental-vr`): some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- `run_tests.sh` runs FreeCAD on a **link to the live source** (not a copy): do not edit the code
+  while a run is going, or it tests a mix of old and new. The run that clears a release is one
+  started after the last edit, with nothing changed until it ends.
+- Many modules are unit tested **without FreeCAD** (the `*_core.py` ones, and some like
+  `vr_pointer` / `vr_scene` that import FreeCAD only inside functions). A new module-level import
+  of something that imports FreeCAD breaks them all at once; run the whole unit suite (not one
+  file) after changing imports.
 - Running `pytest` inside `src/Mod/Fission180` leaves a `.pytest_cache` folder that
   `check_install.sh` reports: use `python3 -m pytest -p no:cacheprovider`, or delete it.
 
