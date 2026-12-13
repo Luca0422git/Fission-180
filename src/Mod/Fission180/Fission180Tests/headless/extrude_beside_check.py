@@ -65,7 +65,90 @@ def main():
     _print(
         not eb._same_surface(sphere, ball, 1e-6), "two balls touching at a point: not one surface"
     )
+    platter()
     print("beside check done %d" % _count[0], flush=True)
+
+
+def _platter():
+    """A plate like Luca's turntable platter (2026-12-13): angle marks cut near the rim and
+    engraved letters with spline walls, so its top face has dozens of holes and the plate
+    hundreds of faces."""
+    import math
+
+    plate = Part.makeCylinder(100, 34)
+    cuts = []
+    for i in range(72):  # angle marks
+        mark = Part.makeBox(0.8, 6, 1.5, V(-0.4, 88, 32.5))
+        mark.rotate(V(0, 0, 0), V(0, 0, 1), i * 5)
+        cuts.append(mark)
+    for k in range(24):  # letters: closed spline blobs, 1 mm deep
+        cx, cy = 40 * math.cos(k * 0.26), 60 * math.sin(k * 0.26)
+        points = [
+            V(cx + 3 * math.cos(t) * (1 + 0.3 * math.sin(3 * t)), cy + 4 * math.sin(t), 34)
+            for t in [j * 2 * math.pi / 9 for j in range(9)]
+        ]
+        curve = Part.BSplineCurve()
+        curve.interpolate(points, PeriodicFlag=True)
+        cuts.append(Part.Face(Part.Wire(curve.toShape())).extrude(V(0, 0, -1)))
+    plate = plate.cut(Part.makeCompound(cuts)).removeSplitter()
+    top = max(
+        (f for f in plate.Faces if type(f.Surface).__name__ == "Plane"),
+        key=lambda f: f.CenterOfMass.z * 1e6 + f.Area,
+    )
+    return plate, top
+
+
+def platter():
+    """Extruding the top face of a plate with hundreds of faces must not freeze Fission (Luca's
+    platter: the checks took minutes, one point-in-solid test of it 0.17 s, one point-in-face
+    test of a letter's wall 1 ms). The answers stay right, the costly tests are few (counted in
+    eb.WORK: the same on every machine), and a check that would need more stops at its budget
+    with the answer it gives most designs."""
+    import time
+
+    plate, top = _platter()
+    prism = top.extrude(V(0, 0, 5))
+    edges = list(top.Edges)
+    _print(len(plate.Faces) > 300 and len(top.Wires) > 60, "platter: %d faces, top face %d wires"
+           % (len(plate.Faces), len(top.Wires)))
+    for name, run, want, inside, domain in (
+        ("face contact", lambda: eb._face_contact(plate, prism), True, 0, 300),
+        ("curve contact", lambda: eb._curve_contact(plate, prism, edges), True, 12, 300),
+        ("beside", lambda: eb.beside(plate, prism, edges), False, 12, 300),
+    ):
+        before = dict(eb.WORK)
+        start = time.monotonic()
+        got = run()
+        took = time.monotonic() - start
+        spent = {k: eb.WORK[k] - before.get(k, 0) for k in eb.WORK}
+        _print(got == want, "platter, %s: %s" % (name, want))
+        _print(spent["inside"] <= inside and spent["domain"] <= domain,
+               "platter, %s: %d point-in-solid tests (at most %d), %d point-in-face tests (at most %d)"
+               % (name, spent["inside"], inside, spent["domain"], domain))
+        _print(took < 8.0, "platter, %s: %.2f s (under 8 s; minutes before)" % (name, took))
+    # the turntable's base around the platter: its box holds the extrusion's foot, which is
+    # in the air over its recess (no costly test for points on none of its faces)
+    base = Part.makeBox(240, 240, 35, V(-120, -120, 0)).cut(Part.makeCylinder(102, 10, V(0, 0, 25)))
+    for name, run, want, inside in (
+        ("curve contact", lambda: eb._curve_contact(base, prism, edges), False, 12),
+        ("face contact", lambda: eb._face_contact(base, prism), False, 0),
+    ):
+        before = dict(eb.WORK)
+        got = run()
+        spent = eb.WORK["inside"] - before["inside"]
+        _print(got == want, "base around the platter, %s: %s" % (name, want))
+        _print(spent <= inside, "base around the platter, %s: %d point-in-solid tests (at most %d)"
+               % (name, spent, inside))
+    # out of budget: the answer most designs get, at once, no exception
+    saved = dict(eb.BUDGET)
+    try:
+        eb.BUDGET.update(inside=0, domain=0)
+        _print(eb.beside(plate, prism, edges) is False, "no budget: beside says no (a plain fuse)")
+        _print(eb._face_contact(plate, prism) is True, "no budget: face contact says yes (a Join)")
+        _print(eb._curve_contact(plate, prism, edges) is False, "no budget: no curve contact")
+    finally:
+        eb.BUDGET.clear()
+        eb.BUDGET.update(saved)
 
 
 if __name__ == "__main__":

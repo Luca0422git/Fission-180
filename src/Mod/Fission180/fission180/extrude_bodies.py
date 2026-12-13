@@ -28,9 +28,11 @@ follower plan) in extrude_bodies_core.py.
 Saved documents store "fission180.extrude_bodies.ExtrudeFollower": keep the name stable.
 """
 
+import time
+
 import FreeCAD as App
 
-from . import bodies, warn
+from . import bodies, log, warn
 from .extrude import (
     FOLLOWER_ROLE,
     INTERSECT_TYPE,
@@ -563,6 +565,57 @@ def candidate_bodies(doc, lead=None, hidden=False):
 
 THIN = 1e-5  # mm: boxes overlapping less than this only touch (no shared volume)
 
+# -- costly tests, counted and budgeted ----------------------------------------------------------
+# A point-in-solid test (Shape.isInside) builds a classifier of the whole solid each time: 0.17 s
+# on Luca's turntable platter (831 faces with engraved letters, 2026-12-13), and a point-in-face
+# test (Face.isPartOfDomain) took 1 ms on a letter's spline wall. Extruding the platter's top
+# face ran thousands of them and Fission froze for minutes. The checks below skip every test
+# whose answer the boxes already give, count the rest in WORK (the same on every machine:
+# Fission180Tests/headless/extrude_beside_check.py), and each stops at BUDGET, or after
+# BUDGET_S seconds, with the answer it gives most designs (beside: no; face contact: yes, the
+# Join the person asked for; curve contact: no).
+WORK = {"inside": 0, "domain": 0}
+BUDGET = {"inside": 60, "domain": 6000}
+BUDGET_S = 4.0
+CLOCK = time.monotonic
+_RUNNING = []  # [(WORK at its start, CLOCK() at its start)] of the checks running, innermost last
+
+
+class _OverBudget(BaseException):
+    """A check ran out of its budget. Not an Exception: the checks' own `except Exception` must
+    let it through to _within_budget, which always catches it."""
+
+
+def _charge(kind):
+    WORK[kind] += 1
+    for counts, began in _RUNNING:
+        if WORK[kind] - counts[kind] > BUDGET[kind] or CLOCK() - began > BUDGET_S:
+            raise _OverBudget()
+
+
+def _within_budget(check, fallback, *args):
+    """check(*args), or `fallback` when it runs out of its budget."""
+    _RUNNING.append((dict(WORK), CLOCK()))
+    try:
+        return check(*args)
+    except _OverBudget:
+        log("extrude: %s stopped at its budget, taken as %r" % (check.__name__.strip("_"), fallback))
+        return fallback
+    finally:
+        _RUNNING.pop()
+
+
+def _inside(shape, point, tol, on):
+    """shape.isInside(point, tol, on), counted."""
+    _charge("inside")
+    return shape.isInside(point, tol, on)
+
+
+def _in_domain(face, u, v):
+    """face.isPartOfDomain(u, v), counted."""
+    _charge("domain")
+    return face.isPartOfDomain(u, v)
+
 
 def _box_overlap(a, b):
     """How far two bounding boxes overlap (the thinnest axis); negative when apart."""
@@ -615,22 +668,66 @@ FRACTIONS = (
 MARGIN = 0.01
 
 
-def _face_samples(face):
-    """A few points well inside a face (clear of its edges by a margin)."""
-    found = []
+def _face_samples(face, within=None):
+    """A few points well inside a face (clear of its edges by a margin). With `within` (a
+    BoundBox): only those inside it; the others are not tested (a point-in-face test is costly
+    and a point outside the box cannot be in or on the other solid)."""
+    return list(_each_face_sample(face, within))
+
+
+def _each_face_sample(face, within=None):
+    """_face_samples one at a time: a caller that needs only the first tests no more."""
     try:
         u0, u1, v0, v1 = face.ParameterRange
         du, dv = (u1 - u0) * MARGIN, (v1 - v0) * MARGIN
-        for fu, fv in FRACTIONS:
-            u, v = u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv
-            if all(
-                face.isPartOfDomain(u + a, v + b)
-                for a, b in ((0.0, 0.0), (du, 0.0), (-du, 0.0), (0.0, dv), (0.0, -dv))
-            ):
-                found.append(face.valueAt(u, v))
     except Exception:
-        pass
-    return found
+        return
+    for fu, fv in FRACTIONS:
+        u, v = u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv
+        try:
+            point = face.valueAt(u, v)
+            if within is not None and not within.isInside(point):
+                continue
+            inside = all(
+                _in_domain(face, u + a, v + b)
+                for a, b in ((0.0, 0.0), (du, 0.0), (-du, 0.0), (0.0, dv), (0.0, -dv))
+            )
+        except Exception:
+            return
+        if inside:
+            yield point
+
+
+class _Samples:
+    """The sample points of the faces one check compares, each worked out once and only as far
+    as asked (the face contact check compares a face with many others: the platter's letters
+    asked for the same points hundreds of times). samples(face) gives them one at a time."""
+
+    def __init__(self):
+        self._kept = {}  # id(face): [face (kept: its id stays its own), points so far, more]
+
+    def __call__(self, face):
+        key = id(face)
+        if key not in self._kept:
+            self._kept[key] = [face, [], _each_face_sample(face)]
+        return self._each(self._kept[key])
+
+    @staticmethod
+    def _each(entry):
+        i = 0
+        while True:
+            if i < len(entry[1]):
+                yield entry[1][i]
+                i += 1
+                continue
+            if entry[2] is None:
+                return
+            try:
+                point = next(entry[2])
+            except StopIteration:
+                entry[2] = None
+                return
+            entry[1].append(point)
 
 
 def _on_face(face, point):
@@ -642,7 +739,7 @@ def _on_face(face, point):
         shifts = [0.0]
         if type(face.Surface).__name__ == "Cylinder":
             shifts += [2 * math.pi, -2 * math.pi]  # the face may use another turn of u
-        return any(face.isPartOfDomain(u + du, v) for du in shifts)
+        return any(_in_domain(face, u + du, v) for du in shifts)
     except Exception:
         return False
 
@@ -664,7 +761,7 @@ def _inner_points(prism, faces, normal, limit=12):
             for t in (0.5, 0.21, 0.79):
                 p = point + normal * (low + (high - low) * t - here)
                 try:
-                    if prism.isInside(p, 1e-7, False):
+                    if _inside(prism, p, 1e-7, False):
                         found.append(p)
                 except Exception:
                     continue
@@ -691,7 +788,7 @@ def _holds_any(shape, points):
         if not box.isInside(p):
             continue
         try:
-            if shape.isInside(p, 1e-7, False):
+            if _inside(shape, p, 1e-7, False):
                 return True
         except Exception:
             continue
@@ -701,10 +798,11 @@ def _holds_any(shape, points):
 KNOWN_SURFACES = ("Plane", "Cylinder")
 
 
-def _same_surface(a, b, tol):
+def _same_surface(a, b, tol, samples=_face_samples):
     """False when faces `a` and `b` surely do not lie on one surface (two planes that are
     not the same plane, two cylinders not on one axis and radius, a plane and a cylinder);
-    True when they may (then their common area decides)."""
+    True when they may (then their common area decides). samples(face): its points inside
+    (_face_samples, or a _Samples that remembers them)."""
     try:
         sa, sb = a.Surface, b.Surface
     except Exception:
@@ -726,16 +824,13 @@ def _same_surface(a, b, tol):
     # other's surface, which shows at points inside it. Two faces that only meet along a
     # curve (the surfboard's fin under the board) are told apart from points alone: the
     # distance between the faces (0 there too) and then a boolean of the two took 10 s.
-    return _lies_on(a, sb, tol) or _lies_on(b, sa, tol)
+    return _lies_on(a, sb, tol, samples) or _lies_on(b, sa, tol, samples)
 
 
-def _lies_on(face, surface, tol):
+def _lies_on(face, surface, tol, samples=_face_samples):
     """True when points inside `face` lie on `surface` (within tol; the surface may go on
     past the face it belongs to)."""
-    points = _face_samples(face)
-    if not points:
-        return True  # (cannot be told: the common area decides)
-    for p in points:
+    for p in samples(face):  # (no points: cannot be told, the common area decides)
         try:
             u, v = surface.parameter(p)
             if (surface.value(u, v) - p).Length > max(tol, 1e-6) * 10:
@@ -745,15 +840,64 @@ def _lies_on(face, surface, tol):
     return True
 
 
+SPAN = 1e-4  # mm: a piece of area spans more than this along each of its face's _spans
+
+
+def _spans(face):
+    """Directions along which every piece of the face's area reaches some length: a plane's
+    own two (a piece of a plane is flat in it), a cylinder's axis, an extrusion's direction;
+    none known for other surfaces."""
+    try:
+        surface = face.Surface
+        kind = type(surface).__name__
+        if kind == "Plane":
+            n = surface.Axis
+            u = n.cross(App.Vector(1, 0, 0))
+            if u.Length < 0.5:
+                u = n.cross(App.Vector(0, 1, 0))
+            u.normalize()
+            return (u, n.cross(u))
+        if kind == "Cylinder":
+            return (surface.Axis,)
+        if kind == "SurfaceOfExtrusion":
+            return (surface.Direction,)
+    except Exception:
+        pass
+    return ()
+
+
+def _may_share_area(a, abox, b, bbox):
+    """False when faces `a` and `b` surely share no area: the piece they shared would lie in
+    both boxes and reach along every direction of each face's _spans, and the boxes' overlap
+    does not (a wall of the platter's letters below its top face and a wall of the extrusion
+    above it: their boxes meet only in the top face's plane). True when they may."""
+    extent = (
+        min(abox.XMax, bbox.XMax) - max(abox.XMin, bbox.XMin),
+        min(abox.YMax, bbox.YMax) - max(abox.YMin, bbox.YMin),
+        min(abox.ZMax, bbox.ZMax) - max(abox.ZMin, bbox.ZMin),
+    )
+    for face in (a, b):
+        for d in _spans(face):
+            if abs(d.x) * extent[0] + abs(d.y) * extent[1] + abs(d.z) * extent[2] <= SPAN:
+                return False
+    return True
+
+
 def _face_contact(shape, tool, tol=1e-6):
     """True when a face of `tool` lies on a face of `shape` over some area: a profile on a
     body's top extruded upwards, a disc filling a round hole (its side on the hole's wall).
     Only faces whose boxes meet and that lie on one surface are compared (a distance from
-    the whole body took 2 s on a plate with 144 holes)."""
+    the whole body took 2 s on a plate with 144 holes). Out of budget: True (_within_budget)."""
+    return _within_budget(_face_contact_faces, True, shape, tool, tol)
+
+
+def _face_contact_faces(shape, tool, tol):
     sbox = shape.BoundBox
     sbox.enlarge(1e-4)
     faces = None
+    known = _Samples()
     for a in tool.Faces:
+        abox = a.BoundBox
         box = a.BoundBox
         box.enlarge(1e-4)
         if not box.intersect(sbox):
@@ -762,15 +906,14 @@ def _face_contact(shape, tool, tol=1e-6):
             from .shape_checks import face_boxes
 
             faces = face_boxes(shape)
-        samples = None
         for b, bbox in faces:
-            if not box.intersect(bbox) or not _same_surface(a, b, tol):
+            if not box.intersect(bbox) or not _may_share_area(a, abox, b, bbox):
+                continue
+            if not _same_surface(a, b, tol, known):
                 continue
             if _surface_kind(a) in KNOWN_SURFACES and _surface_kind(b) == _surface_kind(a):
                 # One surface: a point inside `a` that is on `b` means they share area.
-                if samples is None:
-                    samples = _face_samples(a)
-                if any(_on_face(b, p) for p in samples):
+                if any(_on_face(b, p) for p in known(a)):
                     return True
             try:
                 if a.common(b).Area > tol:
@@ -800,17 +943,68 @@ def _curve_contact(shape, tool, curves=()):
     (Intersect), so the fin, extruded to both sides, touches the board along that outline
     and nowhere else (the board's underside is round and rises away from the fin's top).
     The Extrude dialog said "Touches no body: a new body is made" with Join shown, and
-    made a second body: replay-b, wave 7."""
+    made a second body: replay-b, wave 7. Out of budget: False (_within_budget)."""
+    return _within_budget(_curve_contact_points, False, shape, tool, curves)
+
+
+ANALYTIC = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
+
+
+class _Near:
+    """Can a point lie on one of a shape's faces? Asked before a costly point-in-solid test: a
+    point no face's box holds, or that only analytic faces' boxes hold (their nearest points are
+    exact) and whose surfaces pass farther away than tol, is on none (the turntable's base
+    around the platter: hundreds of points in the air over its recess were tested at 25 ms
+    each)."""
+
+    def __init__(self, shape, tol):
+        from .shape_checks import face_boxes
+
+        self.tol = tol
+        self.faces = [
+            (face, (b.XMin - tol, b.YMin - tol, b.ZMin - tol, b.XMax + tol, b.YMax + tol, b.ZMax + tol))
+            for face, b in face_boxes(shape)
+        ]
+        self._surfaces = {}
+
+    def may_be_on(self, p):
+        x, y, z = p.x, p.y, p.z
+        for face, (x0, y0, z0, x1, y1, z1) in self.faces:
+            if not (x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1):
+                continue
+            try:
+                key = id(face)
+                surface = self._surfaces.get(key)
+                if surface is None:
+                    surface = self._surfaces[key] = face.Surface
+                if type(surface).__name__ not in ANALYTIC:
+                    return True
+                u, v = surface.parameter(p)
+                if (surface.value(u, v) - p).Length <= self.tol * 2:
+                    return True
+            except Exception:
+                return True
+        return False
+
+
+def _curve_contact_points(shape, tool, curves):
     box = shape.BoundBox
     box.enlarge(CURVE_TOL)
+    near = None
     for edge in list(tool.Edges) + list(curves):
         try:
             if edge.Length < CURVE_TOUCH or not box.intersect(edge.BoundBox):
                 continue
             points = _edge_points(edge)
+            if not all(box.isInside(p) for p in points):
+                continue  # a point outside the box is not on the shape (no costly test)
+            if near is None:
+                near = _Near(shape, CURVE_TOL)
+            if not all(near.may_be_on(p) for p in points):
+                continue  # nor is one that lies on none of its faces' surfaces
             # on the shape's faces: in it counting its faces, not in it without them
-            if all(shape.isInside(p, CURVE_TOL, True) for p in points) and not any(
-                shape.isInside(p, CURVE_TOL, False) for p in points
+            if all(_inside(shape, p, CURVE_TOL, True) for p in points) and not any(
+                _inside(shape, p, CURVE_TOL, False) for p in points
             ):
                 return True
         except Exception:
@@ -825,19 +1019,29 @@ def beside(shape, tool, curves=()):
 
     OpenCASCADE's fuse of two such solids is wrong: the surfboard and its fin fused into the
     fin alone (4 faces; the board's deck was no longer drawn). A Join of them is the two
-    solids side by side in one body (join_shape), the same set of points as their union."""
+    solids side by side in one body (join_shape), the same set of points as their union.
+    Out of budget: False, a plain fuse (_within_budget)."""
+    return _within_budget(_beside, False, shape, tool, curves)
+
+
+def _beside(shape, tool, curves):
     try:
         if _box_overlap(shape.BoundBox, tool.BoundBox) < -CURVE_TOL:
             return False
+        # (only points in the other solid's box are tested: one outside is not in it)
+        sbox = shape.BoundBox
+        sbox.enlarge(1e-4)
         for face in tool.Faces:
-            if any(shape.isInside(p, 1e-6, True) for p in _face_samples(face)):
+            if any(_inside(shape, p, 1e-6, True) for p in _each_face_sample(face, sbox)):
                 return False  # inside it, or on one of its faces
         tbox = tool.BoundBox
         tbox.enlarge(1e-4)
-        for face in shape.Faces:
-            if not face.BoundBox.intersect(tbox):
+        from .shape_checks import face_boxes
+
+        for face, fbox in face_boxes(shape):
+            if not fbox.intersect(tbox):
                 continue
-            if any(tool.isInside(p, 1e-6, True) for p in _face_samples(face)):
+            if any(_inside(tool, p, 1e-6, True) for p in _each_face_sample(face, tbox)):
                 return False
         if not _curve_contact(shape, tool, curves):
             return False
