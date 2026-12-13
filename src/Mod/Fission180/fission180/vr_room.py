@@ -366,6 +366,7 @@ class Room:
         # the drawn controllers (vr_controller: left, right); the simple shape when a model's data
         # cannot be read
         self.controllers = [vr_controller.make(coin, "left"), vr_controller.make(coin, "right")]
+        self._size_controllers()
         simple = controller_shape(coin) if None in self.controllers else None
         self.controller_material = simple.getChild(0) if simple is not None else None  # (its SoMaterial)
         self._follow = [_Follow(coin, c.node if c is not None else simple) for c in self.controllers]
@@ -549,11 +550,24 @@ class Room:
     # -- the settings: keying, the skybox ------------------------------------------------------------
     def apply_settings(self, keying, skybox):
         """ctx.apply_settings: keying on or off (VR's colours then follow vr_look's key colour at
-        the next frame) and the skybox chosen (none while keying)."""
+        the next frame), the skybox chosen (none while keying), the drawn controllers' size."""
         self.keying = bool(keying)
         self.skybox_choice = vr_settings_core.clean_skybox(skybox)
         self._look_count = 0  # (the colours again at the next frame)
         self._show_skybox()
+        self._size_controllers()
+
+    def _size_controllers(self):
+        """The drawn controllers at the size the VR page chose (vr_settings.controller_size)."""
+        try:
+            from . import vr_settings
+
+            size = vr_settings.controller_size()
+        except Exception:
+            size = vr_settings_core.DEFAULT_CONTROLLER_SIZE
+        for controller in self.controllers:
+            if controller is not None:
+                controller.set_size(size)
 
     def _show_skybox(self):
         kind = vr_settings_core.skybox_shown(self.skybox_choice, self.keying)

@@ -964,7 +964,7 @@ class MenuUI:
         rgb, keying = st.rgb(), st.keying()
         warning = core.warning_text(_key_conflicts(rgb)) if keying else ""
         data = ("vr", rgb, keying, st.skybox(), st.smoothing(), tuple(st.skyboxes()), tuple(st.smoothings()),
-                warning, self.focus)
+                warning, self.focus, st.controller_size())
         self._report(st)
         return data
 
@@ -1026,8 +1026,8 @@ class MenuUI:
             return True
         if self.page == "vr":
             self.data, self.icons = data, icons
-            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus = data
-            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus)
+            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size = data
+            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size)
             self.dirty = True
             return True
         before = self.data
@@ -1275,7 +1275,7 @@ class MenuUI:
         elif kind == "style":
             self.style = action[1]
             _later("draw style", _draw_style, action[1])
-        elif kind in ("keying", "preset", "skybox", "smoothing"):
+        elif kind in ("keying", "preset", "skybox", "smoothing", "controller_size"):
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
         self.dirty = True
@@ -1296,6 +1296,8 @@ class MenuUI:
             settings.set_skybox(action[1])
         elif kind == "smoothing":
             settings.set_smoothing(action[1])
+        elif kind == "controller_size":
+            settings.set_controller_size(action[1])
         settings.apply(ctx)
         self._report(settings)
         self._remodel(ctx, force=True)
@@ -1368,6 +1370,7 @@ class MenuUI:
                 "warning": model.note[2],
                 "skybox": checked("skybox"),
                 "smoothing": checked("smoothing"),
+                "controller_size": checked("controller_size"),
                 "focus": self.focus,
             }
 

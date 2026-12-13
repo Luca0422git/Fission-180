@@ -506,6 +506,18 @@ def s_settings():
         h.check("S ... the module was told", close(S["xr"].background, (12 / 255.0, 200 / 255.0, 3 / 255.0, 1.0)),
                 S["xr"].background)
     h.check("S no skybox while keying (a green-screen colour in use)", not c.room.skybox.shown(), c.room.skybox.kind)
+    drawn = [d for d in c.room.controllers if d is not None]
+    h.check("S the drawn controllers at the size chosen (115 % unless changed: Luca, 2026-12-13)",
+            len(drawn) == 2 and all(close(d.size.scaleFactor.getValue().getValue(), (1.15, 1.15, 1.15)) for d in drawn)
+            and vr_settings.controller_size() == 1.15,
+            [d.size.scaleFactor.getValue().getValue() for d in drawn])
+    vr_settings.set_controller_size(1.25)
+    c.apply_settings()
+    h.check("S ... another size chosen on the VR page: drawn at once",
+            all(close(d.size.scaleFactor.getValue().getValue(), (1.25, 1.25, 1.25)) for d in drawn),
+            [d.size.scaleFactor.getValue().getValue() for d in drawn])
+    _params().RemFloat(vr_settings.CONTROLLER_SIZE_KEY)  # (as it was: the default)
+    c.apply_settings()
     vr_settings.set_keying(False)
     c.apply_settings()
     h.check("S keying off: the matrix skybox shows", c.room.skybox.kind == "matrix" and c.room.skybox.shown(),

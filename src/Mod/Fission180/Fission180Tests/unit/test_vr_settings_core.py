@@ -158,3 +158,30 @@ class ResolutionScale(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ControllerSize(unittest.TestCase):
+    """Luca (2026-12-13): the drawn controllers are "just a tad bit small". Measured on his
+    picture (the real ones behind them in passthrough): about 15 % (Virtual Desktop's grip pose,
+    calibrated on the older controllers, sits a little off on the Quest 3's). A choice on the VR
+    page, 115 % unless changed."""
+
+    def test_default_is_what_his_pictures_show(self):
+        self.assertAlmostEqual(core.DEFAULT_CONTROLLER_SIZE, 1.15)
+        self.assertIn(core.DEFAULT_CONTROLLER_SIZE, [size for size, _label in core.CONTROLLER_SIZES])
+
+    def test_choices_from_true_size_up(self):
+        sizes = [size for size, _label in core.CONTROLLER_SIZES]
+        self.assertEqual(sizes, sorted(sizes))
+        self.assertEqual(sizes[0], 1.0)
+        self.assertEqual(dict(core.CONTROLLER_SIZES)[1.15], "115 %")
+
+    def test_clean(self):
+        self.assertEqual(core.clean_controller_size(None), core.DEFAULT_CONTROLLER_SIZE)
+        self.assertEqual(core.clean_controller_size("junk"), core.DEFAULT_CONTROLLER_SIZE)
+        self.assertEqual(core.clean_controller_size(float("nan")), core.DEFAULT_CONTROLLER_SIZE)
+        self.assertEqual(core.clean_controller_size(1.2), 1.2)
+        self.assertEqual(core.clean_controller_size("1.1"), 1.1)
+        self.assertEqual(core.clean_controller_size(1.12), 1.1)  # (the nearest choice)
+        self.assertEqual(core.clean_controller_size(9.0), core.CONTROLLER_SIZES[-1][0])
+        self.assertEqual(core.clean_controller_size(0.1), 1.0)

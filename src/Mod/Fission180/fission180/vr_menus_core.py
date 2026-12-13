@@ -676,6 +676,8 @@ DARK_VOID = (0.03, 0.03, 0.04)  # keying off: a plain dark void (0..1)
 SKYBOXES = (("off", "Off"), ("gradient", "Gradient"), ("vaporwave", "Vaporwave"), ("matrix", "Matrix"),
             ("city", "City"))
 SMOOTHINGS = (("off", "Off"), ("normal", "Normal"), ("strong", "Strong"))
+# the drawn controllers' size (Luca, 2026-12-13: "a tad bit small"): vr_settings_core's choices
+from .vr_settings_core import CONTROLLER_SIZES, DEFAULT_CONTROLLER_SIZE  # noqa: E402
 
 SLIDER_LABEL_M = 0.016  # "R" left of its slider
 SLIDER_NUMBER_M = 0.030  # "255" right of it
@@ -786,7 +788,7 @@ class VrMenu:
     letters, swatch: its rect, note: (rect, text, is_warning)."""
 
     def __init__(self, rgb, keying=True, skybox="off", smoothing="normal", skyboxes=SKYBOXES, smoothings=SMOOTHINGS,
-                 warning="", focus=None):
+                 warning="", focus=None, controller_size=DEFAULT_CONTROLLER_SIZE):
         self.width = MENU_W
         self.buttons = []
         self.headers = []
@@ -831,6 +833,9 @@ class VrMenu:
         y += NOTE_M + PAD
         y = self._grid(y, "SKYBOX", [(("skybox", name), label, name == skybox) for name, label in skyboxes])
         y = self._grid(y, "SMOOTHING", [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
+        y = self._grid(y, "CONTROLLER SIZE", [(("controller_size", size), label, abs(size - controller_size) < 1e-9)
+                                              for size, label in CONTROLLER_SIZES])
+        self.controller_size = controller_size
         self.height = y
 
     def _grid(self, y, title, entries):
@@ -993,6 +998,20 @@ class Settings:
 
     def set_smoothing(self, level):
         self._write("set_smoothing", str(level))
+
+    def controller_size(self):
+        def clean(value):
+            if value is _MISSING or value is None:
+                return None
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return None
+
+        return self._read("controller_size", "set_controller_size", DEFAULT_CONTROLLER_SIZE, clean)
+
+    def set_controller_size(self, size):
+        self._write("set_controller_size", float(size))
 
     def apply(self, ctx):
         """VR shows the settings now: ctx.apply_settings() (it reads them all again) when VR has

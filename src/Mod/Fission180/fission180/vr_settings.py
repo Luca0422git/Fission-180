@@ -190,3 +190,25 @@ def set_resolution_scale(value):
     except Exception as exc:
         warn("VR: the resolution setting: %s" % exc)
     return value
+
+
+CONTROLLER_SIZE_KEY = "VRControllerSize"
+
+
+def controller_size():
+    """How big the drawn controllers are drawn (1.0: the model's true size; see
+    vr_settings_core.CONTROLLER_SIZES)."""
+    try:
+        return core.clean_controller_size(_params().GetFloat(CONTROLLER_SIZE_KEY, core.DEFAULT_CONTROLLER_SIZE))
+    except Exception as exc:
+        warn("VR: the controller size setting: %s" % exc)
+        return core.DEFAULT_CONTROLLER_SIZE
+
+
+def set_controller_size(size):
+    size = core.clean_controller_size(size)
+    try:
+        _params().SetFloat(CONTROLLER_SIZE_KEY, size)
+    except Exception as exc:
+        warn("VR: the controller size setting: %s" % exc)
+    return size

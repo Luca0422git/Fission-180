@@ -183,3 +183,25 @@ def clean_scale(value):
         return DEFAULT_RESOLUTION_SCALE
     low, high = RESOLUTION_LIMITS
     return min(max(scale, low), high)
+
+
+# -- the drawn controllers' size ------------------------------------------------------------------
+# Luca (2026-12-13): "they're just a tad bit small". Measured on his picture (the real controllers
+# behind the drawn ones in passthrough): about 15 %. The model is the real controller's size; the
+# reason is where Virtual Desktop's runtime reports the grip (its offset was calibrated on the older
+# Touch controllers: VirtualDesktop-OpenXR action.cpp), so the drawn one sits a little further off
+# and looks smaller. Scaled about the grip, the drawn one covers the real one again.
+CONTROLLER_SIZES = ((1.0, "100 %"), (1.05, "105 %"), (1.1, "110 %"), (1.15, "115 %"), (1.2, "120 %"),
+                    (1.25, "125 %"), (1.3, "130 %"))
+DEFAULT_CONTROLLER_SIZE = 1.15
+
+
+def clean_controller_size(value):
+    """One of CONTROLLER_SIZES (the nearest; past the ends: the end); nothing or junk: the default."""
+    try:
+        size = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_CONTROLLER_SIZE
+    if math.isnan(size) or math.isinf(size):
+        return DEFAULT_CONTROLLER_SIZE
+    return min((abs(choice - size), choice) for choice, _label in CONTROLLER_SIZES)[1]

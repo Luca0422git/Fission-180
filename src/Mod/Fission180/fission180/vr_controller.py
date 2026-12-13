@@ -122,6 +122,9 @@ class Controller:
         offset.factor = 1.0
         offset.units = 2.0
         self.node.addChild(offset)
+        # its size about the grip (vr_settings.controller_size: Luca, 2026-12-13, "a tad bit small")
+        self.size = coin.SoScale()
+        self.node.addChild(self.size)
         self._told = set()
         self.image = None  # (the texture's picture, its colour table as the model has it)
         self.table = None
@@ -230,6 +233,15 @@ class Controller:
             self._apply(core.State())
         except Exception as exc:
             self._once("look", "VR: the %s controller's colours: %s" % (self.side, exc))
+
+    def set_size(self, size):
+        """Drawn `size` times the model's size, about the grip (1.0: as the model is)."""
+        try:
+            size = float(size)
+            if self.size.scaleFactor.getValue().getValue() != (size, size, size):
+                self.size.scaleFactor.setValue(size, size, size)
+        except Exception as exc:
+            self._once("size", "VR: the %s controller's size: %s" % (self.side, exc))
 
     def update(self, hand):
         """The hand's input this frame (a vr_input.Hand; None: at rest)."""

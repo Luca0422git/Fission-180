@@ -622,6 +622,18 @@ class VrPage(unittest.TestCase):
             self.assertIn(("smoothing", name), actions)
         self.assertTrue(any(text == "VR" for _rect, text in page.headers))
 
+    def test_controller_size_choices(self):
+        # Luca (2026-12-13): the controllers are "a tad bit small" (vr_settings_core.CONTROLLER_SIZES)
+        page = vr_page(controller_size=1.2)
+        sizes = [b for b in page.buttons if b.action[0] == "controller_size"]
+        self.assertEqual([b.action[1] for b in sizes], [s for s, _l in core.CONTROLLER_SIZES])
+        self.assertEqual([b.action[1] for b in sizes if b.checked], [1.2])
+        self.assertTrue(any(text == "CONTROLLER SIZE" for _rect, text in page.headers))
+        default = vr_page()
+        self.assertEqual([b.action[1] for b in default.buttons if b.action[0] == "controller_size" and b.checked],
+                         [core.DEFAULT_CONTROLLER_SIZE])
+        self.assertGreater(page.height, vr_page().height - 1e-9)  # (fits: the page grows with it)
+
     def test_presets(self):
         self.assertEqual(dict((n, rgb) for n, _l, rgb in core.KEY_PRESETS),
                          {"green": (0, 255, 0), "blue": (0, 0, 255), "magenta": (255, 0, 255), "black": (0, 0, 0)})
@@ -667,7 +679,7 @@ class VrPage(unittest.TestCase):
         page = vr_page(keying=True, skybox="matrix", smoothing="strong")
         ticked = sorted(b.action for b in page.buttons if b.checked)
         self.assertEqual(ticked, sorted([("keying",), ("preset", "green"), ("skybox", "matrix"),
-                                         ("smoothing", "strong")]))
+                                         ("smoothing", "strong"), ("controller_size", core.DEFAULT_CONTROLLER_SIZE)]))
         self.assertFalse(vr_page(keying=False).find(("keying",)).checked)
 
     def test_the_note_line(self):
