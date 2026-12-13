@@ -18,6 +18,9 @@ releases published under the old name (their tags are `sciforge-v...`).
   body or starts a new one tested thousands of points one by one. They now skip every point
   whose answer is already clear, and each check has a limit, so Extrude can no longer hang there.
   On that platter the checks take 3 seconds instead of several minutes.
+- **Opening a saved design with a section drawing no longer marks it as changed.** Fission 180
+  compared the section's hatch colour too finely: the colour read back from the file looked
+  different, was set again, and closing then asked to save a design nobody had changed.
 
 ## 0.1.0-beta.4.3.2
 

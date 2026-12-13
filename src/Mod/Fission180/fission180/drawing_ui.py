@@ -529,10 +529,6 @@ def _watch_depth(doc_name, step=0):
         _later(_watch_depth, doc_name, step + 1, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step])
 
 
-def _rounded(color):
-    return tuple(round(c, 3) for c in tuple(color)[:4])
-
-
 def apply_view_looks(page):
     """What a view's style means for TechDraw's drawing of it (GUI only): Shaded fills
     the faces with one light colour (TechDraw has no shaded rendering); a section's
@@ -546,12 +542,14 @@ def apply_view_looks(page):
             want = 0 if shaded else 100
             if vo.FaceTransparency != want:
                 vo.FaceTransparency = want
-            if shaded and tuple(round(c, 3) for c in vo.FaceColor[:3]) != SHADED_FACE:
+            # (compared as FreeCAD keeps a colour, 0-255 a channel: at 3 decimals a design opened
+            # again looked "different", was set again and marked as changed)
+            if shaded and not core.same_color(vo.FaceColor, SHADED_FACE):
                 vo.FaceColor = SHADED_FACE
             if drawing.is_section(view):
                 for prop in ("GeomHatchColor", "HatchColor"):
-                    if prop in vo.PropertiesList and _rounded(getattr(vo, prop)) != _rounded(
-                        HATCH_COLOR
+                    if prop in vo.PropertiesList and not core.same_color(
+                        getattr(vo, prop), HATCH_COLOR
                     ):
                         setattr(vo, prop, HATCH_COLOR)
         except Exception as exc:

@@ -227,6 +227,12 @@ def b_whole():
     h.check("the DRAWING tab", d.current_tab() == "drawing", d.current_tab())
     import FreeCADGui as Gui
 
+    # (what the drawing refreshes a moment after opening it: applied now, not left to a timer,
+    # so a refresh that changes a reopened design fails here every time, not by chance: the
+    # hatch colour read back from the file at 0-255 a channel looked "different", CI 2026-12-13)
+    from fission180 import drawing_ui
+
+    drawing_ui.apply_view_looks(page)
     changes = state.get("changes")
     modified = Gui.getDocument(page.Document.Name).Modified
     if modified and changes is not None:
