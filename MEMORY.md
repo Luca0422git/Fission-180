@@ -4,6 +4,12 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-13 03:51 UTC: 0.1.0-beta.4.3.2.vr.3 published** (build run 49053948428: Linux on the home server
+`grid-server` 33 min, Windows on GitHub 51 min with a warm cache, all 9 scenario groups green; GitHub tests green;
+local unit + 12 scenarios + xr_check green on cf569dbf87; VR release run 49063470030, started by Claude).
+update_core against the live releases: an installed vr.2.2 is offered vr.3's full installer (core e96fc181f0).
+[ ] Luca's headset test of vr.3 (touch glow, controller size 115 %, weighted smoothing, sketch dimensions).
+
 **2026-12-13 (night): VR round 3 = 0.1.0-beta.4.3.2.vr.3, a FULL build** (Luca: "merge all of those things
 into the full build ... make sure you're running this on my server"): Luca's third batch
 (`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`, pictures `2026-12-13-vr22-*.jpg`):
