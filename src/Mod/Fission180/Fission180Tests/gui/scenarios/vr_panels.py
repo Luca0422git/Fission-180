@@ -102,14 +102,15 @@ class Ctx:
         self.buzzes.append((hand, seconds, amplitude))
 
 
-def tick(ray=None, trigger=0.0, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None, head=HEAD):
-    """One VR frame: the controllers as given, the laser along ray, both layers updated (and a
-    pointer layer after them, when given), then the events they posted delivered."""
+def tick(ray=None, trigger=0.0, a=False, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None, head=HEAD):
+    """One VR frame: the controllers as given (a, b: the right controller's A, B), the laser along
+    ray, both layers updated (and a pointer layer after them, when given), then the events they
+    posted delivered."""
     from fission180 import vr_input
 
     ctx = s["ctx"]
     s["time"] += dt
-    right = vr_input.hand_dict(grip=RIGHT_GRIP, aim=RIGHT_GRIP, trigger=trigger, secondary=b, stick=stick)
+    right = vr_input.hand_dict(grip=RIGHT_GRIP, aim=RIGHT_GRIP, trigger=trigger, primary=a, secondary=b, stick=stick)
     left = vr_input.hand_dict(grip=LEFT_GRIP)
     ctx.frame = vr_input.read(vr_input.frame_dict(s["time"], head=head, left=left, right=right), ctx.frame)
     ctx.laser.set(ray)
@@ -136,7 +137,7 @@ def aim_widget(panel, widget, point=None):
 
 def click(ray, button="left"):
     tick(ray)
-    tick(ray, trigger=1.0 if button == "left" else 0.0, b=button == "right")
+    tick(ray, trigger=1.0 if button == "left" else 0.0, a=button == "right")
     tick(ray)
 
 
@@ -255,10 +256,14 @@ def plain_panel():
     tick(ray)
     release = last(seen, "release")
     h.check("...and lets it go there", release is not None and release[1] == "left" and near(release[2], 80), seen)
+    tick(ray, a=True)
+    tick(ray)
+    h.check("A is the right button (Luca, 2026-12-13)",
+            last(seen, "press")[1] == "right" and last(seen, "release")[1] == "right", seen[-4:])
+    presses = len([e for e in seen if e[0] in ("press", "release")])
     tick(ray, b=True)
     tick(ray)
-    h.check("B is the right button", last(seen, "press")[1] == "right" and last(seen, "release")[1] == "right",
-            seen[-4:])
+    h.check("B is no button", len([e for e in seen if e[0] in ("press", "release")]) == presses, seen[-4:])
     tick(ray, stick=(0.0, 0.9))
     h.check("the right thumbstick pushed up: one wheel step up", last(seen, "wheel") == ("wheel", 1), seen[-3:])
     tick(ray, stick=(0.0, 0.0))

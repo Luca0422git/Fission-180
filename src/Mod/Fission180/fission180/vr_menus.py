@@ -21,6 +21,16 @@ would expand another half circle with all tools in the dropdown."
   exactly what the ribbon's button runs (ribbon_ui.resolve + ribbon_ui.run), then the palette
   closes. The left trigger backs out: a group fanned out folds back first, a second pull closes
   the palette (OpenPanel.on_back, vr_view).
+  Pin to Toolbar (Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I
+  propose the A button to be the right click"): A (the right mouse button in VR) on a tool, on the
+  inner arc or in a fanned-out group, opens a small menu there (PIN_MENU, a panel just in front of
+  the palette) with what the desktop's right-click / three-dot menu offers for it (Pin to Toolbar
+  or Unpin from Toolbar: ribbon_pins.option through vr_menus_core). Chosen with the laser +
+  trigger, it runs the desktop's own command_options.set_pinned (the desktop ribbon changes too),
+  and the palette is built again at once (the group stays fanned out, the tool lit where it is
+  now). The menu closes with A again, the left trigger (first), a trigger click or the stick
+  pressed in beside it (that is all they do), or the laser pointed away from the palette and
+  the menu.
 - **≡ menu** (while ctx.open_panel is "menu"): the document tabs (switch, x to close, Home is a
   tab too), quick access (Home, New, Open, Save, Undo, Redo: the quick-access bar's own
   commands; and File: a page with the desktop's File menu, ribbon_config.FILE_MENU, whose
@@ -54,6 +64,7 @@ PANELS = None  # tests: a module with a Panel class (contract C5); None: fission
 
 PALETTE = "vr palette"
 PALETTE_FAN = "vr palette fan"
+PIN_MENU = "vr palette pin"
 MENU = "vr menu"
 REFRESH_S = 0.5  # how often an open menu re-reads what is greyed / ticked / open
 PAINT_EVERY_S = 0.04  # a panel is painted again at most this often (a stick or a drag moving)
@@ -132,6 +143,18 @@ def _is_left(button):
         return int(button) == 1 or button == QtCore.Qt.LeftButton
     except Exception:
         return "left" in str(button).lower()
+
+
+def _is_right(button):
+    """The right mouse button (A on the right controller in VR, C5), however the panels name it."""
+    if button is None:
+        return False
+    if isinstance(button, str):
+        return button.lower() in ("right", "rightbutton")
+    try:
+        return int(button) == 2 or button == QtCore.Qt.RightButton
+    except Exception:
+        return "right" in str(button).lower()
 
 
 def _buzz(ctx, strength=0.25, seconds=0.015):
@@ -356,8 +379,18 @@ class PaletteUI:
         self.tools = []  # _Command per tool slot
         self.items = []  # per group: _Command per fanned-out item (separators left out)
         self.titles = []
+        self.contexts = []  # per group: (tab id, group id, its own big icons), as GroupWidget.context()
         self.base = None  # the panel without a fan (smaller)
         self.fan = None  # the panel with room for any group fanned out
+        # Pin to Toolbar: the small menu A opens on a tool (its panel, its model, what it is for)
+        self.pin = None
+        self.pin_menu = None  # vr_menus_core.PinMenu while it is open
+        self.pin_for = None  # the target A opened it on
+        self.pin_what = None  # (group index, label) of that tool
+        self.pin_hover = None
+        self.pin_pressed = None
+        self.right_pressed = None  # the target A went down on
+        self.laser_on = set()  # "palette" / "pin": the panels the laser is on (pointing away closes the menu)
         self.frame = core.PALETTE_FRAME  # fixed in the left controller's space
         self.hover = None
         self.pressed = None
@@ -397,7 +430,7 @@ class PaletteUI:
         available = registry.available_commands()
         self.destroy()
         self.tab_id, self.signature = tab_id, signature
-        core_groups, self.tools, self.items, self.titles = [], [], [], []
+        core_groups, self.tools, self.items, self.titles, self.contexts = [], [], [], [], []
         for group, bigs in groups:
             flat = _flat_items(group["items"])
             core_groups.append((group["title"], [label for label, _e in bigs],
@@ -405,11 +438,13 @@ class PaletteUI:
             self.tools.extend(_Command(entry, available) for _label, entry in bigs)
             self.items.append([_Command(e, available) for e in flat if e is not None])
             self.titles.append(group["title"])
+            self.contexts.append((tab_id, group["id"], tuple(group["big"])))
         self.palette = core.Palette(core_groups)
         module = _panels()
         parent = ctx.room.left
         self.base = self._panel(module, PALETTE, parent, self.palette.layout.radius)
         self.fan = self._panel(module, PALETTE_FAN, parent, self.palette.max_radius())
+        self.pin = self._pin_panel(module, parent)
         log("VR menus: the palette of the %s tab (%d tools)" % (tab_id, len(self.tools)))
 
     def _panel(self, module, name, parent, radius):
@@ -424,11 +459,24 @@ class PaletteUI:
         panel.on_wheel = lambda steps: None
         return panel
 
+    def _pin_panel(self, module, parent):
+        """The pin menu's panel (hidden until A opens it)."""
+        model = core.PinMenu("", True, (0.0, 0.0))
+        panel = module.Panel(PIN_MENU, model.width, model.height, parent, core.PX_PER_M)
+        panel.visible = False
+        panel.on_hover = lambda x, y: _safely("pin menu", self._pin_hover, x, y)
+        panel.on_press = lambda b, x, y: _safely("pin menu", self._pin_press, b, x, y)
+        panel.on_release = lambda b, x, y: _safely("pin menu", self._pin_release, b, x, y)
+        panel.on_leave = lambda: _safely("pin menu", self._pin_leave)
+        panel.on_wheel = lambda steps: None
+        return panel
+
     def destroy(self):
-        for panel in (self.base, self.fan):
+        self._close_pin()
+        for panel in (self.base, self.fan, self.pin):
             if panel is not None:
                 _safely("palette", panel.destroy)
-        self.base = self.fan = None
+        self.base = self.fan = self.pin = None
         self.palette = None
         self.signature = None
         self.shown = False
@@ -441,18 +489,26 @@ class PaletteUI:
             self._hide()
         if not self.shown or self.palette is None:
             return
+        if self.pin_for is not None and not self.laser_on:
+            self._close_pin()  # the laser pointed away from the palette and its pin menu
         hand = _left_hand(ctx)
         if hand is not None and getattr(hand, "source", None) == "controller":
-            event = self.palette.stick(hand.stick)
-            if event is not None:
-                self.dirty = True
-                if event == "highlight":
-                    _buzz(ctx, 0.2)
-            # pressed in: a tool, or a tool of the group the laser opened (never a group)
-            if hand.pressed("stick") and core.stick_can_choose(self.palette.highlight):
-                self.choose(self.palette.highlight)
-                if not self.shown:
-                    return
+            if self.pin_for is not None:
+                # the pin menu holds the input, as a menu does: the stick pressed in only closes it
+                if hand.pressed("stick"):
+                    self._close_pin()
+                    _buzz(ctx, 0.3)
+            else:
+                event = self.palette.stick(hand.stick)
+                if event is not None:
+                    self.dirty = True
+                    if event == "highlight":
+                        _buzz(ctx, 0.2)
+                # pressed in: a tool, or a tool of the group the laser opened (never a group)
+                if hand.pressed("stick") and core.stick_can_choose(self.palette.highlight):
+                    self.choose(self.palette.highlight)
+                    if not self.shown:
+                        return
         now = time.monotonic()
         if now - self.checked_at > REFRESH_S:
             self.checked_at = now
@@ -484,6 +540,9 @@ class PaletteUI:
         self._show(_now(ctx))
 
     def _hide(self):
+        self._close_pin()
+        self.laser_on.clear()
+        self.right_pressed = None
         self.shown = False
         for panel in (self.base, self.fan):
             if panel is not None:
@@ -532,6 +591,9 @@ class PaletteUI:
     def _hover(self, height, x, y):
         if self.palette is None:
             return
+        self.laser_on.add("palette")
+        if self.pin_for is not None:
+            return  # (the pin menu is open: the tool it is for stays lit)
         target = self._target(height, x, y)
         if target != self.hover:
             self.hover = target
@@ -540,26 +602,174 @@ class PaletteUI:
             self.dirty = True
 
     def _leave(self):
+        self.laser_on.discard("palette")
         if self.hover is not None:
             self.hover = None
             self.dirty = True
         self.pressed = None
+        self.right_pressed = None
 
     def _press(self, height, button, x, y):
-        if self.palette is not None and _is_left(button):
+        if self.palette is None:
+            return
+        if _is_left(button):
+            if self.pin_for is not None:
+                # a click beside the open pin menu only closes it (as beside a desktop menu)
+                self._close_pin()
+                self.pressed = None
+                return
             self.pressed = self._target(height, x, y)
+        elif _is_right(button):
+            self.right_pressed = self._target(height, x, y)
 
     def _release(self, height, button, x, y):
-        if self.palette is None or not _is_left(button):
+        if self.palette is None:
             return
         target = self._target(height, x, y)
+        if _is_right(button):
+            # A pressed and let go on the same spot (a right click): the pin menu
+            pressed, self.right_pressed = self.right_pressed, None
+            if target == pressed:
+                self._right_click(target, core.to_plane(x, y, height))
+            return
+        if not _is_left(button):
+            return
         pressed, self.pressed = self.pressed, None
         if target is not None and target == pressed:
             self.choose(target)
 
+    # -- Pin to Toolbar: A on a tool --
+    def _right_click(self, target, spot):
+        what = core.right_click(self.pin_for, target)
+        if what == "open":
+            self._open_pin(target, spot)
+        elif what == "close":
+            self._close_pin()
+            _buzz(self.owner.ctx, 0.3)
+
+    def _open_pin(self, target, spot):
+        """The pin menu for the tool at target, its middle at spot (the palette's plane)."""
+        from . import ribbon_pins
+
+        subject = self.palette.pin_subject(target)
+        if subject is None or self.pin is None:
+            return
+        group, label = subject
+        text, on = core.pin_option(ribbon_pins.load(), self.contexts[group], label)
+        self.pin_menu = core.PinMenu(text, on, spot)
+        self.pin_for, self.pin_what = target, subject
+        self.pin_hover = self.pin_pressed = None
+        self.pin.set_pose(core.pin_menu_pose(self.frame, spot))
+        self.pin.visible = True
+        self._paint_pin_now()
+        self.palette.highlight = target
+        self.palette.pointer = None
+        self.dirty = True
+        _buzz(self.owner.ctx, 0.3)
+
+    def _close_pin(self):
+        if self.pin_for is None and self.pin_menu is None:
+            return
+        self.pin_for = self.pin_what = self.pin_menu = None
+        self.pin_hover = self.pin_pressed = None
+        self.laser_on.discard("pin")
+        if self.pin is not None:
+            self.pin.visible = False
+
+    def _paint_pin_now(self):
+        if self.pin is not None and self.pin_menu is not None:
+            self.pin.paint(self._paint_pin)
+
+    def _pin_button(self, x, y):
+        if self.pin_menu is None:
+            return None
+        return self.pin_menu.hit(x / float(core.PX_PER_M), y / float(core.PX_PER_M))
+
+    def _pin_hover(self, x, y):
+        if self.pin_menu is None:
+            return
+        self.laser_on.add("pin")
+        button = self._pin_button(x, y)
+        action = button.action if button is not None else None
+        if action != self.pin_hover:
+            self.pin_hover = action
+            self._paint_pin_now()
+
+    def _pin_leave(self):
+        self.laser_on.discard("pin")
+        self.pin_pressed = None
+        if self.pin_hover is not None:
+            self.pin_hover = None
+            self._paint_pin_now()
+
+    def _pin_press(self, button, x, y):
+        if self.pin_menu is None:
+            return
+        if _is_left(button):
+            hit = self._pin_button(x, y)
+            self.pin_pressed = hit.action if hit is not None else None
+
+    def _pin_release(self, button, x, y):
+        if self.pin_menu is None:
+            return
+        if _is_right(button):
+            self._close_pin()  # A again: the menu closes
+            _buzz(self.owner.ctx, 0.3)
+            return
+        if not _is_left(button):
+            return
+        hit = self._pin_button(x, y)
+        pressed, self.pin_pressed = self.pin_pressed, None
+        if hit is not None and hit.action == pressed:
+            self._choose_pin(hit)
+
+    def _choose_pin(self, button):
+        """Pin to Toolbar / Unpin from Toolbar chosen: the desktop's own set_pinned, right after
+        the VR frame (it rebuilds the desktop ribbon); then the palette is built again."""
+        group, label = self.pin_what
+        context = self.contexts[group]
+        on = button.action[1]
+        fanned = self.palette.fanned
+        self._close_pin()
+        _buzz(self.owner.ctx, 0.5)
+        log("VR menus: %s: %s" % (button.label, label))
+        _later(button.label, self._set_pinned, context, group, label, on, fanned)
+
+    def _set_pinned(self, context, group, label, on, fanned):
+        from . import command_options
+
+        tab_id, group_id, built_in = context
+        command_options.set_pinned(tab_id, group_id, label, on, built_in)
+        self.repin(group, label, fanned)
+
+    def repin(self, group, label, fanned):
+        """The palette built again at once after a tool was pinned or unpinned (its inner arc
+        reads the pins again), keeping its place: the group still fanned out, the tool lit."""
+        ctx = self.owner.ctx
+        if not self.shown or ctx is None:
+            return  # (it is built afresh when it opens)
+        tab_id = self.tab_id
+        self._hide()
+        self._open(ctx)
+        if self.palette is None or self.tab_id != tab_id:
+            return
+        self.palette.after_pin(group, label, fanned)
+        if self.palette.fanned is not None:
+            busy = _busy()
+            for command in self.items[self.palette.fanned]:
+                command.refresh(busy)
+        self.dirty = True
+        self.painted_at = None
+        self._show(_now(ctx))
+
     def back(self):
-        """The left trigger (it backs out, one step at a time): a group fanned out folds back
-        and the palette stays open (True); nothing fanned out: False (the palette closes)."""
+        """The left trigger (it backs out, one step at a time): the pin menu closes first; then
+        a group fanned out folds back and the palette stays open (True); nothing fanned out:
+        False (the palette closes)."""
+        if self.shown and self.pin_for is not None:
+            self._close_pin()
+            _buzz(self.owner.ctx, 0.3)
+            return True
         if not self.shown or self.palette is None or self.palette.fanned is None:
             return False
         self.palette.fanned = None
@@ -659,7 +869,31 @@ class PaletteUI:
         finally:
             painter.restore()
 
+    def _paint_pin(self, painter, w, h):
+        """The pin menu: its one button on the menus' ground (as the ≡ menu's)."""
+        _clear(painter, w, h)
+        painter.save()
+        try:
+            painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+            painter.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
+            s = w / float(self.pin_menu.width)
+            c = _colours()
+            painter.setPen(QtGui.QPen(c["line"], 1.5))
+            painter.setBrush(_alpha(c.get("menu", c["chrome"]), 0.96))
+            painter.drawRoundedRect(QtCore.QRectF(1, 1, w - 2, h - 2), 8, 8)
+            for button in self.pin_menu.buttons:
+                _menu_button(painter, s, button, c, button.action == self.pin_hover, None)
+        finally:
+            painter.restore()
+
     # -- tests --
+    def pin_spot(self):
+        """(panel, x_px, y_px) of the pin menu's button's middle (None, 0, 0 while it is shut)."""
+        if self.pin_menu is None:
+            return None, 0.0, 0.0
+        x, y, w, h = self.pin_menu.buttons[0].rect
+        return self.pin, (x + w / 2.0) * core.PX_PER_M, (y + h / 2.0) * core.PX_PER_M
+
     def spot(self, target):
         """(panel, x_px, y_px): where the laser has to point to hit target now."""
         slot = self.palette.slot(target)
@@ -692,6 +926,8 @@ class PaletteUI:
         out["pointer"] = self.palette.pointer
         out["rings"] = (self.palette.layout.tools.r0, self.palette.layout.groups.r1)
         out["palette_shown"] = self.shown
+        out["pin_menu"] = self.pin_menu.buttons[0].label if self.pin_menu is not None else None
+        out["pin_for"] = self.pin_what[1] if self.pin_what is not None else None
 
 
 def _sector_path(s, cy, r0, r1, lo, hi):

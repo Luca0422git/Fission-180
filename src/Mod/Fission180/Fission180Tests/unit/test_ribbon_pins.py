@@ -59,6 +59,18 @@ class Pins(unittest.TestCase):
         s = {"solid/create": ["Coil"]}
         self.assertEqual(pins.shown(s, "solid", "create", ("Extrude",)), ["Extrude", "Coil"])
 
+    def test_the_option_a_command_offers(self):
+        # what the desktop's options menu and VR's Y palette both offer (one rule, one wording)
+        own = ("Extrude", "Revolve")
+        self.assertEqual((pins.PIN, pins.UNPIN), ("Pin to Toolbar", "Unpin from Toolbar"))
+        self.assertEqual(pins.option({}, "solid", "create", "Coil", own), (pins.PIN, True))
+        self.assertEqual(pins.option({}, "solid", "create", "Extrude", own), (pins.UNPIN, False))
+        s = pins.pin({}, "solid", "create", "Coil", own)
+        self.assertEqual(pins.option(s, "solid", "create", "Coil", own), (pins.UNPIN, False))
+        s = pins.unpin({}, "solid", "create", "Extrude", own)
+        self.assertEqual(pins.option(s, "solid", "create", "Extrude", own), (pins.PIN, True))
+        self.assertEqual(pins.option(s, "surface", "create", "Extrude", own), (pins.UNPIN, False))
+
     def test_inputs_not_changed(self):
         s = pins.pin({}, "solid", "create", "Coil")
         before = {k: list(v) for k, v in s.items()}

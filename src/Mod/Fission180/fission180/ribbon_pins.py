@@ -54,6 +54,20 @@ def is_pinned(store, tab_id, group_id, label, built_in=()):
     return label in shown(store, tab_id, group_id, built_in)
 
 
+PIN = "Pin to Toolbar"
+UNPIN = "Unpin from Toolbar"
+
+
+def option(store, tab_id, group_id, label, built_in=()):
+    """What a command's options offer for the toolbar: (text, on). Unpin from Toolbar (on False)
+    when it has a big icon in the group's row, its own or pinned (any command can come off,
+    Luca, 2026-11-06), else Pin to Toolbar (on True). The desktop's options menu
+    (command_options.options_menu) and VR's Y palette (vr_menus) both ask this."""
+    if is_pinned(store, tab_id, group_id, label, built_in):
+        return UNPIN, False
+    return PIN, True
+
+
 def _copy(store):
     return {k: list(v) for k, v in (store or {}).items()}
 

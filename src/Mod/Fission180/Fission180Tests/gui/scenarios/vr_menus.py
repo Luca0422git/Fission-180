@@ -26,6 +26,16 @@ D  The laser + trigger on Extrude: the same command the ribbon's Extrude button 
    Extrude, pressed in it runs Extrude.
 E  A greyed tool (SELECT > Components: not in Fission 180 yet) does nothing: nothing runs, the
    palette stays open.
+P  Pin to Toolbar (Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I
+   propose the A button to be the right click"): CREATE fanned out by the laser, A on Sweep (no big
+   icon) opens a small menu there, in front of the palette: Pin to Toolbar; the trigger on it pins
+   Sweep as the desktop's own menu does (ribbon_pins), the desktop ribbon's CREATE shows it, and
+   the palette at once shows it on its inner arc after CREATE's own tools (CREATE stays fanned
+   out, Sweep lit there). A on it there: Unpin from Toolbar; chosen, it is gone from both. A on
+   CREATE's own Extrude offers Unpin too; A again closes the menu; A on another tool opens that
+   tool's; the left trigger closes it first (the palette and CREATE stay); a trigger click beside
+   it (on CREATE's name) and the stick pressed in only close it; the laser pointed away from the
+   palette and the menu closes it; closing the palette closes it. Nothing runs.
 F  ≡ opens the menu: SURFACE in its toolbar tabs makes SURFACE the desktop ribbon's tab, and the
    palette then shows SURFACE's tools (and follows the desktop to MESH and UTILITIES while open),
    every tab's rings as big as SOLID's; SOLID again. The menu, too, is fixed to the controller.
@@ -700,6 +710,174 @@ def e_nothing():
     tick()
 
 
+PIN_TOOL = "Sweep"  # a tool of CREATE's drop-down with no big icon of its own
+
+
+def pins():
+    from fission180 import ribbon_pins
+
+    return ribbon_pins.load()
+
+
+def ribbon_bigs(tab_id, group_id):
+    """The labels of the big icons the desktop ribbon's group shows now (its GroupWidget)."""
+    for widget in getattr(ribbon(), "group_widgets", []):
+        if widget.tab_id == tab_id and widget.group["id"] == group_id:
+            return [b.objectName()[len("Fission180Big_"):].replace("_", " ") for b in widget.buttons]
+    return None
+
+
+def a_click(spot):
+    """A (the right mouse button in VR) pressed and let go with the laser on spot."""
+    panel, x, y = spot
+    if h.check("the laser has a panel to point at", panel is not None and panel.visible, spot):
+        panel.click(x, y, button="right")
+
+
+def solid_with(group_id, label):
+    """SOLID's inner arc with label pinned after the group's own tools."""
+    out = []
+    for g in solid_groups():
+        out += list(g["big"]) + ([label] if g["id"] == group_id else [])
+    return out
+
+
+def p_pin():
+    """Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I propose the A
+    button to be the right click"."""
+    h.check("P nothing pinned to start with", pins() == {}, pins())
+    s["runs_before"] = len(s["runs"])
+    ctx().open_panel.open("y")
+    tick()
+    g = group_index("CREATE")
+    laser_click(palette().spot(("group", g)))
+    tick()
+    h.check("P the laser opened CREATE", state().get("fanned") == "CREATE", state().get("fanned"))
+    i = state()["fan"].index(PIN_TOOL)
+    spot = palette().spot(("item", g, i))
+    pin = fake_panels.find(vm().PIN_MENU)
+    h.check("P the pin menu waits hidden", pin is not None and not pin.visible)
+    a_click(spot)
+    tick()
+    st = state()
+    h.check("P A on %s in CREATE's drop-down: the pin menu, Pin to Toolbar" % PIN_TOOL,
+            st.get("pin_menu") == "Pin to Toolbar" and st.get("pin_for") == PIN_TOOL, (st.get("pin_menu"), st.get("pin_for")))
+    if pin is not None:
+        fan_h = core().panel_size(palette().palette.max_radius())[1]
+        want = core().pin_menu_pose(core().PALETTE_FRAME, core().to_plane(spot[1], spot[2], fan_h))
+        h.check("P ... on the left controller, at that spot, in front of the palette",
+                pin.visible and pin.parent is ctx().room.left and near(pin.pose, want), (pin.visible, pin.pose, want))
+        h.check("P ... painted without errors", pin.paints > 0 and not pin.paint_errors, pin.paint_errors)
+    h.check("P ... nothing ran, CREATE still fanned out, the palette open",
+            len(s["runs"]) == s["runs_before"] and st.get("fanned") == "CREATE" and ctx().open_panel.name == "y",
+            (s["runs"][s["runs_before"]:], st.get("fanned"), ctx().open_panel.name))
+    h.check("P ... %s lit" % PIN_TOOL, st.get("highlight") == PIN_TOOL, st.get("highlight"))
+    picture(vm().PIN_MENU, "p-pin-menu")
+    picture(vm().PALETTE_FAN, "p-pin-palette")
+    laser_click(palette().pin_spot())  # the trigger on Pin to Toolbar
+
+
+p_pin.done = lambda: PIN_TOOL in pins().get("solid/create", [])
+p_pin.done_what = "Sweep pinned to SOLID's CREATE"
+
+
+def p_pinned():
+    st = state()
+    h.check("P Pin to Toolbar pinned it, as the desktop's own does", pins() == {"solid/create": [PIN_TOOL]}, pins())
+    expected = solid_with("create", PIN_TOOL)
+    h.check("P the inner arc shows it at once, after CREATE's own tools", st.get("tools") == expected,
+            (st.get("tools"), expected))
+    bigs = ribbon_bigs("solid", "create")
+    h.check("P the desktop ribbon's CREATE shows it too", bigs is not None and PIN_TOOL in bigs, bigs)
+    h.check("P CREATE still fanned out, %s lit on the inner arc" % PIN_TOOL,
+            st.get("fanned") == "CREATE" and st.get("highlight") == PIN_TOOL
+            and (palette().palette.highlight or ("",))[0] == "tool", (st.get("fanned"), palette().palette.highlight))
+    pin = fake_panels.find(vm().PIN_MENU)
+    h.check("P the pin menu closed", st.get("pin_menu") is None and (pin is None or not pin.visible), st.get("pin_menu"))
+    h.check("P nothing ran", len(s["runs"]) == s["runs_before"], s["runs"][s["runs_before"]:])
+    picture(vm().PALETTE_FAN, "p-pinned")
+    # unpinned the same way: A on it on the inner arc
+    tick()
+    a_click(palette().spot(("tool", tool_index(PIN_TOOL))))
+    tick()
+    st = state()
+    h.check("P A on it on the inner arc: Unpin from Toolbar",
+            st.get("pin_menu") == "Unpin from Toolbar" and st.get("pin_for") == PIN_TOOL, (st.get("pin_menu"), st.get("pin_for")))
+    laser_click(palette().pin_spot())
+
+
+p_pinned.done = lambda: pins() == {}
+p_pinned.done_what = "Sweep unpinned"
+
+
+def p_unpinned():
+    st = state()
+    h.check("P Unpin from Toolbar took it off the inner arc", st.get("tools") == tab_bigs("solid"),
+            (st.get("tools"), tab_bigs("solid")))
+    bigs = ribbon_bigs("solid", "create")
+    h.check("P ... and off the desktop ribbon", bigs is not None and PIN_TOOL not in bigs, bigs)
+    h.check("P CREATE still fanned out, %s lit in it" % PIN_TOOL, st.get("fanned") == "CREATE"
+            and st.get("highlight") == PIN_TOOL and (palette().palette.highlight or ("",))[0] == "item",
+            (st.get("fanned"), palette().palette.highlight))
+    pin = fake_panels.find(vm().PIN_MENU)
+    # a group's own icon offers Unpin too (any command can come off, Luca 2026-11-06); A again closes
+    extrude = palette().spot(("tool", tool_index("Extrude")))
+    a_click(extrude)
+    tick()
+    h.check("P A on Extrude (CREATE's own icon): Unpin from Toolbar", state().get("pin_menu") == "Unpin from Toolbar"
+            and state().get("pin_for") == "Extrude", (state().get("pin_menu"), state().get("pin_for")))
+    a_click(extrude)
+    tick()
+    h.check("P A again on it closes the menu", state().get("pin_menu") is None and not pin.visible, state().get("pin_menu"))
+    # A on another tool with the menu open (one the menu does not cover): that tool's menu
+    a_click(extrude)
+    tick()
+    shell = palette().spot(("tool", tool_index("Shell")))
+    a_click(shell)
+    tick()
+    h.check("P A on Shell with Extrude's menu open: Shell's", state().get("pin_for") == "Shell"
+            and state().get("pin_menu") == "Unpin from Toolbar", (state().get("pin_for"), state().get("pin_menu")))
+    # the left trigger closes it first; the palette stays, CREATE stays fanned out
+    tick(trigger=1.0)
+    st = state()
+    h.check("P the left trigger closes the menu first", st.get("pin_menu") is None and not pin.visible, st.get("pin_menu"))
+    h.check("P ... the palette stays, CREATE still fanned out", ctx().open_panel.name == "y"
+            and st.get("fanned") == "CREATE", (ctx().open_panel.name, st.get("fanned")))
+    tick()
+    # a trigger click beside the menu (on CREATE's name, which would fold CREATE) only closes it
+    a_click(shell)
+    tick()
+    laser_click(palette().spot(("group", group_index("CREATE"))))
+    tick()
+    st = state()
+    h.check("P the trigger beside the menu only closes it", st.get("pin_menu") is None and st.get("fanned") == "CREATE",
+            (st.get("pin_menu"), st.get("fanned")))
+    # the stick pressed in with the menu open only closes it (nothing runs)
+    a_click(shell)
+    tick()
+    tick(click=True)
+    tick()
+    h.check("P the stick pressed in only closes it", state().get("pin_menu") is None and ctx().open_panel.name == "y",
+            (state().get("pin_menu"), ctx().open_panel.name))
+    # the laser pointed away from the palette and the menu: it closes
+    a_click(shell)
+    tick()
+    h.check("P open again", state().get("pin_menu") == "Unpin from Toolbar", state().get("pin_menu"))
+    pin.hover(*palette().pin_spot()[1:])
+    tick()
+    h.check("P the laser on the menu keeps it", state().get("pin_menu") is not None, state().get("pin_menu"))
+    for panel in (fake_panels.find(vm().PALETTE), fake_panels.find(vm().PALETTE_FAN), pin):
+        panel.leave()
+    tick()
+    h.check("P pointed away: the menu closes", state().get("pin_menu") is None and not pin.visible,
+            state().get("pin_menu"))
+    h.check("P nothing was pinned or unpinned on the way, nothing ran",
+            pins() == {} and len(s["runs"]) == s["runs_before"], (pins(), s["runs"][s["runs_before"]:]))
+    ctx().open_panel.close()
+    tick()
+    h.check("P the palette closed: the menu with it", not pin.visible and state().get("pin_menu") is None)
+
+
 def f_menu():
     ctx().open_panel.open("menu")
     tick()
@@ -1103,6 +1281,9 @@ h.run(
         d_stick_in_group_check,
         e_greyed,
         e_nothing,
+        p_pin,
+        p_pinned,
+        p_unpinned,
         f_menu,
         f_palette_follows,
         g_new,

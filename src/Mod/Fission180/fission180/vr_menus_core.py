@@ -31,6 +31,16 @@ tools. Against drift: a big dead zone, and the highlight moves on only when the 
 points at another tool (STICKY). Inside the dead zone the highlight stays, so letting the stick
 go back to the middle and pressing it chooses what was highlighted.
 
+Pin to Toolbar (Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I
+propose the A button to be the right click"): A (the right mouse button in VR) let go on a tool of
+the palette (an inner-arc tool, or any tool of the group fanned out: Palette.pin_subject) opens a
+small menu there (PinMenu, a little in front of the palette: pin_menu_pose) with what the desktop's
+right-click / three-dot menu offers for it, in its words and by its rule (pin_option: ribbon_pins.
+option): Pin to Toolbar or Unpin from Toolbar. right_click says what A does with the menu open
+(another tool: its menu; anything else: it closes). After the choice the inner arc shows
+pinned_after, and the palette keeps its place (Palette.after_pin: the group still fanned out, the
+tool lit where it is now).
+
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
 access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3), the workspaces, the toolbar
 tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, and the
@@ -42,11 +52,13 @@ vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
 Sizes are in metres; with 1600 pixels per metre (the panels' resolution) its text is at least
 14 pixels tall, about 9 mm: readable at arm's length.
 
-Pure Python (vr_math, vr_settings_core only): unit tested in Fission180Tests/unit/test_vr_menus_core.py.
+Pure Python (vr_math, vr_settings_core, ribbon_pins' pure part only): unit tested in
+Fission180Tests/unit/test_vr_menus_core.py.
 """
 
 import math
 
+from . import ribbon_pins
 from . import vr_math as vm
 from . import vr_settings_core
 
@@ -362,6 +374,41 @@ class Palette:
         s = self.slot(target) if target is not None else None
         return s.label if s is not None else ""
 
+    def pin_subject(self, target):
+        """(group index, label) of the tool at target, as the desktop's pins name it: an
+        inner-arc tool (its big icon's label) or a tool of a fanned-out group; None for a group
+        or nothing."""
+        if not can_pin(target):
+            return None
+        s = self.slot(target)
+        if s is None:
+            return None
+        return (s.group if target[0] == "tool" else target[1]), s.label
+
+    def find(self, kind, group, label):
+        """The target of a group's tool by its label: on the inner arc (kind "tool") or in the
+        group's drop-down ("item"); None when it is not there."""
+        if kind == "tool":
+            for s in self.layout.tools.slots:
+                if s.group == group and s.label == label:
+                    return ("tool", s.index)
+        elif kind == "item" and isinstance(group, int) and 0 <= group < len(self.fans):
+            for s in self.fans[group].slots:
+                if s.kind == "item" and s.label == label:
+                    return ("item", group, s.index)
+        return None
+
+    def after_pin(self, group, label, fanned=None):
+        """Built again after a tool was pinned or unpinned: the group fanned out as before
+        (fanned, while there is such a group), and the tool lit where it is now: on the inner
+        arc (where a pin put it), else in the fanned-out drop-down, else nothing."""
+        self.fanned = fanned if isinstance(fanned, int) and 0 <= fanned < len(self.fans) else None
+        self.pointer = None
+        target = self.find("tool", group, label)
+        if target is None and self.fanned is not None and self.fanned == group:
+            target = self.find("item", group, label)
+        self.highlight = target
+
     def _tool_towards(self, angle):
         """The tool the stick points at: within a group's stretch of the ring, the nearest of
         that group's tools (a group wider than its tools for its name still picks its own),
@@ -431,6 +478,78 @@ def stick_can_choose(target):
     """The stick pressed in chooses a tool or a tool of an open group; a group never (only the
     laser opens one)."""
     return target is not None and target[0] in ("tool", "item")
+
+
+# -- Pin to Toolbar: A on a tool ------------------------------------------------------------------
+
+PIN_MENU_W = 0.13  # the pin menu: one row as tall as the ≡ menu's, "Unpin from Toolbar" fits
+PIN_LIFT_M = 0.005  # it floats this far in front of the palette (the laser meets it first)
+
+
+def can_pin(target):
+    """A tool of the palette (inner arc or fanned out) can be pinned or unpinned; a group not."""
+    return target is not None and target[0] in ("tool", "item")
+
+
+def right_click(open_for, target):
+    """A (the right mouse button) let go on the palette at target, with the pin menu open for
+    open_for (a target) or not (None): "open" (the menu for target), "close" (the open menu
+    closes: A again on its tool, on a group or beside the arcs) or None (nothing happens)."""
+    if can_pin(target) and target != open_for:
+        return "open"
+    if open_for is not None:
+        return "close"
+    return None
+
+
+def pin_option(store, context, label):
+    """(text, on) the pin menu offers for a tool: the desktop's own rule and words
+    (ribbon_pins.option). context: the tool's group as the desktop ribbon's GroupWidget.context():
+    (tab id, group id, the labels of the group's own big icons)."""
+    tab_id, group_id, built_in = context
+    return ribbon_pins.option(store, tab_id, group_id, label, built_in)
+
+
+def pinned_after(store, context, label, on):
+    """The tools the group's part of the inner arc shows after the choice (on: pinned), as the
+    desktop's set_pinned leaves the store (ribbon_pins.pin / unpin, then shown)."""
+    tab_id, group_id, built_in = context
+    change = ribbon_pins.pin if on else ribbon_pins.unpin
+    return ribbon_pins.shown(change(store, tab_id, group_id, label, built_in), tab_id, group_id, built_in)
+
+
+def pin_menu_pose(frame, spot):
+    """The pin menu's pose (controller space): its middle at spot (x, y) of the palette's plane,
+    PIN_LIFT_M in front of the palette."""
+    return (vm.pose_apply(frame, (float(spot[0]), float(spot[1]), PIN_LIFT_M)), frame[1])
+
+
+class PinMenu:
+    """The small menu A opens on a tool: one button, Pin to Toolbar or Unpin from Toolbar (text;
+    its action ("pin", on)), its middle at the spot of the palette's plane where the laser was
+    (centre), so a trigger pull right there chooses it. The same reading as Menu (width, height,
+    buttons, headers, scroll_limit, hit, find)."""
+
+    def __init__(self, text, on, spot):
+        self.width = PIN_MENU_W
+        self.height = ROW_M + 2 * PAD
+        self.headers = []
+        self.doc_rows = 0
+        self.scroll = self.scroll_limit = 0
+        self.centre = tuple(spot)
+        self.buttons = [Button((PAD, PAD, PIN_MENU_W - 2 * PAD, ROW_M), ("pin", bool(on)), text, "action")]
+
+    def hit(self, x, y):
+        for button in self.buttons:
+            if button.contains(x, y):
+                return button
+        return None
+
+    def find(self, action):
+        for button in self.buttons:
+            if button.action == action:
+                return button
+        return None
 
 
 # -- controller space ----------------------------------------------------------------------------

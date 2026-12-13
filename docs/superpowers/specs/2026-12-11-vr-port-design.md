@@ -91,9 +91,9 @@ Luca handed the "how" over ("Just make it work"). Considered:
 | Control | Does |
 |---|---|
 | Right trigger | Left mouse button (click, hold to drag) at the laser's hit |
-| Right **B** | Right mouse button: Fission's right-click (marking) menu, at the laser (*call*) |
+| Right **A** | Right mouse button: Fission's right-click (marking) menu, at the laser; in the Y palette: Pin to Toolbar / Unpin from Toolbar (Luca, 2026-12-13: "I propose the A button to be the right click"; it was B until then) |
 | Right thumbstick up / down | Mouse wheel (scrolls a panel under the laser; in the 3D scene it zooms the world like the grips) (*call*) |
-| Right **A** | Nothing for now (*call*: kept free) |
+| Right **B** | Nothing for now (free since A became the right click, 2026-12-13) |
 | Either grip | Grab the world: move / turn it; both grips: zoom it (scale about the point between the hands) |
 | Left **X** | Browser + timeline panel open / close |
 | Left **Y** | Toolbar palette open / close |

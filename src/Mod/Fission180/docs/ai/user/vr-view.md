@@ -56,10 +56,10 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 - Point at the design: faces light up as under the mouse. **Trigger** = left mouse button: click
   to select, click to place sketch points, hold and drag (Extrude's arrow, the Move tool's
-  arrows, sketch geometry). **B** = right mouse button (the right-click menu). Pulling the
-  trigger jerks the controller a little: a click stays a click when the laser turns up to 2
-  degrees in its first 0.4 seconds (one click picks a face, also in Extrude); a drag starts once
-  it turns or moves further, or after that.
+  arrows, sketch geometry). **A** = right mouse button (the right-click menu, also on the panels;
+  B does nothing). Pulling the trigger jerks the controller a little: a click stays a click when
+  the laser turns up to 2 degrees in its first 0.4 seconds (one click picks a face, also in
+  Extrude); a drag starts once it turns or moves further, or after that.
 - The laser has **weight** too: it swings slightly behind where the controller points and settles
   on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
   both). What it lights up and what the trigger picks is always the laser as you see it. Whether
@@ -78,7 +78,7 @@ It works in all three looks (Dark, Light, Neon Lights).
   desktop pixel of the text is 0.08 degrees, like the handles: a value about 1 cm high at
   arm's length, whatever the zoom), the right way round from either side of the sketch. Point
   the laser at a value to light the dimension up; click it as with the mouse.
-- While you hold the trigger or B in the 3D scene, the real mouse is ignored there: a hand
+- While you hold the trigger or A in the 3D scene, the real mouse is ignored there: a hand
   resting on the mouse cannot interrupt a drag in VR.
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
 
@@ -91,6 +91,11 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   arrow on the ring shows where the stick points) and click it in. Only the laser opens a
   group's full list (it fans out); in an open list the stick picks its tools. A drifting stick
   does nothing: the stick has to be tilted about halfway.
+  **Pin and unpin tools**: point the laser at a tool (on the inner arc, or in a group's open
+  list) and press **A**: a small menu opens there with **Pin to Toolbar** or **Unpin from
+  Toolbar**, as the desktop's right-click menu offers; pick it with the trigger. The palette's
+  inner arc and the desktop's toolbar change at once (the open list stays open). A again, the
+  left trigger, a trigger or stick click beside the menu, or pointing the laser away closes it.
 - **X**: the browser and the timeline beside the controller (click them with the laser).
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
   Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:

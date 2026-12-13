@@ -4,7 +4,7 @@ docs/superpowers/plans/2026-12-11-vr-port.md).
 
 Fission180XR.wait() hands Python a plain dict each frame (where the head and the controllers
 are, every button). read() turns it into a Frame that the rest of VR asks simple questions:
-"is the right trigger down?", "did B go down THIS frame?", "how long has ≡ been held?".
+"is the right trigger down?", "did A go down THIS frame?", "how long has ≡ been held?".
 
 Buttons (Hand.down / pressed / released / held / held_before take these names):
   "trigger", "squeeze"   the index trigger and the grip (middle finger); they are analogue
@@ -16,6 +16,9 @@ Buttons (Hand.down / pressed / released / held / held_before take these names):
   "stick"                pressing the thumbstick in;
   "pinch"                a tracked hand (no controller): thumb tip to index tip, closed under
                          2 cm and open again over 3.5 cm.
+
+The right controller's A ("primary", RIGHT_CLICK) is the right mouse button, in the 3D view and on
+the panels (Luca, 2026-12-13: "I propose the A button to be the right click"); B is free.
 
 Touch (Hand.touched, the Quest controllers' capacitive sensors: a thumb or finger resting on a
 control without pressing it): "trigger", "stick", "primary", "secondary", "thumbrest", from the
@@ -34,6 +37,7 @@ of the whole VR app drive pretend controllers with TEST and the helpers frame_di
 from . import vr_math as m
 
 BUTTONS = ("trigger", "squeeze", "primary", "secondary", "menu", "stick", "pinch")
+RIGHT_CLICK = "primary"  # the right controller's A: the right mouse button (vr_pointer, vr_panels)
 PRESS, LET_GO = 0.55, 0.35  # trigger / grip dead band
 PINCH_CLOSE, PINCH_OPEN = 0.020, 0.035  # metres between thumb tip and index tip
 MAX_DT = 0.1  # seconds: a long pause (the headset off) never makes one huge step
