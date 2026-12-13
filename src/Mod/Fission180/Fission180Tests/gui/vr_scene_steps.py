@@ -37,6 +37,9 @@ S5 A sketch dimension shows its value (Luca, 2026-12-13, picture vr22-13: "the m
    directions, and VR's camera is in the room); the laser on the value lights the dimension up
    (it can be clicked); the desktop's scene is as it was between pictures. The sketch closed and
    deleted.
+S6 A is the right mouse button (Luca, 2026-12-13: "I propose the A button to be the right click"):
+   the laser on the box's top face, A pressed and let go opens the right-click (marking) menu; B
+   opens nothing.
 """
 
 import os
@@ -1004,6 +1007,55 @@ def s5_clean():
         doc.commitTransaction()
 
 
+def popup():
+    from PySide import QtWidgets
+
+    return QtWidgets.QApplication.activePopupWidget()
+
+
+def s6_aim():
+    """Luca, 2026-12-13: "I propose the A button to be the right click"."""
+    h.check("S6 no menu open", popup() is None, popup())
+    look_at_top()
+
+
+s6_aim.done = top_lit
+s6_aim.done_what = "the box's top face preselected under the laser"
+
+
+def s6_a():
+    a.hands().then(3, right={"primary": True}).then(3, right={"primary": False})
+
+
+s6_a.done = lambda: a.hands().done() and popup() is not None
+s6_a.done_what = "A pressed and let go on the design: a menu open"
+
+
+def s6_menu():
+    menu = popup()
+    h.check("S6 A on the design is the right mouse button: the right-click (marking) menu opens",
+            menu is not None and menu.objectName() == "Fission180MarkingMenu", menu and menu.objectName())
+    if menu is not None:
+        menu.close()
+
+
+s6_menu.done = lambda: popup() is None
+s6_menu.done_what = "the menu closed"
+
+
+def s6_b():
+    a.hands().then(3, right={"secondary": True}).then(6, right={"secondary": False})
+
+
+s6_b.done = lambda: a.hands().done()
+s6_b.done_what = "B pressed and let go on the design"
+
+
+def s6_b_checked():
+    h.check("S6 B on the design opens nothing (A is the right click now)", popup() is None, popup())
+    look_at_top(laser=False)
+
+
 def s_done():
     a.hands().state[1]["active"] = False
     a.ctx().reset_world()
@@ -1019,5 +1071,6 @@ STEPS = (
     + [s5_sketch, s5_paint] + picture_steps("vr-dimension-front", look_at_dimension)
     + picture_steps("vr-dimension-back", lambda: look_at_dimension(back=True))
     + [s5_seen, s5_aim, s5_aimed, s5_untouched, s5_clean]
+    + [s6_aim, s6_a, s6_menu, s6_b, s6_b_checked]
     + [s_done]
 )

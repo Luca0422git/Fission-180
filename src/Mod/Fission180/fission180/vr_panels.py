@@ -18,10 +18,11 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
   never re-parented.
 - Layer: the panels layer of the VR app (vr_view's contract C4, name "panels"). Each frame it
   finds the nearest visible panel under the laser, claims the laser for it, and sends it the
-  moves, the right trigger (left button), B (right button) and the right thumbstick (wheel),
-  with a small buzz on a press. A press that starts on a panel is released there (review focus
-  1). It also shows the X panel and every pop-up window as panels (vr_windows.py), and while VR
-  runs FreeCAD's file dialogs are Qt's own (the native Windows one cannot be shown in VR).
+  moves, the right trigger (left button), A (right button: vr_input.RIGHT_CLICK) and the right
+  thumbstick (wheel), with a small buzz on a press. A press that starts on a panel is released
+  there (review focus 1). It also shows the X panel and every pop-up window as panels
+  (vr_windows.py), and while VR runs FreeCAD's file dialogs are Qt's own (the native Windows one
+  cannot be shown in VR).
 
 Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
 """
@@ -38,6 +39,7 @@ from . import log, warn
 from . import vr_math as m
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .vr_input import RIGHT_CLICK
 from .vr_room_core import UI_DEPTH
 
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
@@ -1081,7 +1083,7 @@ class Layer:
         right = frame.hands[1] if frame is not None else None
         down = {
             "left": bool(right is not None and right.down("trigger")),
-            "right": bool(right is not None and right.down("secondary")),
+            "right": bool(right is not None and right.down(RIGHT_CLICK)),
         }
         laser = getattr(ctx, "laser", None)
         claimed = getattr(laser, "claimed", None) if laser is not None else None
@@ -1119,7 +1121,7 @@ class Layer:
             self.wheel.reset()
         # a press that was not on a panel: where it was (a pop-up it opens goes there)
         if not pressed and right is not None and origin is not None and (
-                right.pressed("trigger") or right.pressed("secondary")):
+                right.pressed("trigger") or right.pressed(RIGHT_CLICK)):
             reach = getattr(laser, "distance", None) or 0.6
             point = m.add(origin, m.mul(direction, min(max(float(reach), 0.35), 0.8)))
             STATE["last_press"] = {"point": point, "time": now, "panel": None}

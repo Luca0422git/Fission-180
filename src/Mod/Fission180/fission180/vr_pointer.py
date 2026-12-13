@@ -20,7 +20,8 @@ pointer.buttons() includes the held VR buttons until they are let go.
 
 Layer is the VR app's layer (contract C4, name "pointer"): when no panel has the laser it turns
 the laser into the design's millimetres (ctx.world), moves the Pointer, ends the drawn laser
-where it hits, sends the right trigger as the left button and B as the right button, and lets
+where it hits, sends the right trigger as the left button and A as the right button (Luca,
+2026-12-13: "I propose the A button to be the right click"; B does nothing here), and lets
 the right stick zoom the VR world about where the laser hits (the desktop's camera is never
 zoomed from VR). A press while a pop-up window is open (a menu, the marking menu) only closes it,
 as a real mouse click outside a menu does: the 3D view gets neither the press nor its release.
@@ -43,7 +44,7 @@ import math
 import time
 
 from . import pointer as shared
-from . import vr_math, vr_scene
+from . import vr_input, vr_math, vr_scene
 from . import vr_pointer_core as core
 from . import warn
 
@@ -713,7 +714,7 @@ class Layer:
         right = ctx.frame.hands[1]
         self._hand_ray(world, right)
         changes = []  # (button, down) to send this frame
-        for control, button in (("trigger", "left"), ("secondary", "right")):
+        for control, button in (("trigger", "left"), (vr_input.RIGHT_CLICK, "right")):
             if right.pressed(control) and button not in self.held:
                 changes.append((button, True))
             elif not right.down(control) and button in self.held:

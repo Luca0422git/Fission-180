@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The VR pointer layer (fission180/vr_pointer.Layer, the VR port's contract C6): each VR frame it
 turns the right controller's laser into the design's millimetres and drives the 3D view's mouse
-(a Pointer) with it: right trigger = left button, B = right button, the right stick zooms the VR
+(a Pointer) with it: right trigger = left button, A = right button, the right stick zooms the VR
 world about where the laser hits. Only while no panel has the laser. Runs without FreeCAD: the
 Pointer is a fake that writes down what it was asked."""
 
@@ -181,11 +181,21 @@ class Buttons(unittest.TestCase):
             ["move", "move", ("left", True), "move", ("left", False)],
         )
 
-    def test_b_is_the_right_button(self):
+    def test_a_is_the_right_button(self):
+        # Luca, 2026-12-13: "I propose the A button to be the right click" (A: "primary" on the right)
+        self.assertEqual(vi.RIGHT_CLICK, "primary")
+        drv = Driver()
+        drv.frame(primary=True)
+        drv.frame(primary=False)
+        self.assertEqual(drv.pointer.names(), ["move", ("right", True), "move", ("right", False)])
+
+    def test_b_is_no_button(self):
         drv = Driver()
         drv.frame(secondary=True)
+        drv.frame(secondary=True)
         drv.frame(secondary=False)
-        self.assertEqual(drv.pointer.names(), ["move", ("right", True), "move", ("right", False)])
+        self.assertEqual([n for n in drv.pointer.names() if n != "move"], [])
+        self.assertFalse(drv.layer.dragging())
 
     def test_press_that_started_on_a_panel(self):
         # the trigger went down while a panel had the laser: no release of a press never sent
@@ -206,7 +216,7 @@ class Buttons(unittest.TestCase):
 
     def test_close_lets_go(self):
         drv = Driver()
-        drv.frame(trigger=1.0, secondary=True)
+        drv.frame(trigger=1.0, primary=True)
         drv.layer.close()
         names = drv.pointer.names()
         self.assertIn(("left", False), names)
@@ -247,23 +257,23 @@ class PopUps(unittest.TestCase):
         self.assertEqual(drv.pointer.names()[-3:], [("left", True), "move", ("left", False)])
         self.assertEqual(popup.closes, 1)
 
-    def test_b_closes_it_too(self):
+    def test_a_closes_it_too(self):
         popup = FakePopup()
         drv = Driver(popup=popup)
-        drv.frame(secondary=True)
-        drv.frame(secondary=False)
+        drv.frame(primary=True)
+        drv.frame(primary=False)
         self.assertEqual(popup.closes, 1)
         self.assertNotIn(("right", True), drv.pointer.names())
         self.assertNotIn(("right", False), drv.pointer.names())
 
     def test_a_release_still_goes_out(self):
-        # B let go opens the marking menu (on the release): the press it ends went to the view
+        # A let go opens the marking menu (on the release): the press it ends went to the view
         popup = FakePopup()
         popup.open = False
         drv = Driver(popup=popup)
-        drv.frame(secondary=True)
+        drv.frame(primary=True)
         popup.open = True  # (the release opens it; here it is open already)
-        drv.frame(secondary=False)
+        drv.frame(primary=False)
         self.assertEqual(drv.pointer.names(), ["move", ("right", True), "move", ("right", False)])
         self.assertEqual(popup.closes, 0)
 

@@ -42,6 +42,11 @@ H  X / Y open and replace each other; again closes; the left trigger closes what
    stick tilted all the way opens no group of the Y palette (only the laser does); with a group
    fanned out (as the laser + trigger fan it out), the left trigger first folds the group back
    and only a second pull closes the palette.
+H3 Pin to Toolbar (Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I
+   propose the A button to be the right click"), through the real panels layer (its laser routing):
+   Y, the right laser + trigger on CREATE fan it out, A on Coil opens the pin menu (Pin to
+   Toolbar), the laser + trigger on it pin Coil (ribbon_pins, the desktop ribbon's CREATE) and the
+   palette's inner arc shows it at once; A on it there: Unpin from Toolbar, chosen: gone again.
 I  A layer that raises is switched off (once, one warning); VR and the other layers go on.
 J  VR survives entering and leaving the View workspace; View's VR button is ticked; the floor
    grid shows only in View.
@@ -1156,6 +1161,145 @@ def h_back_closed():
     h.check("H2 a second pull closes the palette", ctx().open_panel.name is None, ctx().open_panel)
 
 
+# -- H3: Pin to Toolbar with A (Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in
+# VR. I propose the A button to be the right click") ----------------------------------------------
+PIN_TOOL = "Coil"  # a tool of SOLID > CREATE's drop-down with no big icon of its own
+
+
+def _pins():
+    from fission180 import ribbon_pins
+
+    return ribbon_pins.load()
+
+
+def _aimed_at(spot):
+    """The right hand's state with its laser straight onto a panel's pixel (spot: (panel, x_px,
+    y_px), as the menus' spot / pin_spot give it), from 0.3 m in front of the panel."""
+    from fission180 import vr_math, vr_panels, vr_panels_core
+
+    panel, x, y = spot
+    pose = vr_panels.room_pose(panel, ctx()) if panel is not None else None
+    if pose is None:
+        return None
+    origin, direction = vr_panels_core.aim_ray(pose, panel.width_m, panel.height_m, x / float(panel.w_px),
+                                               y / float(panel.h_px), back=0.3)
+    anchor = hands().anchor
+    return {"at": tuple(o - a for o, a in zip(origin, anchor)), "turn": vr_math.between((0.0, 0.0, -1.0), direction),
+            "active": True}
+
+
+def right_click_at(spot, button):
+    """The right laser on spot, then `button` of the right controller pressed and let go there:
+    "trigger" (the left mouse button) or "primary" (A: the right mouse button)."""
+    aimed = _aimed_at(spot)
+    if not h.check("H3 the laser can be aimed at %s" % (spot[0].name if spot[0] is not None else "a panel"),
+                   aimed is not None, spot):
+        return
+    down, up = (1.0, 0.0) if button == "trigger" else (True, False)
+    hands().then(3, right=aimed).then(3, right={button: down}).then(3, right={button: up})
+
+
+def _create():
+    return _palette().get("groups", []).index("CREATE") if "CREATE" in _palette().get("groups", []) else 0
+
+
+def h3_palette():
+    S["right_before"] = dict(hands().state[1])
+    h.check("H3 nothing pinned to start with", _pins() == {}, _pins())
+    press("secondary")  # Y
+
+
+h3_palette.done = lambda: hands().done()
+h3_palette.done_what = "Y pressed"
+
+
+def h3_fan():
+    h.check("H3 Y opens the palette", ctx().open_panel == "y" and _palette().get("palette_shown"), ctx().open_panel)
+    right_click_at(_menus().palette.spot(("group", _create())), "trigger")
+
+
+h3_fan.done = lambda: hands().done()
+h3_fan.done_what = "the laser + trigger on CREATE"
+
+
+def h3_a_on_tool():
+    st = _palette()
+    h.check("H3 the laser + trigger fan CREATE out", st.get("fanned") == "CREATE", st.get("fanned"))
+    i = (st.get("fan") or []).index(PIN_TOOL) if PIN_TOOL in (st.get("fan") or []) else 0
+    right_click_at(_menus().palette.spot(("item", _create(), i)), "primary")
+
+
+h3_a_on_tool.done = lambda: hands().done()
+h3_a_on_tool.done_what = "A on Coil in CREATE's drop-down"
+
+
+def h3_pin():
+    st = _palette()
+    h.check("H3 A on Coil opens the pin menu: Pin to Toolbar",
+            st.get("pin_menu") == "Pin to Toolbar" and st.get("pin_for") == PIN_TOOL, (st.get("pin_menu"), st.get("pin_for")))
+    h.check("H3 ... nothing else: CREATE still fanned out, the palette open",
+            st.get("fanned") == "CREATE" and ctx().open_panel == "y", (st.get("fanned"), ctx().open_panel))
+    right_click_at(_menus().palette.pin_spot(), "trigger")
+
+
+h3_pin.done = lambda: hands().done() and PIN_TOOL in _pins().get("solid/create", []) \
+    and PIN_TOOL in (_palette().get("tools") or [])
+h3_pin.done_what = "Coil pinned to CREATE and on the palette's inner arc"
+
+
+def _ribbon_bigs(tab_id, group_id):
+    from fission180 import shell
+
+    for widget in getattr(shell.ribbon(), "group_widgets", []):
+        if widget.tab_id == tab_id and widget.group["id"] == group_id:
+            return [b.objectName() for b in widget.buttons]
+    return None
+
+
+def h3_pinned():
+    st = _palette()
+    h.check("H3 the trigger on Pin to Toolbar pinned it (the desktop's own pins)",
+            _pins() == {"solid/create": [PIN_TOOL]}, _pins())
+    h.check("H3 the palette's inner arc shows it", PIN_TOOL in (st.get("tools") or []), st.get("tools"))
+    bigs = _ribbon_bigs("solid", "create")
+    h.check("H3 the desktop ribbon's CREATE shows it too", bigs is not None and "Fission180Big_" + PIN_TOOL in bigs, bigs)
+    h.check("H3 the pin menu closed, CREATE still fanned out", st.get("pin_menu") is None and st.get("fanned") == "CREATE",
+            (st.get("pin_menu"), st.get("fanned")))
+    right_click_at(_menus().palette.spot(("tool", st["tools"].index(PIN_TOOL))), "primary")
+
+
+h3_pinned.done = lambda: hands().done()
+h3_pinned.done_what = "A on Coil on the inner arc"
+
+
+def h3_unpin():
+    st = _palette()
+    h.check("H3 A on it on the inner arc: Unpin from Toolbar",
+            st.get("pin_menu") == "Unpin from Toolbar" and st.get("pin_for") == PIN_TOOL, (st.get("pin_menu"), st.get("pin_for")))
+    right_click_at(_menus().palette.pin_spot(), "trigger")
+
+
+h3_unpin.done = lambda: hands().done() and _pins() == {} and PIN_TOOL not in (_palette().get("tools") or [PIN_TOOL])
+h3_unpin.done_what = "Coil unpinned and off the inner arc"
+
+
+def h3_unpinned():
+    bigs = _ribbon_bigs("solid", "create")
+    h.check("H3 Unpin from Toolbar took it off the desktop ribbon too",
+            bigs is not None and "Fission180Big_" + PIN_TOOL not in bigs, bigs)
+    hands().state[1] = dict(S.pop("right_before", {}))  # (the right hand as it was: no turn)
+    press("secondary")  # Y again closes the palette
+
+
+h3_unpinned.done = lambda: hands().done()
+h3_unpinned.done_what = "Y pressed again"
+
+
+def h3_closed():
+    h.check("H3 Y again closes the palette (and the pin menu with it)", ctx().open_panel.name is None
+            and _palette().get("pin_menu") is None, (ctx().open_panel, _palette().get("pin_menu")))
+
+
 # -- I --------------------------------------------------------------------------------------------
 class _Counting:
     def __init__(self, name, fail_at=None):
@@ -1536,7 +1680,8 @@ STEPS = [
     c_off, c_back, s_settings, s_falls, s_done, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     s_smooth, s_following, s_settled, s_trigger, s_hide, s_hidden, s_show, s_shown, s_seen,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
-    h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
+    h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, h3_palette, h3_fan, h3_a_on_tool,
+    h3_pin, h3_pinned, h3_unpin, h3_unpinned, h3_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
     m_end,
 ]  # fmt: skip

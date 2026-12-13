@@ -401,6 +401,126 @@ def centre(button):
     return x + w / 2, y + h / 2
 
 
+# each group's context, as the desktop ribbon's GroupWidget.context(): (tab, group id, its own big icons)
+CONTEXTS = [("solid", "create", ("Sketch", "Extrude", "Revolve")), ("solid", "modify", ("Fillet", "Chamfer")),
+            ("solid", "construct", ("Offset Plane",))]
+
+
+def groups_with(tools):
+    """GROUPS with other inner-arc tools: {group index: [labels]}."""
+    return [(title, tools.get(g, own), items) for g, (title, own, items) in enumerate(GROUPS)]
+
+
+class PinToToolbar(unittest.TestCase):
+    """Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I propose the A
+    button to be the right click": A on a tool of the Y palette opens a small menu with the
+    desktop's Pin to Toolbar / Unpin from Toolbar."""
+
+    def setUp(self):
+        self.palette = core.Palette(GROUPS)
+
+    def test_the_tool_under_the_laser(self):
+        p = self.palette
+        tools = p.layout.tools
+        fillet = [s for s in tools.slots if s.label == "Fillet"][0]
+        self.assertEqual(p.pin_subject(p.hit(*core.at(tools.mid, fillet.centre))), (1, "Fillet"))
+        p.choose_group(0)
+        fan = p.fan()
+        sweep = [s for s in fan.slots if s.label == "Sweep"][0]
+        target = p.hit(*core.at(fan.mid, sweep.centre))
+        self.assertEqual(target, ("item", 0, 3))  # (items counted without the separators)
+        self.assertEqual(p.pin_subject(target), (0, "Sweep"))
+        self.assertIsNone(p.pin_subject(("group", 0)))  # a group is no tool
+        self.assertIsNone(p.pin_subject(None))
+        self.assertIsNone(p.pin_subject(("item", 1, 99)))
+        self.assertIsNone(p.pin_subject(("tool", 99)))
+
+    def test_the_menu_offers_what_the_desktop_offers(self):
+        from fission180 import ribbon_pins
+
+        create = CONTEXTS[0]
+        self.assertEqual(core.pin_option({}, create, "Sweep"), ("Pin to Toolbar", True))
+        self.assertEqual(core.pin_option({}, create, "Extrude"), ("Unpin from Toolbar", False))  # its own icon
+        pinned = ribbon_pins.pin({}, "solid", "create", "Sweep", create[2])
+        self.assertEqual(core.pin_option(pinned, create, "Sweep"), ("Unpin from Toolbar", False))
+        off = ribbon_pins.unpin({}, "solid", "create", "Extrude", create[2])
+        self.assertEqual(core.pin_option(off, create, "Extrude"), ("Pin to Toolbar", True))
+        for store in ({}, pinned, off):
+            for label in ("Sweep", "Extrude", "Hole"):
+                self.assertEqual(core.pin_option(store, create, label),
+                                 ribbon_pins.option(store, "solid", "create", label, create[2]))
+
+    def test_what_the_inner_arc_shows_after(self):
+        create = CONTEXTS[0]
+        self.assertEqual(core.pinned_after({}, create, "Sweep", True), ["Sketch", "Extrude", "Revolve", "Sweep"])
+        self.assertEqual(core.pinned_after({}, create, "Extrude", False), ["Sketch", "Revolve"])
+        from fission180 import ribbon_pins
+
+        pinned = ribbon_pins.pin({}, "solid", "create", "Sweep", create[2])
+        self.assertEqual(core.pinned_after(pinned, create, "Sweep", False), ["Sketch", "Extrude", "Revolve"])
+        self.assertEqual(core.pinned_after(pinned, create, "Sweep", True), ["Sketch", "Extrude", "Revolve", "Sweep"])
+
+    def test_after_a_pin_the_palette_keeps_its_place(self):
+        # pinned from CREATE's drop-down: CREATE stays fanned out, the new inner-arc tool lit
+        after = core.Palette(groups_with({0: core.pinned_after({}, CONTEXTS[0], "Sweep", True)}))
+        after.after_pin(0, "Sweep", fanned=0)
+        self.assertEqual(after.fanned, 0)
+        self.assertEqual(after.label(after.highlight), "Sweep")
+        self.assertEqual(after.highlight[0], "tool")
+        # unpinned from the inner arc (nothing fanned out): nothing lit, nothing fanned out
+        after = core.Palette(groups_with({0: core.pinned_after({}, CONTEXTS[0], "Extrude", False)}))
+        after.after_pin(0, "Extrude", fanned=None)
+        self.assertIsNone(after.fanned)
+        self.assertIsNone(after.highlight)
+        # unpinned from the drop-down: it stays open, the tool lit there
+        after.after_pin(0, "Extrude", fanned=0)
+        self.assertEqual((after.fanned, after.highlight), (0, ("item", 0, 1)))
+        # a group that is no more (another tab): nothing fanned out
+        after.after_pin(7, "Extrude", fanned=7)
+        self.assertEqual((after.fanned, after.highlight), (None, None))
+
+    def test_a_is_the_right_click(self):
+        self.assertEqual(core.right_click(None, ("tool", 1)), "open")
+        self.assertEqual(core.right_click(None, ("item", 0, 2)), "open")
+        self.assertIsNone(core.right_click(None, ("group", 0)))  # a group has no pin
+        self.assertIsNone(core.right_click(None, None))
+        # with the menu open: A on the same tool, a group or nothing closes it (A again)...
+        self.assertEqual(core.right_click(("tool", 1), ("tool", 1)), "close")
+        self.assertEqual(core.right_click(("tool", 1), ("group", 0)), "close")
+        self.assertEqual(core.right_click(("tool", 1), None), "close")
+        # ... on another tool it is that tool's menu (as a right-click elsewhere on the desktop)
+        self.assertEqual(core.right_click(("tool", 1), ("item", 0, 2)), "open")
+
+    def test_the_menu(self):
+        for text, on in (("Pin to Toolbar", True), ("Unpin from Toolbar", False)):
+            spot = (0.17, -0.03)
+            menu = core.PinMenu(text, on, spot)
+            self.assertEqual(len(menu.buttons), 1)
+            button = menu.buttons[0]
+            self.assertEqual((button.action, button.label), (("pin", on), text))
+            self.assertEqual(menu.hit(*centre(button)), button)
+            self.assertIsNone(menu.hit(menu.width + 0.01, 0.0))
+            self.assertEqual(menu.find(("pin", on)), button)
+            # readable: the text fits its button (an average letter a little over half the text's height)
+            x, y, w, h = button.rect
+            self.assertLessEqual(len(text) * core.TEXT_PX * 0.62 / core.PX_PER_M, w - 2 * core.PAD)
+            self.assertGreaterEqual(h, core.ROW_M)
+            self.assertTrue(0 <= x and x + w <= menu.width and 0 <= y and y + h <= menu.height)
+            # at the spot: the button's middle where the laser was (a trigger pull there chooses it)
+            self.assertTrue(near(centre(button), (menu.width / 2, menu.height / 2)))
+            self.assertEqual(menu.centre, spot)
+            self.assertEqual((menu.headers, menu.scroll_limit), ([], 0))
+
+    def test_the_menu_in_front_of_the_palette(self):
+        frame = core.PALETTE_FRAME
+        pose = core.pin_menu_pose(frame, (0.17, -0.03))
+        normal = m.qrot(frame[1], (0, 0, 1))
+        lift = m.sub(pose[0], core.in_controller(frame, 0.17, -0.03))
+        self.assertTrue(near(lift, m.mul(normal, core.PIN_LIFT_M)))
+        self.assertGreater(core.PIN_LIFT_M, 0.0)  # (towards the face: the laser meets it first)
+        self.assertTrue(near(pose[1], frame[1]))
+
+
 class MenuModel(unittest.TestCase):
     def test_every_row(self):
         mm = menu()

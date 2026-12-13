@@ -93,7 +93,7 @@ class Router:
 
     frame(hit, down, project, blocked) -> (events, claim):
       hit      (key, x, y, distance) of the nearest panel under the laser, or None;
-      down     {"left": bool, "right": bool}: the right trigger and B this frame;
+      down     {"left": bool, "right": bool}: the right trigger and A this frame;
       project  project(key) -> (x, y, distance) where the laser meets that panel's plane, or
                None: asked for the panel that holds a press while the laser is off it;
       blocked  another layer owns the laser this frame (no new hover or press is ours; a
