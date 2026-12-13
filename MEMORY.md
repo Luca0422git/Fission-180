@@ -4,6 +4,11 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-13 afternoon: Luca's report (vr.3): Extrude on his own model ("Indexing Turntable 5deg", not in the
+repo) froze Fission 180 twice; the crashed session's crash log was empty and the report quoted an old one.**
+vr.3.1 (quick update): reports quote the crashed session's log; a VR freeze of 30 s writes every thread's place.
+[ ] Get the .FCStd from Luca, reproduce (desktop vs VR), fix the freeze.
+
 **2026-12-13 03:51 UTC: 0.1.0-beta.4.3.2.vr.3 published** (build run 49053948428: Linux on the home server
 `grid-server` 33 min, Windows on GitHub 51 min with a warm cache, all 9 scenario groups green; GitHub tests green;
 local unit + 12 scenarios + xr_check green on cf569dbf87; VR release run 49063470030, started by Claude).

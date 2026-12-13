@@ -8,6 +8,22 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.3.1
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3: better crash reports.
+
+### Fixed
+
+- **A problem report after a crash quotes that session's crash log**, and says plainly when it is
+  empty (the program froze and was closed, or was stopped from outside). It used to quote an
+  older, unrelated crash log instead.
+
+### Added
+
+- **A freeze while VR runs leaves a trace**: if VR stops responding for 30 seconds, Fission 180
+  writes where every part of it was at that moment into the crash log, for the next problem
+  report.
+
 ## 0.1.0-beta.4.3.2.vr.3
 
 **Experimental: VR**, a full build (the VR module changed), after the headset test of
