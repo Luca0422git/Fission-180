@@ -7,7 +7,12 @@
   perfect green screen"). Keying off (the default): a plain dark void, no colour to key. Green
   (0, 255, 0) until one is chosen;
 - VRSkybox: something to look at in the void (SKYBOXES; off by default), hidden while keying;
-- VRSmoothing: how much the controllers' poses are smoothed (SMOOTHING_LEVELS; normal);
+- VRSmoothingLevel: the weight of the workspace and of the laser (SMOOTHING_LEVELS: off, normal,
+  strong; Strong by default: vr_settings_core.smoothing_weights). In 0.1.0-beta.4.3.2.vr.2.2,
+  VRSmoothing held a level of the old smoothing of the controllers' poses (a One Euro filter),
+  stored only when someone chose one: it is not carried over (Luca asked for Strong as the
+  default, and the levels mean something else now): VRSmoothing is removed the first time
+  smoothing() is read, with a line in the report view;
 - VRResolutionScale: how much of the headset's own picture size VR draws (0.5 to 1.0; 1.0 by
   default). Read when VR starts.
 
@@ -27,7 +32,8 @@ PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY_COLOUR_KEY = "VRKeyColour"
 KEYING_KEY = "VRKeying"
 SKYBOX_KEY = "VRSkybox"
-SMOOTHING_KEY = "VRSmoothing"
+SMOOTHING_KEY = "VRSmoothingLevel"
+OLD_SMOOTHING_KEY = "VRSmoothing"  # (vr.2.2: a level of the old smoothing of the poses; removed)
 RESOLUTION_KEY = "VRResolutionScale"
 OLD_BACKGROUND_KEY = "VRBackground"  # (before round 2: a preset's name; migrated, then removed)
 
@@ -135,9 +141,16 @@ def set_skybox(name):
 
 
 def smoothing():
-    """How much the controllers' poses are smoothed: "off", "normal" (default) or "strong"."""
+    """The weight of the workspace and of the laser: "off", "normal" or "strong" (default)."""
     try:
-        return core.clean_smoothing(_params().GetString(SMOOTHING_KEY, core.DEFAULT_SMOOTHING))
+        params = _params()
+        old = params.GetString(OLD_SMOOTHING_KEY, "")
+        level = core.clean_smoothing(params.GetString(SMOOTHING_KEY, core.DEFAULT_SMOOTHING))
+        if old:
+            params.RemString(OLD_SMOOTHING_KEY)
+            log("VR: smoothing now gives the workspace and the laser weight; the level %r chosen for the "
+                "old smoothing is not carried over: smoothing is %s" % (old, level))
+        return level
     except Exception as exc:
         warn("VR: the smoothing setting: %s" % exc)
         return core.DEFAULT_SMOOTHING

@@ -24,11 +24,16 @@ S  The settings round trip (vr_settings: colour, keying, skybox, smoothing; ctx.
    the old VRBackground names migrated; every skybox switches on and off, none while keying;
    the matrix falls; the skybox follows the head; (pictures) the vaporwave sky is seen.
 D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
-S  Smoothing on ("normal"): a hand moved and held still: the world follows smoothly (part of the
-   way after two frames) and settles exactly where the hand put it; the drawn controller (the
-   Quest Touch Plus model) turns its grip button in and lights it, pulls its trigger. (The other steps run
-   with smoothing off: they check exact positions frame by frame.) (pictures) The right
-   controller held up in front of the eyes: the eye sees it (vr-controller.png).
+S  Smoothing is weight (Luca, 2026-12-13: "the workspace should lag behind the movement of the
+   controller. Same thing with the pointer"), Strong by default (a level chosen for the old
+   smoothing is not carried over): the right grip held, the hand moved and turned and held
+   still: the drawn controller is exactly at the hand every frame; the world follows with weight
+   (part of the way in each of the first two frames) and settles exactly where the hand put it;
+   the laser lags behind where the aim points, less each frame, and settles exactly on it; the
+   drawn controller (the Quest Touch Plus model) turns its grip button in and lights it, pulls
+   its trigger. (The other steps run with smoothing Off: they check exact positions frame by
+   frame.) (pictures) The right controller held up in front of the eyes: the eye sees it
+   (vr-controller.png).
 E  Both grips pulled apart: the world zooms (2x, amber label); back near true size: exactly 1:1
    again, the label 1:1, a buzz in both hands.
 F  Reset: true size in front of you again.
@@ -183,13 +188,13 @@ a_design.done_what = "the 400 x 200 x 100 mm design"
 
 
 def a_ready():
-    from fission180 import ribbon_config, vr_input
+    from fission180 import ribbon_config, vr_input, vr_settings
 
     if S["xr"] is not None:
         vv().XR_MODULE = S["xr"]
     S["hands"] = vr_drive.Hands()
     vr_input.TEST = S["hands"]
-    vr_input.SMOOTHING = "off"  # (the steps check exact positions; S turns smoothing on)
+    vr_settings.set_smoothing("off")  # (the steps check exact positions; S gives the world and laser weight)
     h.check("A the VR command is registered", "Fission180_VR" in Gui.listCommands())
     h.check("A this build has VR (or the pretend headset)", vv().available())
     utility = [i.get("command") for i in ribbon_config.UTIL_UTILITY["items"] if i]
@@ -574,7 +579,7 @@ def s_done():
                 pass
             h.check("S (picture) the vaporwave sky is seen around the design", pink > total * 0.25, (pink, total))
     vr_settings.set_skybox("off")
-    vr_settings.set_smoothing("normal")
+    vr_settings.set_smoothing("off")  # (the next steps check exact positions)
     ctx().apply_settings()
     h.check("S back to no skybox", not ctx().room.skybox.shown())
 
@@ -622,9 +627,15 @@ def d_checked():
 
 
 # -- S --------------------------------------------------------------------------------------------
+TURN = (0.0, 0.17364817766693033, 0.0, 0.984807753012208)  # 20 degrees about the room's up (to the left)
+NO_TURN = (0.0, 0.0, 0.0, 1.0)
+
+
 class _Recorder:
-    """A layer that writes down, every frame: the world's position, the right hand's raw grip and
-    its smoothed grip (the steps then look at exactly which frame did what)."""
+    """A layer that writes down, every frame: the world as seen, the right hand's pose as the
+    pretend headset gave it (vr_drive's script: not what VR made of it), where the right
+    controller is drawn, and the laser as drawn (the steps then look at exactly which frame did
+    what)."""
 
     name = "test_recorder"
 
@@ -633,41 +644,87 @@ class _Recorder:
         self.on = True
 
     def update(self, ctx):
+        from fission180 import vr_math as m
+
         if self.on:
-            hand = ctx.frame.hands[1]
-            self.rows.append((ctx.world.position, hand.raw_grip, hand.grip))
+            state = hands().state[1]
+            hand = (m.add(head_anchor(), state["at"]), tuple(state.get("turn") or NO_TURN))
+            drawn = ctx.room._follow[1].transform
+            self.rows.append({
+                "world": (ctx.world.position, ctx.world.orientation),
+                "hand": hand,
+                "drawn": (tuple(drawn.translation.getValue().getValue()), tuple(drawn.rotation.getValue().getValue())),
+                "laser": ctx.laser.direction,
+                "aim": m.forward(hand[1]),  # (the pretend controller's grip and aim are the same pose)
+            })
 
     def close(self):
         self.on = False
 
 
-def s_smooth():
-    from fission180 import vr_input
+def same_turn(a, b, tol=1e-6):
+    """The same turn (a quaternion and its negative are the same turn)."""
+    return close(a, b, tol) or close(a, tuple(-x for x in b), tol)
 
-    vr_input.SMOOTHING = "normal"
-    S["before"] = ctx().world.position
+
+def degrees_between(a, b):
+    from fission180 import vr_math as m
+
+    return math.degrees(math.acos(max(-1.0, min(1.0, m.dot(m.normalized(a), m.normalized(b))))))
+
+
+def where_the_hand_put_it():
+    """The world (position, orientation) carried from S["before"] by the right hand going from
+    R1 straight ahead to R0 turned TURN, as if glued to it."""
+    from fission180 import vr_math as m
+
+    position, orientation = S["before"]
+    h0, h1 = m.add(head_anchor(), R1), m.add(head_anchor(), R0)
+    return m.add(h1, m.qrot(TURN, m.sub(position, h0))), m.qnormalized(m.qmul(TURN, orientation))
+
+
+def s_smooth():
+    from fission180 import vr_settings
+
+    p = _params()
+    p.RemString(vr_settings.SMOOTHING_KEY)
+    p.SetString(vr_settings.OLD_SMOOTHING_KEY, "normal")  # (a level chosen for the old smoothing, vr.2.2)
+    level = vr_settings.smoothing()
+    h.check("S Smoothing is Strong by default", level == "strong", level)
+    old = p.GetString(vr_settings.OLD_SMOOTHING_KEY, "")
+    h.check("S ... a level chosen for the old smoothing (vr.2.2) is not carried over, and is removed", old == "", old)
+    c = ctx()
+    c.apply_settings()
+    h.check("S ... and in use", c.smoothing == "strong", c.smoothing)
+    S["before"] = (c.world.position, c.world.orientation)
     S["recorder"] = _Recorder()
     vv().add_layer(S["recorder"])
-    hands().then(3, right=dict(at=R1, squeeze=1.0)).then(2, right=dict(at=R0))
+    hands().then(3, right=dict(at=R1, turn=NO_TURN, squeeze=1.0)).then(2, right=dict(at=R0, turn=TURN))
 
 
 s_smooth.done = lambda: hands().done()
-s_smooth.done_what = "smoothing on: the right grip held, the hand moved"
+s_smooth.done_what = "Smoothing Strong: the right grip held, the hand moved and turned"
 
 
 def s_following():
     from fission180 import vr_math as m
 
-    c = ctx()
     rows = S["recorder"].rows
-    target = m.add(head_anchor(), R0)
-    arrived = [i for i, row in enumerate(rows) if row[1] is not None and close(row[1][0], target, 1e-6)]
-    want = m.sub(R0, R1)
-    parts = [m.dot(m.sub(rows[i][0], S["before"]), want) / m.dot(want, want) for i in arrived[:2]]
-    h.check("S smoothed: in the frames the hand moved, the world followed part of the way",
-            len(parts) == 2 and 0.02 < parts[0] < parts[1] < 0.99, parts)
-    h.check("S ... the hand's raw pose was where the hand is, the smoothed one on its way",
-            bool(arrived) and not close(rows[arrived[0]][2][0], target, 1e-4), [rows[i][1:] for i in arrived[:1]])
+    moved_to = m.add(head_anchor(), R0)
+    moved = [r for r in rows if close(r["hand"][0], moved_to, 1e-12)]
+    want = where_the_hand_put_it()
+    start = S["before"][0]
+    parts = [1.0 - m.length(m.sub(want[0], r["world"][0])) / m.length(m.sub(want[0], start)) for r in moved[:2]]
+    h.check("S the world follows the hand with weight: in the frames the hand moved, part of the way",
+            len(parts) == 2 and 0.02 < parts[0] < parts[1] < 0.9, parts)
+    wrong = [(r["drawn"], r["hand"]) for r in rows
+             if not (close(r["drawn"][0], r["hand"][0], 1e-6) and same_turn(r["drawn"][1], r["hand"][1]))]
+    h.check("S the drawn controller is exactly at the hand, every frame (never smoothed)",
+            bool(moved) and not wrong, wrong[:2])
+    lag = [degrees_between(r["laser"], r["aim"]) for r in moved[:2]]
+    h.check("S the laser has weight: it lags behind where the aim points (turned 20 degrees), less each frame",
+            len(lag) == 2 and 20.0 > lag[0] > lag[1] > 1.0, lag)
+    c = ctx()
     drawn = c.room.controllers[1]
     grip = drawn.parts["grip"] if drawn is not None else None
     turned = None
@@ -677,30 +734,46 @@ def s_following():
             turned is not None and turned > 0.1, (turned, grip.moved if grip is not None else None))
     h.check("S ... and lights it in the look's accent colour", grip is not None and grip.level == 1.0,
             grip.level if grip is not None else None)
-    hands().then(90, right=dict(trigger=1.0))
+    hands().then(200)  # (2.8 s at 72 frames a second; settled after about 1.4 s, 10 weights)
 
 
 s_following.done = lambda: hands().done()
-s_following.done_what = "the hand held still for 90 frames, the trigger pulled"
+s_following.done_what = "the hand held still for 200 frames"
 
 
 def s_settled():
-    from fission180 import vr_input
     from fission180 import vr_math as m
 
     c = ctx()
-    moved = m.sub(c.world.position, S["before"])
-    h.check("S held still: the world settles where the hand put it", close(moved, m.sub(R0, R1), 2e-4), moved)
-    trigger = c.room.controllers[1].parts["trigger"] if c.room.controllers[1] is not None else None
-    turned = trigger is not None and trigger.moved is not None and abs(trigger.moved[1][3]) < 0.999
-    h.check("S the drawn trigger is pulled", turned, trigger.moved if trigger is not None else None)
+    want = where_the_hand_put_it()
+    h.check("S held still: the world settles exactly where the hand put it (moved and turned with it)",
+            close(c.world.position, want[0], 1e-9) and same_turn(c.world.orientation, want[1], 1e-9)
+            and c.room.grab.settled(), (c.world.position, c.world.orientation, want))
+    aim = m.normalized(m.forward(TURN))  # (where the pretend controller points)
+    h.check("S ... and the laser settles exactly where the aim points", close(c.laser.direction, aim, 1e-12),
+            (c.laser.direction, aim))
     S["recorder"].close()
-    vr_input.SMOOTHING = "off"
-    hands().then(3, right=dict(squeeze=0.0, trigger=0.0))
+    hands().then(3, right=dict(trigger=1.0))
 
 
 s_settled.done = lambda: hands().done()
-s_settled.done_what = "the right grip and trigger let go, smoothing off again"
+s_settled.done_what = "the right trigger pulled"
+
+
+def s_trigger():
+    from fission180 import vr_settings
+
+    c = ctx()
+    trigger = c.room.controllers[1].parts["trigger"] if c.room.controllers[1] is not None else None
+    turned = trigger is not None and trigger.moved is not None and abs(trigger.moved[1][3]) < 0.999
+    h.check("S the drawn trigger is pulled", turned, trigger.moved if trigger is not None else None)
+    vr_settings.set_smoothing("off")  # (the next steps check exact positions)
+    c.apply_settings()
+    hands().then(3, right=dict(squeeze=0.0, trigger=0.0, turn=NO_TURN))
+
+
+s_trigger.done = lambda: hands().done()
+s_trigger.done_what = "the right grip and trigger let go, smoothing off again"
 
 
 SHOW_AT = (0.07, -0.07, -0.22)  # the right hand held up in front of the eyes
@@ -1315,14 +1388,14 @@ m_close.done_what = "Close VR to end VR"
 
 
 def m_end():
-    from fission180 import vr_input
+    from fission180 import vr_input, vr_settings
 
     h.check("M Close VR (from inside VR) ends it", not vv().running())
     if S["xr"] is not None:
         h.check("M ... the module's contract kept to the end", S["xr"].stray_renders == 0 and not S["xr"].problems,
                 (S["xr"].stray_renders, S["xr"].problems))
     vr_input.TEST = None
-    vr_input.SMOOTHING = None
+    _params().RemString(vr_settings.SMOOTHING_KEY)  # (the default again)
     vv().XR_MODULE = None
 
 
@@ -1407,7 +1480,7 @@ def t_checked():
 STEPS = [
     a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_near_key, c_clear_of_key, c_black, c_black_clear,
     c_off, c_back, s_settings, s_falls, s_done, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
-    s_smooth, s_following, s_settled, s_hide, s_hidden, s_show, s_shown, s_seen,
+    s_smooth, s_following, s_settled, s_trigger, s_hide, s_hidden, s_show, s_shown, s_seen,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
     h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,

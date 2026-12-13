@@ -42,12 +42,13 @@ vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
 Sizes are in metres; with 1600 pixels per metre (the panels' resolution) its text is at least
 14 pixels tall, about 9 mm: readable at arm's length.
 
-Pure Python (vr_math only): unit tested in Fission180Tests/unit/test_vr_menus_core.py.
+Pure Python (vr_math, vr_settings_core only): unit tested in Fission180Tests/unit/test_vr_menus_core.py.
 """
 
 import math
 
 from . import vr_math as vm
+from . import vr_settings_core
 
 PX_PER_M = 1600  # the panels' pixels per metre (vr_panels.Panel's default)
 
@@ -785,8 +786,8 @@ class VrMenu:
     hit, find); numbers: [(rect, text)] of the sliders' numbers, labels: [(rect, text)] of their
     letters, swatch: its rect, note: (rect, text, is_warning)."""
 
-    def __init__(self, rgb, keying=True, skybox="off", smoothing="normal", skyboxes=SKYBOXES, smoothings=SMOOTHINGS,
-                 warning="", focus=None):
+    def __init__(self, rgb, keying=True, skybox="off", smoothing=vr_settings_core.DEFAULT_SMOOTHING, skyboxes=SKYBOXES,
+                 smoothings=SMOOTHINGS, warning="", focus=None):
         self.width = MENU_W
         self.buttons = []
         self.headers = []
@@ -988,7 +989,7 @@ class Settings:
         return list(SMOOTHINGS)
 
     def smoothing(self):
-        return self._read("smoothing", "set_smoothing", "normal",
+        return self._read("smoothing", "set_smoothing", vr_settings_core.DEFAULT_SMOOTHING,
                           lambda v: self._name(v) if v is not _MISSING else None)
 
     def set_smoothing(self, level):

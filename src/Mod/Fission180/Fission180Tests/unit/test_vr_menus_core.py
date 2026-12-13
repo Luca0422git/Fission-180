@@ -890,7 +890,7 @@ class SettingsAdapter(unittest.TestCase):
             self.assertEqual(st.rgb(), core.DEFAULT_KEY)
             self.assertTrue(st.keying())
             self.assertEqual(st.skybox(), "off")
-            self.assertEqual(st.smoothing(), "normal")
+            self.assertEqual(st.smoothing(), "strong")  # (the default, vr_settings_core's)
             st.set_rgb((1, 2, 3))
             st.set_keying(False)
             st.set_skybox("city")

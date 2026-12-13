@@ -24,6 +24,10 @@ What is in it (room space: metres, +Y up, OpenXR's):
   from the right controller (ending where ctx.laser.distance says, with a 2.4 mm dot; dimmed
   while a grip holds the world), small dots on a tracked hand's thumb and index finger tips.
 
+The world follows the grips with the smoothing's weight (vr_math.WorldGrab, ctx.smoothing: Strong
+by default): it lags behind and settles exactly where the hands put it. The drawn controllers are
+never smoothed (exactly at the hands); the laser's weight is ctx.laser's (vr_view.Laser).
+
 While keying is on (vr_settings.keying(): the void shows a green-screen colour), VR's own colours
 here are kept clear of it (vr_look.set_key, set by ctx.apply_settings) and the skybox is hidden.
 
@@ -582,7 +586,8 @@ class Room:
 
     def update(self, ctx):
         """Before the layers: the head light, the world put in front at the first head pose,
-        the controllers and finger tips where they are, the world moved by the grips."""
+        the controllers and finger tips exactly where they are, the world moved by the grips
+        (with the smoothing's weight: it lags and settles)."""
         coin = self.coin
         frame = ctx.frame
         head = frame.head
@@ -613,7 +618,8 @@ class Room:
                 tips.moves[1].translation.setValue(*hand.tip_index)
             _show(coin, tips.switch, seen)
         if self.placed:
-            self.grab.update(vr_app_core.grab_hands(frame))
+            self.grab.weight = vr_settings_core.smoothing_weights(getattr(ctx, "smoothing", None))[0]
+            self.grab.update(vr_app_core.grab_hands(frame), frame.dt)
             if self.grab.snapped:  # a short buzz: exactly true size again
                 for i, (holding, pose) in enumerate(vr_app_core.grab_hands(frame)):
                     if holding and pose is not None:

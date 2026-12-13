@@ -137,11 +137,23 @@ class Skyboxes(unittest.TestCase):
 class Smoothing(unittest.TestCase):
     def test_levels(self):
         self.assertEqual([k for k, _label in core.SMOOTHING_LEVELS], ["off", "normal", "strong"])
-        self.assertEqual(core.DEFAULT_SMOOTHING, "normal")
         self.assertEqual(core.clean_smoothing("Strong"), "strong")
         self.assertEqual(core.clean_smoothing("off"), "off")
+
+    def test_strong_is_the_default(self):
+        """Luca (2026-12-13): "the strong setting of the smoothing should probably be the default"."""
+        self.assertEqual(core.DEFAULT_SMOOTHING, "strong")
         for junk in (None, "", "max", 2):
-            self.assertEqual(core.clean_smoothing(junk), "normal", junk)
+            self.assertEqual(core.clean_smoothing(junk), "strong", junk)
+
+    def test_the_weights(self):
+        """A level is the weight (seconds) of the workspace and of the laser: Off none, Strong
+        clearly heavy, Normal half of it, the laser a little lighter than the workspace."""
+        self.assertEqual(core.smoothing_weights("off"), (0.0, 0.0))
+        world, laser = core.smoothing_weights("strong")
+        self.assertEqual((world, laser), (0.14, 0.09))
+        self.assertEqual(core.smoothing_weights("normal"), (world / 2.0, laser / 2.0))
+        self.assertEqual(core.smoothing_weights("nonsense"), core.smoothing_weights(core.DEFAULT_SMOOTHING))
 
 
 class ResolutionScale(unittest.TestCase):
