@@ -75,3 +75,29 @@ scattered dots, its lines are not visible; the drawn controllers are the stick a
 - **Something to look at** in the void: "maybe a skybox", with a toggle: a vaporwave skybox, a
   matrix one with falling text, a gradient, "maybe a geometric city. Nothing crazy. Nothing that's
   going to take away from GPU and CPU resources."
+
+## Third batch (2026-12-13, after 0.1.0-beta.4.3.2.vr.2.2)
+
+Luca: "the update is awesome. It works really well, but there's a few things that need to be
+fixed." Pictures: `2026-12-13-vr22-7.jpg` (View mode) to `-13.jpg`.
+
+1. **Controllers a tad small** ("they look good. Only issue is that they're just a tad bit
+   small", pictures 8-11: the real controllers in passthrough behind the drawn ones). Measured on
+   picture 11 (face on): the real face plates are about 14-16 % wider than the drawn ones and sit a
+   little higher. Meta's model is true size, so first find out whether only the controllers are
+   off (their pose) or everything VR draws looks small (asked Luca: a real ruler against VR's
+   10 cm ruler).
+2. **The scale on the right controller is read at a bad angle** (picture 12: the left controller
+   held facing him with the palette facing him; the right one tilted forward to read "1:1"). "The
+   scale should be viewable at a more reasonable angle like my left controller."
+3. **Sketch dimensions show no values** (picture 13): "the measurement lines that show up does not
+   have a value attached to them. So they just appear like white rectangles next to my sketch."
+4. **View mode shows the 10 cm ruler** (picture 7): "In view mode, it should only be the bodies
+   that are viewable."
+5. **Smoothing, as he means it**: "moving the workspace around is still not smooth enough ...
+   Instead of the controllers being smoothed, the workspace should lag behind the movement of the
+   controller. Same thing with the pointer. The pointer should have weight to it. Slightly lag
+   behind where the controller is actually pointing. I find that the strong setting of the
+   smoothing should probably be the default." So: the drawn controllers exactly at the hands
+   (raw); the world follows a grab with weight (lags, settles); the laser has weight (lags behind
+   the aim); Strong is the default.
