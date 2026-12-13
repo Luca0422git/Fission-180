@@ -1087,6 +1087,8 @@ def j_in_view():
     h.check("J VR keeps running in View", vv().running())
     h.check("J View shows its VR button, ticked", panel is not None and panel.vr is not None and panel.vr.isChecked())
     h.check("J the floor grid shows in the View workspace", ctx().room.floor_switch.whichChild.getValue() == -3)
+    h.check("J ... and no ruler: in View only the bodies (Luca, 2026-12-13)",
+            ctx().room.ruler_switch.whichChild.getValue() == -1)
     vu().leave_workspace()
 
 
@@ -1106,6 +1108,7 @@ j_left.done_what = "10 frames after leaving View"
 def j_grid_gone():
     # Luca (2026-12-12): the grid fights the sketch planes while building
     h.check("J ... and hides again outside it", ctx().room.floor_switch.whichChild.getValue() == -1)
+    h.check("J ... the ruler back outside View", ctx().room.ruler_switch.whichChild.getValue() == -3)
 
 
 # -- O: another design in front (the ≡ menu's document tabs, New, Open, Home) ----------------------

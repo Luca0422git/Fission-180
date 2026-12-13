@@ -351,7 +351,8 @@ class Room:
         self.centre = coin.SoTranslation()
         self.world_node.addChild(self.centre)
         self.ruler = coin.SoSeparator()
-        self.world_node.addChild(self.ruler)
+        self.ruler_switch = _switch(coin, self.ruler, on=True)  # (hidden in View: only the bodies)
+        self.world_node.addChild(self.ruler_switch)
         self.scene = None
         try:
             self.scene = view.getSceneGraph() if view is not None else None
@@ -568,7 +569,9 @@ class Room:
         self.skybox.show(kind, look, vr_look.current())  # (built again only when the look changed)
 
     def _grid(self):
-        """The floor grid only in the View workspace (and once it is on the floor)."""
+        """The floor grid only in the View workspace (and once it is on the floor); the ruler only
+        outside it (Luca, 2026-12-13: "In view mode, it should only be the bodies that are
+        viewable")."""
         in_view = False
         try:
             if self._view_ui is None:
@@ -579,6 +582,7 @@ class Room:
         except Exception:
             in_view = False
         _show(self.coin, self.floor_switch, core.grid_shown(self._floor_placed, in_view))
+        _show(self.coin, self.ruler_switch, core.ruler_shown(in_view))
 
     def update(self, ctx):
         """Before the layers: the head light, the world put in front at the first head pose,

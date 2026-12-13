@@ -92,14 +92,18 @@ class StatusDisplay(unittest.TestCase):
         self.assertGreater(z, 0.02)  # towards the wrist: clear of the laser, which starts in front
         self.assertLess(m.length((x, y, z)), 0.12)  # on the controller, not floating away
 
-    def test_faces_up_and_back_towards_your_eyes(self):
+    def test_read_held_like_the_left_controller(self):
+        """Luca (2026-12-13): "The scale should be viewable at a more reasonable angle like my
+        left controller" (he had to tip the right controller forward to read it): it faces the way
+        the left controller's palette faces, held the same way."""
+        from fission180 import vr_menus_core
+
         _at, turn = core.status_pose()
-        facing = m.qrot(turn, (0.0, 0.0, 1.0))
-        self.assertGreater(facing[1], 0.5)
-        self.assertGreater(facing[2], 0.5)
-        up = m.qrot(turn, (0.0, 1.0, 0.0))  # the text's up: away from you, as on a phone in your hand
-        self.assertGreater(up[1], 0.5)
-        self.assertLess(up[2], 0.0)
+        palette_turn = vr_menus_core.PALETTE_FRAME[1]
+        for axis in ((0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)):
+            got, want = m.qrot(turn, axis), m.qrot(palette_turn, axis)
+            for a, b in zip(got, want):
+                self.assertAlmostEqual(a, b, places=6)
 
     def test_small(self):
         self.assertGreaterEqual(core.STATUS_HEIGHT, 0.015)
@@ -115,6 +119,8 @@ class LaserDot(unittest.TestCase):
 class GridOnlyInView(unittest.TestCase):
     def test_only_in_the_view_workspace(self):
         # Luca (2026-12-12): good in View, but it fights the sketch planes while building
+        self.assertTrue(core.ruler_shown(False))
+        self.assertFalse(core.ruler_shown(True))  # (Luca, 2026-12-13: in View only the bodies)
         self.assertTrue(core.grid_shown(True, True))
         self.assertFalse(core.grid_shown(True, False))
         self.assertFalse(core.grid_shown(False, True))  # (not on the floor yet)

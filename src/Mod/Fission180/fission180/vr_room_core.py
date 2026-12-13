@@ -19,6 +19,7 @@ No Qt, no FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_room_cor
 import math
 
 from . import vr_math as m
+from . import vr_menus_core
 
 # VR's own things (panels, menus, the number pad, the drawn controllers, the laser, finger tips)
 # are drawn in this front part of the depth buffer, the design and the floor in all of it: so
@@ -34,11 +35,12 @@ MAX_DIGITS = 6
 
 # The status display (the scale) on the right controller, in its grip space (OpenXR's grip pose:
 # -Z along the handle, where the controller points; +Y over the knuckles; metres): over the
-# back of the controller, towards the wrist (the laser starts in front), tilted 45 degrees to
-# face up and back, at your eyes when you look at the controller in your hand.
+# back of the controller, towards the wrist (the laser starts in front), turned as the left
+# controller's palette is (vr_menus_core.PALETTE_FRAME: facing you, leaned 20 degrees towards
+# your eyes), so it is read with the controller held the same way (Luca, 2026-12-13: "viewable at
+# a more reasonable angle like my left controller"; at 45 degrees he had to tip it forward).
 STATUS_HEIGHT = 0.02  # metres: the text's height
 STATUS_AT = (0.0, 0.05, 0.045)
-STATUS_TILT_DEG = 45.0
 LASER_DOT_RADIUS = 0.0024  # metres (was 6 mm)
 
 
@@ -114,8 +116,13 @@ def ruler(bmin, bmax, gap=20.0, length=100.0):
 
 def status_pose():
     """Where the status display sits on the right controller: (position, orientation) in the
-    grip's space. Its text faces +Z before the turn: turned about X so it faces up and back."""
-    return STATUS_AT, m.axis_angle((1.0, 0.0, 0.0), -math.radians(STATUS_TILT_DEG))
+    grip's space. Its text faces +Z before the turn: turned as the left controller's palette."""
+    return STATUS_AT, vr_menus_core.PALETTE_FRAME[1]
+
+
+def ruler_shown(in_view):
+    """The 10 cm ruler beside the design, not in the View workspace (only the bodies there)."""
+    return not in_view
 
 
 def grid_shown(on_floor, in_view):
