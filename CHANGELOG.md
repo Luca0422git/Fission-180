@@ -8,6 +8,17 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.1
+
+### Fixed
+
+- **Extrude no longer freezes on a detailed body.** Extruding the top face of a body with
+  hundreds of faces (a turntable platter with angle marks and engraved letters) froze Fission 180
+  for minutes before anything happened. The checks that decide whether the extrusion joins the
+  body or starts a new one tested thousands of points one by one. They now skip every point
+  whose answer is already clear, and each check has a limit, so Extrude can no longer hang there.
+  On that platter the checks take 3 seconds instead of several minutes.
+
 ## 0.1.0-beta.4.3.2
 
 ### Added
