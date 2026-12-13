@@ -55,6 +55,38 @@ class EyePixel(unittest.TestCase):
         self.assertAlmostEqual(core.default_tan_per_px(None), core.DEFAULT_FOV_TAN / core.DEFAULT_EYE_PX)
 
 
+class DimensionText(unittest.TestCase):
+    """FreeCAD's dimension labels (SoDatumLabel) size their text from the camera's focal distance:
+    one eye pixel `focal` room metres ahead, taken as the design's mm. VR tells them a focal
+    distance that makes a label pixel a handle pixel."""
+
+    def test_a_label_pixel_is_a_handle_pixel_at_the_labels_distance(self):
+        for tan in (0.0004, 0.001, 0.0016):  # (an eye pixel one metre ahead, as the probe measures)
+            for depth in (0.2, 0.5, 3.0):
+                for scale in (0.05, 1.0, 6.0):
+                    focal = core.label_focal(depth, scale, tan)
+                    label_mm = focal * tan  # SoDatumLabel::getScaleFactor in VR
+                    self.assertAlmostEqual(label_mm, core.mm_per_px(depth, scale), places=9)
+                    angle = math.degrees(math.atan(label_mm * scale / 1000.0 / depth))
+                    self.assertAlmostEqual(angle, core.DEG_PER_PX, places=6)
+
+    def test_the_text_luca_could_not_see_is_readable(self):
+        # the sketch's dimension text is ~20 desktop pixels high: about 1.6 degrees in the
+        # headset, 1.4 cm at arm's length (FreeCAD's own focal distance gave 0.1 mm)
+        height_mm = 20.0 * core.mm_per_px(0.5, 1.0)
+        self.assertTrue(10.0 < height_mm < 20.0, height_mm)
+        camera_default = 5.0  # (SoCamera's focalDistance: the eye cameras never set it)
+        self.assertLess(20.0 * camera_default * 0.001, 0.2)
+
+    def test_no_focal_distance_without_an_eye_pixel(self):
+        for tan in (0.0, -1.0, None, "x", float("inf")):
+            self.assertIsNone(core.label_focal(0.5, 1.0, tan), tan)
+
+    def test_the_labels_middle(self):
+        self.assertEqual(core.middle([(0.0, 0.0, 0.0), (2.0, 4.0, -6.0)]), (1.0, 2.0, -3.0))
+        self.assertIsNone(core.middle([]))
+
+
 class Reach(unittest.TestCase):
     def test_a_reach_in_the_pointer_cameras_pixels(self):
         self.assertAlmostEqual(core.stretch(0.35, 1.2), 0.35 / 1.2)

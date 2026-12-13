@@ -20,6 +20,11 @@ scaleFactor screen pixels, which for a thousand screen widths is far from linear
 mm_per_px() gives the same size for Fission's own handle maths (where to grab, how long an arrow
 is), so what the laser grabs is what is drawn.
 
+FreeCAD's dimension labels (SoDatumLabel: a sketch's dimensions) work their pixel out another
+way, from the camera's focal distance (one eye pixel that far ahead), and the eye cameras keep
+Coin's 5 m: label_focal() is the focal distance VR gives them instead, so a label pixel is a
+handle pixel too (Luca, 2026-12-13: the dimensions showed no values).
+
 No FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_scene_core.py.
 """
 
@@ -82,6 +87,32 @@ def mm_per_px(depth_m, world_scale, deg_per_px=DEG_PER_PX):
 def depth_ahead(point_room, head_position, head_forward):
     """How far the room point is in front of the head, along where it looks (metres)."""
     return sum((p - h) * f for p, h, f in zip(point_room, head_position, head_forward))
+
+
+def label_focal(depth_m, world_scale, tan_per_px, deg_per_px=DEG_PER_PX):
+    """The focal distance (room metres) VR's eyes give FreeCAD's dimension labels (SoDatumLabel:
+    a sketch's dimensions, a sketch tool's value lines). A label sizes its text, gaps and arrows
+    in pixels of the camera's focal point (SoDatumLabel::getScaleFactor: one eye pixel `focal`
+    metres ahead, i.e. focal x tan_per_px, taken as the design's mm). The eye cameras keep
+    Coin's 5 m: a label pixel came out 0.005 mm, the text a speck, the dimension a bare
+    rectangle (Luca, 2026-12-13). With this focal distance a label pixel is mm_per_px() at
+    depth_m: a handle pixel, deg_per_px degrees there. None without a sensible eye pixel."""
+    try:
+        tan = float(tan_per_px)
+    except (TypeError, ValueError):
+        return None
+    if not tan > 0.0 or math.isinf(tan):
+        return None
+    return mm_per_px(depth_m, world_scale, deg_per_px) / tan
+
+
+def middle(points):
+    """The mean of the points (x, y, z), or None for none."""
+    points = list(points)
+    if not points:
+        return None
+    n = float(len(points))
+    return tuple(sum(p[i] for p in points) / n for i in range(3))
 
 
 def stretch(vr_mm, camera_mm):
