@@ -10,10 +10,17 @@ releases published under the old name (their tags are `sciforge-v...`).
 
 ## 0.1.0-beta.4.3.2.vr.3.1
 
-**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3: better crash reports.
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3: Extrude no longer freezes on
+a detailed body, better crash reports.
 
 ### Fixed
 
+- **Extrude no longer freezes on a detailed body.** Extruding the top face of a body with
+  hundreds of faces (a turntable platter with angle marks and engraved letters) froze Fission 180
+  for minutes before anything happened. The checks that decide whether the extrusion joins the
+  body or starts a new one tested thousands of points one by one. They now skip every point
+  whose answer is already clear, and each check has a limit, so Extrude can no longer hang there.
+  On that platter the checks take 3 seconds instead of several minutes.
 - **A problem report after a crash quotes that session's crash log**, and says plainly when it is
   empty (the program froze and was closed, or was stopped from outside). It used to quote an
   older, unrelated crash log instead.
