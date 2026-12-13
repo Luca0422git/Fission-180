@@ -139,8 +139,8 @@ hand tracking) and, now and then, the frames per second and the scale.
 - Handles whose own code measures the mouse in pixels without Fission's handle helpers (some
   sketch handles) take the laser at the pointer camera's size, a little wider than drawn.
 - A sketch's **constraint icons** (horizontal, vertical, parallel ...) are drawn beside their
-  lines as on the desktop, but at the headset's own pixel size (small: Coin draws a picture
-  pixel for pixel, and the headset's pixels are finer than the desktop's).
+  lines as on the desktop, but pixel for pixel in the headset's own pixels (Coin draws a
+  picture that way): about half the size the handles and the dimension values are drawn at.
 - FreeCAD keeps one text size per dimension, from the last picture drawn (VR's or the
   desktop's): while VR runs, the desktop's mouse finds a dimension's value at the size VR drew
   it, and the laser, just after the desktop window redrew, at the desktop's size. Hold the laser
