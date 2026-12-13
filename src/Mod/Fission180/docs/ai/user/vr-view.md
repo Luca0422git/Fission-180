@@ -39,6 +39,9 @@ It works in all three looks (Dark, Light, Neon Lights).
   laser. (The model is Meta's, from the WebXR Input Profiles project, under the MIT licence.)
 - **Grips move the whole workspace**: squeeze one grip and move your hand; squeeze both and pull
   apart / together to zoom (and turn). Near true size it snaps to exactly 1:1 with a short buzz.
+  The workspace has **weight**: it lags a little behind your hand and settles exactly where you
+  put it, also after you let go (how heavy: **Smoothing** in the ≡ menu, Strong by default). The
+  controllers themselves are never smoothed: they are always exactly where your hands are.
   With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the
   palette and every click need the controllers.
 - VR shows the design in front: switch documents (≡ menu or on the desktop) and VR shows the
@@ -53,6 +56,9 @@ It works in all three looks (Dark, Light, Neon Lights).
   trigger jerks the controller a little: a click stays a click when the laser turns up to 2
   degrees in its first 0.4 seconds (one click picks a face, also in Extrude); a drag starts once
   it turns or moves further, or after that.
+- The laser has **weight** too: it swings slightly behind where the controller points and settles
+  on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
+  both). What it lights up and what the trigger picks is always the laser as you see it.
 - These work as with the mouse on the desktop, whatever the desktop window shows: lines
   drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
   hold the trigger still on the design for about a second for **Select Other**; hold it on empty
@@ -83,8 +89,12 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   Desktop keys out as **R, G, B** sliders 0-255 (drag with the laser and trigger; the left
   stick left / right moves the slider you pointed at by 1; set the same numbers in Virtual
   Desktop), presets (green, blue, magenta, black), **Keying** (off by default: a plain dark void;
-  while it is on, VR's own colours keep clear of the key), a warning when the look uses a colour near the key; the skybox; the smoothing of the
-  controllers. Back or the left trigger return.
+  while it is on, VR's own colours keep clear of the key), a warning when the look uses a colour
+  near the key; the skybox; **Smoothing**: the weight of the workspace and the laser, **Strong**
+  (the default: the workspace trails a quick move by about a seventh of a second, the laser by a
+  tenth), **Normal** (half that) or **Off** (no lag at all; the controllers are never smoothed). A
+  level chosen in 0.1.0-beta.4.3.2.vr.2.2 (when Smoothing smoothed the controllers) is not kept:
+  Strong until you choose again. Back or the left trigger return.
 - The palette and the menus stay put on the left controller: they turn with it, never towards
   your head.
 
@@ -162,7 +172,12 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   `vr_room_core.py`, `vr_settings_core.py`, `vr_skybox_core.py`: the pure parts, unit tested;
   `vr_settings.py`: the green-screen colour and keying, the skybox, the smoothing and the
   resolution scale in FreeCAD's parameters; `vr_look.py`: VR's colours in the look, kept clear
-  of the green-screen colour.
+  of the green-screen colour. Smoothing is weight on what follows the hands, never on the
+  controllers' poses (`vr_input` gives the headset's own): the world follows the grab
+  (`vr_math.WorldGrab`, `follow_world`: about the hands, settling exactly on the target) and the
+  laser's direction follows the aim (`vr_math.WeightedDirection`, in `vr_view.Laser`: the laser
+  as drawn is the one every layer picks with); a first-order lag by the VR frame's time
+  (`vr_math.follow_part`), the weights per level in `vr_settings_core.SMOOTHING_WEIGHTS`.
 - `vr_scene.py` (the maths in `vr_scene_core.py`): what FreeCAD's desktop viewer does for the 3D
   view's scene and VR's eyes do not, done around each picture (`drawing()`, round
   `Fission180XR.render()`) and each VR pointer event (`picking()`), put back afterwards without
