@@ -56,6 +56,10 @@ struct HandInput
     bool primary = false;    // X (left) / A (right)
     bool secondary = false;  // Y (left) / B (right)
     bool menu = false;       // the menu button (left hand only)
+    // capacitive touch (a thumb or finger resting on it, not pressing): Quest's touch controllers
+    bool hasTouch = false;   // the runtime reports touch for this controller (else none of these)
+    bool touchTrigger = false, touchStick = false, touchPrimary = false, touchSecondary = false,
+         touchThumbrest = false;
     bool tracked = false;    // joints hold this frame's tracked hand
     Joint joints[JointCount];
 };

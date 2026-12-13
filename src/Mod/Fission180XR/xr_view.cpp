@@ -226,6 +226,11 @@ private:
     XrAction _primary = XR_NULL_HANDLE;
     XrAction _secondary = XR_NULL_HANDLE;
     XrAction _menu = XR_NULL_HANDLE;
+    XrAction _touchTrigger = XR_NULL_HANDLE;  // capacitive touch (Quest's touch controllers)
+    XrAction _touchStick = XR_NULL_HANDLE;
+    XrAction _touchPrimary = XR_NULL_HANDLE;
+    XrAction _touchSecondary = XR_NULL_HANDLE;
+    XrAction _touchThumbrest = XR_NULL_HANDLE;
     XrAction _gripPose = XR_NULL_HANDLE;
     XrAction _aimPose = XR_NULL_HANDLE;
     XrAction _buzz = XR_NULL_HANDLE;
@@ -546,6 +551,11 @@ bool Session::createActions(std::string& message)
         {"primary", "A or X", XR_ACTION_TYPE_BOOLEAN_INPUT, &_primary},
         {"secondary", "B or Y", XR_ACTION_TYPE_BOOLEAN_INPUT, &_secondary},
         {"menu", "Menu button", XR_ACTION_TYPE_BOOLEAN_INPUT, &_menu},
+        {"touch_trigger", "Finger on the trigger", XR_ACTION_TYPE_BOOLEAN_INPUT, &_touchTrigger},
+        {"touch_stick", "Thumb on the thumbstick", XR_ACTION_TYPE_BOOLEAN_INPUT, &_touchStick},
+        {"touch_primary", "Thumb on A or X", XR_ACTION_TYPE_BOOLEAN_INPUT, &_touchPrimary},
+        {"touch_secondary", "Thumb on B or Y", XR_ACTION_TYPE_BOOLEAN_INPUT, &_touchSecondary},
+        {"touch_thumbrest", "Thumb on the thumb rest", XR_ACTION_TYPE_BOOLEAN_INPUT, &_touchThumbrest},
         {"grip_pose", "Controller position", XR_ACTION_TYPE_POSE_INPUT, &_gripPose},
         {"aim_pose", "Pointer direction", XR_ACTION_TYPE_POSE_INPUT, &_aimPose},
         {"buzz", "Buzz", XR_ACTION_TYPE_VIBRATION_OUTPUT, &_buzz},
@@ -594,6 +604,16 @@ bool Session::createActions(std::string& message)
              {_secondary, path("/user/hand/left/input/y/click")},
              {_secondary, path("/user/hand/right/input/b/click")},
              {_menu, path("/user/hand/left/input/menu/click")},
+             {_touchTrigger, path("/user/hand/left/input/trigger/touch")},
+             {_touchTrigger, path("/user/hand/right/input/trigger/touch")},
+             {_touchStick, path("/user/hand/left/input/thumbstick/touch")},
+             {_touchStick, path("/user/hand/right/input/thumbstick/touch")},
+             {_touchPrimary, path("/user/hand/left/input/x/touch")},
+             {_touchPrimary, path("/user/hand/right/input/a/touch")},
+             {_touchSecondary, path("/user/hand/left/input/y/touch")},
+             {_touchSecondary, path("/user/hand/right/input/b/touch")},
+             {_touchThumbrest, path("/user/hand/left/input/thumbrest/touch")},
+             {_touchThumbrest, path("/user/hand/right/input/thumbrest/touch")},
              {_gripPose, path("/user/hand/left/input/grip/pose")},
              {_gripPose, path("/user/hand/right/input/grip/pose")},
              {_aimPose, path("/user/hand/left/input/aim/pose")},
@@ -802,6 +822,22 @@ void Session::readController(int hand, XrTime time, HandInput& out)
     out.primary = button(_primary);
     out.secondary = button(_secondary);
     out.menu = hand == 0 && button(_menu);
+    // capacitive touch: reported only when the runtime has it for this controller (an action
+    // bound to a controller without touch sensors is not active)
+    auto touch = [&](XrAction action, bool& value) {
+        get.action = action;
+        XrActionStateBoolean state {XR_TYPE_ACTION_STATE_BOOLEAN};
+        if (XR_SUCCEEDED(xrGetActionStateBoolean(_session, &get, &state)) && state.isActive) {
+            out.hasTouch = true;
+            value = state.currentState == XR_TRUE;
+        }
+    };
+    out.hasTouch = false;
+    touch(_touchTrigger, out.touchTrigger);
+    touch(_touchStick, out.touchStick);
+    touch(_touchPrimary, out.touchPrimary);
+    touch(_touchSecondary, out.touchSecondary);
+    touch(_touchThumbrest, out.touchThumbrest);
     if (gripOn) {
         locate(_gripSpaces[hand], time, out.grip);
     }

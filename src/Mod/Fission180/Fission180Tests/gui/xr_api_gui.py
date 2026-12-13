@@ -48,7 +48,8 @@ CONTROLLERS = os.environ.get("FISSION180_XR_CONTROLLERS", "")
 checks = []
 
 HAND_KEYS = {"active", "grip", "aim", "trigger", "squeeze", "stick", "stick_click", "primary", "secondary",
-             "menu", "joints"}
+             "menu", "touch", "joints"}
+TOUCH_KEYS = {"trigger", "stick", "primary", "secondary", "thumbrest"}  # (capacitive touch: contract C1)
 FRAME_KEYS = {"render", "time", "head", "hands"}
 CUBE_M = 0.2  # the cube's side (metres)
 CUBE_AHEAD_M = 0.6  # how far in front of the head it stands
@@ -256,6 +257,10 @@ def frame_problems(frame):
         for key in ("grip", "aim"):
             if hand[key] is not None and not is_pose(hand[key]):
                 bad.append("hand %d %s %r" % (i, key, hand[key]))
+        touch = hand["touch"]
+        if touch is not None and not (isinstance(touch, dict) and set(touch) == TOUCH_KEYS
+                                      and all(isinstance(v, bool) for v in touch.values())):
+            bad.append("hand %d touch %r" % (i, touch))
         joints = hand["joints"]
         if joints is not None and not (isinstance(joints, list) and len(joints) == 26
                                        and all(is_pose(j, 8) for j in joints)):

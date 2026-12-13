@@ -27,6 +27,7 @@
 //    "hands": [left, right], each {"active": bool, "grip": pose, "aim": pose,
 //        "trigger": float, "squeeze": float, "stick": (x, y), "stick_click": bool,
 //        "primary": bool, "secondary": bool, "menu": bool,
+//        "touch": {"trigger", "stick", "primary", "secondary", "thumbrest": bool} or None,
 //        "joints": None or 26 tuples (x, y, z, qx, qy, qz, qw, radius)}}
 
 #include <Python.h>
@@ -112,6 +113,19 @@ PyObject* joints(const HandInput& h)
     return list;
 }
 
+// Capacitive touch: {"trigger", "stick", "primary", "secondary", "thumbrest": bool}, or None when
+// the runtime does not report touch for this controller.
+PyObject* touch(const HandInput& h)
+{
+    if (!h.hasTouch) {
+        Py_RETURN_NONE;
+    }
+    return Py_BuildValue("{s:O,s:O,s:O,s:O,s:O}", "trigger", h.touchTrigger ? Py_True : Py_False, "stick",
+                         h.touchStick ? Py_True : Py_False, "primary", h.touchPrimary ? Py_True : Py_False,
+                         "secondary", h.touchSecondary ? Py_True : Py_False, "thumbrest",
+                         h.touchThumbrest ? Py_True : Py_False);
+}
+
 PyObject* hand(const HandInput& h)
 {
     PyObject* d = PyDict_New();
@@ -123,7 +137,7 @@ PyObject* hand(const HandInput& h)
         && put(d, "stick", Py_BuildValue("(dd)", h.stickX, h.stickY))
         && put(d, "stick_click", boolean(h.stickClick)) && put(d, "primary", boolean(h.primary))
         && put(d, "secondary", boolean(h.secondary)) && put(d, "menu", boolean(h.menu))
-        && put(d, "joints", joints(h));
+        && put(d, "touch", touch(h)) && put(d, "joints", joints(h));
     if (!ok) {
         Py_DECREF(d);
         return nullptr;
