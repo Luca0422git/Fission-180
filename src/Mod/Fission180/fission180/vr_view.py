@@ -95,6 +95,7 @@ STATE = {
     "on_change": None,  # a function() View's button calls to follow (ticked / not)
     "showing": False,  # show_now() is drawing a frame
     "shown_now": 0,  # frames show_now() showed (tests)
+    "begun": None,  # the frame the module has begun and not ended yet (_Begun), or None
 }
 
 
@@ -550,12 +551,28 @@ def _watch_for_freeze():
         pass
 
 
+class _Begun:
+    """A frame wait() began, until render() ends it. The module has one at a time: a wait()
+    while one is begun ends it WITHOUT pictures (a black frame in the headset: xr_view.cpp
+    Session::wait), so show_now() inside a frame renders this one instead (done: "shown", and
+    the frame's own render() is then skipped: result is what that render() said)."""
+
+    __slots__ = ("frame", "done", "result")
+
+    def __init__(self, frame):
+        self.frame = frame  # wait()'s dict
+        self.done = None  # None: begun; "shown": show_now() ended it; "ended": render(), or a later wait()
+        self.result = (True, "")
+
+
 def _tick():
     """One frame of the headset (the timer): wait() -> the app -> render(), never raising. A
-    frame wait() began is always ended with render() (vr_app_core.frame_step). A tool's modal
-    dialog opened inside a frame runs Qt's event loop, and with it more frames, inside this one
-    (good: its panel can be clicked in VR): STATE["in_frame"] counts how deep, and a stop()
-    asked for meanwhile waits until the outermost frame is shown."""
+    frame wait() began is always ended with render() (vr_app_core.frame_step), exactly once:
+    when show_now() already showed it (a working note asked for inside it), its render() here
+    is not called again. A tool's modal dialog opened inside a frame runs Qt's event loop, and
+    with it more frames, inside this one (good: its panel can be clicked in VR):
+    STATE["in_frame"] counts how deep, and a stop() asked for meanwhile waits until the
+    outermost frame is shown."""
     ctx, timer = STATE["ctx"], STATE["timer"]
     if STATE["xr"] is None or ctx is None or timer is None:
         stop()
@@ -574,10 +591,17 @@ def _tick():
     def failed(exc):
         ctx.once("frame", "VR: a frame: %s" % exc)
 
+    mine = [None]  # the frame this tick began (_Begun)
+
     def call(name):
         if STATE["ctx"] is not ctx:  # VR ended meanwhile: this frame's render is a quiet no-op
             return (False, "") if name == "render" else (False, "", None)
-        return _counted_call(name)
+        if name == "render" and mine[0] is not None and mine[0].done == "shown":
+            return mine[0].result  # (show_now() rendered it with its note: not twice)
+        result = _counted_call(name)
+        if name == "wait":
+            mine[0] = STATE["begun"]
+        return result
 
     try:
         alive, begun, message = vr_app_core.frame_step(call, work, failed)
@@ -605,15 +629,20 @@ def show_now(prepare=None):
     """One frame of the headset shown NOW, outside the timer: Fission is about to block this
     thread (a save, a long recompute: vr_feedback.busy) and the headset keeps showing the last
     picture until it is done, so that picture should say why (the VR gap audit's item 9).
-    prepare(frame_dict) gets the frame first (wait()'s dict: where the head is now) to put a
+    prepare(frame_dict) gets the frame first (wait()'s dict: where the head is then) to put a
     note in front of the eyes. Only wait() and render(): no input is read and no layer runs, so
-    nothing the user does is taken here. Called inside a frame (a click in VR started the save),
-    it is a frame inside the frame, as a modal dialog's event loop runs them (vr_app_core.
-    frame_step; the module ends the outer frame without pictures, its render() later is a quiet
-    no-op). It costs one headset frame's wait. True when a frame was shown. Never raises."""
+    nothing the user does is taken here; it costs one headset frame's wait. Called inside a
+    frame the module has begun (a click in VR started the save; a slow preview while a handle
+    is dragged: vr_pointer's events run in the frame), it renders THAT frame with the note and
+    waits for nothing: a wait() would make the module end the begun frame without pictures (a
+    black flash in the headset), and the frame's own render() is then skipped (_tick). True
+    when a frame was shown. Never raises."""
     ctx = STATE["ctx"]
     if ctx is None or STATE["xr"] is None or STATE["timer"] is None or ctx.closing or STATE["showing"]:
         return False
+    begun = STATE["begun"]
+    if begun is not None and begun.done is None and STATE["in_frame"] > 0:
+        return _show_begun(ctx, begun, prepare)
     STATE["showing"] = True
 
     def work(frame):
@@ -643,9 +672,49 @@ def show_now(prepare=None):
         STATE["showing"] = False
 
 
+def _show_begun(ctx, begun, prepare):
+    """show_now() inside a frame: prepare(the begun frame's dict), then render() it (once: _tick
+    skips its own render() of it and returns what this one said). True when it was shown."""
+    STATE["showing"] = True
+    try:
+        if prepare is not None:
+            try:
+                prepare(begun.frame)
+            except Exception as exc:
+                ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        begun.done = "shown"  # (from here on _tick never ends it again, whatever render() does)
+        try:
+            begun.result = _counted_call("render")
+        except Exception as exc:  # (the module never raises: _tick ends VR, as for its own render)
+            begun.result = (False, "render: %s" % exc)
+        STATE["shown_now"] += 1
+        return bool(begun.result[0])
+    except Exception as exc:
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        return False
+    finally:
+        STATE["showing"] = False
+
+
 def _counted_call(name):
+    """A call into the module, keeping STATE["begun"] (the frame it has begun) up to date."""
+    if name == "wait":
+        ended, STATE["begun"] = STATE["begun"], None
+        if ended is not None and ended.done is None:
+            ended.done = "ended"  # (the module ends it now, without pictures: a modal dialog's frames)
+        result = _call(name)
+        try:
+            frame = result[2]
+        except Exception:
+            frame = None
+        if frame is not None:
+            STATE["begun"] = _Begun(frame)
+        return result
     if name != "render":
         return _call(name)
+    ended, STATE["begun"] = STATE["begun"], None
+    if ended is not None and ended.done is None:
+        ended.done = "ended"
     # the design as the 3D view shows it: its on-top layer and pixel-sized handles (vr_scene)
     with vr_scene.drawing(STATE["ctx"]):
         result = _call(name)
@@ -882,7 +951,7 @@ def stop():
         except Exception as exc:
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
-    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
+    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0, begun=None)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
     vr_input.FIT = (0.0, 0.0, 0.0)  # (where the controllers sit: set again from the runtime at the next start)
     if STATE.get("watched") is not None:  # (no freeze watch without VR)

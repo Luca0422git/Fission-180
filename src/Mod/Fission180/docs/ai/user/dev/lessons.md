@@ -144,6 +144,11 @@ test there only checks that the border is asked for.
   one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+- The pretend VR module (`fake_xr`) keeps frames begun inside a frame as a stack, each with its
+  own render(); the **real module has one begun frame**: a `wait()` while one is begun ends it
+  with no pictures (a black frame in the headset). `fake_xr.blank_ends` counts those waits; with
+  the real module, compare status()'s "frames shown" with the frames begun (2026-12-14:
+  `show_now` inside a frame flashed black on every step of a handle drag on a slow design).
 
 ## A freeze or a slow command
 

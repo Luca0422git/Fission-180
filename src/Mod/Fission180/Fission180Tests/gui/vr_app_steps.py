@@ -67,9 +67,12 @@ W  What the desktop says next to the mouse, said in VR (the VR gap audit's items
    time; another tooltip shows as a note; a sketch tool's prompt shows (the laser away: ahead of
    you, a little down), its refusal in orange, gone with the tool; a save (the automatic version
    on close's) shows a frame with "Saving a version of ..." in front of your eyes BEFORE the file
-   is written, the note gone after; a box dragged on empty space with the laser is drawn in VR
-   (blue for a window: the hand turned right) with a corner where the press pointed and one on
-   the laser's dot, gone once the trigger is let go.
+   is written (outside a frame: one wait() and one render() of its own), the note gone after; a
+   box dragged on empty space with the laser is drawn in VR (blue for a window: the hand turned
+   right) with a corner where the press pointed and one on the laser's dot, gone once the
+   trigger is let go; a slow preview recompute INSIDE a frame (a handle dragged on a slow
+   design) shows its "Working on ..." note in the frame already begun: no wait() for it, no
+   frame ended without pictures (a black flash), that frame rendered once.
 """
 
 import math
@@ -1687,19 +1690,50 @@ def _stamp(path):
         return None
 
 
+def _module_shown():
+    """Frames the VR module ended WITH pictures, as it says itself (status(): "... N frames
+    shown ..."; the real module's endFrame counts only those), or None."""
+    import re
+
+    try:
+        found = re.search(r"(\d+) frames shown", vv()._call("status") or "")
+    except Exception:
+        found = None
+    return int(found.group(1)) if found else None
+
+
+def _counts():
+    """What the frames so far add up to: vr_view's counts, the module's own (the pretend one's:
+    every call it saw; the real one's: frames shown with pictures)."""
+    xr = S["xr"]
+    counts = {"frames": vv().STATE["frames"], "py_renders": vv().STATE["renders"],
+              "shown_now": vv().STATE["shown_now"], "in_frame": vv().STATE["in_frame"]}
+    if xr is not None:
+        counts.update(waits=xr.waits, renders=xr.renders, begun=xr.frames, blank_ends=xr.blank_ends,
+                      stray_renders=xr.stray_renders, problems=list(xr.problems))
+    else:
+        counts.update(module_shown=_module_shown())
+    return counts
+
+
+def _less(after, before, key):
+    a, b = after.get(key), before.get(key)
+    return None if a is None or b is None else a - b
+
+
 def w_save():
     from fission180 import versions_ui
 
     path = S["w_path"]
     doc = App.getDocument("VrMessages")
     before = {"stamp": _stamp(path), "shown_now": vv().STATE["shown_now"],
-              "renders": S["xr"].renders if S["xr"] is not None else None}
+              "renders": S["xr"].renders if S["xr"] is not None else None, "counts": _counts()}
     seen = []
 
     def told(text, shown):
         lay = fb_layer()
         seen.append({"text": text, "shown": shown, "stamp": _stamp(path), "shown_now": vv().STATE["shown_now"],
-                     "renders": S["xr"].renders if S["xr"] is not None else None,
+                     "renders": S["xr"].renders if S["xr"] is not None else None, "counts": _counts(),
                      "note": lay.note.shown(), "note_text": lay.note_text, "note_place": lay.note.place})
 
     label = doc.Label  # (the saved file's name since saveAs)
@@ -1719,6 +1753,15 @@ def w_save():
     if S["xr"] is not None:
         h.check("W4 ... the headset got that frame (render) before the save", first.get("renders") == before["renders"] + 1,
                 (first.get("renders"), before["renders"]))
+    was, now = before["counts"], first.get("counts") or {}
+    h.check("W4 (asked outside a frame: no frame was begun)", was["in_frame"] == 0, was)
+    if S["xr"] is not None:
+        h.check("W4 ... outside a frame: a frame of its own, one wait() and one render(), none ended without pictures",
+                _less(now, was, "waits") == 1 and _less(now, was, "renders") == 1 and _less(now, was, "blank_ends") == 0,
+                (was, now))
+    else:
+        h.check("W4 ... outside a frame: the module showed one frame for it, with pictures",
+                _less(now, was, "module_shown") == 1 and _less(now, was, "frames") == 1, (was, now))
     h.check("W4 ... with the note in it", first.get("note") is True and first.get("note_text") == first.get("text"),
             first)
     from fission180 import vr_feedback_core as core
@@ -1808,6 +1851,95 @@ def w_box_gone():
     Gui.ActiveDocument.ActiveView.setCameraType(S.pop("camera_type", "Orthographic"))
     hands().state[1].update(active=False, turn=(0.0, 0.0, 0.0, 1.0))
     ctx().reset_world()
+
+
+# W6: a working note asked for INSIDE a frame (2026-12-14 review: a handle dragged in VR on a slow
+# design: vr_pointer's events run in the frame, preview.recompute's busy() note came by a wait()
+# that made the module end the frame already begun with no pictures: a black flash each step)
+class _BusyInFrame:
+    """A layer that does what a handle dragged in VR does on a slow design: preview.recompute in
+    the frame (its last recompute took SLOW_S or more: the working note comes)."""
+
+    name = "test_busy_in_frame"
+
+    def __init__(self):
+        self.seen = None
+        self.closed = 0
+
+    def update(self, _ctx):
+        if self.seen is not None:
+            return
+        from fission180 import preview
+        from fission180 import vr_feedback_core as core
+
+        doc = App.ActiveDocument
+        self.seen = {"label": doc.Label, "notes": []}
+        fb().STATE["slow"].took(doc.Name, core.SLOW_S + 1.0)  # (its last preview was slow)
+        self.seen["before"] = _counts()
+
+        def told(text, shown):
+            lay = fb_layer()
+            self.seen["notes"].append({"text": text, "shown": shown, "counts": _counts(), "note": lay.note.shown(),
+                                       "note_text": lay.note_text, "note_place": lay.note.place})
+
+        fb().ON_WORKING.append(told)
+        try:
+            preview.recompute(doc)
+        finally:
+            fb().ON_WORKING.remove(told)
+        self.seen["after"] = _counts()
+        self.seen["note_after"] = fb_layer().note.shown()
+
+    def close(self):
+        self.closed += 1
+
+
+def w_busy():
+    h.new_errors()
+    S["busy_layer"] = _BusyInFrame()
+    vv().add_layer(S["busy_layer"])
+
+
+w_busy.done = lambda: (S["busy_layer"].seen or {}).get("after") is not None \
+    and vv().STATE["frames"] >= S["busy_layer"].seen["after"]["frames"] + 3
+w_busy.done_what = "a slow preview recompute inside a VR frame, then 3 frames"
+
+
+def w_busy_checked():
+    seen = S["busy_layer"].seen
+    was, after, now = seen["before"], seen["after"], _counts()
+    notes = seen["notes"]
+    first = notes[0] if notes else {}
+    at = first.get("counts") or {}
+    h.check("W6 (the recompute ran inside a frame)", was["in_frame"] > 0, was)
+    h.check("W6 a slow preview inside a frame: its working note was shown",
+            len(notes) == 1 and first.get("text") == "Working on %s…" % seen["label"] and first.get("shown") is True
+            and first.get("note") is True and first.get("note_text") == first.get("text"), notes)
+    head = ctx().frame.head
+    centre = (first.get("note_place") or ((0.0, 0.0, 0.0),))[0]
+    from fission180 import vr_feedback_core as core
+    from fission180 import vr_math as m
+
+    h.check("W6 ... in front of your eyes", abs(m.length(m.sub(centre, head[0])) - core.NOTE_M) < 0.05, (centre, head))
+    h.check("W6 ... in the frame already begun: no new frame for it", _less(at, was, "frames") == 0
+            and _less(at, was, "shown_now") == 1, (was, at))
+    if S["xr"] is not None:
+        h.check("W6 ... no wait() for it (that would end the begun frame without pictures: a black frame)",
+                _less(at, was, "waits") == 0 and _less(at, was, "blank_ends") == 0, (was, at))
+        h.check("W6 ... the begun frame rendered with the note", _less(at, was, "renders") == 1, (was, at))
+        h.check("W6 ... and not rendered again by the frame's own end (no double render), contract kept",
+                _less(now, was, "blank_ends") == 0 and now["stray_renders"] == was["stray_renders"]
+                and not now["problems"] and now["renders"] == now["begun"], (was, now))
+    else:
+        h.check("W6 ... the module showed the begun frame with the note", _less(at, was, "module_shown") == 1, (was, at))
+        h.check("W6 ... and every frame begun since was shown with pictures (none ended black)",
+                _less(now, was, "module_shown") == _less(now, was, "frames"), (was, now))
+    h.check("W6 ... each frame rendered once (vr_view)", _less(now, was, "py_renders") == _less(now, was, "frames"),
+            (was, now))
+    h.check("W6 the note is gone once the recompute is done", seen["note_after"] is False and not fb_layer().note.shown())
+    h.check("W6 VR runs on", vv().running())
+    said = h.new_errors()
+    h.check("W6 no warning", not said, said)
 
 
 # -- K --------------------------------------------------------------------------------------------
@@ -2082,7 +2214,7 @@ STEPS = [
     h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, h3_palette, h3_fan, h3_a_on_tool,
     h3_pin, h3_pinned, h3_unpin, h3_unpinned, h3_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
     w_aim, w_refuse, w_refused, w_faded, w_tooltip, w_line, w_prompt, w_tool_refused, w_tool_gone, w_save, w_box_aim,
-    w_box_drag, w_box, w_box_gone,
+    w_box_drag, w_box, w_box_gone, w_busy, w_busy_checked,
     k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
     m_end,
 ]  # fmt: skip
