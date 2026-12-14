@@ -330,11 +330,12 @@ both roots on the same copy, each with its own work folder under
   belongs to Coin's `FILE` in Android's fd checker (fdsan); malloc debug's exit step (bionic
   `MallocFiniImpl`, `malloc_common_dynamic.cpp`) closes `stdin`, `stdout` and `stderr`, and fdsan
   stops the program at `close(2)`. Without malloc debug that exit step does not exist (the plain runs
-  exit 0), and in the app FreeCAD's GUI routes Coin's messages to its own handler
-  (`src/Gui/Application.cpp:2588`, `runApplication`), so Coin should not reach `coin_get_stderr()`.
-  Worth knowing for anyone who turns on malloc debug for the app on the headset (it would stop at the
-  app's exit after any Coin message printed before `runApplication`); without Coin's font messages the
-  malloc-debug run exits cleanly.
+  exit 0), so without malloc debug this is not a Quest problem. (FreeCAD's own Coin message handler,
+  `src/Gui/Application.cpp:2588`, is only installed in Debug builds (`#ifdef FC_DEBUG`); the Android
+  FreeCAD is a Release build, so on the headset Coin's default handler runs and any Coin message
+  reaches `coin_get_stderr()`.) Worth knowing for anyone who turns on malloc debug for the app on the
+  headset: it would stop at the app's exit after any Coin message printed; without Coin's font
+  messages the malloc-debug run exits cleanly.
 - Measured, worth knowing: on Android, Scudo cannot catch `new[]` released with `free()` (Android's
   `operator new` is plain `malloc`; `SCUDO_OPTIONS=dealloc_type_mismatch=true` changes nothing), and
   without memory tagging a write after `free()` or one byte past a block passes silently too. Android's
