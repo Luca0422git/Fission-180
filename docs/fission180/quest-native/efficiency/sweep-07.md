@@ -627,8 +627,8 @@ breaks it, and three things were measured again (sandbox, 4 shared x86_64 cores,
 AppImage headless; scripts and outputs in `.fission180-cache/quest-native/sweep/s07/verify/`).
 No source file was changed.
 
-In plain words for Luca: 10 of the 11 slow spots are real and their fixes are right, three of
-them with a small extra safety step the wave-2 change must include. The worst one (Motion Study
+In plain words for Luca: all 11 slow spots are real. 7 fixes are right as written, 2 need a
+one-line safety check the wave-2 change must include (S07-06, S07-09). The worst one (Motion Study
 recomputing every copy each frame) was measured again: 1.6 s per frame today, 28-31 ms with the
 fix, and every copy came out exactly the same. One fix (the Loft memo, S07-07) could in rare
 cases hand back an old loft after a sketch edit, unless it also keeps the sketch shapes it
