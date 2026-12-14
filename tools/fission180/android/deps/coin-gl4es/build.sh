@@ -433,7 +433,9 @@ check_gate() {
     for n in libfreetype.so libz.so libGLU_f180.so libgl4es_f180.so; do
         grep -q "NEEDED.*\[${n}\]" <<<"${dyn}" || { f180_log "  libCoin.so does not need ${n}"; bad=1; }
     done
-    und="$("${NM}" -D --undefined-only "${root}/lib/libCoin.so" | awk '{print $NF}')"
+    # (a symbol version is dropped: the app's FreeType names its symbols F180_FREETYPE_<version>,
+    #  deps/freetype, so Coin imports FT_Init_FreeType@F180_FREETYPE_2.14.1)
+    und="$("${NM}" -D --undefined-only "${root}/lib/libCoin.so" | awk '{print $NF}' | sed 's/@.*//')"
     for n in FT_Init_FreeType FT_Load_Glyph inflate gzdopen f180_gluNewTess f180_gluNewNurbsRenderer gl4es_GetProcAddress; do
         grep -qx "${n}" <<<"${und}" || { f180_log "  libCoin.so does not import ${n}"; bad=1; }
     done
