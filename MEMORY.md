@@ -4,6 +4,19 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 ~16:30 UTC: efficiency fix wave merged locally, being audited before the push.** 12 groups fixed and
+verified (keep/drop per commit). Dropped by verifiers (real reasons): E2-14 (Windows folder lock), S09-03/S09-11 (bug),
+S03-03 (slower), S14-07 / E6-05 / S07-02 (box-first prefilters: FreeCAD's BoundBox has gap 0 and after meshing can
+be up to 0.035 mm smaller than the geometry, so "boxes don't touch" is not proof), S10-01 (Gear dialog TypeError),
+S14-08 (slower). Held for a C++ round with a full build: E5-06 (core patch, wrapper bookkeeping) and E2-07 (core
+patch). Next round: g13 (1 E8 fix) + E8-01 taskui.py, E8-04 sketch_move_tool.py, E8-06 quest_mode.py.
+VR group (10 commits) is on experimental-vr (pushed; xr_check 4/4, 77 VR unit tests). The 168 develop commits are on
+local branch eff-merge in worktree /home/user/merge-develop (group 6's test files renamed same_answers_g06_check.py
+/ test_same_answers_g06_freecad.py: g08 had the same names; group 1's test-format commit applied without the
+dropped S14-07 test). Unit 4,336 OK + golden 653 pass / 2 known xfail on the first 72; a bounding-box audit agent
+reviews every kept commit for the BoundBox-gap hazard and reverts unsafe ones, then reruns unit + golden; then push
+eff-merge to develop (fast-forward of origin/develop) and merge develop into experimental-vr.
+
 **2026-12-14 ~10:40 UTC: THE FISSION APK FOR THE QUEST IS FINISHED AND CHECKED (not yet run on a headset).**
 `.fission180-cache/android/apk/fission180-fission.apk` (never committed): 170,318,187 bytes, sha256
 f9813c0b2c55cb8d3c6ceff2cc281ee80c3f7df4af77df405907129e2876d143, org.fission180.Fission180, versionCode 263481018,
