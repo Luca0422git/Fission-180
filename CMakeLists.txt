@@ -78,7 +78,11 @@ SetupDoxygen()
 SetupLibFmt()
 SetupYamlCpp()
 SetupZipIos()
+# FISSION180: no ICU on Android (the Quest): src/Base/Tools.cpp asks Qt's own Unicode tables
+# there, which saves ICU's libraries and data (core-patches.md #23).
+if(NOT ANDROID)
 find_package(ICU REQUIRED COMPONENTS uc i18n)
+endif()
 if(NOT FREECAD_LIBPACK_USE OR FREECAD_LIBPACK_CHECKFILE_CLBUNDLER OR FREECAD_LIBPACK_CHECKFILE_VERSION)
     SetupPython()
     SetupPCL()
