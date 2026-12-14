@@ -315,6 +315,9 @@ Results (`.fission180-cache/android/app-shell/fission-qemu.log`, `qemu-check-fis
    adb logcat -s Fission180                                                     # live, tag Fission180
    adb pull /sdcard/Android/data/org.fission180.Fission180/files/              # install-status.txt, results
    ```
+   That folder (the app's results folder, `F180_RESULTS_DIR`) also holds `start-progress.txt` (each
+   start-up milestone, written by Quest mode), `vr-status.txt` (VR's last start, problem or end),
+   `crash/` (Fission's crash log) and Report a Problem's file (`quest-mode.md` section 16).
    FreeCAD's own settings and designs stay in the app's private folder
    (`/data/user/0/org.fission180.Fission180/files/user/freecad`); the debuggable variant
    (`build_apk.sh fission debug`) lets `adb shell run-as org.fission180.Fission180` read them.

@@ -28,7 +28,8 @@ rows 5, 6, 8).
   start VR again: it keeps every changed design's recovery copy, closes the designs without a
   question nobody could answer, and quits cleanly; the next start offers the copies. For a first
   run on the headset, the files `adb pull` can fetch now say how far the start got
-  (`start-progress.txt`) and what VR did last (`vr-status.txt`).
+  (`start-progress.txt`), what VR did last (`vr-status.txt`), and hold the crash log and Report a
+  Problem's file.
 - **The desktop 3D view never draws on the Quest, and never even gets an OpenGL context.** Only
   VR's own context draws the design (the rule that keeps gl4es' picture right, `qt-on-quest.md`
   5.4). VR's laser still works on the view: it only needs the view's size and camera.
@@ -272,6 +273,7 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `fission180/vr_windows.py` | 3 lines after `SKIP_PROPERTY`; the skip line in `shown_windows()` split in two | `OFF_SCREEN_SHOWN = False` (`# QUEST HOOK`) |
 | `fission180/vr_menus_core.py` | `QUIT_LABEL = None` after `FILE`; `Menu` lays out the VR section with it when set | `# QUEST HOOK`: section 16 |
 | `fission180/versions_ui.py` | `Recovery.save_all(even_busy=)`, `Recovery.keep_copies()` (`kept`: `clear_for` / `clear_session` keep the copies) | section 16; unchanged on a PC (nothing sets them there) |
+| `fission180/crashlog.py`, `crashlog_core.py`, `report_ui.py` | the crash folder and Report a Problem's file under the results folder on Android only | section 16 |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
 
@@ -535,15 +537,17 @@ each session state, the controllers' profile per hand when it changes
 the app's external files folder; FreeCAD's own user folder is private storage, which a release APK
 keeps from `adb`): `start-progress.txt` (Quest mode's milestones, a new file at each start: Init.py,
 window start, VR start tried, VR started, leaving / quit asked, Fission quits), `vr-status.txt` (VR's
-last start, problem or end). Quest mode writes them whenever the variable is set (on a PC only the
-tests set it).
+last start, problem or end), and on Android only `crash/` (`crashlog_core.folder_for`) and Report a
+Problem's default file (`report_ui.default_save_path`). Quest mode writes its two files whenever the
+variable is set (on a PC only the tests set it); the crash folder and the report's file move only on
+Android (`quest_mode_core.android_results_dir`).
 
 **Tests.** Unit: `AppStateTest`, `QuitPlanTest`, `ResultsDirTest` (`test_quest_mode_core.py`); the
 new `test_quest_mode_leaving.py` (a pause writes the copies and the settings, a failed part does not
 stop the other, `EXITING` keeps the work and quits without `try_start`, the headset leaving still
 restarts VR, a quit while nobody can answer keeps the work before the main window closes, the ≡
 menu's Close VR quits and is not refused, the two files); `test_close_vr_is_quit_on_the_quest`
-(`test_vr_menus_core.py`). GUI: `quest_exit_gui.py`, run
+(`test_vr_menus_core.py`); `folder_for` (`test_crashlog_core.py`). GUI: `quest_exit_gui.py`, run
 twice in one profile by `quest_mode_check.sh` (its part 3): a pretend pause writes a copy and
 `user.cfg`; a pretend `EXITING` quits by itself (exit code 0, no crash marker) without starting VR
 again, with no question shown, the copy kept and newer than the pause's; the next start offers it as

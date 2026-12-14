@@ -241,6 +241,12 @@ class ResultsDirTest(unittest.TestCase):
         self.assertIsNone(core.results_dir({core.RESULTS_ENV: ""}))
         self.assertIsNone(core.results_dir({core.RESULTS_ENV: "relative/path"}))
 
+    def test_crash_folder_and_report_only_on_android(self):
+        env = {core.RESULTS_ENV: "/r"}
+        self.assertEqual(core.android_results_dir(env, Android()), "/r")
+        self.assertIsNone(core.android_results_dir(env, PC()))  # (a PC test that sets it: unchanged)
+        self.assertIsNone(core.android_results_dir({}, Android()))
+
     def test_progress_line(self):
         line = core.progress_line(0.0, "VR  started\n(no design)")
         self.assertTrue(line.endswith(" VR started (no design)\n"), line)

@@ -37,12 +37,20 @@ _state = {
 
 
 def folder():
-    """<user data>/Fission180/crash (a test may set _state["folder"] to a scratch folder)."""
+    """<user data>/Fission180/crash (a test may set _state["folder"] to a scratch folder; on the
+    Quest <F180_RESULTS_DIR>/crash, which `adb pull` reaches: crashlog_core.folder_for)."""
     if _state["folder"]:
         return _state["folder"]
     import FreeCAD as App
 
-    return core.folder_in(App.getUserAppDataDir())
+    results = None
+    try:
+        from . import quest_mode_core
+
+        results = quest_mode_core.android_results_dir()  # (None on a PC)
+    except Exception:
+        results = None
+    return core.folder_for(App.getUserAppDataDir(), results)
 
 
 def start():

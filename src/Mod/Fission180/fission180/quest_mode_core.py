@@ -19,7 +19,7 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
 - Leaving Fission without losing work: save_on_state (Fission left the front: write the recovery
   copies and the settings now), quit_plan (ASK the save questions, or KEEP the copies and close
   the designs unasked when nobody can answer), copies_words; the files a person can pull from the
-  headset: results_dir, progress_line.
+  headset: results_dir, android_results_dir, progress_line.
 - run_steps: the start-up steps of Quest mode, each one on its own (a step that raises is told
   and the others still run; a step that needs an earlier one is skipped when that one did not
   happen: no window goes off the screen unless VR's start is scheduled).
@@ -274,7 +274,7 @@ def copies_words(written):
 # external files folder, /sdcard/Android/data/org.fission180.Fission180/files/..., which `adb pull`
 # reaches; FreeCAD's own user folder is private storage, which a release APK keeps from adb) holds
 # what helps find out why a first start went wrong: start-progress.txt (each start-up milestone),
-# vr-status.txt (VR's last start, problem or end).
+# vr-status.txt (VR's last start, problem or end), the crash folder and Report a Problem's file.
 RESULTS_ENV = "F180_RESULTS_DIR"
 PROGRESS_FILE = "start-progress.txt"
 VR_STATUS_FILE = "vr-status.txt"
@@ -289,6 +289,14 @@ def results_dir(environ=None):
         environ = os.environ
     path = str(environ.get(RESULTS_ENV, "") or "").strip()
     return path if path.startswith("/") else None
+
+
+def android_results_dir(environ=None, system=None):
+    """The results folder on Android only (None on a PC, whatever the environment says): where
+    the crash folder and Report a Problem's file go on the Quest."""
+    if android_api_level(system) is None:
+        return None
+    return results_dir(environ)
 
 
 def progress_line(now, text):
