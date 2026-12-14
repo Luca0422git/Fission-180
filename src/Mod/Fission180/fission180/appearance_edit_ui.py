@@ -27,6 +27,27 @@ RENDER_ONLY = (
 )
 
 
+_DISC = []
+
+
+def disc_pixels():
+    """[(x, y, hue, saturation)] of the wheel's pixels inside its disc. Worked out once: they
+    do not depend on the brightness, and working them out again for each brightness step was
+    two thirds of redrawing the wheel (29.5 -> 11 ms per step, S03-11)."""
+    if not _DISC:
+        centre = WHEEL / 2.0
+        reach = centre - 2.0
+        for y in range(WHEEL):
+            for x in range(WHEEL):
+                dx, dy = x + 0.5 - centre, centre - (y + 0.5)
+                dist = math.hypot(dx, dy)
+                if dist > reach:
+                    continue
+                hue = (math.atan2(dy, dx) / (2.0 * math.pi)) % 1.0
+                _DISC.append((x, y, hue, dist / reach))
+    return _DISC
+
+
 class ColourWheel(QtWidgets.QWidget):
     """Hue round the circle, saturation from the middle out. A click or a drag picks."""
 
@@ -54,23 +75,14 @@ class ColourWheel(QtWidgets.QWidget):
         )
 
     def _disc(self):
-        value = round(self.value, 2)
+        # every value below 0.25 draws the same disc (it is never darker than that)
+        value = max(0.25, round(self.value, 2))
         if self._image is not None and self._image_value == value:
             return self._image
         image = QtGui.QImage(WHEEL, WHEEL, QtGui.QImage.Format_ARGB32)
         image.fill(QtCore.Qt.transparent)
-        centre = WHEEL / 2.0
-        reach = centre - 2.0
-        for y in range(WHEEL):
-            for x in range(WHEEL):
-                dx, dy = x + 0.5 - centre, centre - (y + 0.5)
-                dist = math.hypot(dx, dy)
-                if dist > reach:
-                    continue
-                hue = (math.atan2(dy, dx) / (2.0 * math.pi)) % 1.0
-                image.setPixelColor(
-                    x, y, QtGui.QColor.fromHsvF(hue, dist / reach, max(0.25, value))
-                )
+        for x, y, hue, saturation in disc_pixels():
+            image.setPixelColor(x, y, QtGui.QColor.fromHsvF(hue, saturation, value))
         self._image, self._image_value = image, value
         return image
 
