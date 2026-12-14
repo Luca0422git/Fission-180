@@ -231,7 +231,8 @@ CLOSURE_KIND = "SheetMetalCornerClosure"  # sm-more's Corner Closure step
 def _bend_axis(folded, bend):
     """(centre, direction) of a bend's axis in the folded part, or None."""
     try:
-        surface = folded.Faces[bend["face"] - 1].Surface
+        # (the one face by its name, Face<n>: listing every face of the part took longer)
+        surface = folded.getElement("Face%d" % bend["face"]).Surface
         c, a = surface.Center, surface.Axis
     except Exception:
         return None

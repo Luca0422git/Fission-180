@@ -10,6 +10,8 @@ com           Center of Mass of every body (analysis.measure_com keeps each body
               bodies: every time exactly (bit for bit) the numbers of a fresh measure, and the
               unchanged bodies were not measured again
 interference  analysis.interference with each box worked out once: the same pairs and volumes
+flat          flatpattern._bend_axis reads one face by its name: the same axis as from the list
+              of every face, for every face of a bent part (and none past the last face)
 """
 
 import FreeCAD as App
@@ -155,8 +157,27 @@ def interference():
         _print(got == want, "interference %s: %r" % (coincident, got))
 
 
+def flat():
+    import Part
+
+    from fission180 import flatpattern
+
+    part = Part.makeBox(40, 30, 2).fuse(Part.makeCylinder(3, 30, V(40, 0, 3), V(0, 1, 0)))
+    part = part.cut(Part.makeCylinder(4, 10, V(10, 10, -2)))
+    count = len(part.Faces)
+    for number in range(1, count + 2):
+        try:  # the old way: the list of every face
+            surface = part.Faces[number - 1].Surface
+            c, a = surface.Center, surface.Axis
+            old = (c.x, c.y, c.z), (a.x, a.y, a.z)
+        except Exception:
+            old = None
+        new = flatpattern._bend_axis(part, {"face": number})
+        _print(new == old, "flat face %d of %d: %r == %r" % (number, count, new, old))
+
+
 def main():
-    for case in (com, interference):
+    for case in (com, interference, flat):
         try:
             case()
         except Exception as exc:

@@ -287,11 +287,11 @@ class ViewProviderFlatPattern:
             if vobj is None or "LineColorArray" not in vobj.PropertiesList:
                 return
             kinds = flatpattern.line_kinds(obj)
-            edges = obj.Shape.Edges
-            colors = [self.OUTLINE] * max(0, len(edges) - len(kinds))
+            edges = obj.Shape.countElement("Edge")  # (counted, not listed)
+            colors = [self.OUTLINE] * max(0, edges - len(kinds))
             look = {"up": self.UP, "down": self.DOWN, "extent": self.EXTENT}
             colors += [look[k] for k in kinds]
-            if len(colors) == len(edges) and colors:
+            if len(colors) == edges and colors:
                 vobj.LineColorArray = colors
         except Exception as exc:
             warn("flat pattern colours: %s" % exc)
