@@ -106,32 +106,52 @@ def plane_of(shapes):
 
 def free_edges(shape):
     """Boundary edges of a surface: edges of only one face (seams of round faces are not
-    boundaries). The edges are `shape`'s own (isSame works on them)."""
+    boundaries). The edges are `shape`'s own (isSame works on them).
+
+    The faces and edges are listed once and filed by hashCode(), which is the same for two
+    shapes that isSame: each look-up compares only the few with the same code, in the same
+    order as before, so the answer is the same (S14-03: 3.1 s -> 73 ms at 205 faces)."""
     found = []
     if shape is None or shape.isNull():
         return found
-    in_shell = []
+    in_shell = {}  # hashCode -> the faces of the shells
     for shell in shape.Shells:
-        in_shell.extend(shell.Faces)
+        for f in shell.Faces:
+            in_shell.setdefault(f.hashCode(), []).append(f)
         try:
             found.extend(shell.getFreeEdges().Edges)
         except Exception:
             pass
     for face in shape.Faces:
-        if any(face.isSame(f) for f in in_shell):
+        if any(face.isSame(f) for f in in_shell.get(face.hashCode(), ())):
             continue
         try:
             found.extend(Part.Shell([face]).getFreeEdges().Edges)
         except Exception:
             pass
+    edges = shape.Edges
+    by_hash = _by_hash(edges)
     own = []
+    own_by_hash = {}
     for edge in found:
-        match = next((e for e in shape.Edges if e.isSame(edge)), None)
+        match = next((e for e in by_hash.get(edge.hashCode(), ()) if e.isSame(edge)), None)
         if match is None:
-            match = _same_place_edge(shape.Edges, edge)
-        if match is not None and not any(match.isSame(o) for o in own):
+            match = _same_place_edge(edges, edge)
+        if match is None:
+            continue
+        code = match.hashCode()
+        if not any(match.isSame(o) for o in own_by_hash.get(code, ())):
             own.append(match)
+            own_by_hash.setdefault(code, []).append(match)
     return own
+
+
+def _by_hash(shapes):
+    """{hashCode: [shapes with it, in the given order]}"""
+    found = {}
+    for shape in shapes:
+        found.setdefault(shape.hashCode(), []).append(shape)
+    return found
 
 
 def _same_place_edge(edges, edge):
@@ -324,9 +344,9 @@ def stitched_edges(shapes, result, limit=400):
 def shells_or_faces(shape):
     """The connected pieces of a surface: its shells, plus faces in no shell."""
     pieces = list(shape.Shells)
-    taken = [f for s in pieces for f in s.Faces]
+    taken = _by_hash(f for s in pieces for f in s.Faces)  # by hashCode, as in free_edges
     for face in shape.Faces:
-        if not any(face.isSame(t) for t in taken):
+        if not any(face.isSame(t) for t in taken.get(face.hashCode(), ())):
             pieces.append(face)
     return pieces
 
@@ -2044,14 +2064,21 @@ def cells_for_trim(target, cutter):
             i = parent[i]
         return i
 
-    for i in range(len(pieces)):
-        for j in range(i + 1, len(pieces)):
-            if find(i) == find(j):
-                continue
-            for e1 in pieces[i].Edges:
-                if any(e1.isSame(e2) for e2 in pieces[j].Edges) and not _on(cutter, e1):
+    # Each piece's edges are listed once and filed by hashCode() (the same for two edges
+    # that isSame), so only edges with the same code are compared, instead of every edge of
+    # every pair of pieces (S14-04: 9.9 s at 205 faces). Two pieces join when they share an
+    # edge that is not on the cutter, as before; the cells come out the same.
+    by_hash = {}
+    for i, piece in enumerate(pieces):
+        for edge in piece.Edges:
+            by_hash.setdefault(edge.hashCode(), []).append((i, edge))
+    for same_code in by_hash.values():
+        for a, (i, e1) in enumerate(same_code):
+            for j, e2 in same_code[a + 1 :]:
+                if i == j or find(i) == find(j):
+                    continue
+                if e1.isSame(e2) and not _on(cutter, e1):
                     parent[find(i)] = find(j)
-                    break
     groups = {}
     for i, face in enumerate(pieces):
         groups.setdefault(find(i), []).append(face)
