@@ -158,14 +158,8 @@ class ViewProviderDecal:
 
         self.place(obj)
         try:
-            path = getattr(obj, "ImageFile", "")
-            if path != self._image:
-                self.texture_group.removeAllChildren()
-                tex = texture(coin, path) if path and os.path.isfile(path) else None
-                if tex is not None:
-                    self.texture_group.addChild(tex)
-                self._image = path
-            self.material.transparency = 1.0 - max(0, min(100, int(obj.Opacity))) / 100.0
+            self._set_texture(coin, obj)
+            self._set_opacity(obj)
             points = [(p.x, p.y, p.z) for p in obj.MeshPoints]
             uvs = [(p.x, p.y) for p in obj.MeshUV]
             normals = [(p.x, p.y, p.z) for p in obj.MeshNormals]
@@ -185,6 +179,18 @@ class ViewProviderDecal:
         except Exception as exc:
             warn("decal drawing: %s" % exc)
 
+    def _set_texture(self, coin, obj):
+        path = getattr(obj, "ImageFile", "")
+        if path != self._image:
+            self.texture_group.removeAllChildren()
+            tex = texture(coin, path) if path and os.path.isfile(path) else None
+            if tex is not None:
+                self.texture_group.addChild(tex)
+            self._image = path
+
+    def _set_opacity(self, obj):
+        self.material.transparency = 1.0 - max(0, min(100, int(obj.Opacity))) / 100.0
+
     def drawn(self):
         """(points, triangles, has a picture) as Coin draws them now (for the tests)."""
         return (
@@ -194,8 +200,26 @@ class ViewProviderDecal:
         )
 
     def updateData(self, obj, prop):
-        if prop in ("MeshPoints", "MeshTriangles", "Opacity", "ImageFile", "MeshUV"):
+        if prop in ("MeshPoints", "MeshUV"):
+            # A rebuild (decal.py _set_mesh) writes MeshPoints, MeshUV, MeshNormals and then
+            # MeshTriangles, always last: the picture is drawn once, on MeshTriangles, not
+            # three times. Undo, redo and opening a design still draw on each of them.
+            if not _recomputing(obj):
+                self._update(obj)
+        elif prop == "MeshTriangles":
             self._update(obj)
+        elif prop == "Opacity":
+            try:
+                self._set_opacity(obj)  # (only the see-through value changes)
+            except Exception as exc:
+                warn("decal drawing: %s" % exc)
+        elif prop == "ImageFile":
+            try:
+                from pivy import coin
+
+                self._set_texture(coin, obj)  # (only the picture's image changes)
+            except Exception as exc:
+                warn("decal drawing: %s" % exc)
         elif prop in ("Body", "BodyPlace"):
             self.place(obj)
 
@@ -229,6 +253,14 @@ class ViewProviderDecal:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+def _recomputing(obj):
+    """The decal's design is being rebuilt (Document.recompute: not undo, redo or opening)."""
+    try:
+        return bool(obj.Document.Recomputing)
+    except Exception:
+        return False
 
 
 def _set_transform(node, plc):
