@@ -316,13 +316,30 @@ def _neon_view_on():
         return False
 
 
+DOCUMENT = "User parameter:BaseApp/Preferences/Document"
+
+
+def thumbnail_saved():
+    """True when a save puts a preview picture into the file (FreeCAD's Document/SaveThumbnail,
+    read as Gui/Document.cpp reads it). When it does not (the Quest turns it off), the neon
+    look stays on through a save: taking it off every object and putting it back again was
+    only for that picture (two passes over the whole design per save and recovery copy,
+    S08-11)."""
+    try:
+        import FreeCAD as App
+
+        return bool(App.ParamGet(DOCUMENT).GetBool("SaveThumbnail", True))
+    except Exception:
+        return True
+
+
 class _SaveObserver:
     """The normal look for the preview picture when neon_view (whose save hooks do it) is
     off, e.g. switched off because it failed."""
 
     def slotStartSaveDocument(self, doc, _label):
         try:
-            if not _state["on"] or _neon_view_on():
+            if not _state["on"] or _neon_view_on() or not thumbnail_saved():
                 return
             import FreeCAD as App
 

@@ -540,6 +540,10 @@ class _Observer:
         try:
             if not _state["on"] or _state["normal"]:
                 return
+            from . import neon_scene
+
+            if not neon_scene.thumbnail_saved():
+                return  # no preview picture in the file: the neon look stays (S08-11)
             _state["saving"].add(doc.Name)
             _after_failed_save(doc.Name)
             _to_normal([doc], doc)
