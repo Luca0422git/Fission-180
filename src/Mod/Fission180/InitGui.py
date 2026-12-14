@@ -80,3 +80,12 @@ try:
     QtCore.QTimer.singleShot(0, _fission180_startup)
 except Exception as _exc:
     FreeCAD.Console.PrintError("[Fission 180] startup check not scheduled: %s\n" % _exc)
+
+# The Quest (Android): every window off the screen, the 3D view not drawing, VR started by itself
+# once FreeCAD runs (after the start above: fission180/quest_mode.py). Nothing happens on a PC.
+try:
+    from fission180 import quest_mode as _quest_mode
+
+    _quest_mode.at_gui_init()
+except Exception as _exc:
+    FreeCAD.Console.PrintWarning("[Fission 180] Quest mode at window start: %s\n" % _exc)
