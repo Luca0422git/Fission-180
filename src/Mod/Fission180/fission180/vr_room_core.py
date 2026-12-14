@@ -11,9 +11,7 @@
   it shows what 10 cm of the design looks like at the scale you see);
 - where the scale label sits: a small status display on the right controller (Luca,
   2026-12-12: the floating one "gets in the way ... anchor that to the right controller");
-- the laser's dot: 2.4 mm (Luca, 2026-12-12: "shrunk down maybe 60%" from 6 mm);
-- the busy note ("Saving a version of Turntable..."): a level card in front of where you look,
-  facing you, drawn before work that holds up VR's frames (vr_view.busy_note).
+- the laser's dot: 2.4 mm (Luca, 2026-12-12: "shrunk down maybe 60%" from 6 mm).
 
 No Qt, no FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_room_core.py.
 """
@@ -44,16 +42,6 @@ MAX_DIGITS = 6
 STATUS_HEIGHT = 0.02  # metres: the text's height
 STATUS_AT = (0.0, 0.05, 0.045)
 LASER_DOT_RADIUS = 0.0024  # metres (was 6 mm)
-
-# The busy note (vr_view.busy_note): while Fission is busy (FreeCAD saving a big design holds the
-# window's thread: no VR frame for seconds), the headset keeps showing the last picture; the note
-# in it says why (Luca, 2026-12-14: "Closing out of design freezes the whole program"). A card
-# NOTE_HEIGHT high, NOTE_DISTANCE in front of the head, a little low, level and facing you.
-NOTE_HEIGHT = 0.04  # metres (about 40 cm wide for "Saving a version of Turntable...")
-NOTE_DISTANCE = 0.6
-NOTE_DROP = 0.08  # metres under the eyes
-NOTE_COLOUR = "#101418"  # dark text ...
-NOTE_BACKING = "#ffb000"  # ... on amber (SCALED_COLOUR: "something is not as usual")
 
 
 def scale_text(scale):
@@ -130,18 +118,6 @@ def status_pose():
     """Where the status display sits on the right controller: (position, orientation) in the
     grip's space. Its text faces +Z before the turn: turned as the left controller's palette."""
     return STATUS_AT, vr_menus_core.PALETTE_FRAME[1]
-
-
-def note_pose(head):
-    """Where the busy note sits for this head pose ((position), (orientation)): NOTE_DISTANCE
-    ahead where the head looks (level), NOTE_DROP under the eyes, its text (facing +Z before the
-    turn) turned to face you, upright. Looking straight up or down: ahead of the room's -Z."""
-    position, turn = head
-    ahead = m.forward(turn)
-    flat = (ahead[0], 0.0, ahead[2])
-    flat = m.normalized(flat) if m.length(flat) > 1e-6 else (0.0, 0.0, -1.0)
-    at = m.add(m.add(tuple(position), m.mul(flat, NOTE_DISTANCE)), (0.0, -NOTE_DROP, 0.0))
-    return at, m.between((0.0, 0.0, 1.0), m.mul(flat, -1.0))
 
 
 def ruler_shown(in_view):
