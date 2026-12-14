@@ -418,24 +418,7 @@ class PollOnMove:
         self.poll = poll
         self.queued = False
         self.alive = True
-        guard = self
-
-        class MoveFilter(QtCore.QObject):
-            def eventFilter(self, obj, event):
-                try:
-                    if (
-                        guard.alive
-                        and not guard.queued
-                        and event.type() == QtCore.QEvent.MouseMove
-                        and event.buttons() != QtCore.Qt.NoButton
-                    ):
-                        guard.queued = True
-                        QtCore.QTimer.singleShot(0, guard._run)
-                except Exception:
-                    pass
-                return False
-
-        self.filter = MoveFilter()
+        self.filter = _MoveFilter(self)
         self.widget = view_widget()
         if self.widget is not None:
             self.widget.installEventFilter(self.filter)
@@ -457,6 +440,35 @@ class PollOnMove:
                 widget.removeEventFilter(self.filter)
             except Exception:
                 pass  # the view went with its document
+        self.filter.guard = None
+
+
+class _MoveFilter(QtCore.QObject):
+    """PollOnMove's event filter on the 3D view. A class made once, here, that holds its
+    PollOnMove as an attribute: one made inside PollOnMove.__init__ (it used to be) kept
+    every PollOnMove alive for the rest of the session, with its handle, dialog and
+    preview, as PySide never frees a reference loop that goes through a Qt class made in
+    a function (E8-01). The same holds for every filter class of this kind."""
+
+    def __init__(self, guard):
+        super().__init__()
+        self.guard = guard  # None once removed
+
+    def eventFilter(self, obj, event):
+        guard = self.guard
+        try:
+            if (
+                guard is not None
+                and guard.alive
+                and not guard.queued
+                and event.type() == QtCore.QEvent.MouseMove
+                and event.buttons() != QtCore.Qt.NoButton
+            ):
+                guard.queued = True
+                QtCore.QTimer.singleShot(0, guard._run)
+        except Exception:
+            pass
+        return False
 
 
 def poll_on_move(poll):
@@ -1170,13 +1182,7 @@ class TypeOverView:
         self.panel = panel
         self.last = (None, 0.0)
         self.targets = []
-        guard = self
-
-        class KeyFilter(QtCore.QObject):
-            def eventFilter(self, obj, event):
-                return guard._filter(obj, event)
-
-        self.filter = KeyFilter()
+        self.filter = _GuardFilter(self)  # a class made once (E8-01, see _MoveFilter)
         try:
             gl = view_widget()
             if gl is not None:
@@ -1263,6 +1269,22 @@ class TypeOverView:
                 pass
         self.targets = []
         self.panel = None
+        self.filter.guard = None
+
+
+class _GuardFilter(QtCore.QObject):
+    """An event filter that hands each event to its guard's _filter(obj, event)
+    (TypeOverView). Made once, with the guard as an attribute (E8-01, see _MoveFilter)."""
+
+    def __init__(self, guard):
+        super().__init__()
+        self.guard = guard  # None once removed
+
+    def eventFilter(self, obj, event):
+        guard = self.guard
+        if guard is None:
+            return False
+        return guard._filter(obj, event)
 
 
 def _shortcut_key(text):

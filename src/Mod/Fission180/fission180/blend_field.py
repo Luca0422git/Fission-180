@@ -119,31 +119,7 @@ class ValueField:
         if self.edit is not None:
             self.edit.textEdited.connect(self._edited)
         self.widget.editingFinished.connect(self._finished)
-        field = self
-
-        class Steps(QtCore.QObject):
-            """Up/Down, Page Up/Down and the wheel step the box's own value: what was typed
-            before no longer counts (else leaving the box put the typed value back)."""
-
-            KEYS = (
-                QtCore.Qt.Key_Up,
-                QtCore.Qt.Key_Down,
-                QtCore.Qt.Key_PageUp,
-                QtCore.Qt.Key_PageDown,
-            )
-
-            def eventFilter(self, obj, event):
-                try:
-                    kind = event.type()
-                    if kind == QtCore.QEvent.Wheel or (
-                        kind == QtCore.QEvent.KeyPress and event.key() in self.KEYS
-                    ):
-                        field.raw = None
-                except Exception:
-                    pass
-                return False
-
-        self._steps = Steps(self.widget)
+        self._steps = _Steps(self, self.widget)
         self.widget.installEventFilter(self._steps)
 
     # -- the value ---------------------------------------------------------------------------
@@ -254,6 +230,36 @@ class ValueField:
             warn("%s value: %s" % (self.key, exc))
 
 
+class _Steps(QtCore.QObject):
+    """Up/Down, Page Up/Down and the wheel step the box's own value: what was typed before
+    no longer counts (else leaving the box put the typed value back). A class made once,
+    with its ValueField as an attribute: one made inside ValueField.__init__ (it used to be)
+    kept every field and its dialog alive for the rest of the session, as PySide never
+    frees a reference loop that goes through a Qt class made in a function (E8-01)."""
+
+    KEYS = (
+        QtCore.Qt.Key_Up,
+        QtCore.Qt.Key_Down,
+        QtCore.Qt.Key_PageUp,
+        QtCore.Qt.Key_PageDown,
+    )
+
+    def __init__(self, field, parent):
+        super().__init__(parent)
+        self.field = field
+
+    def eventFilter(self, obj, event):
+        try:
+            kind = event.type()
+            if kind == QtCore.QEvent.Wheel or (
+                kind == QtCore.QEvent.KeyPress and event.key() in self.KEYS
+            ):
+                self.field.raw = None
+        except Exception:
+            pass
+        return False
+
+
 # The only events SaveFinishes looks at, looked up once: its filter sees every event of the
 # application while a blend dialog is open
 _KEYS = (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress)
@@ -271,13 +277,7 @@ class SaveFinishes:
 
     def __init__(self, panel):
         self.panel = panel
-        guard = self
-
-        class KeyFilter(QtCore.QObject):
-            def eventFilter(self, obj, event):
-                return guard._filter(event)
-
-        self.filter = KeyFilter()
+        self.filter = _KeyFilter(self)
         QtWidgets.QApplication.instance().installEventFilter(self.filter)
 
     def _filter(self, event):
@@ -309,6 +309,22 @@ class SaveFinishes:
         except Exception:
             pass
         self.panel = None
+        self.filter.guard = None
+
+
+class _KeyFilter(QtCore.QObject):
+    """SaveFinishes' event filter: hands each event to its guard's _filter(event). A class
+    made once, with the guard as an attribute (E8-01, see _Steps)."""
+
+    def __init__(self, guard):
+        super().__init__()
+        self.guard = guard  # None once removed
+
+    def eventFilter(self, obj, event):
+        guard = self.guard
+        if guard is None:
+            return False
+        return guard._filter(event)
 
 
 def _finish_then(panel, command):
