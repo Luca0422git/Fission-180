@@ -34,6 +34,8 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   closes only windows that are on a screen: _quit_asked);
 - a pop-up that closes lets the keyboard focus go (Qt gives it back only to an active window,
   and none ever is on the Quest: _popup_hidden);
+- a message box that closes is no longer QApplication.activeModalWidget() (Qt's off-screen
+  message box hide skips that step: _modal_hidden);
 - one OpenGL context, VR's (quest_gl.py): FreeCAD's save thumbnail (set off in at_init), the
   Neon self-tests and every off-screen picture of the 3D view (Capture Image, the AI's
   screenshot, Export Everything's picture, videos, simulation pictures) are off with a plain
@@ -92,6 +94,7 @@ STATE = {
     "told": set(),  # VR start problems already reported
     "cache_freed": None,  # (files, characters) emptied from linecache
     "focus_freed": 0,  # pop-ups hidden with the keyboard focus still in them (_popup_hidden)
+    "modal_freed": 0,  # closed message boxes taken off Qt's list of modal windows (_modal_hidden)
     "gui_steps": None,  # quest_mode_core.run_steps' result at window start
     "launch_steps": None,  # ... and when VR was launched
     "warned": set(),
@@ -162,13 +165,14 @@ class _Hook:
         if cls.cls is None:
             QtCore, _QtWidgets = _qt()
             show, resize, quit_event = QtCore.QEvent.Show, QtCore.QEvent.Resize, QtCore.QEvent.Quit
-            hide, popup = QtCore.QEvent.Hide, QtCore.Qt.Popup
+            hide, popup, non_modal = QtCore.QEvent.Hide, QtCore.Qt.Popup, QtCore.Qt.NonModal
             application = QtCore.QCoreApplication
 
             class WindowHook(QtCore.QObject):
                 """A window shown goes off the screen; an OpenGL widget never makes its OpenGL
                 context (_gl_event); a pop-up hidden does not keep the keyboard focus
-                (_popup_hidden); the application asked to quit: FreeCAD's main window closes
+                (_popup_hidden); a message box closed is no longer Qt's modal window
+                (_modal_hidden); the application asked to quit: FreeCAD's main window closes
                 first (_quit_asked). Every other event goes on untouched. (An application-wide
                 filter sees each event before the widget's own filters and handlers.)"""
 
@@ -182,8 +186,11 @@ class _Hook:
                                 if kind == show and obj.isWindow():
                                     _off_screen(obj)
                         elif kind == hide:
-                            if obj.isWidgetType() and obj.isWindow() and obj.windowType() == popup:
-                                _popup_hidden(obj)
+                            if obj.isWidgetType() and obj.isWindow():
+                                if obj.windowType() == popup:
+                                    _popup_hidden(obj)
+                                elif obj.windowModality() != non_modal:
+                                    _modal_hidden(obj)
                         elif kind == quit_event and isinstance(obj, application):
                             return _quit_asked()
                     except Exception as exc:
@@ -222,6 +229,87 @@ def _popup_hidden(popup):
     focus.clearFocus()
     STATE["focus_freed"] += 1
     return True
+
+
+# QGuiApplicationPrivate::hideModalWindow(QWindow *), exported by Qt's Gui library (GCC / Clang:
+# Linux, Android; Quest mode never runs on Windows)
+HIDE_MODAL_WINDOW = "_ZN22QGuiApplicationPrivate15hideModalWindowEP7QWindow"
+QT_GUI_NAMES = ("libQt6Gui_arm64-v8a.so", "libQt6Gui.so.6", "libQt6Gui.so")
+_QT_GUI = {}  # "hide_modal": the ctypes function, or None (looked for once)
+
+
+def _modal_hidden(window):
+    """A modal window (a dialog, a message box) was hidden. Qt keeps a list of the modal windows
+    shown (QApplication.activeModalWidget() is its first): an off-screen window
+    (WA_DontShowOnScreen) goes on it when shown and comes off when hidden, if it is still off the
+    screen at that moment (qtbase v6.8.3 src/widgets/kernel/qwidget.cpp:8106-8117, 8239-8249). A
+    QMessageBox is not: Qt 6.8 sets its WA_DontShowOnScreen back to "a native dialog is in use"
+    (no) at every show and every hide (src/widgets/dialogs/qmessagebox.cpp:1673), before the hide
+    reaches that list. On show the hook puts the attribute back in the Show event, which comes
+    before Qt shows the window, so the box went on the list off the screen; on hide nothing comes
+    in between, so the hide took the on-screen way, which takes a window off the list only when
+    its QWindow was visible (src/gui/kernel/qwindow.cpp:352-358, 404-408); off the screen it
+    never was. The closed box stayed QApplication.activeModalWidget() for the rest of the session
+    (the AI refused to act, Esc in View, the VR keyboard's dialog field, measure, animation all
+    saw a dialog nobody could see). Here the step Qt skipped is done, the same call its
+    off-screen hide makes (QGuiApplicationPrivate::hideModalWindow): no event, nothing shown.
+    A window whose attribute is still on was taken off by Qt itself and is left alone. True when
+    it was taken off now."""
+    QtCore, _QtWidgets = _qt()
+    if window.isVisible() or window.testAttribute(QtCore.Qt.WA_DontShowOnScreen):
+        return False
+    handle = window.windowHandle()
+    hide_modal = _hide_modal_window() if handle is not None else None
+    if hide_modal is None:
+        return False
+    import shiboken6
+
+    hide_modal(shiboken6.getCppPointer(handle)[0])
+    STATE["modal_freed"] += 1
+    return True
+
+
+def _hide_modal_window():
+    """Qt's QGuiApplicationPrivate::hideModalWindow from the Qt Gui library already loaded
+    (ctypes), or None (said once in the report view; a closed message box then stays Qt's modal
+    window, as before)."""
+    if "hide_modal" in _QT_GUI:
+        return _QT_GUI["hide_modal"]
+    _QT_GUI["hide_modal"] = None
+    import ctypes
+
+    for library in _qt_gui_libraries(ctypes):
+        function = getattr(library, HIDE_MODAL_WINDOW, None)
+        if function is not None:
+            function.restype = None
+            function.argtypes = [ctypes.c_void_p]
+            _QT_GUI["hide_modal"] = function
+            return function
+    _warn_once("a closed message box", "Qt's hideModalWindow was not found (it stays Qt's modal window)")
+    return None
+
+
+def _qt_gui_libraries(ctypes):
+    """The program (its libraries' exported names), then Qt's Gui library by its names, then by
+    the path it was loaded from (/proc/self/maps)."""
+    for name in (None,) + QT_GUI_NAMES + ("/proc/self/maps",):
+        paths = [name]
+        if name == "/proc/self/maps":
+            paths = []
+            try:
+                with open(name) as maps:
+                    for line in maps:
+                        parts = line.split(None, 5)
+                        path = parts[5].strip() if len(parts) == 6 else ""
+                        if os.path.basename(path).startswith("libQt6Gui") and path not in paths:
+                            paths.append(path)
+            except OSError:
+                continue
+        for path in paths:
+            try:
+                yield ctypes.CDLL(path)
+            except OSError:
+                continue
 
 
 def quiet_view(widget):
@@ -703,6 +791,7 @@ def status():
         "cache_freed": STATE["cache_freed"],
         "launched": STATE["launched"],
         "focus_freed": STATE["focus_freed"],
+        "modal_freed": STATE["modal_freed"],
         "gui_steps": STATE.get("gui_steps"),
         "launch_steps": STATE.get("launch_steps"),
     }

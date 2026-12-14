@@ -71,7 +71,7 @@ def fake_qt(calls, app):
     QtCore.QObject = object
     QtCore.QEvent = types.SimpleNamespace(Show=17, Resize=14, Quit=20, Hide=18)
     QtCore.QCoreApplication = FakeApp
-    QtCore.Qt = types.SimpleNamespace(WA_DontShowOnScreen=103, AA_DontUseNativeDialogs=23, Popup=9)
+    QtCore.Qt = types.SimpleNamespace(WA_DontShowOnScreen=103, AA_DontUseNativeDialogs=23, Popup=9, NonModal=0)
 
     class QTimer:
         @staticmethod

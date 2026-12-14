@@ -731,11 +731,22 @@ def f_off_screen():
     h.check("F a window opened later is off the screen too", box.testAttribute(QtCore.Qt.WA_DontShowOnScreen))
     h.check("F ... never on a screen", handle is None or not handle.isExposed())
     h.check("F ... and VR shows it as a panel", _mirrored(box))
+    h.check("F ... and it is Qt's modal window while open", QtWidgets.QApplication.activeModalWidget() is box,
+            QtWidgets.QApplication.activeModalWidget())
+    S["modal_freed"] = qm().status()["modal_freed"]
     box.done(0)
 
 
 f_off_screen.done = lambda: not S["box"].isVisible() and not _mirrored(S["box"])
 f_off_screen.done_what = "the message box gone from VR"
+
+
+def f_closed():
+    modal = QtWidgets.QApplication.activeModalWidget()
+    h.check("F a closed message box is no longer Qt's modal window (QApplication.activeModalWidget())",
+            modal is None, None if modal is None else (modal.metaObject().className(), modal.windowTitle()))
+    h.check("F ... taken off Qt's list of modal windows by Quest mode (Qt's off-screen hide skips it)",
+            qm().status()["modal_freed"] == S["modal_freed"] + 1, (S["modal_freed"], qm().status()["modal_freed"]))
 
 
 # -- J --------------------------------------------------------------------------------------------
@@ -1170,8 +1181,8 @@ def l_no_context():
 
 
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
-         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
-         j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
+         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen,
+         f_closed, j_menu, j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
          g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
