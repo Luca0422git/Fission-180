@@ -389,7 +389,7 @@ for n in modules:
     if n in seen:
         sys.exit("[Fission 180] group 2: module %s is already in group 1" % n)
 for name, path in order:
-    print("%s\t%s" % (name, os.path.join(root if name == "libfission180_app.so" else (sysapi if path == "SYSTEM" else os.path.dirname(path)), name)))
+    print("%s\t%s" % (name, os.path.join(sysapi, name) if path == "SYSTEM" else path))
 for n in modules:
     print("%s\t%s" % (n, os.path.join(pkg, n)))
 GROUP2
