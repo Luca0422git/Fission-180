@@ -237,6 +237,32 @@ class Designs(unittest.TestCase):
         for name in ("before_rename_box.FCStd", "before_rename_lip_and_groove.FCStd"):
             self.assertTrue(legacy.saved_by_sciforge(os.path.join(fixture, name)), name)
 
+    def test_the_old_name_is_found_across_a_block_end(self):
+        # The XML is read in blocks: a word cut in two by a block's end is still found, at
+        # every cut, and the answer is the one a whole read gives.
+        import io
+
+        word = b"SciForge"
+        for block in (1, 2, 3, 7, 8, 9, 64):
+            for start in range(0, 20):
+                text = b"x" * start + word + b"y" * 5
+                self.assertTrue(legacy._mentions(io.BytesIO(text), word, block), (block, start))
+                cut = b"x" * start + word[:4] + b"-" + word[4:]
+                self.assertFalse(legacy._mentions(io.BytesIO(cut), word, block), (block, start))
+        self.assertFalse(legacy._mentions(io.BytesIO(b""), word, 4))
+        # The same through a real archive, with the word across the 1 MB block boundary.
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        path = os.path.join(folder, "big.FCStd")
+        size = legacy._SEARCH_BLOCK
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("Document.xml", b"a" * (size - 3) + word + b"b" * 100)
+        self.assertTrue(legacy.saved_by_sciforge(path))
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("Document.xml", b"a" * (3 * size + 5))
+            archive.writestr("GuiDocument.xml", b"c" * (size - 1) + word)
+        self.assertTrue(legacy.saved_by_sciforge(path))
+
 
 class UserFiles(unittest.TestCase):
     def setUp(self):
