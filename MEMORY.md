@@ -4,6 +4,17 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (midnight): candidate 8 SENT (sha256 f03f89c0..., from d53110e3ba).** Has: gl4es blit fix (black
+boxes), Qt 6.8.3 Android plugin rebuilt with the touch fix (deps/qt-android-plugin; agent found Qt's JAVA side adds the
+window position too: the upstream one-liner alone would be worse; fix = take Java's x,y as global for top-level
+windows), 60 % phone default, settings saved at once + on leaving the front, marking menu / cheat sheet on screen,
+phone GPU in Report a problem, sketch-close warnings gone, browser width after Data Panel, sketch panels' OK/Cancel
+floated above the scroll area (sketch_panel_buttons.py). Checks on c8: check_apk (touch plugin in), qemu Android 10
+and 14 46/46 each, xr_check 6/6 (incl. gl4es_pixels_check), unit 5,427 OK, new scenarios pass. Disk filled once
+(stale c1/c4/c5 APKs and old scratch deleted). WAIT for Luca's c8 result before building anything else. Open: dimension
+numbers / planes / drag arrows on the real GPU (fine in the Linux phone harness), small touch targets at 60 %,
+on-screen keyboard covering fields (not tested).
+
 **2026-12-14 (late night): c7 on the phone, then the fixes for c8.** c7 (module-group fix): every tool works. Luca's
 list: numbers/icons black boxes, sketch planes and drag arrows not drawn, taps land wrong (trackpad fine), UI too big
 (asked: phones 60 % by default: done, 6f6c8925e0). BLACK BOXES: root cause in gl4es (3e19baa432,
