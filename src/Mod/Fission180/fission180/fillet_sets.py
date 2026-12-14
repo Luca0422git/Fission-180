@@ -917,7 +917,11 @@ def _compute(shape, spec, refs, refs2, features, features2):
         raise blend.BlendError("The kernel could not build this with these sizes.")
     if len(result.Solids) > max(1, len(shape.Solids)):
         raise blend.BlendError("This would cut the part into pieces. Use a smaller size.")
-    if not result.isValid():
+    from . import fillet_robust
+
+    # a solid the blend's own check (fillet_robust.sound) has just found valid is not checked
+    # again; any other (Tangent Chain off, Full Round: made after it) is
+    if not fillet_robust.passed(result) and not result.isValid():
         raise blend.BlendError(
             "The result is not a valid solid. Try a smaller size or fewer edges."
         )
