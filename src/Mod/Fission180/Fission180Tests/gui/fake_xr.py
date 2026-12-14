@@ -16,8 +16,10 @@ picture checks are skipped when it is used (xr_check.sh's vr_gui.py looks at rea
 
 What it records, for the checks: every call (calls), frames begun / rendered, a render() without
 a begun frame (stray_renders), frames begun inside a frame (nested: a modal dialog's event loop
-inside a frame; each still gets its own render()), a stop() while a frame was begun (problems),
-the clear colour, the buzzes.
+inside a frame; each still gets its own render() here), a stop() while a frame was begun
+(problems), the clear colour, the buzzes. blank_ends: the frames the real module would have ended
+WITHOUT pictures (a black frame in the headset: its wait() ends a frame still begun that way,
+xr_view.cpp Session::wait), i.e. every wait() while a frame is begun.
 """
 
 import time
@@ -49,6 +51,7 @@ class FakeXR:
         self.problems = []  # contract broken by the caller
         self.begun = 0  # frames begun and not rendered yet (more than one: frames inside a frame)
         self.nested = 0  # wait()s that began a frame inside another (a modal dialog's event loop)
+        self.blank_ends = 0  # wait()s while a frame was begun: the real module ends it with no pictures
         self.end = None  # a message: the next wait() says the session ended (the headset left)
         self.time = 0.0
 
@@ -80,6 +83,8 @@ class FakeXR:
         if not self.running:
             return False, "not running", None
         self.waits += 1
+        if self.begun:
+            self.blank_ends += 1  # (the real module: endFrame without layers, then the new frame)
         if self.end is not None:
             message, self.end = self.end, None
             self.running = False
