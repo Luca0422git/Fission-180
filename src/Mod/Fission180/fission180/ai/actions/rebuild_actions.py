@@ -127,7 +127,7 @@ def start_rebuild(ctx, args):
             ctx.title,
             ref.SourceLabel,
             ref.Name,
-            len(shape.Faces),
+            shape.countElement("Face"),  # counted, no list of faces made
             _num(sum(s.Volume for s in shape.Solids)),
             _size(shape),
             ("; " + note) if note else "",
@@ -334,7 +334,7 @@ def compare_to_reference(ctx, args):
     regions, faces = LIMITS[args.get("detail", "summary")]
     options = {"regions": regions, "faces": faces, "show": bool(args.get("show", True))}
     careful = _facet_copying(ref, target) if getattr(ref, "SourceKind", "") == "mesh" else ""
-    if careful and len(rebuild.reference_shape(ref).Faces) > BIG_REFERENCE:
+    if careful and rebuild.reference_shape(ref).countElement("Face") > BIG_REFERENCE:
         # (wave 8) a rebuild traced off a big mesh's facets against those facets: the
         # comparison took 336 s (a 120-line prism against a 7,606-face dome plate), the window
         # frozen; the warning is what matters, the volumes are enough beside it
@@ -381,7 +381,8 @@ def _volumes_only(ref, target, careful):
         "done": False,
         "verdict": careful
         + " Not compared face by face while the rebuild copies facets (against %d faces it "
-        "takes minutes): undo those steps, then compare_to_reference again." % len(shape.Faces),
+        "takes minutes): undo those steps, then compare_to_reference again."
+        % shape.countElement("Face"),
     }
 
 
