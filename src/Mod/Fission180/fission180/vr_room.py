@@ -180,10 +180,34 @@ def _switch(coin, child=None, on=False):
     return sw
 
 
-def _show(coin, switch, on):
+def _show(coin, which, on):
+    """which: a switch's whichChild field, looked up once (_which): all its children or none."""
     want = coin.SO_SWITCH_ALL if on else coin.SO_SWITCH_NONE
-    if switch.whichChild.getValue() != want:
-        switch.whichChild = want
+    if which.getValue() != want:
+        which.setValue(want)
+
+
+def _which(switch):
+    """A switch's whichChild field, looked up once and kept with it: pivy's switch.whichChild looks
+    the field up by name on every use (about 30 us each, most of the room's time per frame)."""
+    return switch.getField("whichChild")
+
+
+class _Kept:
+    """A node's field looked up once (as _which) and the value the room last gave it: the same
+    value is not set again (Coin would tell the whole room it changed and drop its caches for
+    nothing: a controller put down, a hand not seen). Only the room sets these fields."""
+
+    __slots__ = ("field", "value")
+
+    def __init__(self, node, name):
+        self.field = node.getField(name)
+        self.value = None
+
+    def set(self, *value):
+        if value != self.value:
+            self.field.setValue(*value)
+            self.value = value
 
 
 def _set_pose(transform, pose):
@@ -281,6 +305,17 @@ class _Follow:
         sep.addChild(self.drawn)
         sep.addChild(self.node)
         self.switch = _switch(coin, sep, on=False)
+        # what the room sets every frame (_which, _Kept)
+        self.shown = _which(self.switch)
+        self.drawn_shown = _which(self.drawn)
+        self.at = _Kept(self.transform, "translation")
+        self.turn = _Kept(self.transform, "rotation")
+
+    def place(self, pose):
+        """The grip pose (as _set_pose, through the kept fields)."""
+        (x, y, z), (qx, qy, qz, qw) = pose
+        self.at.set(x, y, z)
+        self.turn.set(qx, qy, qz, qw)
 
 
 class _Tips:
@@ -301,6 +336,8 @@ class _Tips:
             sep.addChild(one)
             self.moves.append(move)
         self.switch = _switch(coin, sep, on=False)
+        self.shown = _which(self.switch)  # (what the room sets every frame: _which, _Kept)
+        self.at = [_Kept(move, "translation") for move in self.moves]
 
 
 # -- the room -------------------------------------------------------------------------------------
@@ -408,6 +445,21 @@ class Room:
         self.overlay = coin.SoSeparator()
         in_front(coin, self.overlay)  # (panels, the number pad, dialogs: in front of the design)
         self.root.addChild(self.overlay)
+
+        # the fields set every frame (or while the world moves), looked up once (_which, _Kept)
+        self._light_direction = _Kept(self.light, "direction")
+        self._floor_shown = _which(self.floor_switch)
+        self._ruler_shown = _which(self.ruler_switch)
+        self._world_shown = _which(self.world_switch)
+        self._laser_shown = _which(self.laser_switch)
+        self._label_shown = _which(self.label_switch)
+        self._laser_points = self.laser_line.getField("point")
+        self._laser_ends = None  # (the laser line's two ends as last set)
+        self._laser_end = _Kept(self.laser_dot, "translation")
+        self._world_at = self.world_transform.getField("translation")
+        self._world_turn = self.world_transform.getField("rotation")
+        self._world_scale = self.world_transform.getField("scaleFactor")
+        self._centre_at = self.centre.getField("translation")
         self.apply_world()
 
     # -- the design's size and the world's place ------------------------------------------------
@@ -446,7 +498,7 @@ class Room:
             self._floor_placed = True
             self._grid()
         self.placed = True
-        _show(self.coin, self.world_switch, self.scene is not None)
+        _show(self.coin, self._world_shown, self.scene is not None)
         self._build_ruler()
         self.apply_world()
 
@@ -472,9 +524,9 @@ class Room:
         self.ruler.removeAllChildren()
         if scene is not None:
             self.world_node.addChild(scene)
-        _show(self.coin, self.world_switch, scene is not None and self.placed)
+        _show(self.coin, self._world_shown, scene is not None and self.placed)
         if scene is None:
-            _show(self.coin, self.label_switch, False)
+            _show(self.coin, self._label_shown, False)
 
     def _build_ruler(self):
         coin = self.coin
@@ -506,11 +558,13 @@ class Room:
         if now == self._applied:
             return
         self._applied = now
-        _set_pose(self.world_transform, (w.position, w.orientation))
+        (x, y, z), (qx, qy, qz, qw) = w.position, w.orientation
+        self._world_at.setValue(x, y, z)
+        self._world_turn.setValue(qx, qy, qz, qw)
         s = w.scale * 0.001  # the design is in millimetres, the room in metres
-        self.world_transform.scaleFactor.setValue(s, s, s)
+        self._world_scale.setValue(s, s, s)
         c = w.centre_mm
-        self.centre.translation.setValue(-c[0], -c[1], -c[2])
+        self._centre_at.setValue(-c[0], -c[1], -c[2])
 
     # -- every frame -------------------------------------------------------------------------------
     def _laser_rgb(self):
@@ -599,8 +653,8 @@ class Room:
             in_view = bool(self._view_ui.active())
         except Exception:
             in_view = False
-        _show(self.coin, self.floor_switch, core.grid_shown(self._floor_placed, in_view))
-        _show(self.coin, self.ruler_switch, core.ruler_shown(in_view))
+        _show(self.coin, self._floor_shown, core.grid_shown(self._floor_placed, in_view))
+        _show(self.coin, self._ruler_shown, core.ruler_shown(in_view))
 
     def update(self, ctx):
         """Before the layers: the head light, the world put in front at the first head pose,
@@ -612,7 +666,7 @@ class Room:
         self._follow_look()
         self._grid()
         if head is not None:
-            self.light.direction.setValue(*core.head_light(head[1]))
+            self._light_direction.set(*core.head_light(head[1]))
             if self.skybox.kind is not None:
                 try:
                     self.skybox.update(head, frame.time)
@@ -624,17 +678,17 @@ class Room:
         for i, hand in enumerate(frame.hands):
             follow = self._follow[i]
             if hand.grip is not None:
-                _set_pose(follow.transform, hand.grip)
-            _show(coin, follow.switch, hand.grip is not None)
-            _show(coin, follow.drawn, hand.source == "controller")
+                follow.place(hand.grip)
+            _show(coin, follow.shown, hand.grip is not None)
+            _show(coin, follow.drawn_shown, hand.source == "controller")
             if hand.source == "controller" and self.controllers[i] is not None:
                 self.controllers[i].update(hand)  # (its trigger, grip, stick, buttons; never raises)
             tips = self._tips[i]
             seen = hand.source == "hand" and hand.tip_thumb is not None and hand.tip_index is not None
             if seen:
-                tips.moves[0].translation.setValue(*hand.tip_thumb)
-                tips.moves[1].translation.setValue(*hand.tip_index)
-            _show(coin, tips.switch, seen)
+                tips.at[0].set(*hand.tip_thumb)
+                tips.at[1].set(*hand.tip_index)
+            _show(coin, tips.shown, seen)
         if self.placed:
             self.grab.weight = vr_settings_core.smoothing_weights(getattr(ctx, "smoothing", None))[0]
             self.grab.update(vr_app_core.grab_hands(frame), frame.dt)
@@ -651,22 +705,25 @@ class Room:
         laser = ctx.laser
         if laser.origin is not None and laser.direction is not None:
             end = m.add(laser.origin, m.mul(laser.direction, float(laser.distance)))
-            self.laser_line.point.setValues(0, 2, [tuple(laser.origin), end])
-            self.laser_dot.translation.setValue(*end)
+            ends = (tuple(laser.origin), tuple(end))
+            if ends != self._laser_ends:  # (the same line is not set again: _Kept)
+                self._laser_points.setValues(0, 2, [ends[0], end])
+                self._laser_ends = ends
+            self._laser_end.set(*end)
             dim = self.grab.holding() > 0
             if dim != self._dim:
                 k = LASER_DIM if dim else 1.0
                 self.laser_colour.rgb.setValue(*(c * k for c in self._laser_rgb()))
                 self._dim = dim
-            _show(coin, self.laser_switch, True)
+            _show(coin, self._laser_shown, True)
         else:
-            _show(coin, self.laser_switch, False)
+            _show(coin, self._laser_shown, False)
         if self.placed and self.scene is not None:
             look = self._look or {}
             text, colour = core.scale_label(self.world.scale, look.get("accent", core.TRUE_COLOUR),
                                             look.get("warn", core.SCALED_COLOUR))
             self.label.set_text(text, colour)  # (on the right controller: it moves with it)
-            _show(coin, self.label_switch, True)
+            _show(coin, self._label_shown, True)
         self.apply_world()
 
     def label_text(self):

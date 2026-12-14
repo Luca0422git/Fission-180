@@ -374,6 +374,7 @@ class Scene:
         self.measured = False
         self.probe = None
         self.probe_at = None
+        self._probe_set = None  # where the probe was put last
         self._matrix = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
         self._kit_type = coin.SoType.fromName("SoShapeScale")
         self._label_type = coin.SoType.fromName(LABEL_TYPE)
@@ -622,7 +623,10 @@ class Scene:
             forward = m.forward(head[1])
             self.head = (tuple(head[0]), forward)
             if self.probe is not None:
-                self.probe[2].setValue(*m.add(head[0], m.mul(forward, PROBE_M)))
+                at = m.add(head[0], m.mul(forward, PROBE_M))
+                if at != self._probe_set:  # (the same place is not set again: Coin would tell the room)
+                    self.probe[2].setValue(*at)
+                    self._probe_set = at
         self.world = ctx.world.copy()
         coin = self.coin
         view = ctx.view

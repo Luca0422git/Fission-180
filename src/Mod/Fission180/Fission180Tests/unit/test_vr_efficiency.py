@@ -2,6 +2,9 @@
 """VR's frame kept lean (the Quest-native plan's efficiency findings, docs/fission180/quest-native/
 efficiency/): the same scene as before, for less work.
 
+- the room, the drawn controllers and the skybox look each Coin field up once, when its node is
+  made (pivy's node.field looks it up by name on every use: about 30 us each), and the room does
+  not set a field again to the value it already holds (S16-02, E3-10);
 - a printed button's lit texture is painted the first time a button shows it (E3-11);
 
 Runs without FreeCAD: Coin is a pretend one (FakeNode) that counts look-ups and sets."""
@@ -17,6 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from fission180 import vr_controller  # noqa: E402
 from fission180 import vr_controller_core as controller_core  # noqa: E402
+from fission180 import vr_input as vi  # noqa: E402
+from fission180 import vr_room  # noqa: E402
 
 
 # -- a pretend Coin --------------------------------------------------------------------------------
@@ -149,6 +154,120 @@ def pivy_is(coin):
         yield
 
 
+# -- S16-02, E3-10: the room -----------------------------------------------------------------------
+class Kept(unittest.TestCase):
+    def test_set_once_for_the_same_value(self):
+        node = fake_coin().SoTransform()
+        kept = vr_room._Kept(node, "translation")
+        field = node.getField("translation")
+        kept.set(1.0, 2.0, 3.0)
+        kept.set(1.0, 2.0, 3.0)
+        self.assertEqual(field.sets, 1, "the same value is not set again")
+        self.assertEqual(field.value, (1.0, 2.0, 3.0))
+        kept.set(1.0, 2.0, 3.5)
+        self.assertEqual((field.sets, field.value), (2, (1.0, 2.0, 3.5)))
+
+    def test_a_set_that_failed_is_tried_again(self):
+        node = fake_coin().SoTransform()
+        kept = vr_room._Kept(node, "translation")
+        field = node.getField("translation")
+        with mock.patch.object(field, "setValue", side_effect=RuntimeError("no")):
+            with self.assertRaises(RuntimeError):
+                kept.set(1.0, 2.0, 3.0)
+        kept.set(1.0, 2.0, 3.0)
+        self.assertEqual(field.value, (1.0, 2.0, 3.0))
+
+    def test_show_reads_and_sets_the_kept_field(self):
+        coin = fake_coin()
+        switch = coin.SoSwitch()
+        which = vr_room._which(switch)
+        which.setValue(coin.SO_SWITCH_NONE)
+        before = which.sets
+        vr_room._show(coin, which, False)
+        self.assertEqual(which.sets, before, "already so: not set")
+        vr_room._show(coin, which, True)
+        self.assertEqual(which.value, coin.SO_SWITCH_ALL)
+
+
+GRIP_R = ((0.2, 1.0, -0.3), (0.0, 0.0, 0.0, 1.0))
+GRIP_L = ((-0.2, 1.0, -0.3), (0.0, 0.0, 0.0, 1.0))
+HEAD = ((0.0, 1.6, 0.0), (0.0, 0.0, 0.0, 1.0))
+
+
+def _flat(pose):
+    return tuple(pose[0]) + tuple(pose[1])
+
+
+class Ctx:
+    """What Room.update / after read of the VR app's Context."""
+
+    def __init__(self):
+        self.frame = None
+        self.smoothing = "off"
+        self.laser = types.SimpleNamespace(origin=None, direction=None, distance=3.0)
+
+    def haptic(self, *_a):
+        return True
+
+
+class RoomFrame(unittest.TestCase):
+    """Room.update / after with a still head and still controllers: after the first frames, no
+    field is looked up by name and none is set (nothing in the room tells Coin it changed)."""
+
+    def setUp(self):
+        self.coin = fake_coin()
+        patches = contextlib.ExitStack()
+        self.addCleanup(patches.close)
+        patches.enter_context(pivy_is(self.coin))
+        for module in (vr_room, vr_controller):
+            patches.enter_context(mock.patch.object(module, "warn", lambda *_a: None))
+        self.room = vr_room.Room(None)
+        self.ctx = Ctx()
+        self.time = 1.0
+
+    def frame(self, head=HEAD, left=GRIP_L, right=GRIP_R):
+        self.time += 1.0 / 72.0
+        d = vi.frame_dict(self.time, head=_flat(head),
+                          left=vi.hand_dict(grip=_flat(left), aim=_flat(left)),
+                          right=vi.hand_dict(grip=_flat(right), aim=_flat(right)))
+        self.ctx.frame = vi.read(d, self.ctx.frame)
+        self.ctx.laser.origin, self.ctx.laser.direction = right[0], (0.0, 0.0, -1.0)
+        self.room.update(self.ctx)
+        self.room.after(self.ctx)
+
+    def test_no_lookup_and_no_set_while_nothing_moves(self):
+        for _ in range(40):  # (the look is read again every 30 frames: past it)
+            self.frame()
+        FakeNode.lookups = FakeNode.notifications = 0
+        for _ in range(5):
+            self.frame()
+        self.assertEqual(FakeNode.lookups, 0, "every field the frame sets was looked up once, when made")
+        self.assertEqual(FakeNode.notifications, 0, "a still head and still hands: nothing set again")
+
+    def test_what_moves_is_set(self):
+        for _ in range(3):
+            self.frame()
+        FakeNode.lookups = 0
+        moved = ((0.25, 1.0, -0.3), GRIP_R[1])
+        self.frame(right=moved)
+        transform = self.room._follow[1].transform
+        self.assertEqual(transform.getField("translation").value, (0.25, 1.0, -0.3))
+        self.assertEqual(transform.getField("rotation").value, (0.0, 0.0, 0.0, 1.0))
+        laser = self.room.laser_line.getField("point").value
+        self.assertEqual(laser[0], (0.25, 1.0, -0.3), "the laser starts at the moved controller")
+        self.assertEqual(self.room._follow[1].switch.getField("whichChild").value, self.coin.SO_SWITCH_ALL)
+
+    def test_a_hand_put_away_and_back(self):
+        self.frame()
+        self.time += 0.1
+        self.ctx.frame = vi.read(vi.frame_dict(self.time, head=_flat(HEAD)), self.ctx.frame)
+        self.room.update(self.ctx)
+        self.assertEqual(self.room._follow[1].switch.getField("whichChild").value, self.coin.SO_SWITCH_NONE)
+        self.frame()
+        self.assertEqual(self.room._follow[1].switch.getField("whichChild").value, self.coin.SO_SWITCH_ALL)
+        self.assertEqual(self.room._follow[1].transform.getField("translation").value, GRIP_R[0])
+
+
 # -- a drawn controller's part: its fields (S16-02), its lit texture asked for (E3-11) -------------
 def _printed_part():
     model = controller_core.load("right")
@@ -166,6 +285,13 @@ class PartFields(unittest.TestCase):
         self.part = vr_controller._PartNode(self.coin, _printed_part(), self.coin.SoTexture2(), lit,
                                             self.ready.append)
         self.part.colour((0.5, 0.5, 0.5), (0.3, 0.3, 0.3))
+
+    def test_glow_and_move_look_nothing_up(self):
+        FakeNode.lookups = 0
+        self.part.glow(controller_core.PRESSED, (0.2, 0.6, 1.0))
+        self.part.move(((0.0, 0.0, 0.001), (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)))
+        self.part.glow(0.0, (0.2, 0.6, 1.0))
+        self.assertEqual(FakeNode.lookups, 0)
 
     def test_a_printed_button_asks_for_its_lit_texture_first(self):
         which = self.part.textured.getField("whichChild")

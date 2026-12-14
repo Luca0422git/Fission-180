@@ -84,10 +84,20 @@ class _PartNode:
         self.base = (0.5, 0.5, 0.5)
         self.level = None
         self.moved = None
+        # the fields set while the controller is used, looked up once and kept with their nodes
+        # (pivy's node.field looks a field up by name on every use: about 30 us each)
+        self.which = self.textured.getField("whichChild")
+        self.translation = self.transform.getField("translation")
+        self.rotation = self.transform.getField("rotation")
+        self.center = self.transform.getField("center")
+        self.diffuse = self.material.getField("diffuseColor")
+        self.emissive = self.material.getField("emissiveColor")
+        self.ambient = self.material.getField("ambientColor")
+        self.specular = self.material.getField("specularColor")
 
     def colour(self, base, specular):
         self.base = base
-        self.material.specularColor.setValue(*specular)
+        self.specular.setValue(*specular)
         self.level = None  # (applied again by the next glow)
 
     def glow(self, level, accent):
@@ -108,20 +118,20 @@ class _PartNode:
             diffuse, emissive = core.lit(self.base, accent, level)
             ambient = tuple(c * 0.35 for c in self.base)
             want = self.coin.SO_SWITCH_NONE
-        self.material.diffuseColor.setValue(*diffuse)
-        self.material.emissiveColor.setValue(*emissive)
-        self.material.ambientColor.setValue(*ambient)
-        if self.has_texture and self.textured.whichChild.getValue() != want:
-            self.textured.whichChild = want
+        self.diffuse.setValue(*diffuse)
+        self.emissive.setValue(*emissive)
+        self.ambient.setValue(*ambient)
+        if self.has_texture and self.which.getValue() != want:
+            self.which.setValue(want)
         self.level = level
 
     def move(self, where):
         if where == self.moved:
             return
         translation, rotation, centre = where
-        self.transform.translation.setValue(*translation)
-        self.transform.rotation.setValue(*rotation)
-        self.transform.center.setValue(*centre)
+        self.translation.setValue(*translation)
+        self.rotation.setValue(*rotation)
+        self.center.setValue(*centre)
         self.moved = where
 
 

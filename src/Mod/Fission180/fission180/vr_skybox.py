@@ -254,8 +254,8 @@ def build_matrix(coin, colours, skybox=None):
             uv.extend(coords)
         part.addChild(_faces(coin, points, polygons, uv=uv))
         sep.addChild(part)
-        if skybox is not None:
-            skybox._scrolls.append((slide, speed))
+        if skybox is not None:  # (its field looked up once: Skybox.update sets it every frame)
+            skybox._scrolls.append((slide, speed, slide.getField("translation")))
     return sep
 
 
@@ -287,7 +287,7 @@ class Skybox:
         self.kind = None  # the skybox shown (None: none)
         self._key = None  # the look its colours are in
         self._built = {}  # kind -> its child of self.kinds
-        self._scrolls = []  # the matrix's (SoTexture2Transform, speed)
+        self._scrolls = []  # the matrix's (SoTexture2Transform, speed, its translation field)
         self._at = None
         sep = coin.SoSeparator()
         depth = coin.SoDepthBuffer()  # (behind everything: no depth test, nothing written)
@@ -296,6 +296,8 @@ class Skybox:
         sep.addChild(depth)
         self.place = coin.SoTranslation()
         sep.addChild(self.place)
+        # (set every frame the head moves: looked up once, pivy's node.field looks it up by name)
+        self._place_at = self.place.getField("translation")
         model = coin.SoLightModel()
         model.model = coin.SoLightModel.BASE_COLOR
         sep.addChild(model)
@@ -337,11 +339,11 @@ class Skybox:
         """Every frame: around the head (its position), the matrix's characters falling."""
         at = core.place(head)
         if at is not None and at != self._at:
-            self.place.translation.setValue(*at)
+            self._place_at.setValue(*at)
             self._at = at
         if self.kind == "matrix":
-            for slide, speed in self._scrolls:
-                slide.translation.setValue(0.0, core.scroll(t, speed))
+            for _slide, speed, slid in self._scrolls:
+                slid.setValue(0.0, core.scroll(t, speed))
 
     def offset(self):
         """How far the matrix's texture has slid (tests): the first strip group's."""
