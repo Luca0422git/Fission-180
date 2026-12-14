@@ -116,7 +116,13 @@ def main():
     def _():
         import ssl
         ctx = ssl.create_default_context()
-        return "%s; %d CA certificates" % (ssl.OPENSSL_VERSION, len(ctx.get_ca_certs()))
+        paths = ssl.get_default_verify_paths()
+        found = {"cafile": paths.cafile, "capath": paths.capath,
+                 "openssl_cafile": paths.openssl_cafile, "openssl_capath": paths.openssl_capath}
+        fact("ssl.verify_paths", found)  # where OpenSSL looks for CA certificates on this device
+        fact("ssl.android_cacerts", [d for d in ("/system/etc/security/cacerts",
+                                                 "/apex/com.android.conscrypt/cacerts") if os.path.isdir(d)])
+        return "%s; %d CA certificates loaded from a file" % (ssl.OPENSSL_VERSION, len(ctx.get_ca_certs()))
 
     @check("pyside: shiboken6")
     def _():

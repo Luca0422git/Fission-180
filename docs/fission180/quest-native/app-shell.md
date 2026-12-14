@@ -11,12 +11,14 @@ two open points are decided here, section 4 and 5).
   PySide6, numpy, pivy, FreeCAD and Fission. When the Quest starts it, a small piece of Android code
   (`FissionActivity`) unpacks Fission's files into the app's private storage the first time (and
   after every update, never at other starts), then hands over to Qt, which starts our C++ `main()`.
-- **Step 1, the "Python check" app, is built and passes every check that can run here.** It is the
-  same shell without FreeCAD: it starts Python exactly the way FreeCAD starts it, opens PySide6 on
-  Qt's application, paints a hidden window and grabs it, uses numpy (when built) and pivy (when
-  built), writes a results file and closes. On the PC (Linux) the same files, laid out the same way,
-  ran through the same `main()` and passed all checks (section 9). The Quest itself still has to
-  run it (section 10 says what to look at).
+- **Step 1, the "Python check" app, is built (34.5 MB) and passes every check that can run here.**
+  It is the same shell without FreeCAD: it starts Python exactly the way FreeCAD starts it, opens
+  PySide6 on Qt's application, paints a hidden window and grabs it, uses numpy and pivy, writes a
+  results file and closes. On the PC (Linux) the same files, laid out the same way, ran through the
+  same `main()` and passed all checks (section 9); the APK's own libraries ran on Android's own C
+  library under an emulator (9.1). numpy and pivy are not in today's APK: they are not built yet
+  (deps/python, deps/pivy); a rebuild picks them up by itself. The Quest itself still has to run it
+  (section 10 says what to look at).
 - **Step 2, the Fission app, is ready to build** with the same script as soon as W3's FreeCAD for
   Android exists. It needs one small FreeCAD change (section 6.1) and a naming rule for FreeCAD's
   module libraries (6.2); both are written out below.
@@ -36,7 +38,7 @@ two open points are decided here, section 4 and 5).
 | Staging | `stage.py` | gathers libraries, Python and FreeCAD files into the Gradle project (section 4, 5) |
 | Build | `build_apk.sh`, `CMakeLists.txt` | everything below, one command |
 | Checks | `check_apk.sh` | section 8 |
-| PC trial | `linux_smoke.sh` | the same layout and `main()` on Linux with the FreeCAD AppImage's Python (section 9) |
+| PC trials | `linux_smoke.sh`, `qemu_check.sh` + `native/qemu_pyprobe.c`, `emulate_activity.py` | the same layout and `main()` on Linux with the FreeCAD AppImage's Python (section 9); the APK's own libraries on Android's bionic under qemu (9.1); the activity's install step in Python |
 
 ## 2. What happens when the app starts
 
@@ -97,8 +99,8 @@ Every entry and its source (`qt-on-quest.md` section 2 table and section 9):
 - Qt 6.8.3's loader refuses to start when the app's installed library folder is empty
   (`QtLoader.java:290-298` sets the folder only if it lists files; `:435-438` "The native libraries
   directory is null or empty" -> `Failed`). With `extractNativeLibs=false` that folder stays empty.
-  Qt's own template therefore sets `packagingOptions.jniLibs.useLegacyPackaging true` ("Extract
-  native libraries from the APK"). Kept.
+  Qt's own template sets `packagingOptions.jniLibs.useLegacyPackaging true` ("Extract native
+  libraries from the APK"). Kept.
 - Cost: libraries are stored twice on the headset (compressed in the APK, installed uncompressed);
   sizes in section 8.
 
@@ -162,7 +164,7 @@ So both `main()`s pass `argv[0] = <F180_HOME>/bin/Fission180` (an empty file) an
 <files>/user/                        kept across updates (FreeCAD's user folders: section 6)
 ```
 
-Measured on Linux with this layout (section 9): `sys.prefix` = `<F180_HOME>`, `sys.path` =
+Measured with this layout on Linux (section 9) and on Android's bionic (9.1): `sys.prefix` = `<F180_HOME>`, `sys.path` =
 `[.../lib/python311.zip, .../lib/python3.11, .../lib/python3.11/lib-dynload,
 .../lib/python3.11/site-packages]`, `encodings` imported from the zip. The brief's "sets
 PYTHONHOME/PYTHONPATH" is therefore done by the layout; `main()` sets no Python variables.
@@ -183,7 +185,7 @@ was not installed yet); numpy needs deps/python's build anyway.
 |-|-|-|
 | standard library | `.pyc` in `lib/python311.zip` | as Chaquopy and python-for-android |
 | PySide6, shiboken6, numpy, pivy (Python parts) | `X.pyc` where `X.py` would be, no source | nothing reads their sources |
-| FreeCAD's and Fission's Python | `X.py` **plus** `__pycache__/X.cpython-311.pyc` (unchecked-hash: Python never re-reads or re-checks the source) | FreeCAD runs `Init.py` / `InitGui.py` from their source (`src/App/FreeCADInit.py:200-205`, `src/Gui/FreeCADGuiInit.py:232-237`); Fission finds its commands by listing `*_ui.py` files (`src/Mod/Fission180/fission180/commands.py:690-692`), and its MCP installer copies `.py` files (`ai/installers.py:279-288`). Without the sources Fission would start with no feature commands |
+| FreeCAD's and Fission's Python | `X.py` **plus** `__pycache__/X.cpython-311.pyc` (unchecked-hash: Python only checks that the source exists, never reads or compares it) | FreeCAD runs `Init.py` / `InitGui.py` from their source (`src/App/FreeCADInit.py:200-205`, `src/Gui/FreeCADGuiInit.py:232-237`); Fission finds its commands by listing `*_ui.py` files (`src/Mod/Fission180/fission180/commands.py:690-692`), and its MCP installer copies `.py` files (`ai/installers.py:279-288`). Without the sources Fission would start with no feature commands |
 
 Optimisation level 0 everywhere (the PC's behaviour). The compiled files carry their final
 on-headset path, so tracebacks name the real file and line.
@@ -224,10 +226,11 @@ FreeCAD would look in `/system/`. Proposed, inside the existing Linux branch:
     // FISSION180: on Android /proc/self/exe is the system's app_process64; the app passes
     // <home>/bin/Fission180 as argv[0] (tools/fission180/android/app/native/main_fission.cpp).
 #if defined(__ANDROID__)
-    if (true) {
+    const bool fromArgv0 = true;
 #else
-    if (Py_IsInitialized()) {
+    const bool fromArgv0 = Py_IsInitialized();
 #endif
+    if (fromArgv0) {
         char resolved[PATH_MAX];
         char* path = realpath(sCall, resolved);
 ```
@@ -249,7 +252,7 @@ FreeCAD skips `PythonStdOutput::init_type()` and keeps `_global` empty (`src/Bas
    installs. `stage.py` then ships `libPart.so` and links `lib/Part.so` to it.
 3. No versioned names anywhere (`libTKernel.so`, not `.so.7.8`): W3's own check already enforces it.
 4. The surface-format change of qt-on-quest.md 11 #1 (OpenGL ES 3.2 on Android); without it
-   FreeCAD's first OpenGL request fails on the Quest (the milestone measures exactly this, 10).
+   FreeCAD's first OpenGL request fails on the Quest (the milestone measures exactly this: 10.5).
 
 ## 7. Building
 
@@ -257,6 +260,7 @@ FreeCAD skips `PythonStdOutput::init_type()` and keeps `_global` empty (`src/Bas
 tools/fission180/android/app/build_apk.sh            # auto: fission when W3's install exists
 tools/fission180/android/app/build_apk.sh python-qt  # the milestone
 tools/fission180/android/app/linux_smoke.sh          # the shell's logic on Linux (no Android)
+tools/fission180/android/app/qemu_check.sh [APK]     # the APK's Python on Android's bionic (qemu)
 ```
 
 Needs: NDK r26b + SDK (`get_android_sdk.sh`; the script installs platform `android-34`, which
@@ -286,7 +290,43 @@ stubs), no build-machine paths, one QtCore, `libc++_shared.so`, `main` exported,
 the install plan (zips present, every link's library present, no ELF inside a zip, stdlib zip
 stored, `encodings` in it), apksigner v2/v3 and the certificate's SHA-256, sizes.
 
-RESULTS-PLACEHOLDER
+**The milestone APK built today** (`build_apk.sh python-qt` with `F180_ALLOW_MISSING=1`, because
+numpy and pivy are not built yet; Python from Chaquopy, section 5.2):
+`.fission180-cache/android/apk/fission180-python-qt.apk`, 34,544,082 bytes, sha256
+`da861b6123a47b3c2776d23e7edf59ebe281522386218b267e73b7379fcb6189`. `check_apk.sh`: **passed**
+(`.fission180-cache/android/apk/fission180-python-qt.check.txt`):
+
+- `package: name='org.fission180.pyqtcheck' versionCode='263480618' versionName='0.1.0-beta.4.3.2.vr.3.1-quest'`,
+  `sdkVersion:'34'`, `targetSdkVersion:'34'`, `native-code: 'arm64-v8a'`, `application-debuggable`,
+  launchable activity `org.fission180.FissionActivity`; all 15 manifest entries of section 3 found,
+  one `glEsVersion` (`0x00030002`), `extractNativeLibs(0x010104ea)=true`.
+- Qt's loader lists: `qt_libs` = `c++_shared` + the 12 Qt modules; `load_local_libs` = the
+  platform plugin; `bundled_libs` empty (nothing of ours is loaded before `main()`).
+- 101 libraries in `lib/arm64-v8a`, all `lib*.so`, all AArch64, every NEEDED inside the APK or one
+  of Android's public libraries (used: `libEGL libGLESv2 libandroid libc libdl libjnigraphics liblog
+  libm libz`). One QtCore, one `libc++_shared.so`. Qt plugins deployed by androiddeployqt: platform,
+  image formats gif/ico/jpeg/svg, SVG icon engine, Android style, network information, OpenSSL TLS.
+- GL gate: plain GL only in `libQt6Gui` (89 names), `libQt6OpenGL` (90), `libQt6OpenGLWidgets` (6),
+  PySide6 `QtGui` (103) and `QtOpenGL` (100): all Qt's real OpenGL ES, allowed. EGL only in
+  `libQt6Gui` and the platform plugin.
+- Install plan: 1 zip (`python.zip`: 13 files, 11.6 MB unpacked: the stored stdlib zip, PySide6's and
+  shiboken6's Python, `f180_selftest.pyc`), 72 module links (59 in `lib-dynload`, 12 PySide6
+  modules, `Shiboken`).
+- Signature: APK Signature Scheme v3 (apksigner signs only v3 for minSdk 34; v2 not needed from
+  Android 9), signer certificate SHA-256 `c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8`
+  (the kept key).
+- Sizes, MB in the APK / unpacked: Qt + libc++ 11.3 / 27.9; PySide6 + shiboken6 7.8 / 20.9; Python
+  (libpython, 59 stdlib modules, OpenSSL, SQLite) 5.9 / 15.5; `python.zip` 4.3 / 11.6; Java code and
+  resources 5.2 (of it `classes.dex` 5.06 MB: Qt's Java, androidx.core and the Kotlin library
+  androidx.core brings; a debug build does not shrink it). **APK 34.5 MB; on the headset after the
+  first start about 110 MB** (APK + 64.3 MB installed libraries + 11.6 MB unpacked files).
+- Gradle: `BUILD SUCCESSFUL in 55s` (sandbox, under the build lock).
+- Notes, not problems: `libsqlite3_python.so` (Chaquopy's) has RUNPATH `/usr/local/lib` (no such
+  folder on the headset; ignored); aapt2 adds the implied features `android.hardware.faketouch` and
+  `android.hardware.screen.landscape` (only stores filter on them; `adb install` does not).
+- **Not in this APK**: numpy and pivy (not built yet: deps/python, deps/pivy), so the check on the
+  headset will report the required "numpy" check as FAILED and pivy as "optional, left out". Every
+  other check can pass.
 
 ## 9. The same shell on Linux (`linux_smoke.sh`)
 
@@ -298,7 +338,9 @@ Result: **PASSED**, all required checks, Python finalised cleanly (`main()` exit
 - Python found itself from `argv[0]` alone: prefix, `sys.path` as in 5.1, `encodings` from
   `lib/python311.zip` (636 stdlib files compiled from the AppImage's sources, stored, 12.1 MB);
 - every native module through a renamed library + link (110 links, 113 libraries): `ssl` (OpenSSL
-  3.6.0, 120 CA certificates), `sqlite3`, `ctypes`, `lzma`, `bz2`, `decimal`, `zlib`; shiboken6,
+  3.6.0; its built-in certificate path is the AppImage's build machine's,
+  `/home/runner/work/FreeCAD/.../ssl/cert.pem`, and the 120 certificates came from this sandbox's
+  `SSL_CERT_FILE`: the same will happen on the Quest without such a variable, see 10.7), `sqlite3`, `ctypes`, `lzma`, `bz2`, `decimal`, `zlib`; shiboken6,
   the 12 PySide6 modules; numpy (`linalg.solve`, random); pivy (`SoDB.init`, a scene);
 - PySide6 on the `QApplication` made in C++: `setAutoSipEnabled(False)`; a never-shown
   (`WA_DontShowOnScreen`) widget is visible to Qt, paints, and `grab()` returns the right colour
@@ -309,6 +351,22 @@ QtWidgets 6.4, numpy 227, pivy 172; RSS 29 MB at Python start, 120 MB at the end
 
 What Linux cannot show: Android's linker and namespaces, Qt's Android plugin, the Quest's EGL, Horizon
 OS's launcher.
+
+### 9.1 The APK's own libraries on Android's C library (`qemu_check.sh`)
+
+`qemu_check.sh` takes the built APK apart as Android installs it (`lib/arm64-v8a` -> a library
+folder), runs the activity's install step (`emulate_activity.py`, the Java steps in Python), and
+starts the APK's Python with FreeCAD's configuration and `argv[0] = <F180_HOME>/bin/Fission180`
+(`native/qemu_pyprobe.c`) under `qemu-aarch64` on Android 10's real `linker64` and bionic (the
+arm64 emulator image deps/python prepares: `.fission180-cache/android/build/python/qemu-root`).
+Result on the milestone APK: **exit 0**. `sys.prefix` = `<F180_HOME>`, the same `sys.path` as 5.1,
+`encodings` from `lib/python311.zip`; through the renamed libraries and links: `zlib`, `_ssl`,
+`ssl`, `_sqlite3`, `_ctypes`, `_lzma`, `_bz2`, `_decimal`, `_hashlib`, `_json`, `unicodedata`,
+`_socket`, `select`, `pyexpat`, `_datetime`, `math`, `_struct`, `shiboken6` and all 12 PySide6
+modules (`QtCore` 247 ms, `QtGui` 170 ms under qemu); Python finalised cleanly. numpy and pivy:
+not in this APK. Android 10's linker warns once about a newer entry in `libc++_shared.so`
+("unused DT entry ... type 0x70000001", ignored). So the renaming and the links work on bionic
+itself, not only on Linux. Not shown there: the app's own linker namespace, Qt's Java side, API 34.
 
 ## 10. What only the headset can confirm
 
@@ -326,15 +384,18 @@ and closes by itself. Facts it records for the next steps:
 
 1. Horizon OS opens an app with both VR categories (qt-on-quest risk 1).
 2. First start: unpack time (logged "files for build ... ready in N ms"); later starts skip it.
-3. Android's linker accepts the renamed modules through links (every import check).
+3. Android's linker accepts the renamed modules through links inside the app's own linker
+   namespace (on bionic itself already shown, 9.1).
 4. Qt's Android platform in an immersive activity: `QApplication`, a never-shown widget painting
    and grabbing, screen size / pixel ratio / DPI (qt-on-quest risk 5: panel texture memory).
 5. EGL: an OpenGL ES 3.2 context through Qt (needed by W4a/W5) and whether FreeCAD's desktop-GL
    request fails (qt-on-quest 5.1, the reason for change 6.2.4).
 6. Fonts found and the time to list them (qt-on-quest 4.4).
-7. `ssl`: how many CA certificates Python sees. A Python built for Linux looks in its own build
-   folder, not in Android's `/system/etc/security/cacerts` (guess: 0 on the Quest; then W6 must
-   point `SSL_CERT_DIR` there for Fission's AI connections).
+7. `ssl`: where OpenSSL looks for CA certificates (`ssl.get_default_verify_paths()`) and whether
+   Android's folders (`/system/etc/security/cacerts`, `/apex/com.android.conscrypt/cacerts`) exist.
+   A Python built for Linux looks in its build-time folder (`/usr/local/ssl` for deps/python's
+   build), not in Android's (guess until the headset answers); then W6 must point `SSL_CERT_DIR`
+   there for Fission's AI connections.
 8. Import times and memory on the Quest's CPU (W7).
 9. A clean exit (Python finalised, Qt's `exit()`).
 

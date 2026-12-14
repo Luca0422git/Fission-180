@@ -10,7 +10,7 @@
 #   1. stage.py (python-qt flavour) stages the AppImage's Python, PySide6, numpy, pivy exactly as
 #      for the APK: stdlib compiled into a stored lib/python311.zip, native modules renamed to
 #      lib*.so names in a "native library folder", asset zip + install plan;
-#   2. FissionActivity's install step, line for line in Python (plan, unzip, links, stamp, env);
+#   2. FissionActivity's install step, line for line in Python (emulate_activity.py);
 #   3. main_python_qt.cpp + f180_android.cpp compiled for Linux (Qt headers from the host Qt 6.8.3,
 #      Qt and Python libraries from the AppImage, so PySide6 sees the Qt it was built for);
 #   4. run it (Qt's offscreen platform): Python must find itself from argv[0] alone, import every
@@ -41,47 +41,7 @@ grep -E "stdlib|standard library|lib-dynload|PySide6|numpy|pivy|libraries" "${W}
 f180_log "smoke: FissionActivity's install step"
 mkdir -p "${W}/nativelibs" "${W}/files" "${W}/results"
 cp -a "${W}/package/libs/arm64-v8a/." "${W}/nativelibs/"
-"${PY}" -I - "${W}/package/assets" "${W}/files" "${W}/nativelibs" > "${W}/env.sh" <<'EOF'
-# FissionActivity.prepare()/install(), the same steps (Java: android/src/org/fission180/FissionActivity.java)
-import os, shutil, sys, zipfile
-assets, files, nld = sys.argv[1:4]
-plan = [l.strip().split("\t") for l in open(os.path.join(assets, "f180/install.txt"), encoding="utf-8")
-        if l.strip() and not l.startswith("#")]
-home = os.path.join(files, "f180")
-stamp_id = [op[1] for op in plan if op[0] == "stamp"][0]
-stamp = stamp_id + "\n" + nld + "\n"
-fresh = os.path.join(files, "f180.new")
-shutil.rmtree(fresh, ignore_errors=True)
-os.makedirs(fresh)
-def inside(root, rel):
-    p = os.path.realpath(os.path.join(root, rel))
-    assert p == os.path.realpath(root) or p.startswith(os.path.realpath(root) + os.sep), rel
-    return os.path.join(root, rel)
-for op in plan:
-    if op[0] == "zip":
-        with zipfile.ZipFile(os.path.join(assets, op[1])) as z:
-            for i in z.infolist():
-                inside(os.path.join(fresh, op[2]), i.filename)
-            z.extractall(os.path.join(fresh, op[2]))
-    elif op[0] == "link":
-        p = inside(fresh, op[1])
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        os.symlink(os.path.join(nld, op[2]), p)
-    elif op[0] == "touch":
-        p = inside(fresh, op[1])
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        open(p, "wb").close()
-open(os.path.join(fresh, ".f180-stamp"), "w").write(stamp)
-shutil.rmtree(home, ignore_errors=True)
-os.rename(fresh, home)
-user = os.path.join(files, "user")
-os.makedirs(user, exist_ok=True)
-print("export F180_HOME=%s F180_USER=%s F180_NATIVE_LIBS=%s F180_BUILD=%s" % (home, user, nld, stamp_id))
-for op in plan:
-    if op[0] == "env":
-        print("export %s=%s" % (op[1], op[2].replace("${F180_HOME}", home)))
-print("# %d links" % sum(op[0] == "link" for op in plan), file=sys.stderr)
-EOF
+"${PY}" -I "${HERE}/emulate_activity.py" "${W}/package/assets" "${W}/files" "${W}/nativelibs" > "${W}/env.sh"
 
 f180_log "smoke: compile main_python_qt.cpp for Linux"
 g++ -std=c++17 -O1 -fPIC -I/usr/include/python3.11 -I"${QT_H}/include" -I"${QT_H}/include/QtCore" \

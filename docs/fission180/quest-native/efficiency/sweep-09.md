@@ -129,6 +129,17 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   `book_library2_big_pattern`; golden models with body patterns (names unchanged). New headless check:
   count calls of `pattern._baked` during one recompute of a 10-copy pattern (100 -> 10) and time it with
   part B as the source.
+- **Verdict (verifier): CONFIRMED, fix safe.** `pattern.py:2802` calls `_computed_copies(definition)` and
+  `pattern.py:2916` bakes every child, so each of the N copy bodies (each linked to the step, so each recomputed
+  after it) makes N deep copies: N^2. `_baked` is one copy per child here (the children come from
+  `Part.makeCompound` of baked copies, `pattern.py:2759-2760`, identity placement). Measured again on part B:
+  `copy()` 35.5 ms (34.1..39.8) and 38.1 ms (36.8..41.4); `copy()+transformShape(m, True)` 68-72 ms against
+  `transformed(m, True)` 33-38 ms. Fix (3) checked: same element map (32 entries, equal dicts), same volume
+  and box, identity placement, because `body_copy_shapes`' shapes come from `bodies.global_shape` (baked,
+  identity placement). `_match_copies` runs only for patterns whose Quantity has a formula
+  (`pattern.py:3015-3017`). For fix (4): the "every source gone" test must read `step is None or
+  step.Shape.isNull()` (what `_source_shape` + `isNull` gives) without copying, and a path pattern still
+  needs the copies' centre.
 
 ### S09-02 Boss root fillet: every new edge is compared with every body edge, and the edge list is rebuilt for each
 
@@ -152,6 +163,12 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Test**: GUI `plastic_boss`, `plastic_boss_face`, `plastic_boss_fastener`, `journey_plastic*`,
   `plastic_qa_tools`; compare the filleted edges (count and positions) before / after on those parts;
   time one Boss recompute on a body of 1,000+ edges.
+- **Verdict (verifier): CONFIRMED, fix safe.** `plastic_boss.py:592-598` as described; `base.Edges` is
+  evaluated once per candidate that passes the 1e-5 test. `base` is `base.copy()` (`plastic_boss.py:527`,
+  copyMesh False) and nothing in `plastic_boss.py` meshes it. Checked: edge boxes of mesh-free shapes enlarged
+  by 1e-3 hold all 41 sampled points of every edge (part A, and a box+sphere+cylinder fuse with B-spline
+  intersection curves and seams: 0 outside); on a meshed shape with no margin 14 points fall outside, so the
+  mesh-free condition matters. Measured `B.Edges` 48-51 ms. The number of candidates per Boss is a guess.
 
 ### S09-03 `ancestorsOfType` called once per edge: the whole body's edge->face map is rebuilt each time
 
@@ -177,6 +194,12 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Test**: GUI `plastic2_advice` (Results JSON identical), `plastic2_lip`, `plastic_qa_tools`, the
   faces-pattern cases of `patterns_qa`; unit test: the map gives exactly `ancestorsOfType` for every edge
   of parts A and B; time `knife_edges` on part B (4.2 s -> about 0.2 s).
+- **Verdict (verifier): CONFIRMED, fix safe.** `TopoShapePyImp.cpp:945-947` builds
+  `MapShapesAndAncestors` per call (dedup at 950-958 is by hash code). Measured 1.60 ms (1.50..1.75) and
+  1.87 ms (1.64..2.38) per call on part B. The proposed map (hashCode buckets + `isSame`, one entry per face
+  index, face order) gave exactly `ancestorsOfType`'s faces in the same order for every edge of part A (456),
+  a fuse with seams and B-spline edges (27) and a cylinder (3): 0 mismatches. Keep one difference out: today a
+  missing edge raises (`FindFromKey`); the map should raise too (face_tool relies on the exception path).
 
 ### S09-04 Pattern dialog: every arrow-drag step re-meshes the highlight, rebuilds the timeline list and copies the body
 
@@ -205,6 +228,12 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Test**: GUI `patterns_qa`, `fixpattern_rect`, `fixpattern_circ`, `fixpattern_path`, `fixpattern_mirror`,
   `patterns_params`, `book_sketch_b_pattern`, `components2_pattern`; count `Marks.show` rebuilds during a
   30-step drag (30 -> 1) and the time per drag step with part B picked as a body.
+- **Verdict (verifier): CONFIRMED, fix safe** (with complete keys). `pattern_ui.py:2017-2027` calls
+  `_refresh()` synchronously per `on_drag` (30 ms poll, `taskui.py:1295, 1482-1483`); `Marks.show`
+  re-tessellates every lit face. Measured again: 400 faces of part B, `tessellate(0.1)` again 1.42 s
+  (1.25..1.43), first time 63 s. `_size()` and the lines depend only on the base and the references, so the
+  key stays the same during a value drag. Correction: `_update_dots`' two `objects_center` calls run only with
+  Suppression checked (`pattern_ui.py:1866`), and `objects_center` copies only when a body is picked.
 
 ### S09-05 Pipe dialog: every drag step sweeps the pipe, copies the body and runs a boolean (not debounced)
 
@@ -227,6 +256,11 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   is the same); check what `primitives_qa_pipe` expects about the moment the box changes.
 - **Test**: GUI `primitives_pipe`, `primitives_qa_pipe`, `primitives_qa_paths`, `limits_primitives`; count
   `tool_shape` calls during a 30-step drag (>= 30 -> number of previews).
+- **Verdict (verifier): CONFIRMED cost; fix NOT safe as written.** `pipe_ui.py:690-696` runs
+  `_auto_operation()` (sweep + `primitives.base_shape` copy + `common().Volume`) on every drag poll. But
+  `_accept_now` (`pipe_ui.py:936-939`) calls `_apply()` directly when a change is still pending: moved into
+  `_recompute` only, a value typed or dragged and then OK before the debounce fires would build with the old
+  Operation. Put the call at the top of `_apply()` (both callers) instead.
 
 ### S09-06 Chain picks walk every edge of the part for each chained edge
 
@@ -253,6 +287,13 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   tolerance is missed; then the chain is the same set (sorted as now).
 - **Test**: GUI `primitives_pipe`, `primitives_qa_paths`, `primitives_qa_pipe`, `plastic2_lip`; unit test
   comparing old and new `chain` / `tangent_chain` for every edge of part A; time a chain pick on part B.
+- **Verdict (verifier): CONFIRMED; fix safe only with one correction.** `pipe.py:109-130`,
+  `plastic_lip.py:387-445` as described (`_tangent_joined` evaluates both edges' ends on every pair).
+  Correction to the risk line: `pipe.chain` does **not** sort, it returns the discovery order with `sub` first
+  (its docstring; `ordered_path` starts from the first edge). The spatial index must visit candidates in
+  ascending index j and keep `found` in discovery order; only `tangent_chain` sorts. Also `_within`
+  short-circuits (`all(...)`): about one `distToShape` per non-matching edge, so ~0.2 s per fallback pick on
+  part B, not 0.55 s.
 
 ### S09-07 Change Parameters measures every step's volume twice per change
 
@@ -274,6 +315,12 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Test**: GUI `book_params_dialog`, `book_params_drone`, `book_params_fields`, `book_params_sketch`,
   `book_params_units`; headless `parameters_check`; unit `test_parameters_freecad`; count `Volume` calls
   per change (2N -> the steps that changed).
+- **Verdict (verifier): CONFIRMED, fix safe.** `parameters.py:1462` and `1486` run `broken_problems`
+  before and after; `1284-1287` integrates `Volume` for each PartDesign solid step (measured 95-97 ms on
+  part B). The lazy form must keep `_problems`' control flow: the empty test is only reached when no earlier
+  problem returned (`1270`, state `Invalid`/`Error` at `1271-1282`), so keep a shape only for steps whose
+  before-pass reached the volume test. Saving: the before-volumes, and after-volumes of steps not recomputed
+  (steps after the changed one get new shapes, so their after-volume stays).
 
 ### S09-08 Pattern copies made with full geometry copies where a moved shape is enough
 
@@ -301,6 +348,18 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   show the same names without it.
 - **Test**: GUI `patterns_qa`, `modify2_pattern_adjust`, `modify2_pattern_path`, `fixpattern_*`,
   `surface4_pattern`; headless `pattern_benchmark` (time before / after); golden models.
+- **Verdict (verifier): CONFIRMED waste; fix NOT safe as written.** The copies are real
+  (`pattern.py:1643-1649`, `1842`; `pattern_adjust.py:189-190, 240`). But `combine` and `apply_adjusted`
+  refine with `removeSplitter()` right after the boolean, and this repository documents that in FreeCAD 1.1.4
+  `removeSplitter()` on a boolean result can change the shapes it was made from
+  (`docs/fission180/parity/plastic.md:216-220`, `plastic_boss.py:525-527`, `plastic_rest.py:143-145`).
+  `base_shape` here is `base.Shape`, which shares its OCC data with the base step's stored shape: dropping
+  `result = base_shape.copy()` could corrupt the previous step. Keep that copy (and `apply_adjusted`'s). The
+  `_moved` / `_move_shape` / `to_global_shape` / `_local` / `_global` change to `transformed(m)` keeps the
+  same location semantics (checked) and matches FreeCAD's own `FeatureTransformed.cpp:355-368`; wave 2
+  should still check base and result volumes before/after on refined patterns (9 quick probes here did not
+  reproduce the documented change, so it stays unproven either way). Revised saving: the N tool copies only
+  (small for a hole, large for a B-spline knurl), not the base copy.
 
 ### S09-09 Neon Lights: after every recompute, every body's outline is rewritten and its scene searched twice
 
@@ -325,6 +384,10 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Test**: GUI `neon_outlines`, `neon_bodies`, `neon_effects`, `neon_glow_speed` (its frame budget),
   `neon_switch`, `neon_scene`; count notifications with an `SoNodeSensor` on each body's root per
   recompute (all bodies -> the changed ones).
+- **Verdict (verifier): CONFIRMED, fix safe.** `neon_view.py:224-226` and `322-327` write fields with
+  no guard on every `slotRecomputedDocument` / `slotActivateDocument` (`510-524`); `_set_colour`
+  (`289-296`) is the file's own guarded write. `setOverride` does not notify in Coin (it only flips a flag),
+  so the count is two notifications per outline group (diffuse, emissive) and five per hologram. Not timed.
 
 ### S09-10 Lip dialog: each preview rebuilds the rim several times, each time from a full copy of the body
 
@@ -344,6 +407,10 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Behaviour risk**: the per-edge transform must apply the same matrices as `global_shape` so the drawn
   edges are where they are now.
 - **Test**: GUI `plastic2_lip`, `journey_plastic`, `journey_plastic_rule`, `plastic_qa_tools`.
+- **Verdict (verifier): CONFIRMED, fix safe.** `plastic_lip_ui.py:434-447` then
+  `plastic_lip.py:917-941` (`rim_of_names`, and `rim_of` + `find_mate` when the mate is looked for again),
+  `685-696`, `776-799`, `plastic_lip_ui.py:404-411`, `523-530`. A simpler, surely identical variant of the
+  `_edges` fix: keep one `global_shape(self.source)` per held `source.Shape` for the dialog.
 
 ### S09-11 Design Advice: whole-body volume and area on every Undo / Redo and every show; full re-mesh to recolour
 
@@ -366,6 +433,11 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Behaviour risk**: none for the `isSame` shortcut (it skips work only when the answer is known); the
   mesh cache is dropped when the body's shape changes.
 - **Test**: GUI `plastic2_advice` (including its undo cases), `plastic2_qa`, `journey_plastic*`.
+- **Verdict (verifier): CONFIRMED, fix safe.** `plastic_advice_ui.py:99-111`, `163-170`;
+  `plastic_advice.py:162-172`; measured Volume 95-97 ms + Area 128-149 ms on part B. `measure` hands
+  `premeshed` a private copy (`bodies.global_shape` copies, `bodies.py:332-366`), so `private=True` is safe.
+  Belt and braces for the held references: keep them together with the `CheckedShapes` text they were taken
+  with and use the shortcut only while `obj.CheckedShapes` still equals it (an Undo can restore that property).
 
 ### S09-12 Picks keeper redoes each picked element's record after every recompute, even when nothing it reads changed
 
@@ -383,6 +455,10 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Behaviour risk**: none (skips only with identical inputs).
 - **Test**: GUI `gaps_picks_kept`, `fixpattern_*`, fillet / chamfer scenarios that edit an earlier step;
   count `remember` runs during a 30-step fillet radius drag.
+- **Verdict (verifier): CONFIRMED, fix safe; saving small.** `picks.py:127-128` computes `_picks` twice
+  and `_lost` fetches `obj.Shape` per pick (a new wrapper each time, so each `getElement` rebuilds the element
+  index); `curves.remember` writes only on change (`curves.py:454-455`). Comparing the current `PICKS` text
+  with the one last written costs nothing and makes the skip exact.
 
 ### S09-13 Small per-pick loops that recompute the same geometry for every candidate
 
@@ -400,6 +476,12 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **When**: per event (picks), per operation (patterns of faces, a heavy build). **Cost**: tens of ms to
   about 0.5 s per pick on big parts (guess from the measured list builds and GProp costs). **Risk**: none
   (pure hoists). **Test**: `patterns_qa`, `fixpattern_*`, the Shell / Draft scenarios (pickpanel users).
+- **Verdict (verifier): CONFIRMED except the progress label (negligible).** The hoists are real
+  (`pickpanel.py:159-164`, `pattern.py:795-797`, `362-365`, `2317-2324`, `pattern_ui.py:87-97`). Keep the
+  exception behaviour: in `twin_element` a failing `element.Surface` today skips every candidate (returns
+  None), so a hoisted lookup must return None on error. `pattern_progress.py:83-87`: Qt's `QLabel::setText`
+  already returns when the text is unchanged (from Qt's source, not checked here), so that part saves next
+  to nothing.
 
 ### S09-14 Orbit about a pivot: every mouse move searches all open designs for the view and reads two preferences
 
@@ -412,6 +494,9 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   them in `_Press`.
 - **Behaviour risk**: none (the view and these preferences cannot change during a drag).
 - **Test**: GUI `navigation_orbit`; unit `test_orbit`.
+- **Verdict (verifier): CONFIRMED, fix safe; tiny.** `orbit_ui.py:587-593` -> `_view_for` builds the
+  list of every design's views before testing (`410-428`) and `turn_about_pivot` reads two parameters per move
+  (`346-354`).
 
 ### S09-15 Opacity sync walks every object of the design after each recompute, undo and redo
 
@@ -423,6 +508,9 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Fix**: `_meshes`: `doc.findObjects("Mesh::Feature")` filtered with `mesh.is_mesh` (same objects, same
   order), as `components.of_type` does for parts and bodies (`components.py:78-89`).
 - **Behaviour risk**: none. **Test**: `browser_opacity_hover`, `test_opacity_core`, the mesh scenarios.
+- **Verdict (verifier): CONFIRMED, fix safe; tiny.** `Document::findObjects` tests `isDerivedFrom`
+  in `objectArray` order (`src/App/Document.cpp:3710-3711`), so `findObjects("Mesh::Feature")` also returns
+  `Mesh::FeaturePython` (both in `mesh.MESH_TYPES`) in the same order.
 
 ### S09-16 Settle after each recompute scans the design twice for patterns of bodies
 
@@ -434,6 +522,8 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
 - **Fix**: one `doc.findObjects("Part::FeaturePython")` then `is_body_pattern` (its exact `TypeId` test
   stays), shared by both.
 - **Behaviour risk**: none. **Test**: `patterns_qa`, `book_modifyc_pattern_quantity`, `components2_pattern`.
+- **Verdict (verifier): CONFIRMED, fix safe; small.** `pattern.py:2634` and `3010`;
+  `is_body_pattern` already tests `TypeId == "Part::FeaturePython"` exactly (`pattern.py:2399, 2431-2437`).
 
 ### S09-17 Parameters: small repeated work on activation, keystrokes and dialog reloads
 
@@ -451,6 +541,8 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   (`PropertiesList` 4 µs, with types 29 µs measured; activation on a 6,000-object design guess 5 to 10 ms).
   **Risk**: none. **Test**: `book_params_*`, `test_parameters_core`, `test_parameters_freecad`,
   `test_parameters_read`, `parameters_check`.
+- **Verdict (verifier): CONFIRMED, fix safe; tiny.** In `fix_constraint_paths` the `State` read must
+  stay before the first `setExpression` (it is what tells whether the sketch was touched before).
 
 ### S09-18 Snap Fit, Lip, Boss and Pipe steps copy or fetch whole bodies they do not need
 
@@ -467,6 +559,13 @@ Paths are under `src/Mod/Fission180/fission180/` unless written in full.
   memory they hold. **Risk**: none for the reordering and single fetches; the merged copies as S09-01 (3)
   (golden models). **Test**: `plastic2_snap`, `plastic2_snap_options`, `plastic2_lip`, `plastic_boss*`,
   `primitives_pipe`.
+- **Verdict (verifier): CONFIRMED (snap hook-off copy, boss `global_shape` per side); one fix needs care;
+  the pipe part is negligible.** Checked: `shape.transformed(Q, True)` on a shape that carries a Placement gives
+  the same global geometry and element map as `bodies.baked(shape)` + `transformShape(Q, True)` but keeps the
+  shape's own Placement (baked gives identity). Assigned to a feature's `Shape`, that placement becomes the
+  feature's (the trap in `MEMORY.md`, "A PartDesign primitive keeps its placement..."). So the followers'
+  merged copy must reset the wrapper's Placement first, or keep `baked`. `pipe.py:504-529`: extra
+  `base.Shape` fetches are 4 µs each and `Solids` lists of one element: not worth a change.
 
 ## Looked at, nothing worth changing
 
@@ -520,3 +619,78 @@ Also consulted for evidence (not part of the chunk): `fission180/components.py`,
 `PropertyTopoShape.cpp`, `Geometry.cpp`, `ShapeMapHasher.h`, `TopoShape.pyi`,
 `src/Mod/PartDesign/App/FeatureTransformed.cpp`; `docs/fission180/quest-native/efficiency/sweep-10.md`
 (S10-01, for the Box drag comparison).
+
+## Verification (2026-12-14)
+
+Adversarial check of this report by a second agent (wave 1). No source file changed, no git command run.
+Scratch scripts: `.fission180-cache/quest-native/sweep/s09v/` (`verify.py`, `verify2.py`, `splitter.py`,
+`located.py`, `verdicts.py`).
+
+**In plain words.** The slow spots this report found are real. I re-read the code behind each one and
+measured the important numbers again. They match. Three of the proposed fixes would change behaviour if
+wave 2 wrote them exactly as described, and one claim about order was wrong:
+
+- **S09-08**: removing the copy of the part before the boolean is risky. This project has already found
+  that FreeCAD's "Refine" step can damage the shapes it was given. The copy has to stay. The cheaper copies
+  of the pattern's tools are still fine.
+- **S09-05**: the Pipe dialog's OK button builds the pipe without waiting for the preview. The fix must go
+  where both paths pass (`_apply`).
+- **S09-18**: a single combined move keeps the part's own placement. Done naively, the step would get a
+  different Placement.
+- **S09-06**: Chain Selection on a pipe keeps the order in which the edges are found, with the clicked edge
+  first. It does not sort them.
+
+The verdict under each finding gives the details.
+
+**Where and how.** Sandbox: 4 x86_64 cores shared with other agents (load average 9.0 when the runs
+started), no GPU. FreeCAD 1.1.4 AppImage headless (`.fission180-cache/freecad/squashfs-root/AppRun
+freecadcmd`). Same test parts as the report (part A 154 faces / 456 edges, part B 906 faces / 2,712 edges).
+Times are medians (min..max) of 3 to 5 samples. The script ran twice by accident, so where two values are
+given, they are both runs.
+
+| Check | Result |
+|---|---|
+| `B.copy()` (deep copy) | 35.5 ms (34.1..39.8); 38.1 ms (36.8..41.4) (report: 37 ms) |
+| `copy()` + `transformShape(m, True)` / `transformed(m, True)` / `transformed(m)` | 68-72 ms / 33-38 ms / 0.02 ms |
+| `B.Edges` / `B.Volume` / `B.Area` | 48-51 ms / 95-97 ms / 128-149 ms |
+| `ancestorsOfType` per call, part B | 1.60 ms (1.50..1.75); 1.87 ms (1.64..2.38) |
+| Edge->faces map (hashCode + `isSame`) against `ancestorsOfType`, every edge | 0 mismatches (A: 456 edges; box+sphere+cylinder fuse: 27; cylinder: 3) |
+| Edge `BoundBox` + 1e-3 holds 41 points per edge (mesh-free) | 0 outside (A, the fuse); meshed fuse, no margin: 14 outside; its `copy()`: 0 |
+| `copy()+transformShape(m, True)` vs `transformed(m, True)` (Part::Cut shape, 32-entry element map) | maps equal, same volume and box, both identity Placement |
+| Same, source with a Placement P | same global geometry and element map; `transformed` keeps P, `baked` gives identity |
+| `tessellate(0.1)` of 400 faces of part B | first 63.3 s; again 1.42 s (1.25..1.43) (report: 1.9 s) |
+| `removeSplitter()` changing its inputs (9 simple probes, shared moved copies and cut+fuse+refine) | not reproduced; still documented in `docs/fission180/parity/plastic.md:216-220` |
+
+**Verdicts.**
+
+| Finding | Verdict | Fix as written safe? | Note |
+|---|---|---|---|
+| S09-01 | confirmed | yes | N^2 bakes measured per copy; fix (3) element maps checked equal |
+| S09-02 | confirmed | yes | box enclosure checked on mesh-free shapes; candidate count a guess |
+| S09-03 | confirmed | yes | map equals `ancestorsOfType` on every edge tested; keep raising for a missing edge |
+| S09-04 | confirmed | yes | `_update_dots` copies only with Suppression on |
+| S09-05 | confirmed | **no** | OK path `pipe_ui.py:936-939` bypasses `_recompute`: put it in `_apply` |
+| S09-06 | confirmed | **no, as worded** | `pipe.chain` keeps discovery order; `_within` ~0.2 s, not 0.55 s |
+| S09-07 | confirmed | yes | keep `_problems`' early returns |
+| S09-08 | confirmed | **no** | keep `combine` / `apply_adjusted` base copy (removeSplitter trap) |
+| S09-09 | confirmed | yes | `setOverride` does not notify; 2 (outline) / 5 (hologram) field writes |
+| S09-10 | confirmed | yes | simpler variant: cache `global_shape` per held source shape |
+| S09-11 | confirmed | yes | tie held refs to the `CheckedShapes` text |
+| S09-12 | confirmed | yes | small saving |
+| S09-13 | confirmed (label part negligible) | yes | keep `twin_element`'s exception behaviour |
+| S09-14 | confirmed | yes | tiny |
+| S09-15 | confirmed | yes | tiny; `findObjects` includes `Mesh::FeaturePython` |
+| S09-16 | confirmed | yes | small |
+| S09-17 | confirmed | yes | tiny |
+| S09-18 | confirmed (pipe part negligible) | **no, for the follower merge** | `transformed(.., True)` keeps the source Placement |
+
+**Coverage.** The report's "Files read" list holds exactly the 47 files of chunk 9 in
+`.fission180-cache/quest-native/sweep/chunks.json` (none missing, none extra). I also spot-checked the files that
+have no finding (`plastic.py`, `plastic_rest*.py`, `plastic_boss_ui.py`, `plastic_boss_fastener.py`,
+`plastic_snap_ui.py`, `planes_aside.py`, `preferences_ui.py`). Their dialogs debounce (`_changed` only sets
+`dirty` and schedules), and their whole-design loops run at command time. I found nothing the report missed.
+
+**Seen on the way (not an efficiency finding, not tested).** `PipeFeature.execute` (`pipe.py:514-520`) runs
+`base.Shape.cut/common/fuse(tool)` and then `removeSplitter()` with no copy of the base. That is the pattern
+`plastic_boss.py:525-527` documents as able to change the input in FreeCAD 1.1.4. Worth a look when wave 2
+touches `pipe.py`.

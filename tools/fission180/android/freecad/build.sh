@@ -324,8 +324,9 @@ build_targets() {
 }
 step_core() { build_targets core "${CORE_TARGETS[@]}"; }
 step_modules() {
-    # Plus everything else the configured tree builds without Gui (Python files, resources).
-    build_targets modules "${MODULE_TARGETS[@]}" && build_targets all-nogui all
+    # Then everything else the configured tree builds (Python files, resources, translations;
+    # with F180_GUI=1 also the Gui libraries).
+    build_targets modules "${MODULE_TARGETS[@]}" && build_targets rest all
 }
 step_gui() {
     if [ "${F180_GUI}" != "1" ]; then
