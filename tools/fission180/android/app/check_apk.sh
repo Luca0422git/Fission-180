@@ -22,6 +22,13 @@
 #   OpenGL ES; plain egl* only in Qt, PySide6, Fission180XR, gl4es and the OpenXR loader
 # - the install plan: every zip and every linked library exists; no ELF file inside a zip;
 #   the standard library zip is stored (zipimport needs no zlib)
+# - FreeType: every FT_* reference outside Qt carries the version F180_FREETYPE_2.14.1, so it binds
+#   to our libfreetype.so and never to the copy inside libQt6Gui (deps/freetype/build.sh)
+# - fission: one load group. libfission180_app.so (which main() dlopen()s) needs every FreeCAD /
+#   Fission180XR / pivy library and module (stage.py preload.txt), and main()'s own library needs
+#   none of FreeCAD's; a NEEDED name Android cannot install (PartGui.so -> "Part.so") is allowed
+#   only as the SONAME of a library of that group (native/fission_app.cpp says why)
+# - licences: share/doc/licenses/ holds every part's texts (none missing)
 # - apksigner verify (v2/v3), the signing certificate's SHA-256
 # - sizes: the APK, by part, and an estimate of the installed size
 set -uo pipefail
@@ -144,17 +151,37 @@ gl_ok = re.compile(r"(libQt6[\w-]+\.so|libplugins_[\w-]+\.so|libpyside6\.abi3\.s
 egl_ok = re.compile(r"(libQt6[\w-]+\.so|libplugins_[\w-]+\.so|libpyside6\.abi3\.so|libpym\..*PySide6\..*|"
                     r".*Fission180XR.*|libgl4es_f180\.so|libopenxr_loader\.so)")
 used_public, gl_users, egl_users, host_paths = set(), [], [], []
+dyn_cache = {}
+def dyn(base):
+    if base not in dyn_cache:
+        dyn_cache[base] = subprocess.run([readelf, "-h", "-d", os.path.join(tmp, "lib", base)],
+                                         capture_output=True, text=True).stdout
+    return dyn_cache[base]
+def needed_of(base):
+    return re.findall(r"\(NEEDED\)\s+Shared library: \[(.*?)\]", dyn(base))
+soname_of = {}
+for base in own:
+    m = re.search(r"\(SONAME\)\s+Library soname: \[(.*?)\]", dyn(base))
+    soname_of[base] = m.group(1) if m else None
+app_lib = "libfission180_app.so"
+group = set(needed_of(app_lib)) if app_lib in own else set()
+by_soname = {so: b for b, so in soname_of.items() if so and so != b and b in group}
+via_group = set()
+ft_unversioned, ft_versioned = [], 0
 for base in sorted(own):
     p = os.path.join(tmp, "lib", base)
-    out = subprocess.run([readelf, "-h", "-d", p], capture_output=True, text=True).stdout
+    out = dyn(base)
     machine = (re.search(r"Machine:\s+(.*)", out) or [None, "?"])[1].strip()
     if machine != "AArch64":
         bad("%s is %s, not AArch64" % (base, machine))
-    for need in re.findall(r"\(NEEDED\)\s+Shared library: \[(.*?)\]", out):
+    for need in needed_of(base):
         if need in own:
             continue
         if need in public:
             used_public.add(need)
+            continue
+        if need in by_soname:   # loaded already, in the group of libfission180_app.so
+            via_group.add("%s=%s" % (need, by_soname[need]))
             continue
         bad("%s needs %s, which is neither in the APK nor an Android public library" % (base, need))
     for rp in re.findall(r"\((?:RUNPATH|RPATH)\)\s+Library r\w*path: \[(.*?)\]", out):
@@ -162,6 +189,15 @@ for base in sorted(own):
         if absolute:   # harmless on the headset (no such folder), but worth knowing
             host_paths.append("%s RUNPATH %s" % (base, rp))
     undef = subprocess.run([nm, "-D", "--undefined-only", p], capture_output=True, text=True).stdout.split()
+    if not gl_ok.fullmatch(base):   # FreeType through our versioned library only (Qt has its own copy)
+        dynsyms = subprocess.run([readelf, "--dyn-syms", "--wide", p], capture_output=True, text=True).stdout
+        for line in dynsyms.splitlines():
+            f = line.split()
+            if len(f) >= 8 and f[6] == "UND" and f[7].startswith("FT_"):
+                if f[7].endswith("@F180_FREETYPE_2.14.1"):
+                    ft_versioned += 1
+                else:
+                    ft_unversioned.append("%s:%s" % (base, f[7]))
     gl = sorted({s for s in undef if re.match(r"(gl|glX|glu)[A-Z]", s)})
     egl = sorted({s for s in undef if re.match(r"egl[A-Z]", s)})
     if gl:
@@ -179,8 +215,13 @@ for base in sorted(own):
         if needle in data:
             host_paths.append("%s contains %s" % (base, needle.decode()))
             break
+if ft_unversioned:
+    bad("unversioned FreeType references (could bind to Qt's FreeType): " + " ".join(ft_unversioned[:10]))
 show("libraries", ["%d in lib/arm64-v8a, all lib*.so, AArch64" % len(own),
                    "Android public libraries used: " + " ".join(sorted(used_public)),
+                   "FreeType references outside Qt: %d, all with the version F180_FREETYPE_2.14.1: %s"
+                   % (ft_versioned + len(ft_unversioned), "yes" if not ft_unversioned else "NO"),
+                   "NEEDED names found through the load group's SONAMEs: %d" % len(via_group),
                    "plain GL users: " + ("; ".join(gl_users) or "none"),
                    "EGL users: " + ("; ".join(egl_users) or "none")])
 for h in host_paths:
@@ -273,8 +314,47 @@ required = [
      and "lib/python3.11/site-packages/sitecustomize.pyc" in home_files,
      "%d certificates, SSL_CERT_FILE %s, sitecustomize" % (cacert_n, env.get("SSL_CERT_FILE", "not set"))),
 ]
+lic_readme = ""
+for zn in zips:
+    an = "assets/" + zn
+    if an in names:
+        inner = zipfile.ZipFile(z.open(an))
+        if "share/doc/licenses/README.txt" in inner.namelist():
+            lic_readme = inner.read("share/doc/licenses/README.txt").decode()
+lic_names = {l.split()[0] for l in lic_readme.splitlines()[3:] if l.strip()}
+lic_need = {"Qt", "PySide6", "Python", "numpy", "libcxx", "OpenSSL"}
 if flavor == "fission":
+    lic_need |= {"Fission180", "Coin", "gl4es", "pivy", "OpenCASCADE", "FreeType", "Boost", "Xerces-C",
+                 "OpenXR-loader"}
+required.append(("licence texts (share/doc/licenses)", lic_readme != "" and "MISSING" not in lic_readme
+                 and lic_need <= lic_names, "%d parts" % len(lic_names)))
+if flavor == "fission":
+    main_needed = needed_of(main_lib) if main_lib in own else []
+    fc_in_main = [n for n in main_needed if n.startswith(("libFreeCAD", "libCoin", "libTK", "libpym."))]
+    module_libs = sorted({op[2] for op in links if op[1].startswith(("lib/", "Mod/"))
+                          and not op[1].startswith("lib/python3.11/")}
+                         | {op[2] for op in links if "/pivy/" in op[1]})
+    fc_libs = sorted(b for b in own if b.startswith("libFreeCAD"))
+    outside = [b for b in module_libs + fc_libs if b not in group]
+    show("one load group (libfission180_app.so)",
+         ["%d libraries it needs; FreeCAD / Fission180XR / pivy libraries and modules: %d, all in it: %s"
+          % (len(group), len(module_libs) + len(fc_libs), "yes" if not outside else "NO, missing: " + " ".join(outside[:8])),
+          "main()'s library needs FreeCAD's: %s" % (" ".join(fc_in_main) or "no (they load with the group, on Qt's main thread)"),
+          "examples: " + " ".join(sorted(via_group)[:5])])
+    if app_lib not in own:
+        bad("no libfission180_app.so (FreeCAD's load group)")
+    else:
+        app_defs = subprocess.run([nm, "-D", "--defined-only", os.path.join(tmp, "lib", app_lib)],
+                                  capture_output=True, text=True).stdout
+        for sym in ("fission180_app_main", "readlink", "_ZN14QSurfaceFormat16setDefaultFormatERKS_"):
+            if not re.search(r" T %s$" % re.escape(sym), app_defs, re.M):
+                bad("libfission180_app.so does not define %s" % sym)
+    if outside:
+        bad("not in the load group of libfission180_app.so: " + " ".join(outside))
+    if fc_in_main:
+        bad("main()'s library needs FreeCAD libraries itself (they would load in a second group): " + " ".join(fc_in_main))
     required += [
+        ("Khronos OpenXR loader (libopenxr_loader.so)", "libopenxr_loader.so" in own, ""),
         ("FreeCAD's core libraries (FreeCADBase, App, Gui)",
          all(n in own for n in ("libFreeCADBase.so", "libFreeCADApp.so", "libFreeCADGui.so")), ""),
         ("FreeCAD's Part module (lib/Part.so)", has_link("lib/Part.so"), ""),

@@ -43,7 +43,10 @@
 #
 # Environment: JOBS (default 2), F180_VARIANT (release|debug), F180_ALLOW_MISSING=1 (build even if
 # a required input is missing; check_apk.sh then warns loudly instead of failing: for trying the
-# shell only, never for an APK that goes to Luca).
+# shell only, never for an APK that goes to Luca), F180_LOCK=0 (the compile steps and Gradle run at
+# nice 19 WITHOUT the shared build lock: for when another long build holds it; plan rule 5 allows
+# short builds outside it), F180_XR_MODULE (a Fission180XR.so for Android to ship instead of the one
+# this script builds with src/Mod/Fission180XR/tests/android_check.sh).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,6 +86,51 @@ OPENXR_AAR="${MAVEN}/org/khronos/openxr/openxr_loader_for_android/1.1.49/openxr_
 OPENXR_AAR_SHA="9a731db8a21bfc5c4be47c8862a508a2e4db3d7167062dc65683cedf7563f0cd"
 
 die() { f180_log "build_apk: $*"; exit 1; }
+
+# The shared build lock (plan rule 5), or with F180_LOCK=0 nice 19 without it.
+heavy() {
+    if [ "${F180_LOCK:-1}" = 0 ]; then nice -n 19 "$@"; else f180_locked "$@"; fi
+}
+
+# Licence texts the APK carries (share/doc/licenses/<name>/; stage.py --licence NAME|WHAT|FILE...).
+# Sources: the dependency sources and installs this machine built from (deps/*), the NDK, this
+# repository, and the standard texts of the GNU licences (/usr/share/common-licenses) for Qt and
+# PySide6, whose binary kits ship no licence file.
+licence_args() {
+    local src="${F180_SRC}" b="${F180_BUILD}" gnu=/usr/share/common-licenses flavor="$1"
+    local -a L=(
+        "Fission180|Fission 180 and FreeCAD: LGPL-2.1-or-later|${F180_REPO}/LICENSE"
+        "Qt|Qt 6.8.3 for Android: LGPL-3.0 (also GPL-2.0/GPL-3.0)|${gnu}/LGPL-3|${gnu}/GPL-3"
+        "PySide6|PySide6 and shiboken6 6.8.3: LGPL-3.0 (also GPL-2.0/GPL-3.0)|${gnu}/LGPL-3|${gnu}/GPL-3"
+        "Python|CPython 3.11: PSF-2.0 (and the licences of the code it bundles)|${b}/python/cpython-cross/LICENSE"
+        "OpenSSL|OpenSSL 3.6.0 (Python's ssl): Apache-2.0|${b}/python/openssl/LICENSE.txt"
+        "libffi|libffi (Python's ctypes): MIT|${b}/python/libffi-src/LICENSE"
+        "SQLite|SQLite (Python's sqlite3): public domain|${b}/python/sqlite-gen/LICENSE.md"
+        "xz|xz / liblzma (Python's lzma): 0BSD|${b}/python/xz-src/COPYING|${b}/python/xz-src/COPYING.0BSD"
+        "bzip2|bzip2 (Python's bz2)|${b}/python/bzip2-src/LICENSE"
+        "numpy|numpy 1.26.4: BSD-3-Clause (and bundled code)|${b}/python/numpy-src/LICENSE.txt|${b}/python/numpy-src/LICENSES_bundled.txt"
+        "certifi|certifi 2025.11.12's CA bundle: MPL-2.0|${gnu}/MPL-2.0"
+        "libcxx|LLVM libc++ (libc++_shared.so, Android NDK r26b): Apache-2.0 WITH LLVM-exception|${ANDROID_NDK_HOME}/NOTICE"
+        "pivy|pivy 0.6.9: ISC|${b}/pivy/src/LICENSE"
+        "Coin|Coin 4.0.9: BSD-3-Clause|${src}/coin-gl4es/coin/COPYING"
+        "gl4es|gl4es: MIT|${src}/coin-gl4es/gl4es/LICENSE"
+        "GLU|SGI GLU (libGLU_f180.so): SGI Free Software License B 2.0|${src}/coin-gl4es/glu/include/GL/glu.h"
+    )
+    if [ "${flavor}" = "fission" ]; then
+        L+=(
+            "OpenCASCADE|Open CASCADE Technology 7.8.1: LGPL-2.1 with the OCCT exception|${F180_PREFIX}/share/doc/opencascade/LICENSE_LGPL_21.txt|${F180_PREFIX}/share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt"
+            "FreeType|FreeType 2.14.1: FTL (or GPL-2.0)|${src}/freetype/freetype-2.14.1/LICENSE.TXT|${src}/freetype/freetype-2.14.1/docs/FTL.TXT"
+            "Boost|Boost 1.86: BSL-1.0|${src}/boost/boost-1.86.0/LICENSE_1_0.txt"
+            "Xerces-C|Xerces-C 3.3.0: Apache-2.0|${src}/xerces-c/xerces-c-3.3.0/LICENSE|${src}/xerces-c/xerces-c-3.3.0/NOTICE"
+            "fmt|fmt 12.0.0: MIT|${src}/fmt-yaml-eigen/fmt-12.0.0/LICENSE"
+            "yaml-cpp|yaml-cpp 0.8.0: MIT|${src}/fmt-yaml-eigen/yaml-cpp-0.8.0/LICENSE"
+            "Eigen|Eigen 3.4.0 (compiled into FreeCAD): MPL-2.0|${src}/fmt-yaml-eigen/eigen-3.4.0/COPYING.MPL2|${src}/fmt-yaml-eigen/eigen-3.4.0/COPYING.README"
+            "OpenXR-loader|Khronos OpenXR loader for Android 1.1.49: Apache-2.0 (and others)|${F180_PREFIX}/share/doc/openxr-loader/LICENSE"
+        )
+    fi
+    local x
+    for x in "${L[@]}"; do printf -- '--licence\n%s\n' "${x}"; done
+}
 
 # Everything below is one function, read whole before it runs: editing this file while a build
 # runs cannot change the running build.
@@ -154,15 +202,40 @@ fi
 f180_log "build_apk: Python from ${PY_SOURCE}"
 
 EXTRA_LIBDIRS=()
+XR_ARGS=()
 if [ "${FLAVOR}" = "fission" ]; then
     [ -d "${FC_INSTALL}/Mod/Fission180" ] || die "W3's install has no Mod/Fission180 (${FC_INSTALL})"
     [ -f "${FC_BUILD}/build.ninja" ] || die "no FreeCAD build tree (${FC_BUILD}): MainGui.cpp's flags come from it"
-    f180_fetch "${OPENXR_AAR}" "${DL}/openxr_loader_for_android-1.1.49.aar" "${OPENXR_AAR_SHA}"
-    mkdir -p "${DL}/openxr"
-    "${HOST_PY}" -I -c 'import sys, zipfile; open(sys.argv[2], "wb").write(zipfile.ZipFile(sys.argv[1]).read("jni/arm64-v8a/libopenxr_loader.so"))' \
-        "${DL}/openxr_loader_for_android-1.1.49.aar" "${DL}/openxr/libopenxr_loader.so"
-    EXTRA_LIBDIRS+=(--lib-dir "${FC_INSTALL}/lib" --lib-dir "${DL}/openxr")
+    # Khronos' OpenXR loader: the prefix's (deps/openxr-loader), else from the pinned AAR here.
+    if [ -f "${F180_PREFIX}/lib/libopenxr_loader.so" ]; then
+        OPENXR_DIR="${F180_PREFIX}"
+    else
+        f180_fetch "${OPENXR_AAR}" "${DL}/openxr_loader_for_android-1.1.49.aar" "${OPENXR_AAR_SHA}"
+        mkdir -p "${DL}/openxr/lib"
+        "${HOST_PY}" -I -c 'import sys, zipfile; open(sys.argv[2], "wb").write(zipfile.ZipFile(sys.argv[1]).read("jni/arm64-v8a/libopenxr_loader.so"))' \
+            "${DL}/openxr_loader_for_android-1.1.49.aar" "${DL}/openxr/lib/libopenxr_loader.so"
+        OPENXR_DIR="${DL}/openxr"
+    fi
+    EXTRA_LIBDIRS+=(--lib-dir "${FC_INSTALL}/lib" --lib-dir "${OPENXR_DIR}/lib")
+    # Fission180XR for Android: FreeCAD's install has it when its build had BUILD_FISSION180_XR=ON;
+    # else built here standalone against the prefix (gl4es package, Coin, Python, this loader), the
+    # way src/Mod/Fission180XR/tests/android_check.sh does, with its checks (GL gate, NEEDED).
+    if [ -n "${F180_XR_MODULE:-}" ]; then
+        XR_SO="${F180_XR_MODULE}"
+    elif [ -f "${FC_INSTALL}/lib/Fission180XR.so" ]; then
+        XR_SO="${FC_INSTALL}/lib/Fission180XR.so"
+    else
+        f180_log "build_apk: Fission180XR for Android (log ${F180_ANDROID}/app-shell/fission180xr/android_check.log)"
+        F180_OPENXR_ANDROID="${OPENXR_DIR}" heavy "${F180_REPO}/src/Mod/Fission180XR/tests/android_check.sh" \
+            "${F180_ANDROID}/app-shell/fission180xr" > "${F180_ANDROID}/app-shell/fission180xr/android_check.log" 2>&1 \
+            || { tail -20 "${F180_ANDROID}/app-shell/fission180xr/android_check.log"; die "Fission180XR for Android failed (above)"; }
+        XR_SO="${F180_ANDROID}/app-shell/fission180xr/build/b/xr/Fission180XR.so"
+    fi
+    [ -f "${XR_SO}" ] || die "no Fission180XR.so (${XR_SO})"
+    # FreeCAD's module folder: where FreeCAD's build puts it (lib/, on sys.path; as on the PC).
+    XR_ARGS+=(--extra-module "lib/Fission180XR.so=${XR_SO}")
 fi
+mapfile -t LICENCE_ARGS < <(licence_args "${FLAVOR}")
 
 # CA certificates for Python's ssl (none on the Quest otherwise): certifi's bundle, pinned.
 CACERT="$(f180_cacert "${DL}/certifi" "${HOST_PY}")" || die "could not fetch certifi's CA bundle (cacert.sh)"
@@ -182,7 +255,7 @@ STAGE_ARGS=(--flavor "${FLAVOR}" --stage "${WORK}/stage" --package "${WORK}/pack
             --readelf "${READELF}" --prefix "${F180_PREFIX}" --python-lib "${PY_LIB}"
             --python-libdir "${PY_LIBDIR}" "${PY_ARGS[@]}" --site "${SITE}" --cacert "${CACERT}"
             --package-name "${PACKAGE_NAME}" --label "${LABEL}" --version-name "${VERSION_NAME}"
-            "${EXTRA_LIBDIRS[@]}" --android-public "${ANDROID_PUBLIC[@]}")
+            "${EXTRA_LIBDIRS[@]}" "${XR_ARGS[@]}" "${LICENCE_ARGS[@]}" --android-public "${ANDROID_PUBLIC[@]}")
 [ "${FLAVOR}" = "fission" ] && STAGE_ARGS+=(--freecad-install "${FC_INSTALL}")
 mkdir -p "${WORK}/stage"
 if ! "${HOST_PY}" -I "${HERE}/stage.py" "${STAGE_ARGS[@]}"; then
@@ -198,12 +271,13 @@ fi
 CMAKE_EXTRA=()
 if [ "${FLAVOR}" = "fission" ]; then
     ninja -C "${FC_BUILD}" -t compdb > "${WORK}/compdb.json"
-    "${HOST_PY}" -I - "${WORK}/compdb.json" "${WORK}/MainGui.o" > "${WORK}/maingui-compile.sh" <<'EOF'
+    for MAIN in MainGui MainCmd; do
+    "${HOST_PY}" -I - "${WORK}/compdb.json" "${WORK}/${MAIN}.o" "src/Main/${MAIN}.cpp" > "${WORK}/${MAIN}-compile.sh" <<'EOF'
 import json, shlex, sys
-db, out = sys.argv[1:3]
-entries = [e for e in json.load(open(db)) if e["file"].replace("\\", "/").endswith("src/Main/MainGui.cpp")]
+db, out, want = sys.argv[1:4]
+entries = [e for e in json.load(open(db)) if e["file"].replace("\\", "/").endswith(want)]
 if not entries:
-    sys.exit("[Fission 180] FreeCAD's build tree has no compile command for src/Main/MainGui.cpp (BUILD_GUI=ON?)")
+    sys.exit("[Fission 180] FreeCAD's build tree has no compile command for %s (BUILD_GUI=ON?)" % want)
 e = entries[0]
 args = shlex.split(e.get("command") or shlex.join(e["arguments"]))
 clean, skip = [], 0
@@ -221,11 +295,37 @@ if "-fPIC" not in clean:
     clean.append("-fPIC")
 print("cd %s && %s -o %s" % (shlex.quote(e["directory"]), shlex.join(clean), shlex.quote(out)))
 EOF
-    f180_log "build_apk: compiling FreeCAD's MainGui.cpp with FreeCAD's flags"
-    f180_locked bash "${WORK}/maingui-compile.sh"
+    done
+    f180_log "build_apk: compiling FreeCAD's MainGui.cpp and MainCmd.cpp with FreeCAD's flags"
+    heavy bash "${WORK}/MainGui-compile.sh"
+    heavy bash "${WORK}/MainCmd-compile.sh"
     "${F180_LLVM}/bin/llvm-objcopy" --redefine-sym=main=fission180_freecad_main "${WORK}/MainGui.o"
+    "${F180_LLVM}/bin/llvm-objcopy" --redefine-sym=main=fission180_freecad_cmd_main "${WORK}/MainCmd.o"
     "${F180_LLVM}/bin/llvm-nm" "${WORK}/MainGui.o" | grep -q " T fission180_freecad_main$" \
         || die "MainGui.o has no fission180_freecad_main after renaming"
+    "${F180_LLVM}/bin/llvm-nm" "${WORK}/MainCmd.o" | grep -q " T fission180_freecad_cmd_main$" \
+        || die "MainCmd.o has no fission180_freecad_cmd_main after renaming"
+    # The load group (stage.py preload.txt): libfission180_app.so needs each of these under its
+    # APK name. lld writes a library's SONAME into NEEDED, and FreeCAD's modules keep SONAMEs such
+    # as Part.so (an APK cannot install that name), so those are linked through an empty stand-in
+    # whose SONAME is the APK name (stubs/, link time only; the APK holds the real file).
+    PRELOAD=""
+    rm -rf "${WORK}/stubs" && mkdir -p "${WORK}/stubs"
+    : > "${WORK}/stubs/empty.c"
+    while IFS= read -r n; do
+        [ -n "${n}" ] || continue
+        real="${WORK}/package/libs/${F180_ABI}/${n}"
+        [ -f "${real}" ] || die "preload library ${n} is not in the package"
+        so="$("${READELF}" -d "${real}" | sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p')"
+        if [ "${so}" = "${n}" ]; then
+            item="${real}"
+        else
+            item="${WORK}/stubs/${n}"
+            "${CC_ANDROID}" -shared -nostdlib -Wl,-soname,"${n}" -o "${item}" "${WORK}/stubs/empty.c"
+        fi
+        PRELOAD="${PRELOAD:+${PRELOAD};}${item}"
+    done < "${WORK}/stage/preload.txt"
+    [ -n "${PRELOAD}" ] || die "stage.py listed no library for the load group"
     # The prefix libraries FreeCAD's three core libraries link (fmt, Boost, ...): MainGui.o may
     # call them directly.
     EXTRA_LINK=""
@@ -233,8 +333,9 @@ EOF
                  "${FC_INSTALL}/lib/libFreeCADBase.so" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}' | sort -u); do
         [ -f "${F180_PREFIX}/lib/${n}" ] && EXTRA_LINK="${EXTRA_LINK:+${EXTRA_LINK};}${F180_PREFIX}/lib/${n}"
     done
-    CMAKE_EXTRA+=(-DF180_FREECAD_MAIN_OBJECT="${WORK}/MainGui.o" -DF180_FREECAD_LIBDIR="${FC_INSTALL}/lib"
-                  -DF180_FREECAD_EXTRA_LIBS="${EXTRA_LINK}")
+    CMAKE_EXTRA+=(-DF180_FREECAD_MAIN_OBJECT="${WORK}/MainGui.o" -DF180_FREECAD_CMD_OBJECT="${WORK}/MainCmd.o"
+                  -DF180_FREECAD_LIBDIR="${FC_INSTALL}/lib" -DF180_FREECAD_EXTRA_LIBS="${EXTRA_LINK}"
+                  -DF180_PRELOAD_LIBS="${PRELOAD}")
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -249,7 +350,9 @@ f180_log "build_apk: the native entry (CMake log ${WORK}/cmake.log)"
     -DF180_PACKAGE_DIR="${WORK}/package" -DF180_VERSION_NAME="${VERSION_NAME}" \
     -DF180_VERSION_CODE="${VERSION_CODE}" "${CMAKE_EXTRA[@]}" > "${WORK}/cmake.log" 2>&1 \
     || { tail -30 "${WORK}/cmake.log"; die "CMake configure failed"; }
-ninja -C "${WORK}/build" -j"${F180_JOBS}" Fission180 > "${WORK}/ninja.log" 2>&1 \
+NATIVE_TARGETS=(Fission180)
+[ "${FLAVOR}" = "fission" ] && NATIVE_TARGETS+=(fission180_app)
+heavy ninja -C "${WORK}/build" -j"${F180_JOBS}" "${NATIVE_TARGETS[@]}" > "${WORK}/ninja.log" 2>&1 \
     || { tail -30 "${WORK}/ninja.log"; die "compiling the native entry failed"; }
 SETTINGS="${WORK}/build/android-Fission180-deployment-settings.json"
 [ -f "${SETTINGS}" ] || die "no ${SETTINGS}"
@@ -267,9 +370,13 @@ DEPLOY_ARGS=()
 rm -rf "${WORK}/build/android-build"
 mkdir -p "${WORK}/build/android-build/libs/${F180_ABI}"
 cp "${WORK}/build/libFission180_${F180_ABI}.so" "${WORK}/build/android-build/libs/${F180_ABI}/"
+if [ "${FLAVOR}" = "fission" ]; then
+    # (into the package folder androiddeployqt copies; not a Qt "extra lib": nothing loads it before main())
+    cp "${WORK}/build/libfission180_app.so" "${WORK}/package/libs/${F180_ABI}/"
+fi
 ok=0
 for attempt in 1 2 3 4; do
-    if f180_locked "${QT_H}/bin/androiddeployqt" --input "${SETTINGS}" --output "${WORK}/build/android-build" \
+    if heavy "${QT_H}/bin/androiddeployqt" --input "${SETTINGS}" --output "${WORK}/build/android-build" \
             --android-platform "${PLATFORM}" "${DEPLOY_ARGS[@]}" --verbose > "${WORK}/deploy.log" 2>&1; then
         ok=1; break
     fi
