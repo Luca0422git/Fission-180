@@ -162,6 +162,7 @@ class SurfacePanel(BodyPanel):
         self.planes = None
         self.cell_data = []
         self.cells_key = None
+        self._painted = None  # (the CellPicker, the cell_data it was given): set_cells' last
         self._shown_sketches = []
         self.user_operation = feature is not None
         if feature is not None:
@@ -2952,9 +2953,19 @@ class TrimPanel(SurfacePanel):
             return
         from . import surface_geom as g
 
+        # (each removed entry's cell found once per paint, not once per cell: sweep S14-06)
+        owners = {self._owner(e) for e in self.removed}
+        states = ["removed" if i in owners else "idle" for i in range(len(self.cell_data))]
+        if self._painted is not None and self._painted[0] is self.cells and (
+            self._painted[1] is self.cell_data
+        ):
+            # the same cells as drawn (a click, then the recompute after it): only their
+            # colours change, nothing is meshed again
+            self.cells.set_states(states)
+            return
         shapes = [g.compound(c["faces"]) for c in self.cell_data]
-        states = ["removed" if self._is_removed(i) else "idle" for i in range(len(shapes))]
         self.cells.set_cells(shapes, states)
+        self._painted = (self.cells, self.cell_data)
 
     def _cells_off(self, position):
         return self.active != "cells"
@@ -3172,13 +3183,20 @@ class BoundaryFillPanel(SurfacePanel):
             return
         shapes = [c["solid"] for c in self.cell_data]
         active = self.active == "cells"
+        chosen = {self._owner(p) for p in self.chosen}  # (once per paint, not per cell: S14-06)
         states = []
         for i in range(len(shapes)):
-            if self._is_chosen(i):
+            if i in chosen:
                 states.append("chosen")
             else:
                 states.append("shown" if active else "idle")
+        if self._painted is not None and self._painted[0] is self.cells and (
+            self._painted[1] is self.cell_data
+        ):
+            self.cells.set_states(states)  # (the same cells: only their colours change)
+            return
         self.cells.set_cells(shapes, states)
+        self._painted = (self.cells, self.cell_data)
 
     def _cells_off(self, position):
         return self.active != "cells"

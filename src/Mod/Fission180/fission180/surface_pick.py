@@ -109,19 +109,22 @@ class ShapeOverlay:
         self.groups = {}
         view.getSceneGraph().addChild(self.root)
 
-    def show(self, name, shapes, color=BLUE, transparency=0.55, width=4.0, dashed=False):
+    def show(
+        self, name, shapes, color=BLUE, transparency=0.55, width=4.0, dashed=False, meshes=None
+    ):
         """Draw `shapes` (faces see-through, edges and wires as thick lines) as group
-        `name`, replacing what was drawn under that name."""
+        `name`, replacing what was drawn under that name. meshes: tessellate() of each shape,
+        when the caller has it already (not meshed again)."""
         self.clear(name)
         coin = self.coin
         sep = coin.SoSeparator()
         sep.addChild(_material(coin, color, transparency))
         lines = []
-        for shape in shapes or []:
+        for k, shape in enumerate(shapes or []):
             if shape is None or shape.isNull():
                 continue
             if shape.Faces:
-                points, triangles = tessellate(shape)
+                points, triangles = meshes[k] if meshes is not None else tessellate(shape)
                 if triangles:
                     sep.addChild(_faces_node(coin, points, triangles))
             else:
@@ -173,10 +176,53 @@ def ray_triangle(origin, direction, a, b, c):
     return t if t > -1e-9 else None
 
 
-def nearest_hit(meshes, origin, direction):
-    """(index, distance) of the nearest mesh the ray meets: meshes = [(points, triangles)]."""
+def mesh_box(points):
+    """(xmin, ymin, zmin, xmax, ymax, zmax) around a mesh's points, widened by a margin far
+    larger than ray_triangle's tolerances and the rounding of the test (line_misses), or None
+    for no points."""
+    if not points:
+        return None
+    xs = [p.x for p in points]
+    ys = [p.y for p in points]
+    zs = [p.z for p in points]
+    lo, hi = (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+    size = sum((b - a) ** 2 for a, b in zip(lo, hi)) ** 0.5
+    m = 1e-4 * size + 1e-6
+    return (lo[0] - m, lo[1] - m, lo[2] - m, hi[0] + m, hi[1] + m, hi[2] + m)
+
+
+def line_misses(origin, direction, box):
+    """True when the whole line through `origin` along `direction` passes outside `box`: then
+    no triangle inside it can be hit (the slab test; behind the origin counts too, so it only
+    ever skips what ray_triangle would not hit)."""
+    lo, hi = float("-inf"), float("inf")
+    for o, d, a, b in (
+        (origin.x, direction.x, box[0], box[3]),
+        (origin.y, direction.y, box[1], box[4]),
+        (origin.z, direction.z, box[2], box[5]),
+    ):
+        if d == 0.0:
+            if o < a or o > b:
+                return True
+            continue
+        t1, t2 = (a - o) / d, (b - o) / d
+        if t1 > t2:
+            t1, t2 = t2, t1
+        lo, hi = max(lo, t1), min(hi, t2)
+        if lo > hi:
+            return True
+    return False
+
+
+def nearest_hit(meshes, origin, direction, boxes=None):
+    """(index, distance) of the nearest mesh the ray meets: meshes = [(points, triangles)].
+    boxes: mesh_box of each mesh; a mesh whose box the ray's line misses is not tested
+    triangle by triangle (every hover tick tested all of them: 70 ms for 80,000 triangles,
+    sweep S14-06). The same arithmetic, in the same order, for the others."""
     best = None
     for index, (points, triangles) in enumerate(meshes):
+        if boxes is not None and (boxes[index] is None or line_misses(origin, direction, boxes[index])):
+            continue
         for i, j, k in triangles:
             t = ray_triangle(origin, direction, points[i], points[j], points[k])
             if t is not None and (best is None or t < best[1]):
@@ -197,6 +243,7 @@ class CellPicker:
         self.blocked = blocked
         self.overlay = ShapeOverlay(view)
         self.meshes = []
+        self.boxes = []  # (mesh_box of each mesh: the hover's ray skips the cells it misses)
         self.shapes = []
         self.states = []
         self.hovered = None
@@ -216,6 +263,7 @@ class CellPicker:
         self.shapes = list(shapes)
         self.states = list(states)
         self.meshes = [tessellate(s) for s in self.shapes]
+        self.boxes = [mesh_box(points) for points, _triangles in self.meshes]
         if self.hovered is not None and self.hovered >= len(self.shapes):
             self.hovered = None
         self.paint()
@@ -225,18 +273,23 @@ class CellPicker:
         self.paint()
 
     def paint(self):
+        # (drawn from the meshes set_cells made: a hover change meshed every drawn cell again,
+        # 124 ms for 80,000 triangles, sweep S14-06)
         groups = {"chosen": [], "removed": [], "shown": []}
+        meshes = {"chosen": [], "removed": [], "shown": []}
         for i, shape in enumerate(self.shapes):
             state = self.states[i] if i < len(self.states) else "idle"
             if i == self.hovered:
                 continue
             if state in groups:
                 groups[state].append(shape)
-        self.overlay.show("chosen", groups["chosen"], BLUE, 0.35)
-        self.overlay.show("removed", groups["removed"], RED, 0.45)
-        self.overlay.show("shown", groups["shown"], GREY, 0.8)
+                meshes[state].append(self.meshes[i])
+        self.overlay.show("chosen", groups["chosen"], BLUE, 0.35, meshes=meshes["chosen"])
+        self.overlay.show("removed", groups["removed"], RED, 0.45, meshes=meshes["removed"])
+        self.overlay.show("shown", groups["shown"], GREY, 0.8, meshes=meshes["shown"])
         hover = [self.shapes[self.hovered]] if self.hovered is not None else []
-        self.overlay.show("hover", hover, LIGHT, 0.3)
+        mesh = [self.meshes[self.hovered]] if self.hovered is not None else []
+        self.overlay.show("hover", hover, LIGHT, 0.3, meshes=mesh)
 
     def cell_at(self, position):
         if not self.meshes:
@@ -248,7 +301,7 @@ class CellPicker:
             origin = origin - direction * 1e5
         except Exception:
             return None
-        hit = nearest_hit(self.meshes, origin, direction)
+        hit = nearest_hit(self.meshes, origin, direction, self.boxes)
         return hit[0] if hit is not None else None
 
     def _button(self, info):
