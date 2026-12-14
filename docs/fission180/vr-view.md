@@ -52,7 +52,8 @@ It works in all three looks (Dark, Light, Neon Lights).
   With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the
   palette and every click need the controllers.
 - VR shows the design in front: switch documents (≡ menu or on the desktop) and VR shows the
-  new one, at true size in front of you.
+  new one, at true size in front of you. Back on the same design after a visit to **Home**, it
+  is where you left it (its zoom and place kept).
 - **Home**: while the Home tab is in front (≡ > Home, its tab in the ≡ menu, after closing the
   last design, or VR started on Home) you see the **Home page as a big screen** about 1 m in
   front of you, put there once when it appears: it does not follow your head and the grips do
@@ -86,7 +87,11 @@ It works in all three looks (Dark, Light, Neon Lights).
   change a sketch dimension, select a curve's whole chain, end a line chain, edit a sketch text.
 - **B** = **Esc**: stops a constraint tool that waits for more picks, cancels a half-placed shape
   or the tool's dialog, closes a value box, the right-click menu or Select Other, wherever the
-  laser points. In the View workspace B does nothing (Esc there would end VR).
+  laser points. In the View workspace B does nothing (Esc there would end VR). With an **X, Y or
+  ≡ panel open, B backs out of it** as the left trigger does (a fanned-out group folds back, the
+  pin menu or a page of the ≡ menu closes first, else the panel closes) and does nothing else:
+  the tool running and the selection stay, as Esc with a menu open on the desktop only closes
+  the menu.
 - **Shift**: hold the **left trigger** (with no X, Y or ≡ panel open) while you click with the
   right trigger: the clicks add to the selection (three edges, then Fillet; two sketch lines,
   then Equal). The status display on the right controller shows **+** in front of the scale
@@ -354,7 +359,10 @@ builds the scene and does everything else, so most fixes ship as quick updates.
 - `vr_panels.py` (`vr_panels_core.py`), `vr_windows.py`: the panels (contract C5), the X panel,
   every pop-up and dialog on the left controller. `vr_home.py` (`vr_home_core.py`): the Home page
   as a screen placed once in the room while the Home tab is in front (`vr_view.active_view` is
-  None then: the world is empty; `_follow_view` looks at once when Home comes or goes). A mirror
+  None then: the world is empty; `_follow_view` looks at once when Home comes or goes). The
+  design shown when Home came is kept with its world (`vr_home_core.BeforeHome`,
+  `vr_room.Room.keep`); the same design (document and 3D view) back after Home gets it back
+  (`Room.put_back`), any other is placed afresh (`ctx.reset_world`). A mirror
   panel's double-click is timed by the VR frame's clock and forgives the jerk of a trigger pull
   (`vr_panels_core.DOUBLE_SLOP_M`, the second press on the first one's spot).
 - `vr_feedback.py` (the rules and maths in `vr_feedback_core.py`): what the desktop says next to the
@@ -382,7 +390,9 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   (`vr_app_core.escape_route`: an open pop-up, a modal dialog, the value box that has the keyboard
   in Fission's window, else the 3D view; ShortcutOverride first, then the window's Esc shortcut
   such as `preview.EscapeCancels`, else the key itself, also when Fission is not the desktop's
-  active window); nothing in the View workspace. It hands `ctx.shift` to `pointer.set_vr_shift`;
+  active window); nothing in the View workspace. With a left-hand panel open
+  (`ctx.open_panel`) and no Qt pop-up over it, B steps back out of the panel as the left trigger
+  does (`vr_app_core.b_press` / `step_back`, `OpenPanel.back`) and sends no Esc. It hands `ctx.shift` to `pointer.set_vr_shift`;
   `vr_room` shows "+ " on the status display meanwhile.
 - The command `Fission180_VR` (`commands.py`, UTILITIES > UTILITY); `view_ui.py`: View's VR button.
 - Tests: the unit tests (`Fission180Tests/unit/test_vr_*.py`); the GUI scenario `vr_app` (the

@@ -12,7 +12,9 @@
 - The left trigger held while no left-hand panel is open is Shift (the audit of 2026-12-14,
   item 7): the right trigger's clicks on the design add to the selection (shift_held). The pull
   that backs out of an open panel is never Shift, also once the panel has closed under it.
-- B is Esc (vr_keys): escape_route says where the desktop's keyboard would send it.
+- B is Esc (vr_keys): escape_route says where the desktop's keyboard would send it. With a
+  left-hand panel open B steps back out of it instead, as the left trigger does, and sends no
+  Esc (b_press).
 - The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch. Bare
   hands do nothing else: no laser, no panel buttons (only controllers drive Fission).
 - The frame-rate meter for the report view's status line.
@@ -39,6 +41,15 @@ def _stepped_back(back, current):
         return False
 
 
+def step_back(current, back=None):
+    """The open left-hand panel after one step back out of `current` (the left trigger, or B):
+    its owner steps back inside it first (back(current) answers True: it stays open), else it
+    closes (None)."""
+    if current is not None and back is not None and _stepped_back(back, current):
+        return current
+    return None
+
+
 def next_panel(current, left, back=None):
     """The open left-hand panel after this frame of the left hand (a vr_input.Hand, or None
     when the left hand is not there). back(name), when given: the left trigger was pulled with
@@ -47,9 +58,7 @@ def next_panel(current, left, back=None):
     if left is None or left.source != "controller":  # (bare hands only move the world)
         return current
     if left.pressed("trigger"):
-        if current is not None and back is not None and _stepped_back(back, current):
-            return current
-        return None
+        return step_back(current, back)
     if left.pressed("primary"):
         current = _toggle(current, "x")
     if left.pressed("secondary"):
@@ -69,6 +78,18 @@ def shift_held(was, panel_open, left):
     if left.pressed(SHIFT):
         return not panel_open
     return bool(was)
+
+
+def b_press(panel, back=None, popup=False):
+    """B (Esc in VR) pressed while left-hand panel `panel` is open (None: none): (the open panel
+    after it, True when Esc goes to the app). A panel open (X, Y and its pin menu, ≡): B steps back
+    out of it as the left trigger does (step_back) and no Esc goes out: on the desktop Esc with a
+    menu open only closes the menu (a tool running and the selection stay). The review of round
+    4: B sent Esc to the 3D view through VR's own menus. popup: a Qt pop-up is open (a menu opened
+    from a panel, shown on the left controller): it is on top, Esc goes to it, the panel stays."""
+    if panel is None or popup:
+        return panel, True
+    return step_back(panel, back), False
 
 
 def escape_route(popup, dialog, view_workspace, typing):

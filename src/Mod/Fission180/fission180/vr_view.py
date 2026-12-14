@@ -93,6 +93,7 @@ STATE = {
     # frame runs frames in it); while one is, stop() waits for the frame's end
     "followed": 0.0,  # when VR last looked which design is in front
     "home": False,  # the Home tab was in front then
+    "before_home": None,  # the design shown when Home came, with its world (vr_home_core.BeforeHome)
     "frames": 0,  # frames shown in this session
     "renders": 0,
     "last_status": 0.0,
@@ -724,17 +725,38 @@ def _scene_key(view):
         return None
 
 
-def show_view(ctx, view):
+def show_view(ctx, view, home=False):
     """VR shows another 3D view (None: no design in front, nothing in the world): its scene
-    under the world node, true size in front of you again, ctx.view the new one."""
+    under the world node, true size in front of you again, ctx.view the new one. home: Home came
+    to the front (view None): the design shown is kept with where its world is
+    (vr_home_core.BeforeHome); when the same design comes back after Home, its world is put back
+    as it was instead (the review of round 4: visiting Home lost the zoom and the grips' place)."""
+    before = STATE.get("before_home")
+    if before is not None and view is None and home and ctx.view is not None:
+        before.leave(STATE.get("doc"), _scene_key(ctx.view), ctx.room.keep())
     ctx.room.set_scene(view)
     ctx.view = view if ctx.room.scene is not None else None
     STATE["view"] = ctx.view
     STATE["doc"] = _doc_of(ctx.view) if ctx.view is not None else None
+    again = False
     if ctx.view is not None:
-        ctx.reset_world()
+        kept = before.back(STATE["doc"], _scene_key(ctx.view)) if before is not None else None
+        again = kept is not None and _put_back(ctx, kept)
+        if not again:
+            ctx.reset_world()
     shown = STATE["doc"] or ("the Home page" if home_in_front() else "nothing (no design in front)")
-    log("VR: now showing %s" % shown)
+    log("VR: now showing %s%s" % (shown, " (where it was before Home)" if again else ""))
+
+
+def _put_back(ctx, kept):
+    """The design's world as it was before Home (vr_room.Room.put_back); False when that failed
+    (then it is put in front of you afresh)."""
+    try:
+        ctx.room.put_back(kept)
+        return True
+    except Exception as exc:
+        ctx.once("put back", "VR: the design where it was before Home: %s" % exc)
+        return False
 
 
 def _follow_view(ctx, force=False):
@@ -750,13 +772,16 @@ def _follow_view(ctx, force=False):
     view = active_view()
     gone = ctx.view is not None and _scene_key(ctx.view) is None  # (its window was deleted)
     if gone or _scene_key(view) != _scene_key(ctx.view):
-        show_view(ctx, view)
+        show_view(ctx, view, home=home)
 
 
 def _let_go(name):
     """The design `name` is being closed: if VR shows it, VR lets go of its view and scene now
     and shows nothing until the next frame looks which design is in front (VR keeps running: the
     ≡ menu can open or switch to one)."""
+    before = STATE.get("before_home")
+    if before is not None and name is not None:
+        before.forget(name)  # (a design opened again later is put in front afresh)
     ctx = STATE.get("ctx")
     if running() and ctx is not None and name is not None and name == STATE.get("doc"):
         log("VR: the design shown was closed")
@@ -840,7 +865,7 @@ def start(view=None):
         ctx.apply_settings()
         STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
                      followed=time.monotonic(), home=home_in_front(), last_status=time.monotonic(),
-                     rate=vr_app_core.FrameRate())
+                     rate=vr_app_core.FrameRate(), before_home=vr_home_core.BeforeHome())
         _load_layers(ctx)
         try:
             import FreeCAD as App
@@ -949,7 +974,7 @@ def stop(now=False):
         except Exception as exc:
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
-    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
+    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0, before_home=None)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
     vr_input.FIT = (0.0, 0.0, 0.0)  # (where the controllers sit: set again from the runtime at the next start)
     if STATE.get("watched") is not None:  # (no freeze watch without VR)

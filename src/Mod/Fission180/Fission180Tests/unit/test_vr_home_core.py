@@ -169,6 +169,55 @@ class Follow(unittest.TestCase):
         self.assertTrue(core.follow_due(5.0, 10.0, 0.5, False, False))
 
 
+class BeforeHome(unittest.TestCase):
+    """The review of round 4: visiting Home reset the design's VR world (its zoom, where the grips
+    had put it). The design shown when Home came is kept with its world; the same design back
+    after Home gets that world back; another design (or the kept one closed meanwhile) is put in
+    front of you afresh, as before."""
+
+    def test_the_same_design_back_gets_its_world(self):
+        before = core.BeforeHome()
+        before.leave("Design", 101, "world-1")
+        self.assertEqual(before.back("Design", 101), "world-1")
+        self.assertIsNone(before.back("Design", 101), "once: then it is forgotten")
+
+    def test_another_design_is_put_in_front_afresh(self):
+        before = core.BeforeHome()
+        before.leave("Design", 101, "world-1")
+        self.assertIsNone(before.back("Other", 202))
+        self.assertIsNone(before.back("Design", 101), "forgotten once another design came")
+
+    def test_the_same_name_another_scene_is_another_design(self):
+        """(a design closed and opened again gets its name back, with a new 3D view)"""
+        before = core.BeforeHome()
+        before.leave("Design", 101, "world-1")
+        self.assertIsNone(before.back("Design", 303))
+
+    def test_closed_meanwhile(self):
+        before = core.BeforeHome()
+        before.leave("Design", 101, "world-1")
+        before.forget("Other")
+        before.forget(None)
+        self.assertEqual(before.kept_for(), "Design")
+        before.forget("Design")
+        self.assertIsNone(before.kept_for())
+        self.assertIsNone(before.back("Design", 101))
+
+    def test_nothing_shown_before_home(self):
+        before = core.BeforeHome()
+        self.assertIsNone(before.back("Design", 101))
+        before.leave(None, None, "world-1")
+        self.assertIsNone(before.back("Design", 101))
+        before.leave("Design", None, "world-1")
+        self.assertIsNone(before.back("Design", None))
+
+    def test_home_again_keeps_the_newest(self):
+        before = core.BeforeHome()
+        before.leave("Design", 101, "world-1")
+        before.leave("Design", 101, "world-2")
+        self.assertEqual(before.back("Design", 101), "world-2")
+
+
 class TypingNote(unittest.TestCase):
     """VR has no keyboard: a text box of a screen with the keyboard gets the note (spec 8b)."""
 

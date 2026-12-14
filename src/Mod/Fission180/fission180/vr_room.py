@@ -451,6 +451,22 @@ class Room:
         self._build_ruler()
         self.apply_world()
 
+    def keep(self):
+        """Where the design is now (vr_view keeps it while Home is in front: put_back)."""
+        return {"world": self.world.copy(), "box": self.box, "size_mm": self.size_mm}
+
+    def put_back(self, kept):
+        """The design back where keep() found it (back on it after Home: its zoom and place as
+        they were), not put in front of you afresh as place() does."""
+        self.world.take(kept["world"])
+        self.box = kept.get("box")
+        self.size_mm = kept.get("size_mm", self.size_mm)
+        self.grab = m.WorldGrab(self.world)
+        self.placed = True
+        _show(self.coin, self.world_switch, self.scene is not None)
+        self._build_ruler()
+        self.apply_world()
+
     def set_scene(self, view):
         """Another design in front (the ≡ menu's document tabs, New, Open): VR shows view's
         scene graph in the world instead (placed in front again by the caller: ctx.reset_world).

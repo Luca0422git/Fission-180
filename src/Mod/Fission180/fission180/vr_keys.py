@@ -13,6 +13,12 @@
   selection's). This works whether or not Fission is the desktop's active window (in VR it often
   is not: Qt's own shortcut map would then ignore Esc). In the View workspace B does nothing: Esc
   there leaves View and ends VR. Handed over just after the VR frame, like the number pad's keys.
+  With one of VR's own left-hand panels open (ctx.open_panel: X, the Y palette and its pin menu,
+  the ≡ menu) B steps back out of it as the left trigger does (OpenPanel.back: a fanned-out group
+  folds back, the pin menu or a page of the ≡ menu closes first, else the panel closes) and sends
+  no Esc (vr_app_core.b_press): on the desktop Esc with a menu open only closes the menu (the
+  review of round 4: B cancelled the tool running, or cleared the selection, through the menu).
+  A Qt pop-up over the panel (a row's right-click menu) is on top: Esc closes it first.
 - The LEFT trigger held while no left-hand panel is open (ctx.shift: vr_app_core.shift_held,
   worked out by vr_view before the panel buttons) is Shift: the VR pointer's events carry it
   (pointer.modifiers()), so the right trigger's clicks on the design add to the selection
@@ -161,6 +167,17 @@ def press_escape(view):
     return route
 
 
+def popup_open():
+    """True while a Qt pop-up is open (a menu, the marking menu, Select Other, a drop-down list)."""
+    try:
+        from .compat import QtWidgets
+
+        app = QtWidgets.QApplication.instance()
+        return app is not None and app.activePopupWidget() is not None
+    except Exception:
+        return False
+
+
 def _later(fn):
     """fn() from the event loop just after this VR frame (a key's handler may open a window with
     an event loop of its own; VR keeps drawing meanwhile)."""
@@ -175,9 +192,10 @@ class Layer:
 
     name = "keys"
 
-    def __init__(self, escape=None, later=None):
+    def __init__(self, escape=None, later=None, popup=None):
         self._escape = escape or press_escape  # (view) -> Esc pressed for that 3D view
         self._later = later or _later  # (fn) -> fn run just after the VR frame
+        self._popup = popup or popup_open  # () -> a Qt pop-up is open
         self._error = None
 
     def _warn(self, text):
@@ -194,10 +212,29 @@ class Layer:
             frame = getattr(ctx, "frame", None)
             right = frame.hands[1] if frame is not None else None
             if right is not None and right.source == "controller" and right.pressed(vr_input.ESCAPE):
+                if self._panel_back(ctx):
+                    return  # (a VR panel was open: B stepped back out of it, no Esc)
                 view = getattr(ctx, "view", None)
                 self._later(lambda: self._escape_now(view))
         except Exception as exc:
             self._warn("VR keys: B: %s" % exc)
+
+    def _panel_back(self, ctx):
+        """B with a left-hand panel open (ctx.open_panel: vr_view.OpenPanel, or a plain name) and
+        no Qt pop-up over it: one step back out of it, as the left trigger does
+        (vr_app_core.b_press). True when it stepped back (then no Esc goes out)."""
+        panel = getattr(ctx, "open_panel", None)
+        name = getattr(panel, "name", panel)
+        if name is None:
+            return False
+        after, escape = vr_app_core.b_press(name, getattr(panel, "back", None), popup=bool(self._popup()))
+        if escape:
+            return False
+        if hasattr(panel, "name"):
+            panel.name = after
+        else:
+            ctx.open_panel = after
+        return True
 
     def _escape_now(self, view):
         try:
