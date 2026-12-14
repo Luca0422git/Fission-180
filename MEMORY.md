@@ -26,6 +26,26 @@ Another session ("VR model viewing with Quest 3") pushed a VR gap audit the same
 (`docs/fission180/vr-feedback/2026-12-14-vr-gap-audit.md`, top 10, several being fixed there): W5 builds on it;
 agree who does what before wave 2 touches vr_*.py.
 [ ] wave 1 results collected and committed [ ] wave 2 planned (efficiency fixes on develop for shared code)
+**Progress 2026-12-14 ~06:30 UTC (goal set by Luca: "a finished APK" = the Fission APK, not only the test):**
+W1 PASSED (gl4es-proof.md: 11/12 views pixel-identical to desktop GL; gl4es fixes: GL_RGBA_MODE, plain-name
+self-calls, start-up error; linking model: gl4es exports only f180_ names, -include f180_gl_names.h everywhere,
+nm gate). Graphics test APK built + sent to Luca (`.fission180-cache/quest-spike/fission180-quest-graphics-test.apk`,
+sha256 8c3f69a6...; not run on a Quest yet). Environment Fission-180 also allows qt.mirror.constant.com.
+Built for Android in the prefix: FreeType, fmt, yaml-cpp, Eigen, Xerces-C (iconv), Boost (4 libs); Qt 6.8.3 +
+host Qt + PySide6 6.8.3 wheels (PySide6 targets API 34 -> Fission APK minSdk 34; Qt's packaging needs
+platform android-34, installed). ICU stopped: not needed (W3 uses QChar on Android, core-patches #23).
+OCCT started by a separate agent (the workflow had queued it last). Running: Python 3.11 (Chaquopy) + numpy,
+Coin+gl4es+GLU then pivy, FreeCAD for Android (W3; Android-only guards committed), Fission180XR Android
+(W4a; desktop still compiles), app shell (W4b; step-1 Python+Qt APK packing), quest_mode (W5; desktop no-op,
+3.6 ms import). Verified: dependencies, freecad-modules, gl-audit, qt-on-quest, vr-only-gaps; must-dos collected
+in the plan's section 2b (one GL context only incl. FreeCAD's save thumbnail, lib*.so rule for native Python
+modules, CA bundle, VR-frame leak + picking, pyc). Coordinator commits with a checkpoint script (docs/tools
+directly; Python only with passing unit tests; Fission180XR only when the desktop module compiles).
+Luca at bedtime (no answers yet, so these are the working assumptions): first Quest version leaves out
+Simulation, Manufacture, DWG, video export (they stay on the PC); efficiency fixes to shared code go to develop
+first, unreleased until he says; nothing is published or released without him. For him tomorrow: developer
+mode on the Quest, check Horizon OS is on Android 14, pass the note to the "VR model viewing" session (this
+session could not message it: trusted device needed), optionally resend the turntable design.
 
 **2026-12-14: study, Fission 180 natively on the Quest (Luca's question, nothing built):**
 `docs/fission180/quest-native-study.md`. The Quest is Android on ARM with OpenGL ES / Vulkan only (Meta: ES
