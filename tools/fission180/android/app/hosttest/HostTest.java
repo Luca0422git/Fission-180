@@ -26,9 +26,16 @@
 //   devicefail   every question about the device throws: the safe answers (a headset, no
 //                all-files access), Qt still starts, the files are still ready
 //   nocontent    no content view to put the screen in: logged, nothing thrown, nothing shown
+//   refresh      (not a VR headset, the clock driven by the test) the start screen refreshed every
+//                second while seen (onStart..onStop): elapsed seconds, the last line of
+//                native-progress.txt (an earlier start's deleted) and of start-progress.txt (an
+//                earlier start's ignored); UI thread only; stopped by onStop, onDestroy and once
+//                Python speaks
 // Prints "[Fission 180] hosttest: PASS <scenario>" or a FAIL line and exits 1.
 import android.content.res.AssetManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.SystemClock;
 import android.system.Os;
 import android.view.View;
 import android.widget.ScrollView;
@@ -154,6 +161,33 @@ public class HostTest
         final Thread t = new Thread(() -> FissionActivity.showStatus(text), "QtMainThread-python");
         t.start();
         t.join(TimeUnit.MINUTES.toMillis(1));
+    }
+
+    // The activity's lifecycle methods Android calls (protected): onStart, onStop, onDestroy.
+    private static void lifecycle(FissionActivity activity, String name) throws Exception
+    {
+        final java.lang.reflect.Method m = FissionActivity.class.getDeclaredMethod(name);
+        m.setAccessible(true);
+        m.invoke(activity);
+    }
+
+    private static void write(File f, String text) throws Exception
+    {
+        f.getParentFile().mkdirs();
+        Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String line(String text, String start)
+    {
+        if (text == null) {
+            return null;
+        }
+        for (String l : text.split("\n")) {
+            if (l.startsWith(start)) {
+                return l;
+            }
+        }
+        return "(no line " + start + ")";
     }
 
     private static int statusViews()
@@ -293,6 +327,12 @@ public class HostTest
                   "a VR headset: the activity shows no status screen by itself");
             check(QtActivity.content.getChildCount() == 1 && QtActivity.content.getChildAt(0) == QtActivity.qtLayout,
                   "only Qt's view in the activity's content");
+            {
+                final FissionActivity seen = new FissionActivity();   // (Android: onStart follows onCreate)
+                lifecycle(seen, "onStart");
+                check(Handler.pending() == 0 && statusView() == null,
+                      "a VR headset: no start screen refresh after onStart (" + Handler.pending() + " posted)");
+            }
             View.THREADS.clear();
             showFromQt("VR could not start on this device: test");
             check(View.THREADS.isEmpty(), "showStatus from Qt's main thread touched no view there " + View.THREADS);
@@ -358,6 +398,94 @@ public class HostTest
             start.invoke(null);
             QtActivity.runUiQueue();
             check("Fission 180 test started.".equals(statusShown()), "... and the activity no longer overwrites it");
+            break;
+        }
+        case "refresh": {
+            final File nativeProgress = new File(results, "native-progress.txt");
+            final File pythonProgress = new File(results, "start-progress.txt");
+            write(nativeProgress, "2026-01-01 08:00:00 | 3.0 s | an earlier start's step\n");
+            SystemClock.NOW_MS = 100000;
+            View.THREADS.clear();
+            final FissionActivity activity = new FissionActivity();
+            activity.onCreate(new Bundle());
+            check(!nativeProgress.exists(), "an earlier start's native-progress.txt deleted at the start");
+            check("100000".equals(Os.ENV.get("F180_START_MS")), "F180_START_MS = " + Os.ENV.get("F180_START_MS")
+                  + " (the activity's SystemClock.elapsedRealtime(), for main()'s milestones)");
+            QtActivity.qtMainThread.join(TimeUnit.MINUTES.toMillis(5));
+            QtActivity.runUiQueue();
+            check("".equals(QtActivity.mainWaitResult), "files ready");
+            check(Handler.pending() == 0, "no refresh before onStart (" + Handler.pending() + ")");
+            lifecycle(activity, "onStart");
+            String shown = statusShown();
+            check(shown != null && shown.contains("\nElapsed: 0 s\n") && shown.contains("App files: ready")
+                  && !shown.contains("Last step:"), "onStart: shown at once:\n" + shown);
+            check(Handler.pending() == 1, "onStart: one refresh posted (" + Handler.pending() + ")");
+            SystemClock.NOW_MS = 101000;
+            check(Handler.runDue() == 1 && line(statusShown(), "Elapsed").equals("Elapsed: 1 s"),
+                  "1 s later: " + line(statusShown(), "Elapsed"));
+            check(Handler.pending() == 1, "... and the next one posted (" + Handler.pending() + ")");
+            SystemClock.NOW_MS = 101500;
+            check(Handler.runDue() == 0, "nothing before the second is up");
+            // main()'s milestones, as native/f180_android.cpp progress writes them
+            write(nativeProgress, "2026-12-14 10:31:02 | 5.2 s | app files ready\n"
+                  + "2026-12-14 10:31:09 | 12.3 s | loading FreeCAD's libraries (group 1)\n");
+            SystemClock.NOW_MS = 174500;
+            Handler.runDue();
+            shown = statusShown();
+            check("Elapsed: 74 s".equals(line(shown, "Elapsed"))
+                  && "Last step: loading FreeCAD's libraries (group 1) at 12 s".equals(line(shown, "Last step")),
+                  "74 s: " + line(shown, "Elapsed") + " / " + line(shown, "Last step"));
+            write(nativeProgress, read(nativeProgress) + "2026-12-14 10:32:00 | ? s | Python starting (FreeCAD's main)\n");
+            SystemClock.NOW_MS = 175500;
+            Handler.runDue();
+            check("Last step: Python starting (FreeCAD's main) at 10:32:00".equals(line(statusShown(), "Last step")),
+                  "without the seconds: " + line(statusShown(), "Last step"));
+            write(pythonProgress, "2026-12-14 10:33:44 Init.py: Quest mode on (flat)\n");
+            SystemClock.NOW_MS = 176500;
+            Handler.runDue();
+            check("Fission's last step: Init.py: Quest mode on (flat) at 10:33:44".equals(
+                      line(statusShown(), "Fission's last step")),
+                  "Quest mode's start-progress.txt: " + line(statusShown(), "Fission's last step"));
+            pythonProgress.setLastModified(System.currentTimeMillis() - 3600 * 1000L);
+            SystemClock.NOW_MS = 177500;
+            Handler.runDue();
+            check(!statusShown().contains("Fission's last step"), "an earlier start's start-progress.txt not shown");
+            check(View.THREADS.size() == 1 && View.THREADS.contains("main") && Handler.THREADS.size() == 1
+                  && Handler.THREADS.contains("main"), "views and the refresh on the UI thread only "
+                  + View.THREADS + " " + Handler.THREADS);
+            // Not seen: no work.
+            lifecycle(activity, "onStop");
+            check(Handler.pending() == 0, "onStop: the refresh stopped (" + Handler.pending() + ")");
+            final String beforeStop = statusShown();
+            SystemClock.NOW_MS = 190000;
+            check(Handler.runDue() == 0 && beforeStop.equals(statusShown()), "nothing refreshed while not seen");
+            lifecycle(activity, "onStart");
+            check("Elapsed: 90 s".equals(line(statusShown(), "Elapsed")) && Handler.pending() == 1,
+                  "onStart again: refreshed at once, ticking (" + line(statusShown(), "Elapsed") + ")");
+            lifecycle(activity, "onDestroy");
+            check(Handler.pending() == 0, "onDestroy: the refresh stopped (" + Handler.pending() + ")");
+            // A new activity in the same process (Android recreates it); then Python speaks.
+            final FissionActivity again = new FissionActivity();
+            again.onCreate(new Bundle());
+            lifecycle(again, "onStart");
+            check(Handler.pending() == 1, "a new activity: ticking (" + Handler.pending() + ")");
+            showFromQt("Fission 180 test started.");
+            QtActivity.runUiQueue();
+            check("Fission 180 test started.".equals(statusShown()) && Handler.pending() == 0,
+                  "Python speaks: its text, the refresh stopped (" + Handler.pending() + ")");
+            SystemClock.NOW_MS = 200000;
+            Handler.runDue();
+            lifecycle(again, "onStop");
+            lifecycle(again, "onStart");
+            check("Fission 180 test started.".equals(statusShown()) && Handler.pending() == 0,
+                  "... and never comes back (onStop, onStart)");
+            // A start text composed before Python spoke never replaces Python's text.
+            final java.lang.reflect.Method set = FissionActivity.class.getDeclaredMethod("setStatus", String.class,
+                                                                                         boolean.class);
+            set.setAccessible(true);
+            set.invoke(null, "late start text", false);
+            QtActivity.runUiQueue();
+            check("Fission 180 test started.".equals(statusShown()), "a late start text is dropped");
             break;
         }
         case "devicefail": {

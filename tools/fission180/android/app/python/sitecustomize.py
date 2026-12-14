@@ -28,6 +28,8 @@ FreeCAD's GUI modules read FreeCAD's preferences in their static constructors
 (Mod/Sketcher/Gui/EditModeCoinManagerParameters.cpp: Gui::ViewParams::instance()), which exist only
 once FreeCAD's App has started; FreeCAD imports its modules only after that, as on the PC. The hook
 wraps ExtensionFileLoader.create_module (the step that dlopen()s an extension) and acts once.
+Its start and end are start-up milestones (_f180android.progress: native-progress.txt, which the
+activity's start screen shows on a phone, as it does main()'s for group 1).
 """
 import sys
 
@@ -42,6 +44,20 @@ def _log(text):
             sys.stderr.write("[Fission 180] %s\n" % text)
         except Exception:  # noqa: BLE001
             pass
+
+
+def _progress(step):
+    """A start-up milestone: native-progress.txt and logcat (native/f180_android.cpp progress)."""
+    try:
+        import _f180android
+
+        add = getattr(_f180android, "progress", None)
+        if add is not None:
+            add(step)
+            return
+    except Exception:  # noqa: BLE001 - the Linux smoke test's own Python has no _f180android
+        pass
+    _log("start: %s" % step)
 
 
 def _cafile():
@@ -129,12 +145,16 @@ def _load_group(name):
 
     import _ctypes
 
+    _progress("loading FreeCAD's modules (group 2)")
     t0 = time.perf_counter()
     try:
         _GROUP["handle"] = _ctypes.dlopen(name, os.RTLD_NOW)
-        _log("FreeCAD's modules loaded as one group (%s, %.0f ms)" % (name, (time.perf_counter() - t0) * 1000))
+        seconds = time.perf_counter() - t0
+        _log("FreeCAD's modules loaded as one group (%s, %.0f ms)" % (name, seconds * 1000))
+        _progress("FreeCAD's modules loaded (group 2, %d s)" % int(seconds))
     except Exception as exc:  # noqa: BLE001 - the import goes on (and reports its own error)
         _log("loading FreeCAD's modules as one group failed (%s: %s)" % (type(exc).__name__, exc))
+        _progress("loading FreeCAD's modules (group 2) failed (logcat)")
 
 
 def _install_group():

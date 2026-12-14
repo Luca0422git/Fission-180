@@ -26,13 +26,17 @@
 //    which on Android is the system's app_process64 (app-shell.md section 6, patch request);
 //  - FreeCAD's user folders inside the app's private storage (FREECAD_USER_HOME/_DATA/_TEMP,
 //    read by src/App/ApplicationDirectories.cpp getCustomPaths), kept across app updates;
-//  - the built-in Python module _f180android (logcat from Python).
+//  - the built-in Python module _f180android (logcat from Python);
+//  - the start's milestones in F180_RESULTS_DIR/native-progress.txt (f180::progress): files ready,
+//    loading FreeCAD's libraries (group 1), loaded, Python starting; python/sitecustomize.py adds
+//    group 2's. On a phone the activity's start screen shows the last one while the start runs.
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
 #include <dlfcn.h>
 
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -54,6 +58,7 @@ int main(int argc, char** argv)
     if (!installError.empty()) {
         f180::logError("the activity could not prepare the app's files: %s (details: %s/install-status.txt)",
                        installError.c_str(), f180::env("F180_RESULTS_DIR").c_str());
+        f180::progress("STOPPED: the app's files could not be prepared (install-status.txt)");
         return 4;
     }
     const std::string argv0 = home + "/bin/Fission180";
@@ -61,6 +66,7 @@ int main(int argc, char** argv)
                                "/Mod/Fission180"}) {
         if (home.empty() || !f180::exists(home + needed)) {
             f180::logError("missing %s%s: the app's files are incomplete", home.c_str(), needed);
+            f180::progress("STOPPED: the app's files are incomplete");
             return 2;
         }
     }
@@ -77,6 +83,7 @@ int main(int argc, char** argv)
     }
 
     f180::registerPythonModule();
+    f180::progress("app files ready");
 
     // argv for FreeCAD: our argv[0], then whatever Qt passed after its own (the main library's
     // path; the manifest's android.app.arguments follow it).
@@ -92,21 +99,28 @@ int main(int argc, char** argv)
     args.push_back(nullptr);
 
     // FreeCAD's core libraries: one dlopen(), load group 1 (fission_app.cpp).
+    f180::progress("loading FreeCAD's libraries (group 1)");
     const auto t0 = std::chrono::steady_clock::now();
     void* app = dlopen("libfission180_app.so", RTLD_NOW);
     if (!app) {
         f180::logError("loading FreeCAD (libfission180_app.so) failed: %s", dlerror());
+        f180::progress("STOPPED: loading FreeCAD's libraries (group 1) failed (logcat)");
         return 5;
     }
     using AppMain = int (*)(int, char**);
     auto appMain = reinterpret_cast<AppMain>(dlsym(app, "fission180_app_main"));
     if (!appMain) {
         f180::logError("libfission180_app.so has no fission180_app_main: %s", dlerror());
+        f180::progress("STOPPED: FreeCAD's libraries have no start function (logcat)");
         return 5;
     }
-    f180::log("Fission: FreeCAD's core libraries loaded in %lld ms (load group 1)",
-              static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                  std::chrono::steady_clock::now() - t0).count()));
+    const long long loadMs = static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - t0).count());
+    f180::log("Fission: FreeCAD's core libraries loaded in %lld ms (load group 1)", loadMs);
+    char step[128];
+    snprintf(step, sizeof(step), "FreeCAD's libraries loaded (group 1, %lld s)", loadMs / 1000);
+    f180::progress(step);
+    f180::progress("Python starting (FreeCAD's main)");
     const int rc = appMain(static_cast<int>(storage.size()), args.data());
     f180::log("Fission: FreeCAD's main() returned %d", rc);
     return rc;

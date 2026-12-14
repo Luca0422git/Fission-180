@@ -10,9 +10,12 @@
 //   thread); main() calls this first and gets "" once they are ready, or what went wrong.
 // - showStatus(): Fission's status screen (plain Android text over Qt's view, FissionActivity.java:
 //   for when VR cannot start); "" hides it.
+// - progress(): one line in <F180_RESULTS_DIR>/native-progress.txt per start-up milestone (files
+//   ready, FreeCAD's libraries, Python, FreeCAD's modules), which the activity's start screen
+//   shows on a phone while the start runs, and adb pull can read afterwards.
 // - registerPythonModule(): a tiny built-in module "_f180android" (log(), log_error(),
-//   show_status()) so Python code can write to logcat and fill the status screen; call it before
-//   Python starts.
+//   show_status(), progress()) so Python code can write to logcat, fill the status screen and
+//   add a milestone; call it before Python starts.
 #pragma once
 
 #include <string>
@@ -46,6 +49,14 @@ bool exists(const std::string& path);
 // changes the views on Android's UI thread (never waits for it). True when the activity was asked;
 // off Android (the Linux smoke test) it only logs and returns false.
 bool showStatus(const std::string& text);
+
+// The start's milestones, for FissionActivity's start screen (a phone) and for adb pull: appends
+// "<local time> | <seconds since the activity started> s | STEP" to
+// <F180_RESULTS_DIR>/native-progress.txt (the activity deletes it at each start and sets
+// F180_START_MS, its SystemClock.elapsedRealtime(), which is CLOCK_BOOTTIME; "?" without it) and
+// logs "start: STEP". Plain C file I/O: never throws, waits for nothing but that one small write;
+// a failure is logged once. Nothing is written without F180_RESULTS_DIR.
+void progress(const char* step) noexcept;
 
 // Registers the built-in Python module "_f180android". Must run before Python is initialised.
 void registerPythonModule();

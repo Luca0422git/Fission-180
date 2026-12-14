@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <mutex>
 #include <pthread.h>
 #include <sys/stat.h>
@@ -173,6 +174,53 @@ bool showStatus(const std::string& text)
 #endif
 }
 
+void progress(const char* step) noexcept
+{
+    // (char buffers and C calls only: nothing here can throw)
+    if (step == nullptr) {
+        return;
+    }
+    log("start: %s", step);
+    const char* dir = getenv("F180_RESULTS_DIR");
+    if (dir == nullptr || *dir == '\0') {
+        return;
+    }
+    // Seconds since the activity started, without floating point (a locale could make "12,3").
+    char since[32] = "?";
+    const char* startText = getenv("F180_START_MS");
+    struct timespec now {};
+    if (startText != nullptr && *startText != '\0' && clock_gettime(CLOCK_BOOTTIME, &now) == 0) {
+        char* end = nullptr;
+        const long long start = strtoll(startText, &end, 10);
+        const long long nowMs = static_cast<long long>(now.tv_sec) * 1000LL + now.tv_nsec / 1000000L;
+        if (end != nullptr && *end == '\0' && start > 0 && nowMs >= start) {
+            const long long ms = nowMs - start;
+            snprintf(since, sizeof(since), "%lld.%lld", ms / 1000, (ms % 1000) / 100);
+        }
+    }
+    char when[32] = "";
+    const time_t wall = time(nullptr);
+    struct tm local {};
+    if (localtime_r(&wall, &local) != nullptr) {
+        strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &local);
+    }
+    char path[1024];
+    if (snprintf(path, sizeof(path), "%s/native-progress.txt", dir) >= static_cast<int>(sizeof(path))) {
+        return;
+    }
+    FILE* file = fopen(path, "ae");   // append; "e": close-on-exec
+    if (file == nullptr) {
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            logError("cannot write %s (%s): the start screen shows no milestones", path, strerror(errno));
+        }
+        return;
+    }
+    fprintf(file, "%s | %s s | %s\n", when, since, step);
+    fclose(file);
+}
+
 bool makeDirs(const std::string& path)
 {
     if (path.empty()) {
@@ -220,6 +268,17 @@ PyObject* pyLogError(PyObject*, PyObject* args)
     Py_RETURN_NONE;
 }
 
+// progress(step): a start-up milestone (native-progress.txt and logcat; f180::progress).
+PyObject* pyProgress(PyObject*, PyObject* args)
+{
+    const char* text = nullptr;
+    if (!PyArg_ParseTuple(args, "s", &text)) {
+        return nullptr;
+    }
+    progress(text);
+    Py_RETURN_NONE;
+}
+
 // show_status(text) -> bool: the status screen (FissionActivity.showStatus); "" hides it.
 PyObject* pyShowStatus(PyObject*, PyObject* args)
 {
@@ -235,6 +294,7 @@ PyMethodDef g_methods[] = {
     {"log", pyLog, METH_VARARGS, nullptr},
     {"log_error", pyLogError, METH_VARARGS, nullptr},
     {"show_status", pyShowStatus, METH_VARARGS, nullptr},
+    {"progress", pyProgress, METH_VARARGS, nullptr},
     {nullptr, nullptr, 0, nullptr},
 };
 

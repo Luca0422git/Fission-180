@@ -87,6 +87,18 @@ public class QtActivity extends Context
         return (T) content;
     }
 
+    public static volatile int started, stopped;
+
+    protected void onStart()
+    {
+        started++;
+    }
+
+    protected void onStop()
+    {
+        stopped++;
+    }
+
     protected void onDestroy()
     {
         destroyed++;
