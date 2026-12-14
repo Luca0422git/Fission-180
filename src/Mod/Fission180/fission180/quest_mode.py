@@ -61,6 +61,19 @@ Once FreeCAD runs (a moment after Fission's own start):
   import check fills it; a later traceback reads the file again);
 - every second, the OpenGL guard is put on the scene of any design opened since (quest_gl).
 
+Leaving Fission without losing work (docs/fission180/quest-native/quest-mode.md section 16):
+- when Fission leaves the front (Qt's application state: Android's pause and stop), a recovery
+  copy of every changed design and FreeCAD's settings are written at once (_app_state: Qt stops
+  the copies' 5-minute timer while paused, and the Quest may end a paused app with no warning);
+- when the Quest asks Fission to quit (OpenXR's EXITING: the VR module's exit_asked()), VR is not
+  started again: every changed design's copy is kept for the next start, the designs close
+  without a question nobody could answer, Fission quits (_leave); the same before the main
+  window closes whenever the application is asked to quit while nobody can answer (_quit_asked);
+- the ≡ menu's Close VR is "Quit Fission 180" (quit_fission): the save questions come first, as
+  VR panels;
+- start-progress.txt and vr-status.txt in the app's results folder (F180_RESULTS_DIR, which
+  `adb pull` reaches) say how far the start got and what VR did last.
+
 Never lets an exception out of a timer or handler: one report line, Fission goes on.
 """
 
@@ -95,6 +108,13 @@ STATE = {
     "gui_steps": None,  # quest_mode_core.run_steps' result at window start
     "launch_steps": None,  # ... and when VR was launched
     "warned": set(),
+    "app_state": None,  # Qt's application state, as a number (None: no change seen yet)
+    "saves": [],  # (why, copies written, settings saved) of each save_work (tests; the last 20)
+    "exit_asked": False,  # a VR session ended because the Quest asked Fission to quit (EXITING)
+    "leaving": False,  # Fission is being ended with nobody to answer: VR is not started again
+    "left": None,  # quest_mode_core.run_steps' result of _keep_work_and_close
+    "quit_asked": 0,  # ≡ > Quit Fission 180 chosen (quit_fission)
+    "progress": set(),  # start-progress.txt lines written once (_progress_once)
 }
 
 
@@ -133,6 +153,7 @@ def at_init():
         App.ParamGet(SPLASH[0]).SetBool(SPLASH[1], False)
         log("Quest mode: %s. VR is the only screen; the start-up code of FreeCAD's %s is not run"
             % (core.describe(mode()), ", ".join(core.SKIPPED_GUI_ADDONS)))
+        _progress("Init.py: Quest mode on (%s)" % core.describe(mode()), first=True)
         try:
             from . import quest_gl
 
@@ -308,12 +329,18 @@ def _quit_asked():
     1681-1682): FreeCAD's main window would never be closed (no "save changes?", no window
     layout kept) and be torn down while still open at the end (a crash, seen in this sandbox).
     So it is closed here first, FreeCAD's own way (a question about an unsaved design is a panel
-    in VR, which still runs). True: the quit is refused (a design was not let go)."""
+    in VR, which still runs). When nobody can answer a question (quest_mode_core.quit_plan: the
+    Quest asked Fission to quit, VR is not running, Fission is not in front, e.g. Android ending
+    a paused Fission), every changed design's recovery copy is written and kept and the designs
+    close without one first (_keep_work_and_close): a question nobody answers would keep Fission
+    from ending until Android kills it. True: the quit is refused (a design was not let go)."""
     import FreeCADGui as Gui
 
     main = Gui.getMainWindow()
     if main is None or not main.isVisible():
         return False
+    if _quit_plan() == core.KEEP and STATE["left"] is None:
+        _keep_work_and_close("Fission is asked to quit while nobody can answer")
     if main.close():
         STATE["quitting"] = True
         return False
@@ -402,6 +429,7 @@ def at_gui_init():
         ("the phone keyboard off", lambda: app.setAutoSipEnabled(False)),  # (VR has its own)
         ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
         ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
+        ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),
         (hook, lambda: _install_hook(app), launch),
         ("the main window off the screen", lambda: _off_screen(Gui.getMainWindow()), hook),
         ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),
@@ -411,6 +439,8 @@ def at_gui_init():
     ]
     result = core.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
     STATE["gui_steps"] = result
+    _progress("window start: %d steps done%s" % (len(result["done"]), "" if launch in result["done"]
+                                                 else " (VR's start could not be scheduled)"))
     if launch not in result["done"]:
         return False
     log("Quest mode: windows off the screen, the 3D view does not draw, VR starts by itself%s"
@@ -433,10 +463,11 @@ def _refused(why):
 
 
 def _guard_exits(vr_view):
-    """A person's ways out of VR do not end it (there is no desktop to go back to); start
-    problems go to the report view only (a box would be a window nobody can see until VR runs).
-    The headset leaving, a VR failure and Fission quitting still end it (vr_view.stop itself is
-    left as it is)."""
+    """A person's ways out of VR do not end it (there is no desktop to go back to); the ≡ menu's
+    Close VR quits Fission instead (Quit Fission 180: quit_fission); start problems go to the
+    report view only (a box would be a window nobody can see until VR runs). The headset
+    leaving, a VR failure and Fission quitting still end it (vr_view.stop itself is left as it
+    is)."""
     guarded = STATE["guarded"]
     if "toggle" not in guarded and callable(getattr(vr_view, "toggle", None)):
         original_toggle = vr_view.toggle
@@ -459,10 +490,11 @@ def _guard_exits(vr_view):
         original_close = context.close_vr
 
         def close_vr(self):
-            """Quest mode: Close VR (the ≡ menu) does not end VR."""
+            """Quest mode: the ≡ menu's Close VR is Quit Fission 180 (_quit_in_menu) and quits
+            Fission, its save questions first as VR panels (quit_fission)."""
             if STATE["quitting"]:
                 return original_close(self)
-            _refused("close")
+            quit_fission()
             return None
 
         close_vr.__wrapped__ = original_close
@@ -490,7 +522,9 @@ def _guard_exits(vr_view):
         original_tell = vr_view._tell
 
         def _tell(text):
-            """Quest mode: a VR start problem goes to the report view, once per kind."""
+            """Quest mode: a VR start problem goes to the report view, once per kind (and to
+            vr-status.txt in the results folder)."""
+            _vr_status("problem: %s" % text)
             if text in STATE["told"]:
                 return
             STATE["told"].add(text)
@@ -528,6 +562,15 @@ def _keyboard_layer():
         layers.insert(at, "vr_keyboard")  # (after the number pad: its fields come first)
 
 
+def _quit_in_menu():
+    from . import vr_menus_core
+
+    if hasattr(vr_menus_core, "QUIT_LABEL"):
+        vr_menus_core.QUIT_LABEL = core.QUIT_LABEL  # (its action quits: _guard_exits' close_vr)
+    else:
+        warn("Quest mode: vr_menus_core has no QUIT_LABEL: the ≡ menu says Close VR (it quits)")
+
+
 def _prepare_steps():
     """VR made ready for the Quest, step by step (_launch runs them, each on its own)."""
     return [
@@ -535,6 +578,7 @@ def _prepare_steps():
         ("every window shown in VR", _all_windows_in_vr),
         ("VR's text keyboard", _keyboard_layer),
         ("VR's ways out guarded", lambda: _guard_exits(_vr())),
+        ("the ≡ menu's Quit", _quit_in_menu),
     ]
 
 
@@ -581,7 +625,7 @@ def try_start(now=None):
     try:
         vr_view = _vr()
         restarts = STATE["restarts"]
-        if restarts is None or STATE["quitting"]:
+        if restarts is None or STATE["quitting"] or STATE["leaving"]:
             return vr_view.running()
         now = time.monotonic() if now is None else now
         if vr_view.running():
@@ -595,10 +639,15 @@ def try_start(now=None):
         if not vr_view.available():
             if restarts.failed(now, "no VR module"):
                 warn("Quest mode: this build has no VR module (Fission180XR): nothing can be shown")
+                _vr_status("problem: this build has no VR module (Fission180XR)")
             return False
+        _progress_once("vr tried", "VR start tried")
         if vr_view.start():
             restarts.started(now)
-            log("Quest mode: VR started (%s)" % (vr_view.STATE.get("doc") or "no design in front yet"))
+            text = "VR started (%s)" % (vr_view.STATE.get("doc") or "no design in front yet")
+            log("Quest mode: %s" % text)
+            _vr_status(text)
+            _progress_once("vr started", "VR started")
             return True
         if restarts.failed(now, "start"):
             log("Quest mode: VR did not start; trying again in %.0f s" % restarts.delay())
@@ -609,9 +658,11 @@ def try_start(now=None):
 
 
 def _watch():
-    """Every WATCH_MS: VR that ended without Fission quitting is started again."""
+    """Every WATCH_MS: VR that ended without Fission quitting is started again; VR that ended
+    because the Quest asked Fission to quit (OpenXR's EXITING) is not: Fission keeps the work and
+    quits (_leave)."""
     try:
-        if STATE["quitting"]:
+        if STATE["quitting"] or STATE["leaving"]:
             return
         _guard_scenes()  # (a design opened since: the OpenGL guard on its scene too)
         vr_view = _vr()
@@ -621,9 +672,14 @@ def _watch():
             if restarts.started_at is None:
                 restarts.started(now)
             return
+        if _exit_asked():
+            _leave("the Quest asked Fission 180 to quit")
+            return
         if restarts.started_at is not None:
             restarts.ended(now)
-            log("Quest mode: VR ended (%s); starting it again" % (vr_view.status() or "the headset left"))
+            ended = vr_view.status() or "the headset left"
+            log("Quest mode: VR ended (%s); starting it again" % ended)
+            _vr_status("VR ended (%s); starting it again" % ended)
         try_start(now)
     except Exception as exc:
         _warn_once("watching VR", exc)
@@ -633,6 +689,7 @@ def _quitting():
     """Fission quits: VR ends cleanly (its session, its OpenGL context) and is not started again."""
     try:
         STATE["quitting"] = True
+        _progress("Fission quits")
         timer, STATE["watch"] = STATE.get("watch"), None
         if timer is not None:
             timer.stop()
@@ -653,6 +710,216 @@ def _quitting():
             vr_view.stop()
     except Exception as exc:
         _warn_once("quitting", exc)
+
+
+# -- leaving Fission without losing work (a pause, a system kill, Quit) ----------------------------
+def _app_state(state):
+    """Qt's application state changed (Android: the activity resumed, paused, stopped). Logged;
+    once Fission is not in front any more (quest_mode_core.save_on_state) the recovery copies and
+    FreeCAD's settings are written at once: Qt stops its timers while Fission is paused (the
+    copies' 5-minute timer too), and the Quest may end a paused Fission with no warning. Never
+    raises."""
+    try:
+        before, STATE["app_state"] = STATE["app_state"], core.app_state_value(state)
+        name = core.app_state_name(state)
+        log("Quest mode: Fission is %s now (Qt's application state)" % name)
+        if core.save_on_state(before, state):
+            save_work("Fission is %s" % name)
+    except Exception as exc:
+        _warn_once("the application state", exc)
+
+
+def save_work(why, even_busy=False):
+    """Every changed design's recovery copy (versions_ui's Recovery: a design with no change
+    since its last copy is not written again; even_busy: also while a command runs) and
+    FreeCAD's settings (user.cfg: FreeCAD writes it only at a clean exit) written now, each part
+    on its own; one report line says what was done. save_all's answer (None: no copy could be
+    written). Never raises."""
+    written, settings = None, False
+    try:
+        from . import versions_ui
+
+        recovery = versions_ui.recovery()
+        if recovery is not None:
+            written = recovery.save_all(forced=False, even_busy=even_busy)
+    except Exception as exc:
+        warn("Quest mode: %s: the recovery copies: %s" % (why, exc))
+    try:
+        import FreeCAD as App
+
+        App.saveParameter()
+        settings = True
+    except Exception as exc:
+        warn("Quest mode: %s: FreeCAD's settings: %s" % (why, exc))
+    log("Quest mode: %s: %s; FreeCAD's settings %s"
+        % (why, core.copies_words(written), "saved" if settings else "not saved"))
+    STATE["saves"].append((why, written, settings))
+    del STATE["saves"][:-20]
+    return written
+
+
+def _exit_asked():
+    """True once a VR session ended because the Quest asked Fission to quit (OpenXR's EXITING,
+    e.g. Quit from Meta's menu): the VR module's exit_asked(), which it keeps until VR starts
+    again. Read without importing anything (no module loaded: False). Never raises."""
+    if STATE["exit_asked"]:
+        return True
+    try:
+        import sys
+
+        xr = getattr(_vr(), "XR_MODULE", None) or sys.modules.get("Fission180XR")
+        asked = getattr(xr, "exit_asked", None)
+        if callable(asked) and asked():
+            STATE["exit_asked"] = True
+            log("Quest mode: the Quest asked Fission to quit (the VR session ended with EXITING)")
+    except Exception as exc:
+        _warn_once("why VR ended", exc)
+    return STATE["exit_asked"]
+
+
+def _quit_plan():
+    """quest_mode_core.quit_plan for now: ASK or KEEP."""
+    try:
+        running = _vr().running()
+    except Exception:
+        running = False
+    return core.quit_plan(_exit_asked(), running, STATE["app_state"])
+
+
+def _keep_work_and_close(why):
+    """Nobody can answer a question any more (quest_mode_core.quit_plan KEEP): every changed
+    design's recovery copy is written (even while a command runs) and kept for the next start,
+    where Fission offers it as after a crash; FreeCAD's settings are written; an edit in
+    progress is left (closing a design with a sketch tool running crashes FreeCAD: commands.
+    leave_edit); every design closes without a question. VR is not started again. Each part on
+    its own. Never raises."""
+    STATE["leaving"] = True
+
+    def keep():
+        from . import versions_ui
+
+        recovery = versions_ui.recovery()
+        if recovery is not None:
+            recovery.keep_copies()  # (before the designs close: a close drops its copy otherwise)
+
+    def leave_edit():
+        from . import commands
+
+        commands.leave_edit()
+
+    def close_designs():
+        import FreeCAD as App
+
+        from . import versions_ui
+
+        for name in list(App.listDocuments()):
+            doc = App.getDocument(name)
+            if doc is not None:
+                versions_ui.close_without_asking(doc)
+
+    steps = [
+        ("the recovery copies and settings", lambda: save_work(why, even_busy=True)),
+        ("the copies kept", keep),
+        ("the edit left", leave_edit),
+        ("the designs closed", close_designs),
+    ]
+    STATE["left"] = core.run_steps(steps, lambda name, exc: _warn_once("%s: %s" % (why, name), exc))
+    return STATE["left"]
+
+
+def _leave(why):
+    """The Quest asked Fission to quit (OpenXR's EXITING): the work is kept (_keep_work_and_close:
+    no question, VR is gone) and Fission quits right after; VR is never started again. Never
+    raises."""
+    try:
+        if STATE["left"] is not None:
+            return
+        log("Quest mode: %s: the work is kept as recovery copies and Fission quits" % why)
+        _progress("leaving: %s" % why)
+        _vr_status("VR ended: %s; Fission quits" % why)
+        _keep_work_and_close(why)
+        QtCore, _QtWidgets = _qt()
+        QtCore.QTimer.singleShot(0, _quit_app)  # (what closing the designs set going runs first)
+    except Exception as exc:
+        _warn_once("leaving", exc)
+
+
+def _quit_app():
+    try:
+        _QtCore, QtWidgets = _qt()
+        QtWidgets.QApplication.quit()  # (_quit_asked closes the main window: no design is left)
+    except Exception as exc:
+        _warn_once("quitting", exc)
+
+
+def quit_fission():
+    """≡ > Quit Fission 180 (Quest mode: the ≡ menu's Close VR, renamed): FreeCAD's main window
+    is closed its own way while VR still runs, so a changed design's question (Fission's Close
+    dialog, its Save dialog, FreeCAD's own) is a VR panel the person answers with the laser; once
+    every design is let go FreeCAD quits (MainWindow::closeEvent, QuitOnClosed). Cancel keeps
+    Fission open. True when the window closed at once (nothing to ask). Never raises."""
+    try:
+        import FreeCADGui as Gui
+
+        STATE["quit_asked"] += 1
+        main = Gui.getMainWindow()
+        if main is None:
+            return False
+        log("Quest mode: %s (the ≡ menu)" % core.QUIT_LABEL)
+        _progress("quit asked: %s" % core.QUIT_LABEL)
+        closed = bool(main.close())
+        if closed:
+            STATE["quitting"] = True
+        return closed
+    except Exception as exc:
+        _warn_once("quitting", exc)
+        return False
+
+
+# -- files a person can pull from the headset (quest_mode_core.results_dir) -----------------------
+def _results_file(name):
+    folder = core.results_dir()
+    return os.path.join(folder, name) if folder else None
+
+
+def _progress(text, first=False):
+    """One line in <F180_RESULTS_DIR>/start-progress.txt (first: a new file, this start's), so a
+    start that hangs shows where it stopped without logcat. Nothing without a results folder
+    (a PC). Never raises."""
+    try:
+        path = _results_file(core.PROGRESS_FILE)
+        if path is None:
+            return False
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w" if first else "a", encoding="utf-8") as handle:
+            handle.write(core.progress_line(time.time(), text))
+        return True
+    except Exception as exc:
+        _warn_once("writing %s" % core.PROGRESS_FILE, exc)
+        return False
+
+
+def _progress_once(key, text):
+    if key in STATE["progress"]:
+        return False
+    STATE["progress"].add(key)
+    return _progress(text)
+
+
+def _vr_status(text):
+    """<F180_RESULTS_DIR>/vr-status.txt: VR's latest start, problem or end, one line, replaced
+    each time. Nothing without a results folder (a PC). Never raises."""
+    try:
+        path = _results_file(core.VR_STATUS_FILE)
+        if path is None:
+            return False
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(core.progress_line(time.time(), text))
+        return True
+    except Exception as exc:
+        _warn_once("writing %s" % core.VR_STATUS_FILE, exc)
+        return False
 
 
 # -- memory: the source cache once the start has settled ------------------------------------------
@@ -705,4 +972,10 @@ def status():
         "focus_freed": STATE["focus_freed"],
         "gui_steps": STATE.get("gui_steps"),
         "launch_steps": STATE.get("launch_steps"),
+        "app_state": STATE.get("app_state"),
+        "saves": list(STATE.get("saves") or ()),
+        "exit_asked": STATE.get("exit_asked"),
+        "leaving": STATE.get("leaving"),
+        "left": STATE.get("left"),
+        "quit_asked": STATE.get("quit_asked"),
     }

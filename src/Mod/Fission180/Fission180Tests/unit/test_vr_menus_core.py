@@ -552,6 +552,39 @@ class MenuModel(unittest.TestCase):
         self.assertLessEqual(y(("reset",)), y(("style", "wireframe")))
         self.assertLess(y(("style", "wireframe")), y(("vr_page",)))
 
+    def test_close_vr_is_quit_on_the_quest(self):
+        # (QUEST HOOK: quest_mode sets QUIT_LABEL; None on a PC: the menu as it always was)
+        self.assertIsNone(core.QUIT_LABEL)
+        pc = menu()
+        close = pc.find(("close_vr",))
+        self.assertEqual(close.label, "Close VR")
+        before = core.QUIT_LABEL
+        try:
+            core.QUIT_LABEL = "Quit Fission 180"
+            quest = menu()
+        finally:
+            core.QUIT_LABEL = before
+        quit_ = quest.find(("close_vr",))
+        self.assertEqual(quit_.label, "Quit Fission 180")
+        self.assertEqual(quit_.kind, "action")
+        inner = core.MENU_W - 2 * core.PAD
+        self.assertAlmostEqual(quit_.rect[2], inner)  # (the whole width: its label fits)
+        self.assertAlmostEqual(quest.find(("reset",)).rect[2], inner)
+        self.assertEqual(max(b.rect[1] for b in quest.buttons), quit_.rect[1])  # the last row
+        self.assertGreater(quit_.rect[1], quest.find(("vr_page",)).rect[1])
+        self.assertAlmostEqual(quest.height, pc.height + core.ROW_M + core.GAP)
+        self.assertEqual(len(quest.buttons), len(pc.buttons))
+        for b in quest.buttons:  # (inside the menu, none on another)
+            x, y, w, h = b.rect
+            self.assertLessEqual(x + w, quest.width + 1e-9)
+            self.assertLessEqual(y + h, quest.height + 1e-9)
+            for o in quest.buttons:
+                if o is not b:
+                    ox, oy, ow, oh = o.rect
+                    self.assertTrue(x + w <= ox + 1e-9 or ox + ow <= x + 1e-9 or y + h <= oy + 1e-9
+                                    or oy + oh <= y + 1e-9, (b.action, o.action))
+        self.assertEqual(menu().find(("close_vr",)).rect, close.rect)  # (a PC again: unchanged)
+
     def test_hit_gives_the_button(self):
         mm = menu()
         for b in mm.buttons:

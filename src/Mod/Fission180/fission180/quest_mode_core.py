@@ -15,7 +15,11 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
 - Restarts: VR is started again when it ends while Fission is not quitting, sooner after a short
   run, later after repeated failures (a clock the caller gives: tests drive it).
 - exit_refused(why): what Fission says when a person's way out of VR is refused (there is no
-  desktop to go back to).
+  desktop to go back to; ≡ > Quit Fission 180, QUIT_LABEL, ends Fission).
+- Leaving Fission without losing work: save_on_state (Fission left the front: write the recovery
+  copies and the settings now), quit_plan (ASK the save questions, or KEEP the copies and close
+  the designs unasked when nobody can answer), copies_words; the files a person can pull from the
+  headset: results_dir, progress_line.
 - run_steps: the start-up steps of Quest mode, each one on its own (a step that raises is told
   and the others still run; a step that needs an earlier one is skipped when that one did not
   happen: no window goes off the screen unless VR's start is scheduled).
@@ -182,19 +186,116 @@ class Restarts:
         self.next_at = float(now) + self.delay()
 
 
-# A person's ways out of VR, which Quest mode refuses: VR is the only screen there.
+# A person's ways out of VR, which Quest mode refuses: VR is the only screen there. (The ≡ menu's
+# Close VR is not refused: on the Quest it is QUIT_LABEL, and it quits Fission.)
 EXITS = {
     "toggle": "the VR command or View's VR button",
-    "close": "Close VR",
     "escape": "Esc in the View workspace",
 }
+QUIT_LABEL = "Quit Fission 180"  # the ≡ menu's Close VR on the Quest (vr_menus_core.QUIT_LABEL)
 
 
 def exit_refused(why):
     """The report line when a way out of VR is refused on the Quest."""
     what = EXITS.get(why, str(why))
     return ("Quest: %s does not end VR here (VR is the only screen on the Quest; "
-            "Fission ends from the Quest's own menu)" % what)
+            "≡ > %s ends Fission)" % (what, QUIT_LABEL))
+
+
+# -- leaving Fission without losing work: a pause, a system kill, Quit ----------------------------
+# On the Quest Fission can be paused (the headset taken off, Meta's menu) and then ended by the
+# system with no warning (memory, another VR app, Quit from Meta's menu), and Qt stops its timers
+# while paused, so the recovery copies' 5-minute timer does not run then. So Quest mode writes the
+# recovery copies and FreeCAD's settings as soon as Fission leaves the front, and when Fission is
+# ended while nobody can answer a question (the Quest asked it to quit, or VR is not running) it
+# keeps every changed design's recovery copy for the next start (Home offers it, as after a
+# crash) and closes the designs without asking.
+APP_ACTIVE = 4  # Qt.ApplicationActive: Fission is in front (Android: the activity is resumed)
+APP_STATES = {0: "suspended", 1: "hidden", 2: "inactive", 4: "active"}  # Qt.ApplicationState
+ASK = "ask"  # quit_plan: FreeCAD's and Fission's save questions, as VR panels
+KEEP = "keep"  # quit_plan: recovery copies kept for the next start, the designs closed unasked
+
+
+def app_state_value(state):
+    """Qt's application state as a number (PySide gives an enum, tests pass numbers); None when
+    it is not one."""
+    value = getattr(state, "value", state)
+    try:
+        return int(value)
+    except Exception:
+        return None
+
+
+def app_state_name(state):
+    """'active', 'inactive', 'hidden', 'suspended' (or the number), for the log."""
+    value = app_state_value(state)
+    return APP_STATES.get(value, "state %s" % (value if value is not None else state))
+
+
+def save_on_state(before, after):
+    """True when the application state changed to one that is not Active (paused, hidden,
+    suspended: the Quest may end Fission from now on with no warning, and Qt's timers stop):
+    the moment to write the recovery copies and FreeCAD's settings. before / after: Qt's states
+    (before None: not known yet)."""
+    now = app_state_value(after)
+    if now is None or now == APP_ACTIVE:
+        return False
+    return app_state_value(before) != now
+
+
+def quit_plan(exit_asked, vr_running, app_state):
+    """How Fission ends when the application is asked to quit on the Quest. ASK: FreeCAD's and
+    Fission's save questions (VR runs and Fission is in front: they are VR panels the person can
+    answer). KEEP: nobody can answer (the Quest asked Fission to quit: OpenXR's EXITING; VR is
+    not running; Fission is not in front, e.g. Android ending a paused Fission): every changed
+    design's recovery copy is written and kept, the designs close without a question.
+    app_state: Qt's state, None when not known (then only the other two count)."""
+    if exit_asked or not vr_running:
+        return KEEP
+    state = app_state_value(app_state)
+    if state is not None and state != APP_ACTIVE:
+        return KEEP
+    return ASK
+
+
+def copies_words(written):
+    """recovery.save_all's answer in words (-1: postponed, a command runs; None: not written)."""
+    if written is None:
+        return "no recovery copy written"
+    if written < 0:
+        return "the recovery copies postponed (a command is running)"
+    if written == 0:
+        return "no recovery copy needed (no change since the last one)"
+    return "%d recovery cop%s written" % (written, "y" if written == 1 else "ies")
+
+
+# -- files a person can pull from the headset (adb pull) ------------------------------------------
+# On the Quest the app's results folder (F180_RESULTS_DIR: the activity sets it to the app's
+# external files folder, /sdcard/Android/data/org.fission180.Fission180/files/..., which `adb pull`
+# reaches; FreeCAD's own user folder is private storage, which a release APK keeps from adb) holds
+# what helps find out why a first start went wrong: start-progress.txt (each start-up milestone),
+# vr-status.txt (VR's last start, problem or end).
+RESULTS_ENV = "F180_RESULTS_DIR"
+PROGRESS_FILE = "start-progress.txt"
+VR_STATUS_FILE = "vr-status.txt"
+
+
+def results_dir(environ=None):
+    """F180_RESULTS_DIR when it is set to an absolute folder, else None. Quest mode writes its
+    two files there (Android always sets it; on a PC only a test does)."""
+    if environ is None:
+        import os
+
+        environ = os.environ
+    path = str(environ.get(RESULTS_ENV, "") or "").strip()
+    return path if path.startswith("/") else None
+
+
+def progress_line(now, text):
+    """One line of start-progress.txt: local time, then what happened."""
+    import time
+
+    return "%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)), " ".join(str(text).split()))
 
 
 # -- start-up steps that never stop each other ----------------------------------------------------
