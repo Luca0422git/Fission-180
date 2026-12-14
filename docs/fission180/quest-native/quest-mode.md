@@ -99,6 +99,14 @@ rows 5, 6, 8).
   same fix found by the Quest journey); should that Qt step ever be missing from a Qt build, a
   message box is instead not "modal" to Qt while it is up, and VR still blocks clicks on other
   windows until it is answered.
+- **Esc, Shift-click, double-click and formulas in the headset** (section 21). A quick tap of the
+  right controller's **B** is the Esc key (it ends a constraint tool, cancels a half-drawn line or
+  the command, closes a value box); **holding B while you click** adds to the selection, like
+  Shift-click on the PC. Two quick trigger clicks are a double-click (to change a placed sketch
+  dimension). The keyboard has an **Esc** key; the number pad has **= abc**, which starts a
+  formula and brings the keyboard for a parameter's name (`=width/2`). A click on a window no
+  longer waits 0.3 s for it to become active, and the Appearance and Material lists no longer
+  start a drag that only a real mouse could end.
 - **Window parts VR never shows no longer paint** (section 15, efficiency E8-06). Qt kept painting
   the ribbon, the navigation bar, the window's edges and the 3D view's frame into memory although
   the headset never shows them: 23 small pictures on every change of a design, about 50 on every
@@ -289,8 +297,9 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
   overlaps the Y palette's ring if that is open at the same time (the palette then takes the laser
   first: layers' order).
 - Keys: Shift (once / caps / off), ?123 / abc, ← →, ⌫, space, Enter (one line: takes it, keyboard
-  steps aside until the field is clicked again; text box: new line), Next (Tab), Hide. Password
-  fields show dots, never the text.
+  steps aside until the field is clicked again; text box: new line), Next (Tab), Hide, Esc (the
+  Esc key; then it steps aside as with Hide: section 21). Password fields show dots, never the
+  text.
 - GUI test G: a modal dialog opens with its name field ready → the keyboard comes on the left
   controller; Shift b o d y space 2 (pressed at each key's pixel on the panel) types "Body 2";
   ⌫ 3 makes "Body 3"; the password field shows three dots for "skx"; a spin box makes the keyboard
@@ -351,11 +360,9 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
 
 ## 10. Open points
 
-1. **Click activation hold on the Quest (VR session).** `vr_panels.Layer._activate` asks a window
-   to become active and holds the click up to 0.3 s, then does not wait for that window again for
-   10 s (`vr_panels.py:677-700`). On the Quest no window ever becomes active (none is on a
-   screen), so the first click on a window every 10 s waits 0.3 s. From reading the code; not
-   measured on a headset. Suggestion: in Quest mode skip the hold.
+1. **Click activation hold on the Quest (VR session).** Done (section 21): in Quest mode
+   `vr_panels.MirrorPanel._activate` still asks the window to become active but never holds the
+   click for it (no window ever becomes active there).
 2. ~~**≡ > Close VR** is refused on the Quest~~ Done (section 16): it is **Quit Fission 180**
    there. The other refusals show in VR's message line too (section 17).
 3. **W4:** keep the XR session through STOPPING (row 2) so the restart of section 6 is only a
@@ -846,3 +853,59 @@ Tests, 2026-12-14 (logs in `.fission180-cache/quest-native/finish/quest-shell/`)
 | PC unchanged | `tools/fission180/run_tests.sh --scenario export_print,send_to_slicer,exchange2_export,mesh_print,export_formats,vr_app,vr_menus,vr_panels` | all passed: 44, 107, 89, 34, 54, 225, 253, 124 checks (`pc/`) |
 | the whole unit suite | `tools/fission180/run_tests.sh --only unit` | 5,116 tests, OK (11 skipped) (`unit2/`) |
 | no fixed waits | `tools/fission180/check_waits.py` | 0 / 0 |
+
+## 21. Controller and typing input (the finish audit's input items, 2026-12-14)
+
+The finish audit (`.fission180-cache/quest-native/finish-audit/audit.json`, should_fix "Esc and
+double-click in VR", "Parameter names and formulas in value boxes", "Clicks wait 0.3 s on windows
+that never become active", "Appearance and Material lists start Qt drags", W5 "Multi-select outside
+a command"). Luca's choice: B on the right controller, a TAP is Esc, HELD while clicking is Shift.
+B was unused on the PC too: the same behaviour there (one exception below).
+
+- **B** (`vr_input.ESC_SHIFT`, the right controller's "secondary", already bound in `xr_view.cpp`).
+  `vr_input.Tap`: pressed and let go within Qt's double-click time (`tap_s()`, 0.4 s without Qt)
+  with no trigger or A press in between is a tap. `vr_input.shift`: B down, or B was down and a
+  button pressed with it is still held (the release of a Shift-click carries Shift too).
+  `vr_pointer.Layer` sets `Pointer.shift` (every 3D-view event carries `ShiftModifier`, so
+  `selection_ui` applies `selection_core.click_plan`'s Shift: add, never remove); `vr_panels.Layer`
+  sets `STATE["shift"]` (the mirrored widgets' mouse and wheel events carry it).
+- **The Esc** (`vr_buttons.py`, a new layer, last in `vr_view.LAYER_MODULES`: "buttons"), just
+  after the VR frame, to: the open pop-up; else the field VR types into (the keyboard's, or the
+  number pad's key target); else the modal dialog's focus widget; else the 3D view's viewer, as a
+  real keyboard's Esc arrives (`send_escape`): ShortcutOverride first (a sketch's value box keeps
+  it), else an Esc `QShortcut` of the target's window (Fusion's "Esc cancels the command",
+  `preview.EscapeCancels`: a key sent by code skips Qt's shortcuts), else the key press. Not in the
+  View workspace on a PC (Esc there ends VR: `view_ui._escape`); on the Quest it goes (VR stays,
+  View is left).
+- **Double-click in the 3D view** (`vr_pointer_core.DoubleClick`, `Pointer._double`): a second
+  press of the same button by the pointer's clock (the VR frame's time) within
+  `QApplication.doubleClickInterval()` and `DOUBLE_PX` (6) pointer pixels of the first, as the first
+  press's camera sees the drawn laser, is sent as `MouseButtonDblClick` instead of the press (Qt's
+  own sequence for widgets: press, release, double-click, release). `sketch_mode` opens its
+  dimension box on it. A third quick press is a single click; the laser leaving the view forgets
+  the first press.
+- **Keyboard Esc** (`vr_keyboard_core.ESC`, bottom row: ?123 Esc ← space → Next Hide): `("key",
+  "Escape")` then steps aside.
+- **The pad's "= abc"** (`vr_keypad_core.FORMULA`, `FORMULA_ROWS`: left of Enter, the same pad
+  size), only when VR has its keyboard (`vr_keypad.keyboard_layer`: the Quest; the PC's pad is
+  unchanged): as the first key it types "=" (FreeCAD's bound value fields open their formula box on
+  it), then `vr_keyboard.Layer.take(field, target)` hands the field over and the pad steps aside
+  until the field is clicked again. The keyboard types into it until Enter, Esc or Hide, the field
+  goes, or the laser clicks a window; a formula box the field opens (a `QDialog` child of the spin
+  box) is typed into while it is open. Extrude's box beside its arrow takes the keys itself (it
+  gets the focus); a sketch tool's read-only box gets them through the 3D view.
+- **No 0.3 s hold on the Quest** (`vr_panels.MirrorPanel._activate`): see open point 1.
+- **No Qt drags while the laser is the mouse** (`pointer.drags_work` / `drags_follow_vr`): before
+  each press Appearance's and Material's lists switch dragging off on the Quest and while VR runs
+  on a PC (on again after): a press and move only click.
+
+Tests: unit `TapOrHold` (`test_vr_input.py`), `DoubleClicks` (`test_vr_pointer_core.py`),
+`DoubleClickInTheView` and the Shift tests in `Buttons` (`test_vr_pointer.py`), `FormulaKey`
+(`test_vr_keypad_core.py`), the Esc tests (`test_vr_keyboard_core.py`), `test_vr_buttons.py`,
+`test_pointer_drags.py`; the GUI scenario `vr_controls` (PC VR, pretend headset: Shift-click adds a
+face, a double-click opens a dimension's box, a B tap closes it and ends a constraint tool, no Esc in
+View); Quest GUI steps G2 (`quest_mode_gui.py`: no hold, "= abc" then w i d t h / 2 makes
+"=width/2", B's Esc cancels the dialog, no drag on either list, with a control that sees a drag when
+drags are on). Not covered: FreeCAD's own formula box opened from a bound field (the code path is
+there; no GUI check yet), and the selection box drawn in the VR room (the audit's W5 item asks for
+it too; not done here).

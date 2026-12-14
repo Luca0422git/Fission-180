@@ -61,10 +61,20 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 - Point at the design: faces light up as under the mouse. **Trigger** = left mouse button: click
   to select, click to place sketch points, hold and drag (Extrude's arrow, the Move tool's
-  arrows, sketch geometry). **A** = right mouse button (the right-click menu, also on the panels;
-  B does nothing). Pulling the trigger jerks the controller a little: a click stays a click when
+  arrows, sketch geometry). **A** = right mouse button (the right-click menu, also on the panels).
+  Pulling the trigger jerks the controller a little: a click stays a click when
   the laser turns up to 2 degrees in its first 0.4 seconds (one click picks a face, also in
   Extrude); a drag starts once it turns or moves further, or after that.
+- **B has two jobs.** **Tap B** (press and let go quickly) = the **Esc** key: it ends a constraint
+  tool, cancels a half-drawn line or the open command, closes a dimension's value box or an open
+  menu, and in a field you are typing into it does what Esc does there (a dialog's Cancel).
+  **Hold B while you click** with the trigger (or A) = **Shift**-click: the click **adds** to the
+  selection (on the design and on the panels), as Shift-click does on the PC; letting B go after
+  such a click sends no Esc. (In the View workspace a tap of B does nothing on the PC: Esc there
+  would end VR.)
+- **Double-click**: two quick trigger clicks at the same spot (within the system's double-click
+  time, about 0.4 s) are a double-click, in the 3D view as on the panels: double-click a placed
+  sketch dimension to change its value.
 - The laser has **weight** too: it swings slightly behind where the controller points and settles
   on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
   both). What it lights up and what the trigger picks is always the laser as you see it. Whether
@@ -82,7 +92,8 @@ It works in all three looks (Dark, Light, Neon Lights).
 - A sketch's **dimensions show their values**, at a size of their own in the headset (a
   desktop pixel of the text is 0.08 degrees, like the handles: a value about 1 cm high at
   arm's length, whatever the zoom), the right way round from either side of the sketch. Point
-  the laser at a value to light the dimension up; click it as with the mouse.
+  the laser at a value to light the dimension up; click it as with the mouse, double-click it to
+  change its value.
 - While you hold the trigger or A in the 3D scene, the real mouse is ignored there: a hand
   resting on the mouse cannot interrupt a drag in VR.
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
@@ -134,7 +145,10 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   (Extrude into the body), **unit** cycles mm / cm / m / in / ft, **Next** goes to the next value
   (Tab: a rectangle's second side), **Enter** applies. The value boxes the desktop shows beside
   the shape (a sketch tool's, Extrude's next to its arrow) are not drawn in the headset: their
-  value is the line at the top of the number pad.
+  value is the line at the top of the number pad. On the Quest the pad also has **= abc** (left
+  of Enter): it starts a formula ("=") and brings the keyboard, for a parameter's name or a
+  formula such as `=width/2`; click the field again for the pad. The Quest's keyboard has an
+  **Esc** key.
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
 ending the app from Virtual Desktop's menu.

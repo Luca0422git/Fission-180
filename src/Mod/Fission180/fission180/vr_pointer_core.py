@@ -32,6 +32,11 @@ selection window that found nothing), far more than SLOP_PX: for the first CLICK
 laser may turn CLICK_DEG (and its start move CLICK_PICKS pick reaches) and it is still a click
 (click_still). Not when the press grabbed a drag handle (an arrow, a disc): that is a drag from
 the start, and a slow, precise one must move the handle at once.
+
+DOUBLE CLICKS: Qt makes a double click out of two quick presses of a real mouse only; the
+pointer's events are sent by code, so DoubleClick tells them: the same button pressed again within
+Qt's double-click time and within DOUBLE_PX of the first press (as that press's camera sees it).
+The second press then goes as a double click (editing a placed sketch dimension needs one).
 """
 
 import math
@@ -48,6 +53,7 @@ DEFAULT_DEPTH_PICKS = 100.0  # nothing hit yet: take the hit this many pick_mm a
 CLICK_S = 0.4  # a press this young ...
 CLICK_DEG = 2.0  # ... whose laser turned less than this (a trigger pull's jerk) ...
 CLICK_PICKS = 1.0  # ... and whose start moved less than this many pick reaches (6 mm) is still a click
+DOUBLE_PX = 6.0  # Coin pixels: a second press this near the first is at the same spot (a double click)
 ZOOM_TILT = 0.3  # the right stick's zoom starts past this tilt
 ZOOM_RATE = 1.5  # e-fold of zoom per second at full tilt
 
@@ -230,16 +236,44 @@ def next_pixel(camera, vp, origin, direction, depth, held=False):
     return vp.clamp(x, y)
 
 
-def within_slop(camera, vp, pixel, origin, direction, depth):
-    """True while the laser's point at depth is still within SLOP_PX of pixel, as the camera
-    of the press sees it (a held laser that has not really moved)."""
+def within_slop(camera, vp, pixel, origin, direction, depth, slop_px=SLOP_PX):
+    """True while the laser's point at depth is still within slop_px (SLOP_PX) of pixel, as the
+    camera of the press sees it (a held laser that has not really moved)."""
     if camera is None:
         return False
     target = m.add(origin, m.mul(m.normalized(direction), depth))
     seen = camera.project(vp, target)
     if seen is None:
         return False
-    return math.hypot(seen[0] - pixel[0], seen[1] - pixel[1]) * vp.ratio <= SLOP_PX
+    return math.hypot(seen[0] - pixel[0], seen[1] - pixel[1]) * vp.ratio <= slop_px
+
+
+class DoubleClick:
+    """Tells the press that makes a double click, by Qt's rule for a real mouse (a press sent by
+    code never gets one from Qt): the same button pressed again less than the double-click time
+    (interval_s) after the first, near where the first went down. The press after a double click
+    starts afresh: a third quick press is a single click again, as with Qt."""
+
+    def __init__(self):
+        self.last = None  # (time, button, spot) of the last press that was not a double click
+
+    def press(self, now, button, interval_s, spot=None, near=None):
+        """True when this press (`button` at time `now`) is the second of a double click. spot:
+        where this press went (kept for the next press); near(spot of the first press) -> True
+        when this press is near it (None: near enough)."""
+        last = self.last
+        double = (
+            last is not None
+            and last[1] == button
+            and 0.0 <= float(now) - last[0] < float(interval_s)
+            and (near is None or bool(near(last[2])))
+        )
+        self.last = None if double else (float(now), button, spot)
+        return double
+
+    def reset(self):
+        """The laser left the view (or VR ended): the next press is a single click."""
+        self.last = None
 
 
 def click_still(start, start_direction, origin, direction, pick_mm, held_s, on_handle=False):

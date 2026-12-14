@@ -29,6 +29,7 @@ class FakePointer:
         self.target = None  # or a design point: move() answers how far along the laser it is
         self.fail = False
         self.hands = []  # the hand's own aims it was given (hand_ray), one a frame
+        self.shifts = []  # (button, down, the Shift the layer gave the pointer then)
 
     def hand_ray(self, origin, direction):
         self.hands.append((origin, direction, len(self.calls)))
@@ -43,6 +44,7 @@ class FakePointer:
 
     def button(self, name, down):
         self.calls.append(("button", name, down))
+        self.shifts.append((name, down, getattr(self, "shift", None)))
 
     def wheel(self, steps):
         self.calls.append(("wheel", steps))
@@ -190,12 +192,37 @@ class Buttons(unittest.TestCase):
         self.assertEqual(drv.pointer.names(), ["move", ("right", True), "move", ("right", False)])
 
     def test_b_is_no_button(self):
+        # (B is Shift while held, and its tap is Esc: vr_buttons; never a mouse button)
         drv = Driver()
         drv.frame(secondary=True)
         drv.frame(secondary=True)
         drv.frame(secondary=False)
         self.assertEqual([n for n in drv.pointer.names() if n != "move"], [])
         self.assertFalse(drv.layer.dragging())
+
+    def test_b_held_is_shift(self):
+        # Luca, 2026-12-14: B held while the trigger clicks is Shift (a Shift-click adds to the selection)
+        drv = Driver()
+        drv.frame()
+        drv.frame(secondary=True)
+        self.assertTrue(drv.pointer.shift, "the events carry Shift while B is held")
+        drv.frame(secondary=True, trigger=1.0)
+        drv.frame(secondary=True, trigger=0.0)
+        drv.frame()
+        self.assertFalse(drv.pointer.shift, "B let go: no Shift")
+        self.assertEqual(drv.pointer.shifts, [("left", True, True), ("left", False, True)])
+
+    def test_a_click_that_began_with_shift_ends_with_it(self):
+        drv = Driver()
+        drv.frame()
+        drv.frame(secondary=True, trigger=1.0)
+        drv.frame(trigger=1.0)  # B let go first
+        drv.frame(trigger=0.0)
+        self.assertEqual(drv.pointer.shifts, [("left", True, True), ("left", False, True)])
+        drv.frame(trigger=1.0)
+        drv.frame(trigger=0.0)
+        self.assertEqual(drv.pointer.shifts[2:], [("left", True, False), ("left", False, False)],
+                         "the next click without B is a plain one")
 
     def test_press_that_started_on_a_panel(self):
         # the trigger went down while a panel had the laser: no release of a press never sent
@@ -1016,6 +1043,79 @@ class ClickOrDrag(unittest.TestCase):
             drv.frame(aim=turned_aim(min(i * 0.25, 1.0)), trigger=1.0)  # 1 degree: no click's turn
         pressed, after = after_the_press(drv.pointer.events)
         self.assertTrue(any(px != pressed for px in after), "a handle drags from the start")
+
+
+class DoubleClickInTheView(unittest.TestCase):
+    """A second trigger press within Qt's double-click time (0.4 s without Qt) and a few pixels of
+    the first goes to the 3D view as a double click, as Qt sends a real mouse's (press, release,
+    double-click, release): a placed sketch dimension is edited by double-clicking it. Timed by
+    the VR frames' own clock (WeightedDriver: 72 frames a second), nothing waits."""
+
+    def setUp(self):
+        self._grabbed = vp.handle_grabbed
+        vp.handle_grabbed = lambda: False
+
+    def tearDown(self):
+        vp.handle_grabbed = self._grabbed
+
+    def click(self, drv, aim=AIM, frames_between=1):
+        drv.frame(aim=aim, trigger=1.0)
+        drv.frame(aim=aim, trigger=0.0)
+        for _ in range(frames_between):
+            drv.frame(aim=aim)
+
+    def kinds(self, drv):
+        return [kind for kind, _pixel in drv.pointer.events if kind != "move"]
+
+    def test_two_quick_clicks_are_a_double_click(self):
+        drv = WeightedDriver()
+        for _ in range(3):
+            drv.frame()
+        self.click(drv)
+        self.click(drv)
+        self.assertEqual(self.kinds(drv), ["press", "release", "double", "release"])
+        self.assertEqual(drv.pointer.doubles, 1)
+        presses = [pixel for kind, pixel in drv.pointer.events if kind in ("press", "double")]
+        self.assertEqual(presses[0], presses[1], "both where the laser rests")
+
+    def test_slower_than_the_double_click_time_is_two_clicks(self):
+        drv = WeightedDriver()
+        for _ in range(3):
+            drv.frame()
+        self.click(drv, frames_between=int(0.45 * 72))
+        self.click(drv)
+        self.assertEqual(self.kinds(drv), ["press", "release", "press", "release"])
+
+    def test_the_laser_moved_between_is_two_clicks(self):
+        drv = WeightedDriver()
+        for _ in range(3):
+            drv.frame()
+        self.click(drv)
+        aim = turned_aim(4.0)  # (far more than a few pixels where it hits)
+        for _ in range(40):
+            drv.frame(aim=aim)  # (the drawn laser catches up)
+        drv.pointer.clicks.last = (drv.time - 0.1,) + drv.pointer.clicks.last[1:]  # (still in time)
+        self.click(drv, aim=aim)
+        self.assertEqual(self.kinds(drv), ["press", "release", "press", "release"])
+
+    def test_a_third_quick_click_is_a_single_click(self):
+        drv = WeightedDriver()
+        for _ in range(3):
+            drv.frame()
+        for _ in range(3):
+            self.click(drv)
+        self.assertEqual(self.kinds(drv), ["press", "release", "double", "release", "press", "release"])
+
+    def test_the_laser_leaving_the_view_forgets_the_first_click(self):
+        drv = WeightedDriver()
+        for _ in range(3):
+            drv.frame()
+        self.click(drv)
+        ctx = drv.frame()
+        ctx.laser.claimed = "panels"  # (onto a panel and back)
+        drv.layer.update(ctx)
+        self.click(drv)
+        self.assertEqual(self.kinds(drv)[-2:], ["press", "release"])
 
 
 class NoRightHand(unittest.TestCase):

@@ -20,6 +20,13 @@ its text field ready), or of the main window when its focus just moved to a text
 opened its text box, the browser opened a rename box). A text field of the main window that
 already had the keyboard before (a search box at start) does not bring the keyboard by itself.
 
+A value field the number pad serves comes to the keyboard only when the pad's "= abc" key hands
+it over (take(): a parameter name or a formula, Luca: "=width/2"); the keyboard then types into
+it until Enter, Esc or Hide, until the field goes, or until the laser clicks a window (the pad
+comes back when the field is clicked again). A formula box the field opens meanwhile (FreeCAD's
+own value fields open one on "=") is typed into while it is open; when it closes, the hand-over
+ends.
+
 Quest mode (quest_mode.py) adds this layer to VR's layers; on a PC it is not loaded (the PC has a
 keyboard). Never lets an exception out: one log line, VR goes on.
 """
@@ -108,14 +115,44 @@ def text_field(widget):
 
 
 def field_state(field):
-    """(text, caret, password, multiline) of a text field."""
+    """(text, caret, password, multiline) of a text field (a spin box's: its line edit's)."""
     try:
+        if isinstance(field, QtWidgets.QAbstractSpinBox):
+            from . import vr_keypad
+
+            field = vr_keypad.editor_of(field)
         if isinstance(field, QtWidgets.QLineEdit):
             password = field.echoMode() != QtWidgets.QLineEdit.Normal
             return field.text(), field.cursorPosition(), password, False
         return field.toPlainText(), field.textCursor().position(), False, True
     except Exception:
         return "", 0, False, False
+
+
+def _inside(widget, child):
+    """True when `child` is `widget` or inside it (across windows: a dialog it opened)."""
+    try:
+        while child is not None:
+            if child is widget:
+                return True
+            child = child.parentWidget()
+    except RuntimeError:
+        pass
+    return False
+
+
+def opened_from(field):
+    """A shown window the field opened whose focus is in a text field (FreeCAD's formula box, on
+    "=": a dialog whose parent is the spin box), as (window, its text field), or None."""
+    try:
+        for window in field.findChildren(QtWidgets.QDialog):
+            if window.isWindow() and window.isVisible():
+                inner = text_field(window.focusWidget())
+                if inner is not None:
+                    return window, inner
+    except RuntimeError:
+        pass
+    return None
 
 
 def _main_window():
@@ -160,6 +197,8 @@ class Layer:
         self.typing = core.Typing()
         self.panel = None
         self.field = None  # the text field the keyboard types into now (None: between fields)
+        self.target = None  # the widget its keys go to (the field; the 3D view for a sketch's box)
+        self.handed = None  # the number pad's field it took (take()): {field, target, serial, window}
         self.held = None  # the field it typed into last (the same one again goes on with it)
         self.until = 0.0  # frame time until which it stays without a field
         self.done = None  # Enter (one line) or Hide for this field: it waits for a click on it
@@ -189,6 +228,39 @@ class Layer:
             return vp.alive(pressed) and (pressed is field or field.isAncestorOf(pressed))
         except RuntimeError:
             return False
+
+    def take(self, field, target=None):
+        """The number pad's "= abc" key: type into its value field (target: where the pad's keys
+        went, the field's editor or the 3D view) until Enter, Esc or Hide, until the field goes, or
+        until the laser clicks a window (see the module's text)."""
+        self.handed = {"field": field, "target": target if target is not None else field,
+                       "serial": vp.STATE.get("press_serial", 0), "window": None}
+        self.done = None
+
+    def _handed(self):
+        """(field, target) of the field the number pad handed over, while the hand-over lasts;
+        else None (and the hand-over is over)."""
+        handed = self.handed
+        if handed is None:
+            return None
+        field = handed["field"]
+        try:
+            shown = vp.alive(field) and field.isVisible()
+        except RuntimeError:
+            shown = False
+        opened = opened_from(field) if shown else None
+        if opened is not None:
+            handed["window"] = opened[0]
+        pressed = vp.STATE.get("press_widget")
+        clicked = vp.STATE.get("press_serial", 0) > handed["serial"] and not (
+            opened is not None and _inside(opened[0], pressed))
+        if not shown or clicked or (opened is None and handed["window"] is not None):
+            self.handed = None  # gone, the laser clicked a window, or the formula box closed
+            return None
+        if opened is not None:
+            return opened[1], opened[1]  # (typed into the formula box while it is open)
+        target = handed["target"]
+        return field, target if vp.alive(target) else field
 
     def _find(self):
         """The text field to type into now, or None (see the module's text)."""
@@ -228,7 +300,10 @@ class Layer:
 
     def _update(self, ctx):
         now = _frame_time(ctx)
-        field = self._find()
+        found = self._find()  # (every frame: it keeps track of where each window's focus is)
+        handed = self._handed()
+        field, target = handed if handed is not None else (found, None)
+        self.target = target if target is not None else field
         if field is None:
             if self.field is not None:
                 self.field = None
@@ -395,6 +470,7 @@ class Layer:
         if (core.DONE,) in actions:
             self.done = field
             self.done_serial = vp.STATE.get("press_serial", 0)
+            self.handed = None  # (a field the number pad handed over goes back to it)
         return actions
 
     def key_pixel(self, label):
@@ -407,7 +483,7 @@ class Layer:
         """Real key presses to the field, handed over just after the VR frame (vr_panels.send_later:
         an Enter may open a dialog, which then runs outside the frame). The field gone, nothing is
         sent: a key never goes to another widget."""
-        target = self.field if vp.alive(self.field) else None
+        target = self.target if vp.alive(self.target) else (self.field if vp.alive(self.field) else None)
         if target is None:
             return
         for action in actions:
@@ -432,7 +508,7 @@ class Layer:
         except Exception as exc:
             vp._warn_once("closing the keyboard", exc)
         self.panel = None
-        self.field = self.held = None
+        self.field = self.held = self.target = self.handed = None
 
 
 def layer(ctx):

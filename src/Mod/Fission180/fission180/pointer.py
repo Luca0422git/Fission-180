@@ -173,3 +173,32 @@ def set_held(qt_buttons):
 def vr_held():
     """True while the VR pointer holds a mouse button down."""
     return _STATE["buttons"] is not None
+
+
+def drags_work():
+    """False while VR's laser is a mouse of the windows (on the Quest always; on a PC while VR
+    runs): a Qt drag (QDrag) runs an event loop of its own that a real mouse ends, and the place
+    to drop on (the 3D view) is not under the laser. Lists that drag things (Appearance's looks,
+    Material's library) then only click. Loads no VR module; never raises."""
+    import sys
+
+    try:
+        quest = sys.modules.get(__package__ + ".quest_mode")
+        if quest is not None and quest.active():
+            return False
+        vr_view = sys.modules.get(__package__ + ".vr_view")
+        return not (vr_view is not None and vr_view.running())
+    except Exception:
+        return True
+
+
+def drags_follow_vr(view):
+    """Before a press on an item view that drags (Appearance's looks, Material's library):
+    dragging on as the desktop has it, off while drags_work() says no. Clicking is not touched.
+    Never raises."""
+    try:
+        wanted = drags_work()
+        if view.dragEnabled() != wanted:
+            view.setDragEnabled(wanted)
+    except Exception:
+        pass

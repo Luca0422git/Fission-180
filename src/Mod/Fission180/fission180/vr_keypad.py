@@ -23,6 +23,13 @@ boxes), so the laser on it never falls through. What it typed ends with it (revi
 1 2 typed, something else clicked, back on the field, 5 made 125): once it has gone, or the
 trigger went down anywhere but on the pad, the next key replaces the value, as the first does.
 A key goes only to its field's widget, never to whatever else has the keyboard.
+
+On the Quest (VR has its text keyboard: vr_keyboard is one of VR's layers) the pad has one more
+key, "= abc" left of Enter (vr_keypad_core.FORMULA): it hands the field to the VR keyboard for a
+parameter name or a formula ("=width/2"; the pad has no letters), typing "=" first when it is the
+first key. The pad then steps aside until the field is clicked again. Extrude's box beside its
+arrow takes the keyboard's keys itself (as when clicked on the desktop); a sketch tool's box gets
+them through the 3D view, as the pad's. On a PC the pad is as it was.
 """
 
 from . import vr_keypad_core as core
@@ -237,6 +244,20 @@ def _sketch_keys(field):
         vp._warn_once("sketch field keys", exc)
 
 
+def keyboard_layer(ctx):
+    """VR's text keyboard layer (vr_keyboard: on the Quest), or None (a PC: no "= abc" key)."""
+    for slot in getattr(ctx, "slots", None) or []:
+        if getattr(slot, "name", None) == "keyboard" and callable(getattr(slot.layer, "take", None)):
+            return slot.layer
+    return None
+
+
+def _take_focus(field):
+    """The field takes the keyboard (Extrude's box: its keys then go into it)."""
+    if vp.alive(field):
+        field.setFocus(QtCore.Qt.OtherFocusReason)
+
+
 def _frame_time(ctx):
     frame = getattr(ctx, "frame", None)
     try:
@@ -269,6 +290,7 @@ class Layer:
         self._press_mark = None  # the last VR press seen (vr_panels.STATE["last_press"])
         self._painted = None
         self._keys = core.layout()[2]
+        self._keyboard = None  # VR's text keyboard layer (the Quest), for the "= abc" key
         self._closed = False
 
     # -- each frame -------------------------------------------------------------------------------
@@ -348,10 +370,12 @@ class Layer:
         self._paint()
 
     def _make(self, ctx):
-        """The pad's panel on the left controller, as big as fits in the ring's hole."""
+        """The pad's panel on the left controller, as big as fits in the ring's hole; with the
+        "= abc" key when VR has its text keyboard (the Quest)."""
         from . import vr_menus_core
 
-        width, height, self._keys = core.layout()
+        self._keyboard = keyboard_layer(ctx)
+        width, height, self._keys = core.layout(formula=self._keyboard is not None)
         self.scale = core.fit_scale(core.ring_inner(vr_menus_core), width, height)
         self.panel = vp.Panel("number pad", width * self.scale, height * self.scale, ctx.room.left,
                               px_per_m=PX_PER_M / self.scale)
@@ -396,6 +420,8 @@ class Layer:
             rect = QtCore.QRectF(x * s, y * s, kw * s, kh * s)
             if label == core.ENTER:
                 colour = "equals"
+            elif label == core.FORMULA:
+                colour = "op"
             elif label in core.OPS:
                 colour = "op"
             elif label in "0123456789." and len(label) == 1:
@@ -447,6 +473,9 @@ class Layer:
                 # view would take them as its own keys)
                 self._paint()
                 return
+            if label == core.FORMULA:
+                self._to_keyboard()
+                return
             actions = self.typing.press(label, field_text(self.field))
             if self.mode == "view":
                 # the view's box selects its value itself at the first key, and puts what is
@@ -464,6 +493,33 @@ class Layer:
 
     def _release(self, button, x, y):
         self.down = None
+
+    def _to_keyboard(self):
+        """The "= abc" key: "=" when it is the first key, then the VR keyboard takes the field
+        (see the module's text) and the pad steps aside until the field is clicked again."""
+        keyboard, field = self._keyboard, self.field
+        if keyboard is None or field is None:
+            return
+        if self.mode == "view" and not field.isReadOnly():
+            # Extrude's box beside its arrow takes keys itself once it has the keyboard (as when
+            # clicked on the desktop: the 3D view would take letters as its own keys)
+            self.target, self.mode = field, "field"
+            vp.call_later(lambda f=field: _take_focus(f))
+        actions = self.typing.press(core.FORMULA, field_text(field))
+        if self.mode == "view":
+            actions = [a for a in actions if a[0] not in ("select_all", "end", "caret")]
+        self.send([a for a in actions if a[0] != core.TO_KEYBOARD])
+        try:
+            keyboard.take(field, self.target)
+        except Exception as exc:
+            vp._warn_once("number pad: the keyboard", exc)
+            return
+        self.done = field  # (until the field is clicked again: the keyboard has it)
+        self.done_serial = vp.STATE.get("press_serial", 0)
+        self.sticky = False
+        self.typing.reset()
+        self.field = None
+        self._hide()
 
     def key_pixel(self, label):
         """The panel pixel in the middle of a key (tests aim the laser at it)."""
