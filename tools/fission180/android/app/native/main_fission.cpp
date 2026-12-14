@@ -6,6 +6,10 @@
 // `main` to `fission180_freecad_main` (llvm-objcopy --redefine-sym). So the Quest starts FreeCAD +
 // Fission through the same code as the PC: branding, App::Application::init (Python, modules),
 // Gui::Application::initApplication, Gui::Application::runApplication, App::Application::destruct.
+// That code lives in libfission180_app.so (native/fission_app.cpp), which this main() dlopen()s
+// once: it loads FreeCAD, every FreeCAD / Fission180XR / pivy module and their libraries as one
+// load group, here on Qt's main thread (not on Android's UI thread, where Qt loads this library),
+// before Python starts. fission_app.cpp says why one group.
 //
 // What this wrapper adds, for Android only:
 //  - stdout / stderr to logcat (FreeCAD's console observer and Python write there);
@@ -25,13 +29,14 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
+#include <dlfcn.h>
+
+#include <chrono>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
 #include "f180_android.h"
-
-extern "C" int fission180_freecad_main(int argc, char** argv);
 
 int main(int argc, char** argv)
 {
@@ -85,7 +90,23 @@ int main(int argc, char** argv)
     }
     args.push_back(nullptr);
 
-    const int rc = fission180_freecad_main(static_cast<int>(storage.size()), args.data());
+    // FreeCAD, its modules, Fission180XR and pivy: one dlopen(), one load group (fission_app.cpp).
+    const auto t0 = std::chrono::steady_clock::now();
+    void* app = dlopen("libfission180_app.so", RTLD_NOW);
+    if (!app) {
+        f180::logError("loading FreeCAD (libfission180_app.so) failed: %s", dlerror());
+        return 5;
+    }
+    using AppMain = int (*)(int, char**);
+    auto appMain = reinterpret_cast<AppMain>(dlsym(app, "fission180_app_main"));
+    if (!appMain) {
+        f180::logError("libfission180_app.so has no fission180_app_main: %s", dlerror());
+        return 5;
+    }
+    f180::log("Fission: FreeCAD and its modules loaded in %lld ms (one load group)",
+              static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                  std::chrono::steady_clock::now() - t0).count()));
+    const int rc = appMain(static_cast<int>(storage.size()), args.data());
     f180::log("Fission: FreeCAD's main() returned %d", rc);
     return rc;
 }

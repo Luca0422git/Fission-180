@@ -23,6 +23,20 @@ The layout under F180_HOME (= <app files>/f180) is FreeCAD's own install layout 
   ssl/cacert.pem                      CA certificates (certifi's bundle; SSL_CERT_FILE points here)
   lib/, Mod/, Ext/, share/ ...        FreeCAD's install (fission flavour), Mod/Fission180 in its own zip
   share/doc/opencascade/              OCCT's licence and LGPL exception (when OCCT is in the APK)
+  share/doc/licenses/<part>/          the licence texts of everything in the APK (--licence), README.txt
+
+One load group (fission flavour): Android's C++ runtime compares type_info by address, and the
+Android linker resolves a library's symbols within the group of the dlopen() call that loaded it, so
+a type without a key function (Xerces' DOM interfaces, Boost's exception wrappers, ...) gets one
+type_info copy per group: dynamic_cast and catch fail across two groups (measured: Xerces verifier,
+.fission180-cache/android/verify/xerces-c). Python's import of every extension module is its own
+dlopen(). So every native library and Python module of FreeCAD, Fission180XR and pivy is listed in
+STAGE_DIR/preload.txt; build_apk.sh links the app's FreeCAD library (libfission180_app.so) against all
+of them (NEEDED), main() dlopen()s it once, and they all load in that one group before Python starts.
+Python's later import finds each already loaded (same file) and reuses it. This also resolves NEEDED
+names Android never installs (PartGui.so needs "Part.so"): the linker matches them against the SONAME
+of a library already loaded in the group (bionic linker.cpp find_loaded_library_by_soname; every
+direct NEEDED of the group's root is read, SONAME included, before any of their own NEEDED).
 
 Native files: Android installs only lib*.so files from the APK (and only those are on the app's
 library path), so every ELF goes to libs/arm64-v8a. A library others link by name keeps its name
@@ -57,6 +71,13 @@ SITE_SKIP_EXT = (".pyi", ".pxd", ".h", ".c", ".cpp", ".a", ".la", ".lib", ".cmak
 FREECAD_SKIP_TOP = ("include/", "lib/cmake/", "lib/pkgconfig/", "share/doc/", "share/man/",
                     "share/applications/", "share/metainfo/", "share/mime/", "share/icons/",
                     "share/thumbnailers/")
+# FreeCAD's modules for a Python started outside FreeCAD ("import FreeCAD" from python3): the app
+# never loads them, FreeCAD registers FreeCAD and FreeCADGui as built-in modules itself
+# (src/App/Application.cpp: PyImport_AppendInittab("FreeCAD", ...); src/Gui/Application.cpp).
+FREECAD_SKIP_FILES = {
+    "lib/FreeCAD.so": "FreeCAD's module for an outside Python; the app registers FreeCAD itself",
+    "lib/FreeCADGui.so": "FreeCAD's GUI module for an outside Python; the app registers FreeCADGui itself",
+}
 LIB_NAME = re.compile(r"lib[A-Za-z0-9._+-]+\.so")
 QT_DEPLOYED = re.compile(r"(libQt6\w+_arm64-v8a\.so|libplugins_\w+_arm64-v8a\.so|libc\+\+_shared\.so)")
 
@@ -111,6 +132,8 @@ class Stage:
         self.groups = {}     # path under F180_HOME -> asset zip name
         self.touch = []
         self.env = []        # (name, value) the activity sets (value may use ${F180_HOME} etc.)
+        self.preload = []    # APK names loaded as one group before Python starts (fission flavour)
+        self.preloading = False
         self.report = {"flavor": a.flavor, "notes": [], "missing": [], "python_modules": 0,
                        "compiled": {"sourceless": 0, "cached": 0}, "packages": {}}
         self.runtime_home = "/data/user/0/%s/files/f180" % a.package_name
@@ -182,17 +205,19 @@ class Stage:
             return
         base = os.path.basename(rel)
         if LIB_NAME.fullmatch(base) and (e.soname in (None, base)):
-            self.add_lib(src, base)            # found by the linker under its own name
+            name = self.add_lib(src, base)     # found by the linker under its own name
         elif e.soname and LIB_NAME.fullmatch(e.soname):
             # A Python module other libraries link (FreeCAD's Part.so built with SONAME
             # libPart.so): the APK carries it under its SONAME, Python finds it through a link.
-            self.add_lib(src, e.soname)
+            name = self.add_lib(src, e.soname)
             self.links[rel] = e.soname
             self.report["python_modules"] += 1
         else:
             name = self.add_lib(src, self.mangle(rel))
             self.links[rel] = name
             self.report["python_modules"] += 1
+        if self.preloading and name not in self.preload:
+            self.preload.append(name)
 
     # -- Python code ----------------------------------------------------------------------------
     def compile_sourceless(self, src, rel, group):
@@ -306,7 +331,8 @@ class Stage:
         self.note("lib-dynload: %d native modules" % n)
         # site-packages: the packages Fission needs, nothing else.
         site_rel = "lib/python3.11/site-packages"
-        for pkg, required in (("shiboken6", True), ("PySide6", True), ("numpy", True), ("pivy", False)):
+        for pkg, required in (("shiboken6", True), ("PySide6", True), ("numpy", True),
+                              ("pivy", a.flavor == "fission")):
             src = os.path.join(a.site, pkg)
             if not os.path.isdir(src):
                 self.report["packages"][pkg] = "not in the prefix"
@@ -330,7 +356,10 @@ class Stage:
                         return True
                 return False
 
+            # pivy's _coin (C++, Coin's types) joins FreeCAD's load group (module docstring)
+            self.preloading = a.flavor == "fission" and pkg == "pivy"
             n = self.add_tree(src, site_rel + "/" + pkg, "python", "sourceless", skip)
+            self.preloading = False
             version = "?"
             for info in os.listdir(a.site):
                 if info.startswith(pkg + "-") and info.endswith(".dist-info"):
@@ -371,7 +400,11 @@ class Stage:
         def skip(rel_in):
             r = rel_in.replace(os.sep, "/")
             return (r.startswith(FREECAD_SKIP_TOP) or r.endswith((".a", ".la", ".h", ".hpp", ".cmake"))
-                    or r.startswith("bin/"))
+                    or r.startswith("bin/") or r in FREECAD_SKIP_FILES)
+        for r in FREECAD_SKIP_FILES:
+            if os.path.exists(os.path.join(root, r)):
+                self.note("left out: %s (%s)" % (r, FREECAD_SKIP_FILES[r]))
+        self.preloading = True
 
         n_fc = n_fis = 0
         for top in sorted(os.listdir(root)):
@@ -390,7 +423,50 @@ class Stage:
                                       lambda r, t=top: skip(t + "/" + r))
             elif not skip(top):
                 self.put_file(top, src, "freecad")
+        self.preloading = False
+        # FreeCAD's own libraries first in the group (the order weak symbols are resolved in).
+        core = [n for n in self.preload if n.startswith("libFreeCAD")]
+        self.preload = sorted(core, key=lambda n: ("Base" not in n, "App" not in n, n)) + \
+            [n for n in self.preload if n not in core]
         self.note("FreeCAD install: %d files, Fission: %d files" % (n_fc, n_fis))
+
+    def extra_modules(self):
+        """Native Python modules built outside FreeCAD's install (Fission180XR for Android)."""
+        for spec in self.a.extra_module:
+            rel, _, path = spec.partition("=")
+            if not rel or not os.path.isfile(path):
+                self.report["missing"].append({"what": rel or spec, "why": "--extra-module %s: no such file" % spec})
+                continue
+            self.preloading = True
+            self.add_native(path, rel)
+            self.preloading = False
+            self.note("extra module %s (%s)" % (rel, path))
+
+    def licences(self):
+        """Licence texts of what the APK carries, under share/doc/licenses/<name>/, plus a README."""
+        lines = ["Fission 180 for the Quest: licences of the parts this app carries.",
+                 "Each folder holds the licence texts of one part, as published by that project.", ""]
+        n = 0
+        for spec in self.a.licence:
+            parts = spec.split("|")
+            name, what, files = parts[0], parts[1], parts[2:]
+            if not re.fullmatch(r"[A-Za-z0-9._+-]+", name) or not files:
+                raise SystemExit("[Fission 180] stage: bad --licence %r" % spec)
+            got = []
+            for path in files:
+                if not os.path.isfile(path):
+                    self.report["missing"].append({"what": "licence of " + name, "why": "%s: no such file" % path})
+                    continue
+                base = os.path.basename(path)
+                if base in got:
+                    base = "%d-%s" % (len(got), base)
+                self.put_file("share/doc/licenses/%s/%s" % (name, base), path, "python")
+                got.append(base)
+                n += 1
+            lines.append("%-22s %s (%s)" % (name, what, ", ".join(got) or "MISSING"))
+        self.put_bytes("share/doc/licenses/README.txt", ("\n".join(lines) + "\n").encode(), "python")
+        self.report["licences"] = [x.split("|")[0] for x in self.a.licence]
+        self.note("licences: %d parts, %d files (share/doc/licenses)" % (len(self.a.licence), n))
 
     # -- the libraries' libraries -------------------------------------------------------------------
     def find(self, name):
@@ -405,6 +481,15 @@ class Stage:
         queue = sorted(self.libs)
         seen = set()
         qt = set()
+        # NEEDED names that are the SONAME of a library of the preload group (PartGui.so needs
+        # "Part.so", shipped as libpym.lib.Part.so with SONAME Part.so): the linker finds them
+        # loaded already (module docstring). Only valid because the group's root needs them all.
+        by_soname = {}
+        for name in self.preload:
+            so = Elf.of(self.libs[name]).soname
+            if so and so != name:
+                by_soname[so] = name
+        via_group = set()
         while queue:
             name = queue.pop()
             if name in seen:
@@ -412,6 +497,9 @@ class Stage:
             seen.add(name)
             for need in Elf.of(self.libs[name]).needed:
                 if need in public or need in self.libs:
+                    continue
+                if need in by_soname:
+                    via_group.add("%s=%s" % (need, by_soname[need]))
                     continue
                 if QT_DEPLOYED.fullmatch(need):
                     qt.add(need)               # androiddeployqt brings it (checked in the APK)
@@ -432,6 +520,10 @@ class Stage:
             if m["what"] in renamed:
                 m["why"] += ("; it is the Python module %s: give it a lib*.so SONAME in the build" % m["what"])
         self.report["qt_from_androiddeployqt"] = sorted(qt)
+        self.report["needed_via_group"] = sorted(via_group)
+        if via_group:
+            self.note("%d NEEDED names found through the load group's SONAMEs (%s)"
+                      % (len(via_group), " ".join(sorted(via_group)[:6]) + (" ..." if len(via_group) > 6 else "")))
         # OCCT's LGPL 2.1 + exception must travel with its libraries (plan section 2b).
         if any(n.startswith("libTK") for n in self.libs):
             doc = os.path.join(self.a.prefix, "share", "doc", "opencascade")
@@ -513,6 +605,9 @@ class Stage:
             "zips": {g: {"files": n, "bytes": os.path.getsize(p)} for g, p, n in zips},
             "lib_names": sorted(self.libs),
         })
+        self.report["preload"] = self.preload
+        with open(os.path.join(a.stage, "preload.txt"), "w") as f:
+            f.write("".join(n + "\n" for n in self.preload))
         with open(os.path.join(a.stage, "report.json"), "w") as f:
             json.dump(self.report, f, indent=1)
         log("%d libraries (%.1f MB), %d module links, zips: %s; stamp %s" % (
@@ -536,6 +631,10 @@ def main():
     p.add_argument("--site", required=True)
     p.add_argument("--cacert", default="", help="CA bundle (certifi's cacert.pem) -> <F180_HOME>/ssl/cacert.pem")
     p.add_argument("--freecad-install", default="")
+    p.add_argument("--extra-module", action="append", default=[],
+                   help="REL=PATH: a native Python module shipped at REL under F180_HOME (Fission180XR)")
+    p.add_argument("--licence", action="append", default=[],
+                   help="NAME|DESCRIPTION|FILE[|FILE...]: licence texts -> share/doc/licenses/NAME/")
     p.add_argument("--lib-dir", action="append", default=[], help="more folders to find NEEDED libraries")
     p.add_argument("--android-public", nargs="*", default=[])
     p.add_argument("--package-name", required=True)
@@ -550,6 +649,8 @@ def main():
     s.python()
     if a.flavor == "fission":
         s.freecad()
+        s.extra_modules()
+    s.licences()
     s.closure()
     s.write()
     return 1 if s.report["missing"] else 0
