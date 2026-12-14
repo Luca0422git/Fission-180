@@ -107,7 +107,17 @@ group of the Y palette fanned out it folds the group back first, the next pull c
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
   Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
-  tabs (they change what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
+  tabs (they change what Y shows), **Navigation bar: display, grid, snaps** (the desktop's bar
+  at the bottom of the 3D view, which the headset does not show, from the same list: Orbit,
+  Zoom, **Grid and Snaps** with **Snap to Grid**, **Incremental Move**, **Set Increments** and
+  **Grid Settings**, Viewports, and **Display Settings**: **Visual Style** (Shaded with Hidden
+  Edges ...), **Environment**, **Effects** (Ground Shadow ...), **Object Visibility** (show or
+  hide all sketches, construction planes, origins ...), **Camera**. Each runs what the bar runs,
+  greyed and ticked (☑) as there, and the page stays open, so you see the tick change; Set
+  Increments and Grid Settings open the desktop's dialog on the left of the controller. Display
+  Settings and its lists open as pages of their own; Back or the left trigger go one page up.
+  Orbit, Look At, Pan, Zoom, Fit and Viewports move the desktop's camera only: VR's world stays
+  where you put it), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
   (**Wireframe** ...), **Close VR**, and **Green screen · Skybox · Smoothing**: the colour Virtual
   Desktop keys out as **R, G, B** sliders 0-255 (drag with the laser and trigger; the left
   stick left / right moves the slider you pointed at by 1; set the same numbers in Virtual
@@ -159,6 +169,10 @@ hand tracking) and, now and then, the frames per second and the scale.
 - Undo while drawing lines: the Line tool goes on from the last line's end only when the
   desktop window shows that end; otherwise click where the next line starts.
 - Typing names (Save As, renaming) is on the real keyboard.
+- ≡ > VR's draw styles (**As is**, **Shaded**, **Wireframe** ...) and the navigation bar page's
+  **Visual Style** both set how the 3D view is drawn: the last one you pick wins, but each
+  keeps its own tick, so they can disagree (VR's are FreeCAD's draw styles; Visual Style is
+  Fission's, the desktop bar's, with hidden edges).
 - **The 3D window keeps working**, but Fission's window can feel less smooth while VR runs (the
   VR pictures are drawn on the same thread).
 - Linux: works with a GLX desktop (`QT_XCB_GL_INTEGRATION=xcb_glx`); Wayland is not supported.
@@ -241,6 +255,11 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   the Line tool's chain, Extrude's snap), keeps `spot()` or `seen()` and works inside
   `looking_as()` or `as_seen()`; Coin draggers' polls (hover, grab size) look at `recent(view)`.
   While a VR button is held, `RealMouseGuard` keeps the real mouse's events out of the 3D view.
+- `vr_menus.py` (the layout in `vr_menus_core.py`): the Y palette and the ≡ menu. The ≡ menu's
+  File page is `ribbon_config.FILE_MENU`, its navigation bar page (`ViewMenu`) is
+  `ribbon_config.NAV_BAR`, the lists the desktop builds its File menu and its navigation bar
+  from, run through `ribbon_ui.resolve` / `ribbon_ui.run` and greyed and ticked by the same rules
+  (`ribbon_ui.is_active`, `is_checked`), so VR never drifts from the desktop.
 - The command `Fission180_VR` (`commands.py`, UTILITIES > UTILITY); `view_ui.py`: View's VR button.
 - Tests: the unit tests (`Fission180Tests/unit/test_vr_*.py`); the GUI scenario `vr_app` (the
   whole app with a pretend headset, `Fission180Tests/gui/fake_xr.py`, and pretend controllers,
