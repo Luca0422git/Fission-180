@@ -386,51 +386,79 @@ over the last.
 
 ## 8. Checks and results of this build
 
-`check_apk.sh` (run by `build_apk.sh`): aapt2 badging (package, SDK 34/34, `arm64-v8a` only),
-the manifest entries of section 3 (and exactly one `glEsVersion`), Qt's loader lists, every
-library `lib*.so` and AArch64 with every `NEEDED` in the APK or an NDK public library (API 34
-stubs), no build-machine paths, one QtCore, `libc++_shared.so`, `main` exported, the GL gate (4.3),
-the install plan (zips present, every link's library present, no ELF inside a zip, stdlib zip
-stored, `encodings` in it), apksigner v2/v3 and the certificate's SHA-256, sizes.
+`check_apk.sh APK FLAVOUR [VARIANT]` (run by `build_apk.sh`): the variant (4.4; release or debug,
+as aapt2 reads it, and it must be the one asked for), aapt2 badging (package, SDK 34/34,
+`arm64-v8a` only), the manifest entries of section 3 (and exactly one `glEsVersion`), Qt's loader
+lists, every library `lib*.so` and AArch64 with every `NEEDED` in the APK or an NDK public library
+(API 34 stubs), no build-machine paths, one QtCore, `libc++_shared.so`, `main` exported, the GL
+gate (4.3), the install plan (zips present, every link's library present, no ELF inside a zip,
+stdlib zip stored, `encodings` in it), **the flavour's required parts**, apksigner v2/v3 and the
+certificate's SHA-256, sizes.
 
-**The milestone APK built today** (`build_apk.sh python-qt` with `F180_ALLOW_MISSING=1`, because
-numpy and pivy are not built yet; Python from Chaquopy, section 5.2):
-`.fission180-cache/android/apk/fission180-python-qt.apk`, 34,544,082 bytes, sha256
-`409dccac68632af3c85ed80e655e516841cd7c3b4e61daaeb7ef780fec60b3be`. `check_apk.sh`: **passed**
-(`.fission180-cache/android/apk/fission180-python-qt.check.txt`):
+Required parts: python-qt needs numpy (native modules + package), PySide6's QtCore/QtGui/QtWidgets
+and the CA bundle (143 certificates in `ssl/cacert.pem`, the plan's `SSL_CERT_FILE`,
+`sitecustomize.pyc`); fission needs these plus FreeCAD's core libraries (`libFreeCADBase/App/Gui`),
+the Part module (`lib/Part.so` link), Coin, OCCT (`libTKernel.so`) with its licence files, pivy
+and Fission180XR (`Fission180XR.so` link). A missing one **fails** the check (before this change
+the check said "passed" for an APK without numpy). With `F180_ALLOW_MISSING=1` each missing part
+is a WARNING line and the last line reads `check_apk: INCOMPLETE, required parts missing ...`
+instead of "passed" (exit code 0, so a trial build goes on). Tried on the previous APK (debuggable,
+Chaquopy's Python, no numpy, no bundle): without the variable **FAILED** ("required part missing:
+numpy", "... CA bundle ..."); with it, INCOMPLETE; asked for `release`, FAILED ("the APK is debug,
+release was asked for").
 
-- `package: name='org.fission180.pyqtcheck' versionCode='263480633' versionName='0.1.0-beta.4.3.2.vr.3.1-quest'`,
-  `sdkVersion:'34'`, `targetSdkVersion:'34'`, `native-code: 'arm64-v8a'`, `application-debuggable`,
-  launchable activity `org.fission180.FissionActivity`; all 15 manifest entries of section 3 found,
-  one `glEsVersion` (`0x00030002`), `extractNativeLibs(0x010104ea)=true`.
+**The milestone APK built now** (`F180_ALLOW_MISSING=1 build_apk.sh python-qt`, release variant;
+Python from deps/python's install in the prefix, CPython 3.11.14 with OpenSSL 3.6.0; pivy from
+deps/pivy; numpy not there: deps/python's numpy step failed while this was built):
+`.fission180-cache/android/apk/fission180-python-qt.apk`, 39,087,872 bytes, sha256
+`93eb883a54bfd8db8bddc18303604b86ffe2cc71246da385b30020532cdf64c2`. `check_apk.sh`:
+**INCOMPLETE** (only numpy missing; `.fission180-cache/android/apk/fission180-python-qt.check.txt`):
+
+- variant **release** (no `application-debuggable`); `package: name='org.fission180.pyqtcheck'
+  versionCode='263480733' versionName='0.1.0-beta.4.3.2.vr.3.1-quest'`, `sdkVersion:'34'`,
+  `targetSdkVersion:'34'`, `native-code: 'arm64-v8a'`, launchable activity
+  `org.fission180.FissionActivity`; all 15 manifest entries of section 3 found, one
+  `glEsVersion` (`0x00030002`), `extractNativeLibs(0x010104ea)=true`. Gradle adds the permission
+  `org.fission180.pyqtcheck.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (androidx.core's, for target
+  SDK 33+; app-internal).
+- Gradle: `assembleRelease` including `lintVitalRelease` and `stripReleaseDebugSymbols`,
+  `BUILD SUCCESSFUL in 14s` (warm daemon, under the build lock).
 - Qt's loader lists: `qt_libs` = `c++_shared` + the 12 Qt modules; `load_local_libs` = the
   platform plugin; `bundled_libs` empty (nothing of ours is loaded before `main()`).
-- 101 libraries in `lib/arm64-v8a`, all `lib*.so`, all AArch64, every NEEDED inside the APK or one
+- 100 libraries in `lib/arm64-v8a`, all `lib*.so`, all AArch64, every NEEDED inside the APK or one
   of Android's public libraries (used: `libEGL libGLESv2 libandroid libc libdl libjnigraphics liblog
-  libm libz`). One QtCore, one `libc++_shared.so`. Qt plugins deployed by androiddeployqt: platform,
-  image formats gif/ico/jpeg/svg, SVG icon engine, Android style, network information, OpenSSL TLS.
+  libm libz`), no build-machine paths. One QtCore, one `libc++_shared.so`.
 - GL gate: plain GL only in `libQt6Gui` (89 names), `libQt6OpenGL` (90), `libQt6OpenGLWidgets` (6),
   PySide6 `QtGui` (103) and `QtOpenGL` (100): all Qt's real OpenGL ES, allowed. EGL only in
-  `libQt6Gui` and the platform plugin.
-- Install plan: 1 zip (`python.zip`: 13 files, 11.6 MB unpacked: the stored stdlib zip, PySide6's and
-  shiboken6's Python, `f180_selftest.pyc`), 72 module links (59 in `lib-dynload`, 12 PySide6
-  modules, `Shiboken`).
-- Signature: APK Signature Scheme v3 (apksigner signs only v3 for minSdk 34; v2 not needed from
-  Android 9), signer certificate SHA-256 `c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8`
-  (the kept key).
-- Sizes, MB in the APK / unpacked: Qt + libc++ 11.3 / 27.9; PySide6 + shiboken6 7.8 / 20.9; Python
-  (libpython, 59 stdlib modules, OpenSSL, SQLite) 5.9 / 15.5; `python.zip` 4.3 / 11.6; Java code and
-  resources 5.2 (of it `classes.dex` 5.06 MB: Qt's Java, androidx.core and the Kotlin library
-  androidx.core brings; a debug build does not shrink it). **APK 34.5 MB; on the headset after the
-  first start about 110 MB** (APK + 64.3 MB installed libraries + 11.6 MB unpacked files).
-- Gradle: `BUILD SUCCESSFUL in 55s` the first time (cold daemon), `in 6s` the next (sandbox, under
-  the build lock; most of the wait is the lock queue behind other agents' builds).
-- Notes, not problems: `libsqlite3_python.so` (Chaquopy's) has RUNPATH `/usr/local/lib` (no such
-  folder on the headset; ignored); aapt2 adds the implied features `android.hardware.faketouch` and
-  `android.hardware.screen.landscape` (only stores filter on them; `adb install` does not).
-- **Not in this APK**: numpy and pivy (not built yet: deps/python, deps/pivy), so the check on the
-  headset will report the required "numpy" check as FAILED and pivy as "optional, left out". Every
-  other check can pass.
+  `libQt6Gui` (18) and the platform plugin (8).
+- Install plan: 1 zip (`python.zip`: 18 files, 15.3 MB unpacked: the stored stdlib zip with 560
+  entries, `ssl/cacert.pem`, `sitecustomize.pyc`, `f180_selftest.pyc`, PySide6's, shiboken6's and
+  pivy's Python), 68 module links (54 in `lib-dynload`, 12 PySide6 modules, `Shiboken`, pivy's
+  `_coin`), plan line `env SSL_CERT_FILE ${F180_HOME}/ssl/cacert.pem`.
+- Required parts: numpy **MISSING**; PySide6 ok; CA bundle ok (143 certificates, `SSL_CERT_FILE`,
+  sitecustomize).
+- The APK's `classes.dex` holds the new `FissionActivity` (`waitForFiles`, `progress`, `s_status`:
+  `dexdump`); the native entry references `org/fission180/FissionActivity` / `waitForFiles` and
+  `QJniObject::callStaticObjectMethod` (`llvm-strings`, `llvm-nm -D`).
+- Signature: APK Signature Scheme v3, signer certificate SHA-256
+  `c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8` (the kept key, the same as
+  before, so it installs over the earlier milestone APK).
+- Sizes, MB in the APK / unpacked: Qt + libc++ 10.4 / 27.9; PySide6 + shiboken6 7.2 / 20.9; Python
+  (libpython, 54 stdlib modules) 3.8 / 10.8; Coin + gl4es + pivy 5.2 / 20.0; other libraries
+  (OpenSSL, SQLite, libffi, xz, ...) 3.1 / 6.9; `python.zip` 4.9 / 15.3; Java code and resources
+  4.4. **APK 39.1 MB; on the headset after the first start about 141 MB** (APK + 86.5 MB installed
+  libraries + 15.3 MB unpacked files).
+- The debuggable variant from the same sources (`build_apk.sh python-qt debug`, 59 s in all):
+  `fission180-python-qt-debug.apk`, 42,588,430 bytes, sha256
+  `83d49aa5e62523630ea50b3e74fdfe8fe1449784b9fafdebd536e292884d333d`; check reports variant
+  **debug**, INCOMPLETE for numpy only, same signer certificate.
+- On Android's bionic under qemu (9.1) this APK: exit 0, deps/python's Python found itself from the
+  layout, all 17 standard native modules, shiboken6, all 12 PySide6 modules and `pivy.coin`
+  (558 ms under qemu) imported through the renamed libraries; `ssl: 143 CA certificates loaded, the
+  bundle ... has 143 | set by sitecustomize`; numpy "not available here"; Python finalised cleanly.
+- **Not in this APK**: numpy (deps/python's numpy build stopped at
+  `numpy/linalg/_umath_linalg ... lapack_lite_f2c_blas.c.o`, `ninja: build stopped`). On the
+  headset the required "numpy" check will report FAILED; every other check can pass.
 
 ## 9. The same shell on Linux (`linux_smoke.sh`)
 

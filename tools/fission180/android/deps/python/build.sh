@@ -605,8 +605,13 @@ finish_numpy() {
     f180_log "python: numpy: trimming the staged install"
     # Build tools and test material that cannot run (or are never imported) on the headset.
     find "${np}" -type d -name tests -prune -exec rm -rf {} +
+    # The C test-helper modules are imported only by numpy's tests (conftest.py) and the
+    # deprecated numpy.core.umath_tests shim; _simd is the SIMD test module.
     rm -rf "${np}/f2py" "${np}/distutils" "${np}/_pyinstaller" "${np}/random/_examples" \
-        "${np}/core/_simd"*.so
+        "${np}/core/_simd"*.so "${np}/conftest.py" "${np}/core/umath_tests.py"
+    for f in _multiarray_tests _operand_flag_tests _struct_ufunc_tests _umath_tests _rational_tests; do
+        rm -f "${np}/core/${f}".cpython-311.so
+    done
     find "${np}" -name '*.pyi' -delete
     rm -rf "${UNSTRIPPED}/numpy"
     while IFS= read -r f; do
