@@ -129,7 +129,7 @@ own `F180_GL4ES` definition is gone). This is how FreeCAD's Android build
 (`tools/fission180/android/freecad/build.sh`, which has the prefix in `CMAKE_PREFIX_PATH` and passes
 the package's `Fission180GL4ES-OpenGL.cmake` with `-C`) finds it. GLU is not linked: the module calls
 none. W1's spike tree stays the fallback: set both `F180_GL4ES_DIR` and `F180_GL_NAMES_H`
-(`CMakeLists.txt:37-43`, `:66-71`); setting only one is an error.
+(`CMakeLists.txt:39-48`, `:66-75`); setting only one is an error.
 
 The prefix's `include/f180_gl_names.h` is used as installed (not regenerated): it renames GLU too, and in
 every C++ file that can see Qt it first includes Qt's `<QtGui/qopenglextrafunctions.h>`, so Qt's
@@ -259,15 +259,23 @@ This matches Meta's own framework and the OpenXR spec as read by the Qt-on-Quest
 
 ## 3. The PC is unchanged: evidence
 
-- **Token for token.** `g++ -E -P` of `xr_view.cpp` and `module.cpp`, before and after, for Linux with
-  GLX (`-DFISSION180_XR_XLIB`), Linux without GLX, and Windows (`-D_WIN32 -DCOIN_NOT_DLL`, empty
-  `windows.h` / `unknwn.h` stand-ins): identical after dropping blank lines (56,370 / 52,476 / 51,327
-  non-blank lines of `xr_view.cpp`; `module.cpp` byte-identical). The only `CMakeLists.txt` changes
-  outside the Android branch are `AND NOT ANDROID` / `OR ANDROID` terms, false on a PC.
-- **`tools/fission180/xr_check.sh`, all three parts, on the changed code** (Linux, xvfb, Monado's
-  simulated headset; sandbox: 4 shared x86_64 cores, Mesa llvmpipe): 1. vector maths "passed: 0
-  failure(s)"; 2. the module built; 3a. the module API 37 PASS, `xr_api.json` passed; 3b. the VR view 244
-  PASS, `vr.json` passed; "xr_check: passed". Output: `.fission180-cache/quest-native/fission180xr-android/xr-check/`.
+Checked again after the verifier's fixes (section 9), against a copy of the module taken before them:
+
+- **Token for token.** `g++ -std=c++17 -E -P` of `xr_view.cpp` and `module.cpp`, before and after, for
+  Linux with GLX (`-DFISSION180_XR_XLIB`), Linux without GLX, and Windows (`-D_WIN32 -DCOIN_NOT_DLL`,
+  empty `windows.h` / `unknwn.h` stand-ins): identical after dropping blank lines (`xr_view.cpp`
+  56,370 / 51,327 / 52,476 non-blank lines for GLX / no GLX / Windows; `module.cpp` 25,057 each). The
+  new `xr_format.h` is included only inside `xr_android.h`'s Android block. The only `CMakeLists.txt`
+  changes outside the Android branch are `AND NOT ANDROID` / `OR ANDROID` terms, false on a PC.
+- **The same compiled code.** The Linux objects the VR check builds (RelWithDebInfo, the AppImage's
+  Coin), from the old and the new sources, are byte-identical after `objcopy --strip-debug`
+  (`xr_view.cpp.o` 111,088 bytes, `module.cpp.o` 29,960); unstripped they differ only in debug
+  information (the Android lines above move the PC lines' numbers).
+- **`tools/fission180/xr_check.sh`, all four parts, on the changed code** (Linux, xvfb, Monado's
+  simulated headset; sandbox: 4 shared x86_64 cores, Mesa llvmpipe; 2 min 26 s): 1. vector maths
+  "passed: 0 failure(s)"; 2. the module built; 3a. the module API 37 PASS, `xr_api.json` passed; 3b. the
+  VR view 244 PASS, `vr.json` passed; 4. Quest mode "fake: 83 checks, 0 failed"; "xr_check: passed".
+  Output: `.fission180-cache/quest-native/fission180xr-android/xr-check/`.
 
 ## 4. Building for the Quest
 
@@ -321,8 +329,11 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
 - Qt's `QAndroidApplication::context()` is the activity in Fission's `QtActivity`, and
   `xrInitializeLoaderKHR` succeeds with it inside the Qt app (the start message says otherwise).
 - Meta's runtime accepts VR's own context (Qt's config, or the ES3 / RGBA8 / pbuffer fallback).
-- `GL_EXT_sRGB_write_control` on the Quest's Adreno (in the start message: "picture format sRGB
-  (encoding off)" or "RGBA8"; colours must look as on the PC either way).
+- `GL_EXT_sRGB_write_control` on the Quest's Adreno: logcat "eye picture format: sRGB (encoding off)
+  (0x8c43); the runtime offers …; GL_EXT_sRGB_write_control yes" means the PC's colours. Any other line
+  (RGBA8, RGB10_A2, sRGB with the encoding on): compare the colours with the PC's, since the runtime reads
+  those as linear (OpenXR specification) and they may come out lighter; whether Meta's runtime does so
+  for RGBA8 was not checked here.
 - Passthrough: the black background key shows the room; the cameras stop when it is switched off;
   needs `com.oculus.feature.PASSTHROUGH` in the manifest (else logged "passthrough refused").
 - Touch Plus / Pro profiles accepted (else listed in the start message) and every button / touch read.
@@ -332,8 +343,10 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
   whether Meta's runtime tolerates that delay is open (the XR-thread design in `qt-on-quest.md` 3.4
   would remove it).
 - Cost per frame of the four `eglMakeCurrent`, the two `glFlush` (one per eye) and the gain of the depth
-  invalidation (W7: logcat timing on the headset).
-- Logcat (`adb logcat -s Fission180`): "VR's OpenGL ES context: …", "VR session started on …".
+  invalidation, now made before any flush (W7: logcat timing and the GPU's memory traffic on the
+  headset; nothing here has a tile GPU).
+- Logcat (`adb logcat -s Fission180`): "VR's OpenGL ES context: …", "eye picture format: …", "VR session
+  started on …".
 
 ## 7. What the app shell (W4b) and the FreeCAD build (W3) must provide
 
@@ -346,8 +359,17 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
   not read from Meta's site here, its host is not reachable: a guess to confirm).
 - In the APK: `libopenxr_loader.so` (Khronos 1.1.49), `libgl4es_f180.so`, the gl4es-named `libCoin.so`,
   Qt Core, `libpython3.11.so`, `libc++_shared.so`, and `Fission180XR.so` where Python imports it.
-- **Nothing else may start gl4es or draw through it on another context before VR starts**: the module
-  starts it on VR's context (`initialize_gl4es` runs only once per process).
+- **gl4es keeps ONE picture of the GL state for the whole process, so VR's context must be the only one
+  Coin ever draws in through gl4es.** Any Coin drawing through gl4es (Coin, FreeCAD's own GL calls,
+  pivy) in another EGL context, at any time, before VR's first start, while VR runs, or after VR
+  stopped (and so before its next start), puts gl4es' picture out of step with VR's context, and VR then
+  draws wrongly (switches and bindings skipped: the `stale` test of 2.3). The module cannot repair that:
+  its `GlScope` only makes VR's context current. So on the Quest nothing else may draw Coin at all; the
+  plan lists what to switch off (`docs/superpowers/plans/2026-12-14-quest-native.md` section 2b: the
+  desktop 3D view's painting, FreeCAD's save thumbnail, Neon's self-test context, the report view's GL
+  widget). Qt's own OpenGL (its widgets and Quick) does not go through gl4es and does not count. Also,
+  nothing else may start gl4es: the module starts it on VR's context (`initialize_gl4es` runs only
+  once per process).
 - gl4es settings (`LIBGL_*`) must be in the environment before the first VR start (gl4es reads them in
   `initialize_gl4es`).
 
@@ -355,8 +377,21 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
 
 - **W1's test app has the flush bug of 2.5**: `tools/fission180/quest_spike/src/xr_app.cpp` `renderEye`
   reads back / detaches with real calls right after Coin draws, with no gl4es flush. Its four designs
-  passed, but text and `glBegin` drawing can lose their last batch. A one-line fix there (`glFlush()`
-  after `drawEye`) is W1's file, not changed here.
+  passed, but text and `glBegin` drawing can lose their last batch. The fix there is the end of the eye
+  of 2.5 step 5 (`gl4es_pre_swap()`, then any invalidation, then `glFlush()`); W1's file, not changed here.
+- **The RGBA8 fallback's colours** (2.5 step 3): by the OpenXR specification the runtime reads a
+  non-sRGB picture as linear, so Coin's display colours in RGBA8 may show lighter than in sRGB with the
+  encoding off. The PC has the same fallback (it is only used when a runtime offers no sRGB format).
 - The Quest-only `XR_KHR_android_thread_settings` (telling the runtime which thread draws) was left out:
   Fission's drawing thread is also Qt's and Python's main thread, and what the runtime's priority change
   does to it can only be judged on the headset (W7).
+
+## 9. The verifier's findings (2026-12-14) and what was done
+
+| Finding | Done | Evidence |
+|-|-|-|
+| CMake expected a gl4es source tree; the prefix installs a package | `find_package(Fission180GL4ES 1.0 CONFIG)` and its target `Fission180::gl4es` by default; W1's tree with `F180_GL4ES_DIR` + `F180_GL_NAMES_H` (both, or an error); the prefix's own `f180_gl_names.h`; the module's unused `F180_GL4ES` definition removed; `QT_NO_KEYWORDS` (2.4) | `android_check.sh` passed with the package and with the spike tree; one variable only: "set both F180_GL4ES_DIR and F180_GL_NAMES_H, or neither"; no package on the search path: "no gl4es. Put the Android prefix … in CMAKE_PREFIX_PATH, or set …" |
+| Depth / stencil invalidated after gl4es' flush (a real `glFlush`), too late for a tile GPU | gl4es' held drawing sent without a flush (`gl4es_pre_swap`), then the invalidation, then gl4es' flush; order explained in `renderEye` (2.5 step 5). Not "right after Coin's render": gl4es' held draws still need the depth buffer | `gl4es_context_check own`: real calls `PDIF` at both starts; the old order records `PDFIF` |
+| An odd format list left `formats[0]`: sRGB without write control (washed out, `GL_INVALID_ENUM`) or a depth format | `xr_format.h`: sRGB only with write control, else RGBA8 / RGB10_A2, else sRGB with the encoding on (no disable call), else VR does not start; logged with `[Fission 180]` and named in the start message (2.5 step 3) | `tests/test_xr_format.cpp`: 9 PASS |
+| Section 7: the one-state rule was worded as "before VR starts" only | Section 7 (and 2.3, "In plain words"): any Coin drawing through gl4es in another context at any time, before, during or after VR | this document |
+| Build against the prefix's Python, gl4es and Coin; gate; PC unchanged | built and gated against the prefix (section 4); PC: preprocessed source and stripped objects identical, `xr_check.sh` passed (section 3) | sections 3, 4, 5 |

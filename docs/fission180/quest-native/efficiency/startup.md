@@ -224,6 +224,38 @@ sample design.
   `exchange_*` scenarios with BIM/Draft absent. A traceback test showing that source lines still
   print after the clear.
 
+**Verification (2026-12-14, coordinator id E1-01): CONFIRMED, with corrections. Fix (b) as
+written breaks Fusion parity.**
+
+- Mechanism re-checked. PySide 6.8.3's `shibokensupport.feature._mod_uses_pyside` calls
+  `inspect.getsource` (its bytecode names, read at run time: `pyside_feature_dis.txt`), and
+  `feature_imported` checks each module once. `BIM/InitGui.py:31` and `Draft/InitGui.py:232` were
+  checked in the AppImage. Missed: `Tux/InitGui.py:43` also imports `Arch_rc`. At ready, linecache
+  holds 67 files and 67.5 M characters (3 starts, identical).
+- Fix (a) as written does not call `malloc_trim`. The clear alone, in the real process: RssAnon
+  422 → 272 MiB (−150); `malloc_trim` afterwards → 253 (−19 more); 3 starts within 1 MiB
+  (`runs/v_fis`). In plain Python: 208 → 58 → 40 MiB (`linecache_rss.log`).
+- **Wrong**: "Fission's Python imports neither BIM, Draft nor Arch". `insert.py:784`
+  (`import importSVG`), `insert.py:791` (`import importDXF`), `exchange.py:395` (DXF export),
+  `exchange.py:409,434` and `drawing_export.py:128` (`importDWG`) all load Draft's modules. With
+  `--disable-addon Draft` all three imports fail with ModuleNotFoundError (`try_import.log`,
+  headless FreeCAD 1.1.4), because a disabled add-on is never put on `sys.path`
+  (`src/App/FreeCADInit.py:278-280`). So (b) "do not ship or enable Draft" removes Insert SVG,
+  Insert DXF and DXF/DWG export. Ship Draft's files and skip only its `InitGui.py`. That is what
+  `quest_mode_core.py:46` `SKIPPED_GUI_ADDONS` does now (written after this report).
+- **Gap**: a one-time clear does not cover later imports. In the GUI, `Draft.py:38-39` imports
+  `Draft_rc`. With Draft's InitGui skipped, the first Insert SVG/DXF or DXF export therefore puts
+  26 M characters (~65 MiB) back into linecache for the rest of the session.
+  - Better fix (measured): wrap `_mod_uses_pyside` so the source it read is dropped at once.
+    `pyside_check_wrap.py` gave the same answers, linecache stayed at 0.08 M characters, and
+    RssAnon was 48 MiB instead of 208 after both resource modules (the peak of 177 MiB is
+    transient).
+  - Install the wrapper from Fission's `Init.py`, which runs before any `InitGui.py`. Keep the
+    settle-time clear (`quest_mode.py:581`) as a backstop. Test that the private attribute
+    exists, and log `[Fission 180]` if it does not.
+- The savings are not additive. After (a) or the wrapper, (b) only adds the resource bytes:
+  ~30–37 MiB (37 MiB in plain Python).
+
 ### E1-02 No precompiled Python: up to 5.3 s and 34 MiB at every start where the folder is read-only
 
 - **When**: startup, at every start if the bytecode cannot be written next to the source
@@ -248,6 +280,31 @@ sample design.
 - **Test**: in the packaging check (`tools/fission180/check_install.sh`): every `.py` that the start
   imports has a matching `.pyc`. A start test that records `SourceLoader.source_to_code` calls
   and asserts 0 on the installed build (the probe here does exactly that).
+
+**Verification (2026-12-14, coordinator id E1-02): CONFIRMED (no `.pyc` shipped, +34 MiB). The
+time cost is smaller here, and one reason given for the fix is wrong.**
+
+- None shipped: all 605 `.pyc` now in the extracted AppImage are newer than `AppRun` (written by
+  later runs), out of 10,199 `.py`. `create_bundle.sh:42-44`, `Delete.bat:3` and
+  `CMakeLists.txt:79` were checked.
+- Cold bytecode, 2 starts (each with a new profile and an empty bytecode folder): 775 compiles in
+  3.45–3.52 s (Fission's 489 in 2.05–2.07 s). Usable at 6.13–6.14 s, against 2.79 s
+  (2.61–2.80) warm; RssAnon 456.8 against 422.6 MiB. So the cost is +3.3 s here; the report's
+  +5.3 s was under heavier load. The +34 MiB is confirmed.
+- **Wrong**: "`unchecked-hash` also saves the source `stat` per module". CPython 3.11's
+  `SourceLoader.get_code` stats the `.py` before it reads any `.pyc`
+  (`lib/python3.11/importlib/_bootstrap_external.py:1026`). An strace of one import shows 2
+  `stat` calls on the `.py` both with timestamp and with unchecked-hash bytecode
+  (`pyc_stat/result.txt`). The same wrong claim is in
+  `tools/fission180/android/deps/python/build.sh:48`.
+- What to use instead:
+  - Desktop: default (timestamp) `.pyc` are as fast and are never stale. Check that the AppImage
+    and the NSIS installer keep file times.
+  - APK: unchecked-hash is right, because extraction may change file times.
+  - Only sourceless `.pyc` (no `.py` shipped) also removes the `stat`, the linecache text (E1-01)
+    and the source bytes in the APK. The cost: tracebacks show no source lines.
+- Not checked (Linux sandbox): whether Windows users install for everyone, in Program Files.
+  `FreeCAD-installer.nsi:29` (`MULTIUSER_EXECUTIONLEVEL Highest`) lets the user choose.
 
 ### E1-03 Every feature module is imported at start just to read its command list
 
