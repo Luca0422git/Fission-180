@@ -102,6 +102,15 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
   before / after), plus a headless check on a design with a surface body and an empty body that
   `empty_or_surface_bodies` is unchanged; `Fission180Tests/headless/ai_speed_bench.py` for the
   timing.
+- **Verification: CONFIRMED, fix safe.** `inspect_actions.py:65` re-evaluates
+  `bodies.solid_bodies(doc)` in the comprehension's condition for every body. Re-run
+  (`.fission180-cache/quest-native/sweep/v01/b1.py`, freecadcmd, 100 box bodies + 1 empty body):
+  `solid_bodies` called 101 times by that one line, 394.6 ms; the fix 0.23 ms, same `others`
+  (`['Empty']`). Frequency is real: the built-in chat's instructions say to call get_design before
+  and after every change (`ai/chat_core.py:50-51`), and `ai/headless.py:74` uses it. The Python
+  wrappers are the same objects on each read (checked: `all(a is b ...)` True), so the Name-based
+  test gives the same list. Between `:42` and `:65` nothing recomputes (measuring and
+  `material.effective` only). Material saving only from a few dozen bodies up (B=20: ~14 ms).
 
 ### S01-02 The AI's snapshots keep old versions of every body's solid, and outlive the design (RAM; per AI call, kept after the design is closed)
 
@@ -142,6 +151,26 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
   `Fission180Tests/headless/design_tools.py`) give identical JSON before / after; new headless
   check: after `App.closeDocument`, `verify_actions._SNAPSHOTS` and `_LAST` have no entry for it;
   optional RSS check in `ai_speed_bench.py`.
+- **Verification: CONFIRMED (mechanism and the leak after closing); the saving while the
+  design is open is overstated; fix safe.** Code as described: `record()` keeps `_placed(body)`
+  for every body (`verify_actions.py:349`); the only reader of `_shape` is `measured()`
+  (`:397-398`, grep), so filling the row from `body_row`'s numbers changes no answer.
+  `tight_box` / `placed_box` measure exact geometry and are kept per shape
+  (`ai/geometry_facts.py:28-41`, `:329-347`), so the numbers are the same at inspect time and at
+  diff time. The only `forget` of snapshots is `executor.forget(..., closed=True)`
+  (`ai/executor.py:758-767`), called only by `document_actions.py:262`; no `fission180/ai`
+  document observer (grep `slotDeletedDocument`: none under `ai/`). Correction to the saving:
+  the benchmark ran with no undo. FreeCAD's undo copies every changed `Shape` property with
+  `PropertyPartShape::Copy()`, which shares the B-rep (`src/Mod/Part/App/PropertyTopoShape.cpp:216-229`,
+  `src/App/Transactions.cpp:388-399`), and the executor turns undo on (`ai/executor.py:150-151`)
+  and recomputes inside its transaction (`edit_step`'s `work()`, `_run_steps`). So while the
+  design is open, most versions a snapshot keeps are kept by the undo stack too. Measured
+  (`v01/snap_undo.py` = `snap_bench3.py` with `UndoMode = 1` and one transaction per change,
+  20 changes, 306 faces): no snapshots +239.7 MB, with 20 snapshots +249.8 MB, so ~10 MB
+  (~0.5 MB per version) on top of undo, instead of ~35 MB. The ~1.8 MB per version applies
+  after the design is closed (undo freed, snapshots kept) and to snapshots older than the
+  20-step undo window. Fix (b) is the part that saves the most; register the observer so that it
+  never raises (CLAUDE.md).
 
 ### S01-03 edit_step measures the whole step solid before and after, every time, to detect "no change" (freeze; per AI call)
 
@@ -167,6 +196,20 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Test: edit_step in `Fission180Tests/headless/runner.py` and `design_tools.py` incl. the
   "No change: ... already has these values" answer; golden models; a unit test feeding old and new
   comparison the same before/after pairs.
+- **Verification: CONFIRMED, fix safe with one condition.** `_edit_state`
+  (`timeline_actions.py:465-491`) computes Volume, Area, Length, `len(Faces)`, `len(Edges)` and
+  BoundBox with no cache; called at `:521` and in `checked_work` at `:575`; the result is only
+  compared with `==` (`:575`); `_largest_edit` uses `work`, not the state. `len(shape.Faces)` and
+  `countSubElements("Face")` both count an indexed map of unique sub-shapes
+  (`src/Mod/Part/App/TopoShapePyImp.cpp:2753-2789` -> `TopoShapeExpansion.cpp:1133-1140`;
+  `TopoShape.cpp:365-376`), 0 for a null shape, so the counts are identical.
+  `faces_bench.out` matches the quoted numbers. Condition: keep the BoundBox read eager at the
+  same two moments as now. FreeCAD's BoundBox uses the faces' display triangles when present
+  (`TopoShape.cpp:1126-1133`, `BRepBndLib::Add` default), and the 3D view adds them during the
+  recompute, so a box read later on the kept before-shape can differ. Only Volume / Area (exact
+  geometry, deterministic for the same immutable shape) may be deferred. The after-state's
+  `executor.shape_signature(doc)` still measures every changed body (`ai/executor.py:1020-1046`,
+  not cached for the new shape): that cost stays, outside this finding.
 
 ### S01-04 insert_svg re-reads all of the sketch's geometry for every curve it inserted (freeze; per AI call)
 
@@ -182,6 +225,12 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Risk: none (nothing changes the sketch inside the loop).
 - Test: insert_svg in `Fission180Tests/headless/runner.py` / `design_tools.py` (answer text with
   the size identical).
+- **Verification: CONFIRMED, fix safe.** `design2_actions.py:398-404` as quoted; it runs after
+  `ctx.change(work)` returned, so the sketch does not change in the loop. Re-measured
+  (`v01/sk.py`, freecadcmd, 2,000 line segments): one `Geometry` read 2.15-2.92 ms; 200 indexes
+  as written 383 ms, read once 3.1 ms (same ~1.9 ms per index as the report). Do the single
+  `sketch.Geometry` read inside a `try` (if it raised, today every index is skipped and the size
+  is 0 x 0: keep that); `geos[index]` raising IndexError stays a `continue`.
 
 ### S01-05 Surface analyses compute the same face area 4-5 times and the part's box once per face (freeze; per AI call)
 
@@ -204,6 +253,16 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Risk: none (Area and BoundBox of the same face / shape do not change).
 - Test: analysis calls in `Fission180Tests/headless/design_tools.py` / runner.py (JSON identical);
   `Fission180Tests/unit/test_analysis_core.py` unaffected.
+- **Verification: CONFIRMED, fix safe if the area is read lazily.** Lines as quoted:
+  `:226` (`_grid`), `:328-329` (4 reads per face), `:342`, `:648`, `:649`, `:654`, `:876`.
+  `area_bench.py` measures what it says. Two refinements: (1) read the area at the first place it
+  is needed today and reuse it (a local, or pass it into `_grid`), not eagerly before `_grid`:
+  today a face whose samples come out empty (`continue` at `:322-323`, `:635-636`) or come from
+  `_mesh_samples` never has its Area read in `_grid`, and an Area read that raised there would
+  now end the analysis where it used to skip the face. (2) In `_isocurve` the box is not even
+  used: `_curve_rows(curves, density, size)` never reads `size` (`analysis_actions.py:792-822`),
+  so `shape.BoundBox.DiagonalLength` at `:876` (and at `:834` in `_curvature_comb`) is pure waste;
+  reading it once per owner is safe, dropping it is safe too.
 
 ### S01-06 Sketch delete, extend, break and fillet re-read the whole sketch for every item (freeze; per AI call)
 
