@@ -715,7 +715,9 @@ class MirrorPanel(Panel):
     def _blocked(self):
         """A modal dialog blocks this window on the desktop (a real click would not reach it)."""
         modal = QtWidgets.QApplication.activeModalWidget()
-        if modal is None:
+        # (Quest mode: a closed message box can stay Qt's active modal widget, hidden, and
+        # every click on another window was refused after it: quest_mode_gui's Quest journey)
+        if modal is None or not modal.isVisible():
             return False
         window = self.widget.window()
         if window is modal or modal.isAncestorOf(window) or window.windowType() == QtCore.Qt.Popup:
