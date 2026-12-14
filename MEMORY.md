@@ -4,6 +4,23 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (late night): c7 on the phone, then the fixes for c8.** c7 (module-group fix): every tool works. Luca's
+list: numbers/icons black boxes, sketch planes and drag arrows not drawn, taps land wrong (trackpad fine), UI too big
+(asked: phones 60 % by default: done, 6f6c8925e0). BLACK BOXES: root cause in gl4es (3e19baa432,
+quest_spike/patches/gl4es-blit-textures.patch): glDrawPixels pictures become a texture whose filter gl4es only notes,
+its blit never sent it, the GPU's mipmap default made the texture incomplete = black; blending was forced off too.
+Reproduced with REAL Fission on Linux in the phone's arrangement (gl4es plain-names build preloaded, flat screen given
+an OpenGL ES context, gl4es started on it; scratch harness in scratchpad/phonelook: freecad_phone*.sh, zzmod) and
+fixed; check tools/fission180/android/gl4es_pixels_check.py = xr_check step 6. Dimension labels (SoDatumLabel) and the
+planes drew fine in that harness: ask Luca after c8. TAPS: Qt 6.8.3 bug, androidjniinput.cpp touchAdd maps a native
+point with QWindow::mapToGlobal (logical): windows not at (0,0) (menus, dialogs) get taps short by pos*(1-1/dpr);
+fixed upstream by 6.9.3 (handle()->mapToGlobalF). Agent building the Android platform plugin with the backport
+(branch fix/android-touch-plugin). Phone-size test pass (agent): marking menu off screen, cheat sheet too tall, report
+lacked the phone's GPU, 60 % logged as tablet: fixed a8a3090a19; sketch-close warnings, browser width after Data
+Panel, Text/Rect Pattern OK below the fold: agent on fix/phone-pass-ui. coin-gl4es gate fixed for versioned FreeType
+(7198d50ef9); Android gl4es+Coin rebuilt with the fix. Next: merge both branches (verify), FreeCAD install refresh,
+APK c8, checks, send, wait for Luca.
+
 **2026-12-14 (night): FIRST PHONE RUN WORKS (candidate 6, Luca's $40 Moto G 2025).** Window up, 3D drawn, a sketch
 extruded into Body1. c6 lacks c7's load-group path fix (Sketcher/Part loaded outside group 2 when Python names the app
 folder /data/data/...), so some broken tools may be that. Luca: "kinda mega cooked... if we run through all the tests we
