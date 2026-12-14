@@ -479,6 +479,9 @@ def _num(value):
 
 
 # -- the manipulator --------------------------------------------------------------------------
+_VERTEX_TIE = object()  # (_near_point: a sketch vertex's tie, read once it is taken)
+
+
 class Manipulator:
     """Fusion's 3D Sketch manipulator: three small planes at the anchor; the active one
     filled. Drawn over the design (an annotation), in the sketch's coordinates."""
@@ -521,12 +524,24 @@ class Manipulator:
             self.parts[plane] = (coords, lines, faces)
         self.attached = False
         self.corners = {}
+        self.shown = None  # what the fields were last written for (show)
 
     def show(self, anchor, active):
         v = View3D(self.session)
+        size = MANIPULATOR_PX * v.mm_per_px(anchor)
+        key = (tuple(v.place.Base), tuple(v.place.Rotation.Q), tuple(anchor), size, active)
+        if key != self.shown:
+            # written only when something changed: every mouse move wrote all its fields
+            # again (about 20 Coin notifications, each asking for a redraw; S12-16)
+            self._write(v, anchor, size, active)
+            self.shown = key
+        if not self.attached:
+            self.session.view.getSceneGraph().addChild(self.root)
+            self.attached = True
+
+    def _write(self, v, anchor, size, active):
         self.transform.translation.setValue(*v.place.Base)
         self.transform.rotation.setValue(*v.place.Rotation.Q)
-        size = MANIPULATOR_PX * v.mm_per_px(anchor)
         self.corners = core.squares(anchor, size)
         for plane, pts in self.corners.items():
             coords, lines, faces = self.parts[plane]
@@ -537,9 +552,6 @@ class Manipulator:
             faces.numVertices.setNum(0)
             if plane == active:
                 faces.numVertices.setValues(0, 1, [4])
-        if not self.attached:
-            self.session.view.getSceneGraph().addChild(self.root)
-            self.attached = True
 
     def plane_at(self, pos):
         """The manipulator plane under widget pixel `pos`, or None."""
@@ -668,8 +680,7 @@ class Line3D(draw.DrawTool):
         candidates += [(p, "", None) for p, _t in self.chain]
         geometry = self.geometry()
         for key, (x, y) in geometry.verts:
-            tie = sketch3d.ref_of(self.sketch, key[0], key[1]) if key[0] >= 0 else ""
-            candidates.append(((x, y, 0.0), tie, key))
+            candidates.append(((x, y, 0.0), _VERTEX_TIE, key))
         pick = draw.pick_pixels()
         for p, tie, key in candidates:
             s = v.screen(p)
@@ -678,7 +689,11 @@ class Line3D(draw.DrawTool):
                 best = (d, p, tie, key)
         if best is None:
             return None
-        return Snap3D(best[1], best[2], "point", vertex=best[3])
+        tie, key = best[2], best[3]
+        if tie is _VERTEX_TIE:
+            # a sketch vertex's tie, read for the one that is taken only (S12-16)
+            tie = sketch3d.ref_of(self.sketch, key[0], key[1]) if key[0] >= 0 else ""
+        return Snap3D(best[1], tie, "point", vertex=key)
 
     def _on_design(self, v, pos):
         """A corner (or an edge) of a body under the pointer: the point lands on it."""

@@ -33,15 +33,34 @@ def _tuple(v):
     return (v.x, v.y, v.z)
 
 
+def _geometry_count(sketch):
+    # GeometryCount, not len(sketch.Geometry): that copies every curve of the sketch to
+    # count them (S12-16)
+    count = getattr(sketch, "GeometryCount", None)
+    return count if count is not None else len(sketch.Geometry)
+
+
 def geo_index(sketch, geo_id):
     """The current index of the sketch geometry with id `geo_id`, or None."""
     try:
-        for i in range(len(sketch.Geometry)):
+        for i in range(_geometry_count(sketch)):
             if sketch.getGeometryId(i) == geo_id:
                 return i
     except Exception:
         pass
     return None
+
+
+def geo_indexes(sketch):
+    """{geometry id: its current index} of the whole sketch, read once: what geo_index finds
+    for each id (the first index with it; up to an index whose id cannot be read)."""
+    found = {}
+    try:
+        for i in range(_geometry_count(sketch)):
+            found.setdefault(sketch.getGeometryId(i), i)
+    except Exception:
+        pass
+    return found
 
 
 def ref_of(sketch, geo, pos):
@@ -54,13 +73,17 @@ def ref_of(sketch, geo, pos):
         return ""
 
 
-def resolve(sketch, ref):
-    """The sketch point a tie names (sketch coordinates), or None."""
+def resolve(sketch, ref, indexes=None):
+    """The sketch point a tie names (sketch coordinates), or None. indexes: geo_indexes()
+    of the sketch, when many ties are resolved at once."""
     if not ref or not ref.startswith("v:"):
         return None
     try:
         _v, gid, pos = ref.split(":")
-        index = geo_index(sketch, int(gid))
+        if indexes is None:
+            index = geo_index(sketch, int(gid))
+        else:
+            index = indexes.get(int(gid))
         if index is None:
             return None
         p = sketch.getPoint(index, int(pos))
@@ -148,8 +171,11 @@ def resolved_points(obj, sketch):
     """The points (sketch coordinates), tied ones where their sketch point is now."""
     points = [_tuple(p) for p in obj.Points]
     ties = list(obj.PointTies)
+    indexes = None  # the sketch's ids read once for all the ties, not once per tie (S12-16)
     for i, ref in enumerate(ties[: len(points)]):
-        found = resolve(sketch, ref)
+        if indexes is None and ref and ref.startswith("v:"):
+            indexes = geo_indexes(sketch)
+        found = resolve(sketch, ref, indexes)
         if found is not None:
             points[i] = found
     return points
