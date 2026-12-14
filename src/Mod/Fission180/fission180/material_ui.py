@@ -20,7 +20,7 @@ mass through bodies.mass(). The document side is material.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, material, ui_icon_path, warn
+from . import bodies, bodies_gui, material, pointer, ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
 
@@ -38,7 +38,12 @@ def key_of(mime):
 
 
 class _MaterialList(QtWidgets.QListWidget):
-    """The library; dragging a row carries its material (drop it on a body)."""
+    """The library; dragging a row carries its material (drop it on a body). In VR and on the
+    Quest a press never starts a drag (pointer.drags_work): clicking a row still applies it."""
+
+    def mousePressEvent(self, event):
+        pointer.drags_follow_vr(self)
+        super().mousePressEvent(event)
 
     def mimeTypes(self):
         return [MIME]
