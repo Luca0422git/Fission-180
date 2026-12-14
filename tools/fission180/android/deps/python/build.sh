@@ -218,6 +218,7 @@ step_hash() {
     } | sha256sum | cut -d' ' -f1
 }
 step_done() { [ "${FORCE:-0}" != 1 ] && [ -f "${STAMPS}/$1" ] && [ "$(cat "${STAMPS}/$1")" = "$(step_hash "$1")" ]; }
+# run_step NAME: runs inside the locked build session (see __build at the end).
 run_step() {
     local s="$1"
     if step_done "${s}"; then
@@ -225,8 +226,8 @@ run_step() {
         return 0
     fi
     rm -f "${STAMPS}/${s}" "${STAMP}"
-    f180_log "python: step ${s}: waiting for the build lock"
-    f180_locked bash "${HERE}/build.sh" __step "${s}"
+    f180_log "python: step ${s}"
+    ( "step_${s}" )
     step_hash "${s}" > "${STAMPS}/${s}"
 }
 
@@ -681,7 +682,8 @@ finish_openssl() {
 #      every Python C-API symbol they import;
 #   4. link tests with the NDK against the installed headers and libraries: an embedding program
 #      (PyConfig, Py_InitializeFromConfig), an OpenSSL client, a numpy C-API extension module;
-#   5. no build-machine path inside the installed libraries.
+#   5. no build-machine path inside the installed libraries;
+#   6. OpenSSL exports every function Qt 6.8.3's TLS plugin resolves by name (qt-openssl-symbols.txt).
 write_checker() {
     cat > "${BUILD_ROOT}/elfcheck.py" <<'EOF'
 """Fission 180: undefined-symbol closure check for Android ELF files (reads llvm-readelf output)."""
@@ -801,6 +803,16 @@ check_install() {
             f180_log "python: build-machine path inside ${f}"; bad=1
         fi
     done
+    # Every OpenSSL function Qt 6.8.3's TLS plugin resolves by name exists (qt-openssl-symbols.txt).
+    local ossl_exports qt_missing
+    ossl_exports="$(for f in "${F180_PREFIX}/lib/libssl_3.so" "${F180_PREFIX}/lib/libcrypto_3.so"; do
+        "${READELF}" -W --dyn-syms "${f}" | awk '$7 != "UND" && $5 == "GLOBAL" {sub(/@.*/, "", $8); print $8}'; done | sort -u)"
+    qt_missing="$(comm -23 <(grep -v '^#' "${HERE}/qt-openssl-symbols.txt" | sort -u) <(echo "${ossl_exports}"))"
+    if [ -n "${qt_missing}" ]; then
+        f180_log "python: OpenSSL lacks functions Qt's TLS plugin resolves: $(echo ${qt_missing})"; bad=1
+    else
+        f180_log "python: OpenSSL exports all $(grep -vc '^#' "${HERE}/qt-openssl-symbols.txt") functions Qt 6.8.3's TLS plugin resolves"
+    fi
     [ "${bad}" = 0 ] || return 1
 
     write_checker
@@ -1160,8 +1172,17 @@ report_sizes() {
 }
 
 # =============================================================================================
-if [ "${1:-}" = "__step" ]; then
-    "step_$2"
+# Everything that compiles runs in one session under the shared build lock (one big build at a
+# time on the 4 shared cores); checks and reports run after it, without the lock.
+if [ "${1:-}" = "__build" ]; then
+    for s in host_python openssl libffi xz bzip2 sqlite cpython; do run_step "${s}"; done
+    finish_openssl
+    finish_cpython
+    # numpy's meson reads the Quest Python's headers and python-3.11.pc from the prefix.
+    install_into_prefix
+    run_step numpy
+    finish_numpy
+    install_into_prefix
     exit 0
 fi
 
@@ -1188,14 +1209,8 @@ fi
 
 f180_log "python ${PY_VER} + numpy ${NUMPY_VER}: building for ${F180_ABI}, API ${F180_API}"
 rm -f "${STAMP}"
-for s in host_python openssl libffi xz bzip2 sqlite cpython; do run_step "${s}"; done
-finish_openssl
-finish_cpython
-# numpy's meson reads the Quest Python's headers and python-3.11.pc from the prefix.
-install_into_prefix
-run_step numpy
-finish_numpy
-install_into_prefix
+f180_log "python: waiting for the build lock"
+f180_locked bash "${HERE}/build.sh" __build
 check_install
 module_report
 report_sizes

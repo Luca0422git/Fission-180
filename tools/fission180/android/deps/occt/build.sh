@@ -22,7 +22,9 @@
 #     0012 is commented out there, so it is not here either). They fix fillets, filling, offsets,
 #     sweeps and crashes; without them the Quest would model differently from the desktop.
 #     0006 applies with fuzz (GNU patch default, as conda-build does); the desktop library carries it
-#     (libTKOffset's TryProject tests BuildCurve3d's result);
+#     (libTKOffset's TryProject tests BuildCurve3d's result). One more patch of our own,
+#     f180-0001: four DE providers include a header of TKBinXCAF (not built) and never use it;
+#     the include is removed (no code change; the desktop's TKDE* libraries do not need TKBinXCAF);
 #   - exceptions kept in Release (BUILD_RELEASE_DISABLE_EXCEPTIONS=OFF): FreeCAD catches
 #     Standard_Failure; OCCT's default would remove the range checks that throw it;
 #   - RapidJSON on (headers only, at the commit conda-forge's rapidjson 1.1.0.post20240409 uses,
@@ -71,7 +73,7 @@ TOOLKITS=(
     TKFeat TKFillet TKG2d TKG3d TKGeomAlgo TKGeomBase TKHLR TKLCAF TKMath TKMesh TKMeshVS
     TKOffset TKPrim TKRWMesh TKService TKShHealing TKTopAlgo TKV3d TKVCAF TKXCAF TKXSBase TKernel
 )
-# conda-forge occt 7.8.1 build 203's patches, in its order, with their sha256.
+# conda-forge occt 7.8.1 build 203's patches, in its order, with their sha256; then Fission's.
 PATCHES=(
     "0001-cmake-Don-t-try-to-write-to-install-directory.-You-k.patch 5f6b1dadb0754f1f7e9d39cf8dde9b5a53b6718cd2a3463d463ff359c9afa17b"
     "0002-GeomPlate_BuildAveragePlane-BasePlan-Don-t-set-yvect.patch 3e4226d62f9674b68c107a00a8f3194bb30161231570a1ea2d8595367793de3e"
@@ -89,6 +91,8 @@ PATCHES=(
     "0016-IntPatch_Intersection-Consider-intersection-of-a-clo.patch 9e28c212a65eb2cb6cedf0f7670a08d672079a4d3a85d16798e630e030e9c661"
     "0017-ChFi3d_Builder-Fix-blend-across-seam.-See-following.patch 32d3d6f47dfed01b7293a760be4d2891b9e6e32c35d8222c9ec6c30f77bb1a1e"
     "0018-Fix-0033576-BRepTools_NurbsConvertModification-NewPo.patch 2a4447051125acd28509575f40db99ec7f8d1533ac7b535b4d99d458161b5bf3"
+    # Fission 180's own: needed only because TKBinXCAF is not built (no code change; see the file).
+    "f180-0001-drop-unused-BinXCAFDrivers-include.patch cb53d8faff4217bdf6600f6b7d41ec81be3f9d58d3970b24ed50eeb3c045b301"
 )
 
 SRC_ROOT="${F180_SRC}/occt"

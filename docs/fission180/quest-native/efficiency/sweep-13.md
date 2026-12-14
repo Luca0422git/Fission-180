@@ -124,6 +124,22 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
   kinds against the old functions; GUI scenarios `book_sketch_b_constraints`,
   `book_sketch_b_constraints2`, `book_sketch_b_dimension`, the Move/Copy, Fillet, Chamfer and
   Mirror scenarios; a timing check (one `moved()` on a 350-curve sketch under 5 ms here).
+- **Verification (2026-12-14): CONFIRMED.** Code read: `sketch_draw.py:181` and `:198` call
+  `_type_of` (`:202-208`, `sketch.Geometry[geo]`) once per hit entry; per move from
+  `PickConstraint.moved -> item_at -> candidates` (`sketch_constrain_tools.py:646, 529-532, 520`),
+  Fillet / Chamfer `moved -> _what_at` unconditionally (`sketch_fillet_tool.py:622-626`,
+  `sketch_chamfer_tool.py:480-484`), `_LinePicker.moved` (`sketch_draw_tools.py:360-365`),
+  Move/Scale `_object_at -> _type` per vertex (`sketch_move_tool.py:407-420`). FreeCAD clones
+  every curve on each read (`PropertyGeometryList.cpp:149-156`, `Geometry.cpp:4839-4842`).
+  Re-measured independently (`.fission180-cache/quest-native/sweep/v13/v_pick.py` ->
+  `v_pick.out`, freecadcmd 1.1.4, sandbox): `curves_under(kinds=CURVES)` 12.9 ms (120 curves) /
+  124.5 ms (350), kinds kept 0.044 / 0.120 ms; `curve_at(kinds=LINE)` 12.9 / 153 ms; same answers
+  at 105 of 105 pointer positions on both sketches (the report checked one). The proposed map
+  `-1 - k -> list(sketch.ExternalGeo)[k]` is exactly `_type_of`'s; the cache lives in the
+  Geometry object, which every tool drops on change (`DrawTool.changed`, `sketch_draw.py:1165-1167`;
+  the subclasses that override `undone()` without `super()` still set `_geometry = None`:
+  Chamfer `:129-131`, Fillet `:290-292`, Mirror `:96-98`, Dimension `:692-693`). Fix keeps
+  behaviour. Saving as stated (~99% of hover time).
 
 ### S13-02 Every commit in an open sketch runs a trim-repair check that copies the sketch twice per Coincident
 
@@ -144,6 +160,17 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Test**: `Fission180Tests/unit` test of `bad_coincidences` / `repair` on a trimmed circle
   (existing core patch #7 case) plus the timing above; GUI scenarios that trim
   (`book_sketch_b_modify`).
+- **Verification (2026-12-14): CONFIRMED, line numbers corrected.** `sketch_fix.py` has 52 lines:
+  `_closed` is `sketch_fix.py:16-22` and the loop `:29-35` (not `:124-130` / `:137-143`). It is
+  worse than "twice per Coincident": in the usual line-end-to-line-start case both branches run
+  (`SecondPos` and `FirstPos` in (1, 2), the second curve not closed), so 4 full copies per
+  Coincident. Caller verified (`sketch_mode.py:1242` schedules `_repair`, `:1409` calls it; every
+  commit of the sketch's document). Re-measured (`v_pick.out`): 42.1 ms (120 curves, 100
+  Coincident) / 412 ms (350, 300); the read-once version returns the same list on a real
+  malformed case (Coincident to a full circle's start: `[(0, 1, 1, 0)]` both). Note for the
+  test: there is no existing unit test of `sketch_fix` (only the GUI scenario
+  `Fission180Tests/gui/scenarios/sketch_spline_luca.py` mentions it): wave 2 writes it.
+  `ai/ops/sketch_ops.py:84` (`repair`) gains too.
 
 ### S13-03 A double-click in a sketch re-reads all constraints and curves for each constraint
 
@@ -171,6 +198,19 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Test**: unit test comparing `dimension_at` hits on rotated / slanted dimensions with the old
   function (sf/book-sketch-b cases); GUI scenarios `book_sketch_b_dimension`,
   `book_sketch_a_select` (chain double-click).
+- **Verification (2026-12-14): CONFIRMED.** `dimension_at` (`sketch_dimension_tool.py:874-933`)
+  calls `label_point` (which reads `Constraints[index]` and calls `measured_points`, another
+  `Constraints[index]`) and then `measured_points` again: 3 constraint-list copies per
+  non-radius constraint, plus curve copies for distances. Caller verified
+  (`sketch_mode.py:2589-2592 -> 2262-2302`); it runs per double-click only (rare, but a visible
+  stall). Re-measured (`v_pick.out`, the same loop without the pixel maths): 24.5 ms (150
+  constraints) / 302 ms (450). **getPoint caveat, checked**: `sketch.getPoint` differs from
+  `ctools.point_of` for positions a curve does not have: circle / ellipse pos 1 or 2 (getPoint
+  gives a rim point, point_of None), a sketch point at pos 0 (getPoint (0, 0), point_of its
+  X, Y), pos 0 / 3 of lines, splines, axes ((0, 0) vs None); valid pairs agree (line 1/2, arc
+  1/2/3, ellipse 3, point 1-3, spline 1/2, axes 1/2). Inside `dimension_at` the positions come
+  from FreeCAD's own Distance constraints (valid), so the swap is safe there; anywhere else keep
+  `point_of`'s None for positions the curve type does not have. The read-once part is safe as is.
 
 ### S13-04 Hidden helper lines: a Python walk of the whole 3D scene on sketch open
 
@@ -192,6 +232,15 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Behaviour risk**: none for the nodes it looks for (they only exist under the edit root).
 - **Test**: the scenarios that check `sketch_helpers.nodes(view)` (circular pattern, offset with
   square lines); `book_sketch_b_pattern`.
+- **Verification (2026-12-14): CONFIRMED, line numbers corrected.** `sketch_helpers.py` has 264
+  lines: `_find` is `:97-106`, `install` `:121-145` (the whole-scene walk at `:134`), `opened`
+  `:246-255`, `made` `:258-264` (callers `sketch_mode.py:876`, `sketch_offset_tool.py:652`,
+  `sketch_pattern_tool.py:867` verified). FreeCAD side verified: `EditModeCoinManager.cpp:885-888`
+  names the node `Sketch_EditRoot`; `EditModeGeometryCoinManager.cpp:620, 624` put PointsGroup /
+  CurvesGroup under it; the names looked for are made at `:663` (`PointSet<i>`) and `:754`
+  (`CurvesLineSet<i*10+t>`), nowhere else. Timing not re-run (needs the GUI); `g_scene.out`
+  (560.5 vs 13.9 ms, 6 nodes both ways) is consistent with the code. Runs only for sketches with
+  hidden helpers (`any_hidden`) and after Offset / Circular Pattern OK. Fix keeps behaviour.
 
 ### S13-05 Previews and hover copy the whole sketch once per highlighted curve, on every move
 
@@ -225,6 +274,19 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
   synchronously by the session) and on undo/redo (`undone()`).
 - **Test**: the Offset, Fillet, Chamfer, Dimension GUI scenarios (preview polylines are recorded
   in `tool.state()["preview"]`, compared before/after).
+- **Verification (2026-12-14): CONFIRMED with corrections to "every move".** Per move for real:
+  `Dimension.moved` (`sketch_dimension_tool.py:521-545`), `PickConstraint.moved -> _shape`
+  (`sketch_constrain_tools.py:646-661`), `_LinePicker.moved` (`sketch_draw_tools.py:360-367`),
+  and Offset's arrow drag (`dragged -> _drag -> _show -> _show_now`, `sketch_offset_tool.py:481-512,
+  553-564`; the triple offset computation `:304-343`, `:441-448`, `:570-575` verified). Not per move:
+  Fillet and Chamfer call `_show()` only when the hover key changes (`sketch_fillet_tool.py:627-633`,
+  `sketch_chamfer_tool.py:485-491`), Offset hover only when the hit changes (`:420-427`);
+  `TangentArc._start` reads Geometry only when the snap is on a curve end (`sketch_draw_tools.py:478-481`).
+  The headline example (Offset drag, 60 curves) stands. Fix: empty the cache in
+  `DrawTool.changed()` (called synchronously for every Geometry / Constraints change, undo and redo
+  included; Move `:379-380` and Offset `:123-124` call `super().changed()`); safest is to key it to
+  the Geometry object, as `own_curve` does (`sketch_modify_tools.py:78-81`). For `getPoint` see the
+  caveat under S13-03.
 
 ### S13-06 Node searches that miss walk the whole 3D scene; the display switches pay it 5 times a second
 
@@ -256,6 +318,18 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Behaviour risk**: none for (a) and (c); (b) is a no-op skip.
 - **Test**: GUI scenario for the palette's Show switches (book_sketch_c_grid / palette scenarios),
   `sketch_dimension_signs` tests, spline control-frame tests (`ControlFrames.drawn`).
+- **Verification (2026-12-14): CONFIRMED, idle saving revised.** `find_node` (`sketch_mode.py:964-980`)
+  searches the whole scene; `EditingRoot` verified (`View3DInventorViewer.cpp:607-615`, kept for the
+  viewer's life `:750`; `setupEditingRoot` `:1014-1037`). But `g_scene.out` shows the EditingRoot start
+  helps only misses (1.02-1.05 -> 0.043 ms); hits barely change (0.154 -> 0.125, 0.133 -> 0.120,
+  0.197 -> 0.191 ms). So with Show Points off each 200 ms tick goes about 5.8 -> 3.8 ms (the two
+  misses go; the four style hits, ConstraintGroup and the rest stay), ~10 ms CPU/s saved, not
+  5.8 -> 1.5. Per change with everything shown, (b) + (a) + (c) do give ~3-4 ms. Notes: the number
+  of `PointsDrawStyle<i>` nodes is FreeCAD's coin layer count (`EditModeGeometryCoinManager.cpp:656`),
+  so `PointsDrawStyle2` exists in sketches that use Fission's hidden layer 2 (the miss count varies;
+  the fix is unaffected); (b) must skip only the lookup loop, `_projected_curves` (`:3561`) still
+  runs; a kept EditingRoot proxy must be dropped with the view (Fission crashed before touching
+  deleted nodes: `sketch_mode.py:3965-3966, 4015-4017`).
 
 ### S13-07 Inference rebuilds its snap lists with one sketch copy per spline helper
 
@@ -273,6 +347,10 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Saving**: ~10 ms per change with one shown spline (more with several or bigger sketches).
 - **Behaviour risk**: none.
 - **Test**: `sketch_infer` unit tests; spline scenarios (`book_sketch_a_fit`).
+- **Verification (2026-12-14): CONFIRMED.** `sketch_infer.py:772-776` reads `len(sketch.Geometry)` and
+  `sketch.Geometry[i]` per InternalAlignment helper. Re-measured (`v_misc.py` -> `v_misc.out`, 69
+  curves incl. an 18-point interpolated spline with 38 helpers): 4.06 ms -> 0.055 ms, same set.
+  (The report's `sketch_helpers.py:241-247` for `hidden` is `sketch_helpers.py:44-60`.)
 
 ### S13-08 Trim / Break hover intersects the curve with every other curve on every move
 
@@ -290,6 +368,14 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Behaviour risk**: a drag-trim changes the sketch between moves: `changed()` empties the cache
   first (the session calls it synchronously).
 - **Test**: Trim / Break GUI scenarios (red piece preview polylines unchanged).
+- **Verification (2026-12-14): CONFIRMED.** `Trim.moved` (`sketch_modify_tools.py:148-161`) and
+  `Break.moved` (`:362-381`) call `build.piece` -> `intersections` (`sketch_build.py:398-420`,
+  `intersectCC` against every curve from `curves()` `:372-389`) on every move. Re-measured
+  (`v_pick.out`): 1.47 ms (121 curves) / 5.0 ms (351). After the cache, `piece` (`:428`),
+  `piece_points` and `Break.moved` (`:374`) still read Geometry (~3 copies), so the saving is about
+  1.0 / 4.0 ms per move. `_CurveTool` does not override `changed()`, so `DrawTool.changed` (called
+  synchronously on every change, drag-trim and undo included) can empty the cache. Fix keeps
+  behaviour.
 
 ### S13-09 Move/Copy, Scale and Mirror recompute the helper list on every mouse move
 
@@ -303,6 +389,10 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Saving**: 0.8-2.4 ms per move (together with S13-01: Move/Copy hover 82 ms -> ~0.5 ms).
 - **Behaviour risk**: none (rebuilt with the Geometry on every change).
 - **Test**: Move/Copy, Scale and Mirror box / click selection scenarios.
+- **Verification (2026-12-14): CONFIRMED** (code only, not re-timed): `ObjectsTool.moved`
+  (`sketch_move_tool.py:515-524`) -> `_at` -> `_object_at` -> `_helpers()` (`:402-405, 416`) on every
+  move while picking objects; Mirror `moved` (`sketch_mirror_tool.py:217-221`) -> `_object_at`
+  (`:131-135`). Keeping the set with the Geometry object as `own_curve` does is behaviour-neutral.
 
 ### S13-10 Circumscribed polygon: a 30 ms poll scans the main window and rewrites the preview
 
@@ -322,6 +412,13 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Behaviour risk**: none.
 - **Test**: the circumscribed polygon scenario (preview corners on edge middles), and
   `polygon_tool_active` after the tool ends (`_idle` count).
+- **Verification (2026-12-14): CONFIRMED; the fix as written is incomplete.** Poll and scan verified
+  (`sketch_mode.py:3917-3955`, `3819-3833`). `_draw` also writes `self.draw_style.lineWidth` on
+  every tick (`sketch_mode.py:3985`) and searches for its own node (`:3968`). Coin's single-value
+  `setValue` always notifies, even with the same value (Coin `SoSubField.h:150-155`:
+  `this->value = valuearg; this->valueChanged();`), so guarding only coords / numVertices still
+  leaves a redraw 33 times a second: guard the lineWidth write too. Runs only while FreeCAD's
+  polygon tool runs in the circumscribed form.
 
 ### S13-11 Per-move small costs: parameter reads, node searches and repaint pokes
 
@@ -349,6 +446,17 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
   `SKETCHER_GENERAL`, `VIEW`).
 - **Test**: `sketch_infer` unit tests; `book_sketch_a_line`, `book_sketch_c_grid` scenarios; a
   test that changes `GuidePixels` mid-sketch and sees it used.
+- **Verification (2026-12-14): CONFIRMED that the reads happen; saving overstated (~0.1-0.2 ms per
+  move here, not 0.5-0.6).** (1) `_polylines` runs twice per move on purpose: once before
+  FreeCAD gets the event (`_plan`, `sketch_infer.py:321`) and once after `_forward` changed
+  FreeCAD's preview (`_check_preview`, `:269-276, 670`); both reads are needed, and starting them
+  at EditingRoot saves ~0.01-0.03 ms per hit (`g_scene.out`). (2) `FixedColour.poke` is folded into
+  one call per event-loop pass (`_poked`, `sketch_mode.py:3685-3700`), and `_paint` skips its search
+  when nothing of that layer is fixed. (3) `DiameterSigns.poke` returns at once unless the sketch
+  has a centerline diameter (`sketch_dimension_signs.py:57-58`). (4) The parameter reads are 85 us.
+  **Fix error**: FreeCAD calls the observer's `onChange` (lower-case o: `src/Base/ParameterPy.cpp:73,
+  749-750`; an object without it is refused with TypeError), not `OnChange`. A simpler safe fix is
+  to read the settings once per event in `_plan` / `snap()` and pass them down.
 
 ### S13-12 Four timers wake the CPU 13-22 times a second while a sketch is merely open
 
@@ -373,6 +481,13 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
   or a menu): keep a cheap fallback (1 s) tick if any start path is uncertain.
 - **Test**: `check_waits.py`; the green check scenarios (`book_sketch_a_line`, spline check);
   palette scenarios ("Fully constrained" note, Linetype button).
+- **Verification (2026-12-14): CONFIRMED** (timers at `sketch_check.py:119-122` with
+  `POLL_MS = 100` `:29`, `sketch_palette.py:123-126`, `sketch_mode.py:3672-3674 / 3746`,
+  `3516-3518 / 3535`; 10 + 3.3 = 13.3/s, + 3.3 + 5 = 21.6/s). Each check tick also runs
+  `session.rescue_spline()` (`sketch_check.py:194-197`; `sketch_mode.py:1805-1845` counts 3 ticks of
+  100 ms before it makes an orphan spline) and, while a chain is on, re-places the button as the view
+  pans or zooms: the timer must run whenever `wanted()` is not (None, None) or `_spline_from` is set.
+  The risk the report gives (medium) is right: not behaviour-neutral without new tests.
 
 ### S13-13 Counts read as `len(list)` and single curves read through the whole list on commit paths
 
@@ -392,6 +507,10 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Saving**: ~1-3 ms per commit here.
 - **Behaviour risk**: none (`GeometryCount == len(Geometry)`, checked by chunk 12's `geo.py`).
 - **Test**: existing line-chain and fillet-radius scenarios.
+- **Verification (2026-12-14): CONFIRMED.** Every cited line read (`sketch_line.py:49, 73, 128, 144,
+  147, 304`; `sketch_mode.py:678, 719-723, 1090, 1096, 1237, 1914, 1933, 2234, 2243, 3378, 3384,
+  3392`). `GeometryCount` / `ConstraintCount` return `Geometry.getSize()` / `Constraints.getSize()`
+  (`SketchObjectPyImp.cpp:2508-2516`), checked equal (`v_pick.out`). Small but free.
 
 ### S13-14 Finish Sketch asks every object for its full dependency list
 
@@ -407,6 +526,10 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
   OutListRecursive holds everything).
 - **Behaviour risk**: none.
 - **Test**: the scenario that finishes a sketch with a broken feature (message text unchanged).
+- **Verification (2026-12-14): CONFIRMED.** `sketch_mode.py:3884-3889`. Same objects in the same order
+  also with a PartDesign Body (two sketches, Pad, Pocket: `v_misc.out`, the Body is in both lists).
+  Even simpler and certainly identical: test `State` first and ask `sketch in obj.OutListRecursive`
+  only for the broken objects. Saving is small (once per Finish Sketch).
 
 ### S13-15 Small per-move / per-step leftovers (low)
 
@@ -429,6 +552,10 @@ OpenCASCADE). Unit costs that every finding uses (`m_geo.py`, small / big sketch
 - **Saving**: well under 1 ms per move each; worth doing with the others.
 - **Behaviour risk**: none.
 - **Test**: Move/Copy, Mirror scenarios; `tool.state()["preview"]` unchanged.
+- **Verification (2026-12-14): CONFIRMED** (code only, not re-timed): `sketch_move_tool.py:1399,
+  1409`, `sketch_mirror_tool.py:604-605`, `sketch_draw.py:937-972` (`findChild` per follow),
+  `:1753-1761`, `sketch_move_handles.py:30-41, 229-246`, `sketch_infer.py:2134-2154`. Low value;
+  behaviour-neutral.
 
 ## Checked and not worth a finding
 
@@ -468,3 +595,60 @@ Read for context (other chunks / FreeCAD, not audited here): `sketch_build.py` (
 
 Side effect of the measurements: importing the Fission modules wrote standard Python bytecode
 caches under `src/Mod/Fission180/fission180/__pycache__/` (git-ignored: `.gitignore:17 *.pyc`).
+
+## Verification (2026-12-14)
+
+Adversarial check of this report (wave 1, W7 verifier). No source file was changed and no git
+command was run; only this report was edited. Scratch scripts and their output:
+`.fission180-cache/quest-native/sweep/v13/` (`v_pick.py` -> `v_pick.out`, `v_misc.py` ->
+`v_misc.out`), run with the FreeCAD 1.1.4 AppImage's `freecadcmd` in the sandbox (4 shared
+x86_64 cores, no GPU), with `sys.dont_write_bytecode` set (no new `.pyc` files: checked with
+`find ... -newer`). Times are medians of 3-20 runs, min and max in the output files.
+
+**For Luca, in plain words.** The report's big picture holds. The worst problems are real and
+were measured again independently with my own scripts: the constraint, Fillet, Chamfer, Mirror,
+Move and Scale tools copy the whole sketch once per curve on every pointer move (here 13 ms on a
+120-curve sketch, 125-153 ms on a 350-curve one; with the fix 0.04-0.12 ms and the same answers at
+105 pointer positions), every click in a sketch pays a trim check of 42 ms / 0.41 s, a
+double-click 25 ms / 0.3 s. Three things were wrong or too rosy and are corrected under their
+findings: two findings pointed at line numbers that do not exist (S13-02, S13-04: the files are
+shorter; the code is real, the right lines are given now); the "show options" idle saving and the
+"per-move small costs" saving were about two to four times too optimistic (S13-06, S13-11); the
+polygon preview fix would not stop the 33-per-second redraws unless one more write is guarded
+(S13-10). The S13-11 fix also named FreeCAD's observer method wrongly (`onChange`, not
+`OnChange`). The S13-12 timer change is not safe without new tests (the report already says
+medium risk).
+
+| finding | verdict | saving after check | fix keeps behaviour |
+|-|-|-|-|
+| S13-01 | confirmed | as stated (~99% of hover; re-measured 12.9 -> 0.04 ms, 124.5 -> 0.12 ms) | yes |
+| S13-02 | confirmed (lines corrected) | ~99% (re-measured 42 / 412 ms per commit) | yes |
+| S13-03 | confirmed | ~99% per double-click (re-measured 24.5 / 302 ms) | yes (getPoint only for valid positions) |
+| S13-04 | confirmed (lines corrected) | as stated (GUI number not re-run) | yes |
+| S13-05 | confirmed, "every move" narrowed | Offset drag as stated; Fillet / Chamfer per hover change, not per move | yes (cache emptied in `DrawTool.changed`) |
+| S13-06 | confirmed | per change ~3-4 ms; idle tick 5.8 -> ~3.8 ms (not ~1.5) | yes |
+| S13-07 | confirmed | re-measured 4.06 -> 0.055 ms (38 helpers) | yes |
+| S13-08 | confirmed | ~1.0 / 4.0 ms per move (re-measured piece 1.47 / 5.0 ms) | yes |
+| S13-09 | confirmed (code) | as stated | yes |
+| S13-10 | confirmed | as stated only if the lineWidth write is guarded too | yes |
+| S13-11 | confirmed, overstated | ~0.1-0.2 ms per move here | no as written (wrong method name, observer coverage) |
+| S13-12 | confirmed | as stated | no (medium risk, needs new tests) |
+| S13-13 | confirmed | ~1-3 ms per commit | yes |
+| S13-14 | confirmed (also with a Body) | ~10 ms per Finish Sketch on 400 features | yes |
+| S13-15 | confirmed (code) | low | yes |
+
+**Coverage**: the report's list of files read is exactly chunk 13's 49 files
+(`.fission180-cache/quest-native/sweep/chunks.json`, `n` 13: compared by script, none missing,
+none extra).
+
+**Line-number corrections** (the code they describe is real): `sketch_fix.py:124-130 / 137-143`
+-> `sketch_fix.py:16-22 / 29-35`; `sketch_helpers.py:285-294` -> `:97-106` (`_find`), `:309-333` ->
+`:121-145` (`install`), `:434-443` -> `:246-255` (`opened`), `:241-247` -> `:44-60` (`hidden`).
+Every other `path:line` spot-checked in this pass matched the code.
+
+**Checked and found worse than written**: S13-02 makes four whole-sketch copies per ordinary
+Coincident, not two.
+
+**Not re-run here**: the GUI numbers (`g_scene.out`, `g_apply.out`: scene walk, node searches,
+widget scan, DisplayOptions), S13-09, S13-10, S13-12, S13-15 timings. Their code paths were read
+and agree with the report; their numbers are the report's.
