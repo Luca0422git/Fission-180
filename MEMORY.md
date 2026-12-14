@@ -4,6 +4,31 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (evening): QUEST FINISH ROUND + FLAT MODE FOR PHONES; APK candidates for Luca's work test.**
+An audit (4 areas + critic: `.fission180-cache/quest-native/finish-audit/audit.json`) listed 6 blockers and 17
+should-fix items; fixed in worktrees by fixer + independent verifier each, merged into experimental-vr:
+leaving without losing work (save on pause, EXITING quits and keeps copies, ≡ Quit Fission 180), the VR message
+line + ≡ Messages page, the Android shell (no-VR status screen, designs in shared Documents `Documents/Fission 180
+Designs` with MANAGE_EXTERNAL_STORAGE, app icon, build_apk refuses to make a new signing key), Android-only
+FreeCAD fixes (3MF thumbnail off: core-patches #26; checkOpenGL on a QOffscreenSurface: #23), the Quest journey
+test (a whole modeling session driven the VR way: quest_journey_steps.py) and the bugs it found (Save/Move-Copy
+Enter = New Folder, also on the PC: develop batch; a closed QMessageBox stayed Qt's modal window and CRASHED once
+deleted: fixed by hideModalWindow via ctypes, public-API fallback), the Quest shell (start card, Recent page,
+Simulation/Manufacture/drawings hidden, no update check, no folder windows). **Flat mode** (Luca: "would a regular
+flat screen port be possible"): same APK on a phone or tablet (no OpenXR runtime) opens Fission's normal window
+full screen with touch (tap, one-finger orbit, two-finger pan, pinch, long press = marking menu, finger
+scrolling) and mouse/keyboard (Luca's Moto G 2025: 4 GB, Android 15, 720x1604, Mali-G57); ONE Coin GL context
+(a FlatScreen QOpenGLWidget handed between views); gl4es started on it (its verifier caught that only VR started
+gl4es: a phone would have crashed); `memory_note` writes memory use to memory.txt (results folder and
+`Documents/Fission 180 Logs`). `display.txt` (flat|vr) in the results folder forces the choice. Docs:
+`docs/fission180/quest-native/flat-mode.md`, test sheet `work-test.md`. Candidate 1 APK (sha256 c31aca0f..., from
+11ef038620) sent to Luca: check_apk + qemu 46/46 + Quest 173 + phone 47 + unit 5,261. git rerere is ON in the
+main checkout (merge resolutions replay). Still open after tonight: the controller group (B tap = Esc / held =
+Shift, laser double-click, keyboard Esc, pad '= abc') being merged; VR efficiency (gc.freeze, polls off while the
+X panel is closed, wrapper caching) and the Android 14 qemu root: verify and merge next; E8-02 menus and E5-06 need
+FreeCAD C++ (full build); the develop batch (local eff-merge + fix/pc-pivy + Save/Move-Copy fix) goes to develop
+in one go when Luca says.
+
 **2026-12-14: LUCA'S DECISIONS (morning after the overnight run).**
 - **Every optimization goes to the main project** (develop and its releases), not only to the Quest: the
   pivy leak fix and type cache too (the PC builds take pivy from conda-forge today: build it with our patches).
