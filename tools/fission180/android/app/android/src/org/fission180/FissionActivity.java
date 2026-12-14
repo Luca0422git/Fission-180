@@ -3,15 +3,22 @@
 //
 // Qt's own QtActivity does everything Qt needs (loads the libraries, starts main() on its
 // qtMainLoopThread, forwards the lifecycle). Before that, this class only:
-//   1. puts the app's files where Python and FreeCAD read them: on the first start and after every
+//   1. sets the environment main() reads (F180_HOME, F180_RESULTS_DIR and the folders below),
+//      results folder first, so that whatever happens next leaves a file `adb pull` can read
+//      (F180_RESULTS_DIR/install-status.txt);
+//   2. puts the app's files where Python and FreeCAD read them: on the first start and after every
 //      update it unpacks the zips listed in assets/f180/install.txt into <files>/f180 and links each
 //      native Python module to the library Android installed (Python needs real files and paths;
 //      Android only installs lib*.so files from the APK). A version stamp (the build's id plus the
 //      folder Android put the libraries in, which changes with every update) makes this happen
-//      once per install, not at every start;
-//   2. sets the environment main() reads (F180_HOME and the folders below).
-// Nothing else: no UI, no logic. Every failure is logged ("[Fission 180]", tag Fission180) and
-// handed to main() in F180_INSTALL_ERROR; no exception leaves onCreate.
+//      once per install, not at every start.
+//      The unpack runs on its own thread ("f180-unpack"), never on Android's UI thread: the Fission
+//      APK's zips hold thousands of files, and a UI thread blocked that long makes Android report
+//      the app as not responding. Qt starts as usual meanwhile; main() (on Qt's own thread) calls
+//      waitForFiles() through JNI before it touches the files (native/f180_android.cpp).
+// Nothing else: no logic. Every failure is logged ("[Fission 180]", tag Fission180), written to
+// install-status.txt and handed to main() (waitForFiles' answer, or F180_INSTALL_ERROR); no
+// exception leaves onCreate or the unpack thread.
 package org.fission180;
 
 import android.content.res.AssetManager;
@@ -23,8 +30,8 @@ import android.util.Log;
 
 import org.qtproject.qt.android.bindings.QtActivity;
 
-import java.io.BufferedReader;
 import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -32,9 +39,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -43,44 +54,114 @@ public class FissionActivity extends QtActivity
     private static final String TAG = "Fission180";
     private static final String PLAN = "f180/install.txt";
     private static final String STAMP = ".f180-stamp";
+    /** In F180_RESULTS_DIR (the app's external files folder): what the last start did with the files. */
+    static final String STATUS = "install-status.txt";
+
+    // One preparation per process: Qt restarts the whole process when the activity is created again
+    // while Qt runs (QtActivityBase.onCreate -> restartApplication), so a second onCreate here only
+    // happens after a clean finish and finds the files ready.
+    private static final Object s_lock = new Object();
+    private static CountDownLatch s_ready;               // counted down once the files are ready or failed
+    private static volatile String s_error = "";        // "" = ready
+    private static volatile String s_progress = "not started";
 
     @Override
     public void onCreate(Bundle savedInstanceState)
     {
-        try {
-            prepare();
-        } catch (Throwable e) {
-            Log.e(TAG, "[Fission 180] preparing the app's files failed", e);
-            setEnv("F180_INSTALL_ERROR", String.valueOf(e));
-        }
+        prepareFiles();   // never throws; returns at once when an unpack is needed (it runs on its thread)
         super.onCreate(savedInstanceState);
     }
 
-    private void prepare() throws IOException
+    /**
+     * Called by main() (Qt's main thread, through JNI: f180::waitForAppFiles) before it reads the
+     * app's files. Blocks until the unpack thread is done; returns "" when the files are ready,
+     * otherwise what went wrong. Never Android's UI thread, which stays free meanwhile.
+     */
+    public static String waitForFiles()
+    {
+        try {
+            final CountDownLatch ready;
+            synchronized (s_lock) {
+                ready = s_ready;
+            }
+            if (ready == null) {
+                return "FissionActivity did not prepare the app's files in this process";
+            }
+            boolean interrupted = false;
+            for (;;) {
+                try {
+                    ready.await();
+                    break;
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return s_error;
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] waiting for the app's files failed", e);
+            return "waiting for the app's files failed: " + e;
+        }
+    }
+
+    /** What the unpack is doing now ("ready", "unpacking: 40% ...", "FAILED: ..."), for main() or a UI. */
+    public static String progress()
+    {
+        return s_progress;
+    }
+
+    private void prepareFiles()
+    {
+        final CountDownLatch ready;
+        synchronized (s_lock) {
+            if (s_ready != null) {
+                Log.i(TAG, "[Fission 180] the app's files were already prepared in this process");
+                return;
+            }
+            ready = s_ready = new CountDownLatch(1);
+        }
+        boolean handedToThread = false;
+        try {
+            handedToThread = startPreparing(ready);
+        } catch (Throwable e) {
+            s_error = "preparing the app's files failed: " + e;
+            s_progress = "FAILED: " + e;
+            Log.e(TAG, "[Fission 180] preparing the app's files failed", e);
+            setEnv("F180_INSTALL_ERROR", String.valueOf(e));   // UI thread, before Qt's threads exist
+        } finally {
+            if (!handedToThread) {
+                ready.countDown();
+            }
+        }
+    }
+
+    /** UI thread. Returns true when the unpack thread was started (it counts READY down). */
+    private boolean startPreparing(final CountDownLatch ready) throws IOException
     {
         final File files = getFilesDir();
         final File home = new File(files, "f180");
         final String nativeLibs = getApplicationInfo().nativeLibraryDir;
-        final File external = getExternalFilesDir(null);   // adb can read it; may be null
-        final List<String[]> plan = readPlan();
 
+        // 1. The results folder before anything else: an unpack that fails or never finishes
+        //    still leaves install-status.txt there for `adb pull`.
+        File results = getExternalFilesDir(null);   // /sdcard/Android/data/<package>/files; may be null
+        if (results == null) {
+            results = new File(files, "results");
+        }
+        results.mkdirs();
+        setEnv("F180_RESULTS_DIR", results.getAbsolutePath());
+        final File status = new File(results, STATUS);
+
+        // 2. The rest of the environment: every value is known before the unpack.
+        final List<String[]> plan = readPlan();
         String id = "";
         for (String[] op : plan) {
             if (op[0].equals("stamp")) {
                 id = op[1];
             }
         }
-        final String stamp = id + "\n" + nativeLibs + "\n";
-        final File stampFile = new File(home, STAMP);
-        if (!stamp.equals(readText(stampFile))) {
-            final long t0 = SystemClock.elapsedRealtime();
-            install(files, home, nativeLibs, plan, stamp);
-            Log.i(TAG, "[Fission 180] files for build " + id + " ready in "
-                    + (SystemClock.elapsedRealtime() - t0) + " ms");
-        } else {
-            Log.i(TAG, "[Fission 180] files for build " + id + " already in place");
-        }
-
         final File user = new File(files, "user");   // kept across updates: settings, designs
         user.mkdirs();
         setEnv("F180_HOME", home.getAbsolutePath());
@@ -89,11 +170,7 @@ public class FissionActivity extends QtActivity
         setEnv("F180_CACHE", getCacheDir().getAbsolutePath());
         setEnv("F180_NATIVE_LIBS", nativeLibs);
         setEnv("F180_APK", getApplicationInfo().sourceDir);
-        setEnv("F180_BUILD", id);
-        if (external != null) {
-            external.mkdirs();
-            setEnv("F180_RESULTS_DIR", external.getAbsolutePath());
-        }
+        setEnv("F180_BUILD_ID", id);
         for (String[] op : plan) {
             if (op[0].equals("env") && op.length == 3) {
                 setEnv(op[1], op[2].replace("${F180_HOME}", home.getAbsolutePath())
@@ -101,12 +178,57 @@ public class FissionActivity extends QtActivity
                                      .replace("${F180_NATIVE_LIBS}", nativeLibs));
             }
         }
+
+        // 3. Files already in place for this build: nothing to do (every start but the first).
+        final String stamp = id + "\n" + nativeLibs + "\n";
+        if (stamp.equals(readText(new File(home, STAMP)))) {
+            s_progress = "ready";
+            Log.i(TAG, "[Fission 180] files for build " + id + " already in place");
+            writeStatus(status, "ready: files for build " + id + " already in place (start " + new Date() + ")\n");
+            return false;
+        }
+
+        // 4. Unpack on its own thread. The early-failure file comes first: if the next line it
+        //    gets is not "ready", the unpack failed or was cut short (logcat, tag Fission180).
+        final String buildId = id;
+        s_progress = "unpacking: starting";
+        writeStatus(status, "unpacking: files for build " + id + " (started " + new Date() + ")\n"
+                + "If this stays the last line, the unpack failed or was cut short: adb logcat -s Fission180\n");
+        Log.i(TAG, "[Fission 180] preparing Fission: unpacking the files for build " + id
+                + " (first start after an install or update)");
+        final Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run()
+            {
+                final long t0 = SystemClock.elapsedRealtime();
+                try {
+                    final String summary = install(files, home, nativeLibs, plan, stamp, status, buildId);
+                    final long ms = SystemClock.elapsedRealtime() - t0;
+                    s_progress = "ready";
+                    Log.i(TAG, "[Fission 180] files for build " + buildId + " ready in " + ms + " ms");
+                    writeStatus(status, "ready: files for build " + buildId + " unpacked in " + ms + " ms ("
+                            + summary + ")\n");
+                } catch (Throwable e) {
+                    s_error = "unpacking the app's files failed: " + e;
+                    s_progress = "FAILED: " + e;
+                    Log.e(TAG, "[Fission 180] unpacking the app's files failed", e);
+                    final StringWriter trace = new StringWriter();
+                    e.printStackTrace(new PrintWriter(trace));
+                    writeStatus(status, "FAILED: unpacking the files for build " + buildId + " after "
+                            + (SystemClock.elapsedRealtime() - t0) + " ms: " + e + "\n" + trace);
+                } finally {
+                    ready.countDown();
+                }
+            }
+        }, "f180-unpack");
+        worker.start();
+        return true;
     }
 
     // Unpacks into <files>/f180.new, then swaps it in, so a half-finished unpack (battery, crash)
-    // is never taken for a finished one: the stamp is written last.
-    private void install(File files, File home, String nativeLibs, List<String[]> plan, String stamp)
-            throws IOException
+    // is never taken for a finished one: the stamp is written last. Runs on the unpack thread.
+    private String install(File files, File home, String nativeLibs, List<String[]> plan, String stamp,
+                           File status, String id) throws IOException
     {
         final File fresh = new File(files, "f180.new");
         final File old = new File(files, "f180.old");
@@ -115,15 +237,28 @@ public class FissionActivity extends QtActivity
         if (!fresh.mkdirs()) {
             throw new IOException("cannot create " + fresh);
         }
+        // Progress: the plan's zip lines carry each zip's file count (stage.py).
+        long totalFiles = 0;
+        for (String[] op : plan) {
+            if (op[0].equals("zip") && op.length >= 4) {
+                try {
+                    totalFiles += Long.parseLong(op[3]);
+                } catch (NumberFormatException e) {
+                    totalFiles = 0;
+                    break;
+                }
+            }
+        }
+        final Progress progress = new Progress(totalFiles, status, id);
         final AssetManager assets = getAssets();
         int zips = 0, links = 0;
         long bytes = 0;
         for (String[] op : plan) {
             switch (op[0]) {
-            case "zip": {   // zip ASSET DEST: unpack an asset zip into DEST (relative to home)
+            case "zip": {   // zip ASSET DEST [FILES BYTES]: unpack an asset zip into DEST (relative to home)
                 final File dest = inside(fresh, op[2]);
                 try (InputStream in = assets.open(op[1])) {
-                    bytes += unzip(in, dest);
+                    bytes += unzip(in, dest, progress);
                 }
                 zips++;
                 break;
@@ -157,8 +292,48 @@ public class FissionActivity extends QtActivity
             throw new IOException("cannot move " + fresh + " to " + home);
         }
         deleteTree(old);
-        Log.i(TAG, "[Fission 180] unpacked " + zips + " zips (" + bytes + " bytes), "
-                + links + " native module links");
+        final String summary = zips + " zips, " + progress.files + " files, " + bytes + " bytes, "
+                + links + " native module links";
+        Log.i(TAG, "[Fission 180] unpacked " + summary);
+        return summary;
+    }
+
+    /** Counts unpacked files; logs and records every 10 % (or every 500 files without a total). */
+    private static final class Progress
+    {
+        final long total;
+        final File status;
+        final String id;
+        long files;
+        long nextReport;
+
+        Progress(long total, File status, String id)
+        {
+            this.total = total;
+            this.status = status;
+            this.id = id;
+            this.nextReport = total > 0 ? Math.max(1, total / 10) : 500;
+        }
+
+        void fileDone()
+        {
+            files++;
+            if (files < nextReport) {
+                return;
+            }
+            final String text;
+            if (total > 0) {
+                text = "unpacking: " + (files * 100 / total) + "% (" + files + " of " + total + " files)";
+                nextReport += Math.max(1, total / 10);
+            } else {
+                text = "unpacking: " + files + " files";
+                nextReport += 500;
+            }
+            s_progress = text;
+            Log.i(TAG, "[Fission 180] preparing Fission: " + text);
+            writeStatus(status, text + " for build " + id + "\n"
+                    + "If this stays the last line, the unpack failed or was cut short: adb logcat -s Fission180\n");
+        }
     }
 
     private List<String[]> readPlan() throws IOException
@@ -189,7 +364,7 @@ public class FissionActivity extends QtActivity
         return f;
     }
 
-    private static long unzip(InputStream in, File dest) throws IOException
+    private static long unzip(InputStream in, File dest, Progress progress) throws IOException
     {
         long total = 0;
         final byte[] buffer = new byte[1 << 16];
@@ -209,6 +384,7 @@ public class FissionActivity extends QtActivity
                         total += n;
                     }
                 }
+                progress.fileDone();
             }
         }
         return total;
@@ -254,6 +430,20 @@ public class FissionActivity extends QtActivity
     {
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    // install-status.txt, replaced whole (written next to it, then renamed); a failure is logged only.
+    private static void writeStatus(File status, String text)
+    {
+        try {
+            final File tmp = new File(status.getPath() + ".tmp");
+            writeText(tmp, "[Fission 180] " + text);
+            if (!tmp.renameTo(status)) {
+                writeText(status, "[Fission 180] " + text);
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] cannot write " + status, e);
         }
     }
 
