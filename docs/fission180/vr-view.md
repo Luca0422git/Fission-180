@@ -134,7 +134,8 @@ With no panel open, the left trigger held is Shift (above).
 - **X**: the browser and the timeline beside the controller (click them with the laser; two
   quick trigger pulls are a double-click: on a sketch, it opens the sketch).
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
-  Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
+  Home: closing a design with changes first saves its automatic version, then VR shows what is
+  in front now), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
   tabs (they change what Y shows), **Navigation bar: display, grid, snaps** (the desktop's bar
   at the bottom of the 3D view, which the headset does not show, from the same list: Orbit,
@@ -215,7 +216,7 @@ With no panel open, the left trigger held is Shift (above).
   being typed (before that the sketch takes letters as its shortcuts).
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
-ending the app from Virtual Desktop's menu.
+ending the app from Virtual Desktop's menu. Closing Fission 180 while VR runs stops VR first.
 
 Fission 180's report view (View > Panels > Report view) has lines starting
 `[Fission 180] VR:` that say what was found (the runtime, the picture size, the controllers,

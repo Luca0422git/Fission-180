@@ -17,6 +17,10 @@ with designs open behind it, as on the desktop) VR shows the Home page as a scre
 you instead (vr_home, Luca 2026-12-14: "There's no home screen"); VR can start on Home too. It
 ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, or
 the headset leaving the app.
+The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR
+lets go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before
+its view providers go, not after), and shows what is in front now. Fission 180 closing (its
+window's x, any quit) stops VR first (_hook_quit).
 Bare hands (hand tracking) only move and zoom the world: the laser, the panels and the clicks
 are the controllers' (Luca, 2026-12-11: "the full control of Fission will need controllers").
 
@@ -83,6 +87,7 @@ STATE = {
     "gl": None,  # VR's own OpenGL context (_Context), made current around every call
     "ctx": None,  # the Context of the running session
     "watch": None,  # the document observer
+    "gui_watch": None,  # the GUI document observer (a design's GUI about to be deleted)
     "watched": None,  # when the freeze watch was armed last (crashlog.watch; None: not armed)
     "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
     # frame runs frames in it); while one is, stop() waits for the frame's end
@@ -743,21 +748,40 @@ def _follow_view(ctx, force=False):
     STATE["followed"] = now
     STATE["home"] = home
     view = active_view()
-    if _scene_key(view) != _scene_key(ctx.view):
+    gone = ctx.view is not None and _scene_key(ctx.view) is None  # (its window was deleted)
+    if gone or _scene_key(view) != _scene_key(ctx.view):
         show_view(ctx, view)
 
 
+def _let_go(name):
+    """The design `name` is being closed: if VR shows it, VR lets go of its view and scene now
+    and shows nothing until the next frame looks which design is in front (VR keeps running: the
+    ≡ menu can open or switch to one)."""
+    ctx = STATE.get("ctx")
+    if running() and ctx is not None and name is not None and name == STATE.get("doc"):
+        log("VR: the design shown was closed")
+        show_view(ctx, None)
+        STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
+
+
+class _GuiWatch:
+    """A design's GUI is about to be deleted (FreeCAD's GUI document observer): called BEFORE
+    FreeCAD deletes its view providers and 3D views. VR lets go of it here, so it never draws or
+    picks through what is being taken apart (the App observer below comes after all that)."""
+
+    def slotDeletedDocument(self, gdoc):
+        try:
+            _let_go(gdoc.Document.Name)
+        except Exception as exc:
+            warn("VR: %s" % exc)
+
+
 class _Watch:
-    """The design VR shows is closed: VR shows nothing until another design is in front (it
-    keeps running: the ≡ menu can open or switch to one)."""
+    """The design VR shows is closed (the App document; a backstop of _GuiWatch)."""
 
     def slotDeletedDocument(self, doc):
         try:
-            ctx = STATE.get("ctx")
-            if running() and ctx is not None and doc.Name == STATE.get("doc"):
-                log("VR: the design shown was closed")
-                show_view(ctx, None)
-                STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
+            _let_go(doc.Name)
         except Exception as exc:
             warn("VR: %s" % exc)
 
@@ -823,8 +847,11 @@ def start(view=None):
 
             STATE["watch"] = _Watch()
             App.addDocumentObserver(STATE["watch"])
+            STATE["gui_watch"] = _GuiWatch()
+            Gui.addDocumentObserver(STATE["gui_watch"])
         except Exception as exc:
             warn("VR: %s" % exc)
+        _hook_quit()
         timer = QtCore.QTimer()
         timer.setInterval(0)  # every frame waits in wait() for the headset's timing
         timer.timeout.connect(_tick)
@@ -838,11 +865,45 @@ def start(view=None):
         return False
 
 
-def stop():
+_QUIT = {"hooked": False}
+
+
+def _hook_quit():
+    """VR stops when Fission 180 closes (once per run: FreeCAD's mainWindowClosed, the window's
+    close accepted after every design is closed; Qt's aboutToQuit, any other quit). Left running,
+    VR's objects (its GL context, the room, the panels) were destroyed with Python's at exit,
+    after Qt's: FreeCAD crashed as it closed (2026-12-14, 6 exits in 10 with the Y palette open:
+    Python's heap corrupted), and its crash report then waited forever on the broken heap."""
+    if _QUIT["hooked"]:
+        return
+    try:
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(_quitting)
+        main = Gui.getMainWindow()
+        if main is not None:
+            QtCore.QObject.connect(main, QtCore.SIGNAL("mainWindowClosed()"), _quitting)
+        _QUIT["hooked"] = True
+    except Exception as exc:
+        warn("VR: cannot follow Fission 180 closing (VR may stay on as it closes): %s" % exc)
+
+
+def _quitting():
+    """Fission 180 closes while VR runs: VR stops now, while Qt, Coin and Python are all there."""
+    try:
+        if running():
+            log("VR: Fission 180 is closing: VR stops")
+            stop(now=True)
+    except Exception as exc:
+        warn("VR: stopping as Fission 180 closes: %s" % exc)
+
+
+def stop(now=False):
     """Ends VR (nothing happens when it is not running). Asked during a frame (a layer's own
-    code), it ends right after that frame is shown."""
+    code), it ends right after that frame is shown; now: at once all the same (Fission 180 is
+    closing: there is no next frame; the frame's own render() is then a quiet no-op)."""
     ctx = STATE.get("ctx")
-    if STATE.get("in_frame") and ctx is not None:
+    if STATE.get("in_frame") and ctx is not None and not now:
         ctx.closing = True
         return
     timer, STATE["timer"] = STATE.get("timer"), None
@@ -858,6 +919,12 @@ def stop():
             import FreeCAD as App
 
             App.removeDocumentObserver(watch)
+        except Exception:
+            pass
+    gui_watch, STATE["gui_watch"] = STATE.get("gui_watch"), None
+    if gui_watch is not None:
+        try:
+            Gui.removeDocumentObserver(gui_watch)
         except Exception:
             pass
     if ctx is not None:

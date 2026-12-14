@@ -168,6 +168,15 @@ test there only checks that the border is asked for.
   costly calls (`view_workspace_clicks` counts `_elements_in`, picks, Select Other, Component
   Drag).
 
+- **A crash at exit can look like a freeze.** (2026-12-14, Luca: "Closing out of design freezes
+  the whole program".) With VR left running as Fission closed, Python's heap was corrupted when it
+  ended (SIGSEGV in `free`, 6 exits in 10); FreeCAD's crash handler then called
+  `backtrace_symbols` -> `malloc` on the broken heap and waited forever on malloc's lock (py-spy
+  `--native`: `__lll_lock_wait_private` under `printBacktrace`). Anything that holds Qt, Coin or
+  GL objects for a session (VR) must end on `mainWindowClosed` / `aboutToQuit`, not with Python.
+  For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
+  (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on
