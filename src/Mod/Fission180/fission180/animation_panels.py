@@ -1296,6 +1296,25 @@ SIZES = [
 SAVE_PICKER = [None]
 
 
+class _Lengths:
+    """Storyboard lengths for one change of the dialog, from one copy of the storyboards:
+    animation.duration copies all of them for each storyboard asked (with N storyboards
+    about 3N copies per field change, efficiency sweep S02-17). The copy is made at the
+    first length asked, where animation.duration made its first."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.data = None
+
+    def duration(self, name):
+        if self.data is None:
+            self.data = animation.load(self.doc)
+        board = core.find(self.data, name)
+        if board is None:
+            return animation.duration(self.doc, name)  # its own error, word for word
+        return core.duration(board)
+
+
 class PublishPanel(AnimPanel):
     title = "Publish Video"
     icon = "anim_publish"
@@ -1433,16 +1452,16 @@ class PublishPanel(AnimPanel):
                 chosen += "." + extension
             self.path.setText(chosen)
 
-    def names(self):
+    def names(self, lengths=None):
         if self.scope.currentData() == "all":
-            return [
-                n for n in animation.storyboards(self.doc) if animation.duration(self.doc, n) > 0
-            ]
+            if lengths is None:
+                lengths = _Lengths(self.doc)
+            return [n for n in animation.storyboards(self.doc) if lengths.duration(n) > 0]
         return [self.name]
 
-    def settings(self):
+    def settings(self, lengths=None):
         return {
-            "names": self.names(),
+            "names": self.names(lengths),
             "width": int(self.width.value()),
             "height": int(self.height.value()),
             "fps": int(self.fps.currentData()),
@@ -1452,15 +1471,17 @@ class PublishPanel(AnimPanel):
 
     def _changed(self):
         try:
-            s = self.settings()
+            lengths = _Lengths(self.doc)
+            s = self.settings(lengths)
+            boards = animation.storyboards(self.doc)
             total = 0.0
             for name in s["names"]:
-                if name in animation.storyboards(self.doc):
-                    total += animation.duration(self.doc, name)
+                if name in boards:
+                    total += lengths.duration(name)
             frames = sum(
-                len(core.frame_times(animation.duration(self.doc, n), s["fps"]))
+                len(core.frame_times(lengths.duration(n), s["fps"]))
                 for n in s["names"]
-                if n in animation.storyboards(self.doc)
+                if n in boards
             )
             self.info.setText(
                 "%s, %d frames, %d x %d. %s"
