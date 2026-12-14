@@ -460,3 +460,7 @@ for Android by wave 2 since it was written.
 - Libraries opened at run time with `dlopen` (Qt plugins, OpenSSL through Qt, Coin's GL lookups) are outside the `readelf` closure; checked only on Linux (above), not for Android.
 - No RSS for the real tier 2 (MeshPart without SMESH/VTK, flatmesh off).
 - Features that start other programs (CAM's child `freecadcmd`, `manufacture_engine.py:12-15`; `ccx`/gmsh for simulation; `ffmpeg`) are not assessed for what an APK can launch.
+
+## Correction (2026-12-14, from the FreeCAD Android build)
+
+MeshPart's C++ did **not** compile without SMESH as it was: `Mesher::createFrom(SMESH_Mesh*)` reads SMESH's mesh. It now has an Android-only guard (`src/Mod/MeshPart/App/Mesher.cpp`, core-patches.md #23); with it MeshPart builds without SMESH and keeps the standard mesher, as this report said.

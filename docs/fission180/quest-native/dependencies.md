@@ -709,3 +709,7 @@ recipe.
   `target` is used without Chaquopy's Gradle plugin and Java bootstrap.
 - DWG import/export (`importDWG`, used by `exchange.py` and `drawing_export.py`) runs an outside
   converter program, which the Quest does not have.
+
+## Correction (2026-12-14, from the FreeCAD Android build)
+
+MeshPart's C++ did **not** compile without SMESH as it was: `Mesher::createFrom(SMESH_Mesh*)` reads SMESH's mesh. It now has an Android-only guard (`src/Mod/MeshPart/App/Mesher.cpp`, core-patches.md #23); with it MeshPart builds without SMESH and keeps the standard mesher, as this report said.
