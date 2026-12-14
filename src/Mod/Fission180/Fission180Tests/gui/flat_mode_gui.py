@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Flat mode (fission180/flat_mode.py) on a PC: Fission started as if it ran on a PHONE (Android,
+no VR runtime): FISSION180_TEST_QUEST_MODE=fake (Quest mode's start-up, as on Android) and
+FISSION180_TEST_PHONE=1 (the device is not a headset and the VR module's probe answers "no VR
+runtime"), in a real FreeCAD window on a virtual screen. Run by
+tools/fission180/android/flat_mode_check.sh.
+
+What is checked:
+A  flat mode was chosen at window start, for the pretend phone's reason; Quest mode did not run
+   its window steps (no window off the screen, VR's start never scheduled).
+B  the main window is on the screen (not WA_DontShowOnScreen, exposed), full screen; Qt's
+   on-screen keyboard is on (Android's keyboard opens for a text box); Qt's own file dialogs.
+C  a design (a box): the flat screen sits in its 3D view, has an OpenGL context and draws it
+   (its picture is not blank: the box's colours are in it); the 3D view's own OpenGL widget made
+   no context; a pick at the view's middle still finds the box (touches go to the view).
+D  one OpenGL context draws Coin: every picture of the design was drawn in the flat screen's
+   context (quest_gl's guard), and no other OpenGL widget made a context. A second design: the
+   screen moves into its view (same context), draws it; back to the first: the same.
+E  the off-screen renderers stay off as on the Quest: FreeCAD's save thumbnail, Capture Image.
+F  Android's Back key: closes an open dialog (Esc), is never left to Android (accepted); with
+   nothing open the first press says how to quit and does not quit.
+G  VR is never started: the VR command (with a pretend headset given to vr_view) is refused,
+   Quest mode's own start refuses too, VR is off at the end.
+H  with nothing changing, the flat screen draws nothing (no picture loop).
+At the end the harness quits (Qt closes the on-screen main window FreeCAD's own way).
+
+The result: flat_mode-result.json in FISSION180_SMOKE_OUT (the harness's), screenshots there.
+"""
+
+import FreeCAD as App  # noqa: E402
+import FreeCADGui as Gui  # noqa: E402
+from PySide import QtCore, QtGui, QtWidgets  # noqa: E402
+
+from Fission180Tests.gui import harness as h  # noqa: E402
+
+S = {}
+
+
+def fm():
+    from fission180 import flat_mode
+
+    return flat_mode
+
+
+def qm():
+    from fission180 import quest_mode
+
+    return quest_mode
+
+
+def _gl_made(widget):
+    """QOpenGLWidget::isValid() through the C++ function (PySide gives FreeCAD's widget as a plain
+    QWidget): True once the widget made its OpenGL context (quest_mode_gui.py's way)."""
+    import ctypes
+
+    import shiboken6
+
+    with open("/proc/self/maps", "r", encoding="utf-8") as maps:
+        path = next(line.split()[-1] for line in maps if "libQt6OpenGLWidgets.so" in line)
+    is_valid = ctypes.CDLL(path)._ZNK13QOpenGLWidget7isValidEv
+    is_valid.restype, is_valid.argtypes = ctypes.c_bool, [ctypes.c_void_p]
+    return bool(is_valid(shiboken6.getCppPointer(widget)[0]))
+
+
+def _address(obj):
+    import shiboken6
+
+    return int(shiboken6.getCppPointer(obj)[0]) if obj is not None else None
+
+
+def _gl_widgets():
+    return [w for w in QtWidgets.QApplication.allWidgets() if w.inherits("QOpenGLWidget")]
+
+
+def _made_contexts():
+    return [(w.objectName() or w.metaObject().className()) for w in _gl_widgets() if _gl_made(w)]
+
+
+def _screen():
+    return fm().STATE["screen"]
+
+
+def _view_gl(doc_name):
+    view = Gui.getDocument(doc_name).ActiveView
+    return view, view.graphicsView().viewport()
+
+
+# -- A --------------------------------------------------------------------------------------------
+def a_chosen():
+    from fission180 import flat_mode_core
+
+    status = fm().status()
+    h.check("A flat mode was chosen", fm().active() and status["display"] == flat_mode_core.FLAT, status)
+    h.check("A ... because the pretend phone has no VR runtime", "no VR runtime" in status["reason"]
+            and status["headset"] is False and status["probe"] is not None and not status["probe"][0],
+            (status["reason"], status["headset"], status["probe"]))
+    h.check("A ... said in the report view", "Flat mode:" in h.report_text())
+    q = qm().status()
+    h.check("A Quest mode ran none of its window steps (no window off the screen, VR's start not "
+            "scheduled)", q["off_screen"] == 0 and q["gui_steps"] is None and not q["launched"], q)
+    steps = status["steps"] or {}
+    h.check("A every flat step was done", steps.get("failed") == [] and steps.get("skipped") == [], steps)
+
+
+a_chosen.ready = lambda: fm().status()["start_steps"] is not None
+a_chosen.ready_what = "flat mode's start once FreeCAD runs"
+
+
+# -- B --------------------------------------------------------------------------------------------
+def b_window():
+    main = Gui.getMainWindow()
+    app = QtWidgets.QApplication.instance()
+    h.check("B the main window is on the screen (not WA_DontShowOnScreen)",
+            not main.testAttribute(QtCore.Qt.WA_DontShowOnScreen))
+    handle = main.windowHandle()
+    h.check("B ... shown and exposed", main.isVisible() and handle is not None and handle.isExposed(),
+            (main.isVisible(), handle.isExposed() if handle is not None else None))
+    h.check("B ... full screen", main.isFullScreen(), (str(main.windowState()), main.geometry()))
+    h.check("B Qt's on-screen keyboard is on (Android's keyboard opens for a text box)", app.autoSipEnabled())
+    h.check("B Qt's own file dialogs", QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs))
+    start = fm().status()["start_steps"] or {}
+    h.check("B the screen's start steps were done", start.get("failed") == [], start)
+    h.check("B a phone or a tablet was named", fm().status()["kind"] in ("phone", "tablet"), fm().status()["kind"])
+    h.note("status screen", str(fm().status()["status_screen"]))
+    import os
+
+    path = os.path.join(os.environ.get("F180_RESULTS_DIR", ""), fm().STATE_FILE)
+    text = open(path, encoding="utf-8").read() if os.path.isfile(path) else None
+    h.check("B the results folder says flat with the window up (display-state.txt)",
+            text is not None and text.startswith("flat: window up"), text)
+
+
+# -- C --------------------------------------------------------------------------------------------
+def c_design():
+    doc = App.newDocument("FlatBox")
+    box = doc.addObject("Part::Box", "Box")
+    box.Length, box.Width, box.Height = 40.0, 20.0, 10.0
+    doc.recompute()
+    S["doc"] = doc.Name
+    S["paints"] = fm().status()["paints"]
+
+
+def _shows(doc_name):
+    view, gl = _view_gl(doc_name)
+    return fm().STATE["host"] is gl and fm().status()["paints"] > S.get("paints", 0)
+
+
+c_design.done = lambda: _shows(S["doc"])
+c_design.done_what = "the flat screen in the new design's 3D view, drawn"
+
+
+def c_fit():
+    view, _gl = _view_gl(S["doc"])
+    view.viewIsometric()
+    view.fitAll()
+    S["paints"] = fm().status()["paints"]
+
+
+c_fit.done = lambda: fm().status()["paints"] > S["paints"]
+c_fit.done_what = "the flat screen drawn again after the camera moved (a Coin sensor asked for it)"
+
+
+def _colours(image, step=5):
+    """({colour: pixels} sampled every `step` pixels, the share of pixels not the background's
+    (the corner's))."""
+    seen = {}
+    background = image.pixel(1, 1) & 0xFFFFFF
+    other = total = 0
+    for y in range(0, image.height(), step):
+        for x in range(0, image.width(), step):
+            colour = image.pixel(x, y) & 0xFFFFFF
+            seen[colour] = seen.get(colour, 0) + 1
+            total += 1
+            other += colour != background
+    return seen, other / float(max(total, 1))
+
+
+def c_drawn():
+    view, gl = _view_gl(S["doc"])
+    screen = _screen()
+    h.check("C the flat screen sits in the design's 3D view", screen is not None and screen.parentWidget() is gl
+            and screen.isVisible() and screen.size() == gl.size(),
+            (screen.size() if screen else None, gl.size()))
+    h.check("C ... it has an OpenGL context", fm().screen_context() is not None and _gl_made(screen))
+    h.check("C ... the 3D view's own OpenGL widget made none", not _gl_made(gl))
+    h.check("C ... touches go through it to the view", screen.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents))
+    image = screen.grabFramebuffer()
+    colours, share = _colours(image)
+    h.check("C ... its picture is not blank (the box is drawn: its faces' shades over a tenth of it)",
+            len(colours) >= 3 and share > 0.1, (len(colours), round(share, 3)))
+    image.save(h.OUT_DIR + "/flat_mode-screen.png")
+    h.shot("design")
+    width, height = view.getSize()
+    info = view.getObjectInfo((width // 2, height // 2))
+    h.check("C a pick at the view's middle finds the box (picks need no drawing)",
+            bool(info) and info.get("Object") == "Box", info)
+
+
+# -- D --------------------------------------------------------------------------------------------
+def d_one_context():
+    from fission180 import quest_gl
+
+    status = quest_gl.status()
+    h.check("D Coin drew the design, every picture in the flat screen's context (quest_gl's guard)",
+            status["renders"] > 0 and status["renders_in_vr"] == status["renders"]
+            and status["renders_outside_vr"] == 0, status)
+    made = _made_contexts()
+    h.check("D ... and only the flat screen made an OpenGL context", made == [fm().SCREEN_NAME], made)
+    S["context"] = _address(fm().screen_context())
+
+
+def d_second():
+    doc = App.newDocument("FlatCylinder")
+    doc.addObject("Part::Cylinder", "Cylinder")
+    doc.recompute()
+    S["doc2"] = doc.Name
+    S["paints"] = fm().status()["paints"]
+    S["handovers"] = fm().status()["handovers"]
+
+
+d_second.done = lambda: _shows(S["doc2"])
+d_second.done_what = "the flat screen moved into the second design's view, drawn"
+
+
+def d_second_seen():
+    from fission180 import quest_gl
+
+    h.check("D a second design: the screen was handed over", fm().status()["handovers"] > S["handovers"],
+            fm().status()["handovers"])
+    h.check("D ... with the same OpenGL context", _address(fm().screen_context()) == S["context"])
+    made = _made_contexts()
+    h.check("D ... still the only one made", made == [fm().SCREEN_NAME], made)
+    h.check("D ... every picture still in it", quest_gl.status()["renders_outside_vr"] == 0, quest_gl.status())
+    h.shot("second")
+    # back to the first design (as its tab does)
+    _view, gl = _view_gl(S["doc"])
+    for mdi in Gui.getMainWindow().findChildren(QtWidgets.QMdiArea):
+        for sub in mdi.subWindowList():
+            if sub.isAncestorOf(gl):
+                mdi.setActiveSubWindow(sub)
+    S["paints"] = fm().status()["paints"]
+
+
+d_second_seen.done = lambda: _shows(S["doc"])
+d_second_seen.done_what = "the flat screen back in the first design's view, drawn"
+
+
+def d_back_to_first():
+    h.check("D back to the first design: same context", _address(fm().screen_context()) == S["context"])
+    h.check("D ... still the only one made", _made_contexts() == [fm().SCREEN_NAME], _made_contexts())
+    App.closeDocument(S["doc2"])  # (the screen is not in its view now)
+    S["paints"] = fm().status()["paints"]
+
+
+d_back_to_first.done = lambda: S["doc2"] not in App.listDocuments()
+d_back_to_first.done_what = "the second design closed"
+
+
+def d_close_shown():
+    """The design the screen sits in is closed: the screen leaves its view first (its Hide) and
+    lives on (one context for the whole run)."""
+    S["handovers"] = fm().status()["handovers"]
+    App.closeDocument(S["doc"])
+
+
+d_close_shown.done = lambda: S["doc"] not in App.listDocuments() and fm().STATE["host"] is None
+d_close_shown.done_what = "the design shown closed, the screen parked"
+
+
+def d_reopen():
+    h.check("D closing the design shown kept the screen (parked, not deleted with the view)",
+            _screen() is not None and not fm().status()["screen_lost"], fm().status())
+    doc = App.newDocument("FlatBox2")
+    box = doc.addObject("Part::Box", "Box")
+    box.Length, box.Width, box.Height = 40.0, 20.0, 10.0
+    doc.recompute()
+    S["doc"] = doc.Name
+    S["paints"] = fm().status()["paints"]
+
+
+d_reopen.done = lambda: _shows(S["doc"])
+d_reopen.done_what = "a new design drawn by the same screen"
+
+
+def d_reopen_seen():
+    h.check("D ... a new design is drawn with the same context", _address(fm().screen_context()) == S["context"]
+            and _made_contexts() == [fm().SCREEN_NAME], _made_contexts())
+
+
+# -- E --------------------------------------------------------------------------------------------
+def e_off_screen_renderers():
+    from fission180 import capture_ui, quest_gl
+
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    h.check("E FreeCAD's save thumbnail is off", not group.GetBool("SaveThumbnail", True))
+    words = ""
+    try:
+        capture_ui.save(None, "/tmp/never.png")
+        refused = False
+    except IOError as exc:
+        refused, words = True, str(exc)
+    except Exception as exc:
+        refused = "error: %s" % exc
+    h.check("E Capture Image takes no picture of the 3D view", refused is True, refused)
+    h.check("E ... and says so in a phone's words (not the Quest's)", "phone or tablet" in words
+            and "Quest" not in words, words)
+    h.check("E the guards are in", "capture_ui:save" in quest_gl.status()["wrapped"], quest_gl.status()["wrapped"])
+
+
+# -- F --------------------------------------------------------------------------------------------
+def _back(target=None):
+    target = target or QtWidgets.QApplication.focusWidget() or Gui.getMainWindow()
+    accepted = []
+    for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+        event = QtGui.QKeyEvent(kind, QtCore.Qt.Key_Back, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(target, event)
+        accepted.append(event.isAccepted())
+    return accepted
+
+
+def f_dialog():
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, "Flat", "Back closes me",
+                                QtWidgets.QMessageBox.Ok, Gui.getMainWindow())
+    box.open()
+    S["box"] = box
+
+
+f_dialog.done = lambda: S["box"].isVisible()
+f_dialog.done_what = "a message box open"
+
+
+def f_back_closes():
+    S["accepted"] = _back(S["box"])
+
+
+f_back_closes.done = lambda: not S["box"].isVisible()
+f_back_closes.done_what = "Back closed the message box"
+
+
+def f_back_seen():
+    backs = fm().status()["backs"]
+    h.check("F Back closed the open dialog (as Esc)", backs[-1:] == ["close_dialog"], backs)
+    h.check("F ... the key was taken (never left to Android, which would end the app)",
+            all(S["accepted"]), S["accepted"])
+    main = Gui.getMainWindow()
+    _back(main)
+    backs = fm().status()["backs"]
+    h.check("F with nothing open, Back says how to quit and does not quit", backs[-1:] == ["hint_quit"]
+            and main.isVisible(), backs)
+
+
+# -- G --------------------------------------------------------------------------------------------
+def g_vr_never():
+    from Fission180Tests.gui import fake_xr
+    from fission180 import vr_view
+
+    xr = fake_xr.FakeXR()
+    vr_view.XR_MODULE = xr
+    try:
+        refused_before = fm().status()["vr_refused"]
+        answer = vr_view.toggle()
+        started = qm().try_start()
+    finally:
+        vr_view.XR_MODULE = None
+    h.check("G the VR command does not start VR on the phone", answer is False and xr.starts == 0
+            and fm().status()["vr_refused"] > refused_before, (answer, xr.starts, fm().status()["vr_refused"]))
+    h.check("G ... nor Quest mode's own start", started is False and xr.starts == 0, (started, xr.starts))
+    h.check("G VR is off", not vr_view.running())
+    h.check("G Quest mode never started VR", qm().status()["vr_starts"] == 0, qm().status()["vr_starts"])
+    h.check("G the design is still drawn, in the one context", _made_contexts() == [fm().SCREEN_NAME],
+            _made_contexts())
+
+
+def h_idle_start():
+    S["idle_paints"] = fm().status()["paints"]
+    S["idle_ticks"] = fm().STATE["ticks"]
+
+
+h_idle_start.done = lambda: fm().STATE["ticks"] >= S["idle_ticks"] + 3
+h_idle_start.done_what = "three looks of the flat screen's watch (about a second) with nothing changing"
+
+
+def h_idle():
+    grown = fm().status()["paints"] - S["idle_paints"]
+    h.check("H nothing changes, nothing is drawn (no picture loop through the Coin sensor)", grown <= 1, grown)
+
+
+STEPS = [a_chosen, b_window, c_design, c_fit, c_drawn, d_one_context, d_second, d_second_seen, d_back_to_first,
+         d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
+         h_idle_start, h_idle]
+h.run("flat_mode", STEPS, paced_by="state")
