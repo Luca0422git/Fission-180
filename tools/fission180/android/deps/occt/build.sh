@@ -518,6 +518,7 @@ fi
 if [ "${1:-}" = "--check" ]; then
     is_installed || { f180_log "occt ${OCCT_VERSION}: not installed (or the stamp does not match this script)"; exit 1; }
     check_install
+    [ "${F180_QEMU_TEST:-0}" != 1 ] || qemu_numbers
     report_sizes
     exit 0
 fi
@@ -539,6 +540,7 @@ f180_log "occt: waiting for the build lock (${F180_ANDROID}/build.lock)"
 f180_locked bash "${HERE}/build.sh" __locked
 post_install
 check_install
+[ "${F180_QEMU_TEST:-0}" != 1 ] || qemu_numbers
 report_sizes
 stamp_text > "${STAMP}"
 f180_log "occt ${OCCT_VERSION}: done"

@@ -642,10 +642,10 @@ it starts from is a copy, but a variant of it does (measured 6-7 ms instead of 3
 | S07-03 | confirmed | safe | keep the shape itself (not only its hash) in the memo; drop entries of unvisited joints |
 | S07-04 | confirmed | safe | `isInside` inclusive; `isSame` implies equal `hashCode`; degenerate edges have valid boxes (`v1_degenerate_boxes.out`) |
 | S07-05 | confirmed | safe | |
-| S07-06 | confirmed | safe with a guard | read `Placement` with `getattr` / `try`: `is_part` used to swallow the exception for a name that now has no `Placement` |
+| S07-06 | confirmed | needs a guard | read `Placement` with `getattr` / `try`: `is_part` used to swallow the exception for a name that now has no `Placement` |
 | S07-07 | confirmed | not safe as written | address-based `hashCode` without holding the inputs: keep the input shapes in the memo entry |
 | S07-08 | confirmed | safe | |
-| S07-09 | confirmed | safe with a guard | skip early only when `doc_epoch.installed()`; wake-ups stay 3.3/s; the 5 ms is for 6,000 objects |
+| S07-09 | confirmed | needs a guard | skip early only when `doc_epoch.installed()`; wake-ups stay 3.3/s; the 5 ms is for 6,000 objects |
 | S07-10 | confirmed | safe | |
 | S07-11 | confirmed (cost) | refuted | `ancestorsOfType` raises on `section.face`'s edges (a copy); variant via `shape.getElement(sub)` measured 6.1-7.2 ms vs 34.9-48.4 ms, same faces (`v2_faceguide_real_section.out`) |
 
