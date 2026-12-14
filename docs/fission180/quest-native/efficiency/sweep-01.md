@@ -257,7 +257,7 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
   `:226` (`_grid`), `:328-329` (4 reads per face), `:342`, `:648`, `:649`, `:654`, `:876`.
   `area_bench.py` measures what it says. Two refinements: (1) read the area at the first place it
   is needed today and reuse it (a local, or pass it into `_grid`), not eagerly before `_grid`:
-  today a face whose samples come out empty (`continue` at `:322-323`, `:635-636`) or come from
+  today a face whose samples come out empty (`continue` at `:319-320`, `:635-636`) or come from
   `_mesh_samples` never has its Area read in `_grid`, and an Area read that raised there would
   now end the analysis where it used to skip the face. (2) In `_isocurve` the box is not even
   used: `_curve_rows(curves, density, size)` never reads `size` (`analysis_actions.py:792-822`),
@@ -386,6 +386,17 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Test: GUI smoke test and `Fission180Tests/gui/scenarios/ai_bridge.py`; headless
   `docs_runner.py`; a start-up check that `fission180.ai.catalog` is not in `sys.modules` with AI
   control off.
+- **Verification: CONFIRMED (import chain); this chunk's own saving is small; one change to the
+  fix.** `shell.py:375` -> `ai_ui.enable`; `ai_ui.py:21` `from .ai import bridge, bridge_core,
+  installers`; `bridge.py:40` `from . import bridge_core, catalog, executor, progress`;
+  `bridge.py:529` `class GuiHost(executor.Host)`. `gui_mods.json` records `ai_modules: 47`,
+  `bridge_running: false` (45 + `ai_ui`, `ai_panel_ui`). Import timings (`imp4.py`) not re-run.
+  Without S02-15 the chat side still imports the catalogue, so alone this saves ~3 ms / 0.6 MB.
+  Change to the fix: do not put the first `import catalog` in `_Handler.do_POST` (`:213`). That
+  runs on the HTTP server thread, so the first AI call would import 20+ modules off the GUI
+  thread, racing the GUI thread's own imports. Import `catalog` / `executor` in `start()` instead
+  (GUI thread, only when AI control is turned on; `do_POST` runs only after `start()`), and lazily
+  in `call()` / `host()` for the chat path.
 
 ### S01-10 CAM simulate builds the model's triangles as Python lists of tuples (RAM; per AI call)
 
@@ -402,6 +413,18 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Saving: ~6x lower peak memory and ~2x less time for this step.
 - Risk: none.
 - Test: cam_simulate in the headless MANUFACTURE tests (gouge numbers identical).
+- **Verification: CONFIRMED; the fix as written breaks on an empty tessellation; add two
+  guards.** `manufacture_actions.py:648` and `workspaces_core.py:244` as quoted; the values are
+  the same float64s (`tuple(Vector)` is `(x, y, z)`). Edge case checked with numpy
+  (python3): `numpy.array([])[F]` with an empty `F.reshape(-1, 3)` has shape `(0, 3)`, not
+  `(0, 3, 3)`, and `numpy.concatenate` then raises "all the input arrays must have same number of
+  dimensions". With no shapes at all, `numpy.concatenate([])` raises "need at least one array".
+  Both exceptions land in the `except` at `:650`, so the answer silently loses its gouge numbers.
+  Today an empty list gives a `(0, 3, 3)` array and all-`-inf` heights (`workspaces_core.py:244`).
+  Write `P = numpy.array([...], dtype=float).reshape(-1, 3)`, skip shapes with no triangles, and
+  pass `numpy.zeros((0, 3, 3))` when nothing is left. Note that `model_heights` then loops per
+  triangle in Python with numpy (`workspaces_core.py:246-268`). That loop, not the list, is
+  most of cam_simulate's time, so the "~2x less time" applies only to this conversion step.
 
 ### S01-11 Automatic contacts at a tolerance recompute each body's box for every pair (CPU; per AI call)
 
@@ -415,6 +438,14 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Saving: (n-1)/2 of the box work.
 - Risk: none.
 - Test: simulation headless tests with `contact_tolerance`.
+- **Verification: CONFIRMED (computed, not measured), fix safe.** `simulate_actions.py:1102`
+  reads `sb.BoundBox` per pair; `:1099-1100` already makes a fresh box for `a`. The copy
+  constructor exists (`src/Base/BoundBoxPyImp.cpp:101`). `distToShape` does not mesh the
+  shapes, so the boxes cannot change during the loop. The relative saving is smaller than "2.4 s
+  vs 0.26 s" suggests: every pair whose boxes touch still runs `distToShape` (hundreds of ms on
+  3,000-face shapes). Also `global_shape(..., copy=False)` of a shown body carries display
+  triangles, and FreeCAD's box then reads those (`TopoShape.cpp:1126-1133`), so 12.8 ms
+  (measured on an untessellated shape) may be high. Real but minor.
 
 ### S01-12 The AI bridge polls every 50 ms while "Allow AI apps to control Fission 180" is on (battery; idle)
 
@@ -437,6 +468,21 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
   `stop()` answering waiting calls must all stay as they are.
 - Test: `Fission180Tests/gui/scenarios/ai_bridge.py` and the ai-speed scenarios (stop, stuck),
   `check_waits.py`.
+- **Verification: CONFIRMED, and worse than reported; the proposed fix as written changes
+  behaviour.** `bridge.py:374-378` start a 50 ms timer, and **nothing ever stops it**: `stop()`
+  (`:382-400`) shuts the server but leaves `_state["timer"]` running (grep: `_state["timer"]`
+  appears only at `:374-378`). So once AI control has been on in a session, the 19 wake-ups/s
+  continue after the person turns it off, until Fission 180 quits (`ai_ui.disable` ->
+  `bridge.stop`, `ai_ui.py:510-513`). Separately, the "-> 0" is ~2/s: `serve_forever`'s 0.5 s
+  poll (`:367`) stays. Problem with the signal-to-`_pump` fix: a queued Qt signal reaches the GUI
+  thread as a meta-call event, which `alive._decide` lets through (`ai/alive.py:228-266` holds
+  only timer events of non-widgets, input and Close). So `_pump` would also run inside a running
+  chat-panel call, where `_state["running"]` is False (the chat calls `bridge.call` directly,
+  `ai/chat_ui.py:367`). It would take the AI app's job and `call()` would refuse it as busy
+  (`bridge.py:487-499`). Today the held timer keeps that job queued until the chat call ends.
+  Same behaviour, simpler: (1) `stop()` also stops the timer; (2) the signal only *starts* the
+  50 ms timer (in the GUI thread), and `_pump` stops it when the queue is empty, no call runs and
+  no note waits. Timer events stay subject to `alive`'s hold exactly as today.
 
 ## Checked and not reported
 
@@ -501,3 +547,60 @@ Opened outside the chunk to establish when code runs or what it costs (not audit
 `ai/executor.py`, `ai/geometry_facts.py`, `ai/progress.py`, `ai/workspaces_core.py`,
 `ai/catalog/registry.py`, `ai/chat_ui.py`, `ai/chat_core.py`, `plastic_advice.py`,
 `drawing.py` (`edge_info`), `doc_epoch.py`, `vr_view.py`, `src/Gui/Tree.cpp`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding against the code at the cited lines, their callers and
+FreeCAD's own source (`src/App`, `src/Mod/Part/App`, `src/Base`). No source file changed. Scratch
+scripts: `.fission180-cache/quest-native/sweep/v01/` (`b1.py`, `snap_undo.py`, `sk.py`). Where they
+ran: the sandbox (4 x86_64 cores shared with other agents, no GPU), FreeCAD 1.1.4 AppImage
+`freecadcmd`; `find_proto.py` with the system python3. Every cited `path:line` was printed and
+matches the quoted code.
+
+**What it means for Luca, in plain words:** the report is right about where the time and memory
+go. Three of its suggested fixes need a correction before anyone applies them, or they would
+change what Fission does:
+
+- the sketch **chamfer** part of S01-06 (the sketch changes between two chamfers, so it must be
+  read again each time);
+- the CAM triangles fix of S01-10 (it breaks on an empty shape and the gouge numbers would
+  silently disappear);
+- the AI-bridge fix of S01-12 (it would let a waiting AI-app call be refused as "busy" while the
+  built-in chat works).
+
+The AI snapshots (S01-02) cost much less memory while the design is open than the report says,
+because FreeCAD's own Undo already keeps those versions. The real leak is after the design is
+closed. The bridge timer (S01-12) is worse than reported: it never stops once AI control has
+been on.
+
+| id | verdict | fix as written | corrected saving / note |
+|-|-|-|-|
+| S01-01 | confirmed | safe | re-measured 394.6 ms -> 0.23 ms at 101 bodies; 101 `solid_bodies` calls from one line |
+| S01-02 | confirmed | safe | ~0.5 MB per version while open with undo (+249.8 vs +239.7 MB, 20 changes); ~1.8 MB per version after close; (b) is the main saving |
+| S01-03 | confirmed | safe if BoundBox stays eager | ~2 s per edit on 3,000 faces when options changed; defer only Volume / Area |
+| S01-04 | confirmed | safe | re-measured ~1.9 ms per index at 2,000 curves (383 ms / 200 -> 3.1 ms) |
+| S01-05 | confirmed | safe if Area is read lazily | `_isocurve`'s and `_curvature_comb`'s box is never used (`_curve_rows` ignores `size`) |
+| S01-06 | confirmed (delete, `_curve_near`, `_fillet`); `_chamfer` claim wrong | **unsafe for `_chamfer`** | chamfer builds per point (`sketch_actions.py:1184`); use a prefilter margin > 1e-3 |
+| S01-07 | confirmed | safe | 50-140 ms per site; the `Solids` repeats save ~0 |
+| S01-08 | confirmed | safe | re-measured 6.2-11.6 ms -> 0.12-0.23 ms, identical on 294 queries |
+| S01-09 | confirmed | safe if the first import is on the GUI thread | import in `start()`, not in `do_POST` (server thread); alone ~3 ms / 0.6 MB |
+| S01-10 | confirmed | **unsafe without guards** | `reshape(-1, 3)` on P, skip empty shapes, `(0, 3, 3)` when nothing |
+| S01-11 | confirmed (computed) | safe | minor next to `distToShape` per touching pair |
+| S01-12 | confirmed, worse | **unsafe as written** | timer never stopped by `stop()`; server poll leaves ~2 wake-ups/s; start/stop the timer instead of calling `_pump` from a signal |
+
+**Coverage:** chunk 1 of `.fission180-cache/quest-native/sweep/chunks.json` lists 40 files; the
+report's "Files read" lists the same 40 (22 read closely, 18 for structure), none missing, none
+extra (checked by script).
+
+**Not covered by the report, found while checking (for wave 2, same areas):**
+
+- `ai/bridge.py:382-400`: `stop()` leaves the 50 ms timer running (see S01-12).
+- `ai/actions/analysis_actions.py:792`: `_curve_rows`' `size` argument is unused, so both callers
+  compute a whole-part BoundBox for nothing (`:834`, `:876`).
+- `ai/executor.py:1020-1046` `shape_signature`, run before and after every `edit_step`
+  (`timeline_actions.py:491`), measures every changed body's volume and area again (new shape,
+  so not cached). It is outside this chunk (`executor.py`); it is the next cost of edit_step once
+  S01-03 is fixed.
+- `ai/executor.py:758-767`: `_BUILDERS` (the step builder per design, with its object
+  references) is also kept after a design is closed in the window. S01-02 (b) drops it too,
+  because `executor.forget` pops it.
