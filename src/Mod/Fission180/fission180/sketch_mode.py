@@ -1043,6 +1043,25 @@ def _is_valid(widget):
             return False
 
 
+def labels_unlit():
+    """True while a VR laser event is handled in Quest mode: a dimension's text may not light
+    under the laser then. FreeCAD gives a dimension label (Gui::SoDatumLabel) its clickable
+    area only when it draws it (SoDatumLabel::GLRender sizes the text; generatePrimitives,
+    which picking uses, gives nothing before that), and in Quest mode the 3D view never draws:
+    only VR does, in its own context at its own size (vr_scene), and the pretend headset not at
+    all (the Quest journey's QJ4b: the labels gave no picking shapes, the laser on the 60 mm
+    value lit nothing). A double-click on a dimension's value then finds it by where its text is
+    (double_clicked, sketch_dimension_tool.dimension_at: with the laser's camera, still in place
+    while the event is handled). The desktop, PC VR (the 3D view draws its labels) and flat mode
+    (no laser): False, nothing changes. Never raises."""
+    try:
+        from . import quest_mode
+
+        return pointer.spot() is not None and quest_mode.active()
+    except Exception:
+        return False
+
+
 def label_point(sketch, index):
     """Sketch point where FreeCAD draws the text of dimension `index` (lengths, radius,
     diameter), or None. Lengths: LabelDistance off the middle of the measured points
@@ -2282,15 +2301,20 @@ class SketchSession:
             warn("sketch Enter: %s" % exc)
 
     def double_clicked(self, pos):
-        """A double click on a dimension edits it in place (no FreeCAD pop-up)."""
+        """A double click on a dimension edits it in place (no FreeCAD pop-up). In Quest mode
+        the laser on a dimension's text lights nothing (labels_unlit): the dimension is then
+        found by where its text is (sketch_dimension_tool.dimension_at)."""
         try:
             pre = Gui.Selection.getPreselection()
             names = list(getattr(pre, "SubElementNames", []) or [])
             obj = getattr(pre, "Object", None)
         except Exception:
-            return False
+            # (nothing lit: FreeCAD's empty preselection raises "Object already deleted")
+            names, obj = [], None
         if obj is not self.sketch:
-            return False
+            if not labels_unlit():
+                return False
+            names = []  # (what is lit is not the sketch: look for a dimension's text below)
         for name in names:
             short = name.rsplit(".", 1)[-1]
             if short.startswith("Constraint"):

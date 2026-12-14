@@ -919,10 +919,16 @@ face, a double-click opens a dimension's box, a B tap closes it and ends a const
 View); Quest GUI steps G2 (`quest_mode_gui.py`: no hold, "= abc" then w i d t h / 2 makes
 "=width/2", B's Esc cancels the dialog, no drag on either list, with a control that sees a drag when
 drags are on); the Quest journey's QJ4b B step (`quest_journey_steps.qj4_esc`: B ends Sketch
-Dimension) runs since this merge. Still waiting there (`WAITING_FOR`): `qj4_edit`, the laser
-double-click that edits a placed dimension: the double-click arrives, but in Quest mode (VR the only
-screen) the laser on a dimension's value lights nothing (no preselection), so `sketch_mode`'s
-in-place edit finds no dimension (found by the merge's check, not fixed). Not covered: FreeCAD's
+Dimension) runs since this merge. `qj4_edit`, the laser double-click that edits a placed dimension,
+waited (`WAITING_FOR`) until fix/fin-dim-edit: in Quest mode (VR the only screen) the laser on a
+dimension's value lit nothing, because FreeCAD gives a dimension label (`SoDatumLabel`) a clickable
+area only when the 3D view draws it (`GLRender` sizes the text; before that `generatePrimitives`
+gives picking nothing: the journey's labels gave no shapes at all) and the 3D view never draws
+there. Now, during a VR laser event in Quest mode (`sketch_mode.labels_unlit`), a double-click with
+nothing of the sketch lit finds the dimension by where its text is
+(`sketch_dimension_tool.dimension_at`, with the laser's camera still in place); the desktop, PC VR
+and flat mode are as before (unit `test_dimension_double_click_quest.py`; the journey's QJ4b runs
+to the end). Not covered: FreeCAD's
 own formula box opened from a bound field (the code path is there; no GUI check yet), and the
 selection box drawn in the VR room (the audit's W5 item asks for it too; not done here).
 
