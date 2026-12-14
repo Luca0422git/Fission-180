@@ -280,12 +280,15 @@ step_source() {
 # build: configure, SWIG, compile, link, install into STAGE. Under the build lock.
 build_inputs() {
     # Everything that changes the result; the build is skipped when this matches the last one.
+    # Python counts by its headers (the compile) and its version/suffix (the link is by SONAME and
+    # step "check" compares the C-API symbols with the installed libpython every time), so a
+    # re-install of the same Python does not force a rebuild; Coin counts by headers and library.
     {
         echo "${PIVY_COMMIT} ${SWIG_VER} ${F180_API} ${COIN_VERSION} $(ext_suffix)"
         sha256sum "${HERE}/android.patch" "${BASH_SOURCE[0]}" "${F180_PREFIX}/lib/libCoin.so" \
-            "${F180_PREFIX}/lib/libgl4es_f180.so" "${F180_PREFIX}/include/f180_gl_names.h" "${PY_LIB}" \
-            "${PY_INC}/pyconfig.h" "${PY_INC}/patchlevel.h" | cut -d' ' -f1
-        find "${F180_PREFIX}/include/Inventor" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum
+            "${F180_PREFIX}/lib/libgl4es_f180.so" "${F180_PREFIX}/include/f180_gl_names.h" | cut -d' ' -f1
+        find "${F180_PREFIX}/include/Inventor" "${F180_PREFIX}/include/gl4es" "${PY_INC}" -type f -print0 \
+            | sort -z | xargs -0 sha256sum | sha256sum
     } | sha256sum | cut -d' ' -f1
 }
 
