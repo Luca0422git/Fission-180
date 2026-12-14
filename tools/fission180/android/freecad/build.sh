@@ -34,10 +34,11 @@
 # __ANDROID__, so desktop builds do not change).
 #
 # Python: Chaquopy's CPython 3.11.14 from tools/fission180/android/deps/python (headers in
-# include/python3.11, lib/libpython3.11.so). Its library must carry the SONAME libpython3.11.so
-# (Chaquopy's has none: dependencies.md 6.1); otherwise every FreeCAD library would record the build
-# machine's path to it, so configure refuses such a library. The build machine's python3.11 runs
-# FreeCAD's code generators (same minor version as the headset's).
+# include/python3.11, lib/libpython3.11.so). Chaquopy's library has no SONAME (dependencies.md 6.1):
+# CMake notices that itself and links it as -lpython3.11, so FreeCAD's libraries record
+# NEEDED [libpython3.11.so] either way (measured on libFreeCADBase.so); the check step refuses any
+# NEEDED entry that is a path. The build machine's python3.11 runs FreeCAD's code generators (same
+# minor version as the headset's).
 #
 # Graphics (gui step): docs/fission180/quest-native/gl4es-proof.md section 4 is W1's decision: every
 # GL call goes to gl4es' f180_ names (libgl4es_f180.so, f180_gl_names.h force-included), Coin 4.0.9
@@ -122,7 +123,10 @@ missing_for_configure() {
     if ! have_python; then
         f180_log "waiting: Python ${PY_VER} for Android (deps/python: ${PY_INC}/Python.h, ${PY_LIB})"; miss=1
     elif ! python_soname_ok; then
-        f180_log "refused: ${PY_LIB} has no SONAME libpython${PY_VER}.so (patchelf --set-soname in deps/python; dependencies.md 6.1)"; miss=1
+        # Not fatal: CMake reads the library's ELF header, sees no SONAME and links it as
+        # -lpython3.11 (measured: NEEDED [libpython3.11.so] with Chaquopy's own file); the check
+        # step still refuses any NEEDED entry that is a path.
+        f180_log "note: ${PY_LIB} has no SONAME (dependencies.md 6.1); CMake links it by name"
     fi
     have_boost || { f180_log "waiting: Boost 1.86 (program_options regex thread date_time, CMake config) (deps/boost)"; miss=1; }
     have_occt || { f180_log "waiting: OpenCASCADE 7.8.1 (lib/cmake/opencascade) (deps/occt)"; miss=1; }
@@ -349,9 +353,9 @@ step_check() {
     [ -d "${root}" ] || root="${BUILD_DIR}"
     [ -d "${root}" ] || { f180_log "check: nothing built yet"; return 2; }
     "${HOST_PYTHON:-python3}" -I - "${root}" "${READELF}" "${F180_PREFIX}" "${QT_A}/lib" "${SITE}" \
-        "${NDK_SYSLIB}" "${F180_REPO}" "${F180_ANDROID}" <<'EOF'
-import os, re, subprocess, sys
-root, readelf, prefix, qtlib, site, ndklib, repo, cache = sys.argv[1:9]
+        "${NDK_SYSLIB}" "${F180_REPO}" "${F180_ANDROID}" "${STRIP}" <<'EOF'
+import os, re, subprocess, sys, tempfile
+root, readelf, prefix, qtlib, site, ndklib, repo, cache, strip = sys.argv[1:10]
 
 def elf_files(top):
     for d, dirs, files in os.walk(top):
@@ -427,8 +431,14 @@ for p in sorted(built):
         if re.search(r"\.so\.\d", lib):
             problems.append(f"{rel}: NEEDED {lib} has a version suffix (APKs only hold lib*.so names)")
         uses.setdefault(where, set()).add(lib)
+    # Build-machine paths: judged on the file as it ships (stripped). In the build tree the
+    # debug information (removed at install) holds source and build paths by design.
     with open(p, "rb") as fh:
         data = fh.read()
+    if b".debug_" in data:
+        with tempfile.NamedTemporaryFile() as tmp:
+            subprocess.run([strip, "--strip-unneeded", "-o", tmp.name, p], check=True)
+            data = open(tmp.name, "rb").read()
     for host in (repo.encode(), cache.encode(), b"/home/", b"/usr/lib/x86_64"):
         if host in data:
             problems.append(f"{rel}: contains the build-machine path {host.decode()}")

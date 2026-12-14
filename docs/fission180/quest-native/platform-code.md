@@ -87,7 +87,7 @@ desktop behaviour cannot change.
 
 | Thing | On the Quest | Evidence |
 |-|-|-|
-| `HOME`, so `os.path.expanduser("~")` | the app's private files folder (`/data/user/0/<package>/files`) | Qt's loader: `setEnvironmentVariable("HOME", context.getFilesDir()...)` (`qtbase v6.8.3 src/android/jar/src/org/qtproject/qt/android/QtLoader.java:110`), through `android.system.Os.setenv` (`:248-252`) |
+| `HOME`, so `os.path.expanduser("~")` | the app's private files folder (typically `/data/user/0/<package>/files`; not listed on a Quest) | Qt's loader: `setEnvironmentVariable("HOME", context.getFilesDir()...)` (`qtbase v6.8.3 src/android/jar/src/org/qtproject/qt/android/QtLoader.java:110`), through `android.system.Os.setenv` (`:248-252`) |
 | `TMPDIR`, so `tempfile.gettempdir()` | the app's cache folder | `QtLoader.java:111`; probe: `gettempdir` = the `TMPDIR` given |
 | FreeCAD's user home (`getpwuid` of the app's user) | `"/data"` (not writable) | `src/App/ApplicationDirectories.cpp:351-369` uses `getpwuid_r` when `FC_OS_LINUX` (defined for any `__linux__`, `src/FCConfig.h:60-62`); bionic gives app users `pw_dir = "/data"` (`libc/bionic/grp_pwd.cpp:507-515`) |
 | FreeCAD's user data (`App.getUserAppDataDir()`) | `QStandardPaths::GenericDataLocation` = `getExternalFilesDir()` = `/storage/emulated/0/Android/data/<package>/files/Fission180/...` | `ApplicationDirectories.cpp:468-478`; `qstandardpaths_android.cpp:200-203` (SDK >= 30) |
@@ -96,7 +96,7 @@ desktop behaviour cannot change.
 | `DesktopLocation` | `getFilesDir()` (private, invisible to the user) | `qstandardpaths_android.cpp:213-215` |
 | App-specific storage is **deleted on uninstall** | "When the user uninstalls your app, the files saved in app-specific storage are removed" | developer.android.com/training/data-storage/app-specific |
 | FreeCAD's program folder (`App.getHomePath()`) | from `readlink("/proc/self/exe")`, which in an Android app is the system's app starter, so roughly `/system/` (**guess**: not checked on a Quest) | `src/App/Application.cpp:3384-3432` |
-| Overrides FreeCAD already reads | `FREECAD_USER_HOME` (home, data and config), `FREECAD_USER_DATA`, `FREECAD_USER_TEMP` | `ApplicationDirectories.cpp:428-466`, used for home `:220-222`, data `:240`, config `:248`, cache `:257` |
+| Overrides FreeCAD already reads | `FREECAD_USER_HOME` (home, data and config), `FREECAD_USER_DATA`, `FREECAD_USER_TEMP` | `ApplicationDirectories.cpp:427-466`, used for home `:220-222`, data `:241`, config `:250`, cache `:260` |
 
 ### 2.2 Recommendation
 
@@ -222,7 +222,7 @@ mounting needs root: **guess**). Also:
 `update_core.py` + `update_ui.py`: daily check of GitHub releases on a worker thread (`update_ui.py:367-394`),
 SHA-256-checked download, then a "module" (Windows quick update through PowerShell), an "installer" (Windows) or
 an "appimage" (Linux) hand-over (`update_core.py:374-449`). On the Quest every path ends in "browser"
-(`update_core.py:401-404`, probe). The program installers (Windows installer, AppImage) do not exist on the
+(`update_core.py:405-408`, probe). The program installers (Windows installer, AppImage) do not exist on the
 Quest; the APK replaces them. Section 4.5.
 
 ### 3.8 File dialogs
@@ -383,7 +383,7 @@ use smbprotocol (heaviest, needs `cryptography` cross-built).
   **guess**, pysmb's NetBIOS lookup is a broadcast that may need `CHANGE_WIFI_MULTICAST_STATE`), share, folder,
   user; the password in the Keystore (4.3).
 - One SMB session per place, opened on a worker thread and kept (with SMB2 ECHO as keep-alive), never per look:
-  `folder_status` today looks again every 30 s (`REACH_FRESH`, `locations_ui.py:38`).
+  `folder_status` today looks again every 30 s (`REACH_FRESH`, `locations_ui.py:35`).
 - FreeCAD opens and saves **local files**, so the NAS works as a mirror: open = download to
   `<files>/places/<id>/<path>` when the NAS copy's size / time differ from the mirror; save = FreeCAD saves the
   mirror, then Fission uploads to a temporary name and renames over the original, keeping today's checks
@@ -413,7 +413,7 @@ used only for encryption/decryption in GCM mode with no padding" (`KeyGenParamet
 for encryption/decryption in GCM mode").
 
 Design, mirroring the Windows backend (`DpapiBackend`, `secrets_store.py:207-241`, which keeps encrypted blobs in
-`secrets.dpapi.json` and takes stand-in functions in tests, `:131-134`):
+`secrets.dpapi.json` and takes stand-in functions in tests, `:132-134`):
 
 - `KeystoreBackend` (`name = "keystore"`, `encrypted = True`): `protect` / `unprotect` from the native API
   (4.1), key alias e.g. `fission180-secrets-v1`, IV + ciphertext base64 in `secrets.keystore.json` in the private
@@ -508,7 +508,7 @@ console to logcat; crash files in the external app folder.
 | NAS as a mounted folder | apps cannot mount shares; needs the SMB client (4.2) | `locations_ui.py:104-142` |
 | Open a folder / show in folder | Android cannot hand a folder to another app | `qandroidplatformservices.cpp:111-121` |
 | Open an exported file, a web page | needs a FileProvider and another app, which leaves VR (guess) | 3.2 |
-| "Update now" installing by itself | until 4.5 is built: only the release page | probe, `update_core.py:401-404` |
+| "Update now" installing by itself | until 4.5 is built: only the release page | probe, `update_core.py:405-408` |
 | Report a Problem's saved file | saved to the private folder (`DesktopLocation`) | `report_ui.py:230-239`, `qstandardpaths_android.cpp:213-215` |
 | Windows title bar, touchpad gestures | no desktop window, no touchpad | `titlebar_win.py:54-55`, `touchpad_ui.py:173` |
 | UI sounds | silent until 4.7 | probe |
@@ -591,5 +591,5 @@ measurement; the temporary Linux user created for it was removed and the server 
 
 Scratch (`.fission180-cache/quest-native/platform-code/`): `probe/android_like_probe.py` + `.out`;
 `bench/smb_bench2.py`, `bench/smb_bench_python.txt`, `bench/smb_import_rss.txt`, `bench/ssl_ctx_bench.py`,
-`bench/ssl_ctx_bench.txt`, `bench/ssl_ctx_rss.txt`; `smbbench/smb.conf`; `dl/` (downloaded sources);
+`bench/ssl_ctx_bench.txt`, `bench/ssl_ctx_rss.txt`; `smbbench/smb.conf`; `dl/` (downloaded sources, sha256 of each in `dl/SHA256SUMS`; branch heads `main` / `master` were read on 2026-12-14);
 `wheelpeek/` (PySide6 QtCore binary checked for JNI names); `venv311/` (pysmb, smbprotocol).

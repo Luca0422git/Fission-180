@@ -30,7 +30,8 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
 - Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used.
 
 Once FreeCAD runs (a moment after Fission's own start):
-- VR starts by itself, with no design in front too (an empty world until one is opened from the
+- VR starts by itself (FISSION180_TEST_QUEST_MODE=fake: once the test gave vr_view.XR_MODULE its
+  pretend headset and called try_start), with no design in front too (an empty world until one is opened from the
   ≡ menu). It is VR-only: the VR command, View's VR button, Esc in View and Close VR do not end it
   (one report line says why); a problem starting it goes to the report view, never into a box
   nobody can see. When VR ends without Fission quitting (the headset left), it is started again
@@ -304,10 +305,6 @@ def _prepare_vr():
     if isinstance(layers, list) and "vr_keyboard" not in layers:
         at = layers.index("vr_pointer") if "vr_pointer" in layers else len(layers)
         layers.insert(at, "vr_keyboard")  # (after the number pad: its fields come first)
-    if mode() == core.TEST_FAKE and getattr(vr_view, "XR_MODULE", None) is None:
-        from Fission180Tests.gui import fake_xr  # (a PC test only: the pretend headset)
-
-        vr_view.XR_MODULE = fake_xr.FakeXR()
     _guard_exits(vr_view)
 
 
@@ -347,6 +344,8 @@ def try_start(now=None):
             return True
         if not restarts.due(now):
             return False
+        if mode() == core.TEST_FAKE and getattr(vr_view, "XR_MODULE", None) is None:
+            return False  # (a PC test with the pretend headset: it starts VR once it gave it)
         if not vr_view.available():
             if restarts.failed(now, "no VR module"):
                 warn("Quest mode: this build has no VR module (Fission180XR): nothing can be shown")
