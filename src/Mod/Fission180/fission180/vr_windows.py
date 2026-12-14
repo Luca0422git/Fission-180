@@ -21,6 +21,7 @@
 
 import FreeCADGui as Gui
 
+from . import main_window
 from . import vr_math as m
 from . import vr_panels as vp
 from . import vr_panels_core as core
@@ -33,6 +34,10 @@ SKIP_PROPERTY = "fission180_vr_skip"  # a window with this property set is never
 # QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): on the Quest every window is
 # WA_DontShowOnScreen (VR is the only screen), so that attribute no longer means "not shown".
 OFF_SCREEN_SHOWN = False
+# QUEST HOOK (quest_mode sets it; False on a PC, where the desktop shows them): the browser and
+# the timeline are seen only in the X panel, so while it is closed they rest (no read of the
+# design for rows nobody sees: efficiency/qt-ui.md E8-03) and read it once when it opens.
+REST_WHILE_X_CLOSED = False
 NOTE_TEXT = "Type the name on the keyboard"
 NOTE_SIZE = (0.26, 0.032)
 
@@ -165,6 +170,7 @@ class XPanel:
         self.timeline = None
         self.note = None
         self.corner = None  # the L's top-left corner, in the left controller's space
+        self.resting = False  # the browser and timeline told to rest (REST_WHILE_X_CLOSED)
 
     def panels(self):
         return [p for p in (self.timeline, self.browser) if p is not None and not p.destroyed]
@@ -175,7 +181,9 @@ class XPanel:
     def update(self, ctx):
         if open_panel_name(ctx) != "x":
             self.close()
+            self.rest(True)
             return
+        self.rest(False)  # (first: they read the design before VR mirrors them)
         left = ctx.room.left
         tree, line = _browser_widget(), _timeline_widget()
         self.browser = self._keep(self.browser, tree, "X browser", left,
@@ -228,6 +236,26 @@ class XPanel:
         self.browser = self.timeline = self.note = None
         self.corner = None
 
+    def rest(self, on):
+        """QUEST HOOK: the browser and timeline rest (on) while the X panel is closed, or read
+        the design again (off: it opened, or VR ended). Only on a change; never on a PC."""
+        on = bool(on) and REST_WHILE_X_CLOSED
+        if on == self.resting:
+            return
+        self.resting = on
+        _rest_panels(on)
+
+
+def _rest_panels(on):
+    """browser_ui.rest and timeline_ui.rest, each on its own (one that fails is told once)."""
+    import importlib
+
+    for name in ("browser_ui", "timeline_ui"):
+        try:
+            importlib.import_module("." + name, __package__).rest(on)
+        except Exception as exc:
+            vp._warn_once("the X panel's %s resting" % name.split("_")[0], exc)
+
 
 def _empty_note(painter, w, h):
     painter.setBrush(_look("panel", 235, (38, 40, 46)))
@@ -253,8 +281,11 @@ def _key(widget):
 
 
 def _main_window():
+    """FreeCAD's main window, its wrapper kept (fission180.main_window: Gui.getMainWindow()
+    keeps 144 bytes in FreeCAD 1.1.4 each time it is called; asked ~14 times a second here,
+    E5-06)."""
     try:
-        return Gui.getMainWindow()
+        return main_window()
     except Exception:
         return None
 
@@ -477,3 +508,7 @@ class Windows:
                 part.close()
             except Exception as exc:
                 vp._warn_once("closing", exc)
+        try:
+            self.x.rest(False)  # (VR ended: nothing stays resting)
+        except Exception as exc:
+            vp._warn_once("closing", exc)

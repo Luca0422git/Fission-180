@@ -1294,6 +1294,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._observer = None
         self._read_cost = 0.0  # how long the last read took (s), and when it ended
         self._read_end = 0.0
+        # Quest: resting while VR's X panel is closed (rest()): nobody sees the rows
+        self._resting = _REST["on"]  # (a browser made while it is closed starts resting)
+        self._stale = self._resting  # rows not read while resting: False, True or "force"
 
     # -- Neon Lights: circuit-trace tree lines and a selection bar ------------------------------
     def drawRow(self, painter, options, index):
@@ -1444,6 +1447,35 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 pass
             self._observer = None
 
+    # -- Quest: resting while nobody sees it (efficiency/qt-ui.md E8-03) ------------------------
+    def rest(self, on):
+        """On the Quest the browser is seen only in VR's X panel (vr_windows.REST_WHILE_X_CLOSED;
+        never on a PC). While that is closed (on) the design is not read for rows nobody sees
+        (25-45 ms per change on a 40-body design, and every 5 s while idle): refresh() and the
+        poll only mark the rows stale, and still make the 3D view follow the active component
+        (component_look: the dimming is seen in VR); the selection is not matched to rows.
+        When it opens (off): the design read once (refresh), before VR mirrors the rows.
+        Everything start() set up stays (the poll keeps ticking: it only compares a key)."""
+        on = bool(on)
+        if on == self._resting:
+            return
+        self._resting = on
+        if on:
+            return
+        stale, self._stale = self._stale, False
+        if stale:
+            self.refresh(force=stale == "force")
+        else:  # (nothing changed meanwhile: the doc_epoch key, as the poll trusts it)
+            self._sync_selection()
+        self._hover_soon()
+
+    def _rest_read(self, key, force=False):
+        """Resting: what a read would change outside the rows (the active component's look)."""
+        self._stale = "force" if force or self._stale == "force" else True
+        _follow_active(App.ActiveDocument)
+        if key is not None:
+            self._gate.done(key)
+
     # -- building ------------------------------------------------------------------
     def _opened(self, key):
         self._expanded.add(key)
@@ -1490,6 +1522,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if doc_epoch.busy():
                 return  # a long recompute runs the timers from inside it: read it once done
             key = doc_epoch.key()
+            if self._resting:
+                if key is None or self._gate.ready(key):
+                    self._rest_read(key)
+                return
             if key is not None and not self._gate.ready(key):
                 self._sync_selection()
                 return
@@ -1501,6 +1537,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def refresh(self, force=False):
         if self._busy:
+            return
+        if self._resting:
+            self._rest_read(doc_epoch.key(), force)
             return
         try:
             if self._renaming is not None:
@@ -1791,8 +1830,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     # -- selection: browser <-> 3D view ----------------------------------------------
     def _sync_selection(self):
-        if self._building or self._syncing:
-            return
+        if self._building or self._syncing or self._resting:
+            return  # (resting: the rows are matched to the selection when it wakes)
         try:
             names = set()
             for sel in Gui.Selection.getSelectionEx():
@@ -1884,7 +1923,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     def _hover_soon(self):
         """FreeCAD's preselection changed: look at it a moment later (never inside its
         handling; a quick mouse sweep over many faces is looked at once)."""
-        if self._hover_due:
+        if self._hover_due or self._resting:
             return
         self._hover_due = True
         QtCore.QTimer.singleShot(30, self._sync_hover)
@@ -2934,6 +2973,13 @@ class BrowserWidget(QtWidgets.QTreeWidget):
     # -- find ------------------------------------------------------------------------
     def find(self, name):
         """Show and select the row of an object (Find in Browser from the timeline)."""
+        resting, self._resting = self._resting, False  # (Find reads the design, even resting)
+        try:
+            return self._find(name)
+        finally:
+            self._resting = resting
+
+    def _find(self, name):
         self.refresh(force=True)
         if self._doc is None or self._tree is None:
             return False
@@ -3214,6 +3260,25 @@ def hide():
 
 def widget():
     return _state["widget"]
+
+
+_REST = {"on": False}  # Quest: the browser rests while VR's X panel is closed (rest)
+
+
+def rest(on):
+    """Quest (vr_windows.REST_WHILE_X_CLOSED): the browser rests while VR's X panel is closed
+    (on), and reads the design again when it opens (BrowserWidget.rest); a browser made later
+    starts resting too. Never raises."""
+    _REST["on"] = bool(on)
+    w = _state["widget"]
+    if w is None:
+        return
+    try:
+        w.rest(on)
+    except RuntimeError:
+        pass  # (the window is closing)
+    except Exception as exc:
+        warn("browser: %s" % exc)
 
 
 def find(name):

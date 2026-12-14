@@ -31,6 +31,7 @@ Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
 import collections
 import contextlib
 import itertools
+import sys
 import time
 import zlib
 
@@ -77,11 +78,14 @@ def _warn_once(what, exc):
 
 
 def alive(widget):
-    """The Qt object still exists (it may have been deleted behind Python's back)."""
+    """The Qt object still exists (it may have been deleted behind Python's back). (Asked
+    many times a frame: no import statement, each one passes PySide's import hook.)"""
     if widget is None:
         return False
     try:
-        import shiboken6
+        shiboken6 = sys.modules.get("shiboken6")
+        if shiboken6 is None:
+            import shiboken6
 
         return shiboken6.isValid(widget)
     except Exception:
