@@ -19,7 +19,8 @@ click, and the View tab's freezes fixed.
 - **Home in VR.** While the Home tab is in front, VR shows the Home page as a big screen in front
   of you (placed once, it never follows your head): New design, Open, search, and two trigger
   pulls on a design's tile open it; A on a tile opens its menu. When a design opens, the screen
-  goes and the design shows. VR can now also start on Home.
+  goes and the design shows. VR can now also start on Home. Back on the same design after a
+  visit to Home, it is where you left it (its zoom and place kept).
 - **The AI panel in VR.** ≡ > AI panel (or UTILITIES > AI) shows the AI panel beside your left
   controller, live: what the AI does appears in its Activity list within a second. Its X, or the
   same entry, closes it. A chat message is typed on the real keyboard (a note says so).
@@ -29,7 +30,8 @@ click, and the View tab's freezes fixed.
   ABC / 123 switch pages, so a formula like width/2 can be typed.
 - **Double-click, Esc and Shift on the controllers.** Two quick trigger pulls on the design are a
   double-click (change a dimension, select a whole chain of lines, end a line chain). **B is Esc**
-  (ends a tool, closes a value box or a menu; in the View workspace B does nothing). **Holding the
+  (ends a tool, closes a value box or a menu; in the View workspace B does nothing; with an X, Y
+  or ≡ panel open, B only backs out of that panel, as the left trigger does). **Holding the
   left trigger is Shift** when no left-hand panel is open: clicks add to the selection, and the
   right controller's display shows "+".
 - **VR tells you why.** What Fission says next to the mouse on the desktop (why a tool did not
