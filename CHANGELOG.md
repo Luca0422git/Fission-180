@@ -43,6 +43,12 @@ click, and the View tab's freezes fixed.
 
 ### Fixed
 
+- **Quitting Fission 180 while VR runs no longer crashes and freezes it.** Nothing stopped VR when
+  Fission closed, so its drawing was torn down after the rest of the program and Fission often
+  crashed on the way out, then hung in its own crash report. VR now stops first.
+- **Closing a design while VR shows it is safe.** VR lets go of the design before FreeCAD takes it
+  apart (it held on to it a moment too long), and while Fission saves the automatic version on
+  close, VR says "Saving a version of ..." instead of a frozen picture.
 - **Clicking a face in the View tab no longer freezes Fission** (3 to 5 seconds on a big
   design), and in View nothing is selected or highlighted by a click any more: a slightly moving
   click became a selection box that searched every face, edge and corner of the design.
