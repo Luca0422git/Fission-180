@@ -473,7 +473,10 @@ work folder `.fission180-cache/android/app-shell/<flavour>/`. Package names:
 Signing: `.fission180-cache/android/keys/fission180-debug.keystore` (made once, PKCS12, RSA 3072,
 password in `fission180-debug.pass` next to it; never committed; the file name says "debug" from
 the first builds, it is our own key and signs both variants). The same key every build, so
-`adb install -r` updates keep the app's data. Variants (4.4): release by default (not
+`adb install -r` updates keep the app's data. Luca keeps the copy (sent 2026-12-14): when either
+file is missing, or is another key (certificate SHA-256 not `c8a9a1ef...b1e8`), `build_apk.sh`
+stops at step 1 and says to restore them (`signing_key.sh`; `F180_NEW_SIGNING_KEY=1` only on
+purpose; `fission-apk.md` section 6). Variants (4.4): release by default (not
 debuggable: what goes on the headset); debug on request (debuggable, so `adb shell run-as`
 reaches the app's files: W6's quick updates). The native code is our Release build either way.
 `F180_ALLOW_MISSING=1` builds even when a required input is missing; the check then says

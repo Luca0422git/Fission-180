@@ -33,9 +33,10 @@
 #   4. libFission180_arm64-v8a.so with Qt's CMake for Android
 #   5. androiddeployqt + Gradle: the APK (one copy of Qt and libc++_shared.so, from the Qt kit),
 #      Gradle's release or debug build type
-#   6. zipalign + apksigner with the kept key in .fission180-cache/android/keys/ (made once, kept,
-#      never committed: the same key every build and both variants, so "adb install -r" updates
-#      keep the app's data)
+#   6. zipalign + apksigner with the kept key in .fission180-cache/android/keys/ (made once on
+#      2026-12-14, kept, never committed: the same key every build and both variants, so
+#      "adb install -r" updates keep the app's data). A missing key is NOT made again: the build
+#      stops at step 1 and says to restore it from Luca's copy (signing_key.sh)
 #   7. check_apk.sh: the variant, aapt2 badging, every library aarch64 with its NEEDED inside the APK
 #      or Android's public libraries, the GL-symbol gate, the install plan, the flavour's required
 #      parts, the CA bundle, apksigner verify, sizes
@@ -46,7 +47,9 @@
 # shell only, never for an APK that goes to Luca), F180_LOCK=0 (the compile steps and Gradle run at
 # nice 19 WITHOUT the shared build lock: for when another long build holds it; plan rule 5 allows
 # short builds outside it), F180_XR_MODULE (a Fission180XR.so for Android to ship instead of the one
-# this script builds with src/Mod/Fission180XR/tests/android_check.sh).
+# this script builds with src/Mod/Fission180XR/tests/android_check.sh), F180_NEW_SIGNING_KEY=1
+# (only on purpose: make a NEW signing key when the kept one is gone, or sign with another one;
+# the headset must then uninstall Fission 180 first, losing its data: signing_key.sh).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,6 +57,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../deps/common.sh"
 # shellcheck source=cacert.sh
 source "${HERE}/cacert.sh"
+# shellcheck source=signing_key.sh
+source "${HERE}/signing_key.sh"
 export LC_ALL=C.UTF-8
 
 FLAVOR="${1:-auto}"
@@ -160,6 +165,9 @@ f180_log "build_apk: flavour ${FLAVOR} (package ${PACKAGE_NAME}), variant ${VARI
 [ -d "${SITE}/PySide6" ] && [ -d "${SITE}/shiboken6" ] || die "no PySide6/shiboken6 in ${SITE} (deps/qt-pyside)"
 [ -n "${HOST_PY}" ] || die "no python3.11 on this machine (it compiles the .pyc files: same 3.11 bytecode)"
 command -v java > /dev/null || die "no Java (JDK 17+)"
+command -v keytool > /dev/null || die "no keytool (JDK 17+)"
+# The kept signing key, checked before hours of building (step 6 signs with it; signing_key.sh).
+f180_signing_key "${KEYSTORE}" "${KEYPASS}" || die "no APK built: the signing key (above)"
 if [ ! -f "${ANDROID_HOME}/platforms/${PLATFORM}/android.jar" ]; then
     # Gradle compiles against API 34 (androidx.core 1.13.1, Qt's template dependency, requires it).
     f180_log "build_apk: installing SDK platform ${PLATFORM}"
@@ -447,17 +455,8 @@ UNSIGNED="$(ls -t "${WORK}"/build/android-build/build/outputs/apk/"${VARIANT}"/*
 [ -n "${UNSIGNED}" ] || die "Gradle made no ${VARIANT} APK (${WORK}/deploy.log)"
 
 # ---------------------------------------------------------------------------------------------
-# 6. Sign with the kept key (both variants).
-mkdir -p "${KEYS}" && chmod 700 "${KEYS}"
-if [ ! -f "${KEYSTORE}" ]; then
-    f180_log "build_apk: making the app's key ${KEYSTORE} (kept: every build is signed with it)"
-    head -c 24 /dev/urandom | base64 | tr -d '/+=' > "${KEYPASS}"
-    chmod 600 "${KEYPASS}"
-    keytool -genkeypair -keystore "${KEYSTORE}" -storetype PKCS12 -alias fission180 -keyalg RSA \
-        -keysize 3072 -validity 10000 -dname "CN=Fission 180 debug, O=Fission 180" \
-        -storepass "$(cat "${KEYPASS}")" > /dev/null 2>&1
-    chmod 600 "${KEYSTORE}"
-fi
+# 6. Sign with the kept key (both variants; step 1 checked it is there: signing_key.sh).
+[ -f "${KEYSTORE}" ] && [ -f "${KEYPASS}" ] || die "the signing key went away during the build (${KEYS})"
 APK="${OUT_DIR}/fission180-${FLAVOR}${APK_SUFFIX}.apk"
 "${BUILD_TOOLS}/zipalign" -p -f 4 "${UNSIGNED}" "${WORK}/aligned.apk"
 "${BUILD_TOOLS}/apksigner" sign --ks "${KEYSTORE}" --ks-key-alias fission180 \

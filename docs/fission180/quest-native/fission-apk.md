@@ -38,7 +38,8 @@ section 6.3 there has the design of the load groups). **Nothing here has run on 
 - **A spare Android phone can run it too, just to see it start** (section 6, "On a phone"): Android 14
   or newer, 64-bit. A phone has no VR, so instead of the 3D view it shows a plain status screen that
   says how far Fission got (Python, FreeCAD, Fission, Quest mode) and that VR cannot start there.
-- **The app has Fission's own icon** (its Library tile).
+- **The app has Fission's own icon**, and every APK must be signed with the one kept key (Luca has
+  the copy): a build stops instead of quietly making a new key (section 6, "The signing key").
 
 ## 1. What the APK holds
 
@@ -312,7 +313,8 @@ Results (`.fission180-cache/android/app-shell/fission-qemu.log`, `qemu-check-fis
    adb install -r fission180-fission.apk
    adb shell appops set --uid org.fission180.Fission180 MANAGE_EXTERNAL_STORAGE allow
    ```
-   (`-r` replaces an earlier install and keeps its data: every APK is signed with the same kept key.) The second line gives Fission 180 **all-files access**, once per
+   (`-r` replaces an earlier install and keeps its data: every APK is signed with the same kept key,
+   see "The signing key" below.) The second line gives Fission 180 **all-files access**, once per
    install, so your designs go to the shared Documents folder (next step). In the headset the same
    switch is **Settings > Apps > Fission 180 > All files access** (the exact menu names on Horizon OS
    are not checked yet). The file is `.fission180-cache/android/apk/fission180-fission.apk` on the
@@ -350,6 +352,20 @@ shared folder; designs saved before stay where they were (Fission names how many
 itself: open each and save it into the shared folder). A folder chosen in Fission's settings
 (the project folder) still wins over both.
 
+**The signing key.** Every Fission 180 APK is signed with one kept key:
+`.fission180-cache/android/keys/fission180-debug.keystore` and its password file
+`fission180-debug.pass` (made 2026-12-14; never committed; the name says "debug" from the first
+builds, it signs both variants). Its certificate SHA-256 is
+`c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8` (`check_apk.sh` prints the one each
+APK carries). **Luca has a copy (sent to him 2026-12-14); that copy is the backup.** Android installs an
+APK over the one on the headset only when both carry the same key; with another key the only way is
+an uninstall, which deletes the app's private data (settings, recovery copies, AI keys) and the
+designs in its own folder. So `build_apk.sh` never makes a new key by itself: when either file is
+missing, or the keystore is not this certificate, it stops before building and says to restore both
+files from Luca's copy into `.fission180-cache/android/keys/` (`chmod 600` both;
+`tools/fission180/android/app/signing_key.sh`). `F180_NEW_SIGNING_KEY=1` makes or accepts another key,
+only on purpose (and the headset then has to uninstall Fission 180 first).
+
 **On a phone or tablet (no VR).** The same APK installs on an Android phone if it runs **Android 14 or
 newer on a 64-bit ARM chip** (arm64-v8a; most phones since about 2017 have one; check with
 `adb shell getprop ro.build.version.release` and `adb shell getprop ro.product.cpu.abi`). Install it
@@ -368,8 +384,8 @@ plain Android view at all is a headset fact, not checked yet).
 ## 7. Problems left open
 
 - **Not run on a headset** (section 5).
-- **The APK described in section 1 predates the icon, the status screen and all-files access**
-  (2026-12-14, `fix/fin-android-app`): they are in the next build. Only a device
+- **The APK described in section 1 predates the icon, the status screen, all-files access and the
+  signing-key guard** (2026-12-14, `fix/fin-android-app`): they are in the next build. Only a device
   shows whether the status screen is seen over Qt's view (on a phone; on the Quest, whether Horizon OS
   shows an immersive app's plain Android view at all), the exact name of Horizon OS's all-files access
   switch, and that the shared Documents folder is writable once the access is given (Fission falls back
