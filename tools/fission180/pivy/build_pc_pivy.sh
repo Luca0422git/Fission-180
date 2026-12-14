@@ -28,7 +28,7 @@
 #   4. check_pivy.py --installed with the environment's own Python (the fixes and the licence text);
 #      if it fails, conda-forge's pivy is put back (pivy_into_env.py undo) and this script fails.
 # The bundle scripts' list of packages (packages.txt, from pixi's lock file) is made to name this
-# pivy by pivy_into_env.py package-list (docs/fission180/core-patches.md #26).
+# pivy by pivy_into_env.py package-list (docs/fission180/core-patches.md #27).
 # A failure anywhere leaves the environment with conda-forge's pivy, as before this change, so the
 # build workflow runs this step with continue-on-error: the build is never lost; its last step
 # (check_pivy.py on what was packed) turns the run red when the fixes are not in.
