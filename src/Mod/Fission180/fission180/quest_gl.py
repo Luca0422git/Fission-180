@@ -32,9 +32,10 @@ Quest:
   (quest_mode_core.CoinWatch). It sees what FreeCAD's own C++ draws of a design too (its
   screenshot command, a TechDraw view of the 3D view, the 3D view if it ever drew). It cannot see
   a scene of its own that FreeCAD draws off screen: MeshGui's 3MF thumbnail
-  (src/Mod/Mesh/Gui/ThumbnailExtension.cpp:88, on every 3MF export, so Export Everything too)
-  and MeshGui's visible-facets pick (src/Mod/Mesh/Gui/ViewProvider.cpp:1559) need a FreeCAD
-  patch on Android (quest-mode.md section 11).
+  (src/Mod/Mesh/Gui/ThumbnailExtension.cpp:88, on every 3MF export) is not registered on Android
+  (core-patches.md #26: 3MF files are written without that picture there); MeshGui's
+  visible-facets pick (src/Mod/Mesh/Gui/ViewProvider.cpp:1559) still needs a FreeCAD patch on
+  Android (quest-mode.md section 11).
 
 The modules are wrapped when they are imported (quest_mode_core.AfterImport): nothing is
 loaded early for this (start-up memory). Every wrapper keeps the original as __wrapped__.

@@ -38,6 +38,9 @@
 #include <QThread>
 #include <QTimer>
 #include <QWindow>
+#ifdef __ANDROID__
+# include <QOffscreenSurface>
+#endif
 
 #include <Inventor/SoDB.h>
 
@@ -349,9 +352,17 @@ void StartupPostProcess::migrateOldTheme(const std::string& style)
 
 void StartupPostProcess::checkOpenGL()
 {
+#ifdef __ANDROID__
+    // FISSION180: on Android a window's surface comes from the screen, and making a context
+    // current on it waits (with no time limit) until the system hands one over; an offscreen
+    // surface (an EGL pbuffer) answers at once (core-patches.md #23)
+    QOffscreenSurface window;
+    window.create();
+#else
     QWindow window;
     window.setSurfaceType(QWindow::OpenGLSurface);
     window.create();
+#endif
 
     QOpenGLContext context;
     if (context.create()) {

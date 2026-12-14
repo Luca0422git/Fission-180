@@ -159,7 +159,14 @@ PyMOD_INIT_FUNC(MeshGui)
         QT_TRANSLATE_NOOP("QObject", "Import-Export")
     );
 
+#ifndef __ANDROID__
     Mesh::Extension3MFFactory::addProducer(new MeshGui::ThumbnailExtensionProducer);
+#else
+    // FISSION180: no picture inside 3MF files on Android: ThumbnailExtensionProducer renders it
+    // with SoQtOffscreenRenderer in an OpenGL context of its own, and Coin's OpenGL there is
+    // gl4es, which has one state for one context (the headset's or the flat 3D view's); the
+    // 3MF file is complete without it (docs/fission180/core-patches.md #26)
+#endif
     // NOLINTEND
 
     // clang-format off
