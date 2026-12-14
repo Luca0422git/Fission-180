@@ -194,6 +194,56 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
   2 % of 3 x triangles on the AssemblyExample, `glNewList` 0 after the first frames; the eye pictures of
   `vr_app`/`vr_scene_steps` (xr_check 3b) identical with the change; preselection and selection still
   drawn (`vr_pointer` scenarios).
+- **Verification (2026-12-14): CONFIRMED, with corrections to the fix.** Counts re-read from the raw
+  results (`E4-render/out/x1/e4-results.json`: `big_hands` 472,364 `glVertex3fv` + 472,076 `glNormal3fv`,
+  `big_force_cache` 1,448 immediate / 176 `glCallList`, `big_vbo` 1,688); the code is as stated
+  (`SoBrepFaceSet.cpp:770-774`, `View3DInventorViewer.cpp:2602`; VR's render action is now at
+  `xr_view.cpp:966-973`).
+  - *Why the roots stay AUTO (the report's open question), found and measured* (desktop FreeCAD 1.1.4,
+    `E4-render-verify/cache_root.py`): `RenderCache` defaults to 0 (`ViewParams.h:53`), so every view
+    provider's root is made AUTO when it is built (`ViewProvider.cpp:113`, `125`, `1109-1113`); with
+    `COIN_AUTO_CACHING=0` AUTO never caches. The viewer does set `SoFCSeparator::CacheMode` to ON
+    (`View3DInventorViewer.cpp:1519-1528`), but a view provider's root is an `SoFCSelectionRoot`, which draws
+    through `SoSeparator::GLRenderBelowPath` directly (`SoFCUnifiedSelection.cpp:1475`, `1594-1597`) and so
+    skips the only code that copies that mode (`1182-1189`). Changing the preference later reaches the
+    viewer only (`View3DSettings.cpp:432-437`). Measured: a box's root AUTO before and after drawing and
+    after `RenderCache=1`, 0 `glNewList` / `glCallList`; a cylinder made after `RenderCache=1`: root ON,
+    1 `glNewList` on the first redraw, then 1 `glCallList` per redraw and its vertices no longer sent. So
+    the cache half needs **no core patch**: on the Quest, `View/RenderCache = 1` before any design opens
+    (or each root set ON when VR starts). Not the world separator: one cache for the whole design would be
+    thrown away at every change. (This also means FreeCAD 1.1.4 on the PC never caches by default:
+    `gl-audit.md` risk 3's "FreeCAD caching on by default" is not what happens.)
+  - *Limits of the cache half*: (1) any see-through shape inside a body invalidates that body's cache
+    every frame (Coin `SoGLRenderAction.cpp:1293-1303`, `SORTED_OBJECT_*`), so it is never built: Neon's
+    glow (always translucent, `neon_view_core.py:38`), Hologram, appearance patterns (`appearance_draw.py`,
+    an alpha overlay in "FlatRoot"), component see-through, animation fade. Measured (desktop,
+    `glow_cache.py`): a translucent glow pass on box A, A never re-cached over 6 redraws (0 `glNewList`,
+    only box B's `glCallList`, A's vertices re-sent each time); the same pass opaque, re-cached after one
+    frame. (2) Every hover or selection change `touch()`es the shape (`SoBrepFaceSet.cpp:198-325`,
+    `SoBrepEdgeSet.cpp:566-669`), so the body's display list is compiled again (Coin rebuilds after one
+    clean frame, `SoGLCacheList.cpp:480`); through gl4es that is a list compile plus a buffer upload per
+    hover change. The test must sweep the laser over a big single-body part and grab/zoom the design.
+  - *VBO half: same picture, measured on desktop* (`vbo_picture.py`, `vbo_transparent.py`: the live
+    frame read back): 0 of 335,200 pixels differ between immediate mode and FreeCAD's VBO path, with
+    per-face colours, a shiny sphere, a recolour through `ShapeAppearance` (the VBO is refreshed by
+    `SoUpdateVBOAction`, `ViewProviderExt.cpp:692`, `1488`), and a see-through box drawn object-sorted
+    (0 pixels). The GL counts show the path was used (16,440 → 72 `glVertex3fv` per redraw, 6
+    `glBufferDataARB` once). Not yet checked in VR or through gl4es. The VBO bakes the colours at upload
+    (`SoBrepFaceSet.cpp:1747-1749`, `1857-1871`) and is refreshed only by FreeCAD's own colour changes:
+    a future Fission node that recolours opaque faces would show stale colours (none today: Fission's
+    overrides change transparency, draw style or edges only).
+  - *Both halves together*: a body root cached ON compiles the face set's buffer draw into its display
+    list (gl4es compiles lists through its CPU path, `gl-audit.md` VBO row), so the data is held twice.
+    Choose per body and measure RAM; the VBO half is the robust one (unaffected by see-through or hover).
+  - *Neon part of the fix*: removing `renderCaching = OFF` at `neon_view.py:256` changes nothing: Coin
+    builds a cache only in the outermost separator with no cache open (`SoSeparator.cpp:691`), so an OFF
+    child is recorded in its body's cache anyway; the glow blocks caching for the reason in (1).
+  - *Detail*: "198,052 vertices of edges and points re-sent from client arrays" is probably wrong:
+    `big_hands` has 412 `glBindBuffer` and 0 `glBufferData` per frame for its 104 array draws, so Coin
+    draws edges and points from its own buffer objects, uploaded once.
+  - The report's "same picture" for its two experiments was not checked by the report itself
+    (`e4_scenario.py` compares no pictures); checked now for the VBO path on desktop only. The ms
+    figures are llvmpipe (vertex work on the CPU): indicative only; the counts are sound.
 
 ### E4-02 The Quest throws away each eye's depth too late: depth and stencil likely written to memory every frame
 
@@ -214,6 +264,16 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Test**: on Linux, a check that the real GLES call order per eye is draws, invalidate, release (the
   spike's `check.sh`); on the headset, Meta's GPU profiler before and after (stores to system memory per
   frame).
+- **Verification (2026-12-14): CONFIRMED, and already fixed in the working tree after this report was
+  written** (`xr_view.cpp` changed 07:46, this report 06:31). The eye now ends `Android::sendHeldDrawing()`
+  → `gles.invalidateDepthStencil()` → (tests only) read-back → `glFlush()` (`xr_view.cpp:1326-1362`);
+  `sendHeldDrawing` calls gl4es' `gl4es_pre_swap`, which draws the pending glBegin/glEnd list and the
+  glBitmap batch with no real flush (`xr_android.cpp:172-182`; gl4es `src/gl/gl4es.c:1269-1282`, built with
+  `NOX11` + `NOEGL`). The report's line numbers (1308, 1332) are stale. `gl4es_glFlush` does call the real
+  `glFlush` (`gl4es.c:1075-1083`), so the original order did end the pass before the invalidation. The
+  size arithmetic is right (2064 x 2208 x 4 B = 18.2 MB per eye). `gl4es_pre_swap` skips
+  `realize_textures(0)` (which `glFlush` does): harmless for the invalidation. Left to do: the headset
+  profiler check.
 
 ### E4-03 Skyboxes add one to two full layers of pixels; the Matrix dome is mostly hidden behind its own strips
 
@@ -236,6 +296,15 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Risk**: low (the cut must follow the strips if their size changes: test it).
 - **Test**: unit test in `test_vr_skybox_core`: every dropped triangle is inside the strips' elevation
   band; the `vr_app` S step's sky picture (frozen time and head) identical with and without the cut.
+- **Verification (2026-12-14): CONFIRMED (the cut); the "later" part untested.** The cut is exact:
+  `E4-render-verify/dome_cut.py` drops 256 of the 384 dome triangles (all three corners between -15°
+  and 32°), and every corner, edge middle and centre of each dropped triangle is hidden by the strip wall
+  for an eye at the sky's centre, ±32 mm sideways, ±30 cm up/down, 0.5 m and 1 m off (0 uncovered in each
+  case). The strips are opaque (RGB texture, `vr_skybox.py:42-60`) and drawn after the dome with depth
+  test off (`vr_skybox.py:237-260`, `291-295`). Only while the Matrix sky is chosen (default off,
+  `vr_settings_core.py:52`); the fragments are plain vertex colours and, on a tile GPU, overdraw stays in
+  tile memory: a real but modest saving. "Draw skies after the opaque world at the far plane" interacts
+  with see-through shapes and the UI's depth tricks: a separate change, not covered by this verdict.
 
 ### E4-04 No foveated rendering on the Quest (Quest-only setting)
 
@@ -248,6 +317,13 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
   Luca after a look in the headset (it changes the picture at the edge of the view).
 - **Risk**: low (Meta's own mechanism); text on panels at the edge gets softer.
 - **Test**: the headset's GPU time per frame at each level; the setting round trip in `vr_settings`.
+- **Verification (2026-12-14): CONFIRMED that foveation is not used; saving UNCERTAIN.** The Android
+  path enables only GLES, Android instance, passthrough and the Touch Pro/Plus extensions
+  (`xr_view.cpp:336-372`); `grep -rn foveat` over `src/Mod/Fission180XR`, `fission180/` and
+  `tools/fission180/quest_spike` finds nothing. The extension names are at the cited `openxr.h` lines.
+  How much it saves is unknown: VR's frame is CPU-bound (E4-01) and its fragments are cheap fixed-function
+  ones, so the GPU saving is probably small; some battery. It changes the picture at the edge of the view,
+  so only as an off-by-default Quest setting (Luca decides).
 
 ### E4-05 Hologram re-sorts every see-through triangle for each eye, every frame (Quest-only setting)
 
@@ -266,6 +342,17 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Saving**: about 1 MB/frame of uploads and two sorts of every see-through triangle per frame.
 - **Risk**: medium (look); Luca decides.
 - **Test**: GL counts (no index uploads per frame with "fast"); Hologram pictures compared by eye.
+- **Verification (2026-12-14): UNCERTAIN (the cost is confirmed; the fix's net saving and its look are
+  not).** Confirmed: `full1` `big_holo` 52 `glBufferData`, `x_buf_bytes` 942,240 per frame; Coin re-sorts
+  when the view plane changes (`SoPrimitiveVertexCache.cpp:843-896`, Coin 4.0.9 tree), i.e. per eye.
+  But: (1) "fast" changes the look far more than "inside faces in another order": desktop test
+  (`vbo_transparent.py`), one see-through box (Transparency 60), triangle-sorted vs object-sorted:
+  **28,468 pixels differ, up to 119 of 255 per channel** (`out/t_tri_on.png` vs `out/t_obj_off.png`: the
+  object-sorted box is darker and hides its back faces). (2) On its own, "fast" sends the Hologram faces
+  in immediate mode again: `big_holo_objsort` 474,620 immediate vertices vs 3,492 as shipped (the sorted
+  mode goes through Coin's vertex cache), which through gl4es on the Quest may cost more than the sort and
+  the 942 KB upload; the 6 ms gain here is inside the spread (58.3-82.2 vs 49.8-69.4 ms). It pays only with
+  E4-01's VBO path on (with it, the object-sorted picture was unchanged: 0 pixels, same test).
 
 ### E4-06 Panel pictures padded to powers of two, and remade whole on every repaint
 
@@ -285,6 +372,16 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Risk**: low (Coin uploads unpadded pictures when the driver supports it, `SoGLImage.cpp:1631-1637`;
   VR's text quads already do).
 - **Test**: `vr_panels` scenarios' pictures unchanged; GL log: panel uploads at the picture's size.
+- **Verification (2026-12-14): CONFIRMED.** Code as stated (`vr_panels.py:108-109`, `257-278`); counts
+  (`menu_hover`: 0.57 (`full1`) / 0.67 (`x1`) `glGenTextures` = `glTexImage2D` = `glDeleteTextures` per
+  frame); arithmetic right (416 x 643 x 4 = 1.07 MB vs 2.10 MB; fan 2.51 MB vs 8.39 MB). Coin uploads
+  non-power-of-two pictures unchanged when the driver can (`SoGLImage.cpp:1631-1637`); gl4es advertises
+  the extension (`getter.c:149`, `init.c:428`). One nuance to "same picture": panel textures are CLAMP,
+  which Coin sends as `GL_CLAMP_TO_EDGE` (`SoGLImage.cpp:1732-1733`; gl4es maps `GL_CLAMP` to it too,
+  `texture_params.c:265-268`), with linear filtering (`vr_panels.py:165`). Today the right and top edges
+  fade over half a texel into the transparent padding; without padding they clamp. A sub-pixel change on
+  two edges, seen in pixel-compared pictures only where a panel's border pixels are opaque: accept new
+  reference pictures if so.
 
 ### E4-07 A sketch's dimension labels make, upload and delete a texture per label, per eye, per frame
 
@@ -299,6 +396,12 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Risk**: low-medium (FreeCAD core).
 - **Test**: GL counts in the sketch state (0 texture creations per frame when nothing changes); sketch
   scenarios' pictures.
+- **Verification (2026-12-14): CONFIRMED.** `SoDatumLabel.cpp:1518-1586` makes, fills and deletes a
+  texture on every draw; `full1` `sketch_edit`: 4 / 4 / 4 per frame, 592 `glBegin`, 108 `glLineWidth`.
+  Fix details: the kept texture must belong to one GL context (on the PC the desktop view and VR draw the
+  same node in two contexts): use Coin's `SoGLImage` or key it by the cache context; and still bind its own
+  texture at every draw (the comment at `1512-1515`: FreeCAD bugs 971 and 1185). The desktop's sketch
+  redraws gain too.
 
 ### E4-08 Neon glow draws every edge a second time in VR
 
@@ -311,6 +414,17 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Fix**: with E4-01 the second pass is cached and cheap (CPU); the remaining state churn per body is
   small. If needed, a Quest-only "Glow in VR" choice (changes the look).
 - **Risk**: low. **Test**: GL counts in the `neon` state.
+- **Verification (2026-12-14): cost CONFIRMED, fix REFUTED.** Counts right (`full1` `big_neon` vs
+  `big_hands`). The glow cannot "become cached and cheap" with E4-01: its material is always translucent
+  (transparency = 1 - 0.6 x strength / 100, at least 0.4: `neon_view_core.py:38`), so each body's glow is
+  a sorted see-through path. Coin draws it in a second pass, going down from the root again for every
+  body and eye (per frame, `big_neon` vs `big_hands`: `glLightfv` 48 → 464, `glLoadMatrixf` 32 → 240,
+  `glDepthMask` 38 → 142). It also stops its whole body from being cached (measured on desktop,
+  `glow_cache.py`: see E4-01 (1)). Removing `renderCaching = OFF` changes nothing (`SoSeparator.cpp:691`).
+  Revised fix: move the glows out of the bodies' roots (one glow group per design inside the world, the
+  line sets still connected to the bodies' `coordIndex`), so the bodies themselves can cache. The glow's own
+  per-body second pass stays; only a Quest-only "Glow in VR" choice (a look change) removes it. Glow is on
+  by default inside Neon Lights (`neon_settings.py:18`).
 
 ### E4-09 The drawn controllers' textures: 1024 x 1024, mipmapped, plus lit copies
 
@@ -321,6 +435,11 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Fix (same picture)**: build the lit textures only when first needed (E3-11); keep the base textures.
   A 512 x 512 asset would quarter it but blurs the letters up close (a look change: Luca).
 - **Risk**: low. **Test**: `vr_app` S step's controller picture; RSS and GL texture bytes after start.
+- **Verification (2026-12-14): facts CONFIRMED, no saving of its own.** Each controller holds a base
+  texture and two lit ones (`vr_controller.py:147-151`, `186-219`). The lit ones sit under an `SoSwitch`
+  (`vr_controller.py:54-65`), so Coin uploads them only when a button first lights, as the texture log
+  shows. Building them lazily therefore saves no GPU memory. Its CPU saving is E3-11's (`memory.md:514`,
+  counted there). Merge this into E3-11 rather than rank it.
 
 ### E4-10 The laser's 2.4 mm dot (and the hand tips) are 870-triangle spheres sent point by point
 
@@ -331,6 +450,15 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
 - **Fix (same picture)**: `SoComplexity(value=0.1)` before the spheres (`vr_room.py:298`, `:392`): a
   2.4 mm dot is 3-4 eye pixels at 1 m.
 - **Risk**: none visible. **Test**: `vr_app` B step (dot size), triangle count.
+- **Verification (2026-12-14): REFUTED (the fix changes the picture; the saving is immaterial).** The
+  174 triangles come from `SoGetPrimitiveCountAction`, which uses complexity x 2 x 30 x 29
+  (`SoSphere.cpp:206`). The drawing uses int(30 x complexity) slices and stacks, raised to at least 4 and 3
+  (`SoSphere.cpp:169-171`, `rendering/SoGL.cpp` `sogl_render_sphere`). Measured in the live 3D view
+  (`E4-render-verify/sphere_gui.py`, unlit like the laser dot): 474 immediate vertices at 0.5 (a 15-sided
+  outline), 174 at 0.3 (9 sides), 78 at 0.2 (6), **24 at 0.1: drawn as a diamond**
+  (`out/spheres_side_by_side.png`). So 0.1 does not give the same picture. 0.3 keeps a round-looking dot
+  and saves about 600 vertices per frame for the dot. That is under 4 % of even the small design's 16,320
+  per frame, so it is a cleanup, not a ranked finding.
 
 ### E4-11 Line sets drawn one segment at a time
 
@@ -342,6 +470,12 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
   cost is CPU only: 0.100-0.124 ms vs 0.049-0.064 ms for one vertex-array draw, per 876 segments, x86.
 - **Fix (same picture)**: `SoIndexedLineSet` (Coin's vertex-array path) for these.
 - **Risk**: none. **Test**: GL counts; the grid pictures.
+- **Verification (2026-12-14): CONFIRMED, small.** Coin's `SoLineSet` sends one `glBegin(GL_LINE_STRIP)`
+  per polyline (`SoLineSet.cpp:336`); `sky_vaporwave` 1,814 `glBegin` per frame. Fix detail:
+  `SoIndexedLineSet` takes Coin's vertex-array path only with OVERALL or PER_VERTEX_INDEXED colours
+  (`SoIndexedLineSet.cpp:321-327`). The vaporwave grid uses PER_VERTEX (`vr_skybox.py:228-230`), so its
+  binding must change too (PER_VERTEX_INDEXED, empty `materialIndex`). The vaporwave sky is off by
+  default. The saving is about 0.05 ms per frame on x86.
 
 ## 6. Checked and fine (no finding)
 
@@ -375,3 +509,94 @@ and Coin uploads a non-power-of-two picture as it is when the driver supports it
   wave 2 before E4-01's cache half.
 - GPU memory of mipmapped RGB textures on Adreno (stored as RGB8 or RGBA8): driver-dependent.
 - A design with many see-through bodies or a busy sketch (hundreds of labels) in VR: scale E4-05, E4-07.
+
+## Verification (2026-12-14)
+
+Adversarial check of this report (verifier E4-render-verify). No source file was changed; scratch scripts,
+logs and pictures are in `.fission180-cache/quest-native/E4-render-verify/` (never committed).
+
+### For Luca, in plain words
+
+- **The main finding holds.** In VR the design really is re-sent to the graphics chip point by point,
+  every frame, for each eye. I also found *why* FreeCAD's own "keep it on the chip" (its render cache) is
+  off. It is a FreeCAD 1.1.4 quirk: the setting is read only when a part is first shown, and the part's top
+  node ignores the viewer's choice. So the cache can be switched on for the Quest **with a setting**, not a
+  change to FreeCAD's code. I tested that on the desktop and it works.
+- **The cache does not help Neon or see-through parts.** A part with anything see-through in it (Neon's
+  glow is always slightly see-through) can never be cached, and every hover over a part rebuilds its cache.
+  FreeCAD's other method, keeping each part's faces in a GPU buffer ("VBO"), works for all parts. I checked
+  that it draws **exactly the same picture** (0 different pixels out of 335,200 in my tests). That is the
+  half to do first.
+- **The depth-buffer fix is already in the code** (it was changed after this report was written).
+- **The Matrix-sky trick is exact**: I checked the hidden part of the dome from many head positions.
+- **Two proposed fixes would change the look**: the "fast see-through" option makes see-through parts
+  clearly darker (28,468 pixels differed on one test box), and the low-detail laser dot proposed here
+  draws as a **diamond**, not a dot (pictures in the scratch folder). The first needs your decision. The
+  second should use a middle setting (it saves almost nothing anyway).
+- The Neon glow fix needs a new approach (move the glow out of each part), and the controller-texture item
+  only repeats E3-11.
+
+### What was checked and how
+
+All runs: FreeCAD 1.1.4 AppImage under xvfb (`tools/fission180/gui_env.sh`, Mesa llvmpipe), the report's
+own GL counter `E4-render/glcount/libglcount.so` preloaded into FreeCAD only (through `E4-render/apprun.sh`),
+a plain FreeCAD profile (no Fission: these are FreeCAD/Coin behaviours). Command (one script at a time):
+`FREECAD_USER_HOME=$V/home V_OUT=$V/out E4_PRELOAD=.../libglcount.so QT_XCB_GL_INTEGRATION=xcb_glx
+xvfb-run -a -s "$FISSION180_XVFB_ARGS" .../E4-render/apprun.sh freecad $V/<script>.py`. Coin source cited
+from the Android tree (`.fission180-cache/android/src/coin-gl4es/coin`, 4.0.9); the AppImage's Coin 4.0.3
+behaved as read (measured).
+
+| Script | What it shows | Result (counts per redraw unless said) |
+|-|-|-|
+| `cache_root.py` | why roots stay AUTO | box root AUTO before/after drawing and after `RenderCache=1`: 0 `glNewList`/`glCallList`; cylinder made after `RenderCache=1`: root ON, 1 `glNewList`, then 1 `glCallList` each redraw |
+| `glow_cache.py` | a Neon-like glow pass vs caching | opaque glow: body re-cached after 1 frame; translucent glow (0.4): body never cached in 6 redraws (A's vertices re-sent, 0 `glNewList`) |
+| `vbo_picture.py` | FreeCAD's VBO path: same picture? | 0 / 335,200 pixels differ (per-face colours, shiny sphere, recolour while VBO on); VBO used: `glVertex3fv` 16,440 → 72, `glBufferDataARB` 6 once |
+| `vbo_transparent.py` | see-through box: object vs triangle sorting, VBO on/off | object-sorted, VBO off vs on: 0 pixels; triangle-sorted vs object-sorted: 28,468 pixels, max 119/255 |
+| `sphere_gui.py` | what `SoSphere` really draws per complexity | 0.5: 474 immediate vertices (15-gon); 0.3: 174 (9-gon); 0.2: 78 (hexagon); 0.1: 24 (diamond) |
+| `dome_cut.py` (plain python3) | Matrix dome cut exact? | 256 of 384 triangles dropped, 0 not hidden for eye offsets up to 1 m |
+
+Raw results re-read: `E4-render/out/x1` and `out/full1` `e4-results.json` (every count quoted in the
+findings matches; `menu_hover` 0.57 / 0.67 textures per frame; `big_holo` 942,240 bytes per frame).
+
+### Verdicts
+
+| Finding | Verdict | Saving after verification |
+|-|-|-|
+| E4-01 | confirmed; fix corrected | VBO half: all opaque faces, every frame (the robust half); cache half: `RenderCache=1` on the Quest, only for bodies with nothing see-through, rebuilt on hover |
+| E4-02 | confirmed, already fixed in the working tree | as estimated (headset only) |
+| E4-03 | confirmed (cut exact) | 0.51 layer per eye, Matrix sky only (default off) |
+| E4-04 | confirmed absent; saving uncertain | unknown, probably small (CPU-bound frame, cheap fragments) |
+| E4-05 | uncertain | uploads + sorts saved, but immediate mode returns unless E4-01's VBO half is on; big look change |
+| E4-06 | confirmed | as stated; a half-texel edge change to accept |
+| E4-07 | confirmed | as stated; per-context texture needed |
+| E4-08 | cost confirmed, fix refuted | none from E4-01; needs the glows moved out of the bodies |
+| E4-09 | facts confirmed, no own saving | none (GPU uploads of lit textures already lazy; CPU part is E3-11) |
+| E4-10 | refuted | ~600 vertices per frame with complexity 0.3; drop from the ranking |
+| E4-11 | confirmed, small | ~0.05 ms per frame on x86; binding must change too |
+
+Ranking after verification: E4-01 (VBO half first, then caches where they hold), E4-07, E4-06, E4-03,
+E4-08 (new fix), E4-05 (after E4-01, Luca's call), E4-04 (headset), E4-11; E4-02 done; E4-09 into E3-11;
+E4-10 a cleanup.
+
+### Missed by the report
+
+- FreeCAD 1.1.4 never render-caches by default, desktop included (`ViewParams.h:53`, `ViewProvider.cpp:125`,
+  `SoFCUnifiedSelection.cpp:1475` vs `1182-1189`): measured above. `gl-audit.md` risk 3 assumes the opposite.
+- Every see-through node inside a body (Neon glow, Hologram, appearance pattern overlay, component
+  see-through, animation fade) is a separate sorted pass re-traversed from the root per eye, and it blocks
+  that body's cache (`SoGLRenderAction.cpp:1293-1303`). `big_neon`: `glLightfv` 48 → 464, `glLoadMatrixf`
+  32 → 240 per frame.
+- With caches on, every hover/selection change recompiles the hovered body's display list
+  (`SoBrepFaceSet.cpp:198-325` `touch()`); through gl4es a list compile plus a buffer upload per change:
+  to measure with a laser sweep on a big single-body part.
+- Grabbing or zooming the design (the world transform changing every frame) was not tested with caches or
+  VBOs: the GL-count test should check that `glNewList` stays 0 while the design moves.
+- Hologram's rim-light shader switches programs 208 times per frame on the big design (`big_holo`
+  `glUseProgramObjectARB`), a GLSL program converted by gl4es and compiled at every launch (gl-audit's PSA
+  note): not in the ranking.
+- Static skies (gradient, city) could be handed to the headset's compositor as an OpenXR cube or
+  equirect layer instead of being drawn by the app (about 1 fragment layer per eye less). An idea only:
+  untested, and its order with passthrough would need checking.
+- Census triangle counts for Coin's `SoSphere` come from the count action's formula, not from what is
+  drawn (`SoSphere.cpp:206` vs `169-171`; Coin's other primitive shapes probably work the same way, not
+  checked). Trust the measured GL vertex counts instead.
