@@ -239,6 +239,8 @@ def _unlit(coin, sep, rgb, line_width=None):
 
 
 def _lines(coin, sep, segments):
+    """Straight segments ((a, b) each) in one SoIndexedLineSet: Coin draws it as one vertex array
+    (an SoLineSet of two-point lines sends a glBegin / glEnd per segment). Same lines."""
     points = []
     for a, b in segments:
         points.append(tuple(a))
@@ -246,8 +248,11 @@ def _lines(coin, sep, segments):
     coords = coin.SoCoordinate3()
     coords.point.setValues(0, len(points), points)
     sep.addChild(coords)
-    lines = coin.SoLineSet()
-    lines.numVertices.setValues(0, len(segments), [2] * len(segments))
+    lines = coin.SoIndexedLineSet()
+    index = []
+    for i in range(len(segments)):
+        index.extend((2 * i, 2 * i + 1, -1))
+    lines.coordIndex.setValues(0, len(index), index)
     sep.addChild(lines)
     return coords
 

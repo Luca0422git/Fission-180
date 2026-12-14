@@ -226,11 +226,16 @@ def build_vaporwave(coin, colours, _skybox=None):
     base = coin.SoBaseColor()
     base.rgb.setValues(0, len(tints), tints)
     grid.addChild(base)
+    # one SoIndexedLineSet (Coin draws it as one vertex array, not a glBegin / glEnd per segment);
+    # its colours per vertex through the same indices (no materialIndex): the same colour per end
     binding = coin.SoMaterialBinding()
-    binding.value = coin.SoMaterialBinding.PER_VERTEX
+    binding.value = coin.SoMaterialBinding.PER_VERTEX_INDEXED
     grid.addChild(binding)
-    line_set = coin.SoLineSet()
-    line_set.numVertices.setValues(0, len(lines), [2] * len(lines))
+    line_set = coin.SoIndexedLineSet()
+    index = []
+    for i in range(len(lines)):
+        index.extend((2 * i, 2 * i + 1, -1))
+    line_set.coordIndex.setValues(0, len(index), index)
     grid.addChild(line_set)
     sep.addChild(grid)
     return sep
