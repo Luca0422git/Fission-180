@@ -522,6 +522,8 @@ EOF
     if grep -q -e "${HOSTPY_PREFIX}/include" -e "/usr/include/python" "${b}/build.ninja"; then
         f180_log "python: numpy: build-machine Python headers in build.ninja"; return 1
     fi
+    grep -q -- "-lpython${PY_MM}" "${b}/build.ninja" \
+        || { f180_log "python: numpy: extension modules would not link libpython${PY_MM}.so"; return 1; }
     f180_log "python: numpy ${NUMPY_VER}: compile (-j${F180_JOBS})"
     logged "${x}/compile.log" ninja -C "${b}" -j"${F180_JOBS}"
     logged "${x}/install.log" "${HOSTPY}" "${src}/vendored-meson/meson/meson.py" install -C "${b}" \
@@ -573,6 +575,13 @@ finish_cpython() {
         [ -L "${f}" ] && continue
         sed -i 's|^prefix=.*|prefix=${pcfiledir}/../..|' "${f}"
     done
+    # On Android an extension module must name libpython in DT_NEEDED (configure.ac: LIBPYTHON
+    # "On Android and Cygwin the shared libraries must be linked with libpython"); 3.11's
+    # python.pc.in still says "Libs:" (empty), so modules built through pkg-config (numpy's meson)
+    # would not. CPython 3.13 has "Libs: -L${libdir} @LIBPYTHON@": the same line, filled in.
+    sed -i 's|^Libs:[[:space:]]*$|Libs: -L${libdir} -lpython'"${PY_MM}"'|' "${st}/lib/pkgconfig/python-${PY_MM}.pc"
+    grep -q "^Libs: -L\${libdir} -lpython${PY_MM}$" "${st}/lib/pkgconfig/python-${PY_MM}.pc" \
+        || { f180_log "python: python-${PY_MM}.pc Libs line not as expected"; return 1; }
     # Strip (unstripped copies kept).
     rm -rf "${UNSTRIPPED}/cpython"
     strip_elf "${st}/lib/libpython${PY_MM}.so" "cpython/lib/libpython${PY_MM}.so"

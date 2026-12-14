@@ -82,6 +82,11 @@ drawing to OpenGL ES / Vulkan.
   load it under its Python name at start; test with a NON-debuggable release APK.
 - **Qt keeps running in the background** with the manifest switch `android.app.background_running`
   (verifier's correction 1): consider it before building the separate XR thread for headset-off handling.
+- **OCCT 7.8.1 for Android is built** (tools/fission180/android/deps/occt/build.sh, 34 toolkits = exactly
+  FreeCAD's set, conda-forge's 16 patches + 2 small f180 ones, 65 MB stripped). The APK must ship
+  `share/doc/opencascade/LICENSE_LGPL_21.txt` and `OCCT_LGPL_EXCEPTION.txt`; it does not need OCCT's
+  resources. If golden models differ on the Quest, first suspect clang's fused multiply-add on aarch64
+  (`-ffp-contract=on` by default): rebuild OCCT with `-ffp-contract=off` (~35 min).
 - **The 3D view's GL context** is created even for a never-shown window (verifier's correction 3): updates
   off is not enough; quest_mode closes the context's event paths (measured 4 contexts on the Quest path vs 6).
 
