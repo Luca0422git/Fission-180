@@ -493,6 +493,18 @@ estimated from a different call.**
 - **Test**: start test: no `pivy`/`numpy` in `sys.modules` after settling with no design. Thread
   count after settling. Simulation benchmarks green.
 
+**Verification (2026-12-14, coordinator id E1-07): CONFIRMED on the desktop. Much smaller on
+the Quest.**
+
+- The import chains were checked: `joints.py:52-53` → `Mod/Assembly/JointObject.py:41`
+  (`from pivy import coin`), and `live_shapes.py:28-29`.
+- **pivy: no saving on the Quest.** There VR is the only screen and starts with Fission, and
+  `vr_panels.py:36` imports pivy at module level (so do `vr_pointer`, `vr_room`, `vr_scene`,
+  `vr_skybox` and `vr_view`). Its 17 MiB loads at start anyway. With E1-03's eager list it loads
+  on the desktop too (`joints_ui.py:3370`).
+- **numpy.** `OPENBLAS_NUM_THREADS=1` is already in `quest_mode_core.py:50` (written after this
+  report). What is left on the Quest is numpy's ~6 MiB, if nothing else loads it.
+
 ### E1-08 The AI stack (45 modules) loads at every start with AI switched off
 
 - **When**: startup. Once E1-03 lands, these paths would keep it at start.
@@ -513,6 +525,15 @@ estimated from a different call.**
 - **Test**: start test: no `fission180.ai.catalog*` in `sys.modules` after settling with AI off.
   Existing AI panel and `legacy` unit tests.
 
+**Verification (2026-12-14, coordinator id E1-08): CONFIRMED.**
+
+- The code is as described: `legacy.py:509-510`, `ai_ui.py:21`, `ai_panel_ui.py:153-160`,
+  `home_ui.py:536`.
+- Reproduced (3 starts): 47 AI modules loaded at ready, 22 of them `fission180.ai.catalog*`;
+  import self time 0.027–0.042 s.
+- Correction: `keyring` and `secretstorage` fail once each per start (import records), not
+  twice per provider check.
+
 ### E1-09 Event filters on every ribbon button and menu, and one on the whole application
 
 - **When**: per event, all session; created at startup. For the per-event agent.
@@ -529,6 +550,20 @@ estimated from a different call.**
 - **Test**: count filter calls during 10 s idle and during a scripted mouse move. The sketch-area
   scenarios.
 
+**Verification (2026-12-14, coordinator id E1-09): CONFIRMED. The first fix option breaks
+Fusion parity.**
+
+- `sketch_mode.py:384-388` turns `sketch_area_pick` on with the interface, and
+  `sketch_area_pick.py:399` installs `_MouseFilter` on `QApplication`. The idle agent measured
+  the same filter (`idle.md` E2-08: +2.7–3.1 µs per event, hot).
+- **The first option is wrong.** The filter exists for *finished* sketches
+  (`sketch_area_pick.py:1-24`): with no command running, a visible sketch's areas are moved a hair
+  toward the camera so a click picks them, and `mode()` returns IDLE when nothing is being edited.
+  Installing the filter only while a sketch is edited would stop that.
+- Use the second option instead: the 3D views' drawing areas through `view_hooks.install`, as
+  E2-08 proposes. Or simply no filter while no document is open. Add the frozenset test.
+- This is the same finding as E2-08 for the application-wide filter.
+
 ### E1-10 MeshGui and SurfaceGui load at start for the MESH and SURFACE tabs
 
 - **When**: startup.
@@ -543,6 +578,16 @@ estimated from a different call.**
   the same on-demand import.
 - **Test**: start test (`MeshGui` not in `sys.modules`). The mesh and surface scenarios. The AI
   tools headless run.
+
+**Verification (2026-12-14, coordinator id E1-10): CONFIRMED; the saving is small.**
+
+- `workbench.py:6-12` is as described. The ribbon names 9 `Mesh_*` commands
+  (`ribbon_config.py`).
+- Import times in my 3 starts: `MeshGui` 0.067–0.081 s, `SurfaceGui` only 0.005–0.006 s. So
+  deferring SurfaceGui is not worth its risk.
+- The +36 MiB RSS is mostly library pages backed by files, which Android can reclaim. Own memory:
+  ~5 MiB for all six modules.
+- Not checked: whether a design holding a Mesh object loads MeshGui by itself on open.
 
 ### E1-11 Saving from the frameless title bar is not proven
 
@@ -559,6 +604,15 @@ estimated from a different call.**
   `titlebar_win`).
 - **Test**: the title-bar and keyboard-focus scenarios, plus `windows_window_check.py` on Windows.
 
+**Verification (2026-12-14, coordinator id E1-15): UNCERTAIN.**
+
+- `titlebar_ui.py:386-392`: with a window handle the code already uses `overrideWindowFlags`;
+  without one it uses `setWindowFlag`.
+- Not rerun. The report itself found no wall-clock gain.
+- Plausible cause, not checked: `QWidget::setParent` resolves the style again for the whole
+  window tree under the application's style sheet.
+- Nothing to do on a VR-only Quest build.
+
 ### E1-12 Settled comes 1.4 s after usable because of fixed-delay passes
 
 - **When**: startup (and after each workbench switch).
@@ -571,6 +625,17 @@ estimated from a different call.**
 - **Risk**: medium. These passes work around FreeCAD restoring toolbars from its own timers
   (Luca, 2026-10-17). Keep them until the restart test proves the event-driven pass.
 - **Test**: `restart_gui.py` (both phases), `quit_gui.py`, `smoke_gui.py`.
+
+**Verification (2026-12-14, coordinator id E1-11): CONFIRMED. Little value on the Quest.**
+
+- `shell.py:174-175` and `:488-492` are as described. Settled at 4.10 s against usable at 2.79 s
+  (3 starts).
+- The gap matters to the tests and to anything waiting for `settling()`. The user can already
+  click at "usable", and the CPU cost is small.
+- One of "FreeCAD's own timers" is Tux's toolbar keeper (`Tux/PersistentToolbarsGui.py:247-248`):
+  it polls every 500 ms, then restores toolbars on every `workbenchActivated`. If Tux is dropped
+  (E1-05), the passes may need fewer delays; prove it with `restart_gui.py`.
+- The event-driven fix is not proven safe; the report says so too.
 
 ### E1-13 The shortcut map is rebuilt 1,200 times while the ribbon is built
 
@@ -586,6 +651,14 @@ estimated from a different call.**
 - **Test**: unit test that changing a key updates the next menu text. A call count in the ribbon
   build.
 
+**Verification (2026-12-14, coordinator id E1-12): CONFIRMED.**
+
+- `shortcuts.py:53-68` and `command_options.py:76-84` are as described. The strace has 1,201
+  lookups of `shortcuts.json` (`strace/fis_all.trace`).
+- In the running program, 1,000 `current_map()` calls take 5–6 ms with no file (`exp_ready.py`),
+  so about 6–7 ms per ribbon build.
+- In plain Python with a 20-entry file: 17–20 ms per 1,200 calls (`shortcut_bench.log`).
+
 ### E1-14 Import machinery: 44 path entries, 11.5k stat calls, failed imports every start
 
 - **When**: startup, and every later import.
@@ -597,6 +670,26 @@ estimated from a different call.**
   imports). Remember a failed `keyring` import for the session in `secrets_store`.
 - **Risk**: none.
 - **Test**: strace count in the start test (optional, Linux only).
+
+**Verification (2026-12-14, coordinator id E1-14): REFUTED as a finding of its own. The counts
+are real; the explanation and the fix are not.**
+
+- Recount of `strace/fis_all.trace` against `base_all.trace`: 11,725 against 5,831 `stat`-family
+  calls; `access` 1,709 against 235.
+- Stock FreeCAD already makes 4,208 `stat` calls on the Mod folders; Fission adds 1,336 there.
+  Fission's 5,894 extra calls are:
+  - `shortcuts.json`: 1,201 (E1-12);
+  - its own `.py` files: 1,137 (2 per module: CPython stats the source even when a `.pyc` exists);
+  - other Fission files: 881;
+  - Mod-folder searches: 1,336;
+  - the standard library: 578;
+  - icons: 359;
+  - the profile folder: 244.
+- "`unchecked-hash` drops the source stat" is wrong (see E1-02).
+- Of the 23 failed imports, 21 are the standard library's platform probes (`nt`, `_winapi`,
+  `msvcrt`, `winreg`, `org.python.core`...). Fission's are `keyring` and `secretstorage`, once
+  each.
+- Nothing is left to do beyond E1-12 and E1-03.
 
 ### E1-15 Menu ticks import modules while the menus are built
 
@@ -610,6 +703,22 @@ estimated from a different call.**
   while building, because `refresh` sets the tick before the menu shows.
 - **Risk**: none (the tick is set before the menu is visible).
 - **Test**: the scenarios that check ticked entries (selection filters, display modes).
+
+**Verification (2026-12-14, coordinator id E1-13): REFUTED as a start-up saving today. Needed
+once E1-03 lands.**
+
+- The "10 imports, 0.088 s" comes from the probe, not from `is_checked`:
+  - The probe keeps only the last top-level caller of each module (`e1probe.py`:
+    `STATE["callers"][name]` is overwritten on every call).
+  - The 0.089 s is the sum of these modules' *first* loads, and those came from `commands.py:695`.
+    For example, `simulation_results_ui` took 0.079 s at depth 0 during `Initialize`, and the later
+    `is_checked` calls took 0.0 s (`runs/fis_caller`, recomputed; `runs/v_fis`).
+- Today `is_checked` imports nothing new.
+- After E1-03 it would import 12 modules at ribbon build, one of which starts a 1 s timer. So
+  the fix (no `is_checked` while building; `refresh` on `aboutToShow` sets the ticks) belongs with
+  E1-03 and E1-04.
+- The fix is safe: the tests that read ticks emit `aboutToShow` first, or read a menu that is
+  open (`inspect_analysis_components.py:214`, `orbit_feel.py:248-255`).
 
 ## Checked and fine, or not measured
 
@@ -639,4 +748,116 @@ E1_NO_FEATURE_IMPORTS=1 ./run_startup.sh fission nofeat 3 warm   # E1-03 (measur
 E1_EXTRA_ARGS="--disable-addon BIM --disable-addon Draft" ./run_startup.sh fission fis_nobimdraft 3 warm
 E1_EXPERIMENT_LINECACHE=1 ./run_startup.sh fission fis_linecache 3 warm
 python3 table.py final_fis final_base_none nofeat fis_nobimdraft
+```
+
+## Verification (2026-12-14)
+
+Adversarial check of this report. It used the same machine and FreeCAD 1.1.4 AppImage, today's
+tree, and the original harness copied into `.fission180-cache/quest-native/E1-startup-verify/`
+(the probe copy adds three switches; see its `README.txt`). No source file was changed.
+
+### In plain words (for Luca)
+
+The report's measurements hold up. I re-ran them and got the same memory to within 1 MiB, and
+the same counts. Five things change what wave 2 should do:
+
+1. **Draft must stay in the Quest build.** Fission's own Insert SVG, Insert DXF, DXF export and
+   DWG export use Draft's import modules. With Draft switched off they fail. Only Draft's
+   start-up code can go (what `quest_mode` already does).
+2. **Emptying the Python source cache once is not enough.** The first DXF insert on the Quest
+   would fill it again (+65 MiB). A two-line wrapper around PySide's check keeps it empty all
+   the time. Measured: 48 MiB instead of 208 MiB in a test process.
+3. **Loading the command files on demand saves half of what was claimed** (−27 MiB, not −57)
+   unless 48 small set-up calls, spread over 38 files, are moved out first. The VR palette
+   would also stutter if a command file loaded while you open it in the headset.
+4. **pivy's 17 MiB cannot be saved on the Quest.** VR itself needs pivy as soon as it starts.
+5. **New, and important for VR:** Python's garbage collector pauses the program for 60–120 ms
+   here whenever it checks all 174,000 objects that exist after start. On the headset that is
+   several dropped frames each time. One call when start-up has settled (`gc.freeze()`) brings
+   the pause to 0 ms.
+
+### Finding numbers
+
+The last five headings of this file are numbered differently from the coordinator's list:
+
+| this file | coordinator |
+|-|-|
+| E1-11 (title bar) | E1-15 |
+| E1-12 (settled) | E1-11 |
+| E1-13 (shortcut map) | E1-12 |
+| E1-15 (menu ticks) | E1-13 |
+
+E1-01 to E1-10 and E1-14 are the same in both.
+
+### Verdicts (coordinator ids)
+
+| id | verdict | revised saving on the Quest | fix as written safe? |
+|-|-|-|-|
+| E1-01 | confirmed, corrected | −150 MiB from the clear (−169 with `malloc_trim`); ~30–37 MiB more without the start-up code of BIM/Draft/Tux | no: Draft's files must ship; use the wrapper (measured) instead of a one-time clear |
+| E1-02 | confirmed, corrected | +34 MiB and +3.3–5.3 s per start if bytecode is not shipped | yes; `unchecked-hash` does not save the `stat` |
+| E1-03 | confirmed (upper bound) | −27 MiB with an eager list (measured), −57 MiB only if 48 side effects move out | no: 48 side effects, not 17; icon names; no import in VR frames |
+| E1-04 | confirmed | ~0.3 s, +14 MB malloc, ~650 widgets (re-measured) | yes (accessor for 19 test files) |
+| E1-05 | confirmed | ~7 MiB, ~0.1–0.3 s | yes (drop Tux with BIM) |
+| E1-06 | confirmed (= E2-02) | 2–10 ms/s CPU, 6.7 wake-ups/s | yes |
+| E1-07 | confirmed, Quest smaller | pivy 0 on the Quest (VR loads it); numpy ~6 MiB; threads already handled | yes |
+| E1-08 | confirmed | ~0.03–0.1 s, ~2–3 MiB (estimate) | yes |
+| E1-09 | confirmed (= E2-08) | ~3 µs × every event | no: "only while a sketch is edited" breaks finished-sketch picking |
+| E1-10 | confirmed | ~0.07 s, a few MiB of own memory | yes |
+| E1-11 | confirmed | ~1.3 s to "settled" (test time); ~0 for the user | not proven |
+| E1-12 | confirmed | 6–7 ms per ribbon build (20 ms with keys changed) | yes |
+| E1-13 | refuted today | 0 today; needed with E1-03 | yes |
+| E1-14 | refuted (own finding) | covered by E1-12 and E1-03 | n/a |
+| E1-15 | uncertain | unproven | not proven |
+
+### Costs in this area the report missed
+
+- **Full garbage-collection pauses.** 173,700 objects are tracked at ready, and 5 automatic full
+  collections already run during start. A full `gc.collect()` takes 58–124 ms here (15 samples,
+  3 starts, `runs/v_gc`); after `gc.freeze()` it takes 0.00–0.01 ms.
+  - When: any time Python decides on a full collection, which on the Quest means a main-thread
+    stall of several VR frames.
+  - Fix: `gc.freeze()` once start-up has settled, and again after a design opens.
+  - Risk: cycles among start-up objects that later die are never collected; measure that after a
+    look switch.
+  - Test: a stall test that times `gc.collect()` after settling.
+- **Import-time side effects of the feature modules**: 48 calls in 38 `*_ui.py` files, including
+  a 1 s timer started at import (`simulation_results_ui.py:2637-2642`, also E2-13). They decide
+  what E1-03 can save.
+- **PySide's check fills linecache again after a one-time clear**, for any later `import X` of a
+  large module: `Draft_rc` (26 M characters) on the first Insert SVG/DXF when Draft's InitGui is
+  skipped (`Draft.py:38-39`). Fix: wrap `_mod_uses_pyside` (`pyside_check_wrap.py`).
+- **`Tux/InitGui.py:43` imports BIM's 38 MB `Arch_rc`**, and `:47-59` renames a user's `Mod/BIM`
+  folder when that fails.
+- **VR loads pivy at start on the Quest** (`vr_panels.py:36`). pivy's 17 MiB cannot be deferred
+  there.
+- **Docstrings**: Fission's modules, classes and functions hold ~1.87 M characters of docstrings
+  (measured, nested functions not counted). Running with `-OO` would drop them (~2–4 MiB,
+  estimate). Fission uses `__doc__` only to copy it (`legacy.py:130`, `extrude_finish.py:80`), but
+  FreeCAD and the libraries were not tested with `-OO`. Minor.
+- **The probe's caller attribution** keeps the last caller, not the first. That makes E1-13 wrong,
+  and the "128 imports at `commands.py:695`" in E1-03 a lower bound.
+
+### Revised ranking for the Quest
+
+1. E1-01 (~150–200 MiB; most already in `quest_mode`, plus the wrapper).
+2. The missed gc pause (frame stalls).
+3. E1-02 (+34 MiB, +3–5 s if bytecode is missing).
+4. E1-03 (27–57 MiB).
+5. E1-04 (14 MB, 0.3 s; a VR-only build can skip the desktop pages).
+6. E1-05, E1-07 (numpy), E1-08, E1-10.
+7. Per-event and idle costs: E1-06 and E1-09, already counted in `idle.md`.
+8. E1-12, then E1-11, E1-15, E1-13 and E1-14.
+
+### Reproduce
+
+```
+cd .fission180-cache/quest-native/E1-startup-verify
+E1V_LINECACHE_NOTRIM=1 ./run_startup.sh fission v_fis 3 warm     # baseline + clear without trim
+E1V_EAGER_LIST=$PWD/eager_modules.txt ./run_startup.sh fission v_eager 3 warm
+E1_NO_FEATURE_IMPORTS=1 ./run_startup.sh fission v_nofeat 3 warm
+E1V_GC=1 ./run_startup.sh fission v_gc 3 warm                    # gc pause, gc.freeze, docstrings
+E1_MACRO=$PWD/exp_ready.py ./run_startup.sh fission v_exp 1 warm  # ribbon/menu/icon isolates
+python3 table.py v_fis v_eager v_nofeat
+python3 ui_side_effects.py ../../../src/Mod/Fission180/fission180   # module-level calls
+SR=../../freecad/squashfs-root/usr; PYTHONHOME=$SR LD_LIBRARY_PATH=$SR/lib $SR/bin/python -I pyside_check_wrap.py $SR
 ```
