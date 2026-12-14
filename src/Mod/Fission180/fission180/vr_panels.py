@@ -679,11 +679,15 @@ class MirrorPanel(Panel):
         active first and the click lands after (Fission's views react to the activation: the
         3D view takes the keyboard). So the window is activated and what follows waits until it
         is, at most HOLD_FOR seconds: a system that refuses (Windows, with another program in
-        front) gets the click anyway, and is not waited for again for a while."""
+        front) gets the click anyway, and is not waited for again for a while. On the Quest no
+        window ever becomes active (none is on a screen): no wait at all there (quest-mode.md,
+        open point 1: the first click on a window every 10 s waited 0.3 s)."""
         window = target.window()
         if self._holding is not None or window.windowType() == QtCore.Qt.Popup or window.isActiveWindow():
             return
         window.activateWindow()
+        if _on_the_quest():
+            return
         key = id(window)
         if _REFUSED.get(key, 0.0) > time.monotonic():
             return
@@ -919,6 +923,16 @@ NO_VALUE = "none"
 def _modifiers():
     """The keyboard modifiers of the mirrored widgets' mouse events: Shift while B is held."""
     return QtCore.Qt.ShiftModifier if STATE.get("shift") else QtCore.Qt.NoModifier
+
+
+def _on_the_quest():
+    """True in Quest mode (quest_mode.active()). Never raises."""
+    try:
+        from . import quest_mode
+
+        return bool(quest_mode.active())
+    except Exception:
+        return False
 
 
 def _params(path):

@@ -30,6 +30,11 @@ Fission180Tests/unit/test_vr_keypad_core.py.
   gets it typed again first.
 - "unit" types mm; pressed again at once it becomes cm, m, in, ft, then mm again.
 - Enter takes the value; Next is Tab: the next value (a rectangle's width after its height).
+- On the Quest (VR has its text keyboard there) the last row is [= abc][  Enter  ]: FORMULA
+  hands the field to the VR keyboard, for a parameter name or a formula (Luca: "=width/2";
+  the pad has no letters). As the first key it types "=" too (a formula starts with it: FreeCAD's
+  own value fields open their formula box on it); after other keys it types nothing (2 * then a
+  name). layout(formula=True) and the action TO_KEYBOARD; the PC's pad is unchanged.
 """
 
 import math
@@ -40,6 +45,8 @@ from . import vr_math as m
 BACKSPACE = "⌫"  # ⌫
 ENTER = "Enter"
 NEXT = "Next"
+FORMULA = "= abc"  # the Quest: "=" and the VR keyboard for a parameter name or a formula
+TO_KEYBOARD = "keyboard"  # Typing's action: the VR keyboard takes the field
 OPS = ("+", "−", "×", "÷")  # + − × ÷
 ROWS = (
     ("(", ")", BACKSPACE, "÷"),
@@ -49,13 +56,15 @@ ROWS = (
     ("0", ".", "unit", NEXT),
     (ENTER,),
 )
+# the Quest's pad (the VR keyboard is there): the same keys, and FORMULA left of Enter
+FORMULA_ROWS = ROWS[:-1] + ((FORMULA, ENTER),)
 TYPED = {"−": "-", "×": "*", "÷": "/"}
 UNITS = ("mm", "cm", "m", "in", "ft")
 CHARS = "0123456789.()"
 REPLACING_FIRST = set(CHARS) | {"−"}  # a first key that replaces the field's value
 # what may start typing into a value box over the 3D view (Extrude's, a sketch tool's): the rest
 # would be the 3D view's own keys there
-VIEW_FIRST_KEYS = set("0123456789.") | {"−", ENTER, NEXT}
+VIEW_FIRST_KEYS = set("0123456789.") | {"−", ENTER, NEXT, FORMULA}
 
 # The pad is laid out at true size (3 cm keys, spec 6.4) and shown scaled down to fit the hole
 # of the Y palette's ring (fit_scale).
@@ -73,18 +82,17 @@ PAD_LIFT = 0.006  # in front of the palette's picture (the laser meets the pad f
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
 
-def layout():
+def layout(formula=False):
     """(width, height, [(label, (x, y, w, h))]) in metres (at true size) from the pad's top-left
-    corner."""
+    corner. formula: the Quest's rows (FORMULA_ROWS); the size is the same either way. The last
+    key of a row with fewer than COLUMNS keys takes the rest of the row (the wide Enter)."""
     width = 2 * MARGIN_M + COLUMNS * KEY_M + (COLUMNS - 1) * GAP_M
     keys = []
     y = MARGIN_M + DISPLAY_M + GAP_M
-    for row in ROWS:
-        if len(row) == 1:
-            keys.append((row[0], (MARGIN_M, y, width - 2 * MARGIN_M, KEY_M)))
-        else:
-            for column, label in enumerate(row):
-                keys.append((label, (MARGIN_M + column * (KEY_M + GAP_M), y, KEY_M, KEY_M)))
+    for row in FORMULA_ROWS if formula else ROWS:
+        for column, label in enumerate(row):
+            span = COLUMNS - column if column == len(row) - 1 else 1
+            keys.append((label, (MARGIN_M + column * (KEY_M + GAP_M), y, span * KEY_M + (span - 1) * GAP_M, KEY_M)))
         y += KEY_M + GAP_M
     height = y - GAP_M + MARGIN_M
     return width, height, keys
@@ -137,7 +145,8 @@ def pad_pose(frame, width_m, gap=PAD_GAP, lift=PAD_LIFT):
 
 class Typing:
     """What each key types. press(label, current) -> actions, each one of ("select_all",)
-    ("end",) ("caret", text) ("type", chars) ("backspace", count) ("enter",) ("tab",);
+    ("end",) ("caret", text) ("type", chars) ("backspace", count) ("enter",) ("tab",)
+    ("keyboard",) (TO_KEYBOARD: the VR keyboard takes the field);
     current: what the field shows now (a key that adds to the value needs it). text: the
     field's text after the pad's keys (None until a key typed).
 
@@ -158,6 +167,13 @@ class Typing:
         if label == ENTER:
             self.reset()
             return [("enter",)]
+        if label == FORMULA:
+            self.unit = None
+            if self.fresh:  # a formula starts with "=" (it replaces the value, as a first key does)
+                self.fresh = False
+                self.text = "="
+                return [("select_all",), ("type", "="), (TO_KEYBOARD,)]
+            return [(TO_KEYBOARD,)]
         if label == NEXT:
             self.reset()
             return [("tab",)]

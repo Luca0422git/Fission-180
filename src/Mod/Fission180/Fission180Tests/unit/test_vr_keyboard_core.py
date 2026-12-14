@@ -85,8 +85,15 @@ class LayoutTest(unittest.TestCase):
         for char in "abcdefghijklmnopqrstuvwxyz0123456789-_.,":
             self.assertIn(char, labels)
         for key in (core.BACKSPACE, core.SHIFT, core.ENTER, core.NEXT, core.HIDE, core.SPACE, core.LEFT,
-                    core.RIGHT, core.SYMBOLS):
+                    core.RIGHT, core.SYMBOLS, core.ESC):
             self.assertIn(key, labels)
+
+    def test_esc_on_both_pages(self):
+        for page in (core.LETTERS_PAGE, core.SYMBOLS_PAGE):
+            rects = dict(core.layout(page))
+            self.assertIn(core.ESC, rects, page)
+            self.assertAlmostEqual(rects[core.ESC][2], core.KEY_M, msg="one key wide")
+            self.assertGreaterEqual(rects[core.SPACE][2], 3 * core.KEY_M, "the space bar still wide")
 
     def test_the_signs_page(self):
         labels = {k[0] for k in core.layout(core.SYMBOLS_PAGE)}
@@ -249,6 +256,19 @@ class TypingTest(unittest.TestCase):
         f = Field().type(core.Typing(), [core.HIDE])
         self.assertEqual((f.text, f.done), ("", 1))
 
+    def test_esc_is_the_esc_key_and_steps_aside(self):
+        # (a value box keeps its old value, a dialog's Esc button; in a text box too)
+        t = core.Typing()
+        t.press(core.SHIFT)
+        self.assertEqual(t.press(core.ESC), [(core.KEY, "Escape"), (core.DONE,)])
+        self.assertFalse(t.shift)
+        self.assertEqual(core.Typing().press(core.ESC, multiline=True), [(core.KEY, "Escape"), (core.DONE,)])
+
+    def test_a_formula_after_the_number_pads_equals(self):
+        # the pad's "= abc" typed "=" and handed the field over: width / 2
+        f = Field("=").type(core.Typing(), ["w", "i", "d", "t", "h", core.SYMBOLS, "/", "2", core.ENTER])
+        self.assertEqual((f.text, f.returns, f.done), ("=width/2", 1, 1))
+
     def test_unknown_labels_type_nothing(self):
         self.assertEqual(core.Typing().press("nothing"), [])
         self.assertEqual(core.Typing().press(""), [])
@@ -289,6 +309,8 @@ class KeyNameTest(unittest.TestCase):
         self.assertEqual(core.key_name(" "), "Key_Space")
         self.assertEqual(core.key_name("Backspace"), "Key_Backspace")
         self.assertEqual(core.key_name("Return"), "Key_Return")
+        self.assertEqual(core.key_name("Escape"), "Key_Escape")
+        self.assertEqual(core.key_text("Escape"), "\x1b")
         self.assertEqual(core.key_name("é"), "Key_unknown")
         self.assertEqual(core.key_text("Return"), "\r")
         self.assertEqual(core.key_text("Left"), "")
