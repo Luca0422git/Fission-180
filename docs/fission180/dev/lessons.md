@@ -112,6 +112,11 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   sketch, and the one that takes it away, need `while_busy`.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+- **A Monado run that dies at once with "buffer overflow detected" (FreeCAD exit code 134) is a
+  too-long OUT folder**, not the code. (2026-12-14) Monado's socket is
+  `<XDG_RUNTIME_DIR>/monado_comp_ipc` and a Unix socket's path holds 108 bytes: every run whose
+  path was 108 or longer aborted, every shorter one passed. `xr_check.sh` and `quest_mode_check.sh`
+  now move Monado's folder to a short one in `/tmp` when OUT is long.
 
 ## A freeze or a slow command
 
@@ -173,3 +178,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   on a quieter branch (develop).
 - **There is an Android C library here**: `qemu-aarch64` + Android 10's `linker64` and bionic (the
   Python build's qemu root) run the APK's own FreeCAD; the closest to a headset this sandbox has.
+- **The APK signing key is one key, forever.** (2026-12-14) The first build made
+  `.fission180-cache/android/keys/fission180-debug.keystore` (+ `fission180-debug.pass`) inside a
+  container that is thrown away, and `build_apk.sh` would have quietly made a NEW key when it was
+  missing. Android refuses an update signed with another key; the only way past is an uninstall,
+  which deletes Luca's settings, recovery copies and the designs in the app's own folder. Luca keeps
+  the copy (sent 2026-12-14); a new container needs him to hand both files back. The certificate's
+  SHA-256 is `c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8`. `build_apk.sh` now
+  stops before building when either file is missing or is another key (`signing_key.sh`);
+  `F180_NEW_SIGNING_KEY=1` only on purpose. Never commit the key, never sign a Quest build with any
+  other.

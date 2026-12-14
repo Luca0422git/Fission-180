@@ -60,20 +60,25 @@ rows 5, 6, 8).
 - **A start-up step that goes wrong no longer stops VR from starting** (section 12). Quest
   mode's start-up steps now run one by one: if one goes wrong it is reported and the others still
   happen. VR's start is arranged first, and windows only leave the screen once it is. (If VR
-  itself cannot start, for instance a build without the VR module, the headset still shows
-  nothing: open point 9.)
+  itself cannot start, a plain Android status screen now says why: section 18.)
 - **Fixed: the number pad never came after a drop-down list** (section 13, found by the new
   check). On the Quest, a closed menu or drop-down list kept the keyboard focus, and the number
   pad then ignored the number fields you clicked. Quest mode now lets that focus go.
 - **The keyboard and the number pad no longer overlap** (section 14): for half a second when you
   go from a text field to a number field both are shown; the keyboard now sits below the pad.
-- **A message line in VR** (section 16, finish round). When a tool cannot start ("Line cannot
+- **A message line in VR** (section 17, finish round). When a tool cannot start ("Line cannot
   start here"), when a step of the design fails, or when Quest mode refuses a way out of VR, a short
   line under the scale label on your right controller says why, in orange, with a small buzz; it
   fades after a few seconds. While a sketch tool runs it says what the tool wants next ("Midpoint
   Line: click the middle"); with something selected it shows the read-out (area, length,
   distance). The ≡ menu's new Messages page lists the last messages and Fission's report lines.
   This works in VR on the PC too (the desktop's own tip is still shown there).
+- **When VR cannot start, a plain status screen says why** (section 18): on a spare phone (no VR at
+  all) it shows at once how far Fission got and that VR cannot start there; on the Quest it appears
+  only after VR failed to start three times in a row, and goes when VR starts.
+- **Designs go to the headset's shared Documents folder** (section 18, Luca's choice):
+  `Documents/Fission 180 Designs`, once Fission 180 has all-files access (one install step); without
+  it, the app's own folder as before, with a notice.
 - **Window parts VR never shows no longer paint** (section 15, efficiency E8-06). Qt kept painting
   the ribbon, the navigation bar, the window's edges and the 3D view's frame into memory although
   the headset never shows them: 23 small pictures on every change of a design, about 50 on every
@@ -282,8 +287,9 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `fission180/vr_menus_core.py` | `QUIT_LABEL = None` after `FILE`; `Menu` lays out the VR section with it when set | `# QUEST HOOK`: section 16 |
 | `fission180/versions_ui.py` | `Recovery.save_all(even_busy=)`, `Recovery.keep_copies()` (`kept`: `clear_for` / `clear_session` keep the copies) | section 16; unchanged on a PC (nothing sets them there) |
 | `fission180/crashlog.py`, `crashlog_core.py`, `report_ui.py` | the crash folder and Report a Problem's file under the results folder on Android only | section 16 |
+| `fission180/versions_ui.py` | `QUEST_DESIGNS_FOLDER = None` (`# QUEST HOOK`); `default_project_folder()` split into it and `standard_designs_folder()` | section 18: the designs folder on Android |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
-| `fission180/vr_messages.py` | `SCAN_TOOLTIPS = False` (`# QUEST HOOK`, section 16) | Quest mode sets it (`_tooltips_in_vr`, a step of `_launch`); `_refused` also calls `vr_messages.say` |
+| `fission180/vr_messages.py` | `SCAN_TOOLTIPS = False` (`# QUEST HOOK`, section 17) | Quest mode sets it (`_tooltips_in_vr`, a step of `_launch`); `_refused` also calls `vr_messages.say` |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
 
 No FreeCAD file was changed. The follow-ups (sections 11-14) added no hook to any `vr_*.py`
@@ -343,9 +349,10 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
 8. **Tooltips in VR** (section 4.1; `vr-only-gaps.md` gap 2): `commands.tell` and the text of
    every tooltip on the Quest go to VR's message line (section 17). Still open: hover tooltips on
    panels (Qt starts none from the laser: M2b's `QHelpEvent` when the laser rests).
-9. **No VR at all** (section 12): if this build has no VR module, or VR never starts, the windows
-   stay off the screen (VR is retried every 30 s at most). Putting them back on the screen would
-   only help if the Quest showed a 2D window for an immersive app at all: for W4 to decide.
+9. **No VR at all** (sections 12 and 18): if this build has no VR module, or VR never starts, the
+   windows stay off the screen (VR is retried every 30 s at most), and the status screen of section
+   18 says why (at once without a VR runtime; after three failed starts on a headset). Whether the
+   Quest shows an immersive app's plain Android view at all is a headset fact (a phone does).
 10. **W3, two FreeCAD patches for one OpenGL context** (section 11): MeshGui's 3MF thumbnail and
     its visible-facets pick draw their own scenes in contexts of their own, which the guard cannot
     see.
@@ -637,3 +644,58 @@ Tests (2026-12-14, sandbox, logs in `.fission180-cache/quest-native/finish/messa
 | the whole unit suite | `run_tests.sh --only unit` | 5,127 tests, OK |
 | no fixed waits | `tools/fission180/check_waits.py` | 0 / 0 |
 
+
+## 18. Without VR: the status screen; designs in the shared Documents folder (2026-12-14)
+
+Luca wanted to try the APK on a spare Android phone, which has no VR, and on the Quest nothing at all
+was shown when VR could not start (open point 9). Both now have an answer outside VR; on a PC nothing
+of this runs.
+
+**The status screen** (`fission180/quest_android.py`, logic in `quest_android_core.py`; the app shell's
+`FissionActivity.java` and `native/f180_android.cpp`). Plain Android text in a scroll view, put by the
+activity over Qt's (empty) view on Android's UI thread: not OpenXR, not a Qt window. Python fills it
+through the app's built-in module (`_f180android.show_status(text)` -> JNI ->
+`FissionActivity.showStatus`, which only posts to the UI thread; "" hides it) and writes the same text
+to `<F180_RESULTS_DIR>/status-screen.txt` (`adb pull`), with one `[Fission 180]` log line per change.
+It says "Fission 180 <version> started", the start steps reached (Python, FreeCAD, Fission, Quest
+mode; `[!] VR`), "VR could not start on this device: <reason>" with VR's own words, where designs go
+(and the notice below, if any) and where the logs are. When:
+- the activity tells Python whether the device is a VR headset (`F180_VR_HEADSET`, from
+  `PackageManager.hasSystemFeature("android.hardware.vr.headtracking")`). On a device that is not one
+  the activity shows "Fission 180 is starting" with the app files' unpack progress at once, and Python
+  replaces it at each start step and at the first failed VR start ("this device has no VR runtime (it
+  is not a VR headset)");
+- on a headset (or a device that did not say) the screen appears at the first failure only when trying
+  again cannot help (no VR runtime: Fission180XR's `XrResult -51` / the loader would not start; no VR
+  module), otherwise after `STATUS_AFTER_FAILURES` (3) failed starts in a row (a first failure can be
+  the runtime waking up);
+- it goes as soon as VR runs (`try_start` and the watch call `quest_android.vr_started`). On the Quest
+  with VR running it never appears.
+Quest mode's hooks: `at_init` and the end of `at_gui_init` report the steps, `try_start` reports each
+failure (VR's words: the `_tell` guard keeps the last one in `STATE["last_problem"]`) and each start;
+all through `quest_mode._android`, which never raises.
+
+**Designs** (Luca's choice: the shared Documents folder). The manifest declares
+`MANAGE_EXTERNAL_STORAGE`, which only the person grants (Settings > Apps > Fission 180 > All files
+access, or `adb shell appops set --uid org.fission180.Fission180 MANAGE_EXTERNAL_STORAGE allow`). The
+activity tells Python the shared Documents folder (`F180_SHARED_DOCUMENTS`, from
+`Environment.getExternalStoragePublicDirectory`) and whether the access is given
+(`F180_ALL_FILES_ACCESS`, `Environment.isExternalStorageManager()`). Quest mode's window start
+(`at_gui_init` step "the designs folder") then sets `versions_ui.QUEST_DESIGNS_FOLDER` to
+`<Documents>/Fission 180 Designs` when the access is given and a file can be written there: Save,
+Open, the Data Panel, Home's Locate and Fission's file dialogs all start from
+`versions_ui.project_folder()`, so they all follow (a folder chosen in the settings still wins).
+Otherwise the hook stays None: the app's own folder as before (Qt's DocumentsLocation, which Android
+maps to `Android/data/<package>/files/Documents`), one warning line, and a notice (how to give the
+access) on the status screen and, once VR runs, through `commands.tell` (VR's message line shows it
+once that group's work is in). Designs saved in the app's folder before the access was given are
+named in a notice, never moved. Recovery copies, settings and AI keys stay in the app's private
+folder. Applied on Android, and in a PC test that sets `F180_SHARED_DOCUMENTS`
+(`quest_mode_check.sh` does, with access given).
+
+Tests: `test_quest_android_core.py` (unit: where designs go, the reasons, when the screen shows, its
+words; the glue with stand-ins for the native module, `versions_ui` and `commands`), GUI test O and N
+in `quest_mode_gui.py` (designs in the run's shared folder, the fallback and back; a pretend VR module
+that answers as on a phone: the screen at once with the steps, hidden when VR then starts), the app
+shell's host test (`activity_hosttest.sh`: `status`, `phone`, `devicefail`, `nocontent`). Only a
+device shows the views themselves.

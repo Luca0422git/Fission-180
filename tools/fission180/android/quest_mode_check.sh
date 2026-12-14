@@ -13,6 +13,9 @@
 #      pretend EXITING (Quit from Meta's menu) quits without starting VR again and keeps the
 #      copy; the next start offers it, and ≡ > Quit Fission 180 asks its question as a VR panel.
 #      Both starts must end by themselves with exit code 0.
+# Each run is told what the app's activity tells Python on Android: a shared Documents folder (in
+# the run's profile) and all-files access given (F180_SHARED_DOCUMENTS, F180_ALL_FILES_ACCESS:
+# fission180/quest_android.py), so designs go there.
 # Each run passes when the test's checks pass, FreeCAD printed no Python error, ended with exit
 # code 0 and left no Fission crash marker (Quest mode closes the off-screen main window
 # FreeCAD's own way when quitting: Qt's quit does not close off-screen windows).
@@ -63,7 +66,9 @@ run() {
         mkdir -p "${profile}/Mod/Fission180XR"
         ln -s "${module}" "${profile}/Mod/Fission180XR/Fission180XR.so"
     fi
+    # (as the app's activity says on Android: the shared Documents folder, all-files access given)
     FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE="${mode}" FISSION180_SMOKE_OUT="${dir}" \
+        F180_SHARED_DOCUMENTS="${profile}/shared/Documents" F180_ALL_FILES_ACCESS=1 \
         timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${gui}" > "${dir}/${result}.log" 2>&1
     rc=$?
     grep -aoE "\[Fission 180\] ${result} (FAIL|note).*" "${dir}/${result}.log" | cut -c1-400
@@ -101,6 +106,13 @@ if [ "${MONADO}" = 1 ]; then
         FAILED+=("monado (no module)")
     else
         export XDG_RUNTIME_DIR="${OUT}/runtime"
+        # Monado's socket, <XDG_RUNTIME_DIR>/monado_comp_ipc, must fit a Unix socket's path (108
+        # bytes with its end): with a long OUT, monado-service and FreeCAD's OpenXR client abort
+        # ("buffer overflow detected", FreeCAD exit code 134). Then a short folder in /tmp.
+        if [ "${#XDG_RUNTIME_DIR}" -gt 90 ]; then
+            XDG_RUNTIME_DIR="$(mktemp -d /tmp/f180-qm-XXXXXX)"
+            trap 'rm -rf "${XDG_RUNTIME_DIR}"' EXIT
+        fi
         mkdir -p "${XDG_RUNTIME_DIR}" && chmod 700 "${XDG_RUNTIME_DIR}"
         rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
         # (monado-service watches its standard input: a pipe held open, as xr_check.sh does)

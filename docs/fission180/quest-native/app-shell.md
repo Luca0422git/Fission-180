@@ -44,7 +44,7 @@ two open points are decided here, section 4 and 5).
 
 | Piece | File | What it does |
 |-|-|-|
-| Activity | `android/src/org/fission180/FissionActivity.java` | `extends QtActivity`; sets the environment (`F180_RESULTS_DIR` first, then `F180_HOME`, `F180_USER`, `F180_BUILD_ID`, `SSL_CERT_FILE`, ...), writes `install-status.txt`; when the build's stamp changed, unpacks the asset zips listed in `assets/f180/install.txt` into `<files>/f180` and links native Python modules **on its own thread**; then `super.onCreate` (Qt does the rest). `waitForFiles()` for `main()` |
+| Activity | `android/src/org/fission180/FissionActivity.java` | `extends QtActivity`; sets the environment (`F180_RESULTS_DIR` first, then `F180_HOME`, `F180_USER`, `F180_BUILD_ID`, `SSL_CERT_FILE`, ...), writes `install-status.txt`; when the build's stamp changed, unpacks the asset zips listed in `assets/f180/install.txt` into `<files>/f180` and links native Python modules **on its own thread**; then `super.onCreate` (Qt does the rest). `waitForFiles()` for `main()`. Also tells Python what the device is and may do (`F180_VR_HEADSET`, `F180_SHARED_DOCUMENTS`, `F180_ALL_FILES_ACCESS`) and holds the **status screen** (`showStatus`, plain Android text over Qt's view when VR cannot start: a phone, or VR starts that keep failing; filled from Python through `_f180android.show_status`; `fission-apk.md` section 6) |
 | Manifest | `android/AndroidManifest.xml` | Quest + OpenXR entries (section 3) |
 | Gradle file | `android/build.gradle` | Qt 6.8.3's own template, plus `noCompress 'zip'` |
 | Native entry | `native/main_python_qt.cpp` (step 1), `native/main_fission.cpp` (step 2), `native/f180_android.{h,cpp}` | `libFission180_arm64-v8a.so`, whose `main()` Qt calls on its main thread |
@@ -473,7 +473,10 @@ work folder `.fission180-cache/android/app-shell/<flavour>/`. Package names:
 Signing: `.fission180-cache/android/keys/fission180-debug.keystore` (made once, PKCS12, RSA 3072,
 password in `fission180-debug.pass` next to it; never committed; the file name says "debug" from
 the first builds, it is our own key and signs both variants). The same key every build, so
-`adb install -r` updates keep the app's data. Variants (4.4): release by default (not
+`adb install -r` updates keep the app's data. Luca keeps the copy (sent 2026-12-14): when either
+file is missing, or is another key (certificate SHA-256 not `c8a9a1ef...b1e8`), `build_apk.sh`
+stops at step 1 and says to restore them (`signing_key.sh`; `F180_NEW_SIGNING_KEY=1` only on
+purpose; `fission-apk.md` section 6). Variants (4.4): release by default (not
 debuggable: what goes on the headset); debug on request (debuggable, so `adb shell run-as`
 reaches the app's files: W6's quick updates). The native code is our Release build either way.
 `F180_ALLOW_MISSING=1` builds even when a required input is missing; the check then says
@@ -655,6 +658,21 @@ package below:
 - `noplan`: no `install.txt` in the APK: `onCreate` still returns and Qt still starts, `main()` gets
   "preparing the app's files failed: java.io.FileNotFoundException ...", `install-status.txt` says
   FAILED, `F180_INSTALL_ERROR` is set.
+- The status screen and the device's description (2026-12-14, `fix/fin-android-app`; stand-ins
+  for `View`, `ViewGroup`, `FrameLayout`, `ScrollView`, `TextView`, `PackageManager`, `Environment`,
+  `android.R`; the stand-in `QtActivity` puts Qt's layout in the content view as Qt does, and
+  queues `runOnUiThread` from other threads for the test to run on "main"): `status` (a headset:
+  nothing shown by itself; `showStatus` from Qt's main thread touches no view there, the UI thread
+  puts the text over Qt's view, on top; "" and null hide it; shown again it is the same one view;
+  `F180_VR_HEADSET=1`, `F180_SHARED_DOCUMENTS`, `F180_ALL_FILES_ACCESS=1`), `phone` (not a
+  headset: "Fission 180 is starting" at once while the unpack waits, its end shown, views touched
+  on the UI thread only, Python's text then replaces the activity's for good), `devicefail` (every
+  device question throws: a headset, no access, no shared folder assumed; Qt still starts),
+  `nocontent` (no content view: logged, nothing thrown). All passed; `FissionActivity.java` also
+  compiles against the real `android-34/android.jar` with Qt's `QtActivity.java` and
+  `Qt6Android.jar` (`javac -Xlint:all --release 8`: no warning but Java 8's own). Whether the text
+  is really seen (a phone; on the Quest, whether Horizon OS shows an immersive app's Android view at
+  all) only a device shows. `F180_HOSTTEST_DIR` gives the test a work folder of its own.
 
 **Unpack time** (`--time N`: N first starts on fresh folders, the real Java; sandbox: 4 shared
 x86-64 cores, HotSpot JVM 21, ext4 on a virtual disk, other agents' builds running; the first run

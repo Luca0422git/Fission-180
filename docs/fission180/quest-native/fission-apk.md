@@ -33,7 +33,13 @@ section 6.3 there has the design of the load groups). **Nothing here has run on 
 - **Object names are now exactly the PC's**: FreeCAD on the Quest uses the same Unicode library
   (ICU, linked in, 60 KB) as on the PC instead of Qt's tables (the coordinator's decision).
 - **What only your headset can show** is in section 5; **how to install it** in section 6 (USB cable,
-  developer mode, one command).
+  developer mode, two commands: the install and the all-files access that puts your designs in the
+  headset's shared Documents folder, `Documents/Fission 180 Designs`, where they survive an uninstall).
+- **A spare Android phone can run it too, just to see it start** (section 6, "On a phone"): Android 14
+  or newer, 64-bit. A phone has no VR, so instead of the 3D view it shows a plain status screen that
+  says how far Fission got (Python, FreeCAD, Fission, Quest mode) and that VR cannot start there.
+- **The app has Fission's own icon**, and every APK must be signed with the one kept key (Luca has
+  the copy): a build stops instead of quietly making a new key (section 6, "The signing key").
 
 ## 1. What the APK holds
 
@@ -305,26 +311,88 @@ Results (`.fission180-cache/android/app-shell/fission-qemu.log`, `qemu-check-fis
 3. On the PC (or let a Claude session with the Quest on USB do it):
    ```
    adb install -r fission180-fission.apk
+   adb shell appops set --uid org.fission180.Fission180 MANAGE_EXTERNAL_STORAGE allow
    ```
-   (`-r` replaces an earlier install and keeps its data; the APK is signed with the same key every
-   build.) The file is `.fission180-cache/android/apk/fission180-fission.apk` on the build machine.
-4. In the headset: **Library > Unknown sources > Fission 180**. The first start unpacks Fission's
-   files (Horizon's loading dots for a few seconds), then VR starts by itself (Quest mode).
+   (`-r` replaces an earlier install and keeps its data: every APK is signed with the same kept key,
+   see "The signing key" below.) The second line gives Fission 180 **all-files access**, once per
+   install, so your designs go to the shared Documents folder (next step). In the headset the same
+   switch is **Settings > Apps > Fission 180 > All files access** (the exact menu names on Horizon OS
+   are not checked yet). The file is `.fission180-cache/android/apk/fission180-fission.apk` on the
+   build machine.
+4. In the headset: **Library > Unknown sources > Fission 180** (with Fission's own icon). The first
+   start unpacks Fission's files (Horizon's loading dots for a few seconds), then VR starts by itself
+   (Quest mode).
 5. Results and logs:
    ```
-   adb logcat -s Fission180                                                     # live, tag Fission180
-   adb pull /sdcard/Android/data/org.fission180.Fission180/files/              # install-status.txt, results
+   adb logcat -b all > fission-log.txt                                          # everything, into a file
+   adb logcat -b crash                                                           # native crash backtraces
+   adb pull /sdcard/Android/data/org.fission180.Fission180/files/              # install-status.txt, status-screen.txt
    ```
    That folder (the app's results folder, `F180_RESULTS_DIR`) also holds `start-progress.txt` (each
    start-up milestone, written by Quest mode), `vr-status.txt` (VR's last start, problem or end),
    `crash/` (Fission's crash log) and Report a Problem's file (`quest-mode.md` section 16).
-   FreeCAD's own settings and designs stay in the app's private folder
-   (`/data/user/0/org.fission180.Fission180/files/user/freecad`); the debuggable variant
-   (`build_apk.sh fission debug`) lets `adb shell run-as org.fission180.Fission180` read them.
+   (`adb logcat -s Fission180` shows only Fission's own lines; it hides gl4es (tag `LIBGL`), Qt, the
+   OpenXR loader and Android's crash lines.) FreeCAD's own settings, Fission's recovery copies and AI
+   keys stay in the app's private folder (`/data/user/0/org.fission180.Fission180/files/user/freecad`);
+   the debuggable variant (`build_apk.sh fission debug`) lets `adb shell run-as
+   org.fission180.Fission180` read them.
+
+**Where your designs are.** With all-files access (step 3) Fission saves and opens designs in
+**`/sdcard/Documents/Fission 180 Designs`** (the shared Documents folder,
+`/storage/emulated/0/Documents/...`; `fission180/quest_android.py`). That folder stays when Fission 180
+is uninstalled, shows when the Quest is connected to a PC by USB, and holds what other apps save there.
+Copy designs with adb:
+```
+adb pull "/sdcard/Documents/Fission 180 Designs" .                              # headset -> PC
+adb push "My part.FCStd" "/sdcard/Documents/Fission 180 Designs/"               # PC -> headset
+```
+Without all-files access Fission falls back to its own folder,
+`/sdcard/Android/data/org.fission180.Fission180/files/Documents/Fission 180 Designs` (what every build
+before this one used): it still works and `adb pull` reaches it, but **Android deletes it when Fission
+180 is uninstalled**. Fission then writes one `[Fission 180]` line, puts the notice on the status screen
+and, once VR runs, tells it in VR. Give the access and start Fission again: new designs go to the
+shared folder; designs saved before stay where they were (Fission names how many and never moves them
+itself: open each and save it into the shared folder). A folder chosen in Fission's settings
+(the project folder) still wins over both.
+
+**The signing key.** Every Fission 180 APK is signed with one kept key:
+`.fission180-cache/android/keys/fission180-debug.keystore` and its password file
+`fission180-debug.pass` (made 2026-12-14; never committed; the name says "debug" from the first
+builds, it signs both variants). Its certificate SHA-256 is
+`c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8` (`check_apk.sh` prints the one each
+APK carries). **Luca has a copy (sent to him 2026-12-14); that copy is the backup.** Android installs an
+APK over the one on the headset only when both carry the same key; with another key the only way is
+an uninstall, which deletes the app's private data (settings, recovery copies, AI keys) and the
+designs in its own folder. So `build_apk.sh` never makes a new key by itself: when either file is
+missing, or the keystore is not this certificate, it stops before building and says to restore both
+files from Luca's copy into `.fission180-cache/android/keys/` (`chmod 600` both;
+`tools/fission180/android/app/signing_key.sh`). `F180_NEW_SIGNING_KEY=1` makes or accepts another key,
+only on purpose (and the headset then has to uninstall Fission 180 first).
+
+**On a phone or tablet (no VR).** The same APK installs on an Android phone if it runs **Android 14 or
+newer on a 64-bit ARM chip** (arm64-v8a; most phones since about 2017 have one; check with
+`adb shell getprop ro.build.version.release` and `adb shell getprop ro.product.cpu.abi`). Install it
+the same way (developer options and USB debugging on the phone, then step 3; about 600 MB free after
+the first start). The manifest's headset entries are filters for app stores, which `adb install`
+should not apply: not tried on a phone yet. A phone has no VR runtime, so Fission's 3D
+view and windows (which exist only in VR) cannot appear; instead the app shows a plain **status
+screen**: "Fission 180 is starting" with the app files' unpack progress at once, then which start
+steps were reached (Python, FreeCAD, Fission, Quest mode), "VR could not start on this device: this
+device has no VR runtime (it is not a VR headset)", where designs go and where the logs are
+(`FissionActivity.java`, `fission180/quest_android.py`). That proves FreeCAD and Fission start on that
+device; nothing more can be done there. On the Quest the same screen appears only when VR fails to
+start three times in a row, and goes when VR starts (whether Horizon OS shows an immersive app's
+plain Android view at all is a headset fact, not checked yet).
 
 ## 7. Problems left open
 
 - **Not run on a headset** (section 5).
+- **The APK described in section 1 predates the icon, the status screen, all-files access and the
+  signing-key guard** (2026-12-14, `fix/fin-android-app`): they are in the next build. Only a device
+  shows whether the status screen is seen over Qt's view (on a phone; on the Quest, whether Horizon OS
+  shows an immersive app's plain Android view at all), the exact name of Horizon OS's all-files access
+  switch, and that the shared Documents folder is writable once the access is given (Fission falls back
+  to its own folder, with a notice, if not).
 - The app answers two FreeCAD assumptions itself (`readlink`, `setDefaultFormat`). FreeCAD patches
   (`app-shell.md` 6.1, 6.2 item 4: `#ifdef __ANDROID__` in `ApplicationDirectories.cpp` and
   `Gui/Application.cpp`) would be the cleaner fix; the app's answers then change nothing.

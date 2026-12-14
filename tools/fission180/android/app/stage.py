@@ -5,7 +5,8 @@ Run by build_apk.sh with the build machine's Python 3.11 (python3.11 -I stage.py
 PACKAGE_DIR, the folder androiddeployqt copies over Qt's own template
 (QT_ANDROID_PACKAGE_SOURCE_DIR):
 
-  AndroidManifest.xml, build.gradle, src/org/fission180/FissionActivity.java
+  AndroidManifest.xml, build.gradle, src/org/fission180/FissionActivity.java,
+  res/mipmap-*/ic_launcher.png   (the app's icon)
   libs/arm64-v8a/*.so      every native library except Qt's (androiddeployqt adds Qt's, from the one
                            Qt kit, together with libc++_shared.so)
   assets/f180/install.txt  FissionActivity's plan: zips to unpack (with their file counts, for the
@@ -591,7 +592,7 @@ class Stage:
             lines.append("env\t%s\t%s" % (name, value))
         with open(os.path.join(self.package, "assets", "f180", "install.txt"), "w") as f:
             f.write("\n".join(lines) + "\n")
-        # Manifest, Gradle file, Java: from the app's android/ folder.
+        # Manifest, Gradle file, Java, the icon (res/): from the app's android/ folder.
         src_android = os.path.join(a.app_dir, "android")
         for d, dirs, files in os.walk(src_android):
             for f in files:
