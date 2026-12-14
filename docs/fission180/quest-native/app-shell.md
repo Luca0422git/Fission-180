@@ -293,10 +293,10 @@ stored, `encodings` in it), apksigner v2/v3 and the certificate's SHA-256, sizes
 **The milestone APK built today** (`build_apk.sh python-qt` with `F180_ALLOW_MISSING=1`, because
 numpy and pivy are not built yet; Python from Chaquopy, section 5.2):
 `.fission180-cache/android/apk/fission180-python-qt.apk`, 34,544,082 bytes, sha256
-`da861b6123a47b3c2776d23e7edf59ebe281522386218b267e73b7379fcb6189`. `check_apk.sh`: **passed**
+`409dccac68632af3c85ed80e655e516841cd7c3b4e61daaeb7ef780fec60b3be`. `check_apk.sh`: **passed**
 (`.fission180-cache/android/apk/fission180-python-qt.check.txt`):
 
-- `package: name='org.fission180.pyqtcheck' versionCode='263480618' versionName='0.1.0-beta.4.3.2.vr.3.1-quest'`,
+- `package: name='org.fission180.pyqtcheck' versionCode='263480633' versionName='0.1.0-beta.4.3.2.vr.3.1-quest'`,
   `sdkVersion:'34'`, `targetSdkVersion:'34'`, `native-code: 'arm64-v8a'`, `application-debuggable`,
   launchable activity `org.fission180.FissionActivity`; all 15 manifest entries of section 3 found,
   one `glEsVersion` (`0x00030002`), `extractNativeLibs(0x010104ea)=true`.
@@ -320,7 +320,8 @@ numpy and pivy are not built yet; Python from Chaquopy, section 5.2):
   resources 5.2 (of it `classes.dex` 5.06 MB: Qt's Java, androidx.core and the Kotlin library
   androidx.core brings; a debug build does not shrink it). **APK 34.5 MB; on the headset after the
   first start about 110 MB** (APK + 64.3 MB installed libraries + 11.6 MB unpacked files).
-- Gradle: `BUILD SUCCESSFUL in 55s` (sandbox, under the build lock).
+- Gradle: `BUILD SUCCESSFUL in 55s` the first time (cold daemon), `in 6s` the next (sandbox, under
+  the build lock; most of the wait is the lock queue behind other agents' builds).
 - Notes, not problems: `libsqlite3_python.so` (Chaquopy's) has RUNPATH `/usr/local/lib` (no such
   folder on the headset; ignored); aapt2 adds the implied features `android.hardware.faketouch` and
   `android.hardware.screen.landscape` (only stores filter on them; `adb install` does not).

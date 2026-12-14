@@ -121,6 +121,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   `SoMaterial.diffuseColor` and `coordIndex` stay the same and `sa.access_colors` /
   `sa.draft_colors` are not called (count with a wrapper); (2) each option change gives exactly
   the arrays a fresh build gives; (3) undo / redo; plus the existing surface analysis scenarios.
+- **Verification (2026-12-14): CONFIRMED.** Read `surface_analysis_ui.py:40-80` (`schedule` / `_run` / `refresh`), `119-145` (`_DocWatch`), `530-537` (`updateData`), `588-645` (`redraw`: `removeAllChildren` at 592, `_colors` at 634, `core.mix` at 635), `672-690` (`_colors`) and `surface_analysis.py:701-726, 779-784`: only the mesh (574-586) and the sharp edges (646-651) are cached; the colours are recomputed on every redraw. The dialog's `_apply` (1397-1450) writes each changed option (Opacity included) on the analysis, `updateData` schedules a redraw, so an Opacity change re-runs `access_colors`. The key listed covers every input read (Flip is folded into `PullVector`, `surface_analysis.py:518`; `obstacle_triangles` reads only the owner, covered by `stamp`). Numbers match `access_bench2.out`. Fix note: when the group is kept, keep `self.stripes`, `self.curves` and `self.sharp_edges` too (scenarios read them).
 
 ### S14-02 Analysis meshes cut flat faces into hundreds of thousands of triangles whose colour does not vary (RAM, GPU every frame; per design open / analysis shown)
 
@@ -159,6 +160,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 - **Test**: for each of the three kinds on the golden models, the set of colours on every planar
   face is the same single colour old and new; screenshot diff of the Draft scenario on llvmpipe
   is 0; triangle count reported in the scenario log.
+- **Verification (2026-12-14): CONFIRMED.** `surface_analysis.py:604-628`: each face is subdivided (610) and a planar face gets one normal and curvature (0, 0); `draft_colors` / `map_colors` / `radius_colors` read only normals / curvatures (701-726); `subdivide` adds linear midpoints (`analysis_core.py:459`) and already leaves T-junctions (474-475). Each view provider has its own `cache` (`surface_analysis_ui.py:513`), so putting the kind in the mesh key loses no sharing. `colored_into` lights per vertex (348-362) with FreeCAD's directional headlight, so equal normals and colours give the same shade across the face; "same picture" rests on that (no local viewer, no point light): the screenshot diff the report asks for is the proof. Numbers match `planar_bench.out` and `meshmem_bench.out`.
 
 ### S14-03 Open-edge and shell bookkeeping of surfaces is quadratic: 2-3 s at 205 faces, 130 s at 1,505 faces (freeze; per operation)
 
@@ -189,6 +191,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 - **Test**: unit test old vs new `free_edges` / `shells_or_faces` on random open shells and the
   golden surfaces (same edges, same order); golden models Stitch, Untrim, Extend, Offset, Thicken,
   Surface Fillet.
+- **Verification (2026-12-14): CONFIRMED.** Code as described (`surface_geom.py:107-134, 324-331`); callers found by grep: `surface_geom.py:151, 282-299, 308-312, 1814, 1864, 2180, 2207, 2303, 2637, 2654`, `surfmod.py:300, 344, 536, 758, 884, 1742, 1789`, `surface_ui.py:92, 2632` (`sew` calls `_open_count` only when its tolerance is above 1e-6). `topo_proto.py` is the proposed fix and compares the result edge by edge in order. Cost of the fix itself, measured here: `hashCode()` takes 13-28 us per call (`hc.out`: 7,224 edge hash codes 95-105 ms), so the ~1-2 s at 1,505 faces stays a guess (plausible).
 
 ### S14-04 Trim's pieces: every pair of pieces compares their edges, with the edge lists rebuilt in the inner loop: 9.9 s at 205 faces (freeze; per operation)
 
@@ -209,6 +212,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   either copy of a shared edge measures the same geometry.
 - **Test**: unit test old vs new on the golden Trim cases (same cells: sorted points and sizes);
   golden Trim models; Trim dialog scenario.
+- **Verification (2026-12-14): CONFIRMED.** `surface_geom.py:2047-2054` re-lists `pieces[j].Edges` for each `e1`. The groups do not depend on the union order: `groups` is filled in piece order (2056-2057), members stay in piece order, and the cells are sorted afterwards (2064), so the hash-bucket version gives the same cells in the same order. Runs in `trim()` (2089) and in `TrimPanel._compute_cells` (`surface_ui.py:2906-2934`), which is cached by `cells_key` (2888-2904).
 
 ### S14-05 Minimum Radius "Include Sharp Curves": every edge scans every face's edges, 10.8 s at 206 faces, and the dialog does it again, uncached, at every change (freeze; per operation and per dialog change)
 
@@ -231,6 +235,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   `owners[0]`), which the sort by index keeps.
 - **Test**: old vs new polylines (same list, same order) on golden parts; Minimum Radius scenario:
   hint count unchanged; count calls per option change (1 at most).
+- **Verification (2026-12-14): CONFIRMED.** `surface_analysis.py:753-755` as described; the dialog's count (`surface_analysis_ui.py:1448-1449`) is uncached and runs on every option change with Include Sharp Curves on. Small correction: it runs before the view provider's redraw (`schedule(self.doc, 0)` at 1444 fires after `_apply` returns), not after; when the shape is unchanged the view provider reads its cache, so the dialog's call is the whole 10.8 s per change at 206 faces. `face.Edges` lists each edge once, so a face cannot appear twice in a bucket.
 
 ### S14-06 Trim and Boundary Fill pieces: Python ray casting at every hover tick, re-meshing at every hover change, double rebuild after each click (freeze; per event)
 
@@ -263,6 +268,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   of rays (ties only at exact equal distances). (b) same triangles.
 - **Test**: unit: `nearest_hit` old vs new over 10,000 rays on golden pieces; GUI scenarios of
   Trim and Boundary Fill; count `tessellate` calls per hover change (0).
+- **Verification (2026-12-14): CONFIRMED.** `surface_pick.py:155-184` (pure-Python ray test), 206-209 and 288-309 (50 ms single-shot hover timer), 227-239 (`paint` calls `ShapeOverlay.show`, which tessellates again, 112-126); `surface_ui.py:2944-2989` (click: `_paint_cells` then `changed()`; `after_recompute` 769-779 -> `refresh_cells` -> `_paint_cells` again) and `TrimPanel.refs` (2808-2811) from `SurfacePanel.apply` (738). Notes: the ray is cast only while the Cells box is active (`_cells_off`); only drawn states are re-tessellated ("idle" cells are not drawn), so 124 ms is the all-drawn case. On the Quest the C++ `Base::Vector3d` arithmetic may be compiled with fused multiply-add on aarch64 while numpy's separate ufuncs are not, so run the 10,000-ray comparison on the Quest build as well (ties only at triangle borders).
 
 ### S14-07 Sketch shading: the "face's own area" test runs distToShape against every projected edge, ~1,800 times per sketch edit (freeze; per event)
 
@@ -284,6 +290,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 - **Behaviour risk**: none (an exact prefilter; OCC's edge boxes enclose the edge).
 - **Test**: `face_areas` old vs new on the golden sketches (identical index lists); sketch shading
   scenario.
+- **Verification (2026-12-14): CONFIRMED.** `sketch_regions.py:67-105` as described; runs from `SketchSession._refreshed` (`sketch_mode.py:1204-1218`, 120 ms single-shot restarted by each change) -> `shading.update` (3478). The projected edges are fresh `geometry.toShape()` edges (`sketch_regions.py:61`) with no mesh on them, so their `BoundBox` is computed from the curve and encloses it: the prefilter is exact with the tolerance plus a margin.
 
 ### S14-08 The 90-degree marks pair every level line with every upright line on every sketch edit (freeze; per event)
 
@@ -300,6 +307,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 - **Behaviour risk**: none (exact filter).
 - **Test**: the existing unit tests of `sketch_right_angles` plus random sketches old vs new (same
   list).
+- **Verification (2026-12-14): CONFIRMED; saving smaller than stated with the fix as written.** `held_pairs` itself builds every Horizontal x Vertical pair and `corners` sorts them (`sketch_right_angles.py:84-87, 98`). Measured here (`verify/ra_resid.py`, sandbox Python, 5 runs): `held_pairs` + `sorted` alone take 18-31 ms at 100 rectangles and 85-164 ms at 200, against 183-270 ms / 770-1,092 ms for the whole `corners` in the same runs. Keeping `held_pairs` as is and filtering its pairs leaves that quadratic part: ~170 ms -> ~20-30 ms at 100 rectangles, not "a few ms". For a few ms: take candidate pairs from the grid, keep those that are held (Perpendicular pair set, or one line level and the other upright), then sort them (same order, since the list is sorted).
 
 ### S14-09 Sketch Scale and the sketch patterns re-read the whole sketch for every picked curve, on every drag step and hover change (freeze; per event)
 
@@ -330,6 +338,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   the cache must be cleared on undo while the tool runs (as `_geometry` is).
 - **Test**: sketch pattern / scale GUI scenarios (drag, box, undo while the tool runs); unit:
   `default_base` old vs new.
+- **Verification (2026-12-14): CONFIRMED; one gap in the fix.** Five `base()` calls per drag step checked: `drag_grab` (180), `_place_arrow` (160), `_changed` -> `_show` -> `result_polys` (197) and `extra_marks` (203) (`sketch_move_tool.py:689-695`), `ScalePanel.refresh` -> `base_text` (358); `_polys` is cached (`sketch_move_tool.py:437-443`), `_vertex` is not (100). Pattern `originals()` (468-469) runs on every `_show` (495-498) and in `copies()` (477). Gap: both new caches must also be cleared in `changed()` (every sketch change while the tool runs: `sketch_move_tool.py:379-381` clears `_polys` there, `sketch_draw.py:1165-1167` clears `_geometry` there), not only where `_ref` is cleared or in `undone()`; otherwise a sketch change that does not come through those paths leaves a stale base point or stale originals.
 
 ### S14-10 The sketch pattern's duplicate check compares every copy with every earlier one, on every drag step (freeze; per event)
 
@@ -345,6 +354,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   "move (0, 0) versus whole turn" case as now. Same kept moves in the same order.
 - **Behaviour risk**: none if the neighbour cells cover the tolerance (cell = tol, +-1).
 - **Test**: `test_sketch_pattern_core`: old vs new on random and degenerate move lists.
+- **Verification (2026-12-14): CONFIRMED cost; the fix as written is not exact.** Python's `round()` rounds halves to even (`round(0.5) == 0`, `round(1.5) == 2`), so two values exactly the tolerance apart can fall two cells apart and a +-1 neighbourhood misses them: `verify/grid_round.py` found 6,601 such pairs (first: -0.0083755 and -0.0083745 with tol 1e-6) and none with `floor()`. Use `floor()` and cells a little bigger than the tolerance (or look +-2 cells), for moves and for turns (with the 360 wrap). Cost and callers as stated (`sketch_pattern_core.py:137-172`, `sketch_pattern_tool.py:434-458`).
 
 ### S14-11 Circular Pattern's OK adds its hidden spokes one at a time, re-reading the sketch for each point; the copies' constraints loop the whole sketch per copy (freeze; per operation)
 
@@ -367,6 +377,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 - **Behaviour risk**: low; spoke indices and geometry identical.
 - **Test**: circular / rectangular sketch pattern GUI scenarios (tied degrees of freedom
   unchanged), golden models with sketch patterns, `test_sketch_pattern_core`.
+- **Verification (2026-12-14): CONFIRMED.** The copies are added in one call with no constraint before the spokes (`sketch_pattern_tool.py:824-841`), so adding all spokes in one `addGeometry(list, True)` gives the same points and consecutive indices in the same order (base spoke before its copy's spoke, as `Spokes.ties` makes them, `sketch_pattern_ties.py:131-143`). The constraint prefilter is exact: `copied_constraints` skips any constraint naming a curve outside `mapping` (`sketch_pattern_core.py:374-376`), whose keys are the picked curves for every copy.
 
 ### S14-12 Whole bodies are copied where they are only read (freeze; per operation, per preview)
 
@@ -391,6 +402,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   as is, so the same geometry and element names.
 - **Test**: golden Split Body, Split Face, Patch, Loft-with-edges, Trim models; Create Sketch
   scenarios; a test that the body's `Shape.hashCode()` is unchanged after each call.
+- **Verification (2026-12-14): cost CONFIRMED; the fix is NOT safe as written at the sites that take the shape's box.** A shape that has been displayed carries its display mesh, and FreeCAD's `BoundBox` is then computed from that mesh (`src/Mod/Part/App/TopoShape.cpp:1126-1135`: `BRepBndLib::Add` with triangulation, gap 0), while `copy()` drops the mesh. Measured (`verify/bb.py`): a cylinder of radius 10 gives Y -9.99689..9.99689 uncopied after tessellation, -10..10 for its copy. Sites that size tools from that box: `split.tool_shape` (`split.py:84`, used by 326, 451, 479), `surface.tool_cutter` -> `g.reach` (`surface.py:869`, via `_base` in `_c_trim` 889 and TrimPanel's `around`, `surface_ui.py:2855, 2912`), `sketch_ui.design_box` (82). With `copy=False` those sizes (and the BSpline intersection curves made against the resized tools) would follow the display mesh in the GUI only; the golden models run headless and would not catch it. Safe as proposed: `_edge_faces` (`surface.py:490`), `surface_ui.py:601`, the `distToShape` in `_candidates` (2863). At the box-sizing sites keep the copy or take a box that ignores the mesh (not checked on FreeCAD 1.1 here).
 
 ### S14-13 Face Chain Selection lists the shape's ancestors and scans every face for each edge it visits (freeze; per click)
 
@@ -409,6 +421,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   hash set of the free edges.
 - **Behaviour risk**: none (`taken` is a set, the output is sorted, `_smooth` sees the same pairs).
 - **Test**: unit old vs new on golden parts; Chain Selection scenarios (surface tools, Unstitch).
+- **Verification (2026-12-14): REFUTED (the fix makes the usual click slower; the per-edge cost is overstated).** Measured with FreeCAD 1.1.4 here (`verify/chain_v.py`, `chain_v2.py`, `hc.py`, load ~6, 3 runs unless one): the proposed edge map built once per click costs more than today's whole click: 1,506-face part, 4-edge face: today 47-63 ms, with the map 291-404 ms; 206 faces: 5-17 ms vs 54-73 ms; only a 1,204-edge face gains, 13.7 s -> 6.2-6.5 s (same faces). The per-edge cost today is `ancestorsOfType` 2.0-2.2 ms plus at most 3.3 ms of face scan, not ~16 ms: most of the 65 ms was `list(shape.Faces)` (23-49 ms), which the fix keeps; listing every face's `Edges` costs 172-203 ms and 7,224 `hashCode()` calls 95-105 ms. On the many-edge face ~5 ms per edge stays in `_smooth` (`normalAt` on a face with 1,204 edges). A fix that pays: keep the edge map per shape (`hashCode` / stamp) across the clicks of one dialog, or build it only when the faces visited have many edges.
 
 ### S14-14 Face and edge lists built only to count them or to see that they are not empty, on every preview and recompute (CPU; per operation)
 
@@ -429,6 +442,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   hash set built from `out.Shells`.
 - **Behaviour risk**: none (same counts).
 - **Test**: golden Split Face / Split Body / Surface Fillet / Sweep models; unit: counts equal.
+- **Verification (2026-12-14): CONFIRMED.** Every site read (`split_face_ui.py:246` (the list is on 246, not 245), `split_face.py:154, 562, 579-581, 587, 637`, `split.py:319`, `surfmod.py:78, 217, 219, 1388`, `sweep.py:787`, `sm_convert.py:174`); `countElement` is already used by `surface.is_surface_shape` (`surface.py:130`) and `surfmod.has_faces` (`surfmod.py:39`).
 
 ### S14-15 The Split Face bookkeeping after every recompute lists every later step's faces and edges (CPU; per operation; only in designs with a Split Face) - cost estimated
 
@@ -449,6 +463,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 - **Behaviour risk**: none (same answers; the cache key holds every input).
 - **Test**: the Split Face golden models and the wave 7 replay scenario that checks splits stay;
   measure the settle time before / after on a 30-step body.
+- **Verification (2026-12-14): CONFIRMED, now measured.** Path checked: `keep_splits` (`split_face.py:193-245`) from `timeline_ops.settle` (144, after every recompute); `State` / `Shape` read at 219-220 before `seen` is tested. Measured (`verify/mw.py`): on a 1,506-face step with one split line `_merged_away` 263-330 ms and `_still_there` 264-269 ms; a later step with Refine on that keeps the split runs both at every settle (~0.5 s at 1,500 faces), so the report's ~1 s for 30 steps of ~1,000 faces is low (guess now: several seconds). Fix note: `made_edges` builds new edge objects on every call, so the cache key needs the lines by geometry (rounded midpoints) or hash code, not by object.
 
 ### S14-16 Zebra stripes convert the whole mesh to arrays on every camera tick (CPU; per camera move)
 
@@ -467,6 +482,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   cache `global_box` per `(owner stamp, frame)` in the view provider.
 - **Behaviour risk**: none (same numbers, measured identical).
 - **Test**: zebra scenario: texture coordinates identical for a scripted camera path.
+- **Verification (2026-12-14): CONFIRMED.** `_Tracker._tick` (`surface_analysis_ui.py:226-246`) restripes only when the camera signature changed, so the cost is per tick while the camera moves (as stated); `restripe` (747-791) converts both lists in `core.zebra_parameters` (`analysis_core.py:391-392`) every time. Numbers match `zebra_bench.out`.
 
 ### S14-17 Double-click chain selection in a sketch is quadratic (freeze; per double-click)
 
@@ -480,6 +496,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   the dict) so the result order is the same.
 - **Behaviour risk**: none if the order is kept as described.
 - **Test**: `test_sketch_select_core` old vs new on random chains, branches and duplicates.
+- **Verification (2026-12-14): CONFIRMED.** `sketch_select_core.py:31-55` as described, called once per double-click (`sketch_select.py:158-180`). The proposed `floor()` cells with +-1 neighbours missed no pair in `verify/grid_round.py`; still give the cells a small margin over `tol` (division rounding at the boundary) and remove duplicate candidates (a curve found through both ends).
 
 ### S14-18 Surface modify steps resolve their picks twice per recompute (CPU; per operation) - cost estimated
 
@@ -493,6 +510,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   names)`.
 - **Behaviour risk**: none.
 - **Test**: golden surface modify models.
+- **Verification (2026-12-14): CONFIRMED; small.** `surfmod.py:1385-1391` and 1588: `compute` does not change MEMORY or the picks, so the second `_names_on` returns the same list. In the usual case (picks on the base) it is a `getElement` + `distToShape` per pick (`_checked`, 1514-1535); only picks made on an earlier step (`_same_place`, 1568-1583) make it material.
 
 ### S14-19 Isoparametric Curve re-reads the face's surface for each of its 257 samples (CPU; per value change)
 
@@ -504,6 +522,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   us per read; `lengths` 4.6-5.0 ms; with the surface read once 0.2-0.3 ms, identical list.
 - **Fix**: `surface = face.Surface` once in `lengths` and pass it to `_point`.
 - **Behaviour risk**: none. **Test**: `lengths` old vs new; Isoparametric Curve scenario.
+- **Verification (2026-12-14): CONFIRMED; small (~4.5 ms per call).** `surface_iso.py:48-64` reads `face.Surface` per sample; callers 78, 84, 159 and `surface_iso_ui.py:96, 243`. Numbers match `iso_bench.out`.
 
 ### S14-20 Polling timers while a sketch, a tool or a zebra is open (battery; idle)
 
@@ -524,6 +543,7 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   or a Coin camera sensor read from a Qt timer only when the camera changed) feeding the right-angle
   marks, the origin squares and the zebra.
 - **Behaviour risk**: low. **Test**: `check_waits.py`; scenarios that zoom with marks shown.
+- **Verification (2026-12-14): CONFIRMED as described; saving negligible on the Quest.** Timers checked (`sketch_right_angles.py:246-248, 321-330`, `sketch_tools_ui.py:206-209`, `sketch_project_across.py:102-104, 139-145`, `sketch_ui.py:173-181, 277-289`, `surface_analysis_ui.py:208-224`). Fix gap: `WatchedTool.after` already holds `_GlyphClicks.stop` for Project / Include (`sketch_tools_ui.py:400`, and `_PlaneClicks.stop` for Intersect, 387), so the hook must call both; and `AcrossWatch` must still stop when the `WatchedTool` never started (`start()` returns False, 197-201) or it keeps its event filter on the view.
 
 ## Checked and not reported
 
@@ -587,3 +607,70 @@ Opened outside the chunk to establish when code runs or what it costs (not audit
 (`face_areas` cache), `sketch_area_pick.py`, `timeline_ops.py` (`settle`), `handle_look.py`
 (`PixelScale.update`), and `docs/fission180/quest-native/efficiency/sweep-01.md`, `sweep-09.md`
 for reference costs.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above: I read the cited code and its callers, re-derived the
+claims, and measured where a claim or a fix was in doubt. No source file and no git state was
+changed. Scripts and outputs: `.fission180-cache/quest-native/sweep/s14/verify/` (`ra_resid`,
+`chain_v`, `chain_v2`, `hc`, `bb`, `mw`, `grid_round`, each `.py` + `.out`). Sandbox: 4 shared
+x86_64 cores (load 5.6 to 6.9 during the runs), FreeCAD 1.1.4 AppImage `freecadcmd` for the
+FreeCAD measurements, the sandbox's Python 3 for the pure ones; 3 to 5 runs each unless one is
+said.
+
+**In plain words for Luca**: 19 of the 20 findings hold up; one (S14-13, face Chain Selection)
+does not: its proposed fix makes the usual click about 5 times slower. Four fixes need a
+correction before wave 2 uses them, or they would change behaviour in rare cases: S14-09
+(clear the new caches on every sketch change), S14-10 (Python's rounding can miss a duplicate:
+use `floor`), S14-12 (an uncopied body's box follows its screen mesh, so tool sizes would differ
+between the app and the headless tests: keep the copy where the box sizes a tool) and S14-20
+(the Project tool's stop hook is already taken). Two estimates were off: the right-angle marks
+fix as written leaves ~20-30 ms per edit at 100 rectangles (S14-08), and the Split Face
+bookkeeping costs more than estimated: ~0.5 s per later 1,500-face step on every settle (S14-15).
+
+| id | verdict | fix safe as written | note |
+|-|-|-|-|
+| S14-01 | confirmed | yes | keep `stripes` / `curves` / `sharp_edges` with the kept group |
+| S14-02 | confirmed | yes | same shade relies on FreeCAD's directional light (screenshot diff) |
+| S14-03 | confirmed | yes | `hashCode()` costs 13-28 us per call here; 1,505-face estimate plausible |
+| S14-04 | confirmed | yes | cells come out in the same order (sorted afterwards) |
+| S14-05 | confirmed | yes | the dialog's count runs before the redraw, not after |
+| S14-06 | confirmed | yes | compare picks on the Quest build too (aarch64 FMA in C++) |
+| S14-07 | confirmed | yes | projected edges carry no mesh: box encloses the curve |
+| S14-08 | confirmed | yes | saving ~170 -> ~20-30 ms with `held_pairs` kept; few ms needs grid candidates |
+| S14-09 | confirmed | no | also clear the caches in `changed()` |
+| S14-10 | confirmed | no | `round()` half-to-even misses pairs exactly `tol` apart: 6,601 found; use `floor` |
+| S14-11 | confirmed | yes | |
+| S14-12 | confirmed | no | `BoundBox` of a displayed shape comes from its mesh (-9.99689 vs -10): tool sizes |
+| S14-13 | refuted | no | map per click: 291-404 ms vs 47-63 ms today (1,506 faces, 4-edge face) |
+| S14-14 | confirmed | yes | `split_face_ui.py` list is on line 246 |
+| S14-15 | confirmed | yes | measured 263-330 ms + 264-269 ms per 1,506-face step; key lines by geometry |
+| S14-16 | confirmed | yes | |
+| S14-17 | confirmed | yes | `floor` cells: no miss found; add a small margin, dedupe candidates |
+| S14-18 | confirmed | yes | small unless picks were made on an earlier step |
+| S14-19 | confirmed | yes | small (~4.5 ms per call) |
+| S14-20 | confirmed | no | `WatchedTool.after` already holds `_GlyphClicks.stop` / `_PlaneClicks.stop` |
+
+**Coverage**: the "Files read (43)" list above names exactly the 43 files of chunk 14 in
+`.fission180-cache/quest-native/sweep/chunks.json` (compared by script: no file missing, none
+extra). Anchor lines of all 20 findings were checked against the code; all point at the cited
+statement except `split_face_ui.py:245` (the list is on 246) and `surface_iso.py:50` (the
+`face.Surface` read is on 49), both one line off.
+
+**New measurements (this check)**:
+
+- `verify/ra_resid.out`: 100 rectangles `held_pairs` 7.7-31.3 ms, `held_pairs` + `sorted`
+  18.0-30.7 ms, `corners` 183-270 ms; 200 rectangles 38-61, 85-164, 770-1,092 ms (two runs of
+  the script, 5 samples each).
+- `verify/chain_v.out`: `tangent_faces` today vs with a whole-shape edge map: 206 faces, 4-edge
+  face 5-17 vs 54-73 ms; 164-edge face 255-397 vs 148-222 ms; 1,506 faces, 4-edge face 47-63 vs
+  291-404 ms; 1,204-edge face 13,725 ms (one run) vs 6,169-6,549 ms; same faces every time.
+- `verify/chain_v2.out` / `verify/hc.out` (1,506 faces): one `ancestorsOfType` 2.0-2.2 ms; one
+  face-list `isSame` scan up to 3.3 ms; `list(shape.Faces)` 23-49 ms; every face's `Edges`
+  172-203 ms; 1,506 face `hashCode()` 39-43 ms; 7,224 edge `hashCode()` 95-105 ms.
+- `verify/bb.out`: cylinder r 10 fused with a sphere: copy's box Y -10..10 before and after
+  tessellating; the tessellated shape's own box Y -9.99689..9.99689.
+- `verify/mw.out`: `split_face._merged_away` with one line on a 1,506-face shape 263-330 ms;
+  `_still_there` 264-269 ms.
+- `verify/grid_round.out`: neighbour-cell bucketing with `round(x / tol)` missed 6,601 pairs
+  that `abs(a - b) <= tol` accepts (first: -0.0083755 / -0.0083745, tol 1e-6); `floor` missed none.
