@@ -23,7 +23,7 @@ from . import thread
 from . import thread_core as core
 from . import thread_tables as tables
 from .compat import QtCore, QtWidgets
-from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes, connect_box
 
 DIRECTION_LABELS = [("Right hand", "right"), ("Left hand", "left")]
 MIN_LENGTH = 0.1  # mm: the length arrow stops here
@@ -226,7 +226,9 @@ class ThreadPanel(Panel):
             if edit is not None:
                 edit.textEdited.connect(lambda text, key=key: self._text_edited(key, text))
         # After FormulaInput and the field's own settling (connected first, run first).
-        self.length.widget.editingFinished.connect(self._length_settled)
+        connect_box(
+            self.length.widget, "editingFinished", "editingFinished()", self._length_settled
+        )
         self.modeled.toggled.connect(self._typed)
         self.full_length.toggled.connect(self._full_toggled)
         self.standard.currentIndexChanged.connect(self._standard_changed)

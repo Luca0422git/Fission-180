@@ -21,7 +21,7 @@ import FreeCAD as App
 
 from . import warn
 from .compat import QtCore, QtGui, QtWidgets
-from .taskui import DistanceField, plain_value
+from .taskui import DistanceField, connect_box, plain_value
 
 _NUMBER = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
 UNITS = {"mm": ("a length", "mm"), "deg": ("an angle", "deg")}
@@ -118,7 +118,7 @@ class ValueField:
         self.edit = self.widget.findChild(QtWidgets.QLineEdit)
         if self.edit is not None:
             self.edit.textEdited.connect(self._edited)
-        self.widget.editingFinished.connect(self._finished)
+        connect_box(self.widget, "editingFinished", "editingFinished()", self._finished)
         self._steps = _Steps(self, self.widget)
         self.widget.installEventFilter(self._steps)
 

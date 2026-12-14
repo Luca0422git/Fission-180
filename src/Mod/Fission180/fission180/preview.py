@@ -291,7 +291,9 @@ class FormulaInput:
         edit = field.widget.findChild(QtWidgets.QLineEdit)
         if edit is not None:
             edit.textEdited.connect(self._edited)
-        field.widget.editingFinished.connect(self._finished)
+        from . import taskui
+
+        taskui.connect_box(field.widget, "editingFinished", "editingFinished()", self._finished)
 
     def _edited(self, text):
         self.raw = text

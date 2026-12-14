@@ -248,8 +248,8 @@ class DistanceField:
         edit = self.widget.findChild(QtWidgets.QLineEdit)
         if edit is not None:
             edit.textEdited.connect(self._edited)
-        self.widget.editingFinished.connect(self._settle)
-        self.widget.valueChanged.connect(self._changed)
+        connect_box(self.widget, "editingFinished", "editingFinished()", self._settle)
+        connect_box(self.widget, "valueChanged", "valueChanged(Base::Quantity)", self._changed)
 
     def bind(self, obj, prop):
         """Bind to obj.prop so typed expressions (=Parameters.width) are stored on it."""
@@ -388,6 +388,22 @@ class DistanceField:
         self.set_value(value)
         if self._on_change:
             self._on_change(float(value))
+
+
+def connect_box(widget, name, signature, slot):
+    """`widget.<name>.connect(slot)` for a DistanceField's box, connected by the signal's
+    signature instead. FreeCAD's UiLoader makes that box, and looking up a signal on such a
+    widget from Python (`widget.editingFinished`) kept its Python side alive for the rest of
+    the session (PySide 6.8 with FreeCAD's wrappers; `valueChanged` also left an error behind
+    that held it): 9 boxes per Extrude dialog. The same signal (`valueChanged` is the
+    Base::Quantity one, the one `.valueChanged` gave), the same slot, called the same way and
+    in the same order. A signature the widget does not have: connected by name, as before."""
+    try:
+        if QtCore.QObject.connect(widget, QtCore.SIGNAL(signature), slot):
+            return
+    except Exception:
+        pass
+    getattr(widget, name).connect(slot)
 
 
 def view_widget():
