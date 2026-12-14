@@ -769,12 +769,27 @@ def _hatched(view):
 
 
 # ==================================================================== imports
+def _closed_and_manifold(mesh):
+    """True when FreeCAD's own checks already say core.open_edges would give (0, 0): the mesh
+    has no border edge (isSolid: every edge, by point index, joins exactly two facets) and no
+    edge of three or more facets. Then the Python lists of every point and facet are not
+    needed (efficiency sweep S05-07: about 1 s and 56 MB per 180,000-facet watertight
+    import). False when either check fails: the edges are counted as before."""
+    try:
+        return bool(mesh.isSolid()) and not mesh.hasNonManifolds()
+    except Exception:
+        return False
+
+
 def mesh_import_facts(path, mesh, unit=None):
     """What is wrong with or left out of a mesh file brought in by Insert Mesh."""
     out = {}
     try:
         if mesh.CountFacets <= MAX_TOPOLOGY_FACETS:
-            single, many = core.open_edges(mesh.Topology[1])
+            if _closed_and_manifold(mesh):
+                single, many = 0, 0
+            else:
+                single, many = core.open_edges(mesh.Topology[1])
             out["open_edges"], out["non_manifold"] = single, many
     except Exception as exc:
         log("import report: edges not checked (%s)" % exc)
