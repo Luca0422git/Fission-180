@@ -117,6 +117,17 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Test: a unit/headless test that builds nested components (two levels) with turning and moving
   actions and asserts the new `trail_lines` returns exactly the old one's points (`==` on vectors);
   the animation GUI scenarios with trails; Drawing's Exploded View golden tests.
+- **Verification (2026-12-14): CONFIRMED, fix safe; the chain-limited offsets are required, not optional.**
+  Re-run (`v02/v_trail.py`, freecadcmd): a 3-level design (390 App::Part components, 160 actions, 22 trails
+  on low, middle and top components). Today's `trail_lines` **2,486 ms** median (2,477 to 2,696, n=3); the
+  proposed chain-only version **42 ms** (34 to 53, n=5) when offsets are worked out only for the chain's
+  targets, but **222 ms** (220 to 231) with the full `core.offsets_at` per sample (0.9 ms each x 260
+  samples). Points bitwise equal (`(x, y, z) ==`) for t = None, 1.5, 2.7 and 4.0, both variants. Chain
+  members are always movables: `container_of` stops only at an exact `App::Part`
+  (`components.py:105-111`), the same type `movables` lists (`components.py:92-95`). Nuance on "every
+  frame": the overlay key changes only when the camera's `height` (orthographic) or `focalDistance`
+  (perspective) moves by 0.001 or more (`animation_view.py:302-309`); a View action that only orbits at a
+  fixed distance leaves the key unchanged.
 
 ### S02-02 Accessibility analysis can allocate 664 MB at once (RAM; per analysis recompute)
 
@@ -145,6 +156,12 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: none for the chunk size (pure batching); for the column grouping, prove equality.
 - Test: unit test in `Fission180Tests/unit/` comparing `reachable_points` before/after on random
   meshes (several T, both directions, "Both Directions"); the surface-analysis GUI scenarios.
+- **Verification (2026-12-14): CONFIRMED, fix safe (batch size).** Re-run (`v02/v_access.py`, plain
+  numpy): T = 5,000 random triangles, 1,000 points, Both Directions: chunk 256 peak **86 MB** (0.74 s),
+  chunk 60 (= 300,000 // T) **25 MB** (0.56 s), chunk 1 2 MB (0.91 s); the three answers identical. One
+  `(256, T, 3)` float64 array is 31 MB at T = 5,000 and 123 MB at 20,000, so 664 MB at 20,000 fits when
+  every point faces the direction (only facing points not reached yet enter a batch,
+  `analysis_core.py:359-361`: the peak scales with that share and with T).
 
 ### S02-03 Animation playback looks for the same objects 6 + 4 times per frame (CPU; per frame)
 
@@ -183,6 +200,18 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Test: unit/headless test: store found, deleted (undo), recreated; a component added / deleted /
   undone between two calls; `animation` GUI scenarios (play, loop, View actions); the golden
   animation models.
+- **Verification (2026-12-14): CONFIRMED, fix safe with one addition.** Counted again: `_play_tick`
+  -> `duration` -> `board` -> `current` -> `storyboards` -> `_raw` -> `store` (1) and `_data_key`
+  (store 2, movables 1); `set_playhead` -> `current` (3); `refresh_view` -> `board` (4, 5; movables 2) and
+  `playhead` -> `current` (6); `show` -> `placements_of` (movables 3) and `movables` (4); callouts add 2
+  more (`animation_ui.py:89-99,112-128,139-145,257-269,296-313,459-477`, `animation_view.py:79-81`).
+  Corrections: (1) the 150 ms idle tick (`animation_ui.py:865-890`) does only 1 `store` + 1 `movables`, so
+  it saves about 1 ms per tick, not "the same"; (2) the browser and timeline do not trust the counter
+  alone: they re-read at least every 5 s (`doc_epoch.py:23,44-55`, "a flag FreeCAD sets without telling
+  anyone"); what store / movables / `_raw` read (objects made, deleted, property values) all raise
+  signals, so a pure epoch key is right here, but "as browser/timeline already do" overstates it;
+  (3) `doc_epoch.install()` runs only from `timeline_ui.py:745` and `browser_ui.py:1403`: on a VR-only Quest
+  build without them the cache would silently stay off. Install it from `animation_ui` too.
 
 ### S02-04 "Center of Mass of all visible bodies" copies and re-measures every body after every recompute (freeze; per operation)
 
@@ -216,6 +245,14 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: low; cache eviction must drop bodies that are gone.
 - Test: the Center of Mass unit/headless tests and golden models; a test that edits one body of
   three and checks the result equals a fresh `measure_com`; `com_ui` GUI scenarios.
+- **Verification (2026-12-14): CONFIRMED (not timed end to end), fix safe.** The observer exists once a
+  Center of Mass view provider attached (`com_ui.py:105-108`, `:89-97`) and calls `of_kind` (a full
+  `doc.Objects` scan, `analysis.py:35-43`) after every recompute / undo / redo of any document
+  (`com_ui.py:47-85`). Both kinds are made only as `App::FeaturePython` (`analysis.py:456,464`; no other
+  maker in the tree). The cache key in (b) covers everything `global_shape` reads: `obj.Shape` (TShape and
+  Location, `isSame`) and `parent.getGlobalPlacement()` (`bodies.py:352-365`). Not fixed by it:
+  `section.clipped_objects` (`section.py:94-113`) still reads `Shape.Solids` of every loose Part::Feature
+  on each recompute.
 
 ### S02-05 The AI's "edges on these faces" selector is quadratic: 1 s on a holed plate (freeze; per AI call)
 
@@ -237,6 +274,14 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: very low (index semantics checked equal on the test plate).
 - Test: `Fission180Tests/unit/test_selectors*`, the headless AI tool runs (every tool once), the
   docs runner (every documented call); add a holed-plate selector test comparing old and new.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** Re-run (`v02/v_sel.py`): holed plate, 780 edges,
+  top face 260 edges: `isSame` loop **893 ms**, `findSubShape` **23 ms** (listing `shape.Edges` included),
+  same edges; `selectors.select` gives 260 on_faces / 256 not_on_faces circles. Old and new equal for every
+  face and for all faces together on: a cylinder (seam edge), the same with a non-identity Placement, a
+  sphere (degenerated edges), a torus, a box fused with a cylinder, a compound of two boxes, a revolved disc.
+  FreeCAD's `findSubShape` looks the edge up in the shape cache's indexed map (IsSame), stripping the
+  parent's location (`src/Mod/Part/App/TopoShapeCache.cpp:128-134`), and returns `(None, 0)` when not
+  found (`src/Mod/Part/App/TopoShapePyImp.cpp:2581-2587`): the proposed filter handles both.
 
 ### S02-06 Zebra stripes convert the whole mesh to numpy every 90 ms while the view moves (CPU, battery; per frame of camera motion)
 
@@ -262,6 +307,13 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: low; float64 conversion of the same floats is exact (`identical=True` in the run).
 - Test: `Fission180Tests/unit/test_analysis_core*` (zebra cases) with list and array inputs;
   the zebra GUI scenario.
+- **Verification (2026-12-14): CONFIRMED for the desktop; the VR / Quest claim is REFUTED.** The tracker
+  reads the desktop 3D view's camera (`surface_analysis_ui.py:189-197`, `:226-246`) and restripes only
+  when it moved. VR draws with eye cameras of its own (`vr_scene.py:7`) and only swaps the view's camera
+  inside a pick, restoring it with notifications off (`vr_pointer.py:112-128`). So head movement does not
+  restripe: on the Quest (no desktop view) this costs about nothing today. The finding stands for a
+  desktop orbit (numbers not re-run). If VR is ever made to restripe per eye pose, this fix becomes per
+  frame there.
 
 ### S02-07 Auto Explode re-measures every body on every slider step (CPU; per event)
 
@@ -285,6 +337,11 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
   `animation_panels.py:109`).
 - Test: unit test that `plan_from(explode_boxes(...), s) == explode_plan(..., s)` for several
   scales and levels; Auto Explode GUI scenarios; animation golden models.
+- **Verification (2026-12-14): CONFIRMED (numbers not re-run), fix safe.** `explode_moves` and
+  `explode_order` are pure and do not change `boxes` (`animation_core.py:1000-1044`); `self.at` is fixed
+  when the dialog opens (`animation_panels.py:94`). Put the board (or `ui.board`'s object) in the cache
+  key as well, though Undo cancels the dialog. Also: with Trail Line Visibility ticked, each slider step
+  redraws through `animation_view.show` -> `trail_lines` (S02-01).
 
 ### S02-08 Transform Components recomputes the same centre three times per drag step (CPU; per event)
 
@@ -305,6 +362,12 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: about 24 ms per drag step on 300 components (estimate).
 - Risk: low (same numbers from the same unchanged design).
 - Test: Transform Components GUI scenarios (drag, typed values, Set Pivot, nested components).
+- **Verification (2026-12-14): CONFIRMED (estimate only), fix safe.** `_dragged` works out `centre()` once
+  per mouse event; the preview is coalesced by the 0 ms single-shot timer (`animation_panels.py:99-102`,
+  `:157-160`), then `apply_to` does `centre()` and `global_of(placements_of)` again. With a pivot set,
+  `centre()` is cheap. `self.at` is fixed (`:94`). At OK, `apply_to` runs on a freshly loaded board
+  (`commit`, `:659-676`): it equals the cached one only because the design is unchanged; limit the cache
+  to the preview, or key it on the board too.
 
 ### S02-09 Every AI tool call reads the whole design about 7 times and builds the timeline up to 5 times (CPU; per AI call)
 
@@ -337,6 +400,13 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: low; (a) must keep the exact refusal text order (`availability` checks needs in order).
 - Test: headless AI tool runs (`run_tests.sh --only headless`), the speed benchmark
   (`--only speed`), the docs runner, golden models.
+- **Verification (2026-12-14): CONFIRMED (estimate, not timed), fix safe with two conditions.**
+  (1) Fix (d): the two timeline builds inside `_changed_nothing` (`executor.py:661,663`) run before
+  `commitTransaction` and before the final `doc.recompute()` (`:586`); the ones at `:597,602` run after it.
+  Share one timeline only within each phase (3 builds -> 2, 5 -> 3), never across that recompute (a
+  step's error state can change there). (2) Fix (c): `naming._kind` tests a body by exact TypeId
+  (`ai/naming.py:32-36`) while `findObjects` also returns derived types: keep a `TypeId ==` check, as
+  `components.of_type` does (`components.py:78-89`).
 
 ### S02-10 The AI documentation index holds 29 MB, 9 MB of it duplicate words; every docs call stats 328 files (RAM; per AI docs call)
 
@@ -364,6 +434,12 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: none for the memo; the signature throttle is a small behaviour change (say so in its test).
 - Test: `Fission180Tests/unit/test_docs_core*` and the docs runner; add a test that the memoised
   `words()` equals the old one on every document.
+- **Verification (2026-12-14): CONFIRMED, numbers corrected.** Re-run (`v02/v_docs.py`, plain Python):
+  memoised `words()` gives an identical index (2,661 units); memory held after the build 25.6 MB -> 19.0 MB
+  (**-6.6 MB**, the 12,766-word memo included). `library()` on a built library: **1.9 ms** median (1.9 to
+  2.3, n=10), not 15.4 ms: `m_docs.py` times it with tracemalloc running (re-run: 15.6 to 25 ms). So the
+  signature throttle saves about 2 ms per docs call: not worth a behaviour change. The memo also serves
+  later `snippet()` / query calls and grows with each new word: build-time only, or bounded.
 
 ### S02-11 The AI chat panel's 50 ms timer runs forever once the panel was opened (battery; idle)
 
@@ -382,6 +458,11 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: low; a test must check that "done", "models" and a tool call arriving late are still
   shown.
 - Test: chat GUI scenarios (fake provider), `check_waits.py`; a unit test with a fake worker.
+- **Verification (2026-12-14): CONFIRMED (by reading, not measured), fix safe.** Started at
+  `ai/chat_ui.py:143-146`, no `stop` anywhere in the file. Everything the timer serves comes from the chat
+  worker (`:329-344`), its tool calls (`_call_tool`, `:349`) or the models thread (`:450-453`), all started
+  by `send()` / `list_models()`: starting the timer there and stopping it once those threads are done and
+  both queues are empty loses nothing.
 
 ### S02-12 Align's snap hover measures the whole part's box on every hover update (CPU; per event)
 
@@ -400,6 +481,9 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: one full bounding box per hover update.
 - Risk: low (see the note: strictly more refreshes, never fewer).
 - Test: Align GUI scenarios with snap dots (hover, Ctrl lock, Shift off, preview moved).
+- **Verification (2026-12-14): CONFIRMED, small.** Measured (`v02/v_sel.py`): `Shape.BoundBox` of the
+  780-edge holed plate **0.59 ms** median without a mesh, **0.98 ms** meshed at 0.05 mm: about 1 ms per
+  hover update (the pick itself, `object_info`, likely costs more; not measured).
 
 ### S02-13 The streamed chat answer is re-parsed from its first word on every tick (CPU; per event)
 
@@ -417,6 +501,13 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Risk: medium-low (formatting must match exactly: bold "AI:" then plain text).
 - Test: chat GUI scenario comparing `transcript.toHtml()` with today's for a streamed and a
   non-streamed answer.
+- **Verification (2026-12-14): CONFIRMED cost; the fix as written is NOT safe.** Measured (`v02/v_html.py`,
+  Qt offscreen, a shown 400 x 600 QTextEdit, events processed each tick): a 5,490-character answer in 458
+  ticks: today **0.91 to 1.11 s** in all (about 4 ms per tick near the end), suffix insert 0.30 to 0.34 s.
+  But `insertHtml` collapses white space and `insertText` does not: today `"  1. Sketch\n    code  here"`
+  shows as `1. Sketch` / `code here`; the proposed code shows the spaces; tabs too (`a\tb` shows `a b`
+  today). Lists and code in AI answers would look different. A safe fix must collapse white space exactly
+  as Qt's HTML parser does, or keep the full render and only render less often.
 
 ### S02-14 After every AI call the AI panel and Home re-read config files, keys and the whole activity list (CPU; per AI call)
 
@@ -435,6 +526,9 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: per AI call file I/O and string work proportional to the activity list.
 - Risk: low; a key saved or removed and Add an AI already call `_refresh_home` (`ai_ui.py:166-176`).
 - Test: AI panel / Home GUI scenarios (activity list text, badges, keys added / removed).
+- **Verification (2026-12-14): CONFIRMED (by reading, not measured), fix safe.** `ai_ui.py:458-467`,
+  `ai_panel_ui.py:130-172,266-300`, `ai_ui.py:421-440`, `home_ui.py:583-604`; the activity list keeps 200
+  (`ai/bridge.py:802-810`). Runs once per AI call (seconds apart): small.
 
 ### S02-15 Start-up loads the AI catalogue, executor and chat modules even with AI control off (start-up, RAM)
 
@@ -458,6 +552,11 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
   before the first call; keep them in the import path of `bridge.start`).
 - Test: start-up GUI smoke test, AI panel and Home scenarios, chat_core unit tests reading
   `SYSTEM_PROMPT`.
+- **Verification (2026-12-14): CONFIRMED, fix safe if the stated order is kept.** Re-measured in freecadcmd
+  (`v02/v_import.py`, tracemalloc): importing `ai.bridge` after the start-up modules adds 58 modules and
+  **3.7 MB**; `chat_core` + `providers` 1.0 MB more (times not comparable under tracemalloc). Note for the
+  fix: the chat works with AI control off and calls `bridge.call` (`ai/chat_ui.py:367`): the bridge must be
+  imported when the chat panel opens, as the fix says.
 
 ### S02-16 Interference measures each body's box once per pair (CPU; per operation)
 
@@ -471,6 +570,10 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: (n-1)/n of the box work.
 - Risk: none (deterministic box of the same shape object).
 - Test: interference unit/headless tests and golden models.
+- **Verification (2026-12-14): CONFIRMED (not measured), fix safe.** `TopoShape::getBoundBox` runs
+  `BRepBndLib::Add` on every call, with no cache (`src/Mod/Part/App/TopoShape.cpp:1126-1148`); nothing in
+  the loop adds a mesh to the shapes, so boxes worked out once are the same. For scale: one box of the
+  780-edge plate is 0.6 ms (`v02/v_sel.py`).
 
 ### S02-17 Publish Video's info line deep-copies every storyboard several times per field change (CPU; per event)
 
@@ -486,6 +589,9 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: O(N) instead of O(N^2) copies per change.
 - Risk: none.
 - Test: Publish Video GUI scenario (info text).
+- **Verification (2026-12-14): CONFIRMED (by reading), fix safe.** `names()` plus the two loops of
+  `_changed` (`animation_panels.py:1437-1465`): 3N `load()` calls with scope All, 3 with one storyboard;
+  every name is checked against `storyboards` first, so `core.find` on one `load()` gives the same text.
 
 ### S02-18 Sheet metal point picks measure the distance to every edge (CPU; per AI call)
 
@@ -499,6 +605,14 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: most `distToShape` calls on big sheet metal parts.
 - Risk: very low.
 - Test: sheet metal golden models and headless AI tool runs.
+- **Verification (2026-12-14): CONFIRMED cost; the fix as written is NOT safe.** Measured (`v02/v_box.py`):
+  `distToShape` against all 780 edges of the holed plate **54 ms** per point. FreeCAD's `BoundBox` sets the
+  box's gap to 0 (`src/Mod/Part/App/TopoShape.cpp:1131-1133`), so once a shape has a display mesh an
+  edge's box is the box of its mesh nodes, which can be smaller than the curve. On a cylinder meshed at
+  0.5 mm a point lying ON the top circle was 0.0016 mm outside that edge's box (`v02/v_sel.py`): today's
+  code finds Edge1, the 1e-4 prefilter finds nothing (the step would fail "no edge through"). Shapes the
+  window has shown carry a mesh. Safe version: `e.optimalBoundingBox(False, False)` (geometry only: 0 mm
+  outside in the same test; 4.4 ms for all 780 edges) enlarged by 1e-4, keeping the loop order.
 
 ### S02-19 A new TLS context for every AI request (CPU; per AI request)
 
@@ -512,6 +626,11 @@ Per-object costs measured on the "scan" design (`m_scan.py`), used below:
 - Saving: about 5 ms per request.
 - Risk: none.
 - Test: providers unit tests (fake http), chat scenarios.
+- **Verification (2026-12-14): CONFIRMED, fix safe; line corrected.** `_opener` is at
+  `ai/providers/_common.py:66-72` (line 140 is `safe_id`). Measured `ssl.create_default_context()` 5.7 ms
+  median (system Python) / 4.9 ms (FreeCAD's Python), n=20. On the Quest the context reads the shipped CA
+  bundle (plan section 2): first use comes after the app sets `SSL_CERT_FILE`, so one cached context is
+  fine.
 
 ## Checked and not reported (no clear saving, or the fix would change behaviour)
 
@@ -568,3 +687,52 @@ Callers outside the chunk opened to establish when code runs (not audited): `ani
 `joints.py`, `doc_epoch.py`, `browser_ui.py`, `home_ui.py`, `shell.py`, `timeline_ops.py`,
 `secrets_store.py`, `update_core.py`, `ai/bridge.py`, `ai/alive.py`,
 `ai/actions/analysis_actions.py`, `ai/catalog/__init__.py`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above by a second agent: no source file changed, no git. Scratch
+scripts and their outputs: `.fission180-cache/quest-native/sweep/v02/` (`v_trail.py`, `v_sel.py`,
+`v_box.py`, `v_access.py`, `v_docs.py`, `v_html.py`, `v_import.py`; their printed output in `results.txt`). Ran in the sandbox (4 shared x86_64
+cores, load average about 6.4 during the runs, no GPU), FreeCAD 1.1.4 AppImage for anything that needs
+FreeCAD or Qt.
+
+**In plain words for Luca.** The report holds up. All 19 problems are real. Four of them needed
+correcting:
+- The animation trail-line fix (S02-01, the biggest one) was re-run on a three-level design:
+  2.5 s -> 0.04 s with exactly the same lines. It only gets that fast if the fix's "optional" part
+  (working out only the moves of the components on the line) is done. Without it the result is 0.22 s.
+- Two of the proposed fixes would have changed what you see:
+  - The chat (S02-13): spaces and indentation in AI answers would show differently.
+  - The sheet metal point picks (S02-18): a pick that works today could fail on a part the window has
+    already drawn.
+  Both now say what a safe version is.
+- The zebra-stripe fix (S02-06) does not help in VR. The stripes follow the desktop view's camera, not
+  your head, so on the Quest they cost almost nothing today.
+
+| id | verdict | fix as written | saving after checking |
+|-|-|-|-|
+| S02-01 | confirmed (re-run) | safe; chain-limited offsets required | 2,486 ms -> 42 ms per call here, identical points |
+| S02-02 | confirmed (re-run) | safe | peak 86 -> 25 MB at T = 5,000 (scales with T), same answers |
+| S02-03 | confirmed (counted) | safe; also install doc_epoch from animation_ui | as reported per frame; idle tick ~1 ms, not the same |
+| S02-04 | confirmed (read) | safe | as reported (estimate) |
+| S02-05 | confirmed (re-run) | safe | 893 -> 23 ms per selector, 7 edge-case shapes equal |
+| S02-06 | confirmed desktop, VR claim refuted | safe | desktop orbit only; Quest ~0 today |
+| S02-07 | confirmed (read) | safe | as reported |
+| S02-08 | confirmed (read) | safe; cache for the preview only | as reported (estimate) |
+| S02-09 | confirmed (read) | safe if the timeline is shared within each phase only | 3 -> 2 (5 -> 3) timeline builds, scans as reported (estimate) |
+| S02-10 | confirmed, numbers corrected | safe | -6.6 MB; `library()` 2 ms per call, not 15 |
+| S02-11 | confirmed (read) | safe | 20 wake-ups/s idle |
+| S02-12 | confirmed (measured) | safe | ~1 ms per hover update |
+| S02-13 | confirmed (measured) | **not safe**: white space | ~1.0 s -> 0.3 s per 5,500-char answer |
+| S02-14 | confirmed (read) | safe | small, per AI call |
+| S02-15 | confirmed (re-measured) | safe if bridge is imported when the chat opens | 4.7 MB, start-up time |
+| S02-16 | confirmed (read) | safe | n(n-1) -> n boxes |
+| S02-17 | confirmed (read) | safe | O(N^2) -> O(N) copies |
+| S02-18 | confirmed (measured) | **not safe**: mesh-tight boxes | ~54 ms -> ~5 ms per point pick on a 780-edge part |
+| S02-19 | confirmed (measured), line corrected | safe | ~5 ms per AI request |
+
+Coverage: the 77 files under "Files read" are exactly the 77 files of chunk 2 in
+`.fission180-cache/quest-native/sweep/chunks.json` (compared by script: none missing, none extra).
+Evidence lines spot-checked for all 19 findings and 27 of their cited callers: all point at the code
+described except S02-19 (`_common.py:66-72`, not `:140-146`) and two off-by-one lines (S02-18's `:216` is
+the blank line above `_smm_edge`; S02-14's `bridge.py:801` is the blank line above `_record`).

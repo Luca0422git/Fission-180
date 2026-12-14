@@ -345,7 +345,7 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   `signalFinishSave`: `src/App/Document.cpp:1713-1717`, `:1763-1765`, `:1899`).
 - **Evidence**: `neon_view`'s save observer (chunk 9: `neon_view.py:526-544`) runs `_to_normal`
   (`:446-461`: `remove_document` over every object, `remove` + `_strip` walks each view provider's
-  whole scene, `:350-376`, `:412-418`) and after the save `_to_neon` (`:464-480`: `apply_document`
+  whole scene, `:350-376`, `:413-419`) and after the save `_to_neon` (`:464-480`: `apply_document`
   on every object). Its hooks call this chunk's `neon_scene._before_save` / `_after_save`
   (`neon_scene.py:237-260`, registered at `:378-381`): `_paint_views`, `_sketch_colours`, `repaint()` ->
   `sweep` (`:196-218`) over `_scene_roots` (`:118-140`, which reads `obj.ViewObject.RootNode` of
