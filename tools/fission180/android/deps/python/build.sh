@@ -461,17 +461,21 @@ step_cpython() {
 # Step: numpy 1.26.4 for the Quest, with numpy's own meson (vendored-meson, as its pyproject.toml
 # says) and a cross file. meson asks "python" for the target's configuration: that python is the
 # build machine's CPython 3.11.14 reading the Quest build's _sysconfigdata (with its /usr/local
-# paths pointed at the prefix), so the extension suffix (.cpython-311.so), headers
-# (include/python3.11 of the Quest build, via python-3.11.pc) and -lpython3.11 are the target's.
+# paths pointed at the prefix), so the extension suffix (.cpython-311.so) and headers
+# (include/python3.11 of the Quest build, via python-3.11.pc) are the target's. libpython is
+# linked with plain -L/-l flags: given through pkg-config, meson links it by full path and adds a
+# build-time rpath whose text stays in the installed modules after meson removes the entry.
 step_numpy() {
     native_env
     local src="${BUILD_ROOT}/numpy-src" b="${BUILD_ROOT}/numpy-build" x="${BUILD_ROOT}/numpy-cross"
     f180_fetch "${NUMPY_URL}" "${DL}/numpy-${NUMPY_VER}.tar.gz" "${NUMPY_SHA256}"
     untar "${DL}/numpy-${NUMPY_VER}.tar.gz" "numpy-${NUMPY_VER}" "${src}"
     rm -rf "${b}" "${x}" "${NP_STAGE_ROOT}"
-    mkdir -p "${x}/sysconfig"
-    sed "s|'/usr/local|'${F180_PREFIX}|g" "${PY_STAGE}/lib/python${PY_MM}/_sysconfigdata__linux_.py" \
-        > "${x}/sysconfig/_sysconfigdata__linux_.py"
+    mkdir -p "${x}/sysconfig" "${x}/pkgconfig"
+    sed -e "s|'/usr/local|'${F180_PREFIX}|g" -e "s|'LIBPC': '[^']*'|'LIBPC': '${x}/pkgconfig'|" \
+        "${PY_STAGE}/lib/python${PY_MM}/_sysconfigdata__linux_.py" > "${x}/sysconfig/_sysconfigdata__linux_.py"
+    sed -e "s|^prefix=.*|prefix=${F180_PREFIX}|" -e 's|^Libs:.*|Libs:|' \
+        "${F180_PREFIX}/lib/pkgconfig/python-${PY_MM}.pc" > "${x}/pkgconfig/python-${PY_MM}.pc"
     cat > "${x}/target-python" <<EOF
 #!/bin/sh
 # The build machine's CPython ${PY_VER} describing the Quest's (Fission 180 numpy cross build).
@@ -506,10 +510,10 @@ needs_exe_wrapper = true
 [built-in options]
 c_args = [${flags}]
 cpp_args = [${flags}]
-c_link_args = ['-Wl,--gc-sections', '-Wl,--build-id=sha1', '-Wl,--no-rosegment', '-Wl,--as-needed', '-Wl,-Bsymbolic-functions']
-cpp_link_args = ['-Wl,--gc-sections', '-Wl,--build-id=sha1', '-Wl,--no-rosegment', '-Wl,--as-needed', '-Wl,-Bsymbolic-functions']
+c_link_args = ['-Wl,--gc-sections', '-Wl,--build-id=sha1', '-Wl,--no-rosegment', '-Wl,--as-needed', '-Wl,-Bsymbolic-functions', '-L${F180_PREFIX}/lib', '-lpython${PY_MM}']
+cpp_link_args = ['-Wl,--gc-sections', '-Wl,--build-id=sha1', '-Wl,--no-rosegment', '-Wl,--as-needed', '-Wl,-Bsymbolic-functions', '-L${F180_PREFIX}/lib', '-lpython${PY_MM}']
 EOF
-    export PKG_CONFIG_LIBDIR="${F180_PREFIX}/lib/pkgconfig" PKG_CONFIG_PATH=""
+    export PKG_CONFIG_LIBDIR="${x}/pkgconfig" PKG_CONFIG_PATH=""
     # Cython runs on the build machine: meson looks for it there (PATH), not in the cross file;
     # numpy's code generators (_build_utils/tempita.py) import it from the build machine's Python.
     export PATH="${HOSTTOOLS}/bin:${PATH}" PYTHONPATH="${HOSTTOOLS}/site"
@@ -523,9 +527,11 @@ EOF
     if grep -q -e "${HOSTPY_PREFIX}/include" -e "/usr/include/python" "${b}/build.ninja"; then
         f180_log "python: numpy: build-machine Python headers in build.ninja"; return 1
     fi
-    # (meson writes the library found through python-3.11.pc as its full path)
-    grep -q "/lib/libpython${PY_MM}\.so" "${b}/build.ninja" \
+    grep -q -- "-lpython${PY_MM}" "${b}/build.ninja" \
         || { f180_log "python: numpy: extension modules would not link libpython${PY_MM}.so"; return 1; }
+    if grep -q -- "-rpath" "${b}/build.ninja"; then
+        f180_log "python: numpy: meson adds an rpath"; return 1
+    fi
     f180_log "python: numpy ${NUMPY_VER}: compile (-j${F180_JOBS})"
     logged "${x}/compile.log" ninja -C "${b}" -j"${F180_JOBS}"
     logged "${x}/install.log" "${HOSTPY}" "${src}/vendored-meson/meson/meson.py" install -C "${b}" \

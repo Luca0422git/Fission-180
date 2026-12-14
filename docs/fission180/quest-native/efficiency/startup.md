@@ -340,6 +340,34 @@ time cost is smaller here, and one reason given for the fix is wrong.**
   scenario suite (commands run through proxies). A list test of module-level calls in
   `*_ui.py` against the eager list.
 
+**Verification (2026-12-14, coordinator id E1-03): CONFIRMED as an upper bound. The fix as
+written is incomplete.**
+
+- Reproduced (3 starts each) with all feature imports off: RssAnon 422.6 → 365.2 MiB (−57.4),
+  usable 2.79 → 2.22 s, modules 970 → 526, threads 19 → 16.
+- **Side effects: 48, not "at least 17".** An AST scan finds 48 module-level calls (`warn` not
+  counted) in 38 `*_ui.py` files (`ui_side_effects.py`, `.log`). They include:
+  - document observers and watches: `align_ui.py:504`, `appearance_ui.py:1211`,
+    `decal_ui.py:847`, `materials_ui.py:639`, `joints_ui.py:3370`, and more;
+  - a 1 s timer started at import (`simulation_results_ui.py:2637-2642`).
+- **Keeping those 38 modules on an eager list saves half.** Measured (`E1V_EAGER_LIST`, 3
+  starts): RssAnon 395.7 MiB, so −26.9 MiB (47 % of the claim). Fission modules go 489 → 315,
+  not 173. pivy still loads (`joints_ui` → `joints` → `JointObject`). The full −57 MiB needs each
+  side effect moved into a small module that does not import its feature.
+- **Manifest.** FreeCAD stores a Python command's `GetResources` once, at registration
+  (`src/Gui/Command.cpp:1374`). Fission's `Pixmap` paths depend on the look and on the install
+  folder (`fission180/__init__.py:60-75`). So the manifest must hold icon names and call
+  `ui_icon_path` at registration, not replay a recorded dict. Some `EDITORS` keys are computed in
+  loops (`mesh_ui.py:1318`, `primitives_ui.py:2512-2514`).
+- **VR.** The VR palette calls `ribbon_ui.is_active` for every tool of the active tab
+  (`vr_menus.py:290`, `_refresh_states` `:556`). Proxies that import on `IsActive` would import
+  ~20 modules inside the VR frame loop at the first palette open: a visible hitch. The proxy's
+  `IsActive` must not import. Import ahead in idle time instead, or answer from a rule in the
+  manifest.
+- Once the `*_ui` modules are lazy, `ribbon_ui.is_checked` would import 12 of them while menus are
+  built, one of them starting the 1 s timer. E1-13's fix (coordinator id; "E1-15" in this file)
+  is therefore a precondition.
+
 ### E1-04 The whole ribbon (13 tabs, 125 menus, 358 icons) is built before the first pixel
 
 - **When**: startup, before the main window is first shown. The objects stay for the session.
@@ -368,6 +396,19 @@ time cost is smaller here, and one reason given for the fix is wrong.**
 - **Test**: a GUI test that compares, for every tab, the button object names, tooltips, enabled
   states and menu entry texts with a list recorded before the change. The scenario suite. A
   count test (widgets fewer than ~600 after settling with Home in front).
+
+**Verification (2026-12-14, coordinator id E1-04): CONFIRMED.**
+
+- Re-measured in the running program (`exp_ready.py`, 1 start × 3 repetitions):
+  - `RibbonWidget`: 0.295–0.300 s, +13.7–13.8 MB malloc, +6.7–8.0 MiB RssAnon.
+  - All group menus: 0.134–0.138 s, +7.1–7.2 MB.
+  - 358 `QIcon(svg)`: 13–14 ms.
+  - The code at `ribbon_ui.py:613-633`, `:483` and `:683-689` does what the finding says.
+- 19 GUI test files find ribbon buttons by object name, or through `group.menu` /
+  `page_groups` (e.g. `harness.py:1677`, `inspect_analysis_components.py:207-214`, the
+  `vr_menus.py` scenario `:724`). They need the accessor.
+- The VR palette reads `ribbon_config` and `big_entries`, not the widgets
+  (`vr_menus.py:402-416`). So a VR-only build could skip the desktop ribbon pages entirely.
 
 ### E1-05 Other FreeCAD modules Fission does not use load at every start
 

@@ -94,6 +94,12 @@ drawing to OpenGL ES / Vulkan.
   that Qt block can define Qt's slots/signals/emit macros before a file's own includes, which clashes with
   QT_NO_KEYWORDS (FreeCAD sets it): if Gui files fail on keywords, fix the header's Qt block, not FreeCAD.
   pivy for Android is installed (`_coin.cpython-311.so`: the APK ships it under a lib*.so name).
+- **The Fission APK must include the VR module and the OpenXR loader.** FreeCAD's Android build
+  (tools/fission180/android/freecad/build.sh) passes BUILD_FISSION180_XR=OFF and the prefix has no OpenXR loader:
+  build Fission180XR for Android as src/Mod/Fission180XR/tests/android_check.sh does (prefix gl4es via
+  find_package(Fission180GL4ES), prefix Coin and Python; passes the GL gate) or switch it ON in FreeCAD's build with
+  F180_OPENXR_ANDROID = W1's Khronos AAR (1.1.49, sha256 pinned in tools/fission180/quest_spike/), and ship
+  libopenxr_loader.so plus the module (under a lib*.so name) in the APK.
 - **The 3D view's GL context** is created even for a never-shown window (verifier's correction 3): updates
   off is not enough; quest_mode closes the context's event paths (measured 4 contexts on the Quest path vs 6).
 
