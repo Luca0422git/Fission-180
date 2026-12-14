@@ -121,46 +121,6 @@ def helix_points(ref, options, count=None):
     return points
 
 
-INSIDE_TOLERANCE = 1e-6
-BOX_MARGIN = 1e-5  # round the part's exact box, more than the inside test's tolerance
-
-
-def _count_inside(base, points):
-    """How many of `points` base.isInside counts, as far as auto_operation needs to know:
-    each isInside builds a classifier of the whole part (about 10 ms a point on a 262-face
-    plate, efficiency sweep S03-07), so
-
-    * a point outside the part's exact box (enlarged by more than the tolerance) is more
-      than the tolerance away from the part: isInside would say False, it is not asked;
-    * the count stops once the answer is known: more than half inside is a cut whatever
-      the rest; at least one inside with too few points left to reach half is a join.
-
-    The count returned may stop early but always gives auto_operation the same answer. A
-    point whose test fails counts as outside, as before."""
-    total = len(points)
-    try:
-        box = base.optimalBoundingBox(False, True)  # the geometry's box, not the view mesh's
-        box.enlarge(INSIDE_TOLERANCE + BOX_MARGIN)
-        if not box.isValid():
-            box = None
-    except Exception:
-        box = None
-    inside = 0
-    for k, p in enumerate(points):
-        if box is None or box.isInside(p):
-            try:
-                if base.isInside(p, INSIDE_TOLERANCE, True):
-                    inside += 1
-            except Exception:
-                pass
-        left = total - k - 1
-        if inside > total / 2.0:
-            break  # a cut, whatever the points left say
-        if inside and inside + left <= total / 2.0:
-            break  # a join: the points left cannot make it a cut
-    return inside
-
-
 def auto_operation(base, ref, options):
     """Fusion's pick when the user did not choose: a coil running mostly inside the part
     cuts it (a thread groove), one touching it joins, one away from it is a new body."""
@@ -172,7 +132,13 @@ def auto_operation(base, ref, options):
         points = helix_points(ref, options, count=120)
     except Exception:
         return "join"
-    inside = _count_inside(base, points)
+    inside = 0
+    for p in points:
+        try:
+            if base.isInside(p, 1e-6, True):
+                inside += 1
+        except Exception:
+            pass
     if inside > len(points) / 2.0:
         return "cut"
     if inside:
