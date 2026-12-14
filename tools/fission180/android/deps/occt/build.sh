@@ -270,6 +270,11 @@ post_install() {
     for f in "${OCC_CMAKE}"/OpenCASCADEConfig.cmake "${OCC_CMAKE}"/OpenCASCADECompileDefinitionsAndFlags-*.cmake; do
         sed -i -E 's/ ?-ffile-prefix-map=[^ "]*//g' "${f}"
     done
+    # The exported targets name FreeType by its absolute path (TKService, TKV3d). FreeType is in the
+    # same prefix, so write it relative to the targets' own ${_IMPORT_PREFIX}: the prefix can move.
+    for f in "${OCC_CMAKE}"/OpenCASCADE*Targets*.cmake; do
+        sed -i "s|${F180_PREFIX}/lib/|\${_IMPORT_PREFIX}/lib/|g" "${f}"
+    done
 }
 
 # ---------------------------------------------------------------------------------------------
