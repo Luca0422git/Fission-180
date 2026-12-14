@@ -38,11 +38,13 @@ open_three.done = lambda: all(n in App.listDocuments() for n in NAMES)
 def views_listed():
     from fission180 import marking_menu
 
-    h.check(
-        "each open design's view has the right-click filter",
-        len([v for v in marking_menu._filters if _alive(v)]) >= len(NAMES),
-        len(marking_menu._filters),
-    )
+    def listed():
+        # what a view's activation does (a new view's drawing area can be replaced once
+        # after it is made: the activation after that lists the new one)
+        marking_menu._install()
+        return len([v for v in marking_menu._filters if _alive(v)]) >= len(NAMES)
+
+    h.wait_for(listed, "each open design's view to have the right-click filter")
 
 
 def close_three():
