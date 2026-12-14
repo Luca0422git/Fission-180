@@ -31,10 +31,15 @@ def _global(sketch, p):
     return sketch.getGlobalPlacement().multVec(App.Vector(p[0], p[1], 0))
 
 
-def _screen(view, sketch, p, ratio):
-    """Screen pixels (y up, Qt's logical pixels) of the sketch point p."""
+def _screen(view, sketch, p, ratio, placement=None):
+    """Screen pixels (y up, Qt's logical pixels) of the sketch point p. `placement`: the
+    sketch's global placement when the caller read it once for many points."""
     try:
-        x, y = view.getPointOnViewport(_global(sketch, p))
+        if placement is None:
+            point = _global(sketch, p)
+        else:
+            point = placement.multVec(App.Vector(p[0], p[1], 0))
+        x, y = view.getPointOnViewport(point)
         return float(x) / ratio, float(y) / ratio
     except Exception:
         return None
@@ -229,19 +234,23 @@ class Manipulator(_Planar):
         """The parts in screen pixels (for core.handle_at)."""
         ratio = self._ratio()
         parts = self.parts()
+        try:
+            where = self.sketch.getGlobalPlacement()  # read once for all the points
+        except Exception:
+            where = None  # (each point then fails alone, as before)
         out = {}
         for name in ("x", "y"):
             foot, tip = parts[name]
             out[name] = (
-                _screen(self.view, self.sketch, foot, ratio),
-                _screen(self.view, self.sketch, tip, ratio),
+                _screen(self.view, self.sketch, foot, ratio, where),
+                _screen(self.view, self.sketch, tip, ratio, where),
             )
         arc, disc = parts["turn"]
         out["turn"] = (
-            [_screen(self.view, self.sketch, p, ratio) for p in arc],
-            _screen(self.view, self.sketch, disc, ratio),
+            [_screen(self.view, self.sketch, p, ratio, where) for p in arc],
+            _screen(self.view, self.sketch, disc, ratio, where),
         )
-        out["free"] = _screen(self.view, self.sketch, parts["free"], ratio)
+        out["free"] = _screen(self.view, self.sketch, parts["free"], ratio, where)
         return out
 
     def handle_at(self, pointer):

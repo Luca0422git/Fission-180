@@ -1404,7 +1404,7 @@ class MovePanel(ToolPanel):
             count = len(tool.objects)
             self.objects.setText("%d selected" % count if count else "Select")
             self.clear_objects.setVisible(bool(count))
-            self.objects.setStyleSheet(_ACTIVE if tool.field == OBJECTS else "")
+            theme.set_style(self.objects, _ACTIVE if tool.field == OBJECTS else "")
             p2p = tool.mode == POINT_TO_POINT
             for row, button, drop, point, field in (
                 (self.from_row, self.from_button, self.clear_from, tool.from_point, FROM),
@@ -1414,7 +1414,7 @@ class MovePanel(ToolPanel):
                 self.form.labelForField(row).setVisible(p2p)
                 button.setText("1 selected" if point is not None else "Select")
                 drop.setVisible(point is not None)
-                button.setStyleSheet(_ACTIVE if tool.field == field else "")
+                theme.set_style(button, _ACTIVE if tool.field == field else "")
             for which, field in self.fields.items():
                 shown = (which == "turn" and tool.mode in (FREE, ROTATE)) or (
                     which != "turn" and tool.mode in (FREE, TRANSLATE)

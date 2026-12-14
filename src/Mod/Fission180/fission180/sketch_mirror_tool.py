@@ -609,8 +609,8 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
             self.clear_objects.setVisible(bool(count))
             self.line.setText("1 selected" if tool.mirror_line is not None else "Select")
             self.clear_line.setVisible(tool.mirror_line is not None)
-            self.objects.setStyleSheet(_ACTIVE if tool.field == OBJECTS else "")
-            self.line.setStyleSheet(_ACTIVE if tool.field == LINE else "")
+            theme.set_style(self.objects, _ACTIVE if tool.field == OBJECTS else "")
+            theme.set_style(self.line, _ACTIVE if tool.field == LINE else "")
             self.ok.setEnabled(tool.ready())
             text = ""
             if count and tool.mirror_line is None and tool.field == OBJECTS:

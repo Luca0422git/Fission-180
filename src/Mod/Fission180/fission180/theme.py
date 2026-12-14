@@ -711,6 +711,23 @@ def _install_hook():
     _state["hook"] = original
 
 
+def set_style(widget, text):
+    """widget.setStyleSheet(text), left out when the widget already has exactly what that call
+    would give it (the same style sheet, in the colours of the look in use, and the same
+    original kept for a switch): Qt re-styles and repaints a shown widget on every call, even
+    with the same text, and some panels refresh on every drag step."""
+    try:
+        coloured = bool(text) and "#" in text
+        hooked = coloured and _state["hook"] is not None  # (what set_style_sheet does)
+        if widget.styleSheet() == (translate(text) if hooked else text) and (
+            not hooked or widget.property("fission180Qss") == text
+        ):
+            return
+    except Exception:
+        pass
+    widget.setStyleSheet(text)
+
+
 def _remove_hook():
     from PySide import QtWidgets
 
