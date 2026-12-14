@@ -31,7 +31,7 @@ How it works, once per frame of the headset (a Qt timer, _tick):
    (ctx.open_panel), the left trigger backs out: the panel's owner steps back inside it first
    (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes;
 4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_ai, vr_keypad,
-   vr_pointer) does its part with ctx (the Context below). A module that is not there is
+   vr_pointer, vr_feedback) does its part with ctx (the Context below). A module that is not there is
    skipped; one that raises is switched off for the rest of the session (one line in the
    report view) and VR keeps running;
 5. the laser and the scale label are drawn, and Fission180XR.render() shows both eyes. A frame
@@ -64,8 +64,9 @@ from .compat import QtCore, QtWidgets
 # headset (Fission180Tests/gui/fake_xr.py) runs the whole VR app without one.
 XR_MODULE = None
 # The VR modules that do their part each frame, in this order (each has layer(ctx) -> an
-# object with name, update(ctx) and close()).
-LAYER_MODULES = ["vr_menus", "vr_panels", "vr_ai", "vr_keypad", "vr_pointer"]
+# object with name, update(ctx) and close()). vr_feedback (the message line, the selection box)
+# is last: it draws under the laser's end, known once the others have claimed it.
+LAYER_MODULES = ["vr_menus", "vr_panels", "vr_ai", "vr_keypad", "vr_pointer", "vr_feedback"]
 # Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
 EXTRA_LAYERS = []
 
@@ -91,6 +92,8 @@ STATE = {
     "last_status": 0.0,
     "status": "",
     "on_change": None,  # a function() View's button calls to follow (ticked / not)
+    "showing": False,  # show_now() is drawing a frame
+    "shown_now": 0,  # frames show_now() showed (tests)
 }
 
 
@@ -587,6 +590,48 @@ def _tick():
         log("VR ended: %s" % (message or "the headset left"))
     if not alive or ctx.closing:
         stop()
+
+
+def show_now(prepare=None):
+    """One frame of the headset shown NOW, outside the timer: Fission is about to block this
+    thread (a save, a long recompute: vr_feedback.busy) and the headset keeps showing the last
+    picture until it is done, so that picture should say why (the VR gap audit's item 9).
+    prepare(frame_dict) gets the frame first (wait()'s dict: where the head is now) to put a
+    note in front of the eyes. Only wait() and render(): no input is read and no layer runs, so
+    nothing the user does is taken here. Called inside a frame (a click in VR started the save),
+    it is a frame inside the frame, as a modal dialog's event loop runs them (vr_app_core.
+    frame_step; the module ends the outer frame without pictures, its render() later is a quiet
+    no-op). It costs one headset frame's wait. True when a frame was shown. Never raises."""
+    ctx = STATE["ctx"]
+    if ctx is None or STATE["xr"] is None or STATE["timer"] is None or ctx.closing or STATE["showing"]:
+        return False
+    STATE["showing"] = True
+
+    def work(frame):
+        STATE["in_frame"] += 1  # (a stop() asked for meanwhile waits for render())
+        try:
+            if prepare is not None:
+                prepare(frame)
+        finally:
+            STATE["in_frame"] = max(STATE["in_frame"] - 1, 0)
+
+    def failed(exc):
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+
+    try:
+        alive, begun, message = vr_app_core.frame_step(_counted_call, work, failed)
+        if begun:
+            STATE["frames"] += 1
+            STATE["shown_now"] += 1
+        if not alive:
+            log("VR ended: %s" % (message or "the headset left"))
+            ctx.closing = True  # (the timer's next frame ends VR)
+        return bool(begun and alive)
+    except Exception as exc:
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        return False
+    finally:
+        STATE["showing"] = False
 
 
 def _counted_call(name):

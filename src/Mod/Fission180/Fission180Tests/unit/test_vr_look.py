@@ -15,7 +15,8 @@ from fission180 import vr_look  # noqa: E402
 NEON = dict(theme.DARK, primary="#ff2bd6", secondary="#00f0ff", alert="#ff3b3b", outline="#ffe600",
             background="#07030f", primary_dim="#7a1872", grid_major="#5a1f63")
 ROLES = ("panel", "panel_text", "text_dim", "accent", "key", "key_other", "key_op", "field", "field_text",
-         "hover", "warn", "warn_text", "laser", "grid", "controller", "label_backing")
+         "hover", "warn", "warn_text", "laser", "grid", "controller", "label_backing", "refusal", "box_window",
+         "box_crossing")
 
 
 class Roles(unittest.TestCase):
@@ -55,6 +56,27 @@ class Roles(unittest.TestCase):
             r = vr_look.roles(name, palette)
             for text, ground in (("panel_text", "panel"), ("field_text", "field"), ("warn_text", "warn")):
                 self.assertGreater(vr_look.contrast(r[text], r[ground]), 3.0, (name, text, ground))
+
+    def test_vr_messages_refusals_are_orange_and_readable(self):
+        """VR's message line (vr_feedback): a refusal in orange, as the sketch tool's own refusal
+        (sketch_draw.HINT_STYLE), readable on the line's backing in every look."""
+        self.assertEqual(vr_look.roles("dark", theme.DARK)["refusal"], vr_look.REFUSAL)
+        for name, palette in (("dark", theme.DARK), ("light", theme.LIGHT), ("neon", NEON)):
+            r = vr_look.roles(name, palette)
+            self.assertGreaterEqual(vr_look.contrast(r["refusal"], r["label_backing"]), 4.5, name)
+            red, green, blue = _rgb(r["refusal"])
+            self.assertTrue(red > green > blue, (name, r["refusal"]))  # orange, whatever its lightness
+
+    def test_the_selection_box_has_the_desktops_colours(self):
+        from fission180 import selection_core
+
+        def hex_of(rgba):
+            return "#%02x%02x%02x" % tuple(int(round(c * 255.0)) for c in rgba[:3])
+
+        for name, palette in (("dark", theme.DARK), ("light", theme.LIGHT), ("neon", NEON)):
+            r = vr_look.roles(name, palette)
+            self.assertEqual(r["box_window"], hex_of(selection_core.WINDOW_LINE), name)
+            self.assertEqual(r["box_crossing"], hex_of(selection_core.CROSSING_LINE), name)
 
     def test_rgb01_and_unknown_look(self):
         self.assertEqual(vr_look.rgb01("#ff0000"), (1.0, 0.0, 0.0))
