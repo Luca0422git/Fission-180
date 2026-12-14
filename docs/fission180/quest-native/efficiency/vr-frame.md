@@ -284,6 +284,37 @@ Other per-frame counts (`out/full1`, `out/full2`):
   address alone can be reused by a new camera after FreeCAD replaces the old one (camera type
   change), and a cached field of a freed node would crash. The per-hour numbers check out
   (558 B x 90 x 3,600 = 181 MB; 4,848 B -> 1.57 GB, plus ~10-17 % in RSS).
+- **Fixed in the Android pivy (2026-12-14).** In plain words: on the Quest, reading a Coin field
+  by name no longer loses memory and costs about 1 us instead of 30, everywhere in Fission, with
+  no change to Fission's code; the PC builds still use FreeCAD's own pivy, so the per-site fix
+  above is still needed there. `tools/fission180/android/deps/pivy/build.sh` now applies
+  `pivy-typemaps-leak.patch` (str -> `SbName` / `SbString` through `PyUnicode_AsUTF8`, borrowed;
+  the same leak fixed in `SoMFName` / `SoMFString.setValues` and in `SoSFImage(3).setValue` with
+  str pixels; and, found here, an `SbName` / `SbString` / `SbTime` object passed in was
+  disowned, so `getField(SbName("x"))` with a new `SbName` per call leaked 11.4 B of C++ memory
+  per call, invisible to tracemalloc) and `pivy-cast-type-cache.patch` (`cast_internal`
+  remembers `SWIG_TypeQuery`'s answers, misses included; same query order, so the same types).
+  Both are written to be sent to pivy upstream as they are (not sent). Step "build" checks the
+  generated wrapper for both. Measured on this machine (pivy 0.6.9 built twice from one source,
+  SWIG 4.3.1, Coin 4.0.2, Python 3.11; `.fission180-cache/quest-native/pivy-fix/results/measure-*`,
+  2 runs x 3 samples of 20,000 calls): `getField("translation")` **25.2-29.4 -> 0.94-1.05 us,
+  44.2 -> 0.0 B/call** (RSS 48.5 -> 0.3 B/call); `node.translation` 26.5-27.5 -> 2.0-2.1 us;
+  `sep.getChild(0)` 25.7-28.1 -> 2.0-2.1 us; `coin.cast(f, "SFVec3f")` 24.7-26.9 -> 0.40-0.45 us;
+  `setName(str)`, `SoType.fromName(str)`, `SoSearchAction.setName(str)` 36-44 -> 0 B/call. Same
+  results: 23,506 recorded lines (the Python type of every node, field, path, engine and event
+  pivy returns, `coin.cast` with and without "So" for all 283 node and 35 engine types and their
+  fields, field values, names) identical but for 5 lines that already differ between two
+  unpatched runs; pivy's own 94 tests pass on both. A str with a lone surrogate (`"\udc80"`) as
+  a name crashed the unpatched pivy (SIGSEGV, 5 of 5 call kinds); now `UnicodeEncodeError`. In
+  Fission's real VR frame (this file's fake-headset scenario on the FreeCAD AppImage with the
+  pivy swapped, built against its Coin 4.0.3; `pivy-fix/e3out/`, 2 A/B runs): Python per frame
+  **hands seen 1.09-1.13 -> 0.54 ms, laser sweeping 3.74-4.26 -> 2.07-2.11 ms, Extrude 7.32-7.81
+  -> 3.23-3.34 ms**; memory kept per frame by the str -> `SbName` lines (`getField`,
+  `getPartNumber`) 846-857 / 2,062-2,072 / 5,542-5,563 B -> 0 (the ~55 B per frame still seen on
+  two other pivy lines, `SbRotation.getValue` and `SoSFVec3f.setValue`, is there unpatched too:
+  values Fission keeps; neither call leaks, `pivy-fix/scripts/other_leaks.py`). Android: rebuilt, step "check" passed, qemu `quest_pivy_test.py` **11/11** (two checks
+  added for these fixes; with the unpatched Android pivy they failed: 1 Python block kept per call,
+  `getField` 177.6 us under qemu = 31 x a cached cast; patched 16.6 us = 4.3 x).
 
 ### E3-03 Menus, the palette and the number pad repaint their whole picture inside the frame
 

@@ -32,6 +32,13 @@ converted with flag 1 (SWIG_POINTER_DISOWN) although the typemap only copies its
 t.getField(SbName("translation")) leaked the SbName, and the object passed reported
 thisown == False afterwards. Convert without disowning (flag 0).
 
+Measured (pivy 0.6.9 built with and without this patch, SWIG 4.3.1, Coin 4.0.2, Python 3.11,
+x86_64 Linux; 20,000 calls each): t.getField("translation") 44.2 -> 0.0 bytes per call
+(tracemalloc; RSS 48.5 -> 0.3), setName("abc") 36 -> 0, SoType.fromName("SoTransform")
+44 -> 0, SoMFName.setValues(0, 3, ["a", "b", 7]) 50 -> 0, SoSFImage.setValue(size, 1, "abcd")
+37 -> 0, t.getField(SbName("translation")) 11.4 -> 0 bytes of RSS per call. pivy's
+tests/coin_tests.py: 94 tests pass with and without it.
+
 Against pivy 0.6.9 (tag 0.6.9, commit 85dffc6a735c73159af3fc490ee74836f023e1b4).
 Applies with patch -p1.
 ---

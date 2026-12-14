@@ -19,6 +19,12 @@ before. SWIG modules loaded later share and extend the type table, so the rememb
 answers are dropped whenever the number of SWIG modules changes; the map is also cleared
 when it reaches 4096 names, to bound its memory. Callers hold the GIL, as before.
 
+Measured (same build setup as [PATCH 1/2], microseconds per call): t.getField("translation")
+25.2-29.4 -> 0.94-1.05, sep.getChild(0) 25.7-28.1 -> 2.0-2.1, coin.cast(f, "SFVec3f")
+24.7-26.9 -> 0.40-0.45. The Python type of every node, field, path, engine and event
+returned (all 283 node and 35 engine types Coin 4.0.2 can create, their fields, coin.cast
+with and without "So") is the same with and without the patch; pivy's tests pass.
+
 Against pivy 0.6.9 (tag 0.6.9, commit 85dffc6a735c73159af3fc490ee74836f023e1b4), with or
 without [PATCH 1/2] (they touch different lines). Applies with patch -p1.
 ---
