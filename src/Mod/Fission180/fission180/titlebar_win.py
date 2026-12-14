@@ -35,12 +35,16 @@ The answers:
 
 Maximize, restore, minimize, Windows+arrows, the Windows key, snap and the taskbar are then
 Windows' own. Nothing here lets an exception out of the filter.
+
+Also (full_screen_border): the main window made full screen (the VIEW workspace) gets a 1 px
+border, so that menus and tooltips show over it (a full screen OpenGL window without one is
+taken for an exclusive full screen program).
 """
 
 import sys
 
 from . import titlebar_core as core
-from . import warn
+from . import log, warn
 from .compat import QtCore
 
 WM_NCCALCSIZE = 0x0083
@@ -256,6 +260,53 @@ def _frame_changed(hwnd):
     api = _win()
     flags = 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010 | 0x0200  # FRAMECHANGED|NOMOVE|NOSIZE|NOZORDER|NOACTIVATE|NOOWNERZORDER
     api["user32"].SetWindowPos(hwnd, None, 0, 0, 0, 0, flags)
+
+
+GWL_STYLE = -16
+
+
+def _style_api():
+    """user32's GetWindowLongPtrW / SetWindowLongPtrW (64-bit Windows), typed on first use."""
+    api = _win()
+    if "GetWindowLongPtrW" not in api:
+        ctypes, W, user32 = api["ctypes"], api["W"], api["user32"]
+        user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+        user32.GetWindowLongPtrW.argtypes = [W.HWND, ctypes.c_int]
+        user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+        user32.SetWindowLongPtrW.argtypes = [W.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        api["GetWindowLongPtrW"] = user32.GetWindowLongPtrW
+        api["SetWindowLongPtrW"] = user32.SetWindowLongPtrW
+    return api
+
+
+def full_screen_border(window):
+    """`window` (the main window), just made full screen: a 1 px border, so that menus, tooltips
+    and dialogs show over it. Windows takes a full screen OpenGL window (FreeCAD's 3D view makes
+    the main window one) for an exclusive full screen program and draws nothing of the program
+    over it (Qt for Windows, "Fullscreen OpenGL Based Windows"): Luca, 2026-12-14, in the VIEW
+    workspace: "clicking the View button does nothing" (its menu opened unseen). The border is
+    Qt's own cure (setHasBorderInFullScreen), which FreeCAD means to give the main window
+    (MainWindow.cpp), but its Qt 6 branch casts the QWindow instead of its platform window and
+    gives nothing; it is not reachable from Python, so the style is set here as Qt sets it. Qt
+    puts back the style from before full screen when the window leaves it. Not Windows, or not
+    full screen: nothing. True when the window has the border. Never raises."""
+    if not available() or window is None:
+        return False
+    try:
+        if not window.windowState() & QtCore.Qt.WindowFullScreen:
+            return False
+        api = _style_api()
+        hwnd = int(window.winId())
+        style = api["GetWindowLongPtrW"](hwnd, GWL_STYLE)
+        wanted = core.full_screen_style(style)
+        if wanted != style:
+            api["SetWindowLongPtrW"](hwnd, GWL_STYLE, wanted)
+            _frame_changed(hwnd)  # (Windows works the inside out again, inside the border)
+            log("full screen: a 1 px border, so menus and tooltips show over it (Windows)")
+        return True
+    except Exception as exc:
+        _warn_once("full screen (Windows): %s" % exc)
+        return False
 
 
 def set_on(window, on, empty_at=None):

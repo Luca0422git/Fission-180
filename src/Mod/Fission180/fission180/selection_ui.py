@@ -30,6 +30,12 @@ How it is built (Fission 180's own code; Fusion's behaviour, see parity/selectio
   same move; it goes when the pointer leaves the body or the view, when the box changes
   and when the command closes.
 * Esc with no command open clears the selection (Fusion); keys 1 / 2 / 3 choose the mode.
+* In the VIEW workspace (view_ui) the design is only looked at: the mouse on the 3D view is
+  FreeCAD's navigation alone (its selection is off there too): no click, box, Select Other,
+  Component Drag or hover of Fission 180's. (Luca, 2026-12-14, in VR: "Clicking on a face will
+  freeze the program for 3 seconds. You shouldn't be able to click faces": a trigger press that
+  drifted was the box, which looked through all 6,518 faces, edges and corners of his
+  turntable for 4 s, then selected what it found.)
 """
 
 import math
@@ -1620,6 +1626,17 @@ def _is_gl(obj):
         return False
 
 
+def _only_looking():
+    """The VIEW workspace shows (view_ui): the design is only looked at, nothing in it is
+    picked (the mouse is FreeCAD's navigation alone)."""
+    try:
+        from . import view_ui
+
+        return view_ui.active()
+    except Exception:
+        return False
+
+
 class _ViewFilter(QtCore.QObject):
     def __init__(self):
         super().__init__()
@@ -1652,6 +1669,10 @@ class _ViewFilter(QtCore.QObject):
                 return False
             if kind in _MOUSE and not _is_gl(obj):
                 return False  # an event Quarter ignored, handed on to the viewer widget
+            if kind in _MOUSE and _only_looking():
+                if self.press is not None:
+                    self._drop()  # (a press from before View came on: forgotten)
+                return False  # VIEW: FreeCAD's navigation only (no click, box, list or drag)
             if kind == QtCore.QEvent.MouseButtonPress:
                 return self._pressed(obj, event)
             if kind == QtCore.QEvent.MouseButtonDblClick:
@@ -2309,7 +2330,7 @@ def _hover_moved(view, info):
         if _state["gate"] is not None and _gate_lost():
             _refresh_gate()
         wanted = _whole_bodies_wanted()
-        if wanted is None or _sketch_edit():
+        if wanted is None or _sketch_edit() or _only_looking():
             if _state["lit"] is not None:
                 put_out_lit()
             return

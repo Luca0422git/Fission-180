@@ -65,6 +65,8 @@ It works in all three looks (Dark, Light, Neon Lights).
   B does nothing). Pulling the trigger jerks the controller a little: a click stays a click when
   the laser turns up to 2 degrees in its first 0.4 seconds (one click picks a face, also in
   Extrude); a drag starts once it turns or moves further, or after that.
+- In the **View workspace** the laser only looks: nothing lights up and the trigger selects
+  nothing, whether you click or drag (the grips still move and zoom the world).
 - The laser has **weight** too: it swings slightly behind where the controller points and settles
   on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
   both). What it lights up and what the trigger picks is always the laser as you see it. Whether
