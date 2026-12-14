@@ -81,8 +81,18 @@ def _box():
 
 
 def _child(name):
-    box = _box()
-    return box.findChild(QtWidgets.QWidget, name) if box is not None else None
+    from fission180 import sketch_panel_buttons
+
+    return sketch_panel_buttons.find(_box(), name)
+
+
+def _buttons(box):
+    """The panel's push buttons, its OK / Cancel too (they float above the scroll area)."""
+    from fission180 import sketch_panel_buttons
+
+    row = sketch_panel_buttons.row_of(box)
+    found = box.findChildren(QtWidgets.QPushButton)
+    return found + (row.findChildren(QtWidgets.QPushButton) if row is not None else [])
 
 
 def pattern_values():
@@ -109,7 +119,7 @@ def pattern_preview():
     h.check("the preview is no geometry yet", len(s["sk"].Geometry) == 1, len(s["sk"].Geometry))
     h.shot("1-pattern")
     box = _box()
-    ok = [b for b in box.findChildren(QtWidgets.QPushButton) if b.text().replace("&", "") == "OK"]
+    ok = [b for b in _buttons(box) if b.text().replace("&", "") == "OK"]
     from PySide6 import QtTest
 
     QtTest.QTest.mouseClick(ok[0], QtCore.Qt.LeftButton)
@@ -150,7 +160,7 @@ def cancel_click():
         h.check("preview while open", t is not None and len(t.copies()) > 0)
         cancel = [
             b
-            for b in box.findChildren(QtWidgets.QPushButton)
+            for b in _buttons(box)
             if b.text().replace("&", "") == "Cancel"
         ]
         from PySide6 import QtTest

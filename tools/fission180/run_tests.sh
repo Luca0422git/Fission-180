@@ -372,9 +372,10 @@ run_gui_base() {
             "restart-${phase}.log" "restart-${phase}.json"
     done
     # Quitting with a design open, each case a start and a quit (Luca, 2026-11-26: a 10 s
-    # freeze, then FreeCAD's "save changes?" for a design just saved)
+    # freeze, then FreeCAD's "save changes?" for a design just saved; 2026-12-14: warnings
+    # when a sketch was open)
     local case
-    for case in saved changed; do
+    for case in saved changed sketch; do
         FISSION180_QUIT_CASE="${case}" run_gui_script quit quit_gui.py \
             "quit-${case}.log" "quit-${case}.json"
     done

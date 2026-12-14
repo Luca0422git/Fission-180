@@ -18,7 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, handles3d, hole_common, log, marker_core, measure, preview, taskui
-from . import neon_qss_panels, theme, ui_icon, ui_icon_path, warn
+from . import neon_qss_panels, sketch_panel_buttons, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
 
@@ -289,16 +289,15 @@ class MeasurePanel:
         title.setProperty("role", "title")
         box.addWidget(title)
         box.addWidget(self.form)
-        row = QtWidgets.QHBoxLayout()
-        row.setContentsMargins(8, 0, 8, 0)
-        row.addStretch(1)
         close = QtWidgets.QPushButton("Close")
         close.setObjectName("Fission180Measure_close")
         close.setToolTip("End Measure (Esc); the sketch stays open")
         close.clicked.connect(self.close)
-        row.addWidget(close)
-        box.addLayout(row)
+        buttons = sketch_panel_buttons.box(close)
+        box.addWidget(buttons)
         host.layout().insertWidget(0, frame)
+        # Close above the Tasks panel's scroll area, always in sight (a phone's window)
+        sketch_panel_buttons.float_buttons(frame, buttons)
         self.frame = frame
         self._poll = QtCore.QTimer()
         self._poll.setInterval(250)

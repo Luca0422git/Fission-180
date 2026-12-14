@@ -7,7 +7,7 @@ spread evenly), OK and Cancel. Enter is OK, Esc is Cancel; a click on another fa
 curves there. OK keeps them in the sketch (surface_iso.IsoparametricCurves, one undo step).
 """
 
-from . import log, sketch_draw as draw, surface_iso, theme, warn
+from . import log, sketch_draw as draw, sketch_panel_buttons, surface_iso, theme, warn
 from . import surface_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
@@ -211,7 +211,6 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
         self.hint.setObjectName("Fission180IsoHint")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
-        row = QtWidgets.QHBoxLayout()
         self.ok = QtWidgets.QPushButton("OK")
         self.ok.setObjectName("Fission180IsoOK")
         self.ok.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._ok))
@@ -220,11 +219,13 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
         cancel.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._cancel))
         for button in (self.ok, cancel):
             button.setFocusPolicy(QtCore.Qt.NoFocus)
-            row.addWidget(button)
+        row = sketch_panel_buttons.box(self.ok, cancel)
         layout.addRow(row)
         if panel is not None and panel.layout() is not None:
             panel.layout().insertWidget(0, self)
         self.show()
+        # OK / Cancel above the Tasks panel's scroll area, always in sight (a phone's window)
+        sketch_panel_buttons.float_buttons(self, row)
         self.refresh()
 
     def _set(self, key, value):

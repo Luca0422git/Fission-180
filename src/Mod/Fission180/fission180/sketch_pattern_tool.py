@@ -57,7 +57,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, theme, ui_icon, warn
+from . import handle_look, log, sketch_panel_buttons, theme, ui_icon, warn
 from . import sketch_draw as draw
 from . import sketch_pattern_core as core
 from .compat import QtCore, QtWidgets
@@ -1346,21 +1346,20 @@ class PatternPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.message.setWordWrap(True)
         self.message.setStyleSheet("color: #9fd2ff;")
         layout.addRow(self.message)
-        buttons = QtWidgets.QHBoxLayout()
         self.ok = QtWidgets.QPushButton("OK")
         self.ok.setObjectName("Fission180PatternOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
         cancel = QtWidgets.QPushButton("Cancel")
         cancel.setObjectName("Fission180PatternCancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
-        buttons.addStretch(1)
-        buttons.addWidget(self.ok)
-        buttons.addWidget(cancel)
+        buttons = sketch_panel_buttons.box(self.ok, cancel)
         layout.addRow(buttons)
         for widget in self.findChildren(QtWidgets.QAbstractButton):
             widget.setFocusPolicy(QtCore.Qt.NoFocus)
         panel.layout().insertWidget(0, self)
         self.show()
+        # OK / Cancel above the Tasks panel's scroll area, always in sight (a phone's window)
+        sketch_panel_buttons.float_buttons(self, buttons)
         self.refresh()
 
     # -- rows ------------------------------------------------------------------------------------

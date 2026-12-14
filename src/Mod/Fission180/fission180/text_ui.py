@@ -27,7 +27,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, text, theme, ui_icon_path, warn
+from . import commands, log, sketch_panel_buttons, text, theme, ui_icon_path, warn
 from . import text_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
@@ -369,8 +369,8 @@ class TextLayer(QtCore.QObject):
             self._timer.start()
 
     def _refresh_now(self):
-        if self.closed:
-            return
+        if self.closed or self.session.closed:
+            return  # (the sketch ended: its design closed, the sketch is deleted)
         try:
             placement = self.sketch.getGlobalPlacement()
             self.transform.translation.setValue(*placement.Base)
@@ -962,6 +962,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         if panel is not None and panel.layout() is not None:
             panel.layout().insertWidget(0, self)
         self.show()
+        # OK / Cancel above the Tasks panel's scroll area, always in sight: the panel is
+        # taller than a phone's Tasks area (793 px in 311)
+        sketch_panel_buttons.float_buttons(self, self.buttons)
         self._timer = QtCore.QTimer()
         self._timer.setSingleShot(True)
         self._timer.setInterval(40)
@@ -1113,6 +1116,8 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         )
         buttons.setObjectName("Fission180TextButtons")
+        buttons.setCenterButtons(True)  # (as FreeCAD's, above the panel: float_buttons)
+        self.buttons = buttons
         buttons.accepted.connect(lambda: QtCore.QTimer.singleShot(0, self.accept))
         buttons.rejected.connect(lambda: QtCore.QTimer.singleShot(0, self.reject))
         self.ok_button = buttons.button(QtWidgets.QDialogButtonBox.Ok)

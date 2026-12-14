@@ -237,6 +237,7 @@ _state = {
     "observer": None,
     "app_observer": None,
     "session": None,
+    "closing": [],  # sessions whose design is being closed, taken down from a timer
     "profilelib": None,
     "polygon": None,  # {"circumscribed": bool} while Fission 180's polygon tool runs
     "centerline": False,  # new lines are centerlines (Linetype > Centerline, nothing selected)
@@ -636,6 +637,10 @@ class _GuiObserver:
 
     def slotDeletedDocument(self, doc):
         try:
+            _design_closing(doc.Document.Name)
+        except Exception as exc:
+            warn("sketch mode: %s" % exc)
+        try:
             from . import sketch_area_pick
 
             sketch_area_pick.forget(doc.Document.Name)
@@ -886,16 +891,55 @@ def _end_if_closed():
         _end()
 
 
+def _design_closing(doc_name):
+    """The design `doc_name` is being closed (its tab's x, Don't Save; quitting) while one of
+    its sketches is open. FreeCAD leaves the sketch first and records the recompute it runs
+    then as an undo step ("Sketch recompute"); that step's commit reached the session
+    (settled), which posted its after-a-step work for a moment later (the inference, the
+    trim repair, the spline / ellipse tidy, the fillet radius, the constraint check, the
+    colours, the texts). The session was only ended by _end_if_closed, posted after them by
+    slotResetEdit, so they ran first, on the sketch FreeCAD had deleted in between: seven or
+    eight warnings "Cannot access attribute ... of deleted object" (phone pass, 2026-12-14;
+    on the PC too). From here the session counts as closed (all that work finds it closed and
+    does nothing); what it put on the screen goes from a timer (_end_closing). Only flags
+    and a timer: called from FreeCAD's signal, while it deletes the design."""
+    session = _state["session"]
+    if session is None or session.closed or session.doc_name != doc_name:
+        return
+    session.design_closing()
+    _state["session"] = None
+    _state["closing"].append(session)
+    QtCore.QTimer.singleShot(0, _end_closing)
+
+
+def _end_closing():
+    """Take down the sessions whose design was closed (_design_closing)."""
+    try:
+        closing, _state["closing"] = _state["closing"], []
+        for session in closing:
+            _take_down(session)
+    except Exception as exc:
+        warn("sketch mode: closing: %s" % exc)
+
+
 def _end():
+    _end_closing()
     session = _state["session"]
     _state["session"] = None
-    if session is not None:
-        try:
-            session.close()
-        except Exception as exc:
-            warn("sketch mode: closing: %s" % exc)
-        doc_name, name = session.doc_name, session.name
-        QtCore.QTimer.singleShot(0, lambda: _show_finished(doc_name, name))
+    _take_down(session)
+
+
+def _take_down(session):
+    if session is None:
+        return
+    try:
+        session.close()
+    except Exception as exc:
+        warn("sketch mode: closing: %s" % exc)
+    if session.design_gone:
+        return  # (nothing to show again: the sketch went with its design)
+    doc_name, name = session.doc_name, session.name
+    QtCore.QTimer.singleShot(0, lambda: _show_finished(doc_name, name))
 
 
 def _show_finished(doc_name, name):
@@ -1106,7 +1150,9 @@ class SketchSession:
         self.doc = sketch.Document
         self.name = sketch.Name
         self.doc_name = sketch.Document.Name
-        self.closed = False
+        self.closed = False  # (True from the moment it ends; work posted for later checks it)
+        self.design_gone = False  # its design is being closed (design_closing)
+        self._taken_down = False
         self.view = Gui.ActiveDocument.ActiveView
         self.gl = gl_widget()
         self.constraint_count = len(sketch.Constraints)
@@ -2329,9 +2375,17 @@ class SketchSession:
             return False
         return self.select.double_clicked(pos)
 
+    def design_closing(self):
+        """The design is being closed (_design_closing): the session counts as closed from
+        now on, so work posted for later leaves the sketch alone; close() still takes down
+        what the session put on the screen (it runs later, from a timer)."""
+        self.closed = True
+        self.design_gone = True
+
     def close(self):
-        if self.closed:
+        if self._taken_down:
             return
+        self._taken_down = True
         self.closed = True
         self.stop_tool()
         self.line.stop()
@@ -2350,7 +2404,8 @@ class SketchSession:
             self._refresh.stop()
         except Exception:
             pass
-        self.close_editor(commit=True)
+        # (a value typed in the dimension box is dropped with a closed design: nothing to set)
+        self.close_editor(commit=not self.design_gone)
         remove_stray_editors(self.gl)
         parts = [self.polygon, self.areas, self.shading, self.display, self.fixed, self.check]
         parts.append(self.axes)

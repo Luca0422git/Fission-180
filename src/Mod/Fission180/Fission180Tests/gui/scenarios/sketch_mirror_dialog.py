@@ -40,8 +40,10 @@ def panel():
 
 
 def widget(name):
-    p = panel()
-    return p.findChild(QtWidgets.QWidget, name) if p is not None else None
+    """The panel's widget `name` (its OK / Cancel float above the Tasks panel's scroll area)."""
+    from fission180 import sketch_panel_buttons
+
+    return sketch_panel_buttons.find(panel(), name)
 
 
 def click_widget(name):
