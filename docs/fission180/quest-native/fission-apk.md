@@ -159,6 +159,7 @@ The app shell is `app-shell.md`'s; what the Fission APK adds (`app-shell.md` sec
 ```
 tools/fission180/android/deps/openxr-loader/build.sh     # once: the OpenXR loader into the prefix
 tools/fission180/android/deps/freetype/build.sh          # once: FreeType with its symbol version
+tools/fission180/android/deps/qt-android-plugin/build.sh # once: Qt's platform plugin with the touch fix (flat-mode.md)
 tools/fission180/android/freecad/build.sh                # FreeCAD for Android (W3), into freecad-install
 tools/fission180/android/app/build_apk.sh fission        # the APK (release); builds Fission180XR too
 tools/fission180/android/app/qemu_check.sh .fission180-cache/android/apk/fission180-fission.apk
