@@ -1379,6 +1379,36 @@ bool Session::endFrame(const XrCompositionLayerProjectionView* projected, std::s
 {
     _frameBegun = false;
     XrCompositionLayerProjection layer {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
+#if defined(__ANDROID__)
+    // The real room (the passthrough layer) first, under the pictures.
+    XrCompositionLayerPassthroughFB room {XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_FB};
+    const XrCompositionLayerBaseHeader* layers[2] = {reinterpret_cast<const XrCompositionLayerBaseHeader*>(&room),
+                                                     reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer)};
+    XrFrameEndInfo end {XR_TYPE_FRAME_END_INFO};
+    end.displayTime = _frameState.predictedDisplayTime;
+    end.environmentBlendMode = _blend;
+    if (projected != nullptr) {
+        layer.space = _world;
+        layer.viewCount = 2;
+        layer.views = projected;
+        // See-through only where Python asked for it (a background alpha under 1), as on the PC;
+        // the cameras run only then.
+        const bool seeThrough = _seeThrough && background[3] < 1.0f;
+        if (seeThrough) {
+            layer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        }
+        if (showRoom(seeThrough)) {
+            room.layerHandle = _passthroughLayer;
+            room.flags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+            end.layerCount = 2;
+            end.layers = layers;
+        }
+        else {
+            end.layerCount = 1;
+            end.layers = layers + 1;
+        }
+    }
+#else
     const XrCompositionLayerBaseHeader* layers[1] = {reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer)};
     XrFrameEndInfo end {XR_TYPE_FRAME_END_INFO};
     end.displayTime = _frameState.predictedDisplayTime;
@@ -1395,6 +1425,7 @@ bool Session::endFrame(const XrCompositionLayerProjectionView* projected, std::s
         end.layerCount = 1;
         end.layers = layers;
     }
+#endif
     XrResult r = xrEndFrame(_session, &end);
     if (XR_FAILED(r)) {
         message = "xrEndFrame failed: " + resultText(_instance, r);
@@ -1450,9 +1481,15 @@ void Session::info(SessionInfo& out) const
     out.runtime = _runtime;
     out.eyeWidth = _eyes[0].width;
     out.eyeHeight = _eyes[0].height;
+#if defined(__ANDROID__)
+    // ("alpha" with the passthrough layer too: Python then gives the void alpha 0 for a black
+    //  key (vr_settings_core.void) and the real room shows there)
+    out.blend = _seeThrough ? "alpha" : _blend == XR_ENVIRONMENT_BLEND_MODE_ADDITIVE ? "additive" : "opaque";
+#else
     out.blend = _blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND ? "alpha"
         : _blend == XR_ENVIRONMENT_BLEND_MODE_ADDITIVE           ? "additive"
                                                                  : "opaque";
+#endif
     out.handTracking = _handTrackingExt;
     out.floor = _worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "guess" : "headset";
 }
@@ -1487,6 +1524,17 @@ void Session::destroy()
         }
         _aimSpaces[hand] = XR_NULL_HANDLE;
     }
+#if defined(__ANDROID__)
+    if (_passthroughLayer != XR_NULL_HANDLE && _destroyPassthroughLayer != nullptr) {
+        _destroyPassthroughLayer(_passthroughLayer);
+    }
+    _passthroughLayer = XR_NULL_HANDLE;
+    if (_passthrough != XR_NULL_HANDLE && _destroyPassthrough != nullptr) {
+        _destroyPassthrough(_passthrough);
+    }
+    _passthrough = XR_NULL_HANDLE;
+    _passthroughShown = false;
+#endif
     if (_head != XR_NULL_HANDLE) {
         xrDestroySpace(_head);
         _head = XR_NULL_HANDLE;
@@ -1572,16 +1620,35 @@ VrView::~VrView()
 
 bool VrView::probe(std::string& message)
 {
+#if defined(__ANDROID__)
+    if (!Android::startLoader(message)) {
+        return false;
+    }
+#endif
     uint32_t count = 0;
     XrResult r = xrEnumerateInstanceExtensionProperties(nullptr, 0, &count, nullptr);
     if (XR_FAILED(r)) {
+#if defined(__ANDROID__)
+        message = "the headset's VR runtime did not answer (" + resultText(XR_NULL_HANDLE, r) + ")";
+#else
         message = "no VR runtime is active. Start Virtual Desktop's streamer (OpenXR runtime: VDXR), SteamVR or Meta's PC app, connect the headset, and try again.";
+#endif
         return false;
     }
     XrInstance instance = XR_NULL_HANDLE;
     XrInstanceCreateInfo info {XR_TYPE_INSTANCE_CREATE_INFO};
     std::strncpy(info.applicationInfo.applicationName, "Fission 180 (probe)", XR_MAX_APPLICATION_NAME_SIZE - 1);
     info.applicationInfo.apiVersion = XR_API_VERSION_1_0;
+#if defined(__ANDROID__)
+    // (an Android instance needs the activity: XR_KHR_android_create_instance)
+    const char* androidExtension = XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME;
+    XrInstanceCreateInfoAndroidKHR androidInfo {XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
+    androidInfo.applicationVM = Android::javaVm();
+    androidInfo.applicationActivity = Android::activity();
+    info.next = &androidInfo;
+    info.enabledExtensionCount = 1;
+    info.enabledExtensionNames = &androidExtension;
+#endif
     r = xrCreateInstance(&info, &instance);
     if (XR_FAILED(r)) {
         message = "the VR runtime would not start (" + resultText(XR_NULL_HANDLE, r) + ")";
@@ -1607,6 +1674,16 @@ bool VrView::start(SoNode* room, unsigned int cacheContext, double resolutionSca
         message = "nothing to show (no room)";
         return false;
     }
+#if defined(__ANDROID__)
+    // VR's own OpenGL ES context, made at the first start from the one Python made current, and
+    // gl4es on it (xr_android.h: why not Python's own); current while VR starts. Coin's cache
+    // context: the first start's, kept (the same GL context).
+    if (!guarded("starting VR's OpenGL ES", message, [&] { return Android::startGl(message); })) {
+        return false;
+    }
+    Android::GlScope gl;
+    cacheContext = Android::cacheContext(cacheContext);
+#endif
     bool ok = guarded("starting VR", message, [&] {
         _session = new Session;
         for (int i = 0; i < 4; ++i) {
@@ -1627,6 +1704,9 @@ bool VrView::wait(FrameInput& frame, bool& begun, std::string& message)
         message = "VR is not running";
         return false;
     }
+#if defined(__ANDROID__)
+    Android::GlScope gl;  // (a frame left over from the last wait() may be ended here: xrEndFrame)
+#endif
     bool ok = guarded("VR frame", message, [&] { return _session->wait(frame, begun, message); });
     if (!ok) {
         _session->over = true;
@@ -1639,6 +1719,9 @@ bool VrView::render(std::string& message)
     if (_session == nullptr) {
         return true;  // no frame begun: nothing to do
     }
+#if defined(__ANDROID__)
+    Android::GlScope gl;
+#endif
     bool ok = guarded("VR frame", message, [&] { return _session->render(message); });
     if (!ok) {
         _session->over = true;
@@ -1680,6 +1763,9 @@ bool VrView::info(SessionInfo& out) const
 void VrView::stop()
 {
     if (_session != nullptr) {
+#if defined(__ANDROID__)
+        Android::GlScope gl;  // (swapchains and framebuffers are freed in VR's own context)
+#endif
         try {
             delete _session;
         }

@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The pure logic of Fission's Quest mode (fission180/quest_mode.py; the Quest-native plan's
+W5, docs/fission180/quest-native/qt-on-quest.md section 11 rows 5, 6 and 8): when Fission runs ON
+a Meta Quest (Android), VR is the only screen. Unit tested in
+Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt.
+
+- mode(): is this the Quest? Python 3.11 on Android says sys.platform "linux", so the sign is
+  sys.getandroidapilevel (it exists only in a CPython built for Android). Tests on a PC switch
+  Quest mode on with FISSION180_TEST_QUEST_MODE: "1" (the real VR module, e.g. with Monado's
+  pretend headset) or "fake" (the pretend headset of Fission180Tests/gui/fake_xr.py).
+- What Quest mode changes at start (each one only on the Quest): the start-up code of FreeCAD's
+  BIM and Draft workbenches is not run (two icon files of 38 and 26 MB of Python that cost
+  about 200 MiB: docs/fission180/quest-native/efficiency/startup.md E1-01), numpy's OpenBLAS
+  starts one thread instead of one per core (E1-07).
+- Restarts: VR is started again when it ends while Fission is not quitting, sooner after a short
+  run, later after repeated failures (a clock the caller gives: tests drive it).
+- exit_refused(why): what Fission says when a person's way out of VR is refused (there is no
+  desktop to go back to).
+"""
+
+import sys
+
+TEST_ENV = "FISSION180_TEST_QUEST_MODE"
+ON_WORDS = ("1", "true", "yes", "on", "real")
+FAKE_WORDS = ("fake", "pretend")
+
+ANDROID = "android"  # Fission runs on the Quest
+TEST = "test"  # a PC test run with the real VR module (Monado's pretend headset)
+TEST_FAKE = "test-fake"  # a PC test run with the pretend headset in Python (fake_xr)
+
+# FreeCAD workbenches whose start-up code (InitGui.py) is not run on the Quest. Their importers
+# (Draft's DXF / SVG, used by Fission's Insert and drawing export) still load when used: only
+# the workbench registration and its 26 MB icon module go (startup.md E1-01: 0 missing commands).
+SKIPPED_GUI_ADDONS = ("BIM", "Draft")
+
+# Environment variables set on the Quest before the libraries that read them start, unless the
+# launcher already set them (startup.md E1-07: Fission's numpy work is small vectors).
+ENV_DEFAULTS = (("OPENBLAS_NUM_THREADS", "1"),)
+
+# VR started again after it ended: wait these many seconds after the 1st, 2nd... failure in a
+# row (the last one repeats); a start that ran RESET_AFTER_S or longer clears the count.
+RETRY_DELAYS_S = (0.0, 1.0, 2.0, 4.0, 8.0, 15.0, 30.0)
+RESET_AFTER_S = 60.0
+
+
+def android_api_level(system=None):
+    """The Android API level this Python runs on, or None (not Android). system: the sys module
+    (tests pass a stand-in)."""
+    system = sys if system is None else system
+    getter = getattr(system, "getandroidapilevel", None)
+    if getter is None:
+        return None
+    try:
+        return int(getter())
+    except Exception:
+        return 0
+
+
+def mode(environ=None, system=None):
+    """ANDROID, TEST, TEST_FAKE or None (a PC: nothing changes). environ: os.environ (tests pass
+    a dict)."""
+    if android_api_level(system) is not None:
+        return ANDROID
+    if environ is None:
+        import os
+
+        environ = os.environ
+    value = str(environ.get(TEST_ENV, "") or "").strip().lower()
+    if value in ON_WORDS:
+        return TEST
+    if value in FAKE_WORDS:
+        return TEST_FAKE
+    return None
+
+
+def describe(which, system=None):
+    """The start-up line's words for a mode."""
+    if which == ANDROID:
+        level = android_api_level(system)
+        return "the Quest (Android API %s)" % (level if level else "?")
+    if which == TEST:
+        return "a test on a PC (%s=1: the real VR module)" % TEST_ENV
+    if which == TEST_FAKE:
+        return "a test on a PC (%s=fake: the pretend headset)" % TEST_ENV
+    return "off"
+
+
+def disabled_addons(current, add=SKIPPED_GUI_ADDONS):
+    """FreeCAD's DisabledAddons configuration value (names separated by ";", what
+    --disable-addon gives) with the names in `add` too, each once, in order, no empty names."""
+    names = []
+    for name in str(current or "").split(";") + list(add):
+        name = name.strip()
+        if name and name not in names:
+            names.append(name)
+    return ";".join(names)
+
+
+def env_to_set(environ, defaults=ENV_DEFAULTS):
+    """[(name, value)] of the defaults the environment does not have yet."""
+    return [(name, value) for name, value in defaults if not str(environ.get(name, "") or "").strip()]
+
+
+def cache_chars(cache):
+    """Characters of source held in Python's linecache (its dict: file name -> (size, mtime,
+    lines, full name); lazy entries are 1-tuples and hold no lines)."""
+    total = 0
+    for entry in dict(cache).values():
+        try:
+            lines = entry[2] if len(entry) >= 3 else ()
+            total += sum(len(line) for line in lines)
+        except Exception:
+            continue
+    return total
+
+
+class Restarts:
+    """When to try starting VR again (the caller's clock: seconds, e.g. time.monotonic()).
+
+    failed(now, message): a start failed; True when the message is new (worth a log line: the
+    same failure again is not logged again). started(now): it started. ended(now): it ran and
+    ended (the headset left; not a quit). due(now): a start may be tried now. delay(): seconds
+    to wait after the failures so far."""
+
+    def __init__(self, delays=RETRY_DELAYS_S, reset_after=RESET_AFTER_S):
+        self.delays = tuple(float(d) for d in delays) or (0.0,)
+        self.reset_after = float(reset_after)
+        self.failures = 0  # in a row
+        self.next_at = 0.0  # a start may be tried from then on
+        self.started_at = None  # when the running session started (None: VR is off)
+        self.messages = set()  # the failures already told
+        self.starts = 0
+        self.ends = 0
+
+    def delay(self):
+        index = min(max(self.failures - 1, 0), len(self.delays) - 1)
+        return self.delays[index] if self.failures else 0.0
+
+    def due(self, now):
+        return self.started_at is None and float(now) >= self.next_at
+
+    def failed(self, now, message=""):
+        self.failures += 1
+        self.started_at = None
+        self.next_at = float(now) + self.delay()
+        key = str(message or "")
+        if key in self.messages:
+            return False
+        self.messages.add(key)
+        return True
+
+    def started(self, now):
+        self.starts += 1
+        self.started_at = float(now)
+
+    def ended(self, now):
+        """The session that ran ended without Fission quitting: a long run starts the count
+        afresh (the next try is at once), a short one counts as a failure (no fast loop)."""
+        self.ends += 1
+        ran = float(now) - self.started_at if self.started_at is not None else 0.0
+        self.started_at = None
+        if ran >= self.reset_after:
+            self.failures = 0
+            self.messages.clear()
+            self.next_at = float(now)
+            return
+        self.failures += 1
+        self.next_at = float(now) + self.delay()
+
+
+# A person's ways out of VR, which Quest mode refuses: VR is the only screen there.
+EXITS = {
+    "toggle": "the VR command or View's VR button",
+    "close": "Close VR",
+    "escape": "Esc in the View workspace",
+}
+
+
+def exit_refused(why):
+    """The report line when a way out of VR is refused on the Quest."""
+    what = EXITS.get(why, str(why))
+    return ("Quest: %s does not end VR here (VR is the only screen on the Quest; "
+            "Fission ends from the Quest's own menu)" % what)
