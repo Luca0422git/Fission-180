@@ -207,6 +207,70 @@ class RunStepsTest(unittest.TestCase):
         self.assertEqual(result["done"], ["b"])
 
 
+class Widget:
+    """A stand-in for a Qt widget in a chain of parents."""
+
+    def __init__(self, cls, parent=None, window=False):
+        self.cls, self.parent, self.window = cls, parent, window
+
+    def parentWidget(self):
+        return self.parent
+
+    def isWindow(self):
+        return self.window
+
+    def inherits(self, name):
+        return self.cls == name
+
+
+class ViewFrameTest(unittest.TestCase):
+    """view_frame: the frame a 3D view's drawing widget sits in inside the main window (efficiency/
+    qt-ui.md E8-06), never anything beyond the widget's window."""
+
+    def test_a_3d_view_in_the_main_window(self):
+        main = Widget("Gui::MainWindow", window=True)
+        frame = Widget("QMdiSubWindow", Widget("QWidget", Widget("QMdiArea", main)))
+        viewer = Widget("Gui::View3DInventorViewer", Widget("QStackedWidget", Widget("Gui::View3DInventor", frame)))
+        self.assertIs(core.view_frame(Widget("QOpenGLWidget", viewer)), frame)
+
+    def test_split_views_share_their_frame(self):
+        frame = Widget("QMdiSubWindow", Widget("QMdiArea", Widget("Gui::MainWindow", window=True)))
+        split = Widget("QSplitter", Widget("Gui::SplitView3DInventor", frame))
+        for _ in range(2):
+            self.assertIs(core.view_frame(Widget("QOpenGLWidget", Widget("Gui::View3DInventorViewer", split))), frame)
+
+    def test_a_widget_in_a_window_of_its_own(self):
+        main = Widget("Gui::MainWindow", window=True)
+        frame = Widget("QMdiSubWindow", Widget("QMdiArea", main))
+        dialog = Widget("QDialog", frame, window=True)  # (a window, even with a frame above it)
+        self.assertIsNone(core.view_frame(Widget("QOpenGLWidget", Widget("QWidget", dialog))))
+        undocked = Widget("Gui::View3DInventor", main, window=True)
+        self.assertIsNone(core.view_frame(Widget("QOpenGLWidget", Widget("Gui::View3DInventorViewer", undocked))))
+
+    def test_freecad_s_hidden_one_and_nothing(self):
+        self.assertIsNone(core.view_frame(Widget("QOpenGLWidget", Widget("Gui::MainWindow", window=True))))
+        self.assertIsNone(core.view_frame(Widget("QOpenGLWidget")))
+        self.assertIsNone(core.view_frame(None))
+
+    def test_the_parts_vr_never_shows(self):
+        self.assertEqual(core.UNSEEN_PARTS, ("the ribbon bar", "the status bar", "the navigation bar",
+                                             "the resize grips"))
+        for name in (core.RIBBON_BAR, core.NAV_BAR, core.RESIZE_GRIP):
+            self.assertTrue(name.startswith("Fission180"), name)
+
+
+class UnseenNamesMatchTheirWidgets(unittest.TestCase):
+    """The object names Quest mode looks for are the ones the widgets are given."""
+
+    def test_names(self):
+        here = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                            "fission180")
+        for name, module in ((core.RIBBON_BAR, "shell.py"), (core.NAV_BAR, "navbar_ui.py"),
+                             (core.RESIZE_GRIP, "titlebar_ui.py")):
+            with open(os.path.join(here, module), encoding="utf-8") as f:
+                self.assertIn('setObjectName("%s")' % name, f.read(), module)
+
+
 class CoinWatchTest(unittest.TestCase):
     def test_pictures_in_vr_are_fine(self):
         watch = core.CoinWatch()

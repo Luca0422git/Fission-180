@@ -51,7 +51,17 @@ H  the source cache was emptied once Fission's start settled.
 L  a real design (examples/pi5-case) and a second 3D view of it (Std_ViewCreate): no 3D view of
    any design made its OpenGL context, and the memory in use grew by less than L_MB_LIMIT (a
    design's 3D view with its context costs about 45-50 MB more here, and on the Quest gl4es has
-   one context: docs/fission180/quest-native/efficiency/memory.md E5-01).
+   one context: docs/fission180/quest-native/efficiency/memory.md E5-01); each 3D view's frame
+   has its updates off (M), the second view's too.
+M  the parts of the main window VR never shows have their updates off (efficiency/qt-ui.md
+   E8-06): the ribbon bar, the status bar, the navigation bar, the resize grips and each 3D
+   view's frame; what VR shows (the browser, the timeline, the task panel) has no part with
+   updates off above it. A design with a body (a sketch and a Pad): a change of the Pad's
+   length (an undo step, a recompute: on the desktop it repaints the 3D view's frame, the
+   navigation bar, a grip and the task panel over the view) sends none of them a paint event,
+   nor the ViewCube, while the browser still repaints. A ribbon drop-down menu (built the first
+   time it opens, after the ribbon went quiet) is a window of its own that still paints: VR
+   shows it and its picture is not blank.
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -329,6 +339,206 @@ def e_picture():
     if facts is not None:
         h.check("E the eye sees the design in the middle (VR draws it; the desktop view never did)",
                 facts["middle_other"] > 150, facts)
+
+
+# -- M --------------------------------------------------------------------------------------------
+def _frame_of(view):
+    """The QMdiSubWindow a design's 3D view sits in, or None."""
+    node = view.graphicsView()
+    while node is not None and not node.isWindow():
+        if node.inherits("QMdiSubWindow"):
+            return node
+        node = node.parentWidget()
+    return None
+
+
+def _unseen_parts():
+    """{label: widget} of the main window's parts VR never shows, looked up here on their own
+    (not with Quest mode's lookup): the ribbon bar, the status bar, the navigation bar, the resize
+    grips, each 3D view's frame, the ViewCubes (inside the 3D view's drawing widget)."""
+    main = Gui.getMainWindow()
+    parts = {
+        "the ribbon bar": main.findChild(QtWidgets.QToolBar, "Fission180RibbonBar"),
+        "the status bar": main.statusBar(),
+        "the navigation bar": main.findChild(QtWidgets.QWidget, "Fission180NavBar"),
+    }
+    for i, grip in enumerate(main.findChildren(QtWidgets.QWidget, "Fission180ResizeGrip")):
+        parts["resize grip %d" % i] = grip
+    for name in App.listDocuments():
+        for i, view in enumerate(_views_of(name)):
+            parts["the 3D view frame of %s (%d)" % (name, i)] = _frame_of(view)
+    for i, cube in enumerate(main.findChildren(QtWidgets.QWidget, "Fission180ViewCube")):
+        parts["ViewCube %d" % i] = cube
+    return parts
+
+
+class UnseenPaints(QtCore.QObject):
+    """Paint events that reach a widget inside one of the parts VR never shows (a window of
+    its own, a menu, is not inside: its own window); `total`: every paint event (it listens)."""
+
+    def __init__(self, parts):
+        super().__init__()
+        self.kept = dict(parts)  # (held: PySide gives the same Python object for a widget only while one lives)
+        self.parts = {id(widget): label for label, widget in parts.items() if widget is not None}
+        self.seen = {}
+        self.total = 0
+
+    def eventFilter(self, obj, event):
+        try:
+            if event.type() == QtCore.QEvent.Paint and obj.isWidgetType():
+                self.total += 1
+                node = obj
+                while node is not None:
+                    label = self.parts.get(id(node))
+                    if label is not None:
+                        key = "%s: %s" % (label, obj.metaObject().className())
+                        self.seen[key] = self.seen.get(key, 0) + 1
+                        break
+                    if node.isWindow():
+                        break
+                    node = node.parentWidget()
+        except Exception:
+            pass
+        return False
+
+
+def _off_above(widget):
+    """The widgets with updates off from `widget` up to its window (VR's picture of it would be
+    blank)."""
+    found = []
+    node = widget
+    while node is not None:
+        if not node.updatesEnabled():
+            found.append("%s#%s" % (node.metaObject().className(), node.objectName()))
+        if node.isWindow():
+            break
+        node = node.parentWidget()
+    return found
+
+
+def _task_view():
+    for widget in Gui.getMainWindow().findChildren(QtWidgets.QWidget):
+        if widget.metaObject().className() == "Gui::TaskView::TaskView":
+            return widget
+    return None
+
+
+def m_design():
+    """A design with a body: a sketch (a square) and a Pad, as Extrude makes them."""
+    import Part
+
+    doc = App.newDocument("QuestPads")
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    xy = [f for f in body.Origin.OriginFeatures if getattr(f, "Role", "") == "XY_Plane"][0]
+    sketch.AttachmentSupport = [(xy, "")]
+    sketch.MapMode = "FlatFace"
+    corners = [App.Vector(0, 0, 0), App.Vector(60, 0, 0), App.Vector(60, 40, 0), App.Vector(0, 40, 0)]
+    for k in range(4):
+        sketch.addGeometry(Part.LineSegment(corners[k], corners[(k + 1) % 4]))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 10.0
+    doc.recompute()
+    S["pads"] = doc.Name
+
+
+m_design.done = lambda: vv().STATE.get("doc") == S.get("pads") and vv().context().view is not None
+m_design.done_what = "VR shows the design with a Pad"
+
+
+def m_unseen_quiet():
+    from fission180 import browser_ui, timeline_ui
+
+    parts = _unseen_parts()
+    for label in ("the ribbon bar", "the status bar", "the navigation bar"):
+        widget = parts[label]
+        h.check("M %s has its updates off (VR never shows it)" % label, widget is not None
+                and not widget.updatesEnabled(), widget)
+    grips = [w for label, w in parts.items() if label.startswith("resize grip")]
+    h.check("M ... and the resize grips", bool(grips) and not any(g.updatesEnabled() for g in grips), len(grips))
+    frames = [w for label, w in parts.items() if label.startswith("the 3D view frame")]
+    h.check("M ... and the 3D view's frame (VR draws the design itself)", bool(frames)
+            and all(f is not None and not f.updatesEnabled() for f in frames), frames)
+    status = qm().status()
+    counted, kinds = status.get("quiet_parts", 0), status.get("unseen_found", ())
+    h.check("M ... counted by Quest mode, every kind found", counted >= 11 and len(kinds) == 4, (counted, kinds))
+    shown = {"the browser": browser_ui.widget(), "the timeline": timeline_ui.widget(), "the task panel": _task_view()}
+    for label, widget in shown.items():
+        h.check("M what VR shows keeps painting: %s has no part with updates off above it" % label,
+                widget is not None and not _off_above(widget), _off_above(widget) if widget is not None else None)
+    S["unseen_counter"] = UnseenPaints(parts)
+    QtWidgets.QApplication.instance().installEventFilter(S["unseen_counter"])
+    doc = App.getDocument(S["pads"])
+    doc.openTransaction("Quest length")  # (a change as a person makes it: an undo step, a recompute)
+    doc.getObject("Pad").Length = 15.0
+    doc.commitTransaction()
+    doc.recompute()
+    browser_ui.widget().viewport().update()  # (the browser still repaints: the counter listens)
+    mark()
+
+
+m_unseen_quiet.done = frames_since(40)
+m_unseen_quiet.done_what = "40 more frames after the design changed"
+
+
+def m_no_paint():
+    counter = S.pop("unseen_counter")
+    QtWidgets.QApplication.instance().removeEventFilter(counter)
+    h.check("M the paint counter listened: the browser (VR shows it) still repainted", counter.total >= 1,
+            counter.total)
+    h.check("M no paint event reached the parts VR never shows after the change (nor the ViewCube)",
+            not counter.seen, counter.seen)
+
+
+def _ribbon_group():
+    """A visible group of the ribbon's active tab (ribbon_ui.GroupWidget: its name opens the
+    group's drop-down menu)."""
+    holder = Gui.getMainWindow().findChild(QtWidgets.QToolBar, "Fission180RibbonBar")
+    for widget in holder.findChildren(QtWidgets.QWidget):
+        if hasattr(widget, "open_menu") and hasattr(widget, "group") and widget.isVisible():
+            return widget
+    return None
+
+
+def _panel_of(widget):
+    from fission180 import vr_panels
+
+    return next((p for p in vr_panels.live() if getattr(p, "widget", None) is widget), None)
+
+
+def m_ribbon_menu():
+    """A ribbon group's drop-down menu opened (as its name opens it, without a modal loop: the
+    menu is built now, the first time, after the ribbon went quiet)."""
+    group = _ribbon_group()
+    S["ribbon_group"] = group.group.get("title") if group is not None else None
+    menu = group.menu
+    menu.popup(group.label.mapToGlobal(QtCore.QPoint(0, group.label.height())))
+    S["ribbon_menu"] = menu
+
+
+m_ribbon_menu.done = lambda: (S["ribbon_menu"].isVisible() and _panel_of(S["ribbon_menu"]) is not None
+                              and _panel_of(S["ribbon_menu"])._digest is not None)
+m_ribbon_menu.done_what = "the ribbon's drop-down menu shown in VR (its picture taken)"
+
+
+def m_ribbon_menu_seen():
+    menu = S["ribbon_menu"]
+    h.check("M a ribbon drop-down menu is a window of its own that keeps painting",
+            menu.isWindow() and menu.updatesEnabled() and _off(menu), S.get("ribbon_group"))
+    panel = _panel_of(menu)
+    h.check("M ... VR shows it as a panel", panel is not None)
+    image = menu.grab().toImage()  # (what VR's panel takes: MirrorPanel.refresh)
+    w, h_ = image.width(), image.height()
+    colours = {image.pixel(x, y) for x in range(0, w, max(1, w // 16)) for y in range(0, h_, max(1, h_ // 16))}
+    h.note("ribbon_menu", "%s: %d x %d, %d colours" % (S.get("ribbon_group"), w, h_, len(colours)))
+    h.check("M ... and its picture is not blank (its entries drawn)", w > 8 and h_ > 8 and len(colours) >= 5,
+            (w, h_, len(colours)))
+    menu.close()
+
+
+m_ribbon_menu_seen.done = lambda: not S["ribbon_menu"].isVisible() and _panel_of(S["ribbon_menu"]) is None
+m_ribbon_menu_seen.done_what = "the ribbon's drop-down menu gone from VR"
 
 
 # -- I --------------------------------------------------------------------------------------------
@@ -935,6 +1145,9 @@ def l_no_context():
             if not gl.inherits("QOpenGLWidget") or _gl_made(gl) or gl.updatesEnabled():
                 made.append((name, gl.metaObject().className(), gl.updatesEnabled()))
     h.check("L no 3D view of any design made its OpenGL context (each a quiet view)", not made, made)
+    loud = [(name, _frame_of(view)) for name in App.listDocuments() for view in _views_of(name)
+            if _frame_of(view) is None or _frame_of(view).updatesEnabled()]
+    h.check("L ... and each 3D view's frame has its updates off, the second view's too (M)", not loud, loud)
     gc.collect()
     after = _malloc_in_use()
     if S.get("malloc_before") is not None and after is not None:
@@ -950,5 +1163,6 @@ STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_desig
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
-         g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context]
+         g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
+         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen]
 h.run("quest_mode", STEPS, paced_by="state")

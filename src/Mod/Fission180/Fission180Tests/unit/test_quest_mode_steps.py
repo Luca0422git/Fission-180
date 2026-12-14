@@ -211,11 +211,13 @@ class LaunchTest(StepsTestBase):
         self.patch("try_start", lambda now=None: self.calls.append("try_start") or False)
         self.patch("_start_watch", lambda: self.calls.append("watch"))
         self.patch("_guard_scenes", lambda: self.calls.append("guard scenes"))
+        self.patch("quiet_unseen_parts", lambda: self.calls.append("quiet parts"))
         self.patch("_empty_cache_when_settled", lambda polls: self.calls.append("cache"))
 
     def test_every_step_runs(self):
         quest_mode._launch()
-        for done in ("windows in VR", "exits guarded", "try_start", "watch", "guard scenes", "cache"):
+        for done in ("windows in VR", "exits guarded", "try_start", "watch", "guard scenes", "quiet parts",
+                     "cache"):
             self.assertIn(done, self.calls)
         self.assertTrue(self.vr.EMPTY_START)
         self.assertIn("vr_keyboard", self.vr.LAYER_MODULES)
@@ -235,6 +237,230 @@ class LaunchTest(StepsTestBase):
         quest_mode._launch()
         quest_mode._launch()
         self.assertEqual(self.calls.count("try_start"), 1)
+
+    def test_parts_that_cannot_be_quieted_do_not_keep_the_cache_from_being_emptied(self):
+        self.patch("quiet_unseen_parts", self.calls.boom("quiet parts"))
+        quest_mode._launch()
+        self.assertIn("cache", self.calls)
+        self.assertEqual(quest_mode.STATE["launch_steps"]["failed"], ["the parts VR never shows quiet"])
+
+
+# -- the parts of the main window VR never shows (efficiency/qt-ui.md E8-06) ---------------------
+class QToolBar:
+    """(stand-ins for Qt's widget classes: findChildren's first argument)"""
+
+
+class QStatusBar:
+    pass
+
+
+class QWidget:
+    pass
+
+
+DIRECT = "FindDirectChildrenOnly"
+
+
+class Part:
+    """A widget with its updates switch (Qt's updatesEnabled / setUpdatesEnabled)."""
+
+    def __init__(self, name="", kind=QWidget, on=True):
+        self.name, self.kind, self.on = name, kind, on
+        self.switched = []
+
+    def updatesEnabled(self):
+        return self.on
+
+    def setUpdatesEnabled(self, on):
+        self.on = on
+        self.switched.append(on)
+
+
+class Holder(FakeWidget):
+    """The main window or the 3D views' area: findChildren looks among its own children only
+    (Quest mode never searches the whole window for these)."""
+
+    def __init__(self, children=(), area=None):
+        super().__init__()
+        self.children = list(children)
+        self.area = area
+        self.searches = []
+
+    def findChildren(self, kind, name=None, options=None):
+        self.searches.append((kind, name, options))
+        if options != DIRECT:
+            raise AssertionError("searched the whole window")
+        # (as PySide 6.8 in FreeCAD: a name, even an empty one, must match exactly; none: any)
+        return [c for c in self.children if (kind is QWidget or c.kind is kind) and (name is None or c.name == name)]
+
+    def centralWidget(self):
+        return self.area
+
+
+class UnseenPartsTest(StepsTestBase):
+    """quiet_unseen_parts: the ribbon bar, the status bar, the navigation bar and the resize grips
+    get their updates off, once; nothing else of the window does (the browser, the timeline and
+    the task panel, which VR shows, are never among them)."""
+
+    def setUp(self):
+        super().setUp()
+        qt_core, qt_widgets = quest_mode._qt()
+        qt_core.Qt.FindDirectChildrenOnly = DIRECT
+        qt_widgets.QToolBar, qt_widgets.QStatusBar, qt_widgets.QWidget = QToolBar, QStatusBar, QWidget
+        quest_mode.STATE.update(quiet_parts=0, unseen_found=())
+        self.ribbon = Part(core.RIBBON_BAR, QToolBar)
+        self.other_bar = Part("File", QToolBar)  # (FreeCAD's own tool bars: hidden, left alone)
+        self.status = Part("statusBar", QStatusBar)
+        self.grips = [Part(core.RESIZE_GRIP) for _ in range(8)]
+        self.nav = Part(core.NAV_BAR)
+        self.browser_dock, self.timeline_dock, self.tasks = Part("Model"), Part("Fission180TimelineDock"), Part("Tasks")
+        self.area = Holder([self.nav, Part("viewport")])
+        self.main = Holder([self.ribbon, self.other_bar, self.status, self.browser_dock, self.timeline_dock,
+                            self.tasks] + self.grips, area=self.area)
+
+    def test_each_part_is_switched_off_once(self):
+        self.assertEqual(quest_mode.quiet_unseen_parts(), 11)  # (ribbon, status bar, nav bar, 8 grips)
+        for part in [self.ribbon, self.status, self.nav] + self.grips:
+            self.assertEqual(part.switched, [False])
+        self.assertEqual(quest_mode.STATE["unseen_found"], core.UNSEEN_PARTS)
+        self.assertEqual(quest_mode.quiet_unseen_parts(), 0)  # (again: nothing more)
+        self.assertEqual(quest_mode.status()["quiet_parts"], 11)
+        for part in [self.ribbon, self.status, self.nav] + self.grips:
+            self.assertEqual(part.switched, [False])
+
+    def test_what_vr_shows_keeps_painting(self):
+        quest_mode.quiet_unseen_parts()
+        for part in (self.browser_dock, self.timeline_dock, self.tasks, self.other_bar, self.area.children[1]):
+            self.assertTrue(part.on)
+            self.assertEqual(part.switched, [])
+
+    def test_a_part_made_later_is_found_later(self):
+        self.main.children.remove(self.ribbon)
+        self.area.children.remove(self.nav)
+        self.assertEqual(quest_mode.quiet_unseen_parts(), 9)
+        self.assertEqual(quest_mode.STATE["unseen_found"], ("the status bar", "the resize grips"))
+        self.main.children.append(self.ribbon)
+        self.area.children.append(self.nav)
+        self.assertEqual(quest_mode.quiet_unseen_parts(), 2)
+        self.assertEqual(quest_mode.STATE["unseen_found"], core.UNSEEN_PARTS)
+        self.assertFalse(self.ribbon.on or self.nav.on)
+
+    def test_a_part_already_off_is_not_counted(self):
+        self.status.on = False
+        self.assertEqual(quest_mode.quiet_unseen_parts(), 10)
+        self.assertEqual(self.status.switched, [])
+
+    def test_no_main_window(self):
+        sys.modules["FreeCADGui"].getMainWindow = lambda: None
+        self.assertEqual(quest_mode.quiet_unseen_parts(), 0)
+
+    def test_once_the_start_settled_they_are_looked_for_again_then_the_cache_emptied(self):
+        import fission180
+
+        shell = types.SimpleNamespace(settling=lambda: False)
+        missing = object()
+        saved = (sys.modules.get("fission180.shell", missing), getattr(fission180, "shell", missing))
+        sys.modules["fission180.shell"] = fission180.shell = shell
+        self.patch("empty_source_cache", lambda: self.calls.append("cache"))
+        try:
+            self.main.children.remove(self.ribbon)
+            quest_mode.quiet_unseen_parts()
+            self.main.children.append(self.ribbon)  # (made by the start after VR's start)
+            quest_mode._empty_cache_when_settled(0)
+            self.assertFalse(self.ribbon.on)
+            self.assertIn("cache", self.calls)
+            self.patch("quiet_unseen_parts", self.calls.boom("quiet parts"))
+            quest_mode._empty_cache_when_settled(0)  # (a failure is told; the cache still goes)
+            self.assertEqual(self.calls.count("cache"), 2)
+            self.assertEqual([what for what, _e in self.warned], ["the parts VR never shows"])
+        finally:
+            if saved[0] is missing:
+                sys.modules.pop("fission180.shell", None)
+            else:
+                sys.modules["fission180.shell"] = saved[0]
+            if saved[1] is missing:
+                del fission180.shell
+            else:
+                fission180.shell = saved[1]
+
+
+class Node:
+    """A widget in a chain of parents (stand-in for Qt's: className, isWindow, updates)."""
+
+    def __init__(self, cls, parent=None, window=False):
+        self.cls, self.parent, self.window, self.on = cls, parent, window, True
+        self.switched = []
+
+    def parentWidget(self):
+        return self.parent
+
+    def isWindow(self):
+        return self.window
+
+    def inherits(self, name):
+        return self.cls == name
+
+    def updatesEnabled(self):
+        return self.on
+
+    def setUpdatesEnabled(self, on):
+        self.on = on
+        self.switched.append(on)
+
+
+def view_chain():
+    """FreeCAD's 3D view in the main window, its drawing widget at the bottom."""
+    main = Node("Gui::MainWindow", window=True)
+    area = Node("QMdiArea", main)
+    frame = Node("QMdiSubWindow", Node("QWidget", area))  # (the area's viewport)
+    viewer = Node("Gui::View3DInventorViewer", Node("QStackedWidget", Node("Gui::View3DInventor", frame)))
+    return frame, Node("QOpenGLWidget", viewer)
+
+
+class ViewFrameTest(StepsTestBase):
+    """quiet_view_frame: the frame a 3D view sits in gets its updates off once; a view in a window
+    of its own is left alone; a failure never lets the drawing widget's Show through."""
+
+    def setUp(self):
+        super().setUp()
+        quest_mode.STATE.update(quiet_parts=0, quiet_views=0)
+
+    def test_the_frame_is_switched_off_once(self):
+        frame, gl = view_chain()
+        self.assertTrue(quest_mode.quiet_view_frame(gl))
+        self.assertFalse(quest_mode.quiet_view_frame(gl))
+        self.assertEqual(frame.switched, [False])
+        self.assertEqual(quest_mode.STATE["quiet_parts"], 1)
+
+    def test_shown_drawing_widget_its_frame_too(self):
+        frame, gl = view_chain()
+        self.assertTrue(quest_mode._gl_event(gl, True))  # (its Show is still kept from it)
+        self.assertEqual(gl.switched, [False])
+        self.assertEqual(frame.switched, [False])
+
+    def test_resized_drawing_widget_frame_left_for_its_show(self):
+        frame, gl = view_chain()
+        quest_mode._gl_event(gl, False)
+        self.assertEqual(gl.switched, [False])
+        self.assertEqual(frame.switched, [])
+
+    def test_a_view_in_a_window_of_its_own_is_left_alone(self):
+        view = Node("Gui::View3DInventor", Node("Gui::MainWindow", window=True), window=True)
+        gl = Node("QOpenGLWidget", Node("Gui::View3DInventorViewer", view))
+        self.assertFalse(quest_mode.quiet_view_frame(gl))
+        self.assertEqual(view.switched, [])
+        self.assertEqual(quest_mode.STATE["quiet_parts"], 0)
+
+    def test_a_failure_is_told_and_the_show_still_kept_from_the_widget(self):
+        frame, gl = view_chain()
+
+        def broken():
+            raise RuntimeError("the frame is gone")
+
+        frame.updatesEnabled = broken
+        self.assertTrue(quest_mode._gl_event(gl, True))
+        self.assertEqual(gl.switched, [False])
+        self.assertEqual(self.warned, [("the 3D view's frame", "the frame is gone")])
 
 
 if __name__ == "__main__":

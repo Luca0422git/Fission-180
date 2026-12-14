@@ -19,6 +19,8 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
 - run_steps: the start-up steps of Quest mode, each one on its own (a step that raises is told
   and the others still run; a step that needs an earlier one is skipped when that one did not
   happen: no window goes off the screen unless VR's start is scheduled).
+- Parts of the window VR never shows (efficiency/qt-ui.md E8-06): their names (UNSEEN_PARTS)
+  and view_frame, the frame a 3D view sits in; Quest mode switches their updates off.
 - One OpenGL context (gl-audit.md risk 2, qt-on-quest.md 5; fission180/quest_gl.py): CoinWatch
   tells when Coin draws a design in an OpenGL context that is not VR's; no_pictures says what is
   not made on the Quest and why; GL_SITES lists every place in Fission's Python that makes an
@@ -221,6 +223,34 @@ def run_steps(steps, on_error=None):
             continue
         result["done"].append(name)
     return result
+
+
+# -- parts of the main window VR never shows ------------------------------------------------------
+# VR shows Fission's browser, timeline and task panel (pictures of them: vr_windows) and every
+# window of its own (dialogs, menus, drop-down lists); it reads the ribbon only as data (its
+# entries, tabs and document tabs: vr_menus) and draws the design itself. These parts of
+# FreeCAD's main window it never shows, so on the Quest their updates are off: Qt no longer
+# paints them into memory for nobody (efficiency/qt-ui.md E8-06). Their drop-down menus are
+# windows of their own and keep painting (Qt never passes "updates off" to a window).
+RIBBON_BAR = "Fission180RibbonBar"  # the ribbon's tool bar (shell.py)
+NAV_BAR = "Fission180NavBar"  # the navigation bar on the 3D views' area (navbar_ui.py)
+RESIZE_GRIP = "Fission180ResizeGrip"  # the window's edges (titlebar_ui.py)
+VIEW_FRAME = "QMdiSubWindow"  # what a 3D view sits in inside the main window
+UNSEEN_PARTS = ("the ribbon bar", "the status bar", "the navigation bar", "the resize grips")
+
+
+def view_frame(widget):
+    """The frame a 3D view's drawing widget sits in inside the main window: its nearest
+    VIEW_FRAME above it (the view, its stack and its viewer are inside), or None when there is
+    none before the widget's window (a view in a window of its own, a dialog's widget, FreeCAD's
+    hidden one: VR may show a window, so it is left alone). Any object with parentWidget(),
+    isWindow() and inherits(name) does (Qt's widgets; tests pass stand-ins)."""
+    node = widget.parentWidget() if widget is not None else None
+    while node is not None and not node.isWindow():
+        if node.inherits(VIEW_FRAME):
+            return node
+        node = node.parentWidget()
+    return None
 
 
 # -- one OpenGL context: VR's ---------------------------------------------------------------------
