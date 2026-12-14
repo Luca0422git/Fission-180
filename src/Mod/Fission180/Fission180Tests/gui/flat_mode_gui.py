@@ -121,7 +121,15 @@ def b_window():
     start = fm().status()["start_steps"] or {}
     h.check("B the screen's start steps were done", start.get("failed") == [], start)
     h.check("B a phone or a tablet was named", fm().status()["kind"] in ("phone", "tablet"), fm().status()["kind"])
+    from fission180 import memory_note, touch_input
+
+    h.check("B the touch gestures are on (touch_input)", touch_input.installed(), touch_input.installed())
+    h.check("B memory was written down when the window came up",
+            any(n.startswith("Memory (window up") for n in memory_note.STATE["notes"]), memory_note.STATE["notes"][:2])
     h.note("status screen", str(fm().status()["status_screen"]))
+    h.check("B gl4es is left alone on a PC (desktop OpenGL; on Android it starts on the flat screen's context)",
+            fm().status()["gl4es"] in ("", "not Android: Coin uses desktop OpenGL") and fm().STATE["gl4es"] is None,
+            fm().status()["gl4es"])
     import os
 
     path = os.path.join(os.environ.get("F180_RESULTS_DIR", ""), fm().STATE_FILE)
@@ -207,6 +215,8 @@ def d_one_context():
     made = _made_contexts()
     h.check("D ... and only the flat screen made an OpenGL context", made == [fm().SCREEN_NAME], made)
     S["context"] = _address(fm().screen_context())
+    h.check("D the flat screen's start looked at gl4es and left it alone on a PC",
+            fm().status()["gl4es"] == "not Android: Coin uses desktop OpenGL", fm().status()["gl4es"])
 
 
 def d_second():

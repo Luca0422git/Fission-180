@@ -83,6 +83,9 @@ STATE = {
     "full_screen": 0,  # times made full screen
     "status_screen": None,  # what hide_status_screen found
     "quitting": False,
+    "gl4es": None,  # Android: gl4es (libgl4es_f180.so), started on the flat screen's context
+    "gl4es_needed": False,  # Android: Coin draws only once gl4es started
+    "gl4es_said": "",
     "warned": set(),
 }
 
@@ -379,12 +382,91 @@ class _Screen:
 
                 def initializeGL(self):
                     STATE["initialized"] = STATE.get("initialized", 0) + 1
+                    _start_gl4es(self)
 
                 def paintGL(self):
                     _paint()
 
             cls.cls = FlatScreen
         return cls.cls(parent)
+
+
+GL4ES_LIB = "libgl4es_f180.so"
+
+
+def _loaded_lib(name):
+    """The path of an app library already loaded (/proc/self/maps), else its name."""
+    try:
+        with open("/proc/self/maps", "r", encoding="utf-8") as maps:
+            for line in maps:
+                path = line.split()[-1] if line.strip() else ""
+                if path.endswith("/" + name):
+                    return path
+    except Exception:
+        pass
+    return name
+
+
+def _start_gl4es(screen):
+    """Android: gl4es (Coin's desktop OpenGL turned into OpenGL ES) starts on the flat screen's
+    context, current in its initializeGL, as Fission180XR's VR start does on VR's context
+    (xr_android.cpp startGl), which never runs in a flat run. gl4es is built without its start-up
+    constructor: until initialize_gl4es its state is NULL and Coin's first GL call crashes. Once
+    per process; never raises (if it fails, the design is not drawn: STATE["gl4es_said"])."""
+    try:
+        from . import quest_mode_core as qcore
+
+        if qcore.mode() != qcore.ANDROID or STATE["gl4es"] is not None:
+            STATE["gl4es_said"] = STATE["gl4es_said"] or "not Android: Coin uses desktop OpenGL"
+            return
+        STATE["gl4es_needed"] = True
+        import ctypes
+
+        gl4es = ctypes.CDLL(_loaded_lib(GL4ES_LIB))
+        gles = None
+        for name in ("libGLESv3.so", "libGLESv2.so"):
+            try:
+                gles = ctypes.CDLL(name)
+                break
+            except OSError:
+                continue
+        egl = ctypes.CDLL("libEGL.so")
+        egl.eglGetProcAddress.restype = ctypes.c_void_p
+        egl.eglGetProcAddress.argtypes = [ctypes.c_char_p]
+
+        def lookup(name):
+            try:
+                if gles is not None:
+                    try:
+                        return ctypes.cast(getattr(gles, name.decode("ascii")), ctypes.c_void_p).value
+                    except AttributeError:
+                        pass
+                return egl.eglGetProcAddress(name)
+            except Exception:
+                return None
+
+        def main_size(width, height):
+            try:
+                ratio = screen.devicePixelRatio()
+                width[0], height[0] = int(screen.width() * ratio), int(screen.height() * ratio)
+            except Exception:
+                width[0], height[0] = 16, 16
+
+        callbacks = (ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_char_p)(lookup),
+                     ctypes.CFUNCTYPE(None, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int))(main_size))
+        STATE["gl4es_callbacks"] = callbacks  # (kept for the whole run: gl4es calls them later)
+        gl4es.set_getprocaddress(callbacks[0])
+        gl4es.set_getmainfbsize(callbacks[1])
+        gl4es.initialize_gl4es()
+        for _ in range(16):  # (gl4es' probe of the context leaves an error behind, as on VR's)
+            if gl4es.f180_glGetError() == 0:
+                break
+        STATE["gl4es"] = gl4es
+        STATE["gl4es_said"] = "started on the flat screen's context"
+        log("Flat mode: gl4es started on the flat screen's OpenGL ES context")
+    except Exception as exc:
+        STATE["gl4es_said"] = "could not start: %s" % exc
+        warn("Flat mode: gl4es could not start (%s): designs are not drawn in this run" % exc)
 
 
 def screen_context():
@@ -403,8 +485,12 @@ def _paint():
         view = STATE["view"]
         if view is None:
             return
+        if STATE["gl4es_needed"] and STATE["gl4es"] is None:
+            return  # (Android without gl4es started: Coin's first GL call would crash the app)
         manager = view.getViewer().getSoRenderManager()
         manager.render(True, True)
+        if STATE["gl4es"] is not None:
+            STATE["gl4es"].gl4es_pre_swap()  # (gl4es' held glBegin/glEnd and glBitmap batches: drawn now)
         STATE["paints"] = STATE.get("paints", 0) + 1
     except Exception as exc:
         _warn_once("drawing the design", exc)
@@ -529,8 +615,33 @@ def follow():
         _watch(view)
         STATE["handovers"] += 1
         screen.update()
+        _memory("a design in front")
     except Exception as exc:
         _warn_once("following the design in front", exc)
+
+
+def _touch(main):
+    """Phone and tablet gestures (touch_input: tap selects, one finger orbits, two fingers pan,
+    pinch zooms, a long press opens the marking menu, finger scrolling in panels, a bigger pick
+    radius). Never raises."""
+    try:
+        from . import touch_input
+
+        STATE["touch"] = touch_input.install(main)
+        if not STATE["touch"]:
+            log("Flat mode: touch gestures are off (this Qt has no touch support)")
+    except Exception as exc:
+        _warn_once("the touch controls", exc)
+
+
+def _memory(when):
+    """How much memory the app uses now (memory_note: the log and memory.txt). Never raises."""
+    try:
+        from . import memory_note
+
+        memory_note.note(when)
+    except Exception as exc:
+        _warn_once("writing down memory", exc)
 
 
 def _full_screen():
@@ -621,7 +732,9 @@ def _start():
         ("the design in front", follow),
         ("the watch", watch),
         ("the OpenGL guard", _guard_scenes),
+        ("the touch controls", lambda: _touch(main)),
         ("the status screen hidden", hide_status_screen),
+        ("memory written down", lambda: _memory("window up")),
     ]
     STATE["start_steps"] = qcore.run_steps(steps, lambda name, exc: _warn_once("starting: %s" % name, exc))
 
@@ -801,6 +914,7 @@ def status():
         "backs": list(STATE["back"].presses),
         "kind": STATE["kind"],
         "status_screen": STATE["status_screen"],
+        "gl4es": STATE["gl4es_said"],
         "steps": STATE["steps"],
         "start_steps": STATE.get("start_steps"),
     }
