@@ -47,6 +47,16 @@ would expand another half circle with all tools in the dropdown."
 Both stay where they are on the left controller (vr_menus_core.PALETTE_FRAME): they never turn
 to face the head (Luca: "I don't want it to follow my gaze").
 
+On the Quest (Quest mode: fission180/quest_shell.py sets QUICK and LEAVE_OUT; a PC keeps both
+as they are): the quick-access row has Recent where Home is (Home is a tab VR cannot show), and
+Recent turns the menu to its Recent page, Home's recent designs (quest_shell_core.recent_rows):
+one opens as Home's tile does, a design not found is greyed. What the first Quest version leaves
+out (Luca, 2026-12-14: drawings, Simulation, Manufacture, video export, DWG; and the VR item: VR
+is the only screen there) is not offered: the workspaces and toolbar tabs, the File page's and
+the palette's entries (quest_shell_core.keep_items), and the document rows list only the tabs VR
+can show (the designs' 3D views: no Home, no drawing sheet). One dim line says where they are
+(quest_shell_core.ON_THE_PC).
+
 The arcs and the menu's rows are worked out in vr_menus_core (pure, unit tested); here they are
 painted with QPainter on panels (vr_panels.Panel, contract C5) in the look's colours (theme; while
 the green screen keys, moved clear of its colour: vr_look.palette_for_key), and what is chosen is
@@ -70,6 +80,13 @@ REFRESH_S = 0.5  # how often an open menu re-reads what is greyed / ticked / ope
 PAINT_EVERY_S = 0.04  # a panel is painted again at most this often (a stick or a drag moving)
 APPLY_EVERY_S = 0.05  # a slider being dragged: VR reads its settings again at most this often
 _WARNED = set()
+# QUEST HOOKS (fission180/quest_shell.py sets them on the Quest; a PC keeps these): the quick-
+# access row's labels (the Quest's: quest_shell_core.QUICK, Recent in Home's place), and what the
+# first Quest version leaves out: None (nothing) or quest_shell_core (left_out_workspace,
+# left_out_tab, keep_items, ON_THE_PC; the document rows then list only the tabs VR can show).
+QUICK = core.QUICK
+LEAVE_OUT = None
+VIEW_CLASS = "Gui::View3DInventor"  # (a tab VR can show: a design's 3D view)
 
 
 def layer(ctx):
@@ -408,12 +425,18 @@ class PaletteUI:
         if ribbon is not None:
             tab_id = _safely("the active tab", ribbon.current_tab)
         tabs = {t["id"]: t for t in cfg.TABS}
-        if tab_id not in tabs:
+        if tab_id not in tabs or (LEAVE_OUT is not None and LEAVE_OUT.left_out_tab(tab_id)):
             tab_id = "solid"
         groups = []
         for group in tabs[tab_id]["groups"]:
-            bigs = ribbon_ui.big_entries(group, tab_id, report=False)
-            groups.append((group, [(label, entry) for label, entry, _pinned in bigs]))
+            bigs = [(label, entry) for label, entry, _pinned in ribbon_ui.big_entries(group, tab_id, report=False)]
+            if LEAVE_OUT is not None:  # (the Quest: what its first version leaves out is not offered)
+                items = LEAVE_OUT.keep_items(group["items"], cfg.SEP)
+                if not items:
+                    continue  # (a group with nothing left: PUBLISH's Publish Video)
+                group = dict(group, items=items)  # (a copy: the ribbon's own data stays)
+                bigs = [(label, entry) for label, entry in bigs if not LEAVE_OUT.left_out_entry(entry)]
+            groups.append((group, bigs))
         return tab_id, groups
 
     @staticmethod
@@ -1097,9 +1120,12 @@ class MenuUI:
         self.shown = False
         self.panel = None
         self.panel_size = None
-        self.model = None  # vr_menus_core.Menu (FileMenu on the File page, VrMenu on the VR page)
-        self.page = "main"  # or "file": the desktop's File menu; or "vr": the VR page
+        self.model = None  # vr_menus_core.Menu (FileMenu on the File and Recent pages, VrMenu on the VR page)
+        self.page = "main"  # or "file": the desktop's File menu; "recent": Home's recent designs; "vr": the VR page
         self.file_entries = None  # the File page's _Command per entry (None: a separator)
+        self.recent = []  # the Recent page's rows: (name, path, found)
+        self.recent_data = None  # what the Recent page shows (read when it opens)
+        self.doc_tabs = []  # the document rows' tab indices (the Quest lists only tabs VR can show)
         self.data = None  # what the model was made from
         self.icons = []  # the document tabs' icons
         self.hover = None
@@ -1133,12 +1159,15 @@ class MenuUI:
         """Everything the menu shows, read from the desktop now."""
         if self.page == "file":
             return self._read_file(), []
+        if self.page == "recent":
+            return self._read_recent(), []
         if self.page == "vr":
             return self._read_vr(ctx), []
         from . import doc_tabs, ribbon_ui
 
         ribbon = _ribbon()
         docs, icons, current = [], [], -1
+        self.doc_tabs = []
         tabs_widget = getattr(ribbon, "doc_tabs", None) if ribbon is not None else None
         try:
             if tabs_widget is not None:
@@ -1147,8 +1176,12 @@ class MenuUI:
                 bar = doc_tabs.mdi_tabs()
                 entries = [(doc_tabs._clean(bar.tabText(i)), bar.tabIcon(i)) for i in range(bar.count())] if bar else []
                 current = bar.currentIndex() if bar else -1
-            docs = [text for text, _icon in entries]
-            icons = [icon for _text, icon in entries]
+            self.doc_tabs = list(range(len(entries)))
+            if LEAVE_OUT is not None:  # (the Quest: only the tabs VR can show, the designs' 3D views)
+                self.doc_tabs = _shown_tabs([text for text, _icon in entries])
+                current = self.doc_tabs.index(current) if current in self.doc_tabs else -1
+            docs = [entries[i][0] for i in self.doc_tabs]
+            icons = [entries[i][1] for i in self.doc_tabs]
         except Exception as exc:
             _warn_once("document tabs", exc)
         workspace = "design"
@@ -1165,6 +1198,12 @@ class MenuUI:
             tabs = [(t["id"], t["title"]) for t in cfg.TABS if t["id"] in buttons and not buttons[t["id"]].isHidden()]
         else:
             tabs = [(t["id"], t["title"]) for t in cfg.TABS if not t.get("contextual")]
+        workspaces = tuple(ribbon_ui.WORKSPACES)
+        note = ""
+        if LEAVE_OUT is not None:  # (the Quest: what its first version leaves out, and one line)
+            tabs = [(t, title) for t, title in tabs if not LEAVE_OUT.left_out_tab(t)]
+            workspaces = tuple((w, label) for w, label in workspaces if not LEAVE_OUT.left_out_workspace(w))
+            note = LEAVE_OUT.ON_THE_PC
         hologram = False
         try:
             from . import neon_view
@@ -1175,8 +1214,8 @@ class MenuUI:
         settings = self._settings(ctx)
         key = settings.rgb() if settings.keying() else None
         self._report(settings)
-        data = (tuple(docs), current, tuple(ribbon_ui.WORKSPACES), workspace, tuple(tabs), tab, hologram,
-                self.style, key)
+        data = (tuple(docs), current, workspaces, workspace, tuple(tabs), tab, hologram, self.style, key, tuple(QUICK),
+                note)
         return data, icons
 
     def _settings(self, ctx):
@@ -1211,7 +1250,10 @@ class MenuUI:
             from . import registry
 
             available = registry.available_commands()
-            self.file_entries = [None if e is cfg.SEP else _Command(e, available) for e in cfg.FILE_MENU]
+            entries = cfg.FILE_MENU
+            if LEAVE_OUT is not None:  # (the Quest: New Drawing... are not offered)
+                entries = LEAVE_OUT.keep_items(entries, cfg.SEP)
+            self.file_entries = [None if e is cfg.SEP else _Command(e, available) for e in entries]
         out = []
         for command in self.file_entries:
             if command is None:
@@ -1219,7 +1261,23 @@ class MenuUI:
                 continue
             command.refresh(False)  # (the desktop's File menu: available and able to run now)
             out.append((command.label, command.enabled))
-        return ("file", tuple(out))
+        return ("file", tuple(out), LEAVE_OUT.ON_THE_PC if LEAVE_OUT is not None else "")
+
+    def _read_recent(self):
+        """The Recent page: Home's recent designs (pinned first, then newest first), a design
+        not found greyed. Read once each time the page opens (not every REFRESH_S: each row
+        looks at its file)."""
+        if self.recent_data is None:
+            import os
+
+            from . import home_core, home_ui
+
+            places = home_ui.places()
+            entries = home_core.ordered(home_ui.load_state())
+            rows = _shell_core().recent_rows(entries, lambda e: home_core.resolve(e, places), os.path.isfile)
+            self.recent = rows
+            self.recent_data = ("recent", tuple((name, found) for name, _path, found in rows))
+        return self.recent_data
 
     def _file_command(self, index):
         """The File page's index-th entry (separators not counted), or None."""
@@ -1236,13 +1294,15 @@ class MenuUI:
         self.data = None
         if page == "file":
             self.file_entries = None  # (resolved afresh each time it opens)
+        if page == "recent":
+            self.recent_data = None  # (read afresh each time it opens)
         self.read_at = 0.0
         self.dirty = True
 
     def back(self):
-        """The left trigger (it backs out): on the File or the VR page, back to the ≡ menu, which
-        stays open (True); on the main page False (the menu closes)."""
-        if not self.shown or self.page not in ("file", "vr"):
+        """The left trigger (it backs out): on the File, Recent or VR page, back to the ≡ menu,
+        which stays open (True); on the main page False (the menu closes)."""
+        if not self.shown or self.page not in ("file", "recent", "vr"):
             return False
         self._turn("main")
         _buzz(self.owner.ctx, 0.3)
@@ -1257,7 +1317,13 @@ class MenuUI:
             return False
         if self.page == "file":
             self.data, self.icons = data, icons
-            self.model = core.FileMenu(data[1])
+            self.model = core.FileMenu(data[1], note=data[2])
+            self.dirty = True
+            return True
+        if self.page == "recent":
+            self.data, self.icons = data, icons
+            self.model = core.FileMenu(data[1], title=core.RECENT.upper(), action="recent",
+                                       note="" if data[1] else _shell_core().NO_RECENT)
             self.dirty = True
             return True
         if self.page == "vr":
@@ -1268,13 +1334,13 @@ class MenuUI:
             return True
         before = self.data
         self.data, self.icons = data, icons
-        docs, current, workspaces, workspace, tabs, tab, hologram, style, key = data
+        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, quick, note = data
         self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
         if before is None or before[1] != current or before[0] != docs:
             if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
                 self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
         self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
-                               key=key, doc_rows=self.doc_rows, scroll=self.scroll)
+                               key=key, doc_rows=self.doc_rows, scroll=self.scroll, quick=quick, note=note)
         self.scroll = self.model.scroll
         self.dirty = True
         return True
@@ -1468,6 +1534,7 @@ class MenuUI:
         ctx = self.owner.ctx
         kind = action[0]
         command = None
+        recent = None
         if kind == "file":
             command = self._file_command(action[1])
             if command is None:
@@ -1477,16 +1544,27 @@ class MenuUI:
                 self.dirty = True
                 _buzz(ctx, 0.1, 0.03)
                 return
+        if kind == "recent":
+            recent = self.recent[action[1]] if 0 <= action[1] < len(self.recent) else None
+            if recent is None or not recent[2]:  # (not found: greyed, a dull buzz)
+                self.dirty = True
+                _buzz(ctx, 0.1, 0.03)
+                return
         _buzz(ctx, 0.35)
         log("VR menus: %s" % (" ".join(str(a) for a in action),))
         if kind == "doc":
-            _later("document tab", _switch_document, action[1])
+            _later("document tab", _switch_document, self._tab_of(action[1]))
         elif kind == "doc_close":
-            _later("close the document", _close_document, action[1])
+            _later("close the document", _close_document, self._tab_of(action[1]))
         elif kind == "quick":
             _later(action[1], _quick, action[1])
         elif kind == "file_menu":
             self._turn("file")
+        elif kind == "recent_page":
+            self._turn("recent")
+        elif kind == "recent":
+            _later("open a recent design", _open_recent, recent[1])
+            self._turn("main")
         elif kind == "vr_page":
             self._turn("vr")
         elif kind == "back":
@@ -1515,6 +1593,10 @@ class MenuUI:
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
         self.dirty = True
+
+    def _tab_of(self, row):
+        """The document tab (its index on the tab bar) of a document row."""
+        return self.doc_tabs[row] if 0 <= row < len(self.doc_tabs) else row
 
     def _setting(self, ctx, action):
         """A VR page's button: into vr_settings, then VR reads its settings again."""
@@ -1557,6 +1639,10 @@ class MenuUI:
             for (x, y, bw, bh), text in self.model.headers:
                 painter.drawText(QtCore.QRectF(x * s + 4, y * s, bw * s - 4, bh * s),
                                  QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
+            painter.setFont(_font(core.SMALL_TEXT_PX))
+            for (x, y, bw, bh), text in getattr(self.model, "notes", ()):  # (dim lines: the Quest's "on the PC")
+                painter.drawText(QtCore.QRectF(x * s + 4, y * s, bw * s - 4, bh * s),
+                                 QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
             for button in self.model.buttons:
                 _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
             if self.model.scroll_limit:
@@ -1573,6 +1659,10 @@ class MenuUI:
             return self.icons[i] if 0 <= i < len(self.icons) else None
         if kind == "file_menu":
             return _icon("document")  # (the icon of the desktop's File menu)
+        if kind == "recent_page":
+            return _icon("recent")
+        if kind == "recent":
+            return _icon("document")
         if kind == "quick":
             entry = _quick_entry(button.action[1])
             return _icon(entry.get("icon")) if entry else None
@@ -1594,8 +1684,11 @@ class MenuUI:
         out["menu"] = [(b.action, b.label, b.checked) for b in self.model.buttons]
         out["menu_shown"] = self.shown
         out["menu_page"] = self.page
+        out["menu_notes"] = [text for _rect, text in getattr(self.model, "notes", ())]
         if self.page == "file":
             out["file_enabled"] = {b.label: b.enabled for b in self.model.buttons if b.kind == "file"}
+        if self.page == "recent":
+            out["recent"] = [(name, path, found) for name, path, found in self.recent]
         if isinstance(self.model, core.VrMenu):
             model = self.model
             checked = lambda kind: next((b.action[1] for b in model.buttons  # noqa: E731
@@ -1799,6 +1892,42 @@ def _close_document(index):
     bar = doc_tabs.mdi_tabs()
     if bar is not None and 0 <= index < bar.count():
         bar.tabCloseRequested.emit(index)
+
+
+def _shell_core():
+    from . import quest_shell_core
+
+    return quest_shell_core
+
+
+def _shown_tabs(texts):
+    """The Quest: the tab indices (of the tab bar's `texts`) VR can show, the designs' 3D views.
+    Home and a drawing sheet are tabs too, but VR shows only a design (an empty world for them):
+    a tab whose title is one of those windows' is left out (compared without the "changed" mark:
+    the tab shows "*" where the window's title has "[*]")."""
+    from . import doc_tabs
+
+    def plain(title):
+        return doc_tabs._clean(title).rstrip("*").strip()
+
+    area = doc_tabs._area()
+    unseen = set()
+    for sub in area.subWindowList() if area is not None else []:
+        try:
+            widget = sub.widget()
+            if widget is None or widget.metaObject().className() != VIEW_CLASS:
+                unseen.add(plain(sub.windowTitle()))
+        except RuntimeError:
+            continue  # (a tab already on its way out)
+    return [i for i, text in enumerate(texts) if plain(text) not in unseen]
+
+
+def _open_recent(path):
+    """A design of the Recent page: opened as Home's tile opens it (brought to the front when
+    it is open already)."""
+    from . import home_ui
+
+    home_ui.open_design(path)
 
 
 def _quick_entry(label):

@@ -67,6 +67,19 @@ M  the parts of the main window VR never shows have their updates off (efficienc
    nor the ViewCube, while the browser still repaints. A ribbon drop-down menu (built the first
    time it opens, after the ribbon went quiet) is a window of its own that still paints: VR
    shows it and its picture is not blank.
+N  the Quest's shell (fission180/quest_shell.py): with no design in front a start card stands in
+   front of you ("≡ › New, Open or Recent": one of VR's layers, before the panels), and goes once
+   a design is in front. The ≡ menu (opened, its buttons clicked where they are on its panel):
+   Recent in Home's place on the quick-access row; no Simulation or Manufacture workspace, no
+   drawing, simulation or manufacture toolbar tab; the document rows list the designs only (no
+   Home tab); one line says "Drawings, Simulation and Manufacture are on the PC"; the File page
+   has no New Drawing. The Recent page lists a design saved and closed, and a click on it opens
+   it: VR shows it. The Y palette's UTILITIES tab has no VR item. No automatic update check
+   (said in the report view), and Check for Updates says the Quest app is updated from the PC
+   with adb install -r (a box VR shows; closed with a laser click on its OK). Export offers no
+   DWG and its "Open the folder afterwards" is unticked and out of sight; 3D Print saves a file
+   only (no slicer rows, no folder box) and OK saves it; opening a folder (an export's, Show in
+   Folder, Open File Location) says where it is instead. The browser lists no drawings.
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -191,8 +204,8 @@ def c_running():
     h.check("C VR started with no design in front (an empty world)", vr.STATE.get("view") is None
             and ctx.view is None, vr.STATE.get("doc"))
     names = [slot.name for slot in ctx.slots]
-    h.check("C VR's text keyboard is one of its layers (after the number pad)",
-            names == ["menus", "panels", "keypad", "keyboard", "pointer"], names)
+    h.check("C VR's text keyboard is one of its layers (after the number pad); the start card too (N)",
+            names == ["menus", "start card", "panels", "keypad", "keyboard", "pointer"], names)
     h.check("C ... none switched off", all(slot.on for slot in ctx.slots), names)
     guarded = qm().status()["guarded"]
     h.check("C every way out of VR is guarded", sorted(guarded) == ["close", "escape", "tell", "toggle"], guarded)
@@ -1148,6 +1161,349 @@ h_cache.ready = lambda: qm().status()["cache_freed"] is not None
 h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 
+# -- N: the Quest's shell -------------------------------------------------------------------------
+def _layer(name):
+    ctx = vv().context()
+    for slot in (ctx.slots if ctx is not None else []):
+        if slot.name == name and slot.on:
+            return slot.layer
+    return None
+
+
+def _card():
+    return _layer("start card")
+
+
+def n_card():
+    from fission180 import quest_shell
+    from fission180 import quest_shell_core as core
+    from fission180 import vr_math as m
+
+    status = quest_shell.status()
+    h.check("N the Quest's shell is in, nothing of it missing", status["installed"] and not status["missing"], status)
+    card = _card()
+    h.check("N the start card is shown while no design is in front", card is not None and card.visible())
+    h.check("N ... it says ≡ › New, Open or Recent", card.text() == core.START_CARD, card.text())
+    h.check("N ... painted", card.painted is not None)
+    head = vv().context().frame.head
+    at = card.panel.pose[0]
+    ahead = m.length((at[0] - head[0][0], 0.0, at[2] - head[0][2]))
+    h.check("N ... about a metre in front of you, a little low, where you look",
+            abs(ahead - core.CARD_DISTANCE) < 0.15 and at[1] < head[0][1] and not core.looked_away(head, at),
+            (ahead, at, head[0]))
+
+
+n_card.ready = lambda: _card() is not None and _card().visible()
+n_card.ready_what = "the start card shown (no design in front)"
+
+
+def n_card_gone():
+    card = _card()
+    h.check("N the start card goes once a design is in front", card is not None and not card.visible(),
+            vv().STATE.get("doc"))
+
+
+n_card_gone.ready = lambda: _card() is not None and not _card().visible()
+n_card_gone.ready_what = "the start card gone (a design in front)"
+
+
+def _menu_state():
+    menus = _layer("menus")
+    return menus.state() if menus is not None else {}
+
+
+def _click_menu(action):
+    """A trigger click on a button of the ≡ menu, at its middle on the menu's panel (what the
+    panels layer calls when the laser points there)."""
+    ui = _layer("menus").menu
+    panel, x, y = ui.spot(action)
+    panel.on_press("left", x, y)
+    panel.on_release("left", x, y)
+
+
+def _tab_texts():
+    from fission180 import doc_tabs
+
+    bar = doc_tabs.mdi_tabs()
+    return [doc_tabs._clean(bar.tabText(i)) for i in range(bar.count())] if bar is not None else []
+
+
+def n_menu_open():
+    vv().context().open_panel.name = "menu"  # (as a short press of ≡ opens it)
+
+
+n_menu_open.done = lambda: _menu_state().get("menu_shown") and _menu_state().get("menu_page") == "main"
+n_menu_open.done_what = "the ≡ menu open on its main page"
+
+
+def n_menu_main():
+    from fission180 import quest_shell_core as core
+
+    st = _menu_state()
+    entries = st.get("menu", [])
+    quick = [label for action, label, _c in entries if action[0] in ("quick", "file_menu", "recent_page")]
+    h.check("N the ≡ menu's quick-access row has Recent where Home was", quick == list(core.QUICK), quick)
+    workspaces = [action[1] for action, _l, _c in entries if action[0] == "workspace"]
+    h.check("N ... no Simulation or Manufacture workspace (Design, Animation and View stay)",
+            workspaces == ["design", "animation", "view"], workspaces)
+    tabs = [action[1] for action, _l, _c in entries if action[0] == "tab"]
+    h.check("N ... no drawing, simulation or manufacture toolbar tab", bool(tabs)
+            and not any(core.left_out_tab(t) for t in tabs), tabs)
+    docs = [label for action, label, _c in entries if action[0] == "doc"]
+    texts = _tab_texts()
+    h.note("tabs", "tab bar: %s; ≡ rows: %s" % (texts, docs))
+    h.check("N ... the document rows list the designs only (no Home tab)", bool(docs) and "Home" not in docs
+            and all(d in texts for d in docs), (docs, texts))
+    h.check("N ... one line says where the rest is", st.get("menu_notes") == [core.ON_THE_PC], st.get("menu_notes"))
+    _click_menu(("file_menu",))
+
+
+n_menu_main.done = lambda: _menu_state().get("menu_page") == "file" and "file_enabled" in _menu_state()
+n_menu_main.done_what = "the ≡ menu's File page"
+
+
+def n_file_page():
+    from fission180 import quest_shell_core as core
+
+    st = _menu_state()
+    labels = list(st.get("file_enabled", {}))
+    h.check("N the File page offers no New Drawing", "New Drawing" not in labels
+            and "New Drawing From Animation" not in labels, labels)
+    h.check("N ... the rest of the File menu is there", all(label in labels for label in (
+        "New Design", "Open", "Save", "Export", "3D Print", "Insert STEP")), labels)
+    h.check("N ... and says where drawings are", st.get("menu_notes") == [core.ON_THE_PC], st.get("menu_notes"))
+    _click_menu(("back",))
+
+
+n_file_page.done = lambda: _menu_state().get("menu_page") == "main"
+n_file_page.done_what = "back on the ≡ menu's main page"
+
+
+def n_recent_prepare():
+    """A design saved and closed (Home's recent list has it), then the Recent page."""
+    from fission180 import home_ui
+
+    folder = tempfile.mkdtemp(prefix="fission180-quest-recent-")
+    path = os.path.join(folder, "QuestRecent.FCStd")
+    doc = App.newDocument("QuestRecent")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    home_ui.record(path)
+    S["recent_path"] = path
+    _click_menu(("recent_page",))
+
+
+n_recent_prepare.done = lambda: (_menu_state().get("menu_page") == "recent"
+                                 and S["recent_path"] in [row[1] for row in _menu_state().get("recent", [])])
+n_recent_prepare.done_what = "the Recent page, the design just saved on it"
+
+
+def _doc_of_file(path):
+    for name in App.listDocuments():
+        if os.path.normcase(os.path.abspath(App.getDocument(name).FileName or "")) == os.path.normcase(path):
+            return name
+    return None
+
+
+def n_recent_page():
+    rows = _menu_state().get("recent", [])
+    paths = [row[1] for row in rows]
+    index = paths.index(S["recent_path"])
+    h.check("N the Recent page lists Home's recent designs, the one saved last found", rows[index][2], rows)
+    _click_menu(("recent", index))
+
+
+n_recent_page.done = lambda: (_doc_of_file(S["recent_path"]) is not None
+                              and vv().STATE.get("doc") == _doc_of_file(S["recent_path"]))
+n_recent_page.done_what = "the design chosen on the Recent page open, VR showing it"
+n_recent_page.timeout_s = 60
+
+
+def n_recent_opened():
+    h.check("N a design chosen on the Recent page opens, and VR shows it",
+            vv().STATE.get("doc") == _doc_of_file(S["recent_path"]), vv().STATE.get("doc"))
+    h.check("N ... the ≡ menu is back on its main page", _menu_state().get("menu_page") == "main",
+            _menu_state().get("menu_page"))
+    vv().context().open_panel.name = None
+
+
+n_recent_opened.done = lambda: not _menu_state().get("menu_shown")
+n_recent_opened.done_what = "the ≡ menu closed"
+
+
+def n_palette():
+    from fission180 import vr_menus
+
+    vr_menus._choose_tab("utilities")  # (the toolbar tab, as the ≡ menu chooses it)
+    vv().context().open_panel.name = "y"
+
+
+n_palette.done = lambda: _menu_state().get("palette_shown") and _menu_state().get("tab") == "utilities"
+n_palette.done_what = "the Y palette open on the UTILITIES tab"
+
+
+def n_palette_seen():
+    from fission180 import vr_menus
+
+    tools = _menu_state().get("tools", [])
+    h.check("N the palette's UTILITIES tab has no VR item (VR is the only screen on the Quest)",
+            "VR" not in tools and "Preferences" in tools, tools)
+    vv().context().open_panel.name = None
+    vr_menus._choose_tab("solid")
+
+
+n_palette_seen.done = lambda: not _menu_state().get("palette_shown")
+n_palette_seen.done_what = "the Y palette closed"
+
+
+def n_updates():
+    from fission180 import quest_shell_core as core
+    from fission180 import update_ui
+
+    update_ui._start_if_due()  # (what the timer runs a few seconds after the start)
+    h.check("N no automatic update check on the Quest (nobody is asked)", not update_ui._state["busy"])
+    update_ui.check_for_updates()  # (Help > Check for Updates)
+    S["update_box"] = update_ui._state.get("answer")
+
+
+def _reported(*texts):
+    """Every text is in the report view (its lines come a moment after they are written)."""
+    report = h.report_text()
+    return all(text in report for text in texts)
+
+
+n_updates.done = lambda: (S["update_box"] is not None and S["update_box"].isVisible() and _mirrored(S["update_box"])
+                          and _reported(_shell_core().AUTO_CHECK_OFF))
+n_updates.done_what = "Check for Updates' answer shown in VR, the report view saying why there is no check"
+
+
+def _shell_core():
+    from fission180 import quest_shell_core
+
+    return quest_shell_core
+
+
+def n_updates_said():
+    from fission180 import quest_shell_core as core
+    from fission180 import update_ui
+
+    h.check("N ... the report view says why there is no automatic check", _reported(core.AUTO_CHECK_OFF))
+    box = S["update_box"]
+    h.check("N Check for Updates says the Quest app is updated from the PC with adb install -r",
+            box.text() == core.UPDATES_TEXT, box.text())
+    h.check("N ... and asked nobody", not update_ui._state["busy"])
+    _laser_click(box.buttons()[0])
+
+
+n_updates_said.done = lambda: _gone(S["update_box"])
+n_updates_said.done_what = "the answer closed with a laser click on its OK"
+
+
+def n_export_open():
+    from fission180 import export_ui
+
+    S["export"] = export_ui.ExportDialog(App.getDocument(S["pads"]))
+    S["export"].show()  # (File > Export: VR shows it as a panel)
+
+
+n_export_open.done = lambda: S["export"].isVisible() and _mirrored(S["export"])
+n_export_open.done_what = "the Export dialog shown in VR"
+
+
+def n_export_seen():
+    dialog = S["export"]
+    types = [dialog.type.itemText(i) for i in range(dialog.type.count())]
+    h.check("N the Export dialog offers no DWG on the Quest (STEP, DXF... stay)",
+            "DWG" not in types and "STEP" in types and "DXF" in types, types)
+    h.check("N ... 'Open the folder afterwards' is unticked and out of sight",
+            not dialog.open_folder.isChecked() and not dialog.open_folder.isVisible()
+            and dialog.name.isVisible())  # (the rows around it are there)
+    dialog.reject()
+
+
+n_export_seen.done = lambda: _gone(S["export"]) and not _mirrored(S["export"])
+n_export_seen.done_what = "the Export dialog closed"
+
+
+def n_print_open():
+    from fission180 import export_ui
+
+    S["print"] = export_ui.PrintDialog(App.getDocument(S["pads"]))
+    S["print"].show()  # (UTILITIES > MAKE > 3D Print)
+
+
+n_print_open.done = lambda: S["print"].isVisible() and _mirrored(S["print"])
+n_print_open.done_what = "the 3D Print dialog shown in VR"
+
+
+def n_print_seen():
+    from fission180 import slicer_core
+
+    printing = S["print"]
+    h.check("N 3D Print saves a file only: no slicer looked for, nothing to send to",
+            printing.target() == slicer_core.FILE_ONLY and not printing.sending() and printing.found == [],
+            (printing.target(), printing.found))
+    rows = {"Send to": printing.send_to, "Program": printing.program_caption, "found": printing.found_note,
+            "copy": printing.save_copy, "Open the folder": printing.open_folder}
+    shown = [name for name, widget in rows.items() if widget.isVisible()]
+    h.check("N ... its slicer rows and 'Open the folder' are out of sight, the box unticked",
+            not shown and not printing.open_folder.isChecked() and printing.format.isVisible(), shown)
+    folder = tempfile.mkdtemp(prefix="fission180-quest-print-")
+    S["print_path"] = os.path.join(folder, "QuestPads.stl")
+    printing.format.setCurrentText("STL (Binary)")  # (3MF's thumbnail would draw in a context of its own)
+    S["print_ok"] = printing.save(path=S["print_path"])  # (OK, the name given: no file dialog)
+
+
+n_print_seen.done = lambda: not S["print_ok"] or (_gone(S["print"]) and not _mirrored(S["print"]))
+n_print_seen.done_what = "3D Print's OK: the file saved, the dialog closed"
+
+
+def n_print_saved():
+    from fission180 import export, export_ui
+    from fission180 import quest_shell_core as core
+
+    path = S["print_path"]
+    if not _gone(S["print"]):  # (OK did not go through: the dialog says why)
+        h.note("print", S["print"].message.text())
+        S["print"].reject()
+    h.check("N ... OK saved the file", S["print_ok"] and os.path.isfile(path), (S["print_ok"], path))
+    h.check("N ... the report view says where it went", path in h.report_text())
+    h.check("N (the 3D Print format was remembered as STL)", export.print_format() == "STL (Binary)")
+    folder = os.path.dirname(path)
+    export_ui.open_folder(folder)  # (an export's "open the folder", as Export Everything does)
+    S["saved_in"] = core.saved_in_text(folder)
+
+
+n_print_saved.done = lambda: _reported(S["saved_in"])
+n_print_saved.done_what = "the report view saying where the files are"
+
+
+def n_folders():
+    from fission180 import browser_core, scripts_ui, versions_ui
+    from fission180 import quest_shell_core as core
+
+    h.check("N an export's 'open the folder' only says where the files are", _reported(S["saved_in"]))
+    versions_ui._show_in_folder(S["recent_path"])  # (Show in Folder: the Data Panel's, Home's)
+    scripts_folder = tempfile.mkdtemp(prefix="fission180-quest-script-")
+    scripts_ui.open_location({"kind": "script", "path": os.path.join(scripts_folder, "tool.py")})
+    S["where"] = [core.where_text(os.path.dirname(S["recent_path"])), core.where_text(scripts_folder)]
+    h.check("N the browser lists no drawings and offers no Create Drawing", not browser_core.DRAWINGS
+            and "Create Drawing" not in browser_core.menu_for({"kind": "component", "visible": True}))
+
+
+n_folders.done = lambda: _reported(*S["where"])
+n_folders.done_what = "the report view saying where the design and the script are"
+
+
+def n_folders_said():
+    design, script = S["where"]
+    h.check("N Show in Folder says where the design is (no folder window on the Quest)", _reported(design))
+    h.check("N ... and Scripts and Add-Ins' Open File Location too", _reported(script))
+    h.check("N VR still on", vv().running())
+
+
 # -- L --------------------------------------------------------------------------------------------
 PI5 = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                    "examples", "pi5-case", "pi5_case.FCStd")
@@ -1222,12 +1578,16 @@ def l_no_context():
     h.check("L VR still on", vv().running())
 
 
-STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
+STEPS = [a_at_start, b_windows, c_vr, c_running, n_card, d_ways_out, d_still_on, e_design, n_card_gone, e_quiet_view,
+         e_no_paint,
          e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, f_box,
          f_box_seen, f_box_gone, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
          g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
-         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen]
+         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, n_menu_open, n_menu_main, n_file_page, n_recent_prepare,
+         n_recent_page, n_recent_opened, n_palette, n_palette_seen, n_updates, n_updates_said, n_export_open,
+         n_export_seen, n_print_open, n_print_seen, n_print_saved, n_folders,
+         n_folders_said]
 h.run("quest_mode", STEPS, paced_by="state")

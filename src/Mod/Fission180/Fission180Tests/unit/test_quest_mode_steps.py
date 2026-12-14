@@ -111,6 +111,7 @@ class StepsTestBase(unittest.TestCase):
         self.patch("_hide_freecad_gl", lambda main: self.calls.append("hidden gl"))
         self.patch("_open_in_fission", lambda: self.calls.append("open in Fission"))
         self.patch("_one_gl_context", lambda: self.calls.append("one gl context"))
+        self.patch("_quest_shell", lambda: self.calls.append("quest shell"))  # (real modules: not here)
         self.state = dict(quest_mode.STATE)
         quest_mode.STATE.update(mode=core.TEST_FAKE, checked=True, hook=None, off_screen=0,
                                 gui_steps=None, launch_steps=None, launched=False, quitting=False,
@@ -146,7 +147,7 @@ class AtGuiInitTest(StepsTestBase):
         self.assertEqual(self.scheduled(), [("singleShot", 0, quest_mode._launch)])
         self.assertTrue(self.off_screen())
         self.assertEqual(len(self.app.filters), 1)
-        for done in ("hidden gl", "open in Fission", "one gl context", ("autoSip", False)):
+        for done in ("hidden gl", "open in Fission", "one gl context", "quest shell", ("autoSip", False)):
             self.assertIn(done, self.calls)
         self.assertEqual(quest_mode.STATE["gui_steps"]["failed"], [])
         self.assertEqual(self.warned, [])

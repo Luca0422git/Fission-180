@@ -42,7 +42,11 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   Neon self-tests and every off-screen picture of the 3D view (Capture Image, the AI's
   screenshot, Export Everything's picture, videos, simulation pictures) are off with a plain
   sentence; the report's OpenGL line is read through VR's context; a guard on each design's
-  scene logs once if Coin ever draws it in another context.
+  scene logs once if Coin ever draws it in another context;
+- the Quest's shell (quest_shell.py): a start card in VR while no design is in front, Recent on
+  the ≡ menu; what the first Quest version leaves out (drawings, Simulation, Manufacture, DWG,
+  video export, the palette's VR item) is not offered; no update check (the Quest app is updated
+  from the PC); no folder windows (the messages say where files are; 3D Print saves a file).
 Each of these is a step of its own (quest_mode_core.run_steps): one that raises is told and the
 rest still run; VR's start is scheduled first and no window goes off the screen unless it was.
 
@@ -442,6 +446,12 @@ def _one_gl_context():
     quest_gl.install()
 
 
+def _quest_shell():
+    from . import quest_shell
+
+    quest_shell.install()
+
+
 def at_gui_init():
     """From InitGui.py (the end of it). On the Quest: the window settings above, and VR's start
     once FreeCAD runs. Each step on its own (quest_mode_core.run_steps): one that raises is told
@@ -475,6 +485,7 @@ def at_gui_init():
         ("the windows already up off the screen", lambda: _windows_up_off_screen(app), hook),
         ("opening in Fission", _open_in_fission),
         ("one OpenGL context", _one_gl_context),
+        ("the Quest's shell", _quest_shell),
     ]
     result = core.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
     STATE["gui_steps"] = result
