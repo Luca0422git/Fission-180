@@ -413,9 +413,27 @@ jobs:
           du -sh "${FISSION180_CCACHE:-$HOME/ccache}" 2>/dev/null || true
           find "$HOME" /tmp -maxdepth 4 -type d -name ccache 2>/dev/null | head -5
 
+      # pivy (Coin's Python bindings) with Fission 180's two fixes, as on the Quest: a field looked
+      # up by name no longer loses 44 bytes for good, and costs about 1 microsecond instead of 28
+      # (tools/fission180/pivy/build_pc_pivy.sh: what, why, how). conda-forge's own pivy recipe and
+      # source plus the two patches, built against exactly the Coin, Python, Qt and SoQt of the
+      # environment pixi made above, and put in place of conda-forge's pivy before the bundle is
+      # made from that environment (after the last `pixi install`: one would put conda-forge's back).
+      # It may fail without failing the build: the environment then keeps conda-forge's pivy, as
+      # before, and the job's last step turns the run red (about 5-15 minutes when it works).
+      - name: pivy with Fission 180's two fixes
+        id: pivy
+        continue-on-error: true
+        timeout-minutes: 60
+        shell: bash
+        env:
+          TARGET_PLATFORM: ${{ matrix.target }}
+        run: bash tools/fission180/pivy/build_pc_pivy.sh --env package/rattler-build/.pixi/envs/default --target "$TARGET_PLATFORM"
+
       # Windows: the portable .7z and then the NSIS installer from the same folder
       # (package/rattler-build/windows/create_bundle.sh, package/WindowsInstaller).
       - name: Package
+        id: package
         shell: bash
         env:
           TARGET_PLATFORM: ${{ matrix.target }}
@@ -507,6 +525,24 @@ jobs:
           name: test-output-${{ matrix.target }}
           path: test-output/
           retention-days: 30
+
+      # What was packed has pivy with Fission 180's two fixes (step "pivy with Fission 180's two
+      # fixes"): the Linux AppDir the AppImage was made from, the Windows bundle the .7z and the
+      # installer were made from, each with its own Python. Last, so a missing fix turns the run
+      # red without skipping the tests above or losing the uploads.
+      - name: The packed pivy has Fission 180's two fixes
+        if: always() && steps.package.outcome == 'success'
+        shell: bash
+        env:
+          PIVY_STEP: ${{ steps.pivy.outcome }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            py="$(ls -d package/rattler-build/windows/Fission180_*/bin/python.exe | head -1)"
+          else
+            py="package/rattler-build/linux/AppDir/usr/bin/python"
+          fi
+          echo "[Fission 180] pivy step: ${PIVY_STEP}; checking the pivy of ${py}"
+          "$py" -I tools/fission180/pivy/check_pivy.py
 
   # The GUI scenarios on the built Linux AppImage, in 9 parts side by side (as fission180-tests.yml). They test the
   # C++ fixes through the interface; the uploads above do not wait for them. The same machine

@@ -24,9 +24,11 @@ fi
 # The AppImage's start script (package/rattler-build/linux/AppDir/AppRun) likewise: a shell
 # script, not compiled; a patch release puts the one of its own commit into the AppImage
 # (repack_module.sh). (2026-11-06: the system's libdrm first, for Luca's CachyOS.)
+# tools/fission180/pivy counts: the full build compiles pivy from it (pivy's _coin module with
+# Fission 180's two fixes, build_pc_pivy.sh), which only a full build can bring. (2026-12-14)
 id="$(git log -1 --format=%h "${commit}" -- src ':!src/Mod/Fission180' \
     cMake CMakeLists.txt CMakePresets.json package ':!package/WindowsInstaller' \
-    ':!package/rattler-build/linux/AppDir/AppRun' pixi.toml pixi.lock)"
+    ':!package/rattler-build/linux/AppDir/AppRun' pixi.toml pixi.lock tools/fission180/pivy)"
 if [ -z "${id}" ]; then
     echo "core_id.sh: no commit found for the compiled part" >&2
     exit 1

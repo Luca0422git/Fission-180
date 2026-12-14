@@ -52,6 +52,32 @@ runs on every push.
 Linux: the same run uploads `Fission180-Linux-...` with an `.AppImage`: make it executable and
 run it (`./Fission180_....AppImage`; `--appimage-extract` unpacks it when FUSE is missing).
 
+### pivy: built by the full build, with two fixes
+
+pivy is the library through which Python (FreeCAD's and Fission 180's code) talks to Coin, the
+library that holds the 3D scene. The full build no longer ships the pivy 0.6.9 it gets from
+conda-forge as it is: it builds the same pivy, from conda-forge's own recipe and the same source,
+with two fixes Fission 180 made (2026-12-14, first for the Quest build):
+
+- **No more lost memory**: every time Python looked up a scene field by its name (Fission does it
+  all the time: in every view, while sketching, in VR every frame), pivy kept 44 bytes it never
+  gave back; in VR that added up to 0.2 to 1.6 GB an hour. Now nothing is kept.
+- **About 26 times faster**: each such look-up searched all of pivy's ~1,400 types (about 28
+  microseconds); pivy now remembers the answers (about 1 microsecond), with the same results.
+  (Measured with FreeCAD 1.1.4's own Python and Coin: 27.4-28.9 against 1.05-1.12 microseconds.)
+
+How: the build workflow's step "pivy with Fission 180's two fixes" runs
+`tools/fission180/pivy/build_pc_pivy.sh` after FreeCAD is compiled. It builds pivy
+(`tools/fission180/pivy/recipe.yaml`, rattler-build) against exactly the Coin, Python, Qt and SoQt
+the program ships with and SWIG 4.3 like FreeCAD, runs pivy's own tests and a check of both fixes
+(`check_pivy.py`), and puts it in place of conda-forge's pivy before the installer, the portable
+build and the AppImage are made. If that step fails, the build still finishes with conda-forge's
+pivy (as before) and the run's last step, which checks the packed pivy, turns the run red. The
+fixes are the same files the Quest build uses (`pivy-typemaps-leak.patch`,
+`pivy-cast-type-cache.patch`; each starts with what it fixes); they were not sent to the pivy project
+(Luca's decision). FreeCAD's own build files are unchanged. Only a full build brings it (a quick
+update cannot: `tools/fission180/pivy` counts for the core id).
+
 ## Compatibility: Fission 180 next to FreeCAD
 
 Fission 180 is a separate program since the branding pass (2026-10-13, `core-patches.md` #8 to
