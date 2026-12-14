@@ -544,6 +544,11 @@ class DerivePanel(taskui.Panel):
                 pass
         self.guards = []
         super().cleanup()
+        # The closed dialog lets go of the source's copied bodies and sketches (nothing reads
+        # them once it is closed); kept, they stayed in memory until the next Derive dialog
+        self.data = None
+        if DerivePanel.last is self:
+            DerivePanel.last = None
 
 
 def _open_design(path):
