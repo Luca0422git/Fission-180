@@ -839,18 +839,28 @@ def trail_lines(doc, board, t=None, steps=12):
     """[[App.Vector, ...]] in design coordinates: for every component with Trail Line
     Visibility on, the path its middle takes during each of its transform actions (up to
     time t; None: all of them)."""
-    names = [n for n in board.get("trails", []) if component(doc, n) is not None]
-    if not names:
+    comps = {}  # name -> component, in the trails' order (each looked up once)
+    for name in board.get("trails", []):
+        comp = component(doc, name)
+        if comp is not None:
+            comps[name] = comp
+    if not comps:
         return []
     lines = []
     centres = {}
-    for name in names:
-        comp = component(doc, name)
+    for name, comp in comps.items():
         inner = local_box(doc, comp)
         if inner is not None:
             centres[name] = V(*core.box_centre(inner))
     for name, centre in centres.items():
-        comp = component(doc, name)
+        comp = comps[name]
+        # Only the components this one lies in move it: each point works out their
+        # placements alone (a point used to place every component of the design: 1.4 s
+        # for 20 trails on a robot of 300 components, every frame of a playback with
+        # View actions). Same numbers as global_of(doc, placements_of(doc, board, at)).
+        chain = list(reversed([comp] + components.ancestors(comp)))  # outermost first
+        moved = {c.Name for c in chain if components.alive(c)}  # what placements_of places
+        acts = [a for a in core.ordered(board, "transform") if a["target"] in moved]
         for act in core.ordered(board, "transform", name):
             start, end = float(act["start"]), float(act["end"])
             if t is not None and start >= t:
@@ -860,11 +870,41 @@ def trail_lines(doc, board, t=None, steps=12):
             points = []
             for i in range(count + 1):
                 at = start + (stop - start) * i / float(count)
-                world = global_of(doc, placements_of(doc, board, at))
-                points.append(world[comp.Name].multVec(centre))
+                place = _chain_placement(board, chain, moved, acts, at)
+                points.append(place.multVec(centre))
             if (points[0] - points[-1]).Length > 1e-6 or count > 1:
                 lines.append(points)
     return lines
+
+
+def _chain_placement(board, chain, moved, acts, t):
+    """The design placement of chain[-1] at time t, its chain of components given outermost
+    first: what global_of(doc, placements_of(doc, board, t)) gives it, with the same
+    arithmetic in the same order, worked out for the chain only. `moved`: the names of the
+    chain's components placements_of places (the living ones); `acts`: the storyboard's
+    transform actions of those, in core.ordered's order."""
+    t = float(t)
+    # core.offsets_at, limited to the chain's components (each one's actions in the same order)
+    starts = board["start"]["poses"]
+    offsets = {name: core.pose_from(starts[name]) for name in moved if name in starts}
+    for act in acts:
+        f = core.fraction(act, t)
+        if f <= 0.0:
+            continue
+        name = act["target"]
+        offsets[name] = core.pose_mul(core.transform_pose(act, f), offsets.get(name, core.IDENTITY))
+    place = None
+    for comp in chain:
+        own = comp.Placement  # (global_of's own placement of a component placements_of skips)
+        if comp.Name in moved:  # placements_of's own placement
+            offset = offsets.get(comp.Name)
+            if offset is None or core.pose_is_identity(offset, 1e-12):
+                own = App.Placement(comp.Placement)
+            else:
+                own = _placement(core.pose_mul(offset, _pose(comp.Placement)))
+        # global_of: the outermost as it is, then each one inside it multiplied on
+        place = App.Placement(own) if place is None else place.multiply(own)
+    return place
 
 
 # -- facts for tests and the AI tools --------------------------------------------------------
