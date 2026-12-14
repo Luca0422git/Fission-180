@@ -804,6 +804,7 @@ def _alive(obj):
     except Exception:
         return False
 
+
 def _clean(text):
     """A BuildError's text without the step-language prefix ("extrude 'Extrude1': ")."""
     import re
