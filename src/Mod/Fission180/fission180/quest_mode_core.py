@@ -31,6 +31,10 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
   OpenGL context or draws Coin off screen, with what Quest mode does there (a unit test finds
   them all in the source: a new one must be listed); AfterImport runs a function on a module
   as soon as it is imported (the guards wrap modules only when something loads them).
+- Dialogs that switch WA_DontShowOnScreen themselves (Qt's message box, error message, colour and
+  font dialogs: SELF_SWITCHING): not modal to Qt while they are up (a closed one stayed on Qt's
+  list of modal windows and, once deleted, crashed Fission); Boxes keeps their modality to give
+  back and says which one VR treats as modal.
 """
 
 import sys
@@ -489,3 +493,62 @@ class AfterImport:
 
         loader.exec_module = exec_then_call  # (the loader is this module's own)
         return spec
+
+
+# -- dialogs that switch WA_DontShowOnScreen themselves -------------------------------------------
+# Qt's message box, error message, colour and font dialogs set WA_DontShowOnScreen to "a native
+# dialog is in use" each time they are shown or hidden (qtbase v6.8.3 src/widgets/dialogs/
+# qmessagebox.cpp:1670-1673, qerrormessage.cpp:415-418, qcolordialog.cpp:2159-2168,
+# qfontdialog.cpp:963-968). On the Quest (Qt's own dialogs, never a native one) they clear it, so
+# Qt hides them as windows that were on a screen, a path that never takes a window off Qt's list
+# of modal windows (QWidgetPrivate::hide_sys, qwidget.cpp:8239-8267: only the off-screen path
+# does; a window that was never on a screen has nothing else to take it off). A closed modal one
+# stayed "the active modal window" (VR refused clicks on every other window), and once deleted
+# (QMessageBox.question's box, one with WA_DeleteOnClose) Qt kept a dangling pointer there: the
+# next QApplication.activeModalWidget() (VR's keyboard asks every frame) crashed Fission (SIGSEGV
+# in QMetaObject::cast; seen in this sandbox). So on the Quest such a dialog is not modal to Qt
+# while it is up; Quest mode keeps its modality and gives it back when it is hidden, and VR
+# treats the one that is up as modal (Boxes).
+SELF_SWITCHING = ("QMessageBox", "QErrorMessage", "QColorDialog", "QFontDialog")
+
+
+def self_switching(inherits):
+    """True for a window of a SELF_SWITCHING kind. inherits(class name) -> bool (QObject.inherits;
+    tests pass a stand-in)."""
+    return any(inherits(name) for name in SELF_SWITCHING)
+
+
+class Boxes:
+    """The SELF_SWITCHING dialogs that are up now, made non-modal to Qt while they are, newest
+    last. shown(key, box, modality, flag): one came up (its modality and whether it was set by
+    hand, WA_SetWindowModality, kept to give back); hidden(key) -> (modality, flag) to give back,
+    or None (not one of them); top(alive) -> the newest one still up (alive(box) -> bool: not
+    deleted, still shown), which VR treats as modal; the others found gone are forgotten."""
+
+    def __init__(self):
+        self.up = []  # [(key, box, modality, flag)]
+        self.made = 0  # dialogs made non-modal so far (tests, diagnostics)
+
+    def shown(self, key, box, modality, flag):
+        self.hidden(key)
+        self.up.append((key, box, modality, bool(flag)))
+        self.made += 1
+
+    def hidden(self, key):
+        for i, (k, _box, modality, flag) in enumerate(self.up):
+            if k == key:
+                del self.up[i]
+                return modality, flag
+        return None
+
+    def top(self, alive):
+        while self.up:
+            box = self.up[-1][1]
+            try:
+                ok = alive(box)
+            except Exception:
+                ok = False
+            if ok:
+                return box
+            self.up.pop()
+        return None

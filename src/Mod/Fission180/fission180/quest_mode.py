@@ -35,12 +35,20 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
 - a pop-up that closes lets the keyboard focus go (Qt gives it back only to an active window,
   and none ever is on the Quest: _popup_hidden);
 - a message box that closes is no longer QApplication.activeModalWidget() (Qt's off-screen
-  message box hide skips that step: _modal_hidden);
+  message box hide skips that step, and once the box was deleted the next look at Qt's list of
+  modal windows crashed Fission: _modal_hidden). If Qt's hideModalWindow cannot be found, a
+  message box (and Qt's error message, colour and font dialogs, which switch the off-screen
+  attribute themselves) is instead not modal to Qt while it is up, its modality given back when
+  it is hidden, and VR treats the one up as modal (_box_shown, modal_box);
 - one OpenGL context, VR's (quest_gl.py): FreeCAD's save thumbnail (set off in at_init), the
   Neon self-tests and every off-screen picture of the 3D view (Capture Image, the AI's
   screenshot, Export Everything's picture, videos, simulation pictures) are off with a plain
   sentence; the report's OpenGL line is read through VR's context; a guard on each design's
-  scene logs once if Coin ever draws it in another context.
+  scene logs once if Coin ever draws it in another context;
+- the Quest's shell (quest_shell.py): a start card in VR while no design is in front, Recent on
+  the ≡ menu; what the first Quest version leaves out (drawings, Simulation, Manufacture, DWG,
+  video export, the palette's VR item) is not offered; no update check (the Quest app is updated
+  from the PC); no folder windows (the messages say where files are; 3D Print saves a file).
 Each of these is a step of its own (quest_mode_core.run_steps): one that raises is told and the
 rest still run; VR's start is scheduled first and no window goes off the screen unless it was.
 
@@ -118,6 +126,7 @@ STATE = {
     "cache_freed": None,  # (files, characters) emptied from linecache
     "focus_freed": 0,  # pop-ups hidden with the keyboard focus still in them (_popup_hidden)
     "modal_freed": 0,  # closed message boxes taken off Qt's list of modal windows (_modal_hidden)
+    "boxes": core.Boxes(),  # message boxes up now, not modal to Qt (_box_shown: no hideModalWindow)
     "gui_steps": None,  # quest_mode_core.run_steps' result at window start
     "launch_steps": None,  # ... and when VR was launched
     "warned": set(),
@@ -215,7 +224,8 @@ class _Hook:
                 """A window shown goes off the screen; an OpenGL widget never makes its OpenGL
                 context (_gl_event); a pop-up hidden does not keep the keyboard focus
                 (_popup_hidden); a message box closed is no longer Qt's modal window
-                (_modal_hidden); the application asked to quit: FreeCAD's main window closes
+                (_modal_hidden; without Qt's hideModalWindow: not modal to Qt while it is up,
+                _box_shown, _box_hidden); the application asked to quit: FreeCAD's main window closes
                 first (_quit_asked). Every other event goes on untouched. (An application-wide
                 filter sees each event before the widget's own filters and handlers.)"""
 
@@ -227,13 +237,18 @@ class _Hook:
                                 if obj.inherits("QOpenGLWidget"):
                                     return _gl_event(obj, kind == show)
                                 if kind == show and obj.isWindow():
+                                    if core.self_switching(obj.inherits):
+                                        _box_shown(obj)  # (before it goes off the screen)
                                     _off_screen(obj)
                         elif kind == hide:
                             if obj.isWidgetType() and obj.isWindow():
                                 if obj.windowType() == popup:
                                     _popup_hidden(obj)
-                                elif obj.windowModality() != non_modal:
-                                    _modal_hidden(obj)
+                                else:
+                                    if core.self_switching(obj.inherits):
+                                        _box_hidden(obj)  # (only without hideModalWindow)
+                                    if obj.windowModality() != non_modal:
+                                        _modal_hidden(obj)
                         elif kind == quit_event and isinstance(obj, application):
                             return _quit_asked()
                     except Exception as exc:
@@ -314,8 +329,8 @@ def _modal_hidden(window):
 
 def _hide_modal_window():
     """Qt's QGuiApplicationPrivate::hideModalWindow from the Qt Gui library already loaded
-    (ctypes), or None (said once in the report view; a closed message box then stays Qt's modal
-    window, as before)."""
+    (ctypes), or None (said once in the report view; message boxes are then not modal to Qt while
+    they are up instead: _box_shown)."""
     if "hide_modal" in _QT_GUI:
         return _QT_GUI["hide_modal"]
     _QT_GUI["hide_modal"] = None
@@ -328,7 +343,8 @@ def _hide_modal_window():
             function.argtypes = [ctypes.c_void_p]
             _QT_GUI["hide_modal"] = function
             return function
-    _warn_once("a closed message box", "Qt's hideModalWindow was not found (it stays Qt's modal window)")
+    _warn_once("a closed message box", "Qt's hideModalWindow was not found (message boxes are not modal to Qt "
+               "while they are up instead: _box_shown)")
     return None
 
 
@@ -353,6 +369,65 @@ def _qt_gui_libraries(ctypes):
                 yield ctypes.CDLL(path)
             except OSError:
                 continue
+
+
+def _key(widget):
+    import shiboken6
+
+    return int(shiboken6.getCppPointer(widget)[0])
+
+
+def _box_shown(box):
+    """A message box (or Qt's error message, colour or font dialog) is shown. These switch
+    WA_DontShowOnScreen themselves (to "a native dialog is in use": off on the Quest) when they
+    are shown and hidden, so Qt hid them as windows that were on a screen and never took a modal
+    one off its list of modal windows (quest_mode_core.SELF_SWITCHING has the Qt source lines):
+    a closed box stayed "the active modal window", and a deleted one (QMessageBox.question's, or
+    one with WA_DeleteOnClose) left a dangling pointer there that crashed Fission at the next
+    QApplication.activeModalWidget() (VR's keyboard asks every frame; seen in quest_mode_gui.py,
+    step F). So while it is up it is not modal to Qt (its own event loop, exec(), does not need
+    that); its modality is kept and given back when it is hidden (_box_hidden), and VR treats
+    the one up as modal (modal_box: vr_panels.MODAL_BOX). True when it was made non-modal.
+    Only when Qt's hideModalWindow is not found: with it, a box stays modal to Qt while it is up
+    (QApplication.activeModalWidget() is the box, as on a PC) and _modal_hidden takes it off Qt's
+    list when it is hidden (verified with the pretend headset and with Monado)."""
+    QtCore, QtWidgets = _qt()
+    modality = box.windowModality()
+    if modality == QtCore.Qt.NonModal or _hide_modal_window() is not None:
+        return False
+    STATE["boxes"].shown(_key(box), box, modality, box.testAttribute(QtCore.Qt.WA_SetWindowModality))
+    # (QWidget's own: QMessageBox.setWindowModality sets its parent again, which hides it)
+    QtWidgets.QWidget.setWindowModality(box, QtCore.Qt.NonModal)
+    return True
+
+
+def _box_hidden(box):
+    """A message box made non-modal while it was up is hidden: its modality given back (what its
+    code set: QDialog.open and exec reset it themselves afterwards). True when it was one."""
+    QtCore, QtWidgets = _qt()
+    kept = STATE["boxes"].hidden(_key(box))
+    if kept is None:
+        return False
+    modality, flag = kept
+    QtWidgets.QWidget.setWindowModality(box, modality)
+    box.setAttribute(QtCore.Qt.WA_SetWindowModality, flag)
+    return True
+
+
+def _up(box):
+    import shiboken6
+
+    return shiboken6.isValid(box) and box.isVisible()
+
+
+def modal_box():
+    """The message box up now that VR treats as modal (Qt is told it is not: _box_shown), or
+    None. Never raises."""
+    try:
+        return STATE["boxes"].top(_up)
+    except Exception as exc:
+        _warn_once("the message box up", exc)
+        return None
 
 
 def quiet_view(widget):
@@ -524,6 +599,12 @@ def _flat():
         return False
 
 
+def _quest_shell():
+    from . import quest_shell
+
+    quest_shell.install()
+
+
 def at_gui_init():
     """From InitGui.py (the end of it). On the Quest: the window settings above, and VR's start
     once FreeCAD runs. Each step on its own (quest_mode_core.run_steps): one that raises is told
@@ -564,6 +645,7 @@ def at_gui_init():
         ("the windows already up off the screen", lambda: _windows_up_off_screen(app), hook),
         ("opening in Fission", _open_in_fission),
         ("one OpenGL context", _one_gl_context),
+        ("the Quest's shell", _quest_shell),
     ]
     result = core.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
     STATE["gui_steps"] = result
@@ -701,6 +783,15 @@ def _tooltips_in_vr():
         warn("Quest mode: vr_messages has no SCAN_TOOLTIPS: tooltips are not shown in VR")
 
 
+def _modal_boxes_in_vr():
+    from . import vr_panels
+
+    if hasattr(vr_panels, "MODAL_BOX"):
+        vr_panels.MODAL_BOX = modal_box  # (VR treats the message box up as modal: _box_shown)
+    else:
+        warn("Quest mode: vr_panels has no MODAL_BOX: VR does not see message boxes as modal")
+
+
 def _keyboard_layer():
     layers = getattr(_vr(), "LAYER_MODULES", None)
     if isinstance(layers, list) and "vr_keyboard" not in layers:
@@ -722,6 +813,7 @@ def _prepare_steps():
     return [
         ("VR with no design in front", _empty_start),
         ("every window shown in VR", _all_windows_in_vr),
+        ("message boxes modal in VR", _modal_boxes_in_vr),
         ("VR's text keyboard", _keyboard_layer),
         ("tooltips in VR's message line", _tooltips_in_vr),
         ("VR's ways out guarded", lambda: _guard_exits(_vr())),
@@ -1124,6 +1216,7 @@ def status():
         "launched": STATE["launched"],
         "focus_freed": STATE["focus_freed"],
         "modal_freed": STATE["modal_freed"],
+        "boxes_made": STATE["boxes"].made,
         "gui_steps": STATE.get("gui_steps"),
         "launch_steps": STATE.get("launch_steps"),
         "app_state": STATE.get("app_state"),

@@ -112,6 +112,7 @@ class StepsTestBase(unittest.TestCase):
         self.patch("_hide_freecad_gl", lambda main: self.calls.append("hidden gl"))
         self.patch("_open_in_fission", lambda: self.calls.append("open in Fission"))
         self.patch("_one_gl_context", lambda: self.calls.append("one gl context"))
+        self.patch("_quest_shell", lambda: self.calls.append("quest shell"))  # (real modules: not here)
         self.state = dict(quest_mode.STATE)
         quest_mode.STATE.update(mode=core.TEST_FAKE, checked=True, hook=None, off_screen=0,
                                 gui_steps=None, launch_steps=None, launched=False, quitting=False,
@@ -147,7 +148,7 @@ class AtGuiInitTest(StepsTestBase):
         self.assertEqual(self.scheduled(), [("singleShot", 0, quest_mode._launch)])
         self.assertTrue(self.off_screen())
         self.assertEqual(len(self.app.filters), 1)
-        for done in ("hidden gl", "open in Fission", "one gl context", ("autoSip", False)):
+        for done in ("hidden gl", "open in Fission", "one gl context", "quest shell", ("autoSip", False)):
             self.assertIn(done, self.calls)
         # (the recovery copies and settings are written when Fission leaves the front)
         self.assertIn(("applicationStateChanged", quest_mode._app_state), self.calls)
@@ -211,6 +212,7 @@ class LaunchTest(StepsTestBase):
         self.patch("_vr", lambda: self.vr)
         self.patch("_all_windows_in_vr", lambda: self.calls.append("windows in VR"))
         self.patch("_tooltips_in_vr", lambda: self.calls.append("tooltips in VR"))
+        self.patch("_modal_boxes_in_vr", lambda: self.calls.append("modal boxes in VR"))
         self.patch("_guard_exits", lambda vr_view: self.calls.append("exits guarded"))
         self.patch("try_start", lambda now=None: self.calls.append("try_start") or False)
         self.patch("_start_watch", lambda: self.calls.append("watch"))
@@ -221,8 +223,8 @@ class LaunchTest(StepsTestBase):
 
     def test_every_step_runs(self):
         quest_mode._launch()
-        for done in ("windows in VR", "tooltips in VR", "exits guarded", "try_start", "watch", "guard scenes",
-                     "quiet parts", "cache", "quit in menu"):
+        for done in ("windows in VR", "modal boxes in VR", "tooltips in VR", "exits guarded", "try_start", "watch",
+                     "guard scenes", "quiet parts", "cache", "quit in menu"):
             self.assertIn(done, self.calls)
         self.assertTrue(self.vr.EMPTY_START)
         self.assertIn("vr_keyboard", self.vr.LAYER_MODULES)
