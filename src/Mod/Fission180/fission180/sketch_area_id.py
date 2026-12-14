@@ -640,10 +640,14 @@ class Follower:
     def _sketch_computed(self, sketch):
         from . import log, sketch_area_fill
 
-        try:
-            sketch_area_fill.complete(sketch)  # (adds nothing when it already ran)
-        except Exception:
-            pass
+        # sketch_area_fill's own observer, connected before this one (its install() installs
+        # this), has completed the areas already: a second complete() only searched every
+        # area of the sketch again (a generalFuse of all its curves) to add nothing
+        if sketch_area_fill._filler["observer"] is None:
+            try:
+                sketch_area_fill.complete(sketch)
+            except Exception:
+                pass
         for user, moved, lost in follow(sketch):
             if moved:
                 log(
