@@ -110,6 +110,10 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
   every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
   sketch, and the one that takes it away, need `while_busy`.
+- A check that a mirrored VR panel shows the desktop's picture (`MirrorPanel.digest ==
+  desktop_digest()`) holds only at a moment: a text box with the keyboard blinks its caret every
+  half second. Keep what the wait saw when it succeeded (2026-12-14, vr_home_steps Q2), do not
+  look again in the next step.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 

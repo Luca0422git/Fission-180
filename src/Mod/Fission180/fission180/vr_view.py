@@ -12,14 +12,17 @@ VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR
 workspace's VR button, and runs whatever workspace is shown (leaving View does not end it). It
 shows the design in front: another design brought to the front (the ≡ menu's document tabs, New,
 Open, or the desktop) is shown instead, at true size in front of you; with no design in front
-(Home, the design closed) the world is empty until one is. It ends with the command or the
-button again, Esc in the View workspace, Close VR in its ≡ menu, or the headset leaving the app.
-The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR lets
-go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before its
-view providers go, not after), and shows the design now in front, or nothing. Work that holds up
-the frames for seconds (FreeCAD saving the automatic version of a big design on close) first
-shows a note in the headset (busy_note: "Saving a version of Turntable..."), so the picture the
-headset keeps showing meanwhile says what is going on.
+(Home, the design closed) the world is empty until one is. While the Home tab is in front (also
+with designs open behind it, as on the desktop) VR shows the Home page as a screen in front of
+you instead (vr_home, Luca 2026-12-14: "There's no home screen"); VR can start on Home too. It
+ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, or
+the headset leaving the app.
+The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR
+lets go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before
+its view providers go, not after), and shows what is in front now. Work that holds up the frames
+for seconds (FreeCAD saving the automatic version of a big design on close) first shows a note in
+the headset (busy_note: "Saving a version of Turntable..."), so the picture the headset keeps
+showing meanwhile says what is going on.
 Bare hands (hand tracking) only move and zoom the world: the laser, the panels and the clicks
 are the controllers' (Luca, 2026-12-11: "the full control of Fission will need controllers").
 
@@ -60,7 +63,7 @@ import time
 import FreeCADGui as Gui
 
 from . import log, warn
-from . import vr_app_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core
+from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
 
@@ -74,7 +77,7 @@ LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
 EXTRA_LAYERS = []
 
 IDLE_MS = 20  # while the headset shows no frames yet (no picture wanted): look again in 20 ms
-FOLLOW_EVERY_S = 0.5  # how often VR looks which design is in front (it shows that one)
+FOLLOW_EVERY_S = vr_home_core.FOLLOW_EVERY_S  # how often VR looks which design is in front
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 NOTE_FRAMES = 2  # pictures drawn with the busy note before the busy work holds up the frames
 
@@ -93,6 +96,7 @@ STATE = {
     "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
     # frame runs frames in it); while one is, stop() waits for the frame's end
     "followed": 0.0,  # when VR last looked which design is in front
+    "home": False,  # the Home tab was in front then
     "frames": 0,  # frames shown in this session
     "renders": 0,
     "last_status": 0.0,
@@ -700,8 +704,22 @@ def _tell(text):
         pass
 
 
+def home_in_front():
+    """The Home tab is the tab in front (FreeCAD's active document is still the design behind
+    it: Home is no view of FreeCAD's)."""
+    try:
+        from . import home_ui
+
+        return bool(home_ui.is_active())
+    except Exception:
+        return False
+
+
 def active_view():
-    """The 3D view of the design in front (None when there is none)."""
+    """The 3D view of the design in front (None when there is none: Home is in front, or no
+    design is open)."""
+    if home_in_front():
+        return None
     try:
         gdoc = Gui.ActiveDocument
         if gdoc is None:
@@ -737,16 +755,20 @@ def show_view(ctx, view):
     STATE["doc"] = _doc_of(ctx.view) if ctx.view is not None else None
     if ctx.view is not None:
         ctx.reset_world()
-    log("VR: now showing %s" % (STATE["doc"] or "nothing (no design in front)"))
+    shown = STATE["doc"] or ("the Home page" if home_in_front() else "nothing (no design in front)")
+    log("VR: now showing %s" % shown)
 
 
 def _follow_view(ctx, force=False):
-    """Every FOLLOW_EVERY_S: the design in front changed (the ≡ menu's document tabs, New,
-    Open, Home; or on the desktop)? Then VR shows that one."""
+    """Every FOLLOW_EVERY_S, and at once when the Home tab came to the front or went: the design
+    in front changed (the ≡ menu's document tabs, New, Open, Home; or on the desktop)? Then VR
+    shows that one (Home: none)."""
     now = time.monotonic()
-    if not force and now - STATE.get("followed", 0.0) < FOLLOW_EVERY_S:
+    home, before = home_in_front(), STATE.get("home", False)
+    if not force and not vr_home_core.follow_due(now, STATE.get("followed"), FOLLOW_EVERY_S, home, before):
         return
     STATE["followed"] = now
+    STATE["home"] = home
     view = active_view()
     gone = ctx.view is not None and _scene_key(ctx.view) is None  # (its window was deleted)
     if gone or _scene_key(view) != _scene_key(ctx.view):
@@ -787,6 +809,8 @@ class _Watch:
 
 
 def _doc_of(view):
+    if view is None:
+        return None
     try:
         return Gui.ActiveDocument.Document.Name
     except Exception:
@@ -794,8 +818,8 @@ def _doc_of(view):
 
 
 def start(view=None):
-    """Shows view (a FreeCAD 3D view; None: the design in front) in the headset. True when VR
-    started."""
+    """Shows view (a FreeCAD 3D view; None: the design in front; with the Home tab in front:
+    the Home page, vr_home) in the headset. True when VR started."""
     try:
         if running():
             return True
@@ -805,7 +829,7 @@ def start(view=None):
             return False
         if view is None:
             view = active_view()
-        if view is None:
+        if view is None and not home_in_front():
             _tell("Open a design first: VR shows the design in front.")
             return False
         try:
@@ -838,7 +862,8 @@ def start(view=None):
         ctx.apply_settings()
         STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
                      note=None, note_frames=0,
-                     followed=time.monotonic(), last_status=time.monotonic(), rate=vr_app_core.FrameRate())
+                     followed=time.monotonic(), home=home_in_front(), last_status=time.monotonic(),
+                     rate=vr_app_core.FrameRate())
         _load_layers(ctx)
         try:
             import FreeCAD as App
