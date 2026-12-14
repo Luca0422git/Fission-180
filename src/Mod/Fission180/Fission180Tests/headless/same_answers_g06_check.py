@@ -589,12 +589,84 @@ def check_scale():
         close(doc)
 
 
+# --- decal: the body's volume and middle, weighed once per shape ----------------------------
+
+
+def _old_mass(shape):
+    try:
+        solids = list(shape.Solids)
+        total = sum(s.Volume for s in solids)
+        if not solids or total <= 1e-12:
+            return None
+        middle = App.Vector()
+        for s in solids:
+            middle = middle + s.CenterOfMass * (s.Volume / total)
+        return total, middle
+    except Exception:
+        return None
+
+
+def _mass_key(mass):
+    return None if mass is None else (mass[0], tuple(mass[1]))
+
+
+def check_decal_mass():
+    import Part
+
+    from fission180 import decal
+
+    doc = new_doc("SameDecalMass")
+    try:
+        body = _filleted_body(doc, "Holder", 0, 0)
+        two = Part.makeCompound([Part.makeBox(4, 5, 6), Part.makeSphere(3, V(20, 0, 0))])
+        moved = body.Shape.copy()
+        moved.Placement = App.Placement(V(5, 0, 0), App.Rotation(V(0, 0, 1), 30))
+        shapes = [body.Shape, two, moved, Part.makeBox(1, 2, 3).Faces[0], Part.Shape()]
+        weighed = [0]
+        real = decal._weigh
+
+        def counting(shape):
+            weighed[0] += 1
+            return real(shape)
+
+        decal._MASSES[:] = []
+        decal._weigh = counting
+        try:
+            for i, shape in enumerate(shapes):
+                old = _mass_key(_old_mass(shape))
+                first = _mass_key(decal._mass(shape))
+                check("mass %d" % i, first == old, "%r != %r" % (first, old))
+            # Read again (a new read of the body's shape too): the kept values, not weighed
+            weighed[0] = 0
+            again = [body.Shape, two, moved]
+            for i, shape in enumerate(again):
+                got = decal._mass(shape)
+                check("mass kept %d" % i, _mass_key(got) == _mass_key(_old_mass(shape)))
+                got[1].x += 1000.0  # a caller changing the middle changes nothing kept
+            check("mass not weighed again", weighed[0] == 0, weighed[0])
+            check(
+                "mass kept unchanged", _mass_key(decal._mass(two)) == _mass_key(_old_mass(two))
+            )
+            # The body moved (same geometry, another place): weighed again
+            body.Placement = App.Placement(V(0, 0, 7), App.Rotation())
+            doc.recompute()
+            weighed[0] = 0
+            got = _mass_key(decal._mass(body.Shape))
+            check("mass moved body", got == _mass_key(_old_mass(body.Shape)) and weighed[0] == 1)
+        finally:
+            decal._weigh = real
+            decal._MASSES[:] = []
+    finally:
+        close(doc)
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
     check_body_patterns_found,
     check_body_pattern_copies,
     check_scale,
+    check_decal_mass,
 ]
 
 
