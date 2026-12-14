@@ -25,6 +25,10 @@ anim          the ANIMATION workspace reads its design key only when doc_epoch's
               every change the key reads (a component's place, label, visibility, a new or
               deleted component, the storyboards, undo / redo) moves the count; board()'s key is
               the first part of the full key; the kept home keys follow a Placement change
+live          the live pictures of Shell and Press Pull built with their shortcuts (edge boxes
+              tested in Python, face keys and offset moves kept, hashCode before isSame) equal
+              the pictures built the long way, array for array, on a holed plate and a
+              cylinder
 """
 
 import FreeCAD as App
@@ -535,8 +539,124 @@ def anim():
         App.closeDocument(doc.Name)
 
 
+def live():
+    import Part
+
+    from fission180 import live_core, live_shapes
+
+    class SlowFaces(live_shapes.Faces):
+        """Faces as before 2026-12: BoundBox.isInside per point and edge, key() every time."""
+
+        def key(self, shape):
+            return (shape.hashCode(), str(shape.Orientation))
+
+        def boundary(self, face):
+            out = []
+            for edge in face.Edges:
+                pts, box = self.polyline(edge)
+                ends = [(live_shapes._tuple(v.Point), v) for v in edge.Vertexes]
+                out.append((edge, pts, box, ends))
+            return out
+
+        def on(self, p, face, bounds):
+            found = [face]
+            reach = self.deflection * 1.5 + self.tol * 10.0
+            vec = App.Vector(*p)
+            for edge, pts, box, ends in bounds:
+                if not box.isInside(vec):
+                    continue
+                at_vertex = False
+                faces = []
+                for q, vertex in ends:
+                    if live_core.norm(live_core.sub(p, q)) <= self.tol * 100.0:
+                        faces += self.faces_of_vertex(vertex)
+                        at_vertex = True
+                if at_vertex or live_core.near_polyline(p, pts, reach):
+                    faces += self.faces_of_edge(edge)
+                for f in faces:
+                    if not any(f.isSame(g) for g in found):
+                        found.append(f)
+            return found
+
+    class SlowShell(live_shapes.ShellPicture):
+        def _is_opened(self, face):
+            return any(face.isSame(f) for f in self.opened)
+
+        def _offset_move(self, rows):
+            return live_core.offset_move(rows)
+
+    class SlowOffset(live_shapes.OffsetPicture):
+        def _is_moved(self, face):
+            return any(face.isSame(f) for f in self.moved)
+
+        def _offset_move(self, rows):
+            return live_core.offset_move(rows)
+
+    def slow(make):
+        kept = live_shapes.Faces
+        live_shapes.Faces = SlowFaces
+        try:
+            return make()
+        finally:
+            live_shapes.Faces = kept
+
+    def arrays(pic):
+        names = ("points", "pa", "pb", "pg", "triangles", "line_points", "la", "lb", "lg", "lines")
+        return [getattr(pic, n) for n in names]
+
+    plate = Part.makeBox(130, 60, 5)
+    holes = [
+        Part.makeCylinder(1.5, 5, V(10 + 10 * i, 15 + 30 * j, 0))
+        for i in range(12)
+        for j in range(2)
+    ]
+    plate = plate.cut(Part.makeCompound(holes)).removeSplitter()
+    top = "Face%d" % (1 + max(range(len(plate.Faces)), key=lambda i: plate.Faces[i].CenterOfMass.z))
+    cylinder = Part.makeCylinder(10, 20)
+    cases = [
+        (
+            "plate shell inside",
+            lambda c: c(plate, [top], "inside"),
+            live_shapes.ShellPicture,
+            SlowShell,
+        ),
+        (
+            "plate shell both",
+            lambda c: c(plate, [top], "both"),
+            live_shapes.ShellPicture,
+            SlowShell,
+        ),
+        (
+            "cylinder shell",
+            lambda c: c(cylinder, ["Face3"], "outside"),
+            live_shapes.ShellPicture,
+            SlowShell,
+        ),
+        ("plate press pull", lambda c: c(plate, [top]), live_shapes.OffsetPicture, SlowOffset),
+        (
+            "hole wall press pull",
+            lambda c: c(plate, ["Face7"]),
+            live_shapes.OffsetPicture,
+            SlowOffset,
+        ),
+        (
+            "cylinder press pull",
+            lambda c: c(cylinder, ["Face1"]),
+            live_shapes.OffsetPicture,
+            SlowOffset,
+        ),
+    ]
+    for what, make, fast_cls, slow_cls in cases:
+        fast = make(fast_cls)
+        before = slow(lambda: make(slow_cls))
+        _print(
+            arrays(fast) == arrays(before) and len(fast.points) > 0,
+            "live %s: %d points, %d triangles" % (what, len(fast.points), len(fast.triangles)),
+        )
+
+
 def main():
-    for case in (com, interference, flat, text_frame, text_merge, trim, neon, anim):
+    for case in (com, interference, flat, text_frame, text_merge, trim, neon, anim, live):
         try:
             case()
         except Exception as exc:
