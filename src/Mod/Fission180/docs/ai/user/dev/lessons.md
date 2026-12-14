@@ -146,3 +146,32 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - He wants results, not instructions: do what Claude can do itself (builds, releases, checks)
   and tell him what happened, in plain language.
 - Ask him only what only he can decide, in one message.
+
+## Building for the Quest (Android) (2026-12-14)
+
+The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
+`docs/fission180/quest-native/`. What cost time, so the next session does not pay it again:
+
+- **Desktop OpenGL names must never reach Android's own GL.** gl4es is built to export only
+  `f180_` names and every GL-calling file is compiled with `-include f180_gl_names.h`; the gate is
+  `llvm-nm -D --undefined-only` showing no plain `gl*`/`glX*`/`glu*` (gl4es-proof.md). A texture
+  gl4es did not create (OpenXR's eye images) is attached with the REAL `glFramebufferTexture2D`.
+- **Android's libc++ compares C++ types by address.** A library loaded as its own `dlopen` root
+  (every Python import of a FreeCAD module) keeps its own copy of header-only typeinfo, so a cast or
+  a `catch` across libraries silently misses. The APK loads FreeCAD in two planned load groups
+  (fission-apk.md); prove it under qemu, never assume.
+- **A library Qt also carries (FreeType) needs a symbol version** (`f180_freetype.map`), or our
+  libraries can bind to Qt's copy.
+- **Only `lib*.so` files are installed from an APK's `lib/` folder in a RELEASE build**; a debug
+  build hides misnamed libraries. Test release builds.
+- **Qt for Android packaging needs platform android-34**; PySide6's Android wheels target API 34
+  (minSdk 34). download.qt.io sends files to a mirror: allow `qt.mirror.constant.com`.
+- **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (Mesher.cpp,
+  DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
+- **Changing docs under `docs/fission180/` means `tools/fission180/make_ai_docs.py`**, or
+  `test_ai_docs_contract` fails.
+- **Pushing every few minutes cancels every CI run** (none finished for hours): run the unit suite
+  locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit, and let CI finish
+  on a quieter branch (develop).
+- **There is an Android C library here**: `qemu-aarch64` + Android 10's `linker64` and bionic (the
+  Python build's qemu root) run the APK's own FreeCAD; the closest to a headset this sandbox has.

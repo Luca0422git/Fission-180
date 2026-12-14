@@ -4,6 +4,24 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 ~10:40 UTC: THE FISSION APK FOR THE QUEST IS FINISHED AND CHECKED (not yet run on a headset).**
+`.fission180-cache/android/apk/fission180-fission.apk` (never committed): 170,318,187 bytes, sha256
+f9813c0b2c55cb8d3c6ceff2cc281ee80c3f7df4af77df405907129e2876d143, org.fission180.Fission180, versionCode 263481018,
+0.1.0-beta.4.3.2.vr.3.1-quest, minSdk/target 34, arm64-v8a, release, v3-signed with the kept debug key
+(`.fission180-cache/android/keys/`, cert c8a9a1ef...). ~586 MB on the headset. Rebuild:
+`tools/fission180/android/app/build_apk.sh fission` (deps under tools/fission180/android/deps/*, FreeCAD
+tools/fission180/android/freecad/build.sh). Checks passed: check_apk.sh (180 lib*.so, GL gate, FreeType all
+@F180_FREETYPE_2.14.1, load groups, licences, CA bundle, OpenXR loader, signature) and qemu_check.sh (Android 10
+bionic linker: FreeCAD + Fission 46/46, box/fillet/cut/pad/STEP/STL/FCStd/ShapeString/SoText3, numbers identical
+to PC FreeCAD to the last digit; 1,885 shared type_info one address each). Report + Luca's install steps:
+`docs/fission180/quest-native/fission-apk.md` (sections 5, 6). Also: python-qt milestone APK (43 MB, passed).
+Decisions taken: ICU linked statically (object names exactly as on the PC), not Qt's tables; two load groups
+(SketcherGui's static init needs App started). App-side workarounds instead of FreeCAD patches: FreeCAD's home via
+readlink(/proc/self/exe) answered by libfission180_app.so; Qt's desktop-GL request turned into GLES 3.2.
+[ ] Luca: developer mode, `adb install -r`, try it (fission-apk.md section 6); the graphics-test APK first is fine.
+[ ] Stray files at the container's filesystem root (/cache/freecad, /freecad, /control.log, /fission.log) from an
+agent's broken heredoc: harmless, gone with the container (safety check refused the agent's delete; left alone).
+
 **2026-12-14 (later): FULL NATIVE QUEST PORT STARTED (Luca: "I don't care what it takes. Go full native ... fast,
 efficient ... saving RAM, CPU, GPU ... swarm the hell out of it ... make no mistakes").** Program plan (the brief
 every agent reads): `docs/superpowers/plans/2026-12-14-quest-native.md` (target, known facts, W1-W8, rules).
