@@ -18,6 +18,9 @@ text_merge    text._merge_overlaps with each letter's box worked out once: the s
 trim          Trim / Break keep where other curves cross the hovered curve: sketch_build.piece
               with the kept cuts gives the same pieces; the tool's cuts() works them out once
               per curve and again after the sketch changed (changed / undone / a new snapshot)
+neon          Neon Lights writes a body's outline and Hologram colours only when they change:
+              applied again with the same colours, the body's scene is not touched (Coin's node
+              id stays: its drawing cache is kept); with other colours, the fields follow
 """
 
 import FreeCAD as App
@@ -408,8 +411,67 @@ def trim():
         App.closeDocument(doc.Name)
 
 
+def neon():
+    from pivy import coin
+
+    from fission180 import neon_palette, neon_view
+    from fission180 import neon_view_core as core
+
+    def colours_of(material, names):
+        return [tuple(round(c, 6) for c in getattr(material, n)[0].getValue()) for n in names]
+
+    for hologram in (False, True):
+        palette = {"primary": "#22d3ee", "outline": "#22d3ee", "background": "#05070d"}
+        style = {"hologram": hologram, "rim": False, "colours": core.colours(palette, hologram)}
+        root = coin.SoSeparator()
+        edge = coin.SoSeparator()
+        edge.setName("Edge")
+        flat = coin.SoSeparator()
+        flat.setName("FlatRoot")
+        root.addChild(edge)
+        root.addChild(flat)
+        neon_view._apply_outline(edge, style["colours"]["edge"])
+        neon_view._apply_hologram(flat, style)
+        before = root.getNodeId()
+        neon_view._apply_outline(edge, style["colours"]["edge"])
+        neon_view._apply_hologram(flat, style)
+        _print(
+            root.getNodeId() == before, "neon %s: the same colours again touch nothing" % hologram
+        )
+        _index, material = neon_view._find_child(edge, neon_view.EDGE_NODE)
+        want = tuple(round(c, 6) for c in neon_palette.rgb01(style["colours"]["edge"]))
+        _print(
+            colours_of(material, ("diffuseColor", "emissiveColor")) == [want, want]
+            and material.isOverride(),
+            "neon %s: outline colour %r" % (hologram, want),
+        )
+        other = core.colours({"primary": "#ff3b6b", "outline": "#ff3b6b"}, hologram)
+        neon_view._apply_outline(edge, other["edge"])
+        want = tuple(round(c, 6) for c in neon_palette.rgb01(other["edge"]))
+        _print(
+            root.getNodeId() != before
+            and colours_of(material, ("diffuseColor", "emissiveColor")) == [want, want],
+            "neon %s: a new colour is written %r" % (hologram, want),
+        )
+        if hologram:
+            _index, glass = neon_view._find_child(flat, neon_view.HOLO_NODE)
+            got = colours_of(
+                glass, ("diffuseColor", "ambientColor", "specularColor", "emissiveColor")
+            )
+            rgb = lambda name: tuple(  # noqa: E731
+                round(c, 6) for c in neon_palette.rgb01(style["colours"][name])
+            )
+            _print(
+                got == [rgb("glass"), rgb("glass"), rgb("glow"), rgb("glass_glow")]
+                and abs(glass.transparency[0] - core.HOLOGRAM_TRANSPARENCY) < 1e-6
+                and glass.transparency.getNum() == 1
+                and glass.isOverride(),
+                "neon hologram glass: %r" % got,
+            )
+
+
 def main():
-    for case in (com, interference, flat, text_frame, text_merge, trim):
+    for case in (com, interference, flat, text_frame, text_merge, trim, neon):
         try:
             case()
         except Exception as exc:
