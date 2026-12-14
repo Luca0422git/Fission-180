@@ -35,7 +35,7 @@ import zlib
 
 from pivy import coin
 
-from . import log, warn
+from . import log, pointer, warn
 from . import vr_math as m
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
@@ -743,7 +743,9 @@ class MirrorPanel(Panel):
     def _mouse(self, kind, target, local, button, buttons=None):
         inside, scene, world = self._positions(target, local)
         buttons = self._buttons if buttons is None else buttons
-        event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, QtCore.Qt.NoModifier)
+        # (the keyboard's modifiers and VR's Shift, the left trigger held: a click adds to a list's
+        # selection as Shift + click does on the desktop; review, round 4)
+        event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, pointer.modifiers())
         self._post(target, event, world.toPoint())
         return inside, world
 
@@ -889,7 +891,7 @@ class MirrorPanel(Panel):
                 # (Windows opens context menus on the release; Qt sends this event after it)
                 inside, _scene, world = self._positions(target, local)
                 self._post(target, QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, inside.toPoint(),
-                                                           world.toPoint(), QtCore.Qt.NoModifier), world.toPoint())
+                                                           world.toPoint(), pointer.modifiers()), world.toPoint())
         except RuntimeError:
             pass
         except Exception as exc:

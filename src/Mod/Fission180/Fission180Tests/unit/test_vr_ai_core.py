@@ -92,12 +92,19 @@ class Size(unittest.TestCase):
 
 
 class TypingNote(unittest.TestCase):
-    """VR has only a number pad: a message is typed on the real keyboard (as names are)."""
+    """The pad (vr_keypad) types into the panel's boxes on its ABC page: the chat's message box,
+    the key and address boxes get the pad and no note (review, round 4: "Type your message on
+    the keyboard" said the opposite of what VR does); a text box the pad does not serve still
+    says it is typed on the keyboard."""
 
-    def test_the_chat_box(self):
-        self.assertEqual(core.note_text("chat"), "Type your message on the keyboard")
+    def test_a_box_the_pad_serves(self):
+        self.assertIsNone(core.note_text("pad"))
 
-    def test_another_text_field(self):
+    def test_the_chat_box_has_no_keyboard_note(self):
+        self.assertIsNone(core.note_text("chat"))
+        self.assertNotIn("Type your message on the keyboard", core.NOTES.values())
+
+    def test_a_box_the_pad_does_not_serve(self):
         self.assertEqual(core.note_text("text"), "Type it on the keyboard")
 
     def test_nothing_typed(self):
@@ -110,7 +117,7 @@ class TypingNote(unittest.TestCase):
         self.assertTrue(near(note[1], pose[1]))
         # its longest text fits at its font (bold: a letter about 0.62 of the font's size wide)
         letter = core.NOTE_SIZE[1] * core.NOTE_FONT * 0.62
-        self.assertGreaterEqual(core.NOTE_SIZE[0], letter * len(core.note_text("chat")))
+        self.assertGreaterEqual(core.NOTE_SIZE[0], letter * max(len(t) for t in core.NOTES.values()))
 
 
 class MinimizedWindow(unittest.TestCase):

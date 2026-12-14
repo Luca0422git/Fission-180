@@ -17,9 +17,9 @@ AI3 An AI call (the chat's own path: ai.bridge.call): its line comes on top of t
     Activity list, and the VR picture changes within a second of the headset's time.
 AI4 Forty more calls: the list scrolls; the right stick pushed down on it scrolls it down (a
     mouse wheel).
-AI5 The laser + trigger on the Chat tab, then on the message box: it has the keyboard and VR
-    shows "Type your message on the keyboard" above the panel. The Activity tab again: the note
-    goes.
+AI5 The laser + trigger on the Chat tab, then on the message box: it has the keyboard, the pad
+    (vr_keypad) comes for it on its ABC page, and no "type on the keyboard" note is shown (review,
+    round 4: the note said the opposite of what VR does). The Activity tab again: the pad goes.
 AI6 The laser + trigger on the panel's X: the desktop's AI panel closes and VR's goes.
 AI7 The ≡ entry opens it again, and the same entry closes it (desktop and VR).
 AI8 UTILITIES > AI from the Y palette (the ribbon's own command, as the palette runs it): VR shows
@@ -451,39 +451,42 @@ def ai_type():
     _click(_spot_of(_page().chat.input), "the chat's message box")
 
 
-ai_type.done = lambda: a.hands().done() and _ai().note_text is not None
-ai_type.done_what = "the typing note shown"
+def _keypad():
+    """VR's pad (the "keypad" layer), or None."""
+    found = [slot.layer for slot in a.ctx().slots if slot.name == "keypad" and slot.on]
+    return found[0] if found else None
+
+
+def _pad_on(widget):
+    pad = _keypad()
+    return pad is not None and pad.visible() and pad.field is widget
+
+
+ai_type.done = lambda: a.hands().done() and _pad_on(_page().chat.input)
+ai_type.done_what = "the pad come for the chat's message box"
 
 
 def ai_typed():
-    from fission180 import vr_ai_core
-    from fission180 import vr_math as vm
-
-    layer, panel, page = _ai(), _panel(), _page()
+    layer, page, pad = _ai(), _page(), _keypad()
     focus = page.chat.input.window().focusWidget()
     h.check("AI5 the laser + trigger on the message box give it the keyboard",
             focus is page.chat.input or page.chat.input.isAncestorOf(focus), focus)
-    h.check("AI5 VR says: Type your message on the keyboard", layer.note_text == "Type your message on the keyboard",
-            layer.note_text)
-    note = layer.note
-    shown = note is not None and note.visible and note.parent == panel.parent
-    h.check("AI5 ... a note on the left controller", shown, note)
-    if shown:
-        middle = vm.pose_apply(vm.pose_inverse(panel.pose), note.pose[0])
-        h.check("AI5 ... just above the panel", abs(middle[0]) < 1e-6
-                and middle[1] > panel.height_m / 2.0 + vr_ai_core.NOTE_SIZE[1] / 2.0 - 1e-6, middle)
+    h.check("AI5 the pad comes for it on its ABC page", _pad_on(page.chat.input) and pad.page == "ABC",
+            pad and (pad.field, pad.page))
+    h.check("AI5 ... and VR shows no 'type on the keyboard' note", layer.note_text is None and layer.note is None,
+            (layer.note_text, layer.note))
     _click(_tab(1), "the Activity tab")
 
 
 ai_typed.done = lambda: a.hands().done() and _page().tabs.currentWidget() is _page().activity \
-    and _ai().note_text is None
-ai_typed.done_what = "the Activity tab again and the note gone"
+    and not _pad_on(_page().chat.input) and _ai().note_text is None
+ai_typed.done_what = "the Activity tab again and the pad gone from the message box"
 
 
 # -- AI6: the panel's X -----------------------------------------------------------------------------
 def ai_x():
-    h.check("AI5 the message box hidden behind another tab: the note goes",
-            _ai().note is None or not _ai().note.visible, _ai().note)
+    h.check("AI5 the message box hidden behind another tab: the pad goes from it, still no note",
+            not _pad_on(_page().chat.input) and (_ai().note is None or not _ai().note.visible), _ai().note)
     close = _dock().titleBarWidget().close_button
     _click(_spot_of(close), "the AI panel's X")
 

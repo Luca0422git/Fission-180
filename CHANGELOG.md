@@ -23,7 +23,8 @@ click, and the View tab's freezes fixed.
   visit to Home, it is where you left it (its zoom and place kept).
 - **The AI panel in VR.** ≡ > AI panel (or UTILITIES > AI) shows the AI panel beside your left
   controller, live: what the AI does appears in its Activity list within a second. Its X, or the
-  same entry, closes it. A chat message is typed on the real keyboard (a note says so).
+  same entry, closes it. A chat message is typed on the pad's ABC page (below); an API key box
+  shows only its dots on the pad, as on the desktop, never the key.
 - **Typing in VR.** The number pad now opens for a sketch dimension's value (and a sketch
   fillet's radius) and for Change Parameters' cells. Every text box (renaming, SKETCH > Text,
   parameter names, search) gets the pad's new **ABC page**, a small keyboard with Shift and Space;

@@ -17,8 +17,9 @@ Live: a new picture is grabbed only when the dock repainted (an Activity line, a
 at most 15 a second, fewer when a grab is slow (vr_panels' capture throttling, one mirrored
 widget per frame); a minimized window is looked at every vr_ai_core.POLL_S instead. The panel's
 X, the ≡ row again or UTILITIES > AI again close the desktop's panel, and VR's goes with it.
-Typing a message is done on the real keyboard: while a text field of the panel has the keyboard
-(the chat's message box), a note above the panel says "Type your message on the keyboard".
+Typing: the chat's message box, the key and address boxes get the pad's ABC page (vr_keypad)
+and no note; a text box of the panel the pad does not serve gets "Type it on the keyboard" above
+the panel.
 
 Never lets an exception out of a frame: it is reported once ("[Fission 180] VR AI panel: ...").
 """
@@ -76,20 +77,21 @@ def shown_dock():
 
 
 def typing_field(dock):
-    """"chat" while the chat's message box has the keyboard, "text" for another text field of
-    the AI panel (a key, an address), else None. With no Fission window the active one (another
-    program in front), the field the panel's window would give the keyboard to."""
+    """"pad" while a box of the AI panel the pad serves has the keyboard (vr_keypad.value_field:
+    the chat's message box, the key and address boxes; the pad comes on its ABC page), "text" for
+    another text box of the panel one types into (the pad does not serve it), else None. With no
+    Fission window the active one (another program in front), the box the panel's window would
+    give the keyboard to."""
     focus = QtWidgets.QApplication.focusWidget()
     if focus is None:
         focus = dock.window().focusWidget()
     if not vp.alive(focus) or not dock.isAncestorOf(focus) or not focus.isVisible():
         return None
-    from . import ai_panel_ui
+    from . import vr_keypad
 
-    page = ai_panel_ui.panel()
-    chat = getattr(getattr(page, "chat", None), "input", None)
-    if chat is not None and (focus is chat or chat.isAncestorOf(focus)):
-        return "chat"
+    for widget in (focus, focus.parentWidget()):  # (or a text box whose viewport has it)
+        if widget is not None and vr_keypad.value_field(widget) is not None:
+            return "pad"
     for kind in (QtWidgets.QLineEdit, QtWidgets.QPlainTextEdit, QtWidgets.QTextEdit):
         edit = focus if isinstance(focus, kind) else None
         if edit is None and isinstance(focus.parentWidget(), kind):

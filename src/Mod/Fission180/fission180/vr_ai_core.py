@@ -14,9 +14,10 @@ the AI working in real time in VR").
   controller: it moves with the hand, never turns to the head.
 - Size: the X panel's browser's pixels per metre (13 px text is 6.5 mm, readable at arm's
   length); the dock is as tall as the main window, so a taller one is shown AI_MAX_H tall.
-- Typing: VR has only a number pad; a message is typed on the real keyboard, and while one of
-  the panel's text fields has the keyboard a note above the panel says so (as vr_windows does for
-  names).
+- Typing: the pad (vr_keypad) types into the panel's boxes on its ABC page: the chat's message
+  box, the key and address boxes get the pad and no note (review, round 4: "Type your message
+  on the keyboard" said the opposite of what VR does). Only a text box of the panel the pad does
+  not serve gets a note above the panel: "Type it on the keyboard".
 - Live: the panels layer grabs a new picture when the dock repainted (vr_panels.MirrorPanel);
   Qt paints nothing of a minimized window, so then it is looked at again every POLL_S.
 
@@ -35,8 +36,7 @@ NOTE_FONT = 0.42  # its text's pixel size, a part of its height (bold)
 NOTE_GAP = 0.006  # between the panel's top edge and the note
 NOTE_LIFT = 0.002  # the note a little in front of the panel's plane
 NOTES = {
-    "chat": "Type your message on the keyboard",
-    "text": "Type it on the keyboard",
+    "text": "Type it on the keyboard",  # (a text box the pad does not serve)
 }
 
 
@@ -62,8 +62,9 @@ def panel_pose(dialog_sizes, ai_size, frame=panels.READ_FRAME):
 
 
 def note_text(field):
-    """The note for the text field that has the keyboard: field "chat" (the chat's message
-    box), "text" (another text field of the panel: a key, an address) or None (no note)."""
+    """The note for the box of the panel that has the keyboard: field "pad" (the pad serves it:
+    the chat's message box, the key, the address; no note), "text" (a text box the pad does not
+    serve: "Type it on the keyboard") or None (no box: no note)."""
     return NOTES.get(field)
 
 
