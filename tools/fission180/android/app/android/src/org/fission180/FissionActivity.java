@@ -24,8 +24,12 @@
 //      (a phone has no VR runtime; on the Quest, a VR start that keeps failing). Fission's Python
 //      fills it through showStatus() (native/f180_android.cpp: _f180android.show_status) and
 //      hides it when VR starts; on a device that is not a VR headset the activity shows how far
-//      the start got by itself until Python takes over. On the Quest with VR running it never
-//      appears. Views are only touched on Android's UI thread (runOnUiThread).
+//      the start got by itself until Python takes over: refreshed every second while it can be
+//      seen (onStart..onStop), with the seconds since the activity started and the last
+//      milestone of native-progress.txt (main() and sitecustomize.py: FreeCAD's libraries, Python,
+//      FreeCAD's modules) and of start-progress.txt (Quest mode), so a slow start can be told from
+//      a stuck one without adb. On the Quest with VR running it never appears. Views are only
+//      touched on Android's UI thread (runOnUiThread, a Handler on the main looper).
 // Nothing else: no logic. Every failure is logged ("[Fission 180]", tag Fission180), written to
 // install-status.txt and handed to main() (waitForFiles' answer, or F180_INSTALL_ERROR); no
 // exception leaves onCreate, the unpack thread, showStatus or the status screen's UI work.
@@ -34,6 +38,8 @@ package org.fission180;
 import android.content.res.AssetManager;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.system.Os;
 import android.system.OsConstants;
@@ -56,6 +62,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.io.RandomAccessFile;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -72,6 +79,11 @@ public class FissionActivity extends QtActivity
     private static final String STAMP = ".f180-stamp";
     /** In F180_RESULTS_DIR (the app's external files folder): what the last start did with the files. */
     static final String STATUS = "install-status.txt";
+    /** In F180_RESULTS_DIR: main()'s and sitecustomize.py's milestones (native/f180_android.cpp progress). */
+    static final String NATIVE_PROGRESS = "native-progress.txt";
+    /** In F180_RESULTS_DIR: Quest mode's milestones (fission180/quest_mode.py _progress). */
+    static final String PYTHON_PROGRESS = "start-progress.txt";
+    private static final long TICK_MS = 1000;   // the start screen's refresh
 
     // One preparation per process: Qt restarts the whole process when the activity is created again
     // while Qt runs (QtActivityBase.onCreate -> restartApplication), so a second onCreate here only
@@ -89,12 +101,30 @@ public class FissionActivity extends QtActivity
     private static volatile boolean s_headset = true;     // a VR headset (the activity then shows nothing itself)
     private static volatile String s_buildId = "";
     private static volatile String s_resultsDir = "";
+    private static final Object s_screenLock = new Object();   // s_pythonSpoke + s_statusText together
+    private static volatile long s_startMs = -1;          // SystemClock.elapsedRealtime() at the first onCreate
+    private static volatile long s_startWallMs;           // System.currentTimeMillis() then
     private ScrollView m_statusView;                      // UI thread only
     private TextView m_statusTextView;
+    private Handler m_ticker;                             // UI thread only: the start screen's refresh
+    private boolean m_ticking;                            // a refresh is posted
+    private boolean m_started;                            // between onStart and onStop (can be seen)
+    private final Runnable m_tick = new Runnable() {
+        @Override
+        public void run()
+        {
+            tick();
+        }
+    };
 
     @Override
     public void onCreate(Bundle savedInstanceState)
     {
+        if (s_startMs < 0) {   // once per process, on the UI thread before Qt's threads exist
+            s_startMs = SystemClock.elapsedRealtime();
+            s_startWallMs = System.currentTimeMillis();
+            setEnv("F180_START_MS", String.valueOf(s_startMs));   // (native progress: CLOCK_BOOTTIME)
+        }
         prepareFiles();   // never throws; returns at once when an unpack is needed (it runs on its thread)
         super.onCreate(savedInstanceState);   // (Qt sets its own view here: the status screen goes above it)
         s_activity = this;
@@ -110,12 +140,90 @@ public class FissionActivity extends QtActivity
     }
 
     @Override
+    protected void onStart()
+    {
+        super.onStart();
+        try {
+            m_started = true;
+            if (!s_headset && !s_pythonSpoke) {
+                showStartStatus();   // (UI thread: applied at once) then every second
+                startTicking();
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the start screen's refresh could not start", e);
+        }
+    }
+
+    @Override
+    protected void onStop()
+    {
+        try {
+            m_started = false;   // not seen: no refresh until onStart
+            stopTicking();
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the start screen's refresh could not stop", e);
+        }
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy()
     {
+        try {
+            m_started = false;
+            stopTicking();
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the start screen's refresh could not stop", e);
+        }
         if (s_activity == this) {
             s_activity = null;
         }
         super.onDestroy();
+    }
+
+    // The start screen's refresh (UI thread only): while this activity can be seen, the device is
+    // not a VR headset and Python has not spoken.
+    private boolean wantTicks()
+    {
+        return m_started && !s_headset && !s_pythonSpoke && s_activity == this;
+    }
+
+    private void startTicking()
+    {
+        try {
+            if (m_ticking || !wantTicks()) {
+                return;
+            }
+            if (m_ticker == null) {
+                m_ticker = new Handler(Looper.getMainLooper());
+            }
+            m_ticking = m_ticker.postDelayed(m_tick, TICK_MS);
+        } catch (Throwable e) {
+            m_ticking = false;
+            Log.e(TAG, "[Fission 180] the start screen's refresh could not be scheduled", e);
+        }
+    }
+
+    private void stopTicking()
+    {
+        m_ticking = false;
+        if (m_ticker != null) {
+            m_ticker.removeCallbacks(m_tick);
+        }
+    }
+
+    private void tick()
+    {
+        try {
+            m_ticking = false;
+            if (!wantTicks()) {
+                return;   // (Python spoke, hidden, or another activity): no more refreshes
+            }
+            showStartStatus();   // (UI thread: applied at once)
+            startTicking();
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the start screen's refresh failed", e);
+        }
     }
 
     /**
@@ -125,8 +233,7 @@ public class FissionActivity extends QtActivity
      */
     public static void showStatus(String text)
     {
-        s_pythonSpoke = true;
-        setStatus(text);
+        setStatus(text, true);
     }
 
     /** What the status screen shows now ("" = hidden): for tests and diagnostics. */
@@ -135,10 +242,19 @@ public class FissionActivity extends QtActivity
         return s_statusText;
     }
 
-    private static void setStatus(String text)
+    // PYTHON: Python's text (from then on the activity's own start text never replaces it, even
+    // when composed before Python spoke: the check and the change are one step under the lock).
+    private static void setStatus(String text, boolean python)
     {
         try {
-            s_statusText = text == null ? "" : text;
+            synchronized (s_screenLock) {
+                if (python) {
+                    s_pythonSpoke = true;
+                } else if (s_pythonSpoke) {
+                    return;
+                }
+                s_statusText = text == null ? "" : text;
+            }
             final FissionActivity activity = s_activity;
             if (activity != null) {
                 postStatus(activity);
@@ -160,24 +276,117 @@ public class FissionActivity extends QtActivity
     }
 
     // Until Fission's Python takes over: on a device that is not a VR headset, how far the start got.
+    // Any thread (the unpack thread, the UI thread's refresh); never throws.
     private static void showStartStatus()
     {
-        if (s_headset || s_pythonSpoke) {
-            return;
+        try {
+            if (s_headset || s_pythonSpoke) {
+                return;
+            }
+            setStatus(startText(), false);
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the start screen could not be updated", e);
         }
-        setStatus("Fission 180 is starting (build " + s_buildId + ").\n\n"
-                + "App files: " + s_progress + "\n"
-                + "Next: Python, FreeCAD, Fission, Quest mode, then VR.\n\n"
-                + "This device is not a VR headset: Fission 180 opens its own window when the "
-                + "start is done (flat mode).\n\n"
-                + "Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)\n"
-                + "Files: adb pull " + s_resultsDir + "\n");
+    }
+
+    /** The activity's own start screen: how long, how far, what comes. */
+    static String startText()
+    {
+        final StringBuilder b = new StringBuilder();
+        b.append("Fission 180 is starting (build ").append(s_buildId).append(").\n\n");
+        if (s_startMs >= 0) {
+            b.append("Elapsed: ").append(Math.max(0, SystemClock.elapsedRealtime() - s_startMs) / 1000)
+             .append(" s\n");
+        }
+        b.append("App files: ").append(s_progress).append('\n');
+        final String step = nativeStep(lastLine(NATIVE_PROGRESS));
+        if (!step.isEmpty()) {
+            b.append("Last step: ").append(step).append('\n');
+        }
+        final String fission = pythonStep(lastLine(PYTHON_PROGRESS));
+        if (!fission.isEmpty()) {
+            b.append("Fission's last step: ").append(fission).append('\n');
+        }
+        b.append("Steps: app files, FreeCAD's libraries (group 1), Python, FreeCAD's modules (group 2), "
+                 + "Fission, Quest mode, then VR. On a slow phone one step can take several minutes; "
+                 + "the last step changes each time a step starts or ends.\n\n");
+        b.append("This device is not a VR headset: Fission 180 opens its own window when the "
+                 + "start is done (flat mode).\n\n"
+                 + "Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)\n"
+                 + "Files: adb pull ").append(s_resultsDir).append('\n');
+        return b.toString();
+    }
+
+    // The last line of NAME in the results folder (its last 4 KB), "" when there is none or the
+    // file is from an earlier start. Never throws.
+    private static String lastLine(String name)
+    {
+        try {
+            if (s_resultsDir.isEmpty()) {
+                return "";
+            }
+            final File file = new File(s_resultsDir, name);
+            if (!file.isFile() || file.lastModified() < s_startWallMs - 2000) {   // (2 s: coarse file times)
+                return "";
+            }
+            try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+                final long length = in.length();
+                final int n = (int) Math.min(length, 4096);
+                final byte[] data = new byte[n];
+                in.seek(length - n);
+                in.readFully(data);
+                final String[] lines = new String(data, StandardCharsets.UTF_8).split("\n");
+                for (int i = lines.length - 1; i >= 0; i--) {
+                    final String line = lines[i].trim();
+                    if (!line.isEmpty()) {
+                        return line.length() > 300 ? line.substring(0, 300) + "..." : line;
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            // (being written, or gone: the next refresh tries again)
+        }
+        return "";
+    }
+
+    // "<local time> | <seconds since the activity started> s | STEP" (native progress) -> "STEP at 12 s"
+    // (or "at 10:31:02" without the seconds); any other line as it is.
+    static String nativeStep(String line)
+    {
+        final String[] parts = line.split(" \\| ", 3);
+        if (parts.length != 3) {
+            return line;
+        }
+        final String since = parts[1].trim();
+        if (since.endsWith(" s")) {
+            try {
+                return parts[2].trim() + " at "
+                        + (long) Double.parseDouble(since.substring(0, since.length() - 2)) + " s";
+            } catch (NumberFormatException e) {
+                // ("?": the activity's start time was not known)
+            }
+        }
+        final String when = parts[0].trim();
+        return parts[2].trim() + (when.isEmpty() ? "" : " at " + when.substring(when.lastIndexOf(' ') + 1));
+    }
+
+    // "YYYY-MM-DD HH:MM:SS TEXT" (quest_mode_core.progress_line) -> "TEXT at HH:MM:SS"; any other line as it is.
+    static String pythonStep(String line)
+    {
+        if (line.length() > 20 && line.charAt(4) == '-' && line.charAt(10) == ' ' && line.charAt(13) == ':'
+                && line.charAt(19) == ' ') {
+            return line.substring(20).trim() + " at " + line.substring(11, 19);
+        }
+        return line;
     }
 
     // UI thread: the screen made once, put over Qt's view, its text set; hidden for "".
     private void applyStatus()
     {
         try {
+            if (s_pythonSpoke) {
+                stopTicking();   // Python's text from now on: the activity's refresh ends
+            }
             final String text = s_statusText;
             if (text.isEmpty()) {
                 if (m_statusView != null) {
@@ -295,6 +504,7 @@ public class FissionActivity extends QtActivity
         results.mkdirs();
         setEnv("F180_RESULTS_DIR", results.getAbsolutePath());
         s_resultsDir = results.getAbsolutePath();
+        new File(results, NATIVE_PROGRESS).delete();   // an earlier start's milestones (main() appends)
         final File status = new File(results, STATUS);
         s_status = status;
         describeDevice();

@@ -25,6 +25,9 @@
 #   phone       (not a VR headset) the start shown at once and while unpacking; Python takes over
 #   devicefail  the device questions throw: safe answers, Qt still starts
 #   nocontent   no content view for the status screen: nothing thrown
+#   refresh     (not a VR headset, a clock the test drives) the start screen every second while
+#               seen: elapsed seconds, native-progress.txt's and start-progress.txt's last step;
+#               stopped by onStop, onDestroy and once Python speaks
 #   --time N    N first starts on fresh folders: the unpack time of these zips on this machine
 # What it cannot show: ART instead of HotSpot, the headset's storage, Android's own classes (the
 # views are stand-ins: whether the status screen is really seen over Qt's view, on a phone and on
@@ -85,6 +88,7 @@ JOPTS="-Df180.allFiles=1" run "${W}/a" status || rc=1
 JOPTS="-Df180.headset=0" run "${W}/e" phone || rc=1
 JOPTS="-Df180.deviceThrows=1" run "${W}/a" devicefail || rc=1
 JOPTS="-Df180.noContent=1" run "${W}/a" nocontent || rc=1
+JOPTS="-Df180.headset=0" run "${W}/f" refresh || rc=1
 if [ "${rc}" = 0 ]; then
     f180_log "hosttest: FissionActivity passed every scenario"
 else
