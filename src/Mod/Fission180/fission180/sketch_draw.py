@@ -137,7 +137,16 @@ class Geometry:
         # helper curves that are not drawn (a polygon's corner circle, a fit point spline's
         # control circles, a pattern's spokes) are nothing to snap to or to pick
         hidden = sketch_helpers.hidden(sketch)
+        # each curve's TypeId (own curves, helpers too; -1 - k: entry k of ExternalGeo, the
+        # axes first), read once here: _type_of copies the whole sketch's list for each curve
+        # asked, and the pick tools asked for every curve on every mouse move (efficiency
+        # sweep S13-01). This object is made anew on every change of the sketch.
+        self.types = {}
         for i, geo in enumerate(sketch.Geometry):
+            try:
+                self.types[i] = geo.TypeId
+            except Exception:
+                pass
             if i in hidden:
                 continue
             try:
@@ -150,9 +159,15 @@ class Geometry:
                 self.hits.append((i, c))
             items.append(describe(i, geo))
         try:
-            external = list(sketch.ExternalGeo)[2:]
+            every_external = list(sketch.ExternalGeo)
         except Exception:
-            external = []
+            every_external = []
+        for k, geo in enumerate(every_external):
+            try:
+                self.types[-1 - k] = geo.TypeId
+            except Exception:
+                pass
+        external = every_external[2:]
         for k, geo in enumerate(external):
             n = len(curves)
             _add_geometry(verts, curves, lines, -3 - k, geo, False)
@@ -168,6 +183,12 @@ class Geometry:
         self.lines = lines
         self.keyed = dict(verts)
         self.sketch = sketch
+        self._polylines = {}  # (geo, n) -> curve_points, made when first asked
+
+    def type_of(self, geo):
+        """_type_of(sketch, geo) as the sketch is (this object is made anew when it
+        changes), without reading the sketch again."""
+        return self.types.get(geo, "")
 
     def curve_at(self, raw, tol, kinds=None, own=False):
         """(geo, distance) of the curve nearest to raw within tol, or None. `kinds`:
@@ -177,7 +198,7 @@ class Geometry:
         for geo, curve in self.hits:
             if own and geo < 0:
                 continue
-            if kinds is not None and _type_of(self.sketch, geo) not in kinds:
+            if kinds is not None and self.type_of(geo) not in kinds:
                 continue
             if not icore.near_curve(raw, curve, tol):
                 continue
@@ -185,6 +206,14 @@ class Geometry:
             if best is None or d < best[1]:
                 best = (geo, d)
         return best
+
+    def curve_points(self, geo, n=48):
+        """curve_points(sketch, geo, n) of the sketch as it is, worked out once (a new
+        list each time, so callers may change it)."""
+        found = self._polylines.get((geo, n))
+        if found is None:
+            found = self._polylines[(geo, n)] = tuple(curve_points(self.sketch, geo, n))
+        return list(found)
 
     def curves_under(self, raw, tol, kinds=None):
         """The curves within `tol` of `raw` (sketch coordinates) as geometry indices, best
@@ -194,7 +223,7 @@ class Geometry:
         (sketch_infer_core.curves_under). `kinds`: TypeIds the curve must have (None: any)."""
         hits = self.hits
         if kinds is not None:
-            hits = [(geo, c) for geo, c in hits if _type_of(self.sketch, geo) in kinds]
+            hits = [(geo, c) for geo, c in hits if self.type_of(geo) in kinds]
         return icore.curves_under(raw, hits, tol)
 
 
@@ -1410,6 +1439,23 @@ class DrawTool:
             self._geometry = Geometry(self.sketch)
         return self._geometry
 
+    def type_of(self, geo):
+        """The TypeId of curve `geo` (_type_of), from the tool's snapping lists: no copy of
+        the sketch's curves per question (they are rebuilt on every change). A tool made
+        without being started (the AI's sketch actions make them so) reads the sketch."""
+        if not hasattr(self, "_geometry"):
+            return _type_of(self.sketch, geo)
+        return self.geometry().type_of(geo)
+
+    def curve_points(self, geo, n=48):
+        """curve_points(self.sketch, geo, n), kept with the snapping lists (rebuilt on every
+        change of the sketch): the previews asked for the same curves on every mouse move,
+        each time copying the whole sketch (efficiency sweep S13-05). A tool made without
+        being started reads the sketch."""
+        if not hasattr(self, "_geometry"):
+            return curve_points(self.sketch, geo, n)
+        return self.geometry().curve_points(geo, n)
+
     def start_point(self):
         """The point a direction step starts from (the last click), or None."""
         if self.step in self.direction_steps and self.snaps:
@@ -1434,7 +1480,7 @@ class DrawTool:
             if hit.kind in icore.VERTEX_KINDS:
                 self._acquire(hit.key)
                 return Snap(hit.point, raw, key=hit.key, target=hit)
-            if hit.kind == icore.MIDDLE and _type_of(self.sketch, hit.geo) == LINE_TYPE:
+            if hit.kind == icore.MIDDLE and geo.type_of(hit.geo) == LINE_TYPE:
                 return Snap(hit.point, raw, mid_of=hit.geo, target=hit)
             return Snap(hit.point, raw, curve=hit.geo, curve2=hit.other, target=hit)
         opt = icore.Options(

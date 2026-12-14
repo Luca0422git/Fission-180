@@ -625,11 +625,11 @@ class SketchChamfer(draw.DrawTool):
             warn("Chamfer: %s" % exc)
 
     def _show_now(self):
-        sketch = self.sketch
+        # the curves' polylines are kept until the sketch changes (S13-05)
         now = self._compute()
-        picked = [draw.curve_points(sketch, g) for g in self.picks]
+        picked = [self.curve_points(g) for g in self.picks]
         if self.pending is not None:
-            picked.append(draw.curve_points(sketch, self.pending[0]))
+            picked.append(self.curve_points(self.pending[0]))
         curves, construction, points, marks, remove = [], [], [], [], []
         if now.get("ok"):
             p1, p2, point = now["p1"], now["p2"], now["point"]
@@ -638,10 +638,10 @@ class SketchChamfer(draw.DrawTool):
             points = [point, p1, p2]
         hover = self.hover if self._grab is None else None
         if hover is not None and hover[0] == "corner":
-            lines = [draw.curve_points(sketch, g) for g in hover[1]]
+            lines = [self.curve_points(g) for g in hover[1]]
             (remove if self._same_corner(hover[1]) else marks).extend(lines)
         elif hover is not None and hover[0] == "curve":
-            line = draw.curve_points(sketch, hover[1])
+            line = self.curve_points(hover[1])
             dropping = self.pending is not None and self.pending[0] == hover[1]
             (remove if dropping else marks).append(line)
         self.preview.show(

@@ -352,7 +352,7 @@ class _LinePicker(draw.DrawTool):
     def picked_lines(self):
         out = []
         for geo in self.picks:
-            pts = draw.curve_points(self.sketch, geo)
+            pts = self.curve_points(geo)  # kept until the sketch changes (S13-05)
             if pts:
                 out.append(pts)
         return out
@@ -363,7 +363,7 @@ class _LinePicker(draw.DrawTool):
             hit = geo.curve_at(
                 snap.raw, draw.pick_pixels() * self._px(), kinds=("Part::GeomLineSegment",)
             )
-            hover = draw.curve_points(self.sketch, hit[0]) if hit is not None else []
+            hover = self.curve_points(hit[0]) if hit is not None else []
             self.preview.show(picked=self.picked_lines() + ([hover] if hover else []))
             return
         found = self.circle(snap)

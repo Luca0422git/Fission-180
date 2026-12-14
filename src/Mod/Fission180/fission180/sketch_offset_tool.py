@@ -561,8 +561,10 @@ class SketchOffset(draw.DrawTool):
             self.panel.refresh()
 
     def _show_now(self):
-        picked = [draw.curve_points(self.sketch, g) for g in self.curves]
-        hover = [draw.curve_points(self.sketch, g) for g in self.hover]
+        # the curves' polylines are kept until the sketch changes (S13-05: 60 picked curves
+        # copied the whole sketch 60 times on every drag step of the arrow)
+        picked = [self.curve_points(g) for g in self.curves]
+        hover = [self.curve_points(g) for g in self.hover]
         drawn = []
         f = self.boxes.field("distance")
         spot = None
