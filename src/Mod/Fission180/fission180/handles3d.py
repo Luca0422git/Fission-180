@@ -19,6 +19,7 @@ Nothing here keeps a FreeCAD-owned Coin node: every node is made and owned here.
 
 import math
 import time
+import weakref
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -46,6 +47,24 @@ def touch():
 # handles, the curve picker's path handle) all start one, so this is the one place that
 # knows "a handle owns this drag": the box selection (selection_ui) must not take it.
 WATCHES = set()
+
+
+# The handles shown now (LinearHandle, PathHandle, the angle handle): on a phone or tablet
+# (flat mode, touch_input.py) a one-finger drag that starts on one of them drags it like the
+# mouse, any other one-finger drag orbits the view.
+SHOWN = weakref.WeakSet()
+
+
+def under(position):
+    """A shown handle whose grab area covers `position` (the 3D view's position as FreeCAD's
+    view callbacks give it: viewport pixels from the bottom left), or None."""
+    for handle in list(SHOWN):
+        try:
+            if handle.hit(position):
+                return handle
+        except Exception:
+            continue
+    return None
 
 
 def dragging():
@@ -296,6 +315,7 @@ class _Handle(BoxCarrier):
         ]
         self._timer.start()
         self._move_poll = taskui.poll_on_move(self._poll)  # dragged: polled on every mouse move
+        SHOWN.add(self)
 
     def _paint(self):
         state = self._hover or self._drag
@@ -400,6 +420,7 @@ class _Handle(BoxCarrier):
             warn("handle drag: %s" % exc)
 
     def remove(self):
+        SHOWN.discard(self)
         stop_watching(self)
         try:
             self._timer.stop()
@@ -428,6 +449,10 @@ def angle_handle(*args, **kwargs):
     # the handle's own (protractor.snap_angle), as for every angle handle.
 
     class WatchedAngleHandle(AngleHandle):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            SHOWN.add(self)
+
         def _button(self, info):
             try:
                 pressed = info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"
@@ -454,6 +479,7 @@ def angle_handle(*args, **kwargs):
                 touch()
 
         def remove(self):
+            SHOWN.discard(self)
             stop_watching(self)
             super().remove()
 
