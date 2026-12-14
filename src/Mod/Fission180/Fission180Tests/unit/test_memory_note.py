@@ -49,6 +49,28 @@ class MemoryNoteTest(unittest.TestCase):
         os.environ.pop("F180_RESULTS_DIR", None)
         self.assertIsNone(memory_note.note("window up"))
 
+    def test_shared_logs_folder_only_with_all_files_access(self):
+        self.assertIsNone(memory_note.shared_logs_folder({"F180_SHARED_DOCUMENTS": "/docs"}))
+        self.assertEqual(memory_note.shared_logs_folder({"F180_SHARED_DOCUMENTS": "/docs", "F180_ALL_FILES_ACCESS": "1"}),
+                         os.path.join("/docs", "Fission 180 Logs"))
+        self.assertIsNone(memory_note.shared_logs_folder({"F180_ALL_FILES_ACCESS": "1"}))
+
+    def test_a_copy_goes_to_the_shared_documents(self):
+        os.environ["F180_RESULTS_DIR"] = self.folder
+        docs = os.path.join(self.folder, "Documents")
+        old = {k: os.environ.get(k) for k in ("F180_SHARED_DOCUMENTS", "F180_ALL_FILES_ACCESS")}
+        os.environ.update({"F180_SHARED_DOCUMENTS": docs, "F180_ALL_FILES_ACCESS": "1"})
+        try:
+            line = memory_note.note("window up")
+            with open(os.path.join(docs, "Fission 180 Logs", memory_note.FILE), encoding="utf-8") as handle:
+                self.assertIn(line, handle.read())
+        finally:
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
     def test_android_writes_the_file(self):
         os.environ["F180_RESULTS_DIR"] = self.folder
         line = memory_note.note("window up")

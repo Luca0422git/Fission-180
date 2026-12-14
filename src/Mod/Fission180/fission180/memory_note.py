@@ -11,6 +11,7 @@ import os
 import time
 
 FILE = "memory.txt"
+LOGS_FOLDER = "Fission 180 Logs"  # (in the shared Documents folder: the phone's Files app opens it)
 FIELDS = ("VmRSS", "VmHWM", "VmSwap")
 STATE = {"t0": None, "notes": []}
 
@@ -39,6 +40,17 @@ def text(when, values, seconds=None):
     return "Memory (%s%s): %s" % (when, stamp, ", ".join(parts) if parts else "not readable")
 
 
+def shared_logs_folder(environ=None):
+    """<shared Documents>/Fission 180 Logs when the app may write there (Android's all-files access
+    given: F180_ALL_FILES_ACCESS, set by the app's activity), else None. On a phone the results
+    folder (Android/data/...) is closed to the Files app; this one is not."""
+    environ = os.environ if environ is None else environ
+    if str(environ.get("F180_ALL_FILES_ACCESS", "") or "").strip().lower() not in ("1", "true", "yes", "on"):
+        return None
+    documents = str(environ.get("F180_SHARED_DOCUMENTS", "") or "").strip()
+    return os.path.join(documents, LOGS_FOLDER) if documents else None
+
+
 def note(when):
     """Writes the line down (Android only: F180_RESULTS_DIR set by the app). Returns the line or
     None. Never raises."""
@@ -57,8 +69,17 @@ def note(when):
             log(line)
         except Exception:
             print("[Fission 180] %s" % line)
+        stamped = time.strftime("%Y-%m-%d %H:%M:%S ") + line + "\n"
         with open(os.path.join(folder, FILE), "a", encoding="utf-8") as handle:
-            handle.write(time.strftime("%H:%M:%S ") + line + "\n")
+            handle.write(stamped)
+        shared = shared_logs_folder()
+        if shared:
+            try:
+                os.makedirs(shared, exist_ok=True)
+                with open(os.path.join(shared, FILE), "a", encoding="utf-8") as handle:
+                    handle.write(stamped)
+            except Exception:
+                pass
         return line
     except Exception:
         return None
