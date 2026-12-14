@@ -471,11 +471,130 @@ def check_body_pattern_copies():
         close(doc)
 
 
+# --- scale: counts instead of lists; the step takes the dialog's trial part ------------------
+
+
+def _old_keep_names(shape, result):
+    try:
+        if (
+            len(result.Faces) == len(shape.Faces)
+            and len(result.Edges) == len(shape.Edges)
+            and len(result.Vertexes) == len(shape.Vertexes)
+        ):
+            names = shape.ElementMap
+            if names:
+                result.ElementMap = names
+                result.Tag = shape.Tag
+    except Exception:
+        pass
+
+
+def _named_key(shape):
+    return _shape_key(shape) + (shape.Tag,)
+
+
+def check_scale():
+    import Part
+
+    from fission180 import scale
+
+    doc = new_doc("SameScale")
+    try:
+        body = _filleted_body(doc, "Plate", 0, 0)
+        tip = body.Tip
+        shapes = [tip.Shape, Part.makeBox(5, 6, 7), Part.makeBox(5, 6, 7).Faces[0]]
+        for i, shape in enumerate(shapes):
+            for factors in ((2.0, 2.0, 2.0), (1.0, 1.5, 0.5)):
+                point = V(1, 2, 3)
+                new = scale.scaled(shape, point, factors)
+                keep = scale._keep_names
+                scale._keep_names = _old_keep_names
+                try:
+                    old = scale.scaled(shape, point, factors)
+                finally:
+                    scale._keep_names = keep
+                check(
+                    "scaled %d %s" % (i, factors),
+                    _named_key(new) == _named_key(old),
+                    "%s != %s" % (str(_named_key(new))[:200], str(_named_key(old))[:200]),
+                )
+        # A part with no faces is refused with the same message
+        try:
+            scale.scaled(Part.makeLine(V(0, 0, 0), V(1, 0, 0)), V(), (2.0, 2.0, 2.0))
+            check("scaled no faces refused", False)
+        except scale.ScaleError as exc:
+            check("scaled no faces refused", "Make a solid or a surface first" in str(exc))
+
+        # The dialog's trial part, then the step's recompute with the same inputs. The step's
+        # shape is compared with the one the step builds itself (recomputed with no trial):
+        # FreeCAD tags a feature's names with the feature, so compare step with step.
+        calls = [0]
+        real = scale.scaled
+
+        def counting(*args):
+            calls[0] += 1
+            return real(*args)
+
+        def rebuilt_alone():
+            scale._TRIAL.clear()
+            step.touch()
+            doc.recompute()
+            return _named_key(step.Shape)
+
+        step = scale.make(body, tip, None, {"uniform": True, "factor": 1.5})
+        doc.recompute()
+        check("scale step built", "Invalid" not in step.State and step.Shape.Volume > 0)
+        scale._TRIAL.clear()
+        scale.scaled = counting
+        try:
+            for factor, point_ref in ((2.0, None), (0.5, None), (0.75, (tip, "Vertex1"))):
+                options = {"uniform": True, "factor": factor}
+                calls[0] = 0
+                scale.trial(tip.Shape, point_ref, options)
+                scale.apply(step, tip, point_ref, options)
+                doc.recompute()
+                check("trial part taken %s" % factor, calls[0] == 1, calls[0])
+                check("trial part given up %s" % factor, not scale._TRIAL)
+                taken = _named_key(step.Shape)
+                alone = rebuilt_alone()
+                check(
+                    "trial part as built %s" % factor,
+                    taken == alone,
+                    "%s != %s" % (str(taken)[-300:], str(alone)[-300:]),
+                )
+            # A trial with other factors than the step's: the step builds its own
+            options = {"uniform": True, "factor": 3.0}
+            calls[0] = 0
+            scale.trial(tip.Shape, None, {"uniform": True, "factor": 2.5})
+            scale.apply(step, tip, None, options)
+            doc.recompute()
+            check("other trial not taken", calls[0] == 2, calls[0])
+            check("other trial kept", bool(scale._TRIAL))
+            taken = _named_key(step.Shape)
+            check("other trial step as built", taken == rebuilt_alone())
+            # The part before it changed after the trial: the step builds its own
+            options = {"uniform": True, "factor": 1.25}
+            scale.trial(tip.Shape, None, options)
+            tip.Radius = 1.5
+            scale.apply(step, tip, None, options)
+            calls[0] = 0
+            doc.recompute()
+            check("changed part trial not taken", calls[0] == 1, calls[0])
+            taken = _named_key(step.Shape)
+            check("changed part step as built", taken == rebuilt_alone())
+        finally:
+            scale.scaled = real
+            scale._TRIAL.clear()
+    finally:
+        close(doc)
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
     check_body_patterns_found,
     check_body_pattern_copies,
+    check_scale,
 ]
 
 

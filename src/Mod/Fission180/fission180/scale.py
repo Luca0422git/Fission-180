@@ -81,6 +81,14 @@ def matrix(point, factors):
     return back.multiply(m)
 
 
+_KINDS = ("Face", "Edge", "Vertex")
+
+
+def _no_faces(shape):
+    """True for a shape without faces (counted: listing them takes long on a big part)."""
+    return shape.countElement("Face") == 0
+
+
 def _keep_names(shape, result):
     """FreeCAD's non-uniform transform gives a shape without element names, and the
     uniform one names its faces differently: a sketch on a face of the scaled part (or
@@ -88,11 +96,9 @@ def _keep_names(shape, result):
     ("?Face6"). Both keep every face, edge and corner in the same order, so the part's
     own names carry over one to one, whatever the factors."""
     try:
-        if (
-            len(result.Faces) == len(shape.Faces)
-            and len(result.Edges) == len(shape.Edges)
-            and len(result.Vertexes) == len(shape.Vertexes)
-        ):
+        # (counted, not listed: listing every face, edge and corner of both took ~80 ms on a
+        # 486-face part)
+        if all(result.countElement(kind) == shape.countElement(kind) for kind in _KINDS):
             names = shape.ElementMap
             if names:
                 result.ElementMap = names
@@ -104,7 +110,7 @@ def _keep_names(shape, result):
 def scaled(shape, point, factors):
     """A scaled copy of `shape` about `point` (body coordinates). Raises ScaleError."""
     sx, sy, sz = factors
-    if shape is None or shape.isNull() or not shape.Faces:
+    if shape is None or shape.isNull() or _no_faces(shape):
         raise ScaleError("Make a solid or a surface first (Create Sketch, then Extrude).")
     open_body = not shape.Solids  # a surface body scales too (SURFACE > MODIFY, surface-4)
     try:
@@ -241,7 +247,7 @@ class ScaleFeature:
 
     def execute(self, obj):
         base = obj.BaseFeature
-        if base is None or base.Shape.isNull() or not base.Shape.Faces:
+        if base is None or base.Shape.isNull() or _no_faces(base.Shape):
             raise ScaleError("Scale needs a solid or a surface before it in the timeline.")
         options = read_options(obj)
         factors = factors_of(options)
@@ -253,7 +259,10 @@ class ScaleFeature:
             ref = (link[0], subs[0] if subs else "")
             if ref[1] and ref[0] is not base:
                 ref = (base, ref[1])  # the vertex of the step before (it may have moved)
-        result = scaled(base.Shape, point_of(ref), factors)
+        point = point_of(ref)
+        result = _from_trial(base.Shape, point, factors)
+        if result is None:
+            result = scaled(base.Shape, point, factors)
         if obj.Refine:
             try:
                 result = result.removeSplitter()
@@ -327,7 +336,7 @@ def apply(feature, base, point_ref, options, formulas=None):
 
 def make(body, base, point_ref, options, name="Scale", formulas=None):
     """A new Scale at the end of `body`, on `base` (normally body.Tip). Not recomputed."""
-    if base is None or base.Shape.isNull() or not base.Shape.Faces:
+    if base is None or base.Shape.isNull() or _no_faces(base.Shape):
         raise ScaleError("Make a solid or a surface first (Create Sketch, then Extrude).")
     obj = body.newObject(TYPE, name)
     ScaleFeature(obj)
@@ -354,11 +363,44 @@ def read(feature):
     return feature.BaseFeature, ref, options, formulas
 
 
+# The last trial's part: the dialog (and the AI tools) build the scaled part to check it, then
+# the step's recompute builds the same part again from the same shape, point and factors; it
+# takes a copy of this one instead (_from_trial). Given up as soon as a step takes it.
+_TRIAL = {}
+
+
+def _trial_key(shape, point, factors):
+    return (shape.hashCode(), shape.Tag, tuple(point), tuple(factors))
+
+
 def trial(shape, point_ref, options):
     """Build and check without touching the document. Returns the shape."""
     factors = factors_of(options)
     check_factors(factors, bool(options.get("uniform", True)))
-    return scaled(shape, point_of(point_ref), factors)
+    point = point_of(point_ref)
+    _TRIAL.clear()
+    result = scaled(shape, point, factors)
+    try:
+        _TRIAL.update(key=_trial_key(shape, point, factors), shape=shape, result=result)
+    except Exception:
+        _TRIAL.clear()
+    return result
+
+
+def _from_trial(shape, point, factors):
+    """A copy of the last trial's part when it was built from this very shape (kept alive, so
+    the same hash code is the same shape), point and factors; else None."""
+    if not _TRIAL:
+        return None
+    try:
+        if _trial_key(shape, point, factors) != _TRIAL["key"]:
+            return None  # (another part: kept for the step it was built for)
+        same = shape.isSame(_TRIAL["shape"])
+        result = _TRIAL["result"].copy() if same else None  # (a copy keeps names and tag)
+    except Exception:
+        result = None
+    _TRIAL.clear()
+    return result
 
 
 def owner_body(obj):
