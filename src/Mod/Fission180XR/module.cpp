@@ -16,6 +16,9 @@
 //   info() -> dict                            runtime, eye size, blend, hand tracking, floor
 //   stop()
 //   status() -> str
+//   exit_asked() -> bool                      the last session ended because the runtime asked the
+//                                             app to quit (OpenXR's EXITING; Quest mode then ends
+//                                             Fission, never starts VR again); until the next start
 //   snapshot(path) -> (ok, message)           tests: the left eye's last picture (PPM)
 //
 // root_address: int(node.this) of a pivy SoSeparator Python built (the room, in metres); it is
@@ -338,6 +341,18 @@ PyObject* xr_status(PyObject*, PyObject*)
     return text(line);
 }
 
+PyObject* xr_exit_asked(PyObject*, PyObject*)
+{
+    bool asked = false;
+    try {
+        asked = view()->exitAsked();
+    }
+    catch (...) {
+        asked = false;
+    }
+    return boolean(asked);
+}
+
 PyObject* xr_snapshot(PyObject*, PyObject* args)
 {
     const char* path = nullptr;
@@ -379,6 +394,8 @@ PyMethodDef methods[] = {
     {"info", xr_info, METH_NOARGS, "info() -> dict: runtime, eye, blend, hand_tracking, floor ({} when not running)"},
     {"stop", xr_stop, METH_NOARGS, "stop(): end the VR session"},
     {"status", xr_status, METH_NOARGS, "status() -> str: runtime, eye size, frames shown, late frames"},
+    {"exit_asked", xr_exit_asked, METH_NOARGS,
+     "exit_asked() -> bool: the last session ended because the runtime asked the app to quit (EXITING)"},
     {"snapshot", xr_snapshot, METH_VARARGS, "snapshot(path) -> (ok, message): the left eye's last picture"},
     {nullptr, nullptr, 0, nullptr}};
 

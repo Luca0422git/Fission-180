@@ -19,8 +19,9 @@ B  windows: the main window is WA_DontShowOnScreen, laid out (visible to Qt) but
    screen; Qt's on-screen keyboard is off; Qt's own file dialogs.
 C  VR started by itself, with no design in front (an empty world); frames run; VR's text keyboard
    is one of its layers; every way out of VR is guarded.
-D  the VR command, View's VR button, Esc in View and Close VR do not end VR (VR keeps showing
-   frames), each refusal said once.
+D  the VR command, View's VR button and Esc in View do not end VR (VR keeps showing frames), each
+   refusal said once; the ≡ menu's Close VR reads "Quit Fission 180" (it quits Fission:
+   quest_exit_gui.py checks that, run by the same runner).
 E  a design opened: VR shows it; the desktop 3D view's drawing widget has updates off and keeps
    its real size (VR's laser needs it: a pick at the view's middle finds the box); a change to
    the design and the desktop's redraw request send it no paint event while VR shows frames; it
@@ -208,19 +209,22 @@ def d_ways_out():
     Gui.runCommand("Fission180_VR")  # the VR command
     view_ui.toggle_vr()  # View's VR button
     view_ui._escape()  # Esc in the View workspace
-    vv().context().close_vr()  # Close VR in the ≡ menu
     mark()
 
 
 d_ways_out.done = frames_since(30)
-d_ways_out.done_what = "30 more frames after the four ways out"
+d_ways_out.done_what = "30 more frames after the three ways out"
 
 
 def d_still_on():
+    from fission180 import vr_menus_core
+
     refused = qm().status()["refused"][S["refused_before"]:]
     h.check("D VR is still on", vv().running() and not vv().context().closing)
-    h.check("D the VR command, View's button, Esc and Close VR were each refused",
-            refused == ["toggle", "toggle", "escape", "close"], refused)
+    h.check("D the VR command, View's button and Esc were each refused",
+            refused == ["toggle", "toggle", "escape"], refused)
+    h.check("D the ≡ menu's Close VR reads Quit Fission 180 (it quits: quest_exit_gui.py)",
+            vr_menus_core.QUIT_LABEL == "Quit Fission 180", vr_menus_core.QUIT_LABEL)
 
 
 # -- E --------------------------------------------------------------------------------------------

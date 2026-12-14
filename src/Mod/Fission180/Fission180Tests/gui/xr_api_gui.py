@@ -576,6 +576,9 @@ def still_running():
     w = xr.wait()
     check("wait() after stop(): not running, no frame", w[0] is False and w[2] is None, w)
     check("render() after stop() does nothing", xr.render() == (True, ""), xr.render())
+    # (EXITING: the runtime asking the app to quit; Monado's session here was stopped by us)
+    check("exit_asked() after our own stop(): False (the runtime did not ask to quit)",
+          xr.exit_asked() is False, xr.exit_asked())
     when(lambda: True, second_start, "VR stopped")  # (stop() is done when it returns)
 
 

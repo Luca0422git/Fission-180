@@ -17,7 +17,8 @@ picture checks are skipped when it is used (xr_check.sh's vr_gui.py looks at rea
 What it records, for the checks: every call (calls), frames begun / rendered, a render() without
 a begun frame (stray_renders), frames begun inside a frame (nested: a modal dialog's event loop
 inside a frame; each still gets its own render()), a stop() while a frame was begun (problems),
-the clear colour, the buzzes.
+the clear colour, the buzzes. end / end_exiting: the next wait() ends the session, as the headset
+leaving (or, with end_exiting, as the runtime asking the app to quit: exit_asked() then says so).
 """
 
 import time
@@ -50,6 +51,8 @@ class FakeXR:
         self.begun = 0  # frames begun and not rendered yet (more than one: frames inside a frame)
         self.nested = 0  # wait()s that began a frame inside another (a modal dialog's event loop)
         self.end = None  # a message: the next wait() says the session ended (the headset left)
+        self.end_exiting = False  # ... and that end is the runtime asking the app to quit (EXITING)
+        self.exiting = False  # exit_asked(): the last session ended with EXITING (until start())
         self.time = 0.0
 
     def _note(self, name):
@@ -73,6 +76,7 @@ class FakeXR:
         self.cache_context = cache_context
         self.resolution_scale = float(resolution_scale)
         self.end = None
+        self.exiting = False
         return True, "VR session started on a pretend headset: 128x128 per eye, no see-through"
 
     def wait(self):
@@ -82,6 +86,7 @@ class FakeXR:
         self.waits += 1
         if self.end is not None:
             message, self.end = self.end, None
+            self.exiting, self.end_exiting = self.end_exiting, False
             self.running = False
             return False, message, None
         if self.waking > 0:
@@ -133,6 +138,10 @@ class FakeXR:
     def status(self):
         self._note("status")
         return "a pretend headset: %d frames shown" % self.renders
+
+    def exit_asked(self):
+        self._note("exit_asked")
+        return self.exiting
 
     def snapshot(self, path):
         self._note("snapshot")

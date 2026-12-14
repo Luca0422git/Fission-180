@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission's Quest mode (fission180/quest_mode_core.py): when it is on (Android, or a PC test that
-asks for it), what it changes at start, when VR is started again, and what it says when a way
-out of VR is refused. Runs without FreeCAD."""
+asks for it), what it changes at start, when VR is started again, what it says when a way out of
+VR is refused, when it saves the work (Fission leaving the front) and how Fission ends when nobody
+can answer a question, and the files a person can pull from the headset. Runs without FreeCAD."""
 
 import os
 import sys
@@ -150,14 +151,108 @@ class RestartsTest(unittest.TestCase):
 
 class ExitsTest(unittest.TestCase):
     def test_each_way_out_is_named(self):
-        for why in ("toggle", "close", "escape"):
+        for why in ("toggle", "escape"):
             text = core.exit_refused(why)
             self.assertIn(core.EXITS[why], text)
             self.assertIn("VR is the only screen", text)
+            self.assertIn(core.QUIT_LABEL, text)  # (what ends Fission there)
             self.assertTrue(text.startswith("Quest: "))
+
+    def test_close_vr_is_not_refused_it_quits(self):
+        self.assertNotIn("close", core.EXITS)
+        self.assertEqual(core.QUIT_LABEL, "Quit Fission 180")
 
     def test_an_unknown_way_out(self):
         self.assertIn("something", core.exit_refused("something"))
+
+
+class Enum:
+    """A stand-in for PySide's Qt.ApplicationState (an enum with .value)."""
+
+    def __init__(self, value):
+        self.value = value
+
+
+ACTIVE, INACTIVE, HIDDEN, SUSPENDED = 4, 2, 1, 0
+
+
+class AppStateTest(unittest.TestCase):
+    """Writing the recovery copies and FreeCAD's settings when Fission leaves the front."""
+
+    def test_values_and_names(self):
+        self.assertEqual(core.app_state_value(Enum(4)), ACTIVE)
+        self.assertEqual(core.app_state_value(2), INACTIVE)
+        self.assertIsNone(core.app_state_value("nonsense"))
+        self.assertIsNone(core.app_state_value(None))
+        self.assertEqual([core.app_state_name(v) for v in (ACTIVE, INACTIVE, HIDDEN, SUSPENDED)],
+                         ["active", "inactive", "hidden", "suspended"])
+        self.assertEqual(core.app_state_name(Enum(2)), "inactive")
+        self.assertEqual(core.app_state_name(7), "state 7")
+
+    def test_leaving_the_front_saves(self):
+        self.assertTrue(core.save_on_state(ACTIVE, INACTIVE))  # Android: onPause
+        self.assertTrue(core.save_on_state(INACTIVE, SUSPENDED))  # onStop (a postponed copy, again)
+        self.assertTrue(core.save_on_state(ACTIVE, HIDDEN))
+        self.assertTrue(core.save_on_state(None, Enum(INACTIVE)))  # (the first change seen)
+
+    def test_coming_back_or_no_change_does_not(self):
+        self.assertFalse(core.save_on_state(INACTIVE, ACTIVE))
+        self.assertFalse(core.save_on_state(None, ACTIVE))
+        self.assertFalse(core.save_on_state(INACTIVE, INACTIVE))
+        self.assertFalse(core.save_on_state(Enum(SUSPENDED), SUSPENDED))
+        self.assertFalse(core.save_on_state(ACTIVE, "nonsense"))
+
+
+class QuitPlanTest(unittest.TestCase):
+    """How Fission ends when the application is asked to quit on the Quest."""
+
+    def test_asks_while_someone_can_answer(self):
+        self.assertEqual(core.quit_plan(False, True, ACTIVE), core.ASK)
+        self.assertEqual(core.quit_plan(False, True, None), core.ASK)  # (no state seen: a PC test)
+        self.assertEqual(core.quit_plan(False, True, Enum(ACTIVE)), core.ASK)
+
+    def test_the_quest_asked_fission_to_quit(self):  # OpenXR's EXITING (Meta's menu > Quit)
+        self.assertEqual(core.quit_plan(True, True, ACTIVE), core.KEEP)
+        self.assertEqual(core.quit_plan(True, False, None), core.KEEP)
+
+    def test_no_vr_no_one_sees_a_question(self):
+        self.assertEqual(core.quit_plan(False, False, ACTIVE), core.KEEP)
+
+    def test_fission_not_in_front(self):  # Android ending a paused / stopped Fission
+        for state in (INACTIVE, HIDDEN, SUSPENDED, Enum(SUSPENDED)):
+            self.assertEqual(core.quit_plan(False, True, state), core.KEEP)
+
+    def test_copies_words(self):
+        self.assertEqual(core.copies_words(1), "1 recovery copy written")
+        self.assertEqual(core.copies_words(3), "3 recovery copies written")
+        self.assertIn("postponed", core.copies_words(-1))
+        self.assertIn("no recovery copy needed", core.copies_words(0))
+        self.assertEqual(core.copies_words(None), "no recovery copy written")
+
+
+class ResultsDirTest(unittest.TestCase):
+    """The files a person can pull from the headset (adb pull)."""
+
+    def test_the_results_folder(self):
+        self.assertEqual(core.results_dir({core.RESULTS_ENV: "/sdcard/Android/data/x/files"}),
+                         "/sdcard/Android/data/x/files")
+        self.assertEqual(core.results_dir({core.RESULTS_ENV: "  /r  "}), "/r")
+        self.assertIsNone(core.results_dir({}))
+        self.assertIsNone(core.results_dir({core.RESULTS_ENV: ""}))
+        self.assertIsNone(core.results_dir({core.RESULTS_ENV: "relative/path"}))
+
+    def test_crash_folder_and_report_only_on_android(self):
+        env = {core.RESULTS_ENV: "/r"}
+        self.assertEqual(core.android_results_dir(env, Android()), "/r")
+        self.assertIsNone(core.android_results_dir(env, PC()))  # (a PC test that sets it: unchanged)
+        self.assertIsNone(core.android_results_dir({}, Android()))
+
+    def test_progress_line(self):
+        line = core.progress_line(0.0, "VR  started\n(no design)")
+        self.assertTrue(line.endswith(" VR started (no design)\n"), line)
+        self.assertEqual(line.count("\n"), 1)
+        self.assertEqual(core.PROGRESS_FILE, "start-progress.txt")
+        self.assertEqual(core.VR_STATUS_FILE, "vr-status.txt")
 
 
 if __name__ == "__main__":

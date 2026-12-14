@@ -1865,7 +1865,11 @@ def _write(partial):
         json.dump(result, handle, indent=2)
 
 
-def _finish():
+def write_result():
+    """The result written now, as at the end of a run (the last checks: no errors left), the
+    checks printed. For a scenario whose last step makes the application quit by itself (Quest
+    mode leaving Fission): call it from QApplication.aboutToQuit; the harness then neither
+    closes the designs nor quits."""
     name = state["name"]
     state["finished"] = True
     leftovers = new_errors()
@@ -1876,6 +1880,10 @@ def _finish():
             "[Fission 180] %s %s: %s %s\n"
             % (name, "PASS" if c["ok"] else "FAIL", c["name"], "" if c["ok"] else c["detail"])
         )
+
+
+def _finish():
+    write_result()
     try:
         from fission180 import commands
 

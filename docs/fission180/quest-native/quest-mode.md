@@ -17,9 +17,19 @@ rows 5, 6, 8).
   is kept in memory, laid out and painted as usual, but never put on a screen; VR shows them as
   panels on the left controller, as it does on the PC. VR starts by itself at launch, with an
   empty world until a design is opened from the ≡ menu.
-- **There is no "leave VR" on the Quest.** The VR command, the View workspace's VR button, Esc in
-  View and Close VR in the ≡ menu no longer end VR there (the report view says why). If the
-  headset ends the VR session, Fission starts it again. Fission ends from the Quest's own menu.
+- **There is no "leave VR" on the Quest.** The VR command, the View workspace's VR button and Esc
+  in View no longer end VR there (the report view says why). If the headset ends the VR session,
+  Fission starts it again. Fission ends with **≡ > Quit Fission 180** (where Close VR is on a PC:
+  the usual "save changes?" questions come first, as VR panels) or from the Quest's own menu.
+- **Leaving Fission no longer loses work** (section 16). When Fission leaves the front (the headset
+  taken off, Meta's menu) it writes a recovery copy of every changed design and FreeCAD's settings
+  at once (Qt stops the 5-minute timer while Fission is paused, and the Quest may end a paused app
+  with no warning). When the Quest asks Fission to quit (Quit from Meta's menu), Fission does not
+  start VR again: it keeps every changed design's recovery copy, closes the designs without a
+  question nobody could answer, and quits cleanly; the next start offers the copies. For a first
+  run on the headset, the files `adb pull` can fetch now say how far the start got
+  (`start-progress.txt`), what VR did last (`vr-status.txt`), and hold the crash log and Report a
+  Problem's file.
 - **The desktop 3D view never draws on the Quest, and never even gets an OpenGL context.** Only
   VR's own context draws the design (the rule that keeps gl4es' picture right, `qt-on-quest.md`
   5.4). VR's laser still works on the view: it only needs the view's size and camera.
@@ -217,9 +227,9 @@ finishes was not checked.
 |-|-|-|
 | VR starts by itself | `_launch` (after Fission's start) → `try_start()` → `vr_view.start()` | GUI test C; Monado log "VR session started on Monado(XRT) ... 21.0.0" before the test script ran |
 | With no design in front | **hook in `vr_view.py`**: `EMPTY_START` (False on a PC); `start()` then skips "Open a design first" (`Room(None)` already works: `vr_room.py:360-364`; VR already runs without a design after one closes) | test C: `STATE["view"] is None`, frames run; test E: opening a design shows it in VR ("now showing QuestBox") |
-| Ways out refused | wrappers installed by `_guard_exits`: `vr_view.toggle` (the VR command `commands.py:607-628` and View's button `view_ui.toggle_vr`, `view_ui.py:715`), `vr_view.Context.close_vr` (≡ > Close VR, `vr_menus.py:1505-1506`), `view_ui._vr_stop` (Esc in View: `view_ui._escape`, `view_ui.py:702-713`). `vr_view.stop()` itself is untouched, so the headset leaving, a VR failure and quitting still end VR. | test D: all four refused, VR still showing frames |
+| Ways out refused | wrappers installed by `_guard_exits`: `vr_view.toggle` (the VR command `commands.py:607-628` and View's button `view_ui.toggle_vr`, `view_ui.py:715`), `view_ui._vr_stop` (Esc in View: `view_ui._escape`, `view_ui.py:702-713`). `vr_view.Context.close_vr` (≡ > Close VR, `vr_menus.py:1505-1506`) is wrapped too, but quits Fission (≡ > Quit Fission 180, section 16). `vr_view.stop()` itself is untouched, so the headset leaving, a VR failure and quitting still end VR. | test D: the three refused, VR still showing frames; `quest_exit_gui.py` Y3: Quit |
 | Start problems | `vr_view._tell` wrapped: report view only, once per text (a message box would be an invisible window, then a pile of panels once VR runs) | code |
-| VR ended by the headset | a 1 s watch (`_watch`) starts it again: at once after a session of 60 s or more, else after 0, 1, 2, 4, 8, 15, 30 s (`quest_mode_core.Restarts`) | unit tests `RestartsTest`; GUI test K (pretend headset): the headset ends the session, Quest mode starts VR again with the design in front and the keyboard among its layers (one end, one more start, "Quest mode: VR ended" in the report view) |
+| VR ended by the headset | a 1 s watch (`_watch`) starts it again: at once after a session of 60 s or more, else after 0, 1, 2, 4, 8, 15, 30 s (`quest_mode_core.Restarts`); not when the Quest asked Fission to quit (`EXITING`: section 16) | unit tests `RestartsTest`; GUI test K (pretend headset): the headset ends the session, Quest mode starts VR again with the design in front and the keyboard among its layers (one end, one more start, "Quest mode: VR ended" in the report view) |
 | Quitting | `aboutToQuit`: watch stopped, hook removed, `vr_view.stop()` (session and context end cleanly) | exit code 0 in both test modes |
 
 The wrappers are not edits of `vr_view.py` / `view_ui.py`; the `EMPTY_START` comment in
@@ -261,6 +271,9 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 |-|-|-|
 | `fission180/vr_view.py` | 4 comment/flag lines after `EXTRA_LAYERS`; 1 changed condition in `start()` | `EMPTY_START = False` (`# QUEST HOOK`) |
 | `fission180/vr_windows.py` | 3 lines after `SKIP_PROPERTY`; the skip line in `shown_windows()` split in two | `OFF_SCREEN_SHOWN = False` (`# QUEST HOOK`) |
+| `fission180/vr_menus_core.py` | `QUIT_LABEL = None` after `FILE`; `Menu` lays out the VR section with it when set | `# QUEST HOOK`: section 16 |
+| `fission180/versions_ui.py` | `Recovery.save_all(even_busy=)`, `Recovery.keep_copies()` (`kept`: `clear_for` / `clear_session` keep the copies) | section 16; unchanged on a PC (nothing sets them there) |
+| `fission180/crashlog.py`, `crashlog_core.py`, `report_ui.py` | the crash folder and Report a Problem's file under the results folder on Android only | section 16 |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
 
@@ -303,9 +316,9 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
    10 s (`vr_panels.py:677-700`). On the Quest no window ever becomes active (none is on a
    screen), so the first click on a window every 10 s waits 0.3 s. From reading the code; not
    measured on a headset. Suggestion: in Quest mode skip the hold.
-2. **≡ > Close VR** is refused on the Quest; the VR session may want to hide or rename it there
-   (`vr_menus_core.py:686`). A refusal shows only in the report view until VR has a message line
-   (VR gap audit item 3).
+2. ~~**≡ > Close VR** is refused on the Quest~~ Done (section 16): it is **Quit Fission 180**
+   there. The other refusals still show only in the report view until VR has a message line (VR gap
+   audit item 3).
 3. **W4:** keep the XR session through STOPPING (row 2) so the restart of section 6 is only a
    safety net; end Fission through `QCoreApplication::quit()` (section 5); set `QT_SCALE_FACTOR`
    / `QT_FONT_DPI` if the Quest's density makes panels too large (risk 5 of `qt-on-quest.md`).
@@ -494,3 +507,59 @@ and the L check (every 3D view's frame quiet) in `quest_mode_gui.py`: without th
 Left as it is (VR shows it): the task panel's overlay still repaints on workspace switches (27
 paints each); switching it off between dialogs is riskier (E8-06's verification). On a PC nothing
 of this runs (every entry point is Quest mode's).
+
+## 16. Leaving Fission without losing work: a pause, a system kill, Quit (finish audit blocker 1)
+
+The audit (`.fission180-cache/quest-native/finish-audit/audit.json`, plan blockers[0]) found three
+ways to lose work on the Quest: the recovery copies came only from a 5-minute `QTimer`, which Qt
+stops while Fission is paused (no `android.app.background_running`, `qt-on-quest.md` 3.1); the
+module gave `EXITING` (the Quest asking the app to quit) the same message as `LOSS_PENDING`, and
+`_watch` then started VR again; and a quit while VR was ending waited for Fission's Close dialog,
+which nobody could answer. What happens now (all Quest mode only; nothing of it runs on a PC):
+
+| When | What Quest mode does | Code |
+|-|-|-|
+| Fission leaves the front (Qt's application state changes to anything but Active: Android's `onPause`, `onStop`) | one log line per state change; a recovery copy of every changed design (`Recovery.save_all(forced=False)`: a design unchanged since its copy is not written again; postponed while a command runs, as the timer's) and FreeCAD's settings (`FreeCAD.saveParameter()`: FreeCAD writes `user.cfg` only at a clean exit), each in its own `try`, one report line | `quest_mode._app_state`, `save_work`; rule `quest_mode_core.save_on_state` |
+| the VR session ends with `EXITING` (Quit from Meta's menu) | the module says so (`exit_asked()`, below); `_watch` never starts VR again; the work is kept (next row); Fission quits (`QApplication.quit()`; the main window then closes with no design left) | `quest_mode._exit_asked`, `_leave`, `_quit_app` |
+| the application is asked to quit while nobody can answer (`EXITING` seen, VR not running, or Fission not in front: e.g. Android destroying a stopped Fission) | before FreeCAD's main window closes: every changed design's recovery copy (also while a command runs: `even_busy`), the copies kept for the next start (`Recovery.keep_copies`: closing a design or a clean quit normally drops them), FreeCAD's settings, an edit in progress left (`commands.leave_edit`: closing a design with a sketch tool running crashes FreeCAD), every design closed without a question (`versions_ui.close_without_asking`). Each part on its own | `quest_mode._quit_asked`, `_keep_work_and_close`; rule `quest_mode_core.quit_plan` (`KEEP` / `ASK`) |
+| ≡ > **Quit Fission 180** (the VR section's Close VR, on the menu's last row across its width: the label does not fit Close VR's cell) | FreeCAD's main window is closed its own way while VR still runs: Fission's Close dialog for a changed design (then its Save dialog, or FreeCAD's own question) is a VR panel; when every design is let go FreeCAD quits (`MainWindow::closeEvent`, `QuitOnClosed`); Cancel keeps Fission open | `quest_mode.quit_fission`, the `close_vr` wrapper in `_guard_exits`, hook `vr_menus_core.QUIT_LABEL` |
+| the next start | the kept copies are another session's: Fission's start-up check offers them (its Recover dialog, a VR panel) | `versions_ui.startup_check` (unchanged) |
+
+**Fission180XR.** `Session::handleEvents` gives `EXITING` its own branch: `exitAsked` set, the
+Quest's message "the Quest asked Fission 180 to quit" (the PC's message unchanged), and
+`VrView::exitAsked()` keeps it after `stop()` until the next `start()`; Python reads it with the
+module's new `exit_asked()` (`fake_xr.FakeXR` has it too: `end_exiting`). On Android, logging only:
+each session state, the controllers' profile per hand when it changes
+(`xrGetCurrentInteractionProfile`, `xrPathToString`), recentres, lost events
+(`fission180xr-android.md` 2.8).
+
+**Files `adb pull` reaches** (the results folder `F180_RESULTS_DIR`, which FissionActivity sets to
+the app's external files folder; FreeCAD's own user folder is private storage, which a release APK
+keeps from `adb`): `start-progress.txt` (Quest mode's milestones, a new file at each start: Init.py,
+window start, VR start tried, VR started, leaving / quit asked, Fission quits), `vr-status.txt` (VR's
+last start, problem or end), and on Android only `crash/` (`crashlog_core.folder_for`) and Report a
+Problem's default file (`report_ui.default_save_path`). Quest mode writes its two files whenever the
+variable is set (on a PC only the tests set it); the crash folder and the report's file move only on
+Android (`quest_mode_core.android_results_dir`).
+
+**Tests.** Unit: `AppStateTest`, `QuitPlanTest`, `ResultsDirTest` (`test_quest_mode_core.py`); the
+new `test_quest_mode_leaving.py` (a pause writes the copies and the settings, a failed part does not
+stop the other, `EXITING` keeps the work and quits without `try_start`, the headset leaving still
+restarts VR, a quit while nobody can answer keeps the work before the main window closes, the ≡
+menu's Close VR quits and is not refused, the two files); `test_close_vr_is_quit_on_the_quest`
+(`test_vr_menus_core.py`); `folder_for` (`test_crashlog_core.py`). GUI: `quest_exit_gui.py`, run
+twice in one profile by `quest_mode_check.sh` (its part 3): a pretend pause writes a copy and
+`user.cfg`; a pretend `EXITING` quits by itself (exit code 0, no crash marker) without starting VR
+again, with no question shown, the copy kept and newer than the pause's; the next start offers it as
+a VR panel, Recover gives the box as it was at the `EXITING`; ≡ > Quit Fission 180 shows the Close
+dialog as a VR panel while VR runs, Don't Save closes the design, drops its copy and quits (exit code
+0). Test D of `quest_mode_gui.py` now checks three refusals and the Quit label.
+
+**Needs the headset** (cannot be checked here): whether Horizon OS sends `EXITING` while Qt's
+timers still run (if Fission is paused when Quit is chosen, the event is read only when it resumes,
+and Android may destroy the activity first: then the quit while nobody can answer, above, keeps the
+work); whether a recovery copy written at `onPause` finishes before Android needs Fission's thread
+(a big design takes seconds: `versions_ui.Recovery._unchanged_since_copy`); whether Qt's Android
+plugin ends Fission through the application's quit (section 5). The Recover dialog's words ("did not
+close properly last time") are the PC's, also after a Quit from Meta's menu.
+

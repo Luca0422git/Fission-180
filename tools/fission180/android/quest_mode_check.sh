@@ -7,7 +7,12 @@
 #   1. fake:   the pretend headset in Python (Fission180Tests/gui/fake_xr.py);
 #   2. monado (with --monado): the real VR module Fission180XR, built for this machine, with
 #      Monado's simulated headset and null compositor as the OpenXR runtime (xr_check.sh's
-#      setup): VR starts by itself at launch, before the test script runs.
+#      setup): VR starts by itself at launch, before the test script runs;
+#   3. leaving Fission without losing work (the pretend headset): Fission180Tests/gui/
+#      quest_exit_gui.py, two starts in one profile: a pretend pause writes a recovery copy, a
+#      pretend EXITING (Quit from Meta's menu) quits without starting VR again and keeps the
+#      copy; the next start offers it, and ≡ > Quit Fission 180 asks its question as a VR panel.
+#      Both starts must end by themselves with exit code 0.
 # Each run passes when the test's checks pass, FreeCAD printed no Python error, ended with exit
 # code 0 and left no Fission crash marker (Quest mode closes the off-screen main window
 # FreeCAD's own way when quitting: Qt's quit does not close off-screen windows).
@@ -40,30 +45,35 @@ APPRUN="${APPDIR}/AppRun"
 source "${REPO}/tools/fission180/gui_env.sh"
 export FISSION180_NO_INTERNET=1 FISSION180_AI_NAMES=off
 GUI="${REPO}/src/Mod/Fission180/Fission180Tests/gui/quest_mode_gui.py"
+EXIT_GUI="${REPO}/src/Mod/Fission180/Fission180Tests/gui/quest_exit_gui.py"
 FAILED=()
 
-# run NAME MODE [MODULE]: one start of FreeCAD in a fresh profile, its log in OUT/NAME/.
+# run NAME MODE [MODULE] [SCRIPT] [PROFILE]: one start of FreeCAD, its log in OUT/NAME/. SCRIPT:
+# the GUI test (default quest_mode_gui.py; its result is <script name without _gui.py>-result.json).
+# PROFILE: a FreeCAD profile kept for the next start (default: a fresh one, removed afterwards).
 run() {
-    local name="$1" mode="$2" module="${3:-}" dir="${OUT}/$1" profile rc ok=1
+    local name="$1" mode="$2" module="${3:-}" gui="${4:-${GUI}}" keep="${5:-}" dir="${OUT}/$1" profile rc ok=1
+    local result
+    result="$(basename "${gui}" _gui.py)"
     rm -rf "${dir}" && mkdir -p "${dir}"
-    profile="$(mktemp -d)"
+    if [ -n "${keep}" ]; then profile="${keep}"; else profile="$(mktemp -d)"; fi
     mkdir -p "${profile}/Mod"
-    ln -s "${REPO}/src/Mod/Fission180" "${profile}/Mod/Fission180"
+    [ -e "${profile}/Mod/Fission180" ] || ln -s "${REPO}/src/Mod/Fission180" "${profile}/Mod/Fission180"
     if [ -n "${module}" ]; then  # (FreeCAD puts each Mod folder on Python's path at start)
         mkdir -p "${profile}/Mod/Fission180XR"
         ln -s "${module}" "${profile}/Mod/Fission180XR/Fission180XR.so"
     fi
     FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE="${mode}" FISSION180_SMOKE_OUT="${dir}" \
-        timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${GUI}" > "${dir}/quest_mode.log" 2>&1
+        timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${gui}" > "${dir}/${result}.log" 2>&1
     rc=$?
-    grep -aoE "\[Fission 180\] quest_mode (FAIL|note).*" "${dir}/quest_mode.log" | cut -c1-400
-    grep -aoE "\[Fission 180\] Quest mode.*" "${dir}/quest_mode.log" | cut -c1-200
-    if grep -aq "Traceback (most recent call last)" "${dir}/quest_mode.log"; then
-        grep -a -A 8 "Traceback (most recent call last)" "${dir}/quest_mode.log" | head -40
+    grep -aoE "\[Fission 180\] ${result} (FAIL|note).*" "${dir}/${result}.log" | cut -c1-400
+    grep -aoE "\[Fission 180\] Quest mode.*" "${dir}/${result}.log" | cut -c1-200
+    if grep -aq "Traceback (most recent call last)" "${dir}/${result}.log"; then
+        grep -a -A 8 "Traceback (most recent call last)" "${dir}/${result}.log" | head -40
         ok=0
     fi
     python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print('[Fission 180] quest_mode_check: %s: %d checks, %d failed' % (sys.argv[2], len(r['checks']), sum(not c['ok'] for c in r['checks']))); sys.exit(0 if r['passed'] else 1)" \
-        "${dir}/quest_mode-result.json" "${name}" 2>/dev/null || ok=0
+        "${dir}/${result}-result.json" "${name}" 2>/dev/null || ok=0
     if [ "${rc}" != 0 ]; then
         echo "[Fission 180] quest_mode_check: ${name}: FreeCAD ended with exit code ${rc}"
         ok=0
@@ -72,11 +82,11 @@ run() {
         echo "[Fission 180] quest_mode_check: ${name}: Fission's crash marker was left (FreeCAD did not end cleanly)"
         ok=0
     fi
-    rm -rf "${profile}"
+    [ -n "${keep}" ] || rm -rf "${profile}"
     if [ "${ok}" = 1 ]; then
         echo "[Fission 180] quest_mode_check: ${name}: passed"
     else
-        echo "[Fission 180] quest_mode_check: ${name}: FAILED (see ${dir}/quest_mode.log)"
+        echo "[Fission 180] quest_mode_check: ${name}: FAILED (see ${dir}/${result}.log)"
         FAILED+=("${name}")
     fi
 }
@@ -113,6 +123,16 @@ if [ "${MONADO}" = 1 ]; then
         wait "${monado}" 2>/dev/null
     fi
 fi
+
+echo "[Fission 180] quest_mode_check: 3. leaving Fission without losing work (the pretend headset, two starts)"
+LEAVE_PROFILE="$(mktemp -d)"
+# (F180_RESULTS_DIR: the app's results folder on the Quest; here a folder in each run's logs)
+export FISSION180_QUEST_EXIT_PHASE=exit F180_RESULTS_DIR="${OUT}/leave-exit/results"
+run leave-exit fake "" "${EXIT_GUI}" "${LEAVE_PROFILE}"
+export FISSION180_QUEST_EXIT_PHASE=again F180_RESULTS_DIR="${OUT}/leave-again/results"
+run leave-again fake "" "${EXIT_GUI}" "${LEAVE_PROFILE}"
+unset FISSION180_QUEST_EXIT_PHASE F180_RESULTS_DIR
+rm -rf "${LEAVE_PROFILE}"
 
 if [ ${#FAILED[@]} -gt 0 ]; then
     joined="$(printf '%s, ' "${FAILED[@]}")"

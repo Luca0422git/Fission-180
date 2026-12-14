@@ -111,6 +111,12 @@ MENU_TOP = 0.10  # the menu's top edge above the controller
 # button holds it; here it opens the File page)
 QUICK = ("Home", "File", "New", "Open", "Save", "Undo", "Redo")
 FILE = "File"
+# QUEST HOOK (fission180/quest_mode.py sets it to "Quit Fission 180"; None on a PC): on the Quest
+# VR is the only screen, so the VR section's Close VR becomes this button, the menu's last row
+# across its whole width (the label does not fit Close VR's cell); Reset to true size then takes
+# its whole row. The action stays ("close_vr",): Quest mode's wrapper of vr_view.Context.close_vr
+# quits Fission.
+QUIT_LABEL = None
 FILE_W = 0.40  # the File page: two to a row, room for "Project and Recovery Settings"
 FILE_COLUMNS = 2
 
@@ -682,8 +688,12 @@ class Menu:
         self.headers.append(((PAD, y, inner, HEAD_M), "VR"))
         y += HEAD_M
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
-        self._add((PAD, y, 2 * cell + GAP, ROW_M), ("reset",), "Reset to true size", "action")
-        self._add((PAD + 2 * (cell + GAP), y, cell, ROW_M), ("close_vr",), "Close VR", "action")
+        quit_label = QUIT_LABEL  # (QUEST HOOK: None on a PC)
+        if quit_label:
+            self._add((PAD, y, inner, ROW_M), ("reset",), "Reset to true size", "action")
+        else:
+            self._add((PAD, y, 2 * cell + GAP, ROW_M), ("reset",), "Reset to true size", "action")
+            self._add((PAD + 2 * (cell + GAP), y, cell, ROW_M), ("close_vr",), "Close VR", "action")
         y += ROW_M + GAP
         views = [(("hologram",), "Hologram", "toggle", bool(hologram))]
         views += [(("style", name), label, "choice", name == style) for name, label, _i in DRAW_STYLES]
@@ -692,6 +702,9 @@ class Menu:
             self._add((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label, kind, checked)
         y += ((len(views) + COLUMNS - 1) // COLUMNS) * (ROW_M + GAP)
         self._add((PAD, y, inner, ROW_M), ("vr_page",), VR_PAGE_LABEL, "page", value=clean_rgb(key))
+        if quit_label:  # (the last row, as a desktop's Exit)
+            y += ROW_M + GAP
+            self._add((PAD, y, inner, ROW_M), ("close_vr",), quit_label, "action")
         y += ROW_M + PAD
         self.height = y
 

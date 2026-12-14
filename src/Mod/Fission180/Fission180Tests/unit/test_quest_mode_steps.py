@@ -54,6 +54,7 @@ class FakeApp:
     def __init__(self, calls):
         self.calls = calls
         self.aboutToQuit = FakeSignal(calls, "aboutToQuit")
+        self.applicationStateChanged = FakeSignal(calls, "applicationStateChanged")
         self.filters = []
 
     def setAutoSipEnabled(self, on):
@@ -148,6 +149,8 @@ class AtGuiInitTest(StepsTestBase):
         self.assertEqual(len(self.app.filters), 1)
         for done in ("hidden gl", "open in Fission", "one gl context", ("autoSip", False)):
             self.assertIn(done, self.calls)
+        # (the recovery copies and settings are written when Fission leaves the front)
+        self.assertIn(("applicationStateChanged", quest_mode._app_state), self.calls)
         self.assertEqual(quest_mode.STATE["gui_steps"]["failed"], [])
         self.assertEqual(self.warned, [])
 
@@ -213,11 +216,12 @@ class LaunchTest(StepsTestBase):
         self.patch("_guard_scenes", lambda: self.calls.append("guard scenes"))
         self.patch("quiet_unseen_parts", lambda: self.calls.append("quiet parts"))
         self.patch("_empty_cache_when_settled", lambda polls: self.calls.append("cache"))
+        self.patch("_quit_in_menu", lambda: self.calls.append("quit in menu"))
 
     def test_every_step_runs(self):
         quest_mode._launch()
         for done in ("windows in VR", "exits guarded", "try_start", "watch", "guard scenes", "quiet parts",
-                     "cache"):
+                     "cache", "quit in menu"):
             self.assertIn(done, self.calls)
         self.assertTrue(self.vr.EMPTY_START)
         self.assertIn("vr_keyboard", self.vr.LAYER_MODULES)

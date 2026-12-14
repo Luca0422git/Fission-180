@@ -1587,6 +1587,7 @@ class Recovery:
         self.written = 0  # copies written this session (tests read it)
         self._copied = {}  # design name -> self._epoch() when its last copy was written
         self._own_moves = 0  # doc_epoch moves made by writing the copies themselves
+        self.kept = False  # this session's copies stay for the next start (keep_copies)
 
     def start(self):
         self.timer.setInterval(autosave_interval_ms())
@@ -1628,10 +1629,12 @@ class Recovery:
         except Exception as exc:
             warn("recovery copy: %s" % exc)
 
-    def save_all(self, forced=False):
+    def save_all(self, forced=False, even_busy=False):
         """A copy of every changed design (every design when forced: Ctrl+Shift+S). Returns
-        the number of copies written; -1 when postponed because a command runs."""
-        if self.busy():
+        the number of copies written; -1 when postponed because a command runs. even_busy:
+        also while a command runs (Quest mode, when the Quest ends Fission: no later copy
+        would come)."""
+        if not even_busy and self.busy():
             if not self.postponed:
                 log("recovery copy postponed: a command is running")
             self.postponed = True
@@ -1711,7 +1714,10 @@ class Recovery:
         """The design was saved or closed properly: its recovery copy is not needed (the
         one keyed by its file, the one keyed by its name from before its first save, and
         the one it was recovered from). Another session's copy (a crash's) stays: a design
-        opened and closed again after a crash, without being recovered, must not lose it."""
+        opened and closed again after a crash, without being recovered, must not lose it.
+        Nothing is dropped once the copies are kept (keep_copies)."""
+        if self.kept:
+            return
         recovered_from = _recovered.get(doc.Name)
         keys = {
             core.recovery_key(doc.Name, doc.FileName),
@@ -1729,7 +1735,18 @@ class Recovery:
         return core.list_recovery(self.folder, other_than_session=self.session)
 
     def clear_session(self):
+        if self.kept:
+            return
         core.discard_session_recovery(self.folder, self.session)
+
+    def keep_copies(self):
+        """This session's recovery copies stay for the next start, even when their designs
+        close without being saved and Fission quits (Quest mode: the Quest ends Fission and
+        nobody can answer "save changes?"; the next start offers the copies, as after a
+        crash)."""
+        if not self.kept:
+            log("recovery copies kept for the next start")
+        self.kept = True
 
 
 def _interval_words(ms):
