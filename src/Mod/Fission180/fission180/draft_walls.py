@@ -107,6 +107,11 @@ def _cached(key, make):
     return _CACHE[key]
 
 
+def forget():
+    """Let go of the kept shapes (drafting.forget: a Draft dialog or a design closed)."""
+    _CACHE.clear()
+
+
 def _vec_key(v):
     return (round(v.x, 9), round(v.y, 9), round(v.z, 9))
 

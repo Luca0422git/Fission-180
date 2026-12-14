@@ -11,6 +11,8 @@ Physical Material):
 - BodyPick: what a click in the 3D view (or the browser) means for a body tool.
 """
 
+import sys
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -178,6 +180,9 @@ class Watch:
 
             opacity.forget(doc.Name)
             selectable.forget(doc.Name)
+            drafting = sys.modules.get(__package__ + ".drafting")  # (only when it was used)
+            if drafting is not None:
+                drafting.forget()  # the shapes Draft kept
         except Exception:
             pass
 

@@ -1135,6 +1135,19 @@ def _volume(shape):
     return volume
 
 
+def forget():
+    """Let go of every shape the caches above keep (and draft_walls'): they only make a
+    repeat faster. Called when a Draft dialog closes and when a design closes: a symmetric
+    draft dragged over 40 angles of a 150-face block left 56 MB behind for the session."""
+    _FACE_AT.clear()
+    del _RESULTS[:]
+    del _UNPLACED[:]
+    del _VOLUMES[:]
+    from . import draft_walls
+
+    draft_walls.forget()
+
+
 # The throw-away document is kept and reused. In the GUI, closing a document ends the undo
 # step that is open (FreeCAD 1.1): a Draft preview inside a dialog cut the dialog's undo step
 # in two, the rest of the preview went unrecorded and Ctrl+Z after OK left the drafted shape
