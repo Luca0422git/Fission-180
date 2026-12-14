@@ -2317,9 +2317,10 @@ def _names_on(base, elements, slack=0.0, one_each=False):
 
     shape = base.Shape
     slack = max(float(slack), _thread_slack(base))
+    twins = _Twins(shape)
     names = []
     for element in elements:
-        twin = _twin_name(shape, element)
+        twin = twins.name(element)
         found = [twin] if twin else blend.find_same(shape, element)
         if not found and slack > 0.0:
             found = blend.find_same(shape, element, slack + 1e-4)
@@ -2334,22 +2335,44 @@ def _names_on(base, elements, slack=0.0, one_each=False):
 
 def _twin_name(shape, element, tol=1e-6):
     """Name ("Edge7") of the edge/face of ``shape`` at the same place as ``element``."""
-    if element.ShapeType == "Edge":
-        candidates, prefix = shape.Edges, "Edge"
-    elif element.ShapeType == "Face":
-        candidates, prefix = shape.Faces, "Face"
-    else:
+    return _Twins(shape, tol).name(element)
+
+
+class _Twins:
+    """_twin_name for many elements of one shape: its edge / face list read once and each
+    candidate's box the first time it is needed, kept for the next elements (both were read
+    again for every element: 0.55-0.73 s for 20 edges of a plate of 1,092 edges, 0.05 s
+    now). The same tests in the same order: the same first match."""
+
+    def __init__(self, shape, tol=1e-6):
+        self.shape = shape
+        self.tol = tol
+        self._kinds = {}  # "Edge" / "Face" -> (candidates, their boxes or None)
+
+    def name(self, element):
+        if element.ShapeType == "Edge":
+            prefix = "Edge"
+        elif element.ShapeType == "Face":
+            prefix = "Face"
+        else:
+            return None
+        kept = self._kinds.get(prefix)
+        if kept is None:
+            candidates = self.shape.Edges if prefix == "Edge" else self.shape.Faces
+            kept = self._kinds[prefix] = (candidates, [None] * len(candidates))
+        candidates, boxes = kept
+        box = element.BoundBox
+        for i, c in enumerate(candidates):
+            if boxes[i] is None:
+                boxes[i] = c.BoundBox
+            if not _same_place(c, element, box, prefix, self.tol, boxes[i]):
+                continue
+            return "%s%d" % (prefix, i + 1)
         return None
-    box = element.BoundBox
-    for i, c in enumerate(candidates):
-        if not _same_place(c, element, box, prefix, tol):
-            continue
-        return "%s%d" % (prefix, i + 1)
-    return None
 
 
-def _same_place(c, element, box, prefix, tol):
-    b = c.BoundBox
+def _same_place(c, element, box, prefix, tol, b=None):
+    b = c.BoundBox if b is None else b
     if (
         abs(b.XMin - box.XMin) > tol
         or abs(b.XMax - box.XMax) > tol
@@ -2482,7 +2505,8 @@ def repair_references(doc):
                 continue  # nothing changed under it (a too-big radius is not ours to fix)
             # The same edges/faces still there, by place and size? (When an edit
             # really changed them, none is found and FreeCAD's naming decides.)
-            names = [_twin_name(shape, e) for e in elements]
+            twins = _Twins(shape)
+            names = [twins.name(e) for e in elements]
         except Exception:
             continue
         if None in names or (linked is base and list(names) == list(subs) and not broken):
