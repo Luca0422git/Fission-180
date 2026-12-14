@@ -211,12 +211,13 @@ def status_text(version, steps, problem, detail, designs, notices, results):
     lines.append("")
     if problem is not None:
         lines.append("VR could not start on this device: %s." % problem)
-        lines.append("Fission 180 for the Quest shows its 3D view and its windows only in VR, so "
-                     "there is nothing more to see here.")
+        lines.append("On a phone or tablet Fission 180 opens its own window next (flat mode); on "
+                     "a headset it shows itself only in VR.")
         if detail and detail != problem:
             lines.append("(VR said: %s)" % detail)
     else:
-        lines.append("This device is not a VR headset: this screen says how far the start got.")
+        lines.append("This device is not a VR headset: Fission 180 opens its own window when the "
+                     "start is done (flat mode).")
     lines.append("")
     if designs:
         lines.append("Designs: %s" % designs)

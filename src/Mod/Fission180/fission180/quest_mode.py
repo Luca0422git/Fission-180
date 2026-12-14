@@ -454,6 +454,9 @@ def at_gui_init():
     except Exception as exc:
         _warn_once("at window start", exc)
         return False
+    # (Android: designs in the shared Documents folder; before the flat check, so a phone gets it
+    # too, and before flat mode hides the status screen: its notice is told in the window then)
+    _android("apply_designs_folder")
     if _flat():  # (FLAT HOOK: a phone or tablet, no VR runtime: fission180/flat_mode.py)
         return False
     launch = "VR's start"
@@ -463,7 +466,7 @@ def at_gui_init():
         (launch, lambda: QtCore.QTimer.singleShot(0, _launch)),
         ("the phone keyboard off", lambda: app.setAutoSipEnabled(False)),  # (VR has its own)
         ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
-        ("the designs folder", lambda: _android("apply_designs_folder")),  # (Android: shared Documents)
+        ("the designs folder", lambda: None),  # (done above, before the flat check)
         ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
         ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),
         (hook, lambda: _install_hook(app), launch),

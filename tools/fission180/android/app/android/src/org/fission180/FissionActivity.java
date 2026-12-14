@@ -168,8 +168,8 @@ public class FissionActivity extends QtActivity
         setStatus("Fission 180 is starting (build " + s_buildId + ").\n\n"
                 + "App files: " + s_progress + "\n"
                 + "Next: Python, FreeCAD, Fission, Quest mode, then VR.\n\n"
-                + "This device is not a VR headset. Fission 180 for the Quest shows its 3D view and "
-                + "its windows only in VR, so this screen only says how far the start got.\n\n"
+                + "This device is not a VR headset: Fission 180 opens its own window when the "
+                + "start is done (flat mode).\n\n"
                 + "Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)\n"
                 + "Files: adb pull " + s_resultsDir + "\n");
     }
