@@ -402,6 +402,7 @@ class ActivityPanel(QtWidgets.QWidget):
         row.addStretch(1)
         column.addLayout(row)
         self.working = ""
+        self._short = {}  # an activity entry -> its text on one line (_one_line)
         self.refresh()
 
     def _stop(self, *_args):
@@ -422,8 +423,10 @@ class ActivityPanel(QtWidgets.QWidget):
         try:
             self.state.setText(self.working or "What the AIs did here, newest first:")
             self.list.clear()
-            for stamp, tool, text, is_error in reversed(bridge.activity()):
-                short = " ".join(text.split())  # one line each (get_design answers pages)
+            kept, self._short = self._short, {}
+            for entry in reversed(bridge.activity()):
+                stamp, tool, text, is_error = entry
+                short = self._one_line(entry, text, kept)
                 line = "%s  %s: %s" % (
                     time.strftime("%H:%M:%S", time.localtime(stamp)),
                     tool,
@@ -438,6 +441,15 @@ class ActivityPanel(QtWidgets.QWidget):
             pass
         except Exception as exc:
             warn("AI activity: %s" % exc)
+
+    def _one_line(self, entry, text, kept):
+        """The entry's text on one line (get_design answers pages), worked out once per
+        entry: every AI call refreshed the list and split up to 200 whole answers again."""
+        short = kept.get(entry)
+        if short is None:
+            short = " ".join(text.split())
+        self._short[entry] = short
+        return short
 
 
 def panel():
