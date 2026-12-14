@@ -91,15 +91,21 @@ gles = re.findall(r"glEsVersion\(0x01010281\)=(0x\w+)", manifest)
 if len(gles) != 1:
     bad("manifest: %d glEsVersion entries (%s), expected exactly one" % (len(gles), gles))
 res = open(os.path.join(tmp, "resources.txt")).read()
-def res_array(name):
-    m = re.search(r"array/%s\b.*?\n((?:\s+\[\d+\].*\n)+)" % name, res)
-    return [re.sub(r'^\s+\[\d+\]=\s*', "", l).strip().strip('"') for l in m.group(1).splitlines()] if m else []
+def res_array(name):  # aapt2: "resource 0x... array/NAME", "() (array) size=N", ["a", "b", ...]
+    m = re.search(r"array/%s\n(.*?)(?=\n\s+resource |\n\s+type |\Z)" % name, res, re.S)
+    return re.findall(r'"([^"]*)"', m.group(1)) if m else None
 qt_libs, bundled, local = res_array("qt_libs"), res_array("bundled_libs"), res_array("load_local_libs")
-show("Qt's loader lists (res/values/libs.xml)", ["qt_libs (%d): %s" % (len(qt_libs), " ".join(x.split(";")[-1] for x in qt_libs)),
-                                                  "load_local_libs: %s" % " ".join(local),
-                                                  "bundled_libs (%d): %s" % (len(bundled), " ".join(bundled))])
+if qt_libs is None or bundled is None or local is None:
+    bad("Qt's library lists (qt_libs, bundled_libs, load_local_libs) not found in the resources")
+    qt_libs, bundled, local = qt_libs or [], bundled or [], local or []
+show("Qt's loader lists (res/values/libs.xml): loaded by Qt before main()",
+     ["qt_libs (%d): %s" % (len(qt_libs), " ".join(x.split(";")[-1] for x in qt_libs)),
+      "load_local_libs: %s" % " ".join(x.split(";")[-1] for x in local),
+      "bundled_libs (%d): %s" % (len(bundled), " ".join(bundled))])
 if bundled:
     bad("bundled_libs is not empty: Qt would load those at start (Python modules belong to Python)")
+if not any(x.endswith(";Qt6Core_arm64-v8a") for x in qt_libs):
+    bad("qt_libs does not list Qt6Core")
 
 # --- libraries ---------------------------------------------------------------------------------------
 z = zipfile.ZipFile(apk)
@@ -118,8 +124,8 @@ for n in libs:
         f.write(z.read(n))
 public = set(os.listdir(os.path.join(llvm, "sysroot", "usr", "lib", triple, "34")))
 public = {x for x in public if x.endswith(".so")}
-gl_ok = re.compile(r"(libQt6\w+|libplugins_\w+|libpyside6\.abi3\.so|libpym\..*PySide6\.Qt\w+\.abi3\.so)")
-egl_ok = re.compile(r"(libQt6\w+|libplugins_\w+|libpyside6\.abi3\.so|libpym\..*PySide6\..*|"
+gl_ok = re.compile(r"(libQt6[\w-]+\.so|libplugins_[\w-]+\.so|libpyside6\.abi3\.so|libpym\..*PySide6\.Qt\w+\.abi3\.so)")
+egl_ok = re.compile(r"(libQt6[\w-]+\.so|libplugins_[\w-]+\.so|libpyside6\.abi3\.so|libpym\..*PySide6\..*|"
                     r".*Fission180XR.*|libgl4es_f180\.so|libopenxr_loader\.so)")
 used_public, gl_users, egl_users, host_paths = set(), [], [], []
 for base in sorted(own):
@@ -136,7 +142,8 @@ for base in sorted(own):
             continue
         bad("%s needs %s, which is neither in the APK nor an Android public library" % (base, need))
     for rp in re.findall(r"\((?:RUNPATH|RPATH)\)\s+Library r\w*path: \[(.*?)\]", out):
-        if "/" in rp.replace("$ORIGIN", ""):
+        absolute = [x for x in rp.split(":") if x.startswith("/")]
+        if absolute:   # harmless on the headset (no such folder), but worth knowing
             host_paths.append("%s RUNPATH %s" % (base, rp))
     undef = subprocess.run([nm, "-D", "--undefined-only", p], capture_output=True, text=True).stdout.split()
     gl = sorted({s for s in undef if re.match(r"(gl|glX|glu)[A-Z]", s)})
