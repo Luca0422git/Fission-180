@@ -222,6 +222,7 @@ class ShapeInfo:
         self._chain = {}
         self._edge_index = None
         self._edge_faces = None
+        self._vertex_faces = {}  # hash -> [(vertex, its faces)]: faces_at's answers
 
     def edge_name(self, edge):
         """ "EdgeN" of an edge of this shape; a hash lookup, so big parts stay fast."""
@@ -246,6 +247,21 @@ class ShapeInfo:
                     if not any(face.isSame(f) for f, _o in found):
                         found.append((face, edge.Orientation))
         return [face for face, _o in self._edge_faces.get(name, [])]
+
+    def faces_at(self, vertex):
+        """The faces around `vertex` (shape.ancestorsOfType, in its order), asked once per
+        vertex: each new live picture asks for both ends of every picked edge, and each ask
+        maps the whole shape again (a map of every vertex up front would cost more than
+        most pictures ask)."""
+        import Part
+
+        bucket = self._vertex_faces.setdefault(_hash(vertex), [])
+        for known, faces in bucket:
+            if known.isSame(vertex):
+                return faces
+        faces = self.shape.ancestorsOfType(vertex, Part.Face)
+        bucket.append((vertex, faces))
+        return faces
 
     def frame(self, name):
         edge = element(self.shape, name)
