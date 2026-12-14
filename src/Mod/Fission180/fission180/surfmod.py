@@ -1387,8 +1387,11 @@ class SurfaceModifyFeature:
             base = effective_base(obj) or obj.BaseFeature
             if base is None or base.Shape.isNull() or not base.Shape.Faces:
                 raise SurfaceModifyError("There is no body before this step.")
-            obj.Shape = compute(obj, base.Shape)
-            remember_picks(obj, base.Shape, _names_on(obj, base.Shape))
+            # (the picks found once: compute changes neither them nor MEMORY, and finding them
+            # on an earlier step's shape measures every face of the base for each pick)
+            names = _names_on(obj, base.Shape)
+            obj.Shape = compute(obj, base.Shape, names)
+            remember_picks(obj, base.Shape, names)
         except Exception:
             bodies.pass_through(obj)  # the body as it was before it; the step shows red
             raise
@@ -1583,9 +1586,11 @@ def _same_place(shape, elem):
     return ""
 
 
-def compute(obj, base_shape):
+def compute(obj, base_shape, names=None):
+    """The step's shape on `base_shape`; `names`: its picks there (_names_on), when known."""
     kind = kind_of(obj)
-    names = _names_on(obj, base_shape)
+    if names is None:
+        names = _names_on(obj, base_shape)
     o = options_of(obj)
     if kind in ("surface_fillet", "surface_chamfer"):
         return blend_shape(base_shape, names, kind, o)
