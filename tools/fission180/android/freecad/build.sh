@@ -10,15 +10,17 @@
 #     configure  configure .fission180-cache/android/build/freecad (cheap to repeat)
 #     core       FreeCADBase, FreeCADApp, the FreeCAD Python module (FreeCAD.so), FreeCADCmd
 #     modules    the non-graphics (App) side of every module Fission needs
-#     gui        FreeCADGui and the modules' Gui sides (needs F180_GUI=1: see "Graphics" below)
+#     gui        FreeCADGui and the modules' Gui sides (BUILD_GUI=ON only: see "Graphics" below)
 #     install    install, stripped, into .fission180-cache/android/freecad-install
 #     check      every built library: aarch64 Android, every NEEDED library one the APK can hold
 #                (FreeCAD's own, the prefix's, Qt's, libpython3.11.so, libc++_shared.so, Android's
-#                own public libraries), no build-machine paths (RUNPATH, NEEDED)
-#   No STEP: status host configure core modules install check (gui too with F180_GUI=1).
+#                own public libraries), no build-machine paths (RUNPATH, NEEDED, strings of
+#                the stripped file); gui files: no plain gl*/glu* import (all go to gl4es)
+#   No STEP: status host configure core modules [gui] install check.
 #
-# Environment: JOBS (compile jobs, default 2), F180_GUI (0 = BUILD_GUI=OFF, the default until the
-# Coin/gl4es/GLU libraries for Android are in the prefix), F180_HOST_PYTHON (default python3.11).
+# Environment: JOBS (compile jobs, default 2), F180_GUI (1 = BUILD_GUI=ON, 0 = OFF; default: ON as
+# soon as Coin/gl4es/GLU for Android and PySide6 are in the prefix), F180_HOST_PYTHON (default
+# python3.11).
 #
 # Modules (docs/fission180/quest-native/freecad-modules.md sections 2 and 6, dependencies.md section 4):
 #   on:  Part (+ Material), PartDesign (+ Sketcher), Sketcher, Mesh, MeshPart without SMESH, Import,
@@ -67,7 +69,7 @@ HOST_DIR="${F180_ANDROID}/host"
 LOG_DIR="${BUILD_DIR}-logs"
 READELF="${F180_LLVM}/bin/llvm-readelf"
 STRIP="${F180_LLVM}/bin/llvm-strip"
-F180_GUI="${F180_GUI:-0}"
+F180_GUI="${F180_GUI:-auto}"   # auto: 1 when Coin, gl4es, GLU and PySide are in the prefix (below)
 HOST_PYTHON="${F180_HOST_PYTHON:-$(command -v python3.11 || true)}"
 VENV_PY="${F180_ANDROID}/venv/bin/python"   # has backports.zstd (qt-pyside's aqt venv)
 
@@ -121,6 +123,12 @@ have_gui_deps() {
         && [ -f "${F180_PREFIX}/include/Inventor/So.h" ] && [ -f "${SITE}/PySide6/libpyside6.abi3.so" ] \
         && [ -f "${SITE}/shiboken6_generator/include/sbkversion.h" ]
 }
+
+# auto: build the Gui from the first configure when its libraries are there, so Base and App are
+# compiled once (switching from BUILD_GUI=OFF to ON later recompiles them: see "Graphics" above).
+if [ "${F180_GUI}" = "auto" ]; then
+    if have_gui_deps; then F180_GUI=1; else F180_GUI=0; fi
+fi
 
 # Prints one line per missing piece; returns 1 if configure cannot run yet.
 missing_for_configure() {
@@ -244,7 +252,9 @@ cmake_args() {
         -DBUILD_DYNAMIC_LINK_PYTHON=ON
         -DINSTALL_TO_SITEPACKAGES=OFF
         -DFREECAD_CHECK_PIVY=OFF
-        -DSWIG_EXECUTABLE="${SWIG_DIR}/bin/swig"
+        # SWIG: found on CMAKE_PROGRAM_PATH (SetupSwig.cmake:6-9 unsets SWIG_EXECUTABLE and
+        # searches again on every configure, so a -DSWIG_EXECUTABLE would be thrown away).
+        -DCMAKE_PROGRAM_PATH="${SWIG_DIR}/bin"
         # Libraries from the prefix.
         -DFREECAD_USE_EXTERNAL_FMT=ON
         -DFREECAD_USE_FREETYPE=ON
@@ -330,7 +340,7 @@ step_modules() {
 }
 step_gui() {
     if [ "${F180_GUI}" != "1" ]; then
-        f180_log "gui: skipped (F180_GUI=1 once Coin, gl4es and GLU for Android are in the prefix)"
+        f180_log "gui: skipped (BUILD_GUI=OFF: F180_GUI=0, or Coin/gl4es/GLU/PySide6 were not in the prefix)"
         return 0
     fi
     have_gui_deps || { step_status; f180_log "gui: stopped before compiling anything"; return 2; }
@@ -363,9 +373,9 @@ step_check() {
     [ -d "${root}" ] || root="${BUILD_DIR}"
     [ -d "${root}" ] || { f180_log "check: nothing built yet"; return 2; }
     "${HOST_PYTHON:-python3}" -I - "${root}" "${READELF}" "${F180_PREFIX}" "${QT_A}/lib" "${SITE}" \
-        "${NDK_SYSLIB}" "${F180_REPO}" "${F180_ANDROID}" "${STRIP}" <<'EOF'
+        "${NDK_SYSLIB}" "${F180_REPO}" "${F180_ANDROID}" "${STRIP}" "${F180_LLVM}/bin/llvm-nm" <<'EOF'
 import os, re, subprocess, sys, tempfile
-root, readelf, prefix, qtlib, site, ndklib, repo, cache, strip = sys.argv[1:10]
+root, readelf, prefix, qtlib, site, ndklib, repo, cache, strip, nm = sys.argv[1:11]
 
 def elf_files(top):
     for d, dirs, files in os.walk(top):
@@ -441,6 +451,12 @@ for p in sorted(built):
         if re.search(r"\.so\.\d", lib):
             problems.append(f"{rel}: NEEDED {lib} has a version suffix (APKs only hold lib*.so names)")
         uses.setdefault(where, set()).add(lib)
+    # W1's gate (gl4es-proof.md 4.4): no plain GL/GLU import; every GL call is an f180_ name that
+    # only gl4es (libgl4es_f180.so, libGLU_f180.so) defines.
+    undef = subprocess.run([nm, "-D", "--undefined-only", p], capture_output=True, text=True).stdout.split()
+    plain = sorted({u.split("@")[0] for u in undef if re.match(r"^glu?[A-Z]", u)})
+    if plain:
+        problems.append(f"{rel}: imports plain GL names (would bypass gl4es): {' '.join(plain[:8])}")
     # Build-machine paths: judged on the file as it ships (stripped). In the build tree the
     # debug information (removed at install) holds source and build paths by design.
     with open(p, "rb") as fh:

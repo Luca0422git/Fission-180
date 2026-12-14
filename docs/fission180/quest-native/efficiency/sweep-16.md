@@ -118,6 +118,37 @@ as 2 to 3 times slower than this sandbox per thread.
   `scene_changed() == False` (no refresh) / `True` (refresh at `REFRESH_S`); GUI
   `vr_scene_steps.py` (s5 aim at a dimension), the VR pointer scenarios, `xr_check.sh`; E3
   `heavy_still`: pointer moves per second 4 -> 0.
+- **Verification (2026-12-14): CONFIRMED (mechanism and cost while the laser counts as still);
+  fix not behaviour-identical as written.** Checked: `REFRESH_S` (`vr_pointer.py:58`), `_still`
+  false past it (`:806`), the move at `:729-731`. E3 `full1` (`summarize.py`): `heavy_still`
+  pointer_send 0.14/frame, p90 41.07 ms, max 46.1 ms, layer_pointer 5.67 ms/frame; the design
+  root's only notifications there are the swap's own `Rotation.field` (0.11/frame), so after the
+  gate nothing else would reopen it. The id mechanism re-checked with the AppImage's pivy
+  (`.fission180-cache/quest-native/sweep/s16/verify_nodeid.py` + `.out`): a child's field change gives the root a new id, a held
+  notification does not; `getNodeId` 0.12 us (0.12-0.55). The render manager's root stays the
+  same object for the viewer's life (`src/Gui/Quarter/QuarterWidget.cpp:622-657`; a camera type
+  change only swaps the camera inside it, `src/Gui/Quarter/SoQTQuarterAdaptor.cpp:272-284`).
+  Edge cases found:
+  1. Preselection also depends on state outside the scene: the selection gate. FreeCAD does not
+     re-check the current preselection when a gate is added or removed; today the next refresh
+     (<= 0.25 s) does. Fission sets gates in 11 modules (wrapped by `selection_ui.py:330-360`), e.g.
+     a tool chosen with the left stick on the Y palette while the right laser rests on a face:
+     with the gate the face can stay lit (or unlit) until the hand moves. Clicks are not affected
+     (a press does its own pick). Needed: a counter bumped by `selection_ui._add_gate` /
+     `_remove_gate` counted in `scene_changed()`, plus a slow unconditional refresh (1-2 s) for
+     gates set from C++.
+  2. VR draws handles at a size that follows the head (`vr_scene.py:625-639`) and picks them at
+     that size with notifications held (`:745-793`), so a head move can change what a still laser
+     hits on a handle without a notification. In E3 `extrude` the design root gets
+     `DepthBuffer.field` 1.01/frame, which keeps the gate open while bands exist; a handle kit
+     without a band (not checked whether one exists) would be stale.
+  3. How often a hand-held Quest laser counts as still is unverified: the laser's origin is the
+     raw aim position (only its direction is weighted, `vr_view.py:202-240`), and still means
+     within 0.3 mm and 0.05 degrees of the last *sent* move; E3's pretend headset holds perfectly
+     still. If a real hand seldom meets it, a move goes every frame (`heavy_sweep`: 42.6 ms each)
+     and this gate saves little. "It is the common state" is a guess.
+  Revised saving: as claimed (refresh moves 4/s -> 0, ~170 ms CPU/s on a 123k-triangle design)
+  while the laser meets the still tolerance; the share of real headset time is unknown.
 
 ### S16-02 The room, the drawn controllers and the skybox look up Coin fields by name every frame (CPU; every frame, always while VR runs)
 
@@ -152,6 +183,16 @@ as 2 to 3 times slower than this sandbox per thread.
 - Behaviour risk: none (same calls on the same fields).
 - Test: GUI `vr_app_steps.py` (room, controllers, skyboxes, laser dimming, scale label),
   `xr_check.sh`; E3 `getField/frame` should fall by ~17.
+- **Verification (2026-12-14): CONFIRMED.** Counted in `vr_room.py`: `_show` 10 a frame (`:602`,
+  `:603`, `:628`, `:629`, `:637` per hand, `:661`, `:669`), `_set_pose` 2 per hand (`:627` ->
+  `:189-192`), the light `:615`, the laser `:654-655`: 17. It matches E3 exactly: `getField/frame`
+  11.0 in `idle_nohands` (10 `_show` + light, no hands) and 18.6-18.8 with hands; inside FreeCAD
+  `pivy_attr_field_us` 29.8 against `pivy_cached_setValue_us` 0.27 (E3 facts). The fix is safe:
+  VR's own nodes, kept beside their pivy wrapper (which holds a ref), as `vr_scene._Kit` does
+  (`vr_scene.py:199-205`). Mind one place: the skybox rebuilds its kinds and scrolls when the
+  look changes (`vr_skybox.py:325-330`), so its kept fields must be taken again then. Only the
+  `*_core` modules have unit tests (`test_vr_controller.py` imports `vr_controller_core` only),
+  so no fake-coin test breaks. Saving stands: ~0.5 ms a frame.
 
 ### S16-03 Each laser move looks the view's camera fields up by name 31 to 45 times and fetches FreeCAD wrappers again (CPU; per frame while the laser moves, and per handle camera swap)
 
@@ -183,6 +224,21 @@ as 2 to 3 times slower than this sandbox per thread.
 - Test: GUI VR pointer scenarios (clicks, drags of Extrude's arrow, Move, sketch dimension),
   `vr_scene_steps.py`; switching Orthographic / Perspective while VR runs (the cache follows the
   new camera node).
+- **Verification (2026-12-14): CONFIRMED (cost); one part of the fix breaks the unit tests.**
+  Counted: `swapped_camera` 6 + 6 + 6 (`:118`, `:121`, `:125`), `_send` 6 + 6 (`:558`, `:568`),
+  `_camera` 1 (`:338`) = 31; refit +7; a handle's swap +18. E3: `getField/frame` 48.6 in
+  `design_sweep` against 18.8 still, i.e. ~30 per move; `prof-design_sweep.txt`: 5,858 `getField`
+  = 0.32 s of 1.39 s, `SoRenderManager_getSceneGraph` 120 calls 12 ms, `_is_perspective` 480 calls
+  22 ms (most of it `isOfType` + `getClassTypeId`, not the import: keeping the perspective flag in
+  the camera cache removes those calls too). The scene root and render manager do stay for the
+  viewer's life (see S16-01). Not safe as written: "a module-level import" of pivy in
+  `vr_pointer.py` breaks `Fission180Tests/unit/test_vr_pointer.py`, which imports `vr_pointer` in
+  plain `python3` with neither pivy nor PySide (`tools/fission180/run_tests.sh:162`; here
+  `python3 -c "import pivy"` -> ModuleNotFoundError, and the 82 tests of `test_vr_pointer` +
+  `test_vr_look` pass today). Use an import done once on first use and kept in a module global.
+  Also use the kept render manager only after `widget()` succeeded in the same call (as `move()`
+  already returns early for a dead view, `:358-360`), so a closed view never reaches a stale C++
+  pointer. Saving stands (~1.0-1.4 ms per moving frame).
 
 ### S16-04 The Y palette and the ≡ menu repaint their whole picture for every highlight, marker or hover change (freeze; per event, up to 25 a second)
 
@@ -218,6 +274,19 @@ as 2 to 3 times slower than this sandbox per thread.
   every tool / group / fanned item / pointer angle and every look (Dark, Light, Neon Lights,
   keyed), the incremental picture equals a full repaint byte for byte; GUI `vr_menus.py`
   scenario; E3 `y_palette`, `menu` paint ms.
+- **Verification (2026-12-14): CONFIRMED (cost); the saving is measured on part of the cases
+  only.** `_paint` draws everything each time (`vr_menus.py:825-870`); a marker step makes it dirty
+  (`vr_menus_core.py:456-474` returns "pointer" -> `vr_menus.py:502-506`), so does a hover
+  (`:591-602`); at most every `PAINT_EVERY_S` (`:70`, `:580-584`). The exact prototype
+  (`check_palette_cull.py`) checks only the base palette's 22 tool highlights, with the marker
+  off (`pointer = None`) and one look: groups, the fan (the 16-20 ms case has no exact-variant
+  timing), fanned items, marker moves, caption changes and the other looks are not yet shown
+  equal. The kept picture must be keyed on everything `_paint` reads apart from the
+  highlight and the marker: the build, `_colours()` (look and keying), `fanned`, and each
+  command's state and icon (`_refresh_states`, `:556-565`). Each paint is still followed by an
+  upload (fan 12 ms as written: S16-05). Safe only with the full pixel test the report asks for.
+  Revised saving: >= 50 % per base-palette paint (1.81 vs 3.77 ms, 4.46 vs 8.27 ms); fan and menu
+  not measured.
 
 ### S16-05 Panel pictures are padded to the next power of two (RAM, GPU, CPU; per panel picture, and resident)
 
@@ -246,6 +315,17 @@ as 2 to 3 times slower than this sandbox per thread.
   headset; keep the power-of-two path as a fallback when `GL_VERSION` < 2.1).
 - Test: VR GUI scenarios' eye snapshots (`vr_drive.py` / `vr_app_steps.py`) pixel-compared before
   and after; W1's gl4es pixel comparison.
+- **Verification (2026-12-14): CONFIRMED (cost and sizes); the fix as worded changes some
+  edges.** `_pot` (`vr_panels.py:108-109`) and the copy (`:271`) checked; Coin's CLAMP is
+  CLAMP_TO_EDGE (`coin/src/rendering/SoGLImage.cpp:126-130`, `:1721-1735`); no mipmaps at
+  textureQuality 0.4 (`:1976-1984`). The catch: a dimension that already is a power of two gets
+  no transparent column today, so its edge texel is clamped at full strength. That happens:
+  E3 shows "X browser 256x243->256x256" (its width), the first 4 x 4 blank, and any picture
+  capped at `MAX_TEXTURE` 4096 (`vr_panels.py:46`, `:264-266`). Padding every picture to w + 1
+  would put a transparent column there and fade the last half texel of that edge (s = 256/257 is
+  the boundary, sampled half and half): a different picture. Fix: add the transparent row or
+  column only along a dimension that is not a power of two today; then the texels sampled are
+  the same. Sizes re-added: fan, base, menu, pad and task panel ~15.75 MB -> ~5.97 MB (-62 %).
 
 ### S16-06 Closed panels keep their full pictures (RAM, GPU; resident while closed)
 
@@ -265,6 +345,17 @@ as 2 to 3 times slower than this sandbox per thread.
 - Behaviour risk: low.
 - Test: GUI `vr_menus.py`, `vr_panels.py` scenarios (open, close, reopen: same pictures); number
   pad scenario in `vr_app_steps.py`.
+- **Verification (2026-12-14): CONFIRMED for RAM; the GPU half is REFUTED; two traps in the fix.**
+  The panels do keep their pictures (`vr_menus.py:542-554`, `:1359-1365`, `vr_keypad.py:364-367`).
+  But a new image on an SoTexture2 only marks its GL image out of date
+  (`coin/src/nodes/SoTexture2.cpp:706-720`); the GL texture is replaced in `GLRender` (`:533-566`),
+  which never runs while the panel's switch hides it. So the GL copy stays until the panel is
+  drawn again, and the 1 x 1 picture frees only the CPU copy. Traps: (1) `vr_keypad._hide` runs
+  every frame while no value field exists (`vr_keypad.py:300-318`, `:317`); blanking there must
+  happen only when the pad goes from shown to hidden, or it uploads a 1 x 1 picture and notifies
+  the room every frame. (2) Not in `Panel.visible` for every panel: `MirrorPanel` skips unchanged
+  uploads (`vr_panels.py:606-609`) and would come back blank. Revised saving: ~13.7 MB of RAM
+  (~5 MB after S16-05), no GPU saving.
 
 ### S16-07 Each camera swap notifies the design through FreeCAD's light rotation: the desktop view redraws and the root's cache is dropped for nothing (CPU/GPU; per laser move and per handle swap)
 
@@ -289,6 +380,17 @@ as 2 to 3 times slower than this sandbox per thread.
 - Behaviour risk: low-medium (relies on FreeCAD's node layout; falls back to today's behaviour).
 - Test: E3 notification counts (Rotation.field per frame -> 0); GUI VR pointer scenarios; desktop
   preselection still drawn when the VR laser changes it.
+- **Verification (2026-12-14): CONFIRMED.** `lightRotation` is connected to the camera's
+  orientation (`src/Gui/View3DInventorViewer.cpp:533-535`, connected again to the new camera on a
+  type change, `:3429`, so the same SoRotation stays) and is the first child of the SoTransformSeparator
+  that is the selection root's first child (`:540-555`). Coin notifies a slave field through
+  `notifyAuditors` whatever the master node's notify flag is (`coin/src/fields/SoField.cpp:1528-1550`),
+  which is why `enableNotify(False)` on the camera (`vr_pointer.py:119`) does not stop it (E3
+  `design_sweep`: 1.99 a frame at 1 swap a frame). Re-checked with pivy (`sweep/s16/verify_nodeid.out`):
+  camera held -> the root still gets a new id; camera and rotation held -> the root id stays and
+  the rotation reads the restored camera value afterwards (the slave is marked dirty before the
+  notify check, `SoField.cpp:1518-1526`). On the Quest with no desktop view shown the saving is the
+  two root notifications per swap, not a redraw.
 
 ### S16-08 Fit computes the box of every shown object only to learn whether anything is shown (freeze; per operation: Fit, ViewCube Home, a new design)
 
@@ -304,6 +406,11 @@ as 2 to 3 times slower than this sandbox per thread.
 - Saving: ~0.15 ms per shown object per Fit (17 ms with 120 parts here; Quest 35-50 ms).
 - Behaviour risk: none (the union of boxes is valid iff one of them is).
 - Test: GUI Fit scenarios (empty design, sketch, design), ViewCube Home.
+- **Verification (2026-12-14): CONFIRMED.** `fit()` only asks `isValid()` (`view_fit.py:253-254`);
+  `content_box` has no other caller (grep: only `view_fit.py:253`); `_add` skips invalid boxes
+  (`:61-65`), so the union is valid iff one box is. `has_content` must keep the per-object
+  `try/except: continue` (`:141-152`) and the same filters, including `_shows`. `bench_fitbox.out`:
+  17.42 ms vs 0.11 ms (freecadcmd). Per Fit, not per frame.
 
 ### S16-09 Small things asked again every frame (CPU; every frame)
 
@@ -320,6 +427,16 @@ as 2 to 3 times slower than this sandbox per thread.
   imports (all of these modules already import from `.compat` or are VR-only).
 - Saving together: ~0.05-0.1 ms a frame (3-9 ms of CPU a second). Behaviour risk: none.
   Test: `xr_check.sh`, VR GUI scenarios.
+- **Verification (2026-12-14): CONFIRMED (small); the import part is not safe as written.**
+  `_find` per frame (`vr_keypad.py:283-297`, `:108-137`) and `_look_key` per frame
+  (`vr_menus.py:346`, `vr_look.py:318-326`; E3 5.2 us) checked. "All of these modules already import
+  from `.compat`" is wrong for `vr_pointer.py`: its top-level imports (`:40-49`) have neither
+  `.compat` nor pivy, and `test_vr_pointer.py` imports it in plain `python3` without PySide or pivy
+  (`run_tests.sh:162`). A top-level `from .compat import ...` there breaks those unit tests; use an
+  import done once on first use. `vr_panels.alive`'s `import shiboken6` must stay guarded (at module
+  level an ImportError would take every VR panel down; today `alive` answers False). `vr_look`'s
+  `from . import theme` can move up (`test_vr_look.py` imports `theme` in plain Python). Revised
+  saving: the keypad layer is 0.036-0.045 ms a frame in all (E3), so ~0.02-0.06 ms a frame.
 
 ### S16-10 While the VIEW workspace shows: the ViewCube timer keeps polling, and the app-wide filter looks up three enums per event (battery; idle / per event)
 
@@ -335,6 +452,12 @@ as 2 to 3 times slower than this sandbox per thread.
   (`bench_filter.out`; 0.34 µs with no filter). Same fix as S03-10.
 - Saving: 25 wake-ups a second in View; ~1.8 µs per event. Behaviour risk: none.
   Test: GUI VIEW workspace scenarios (Esc leaves, hidden panels stay hidden), ViewCube toggle.
+- **Verification (2026-12-14): CONFIRMED.** The 40 ms timer (`viewcube_ui.py:50`, `:949-957`) keeps
+  running while held; `_tick` then only compares visibility (`:906-926`); `hold` calls `_tick`
+  (`:946`); only `view_ui.py:562` holds. Two edges for the fix: `enable()` starts the timer
+  unconditionally (`:953-957`) and must not while a hold is on; a release after `disable()` must
+  not restart it (`_state["on"]` false). The filter reads three enums per event
+  (`view_ui.py:916-925`), as said.
 
 ## Checked and not reported
 
@@ -401,3 +524,45 @@ Opened outside the chunk to establish costs or callers (not audited): `ribbon_ui
 scene graph), Coin 4.0.9 (`SoGLImage.cpp`, `glue/gl.cpp`, `SoNode.cpp`) and gl4es
 (`texture.c`, `hardext.c`) in `.fission180-cache/android/src/coin-gl4es/`, and
 `docs/fission180/quest-native/efficiency/idle.md`, `sweep-03.md`, `sweep-14.md`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding against the code at the cited lines, its callers, the raw
+outputs in `.fission180-cache/quest-native/sweep/s16/` and E3's `out/full1` / `out/full2` (re-read
+with `summarize.py`, not re-run), Coin's sources in `.fission180-cache/android/src/coin-gl4es/`
+and FreeCAD's `src/Gui`. New measurement: `sweep/s16/verify_nodeid.py` + `.out` (the AppImage's
+pivy, sandbox). No source file changed.
+
+**In plain words for Luca:** all ten problems are real. Four fixes need changing before wave 2
+makes them, or they would change what you see or break tests:
+
+- S16-01 (the still laser): the saving is real when the laser counts as still, but the fix must
+  also notice when a tool changes what may be selected (the "selection gate"), which does not
+  touch the 3D scene. And nobody has measured yet how often a laser held in a real hand counts as
+  still: the test headset holds perfectly still.
+- S16-05 (padding): pad only the sides that are padded today, or a 256-wide picture (the X
+  browser) gets a faded edge.
+- S16-06 (closed panels): frees about 14 MB of normal memory, but **not** graphics memory: Coin
+  only lets go of the old texture when the panel is drawn again. The number pad's hide runs
+  every frame, so the picture must be dropped only when it actually closes.
+- S16-03 / S16-09 (imports): moving pivy / Qt imports to the top of `vr_pointer.py` would break
+  its unit tests, which run in plain Python without pivy or Qt; import once on first use instead.
+
+| Id | Verdict | Fix as written safe? | Revised saving |
+|-|-|-|-|
+| S16-01 | confirmed (caveats) | no: selection gates, handle sizes | as claimed while still; real-hand share unknown |
+| S16-02 | confirmed | yes (refresh skybox fields on rebuild) | ~0.5 ms/frame |
+| S16-03 | confirmed | no: top-level import breaks `test_vr_pointer` | ~1.0-1.4 ms per moving frame |
+| S16-04 | confirmed | yes, only with the full pixel test | >= 50 % per base paint; fan / menu unmeasured |
+| S16-05 | confirmed | no: pad only non-power-of-two sides | ~15.75 -> ~5.97 MB; fan upload 12 -> 2 ms |
+| S16-06 | confirmed (RAM) / refuted (GPU) | no: keypad per-frame hide, MirrorPanel | ~13.7 MB RAM, 0 GPU |
+| S16-07 | confirmed | yes | 2 root notifications per swap (+ a desktop redraw on PC) |
+| S16-08 | confirmed | yes | ~17 ms per Fit at 120 parts |
+| S16-09 | confirmed (small) | no: same import problem | ~0.02-0.06 ms/frame |
+| S16-10 | confirmed | yes (mind `enable()` / `disable()`) | 25 wake-ups/s in View; ~1.8 us/event |
+
+**Coverage:** the report's "Files read" lists exactly the 38 files of chunk 16 in
+`.fission180-cache/quest-native/sweep/chunks.json` (set comparison: none missing, none extra).
+
+Minor: the report gives `Rotation.field` 0.12 a frame in `heavy_still`; `full1` says 0.11. The
+"checked with pivy" note in S16-01 had no saved script; it is now in `verify_nodeid.py`.
