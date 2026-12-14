@@ -27,8 +27,10 @@
 #      build-tools 34.0.0, PySide6/shiboken6 6.8.3 (deps/qt-pyside), Python 3.11 for Android
 #      (deps/python's install in the prefix; until it exists, Chaquopy's 3.11.14-0 build, pinned),
 #      numpy and pivy from the prefix's site-packages when there, the OpenXR loader (fission),
-#      certifi's CA bundle (cacert.sh, pinned)
-#   2. stage.py: libraries -> libs/arm64-v8a, Python and FreeCAD files -> asset zips + install plan
+#      certifi's CA bundle (cacert.sh, pinned), Qt's Android platform plugin rebuilt with the touch
+#      fix (deps/qt-android-plugin; required)
+#   2. stage.py: libraries -> libs/arm64-v8a, Python and FreeCAD files -> asset zips + install plan;
+#      the rebuilt platform plugin into the package (it replaces the Qt kit's prebuilt one)
 #   3. (fission) MainGui.cpp compiled with FreeCAD's own flags, its main renamed
 #   4. libFission180_arm64-v8a.so with Qt's CMake for Android
 #   5. androiddeployqt + Gradle: the APK (one copy of Qt and libc++_shared.so, from the Qt kit),
@@ -71,6 +73,13 @@ FC_BUILD="${F180_BUILD}/freecad"
 PLATFORM="android-34"
 BUILD_TOOLS="${ANDROID_HOME}/build-tools/34.0.0"
 READELF="${F180_LLVM}/bin/llvm-readelf"
+# Qt's Android platform plugin, rebuilt with one fix (deps/qt-android-plugin/build.sh, touch-mapping.patch):
+# Qt 6.8.3 moves every finger touch by its window's position twice (once in its Java QtWindow, once in
+# the plugin's touchAdd()), so taps in menus, drop-downs and dialogs land in the wrong place
+# (QTBUG-127925, QTBUG-130576; Qt fixed it in 6.9.1, commits 1bf44cc7 and 141f0611). The APK ships it
+# instead of the kit's prebuilt plugin of the same name.
+QPA_PLUGIN_NAME="libplugins_platforms_qtforandroid_${F180_ABI}.so"
+QPA_PLUGIN="${F180_PREFIX}/plugins/platforms/${QPA_PLUGIN_NAME}"
 HOST_PY="${F180_HOST_PYTHON:-$(command -v python3.11 || true)}"
 OUT_DIR="${F180_ANDROID}/apk"
 KEYS="${F180_ANDROID}/keys"
@@ -163,6 +172,9 @@ f180_log "build_apk: flavour ${FLAVOR} (package ${PACKAGE_NAME}), variant ${VARI
 [ -x "${QT_H}/bin/androiddeployqt" ] || die "no host Qt 6.8.3 (deps/qt-pyside/build.sh)"
 [ -x "${BUILD_TOOLS}/apksigner" ] || die "no build-tools 34.0.0 (tools/fission180/android/get_android_sdk.sh)"
 [ -d "${SITE}/PySide6" ] && [ -d "${SITE}/shiboken6" ] || die "no PySide6/shiboken6 in ${SITE} (deps/qt-pyside)"
+# Required even with F180_ALLOW_MISSING=1: without it every menu, drop-down and dialog takes taps in
+# the wrong place.
+[ -f "${QPA_PLUGIN}" ] || die "no rebuilt Qt platform plugin ${QPA_PLUGIN} (Qt's own has the touch bug): run tools/fission180/android/deps/qt-android-plugin/build.sh"
 [ -n "${HOST_PY}" ] || die "no python3.11 on this machine (it compiles the .pyc files: same 3.11 bytecode)"
 command -v java > /dev/null || die "no Java (JDK 17+)"
 command -v keytool > /dev/null || die "no keytool (JDK 17+)"
@@ -301,6 +313,12 @@ if ! "${HOST_PY}" -I "${HERE}/stage.py" "${STAGE_ARGS[@]}"; then
         die "inputs missing (above). F180_ALLOW_MISSING=1 builds anyway."
     fi
 fi
+# The rebuilt platform plugin (QPA_PLUGIN, above) goes into the package folder: androiddeployqt first
+# copies the kit's prebuilt plugin into the Gradle project, then the package folder over it
+# (copyAndroidSources, which overwrites; qtbase 6.8.3 src/tools/androiddeployqt/main.cpp), so the
+# APK gets this one. Checked after androiddeployqt (step 5) and by check_apk.sh.
+cp "${QPA_PLUGIN}" "${WORK}/package/libs/${F180_ABI}/${QPA_PLUGIN_NAME}"
+f180_log "build_apk: Qt's platform plugin: the rebuilt one with the touch fix (${QPA_PLUGIN})"
 
 # ---------------------------------------------------------------------------------------------
 # 3. (fission) FreeCAD's MainGui.cpp with FreeCAD's own compile flags, main -> fission180_freecad_main
@@ -479,6 +497,8 @@ for attempt in 1 2 3 4; do
     fi
 done
 [ "${ok}" = 1 ] || { { grep -n -A6 "What went wrong\|error:" "${WORK}/deploy.log" || tail -20 "${WORK}/deploy.log"; } | head -40; die "androiddeployqt / Gradle failed"; }
+cmp -s "${QPA_PLUGIN}" "${WORK}/build/android-build/libs/${F180_ABI}/${QPA_PLUGIN_NAME}" \
+    || die "the Gradle project holds another ${QPA_PLUGIN_NAME} than the rebuilt one (androiddeployqt kept Qt's?)"
 UNSIGNED="$(ls -t "${WORK}"/build/android-build/build/outputs/apk/"${VARIANT}"/*.apk 2>/dev/null | head -1)"
 [ -n "${UNSIGNED}" ] || die "Gradle made no ${VARIANT} APK (${WORK}/deploy.log)"
 
