@@ -600,7 +600,7 @@ PySide6 for the small tests. No source file changed; everything is in
   the work half a second later; the timeline fix (E8-07) helps only when all steps fit on screen; the
   blinking cursor (E8-08) does not happen on the Quest at all (no window there is ever "active", so
   no cursor blinks).
-- New: every right-click menu (timeline, browser, application menu, workspace menu and 13 more) is
+- New: every right-click menu (timeline, browser, application menu, workspace menu and 14 more) is
   kept in memory after it closes: about 66-244 KB each, for the whole session.
 
 ### Verdicts
@@ -619,12 +619,15 @@ PySide6 for the small tests. No source file changed; everything is in
 ### Missed in this area
 
 - **Right-click and drop-down menus are never deleted** (per event: each time one opens; RAM for the
-  session). 17 places make `QtWidgets.QMenu(<long-lived widget>)`, `exec_()` it and never
-  `deleteLater()` it (AST scan): `timeline_ui.py:1726` (step menu) and `:1607`, `browser_ui.py:2466`
-  (row menu, shown at `:2453`), `ribbon_ui.py:918` (the application menu, which also builds a copy
-  of each FreeCAD menu, `:952`), `:846` (workspace menu), `:789`, `:815`, `:1025`, `:1311`,
-  `animation_timeline_ui.py:542, 803`, `appearance_ui.py:822, 839`, `material_ui.py:294`,
-  `data_panel_ui.py:957, 1906`, `drawing_sheets_ui.py:145`, `scripts_ui.py:568`. Measured
+  session). 18 places make `QtWidgets.QMenu(<long-lived widget>)`, `exec_()` it and never
+  `deleteLater()` it (AST scan for a parented `QMenu` and `exec_` without `deleteLater` in one
+  function, plus the browser's, built in one method and shown in another; lines are the `QMenu(`
+  calls): `timeline_ui.py:1726` (step menu) and `:1609` (group menu), `browser_ui.py:2466` (row
+  menu, shown at `:2453`), `ribbon_ui.py:921` (the application menu, which also makes a copy of
+  each FreeCAD menu that has Preferences in it, `:952`), `:849` (workspace menu), `:791`, `:823`,
+  `:1028`, `:1317`, `animation_timeline_ui.py:545, 809`, `appearance_ui.py:826, 843`,
+  `material_ui.py:299`, `data_panel_ui.py:964, 1909`, `drawing_sheets_ui.py:149`,
+  `scripts_ui.py:574`. (The timeline's settings menu, `:1663`, already deletes itself.) Measured
   (`micro/menu_leak.py`, a 24-entry menu with a submenu, 200 opens): **+2 widgets and +66 KB per
   menu** under xcb (the same with `WA_DontShowOnScreen`, as on the Quest), **+244 KB** with Qt's
   offscreen raster platform (backing store kept in the process, as on Android); with `deleteLater()`
