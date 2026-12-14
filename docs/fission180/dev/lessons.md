@@ -140,6 +140,11 @@ test there only checks that the border is asked for.
 - In a sketch, Line is FreeCAD's own tool under the hood (`sketch_line.LineChain`), not
   Fission's `sketch_draw.DrawTool`: a test of the tool prompt beside the pointer (`Hint`) needs
   one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
+- A right-click (VR's A) a few pixels inside a text box's edge can land on its **frame**, not
+  its text area (`viewport()`): Qt's scroll areas open no menu for a mouse context-menu event on
+  the frame (2026-12-14, the AI chat's transcript: no menu, the step waited 30 s). Aim at a
+  point of the `viewport()`. Find what an event reached with an application event filter that
+  logs it, rather than guessing.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 

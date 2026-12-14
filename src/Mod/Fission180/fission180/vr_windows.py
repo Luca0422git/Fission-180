@@ -14,9 +14,12 @@
   the left controller ... I don't want it to follow my gaze"): they sit on the left side of the
   left controller, static to it, side by side (the newest nearest the controller), tilted for
   reading as the palette is; a tall one is shown at most DIALOG_MAX_H tall. A menu or list
-  that opened over another panel (the browser's right-click menu, a drop-down of a dialog) sits
-  on that panel where it is on the desktop. Names are typed on the pad's ABC page (vr_keypad):
-  Save As and questions asking for a text get the note "Type the name on the pad".
+  that opened over another panel (the browser's right-click menu, a drop-down of a dialog, the
+  AI panel's drop-downs and menus) sits on that panel where it is on the desktop; of the panels
+  it is over (or right next to), the one whose window holds the widget it opened from, else the
+  newest. Other VR layers' panels count too (a layer's anchor_panels(): the AI panel, vr_ai).
+  Names are typed on the pad's ABC page (vr_keypad): Save As and questions asking for a text get
+  the note "Type the name on the pad".
 - The Home page (vr_home): while the Home tab is in front, a screen straight ahead in the room
   (Luca, 2026-12-14: "There's no home screen"). A menu that opens over it (a tile's right-click
   menu) sits on it where it opened.
@@ -347,6 +350,43 @@ def task_region(view):
     return QtCore.QRect(0, 0, full.width(), max(min(full.height(), content.bottom() + 10), 60))
 
 
+def owner_panel(widget, panels):
+    """The panel (of `panels`) whose widget holds the one the pop-up `widget` opened from: its
+    parent, its parent's parent... (the nearest wins: a submenu's is its menu's), or None.
+    Closeness alone picks the wrong panel where two mirrored windows touch on the desktop (the
+    AI dock right next to the Home page)."""
+    by_key = {}
+    for panel in panels:
+        by_key[_key(panel.widget)] = panel  # (the newest of two showing one widget)
+    try:
+        holder = widget.parentWidget()
+        for _ in range(64):
+            if holder is None:
+                return None
+            found = by_key.get(_key(holder))
+            if found is not None:
+                return found
+            holder = holder.parentWidget()
+    except RuntimeError:
+        pass
+    return None
+
+
+def layer_anchors(ctx):
+    """The other VR layers' panels a pop-up opened over sits on (a layer's anchor_panels(): the
+    AI panel, vr_ai), in the layers' order."""
+    found = []
+    for layer in getattr(ctx, "layers", None) or []:
+        fn = getattr(layer, "anchor_panels", None)
+        if fn is None:
+            continue
+        try:
+            found.extend(p for p in fn() if p is not None and not p.destroyed)
+        except Exception as exc:
+            vp._warn_once("the panels of the %s layer" % getattr(layer, "name", "?"), exc)
+    return found
+
+
 class Shown:
     def __init__(self, widget, kind, panel, note, anchor=None, local=None):
         self.widget = widget
@@ -439,15 +479,21 @@ class Popups:
 
     @staticmethod
     def _anchor(widget, anchors):
-        """The newest mirrored window the pop-up opened over (or right next to)."""
+        """The mirrored window the pop-up opened over (or right next to): of those, the one
+        that holds the widget it opened from (a combo box's list, a widget's right-click menu:
+        owner_panel), else the newest."""
         place = QtCore.QRect(widget.mapToGlobal(QtCore.QPoint(0, 0)), widget.size())
-        for panel in reversed(anchors):
+        near = []
+        for panel in anchors:
             if panel.destroyed or not panel.usable() or panel.widget is widget:
                 continue
             area = panel.global_rect().adjusted(-ANCHOR_REACH, -ANCHOR_REACH, ANCHOR_REACH, ANCHOR_REACH)
             if area.contains(place.topLeft()) or area.intersects(place):
-                return panel
-        return None
+                near.append(panel)
+        owner = owner_panel(widget, near)
+        if owner is not None:
+            return owner
+        return near[-1] if near else None
 
     def panels(self):
         return [i.panel for i in self.shown.values() if not i.panel.destroyed]
@@ -459,7 +505,8 @@ class Popups:
 
 
 class Windows:
-    """The X panel, the Home screen and the pop-ups, run by the panels layer each frame."""
+    """The X panel, the Home screen and the pop-ups, run by the panels layer each frame (a pop-up
+    also sits on another layer's panel: layer_anchors)."""
 
     def __init__(self):
         self.x = XPanel()
@@ -476,8 +523,8 @@ class Windows:
         except Exception as exc:
             vp._warn_once("the screens", exc)
         try:
-            self.popups.update(ctx, now, anchors=self.x.panels() + self.screens.panels() + self.popups.panels(),
-                               skip=self.screens.widgets())
+            anchors = self.x.panels() + self.screens.panels() + layer_anchors(ctx) + self.popups.panels()
+            self.popups.update(ctx, now, anchors=anchors, skip=self.screens.widgets())
         except Exception as exc:
             vp._warn_once("pop-ups", exc)
 

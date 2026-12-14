@@ -24,6 +24,13 @@ AI6 The laser + trigger on the panel's X: the desktop's AI panel closes and VR's
 AI7 The ≡ entry opens it again, and the same entry closes it (desktop and VR).
 AI8 UTILITIES > AI from the Y palette (the ribbon's own command, as the palette runs it): VR shows
     the panel; UTILITIES > AI again closes it. The ribbon back on SOLID, every panel closed.
+AI9 (between AI4 and AI5, on the Chat tab) The laser + trigger on the chat's AI drop-down: its list
+    shows as a panel ON the AI panel, where it is on the desktop (as menus over the X panel do),
+    and the AI panel does not move (the list is no dialog on the left controller). The Home tab in
+    front: A near the transcript's left edge (right next to the Home page on the desktop) opens
+    its right-click menu (vr_windows.ANCHOR_REACH made 60 px meanwhile: the menu is within reach of
+    the Home page too, as with Windows' thinner frames), and it too sits on the AI panel, not on
+    the Home screen. The design's tab in front again.
 """
 
 from Fission180Tests.gui import harness as h
@@ -262,6 +269,184 @@ ai_chat.done = lambda: a.hands().done() and _page().tabs.currentWidget() is _pag
 ai_chat.done_what = "the Chat tab chosen with the laser"
 
 
+# -- AI9: a drop-down and a right-click menu of the AI panel sit on it -----------------------------
+def _popups():
+    found = [slot.layer for slot in a.ctx().slots if slot.name == "panels" and slot.on]
+    return found[0].windows.popups if found else None
+
+
+def _popup_panel(popup):
+    popups = _popups()
+    return popups.panel_for(popup) if popups is not None and popup is not None else None
+
+
+def _right_menu():
+    """The right-click menu open now (a pop-up QMenu), or None."""
+    from PySide import QtWidgets
+
+    menu = QtWidgets.QApplication.activePopupWidget()
+    return menu if isinstance(menu, QtWidgets.QMenu) and menu.isVisible() else None
+
+
+def _on_ai_panel(popup, what):
+    """Checks: the pop-up's VR panel lies on the AI panel (its plane, just in front of it) where
+    the pop-up is on the desktop (measured from the dock's corner, in the panel's pixels a metre);
+    the AI panel did not move (vr_ai.dialog_sizes counts no pop-up of its own)."""
+    from fission180 import vr_ai
+    from fission180 import vr_math as vm
+    from fission180.compat import QtCore
+
+    panel, dock, shown = _panel(), _dock(), _popup_panel(popup)
+    h.check("AI9 %s: VR shows it as a panel" % what, shown is not None)
+    if shown is None:
+        return
+    per_m = dock.width() / panel.width_m
+    corner = popup.mapToGlobal(QtCore.QPoint(0, 0)) - dock.mapToGlobal(QtCore.QPoint(0, 0))
+    want = ((corner.x() + popup.width() / 2.0 - dock.width() / 2.0) / per_m,
+            -(corner.y() + popup.height() / 2.0 - dock.height() / 2.0) / per_m)
+    inverse = vm.pose_inverse(panel.pose)
+    middle = vm.pose_apply(inverse, shown.pose[0])
+    edge = vm.pose_apply(inverse, vm.pose_apply(shown.pose, (shown.width_m / 2.0, shown.height_m / 2.0, 0.0)))
+    h.check("AI9 %s: ... on the AI panel, where it is on the desktop" % what,
+            shown.parent == panel.parent and abs(middle[0] - want[0]) < 0.002 and abs(middle[1] - want[1]) < 0.002,
+            (shown.parent == panel.parent, middle, want))
+    h.check("AI9 %s: ... in its plane, just in front of it" % what,
+            0.0 < middle[2] < 0.05 and abs(edge[2] - middle[2]) < 1e-4, (middle, edge))
+    h.check("AI9 %s: ... and the AI panel did not move" % what,
+            a.close(panel.pose[0], S["ai_pose"][0]) and a.close(panel.pose[1], S["ai_pose"][1]),
+            (panel.pose, S["ai_pose"]))
+    h.check("AI9 %s: ... nor counts it as a dialog on the controller" % what, vr_ai.dialog_sizes(a.ctx()) == [],
+            vr_ai.dialog_sizes(a.ctx()))
+
+
+def ai_drop():
+    from fission180 import vr_ai
+
+    h.check("AI9 no dialog on the left controller before (the AI panel nearest it)",
+            vr_ai.dialog_sizes(a.ctx()) == [], vr_ai.dialog_sizes(a.ctx()))
+    S["ai_pose"] = _panel().pose
+    _click(_spot_of(_page().chat.provider), "the chat's AI drop-down")
+
+
+ai_drop.done = lambda: a.hands().done() and _page().chat.provider.view().isVisible() \
+    and _popup_panel(_page().chat.provider.view().window()) is not None
+ai_drop.done_what = "the chat's AI drop-down open, as a panel in VR"
+
+
+def ai_dropped():
+    combo = _page().chat.provider
+    _on_ai_panel(combo.view().window(), "the chat's AI drop-down (a click in VR opens it)")
+    combo.hidePopup()
+
+
+ai_dropped.done = lambda: not _page().chat.provider.view().isVisible()
+ai_dropped.done_what = "the drop-down closed"
+
+
+def ai_home():
+    from fission180 import home_ui
+
+    import FreeCAD as App
+
+    S["design_doc"] = App.ActiveDocument.Name
+    _away()
+    home_ui.show()
+
+
+def _home_panel():
+    from Fission180Tests.gui import vr_home_steps
+
+    return vr_home_steps.home_panel()
+
+
+ai_home.done = lambda: a.hands().done() and _home_panel() is not None and _home_panel().visible
+ai_home.done_what = "the Home tab in front: VR shows the Home screen, the AI panel too"
+
+
+def _menu_spot():
+    """A point of the chat's transcript 2 px from the left edge of its text (inside its frame:
+    a right-click on a scroll area's frame opens no menu), near the dock's left edge, right next
+    to the Home page on the desktop."""
+    from fission180.compat import QtCore
+
+    inner = _page().chat.transcript.viewport()
+    return _spot_of(inner, QtCore.QPoint(2, inner.height() // 2))
+
+
+def _reach_back():
+    from fission180 import vr_windows
+
+    if "reach" in S:
+        vr_windows.ANCHOR_REACH = S.pop("reach")
+
+
+def ai_menu_over_home():
+    from fission180 import vr_windows
+
+    h.check("AI9 the Home tab in front: VR shows the Home screen and the AI panel", _home_panel() is not None
+            and _panel() is not None)
+    # Here the transcript's text starts 26 px right of the Home page (xvfb's frames), just beyond
+    # ANCHOR_REACH; thinner frames (Windows) put it within. The reach made 60 px while the menu
+    # opens: it is within reach of the Home page AND the AI panel, as it can be on Luca's desktop.
+    S["reach"] = vr_windows.ANCHOR_REACH
+    vr_windows.ANCHOR_REACH = 60
+    S["ai_pose"] = _panel().pose  # (the dock's size, so the panel's, can change with Home in front)
+    spot = _menu_spot()
+    aimed = a._aimed_at(spot) if spot[0] is not None else None
+    if h.check("AI the laser can be aimed at the chat's transcript", aimed is not None, spot):
+        a.hands().then(3, right=aimed).then(3, right={"primary": True}).then(3, right={"primary": False})
+
+
+ai_menu_over_home.done = lambda: a.hands().done() and _right_menu() is not None \
+    and _popup_panel(_right_menu()) is not None
+ai_menu_over_home.done_what = "A on the chat's transcript: its right-click menu, as a panel in VR"
+
+
+def ai_menu_shown():
+    from fission180 import vr_windows
+    from fission180.compat import QtCore
+
+    menu = _right_menu()
+    reach = vr_windows.ANCHOR_REACH
+    _reach_back()
+    place = QtCore.QRect(menu.mapToGlobal(QtCore.QPoint(0, 0)), menu.size())
+    home = _home_panel().global_rect().adjusted(-reach, -reach, reach, reach)
+    h.check("AI9 the transcript's right-click menu opened within reach of the Home page too (the test means "
+            "something)", home.intersects(place), (place, _home_panel().global_rect(), reach))
+    _on_ai_panel(menu, "A on the chat's transcript with Home in front: its right-click menu")
+    menu.close()
+
+
+ai_menu_shown.done = lambda: _right_menu() is None
+ai_menu_shown.done_what = "the right-click menu closed"
+
+
+def ai_design_back():
+    import FreeCAD as App
+    import FreeCADGui as Gui
+    from PySide import QtWidgets
+
+    _reach_back()  # (also when the menu's step did not run to its end)
+    doc = App.getDocument(S["design_doc"])
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    for sub in area.subWindowList():
+        if doc.Label in sub.windowTitle():
+            area.setActiveSubWindow(sub)
+            break
+
+
+def _design_back():
+    from Fission180Tests.gui import vr_home_steps
+
+    import FreeCAD as App
+
+    return _home_panel() is None and vr_home_steps.shows(App.getDocument(S["design_doc"]))
+
+
+ai_design_back.done = _design_back
+ai_design_back.done_what = "the design's tab in front again: VR shows it"
+
+
 def ai_type():
     _click(_spot_of(_page().chat.input), "the chat's message box")
 
@@ -395,6 +580,7 @@ ai_done.done_what = "every left-hand panel closed"
 
 
 STEPS = [
-    ai_menu, ai_open, ai_shown, ai_still, ai_idle, ai_live, ai_fill, ai_scroll, ai_chat, ai_type, ai_typed, ai_x,
+    ai_menu, ai_open, ai_shown, ai_still, ai_idle, ai_live, ai_fill, ai_scroll, ai_chat, ai_drop, ai_dropped, ai_home,
+    ai_menu_over_home, ai_menu_shown, ai_design_back, ai_type, ai_typed, ai_x,
     ai_again, ai_entry_closes, ai_utilities, ai_palette, ai_run, ai_run_again, ai_run_closes, ai_back, ai_done,
 ]

@@ -7,7 +7,8 @@ While the desktop's AI panel shows (ai_panel_ui: UTILITIES > AI, also from the Y
 menu's AI row, vr_menus; an AI call, which opens it on Activity when it was closed), VR shows a
 live picture of its dock (vr_panels.MirrorPanel: its title bar with the X, AI control, Your AIs,
 the Chat and Activity tabs), clicked through with the laser + trigger and scrolled with the right
-stick by the panels layer, like every panel. Where it sits, how big, and the rules:
+stick by the panels layer, like every panel; its drop-downs and right-click menus sit on it where
+they are on the desktop (Layer.anchor_panels, vr_windows). Where it sits, how big, and the rules:
 vr_ai_core.py. It is anchored to the LEFT controller, on its left side beyond the dialogs open
 now (vr_windows' rule: Luca, round 2, "I want all the dialog boxes and options to be anchored to
 the left controller ... I don't want it to follow my gaze").
@@ -100,7 +101,8 @@ def typing_field(dock):
 
 def dialog_sizes(ctx):
     """The sizes of the dialogs on the left controller's left side (the panels layer's pop-ups,
-    vr_windows), the nearest first."""
+    vr_windows), the nearest first. A pop-up that sits on a panel is none of them: the AI panel's
+    own drop-downs and menus sit on it (Layer.anchor_panels), so it stays put while they show."""
     for other in getattr(ctx, "layers", None) or []:
         if getattr(other, "name", None) != "panels":
             continue
@@ -142,6 +144,12 @@ class Layer:
         self._digest = None
         self._polled_at = None
         self._closed = False
+
+    def anchor_panels(self):
+        """The panels a pop-up opened over sits on (vr_windows.layer_anchors): the AI panel, so
+        its drop-downs and right-click menus show on it where they are on the desktop."""
+        panel = self.panel
+        return [panel] if panel is not None and not panel.destroyed else []
 
     def update(self, ctx):
         if self._closed:
