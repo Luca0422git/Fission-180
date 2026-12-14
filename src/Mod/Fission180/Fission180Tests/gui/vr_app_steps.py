@@ -829,27 +829,43 @@ def s_settled():
     h.check("S ... and the laser settles exactly where the aim points", close(c.laser.direction, aim, 1e-12),
             (c.laser.direction, aim))
     S["recorder"].close()
+    S.pop("trigger_seen", None)
     hands().then(3, right=dict(trigger=1.0))
 
 
-s_settled.done = lambda: hands().done()
-s_settled.done_what = "the right trigger pulled"
+def _pulled_then_let_go():
+    """The trigger pulled for 3 frames: the drawn trigger looked at and the trigger let go at once,
+    in the same look (not a step later: the harness settling between two steps took 1.4 s of real
+    time, over Select Other's 1 s long press, which opened over whatever the laser was on and
+    swallowed the next steps' input: xr_check, 2026-12-14)."""
+    if not hands().done():
+        return False
+    if "trigger_seen" not in S:
+        c = ctx()
+        trigger = c.room.controllers[1].parts["trigger"] if c.room.controllers[1] is not None else None
+        S["trigger_seen"] = (trigger is not None and trigger.moved is not None and abs(trigger.moved[1][3]) < 0.999,
+                             trigger.moved if trigger is not None else None)
+        hands().then(3, right=dict(squeeze=0.0, trigger=0.0, turn=NO_TURN))
+        return False
+    return True
+
+
+s_settled.done = _pulled_then_let_go
+s_settled.done_what = "the right trigger pulled, looked at, and let go"
 
 
 def s_trigger():
     from fission180 import vr_settings
 
     c = ctx()
-    trigger = c.room.controllers[1].parts["trigger"] if c.room.controllers[1] is not None else None
-    turned = trigger is not None and trigger.moved is not None and abs(trigger.moved[1][3]) < 0.999
-    h.check("S the drawn trigger is pulled", turned, trigger.moved if trigger is not None else None)
+    turned, moved = S.get("trigger_seen") or (False, None)
+    h.check("S the drawn trigger is pulled", turned, moved)
     vr_settings.set_smoothing("off")  # (the next steps check exact positions)
     c.apply_settings()
-    hands().then(3, right=dict(squeeze=0.0, trigger=0.0, turn=NO_TURN))
 
 
 s_trigger.done = lambda: hands().done()
-s_trigger.done_what = "the right grip and trigger let go, smoothing off again"
+s_trigger.done_what = "smoothing off again"
 
 
 SHOW_AT = (0.07, -0.07, -0.22)  # the right hand held up in front of the eyes
