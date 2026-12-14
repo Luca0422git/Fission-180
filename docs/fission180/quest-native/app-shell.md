@@ -56,7 +56,7 @@ two open points are decided here, section 4 and 5).
 | Staging | `stage.py` | gathers libraries, Python and FreeCAD files into the Gradle project (section 4, 5) |
 | Build | `build_apk.sh`, `CMakeLists.txt` | everything below, one command |
 | Checks | `check_apk.sh` | section 8 |
-| Fission on bionic | `qemu_check.sh` + `native/qemu_fcprobe.c`, `qemu_fission.py`, `python/f180_fission_qemu.py` | the Fission APK's FreeCAD + Fission loaded as the app loads them, under qemu on Android 10's linker; the linker's bindings read back (`fission-apk.md`) |
+| Fission on bionic | `qemu_check.sh` + `native/qemu_fcprobe.c`, `qemu_fission.py`, `python/f180_fission_qemu.py`; `qemu_root_34.sh` + `android_image.py`, `native/qemu_heapprobe.c` | the Fission APK's FreeCAD + Fission loaded as the app loads them, under qemu on Android 10's linker, or Android 14's (the Quest's: Scudo allocator) with `F180_QEMU_ROOT`; the linker's bindings read back (`fission-apk.md` 4.2, 4.2b) |
 | PC trials | `linux_smoke.sh`, `qemu_check.sh` + `native/qemu_pyprobe.c`, `emulate_activity.py`, `activity_hosttest.sh` + `hosttest/` | the same layout and `main()` on Linux with the FreeCAD AppImage's Python (section 9); the APK's own libraries on Android's bionic under qemu (9.1); the activity's install step in Python; the activity's real Java on the PC's JVM with stand-ins for Android's classes, and its unpack time (9.2) |
 
 ## 2. What happens when the app starts
@@ -452,6 +452,7 @@ tools/fission180/android/app/build_apk.sh python-qt        # the milestone, rele
 tools/fission180/android/app/build_apk.sh fission debug    # the debuggable variant (adb shell run-as)
 tools/fission180/android/app/linux_smoke.sh                # the shell's logic on Linux (no Android)
 tools/fission180/android/app/qemu_check.sh [APK]           # the APK's Python on Android's bionic (qemu)
+tools/fission180/android/app/qemu_root_34.sh               # Android 14's root; then F180_QEMU_ROOT=... qemu_check.sh
 tools/fission180/android/app/activity_hosttest.sh [ASSETS] # FissionActivity.java on the PC's JVM
 tools/fission180/android/app/activity_hosttest.sh ASSETS --time 3   # its unpack time
 ```
