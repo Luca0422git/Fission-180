@@ -431,6 +431,19 @@ written is incomplete.**
   imported.
 - **Test**: start test on the trimmed build: 0 missing commands, no errors, AI tools headless run.
 
+**Verification (2026-12-14, coordinator id E1-05): CONFIRMED; the saving is small.**
+
+- Fission imports none of AddonManager, Tux (`NavigationIndicator`/`PersistentToolbars`),
+  OpenSCAD, Robot, Web, Idf or Test. Grep: 0 files; the "Robot" hits are text such as file names.
+- Import times in my 3 starts: `NavigationIndicatorGui` 0.154–0.182 s, `AddonManager`
+  0.066–0.072 s, `Measure` 0.094–0.111 s.
+- Not rerun: the `trim9` RAM figure and the "Failed to wrap widget" caveat.
+- Drop Tux together with BIM:
+  - `Tux/InitGui.py:43` imports `Arch_rc`, so skipping BIM's InitGui alone still loads it while
+    Tux runs.
+  - When `Arch_rc` cannot be imported, Tux renames a user's `Mod/BIM` folder
+    (`Tux/InitGui.py:47-59`).
+
 ### E1-06 The Tasks-panel check runs every 150 ms and searches the whole window each time
 
 - **When**: idle (set up at start; for the idle agent). Counted here because it already ran 46
@@ -449,6 +462,19 @@ written is incomplete.**
   net today.
 - **Test**: `check_waits.py`-style count: fewer than 1 `findChildren` per second at idle (wrap and
   count). The existing scenarios for the Tasks panel (wheel and clicks over an empty panel).
+
+**Verification (2026-12-14, coordinator id E1-06): CONFIRMED. The per-tick figure was
+estimated from a different call.**
+
+- The code is as described (`shell.py:663`, `:668-676`, `:797-831`; started at `:350`, stopped
+  at `:649`).
+- A tick runs `findChildren(QTabWidget, "OverlayRight")`, which wraps only the matches. So the
+  re-measured 1.3–1.4 ms per `findChildren(QWidget)` overstates the cost of a tick.
+- The idle agent measured it independently (`idle.md` E2-02): 285–587 µs per tick hot (about
+  2–4 ms/s), and 9.3–16.4 ms/s in place with the profiler on. Saving: 2–10 ms/s and 6.7
+  wake-ups/s.
+- This is the same finding as E2-02: count it once.
+- PySide6 has no `QPointer`: keep the widget, and check it with `shiboken6.isValid`.
 
 ### E1-07 numpy starts OpenBLAS worker threads; pivy loads 17 MiB, both unused at start
 
