@@ -4,6 +4,33 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 morning: VR round 4 = 0.1.0-beta.4.3.2.vr.3.2 (quick update) READY BUT HELD** (Luca's choice:
+"Hold vr.3.2"). Another session ("Fission VR on Quest native", started 04:17) pushes its unfinished Quest
+port to `experimental-vr` (133 files, ~30k lines by 06:20, incl. src/Base/Tools.cpp and Fission180XR C++,
+Init.py/InitGui.py quest_mode hooks, its own vr_keyboard): the core id changed, so no quick update can be
+released from experimental-vr (patch_release.py needs a full release with the same core). vr.3.2 sits on the
+local branch `r4-merge` (worktree /home/user/fission-r4), based on experimental-vr 0206763c53 + this round;
+it does NOT contain the Quest commits. [ ] When the Quest session finishes or moves to its own branch:
+merge, retest (unit, vr_app/vr_menus/vr_panels/vr_pointer/vr_quit/view_*, xr_check), push, CI, dispatch.
+In vr.3.2 (8 helpers in parallel, Luca: "Get a swarm of subagents working on this now"):
+- Close/quit freeze: quitting with VR on crashed 6/10 (heap freed after Qt; FreeCAD's crash handler then
+  deadlocks in malloc: the "freeze"); vr_view._hook_quit stops VR at mainWindowClosed/aboutToQuit (0/10);
+  VR lets go of a closing design in a GUI document observer (before view providers die). Closing in VR
+  otherwise only stalls ~2.5 s for the automatic version save, now with a "Saving a version of ..." note.
+- View tab: selection_ui._only_looking (no click/box/Select Other/hover in View: a box search over 6518
+  elements took 4 s); Windows full-screen 1 px border (titlebar_win.full_screen_border) so View's menu shows.
+  [ ] FreeCAD MainWindow.cpp setHasBorderInFullScreen Qt 6 branch is broken (casts the QWindow): fix in a
+  full build. [ ] Luca to confirm the View menu on Windows.
+- Controller letters readable when lit (lit textures). Home screen in VR (vr_home). AI panel in VR (vr_ai).
+  Typing: pad for sketch dimensions / parameters, ABC page (keys ~12 mm: [ ] Luca to say if hittable).
+  Double-click, B = Esc (backs out of VR menus first), left trigger = Shift (not range-select in lists: Qt
+  reads app-wide modifiers). VR messages (vr_feedback: reasons under the laser dot, working note via
+  vr_view.show_now without a blank frame, selection box). ≡ > Navigation bar page (NAV_BAR).
+- Review found and fixed: API key shown in plain text on the pad (now displayText), AI popups anchoring,
+  Home visit reset the world, AI note vs pad. VR gap audit: docs/fission180/vr-feedback/2026-12-14-vr-gap-audit.md.
+- Not fixed: versions_ui._finish_interrupted can hold the window up to 10 s with no note (OneDrive/AV
+  refusing a rename); xr_view.cpp drawEyes waits with XR_INFINITE_DURATION (needs a rebuild to bound).
+
 **2026-12-14: study, Fission 180 natively on the Quest (Luca's question, nothing built):**
 `docs/fission180/quest-native-study.md`. The Quest is Android on ARM with OpenGL ES / Vulkan only (Meta: ES
 legacy, Vulkan recommended). Coin3D and FreeCAD need desktop OpenGL 2.0 with the old functions (78 glBegin in
