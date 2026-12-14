@@ -9,6 +9,33 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from fission180 import sketch_select_core as core  # noqa: E402
 
+
+def _quadratic_chain(curves, start, tol=core.TOL):
+    """chain() as it was before it looked up neighbours in a grid: every curve tested for
+    each curve reached (the reference for the same keys in the same order)."""
+    if start not in curves:
+        return []
+    kind, _ends = curves[start]
+    found = [start]
+    seen = {start}
+    frontier = [start]
+    while frontier:
+        nxt = []
+        for key in frontier:
+            ends = curves[key][1]
+            if not ends:
+                continue
+            for other, (other_kind, other_ends) in curves.items():
+                if other in seen or other_kind != kind or not other_ends:
+                    continue
+                if any(core._close(a, b, tol) for a in ends for b in other_ends):
+                    seen.add(other)
+                    found.append(other)
+                    nxt.append(other)
+        frontier = nxt
+    return found
+
+
 RECT = {
     0: ("normal", [(0, 0), (40, 0)]),
     1: ("normal", [(40, 0), (40, 30)]),
@@ -18,6 +45,71 @@ RECT = {
 
 
 class Chain(unittest.TestCase):
+    def test_same_as_testing_every_curve(self):
+        """Random sketches (chains, branches, duplicates, curves of other kinds, closed
+        curves, end points just inside and just outside the tolerance, odd numbers): the
+        same keys in the same order as testing every curve for each one reached."""
+        import random
+
+        rng = random.Random(1807)
+        tol = core.TOL
+        offsets = (0.0, tol * 0.5, tol, -tol, tol * 1.0000001, tol * 0.999, 3 * tol, 2 * tol)
+        for case in range(300):
+            spread = rng.choice((1.0, 5e-6, 1e4, 1e9, 1e12))
+            spots = [
+                (rng.randint(-6, 6) * spread, rng.randint(-6, 6) * spread)
+                for _ in range(rng.randint(3, 25))
+            ]
+            curves = {}
+            for i in range(rng.randint(1, 60)):
+                key = rng.choice((i, -3 - i, "g%d" % i))
+                kind = rng.choice(("normal", "normal", "normal", "construction", "projected"))
+                if rng.random() < 0.08:
+                    curves[key] = (kind, [])  # a closed curve
+                    continue
+                ends = []
+                for _ in range(2):
+                    x, y = rng.choice(spots)
+                    ends.append((x + rng.choice(offsets), y + rng.choice(offsets)))
+                if rng.random() < 0.03:
+                    ends[1] = (float("nan"), ends[1][1])
+                if rng.random() < 0.03:
+                    ends[0] = (float("inf"), ends[0][1])
+                curves[key] = (kind, ends)
+            for start in list(curves)[:12] + ["missing"]:
+                for t in (tol, 0.0, 0.25, 1e-3):
+                    self.assertEqual(
+                        core.chain(curves, start, t),
+                        _quadratic_chain(curves, start, t),
+                        (case, start, t),
+                    )
+
+    def test_a_long_outline_tests_only_neighbours(self):
+        """2,000 curves in a ring (an imported outline): each curve reached is tested against
+        its neighbours only (every curve was tested for each one: 1.5 s here)."""
+        import math
+
+        n = 2000
+        pts = [
+            (math.cos(2 * math.pi * i / n) * 100, math.sin(2 * math.pi * i / n) * 100)
+            for i in range(n)
+        ]
+        curves = {i: ("normal", [pts[i], pts[(i + 1) % n]]) for i in range(n)}
+        tests = [0]
+        close = core._close
+
+        def counted(a, b, tol):
+            tests[0] += 1
+            return close(a, b, tol)
+
+        core._close = counted
+        try:
+            got = core.chain(curves, 0)
+        finally:
+            core._close = close
+        self.assertEqual(sorted(got), list(range(n)))
+        self.assertLess(tests[0], 10 * n, tests[0])
+
     def test_rectangle_from_any_edge(self):
         for start in RECT:
             self.assertEqual(sorted(core.chain(RECT, start)), [0, 1, 2, 3])
