@@ -65,6 +65,10 @@ XR_MODULE = None
 LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
 # Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
 EXTRA_LAYERS = []
+# QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): VR is the only screen on the
+# Quest, so start() works with no design in front too (an empty world until one is). Quest mode
+# also adds vr_keyboard to LAYER_MODULES and guards toggle, Context.close_vr and _tell there.
+EMPTY_START = False
 
 IDLE_MS = 20  # while the headset shows no frames yet (no picture wanted): look again in 20 ms
 FOLLOW_EVERY_S = 0.5  # how often VR looks which design is in front (it shows that one)
@@ -705,7 +709,7 @@ def start(view=None):
             return False
         if view is None:
             view = active_view()
-        if view is None:
+        if view is None and not EMPTY_START:  # (QUEST HOOK: see EMPTY_START)
             _tell("Open a design first: VR shows the design in front.")
             return False
         try:

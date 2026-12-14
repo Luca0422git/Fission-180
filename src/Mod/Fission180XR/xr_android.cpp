@@ -272,7 +272,9 @@ bool startGl(std::string& message)
     const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
     EGLContext context = eglCreateContext(display, config, EGL_NO_CONTEXT, contextAttributes);
     if (context == EGL_NO_CONTEXT) {
-        message = "cannot make an OpenGL ES 3 context for VR (EGL error 0x" + std::to_string(eglGetError()) + ")";
+        char error[16];
+        std::snprintf(error, sizeof(error), "0x%x", unsigned(eglGetError()));
+        message = std::string("cannot make an OpenGL ES 3 context for VR (EGL error ") + error + ")";
         return false;
     }
     // (a tiny pbuffer, never drawn to: every picture goes to OpenXR's images; with

@@ -8,7 +8,9 @@
 # identifiers; CMakeLists.txt asks for find_package(ICU REQUIRED COMPONENTS uc i18n).
 # (A core patch made in parallel, core-patches.md #23, answers the same question on Android with
 # Qt's QChar tables instead and skips ICU there. If that patch stays, nothing in the APK needs ICU
-# and this library is the fallback. `build.sh --compare-qchar` measures how far the two agree.)
+# and this library is the fallback. `build.sh --compare-qchar` measures how far the two agree:
+# Qt 6.8.3 follows Unicode 16.0, ICU 75.1 (the desktop) Unicode 15.1, so 4,433 code points, all
+# new in Unicode 16.0, give a different object name on the Quest than on the PC.)
 #
 # Version: 75.1, what pixi.lock builds FreeCAD 1.1.4 / Fission with today (conda-forge
 # icu-75.1-he02047a_0, pixi.lock:7706): same tarball and sha256 as that package's recipe; its
@@ -23,9 +25,11 @@
 #     below: the same stub on the build machine gives, for all 1,114,112 code points and for
 #     FreeCAD's own getIdentifier code, the same answers as FreeCAD's desktop ICU with full data.
 #   - STATIC, not shared, because it is much smaller and safe here:
-#       * size: FreeCAD links only what it calls (u_charType, UTF-8 <-> UTF-16): the link test
-#         below measures what ends up in the library (a few tens of KB) against ~2 MB + ~3 MB of
-#         code in a shared libicuuc.so + libicui18n.so (sizes printed below);
+#       * size: FreeCAD links only what it calls (u_charType, UTF-8 <-> UTF-16). Measured by the
+#         link test's linker map: 60,058 bytes end up in the library (46,448 of them the
+#         general-category table), nothing from libicui18n.a or libicudata.a; a shared
+#         libicuuc.so + libicui18n.so would carry at least 1,719,576 + 2,578,313 bytes of code and
+#         data (llvm-size of the same objects), all mapped at start;
 #       * one user: only libFreeCADBase.so links ICU. Qt 6.8.3 for Android is built without ICU
 #         (QT_FEATURE_icu -1, no libicu in any Qt library's NEEDED), Xerces-C uses iconv
 #         (deps/xerces-c), Python/PySide/OCCT do not use it. So there is one copy, no shared state;
@@ -42,8 +46,10 @@
 #     common/Makefile.in:75-76), a build-machine path. Nothing ICU-side looks for data unless asked.
 #   - Only stubdata, common and i18n are compiled: no tools, io, layoutex, extras, samples, tests;
 #     --disable-dyload (no dlopen in putil), plugins off (ICU's default).
-#   - FreeCAD's CMake asks for uc and i18n only, not data: with static libraries the stub has to
-#     be on the link line too (see the link test; libicudata.a is a 1-object archive).
+#   - FreeCAD's CMake asks for uc and i18n only, not data, and that is enough: nothing FreeCAD
+#     calls reaches ICU's data loader, so the link needs no libicudata.a (link test "freecad", NDK
+#     defaults --no-undefined --fatal-warnings). ICU::data / -licudata (the 1,132-byte stub) is
+#     only needed if FreeCAD ever calls a data-dependent ICU function (link test "withdata").
 #   - -O2, -fPIC (it goes into a shared library), -ffunction-sections -fdata-sections.
 # Cross-compiling ICU needs a host ICU build first (ICU's configure stops otherwise:
 # source/configure.ac:229-231). It is built in .fission180-cache/android/build/icu-host with the
@@ -319,24 +325,23 @@ EOF
             f180_log "icu: CMake found ICU outside the prefix"; return 1
         fi
         if ! out="$(cmake --build "${t}/build-${variant}" -j "${F180_JOBS}" 2>&1)"; then
-            if [ "${variant}" = freecad ]; then
-                f180_log "icu: link test with FreeCAD's exact find_package(ICU ... uc i18n) FAILED:"
-                grep -E 'error|undefined' <<<"${out}" | head -5 | sed 's/^/    /'
-                echo "freecad-components-fail" > "${t}/result-freecad"
-                continue
-            fi
-            echo "${out}" | tail -20; f180_log "icu: link test (${variant}) failed"; return 1
+            grep -E 'error|undefined' <<<"${out}" | head -10 | sed 's/^/    /'
+            f180_log "icu: link test (${variant}) failed"; return 1
         fi
-        echo "ok" > "${t}/result-${variant}"
         so="${t}/build-${variant}/libf180icutest.so"
         f180_check_elf "${so}"
         local dyn dsym
         dyn="$("${READELF}" -d "${so}")"
         if grep -q 'NEEDED.*libicu' <<<"${dyn}"; then f180_log "icu: test library needs a shared ICU"; return 1; fi
+        # No ICU function from the archives may be exported (GLOBAL). WEAK ones are ICU header
+        # templates the caller's own code instantiates (icu::StringByteSink<std::string> from
+        # UnicodeString::toUTF8String), exactly as on the desktop: listed, not an error.
         dsym="$("${READELF}" --dyn-syms --wide "${so}")"
-        if grep -Eq '_75$|icu_75' <<<"${dsym}"; then
-            f180_log "icu: test library exports ICU symbols"; grep -E '_75$|icu_75' <<<"${dsym}" | head -5; return 1
+        if awk '$5 == "GLOBAL" && $7 != "UND" && ($8 ~ /_75$/ || $8 ~ /icu_75/) { f = 1 } END { exit !f }' <<<"${dsym}"; then
+            f180_log "icu: test library exports ICU functions from the archives"
+            awk '$5 == "GLOBAL" && ($8 ~ /_75$/ || $8 ~ /icu_75/)' <<<"${dsym}" | head -5; return 1
         fi
+        echo "    weak ICU header-template symbols the caller instantiates: $(awk '$5 == "WEAK" && $7 != "UND" && $8 ~ /icu_75/' <<<"${dsym}" | wc -l)"
         grep -q 'NEEDED.*\[libf180icutest\.so\]' <<<"$("${READELF}" -d "${t}/build-${variant}/f180icurun")" \
             || { f180_log "icu: test program does not need libf180icutest.so"; return 1; }
         # Bytes that came from the ICU archives (input sections in the linker map).
@@ -349,7 +354,6 @@ EOF
             "${t}/build-${variant}/f180icutest.map" | sort > "${t}/icu-bytes-${variant}.txt"
         f180_log "icu: link test (${variant}) passed: $(stat -c %s "${so}") bytes, no ICU export, no libicu NEEDED"
     done
-    [ -f "${t}/result-withdata" ] || return 1
 }
 
 # The same check program on the build machine (host ICU, same stub data) and, if qemu-aarch64 is
@@ -379,7 +383,7 @@ run_tests() {
             && grep -q '^u_init U_ZERO_ERROR' "${t}/host-full.txt"; then
             if diff <(grep -E '^(icu|expect|sweep|ident) ' "${t}/host-stub.txt") \
                     <(grep -E '^(icu|expect|sweep|ident) ' "${t}/host-full.txt") > "${t}/stub-vs-full.diff"; then
-                f180_log "icu: stub data == FreeCAD desktop's full ICU data ($(stat -c %s "${APPIMAGE_LIB}/libicudata.so.75") bytes): every code point and every name identical"
+                f180_log "icu: stub data == FreeCAD desktop's full ICU data ($(stat -L -c %s "${APPIMAGE_LIB}/libicudata.so.75") bytes): every code point and every name identical"
             else
                 cat "${t}/stub-vs-full.diff"; f180_log "icu: stub and full data differ"; return 1
             fi

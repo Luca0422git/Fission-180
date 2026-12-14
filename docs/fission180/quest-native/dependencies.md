@@ -16,12 +16,13 @@ Nothing was built for this report. Scratch files: `.fission180-cache/quest-nativ
   - Python 3.11.14 for Android, from Chaquopy on Maven Central.
   - Khronos' OpenXR loader for Android, also on Maven Central.
 - **We compile these ourselves:** OpenCASCADE 7.8.1 (officially supported on Android arm64), Boost,
-  Xerces, ICU, yaml-cpp, fmt, FreeType, Coin, GLU, gl4es, pivy and numpy.
+  Xerces, ICU, yaml-cpp, fmt, FreeType, Coin, GLU, gl4es, pivy and numpy. *(Verifier: ICU is no
+  longer needed by FreeCAD on Android, see the next point.)*
 - **Easy savings:**
   - FreeCAD uses ICU only to ask "is this character a letter?", and that answer is compiled into
     ICU's code. Its 30.7 MB data file can be left out. *(Verifier, 2026-12-14: since this was
     written, wave 2 went further: on Android FreeCAD no longer uses ICU at all and asks Qt instead,
-    `docs/fission180/core-patches.md` entry #23, `CMakeLists.txt:81-85`, `src/Base/Tools.cpp:25-47`.)*
+    `docs/fission180/core-patches.md` entry #23, `CMakeLists.txt:81-85`, `src/Base/Tools.cpp:25-34` and `:45` onward.)*
   - FreeCAD needs 34 of the 51 OpenCASCADE libraries in today's desktop build.
   - ~~Chaquopy's Python library is 5.4 MB, against 25.5 MB in today's desktop build.~~
     *Corrected by the verifier:* this is not a real saving. The desktop file is big because it
@@ -84,8 +85,11 @@ Nothing was built for this report. Scratch files: `.fission180-cache/quest-nativ
   name.
 - Both are release (non-debug) builds of CPython 3.11, so they share the cp311 ABI. CPython keeps the
   ABI stable inside 3.11.x; that is the general CPython rule, not re-read here.
-- **Not verified on a device.** The wheel itself could not be downloaded (section 7) to read its
-  `NEEDED` list.
+- *Measured by the verifier (2026-12-14)* on the downloaded 6.8.3 wheels with NDK r26b `llvm-readelf -d`:
+  `libshiboken6.abi3.so`, `Shiboken.abi3.so`, `libpyside6.abi3.so`, `QtCore.abi3.so` and
+  `QtWidgets.abi3.so` all have `NEEDED [libpython3.11.so]` (plain name, the one Chaquopy's file has),
+  plus `libc++_shared.so`, and `RUNPATH [$ORIGIN:$ORIGIN/Qt/lib]`.
+- **Not verified on a device** (still true: nothing has been loaded on a headset yet).
 
 ### 1.2 PySide6 / shiboken6 for Android on download.qt.io
 
@@ -127,21 +131,31 @@ every release from 6.8.0 to 6.12.1; 6.8.3's is 204K.
   - shiboken6 sha256 `dd19a61dc69d097b2283a842bd39295a40f2a1689dce854399edb233e27961a3` (208,964 bytes)
 - **Verdict:** use **PySide6 / shiboken6 6.8.3** with Qt 6.8.3 and NDK r26b. This matches
   `pixi.lock:345` and `:355` and the plan's r26b. Moving to 6.9+ would move the whole APK to NDK r27c.
-- **API 34 (guess until checked):** PySide's script defaults `--api-level` to 34 for 6.8.x
+- **API 34 (measured by the verifier, 2026-12-14):** PySide's script defaults `--api-level` to 34 for 6.8.x
   (`main.py:107`), and Qt's CI does not override it (`execute_android_instructions.yaml:35`). The
   toolchain compiles with `--target=aarch64-linux-android34` (`toolchain_default.tmpl.cmake:13`, `:27`).
-  So the wheel's own libraries (`libpyside6.abi3.so`, `Qt*.abi3.so`, shiboken) probably need Android 14.
+  The downloaded wheels confirm it: the `.note.android.ident` of `libpyside6.abi3.so`, `QtCore.abi3.so`,
+  `QtWidgets.abi3.so`, `libshiboken6.abi3.so` and `Shiboken.abi3.so` says API **34**, NDK `r26b`
+  `10909125`; the Qt library inside the wheel (`PySide6/Qt/lib/libQt6Core_arm64-v8a.so`) says API 28,
+  r26b. So the wheel's own libraries need Android 14.
   - A web-search summary of Meta's docs says every Horizon OS release since v76 (April 2025) is Android
-    14 / SDK 34. I could not read `developers.meta.com`: the host is not allowed here.
-  - Check with `llvm-readelf -n` (the `NT_ANDROID_TYPE_IDENT` API field) once the wheel is in hand.
-- **What the wheels probably lack (guess):** C++ headers and CMake config files. On desktop those come
-  in `shiboken6_generator` and the PySide6 headers, and no Android `shiboken6_generator` wheel is
-  listed.
+    14 / SDK 34. I could not read `developers.meta.com`: the host is not allowed here. (**unverified**)
+- **What the wheels lack (corrected by the verifier, measured on the 6.8.3 wheels):**
+  - The PySide6 wheel **does** carry C++ headers: 104 files under `PySide6/include/` (`pyside.h`,
+    `pysideqobject.h`, `signalmanager.h`, ... and one folder per Qt module).
+  - The shiboken6 Android wheel carries **no** headers (11 files: `libshiboken6.abi3.so`,
+    `Shiboken.abi3.so`, `.py`/`.pyi` files, dist-info).
+  - Neither wheel has CMake config files (no path containing `cmake`).
+  - No Android `shiboken6-generator` wheel exists (its directory page lists no `android` file; 6.8.3
+    has only win_amd64, manylinux aarch64/x86_64 and macOS wheels). So shiboken's headers must come
+    from a desktop `shiboken6_generator` 6.8.3 package.
   - FreeCAD's finders fall back to `find_pip_package`, which asks the **host** Python's pip
-    (`cMake/FreeCadMacros.cmake:273-299`). In a cross build that finds the wrong (desktop) package.
+    (`cMake/FreeCadMacros.cmake:273-299` when written). In a cross build that finds the wrong
+    (desktop) package. *(Verifier: wave 2 has since patched this: on Android `find_pip_package`
+    no longer runs pip, `cMake/FreeCadMacros.cmake:276-286`, core-patches #23.)*
   - So the FreeCAD Android build must pass `SHIBOKEN_INCLUDE_DIR`, `SHIBOKEN_LIBRARY`,
-    `PYSIDE_INCLUDE_DIR` and `PYSIDE_LIBRARY` explicitly. That means 6.8.3 headers from a desktop
-    package, and the Android `.so` files.
+    `PYSIDE_INCLUDE_DIR` and `PYSIDE_LIBRARY` explicitly. That means shiboken's 6.8.3 headers from a
+    desktop package, PySide6's headers from the Android wheel itself, and the Android `.so` files.
   - Or build with `FREECAD_USE_SHIBOKEN=OFF` / `FREECAD_USE_PYSIDE=OFF`
     (`SetupShibokenAndPyside.cmake:4-5`). FreeCAD then imports shiboken at run time and loses the C++
     Quantity converters (`src/Gui/PythonWrapper.cpp:206-260`).
@@ -181,7 +195,10 @@ file, **without BLAS**:
   on the AppImage's `pivy/_coin.so` gives `swig_runtime_data4`. FreeCAD refuses a mismatch and states
   "swig v4.4.x is not compatible with pivy built with swig <=4.3.x" (`cMake/FreeCAD_Helpers/SetupSwig.cmake:118-141`).
   So pin **SWIG 4.3.1** (`pixi.lock:377`) for pivy and FreeCAD alike. SWIG is not installed in this
-  sandbox (`command -v swig`: not found).
+  sandbox (`command -v swig`: not found). *(Verifier: still not on `PATH`, but W2 has since put a
+  SWIG 4.3.1 at `.fission180-cache/android/host/swig-4.3.1/`. SetupSwig's lines moved when wave 2
+  patched it, core-patches #23: the mismatch message is now at `SetupSwig.cmake:132-148`, and on
+  Android the pivy check is skipped, `:107-113`.)*
 - **Patch needed:**
   - pivy links its module against Python only on Windows (`interfaces/CMakeLists.txt:27-33`).
   - The NDK links with `-Wl,--no-undefined` by default (NDK r26b `build/cmake/flags.cmake:96-98`,
@@ -219,10 +236,21 @@ file, **without BLAS**:
   - TKFeat, TKFillet, TKG2d, TKG3d, TKGeomAlgo, TKGeomBase, TKHLR, TKLCAF, TKMath, TKMesh, TKMeshVS
   - TKOffset, TKPrim, TKRWMesh, TKService, TKShHealing, TKTopAlgo, TKV3d, TKVCAF, TKXCAF, TKXSBase, TKernel
 
-  FreeCAD's list is in `cMake/FindOCC.cmake:93-136`.
-- **Dependencies:** FreeType (TKService). RapidJSON is optional and header-only: it gives glTF
-  (TKDEGLTF). The lock has `rapidjson-1.1.0.post20240409`, `pixi.lock:357`.
-- **Off:** FreeImage, FFmpeg, VTK, TBB, Draco, OpenVR (`CMakeLists.txt:419-427` defaults).
+  FreeCAD's list is in `cMake/FindOCC.cmake:93-136`. *(Verifier: that list is only the
+  fallback path. With OCCT's CMake config, `OCC_LIBRARIES` is every toolkit OCCT installed,
+  `FindOCC.cmake:20-23`; FreeCAD's own `conda` preset uses the fallback, `CMakePresets.json`
+  `OCCT_CMAKE_FALLBACK` ON. So with the config path, either build only these toolkits or link with
+  `--as-needed`; W3's script does the latter, `tools/fission180/android/freecad/build.sh:219-225`.
+  The 34 are confirmed: same names and 70,708,192 bytes when rerun, also with SMESH and VTK left
+  out of the walk.)*
+- **Dependencies:** FreeType (TKService). RapidJSON is optional and header-only. *(Verifier:
+  TKDEGLTF builds without it, but glTF reading and writing then report "glTF writer is unavailable
+  - OCCT has been built without RapidJSON support", `src/RWGltf/RWGltf_CafWriter.cxx:1167` at
+  V7_8_1; `USE_RAPIDJSON` defaults to OFF, `CMakeLists.txt:424`, so it must be turned on
+  explicitly. Fission itself has no glTF export, AST/grep of `fission180/`.)* The lock has
+  `rapidjson-1.1.0.post20240409`, `pixi.lock:357`.
+- **Off:** FreeImage, FFmpeg, TBB, Draco, OpenVR, RapidJSON, Eigen (`CMakeLists.txt:419-427` defaults;
+  corrected by the verifier: VTK is not in that list, it is decided by the toolkit list at `:520-522`).
 - **Finding it from FreeCAD:** use OCCT's CMake config (`OCCT_CMAKE_FALLBACK=OFF`, `cMake/FindOCC.cmake:11-23`).
 
 ### 1.6 Qt 6.8 for Android, prebuilt, and the host tools
@@ -278,22 +306,25 @@ file, **without BLAS**:
     (`CMakePresets.json`, preset `conda`).
   - That conda's package carries every host tool Qt's Android CMake wants is a **guess**: its recipe
     was not readable here.
+  - *(Verifier: W2 has since installed aqt's host Qt, `qtbase qtsvg qttools icu`, at
+    `.fission180-cache/android/qt/6.8.3/gcc_64/`; `.f180-installed` there lists each archive's sha256.
+    The Android archives' sha256 in that file match the table above.)*
 
 **Host tools for the whole cross build:**
 
 | Tool | Version | Why | In this sandbox? |
 |-|-|-|-|
 | Android NDK | r26b 26.1.10909125 | everything | yes (`.fission180-cache/android/sdk/ndk/26.1.10909125/source.properties`) |
-| SDK platform + build-tools | android-35 + 35.0.1 (Qt 6.8.3 doc) | APK | script installs android-32 + 34.0.0 (`get_android_sdk.sh:19-20`): **raise it** |
+| SDK platform + build-tools | android-35 + 35.0.1 (Qt 6.8.3 doc) | APK | script installs android-32 + 34.0.0 (`get_android_sdk.sh:19-20`): **raise it**. *(Verifier: the script now also names `QT_PLATFORM="android-34"`, `get_android_sdk.sh:24`; on disk only `platforms/android-32` and `build-tools/34.0.0` so far)* |
 | JDK | 17 (Qt 6.8.3 doc) | Gradle / androiddeployqt | OpenJDK 21.0.13. Whether 21 is enough is a guess |
 | Gradle / AGP | 8.10 / 8.6.0 | APK | no |
 | CMake | >= 3.22 (`CMakeLists.txt:2`) | FreeCAD, OCCT, Coin | 3.28.3 |
 | Ninja | any | | 1.11.1 |
-| Python | 3.11 (build Python must match the target's minor) | FreeCAD's generators, pivy helper, numpy, CPython if self-built | 3.11.18 |
+| Python | 3.11 (build Python must match the target's minor) | FreeCAD's generators, pivy helper, numpy, CPython if self-built | 3.11.18 as `python3.11` (verifier: plain `python3` is 3.13.18 here, so scripts must name `python3.11`; W2's venv `.fission180-cache/android/venv` is 3.11.18) |
 | Cython, meson, meson-python | numpy 1.26.4's | numpy | no |
-| SWIG | **4.3.1** | pivy, FreeCAD's SWIG runtime check | no |
-| Host Qt | 6.8.3 | moc/rcc/uic/lrelease/androiddeployqt | no |
-| Host ICU 75.1 build | 75.1 | ICU cross-compile (`--with-cross-build`, ICU's documented way; **not re-read here**) | no |
+| SWIG | **4.3.1** | pivy, FreeCAD's SWIG runtime check | no (verifier: since installed at `.fission180-cache/android/host/swig-4.3.1/`) |
+| Host Qt | 6.8.3 | moc/rcc/uic/lrelease/androiddeployqt | no (verifier: since installed, `.fission180-cache/android/qt/6.8.3/gcc_64/`) |
+| Host ICU 75.1 build | 75.1 | ICU cross-compile (`--with-cross-build`, ICU's documented way; **not re-read here**) | no (verifier: possibly no longer needed, FreeCAD's Android build drops ICU, core-patches #23) |
 | patchelf | any | SONAME fix (section 6.1) | no |
 | aqtinstall | 3.3.0 | Qt download | pinned by W2 |
 
@@ -328,9 +359,9 @@ imports, from an AST scan of `fission180/`:
 |-|-|-|-|-|-|
 | **Python** | 3.11.14 (`:347`) | everything (`SetupPython.cmake:4`, `BUILD_DYNAMIC_LINK_PYTHON` ON at `InitializeFreeCADBuildOptions.cmake:22`) | Chaquopy prebuilt; CPython 3.11 cross-builds (section 1.1) | No SONAME in Chaquopy's lib (section 6.1) | **Prebuilt** (Chaquopy 3.11.14-0) |
 | **Qt** | qt6-main 6.8.3 (`:355`) | Base/App: Core, Xml, Concurrent, Network. Gui: Widgets, OpenGL(+Widgets), PrintSupport, Svg(+Widgets), UiTools. Host: GuiTools, LinguistTools | Official (section 1.6) | GLES only; downloads are mirror-only (section 7) | **Prebuilt** via aqt |
-| **Boost** | 1.86.0 (`:152-153`) | Base, App, Gui: program_options, regex, thread, date_time (`SetupBoost.cmake:6`); headers everywhere | b2 lists `android` as a `target-os` (`boostorg/build` `src/tools/features/os-feature.jam:12`, `:80` at `boost-1.86.0`). CMake build is unofficial ("the officially supported way ... remains with b2", `boostorg/cmake` `README.md:6-7`) | None known. The AppImage ships 44 Boost libraries; FreeCAD's Base, App and Gui link only these four (`readelf`) | **Build** with b2 or CMake, 4 libraries only |
-| **Xerces-C** | 3.3.0 (`:409`) | Base (document XML), bundled libE57Format (Points, `src/3rdParty/libE57Format/CMakeLists.txt:80`) | CMake build; transcoder picked from icu / gnuiconv / iconv (`cmake/XercesTranscoderSelection.cmake:27-92`), net accessor socket/curl (`XercesNetAccessorSelection.cmake`) | Bionic's `iconv` exists only from API 28 (NDK r26b `sysroot/usr/include/iconv.h:59`, `__INTRODUCED_IN(28)`); fine at 29. Use `-Dtranscoder=icu` (ICU is built anyway) or `iconv`; `-Dnetwork-accessor=socket` or off | **Build** |
-| **ICU** (uc, i18n) | 75.1 (`:125`) | Base only: `Base/Tools.cpp:25-95` (`u_charType`, `icu::UnicodeString`), required by `CMakeLists.txt:81` | ICU cross-compiles (ICU docs, **not re-read here**) | `u_charType` reads a table compiled into the code (`icu4c/source/common/uchar.cpp:36-51` at `release-75-1`), so the **30,741,448-byte data library** (AppImage `libicudata.so.75.1`) is not needed. Link ICU's stub data. i18n is linked but unused (guess from grep) | **Build** with stub data |
+| **Boost** | 1.86.0 (`:152-153`) | Base, App, Gui: program_options, regex, thread, date_time (`SetupBoost.cmake:6`); headers everywhere | b2 lists `android` as a `target-os` (`boostorg/build` `src/tools/features/os-feature.jam:12`, `:80` at `boost-1.86.0`). CMake build is unofficial ("the officially supported way ... remains with b2", `boostorg/cmake` `README.md:6-7`) | None known. The AppImage ships 44 Boost libraries; FreeCAD's Base, App and Gui link only these four (`readelf`). Verifier: so do all 25 module libraries Fission needs except `MeshPart.so`/`MeshPartGui.so`, which also link atomic, chrono, filesystem and serialization, listed among SMESH's libraries in their `NEEDED`; without SMESH, four should suffice (guess until W3 links) | **Build** with b2 or CMake, 4 libraries only |
+| **Xerces-C** | 3.3.0 (`:409`) | Base (document XML), bundled libE57Format (Points, `src/3rdParty/libE57Format/CMakeLists.txt:80`) | CMake build; transcoder picked from icu / gnuiconv / iconv (`cmake/XercesTranscoderSelection.cmake:27-92`), net accessor socket/curl (`XercesNetAccessorSelection.cmake`) | Bionic's `iconv` exists only from API 28 (NDK r26b `sysroot/usr/include/iconv.h:59`, `__INTRODUCED_IN(28)`); fine at 29. Use `-Dtranscoder=icu` (ICU is built anyway) or `iconv`; `-Dnetwork-accessor=socket` or off. Verifier: W2 chose `-Dtranscoder=iconv`, no ICU (`tools/fission180/android/deps/xerces-c/build.sh:18-22`, `:107`) | **Build** |
+| **ICU** (uc, i18n) | 75.1 (`:125`) | Base only: `Base/Tools.cpp:25-95` (`u_charType`, `icu::UnicodeString`), required by `CMakeLists.txt:81` | ICU cross-compiles (ICU docs, **not re-read here**) | `u_charType` reads a table compiled into the code (`icu4c/source/common/uchar.cpp:36-51` at `release-75-1`), so the **30,741,448-byte data library** (AppImage `libicudata.so.75.1`) is not needed. Link ICU's stub data. i18n is linked but unused (guess from grep). **Superseded (verifier):** wave 2 removed ICU from FreeCAD's Android build: `find_package(ICU)` is skipped on Android (`CMakeLists.txt:81-85`) and `getIdentifier` asks Qt's `QChar` there (`src/Base/Tools.cpp:25-34` and `:45` onward), core-patches #23 | ~~**Build** with stub data~~ not needed by FreeCAD on Android (W2 still has `deps/icu/build.sh`; whether anything uses it is for the coordinator) |
 | **zlib** | 1.3.1 (`:439`) | Base, zipios, FreeType | NDK system library `libz.so` (NDK r26b `sysroot/usr/lib/aarch64-linux-android/29/`) | none | **NDK** |
 | **fmt** | 12.0.0 (`:82`); FreeCAD fetches 11.1.4 if missing (`SetupLibFmt.cmake:36-38`) | Base, App | portable C++ (`fmtlib/fmt` README "Portability") | FetchContent needs GitHub at configure time | **Build** 12.0.0, `FREECAD_USE_EXTERNAL_FMT=ON` |
 | **yaml-cpp** | 0.8.0 (`:437`) | Gui, Material, Assembly (AppImage `NEEDED`) | plain C++/CMake (`jbeder/yaml-cpp` `CMakeLists.txt:24-25`); no Android doc | none known (guess) | **Build** shared, tools/tests off |
@@ -338,17 +369,17 @@ imports, from an AST scan of `fission180/`:
 | **FreeType** | 2.14.1 (`:94`) | Part (ShapeString, `Part.makeWireString`, Fission's text tools), OCCT TKService, Coin text | already being built by W2 (`tools/fission180/android/deps/freetype/build.sh`) | none | **Build** (in progress) |
 | **OpenCASCADE** | 7.8.1 (`:307`) | Part and everything above it (section 1.5) | Official arm64 | 34 of 51 toolkits needed | **Build** |
 | **Coin** | coin3d 4.0.3 (`:54`) | Gui (every 3D view), pivy, Fission180XR | No Android docs | 4.0.3 needs Boost headers and has no EGL glue (`coin` `CMakeLists.txt:178` at v4.0.3). 4.0.9 has EGL glue but no Boost, `COIN_BUILD_EGL` (`CMakeLists.txt:119-120`, `:219-246` at v4.0.9). That glue calls `eglBindAPI(EGL_OPENGL_API)` (`src/glue/gl_egl.cpp:225`, `:306`), which Android's EGL does not offer (guess; Android EGL is ES-only), and resolves GL names through `eglGetProcAddress` (`:502`): both need the W1 patch. Turn off runtime `dlopen` of FreeType, zlib, GLU, OpenAL and simage (`CMakeLists.txt:102-109`) and `HAVE_SOUND`; link FreeType and zlib directly | **Build** (version: W1 decides; 4.0.9 recommended). pivy must use the same one |
-| **OpenGL** (+GLU) | libgl 1.7.0, libglu 9.0.3 (`:189`) | Gui, every `*Gui` module; `SetupOpenGL.cmake:11-19` **stops** with no GLU; MeshGui links GLU (`src/Mod/Mesh/Gui/CMakeLists.txt:11`) | gl4es: "known to work on ... Android" and "Standard GLU do works without any issues" (`ptitSeb/gl4es` `README.md:11`, `:61-64`) | FreeCAD calls **no** `glu*` function (grep: 0 hits in Base/App/Gui/Mod) but includes `GL/glu.h` in 8 files | **Build** gl4es (W1) + GLU 9.0.3 or ptitSeb/GLU against gl4es headers |
+| **OpenGL** (+GLU) | libgl 1.7.0, libglu 9.0.3 (`:189`) | Gui, every `*Gui` module; `SetupOpenGL.cmake:11-19` **stops** with no GLU; MeshGui links GLU (`src/Mod/Mesh/Gui/CMakeLists.txt:11`) | gl4es: "known to work on ... Android" and "Standard GLU do works without any issues" (`ptitSeb/gl4es` `README.md:11`, `:61-64`) | FreeCAD calls **no** `glu*` function (grep: 0 hits in Base/App/Gui/Mod) but includes `GL/glu.h` in ~~8~~ **6** files (corrected by the verifier: `GLBuffer.cpp`, `View3DInventorViewer.cpp`, `Quarter/SoQTQuarterAdaptor.cpp`, `SoFCOffscreenRenderer.cpp`, Mesh's `SoFCMeshObject.cpp` and `SoFCIndexedFaceSet.cpp`; 9 include lines counting macOS's `OpenGL/glu.h` in 3 of them) | **Build** gl4es (W1) + GLU 9.0.3 or ptitSeb/GLU against gl4es headers |
 | **SWIG** (host tool) | 4.3.1 (`:377`) | configure check when `BUILD_SKETCHER` (`SetupSwig.cmake:11-22`), pivy | host only | must stay 4.3.x (section 1.4) | **Host install** |
 | **Shiboken6 / PySide6** (C++ side) | pyside6 6.8.3 (`:345`) | Gui's PythonWrapper (optional link) | Android wheels (section 1.2) | headers and CMake config probably missing; host-pip lookup | **Prebuilt** + explicit paths, or OFF |
 | PyCXX | bundled (`src/3rdParty/PyCXX`) | Base, App | n/a | none | in tree |
 | zipios++ | bundled (`SetupZipIos.cmake:17-64`) | Base | n/a | none | in tree |
 | libE57Format | bundled | Points | n/a | needs Xerces | in tree |
-| Microsoft GSL | git submodule `src/3rdParty/GSL` | Gui, Start (`src/Gui/CMakeLists.txt:3-11`) | header-only | **empty in this checkout** (`find`: 0 entries) | submodule init (coordinator owns git) |
-| OndselSolver | git submodule | Assembly (Fission's joints: `joints.py` imports JointObject/UtilsAssembly) | plain C++ (guess) | **empty in this checkout** (0 entries) | submodule init |
+| Microsoft GSL | git submodule `src/3rdParty/GSL` | Gui, Start (`src/Gui/CMakeLists.txt:3-11`) | header-only | ~~**empty in this checkout**~~ checked out since (verifier: `find src/3rdParty/GSL -mindepth 1`: 58 entries) | in tree |
+| OndselSolver | git submodule | Assembly (Fission's joints: `joints.py` imports JointObject/UtilsAssembly) | plain C++ (guess) | ~~**empty in this checkout**~~ checked out since (verifier: 742 entries) | in tree |
 | **OpenXR loader** | bundled trimmed Khronos 1.1.49, **Android files left out** (`src/3rdParty/OpenXR-SDK/CMakeLists.txt:4-11`) | Fission180XR | Khronos' Android loader on Maven Central: `org.khronos.openxr:openxr_loader_for_android` 1.1.49 `.aar` (3,889,904 bytes, sha256 `9a731db8a21bfc5c4be47c8862a508a2e4db3d7167062dc65683cedf7563f0cd`); versions up to 1.1.65 | `Fission180XR/CMakeLists.txt:20-22` requires desktop `OpenGL::GL` | **Prebuilt** AAR, or restore Khronos' Android sources (W4) |
 | pybind11 | 3.0.1 (`:338`) | only CAM and FlatMesh (`InitializeFreeCADBuildOptions.cmake:218-220`) | header-only | none | headers, **only if** CAM or FlatMesh is on |
-| SMESH (bundled 7.7.1 / conda 9.9.0.0 `:371`) + **VTK** 9.3.1 (`:394`) + MEDFile + **HDF5** 1.14.3 (`:121`) | | FEM and **MeshPart**: `BUILD_FEM OR BUILD_MESH_PART` forces SMESH on (`InitializeFreeCADBuildOptions.cmake:206-216`), which needs VTK, MEDFile and HDF5 (`SetupSalomeSMESH.cmake:13-143`) | VTK has an Android build path (not read here) | Very large. MeshPart's C++ already works without SMESH: it throws "SMESH is not available on this platform" (`src/Mod/MeshPart/App/Mesher.cpp:248-249`) and keeps the OCC "Standard" mesher | **Leave out.** Wave 2: small CMake patch so `BUILD_MESH_PART` does not force SMESH (`FISSION180:` + core-patches entry) |
+| SMESH (bundled 7.7.1 / conda 9.9.0.0 `:371`) + **VTK** 9.3.1 (`:394`) + MEDFile + **HDF5** 1.14.3 (`:121`) | | FEM and **MeshPart**: `BUILD_FEM OR BUILD_MESH_PART` forces SMESH on (`InitializeFreeCADBuildOptions.cmake:206-216`), which needs VTK, MEDFile and HDF5 (`SetupSalomeSMESH.cmake:13-143`) | VTK has an Android build path (not read here) | Very large. MeshPart's C++ already works without SMESH: it throws "SMESH is not available on this platform" (`src/Mod/MeshPart/App/Mesher.cpp:248-249`) and keeps the OCC "Standard" mesher | **Leave out.** Wave 2: small CMake patch so `BUILD_MESH_PART` does not force SMESH (`FISSION180:` + core-patches entry). Verifier: done since, `InitializeFreeCADBuildOptions.cmake:206-219` (`BUILD_FEM OR (BUILD_MESH_PART AND NOT ANDROID)`), core-patches #23 |
 | NETGEN | (conda) | FEM | | | leave out (`BUILD_FEM_NETGEN` default OFF off Windows, `:196`) |
 | PCL | 1.15.0 (`:320`) | ReverseEngineering | | | leave out (`FREECAD_USE_PCL` OFF, `:197`) |
 | Spnav / X11 / 3Dconnexion | libspnav 1.1 (`:237`) | Gui's 3D mouse | n/a | | not found on Android, skipped (`SetupSpaceball.cmake`) |
@@ -367,7 +398,7 @@ imports, from an AST scan of `fission180/`:
 | **numpy** | 1.26.4 (`:306`) | 18 Fission files; PartDesign WizardShaft, MeshPart flattening (lazy imports) | none for cp311 (section 1.3) | **Build**, no BLAS |
 | Python's own native modules (`_ssl`, `_ctypes`, `_sqlite3`, `_lzma`, `_bz2`, `_decimal`, `zlib`, `pyexpat`…) | inside Python 3.11.14 | Fission's AI (`ai/providers/_common.py:27` `import ssl`), `vr_scene.py:109-133` (`ctypes`), the standard library | in Chaquopy's target (section 1.1 list) | **Prebuilt** with Python |
 | FreeCAD's and Fission's own extension modules (`FreeCAD`, `Part`, `Fission180XR`…) | (built from this repo) | | | W3 / W4 |
-| PyYAML | 6.0.3 (`:353`) | Material (`src/Mod/Material/materialtools/MaterialModels.py:31`, lazy) | pure-Python mode works without its C extension (guess from PyYAML's design; the C part is optional) | **pure Python** (no `_yaml`) |
+| PyYAML | 6.0.3 (`:353`) | Material (`src/Mod/Material/materialtools/MaterialModels.py:31`, lazy). *Verifier: `MaterialModels.py:31` is a top-level import, not lazy, but nothing in `src/` imports `MaterialModels` (grep: only `Material/CMakeLists.txt:23` installs it); the lazy one is `materialtools/cardutils.py:370`, inside a function* | pure-Python mode works without its C extension. *Verified: `yaml/__init__.py:12-15` in the AppImage's PyYAML wraps `from .cyaml import *` in `try ... except ImportError`* | **pure Python** (no `_yaml`) |
 | Pillow | 12.0.0 (`:323`) | Fission `simulation_results_panels.py` (simulation only) | Chaquopy recipe exists (not checked) | **leave out** with simulation |
 | opencamlib (`ocl`) | 2023.01.11 (`:309`) | Fission `manufacture_engine.py` (CAM) | | **leave out** at first |
 | keyring / secretstorage → cryptography | cryptography 46.0.3 (`:64`) | Fission `secrets_store.py` (desktop keyrings) | | **replace** with Android Keystore (W6) |
@@ -382,7 +413,7 @@ imports, from an AST scan of `fission180/`:
 | CAM (`BUILD_CAM=OFF`) | libarea, pybind11, opencamlib | `manufacture_engine.py` |
 | FlatMesh, Points, ReverseEngineering, Inspection, BIM, OpenSCAD, Robot, Web, Cloud, Test | pybind11, E57 (Points), PCL, VTK | none found in Fission's imports |
 | OpenBLAS | a large math library | numpy linear algebra speed (W7 to measure) |
-| ICU data | 30.7 MB | none (section 2, ICU row) |
+| ICU data | 30.7 MB | none (section 2, ICU row; since wave 2, all of ICU is left out on Android) |
 
 Modules Fission does need, with FreeCAD's own module rules (`CheckInterModuleDependencies.cmake:20-43`):
 
@@ -395,7 +426,9 @@ Modules Fission does need, with FreeCAD's own module rules (`CheckInterModuleDep
 - Draft, which needs Sketcher and TechDraw (Fission's `importDXF` / `importSVG` / `importDWG`)
 - Spreadsheet, which needs Draft
 - Measure
-- Assembly, which needs OndselSolver
+- Assembly, which needs Part, PartDesign and Spreadsheet (`CheckInterModuleDependencies.cmake:20`;
+  corrected by the verifier: OndselSolver is the git submodule Assembly's C++ uses, not one of these
+  module rules)
 - Show
 - Fission180 and Fission180XR
 
@@ -418,6 +451,13 @@ One big build at a time, under `flock .fission180-cache/android/build.lock`, wit
 Critical path: gl4es (W1), then Coin, then pivy, then FreeCAD Gui. OCCT and Boost can be built while
 W1 is still deciding.
 
+*Verifier's notes on this table (2026-12-14):* stage 1's "Qt mirror host" is no longer a blocker
+(section 7.1) and its Qt and wheel downloads are done; ICU (stages 0 and 2) is no longer needed by
+FreeCAD on Android (core-patches #23) and Xerces was built with iconv (W2); OCCT needs
+`-DUSE_RAPIDJSON=ON` passed explicitly for glTF (default OFF, section 1.5); W2's prefix
+(`.fission180-cache/android/prefix/arm64-v8a/lib`) already holds fmt, FreeType, Xerces-C, yaml-cpp and
+Boost's CMake files.
+
 ## 6. Traps found
 
 ### 6.1 Chaquopy's `libpython3.11.so` has no SONAME (measured)
@@ -435,18 +475,24 @@ or link with `-L … -lpython3.11`. Chaquopy's own `lib-dynload` modules record 
 `libpython3.11.so`, as PySide's wheels do. Android refusing absolute `NEEDED` paths at load time is
 from memory (guess). The recorded path is measured.
 
-### 6.2 PySide6 6.8.x Android wheels: compiled for API 34 by default (guess until checked)
+### 6.2 PySide6 6.8.x Android wheels: compiled for API 34 (measured by the verifier)
 
-See section 1.2. If confirmed, the APK's `minSdkVersion` should be 34. Luca's Quest must be on Horizon
-OS v76 or newer (Android 14, from a search summary of Meta's docs, not read directly).
+See section 1.2: the 6.8.3 wheels' own libraries carry API 34 in their Android note (NDK r26b);
+the Qt libraries inside carry API 28. So the APK's `minSdkVersion` should be 34 (the plan already
+says so, `docs/superpowers/plans/2026-12-14-quest-native.md` section 2). Luca's Quest must be on
+Horizon OS v76 or newer (Android 14, from a search summary of Meta's docs, not read directly:
+**unverified**).
 
 ### 6.3 Only one copy of Qt and of `libc++_shared.so`
 
 - The PySide6 wheel carries Qt 6.8.3's Android libraries (recipe lines 32-35). aqt's Qt 6.8.3 for
   Android carries the same libraries.
-- Build FreeCAD against aqt's headers and CMake files, and ship one set. Whether the two sets are
-  byte-identical is a guess (same version and same Qt CI). Qt keeps the binary interface stable within
-  6.8.x either way.
+- Build FreeCAD against aqt's headers and CMake files, and ship one set. ~~Whether the two sets are
+  byte-identical is a guess (same version and same Qt CI).~~ *Measured by the verifier:* every
+  library present in both (17 `.so` files: aqt installed only qtbase, qtsvg, qttools and
+  qttranslations) has the same sha256 in the wheel's `PySide6/Qt/lib/` and in
+  `.fission180-cache/android/qt/6.8.3/android_arm64_v8a/lib/`. Qt keeps the binary interface stable
+  within 6.8.x either way.
 - Everything compiled here uses r26b's `libc++_shared.so`. Do not mix in Chaquopy's or BeeWare's C++
   wheels, which bring LLVM 18 (section 1.3).
 
@@ -456,9 +502,17 @@ These must be switched off or given explicit paths, because the host Python cann
 modules:
 
 - `SetupCoin3D.cmake:41-81` (pivy version)
-- `SetupSwig.cmake:107-158` (pivy's SWIG runtime; only a warning)
+- `SetupSwig.cmake:107-158` (pivy's SWIG runtime; only a warning when pivy cannot be imported, but a
+  `FATAL_ERROR` if a host pivy imports with a different runtime, `:130-148`)
 - `SetupShibokenAndPyside.cmake:133-150` (only a warning)
 - `find_pip_package` (`FreeCadMacros.cmake:273`)
+- *Added by the verifier:* `cMake/FindMatplotlib.cmake:16` (host `import matplotlib`; only a message,
+  Plot module, `SetupMatplotlib.cmake:4-11`).
+- *Verifier: since this was written, wave 2 put the SetupSwig, SetupShibokenAndPyside and
+  `find_pip_package` runs inside `if(ANDROID)` / `if(NOT ANDROID)` (core-patches #23), which moved
+  their line numbers (now `SetupSwig.cmake:107-113`, `SetupShibokenAndPyside.cmake:132-134`,
+  `FreeCadMacros.cmake:276-286`). The pivy check still relies on `FREECAD_CHECK_PIVY=OFF` (default ON,
+  `InitializeFreeCADBuildOptions.cmake:18`).*
 
 ## 7. Blockers
 
@@ -471,13 +525,19 @@ modules:
    host)". aqtinstall downloads through the same mirrors. **Needed:** allow one Qt mirror host in the
    Fission-180 environment (the one `download.qt.io` picks here is `qt.mirror.constant.com`; the
    `.mirrorlist` page lists 11 others), or copy the files in from Luca's PC.
+   **Resolved since (verifier, 2026-12-14):** `qt.mirror.constant.com` is allowed now (plan section 2);
+   `.fission180-cache/android/aqtinstall.log` shows the Android archives downloaded from it, and
+   `HEAD` requests to it return the archive sizes in section 1.6. The verifier re-counted the
+   mirrorlist: 12 mirror links, `qt.mirror.constant.com` plus 11 others.
 2. `doc.qt.io` and `developers.meta.com` are not reachable (DNS refused by the session). Qt facts here
-   come from Qt's doc **sources** on GitHub; Meta facts from a search summary.
+   come from Qt's doc **sources** on GitHub; Meta facts from a search summary. (Not rechecked by the
+   verifier.)
 3. Maven Central answered `429` (rate limit) twice. Build scripts should retry with backoff and cache
-   downloads.
-4. `src/3rdParty/GSL` and `src/3rdParty/OndselSolver` (and `src/Mod/AddonManager`) are empty
-   submodules in this checkout. Gui will not configure without GSL (`src/Gui/CMakeLists.txt:3-11`).
-   The coordinator must initialise them.
+   downloads. (Verifier: reproduced, a listing request got "HTTP 429 ... exceeded rate limits".)
+4. ~~`src/3rdParty/GSL` and `src/3rdParty/OndselSolver` (and `src/Mod/AddonManager`) are empty
+   submodules in this checkout.~~ *Resolved since for GSL and OndselSolver* (verifier: 58 and 742
+   entries); `src/Mod/AddonManager` is still empty (0), which Fission does not need for the Quest.
+   Gui will not configure without GSL (`src/Gui/CMakeLists.txt:3-11`).
 
 ## 8. Corrections to earlier documents
 
@@ -543,3 +603,109 @@ modules:
     9,750,456; conda `libpython3.11.so.1.0` 25,470,048)
   - `usr/../packages.txt`
 - Sandbox: 4 shared x86_64 cores. Only file sizes and `readelf` output were measured; no timings.
+
+## Verification (2026-12-14)
+
+Adversarial check by a second agent, same day, same sandbox. Every check below was rerun, not
+copied. Scratch files: `.fission180-cache/quest-native/dependencies-verify/`. Nothing was built.
+Since the report was written, wave 2 has changed some of the files it cites. Where a statement was
+true when written but is now out of date, it is marked "since" rather than "wrong".
+
+**Checked and confirmed**
+
+- All 31 `pixi.lock` line citations (versions at `:54`, `:64`, `:76` ... `:439`), by printing each line.
+- AppImage measurements: `libicudata.so.75.1` 30,741,448 B, `libCoin.so.80.0.3` 11,471,168,
+  Qt6Core/Gui/Widgets 7,974,608 / 11,101,488 / 9,750,456, `libpython3.11.so.1.0` 25,470,048; 51 `libTK*`
+  and 44 Boost libraries; pivy's `_coin.so` has `swig_runtime_data4`.
+- OCCT closure: rerun of `NEEDED` from Base, App, Gui and the 25 module libraries Fission needs gives
+  the same 34 toolkits and 70,708,192 bytes (also with SMESH/VTK left out of the walk).
+- Boost: Base, App, Gui link exactly program_options, regex, thread, date_time.
+- Fission AST scan: 709 files; FreeCAD 400, FreeCADGui 216, Part 156, pivy 82 (140 lines, all
+  `from pivy import coin`), Sketcher 38, numpy 18, PySide/PySide6/shiboken6 14/7/12, MeshPart 5,
+  and every other row of the import table. No other non-standard native package is imported.
+- download.qt.io: PySide6 and shiboken6 directory pages re-read: every Android wheel, size and date in
+  the 1.2 table (6.8.0 ... 6.12.1); no Android `shiboken6-generator` wheel.
+- PySide's scripts at v6.8.3: `main.py:23`, `:107`, `:246-251`, `cross_compile.tmpl.sh:24`, `:28`,
+  `toolchain_default.tmpl.cmake:13`, `:27`, `:45-49`, CI yaml `:35`, recipe `:23-25`, `:32-35`, `:55-61`,
+  deploy doc `:6-12`, `:63-69`. NDK and API defaults at v6.8.0, v6.9.0, v6.9.3, v6.10.0, v6.11.3,
+  v6.12.0, v6.12.1 match the table.
+- Qt: `macros.qdocconf:88-99` at v6.8.3 (r26b, JDK 17, API 28-35, platform 35, build-tools 35.0.1,
+  Gradle 8.10, AGP 8.6.0) and the NDK at v6.8.0 / v6.9.3 / v6.10.1 / v6.11.0 / v6.12.1;
+  `supported-platforms.qdocinc:124` quote; qtbase `configure.cmake:1099-1104`, `src/gui/configure.cmake:791-831`.
+  Android `Updates.xml`: package version, 5 archives, 46,460,788 / 375,184,420 B, 28 add-ons, no
+  WebEngine, qtmultimedia 15,202,398. Host `Updates.xml`: 202,102,995 / 1,593,496,119. All five archive
+  sizes by `HEAD` on the mirror; all five sha256 (four in `.f180-installed`, qtdeclarative from its
+  `.sha256`).
+- The Android Qt install has every module `SetupQt.cmake:3-24` asks for, and
+  `QT_FEATURE_opengles2 1` (`include/QtGui/qtgui-config.h`).
+- Wheels: sha256 of both 6.8.3 files match; PySide6 is 71,245,224 B, shiboken6 208,964 B.
+- Chaquopy: versions in `maven-metadata.xml`; sha1 and sha256 of the arm64 zip; 59 `lib-dynload`
+  modules; `pyconfig.h` values; `PY_VERSION "3.11.14"`; no SONAME; `NEEDED` libm/libdl/libc;
+  API 24, NDK r27d 13750724 (decoded from `.note.android.ident`); `_ssl` records `libpython3.11.so`.
+  The SONAME test libraries in `soname-test/` record exactly what section 6.1 says. MIT licence.
+- CPython `configure.ac` v3.11.14 `:539-540`, `:1174-1191`, `:5718-5720`; PEP 738 `:9`, `:19`;
+  `Android/README.md` 200 at v3.13.0, 404 on 3.11; 3.14 `android.rst:45-47`. python-for-android recipe
+  `:57`, `:66`, `:207-208`, `:394`. BeeWare READMEs.
+- numpy: PyPI has only 2.6.0rc1 Android wheels (cp313/314/315, 2026-12-08, `>=3.12`); 1.26.4
+  `meson_options.txt:5`, `meson.build:3`; Chaquopy numpy 1.26.2 + openblas, libcxx "180000"; NDK r26b
+  `_LIBCPP_VERSION 170000`, `lib/clang/17`.
+- pivy 0.6.9 `CMakeLists.txt:7`, `:10-21`, `:49`; `interfaces/CMakeLists.txt:27-33`. NDK r26b
+  `flags.cmake:96-98`, `android-legacy.toolchain.cmake:515-517`, `android.toolchain.cmake:46-55`;
+  `iconv.h:59`; `libz.so` in `sysroot/usr/lib/aarch64-linux-android/29/`.
+- OCCT V7_8_1: `introduction.md:336`, `building_occt.md:232` onward (taka-no-me, r12+, armeabi-v7a,
+  API 15), `android_build.bat:152-175`, `CMakeLists.txt:429`, `:455-457`, `:472-474`, `:739`.
+- Coin: v4.0.3 `CMakeLists.txt:178` (Boost), no EGL; v4.0.9 `:102-109`, `:119-120`, `:223-230`, no
+  Boost; `gl_egl.cpp:225`, `:306` (`eglBindAPI(EGL_OPENGL_API)`), also `:274` (`EGL_OPENGL_BIT`), `:502`.
+- gl4es `README.md:11`, `:61-64`; aqtinstall `getting_started.rst:32-33`, `:302-308`; Boost
+  `os-feature.jam:12`, `:80`; boostorg/cmake `README.md:6-7`; ICU `uchar.cpp:36-51`; Xerces
+  transcoder file; OpenXR loader AAR 1.1.49 size and sha256, versions up to 1.1.65.
+- FreeCAD files: `SetupOpenGL.cmake:11-19`, `Mesh/Gui/CMakeLists.txt:11`, `SetupShibokenAndPyside.cmake:4-5`,
+  `PythonWrapper.cpp:206` onward, `SetupCoin3D.cmake:41-81`, `FindOCC.cmake:11-23`, `SetupLibFmt.cmake:36-38`,
+  `SetupEigen.cmake:14-18`, `InitializeFreeCADBuildOptions.cmake:22`, `:162`, `:196-197`, the module rules,
+  `Fission180XR/CMakeLists.txt:20-22`, `OpenXR-SDK/CMakeLists.txt:4-11`, `Mesher.cpp:248-249`,
+  `AppMeshPartPy.cpp:485-498`, `:523-530`, Fission's `mesh.py:679-680`, `:815-826` and the five
+  `LinearDeflection` callers, `_common.py:27`, `vr_scene.py` ctypes, `neon_sound.py`'s QtMultimedia probe.
+
+**Corrected (in place above)**
+
+1. Plain words, "Chaquopy's Python library is 5.4 MB, against 25.5 MB": not a saving. The desktop
+   library is unstripped with debug info; stripped it is 5,766,776 B; code sizes are 6.03 MB vs 5.66 MB.
+2. Section 1.2, "the wheels probably lack C++ headers": the PySide6 Android wheel has 104 headers
+   in `PySide6/include/`; only shiboken's headers and all CMake config files are missing.
+3. Section 2, OpenGL row: `GL/glu.h` is included in 6 files, not 8.
+4. Section 1.5: `FindOCC.cmake:93-136` is the fallback list only (config mode links all installed
+   toolkits); `USE_RAPIDJSON` defaults OFF and glTF needs it; VTK is not among `:419-427`.
+5. Section 3, PyYAML: `MaterialModels.py:31` is not a lazy import (and nothing imports that file);
+   the lazy one is `cardutils.py:370`. The pure-Python fallback is now verified, not a guess.
+6. Section 4: Assembly's module rule is Part, PartDesign, Spreadsheet; OndselSolver is a submodule.
+7. Section 6.4: SetupSwig is a `FATAL_ERROR`, not only a warning, if a host pivy with another
+   runtime is found; FindMatplotlib also runs the host Python.
+
+**Guesses settled by measurement**
+
+- API 34 for the PySide6/shiboken6 6.8.3 Android libraries (API 28 for the Qt inside), NDK r26b.
+- The wheels' `NEEDED [libpython3.11.so]`: matches Chaquopy's file name.
+- Wheel Qt vs aqt Qt: byte-identical (17 of 17 shared libraries).
+
+**Out of date since the report was written** (wave 2 work, marked in place): Qt mirror allowed and
+Qt/wheels downloaded; GSL and OndselSolver checked out; SWIG 4.3.1 and host Qt installed; SMESH no
+longer forced by MeshPart on Android; host-Python checks guarded on Android; ICU dropped from
+FreeCAD's Android build; Xerces built with iconv; `get_android_sdk.sh:24` adds `android-34`. Several
+cited line numbers in `cMake/` moved with these patches (new numbers given where it matters).
+
+**Still unverified** (could not check, left marked): Horizon OS v76 = Android 14 (Meta's site not
+reachable); `doc.qt.io` / `developers.meta.com` reachability (not retested); Chaquopy's numpy binary on
+`chaquo.com`; the `-stdlib-pyc.zip` size (Maven 429); that Android's EGL refuses `EGL_OPENGL_API`;
+that bionic refuses an absolute `NEEDED` path; that JDK 21 can stand in for 17; that conda's
+`qt6-main` carries every host tool; VTK's Android path; ICU's `--with-cross-build`; Pillow's Chaquopy
+recipe.
+
+**Missing from the report** (one line each, not researched here)
+
+- CA certificates for Python's `ssl` on the Quest: Fission's AI calls `ssl.create_default_context()`
+  (`ai/providers/_common.py:69`); Chaquopy's OpenSSL 3.0.18 looks in `/usr/local/ssl/cert.pem` and
+  `/usr/local/ssl/certs` (`llvm-strings libcrypto_python.so`), and its target zip has no CA bundle.
+- How the app finds Python's standard library and sets `PYTHONHOME` / `sys.path` when Chaquopy's
+  `target` is used without Chaquopy's Gradle plugin and Java bootstrap.
+- DWG import/export (`importDWG`, used by `exchange.py` and `drawing_export.py`) runs an outside
+  converter program, which the Quest does not have.

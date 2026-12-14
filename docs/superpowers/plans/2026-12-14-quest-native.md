@@ -51,6 +51,12 @@ drawing to OpenGL ES / Vulkan.
   both NDK r26b. So the Fission APK's minSdkVersion is **34** (the Quest needs a Horizon OS built on
   Android 14); libraries we build stay at API 29 (they run on 34). The graphics spike APK can stay at 29.
 - Submodules `src/3rdParty/GSL` and `src/3rdParty/OndselSolver` are checked out (FreeCAD's Gui and Assembly).
+- Qt for Android's packaging (qt-cmake + androiddeployqt + Gradle) works here once platform android-34 is
+  installed (AndroidX needs compileSdk >= 34); a probe Widgets app packed into an APK.
+- From the verified dependency report: Python's `ssl` on the Quest finds NO CA certificates (Chaquopy's
+  OpenSSL looks in /usr/local/ssl); ship a CA bundle (certifi's cacert.pem) and set SSL_CERT_FILE, or the
+  AI features fail. The app shell sets PYTHONHOME / sys.path itself (no Chaquopy Gradle plugin). DWG
+  import/export calls an outside converter program: not available on the Quest (say so in the UI).
 
 ## 3. Workstreams
 
