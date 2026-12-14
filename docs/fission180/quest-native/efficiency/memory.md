@@ -258,6 +258,20 @@ Python object overhead in big structures, measured in plain Python
   `QOpenGLWidget` inside each `Gui::View3DInventorViewer`) that `context()` is None (no context
   was made) and that glibc's bytes in use grew by less than 25 MB from before the
   open (measured 15.3 MB; the desktop's 58.8 MB fails it). Run it in `xr_check.sh` too.
+- **Verification (2026-12-14): CONFIRMED (numbers), but it saves nothing new on the Quest and
+  half of the test already exists.** Re-derived from the raw runs: empty design 283,124 − 231,930
+  = +51,194 kB (`runs/views.json`); 2nd / 3rd view +44,770 / +50,874 kB (stock +37,164 / +44,763);
+  Quest mode open − closed of the same cycle 15,153 to 15,260 kB (`quest_same6`); four designs
+  +84,530 kB (`quest_multi4`). Corrections: (1) line numbers moved (the file grew 44 lines since
+  `cfd329ac`): `quiet_view` is now `quest_mode.py:218-225`, `_gl_event` `:249-263`, the
+  `linecache` emptying `:582-587`. (2) A guard test exists: `Fission180Tests/gui/quest_mode_gui.py`
+  checks that the design's 3D view never makes its context (`:300-304`, `:354`, `:478`, through
+  `_gl_made`, `:248-260`), and it runs in `xr_check.sh` step 4 (`tools/fission180/android/
+  quest_mode_check.sh`). What is missing is only a second view (`Std_ViewCreate`) and the memory
+  bound. (3) `context() is None` cannot be written: PySide wraps FreeCAD's viewport as a plain
+  `QWidget` (the report's own `runs/views.json` `gl_widgets`: "AttributeError ... 'QWidget' object
+  has no attribute 'format'"); use `_gl_made` (`QOpenGLWidget::isValid` through ctypes). (4) As a
+  ranking: 0 MB new on the Quest; it is a regression guard. Test: safe.
 
 ### E5-02 Every undo step keeps the old shapes of every step it rebuilt: 6.5 MB a step here, 126 MB at FreeCAD's 20
 
@@ -301,6 +315,21 @@ Python object overhead in big structures, measured in plain Python
 - **Test**: `hook_undo.py` as a headless/GUI check: 25 changes, bytes in use per step, steps kept;
   with the budget, the stack never exceeds it and keeps at least 5; `undo_fast` unit tests and the
   undo scenarios (`undo_*`, `redo_*`) unchanged.
+- **Verification (2026-12-14): CONFIRMED (cost); fix part 1 cannot be done from Fission's
+  Python.** Raw data re-derived (`runs/undo25.json`: steps 3-20 +6,498 to +6,536 kB; undo_20 −
+  undo_0 = +126,196 kB; undone_all +137,258 kB). New, without the GUI (`E5-memory-verify/
+  undo_headless.py`, `freecadcmd`, UndoMode 1, the same 25 transactions, two runs):
+  **+5,088 kB per step** (5,083 to 5,107), +103.9 MB at 20 steps, `clearUndos()` gives back
+  ~100 MB (`runs/undo_headless.txt`). So ~78 % of the 6.5 MB is App-level undo data (shapes),
+  ~1.4 MB per step is the GUI's; part 2's investigation can start headless. Part 1 needs a
+  FreeCAD core patch (`FISSION180:` + `core-patches.md`), which the finding does not say: Python
+  has no way to drop the oldest step or change one document's cap (`src/App/Document.pyi`:
+  `undo`, `redo`, `clearUndos` only; `setMaxUndoStackSize` is C++, set once from `MaxUndoSize`
+  when the Gui document is made, `src/Gui/Document.cpp:540`), and `_commitTransaction` drops at
+  most ONE step per commit (`if`, not `while`, `src/App/Document.cpp:498`), so lowering the cap
+  later never shrinks a full stack. `Transaction::getMemSize` returns 0
+  (`src/App/Transactions.cpp:108-111`): unusable, as the report suspected. Behaviour change:
+  Luca's decision, as stated.
 
 ### E5-03 Nothing gives memory back when a design closes or when Android asks: one release path for every cache
 
@@ -340,6 +369,28 @@ Python object overhead in big structures, measured in plain Python
   calls `release("trim")` and checks the session caches are empty and the next docs search
   still answers; on the headset, `adb shell am send-trim-memory <package> RUNNING_CRITICAL`
   with `dumpsys meminfo` before / after.
+- **Verification (2026-12-14): CONFIRMED as a gap; the Android half is weaker than written.**
+  `grep` finds no trim / low-memory handling (only `derive_ui.py:896`); `component_look.forget`,
+  `hover_ghost.forget`, `hole_snaps.forget` have no caller outside tests; `executor.forget(name,
+  closed=True)` runs only when the AI itself closes a design (`ai/actions/document_actions.py:262`).
+  `ai3_trace` re-derived: +10,854 then +6,816 kB per reopen. Corrections: (1) the Fission APK is
+  minSdk = targetSdk = 34 (`tools/fission180/android/app/check_apk.sh:78-80`), and Android's
+  `ComponentCallbacks2` reference (developer.android.com, read 2026-12-14) says of
+  `TRIM_MEMORY_RUNNING_CRITICAL` / `RUNNING_LOW` / `RUNNING_MODERATE` / `MODERATE` / `COMPLETE`:
+  "Apps are not notified of this level since API level 34", and of `onLowMemory`: "Since API level
+  34 this is never called". So while Fission is in front it gets **no warning** before the
+  low-memory killer; only `UI_HIDDEN` (headset off / app left) and `BACKGROUND` arrive. The
+  protection has to come from Fission itself: release after a design closes and after big
+  temporary work, plus a slow self-check (e.g. every 10 s: `/proc/self/status` RssAnon or
+  `ActivityManager.getMemoryInfo()` against a budget). The headset test with `am send-trim-memory
+  ... RUNNING_CRITICAL` checks a level the system never sends this app: use `HIDDEN` /
+  `BACKGROUND`. (2) 26 modules define `forget` (`grep -rln "^def forget"`), not 30. (3)
+  `hover_ghost.forget(name)` calls `hide()` first whatever design the shown ghost is of
+  (`hover_ghost.py:257-259`): registered as is, closing one design would take another design's
+  hover ghost away; hide only when `_STATE["object"]` is of the closed design. (4) 38 modules
+  already have their own `slotDeletedDocument`; the registry is a refactor; the smallest
+  behaviour-identical step is wiring the un-called `forget`s, `grid_ui`, `component_look` and
+  `executor.forget(name, closed=True)` to design close. Fix otherwise safe (caches refill).
 
 ### E5-04 The memory freed when a design closes stays in the process: 30-50 MB each time here
 
@@ -363,6 +414,16 @@ Python object overhead in big structures, measured in plain Python
   test); the next allocations fault pages in again.
 - **Test**: the E5-03 scenario reads `/proc/self/status` RssAnon before the close and after the
   release: the drop must be at least the size of the closed design's measured cost.
+- **Verification (2026-12-14): CONFIRMED on the desktop; on the Quest it is ~10 MB a close, not
+  30-50.** `same10_a` closed_10 re-read: 122,573 kB free in a 354,312 kB arena, RssAnon 522,444 ->
+  476,112 kB. Per-run ranges of the gap at closed states: cycle runs 28.8 to 69.0 MiB (heaptrack
+  runs down to 5.7). The Quest-relevant number is Quest mode's: **8.5 to 13.3 MiB** per closed
+  state (`quest_same6`), falling each cycle; most of the desktop gap was the freed 3D-view buffers
+  (E5-01), which the Quest never has. Time, measured in the real process after a design closed
+  (`E5-memory-verify/hook_trim_time.py`, `runs/desktop_trim_time.json`, 4 closes): **7.0 to 9.0 ms**
+  per `malloc_trim(0)` here, giving back 54 to 66 MB. bionic: `M_PURGE` (-101) since API 28,
+  `M_PURGE_ALL` (-104) since API 34 (NDK r26b `sysroot/usr/include/malloc.h:190-206`), no
+  `malloc_trim`; with minSdk 34 both exist. Fix safe (off the frame path).
 
 ### E5-05 A CAM toolpath is kept as one Python dict per move: 621 bytes a move, up to 64 toolpaths
 
@@ -391,6 +452,17 @@ Python object overhead in big structures, measured in plain Python
   G-code, every field equal, arcs and drilling cycles included); the MANUFACTURE GUI scenarios
   (show toolpaths, Simulate) with identical counts in `manufacture_view.STATE["counts"]`; a
   memory check: 100,000 moves under 10 MB.
+- **Verification (2026-12-14): CONFIRMED.** `py/cam_moves_mem.py` re-run twice (python 3.13):
+  621.4 / 621.5 B per move kept, 524.9 / 525.0 B per line parsed, points as `array('d')` 4,800,048
+  B. Code as quoted (`manufacture.py:1294-1311`, `manufacture_core.py:1706-1728`, `:1767-1798`,
+  `manufacture_sim.py:157-188`). Corrections: the compact form with the listed per-move arrays is
+  ~8 MB per 100,000 moves (4.8 MB points + ~3.3 MB offset, kind, feed, length, dwell, line), ~6 MB
+  only if each move's start point is shared with the previous move's end; `_SEGMENTS` holds 65
+  entries then empties all (`> 64`, `:1305`) and is never emptied on design close. Readers that
+  must see the same dicts: `manufacture_view.show_paths`, `manufacture_sim.Playback`,
+  `manufacture.py:1577` (`path_stats`), and GUI scenarios that index `core.moves()` directly
+  (`book_cam_feeds.py:44`, `book_cam_book_projects.py:307`). The 10^5-10^6 moves per toolpath is
+  a guess. Fix safe if the view yields identical dicts (medium risk, as stated).
 
 ### E5-06 Every `FreeCADGui.getMainWindow()` keeps 144 bytes, and Fission calls it ~10 times a second while idle
 
@@ -454,6 +526,13 @@ Python object overhead in big structures, measured in plain Python
   `QTreeWidgetItemIterator` objects (`gc.get_objects()`) does not grow; the browser scenarios
   (`browser_*`, `labels()` order) unchanged; unit test of the walk on a small tree against
   `QTreeWidgetItemIterator`'s order.
+- **Verification (2026-12-14): CONFIRMED, also under Quest mode.** `py/iter_leak.py` re-run with
+  FreeCAD's own PySide6 6.8.3 / python 3.11.14 (offscreen): "100 iterators made and dropped (no
+  +=): 100" alive, so the constructor (the iterator kept as the tree's child) leaks, not `+=`.
+  Under Quest mode with VR running (`E5-memory-verify/hook_vr_rates.py`,
+  `runs/quest_vr_rates.json`): 88 selection changes, live iterators 73 -> 155 (+82); three
+  open/close cycles +34. `_items()` is used 5 times in `browser_ui.py`; 113 test files call
+  `.labels()`, so the walk order is well covered. Fix safe.
 
 ### E5-08 The layout grid of every design ever opened stays in memory
 
