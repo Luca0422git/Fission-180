@@ -18,7 +18,11 @@ Buttons (Hand.down / pressed / released / held / held_before take these names):
                          2 cm and open again over 3.5 cm.
 
 The right controller's A ("primary", RIGHT_CLICK) is the right mouse button, in the 3D view and on
-the panels (Luca, 2026-12-13: "I propose the A button to be the right click"); B is free.
+the panels (Luca, 2026-12-13: "I propose the A button to be the right click"). B ("secondary",
+ESC_SHIFT) has two jobs (Luca, 2026-12-14): a TAP (pressed and let go quickly, with no click in
+between) is the Esc key; HELD while the trigger or A clicks, the click carries Shift (it adds to
+the selection, as Shift-click does on the PC). Tap tells a tap from a hold, shift() says when a
+click carries Shift; vr_buttons sends the Esc, vr_pointer and vr_panels add the Shift.
 
 Touch (Hand.touched, the Quest controllers' capacitive sensors: a thumb or finger resting on a
 control without pressing it): "trigger", "stick", "primary", "secondary", "thumbrest", from the
@@ -39,6 +43,8 @@ from . import vr_math as m
 
 BUTTONS = ("trigger", "squeeze", "primary", "secondary", "menu", "stick", "pinch")
 RIGHT_CLICK = "primary"  # the right controller's A: the right mouse button (vr_pointer, vr_panels)
+ESC_SHIFT = "secondary"  # the right controller's B: tapped, Esc; held while clicking, Shift
+TAP_S = 0.4  # a tap of B is shorter than this (Qt's double-click time when it says one: tap_s())
 PRESS, LET_GO = 0.55, 0.35  # trigger / grip dead band
 PINCH_CLOSE, PINCH_OPEN = 0.020, 0.035  # metres between thumb tip and index tip
 MAX_DT = 0.1  # seconds: a long pause (the headset off) never makes one huge step
@@ -188,6 +194,55 @@ def _read_hand(index, d, previous, time):
     hand._was = was
     hand._since = since
     return hand
+
+
+class Tap:
+    """Tells a TAP of a button from a HOLD, frame by frame (B on the right controller:
+    ESC_SHIFT). A tap is the button let go less than tap_s seconds after it went down, with no
+    click (the trigger or A, RIGHT_CLICK, going down) while it was down: a hold used as Shift
+    for a click is never also an Esc. update(hand, tap_s) answers True in the frame a tap ends."""
+
+    CLICKS = ("trigger", RIGHT_CLICK)
+
+    def __init__(self, button=ESC_SHIFT):
+        self.button = button
+        self.clicked = False  # a click came while the button was down
+
+    def update(self, hand, tap_s=TAP_S):
+        if hand is None:
+            self.clicked = False
+            return False
+        if hand.pressed(self.button):
+            self.clicked = False
+        if hand.down(self.button) and any(hand.pressed(name) for name in self.CLICKS):
+            self.clicked = True
+        if hand.released(self.button):
+            tapped = not self.clicked and hand.held_before(self.button) < float(tap_s)
+            self.clicked = False
+            return tapped
+        return False
+
+
+def shift(hand, before=False, holding=False):
+    """True when the clicks of this frame carry Shift: B (ESC_SHIFT) is held, or it was in the
+    frame before (before) and a button pressed with it is still down (holding): a click that
+    began with Shift ends with it, also when B is let go a moment before the trigger."""
+    if hand is not None and hand.down(ESC_SHIFT):
+        return True
+    return bool(before and holding)
+
+
+def tap_s():
+    """How short a tap of B is: Qt's double-click time (the system's), else TAP_S. Never raises."""
+    try:
+        from .compat import QtWidgets
+
+        if QtWidgets.QApplication.instance() is None:
+            return TAP_S
+        ms = QtWidgets.QApplication.doubleClickInterval()
+        return ms / 1000.0 if ms and ms > 0 else TAP_S
+    except Exception:
+        return TAP_S
 
 
 def read(frame_dict, previous=None):

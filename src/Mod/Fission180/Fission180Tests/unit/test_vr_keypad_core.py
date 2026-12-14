@@ -122,6 +122,52 @@ class Keys(unittest.TestCase):
         self.assertIsNone(core.key_at(keys, -1, -1))
 
 
+class FormulaKey(unittest.TestCase):
+    """The Quest's pad (VR has its text keyboard there): "= abc" left of Enter hands the field to
+    the VR keyboard for a parameter name or a formula (Luca: "=width/2"; the pad has no letters).
+    The PC's pad is unchanged."""
+
+    def test_the_pcs_pad_is_unchanged(self):
+        self.assertEqual(core.layout(), core.layout(formula=False))
+        self.assertNotIn(core.FORMULA, dict(core.layout()[2]))
+
+    def test_left_of_enter_on_the_quest(self):
+        width, height, keys = core.layout(formula=True)
+        self.assertEqual((width, height), core.layout()[:2], "the same size: it fits the same place")
+        rects = dict(keys)
+        fx, fy, fw, fh = rects[core.FORMULA]
+        ex, ey, ew, eh = rects[core.ENTER]
+        self.assertAlmostEqual(fx, core.MARGIN_M)
+        self.assertAlmostEqual(fw, core.KEY_M, msg="one key wide")
+        self.assertAlmostEqual(fy, ey)
+        self.assertAlmostEqual(ex, fx + fw + core.GAP_M)
+        self.assertAlmostEqual(ex + ew, width - core.MARGIN_M, msg="Enter takes the rest of the row")
+        self.assertGreater(ew, 2 * core.KEY_M)
+        for label, (x, y, w, h) in keys:
+            self.assertEqual(core.key_at(keys, x + w / 2, y + h / 2), label)
+        others = [k for k in keys if k[0] != core.FORMULA]
+        self.assertEqual([k[0] for k in others], [k[0] for k in core.layout()[2]], "every other key kept")
+
+    def test_first_it_types_equals_and_hands_over(self):
+        t = core.Typing()
+        self.assertEqual(t.press(core.FORMULA, "10 mm"),
+                         [("select_all",), ("type", "="), (core.TO_KEYBOARD,)])
+        field = Field("10 mm")
+        field.apply(core.Typing().press(core.FORMULA, field.text))
+        self.assertEqual(field.text, "=", "a formula starts in place of the value")
+
+    def test_after_other_keys_it_only_hands_over(self):
+        # 2 × then a parameter's name: "2*width"
+        self.assertEqual(typed(["2", "×"]), ("2*", 0))
+        t = core.Typing()
+        for key in ("2", "×"):
+            t.press(key, "")
+        self.assertEqual(t.press(core.FORMULA, "2*"), [(core.TO_KEYBOARD,)])
+
+    def test_it_may_start_typing_into_a_box_over_the_3d_view(self):
+        self.assertIn(core.FORMULA, core.VIEW_FIRST_KEYS)
+
+
 class TypingKeys(unittest.TestCase):
     def test_first_key_replaces(self):
         self.assertEqual(typed(["1", "2", ".", "5", core.ENTER]), ("12.5", 1))

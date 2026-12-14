@@ -64,6 +64,15 @@ J  pop-ups made off the screen by the hook still reach VR: a menu, a combo box's
    was shown on purpose), in the warning colour.
 G  (also) the keyboard and the number pad never overlap while both are shown (the moment the
    focus moves from a text field to a number field).
+G2 (the finish audit's input items, 2026-12-14) a dialog with one of Fission's value fields (a
+   taskui.DistanceField, FreeCAD's QuantitySpinBox): the laser's click on it is not held back
+   waiting for its window to become active (none ever does on the Quest); the number pad comes,
+   with its "= abc" key: pressed, it types "=" and hands the field to the keyboard (the pad goes);
+   w i d t h ?123 / 2 on the keyboard make "=width/2" in the field (a formula with a parameter's
+   name); B's tap (vr_buttons' Esc) goes to that field: the dialog's Cancel, the keyboard goes.
+   Appearance's and Material's lists start no Qt drag (pointer.drags_work: a drag's own event
+   loop, its drop target out of the laser's reach): a press, a move past the drag distance and a
+   release on a row only click it.
 K  (pretend headset) the headset ends the VR session: Quest mode starts VR again, the design in
    front, the keyboard among its layers.
 H  the source cache was emptied once Fission's start settled.
@@ -318,9 +327,9 @@ def c_running():
     h.check("C VR started with no design in front (an empty world)", vr.STATE.get("view") is None
             and ctx.view is None, vr.STATE.get("doc"))
     names = [slot.name for slot in ctx.slots]
-    h.check("C VR's text keyboard is one of its layers (after the number pad), the message line the last; the "
-            "start card too (N)", names == ["menus", "start card", "panels", "keypad", "keyboard", "pointer", "messages"],
-            names)
+    h.check("C VR's text keyboard is one of its layers (after the number pad), the message line then B's buttons "
+            "last; the start card too (N)",
+            names == ["menus", "start card", "panels", "keypad", "keyboard", "pointer", "messages", "buttons"], names)
     h.check("C ... none switched off", all(slot.on for slot in ctx.slots), names)
     guarded = qm().status()["guarded"]
     h.check("C every way out of VR is guarded", sorted(guarded) == ["close", "escape", "tell", "toggle"], guarded)
@@ -1319,6 +1328,166 @@ def g_done():
     h.check("G the keys went as key presses (text and keys)", "text" in kinds and "key" in kinds, kinds[:20])
 
 
+# -- G2 -------------------------------------------------------------------------------------------
+def _layer(name):
+    ctx = vv().context()
+    for slot in (ctx.slots if ctx is not None else []):
+        if slot.name == name:
+            return slot.layer
+    return None
+
+
+def g2_dialog():
+    from fission180 import taskui
+
+    dialog = QtWidgets.QDialog(Gui.getMainWindow())
+    dialog.setWindowTitle("Formula")
+    form = QtWidgets.QFormLayout(dialog)
+    field = taskui.DistanceField(10.0, "mm")
+    form.addRow("Distance", field.widget)
+    ok = QtWidgets.QPushButton("OK")
+    ok.setDefault(True)
+    ok.clicked.connect(dialog.accept)
+    form.addRow(ok)
+    S.update(fdialog=dialog, field=field, fedit=field.widget.findChild(QtWidgets.QLineEdit), rejected=False)
+    dialog.rejected.connect(lambda: S.update(rejected=True))
+    dialog.setModal(True)
+    dialog.open()
+
+
+g2_dialog.done = lambda: S["fdialog"].isVisible() and _mirrored(S["fdialog"])
+g2_dialog.done_what = "the dialog with a value field shown in VR"
+
+
+def g2_click():
+    from fission180 import vr_panels
+
+    _laser_click(S["fedit"])
+    panel = next(p for p in vr_panels.live() if getattr(p, "widget", None) is S["fdialog"])
+    h.check("G2 a click on a window that never becomes active (the Quest) is not held back 0.3 s for it",
+            panel._holding is None, panel._holding)
+
+
+g2_click.done = lambda: _pad_visible() and _layer("keypad").field is S["field"].widget
+g2_click.done_what = "the number pad comes for the value field clicked"
+
+
+def g2_formula_key():
+    from fission180 import vr_keypad_core as core
+
+    pad = _layer("keypad")
+    h.check("G2 the Quest's number pad has the '= abc' key", core.FORMULA in dict(pad._keys),
+            [k for k, _r in pad._keys])
+    x, y = pad.key_pixel(core.FORMULA)
+    pad._press("left", x, y)  # (what the panels layer calls when the laser presses there)
+    pad._release("left", x, y)
+
+
+g2_formula_key.done = lambda: (keyboard().visible() and keyboard().field is S["field"].widget
+                               and not _pad_visible() and S["fedit"].text() == "=")
+g2_formula_key.done_what = "'= abc': '=' typed, the keyboard took the field and the pad went"
+
+
+def g2_formula():
+    from fission180 import vr_keyboard_core as core
+
+    h.check("G2 '= abc' typed '=' (a formula starts with it)", S["fedit"].text() == "=", S["fedit"].text())
+    h.check("G2 ... and handed the field to the keyboard (the pad went)", keyboard().field is S["field"].widget
+            and not _pad_visible())
+    _type(["w", "i", "d", "t", "h", core.SYMBOLS, "/", "2"])
+
+
+g2_formula.done = lambda: S["fedit"].text() == "=width/2"
+g2_formula.done_what = "w i d t h / 2 typed on the keyboard: '=width/2' in the value field"
+
+
+def g2_esc():
+    h.check("G2 a formula with a parameter's name typed into a value field: '=width/2'",
+            S["fedit"].text() == "=width/2", S["fedit"].text())
+    buttons = _layer("buttons")
+    S["esc_from"] = len(buttons.sent)
+    buttons.escape(vv().context())  # (what a tap of B does: vr_buttons; the tap itself: unit tests)
+
+
+g2_esc.done = lambda: S["rejected"] and not S["fdialog"].isVisible() and not keyboard().visible()
+g2_esc.done_what = "B's Esc: the dialog cancelled and the keyboard gone"
+
+
+def g2_esc_checked():
+    sent = _layer("buttons").sent[S["esc_from"]:]
+    h.check("G2 B's Esc went to the field VR was typing into (the spin box, where its keys went), as a key "
+            "press", sent == [(type(S["field"].widget).__name__, "key")] and keyboard().sent, sent)
+    h.check("G2 ... the dialog's Esc: cancelled", S["rejected"])
+
+
+def _drag_probe(base):
+    """A list of Appearance's or Material's kind that writes down a drag instead of running one."""
+
+    class Probe(base):
+        def __init__(self):
+            super().__init__()
+            self.drags = 0
+            self.clicks = 0
+            self.itemClicked.connect(lambda item: setattr(self, "clicks", self.clicks + 1))
+
+        def startDrag(self, actions):
+            self.drags += 1
+
+    view = Probe()
+    view.setDragEnabled(True)  # (as the dialogs make them: drag a look onto a face)
+    view.setDragDropMode(QtWidgets.QAbstractItemView.DragOnly)
+    view.resize(240, 120)
+    item = QtWidgets.QListWidgetItem("Steel")
+    item.setData(QtCore.Qt.UserRole, "steel")
+    view.addItem(item)
+    view.show()  # (QListView takes no move while hidden; in Quest mode it is off the screen anyway)
+    view.doItemsLayout()
+    return view, item
+
+
+def _press_move_release(view, item):
+    """The laser's events on a row (what vr_panels sends): press, moves along the row past Qt's
+    drag distance (Qt enters its drag state at the first move and starts the drag at a later one
+    past the distance), release there."""
+    from PySide import QtGui
+
+    start = view.visualItemRect(item).center()
+    step = QtCore.QPoint(QtWidgets.QApplication.startDragDistance() // 2 + 2, 0)
+    moves = [(QtCore.QEvent.MouseMove, start + step * i, QtCore.Qt.LeftButton) for i in (1, 2, 3, 4)]
+    far = start + step * 4
+    for kind, at, buttons in ([(QtCore.QEvent.MouseButtonPress, start, QtCore.Qt.LeftButton)] + moves
+                              + [(QtCore.QEvent.MouseButtonRelease, far, QtCore.Qt.NoButton)]):
+        target = view.viewport()
+        button = QtCore.Qt.NoButton if kind == QtCore.QEvent.MouseMove else QtCore.Qt.LeftButton
+        event = QtGui.QMouseEvent(kind, QtCore.QPointF(at), QtCore.QPointF(target.mapToGlobal(at)), button,
+                                  buttons, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.sendEvent(target, event)
+
+
+def g2_drags():
+    from fission180 import appearance_ui, material_ui, pointer
+
+    h.check("G2 Qt drags are off on the Quest (pointer.drags_work)", not pointer.drags_work())
+    for name, base in (("Appearance", appearance_ui._SwatchList), ("Material", material_ui._MaterialList)):
+        view, item = _drag_probe(base)
+        _press_move_release(view, item)
+        h.check("G2 %s's list: a laser press and move starts no Qt drag" % name, view.drags == 0, view.drags)
+        h.check("G2 ... the press and release on its row still click it", view.clicks == 1, view.clicks)
+        view.close()
+        view.deleteLater()
+    # (the probe sees a drag: with drags on, as on the desktop, the same press and move start one)
+    view, item = _drag_probe(appearance_ui._SwatchList)
+    saved, pointer.drags_work = pointer.drags_work, lambda: True
+    try:
+        _press_move_release(view, item)
+    finally:
+        pointer.drags_work = saved
+    h.check("G2 (control: with drags on, as on the desktop, the same press and move start a drag)",
+            view.drags == 1 and view.clicks == 0, (view.drags, view.clicks))
+    view.close()
+    view.deleteLater()
+
+
 # -- K --------------------------------------------------------------------------------------------
 def k_headset_ends():
     """(the pretend headset) The headset ends the VR session (on the Quest: the person took it
@@ -2035,7 +2204,8 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
-         g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
+         g_done, g2_dialog, g2_click, g2_formula_key, g2_formula, g2_esc, g2_esc_checked, g2_drags,
+         k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
          m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, n_refused, n_refused_seen, n_failure, n_failure_seen,
          n_sketch, n_tool, n_tool_seen, n_readout, n_readout_seen, n_menu, n_messages, n_messages_seen, n_back,
          n_closed, n_menu_open, n_menu_main, n_file_page, n_recent_prepare,

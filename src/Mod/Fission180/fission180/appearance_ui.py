@@ -140,7 +140,12 @@ def mime_of(look):
 
 
 class _SwatchList(QtWidgets.QListWidget):
-    """Swatches; dragging one carries its look (drop it on a body or a face)."""
+    """Swatches; dragging one carries its look (drop it on a body or a face). In VR and on the
+    Quest a press never starts a drag (pointer.drags_work): clicking a swatch still applies it."""
+
+    def mousePressEvent(self, event):
+        pointer.drags_follow_vr(self)
+        super().mousePressEvent(event)
 
     def mimeTypes(self):
         return [MIME]

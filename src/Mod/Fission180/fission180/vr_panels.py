@@ -19,10 +19,11 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
 - Layer: the panels layer of the VR app (vr_view's contract C4, name "panels"). Each frame it
   finds the nearest visible panel under the laser, claims the laser for it, and sends it the
   moves, the right trigger (left button), A (right button: vr_input.RIGHT_CLICK) and the right
-  thumbstick (wheel), with a small buzz on a press. A press that starts on a panel is released
-  there (review focus 1). It also shows the X panel and every pop-up window as panels
-  (vr_windows.py), and while VR runs FreeCAD's file dialogs are Qt's own (the native Windows one
-  cannot be shown in VR).
+  thumbstick (wheel), with a small buzz on a press; while B is held the mirrored widgets' mouse
+  events carry Shift (Luca, 2026-12-14: B held while clicking is Shift; vr_input.shift). A press
+  that starts on a panel is released there (review focus 1). It also shows the X panel and every
+  pop-up window as panels (vr_windows.py), and while VR runs FreeCAD's file dialogs are Qt's own
+  (the native Windows one cannot be shown in VR).
 
 Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
 """
@@ -39,6 +40,7 @@ from . import log, warn
 from . import vr_math as m
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from . import vr_input
 from .vr_input import RIGHT_CLICK
 from .vr_room_core import UI_DEPTH
 
@@ -57,6 +59,7 @@ STATE = {
     "last_press": None,  # {"point": room point, "time": frame time, "panel": Panel or None}
     "press_widget": None,  # the widget the last VR press went to (vr_keypad)
     "press_serial": 0,  # counts the VR presses on mirrored widgets
+    "shift": False,  # B is held (vr_input.shift): the mirrored widgets' mouse events carry Shift
     "grabs": 0,  # pictures grabbed of mirrored widgets (tests)
     "warned": set(),
     "quit_hooked": False,
@@ -681,11 +684,15 @@ class MirrorPanel(Panel):
         active first and the click lands after (Fission's views react to the activation: the
         3D view takes the keyboard). So the window is activated and what follows waits until it
         is, at most HOLD_FOR seconds: a system that refuses (Windows, with another program in
-        front) gets the click anyway, and is not waited for again for a while."""
+        front) gets the click anyway, and is not waited for again for a while. On the Quest no
+        window ever becomes active (none is on a screen): no wait at all there (quest-mode.md,
+        open point 1: the first click on a window every 10 s waited 0.3 s)."""
         window = target.window()
         if self._holding is not None or window.windowType() == QtCore.Qt.Popup or window.isActiveWindow():
             return
         window.activateWindow()
+        if _on_the_quest():
+            return
         key = id(window)
         if _REFUSED.get(key, 0.0) > time.monotonic():
             return
@@ -713,7 +720,7 @@ class MirrorPanel(Panel):
     def _mouse(self, kind, target, local, button, buttons=None):
         inside, scene, world = self._positions(target, local)
         buttons = self._buttons if buttons is None else buttons
-        event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, QtCore.Qt.NoModifier)
+        event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, _modifiers())
         self._post(target, event, world.toPoint())
         return inside, world
 
@@ -861,7 +868,7 @@ class MirrorPanel(Panel):
                 # (Windows opens context menus on the release; Qt sends this event after it)
                 inside, _scene, world = self._positions(target, local)
                 self._post(target, QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, inside.toPoint(),
-                                                           world.toPoint(), QtCore.Qt.NoModifier), world.toPoint())
+                                                           world.toPoint(), _modifiers()), world.toPoint())
         except RuntimeError:
             pass
         except Exception as exc:
@@ -884,7 +891,7 @@ class MirrorPanel(Panel):
             target = self._grabber if (self._held and alive(self._grabber)) else self._target_at(local)
             inside, _scene, world = self._positions(target, local)
             event = QtGui.QWheelEvent(inside, world, QtCore.QPoint(0, 0), QtCore.QPoint(0, 120 * int(steps)),
-                                      self._buttons, QtCore.Qt.NoModifier, QtCore.Qt.NoScrollPhase, False)
+                                      self._buttons, _modifiers(), QtCore.Qt.NoScrollPhase, False)
             self._post(target, event, world.toPoint())
         except RuntimeError:
             pass
@@ -922,6 +929,21 @@ class MirrorPanel(Panel):
 DIALOG_PARAMS = "User parameter:BaseApp/Preferences/Dialog"
 KEEP_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/VR"
 NO_VALUE = "none"
+
+
+def _modifiers():
+    """The keyboard modifiers of the mirrored widgets' mouse events: Shift while B is held."""
+    return QtCore.Qt.ShiftModifier if STATE.get("shift") else QtCore.Qt.NoModifier
+
+
+def _on_the_quest():
+    """True in Quest mode (quest_mode.active()). Never raises."""
+    try:
+        from . import quest_mode
+
+        return bool(quest_mode.active())
+    except Exception:
+        return False
 
 
 def _params(path):
@@ -1093,6 +1115,8 @@ class Layer:
             "left": bool(right is not None and right.down("trigger")),
             "right": bool(right is not None and right.down(RIGHT_CLICK)),
         }
+        # B held: this frame's clicks carry Shift (also the release of a click that began with it)
+        STATE["shift"] = vr_input.shift(right, STATE.get("shift"), down["left"] or down["right"])
         laser = getattr(ctx, "laser", None)
         claimed = getattr(laser, "claimed", None) if laser is not None else None
         blocked = claimed not in (None, self.name)
@@ -1199,6 +1223,7 @@ class Layer:
         except Exception as exc:
             _warn_once("closing", exc)
         finally:
+            STATE["shift"] = False
             native_dialogs_back()
             log("VR panels: off")
 

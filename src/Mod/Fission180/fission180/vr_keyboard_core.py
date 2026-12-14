@@ -10,13 +10,15 @@ key presses. Unit tested in Fission180Tests/unit/test_vr_keyboard_core.py.
     [ q ][ w ][ e ][ r ][ t ][ y ][ u ][ i ][ o ][ p ][ - ]
     [ a ][ s ][ d ][ f ][ g ][ h ][ j ][ k ][ l ][  Enter  ]
     [ ⇧ ][ z ][ x ][ c ][ v ][ b ][ n ][ m ][ , ][ . ][ _ ]
-    [ ?123 ][ ← ][       space       ][ → ][ Next ][ Hide ]
+    [ ?123 ][Esc][ ← ][    space    ][ → ][ Next ][ Hide ]
 
 ?123 swaps the letters for a page of signs (@ # $ % & * + = ( ) / ...; abc goes back). ⇧ makes
 the next letter a capital; pressed again it stays on (caps), a third time off. Enter takes the
 text (in a one-line field the keyboard then steps aside until the field is clicked again; in a
 text box it starts a new line), Next is Tab (the next field), Hide puts the keyboard away until
-the field is clicked again. A password field shows dots on the keyboard's line, never its text.
+the field is clicked again, Esc is the Esc key (a value box keeps its old value, a dialog's Esc
+button; the keyboard then steps aside as with Hide). A password field shows dots on the
+keyboard's line, never its text.
 
 Where it sits: in the plane of the left controller's panels (vr_panels.hand_frame), below the
 controller, between the dialogs (on the left of the controller, vr_panels_core.left_stack) and
@@ -35,6 +37,7 @@ SHIFT = "⇧"  # ⇧
 ENTER = "Enter"
 NEXT = "Next"
 HIDE = "Hide"
+ESC = "Esc"
 SPACE = "space"
 LEFT = "←"  # ←
 RIGHT = "→"  # →
@@ -46,7 +49,7 @@ LETTERS_PAGE = "letters"
 SYMBOLS_PAGE = "symbols"
 
 _DIGITS = tuple((d, 1.0) for d in "1234567890") + ((BACKSPACE, 1.0),)
-_BOTTOM = ((LEFT, 1.0), (SPACE, 4.5), (RIGHT, 1.0), (NEXT, 1.5), (HIDE, 1.5))
+_BOTTOM = ((ESC, 1.0), (LEFT, 1.0), (SPACE, 3.5), (RIGHT, 1.0), (NEXT, 1.5), (HIDE, 1.5))
 # Each row: (label, width in key widths); every row is COLUMNS key widths wide.
 PAGES = {
     LETTERS_PAGE: (
@@ -209,7 +212,7 @@ def is_char(label):
 class Typing:
     """What each key does. press(label, multiline=False) -> actions, each one of
     ("text", chars)  type these characters
-    ("key", name)    a key without text: "Backspace", "Left", "Right", "Return", "Tab"
+    ("key", name)    a key without text: "Backspace", "Left", "Right", "Return", "Tab", "Escape"
     ("done",)        the keyboard steps aside until the field is clicked again
     The page (letters or signs) and the shift state change here too (no action)."""
 
@@ -261,6 +264,9 @@ class Typing:
         if label == HIDE:
             self.shift = False
             return [(DONE,)]
+        if label == ESC:
+            self.shift = False
+            return [(KEY, "Escape"), (DONE,)]
         if not is_char(label):
             return []
         char = self.shown(label)
@@ -315,7 +321,7 @@ _KEY_NAMES = {
     "\\": "Key_Backslash", "|": "Key_Bar", "^": "Key_AsciiCircum", "`": "Key_QuoteLeft", DEGREE: "Key_degree",
 }
 _NAMED_KEYS = {"Backspace": "Key_Backspace", "Left": "Key_Left", "Right": "Key_Right", "Return": "Key_Return",
-               "Tab": "Key_Tab"}
+               "Tab": "Key_Tab", "Escape": "Key_Escape"}
 
 
 def key_name(char_or_name):
@@ -332,4 +338,4 @@ def key_name(char_or_name):
 
 def key_text(name):
     """The text a ("key", name) press carries in Qt (what a real keyboard's press has)."""
-    return {"Backspace": "\b", "Return": "\r", "Tab": "\t"}.get(name, "")
+    return {"Backspace": "\b", "Return": "\r", "Tab": "\t", "Escape": "\x1b"}.get(name, "")
