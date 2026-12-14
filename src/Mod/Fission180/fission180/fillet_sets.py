@@ -317,13 +317,14 @@ def split_at(shape, points):
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
 
 
-def _edge_on(shape, start, end, middle):
+def _edge_on(shape, start, end, middle, every=None):
     """Index of the edge of `shape` running between `start` and `end` through `middle`,
-    and True if it runs the other way; (None, False) if there is none."""
+    and True if it runs the other way; (None, False) if there is none. `every`: shape.Edges
+    when the caller has listed them already (FreeCAD builds the list anew at every read)."""
     import Part
 
     probe = Part.Vertex(middle)
-    for i, edge in enumerate(shape.Edges, start=1):
+    for i, edge in enumerate(shape.Edges if every is None else every, start=1):
         a = edge.valueAt(edge.FirstParameter)
         b = edge.valueAt(edge.LastParameter)
         if (a - start).Length < 1e-5 and (b - end).Length < 1e-5:
@@ -480,12 +481,13 @@ def variable_plan(info, row, refs, chain=True):
     return cut_points, out, rest
 
 
-def _relocate(old_shape, new_shape, index):
-    """Index in `new_shape` of edge `index` of `old_shape` (same ends and middle), or None."""
-    edge = old_shape.Edges[index - 1]
+def _relocate(old_shape, new_shape, index, old_every=None, new_every=None):
+    """Index in `new_shape` of edge `index` of `old_shape` (same ends and middle), or None.
+    `old_every` / `new_every`: the shapes' Edges lists when the caller has them already."""
+    edge = (old_shape.Edges if old_every is None else old_every)[index - 1]
     a, b = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
     m = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-    found, flipped = _edge_on(new_shape, a, b, m)
+    found, flipped = _edge_on(new_shape, a, b, m, new_every)
     return found, flipped
 
 
@@ -559,10 +561,20 @@ def _round_fillet_rows(shape, spec, groups):
     except Exception as exc:
         raise core.SetError("The edge could not be cut at its radius points (%s)." % exc)
 
+    listed = []  # [(shape, its Edges)]: FreeCAD builds shape.Edges anew at every read
+
+    def edges(of):
+        for known, every in listed:
+            if known is of:
+                return every
+        every = of.Edges
+        listed.append((of, every))
+        return every
+
     def on_work(index, a, b):
         if work is shape:
             return index, a, b
-        found, flipped = _relocate(shape, work, index)
+        found, flipped = _relocate(shape, work, index, edges(shape), edges(work))
         if found is None:
             raise core.SetError("An edge of a set was lost cutting the variable edge.")
         return (found, b, a) if flipped else (found, a, b)
@@ -571,20 +583,20 @@ def _round_fillet_rows(shape, spec, groups):
     for name, i, keep in _claims(info, rows, groups, taken):
         index, a, b = on_work(*_edge_item(info, rows[i], name))
         items.append((index, a, b))
-        edge = work.Edges[index - 1]
+        edge = edges(work)[index - 1]
         chains.append(edge)
         if keep:
             wanted.append(edge)
     for plan, rest in variable:
         for pieces, picked in ((plan, True), (rest, False)):
             for start, end, middle, r0, r1 in pieces:
-                index, flipped = _edge_on(work, start, end, middle)
+                index, flipped = _edge_on(work, start, end, middle, edges(work))
                 if index is None:
                     raise core.SetError("The variable edge could not be cut at its radius points.")
                 items.append((index, r1, r0) if flipped else (index, r0, r1))
-                chains.append(work.Edges[index - 1])
+                chains.append(edges(work)[index - 1])
                 if picked:
-                    wanted.append(work.Edges[index - 1])
+                    wanted.append(edges(work)[index - 1])
     result = kernel("fillet", work, items, tag=shape.Tag)
     if any(refs and not row.get("tangent_chain", True) for row, refs in zip(rows, groups)):
         try:
