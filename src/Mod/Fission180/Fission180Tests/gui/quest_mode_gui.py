@@ -200,6 +200,15 @@ class PaintCounter(QtCore.QObject):
         return False
 
 
+class EventCounter(QtCore.QObject):
+    """Every event Qt delivers (an application-wide filter, as Quest mode's own hook is): how many
+    pass that hook per VR frame (a note: the hook's cost is one Python call per event)."""
+
+    def eventFilter(self, obj, event):
+        S["events"] = S.get("events", 0) + 1
+        return False
+
+
 def e_design():
     doc = App.newDocument("QuestBox")
     box = doc.addObject("Part::Box", "Box")
@@ -248,6 +257,9 @@ def e_quiet_view():
     gl.installEventFilter(S["counter"])
     view.graphicsView().installEventFilter(S["counter"])
     S["paints"] = 0
+    S["events"], S["events_from"] = 0, frames()
+    S["event_counter"] = EventCounter()
+    QtWidgets.QApplication.instance().installEventFilter(S["event_counter"])
     doc = App.getDocument(S["doc"])
     doc.getObject("Box").Length = 420.0
     doc.recompute()
@@ -265,6 +277,10 @@ e_quiet_view.done_what = "40 more frames after the design changed"
 
 
 def e_no_paint():
+    QtWidgets.QApplication.instance().removeEventFilter(S["event_counter"])
+    shown = max(frames() - S["events_from"], 1)
+    h.note("events", "%d Qt events in %d VR frames (%.1f per frame) passed the application-wide hook"
+           % (S["events"], shown, S["events"] / float(shown)))
     _view, gl = _gl()
     h.check("E no paint event reached the desktop 3D view while VR showed frames", S["paints"] == 0, S["paints"])
     h.check("E ... and its OpenGL context was never made (only VR's own context runs Coin)",
@@ -418,7 +434,8 @@ g_password_typed.done_what = "s k x typed into the password field"
 
 
 def g_password_hidden():
-    from fission180 import vr_keyboard, vr_keyboard_core as core
+    from fission180 import vr_keyboard
+    from fission180 import vr_keyboard_core as core
 
     kb = keyboard()
     line = core.display(*vr_keyboard.field_state(S["password"]))
@@ -471,7 +488,7 @@ h_cache.ready = lambda: qm().status()["cache_freed"] is not None
 h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 
-h.run("quest_mode", [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view,
-                     e_no_paint, e_picture, f_message, f_off_screen, g_dialog, g_keyboard_place, g_backspace, g_password,
-                     g_password_typed, g_password_hidden, g_enter, g_press_enter, g_done, h_cache],
-      paced_by="state")
+STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
+         e_picture, f_message, f_off_screen, g_dialog, g_keyboard_place, g_backspace, g_password, g_password_typed,
+         g_password_hidden, g_enter, g_press_enter, g_done, h_cache]
+h.run("quest_mode", STEPS, paced_by="state")

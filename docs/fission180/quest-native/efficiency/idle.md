@@ -21,7 +21,7 @@ first:
    (58% of all idle work) and 29 wake-ups a second. The biggest: the Tasks-panel check every
    150 ms, which searches the main window's ~1,300 widgets each time (E2-02); the browser and
    the timeline re-reading the whole design "just in case" every 5 seconds, 35 ms each time on a
-   40-body design: a hitch, in VR three dropped frames (E2-04); the ViewCube and four other parts
+   40-body design: a hitch, in VR three dropped frames (E2-04); the ViewCube and several other parts
    reading the camera up to 25 times a second although it only moves when someone moves it
    (E2-05).
 3. **Neon Lights' animated Home page costs a quarter of a core** (249 ms of CPU per second here,
@@ -90,7 +90,8 @@ throw-away profile per run, `FISSION180_NO_INTERNET=1` (as the tests). In
   workspaces and back, interaction, filters, bench, experiments), `F2` (Home, a 40-body design
   of 440 objects made by the probe, a sketch open for edit, the Box dialog open, paint
   attribution), `N1` (Neon Lights, preset "v"), `S1` (stock FreeCAD 1.1.4, no Fission), `A1`
-  ("Allow AI apps" on, AI panel opened and closed). Results `out/<run>.json`
+  ("Allow AI apps" on, AI panel opened and closed). F1 was stopped by mistake (mine) after its
+  third phase; F1b ran the rest of its plan from a fresh start. Results `out/<run>.json`
   (`summarize.py <run> [--full]` prints them), strace logs `out/<run>-<phase>-strace.txt`
   (`strace_summary.py`).
 
@@ -259,7 +260,7 @@ Home (llvmpipe and Qt's pooled threads).
   path that has no document signal (each one found) and check the browser / timeline follow;
   count test: no `BrowserWidget.refresh` while idle 60 test-driven event-loop passes.
 
-### E2-05 Five separate camera polls (ViewCube 25/s, grid 4/s, ...) where one camera-change notice would do
+### E2-05 Camera polls everywhere (ViewCube 25/s, grid 4/s, squares, glyphs, handles) where one camera-change notice would do
 
 - **When**: always with a 3D view (ViewCube, grid), plus in the workspaces and dialogs.
 - **Evidence**: ViewCube `_tick` every 40 ms (`viewcube_ui.py:50`, `:906-926`, `:949-958`):
@@ -290,12 +291,16 @@ Home (llvmpipe and Qt's pooled threads).
 ### E2-06 Any dialog with a handle makes the 3D view redraw non-stop (Coin bug x `handle_look.on_top`)
 
 - **When**: idle while a command dialog that shows an on-top handle or the plane-picking squares
-  is open (the person reads the dialog, thinks, looks at the part). 18 modules put such a node in
-  the scene (`grep top_root(\|on_top(`): `taskui` (the distance arrows of Extrude, Revolve,
-  Press Pull, ...), `handles3d` (Fillet, Chamfer, Shell, ...), `primitives_ui`, `sketch_ui`
-  (origin squares), `hole_ui`, `move_ui`, `pattern_ui`, `thread_ui`, `draft_ui`, `revolve_ui`,
-  `extrude_ui`, `curve_pick`, `com_ui`, `interference_ui`, `sketch3d_ui`, `sketch_move_handles`,
-  `sketch_pattern_tool`, `sketch_value_arrow`.
+  is open (the person reads the dialog, thinks, looks at the part). 18 modules call
+  `handle_look.top_root` / `on_top` directly (`grep top_root(\|on_top(`): `taskui`, `handles3d`,
+  `primitives_ui`, `sketch_ui` (the origin squares of Create Sketch and Box), `hole_ui`,
+  `move_ui`, `pattern_ui`, `thread_ui`, `draft_ui`, `revolve_ui`, `extrude_ui`, `curve_pick`,
+  `com_ui`, `interference_ui`, `sketch3d_ui`, `sketch_move_handles`, `sketch_pattern_tool`,
+  `sketch_value_arrow`. Through `taskui.ArrowDragger` (`taskui.py:1279`, root at `:1332`) the
+  distance arrows of Extrude, Press Pull, Hole, Fillet, Pattern, Thread, Rib, Emboss, Decal,
+  Insert, Surface, the plastic features, Flange, joint limits and simulation results use it too;
+  through `handles3d._Handle` (`handles3d.py:249-271`) Construct, Section Analysis, Mesh Cut,
+  mesh editing and Emboss.
 - **Evidence**: F2 `dialog-box` (40-body design, `Fission180_Box` run, nothing touched): window A
   793.4 ms/s (752.7-821.6), of which llvmpipe 630 ms/s and main thread 162 ms/s; 923 wake-ups/s;
   window C: 19.6 paints/s of the 3D view's `QOpenGLWidget`, each with an `UpdateRequest` of the
@@ -380,7 +385,7 @@ Home (llvmpipe and Qt's pooled threads).
   `preview.KeyFilter`: install it on the main window and the dialog only, or keep it app-wide but
   return at once on an `int` frozenset type test (as `neon_sound.py:444-461` already does) with
   the imports hoisted. `neon_popups`: the same frozenset first test. `_SpaceFilter`: the same.
-- **Saving**: ~2.7-3 us x every event of the program (x86 hot; cold in place up to ~80 us): at
+- **Saving**: ~2.7-3 us x every event of the program (x86 hot; cold in place about 90 us): at
   idle 0.9-1.4 ms/s; during work it scales with the event rate (a VR pointer synthesising moves
   every frame, menus, typing).
 - **Risk**: low for the frozenset test; medium for moving `sketch_area_pick` (new views must get
@@ -557,7 +562,7 @@ ms/s (an upper bound, see the method); "hot" = bench, uninstrumented.
 |-|-|-|-|-|
 | `sketch_area_pick._MouseFilter` (`sketch_area_pick.py:399`) | at start, always | +2.7-3.1 us (x86 hot) | 3 (4 for a mouse move) | E2-08 |
 | `neon_popups.PopupFilter` (`neon_popups.py:486`) | Neon Lights | +2.5-2.8 us | 3 | E2-08 |
-| `preview.UndoCancels.KeyFilter` (`preview.py:551`) | while a preview dialog is open | about 3x the above (call count) | 9 | E2-08 |
+| `preview.UndoCancels.KeyFilter` (`preview.py:551`) | while a preview dialog is open | not timed; 9 calls against 3: estimated about 3x the above | 9 | E2-08 |
 | `animation_ui._SpaceFilter` (`animation_ui.py:446`) | Animation workspace (removed on leaving) | | 3 | E2-08 |
 | `neon_boot._Skip` (`neon_boot.py:646`) | boot screen only (removed) | | | fine |
 

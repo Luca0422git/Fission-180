@@ -14,23 +14,30 @@ Nothing was built for this report. Scratch files: `.fission180-cache/quest-nativ
   platform plugin is not built for Android). But one switch on each window, `WA_DontShowOnScreen`,
   makes Qt treat a window as open, lay it out, paint it into memory and keep it up to date, without
   ever putting it on a screen. VR's panels already take pictures of the windows
-  (`QWidget.grab`), so the panels keep working.
+  (`QWidget.grab`), so the panels keep working. *(Verification: one exception. A window that holds an
+  OpenGL widget, and FreeCAD's main window always does, still makes a Qt OpenGL ES context as soon as
+  it is created, shown or not: section 4.2.)*
 - **The biggest trap: two kinds of OpenGL in one program.** Qt draws with the Quest's real OpenGL ES.
   Coin (FreeCAD's 3D engine) will draw through **gl4es**, a translator that keeps its own notes on
   what OpenGL is doing so it can skip repeated work. If Qt changes OpenGL behind gl4es' back, gl4es'
   notes are wrong and the picture breaks. In today's code Qt does exactly that in three places:
   the 3D view widget, FreeCAD's "save picture" renderer (thumbnails, captures, AI images, video) and
-  the Neon self-test. The fix is a strict rule: **only VR's own OpenGL context ever runs Coin, and
+  the Neon self-test. *(Verification: a fourth: a VR panel picture (`QWidget.grab`) of any window that
+  contains an OpenGL widget makes that widget draw, section 5.3.)* The fix is a strict rule: **only VR's own OpenGL context ever runs Coin, and
   nothing of Qt ever draws in it.** FreeCAD's desktop 3D view must never draw on the Quest at all
   (nobody sees it, and it would waste the GPU).
 - **FreeCAD asks for desktop OpenGL at start-up.** On Android that request cannot be met, so Qt
   would find no OpenGL at all. A two-line FreeCAD change asks for OpenGL ES 3 on Android instead.
 - **The frame loop needs its own thread on the Quest.** Today VR's frames are driven by a Qt timer.
-  When the headset is taken off, Android pauses the app and Qt stops timers first, so the "the user
-  left" message from the headset would not be answered in time. Also, today "the headset stopped"
-  means "VR is over"; on the Quest it just means "asleep", and VR must come back. A small C++
-  thread that only talks to the headset (and can show a "working" sign while FreeCAD computes)
-  solves both, and is allowed by the OpenXR standard.
+  When the headset is taken off, Android pauses the app and, **with Qt's default settings**, Qt stops
+  timers first, so the "the user left" message from the headset would not be answered in time.
+  *(Verification: Qt has a manifest switch, `android.app.background_running = true`, that keeps its
+  event loop and timers running through pause and stop; the original text said there was none. So the
+  pause problem has a one-line fix too. The thread is still needed for the next point.)* While FreeCAD
+  computes, nothing answers the headset and the world freezes in front of the eyes. Also, today "the
+  headset stopped" means "VR is over"; on the Quest it just means "asleep", and VR must come back. A
+  small C++ thread that only talks to the headset (and can show a "working" sign while FreeCAD
+  computes) solves the freeze, and is allowed by the OpenXR standard.
 - **Typing.** Android's normal phone keyboard does not belong in an immersive app (Qt itself skips it
   for VR windows). Meta's VR keyboard exists for native apps, but the app has to draw Meta's 3D
   keyboard model itself. First step: Fission's own VR keyboard panel (like the number pad), later
@@ -84,7 +91,7 @@ In this report `qtbase:path:line` means `qt/qtbase@v6.8.3`, `xr:path:line` means
 | What does Qt's own VR module use on the Quest? | `QtActivity`, unchanged, plus Meta's manifest entries | `qt/qtquick3d@v6.8.3:examples/quick3d/xr_simple/android/AndroidManifest.xml:13-31` (`android:name="org.qtproject.qt.android.bindings.QtActivity"`, `<category android:name="com.oculus.intent.category.VR"/>`); same in `6.10` |
 | What does OpenXR need from the activity? | Only the `JavaVM` and the activity object: `XrLoaderInitInfoAndroidKHR` (loader) and `XrInstanceCreateInfoAndroidKHR` (instance) | `spec:extensions/khr/khr_loader_init_android.adoc:16-20` ("If this is available ... an application must: make use of it"), `:54-58`; `spec:extensions/khr/khr_android_create_instance.adoc:22-24,51-56` |
 | How does Qt Quick 3D Xr get them? | `QJniEnvironment::javaVM()` and `QNativeInterface::QAndroidApplication::context()` | `xr:openxr/qquick3dxrmanager_openxr.cpp:416-431, 2057-2064` |
-| What do Meta's samples use? | `NativeActivity` (`com.oculus.NativeActivity` or `class MainActivity extends android.app.NativeActivity {}`) with category `org.khronos.openxr.intent.category.IMMERSIVE_HMD` | `meta:XrSamples/XrPassthrough/Projects/Android/AndroidManifest.xml:34-53`; `meta:XrSamples/XrVirtualKeyboard/java/MainActivity.java` |
+| What do Meta's samples use? | `NativeActivity` (`com.oculus.NativeActivity` or `class MainActivity extends android.app.NativeActivity {}`) with category `org.khronos.openxr.intent.category.IMMERSIVE_HMD` *(Verification: most, not all: of 16 sample manifests fetched, 13 use `IMMERSIVE_HMD` and 3 use `com.oculus.intent.category.VR`: `XrColocationDiscovery ... AndroidManifest.xml:61`, `XrDynamicObjects ...:77`, `XrMicrogestures ...:49`)* | `meta:XrSamples/XrPassthrough/Projects/Android/AndroidManifest.xml:34-53`; `meta:XrSamples/XrVirtualKeyboard/java/MainActivity.java` |
 | Where does `main()` run? | Qt loads the app library named in the manifest, finds `main` with `dlsym`, and calls it on a Java thread named `qtMainLoopThread` (not Android's UI thread) | `qtbase:src/android/jar/src/org/qtproject/qt/android/QtThread.java:12-35`; `QtNative.java:341-352`; `qtbase:src/plugins/platforms/android/androidjnimain.cpp:396-410, 435-462` |
 
 **Recommendation.** A `FissionActivity extends QtActivity` (Java, a few lines: start-up environment,
@@ -95,14 +102,14 @@ from C++ with Qt's `JavaVM`/activity handles exactly as Qt Quick 3D Xr does.
 
 | Entry | Qt Xr example | Meta samples | Use |
 |-|-|-|-|
-| `<category android:name="com.oculus.intent.category.VR"/>` | yes (`xr_simple ... AndroidManifest.xml:27`) | no | **both categories** (guess: harmless; which one Horizon OS v7x checks is in Meta's manifest page, which I could not open) |
+| `<category android:name="com.oculus.intent.category.VR"/>` | yes (`xr_simple ... AndroidManifest.xml:27`) | ~~no~~ some: 3 of 16 (verification, row above) | **both categories** (guess: harmless; which one Horizon OS v7x checks is in Meta's manifest page, which I could not open) |
 | `<category android:name="org.khronos.openxr.intent.category.IMMERSIVE_HMD"/>` | no | yes (`XrPassthrough ... :51`) | |
 | `<meta-data android:name="com.oculus.intent.category.VR" android:value="vr_only"/>` | yes (`:16`), also in the Quest doc (`qt3dxr-quest-quick-start.qdoc:52`) | no | yes |
 | `<meta-data android:name="com.oculus.supportedDevices" android:value="all"/>` | yes (`:17`) | yes (`:26-29`) | `quest3|quest3s|questpro` or `all` |
 | `<uses-feature android:name="android.hardware.vr.headtracking" android:required="true"/>` | yes (`:11`) | yes (`:14-17`) | yes |
 | `<uses-feature android:glEsVersion=...>` | `0x00030000` (`:12`) | `0x00030001` (`:10-13`) | `0x00030002` (Quest 3 has ES 3.2, plan section 2) |
 | `<uses-feature android:name="com.oculus.feature.PASSTHROUGH"/>` | in `xr_anchors` (`:18`) | yes (`:18-21`) | yes, `required="true"` |
-| activity: `launchMode="singleTask"`, `screenOrientation="landscape"`, `Theme.Black.NoTitleBar.Fullscreen`, `resizeableActivity="false"`, `configChanges=...` | yes (`:18-24`) | yes; Meta's comment: the black theme "gives solid black instead of a (bad stereoscopic) gradient on app transition" (`XrPassthrough ... :30-40`) | yes |
+| activity: `launchMode="singleTask"`, `screenOrientation="landscape"`, `Theme.Black.NoTitleBar.Fullscreen`, `resizeableActivity="false"`, `configChanges=...` | yes (`:18-24`) | yes; Meta's comment: the black theme "gives solid black instead of a (bad stereoscopic) gradient on app transition" (`XrPassthrough ... :30-40`). *(Verification: `XrPassthrough` does not set `resizeableActivity`; Meta's samples say "If targeting API level 24+, android:resizeableActivity="false" should be added" and "configChanges should additionally include 'density'" (`XrVirtualKeyboard ... AndroidManifest.xml:52-53`); `XrMicrogestures ...:36` sets it)* | yes, with `density` in `configChanges` |
 | `org.khronos.openxr.permission.OPENXR_SYSTEM` + `<queries>` for the runtime broker and `org.khronos.openxr.OpenXRRuntimeService` | - | - | yes. Khronos: "Applications will require the following `<queries>` statements"; merged automatically when using the loader AAR from 1.0.28 (`KhronosGroup/OpenXR-SDK-Source@main:specification/loader/runtime.adoc:236-262`) |
 
 ---
@@ -113,15 +120,31 @@ from C++ with Qt's `JavaVM`/activity handles exactly as Qt Quick 3D Xr does.
 
 - Three threads matter: Android's UI thread (Java lifecycle callbacks), Qt's main thread
   `qtMainLoopThread` (where `QApplication`, all widgets, FreeCAD, Python run), and any worker threads.
-- **Pause** (`onPause`) sets Qt's state to `ApplicationInactive` (`qtbase:src/android/jar/.../QtActivityBase.java:143-148`).
+- **Pause** (`onPause`) sets Qt's state to `ApplicationInactive` (`qtbase:src/android/jar/.../QtActivityBase.java:143-148`;
+  *verification: only when the activity is not in Android multi-window mode, `:146`; which mode Horizon OS
+  reports for an immersive app: unverified*).
   Qt then calls `goingToStop(true)` (`qtbase:src/plugins/platforms/android/androidjnimain.cpp:638-650`), and the
   main thread's event dispatcher adds `X11ExcludeTimers | ExcludeSocketNotifiers` to every event-loop pass
   (`qtbase:src/plugins/platforms/android/qandroideventdispatcher.cpp:50-53`); the Unix dispatcher then skips
   all timers (`qtbase:src/corelib/kernel/qeventdispatcher_unix.cpp:420-421`). **Posted events still run.**
 - **Stop** (`onStop`, `QtActivityBase.java:165-169`) sets `ApplicationSuspended`, and `stopAll()` makes the main
   thread's dispatcher block on a semaphore at its next pass until the app resumes
-  (`androidjnimain.cpp:649-650`, `qandroideventdispatcher.cpp:55-59`). In 6.8.3 there is no manifest switch
-  to keep it running: `grep background_running` in the Java side finds nothing.
+  (`androidjnimain.cpp:649-650`, `qandroideventdispatcher.cpp:55-59`). ~~In 6.8.3 there is no manifest switch
+  to keep it running: `grep background_running` in the Java side finds nothing.~~ **Corrected by
+  verification:** both the timer stop (Pause) and the block (Stop) happen only by default. An event
+  dispatcher joins the "stopper" only if `QtAndroid::blockEventLoopsWhenSuspended()` is true
+  (`qandroideventdispatcher.cpp:11-12`), which reads the environment variable
+  `QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED` (`androidjnimain.cpp:345-349`). Qt's Java loader sets that variable to
+  `0` when the activity's meta-data `android.app.background_running` is `"true"`, else `1`
+  (`qtbase@v6.8.3:src/android/jar/src/org/qtproject/qt/android/QtLoader.java:112, 117-122`, a file the
+  original author had not downloaded). Qt's own documentation of that manifest entry: "Sets whether the app
+  keeps running tasks in the background. Setting this to `true` is the equivalent of setting the environment
+  variable `QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED` to `0`. The default value is `false`", with the warning that
+  `true` "may cause unexpected crash if the application tries to draw after
+  QGuiApplication::applicationStateChanged() signal is sent with a Qt::ApplicationSuspended state"
+  (`qtbase@v6.8.3:src/android/templates/doc/src/android-manifest-file-configuration.qdoc:153-161`). Fission
+  never draws a Qt window on a screen, so `<meta-data android:name="android.app.background_running"
+  android:value="true"/>` on the activity is a candidate (headset test needed; the Qt Xr example does not set it).
 - `QThread::setPriority` does **nothing** on Android: `QT_HAS_THREAD_PRIORITY_SCHEDULING` is defined only
   `!defined(Q_OS_ANDROID)` (`qtbase:src/corelib/thread/qthread_unix.cpp:64-66`), and `setPriority` is
   inside `#ifdef QT_HAS_THREAD_PRIORITY_SCHEDULING` (`:897`).
@@ -142,16 +165,24 @@ from C++ with Qt's `JavaVM`/activity handles exactly as Qt Quick 3D Xr does.
   gives `display`, `config`, `context` for `XrGraphicsBindingOpenGLESAndroidKHR`
   (`xr:openxr/qopenxrgraphics_opengles.cpp:66-86`).
 - It enables `XR_KHR_android_thread_settings` (`qquick3dxrmanager_openxr.cpp:2029-2031`) but never calls
-  `xrSetAndroidApplicationThreadKHR` (`grep -rc` over `src/xr/quick3dxr`: 0 matches), and does not use
-  `XR_EXT_performance_settings` (0 matches).
+  `xrSetAndroidApplicationThreadKHR` (`grep -rc` over `src/xr/quick3dxr`: 0 matches), ~~and does not use
+  `XR_EXT_performance_settings` (0 matches).~~ *Corrected by verification:* it **enables**
+  `XR_EXT_performance_settings` (`qquick3dxrmanager_openxr.cpp:1953-1954`, upper-case macro the original
+  lower-case grep missed) but never calls `xrPerfSettingsSetPerformanceLevelEXT` (0 matches for `PerfSettings`
+  over all 53 `.cpp`/`.h` files of the module listed in its two `CMakeLists.txt`, re-fetched by the verifier;
+  the original grep ran over 6 of them).
 
 ### 3.3 Fission today (PC)
 
 - Same shape: a `QTimer` with interval 0 calls `_tick()` -> `wait()` (blocks in `xrWaitFrame`) -> layers ->
   `render()` -> `xrEndFrame`, all on Qt's main thread (`src/Mod/Fission180/fission180/vr_view.py:537-585,
-  749-753`); 20 ms polls while no frame is wanted (`:69, 578-579`).
+  749-753`); 20 ms polls while no frame is wanted (`:69, 578-579`). *(Verification: `vr_view.py` was edited
+  after this report (file time 05:55 vs report 05:35); the same code is now at `:541-589, 753-757` and
+  `IDLE_MS = 20` at `:73, 582-583`.)*
 - `XR_SESSION_STATE_STOPPING` ends VR for good: `xrEndSession`, `over = true`, "the headset ended the VR
-  view" (`src/Mod/Fission180XR/xr_view.cpp:745-750`).
+  view" (`src/Mod/Fission180XR/xr_view.cpp:745-750`). *(Verification: `xr_view.cpp` was rewritten after this
+  report (06:00); on the PC this is still true, now at `xr_view.cpp:1019-1031` (`#else` branch); the Android
+  branch already treats STOPPING as "paused" (`:1022-1027`).)*
 
 ### 3.4 What must change on the Quest, and why
 

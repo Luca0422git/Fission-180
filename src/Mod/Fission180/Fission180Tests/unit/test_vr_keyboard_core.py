@@ -3,7 +3,6 @@
 types, what its line shows (never a password), and where it sits on the left controller (clear
 of the dialogs and the X panel). Runs without FreeCAD."""
 
-import math
 import os
 import sys
 import unittest

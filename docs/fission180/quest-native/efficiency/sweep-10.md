@@ -86,6 +86,17 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
 - Test: GUI scenarios of Box / Cylinder / Torus / Revolve that drag into the part and expect Cut;
   `check_waits.py`; count `primitives.auto_operation` calls per drag in a new scenario (expect one
   per preview, not one per step).
+- **Verification (CONFIRMED, fix safe):** `LinearHandle._poll` calls `on_drag` whenever the value
+  changed (`primitives_ui.py:491-504`) and `taskui.PollOnMove` queues one poll per mouse move while a
+  button is held (`taskui.py:418-451`), so `_handle_dragged` -> `_changed` -> `_auto_operation` runs
+  once per changed poll. Re-run of `bench_s10b.py` (load average 9.9): deep copy 18.3 ms median
+  (14.2-22.3), `common` + `Volume` 111.2 ms median (107.5-139.7): same as reported. Wider than
+  reported: `CoilPanel` and `GearPanel` are `PlacedPanel`s too (`coil_ui.py:37, 68`,
+  `gear_ui.py:48, 124-127`); the Gear's `_auto` ignores `base`, yet `_auto_operation` deep-copies the
+  tip through `_base_shape()` on every drag step for nothing (`primitives_ui.py:1577-1583`). Revolve's
+  `_released` runs `_changed` twice (`revolve_ui.py:2175-2178`). The deferral is safe: at release
+  `_drag` is already False when the poll calls `on_drag` (`primitives_ui.py:445-449`), so the last
+  value is decided at once; "dragging" can be `any(h.dragging() ...)` as at `primitives_ui.py:1835`.
 
 ### S10-02 The selection read-out measures a free-form body exactly on every click, with the splits done twice (freeze, per event)
 
@@ -116,6 +127,23 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
 - Test: `book_looks_materials.py:440-442` and `replay_05_carabiner.py:602-604` (read-out texts),
   `book_looks_empty.py:167-170`; the mass_exact unit tests; a new case that compares
   `volume()`/`area()` with the shared version on the NREAL spline wall.
+- **Verification (CONFIRMED with corrections; fix as written NOT safe):** the read-out path is as
+  described, but "every click on a free-form body" is too wide: a click in the 3D view selects a face
+  (`Body.Pad.Face3` -> short `Face3`, `hole_common.py:123-140`), which measures only that face
+  (`_face_area`, one `_converged` on the face); the whole-body path runs when a body is selected
+  without a sub-element (browser, body selection). Ctrl-adding a body re-measures every body already
+  selected (`properties_readout_ui.py:104-111`), which the cache does help. Re-run
+  (`.fission180-cache/quest-native/sweep/s10/verify/me.py`, load ~10): volume 1,464 ms (counts
+  4/8/16), area 715 ms (4/8); with the split pieces shared, volume and area are bit-identical
+  (34848.621818433 / 6964.440172569) and both take 1,605 ms: ~0.57 s saved. Three corrections the
+  fix needs: (a) key on the object's own `obj.Shape.hashCode()` plus the global placement:
+  `bodies.global_shape(copy=False)` returns a new baked copy for a placed body or one in a moved
+  component (`bodies.py:360-365`), whose hashCode is new on every call (the cache would never hit);
+  (b) `hashCode()` comes from the TShape's address: the LRU must keep the shape itself (or confirm
+  with `isSame`), or a new shape allocated where a freed one was could return a stale volume;
+  (c) `_converged` stops on time (`SLOW_S`, `mass_exact.py:29, 107`): with shared pieces `area()`
+  runs faster and, on a solid slow enough to hit the 2 s limit, may try one more count than today,
+  giving a (more converged) different number on those solids only.
 
 ### S10-03 Shaded sketch areas re-measure every area on every mouse move (cpu/battery, per event)
 
@@ -147,6 +175,13 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   lives: `remove()` drops them, `profile_pick.py:687-707`).
 - Test: Extrude / Revolve / Sweep / Loft profile-picking GUI scenarios (thin extrude curve
   picking too); a unit test that `_region_hit` gives the same region and point as before.
+- **Verification (CONFIRMED, fix safe):** re-measured (`verify/rh.py`, the same 31 regions):
+  `Surface` x2 + `CenterOfMass` 1.33 ms median per move (1.26-1.53); for scale, `isInside` for the
+  31 regions 0.60 ms and `Area` 0.69 ms (the first stays after the fix, the second is cached by
+  it). Revolve's extra calls (`revolve_ui.py:1540-1552, 1605-1617`) happen only when the mouse is near
+  a drawn axis (`line_at`, `revolve_ui.py:591-603`), so "up to" is right. A click is worse than a move:
+  `_region_near` calls `_region_hit` up to 16 times (`profile_pick.py:491-511`), so the cache saves
+  most there. Regions are built once (`profile_pick.py:255-282`) and dropped in `remove()`.
 
 ### S10-04 Tangent Chain compares every face with every face, rebuilding edge lists inside the loops (cpu/freeze, per operation and per design open)
 
@@ -169,6 +204,12 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
 - Behaviour risk: low (the order of `found` is kept; verified identical on three parts).
 - Test: golden models with Replace Face and Press Pull Tangent Chain; a unit test comparing old
   and new `tangent_chain` on the fillet golden parts.
+- **Verification (CONFIRMED, fix safe; saving depends on the chain):** `verify/tc.py` ran the old and
+  the hashed version from EVERY face of the three plates (158 start faces): identical lists every
+  time. Times (load ~9): the 26-face chain on the 86-face plate 1,300 ms -> 71 ms (as reported), but
+  from a face whose chain is only itself (a hole wall) 26 ms -> 9.4 ms. So the ~1.2 s is for a long
+  tangent run (a filleted outer skin); a plain face saves ~17 ms. The hashed sketch indexes every
+  face's edges even for a one-face chain; building it lazily would keep small chains cheap.
 
 ### S10-05 The same "cut or join?" boolean and the same revolved tool are built again inside one preview (cpu, per operation)
 
@@ -193,6 +234,17 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   on every recompute of the tip).
 - Test: primitives and revolve GUI scenarios (Join that touches nothing becomes New Body; Cut
   into the part), golden models with primitives and revolves.
+- **Verification (CONFIRMED for primitives; the Revolve half is mostly REFUTED):** primitives: a Join
+  preview runs `joins_nothing` -> `base_shape` copy + `auto_operation` again
+  (`primitives.py:934-940, 348-360`), as reported. Revolve: in the dialog `_apply` passes
+  `options["bodies"] = bodies_row.for_build(...)` (`revolve_ui.py:2272-2273`), a list ([] or the
+  bodies) or None (`bodies_row_ui.py:142-167`); `participants_of` calls `tool_fn` only when
+  "bodies" is a string ("auto", `extrude_bodies.py:243-245`), and `joins_nothing` runs only when
+  participants is None (`revolve.py:1371-1376`), i.e. when the bodies test failed. So a Revolve
+  preview does NOT copy the tip and run `common` again; what is repeated is `tool_shape` (revolve +
+  `multiFuse`): once in `_changed`'s `auto_operation` (`revolve.py:770`) and once in `_test_bodies`
+  (`revolve_ui.py:1319-1324`). Memo caveat as in S10-02: a key made of `hashCode()` must keep the
+  shape referenced (TShape address reuse).
 
 ### S10-06 "Is the part in front?" copies the whole part and runs a boolean on each click, and on each mouse move near a curve (cpu, per event)
 
@@ -214,6 +266,17 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
 - Behaviour risk: low (the shape only changes with a recompute, which changes the key).
 - Test: Extrude thin-curve scenarios, Press Pull sketch-area scenarios, the through=True picking
   scenarios (book report nozzle).
+- **Verification (CONFIRMED, wider than reported; the rounded-point memo is NOT safe):** the copy is
+  not only "for placed bodies": Extrude's occluder uses `extrude._to_global`, which copies whenever
+  the step is in a body (`extrude.py:379-385`, `extrude_ui.py:1325-1329`); Sweep and Loft use
+  `curves.to_global`, which copies even at identity (`curves.py:52-58`, `sweep_ui.py:540-542`,
+  `loft_ui.py:574-576`); only Revolve's `revolve.to_global` skips it (`revolve.py:107-114`).
+  Re-run (load ~10): `hidden_by` with the copy 96.6 ms, without 73.6 ms; `BoundBox` 0.68 ms (same
+  ratio as reported). The occluder-shape cache and one `BoundBox` read keep the answers; a memo keyed
+  by a ROUNDED point can flip the answer for a point at the part's silhouette (the rounding moves it
+  across the edge): keep exact keys or drop that memo. As in S10-02 (b), a key made of
+  `base.Shape.hashCode()` must keep `base.Shape` itself referenced, or a recomputed base whose new
+  TShape landed at a freed one's address would reuse a stale occluder.
 
 ### S10-07 Handle and placing timers poll 33-40 times a second while nothing moves; hover hit tests run inside Coin's mouse callbacks (battery/cpu, idle + per event)
 
@@ -243,6 +306,18 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   the value changes, as `set_value` already does).
 - Test: primitives / revolve / coil scenarios that zoom or orbit with handles shown (value boxes
   follow), hover colour scenarios, `check_waits.py`.
+- **Verification (CONFIRMED as a cost; the handle half of the fix BREAKS behaviour):** timers are
+  30 / 30 / 25 ms (`primitives_ui.py:256, 546`, `revolve_ui.py:168`). But `follow_box` is also the
+  handle's heartbeat: every poll stamps `_polled_at` and joins `_LIVE_HANDLES`
+  (`taskui.py:937-946`); `taskui.live_handles()` drops a handle silent for `LIVE_S` = 0.5 s
+  (`taskui.py:847-857`), and `selection_ui.py:781-783` (a press on a handle drags it instead of
+  starting a selection box) and `vr_pointer.py:275` (VR presses) rely on it. Skipping `follow_box`
+  while idle would make shown handles "dead" after half a second. It also decides where a typed
+  number goes (`box_active()` / hovered box -> `owner.used`, `taskui.py:968-971`), which a key of
+  view + value + text does not see. Any idle skip must keep the stamp and the `used` check.
+  `pixels.update` is already a no-op with FreeCAD's `SoShapeScale` (`handle_look.py:246-252`), so the
+  idle cost is mostly `follow_box`; still not measured. The `Placer` half (timer started by
+  `_button` / `_moved`, stopped when nothing is pending) is safe.
 
 ### S10-08 Shaded areas are tessellated and uploaded twice when they show through the part (ram/gpu/cpu, per operation)
 
@@ -260,6 +335,11 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
 - Behaviour risk: low (the ghost's draw order and material are unchanged).
 - Test: the through=True scenarios (profile seen through the part), screenshot comparison of a
   ghosted profile.
+- **Verification (CONFIRMED by reading, not measured; fix safe):** `_add_face` / `_add_ghost` are
+  called back to back for every region and text (`profile_pick.py:271-272, 281-282`). One detail
+  for wave 2: `set_through` adds the ghosts later for regions that exist already
+  (`profile_pick.py:457-474`) and the region tuple keeps only the material, so the coordinate and
+  face-set nodes must be kept per region for reuse.
 
 ### S10-09 The Ctrl+Z guard filters every Qt event of the application in Python, with an import and enum lookups per event (cpu/battery, per event)
 
@@ -278,6 +358,14 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   `_filter` starts with `if event.type() not in KINDS: return False`.
 - Behaviour risk: none.
 - Test: Ctrl+Z / Ctrl+Y / Ctrl+S in a dialog scenarios (`preview.UndoCancels`), `check_waits.py`.
+- **Verification (CONFIRMED; the fix as written is NOT safe):** re-measured with a relative
+  `from .compat import ...` exactly like `_filter` (`verify/filt2.py`, FreeCAD's PySide6 6.8.3,
+  offscreen, load ~10): no filter 1.84 us, today's filter 9.12 us, lean filter 3.59 us per event.
+  But "module-level imports" must not go into `preview.py`: it imports Qt lazily on purpose (eleven
+  local `from .compat import`, `preview.py:228-707`, none at the top) because headless modules
+  import it (`primitives.py`, `extrude.py`, `pattern.py`, `sweep.py`, ...: `from . import preview`);
+  a top-level Qt import would load Qt into headless runs and tests. Build `KINDS` (and keep the Qt
+  names) in `UndoCancels.__init__`, which already imports compat (`preview.py:536`).
 
 ### S10-10 A Remove step keeps a full deep copy of the body's solid (ram/cpu, per operation and per design open)
 
@@ -293,6 +381,15 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   that links the step's faces; check that the element names stay the same.
 - Test: golden models and scenarios with Remove (Remove after Split Body, roll the marker before
   it, suppress / delete it), a joint on a removed body's face after reopening.
+- **Verification (CONFIRMED, saving bigger than reported, but not "per design open"):**
+  `verify/rm4.py` (the 486-face plate as a body's BaseFeature, 20 chained Remove steps): today's
+  copy: max RSS +31.1 MB, recompute median 80.6 ms; with `obj.Shape = base.Shape`: +0.0 MB, 37.3 ms,
+  and the steps share their TShapes (`isPartner` True). Element names (`verify/rm6.py`, a Remove after
+  a PartDesign Fillet, one document per mode): in both modes the Remove's ElementMap is the Fillet's
+  38 names plus one `;:H<id>,X` postfix, so the names keep the same form. Correction: on opening a
+  design nothing is shared either way: the Remove's shape is saved in its own `Remove.Shape.brp`
+  (zip listing checked) and comes back as a separate BRep (`isPartner` False after reopen, not
+  recomputed). The saving appears once the step recomputes in a session.
 
 ### S10-11 Press Pull's step search compares every face of the result with every unmoved face through FreeCAD Vector objects (cpu, per operation)
 
@@ -310,6 +407,11 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
 - Behaviour risk: low (bit-for-bit the same arithmetic; check with the golden models).
 - Test: Press Pull golden models (`pp_multi_face_corner`, `pp_slanted_neighbours`), Replace Face
   golden models.
+- **Verification (CONFIRMED, fix safe):** re-run 45.1 ms -> 28.4 ms (load ~10), same hits. One
+  word too strong: "bit-for-bit" holds for this x86_64 build; on the Quest FreeCAD's C++ `Vector`
+  dot product may be compiled with fused multiply-add (an unverified guess about the aarch64 build
+  flags) while Python's float operations are not fused, so a result can differ by 1 ulp; that only
+  matters for a value within one ulp of the 1e-6 / 1e-5 tolerances.
 
 ### S10-12 Picking a face re-reads the picked face's surface, area and centre for every face of the part (cpu, per event)
 
@@ -326,6 +428,10 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   `_surface_info` once per call and pass them to a `same_face_info` helper.
 - Behaviour risk: none.
 - Test: Press Pull scenarios (fillet face edit, click on the preview), presspull_core unit tests.
+- **Verification (CONFIRMED, fix safe; the real saving is larger):** re-run 106.2 ms -> 73.7 ms.
+  The bench picks a face of the plate itself, which `isSame` finds half-way through the first loop;
+  a real pick is a face of the preview's shape (`presspull_ui.py:444`), so `isSame` fails, both loops
+  walk every face (`presspull_core.py:439-445`) and the picked face is re-read twice per face.
 
 ### S10-13 Module-level caches keep big shapes alive after their work is done (ram, per operation)
 
@@ -342,6 +448,11 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   Within one call the caches work as now.
 - Behaviour risk: none (the caches are only valid for the call / drag they serve).
 - Test: recognize_mesh tests, Press Pull scenarios.
+- **Verification (CONFIRMED, size not measured; fix safe):** `_faces` keeps the solid it was given
+  (`recognize_mesh.py:278-285`), first filled by `strips(faceted)` in `rebuild_exact`
+  (`recognize_mesh.py:331-334`); nothing outside the module reads `_FACES`. `_UNMOVED` is also filled
+  by every Replace Face recompute (`replace_face.py:265` -> `pp.step_faces`), not only by Press Pull,
+  so the clear on document close is the one that covers it.
 
 ### S10-14 Snap points while placing: vertices read twice per edge, and every snap point measured on every mouse move (cpu, per operation + per event)
 
@@ -357,6 +468,10 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   reach before `hypot` (in both passes).
 - Behaviour risk: none (a point outside the square cannot be within the circle).
 - Test: `test_primitives_core.py`, primitives placing scenarios (gear-train origin snap case).
+- **Verification (CONFIRMED, fix safe):** re-run: `Vertexes` twice 227.6 ms -> once 139.3 ms;
+  `nearest_snap` 1.67 ms -> 0.80 ms, same answers on 700 queries. Same answers by construction:
+  `hypot(dx, dy) >= |dx|` for a faithfully rounded hypot, and NaN fails both tests alike. Placing
+  moves are coalesced by the 25 ms poll (`primitives_ui.py:633-646`): at most 40 calls a second.
 
 ### S10-15 The protractor re-measures the ring and reads settings on every mouse move of an angle drag (cpu, per event)
 
@@ -371,6 +486,12 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   read the Incremental Move setting once at the press (it cannot change mid-drag from the GUI).
 - Behaviour risk: low (a setting changed by a script during a drag would be read at the next press).
 - Test: protractor snap scenarios, Revolve angle drag scenarios.
+- **Verification (CONFIRMED in the code; saving small and not measured):** five callers
+  (`extrude_ui.py:330`, `move_ui.py:437`, `revolve_ui.py:375`, `sketch_move_tool.py:914`,
+  `handles3d.py:417`). "Cannot change mid-drag from the GUI" is not quite so: Incremental Move is a
+  FreeCAD command (`grid_ui.py:675-677, 702-707`) a user can bind to a key, pressed during a drag it
+  would then wait for the next press (tiny change). The ring cache key must also hold centre, axis,
+  zero and radius.
 
 ### S10-16 The placing outline works out the plane's frame again on every mouse move (cpu, per event)
 
@@ -384,6 +505,10 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   `primitives_ui.py:1219` (nothing recomputes the plane while placing).
 - Behaviour risk: low.
 - Test: primitives placing scenarios (the + mark size).
+- **Verification (CONFIRMED, fix safe, not measured):** `_mark` uses only `frame.Base`
+  (`primitives_ui.py:1523-1529`); the Front turn has a zero Base (`FRONT_TURN`, `primitives.py:180`),
+  so `self.placer.frame.Base` is the same point. Called on each redraw by the circle and sphere
+  outlines and by the box before its first corner (`primitives_ui.py:1533-1536, 2090, 2276`).
 
 ### S10-17 Report a Problem rebuilds and re-redacts the whole report, and re-reads the crash log, on every keystroke (cpu, per event)
 
@@ -399,6 +524,9 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   typed fields are redacted and the parts joined.
 - Behaviour risk: none (those parts do not change while the dialog is open).
 - Test: `test_report_core.py`, Report a Problem scenario.
+- **Verification (CONFIRMED, fix safe, not measured):** `make` redacts each part on its own
+  (`own()` / `machine()`, `report_core.py:152-169`), so the machine parts redacted once give the same
+  text; keep `make`'s signature (unit tests call it) and add a helper.
 
 ### S10-18 Rebuild compare: repeated face lists and surface objects in its inner loops (cpu, per operation)
 
@@ -415,6 +543,9 @@ B-spline solid (3 faces, free-form); 31 flat sketch-like regions.
   which already reads it at `rebuild.py:1717`); build the index with one comprehension.
 - Behaviour risk: none.
 - Test: rebuild headless tests (`--only recognize`), the journey rebuild.
+- **Verification (CONFIRMED by reading, not measured; fix safe):** `_touch`'s inner loop evaluates
+  `b.Faces` once per face of `a` (`rebuild.py:1141-1151`); `_on_full` reads `row.face.Surface` per
+  call (`rebuild.py:1799-1803`); `rebuild_ui.py:72-75` as described.
 
 ## Checked and not reported (no saving worth a change, or runs rarely)
 
@@ -480,3 +611,48 @@ Read for context (outside the chunk): `value_limits.py:418-452`, `handle_look.py
 `commands.py:680-700`, `ribbon_ui.py:110-125, 660-680`, `ribbon_config.py:970-1000`,
 `vr_menus.py:420-440, 1200-1220, 1800-1825`, `ai/catalog/__init__.py`, `ai/progress.py`,
 `src/App/DocumentObserverPython.cpp:55-104, 350-369`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above (each one has its own **Verification** line). Nothing in
+the source was changed; scripts are in `.fission180-cache/quest-native/sweep/s10/verify/`
+(`tc.py`, `me.py`, `rm4.py`, `rm5.py`, `rm6.py`, `rh.py`, `filt2.py`). Same sandbox as above, but
+busier: load average 6.7 to 9.9 during the re-runs, so times are higher than the report's; the ratios
+are what count.
+
+In plain words for Luca: the report holds up. Its two biggest items (the boolean on every drag step,
+S10-01, and the slow Tangent Chain, S10-04) are real and their fixes give the same results. Four
+fixes need a change before wave 2 makes them, or they would change behaviour: S10-02 (the cache key),
+S10-06 (no rounded-point memo), S10-07 (the handles must keep saying "I am alive" every poll) and
+S10-09 (no Qt import at the top of `preview.py`). One claim was mostly wrong: a Revolve preview does
+not run its "cut or join?" boolean twice (S10-05); it only builds the revolved solid twice.
+
+| Finding | Verdict | What changed against the report |
+|-|-|-|
+| S10-01 | confirmed | Also Coil and Gear; Gear deep-copies the tip per drag step for nothing |
+| S10-02 | confirmed, fix needs changes | Body path is a body selection, not any 3D click; shared pieces bit-identical (~0.57 s saved here); key/hash/time-limit caveats |
+| S10-03 | confirmed | Re-measured 1.33 ms per move; clicks gain more (`_region_near`) |
+| S10-04 | confirmed | Identical from all 158 start faces; ~1.2 s only for long tangent runs, ~17 ms for a single face |
+| S10-05 | primitives confirmed, Revolve half refuted | Revolve repeats only `tool_shape`, not the copy + `common` |
+| S10-06 | confirmed (wider) | Extrude, Sweep, Loft copy on every call; rounded-point memo unsafe |
+| S10-07 | cost confirmed, handle fix unsafe | `follow_box` is the handle heartbeat (`taskui.live_handles`) |
+| S10-08 | confirmed (not measured) | Keep nodes per region for `set_through` |
+| S10-09 | confirmed, fix needs change | 9.12 -> 3.59 us per event; `preview.py` must stay Qt-free at import |
+| S10-10 | confirmed (bigger) | +31.1 MB -> +0 MB for 20 steps, 80.6 -> 37.3 ms; element names same form; not at design open |
+| S10-11 | confirmed | "Bit-for-bit" not guaranteed on aarch64 (FMA guess), harmless |
+| S10-12 | confirmed | Real picks save more than the bench |
+| S10-13 | confirmed | Replace Face also fills `_UNMOVED` |
+| S10-14 | confirmed | Re-run 227.6 -> 139.3 ms, 1.67 -> 0.80 ms |
+| S10-15 | confirmed (small) | Incremental Move can be toggled by a bound key mid-drag |
+| S10-16 | confirmed | `FRONT_TURN` has a zero Base, so `placer.frame.Base` is exact |
+| S10-17 | confirmed | `make` redacts per part, so caching the machine parts is exact |
+| S10-18 | confirmed (not measured) | none |
+
+Coverage: chunk 10 of `.fission180-cache/quest-native/sweep/chunks.json` lists 31 files; the
+report's "Files read" list is the same 31 (set difference empty both ways, checked with a script).
+
+Not in the report (found while checking): each `LinearHandle` / `AngleHandle` installs its own
+Python event filter on the 3D view's widget through `taskui.poll_on_move` (`taskui.py:418-442`,
+`primitives_ui.py:313`, `revolve_ui.py:234`): a Box dialog runs three Python filters on every
+event of the view widget (paint, mouse) while it is open. `taskui.py` is outside chunk 10; cost not
+measured.
