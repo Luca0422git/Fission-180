@@ -21,6 +21,10 @@ trim          Trim / Break keep where other curves cross the hovered curve: sket
 neon          Neon Lights writes a body's outline and Hologram colours only when they change:
               applied again with the same colours, the body's scene is not touched (Coin's node
               id stays: its drawing cache is kept); with other colours, the fields follow
+anim          the ANIMATION workspace reads its design key only when doc_epoch's count moved:
+              every change the key reads (a component's place, label, visibility, a new or
+              deleted component, the storyboards, undo / redo) moves the count; board()'s key is
+              the first part of the full key; the kept home keys follow a Placement change
 """
 
 import FreeCAD as App
@@ -470,8 +474,69 @@ def neon():
             )
 
 
+def anim():
+    from fission180 import animation, animation_ui, animation_view, doc_epoch
+    from fission180 import animation_core as core
+
+    doc_epoch.install()
+    doc = App.newDocument("KeptAnim")
+    try:
+        doc.UndoMode = 1
+        parts = []
+        for i in range(4):
+            p = doc.addObject("App::Part", "Part%d" % i)
+            p.Placement = App.Placement(V(i * 10, 0, 0), App.Rotation(V(0, 0, 1), 10 * i))
+            parts.append(p)
+
+        def run(data):
+            board = animation._board(data, animation.FIRST)
+            core.record_transform(board, parts[0].Name, (10, 0, 0), (0, 0, 1), 30.0, (0, 0, 0), 1)
+
+        animation.change(doc, "Setup", run)
+        doc.recompute()
+        _print(
+            animation_ui._board_key(doc) == animation_ui._data_key(doc)[:3],
+            "anim board key is the full key's first part",
+        )
+        state = animation_view._Shown()
+        homes = lambda: [animation_view._home_key(state, c) for c in parts]  # noqa: E731
+        fresh = lambda: [animation_view._key(c.Placement) for c in parts]  # noqa: E731
+        _print(homes() == fresh(), "anim home keys")
+
+        def change(what, fn):
+            before = (animation_ui._epoch(doc), animation_ui._data_key(doc))
+            fn()
+            after = (animation_ui._epoch(doc), animation_ui._data_key(doc))
+            _print(
+                after[1] != before[1] and after[0] != before[0],
+                "anim %s: the key changed and so did the count" % what,
+            )
+            _print(homes() == fresh(), "anim %s: home keys follow" % what)
+
+        def placed():
+            doc.openTransaction("Move")
+            parts[1].Placement = App.Placement(V(3, 4, 5), App.Rotation())
+            doc.commitTransaction()
+
+        change("Placement", placed)
+        change("Label", lambda: setattr(parts[2], "Label", "Arm"))
+        change("Visibility", lambda: setattr(parts[3], "Visibility", False))
+        change("a new component", lambda: doc.addObject("App::Part", "Part9"))
+        change("a deleted component", lambda: doc.removeObject("Part9"))
+
+        def storyboards(data):
+            board = animation._board(data, animation.FIRST)
+            core.record_transform(board, parts[1].Name, (0, 5, 0), (0, 0, 1), 0.0, (0, 0, 0), 2)
+
+        change("the storyboards", lambda: animation.change(doc, "More", storyboards))
+        change("undo", doc.undo)
+        change("redo", doc.redo)
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for case in (com, interference, flat, text_frame, text_merge, trim, neon):
+    for case in (com, interference, flat, text_frame, text_merge, trim, neon, anim):
         try:
             case()
         except Exception as exc:
