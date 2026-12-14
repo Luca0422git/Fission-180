@@ -9,9 +9,9 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
   Quest mode on with FISSION180_TEST_QUEST_MODE: "1" (the real VR module, e.g. with Monado's
   pretend headset) or "fake" (the pretend headset of Fission180Tests/gui/fake_xr.py).
 - What Quest mode changes at start (each one only on the Quest): the start-up code of FreeCAD's
-  BIM and Draft workbenches is not run (two icon files of 38 and 26 MB of Python that cost
-  about 200 MiB: docs/fission180/quest-native/efficiency/startup.md E1-01), numpy's OpenBLAS
-  starts one thread instead of one per core (E1-07).
+  BIM and Draft workbenches (and of Tux, which loads BIM's icons) is not run (two icon files of
+  38 and 26 MB of Python that cost about 200 MiB: docs/fission180/quest-native/efficiency/
+  startup.md E1-01, E1-05), numpy's OpenBLAS starts one thread instead of one per core (E1-07).
 - Restarts: VR is started again when it ends while Fission is not quitting, sooner after a short
   run, later after repeated failures (a clock the caller gives: tests drive it).
 - exit_refused(why): what Fission says when a person's way out of VR is refused (there is no
@@ -28,10 +28,13 @@ ANDROID = "android"  # Fission runs on the Quest
 TEST = "test"  # a PC test run with the real VR module (Monado's pretend headset)
 TEST_FAKE = "test-fake"  # a PC test run with the pretend headset in Python (fake_xr)
 
-# FreeCAD workbenches whose start-up code (InitGui.py) is not run on the Quest. Their importers
+# FreeCAD modules whose start-up code (InitGui.py) is not run on the Quest. Their importers
 # (Draft's DXF / SVG, used by Fission's Insert and drawing export) still load when used: only
-# the workbench registration and its 26 MB icon module go (startup.md E1-01: 0 missing commands).
-SKIPPED_GUI_ADDONS = ("BIM", "Draft")
+# the workbench registration and the icon modules go (startup.md E1-01 and E1-05: 0 missing
+# commands). Tux too: its InitGui.py imports BIM's 38 MB icon module (Arch_rc) to detect an old
+# BIM add-on, and its navigation indicator and toolbar keeper are for the desktop's status bar
+# and toolbars, which nobody sees on the Quest.
+SKIPPED_GUI_ADDONS = ("BIM", "Draft", "Tux")
 
 # Environment variables set on the Quest before the libraries that read them start, unless the
 # launcher already set them (startup.md E1-07: Fission's numpy work is small vectors).

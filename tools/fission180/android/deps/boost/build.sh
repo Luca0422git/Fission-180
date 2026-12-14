@@ -15,23 +15,27 @@
 #     cMake/UseLibPack3.cmake:9 (Windows LibPack only), src/Tools/embedded/Qt/cxx/CMakeLists.txt:11
 #     (an old example, not part of the build).
 #   - what FreeCAD's code really calls into, measured on desktop FreeCAD 1.1 (the AppImage in
-#     .fission180-cache/freecad, built by conda-forge against these same Boost 1.86.0 sources):
-#     of its 1,870 shared objects, libFreeCADApp.so imports 34 program_options symbols
-#     (parseProgramOptions, src/App/Application.cpp:2188), the bundled-SMESH-free desktop build
-#     has libSMESH.so importing 5 Boost.Thread symbols (boost::thread start/detach,
-#     src/3rdParty/salomesmesh/src/SMESH/SMESH_Mesh.cpp:230), and nothing else in FreeCAD imports
-#     a single symbol from libboost_regex / libboost_date_time / libboost_thread, although 51
-#     libraries list them as NEEDED (FreeCAD links ${Boost_LIBRARIES} everywhere). In Boost 1.86
-#     Regex is header-only (the library only adds the POSIX-style regcompA/regexecA API) and
-#     date_time's library holds one empty function (libs/date_time/src/gregorian/greg_month.cpp).
-#     They are built because find_package demands them; see the --as-needed note printed at the
+#     .fission180-cache/freecad, built by conda-forge against these same Boost 1.86.0 sources;
+#     nm -D --undefined-only of its 1,826 non-Boost shared objects against what each libboost_*
+#     defines): libFreeCADApp.so imports 34 program_options symbols (parseProgramOptions,
+#     src/App/Application.cpp:2188); libSMESH.so (conda-forge's external SMESH 9.9 there; the
+#     in-tree src/3rdParty/salomesmesh an Android build would use calls boost::thread too,
+#     SMESH_Mesh.cpp:230) imports 5 Boost.Thread symbols; nothing else imports a single symbol
+#     from libboost_program_options / _regex / _thread / _date_time, although 51 of them list
+#     those libraries as NEEDED (FreeCAD links ${Boost_LIBRARIES} everywhere, without
+#     --as-needed). Boost 1.86's libboost_regex.so only adds the POSIX-style regcompA/regexecA/...
+#     functions (its exports, checked with llvm-nm; boost::regex itself is all in the headers) and
+#     libboost_date_time.so holds one empty function (libs/date_time/src/gregorian/greg_month.cpp).
+#     They are built because find_package demands them; see the --as-needed result printed at the
 #     end (with it they drop out of the NEEDED lists and need not ship in the APK).
 #   - not built: Boost.Python (FreeCAD binds Python with PyCXX; no boost/python include in src/),
 #     filesystem, serialization, iostreams (desktop gets those only through conda's external
 #     SMESH 9.9, VTK and PCL; the in-tree salomesmesh needs Boost.Thread only), locale, log,
-#     random (FreeCAD seeds with std::random_device, never boost::random_device), chrono (Thread's
-#     pthread build defines BOOST_THREAD_DONT_USE_CHRONO; see the check below), atomic (aarch64
-#     has a lock-free atomic_flag, so Thread does not need it: libs/thread/build/Jamfile.v2).
+#     random (no shared object of desktop FreeCAD imports a libboost_random symbol; FreeCAD seeds
+#     with std::random_device), chrono (Boost.Thread's pthread build defines
+#     BOOST_THREAD_DONT_USE_CHRONO and its CMake package depends on the headers only; checked
+#     below), atomic (b2's test "lockfree boost::atomic_flag: yes" for aarch64, so Thread does not
+#     need it: libs/thread/build/Jamfile.v2 requirements).
 #
 # Version: 1.86.0, what pixi.lock builds FreeCAD 1.1.4 / Fission with today (conda-forge
 # libboost-devel-1.86.0-hfcd1e18_4, libboost 1.86.0 hed09d94_4).
@@ -44,8 +48,9 @@
 # source and build file is byte-identical.
 #
 # Configuration, and why it is safe:
-#   - b2 (Boost's own build; 1.86's CMake build is still marked experimental upstream), toolset
-#     clang with the NDK r26b wrapper aarch64-linux-android29-clang++, target-os=android: shared
+#   - b2 ("the officially supported way to build Boost remains with b2": tools/cmake/README.md:6
+#     in this tarball; conda-forge builds 1.86.0 with b2 too), toolset clang with the NDK r26b
+#     wrapper aarch64-linux-android29-clang++, target-os=android: shared
 #     libraries named plainly libboost_<name>.so with SONAME libboost_<name>.so (boostcpp.jam:209:
 #     no version suffix for android; an APK holds no symlinks), libc++_shared, C++20 (as FreeCAD
 #     1.1 and conda-forge's build: cxxstd=20), --layout=system.
@@ -55,14 +60,34 @@
 #     --build-id=sha1, --no-rosegment (API < 30), --no-undefined, --no-undefined-version,
 #     --fatal-warnings and --gc-sections. -O2 (b2's release would be -O3); checked below in
 #     every compile command.
-#   - hidden visibility (Boost's default since 1.69): only BOOST_*_DECL functions are exported.
+#   - hidden visibility (Boost's default: Jamroot:196 <visibility>hidden): only what Boost marks
+#     BOOST_*_DECL / BOOST_SYMBOL_EXPORT is exported. Every program_options symbol desktop
+#     libFreeCADApp.so imports and the 5 Thread symbols libSMESH.so imports are exported here
+#     (names compared with llvm-nm, 2026-12-14).
+#   - no -Wl,-Bsymbolic-functions (unlike Xerces): measured, it would save 115 of 743 load-time
+#     symbol lookups in libboost_program_options.so (2.3 KB) and 9 of 273 in libboost_thread.so,
+#     nothing in the other two: microseconds, not worth leaving upstream's binding rules.
+#   - -m64 appears in the compile lines (b2's clang-linux toolset adds it for address-model=64);
+#     clang treats it as a no-op for aarch64 (the objects are aarch64, checked below).
 #   - no ICU (--disable-icu: conda-forge links Regex to ICU; FreeCAD never includes
 #     boost/regex/icu.hpp, and Regex 1.86 is header-only anyway), no zlib/bzip2/lzma/zstd
 #     (iostreams not built), no Python, no MPI, no docs, no tests, no debug symbols.
-#   - __FILE__ paths (Boost records source locations in its exceptions) mapped to
+#   - __FILE__ paths (Boost can record source locations in its exceptions) mapped to
 #     boost-1.86.0/... (-ffile-prefix-map): no build-machine path in the shipped libraries.
 #   - installed libraries stripped (--strip-unneeded); unstripped copies stay in
 #     build/boost/unstripped (cheap: b2 builds them without debug info).
+#   - Boost.Thread's headers choose the monotonic clock and pthread timed locks for any Android
+#     API >= 21 (boost/thread/detail/config.hpp:429-449): the same choice in this library (API 29)
+#     and in the code that includes them (the app, API 34), so both sides agree.
+#
+# Notes for FreeCAD's Android build (not changed here):
+#   - SetupBoost.cmake:10-13 appends "pthread" to Boost_LIBRARIES on UNIX AND NOT APPLE. The NDK
+#     has no libpthread (bionic's libc holds those functions): linking with -lpthread fails,
+#     "ld.lld: error: unable to find library -lpthread" (NDK r26b, checked 2026-12-14). It needs
+#     an "AND NOT ANDROID" there (a FreeCAD change: FISSION180 comment, core-patches.md).
+#   - link with -Wl,--as-needed (the NDK does not by default; the link test below shows both):
+#     then only libFreeCADApp keeps libboost_program_options.so and only SMESH keeps
+#     libboost_thread.so, and libboost_regex.so / libboost_date_time.so need not be in the APK.
 #
 # Usage: tools/fission180/android/deps/boost/build.sh   (FORCE=1 rebuilds; JOBS=n, default 2)
 
@@ -219,6 +244,8 @@ post_install() {
     (cd "${STAGE}" && find . \( -type f -o -type l \) | sed 's|^\./||' | LC_ALL=C sort) > "${MANIFEST}.new"
     cp -a "${STAGE}/." "${F180_PREFIX}/"
     mv -f "${MANIFEST}.new" "${MANIFEST}"
+    # The staged headers (146 MB) are now in the prefix; the stage keeps lib/ for the checks.
+    rm -rf "${STAGE}/include"
     f180_log "boost: installed $(wc -l < "${MANIFEST}") files into ${F180_PREFIX} (list: ${MANIFEST})"
 }
 

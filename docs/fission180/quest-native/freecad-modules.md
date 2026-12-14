@@ -9,7 +9,9 @@ Scripts and raw outputs: `.fission180-cache/quest-native/freecad-modules/` (list
   needed to **model in VR** (sketch, extrude, fillet, hole, pattern, move, sheet metal, plastic,
   surface tools) add up to about **532 MB** of files in today's Linux build. The rest of the everyday
   workspaces (mesh, drawings, joints, STEP/DXF/SVG import and export) add **75 MB** more. Simulation
-  and manufacture add **218 MB** and can stay out at first. About **2,380 MB** is never needed.
+  and manufacture add **218 MB** and can stay out at first. About **2,410 MB** of the AppImage is
+  never needed. *(Corrected by verification: was "2,380 MB"; Fission's own 25 MB, counted in the
+  532 MB, is not part of the AppImage.)*
 - Fission's own Python is lean: apart from FreeCAD and Qt it uses only **pivy** and **numpy**
   (plus optional extras for simulation and manufacture). It never uses scipy, pandas, matplotlib,
   requests, yaml or lxml; those are there for FreeCAD's own workbenches.
@@ -17,16 +19,21 @@ Scripts and raw outputs: `.fission180-cache/quest-native/freecad-modules/` (list
   instead of **717 MB** (-270 MB, -38 %), and a sketch + extrude + fillet worked. Most of the
   saving is FreeCAD loading things Fission never uses: the start-up code of the BIM and Draft
   workbenches costs about 200 MB at every start (it loads two resource files of 38 MB and 26 MB
-  of Python), and Fission's own start pulls in FreeCAD's mesher libraries (SMESH, VTK) through
-  the Mesh workbench.
+  of Python; BIM's file is first loaded by the small Tux module's start-up code, then by BIM's
+  own, so it goes away only when BIM itself is left out), and Fission's own start pulls in
+  FreeCAD's mesher libraries (SMESH, VTK) through the Mesh workbench.
 - **Two build rules** in FreeCAD force extra modules in: the module that turns bodies into
   meshes (MeshPart) always builds the big SMESH mesher and VTK, and Joints (Assembly) drag in Draft and TechDraw.
-  Small `FISSION180:` patches would remove both (not written yet: wave 2).
-- **One real danger**: if a design made on the PC contains a simulation study (FEM) or a
-  manufacture setup (CAM) and the Quest build leaves those modules out, FreeCAD drops those
-  objects when the design is opened (it only prints one line per object), and saving writes the
-  design without them, with no warning. This was measured (9 objects in, 2 saved). Wave 2 must
-  add a guard before any tier is left out.
+  Small `FISSION180:` patches would remove both (not written yet: wave 2). *(Verification: since
+  this report, wave 2 has already patched the MeshPart rule for Android only, core-patches.md #23.)*
+- **One real danger**: if a design made on the PC contains objects of a module the Quest build
+  leaves out, FreeCAD drops those objects when the design is opened (it only prints one line per
+  object), and saving writes the design without them, with no warning. This was measured (9
+  objects in, 2 saved). *(Corrected by verification: Fission's own simulation studies and
+  manufacture setups are plain FreeCAD objects and survive; what would be lost is a solved
+  study's FEM run, i.e. its mesh, solver and detailed results, and anything made with FreeCAD's
+  own FEM, CAM, drawing or assembly tools. See section 8.1.)* Wave 2 must add a guard before any
+  tier is left out.
 
 ## 1. How this was measured
 
@@ -44,9 +51,10 @@ Sandbox: 4 shared x86_64 cores, Mesa llvmpipe (software OpenGL, no GPU). All siz
 Android-specific substitutions are in section 7). MB means 1,000,000 bytes everywhere, memory
 included. Memory numbers are RSS in this sandbox:
 llvmpipe alone holds ~70 MB of it, which the Quest will not have; the Quest's own GPU driver
-has a cost nobody has measured yet. Repeated runs gave the same RSS to within 0.5 MB
-(3 samples each: full 716.9/717.0/717.1 MB, tier 1 447.1/447.4/447.1 MB), so single runs are
-quoted for the other configurations.
+has a cost nobody has measured yet. Repeated runs gave the same RSS to within 0.6 MB
+(3 samples each: full 716.9/717.0/717.1 MB at start and 802.7/803.1/803.3 MB after modelling,
+tier 1 447.1/447.4/447.1 and 551.3/551.6/551.5 MB; *verification: was "within 0.5 MB"*), so
+single runs are quoted for the other configurations.
 
 ## 2. What Fission's program code uses (static scan)
 
@@ -64,8 +72,8 @@ used: `src/Base/Type.cpp:108-128`, `src/App/DocumentPyImp.cpp:343` for `addObjec
 | PartDesign | 0 | 510 `PartDesign::` (146); 25 `PartDesign_*` commands | bodies and every feature (extrude, revolve, hole, fillet, chamfer, pattern, sheet metal, plastic) | 1 |
 | Sketcher (+ SketcherGui, ProfileLib) | 57 (38) + 2 + 1 | 136 `Sketcher::` (87); 49 `Sketcher_*` commands | sketch mode (39 files), AI sketch tools (17), text, split, derive | 1 |
 | Materials / MatGui | 3 (2) | `Material_Edit` | appearance and physical material (`bodies.py`, `material.py`, ribbon) | 1 |
-| Show | 1 (`text.py:1248`) | - | texts; also **FreeCAD's Sketcher edit mode imports it** (`src/Mod/Sketcher/Gui/ViewProviderSketch.cpp:3515`) | 1 |
-| Fission180XR (VR) | 1 (`vr_view.py:98`) | - | VR | 1 (Android build, W4) |
+| Show | 1 (`text.py:1248`) | - | texts; also **FreeCAD's Sketcher edit mode imports it** (`src/Mod/Sketcher/Gui/ViewProviderSketch.cpp:3510`) | 1 |
+| Fission180XR (VR) | 1 (`vr_view.py:102`) | - | VR | 1 (Android build, W4) |
 | Mesh / MeshGui | 8 (3) | 24 `Mesh::` (12); 9 `Mesh_*` commands (ribbon) | MESH workspace, STL/3MF/OBJ export and insert | 2 |
 | MeshPart | 8 (5) | - | mesh from a body (export, mesh workspace, plastic advice, AI analysis) | 2 |
 | Import / ImportGui | 4+2 (3) | - | STEP/IGES export and STEP import (`exchange.py`, `export.py`, `step_import.py`) | 2 |
@@ -84,15 +92,16 @@ Idf, Web, Start, Help, Tux, Test, AddonManager.
 
 Every import of a module outside tier 1 is either inside a function (lazy) or inside `try`
 (`joints.py:53-54`, `joints_ui.py:2906`). The only unguarded module-level imports of non-stdlib
-modules are of Part (21 files), Sketcher (`ai/ops/core.py:27`, `ai/ops/sketch_ops.py:20`) and
-pivy (`vr_panels.py:36`), all tier 1. So Fission's Python loads with tier 1 alone; a left-out
+modules (besides the core FreeCAD, FreeCADGui and FreeCAD's PySide shim) are of Part (21 files),
+Sketcher (`ai/ops/core.py:27`, `ai/ops/sketch_ops.py:20`) and pivy (`vr_panels.py:36`), all
+tier 1; numpy's 4 module-level imports are inside `try` with a fallback (`live_shapes.py:28-31`). So Fission's Python loads with tier 1 alone; a left-out
 module only makes the tool that uses it fail (measured in section 4).
 
 ### 2.2 Python packages (not FreeCAD, not the standard library)
 
 | Package | Imports (files) | Used for | Tier |
 |-|-|-|-|
-| PySide (FreeCAD's shim) / PySide6 | 46 (14) / 7 (7); `compat.py` re-exports QtCore/QtGui/QtWidgets to 226 files | the whole interface | core |
+| PySide (FreeCAD's shim) / PySide6 | 46 (14) / 7 (7); `compat.py` re-exports QtCore/QtGui/QtWidgets to 230 files (*verification: was 226; 232 in today's tree*) | the whole interface | core |
 | Qt modules actually referenced | QtCore 3,293, QtWidgets 3,063, QtGui 982, QtSvg 5 (`sketch_cursor.py`), QtOpenGL 4 (`neon_shader.py:137`, an FBO for the Neon shader), QtOpenGLWidgets 4 (`report_ui.py:87`, `neon_effects.py:1553`), QtMultimedia 5 (optional sounds, `neon_sound.py:94-99`) | | core |
 | shiboken6 | 18 (12) | `wrapInstance` / `isValid` | core |
 | pivy | 140 (82), **only `pivy.coin`**, 139 of 140 inside functions | 3D overlays, handles, VR scene | 1 |
@@ -105,7 +114,7 @@ Standard library modules with native parts that Fission uses: `ssl` (1 file, AI 
 needs OpenSSL), `zlib` (9), `ctypes` (6: Windows-only calls except `vr_scene.py:109-133`, which
 looks up a FreeCAD symbol by library name), `hashlib` (10), `socket` (4), `xml.etree` (2),
 `subprocess` (9 files: video export, simulation, manufacture, sounds, updates, installers).
-68 distinct standard-library modules in all (`imports_program.json`).
+68 distinct standard-library module names in all, 62 top-level packages (`imports_program.json`).
 
 The tests (`Fission180Tests`, not shipped) use the same set plus `PySide6.QtTest`.
 
@@ -116,7 +125,8 @@ The tests (`Fission180Tests`, not shipped) use the same set plus `PySide6.QtTest
 39.2 MB RSS. Fission's `Init.py` loads 5 modules (`fission180`, `legacy`, `interface_scale`,
 `program_version`, `techdraw_threads`; `techdraw_threads` only creates settings groups, it does
 not import TechDraw). FreeCAD's own FEM `Init.py` loads `femtools.migrate_app`. No FreeCAD C++
-module is loaded (`out/cmd-started.json`).
+module is loaded (`out/cmd-started.json`). *(Verification: since this measurement Fission's
+`Init.py:53` also loads `fission180.quest_mode`, added at 05:55 for the Quest; not re-measured.)*
 
 ### 3.2 With the interface (Fission opens in its workbench)
 
@@ -125,12 +135,12 @@ Who imports what, first time (tracer, `out/fission-started-trace.json`):
 | Loaded | First imported by | Needed by Fission at start? |
 |-|-|-|
 | PartGui, PartDesignGui, SketcherGui, MatGui | `fission180/workbench.py:8-10` (commands of other workbenches) | yes |
-| **MeshGui** -> MeshPartGui -> flatmesh -> **SMESH + netgen + VTK** | `workbench.py:8-10`; MeshGui's own start (`src/Mod/Mesh/Gui/AppMeshGui.cpp:148`) imports `MeshFlatteningCommand`, which imports MeshPartGui and flatmesh (`src/Mod/MeshPart/MeshFlatteningCommand.py:29,129`). Together 43 libraries, 91.9 MB on disk: VTK 14 libraries 64.4 MB, SMESH 15 libraries 9.3 MB, netgen 2 libraries 5.6 MB | no (only the Mesh ribbon commands) |
+| **MeshGui** -> MeshPartGui -> flatmesh -> **SMESH + netgen + VTK** | `workbench.py:8-10`; MeshGui's own start (`src/Mod/Mesh/Gui/AppMeshGui.cpp:148`) imports `MeshFlatteningCommand`, which imports MeshPartGui and flatmesh (`src/Mod/MeshPart/Gui/MeshFlatteningCommand.py:29,129`). Together 43 libraries, 91.9 MB on disk: VTK 14 libraries 64.4 MB, SMESH 15 libraries 9.3 MB, netgen 2 libraries 5.6 MB | no (only the Mesh ribbon commands) |
 | **SurfaceGui** | `workbench.py:8-10` | no (no Surface command or type is used) |
 | JointObject -> UtilsAssembly -> pivy (Assembly's Python) | `joints.py:53`, imported by `duplicate_joints.py:21` | no (only when a joint is made) |
 | numpy | `live_shapes.py:29`, imported by `extrude_ui.py:38` | for the live previews |
 | ProfileLib | `sketch_mode.py:4130` | yes (polygon tool) |
-| FreeCAD's own: AddonManager (49 modules), Help, Start, Tux, Measure, FEM (4), `Arch_rc` (BIM), `Draft_rc` (Draft), `Assembly_rc` | each module's own `InitGui.py` | no |
+| FreeCAD's own: AddonManager (49 modules), Help, Start, Tux, Measure, FEM (4), `Arch_rc` (BIM), `Draft_rc` (Draft), `Assembly_rc` | each module's own `InitGui.py`, except `Arch_rc`: first imported by **Tux**'s `InitGui.py:43` (a check for the old BIM add-on), BIM's own `InitGui.py:31` imports it too (*verification*) | no |
 
 In all, 967 Python modules (486 of them Fission's, out of 709 files; among them 10 of the 14
 simulation files, 8 of 14 manufacture, 17 of 23 drawing) and 281 shared libraries.
@@ -151,11 +161,19 @@ module disabled and its imports refused. "Tier 1+2" = tiers 1 and 2 of section 6
 
 | Configuration | At start | After new design + sketch + extrude + fillet | Modules / libraries at start |
 |-|-|-|-|
-| Stock FreeCAD 1.1.4, no Fission (opens in Part Design) | 630-648 MB (2 runs) | - | 459 / 232 |
+| Stock FreeCAD 1.1.4, no Fission (opens in Part Design) | 647.5 MB (*verification: only one run's output exists, `out/stock-started.json`, VmRSS 632,288 kB; the "630" of the second run is unverified and matches this run's kB / 1,000*) | - | 460 / 232 |
 | Fission as today (all modules) | **717.0 MB** (3 runs) | **803.1 MB** (3 runs) | 967 / 281 |
 | Tier 1 only | **447.2 MB** (3 runs) | **551.5 MB** (3 runs) | 863 / 228 |
 | Tier 1 + 2 | 585.4 MB | 681.8 MB | 885 / 276 |
 | Tier 1 + 2, Draft present but not registered as a workbench | 498.4 MB | 602.9 MB | 884 / 276 |
+
+*Verification notes on this table.* (a) The three tier-1 samples were run with Show also
+disabled (`out/fission-t1-modelled.json` argv has `--disable-addon Show`) and without opening
+the sketch for editing; the one run with Show and sketch editing (`t1e`) gave 447.4 MB at start
+and 573.7 MB after modelling. (b) Both tier 1 + 2 runs still loaded SMESH, netgen, VTK and
+flatmesh (18 of their libraries are mapped, `flatmesh` in `sys.modules`), which tier 2 as
+defined in section 6 leaves out; their RSS is therefore too high, probably by about the 24 MB
+the Mesh + MeshPart row below saves (a guess, not measured).
 
 In the tier-1 run the four modelling calls all succeeded (`out/fission-t1-model-calls.json`:
 `Extrude1 ... 12000 mm3`, `Fillet1 ... 11970.3 mm3`, the same volumes as the full build), and
@@ -168,17 +186,18 @@ Where the 270 MB go (one module group left out at a time; the full build starts 
 
 | Left out | RSS at start | Saving |
 |-|-|-|
-| BIM (its `InitGui.py` loads `Arch_rc.py`, 38.0 MB of Python source) | 597.2-597.9 MB (2 runs) | **~120 MB** |
+| BIM (its `InitGui.py:31` loads `Arch_rc.py`, 38.0 MB of Python source; Tux's `InitGui.py:43` imports it first, and fails harmlessly once BIM's folder is gone) | 597.2-597.9 MB (2 runs) | **~120 MB** |
 | Draft (`src/Mod/Draft/InitGui.py:232` loads `Draft_rc.py`, 26.0 MB of source) | 635.3 MB | **82 MB** |
 | BIM and Draft together | 510.2 MB | 207 MB |
 | Mesh + MeshPart (no SMESH/VTK/netgen: 43 fewer libraries, 91.9 MB on disk) | 692.9 MB | 24 MB |
 | AddonManager | 711.5 MB | 5.5 MB |
 | Tux + Help | 713.0 MB | 4 MB |
-| FEM + CAM | 717.0 MB | 0 (nothing of theirs loads at start) |
+| FEM + CAM | 717.0 MB | 0 (only 4 small FEM Python modules load at start: `femtools.migrate_app`, `femguiutils.migrate_gui` and their packages) |
 | Start | 716.2 MB | 0.8 MB |
 
 RSS by kind (smaps, start): anonymous memory 270.0 MB in the full build against 80.0 MB in tier 1,
-heap 162.1 against 115.6 MB; the libraries' share is almost the same (`out/*-started.json`,
+heap 162.1 against 115.6 MB; mapped `.so` files 267.9 against 235.0 MB, so the libraries
+give 33 MB of the saving (*verification: was "almost the same"*; `out/*-started.json`,
 `smaps`).
 
 Draft is needed in tier 2 only for its importers. Imported on demand with its workbench not
@@ -193,7 +212,7 @@ CMake rules (`src/Mod/*/CMakeLists.txt`, `cMake/FreeCAD_Helpers/`):
 
 | Module | Links (beyond FreeCADBase/App/Gui, Coin, Qt) | Extra on disk beyond core |
 |-|-|-|
-| Part / PartGui | all OCCT libraries (`FindOCC.cmake:22`: `OCC_LIBRARIES = ${OpenCASCADE_LIBRARIES}` when OCCT's CMake config is found), Materials, freetype; PartGui + MatGui, QtConcurrent | 93.9 / 102.2 MB (closure) |
+| Part / PartGui | all OCCT libraries at the CMake level (`FindOCC.cmake:22`: `OCC_LIBRARIES = ${OpenCASCADE_LIBRARIES}` when OCCT's CMake config is found; `src/Mod/Part/App/CMakeLists.txt:22`); the built `Part.so` keeps 22 of the AppImage's 51 `libTK*` libraries as NEEDED (*verification*), Materials, freetype; PartGui + MatGui, QtConcurrent | 93.9 / 102.2 MB (closure) |
 | Sketcher / SketcherGui | Part / Sketcher, PartGui | +3.9 / +10.1 MB own |
 | _PartDesign / PartDesignGui | Part / Sketcher, SketcherGui, PartGui, MatGui | +2.5 / +5.4 MB own |
 | Materials / MatGui | yaml-cpp, QtConcurrent | 1.9 / 1.6 MB own |
@@ -204,7 +223,7 @@ CMake rules (`src/Mod/*/CMakeLists.txt`, `cMake/FreeCAD_Helpers/`):
 | Spreadsheet / SpreadsheetGui | core only | 1.7 / 2.0 MB |
 | Measure / MeasureGui | Part | 0.7 / 1.1 MB |
 | TechDraw / TechDrawGui | Measure, Spreadsheet, _PartDesign, Import | 5.0 / 8.7 MB own |
-| Fem / FemGui | SMESH, netgen, **~40 VTK libraries**, HDF5, GLEW, X11 | 225.7 / 240.1 MB closure |
+| Fem / FemGui | SMESH, netgen, **35 VTK libraries directly, 45 in the closure** (*verification: was "~40"*), HDF5, GLEW, X11 | 225.7 / 240.1 MB closure |
 | PathApp, area (CAM) | Import, Part, area-native | 1.8 + 1.0 MB own |
 
 Build rules that matter for a trimmed Quest build:
@@ -224,14 +243,22 @@ Build rules that matter for a trimmed Quest build:
    mesher (`LinearDeflection`) in 5 of its 6 `meshFromShape` calls; the one exception is
    `mesh.py:815` (`MaxLength`, the Mefisto mesher, `AppMeshPartPy.cpp:523-533`) for evenly
    filled caps of a mesh plane cut, which would need a fallback. `BUILD_FLAT_MESH=OFF` drops
-   flatmesh.
+   flatmesh. *(Verification: wave 2 has since patched this rule, for Android only, at
+   `InitializeFreeCADBuildOptions.cmake:206-219`, core-patches.md #23; the line numbers above are
+   from before that patch. The `REQUIRES_MODS` rules of rule 2 do not switch modules on: they
+   stop the configure with `SEND_ERROR`, `CheckInterModuleDependencies.cmake:11-14`.)*
 4. `libE57Format` is built unless an external one is used (`src/3rdParty/CMakeLists.txt:8-10`);
    only Points uses it.
 5. **ICU is a hard dependency of FreeCAD's core**: `libFreeCADBase.so` links `libicuuc` and
    `libicui18n` (`src/Base/CMakeLists.txt:73-78`, and the NEEDED list); `libicudata` is 30.7 MB
-   on disk.
-6. Part links every OCCT library (rule 1 of the table), so TKV3d/TKService come along, and the
-   conda OCCT's TKService pulls FreeImage and 15 image codec libraries (11.2 MB).
+   on disk. *(Verification: true of the code measured; since then core patch #23 builds the
+   Android version without ICU, `CMakeLists.txt:81-84`, `src/Base/Tools.cpp:25,45`.)*
+6. Part links OCCT's data-exchange libraries (TKDESTEP, TKDEIGES, TKDEGLTF, TKDESTL); through
+   TKXCAF (needed by all four) they bring TKVCAF/TKV3d and TKService, and TKDEGLTF/TKRWMesh need
+   TKService directly; the conda OCCT's TKService pulls FreeImage and its image codec libraries
+   (*verification: the chain was "Part links every OCCT library"; recount: FreeImage + 17 image
+   libraries + libgomp + liblzma = 20 files, 12.8 MB beyond FreeCADGui's own closure; the
+   report's "15 libraries, 11.2 MB" could not be reproduced exactly*).
 
 Fission's own CMake (`src/Mod/Fission180/CMakeLists.txt`) only copies Python and assets;
 Fission180XR (`src/Mod/Fission180XR/CMakeLists.txt:13-58`) links the OpenXR loader, OpenGL,

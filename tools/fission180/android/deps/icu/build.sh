@@ -33,12 +33,13 @@
 #       * one user: only libFreeCADBase.so links ICU. Qt 6.8.3 for Android is built without ICU
 #         (QT_FEATURE_icu -1, no libicu in any Qt library's NEEDED), Xerces-C uses iconv
 #         (deps/xerces-c), Python/PySide/OCCT do not use it. So there is one copy, no shared state;
-#       * hidden: compiled with -fvisibility=hidden and U_STATIC_IMPLEMENTATION, so no ICU symbol
-#         is exported from the library that links it (no clash with Android's own ICU, which lives
-#         in the i18n APEX; renaming stays on too: u_charType_75), and --gc-sections (NDK default)
-#         drops every ICU function FreeCAD does not reach;
-#       * no packaging issue: a shared ICU would need SONAMEs without version numbers
-#         (libicuuc.so.75 is not packable in an APK) and three more libraries loaded at start.
+#       * hidden: compiled with -fvisibility=hidden and U_STATIC_IMPLEMENTATION, so no ICU function
+#         is exported from the library that links it (checked below; ICU's version renaming stays
+#         on too: u_charType_75, so nothing can meet Android's own ICU by name), and --gc-sections
+#         (NDK default) drops every ICU function FreeCAD does not reach;
+#       * no packaging work: ICU's shared build names its libraries libicuuc.so.75(.1) with that
+#         SONAME, while an APK carries plain lib<name>.so files; static needs no renaming and
+#         loads no extra library at start.
 #     If a second library ever needs ICU, switch to shared rather than linking it twice.
 #   - Data packaging "library" (ICU's Linux default) but the data/ folder is never built: the
 #     installed libicudata.a is the stub (stubdata/stubdata.cpp, an empty table of contents). Not

@@ -45,8 +45,8 @@ import zipfile
 
 PY_TAG = "cpython-311"
 STDLIB_SKIP = ("test/", "idlelib/", "tkinter/", "turtledemo/", "lib2to3/tests/", "ensurepip/",
-               "distutils/tests/", "unittest/test/", "ctypes/test/", "sqlite3/test/", "tkinter",
-               "turtle.pyc", "pydoc_data/", "venv/scripts/")
+               "distutils/tests/", "unittest/test/", "ctypes/test/", "sqlite3/test/", "turtle.",
+               "venv/scripts/")
 SITE_SKIP_DIRS = {"tests", "test", "__pycache__", "include", "jar", "typesystems", "glue",
                   "scripts", "_pyinstaller"}
 SITE_SKIP_EXT = (".pyi", ".pxd", ".h", ".c", ".cpp", ".a", ".la", ".lib", ".cmake", ".pc")
@@ -178,6 +178,12 @@ class Stage:
         base = os.path.basename(rel)
         if LIB_NAME.fullmatch(base) and (e.soname in (None, base)):
             self.add_lib(src, base)            # found by the linker under its own name
+        elif e.soname and LIB_NAME.fullmatch(e.soname):
+            # A Python module other libraries link (FreeCAD's Part.so built with SONAME
+            # libPart.so): the APK carries it under its SONAME, Python finds it through a link.
+            self.add_lib(src, e.soname)
+            self.links[rel] = e.soname
+            self.report["python_modules"] += 1
         else:
             name = self.add_lib(src, self.mangle(rel))
             self.links[rel] = name
@@ -252,9 +258,21 @@ class Stage:
                             continue
                         dst.writestr(zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0)), src.read(info))
                         kept += 1
-            else:  # a stdlib folder of .py files: compile each
+            else:  # a stdlib folder of .py files: compile each (a .pyc without its .py: taken as is)
                 for d, dirs, files in os.walk(a.stdlib_dir):
                     dirs[:] = sorted(x for x in dirs if x not in ("__pycache__", "site-packages", "lib-dynload"))
+                    cache = os.path.join(d, "__pycache__")
+                    if os.path.isdir(cache):
+                        for f in sorted(os.listdir(cache)):
+                            m = re.fullmatch(r"(\w+)\.%s\.pyc" % PY_TAG, f)
+                            if m and not os.path.exists(os.path.join(d, m.group(1) + ".py")):
+                                rel = os.path.relpath(os.path.join(d, m.group(1) + ".pyc"), a.stdlib_dir)
+                                if rel.startswith(STDLIB_SKIP):
+                                    skipped += 1
+                                    continue
+                                with open(os.path.join(cache, f), "rb") as fh:
+                                    dst.writestr(zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0)), fh.read())
+                                kept += 1
                     for f in sorted(files):
                         if not f.endswith(".py"):
                             continue

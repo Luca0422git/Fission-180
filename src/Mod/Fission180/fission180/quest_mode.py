@@ -7,8 +7,9 @@ returns at once unless quest_mode_core.mode() says Quest (Android's sys.getandro
 PC test's FISSION180_TEST_QUEST_MODE).
 
 At start (Init.py, at_init, before any workbench's InitGui.py runs):
-- FreeCAD's BIM and Draft workbenches do not run their start-up code (about 200 MiB of icon
-  source at every start: efficiency/startup.md E1-01; their importers still load when used);
+- FreeCAD's BIM and Draft workbenches (and Tux, which loads BIM's icons) do not run their
+  start-up code (about 200 MiB of icon source at every start: efficiency/startup.md E1-01,
+  E1-05; their importers still load when used);
 - numpy's OpenBLAS starts one thread (E1-07); FreeCAD's splash screen is off (a window nobody
   can see).
 
@@ -27,7 +28,9 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   context is never made on the Quest (QOpenGLWidget makes it on Show only for a window that is
   composed on screen, which a WA_DontShowOnScreen window never is), so only VR's own context
   ever runs Coin (gl4es' one-context rule, qt-on-quest.md 5.4);
-- Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used.
+- Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used;
+- when the application is asked to quit, FreeCAD's main window is closed first, its own way (Qt
+  closes only windows that are on a screen: _quit_asked).
 
 Once FreeCAD runs (a moment after Fission's own start):
 - VR starts by itself (FISSION180_TEST_QUEST_MODE=fake: once the test gave vr_view.XR_MODULE its
@@ -107,7 +110,7 @@ def at_init():
         App.ConfigSet("DisabledAddons", core.disabled_addons(App.ConfigGet("DisabledAddons")))
         App.ParamGet(SPLASH[0]).SetBool(SPLASH[1], False)
         log("Quest mode: %s. VR is the only screen; the start-up code of FreeCAD's %s is not run"
-            % (core.describe(mode()), " and ".join(core.SKIPPED_GUI_ADDONS)))
+            % (core.describe(mode()), ", ".join(core.SKIPPED_GUI_ADDONS)))
         return True
     except Exception as exc:
         _warn_once("at start", exc)
@@ -130,16 +133,22 @@ class _Hook:
     def make(cls):
         if cls.cls is None:
             QtCore, _QtWidgets = _qt()
-            show = QtCore.QEvent.Show
+            show, quit_event = QtCore.QEvent.Show, QtCore.QEvent.Quit
+            application = QtCore.QCoreApplication
 
             class WindowHook(QtCore.QObject):
                 """Every widget shown: a window goes off the screen, an OpenGL widget stops
-                drawing (see the module's text). Only Show events do anything."""
+                drawing (see the module's text). The application asked to quit: FreeCAD's main
+                window closes first (_quit_asked). Nothing else does anything."""
 
                 def eventFilter(self, obj, event):
                     try:
-                        if event.type() == show and obj.isWidgetType():
-                            _shown(obj)
+                        kind = event.type()
+                        if kind == show:
+                            if obj.isWidgetType():
+                                _shown(obj)
+                        elif kind == quit_event and isinstance(obj, application):
+                            return _quit_asked()
                     except Exception as exc:
                         _warn_once("a window shown", exc)
                     return False
@@ -165,6 +174,27 @@ def quiet_view(widget):
         return False
     widget.setUpdatesEnabled(False)
     STATE["quiet_views"] += 1
+    return True
+
+
+def _quit_asked():
+    """The application is asked to quit (FreeCAD's Exit, the test's end; on Android the
+    launcher's, if it quits this way). Qt then closes only the windows that are on a screen
+    (QApplicationPrivate::tryCloseAllWidgetWindows and QApplication::event(Quit) skip
+    WA_DontShowOnScreen ones, qtbase v6.8.3 src/widgets/kernel/qapplication.cpp:1599-1600,
+    1681-1682): FreeCAD's main window would never be closed (no "save changes?", no window
+    layout kept) and be torn down while still open at the end (a crash, seen in this sandbox).
+    So it is closed here first, FreeCAD's own way (a question about an unsaved design is a panel
+    in VR, which still runs). True: the quit is refused (a design was not let go)."""
+    import FreeCADGui as Gui
+
+    main = Gui.getMainWindow()
+    if main is None or not main.isVisible():
+        return False
+    if main.close():
+        STATE["quitting"] = True
+        return False
+    log("Quest mode: quitting was cancelled (a design is still open)")
     return True
 
 

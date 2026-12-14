@@ -69,14 +69,15 @@ class ModeTest(unittest.TestCase):
 
 class StartUpTest(unittest.TestCase):
     def test_bim_and_draft_start_up_code_is_skipped(self):
-        self.assertEqual(core.SKIPPED_GUI_ADDONS, ("BIM", "Draft"))
-        self.assertEqual(core.disabled_addons(""), "BIM;Draft")
-        self.assertEqual(core.disabled_addons(None), "BIM;Draft")
+        # (Tux's InitGui.py imports BIM's 38 MB icon module: skipped too)
+        self.assertEqual(core.SKIPPED_GUI_ADDONS, ("BIM", "Draft", "Tux"))
+        self.assertEqual(core.disabled_addons(""), "BIM;Draft;Tux")
+        self.assertEqual(core.disabled_addons(None), "BIM;Draft;Tux")
 
     def test_disabled_addons_keeps_what_was_there_once(self):
-        self.assertEqual(core.disabled_addons("Robot"), "Robot;BIM;Draft")
-        self.assertEqual(core.disabled_addons("Draft;Robot;"), "Draft;Robot;BIM")
-        self.assertEqual(core.disabled_addons(" BIM ; ;Draft"), "BIM;Draft")
+        self.assertEqual(core.disabled_addons("Robot"), "Robot;BIM;Draft;Tux")
+        self.assertEqual(core.disabled_addons("Draft;Robot;"), "Draft;Robot;BIM;Tux")
+        self.assertEqual(core.disabled_addons(" BIM ; ;Tux;Draft"), "BIM;Tux;Draft")
         self.assertEqual(core.disabled_addons("X", add=()), "X")
 
     def test_environment_defaults_never_override_the_launcher(self):
