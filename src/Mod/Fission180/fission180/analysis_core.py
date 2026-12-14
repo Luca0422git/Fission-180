@@ -339,10 +339,19 @@ def _extent(points):
     return max(1e-9, length(sub(hi, lo)))
 
 
-def _reachable_numpy(np, points, normals, directions, triangles, lift, chunk=256):
+# Point-triangle pairs tested at once by _reachable_numpy: each batch makes a few
+# (points, triangles, 3) arrays, so the batch of points shrinks as the triangles grow (about
+# 45 MB at most, whatever the part; 256 points at once took 664 MB on a 20,000-triangle body).
+# Each point is tested on its own, so the batch size never changes the answer.
+REACH_PAIRS = 300000
+
+
+def _reachable_numpy(np, points, normals, directions, triangles, lift, chunk=None):
     P = np.asarray(points, dtype=float)
     N = np.asarray(normals, dtype=float)
     T = np.asarray(triangles, dtype=float)  # (t, 3, 3)
+    if chunk is None:
+        chunk = max(1, min(256, REACH_PAIRS // max(1, len(T))))
     A = T[:, 0, :]
     E1 = T[:, 1, :] - A
     E2 = T[:, 2, :] - A
