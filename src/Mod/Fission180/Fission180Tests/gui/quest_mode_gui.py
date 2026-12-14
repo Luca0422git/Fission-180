@@ -48,6 +48,10 @@ G  (also) the keyboard and the number pad never overlap while both are shown (th
 K  (pretend headset) the headset ends the VR session: Quest mode starts VR again, the design in
    front, the keyboard among its layers.
 H  the source cache was emptied once Fission's start settled.
+L  a real design (examples/pi5-case) and a second 3D view of it (Std_ViewCreate): no 3D view of
+   any design made its OpenGL context, and the memory in use grew by less than L_MB_LIMIT (a
+   design's 3D view with its context costs about 45-50 MB more here, and on the Quest gl4es has
+   one context: docs/fission180/quest-native/efficiency/memory.md E5-01).
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -55,7 +59,10 @@ that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
 The result: quest_mode-result.json in FISSION180_SMOKE_OUT (the harness's), screenshots there.
 """
 
+import ctypes
+import gc
 import os
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -867,10 +874,81 @@ h_cache.ready = lambda: qm().status()["cache_freed"] is not None
 h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 
+# -- L --------------------------------------------------------------------------------------------
+PI5 = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                   "examples", "pi5-case", "pi5_case.FCStd")
+L_MB_LIMIT = 25.0  # (measured: 17.4 MB with the second view in Quest mode; the design alone 59 MB on the desktop)
+
+
+class _MallInfo2(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_size_t) for name in (
+        "arena", "ordblks", "smblks", "hblks", "hblkhd", "usmblks", "fsmblks", "uordblks", "fordblks", "keepcost")]
+
+
+def _malloc_in_use():
+    """glibc's bytes in use (mallinfo2: small blocks and mmapped ones), or None (not glibc)."""
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        libc.mallinfo2.restype = _MallInfo2
+        info = libc.mallinfo2()
+        return int(info.uordblks + info.hblkhd)
+    except Exception:
+        return None
+
+
+def _views_of(name):
+    gdoc = Gui.getDocument(name) if name in App.listDocuments() else None
+    return list(gdoc.mdiViewsOfType("Gui::View3DInventor")) if gdoc is not None else []
+
+
+def l_open():
+    """pi5_case (a copy) opened, then a second 3D view of it."""
+    gc.collect()
+    S["malloc_before"] = _malloc_in_use()
+    folder = tempfile.mkdtemp(prefix="fission180-quest-pi5-")
+    path = os.path.join(folder, "pi5_case.FCStd")
+    shutil.copyfile(PI5, path)
+    S["pi5"] = App.openDocument(path).Name
+    mark()
+
+
+l_open.done = lambda: len(_views_of(S.get("pi5"))) >= 1 and frames_since(10)()
+l_open.done_what = "pi5_case open in a 3D view, 10 frames shown"
+
+
+def l_second_view():
+    Gui.runCommand("Std_ViewCreate")  # (of the design in front: pi5_case, just opened)
+    mark()
+
+
+l_second_view.done = lambda: len(_views_of(S["pi5"])) >= 2 and frames_since(40)()
+l_second_view.done_what = "a second 3D view of pi5_case, 40 frames shown"
+
+
+def l_no_context():
+    views = _views_of(S["pi5"])
+    h.check("L pi5_case has two 3D views", len(views) == 2, len(views))
+    made = []
+    for name in App.listDocuments():
+        for view in _views_of(name):
+            gl = view.graphicsView().viewport()
+            if not gl.inherits("QOpenGLWidget") or _gl_made(gl) or gl.updatesEnabled():
+                made.append((name, gl.metaObject().className(), gl.updatesEnabled()))
+    h.check("L no 3D view of any design made its OpenGL context (each a quiet view)", not made, made)
+    gc.collect()
+    after = _malloc_in_use()
+    if S.get("malloc_before") is not None and after is not None:
+        grown = (after - S["malloc_before"]) / 1e6
+        h.note("memory", "pi5_case and a second 3D view: %.1f MB more in use" % grown)
+        h.check("L ... and the memory in use grew by less than %.0f MB" % L_MB_LIMIT, grown < L_MB_LIMIT,
+                "%.1f MB" % grown)
+    h.check("L VR still on", vv().running())
+
+
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
          e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
-         g_done, k_headset_ends, k_back, h_cache]
+         g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context]
 h.run("quest_mode", STEPS, paced_by="state")
