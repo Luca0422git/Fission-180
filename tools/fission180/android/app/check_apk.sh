@@ -69,7 +69,7 @@ need_in_manifest = {
     "vr_only": '"vr_only"',
     "android.hardware.vr.headtracking": "android.hardware.vr.headtracking",
     "com.oculus.feature.PASSTHROUGH": "com.oculus.feature.PASSTHROUGH",
-    "OpenGL ES 3.2": "glEsVersion(0x01010281)=(type 0x11)0x30002",
+    "OpenGL ES 3.2": "glEsVersion(0x01010281)=0x00030002",
     "org.khronos.openxr.permission.OPENXR_SYSTEM": "org.khronos.openxr.permission.OPENXR_SYSTEM",
     "OpenXR runtime broker query": "org.khronos.openxr.runtime_broker",
     "OpenXRRuntimeService query": "org.khronos.openxr.OpenXRRuntimeService",
@@ -77,7 +77,7 @@ need_in_manifest = {
     "com.oculus.supportedDevices quest2|quest3|quest3s|questpro": '"quest2|quest3|quest3s|questpro"',
     "com.oculus.vr.focusaware": "com.oculus.vr.focusaware",
     "FissionActivity": "org.fission180.FissionActivity",
-    "extractNativeLibs=true": "extractNativeLibs(0x010104ea)=(type 0x12)0xffffffff",
+    "extractNativeLibs=true": "extractNativeLibs(0x010104ea)=true",
     "extract_android_style none": '"none"',
 }
 found = []
@@ -87,7 +87,7 @@ for label, needle in need_in_manifest.items():
     if not ok:
         bad("manifest: " + label)
 show("manifest entries", found)
-gles = re.findall(r"glEsVersion\(0x01010281\)=\(type 0x11\)(0x\w+)", manifest)
+gles = re.findall(r"glEsVersion\(0x01010281\)=(0x\w+)", manifest)
 if len(gles) != 1:
     bad("manifest: %d glEsVersion entries (%s), expected exactly one" % (len(gles), gles))
 res = open(os.path.join(tmp, "resources.txt")).read()

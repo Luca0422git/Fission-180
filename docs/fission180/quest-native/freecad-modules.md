@@ -315,10 +315,19 @@ whether each can go is a **guess** until W2/W3 build them:
    (9 objects) opened in FreeCADCmd with FEM refused: FreeCAD printed "Cannot create object
    'Analysis'" and 6 more, kept 2 objects, and `saveAs` succeeded without a warning; the saved
    file has 2 objects (`probe_partial.py`, `probe_count.py`). The skip is
-   `src/App/Document.cpp:1498-1526`. Fission's own simulation studies are `Fem::FemAnalysis`
-   objects (`simulation.py:18-24`) and its manufacture setups `Path::FeaturePython`
-   (`manufacture_engine.py:227`), and FreeCAD's own example files hold TechDraw and Assembly
-   objects (`data/examples/ArchDetail.FCStd`, `AssemblyExample.FCStd`). Before a tier is left
+   `src/App/Document.cpp:1498-1526`. *(Verification, rerun: same result, 9 -> 2 objects, saved
+   without a warning; one of the 2 kept objects is the material, whose Python part could not
+   load either: "blocked import of module 'femobjects.material_common'".)*
+   *Corrected by verification:* Fission's own simulation **studies** and their loads are
+   `App::FeaturePython` objects (`simulation.py:9-15`, `addObject("App::FeaturePython",
+   "SimStudy")` at `:221`), and so are its manufacture **setups** and operations
+   (`manufacture.py:10`, `:222`, `:580`); those survive a build without FEM or CAM. What a
+   left-out FEM drops is a solved study's run (`SimRun`, a `Fem::FemAnalysis` holding the mesh,
+   solver and results, `simulation.py:18-24`). The `Path::FeaturePython` objects
+   (`manufacture_engine.py:227`) exist only in the CAM engine's own hidden document, never in a
+   design (`manufacture_engine.py:4-10`, `:150`). FreeCAD's own example files hold TechDraw and
+   Assembly objects (`data/examples/ArchDetail.FCStd`: 3 TechDraw objects;
+   `AssemblyExample.FCStd`: 2 Assembly objects). Before a tier is left
    out, Fission needs a guard: on
    opening, compare the design's object types with the modules present and refuse to save
    over the file (offer a copy) when any were dropped.

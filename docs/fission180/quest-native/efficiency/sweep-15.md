@@ -22,10 +22,11 @@ things worth fixing for the headset, biggest first:
    exactly the same faces in 0.1 s (S15-01).
 2. **Every open command dialog with a drag arrow costs about 5 % of a processor core while you
    only look at it.** Each arrow checks itself 33 times a second, and each check asks Coin 16
-   times for two values that cannot change within the check (the arrow's distance 11 times, the
-   view's scale 5 times; each question costs 30 to 90 microseconds through the Python bridge). Reading them once per check halves it, with the arrow, its box and its
-   highlight exactly as before; skipping checks when nothing moved would save almost all of it
-   (S15-02). In VR this runs on the same thread that has to deliver the headset's frames.
+   times for things that cannot change within one check (the arrow's distance 11 times, the
+   camera 5 times; each question costs 30 to 90 microseconds through the Python bridge).
+   Reading them once per check halves it, with the arrow, its box and its highlight exactly as
+   before; skipping checks when nothing moved would save almost all of it (S15-02). In VR this
+   runs on the same thread that has to deliver the headset's frames.
 3. **Designs with tapped holes get slower after every change.** The dashed "cosmetic" thread
    drawing is rebuilt after every recompute (also every live preview while you drag), for every
    open design, and for a tapped hole that goes through all, it shoots a ray through the whole
@@ -78,7 +79,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
 | id | what | cost | when | saving (sandbox) |
 |-|-|-|-|-|
 | S15-01 | timeline hover compares every face pair, re-reading surfaces per pair | freeze | per hover over a step | 3.1-5.1 s -> 0.09-0.10 s (411 vs 366 faces) |
-| S15-02 | drag arrows poll 33 times a second, re-reading Coin fields 11-16 times per poll | CPU, battery | idle with a dialog open | 0.84-1.03 -> 0.36-0.51 ms per poll; ~49 ms/s of main thread for Extrude's two handles |
+| S15-02 | drag arrows poll 33 times a second, re-reading the same Coin values 16 times per poll | CPU, battery | idle with a dialog open | 0.84-1.03 -> 0.36-0.51 ms per poll; ~49 ms/s of main thread for Extrude's two handles |
 | S15-03 | cosmetic threads rebuilt for every design after every recompute; ray test per tapped through hole | freeze | per operation (every recompute, preview, undo, visibility change) | 0.1-0.5 s per tapped through-all hole step per change, plus 4-11 ms and a scene change per refresh |
 | S15-04 | tooltip card keeps every decoded picture | RAM | per hover, kept for the session | 249 KB per picture, up to ~94 MB |
 | S15-05 | timeline read asks ~22 C++ questions per step, many repeated | CPU | idle (every 5 s), every 0.4 s while anything changes | 11-27 ms per read at 110 steps; guess 30-50 % of it |
@@ -132,7 +133,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
   lists; `Fission180Tests/gui/scenarios/timeline_browser_qa4.py` (it reads `hovered()`); the
   timing on the 366 / 411-face pair (< 0.2 s). VR: `tools/fission180/xr_check.sh`.
 
-### S15-02 Drag arrows poll 33 times a second and re-read the same Coin fields 11-16 times per poll (CPU, battery; idle with a dialog open)
+### S15-02 Drag arrows poll 33 times a second and re-read the same Coin values 16 times per poll (CPU, battery; idle with a dialog open)
 
 - When: from the moment a dialog with a handle opens until it closes, whether or not anything
   moves: `ArrowDragger` (18 dialogs use it: Extrude, Fillet, Hole, Thread, Press Pull, Rib,
