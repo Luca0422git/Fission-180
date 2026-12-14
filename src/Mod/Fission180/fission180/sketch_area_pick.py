@@ -193,12 +193,15 @@ def _remove_nodes():
             warn("sketch areas: %s" % exc)
     _state["nodes"] = {}
     _state["sig"] = None
+    _AREA_FACES.clear()
 
 
 def forget(doc_name):
     """A design was closed: its sketches' nodes are not needed any more."""
     for key in [k for k in _state["nodes"] if k[0] == doc_name]:
         del _state["nodes"][key]
+    for key in [k for k in _AREA_FACES if k[0] == doc_name]:
+        del _AREA_FACES[key]
 
 
 # -- bringing them up to date --------------------------------------------------------------
@@ -254,6 +257,7 @@ def update(force=True, pointer=None):
             if entry is None:
                 continue
             shift = 0.0
+            placement = None
             if direction is not None:
                 placement = sketch.getGlobalPlacement()
                 normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
@@ -266,7 +270,7 @@ def update(force=True, pointer=None):
             through_here = through
             over = None
             if at is not None and vobj.Visibility:
-                over = _over_face_area(view or gdoc.ActiveView, sketch, at)
+                over = _over_face_area(view or gdoc.ActiveView, sketch, at, placement)
                 face_areas = face_areas or over is not None
             if over:
                 shift, through_here = 0.0, True  # the face's own area: the face's click
@@ -309,30 +313,50 @@ def _coin_pos(pointer):
         return None
 
 
-def _over_face_area(view, sketch, at):
+def _over_face_area(view, sketch, at, placement=None):
     """True when the pointer (Coin position `at`) is over an area of the sketch that only
     the face's projected edges bound and over none of the areas drawn on it; None when the
-    sketch has no such area."""
+    sketch has no such area. `placement`: the sketch's global placement when the caller
+    has it already (this pass), else read here."""
     from . import extrude
     from .profile_pick import ray_plane
 
     own = extrude.face_areas(sketch)
     if not own:
         return None
-    placement = sketch.getGlobalPlacement()
+    if placement is None:
+        placement = sketch.getGlobalPlacement()
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     hit = ray_plane(view, at, placement.Base, normal)
     if hit is None:
         return False
     local = placement.inverse().multVec(hit[0])
     over_own = False
-    for i, face in enumerate(sketch.InternalShape.Faces, start=1):
+    for i, face in enumerate(_area_faces(sketch), start=1):
         if not face.isInside(local, 1e-6, True):
             continue
         if "InternalFace%d" % i not in own:
             return False  # a drawn area under the pointer: the sketch's click
         over_own = True
     return over_own
+
+
+_AREA_FACES = {}  # (document, sketch) -> (its InternalShape, (its faces))
+
+
+def _area_faces(sketch):
+    """sketch.InternalShape.Faces, kept while the sketch's areas are the same shape (the
+    same OpenCASCADE shape, isEqual; the one kept cannot be freed and its address reused).
+    The list was made again on every mouse move over a sketch on a face (~0.6 ms for 30
+    areas)."""
+    internal = sketch.InternalShape
+    key = (sketch.Document.Name, sketch.Name)
+    kept = _AREA_FACES.get(key)
+    if kept is not None and kept[0].isEqual(internal):
+        return kept[1]
+    faces = tuple(internal.Faces)
+    _AREA_FACES[key] = (internal, faces)
+    return faces
 
 
 class _MouseFilter(QtCore.QObject):
