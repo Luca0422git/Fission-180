@@ -2447,6 +2447,13 @@ def makes_bodies(kind, options):
     return kind != "mirror" or options.get("operation", "new_body") == "new_body"
 
 
+def _copy_typed(doc):
+    """The objects of `doc` that can be patterns of bodies (type COPY or one made from it;
+    is_body_pattern tests the exact type), in the design's order. FreeCAD picks them out:
+    walking every object of a big design in Python after each recompute was slow."""
+    return doc.findObjects(COPY)
+
+
 def is_body_pattern(obj):
     return (
         obj is not None
@@ -2650,7 +2657,7 @@ def resolve_sources(doc):
     """resolve_source() for every pattern of bodies of `doc` (one timeline order for all);
     True when a link changed (the caller recomputes). Never raises."""
     try:
-        found = [o for o in doc.Objects if is_body_pattern(o)]
+        found = [o for o in _copy_typed(doc) if is_body_pattern(o)]
     except Exception:
         return False
     if not found:
@@ -3026,7 +3033,7 @@ def follow_counts(doc):
     copies take their shapes). Called after every recompute (timeline_ops.settle), so an
     undo of the parameter change brings the copies back to the old count the same way."""
     changed = False
-    for obj in list(doc.Objects):
+    for obj in _copy_typed(doc):
         try:
             if not is_body_pattern(obj) or not alive(obj):
                 continue

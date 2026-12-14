@@ -163,9 +163,76 @@ def check_contacts_at():
         close(doc)
 
 
+# --- pattern: patterns of bodies found by type (settle after every recompute) ---------------
+
+
+def _cube_body(doc, name, x, y, size=10.0):
+    body = doc.addObject("PartDesign::Body", name)
+    box = body.newObject("PartDesign::AdditiveBox", name + "Box")
+    box.Length = box.Width = box.Height = size
+    box.Placement = App.Placement(V(x, y, 0), App.Rotation())
+    return body
+
+
+def _origin(body, role):
+    for feature in body.Origin.OriginFeatures:
+        if getattr(feature, "Role", "") == role:
+            return feature
+    raise RuntimeError("no %s" % role)
+
+
+def check_body_patterns_found():
+    from fission180 import pattern
+
+    doc = new_doc("SamePatterns")
+    try:
+        a = _cube_body(doc, "A", 0, 0)
+        b = _cube_body(doc, "B", 0, 20)
+        doc.recompute()
+        plain = doc.addObject("Part::FeaturePython", "PlainPython")  # not a pattern
+        rect = pattern.build(
+            "rectangular",
+            {
+                "pattern_type": "bodies",
+                "objects": [(a, ""), (b, "")],
+                "direction": (_origin(a, "X_Axis"), ""),
+                "quantity": 3,
+                "distance": 15.0,
+                "distribution": "spacing",
+            },
+        )
+        doc.recompute()
+        circ = pattern.build(
+            "circular",
+            {
+                "pattern_type": "bodies",
+                "objects": [(a, "")],
+                "axis": (_origin(a, "Z_Axis"), ""),
+                "quantity": 4,
+                "circular_type": "full",
+            },
+        )
+        doc.recompute()
+        old = [o.Name for o in doc.Objects if pattern.is_body_pattern(o)]
+        new = [o.Name for o in pattern._copy_typed(doc) if pattern.is_body_pattern(o)]
+        check("body patterns found", new == old, "%r != %r" % (new, old))
+        check("body patterns both", new == [rect.Name, circ.Name], new)
+        check("body patterns plain", plain.Name not in new)
+        check(
+            "body patterns fewer objects",
+            len(pattern._copy_typed(doc)) < len(doc.Objects),
+            (len(pattern._copy_typed(doc)), len(doc.Objects)),
+        )
+        check("resolve_sources steady", pattern.resolve_sources(doc) is False)
+        check("follow_counts steady", pattern.follow_counts(doc) is False)
+    finally:
+        close(doc)
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
+    check_body_patterns_found,
 ]
 
 
