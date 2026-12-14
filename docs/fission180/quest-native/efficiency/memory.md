@@ -552,6 +552,13 @@ Python object overhead in big structures, measured in plain Python
 - **Risk**: none.
 - **Test**: GUI: open and close three designs with different names; `grid_ui._STATE["nodes"]`
   is empty; the grid scenarios (`grid_*`) unchanged.
+- **Verification (2026-12-14): CONFIRMED, also under Quest mode.** Code as quoted
+  (`grid_ui.py:151-168`, `:271-273`, `:442-452`, `:476-478`). Run here under Quest mode
+  (`runs/quest_vr_rates.json`): after `pi5_case_1..3` were opened and closed,
+  `grid_ui._STATE["nodes"]` = `['pi5_case_1', 'pi5_case_2', 'pi5_case_3']`. A reused name is
+  cleaned by the next `draw()` (`_detach` first), so only new names pile up. `unref()` is safe
+  whether or not FreeCAD has already destroyed the views (a parent still holding it keeps it
+  alive). The ~50 kB is one run each: approximate. Fix safe.
 
 ### E5-09 Small per-design leftovers: the right-click menu's view list, the Active Component look
 
@@ -571,6 +578,11 @@ Python object overhead in big structures, measured in plain Python
 - **Risk**: none.
 - **Test**: in E5-03's scenario: after closing three designs, `marking_menu._filters` holds only
   live widgets and `component_look._STATE` has no closed design.
+- **Verification (2026-12-14): CONFIRMED (small).** Quest mode, three designs closed
+  (`runs/quest_vr_rates.json`): `marking_menu._filters` 6 entries, 0 valid (`shiboken6.isValid`),
+  two per design; `component_look._STATE` keys `pi5_case_1..3`. `_install` runs on every
+  `subWindowActivated` and its `_view_widgets()` calls `Gui.getMainWindow()` each time
+  (`marking_menu.py:351`, E5-06). Fix safe.
 
 ## Already reported by other agents (cross-checked here, not repeated)
 
