@@ -167,23 +167,25 @@ does (`harness.task_button`).
     its `__init__` for one defined once, owner as an attribute: `PollOnMove`, `TypeOverView`,
     `UndoCancels`, `blend_field.ValueField.Steps`, `blend_field.SaveFinishes`, `theme.keep_opaque`;
     no source changed): **1 `ExtrudePanel` (the `last` one), 0 `PollOnMove`, 1 `SoSeparator`, no new
-    classes** after 8 cycles; Extrude +96-187 KB and +313 objects per cycle, Fillet +164-210 KB and
-    +141. So the fix removes about **70-75 %** of the leak (Extrude ~0.54 -> ~0.14 MB per cycle, Fillet
+    classes** after 8 cycles; Extrude +96-187 KB and +313 objects per cycle (plus one +1.1 MB step
+    at the third cycle in both fixed runs, not repeated), Fillet +164-210 KB and +141. So the fix removes about **70-75 %** of the leak (Extrude ~0.54 -> ~0.14 MB per cycle, Fillet
     ~0.66 -> ~0.19).
   - *What is left after the fix* (`out/V2.json grown`, cycles 2 -> 7): per Extrude cycle +60 `QWidget`,
     +22 `QScrollBar`, +17 `QLabel`, +14 `QFrame`, +11 `QListView`, +9 `QLineEdit`, +9 `QAbstractSpinBox`
     Python wrappers of widgets Qt already deleted (the widget count stays 1,286), +137 weakrefs, +9
     `AttributeError` ("'QAbstractSpinBox' object has no attribute 'valueChanged'", with no Python
-    referrer: held from C; raised once per `DistanceField` by `self.widget.valueChanged.connect`,
-    `taskui.py:253`, on FreeCAD's QuantitySpinBox, which PySide sees as a `QAbstractSpinBox`; a plain
-    `QAbstractSpinBox` does not keep it, `micro/attr_error.py`) and +8 `QTreeWidgetItemIterator`
+    referrer, so held from C; most likely one per `DistanceField` from `self.widget.valueChanged.connect`,
+    `taskui.py:253`, on FreeCAD's QuantitySpinBox, which PySide sees as a `QAbstractSpinBox`: 9 fields
+    per Extrude dialog, 9 errors per cycle; inferred, not traced; a plain `QAbstractSpinBox` does not
+    keep such errors, `micro/attr_error.py`) and +8 `QTreeWidgetItemIterator`
     (`browser_ui._items`, `:1564-1568`). Not traced to a root here. Hence the report's test threshold
     ("malloc growth per cycle under 0.1 MB") **fails with E8-01's fix alone** (0.13-0.19 MB measured):
     wave 2 must find this second holder too, or set the threshold to what it reaches.
   - *Mechanism, corrected*: it is not `installEventFilter` that pins the class. A PySide6 6.8.3
-    instance holds **two** references to its class, one of them invisible to Python's garbage
-    collector (`micro/typeref.py`: 2.0 per instance, a plain class 1.0), so **any reference cycle
-    that runs through a PySide class object can never be collected**. A per-call class whose
+    instance holds **two** references to its class but reports only one to Python's garbage
+    collector (`micro/typeref.py`: the class's reference count rises 2.0 per instance, a plain
+    class's 1.0; `micro/traverse.py`: `gc.get_referents` lists the class once), so **a reference
+    cycle that runs through a PySide class object is never collected**. A per-call class whose
     method closes over an object that holds an instance of it is such a cycle, filter or not
     (`micro/pin_mechanism3.py`: PollOnMove's shape with `installEventFilter` 50/50 kept, **without
     it also 50/50**; the class made per call but taking its owner as an attribute 0/50; the same
