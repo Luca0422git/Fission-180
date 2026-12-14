@@ -4,10 +4,35 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 01:00 UTC: 0.1.0-beta.4.3.2.vr.3.1 published (quick update, patch release run 49185530897,
+line experimental-vr, commit a66683b9d1; tests run 49179927433 green on it).** In it:
+- **Extrude freeze fixed** (Luca's "Indexing Turntable 5deg", body Platter: tip Chamfer4, 831 faces, top face
+  98 wires / 408 edges, BSpline letters). py-spy showed Fission's own Python: extrude._joins_nothing ->
+  extrude_bodies.in_the_way (_face_contact: 60k isPartOfDomain at 1 ms) 94 s, then joins_beside -> beside
+  (isInside 0.17 s each on that body) for many minutes. Fix (extrude_bodies): box-first samples
+  (_face_samples(within)), lazy remembered samples (_Samples), _may_share_area (overlap box must reach
+  along every _spans direction), _Near (edge points on no analytic face surface skip isInside), costly calls
+  counted in WORK and budgeted (BUDGET 60 inside / 6000 domain / 4 s; beside->False, face contact->True,
+  curve contact->False). Luca's design: in_the_way 2.9 s, beside 0.5 s; recompute of the join 9 s is
+  FreeCAD's own Pad fuse. Test: headless extrude_beside_check platter() + base-around-the-platter (counts,
+  not times). His .FCStd stays out of the repo (scratchpad only).
+- **Controller position** (Luca's 3 photos: drawn ones ~2 cm down the handle): vr_input.FIT moves grip AND
+  aim by one room shift; vr_settings_core.RUNTIME_FIT VirtualDesktopXR (0,0,-0.02) grip space; VR page
+  CONTROLLER POSITION nudges 0.5 cm (VRControllerFit "up,forward"). Size stays 115 % (Luca: "size is perfect").
+  [ ] Luca's headset check of the position; if still off, ask for the numbers he nudged to and make them the
+  default for VDXR.
+- **A = right click** (vr_input.RIGHT_CLICK; B free) and **Pin/Unpin in the Y palette** (helper; A on a tool
+  opens a small PinMenu; desktop's command_options.set_pinned; ribbon_pins.option shared with desktop).
+- **drawing_reopen flake had a cause**: colours compared at 3 decimals but FreeCAD stores 0-255
+  (0.13 -> 33/255): reopening re-set the hatch colour and marked the design changed. drawing_core.same_color.
+  Also on develop.
+develop: 0.1.0-beta.4.3.2.1 prepared (Extrude freeze + drawing colour fix), pushed, NOT released (ask Luca).
+Verified: an installed vr.3 (core e96fc181f0) is offered vr.3.1's quick update (19 MB, module only).
+
 **2026-12-13 afternoon: Luca's report (vr.3): Extrude on his own model ("Indexing Turntable 5deg", not in the
 repo) froze Fission 180 twice; the crashed session's crash log was empty and the report quoted an old one.**
 vr.3.1 (quick update): reports quote the crashed session's log; a VR freeze of 30 s writes every thread's place.
-[ ] Get the .FCStd from Luca, reproduce (desktop vs VR), fix the freeze.
+[x] Got the .FCStd from Luca, reproduced headless, fixed the freeze (above).
 
 **2026-12-13 03:51 UTC: 0.1.0-beta.4.3.2.vr.3 published** (build run 49053948428: Linux on the home server
 `grid-server` 33 min, Windows on GitHub 51 min with a warm cache, all 9 scenario groups green; GitHub tests green;
