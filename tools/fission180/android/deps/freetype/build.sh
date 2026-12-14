@@ -25,7 +25,21 @@
 #     the build machine: identical outlines, kerning and bitmaps for 132 TTF/OTF/TTC/PFB fonts);
 #   - -O2, -ffunction-sections -fdata-sections with --gc-sections (drops the unregistered drivers'
 #     code), hidden visibility except the public FT_* API (FreeType's own CMake default);
-#   - installed library stripped; the unstripped copy stays in build/freetype/unstripped.
+#   - every exported symbol carries the version F180_FREETYPE_2.14.1 (f180_freetype.map, a linker
+#     version script). Why: Qt's libQt6Gui_arm64-v8a.so carries its own FreeType and exports its FT_*
+#     functions (as FT_...@@Qt_6). Android's linker binds an UNversioned reference to the first
+#     library in the load order that defines the name, so Coin, OCCT or FreeCAD's Part could call
+#     some FreeType functions in Qt's copy and others in ours (a face made by one, used by the other).
+#     A reference to a versioned symbol only binds to a definition of that version
+#     (bionic linker.cpp check_symbol_version), so every library linked against this one calls this
+#     one, whatever the load order. The users (Coin: deps/coin-gl4es, OCCT's TKService: deps/occt,
+#     FreeCAD's Part) must be linked after this library is installed: their FT_ references then show
+#     the version (llvm-readelf --dyn-syms / -V); tools/fission180/android/app/check_apk.sh refuses an
+#     APK with an unversioned FT_ reference outside Qt;
+#   - installed library stripped; the unstripped copy stays in build/freetype/unstripped;
+#   - installed through a stage folder: a file in the prefix is replaced (atomic rename) only when its
+#     content changed, so a build linking against the prefix at the same time never reads a half-written
+#     file, and unchanged headers keep their time stamps (no needless recompiles of their users).
 #
 # Usage: tools/fission180/android/deps/freetype/build.sh   (FORCE=1 rebuilds; JOBS=n, default 2)
 
@@ -46,13 +60,15 @@ TARBALL="${SRC_ROOT}/freetype-${FT_VERSION}.tar.gz"
 SRC_DIR="${SRC_ROOT}/freetype-${FT_VERSION}"
 BUILD_ROOT="${F180_BUILD}/freetype"
 BUILD_DIR="${BUILD_ROOT}/cmake"
+STAGE="${BUILD_ROOT}/stage"
 STAMP="${BUILD_ROOT}/installed.stamp"
+FT_VERSION_NODE="F180_FREETYPE_${FT_VERSION}"
 LIB="${F180_PREFIX}/lib/libfreetype.so"
 
 # What the stamp records: a new version, script or patch means a rebuild.
 stamp_text() {
     echo "freetype ${FT_VERSION}"
-    sha256sum "${HERE}/build.sh" "${HERE}/ftmodule.patch" "${HERE}/../common.sh" | cut -d' ' -f1
+    sha256sum "${HERE}/build.sh" "${HERE}/ftmodule.patch" "${HERE}/f180_freetype.map" "${HERE}/../common.sh" | cut -d' ' -f1
 }
 
 is_installed() {
@@ -93,6 +109,8 @@ build_locked() {
     cmake -S "${SRC_DIR}" -B "${BUILD_DIR}" "${F180_CMAKE_ARGS[@]}" \
         -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" \
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--version-script=${HERE}/f180_freetype.map" \
+        -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
         -DBUILD_SHARED_LIBS=ON \
         -DFT_DISABLE_ZLIB=OFF -DFT_REQUIRE_ZLIB=ON \
         -DFT_DISABLE_BZIP2=ON \
@@ -104,8 +122,9 @@ build_locked() {
     f180_log "freetype: compile (-j${F180_JOBS})"
     cmake --build "${BUILD_DIR}" -j "${F180_JOBS}"
 
-    f180_log "freetype: install into ${F180_PREFIX}"
-    cmake --install "${BUILD_DIR}"
+    f180_log "freetype: install into the stage ${STAGE}"
+    rm -rf "${STAGE}"
+    cmake --install "${BUILD_DIR}" --prefix "${STAGE}"
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -113,19 +132,34 @@ build_locked() {
 post_install() {
     mkdir -p "${BUILD_ROOT}/unstripped"
     cp -f "${BUILD_DIR}/libfreetype.so" "${BUILD_ROOT}/unstripped/libfreetype.so"
-    "${F180_LLVM}/bin/llvm-strip" --strip-unneeded "${LIB}"
-    cp -f "${BUILD_DIR}/install_manifest.txt" "${BUILD_ROOT}/install_manifest.txt"
+    "${F180_LLVM}/bin/llvm-strip" --strip-unneeded "${STAGE}/lib/libfreetype.so"
+    # (the stage holds what the prefix gets, paths relative to it)
+    (cd "${STAGE}" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "${BUILD_ROOT}/install_manifest.txt"
 
     # freetype2.pc: the NDK has libz.so but no zlib.pc, so "Requires.private: zlib" would make
     # every `pkg-config freetype2` query fail; conda-forge deletes that line too. -lz goes to
     # Libs.private instead. prefix= becomes relative to the .pc file so the prefix can move.
-    local pc="${F180_PREFIX}/lib/pkgconfig/freetype2.pc"
+    local pc="${STAGE}/lib/pkgconfig/freetype2.pc"
     sed -i \
         -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' \
         -e '/^Requires\.private:/d' \
         -e 's|^Libs\.private:[[:space:]]*$|Libs.private: -lz|' \
         "${pc}"
     grep -q '^Libs\.private: .*-lz' "${pc}" || sed -i 's|^\(Libs\.private:.*\)$|\1 -lz|' "${pc}"
+    # FreeType's CMake config names the stage: point it at the prefix it is installed into.
+    { grep -rl "${STAGE}" "${STAGE}/lib/cmake" 2>/dev/null || true; } | xargs -r sed -i "s|${STAGE}|${F180_PREFIX}|g"
+
+    # Stage -> prefix: only changed files, each by an atomic rename (see the header).
+    local rel n=0
+    while IFS= read -r rel; do
+        if ! cmp -s "${STAGE}/${rel}" "${F180_PREFIX}/${rel}"; then
+            mkdir -p "$(dirname "${F180_PREFIX}/${rel}")"
+            cp -p "${STAGE}/${rel}" "${F180_PREFIX}/${rel}.f180new"
+            mv -f "${F180_PREFIX}/${rel}.f180new" "${F180_PREFIX}/${rel}"
+            n=$((n + 1))
+        fi
+    done < "${BUILD_ROOT}/install_manifest.txt"
+    f180_log "freetype: ${n} of $(wc -l < "${BUILD_ROOT}/install_manifest.txt") files changed in ${F180_PREFIX}"
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -148,6 +182,17 @@ check_install() {
     fi
     grep -q 'SONAME.*\[libfreetype\.so\]' <<<"${dyn}" \
         || { f180_log "freetype: SONAME is not libfreetype.so"; bad=1; }
+    # Every exported symbol carries our version (f180_freetype.map), none is unversioned.
+    local syms
+    syms="$("${F180_LLVM}/bin/llvm-readelf" --dyn-syms --wide "${LIB}" | awk '$5 == "GLOBAL" && $7 != "UND" {print $8}')"
+    local total versioned
+    total="$(grep -c . <<<"${syms}" || true)"
+    versioned="$(grep -c "@@${FT_VERSION_NODE}\$" <<<"${syms}" || true)"
+    if [ "${total}" = 0 ] || [ "${total}" != "${versioned}" ]; then
+        f180_log "freetype: ${versioned} of ${total} exported symbols carry the version ${FT_VERSION_NODE}"; bad=1
+    else
+        f180_log "freetype: all ${total} exported symbols carry the version ${FT_VERSION_NODE} (e.g. $(grep -m1 '^FT_Init_FreeType@' <<<"${syms}"))"
+    fi
     # No build-machine paths in the library or in what consumers read (.pc, CMake config).
     if grep -a -q -e "${F180_REPO}" -e "/usr/lib" "${LIB}"; then
         f180_log "freetype: host path inside ${LIB}"; bad=1
@@ -197,6 +242,9 @@ EOF
     f180_check_elf "${t}/ftlink"
     grep -q 'NEEDED.*\[libfreetype\.so\]' <<<"$("${readelf}" -d "${t}/ftlink")" \
         || { f180_log "freetype: link test does not need libfreetype.so"; return 1; }
+    # A program linked against it records the version for its FreeType calls.
+    grep -q "FT_Init_FreeType@${FT_VERSION_NODE}" <<<"$("${readelf}" --dyn-syms --wide "${t}/ftlink")" \
+        || { f180_log "freetype: the link test's FT_Init_FreeType reference has no ${FT_VERSION_NODE} version"; return 1; }
 
     # Link test 2: C++ (c++_shared) through CMake, the way FreeCAD and OCCT find FreeType
     # (find_package(Freetype): FREETYPE_INCLUDE_DIR_ft2build, ..._freetype2, FREETYPE_LIBRARY_RELEASE)
