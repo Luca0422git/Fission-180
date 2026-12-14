@@ -52,6 +52,10 @@ J  VR survives entering and leaving the View workspace; View's VR button is tick
    grid shows only in View.
 S  What the design shows in the headset (vr_scene_steps.py): Extrude's arrow and Create Sketch's
    plane squares are seen, the laser grabs the arrow as it is drawn...
+Q  The Home page in VR (vr_home_steps.py, Luca 2026-12-14: "There's no home screen"): the last
+   design closed from ≡, Home is a screen in front of you, live; a double-click on a tile opens
+   the design; ≡ > Home; a tile's menu; New design, then Y > Create Sketch and the XY plane picked
+   with the laser; a sketch edited from the X panel's browser; (before M) VR started on Home.
 K  The VR command stops VR; the 3D view still draws.
 L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
@@ -1690,11 +1694,16 @@ STEPS = [
 def steps(xr=None, pictures=False):
     """The steps; xr: a pretend module (fake_xr.FakeXR) or None for the real one; pictures:
     look at the left eye's pictures (the real module only). What the design shows in the
-    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O."""
-    from Fission180Tests.gui import vr_scene_steps
+    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O, then the Home page
+    in VR (vr_home_steps.py)."""
+    from Fission180Tests.gui import vr_home_steps, vr_scene_steps
 
     S["xr"] = xr
     S["pictures"] = bool(pictures) and xr is None
     at = STEPS.index(o_checked) + 1
-    return STEPS[:at] + list(vr_scene_steps.STEPS) + STEPS[at:]
+    steps = STEPS[:at] + list(vr_scene_steps.STEPS) + list(vr_home_steps.STEPS) + STEPS[at:]
+    at = steps.index(m_again)  # (M starts VR with the Home tab in front: vr_home_steps Q7)
+    steps[at:at + 1] = [vr_home_steps.q_start_home, m_again, vr_home_steps.q_started_home,
+                        vr_home_steps.q_started_checked]
+    return steps
 

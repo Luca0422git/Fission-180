@@ -52,7 +52,23 @@ It works in all three looks (Dark, Light, Neon Lights).
   With hand tracking, a pinch does the same, and that is all bare hands do: the laser, the
   palette and every click need the controllers.
 - VR shows the design in front: switch documents (≡ menu or on the desktop) and VR shows the
-  new one, at true size in front of you; on Home it shows no design until you open one.
+  new one, at true size in front of you.
+- **Home**: while the Home tab is in front (≡ > Home, its tab in the ≡ menu, after closing the
+  last design, or VR started on Home) you see the **Home page as a big screen** about 1 m in
+  front of you, put there once when it appears: it does not follow your head and the grips do
+  not move it (close it and open it again to bring it in front of you). No design shows
+  meanwhile, as on the desktop. Use it with the laser as with the mouse: **New design**,
+  **Open...**, the search box; **two quick trigger pulls on a design's tile** open it (a
+  double-click, as on the desktop: the two pulls count when they are within the double-click
+  time and about 1.5 cm of each other on the screen; the second one counts where the first
+  one was); **A** on a tile opens its menu (Open, Pin, Show in Folder...) on the screen. The
+  right thumbstick scrolls it. Once a design is opened or made, the screen goes and the design
+  shows. Typing (the search box) is done on the real keyboard: the screen says "Type on the
+  keyboard" while the box has it.
+- **Start a sketch**: on a design (a new one from Home's New design too), **Y > Create Sketch**,
+  then point the laser at one of the three plane squares and pull the trigger. **Open an
+  existing sketch**: **X**, then two quick trigger pulls on the sketch's row in the browser
+  (as a double-click on the desktop), or A on it for its menu.
 - **Right thumbstick** up / down: zoom about where the laser points (on a panel: scroll it).
 
 **The laser is the mouse (right controller)**
@@ -99,7 +115,8 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   Toolbar**, as the desktop's right-click menu offers; pick it with the trigger. The palette's
   inner arc and the desktop's toolbar change at once (the open list stays open). A again, the
   left trigger, a trigger or stick click beside the menu, or pointing the laser away closes it.
-- **X**: the browser and the timeline beside the controller (click them with the laser).
+- **X**: the browser and the timeline beside the controller (click them with the laser; two
+  quick trigger pulls are a double-click: on a sketch, it opens the sketch).
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
   Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
@@ -237,6 +254,12 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   the Line tool's chain, Extrude's snap), keeps `spot()` or `seen()` and works inside
   `looking_as()` or `as_seen()`; Coin draggers' polls (hover, grab size) look at `recent(view)`.
   While a VR button is held, `RealMouseGuard` keeps the real mouse's events out of the 3D view.
+- `vr_panels.py` (`vr_panels_core.py`), `vr_windows.py`: the panels (contract C5), the X panel,
+  every pop-up and dialog on the left controller. `vr_home.py` (`vr_home_core.py`): the Home page
+  as a screen placed once in the room while the Home tab is in front (`vr_view.active_view` is
+  None then: the world is empty; `_follow_view` looks at once when Home comes or goes). A mirror
+  panel's double-click is timed by the VR frame's clock and forgives the jerk of a trigger pull
+  (`vr_panels_core.DOUBLE_SLOP_M`, the second press on the first one's spot).
 - The command `Fission180_VR` (`commands.py`, UTILITIES > UTILITY); `view_ui.py`: View's VR button.
 - Tests: the unit tests (`Fission180Tests/unit/test_vr_*.py`); the GUI scenario `vr_app` (the
   whole app with a pretend headset, `Fission180Tests/gui/fake_xr.py`, and pretend controllers,
