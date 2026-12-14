@@ -746,6 +746,184 @@ def check_follow_find():
     )
 
 
+# --- sketch_dimension_tool.dimension_at: the sketch's lists read once ------------------------
+
+
+def _old_dimension_at(session, pos):
+    import math
+
+    from fission180 import sketch_dimension_tool as t
+
+    sketch = session.sketch
+    best = None
+    try:
+        px, py = float(pos.x()), float(pos.y())
+    except Exception:
+        return None
+    placement = sketch.getGlobalPlacement()
+    gl, view = session.gl, session.view
+    ratio = gl.devicePixelRatioF() or 1.0
+
+    def pixel(p):
+        x, y = view.getPointOnViewport(placement.multVec(App.Vector(p[0], p[1], 0)))
+        return x / ratio, gl.height() - y / ratio
+
+    for index, c in enumerate(sketch.Constraints):
+        if c.Type in ("Radius", "Diameter"):
+            try:
+                from fission180 import sketch_mode
+
+                where = sketch_mode.label_point(sketch, index)
+                g = sketch.Geometry[c.First]
+                spot = (where.x, where.y)
+                pair = ((g.Center.x, g.Center.y), spot)
+            except Exception:
+                continue
+        else:
+            spot = t.label_point(sketch, index)
+            pair = t.measured_points(sketch, index)
+        if spot is None or pair is None:
+            continue
+        p1, p2 = t.core.level_stretch(c.Type, pair[0], pair[1])
+        try:
+            cx, cy = pixel(spot)
+            ax, ay = pixel(p1)
+            bx, by = pixel(p2)
+        except Exception:
+            continue
+        ux, uy = bx - ax, by - ay
+        n = math.hypot(ux, uy)
+        if n < 1e-6:
+            continue
+        ux, uy = ux / n, uy / n
+        text = t._fmt(abs(c.Value))
+        half = max(12.0, len(text) * t.CHAR_PIXELS / 2.0 + 4.0)
+        along = (px - cx) * ux + (py - cy) * uy
+        across = abs(-(px - cx) * uy + (py - cy) * ux)
+        if abs(along) <= half and across <= t.HIT_PIXELS:
+            score = across + abs(along) * 0.1
+            if best is None or score < best[0]:
+                best = (score, index)
+    return best[1] if best else None
+
+
+def _dimensioned_sketch(doc):
+    """A sketch with every kind of dimension a double-click can hit: a line's length,
+    horizontal / vertical / aligned distances between points, a point to a line, from the
+    origin, to a projected edge, radius and diameter (circle and arc), and an angle."""
+    import Part
+    import Sketcher
+
+    box = doc.addObject("Part::Box", "Edges")
+    box.Placement = App.Placement(V(60, -40, 0), App.Rotation())
+    doc.recompute()
+    sk = doc.addObject("Sketcher::SketchObject", "Dims")
+    g = sk.addGeometry
+    line = g(Part.LineSegment(V(0, 0, 0), V(30, 10, 0)))
+    up = g(Part.LineSegment(V(40, 0, 0), V(40, 25, 0)))
+    slant = g(Part.LineSegment(V(-10, 20, 0), V(5, 45, 0)))
+    circle = g(Part.Circle(V(-30, -20, 0), V(0, 0, 1), 6))
+    arc = g(Part.ArcOfCircle(Part.Circle(V(20, -30, 0), V(0, 0, 1), 9), 0.3, 2.4))
+    point = g(Part.Point(V(-20, 30, 0)))
+    ellipse = g(Part.Ellipse(V(0, -50, 0), 12, 5))
+    sk.addExternal(box.Name, "Edge1")
+    C = Sketcher.Constraint
+    cons = [
+        C("Distance", line, 36.0),
+        C("DistanceX", line, 1, up, 1, 40.0),
+        C("DistanceY", up, 1, up, 2, 25.0),
+        C("Distance", slant, 1, slant, 2, 29.15),
+        C("Distance", point, 1, line, 9.0),
+        C("DistanceX", -1, 1, circle, 3, -30.0),
+        C("DistanceY", -1, 1, point, 1, 30.0),
+        C("Distance", line, 2, -3, 1, 40.0),
+        C("Radius", circle, 6.0),
+        C("Diameter", arc, 18.0),
+        C("Angle", line, up, 1.2),
+        C("Distance", ellipse, 3, arc, 3, 30.0),
+        C("DistanceX", -3, 1, -3, 2, 10.0),
+    ]
+    for c in cons:
+        try:
+            index = sk.addConstraint(c)
+            sk.setDriving(index, False)  # a reference: nothing moves when solved
+        except Exception:
+            pass
+    for i, c in enumerate(sk.Constraints):
+        try:
+            sk.setLabelDistance(i, 3.0 + i)
+            sk.setLabelPosition(i, (i % 5) - 2.0)
+        except Exception:
+            pass
+    doc.recompute()
+    return sk
+
+
+def check_dimension_at():
+    from fission180 import sketch_dimension_tool as t
+    from fission180 import sketch_mode
+
+    doc = new_doc("SameDimensionAt")
+    try:
+        sk = _dimensioned_sketch(doc)
+        check("dimensions made", len(sk.Constraints) >= 12, len(sk.Constraints))
+        once = t._ReadOnce(sk)
+        for i in range(len(sk.Constraints)):
+            check("label_point %d" % i, t.label_point(once, i) == t.label_point(sk, i))
+            check("measured_points %d" % i, t.measured_points(once, i) == t.measured_points(sk, i))
+            a, b = sketch_mode.label_point(once, i), sketch_mode.label_point(sk, i)
+            check(
+                "sketch_mode.label_point %d" % i,
+                (a is None and b is None) or (a is not None and b is not None and a == b),
+                (a, b),
+            )
+
+        class GL:
+            def devicePixelRatioF(self):
+                return 1.0
+
+            def height(self):
+                return 1200
+
+        class View:
+            def __init__(self, zoom, turn):
+                self.zoom, self.turn = zoom, App.Rotation(V(0, 0, 1), turn)
+
+            def getPointOnViewport(self, p):
+                q = self.turn.multVec(p)
+                return (q.x * self.zoom + 600, q.y * self.zoom + 600)
+
+        class Pos:
+            def __init__(self, x, y):
+                self._x, self._y = x, y
+
+            def x(self):
+                return self._x
+
+            def y(self):
+                return self._y
+
+        class Session:
+            pass
+
+        hits = 0
+        for zoom, turn in ((6.0, 0.0), (2.5, 35.0)):
+            session = Session()
+            session.sketch, session.gl, session.view = sk, GL(), View(zoom, turn)
+            for x in range(0, 1200, 9):
+                for y in range(0, 1200, 9):
+                    old = _old_dimension_at(session, Pos(x, y))
+                    new = t.dimension_at(session, Pos(x, y))
+                    if old is not None:
+                        hits += 1
+                    if new != old:
+                        check("dimension_at %s %s %d %d" % (zoom, turn, x, y), False, (new, old))
+        check("dimension_at same answers", True)
+        check("dimension_at hits dimensions", hits > 50, hits)
+    finally:
+        close(doc)
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
@@ -754,6 +932,7 @@ CHECKS = [
     check_scale,
     check_decal_mass,
     check_follow_find,
+    check_dimension_at,
 ]
 
 

@@ -867,6 +867,27 @@ def label_point(sketch, index):
     )
 
 
+class _ReadOnce:
+    """A sketch whose Constraints, Geometry and ExternalGeo are read once: each read copies the
+    whole list, and a double-click looked at every dimension, reading them three or four
+    times for each. Everything else is the sketch's own."""
+
+    def __init__(self, sketch):
+        self._sketch = sketch
+        self.Constraints = sketch.Constraints
+        self.Geometry = sketch.Geometry
+        self._external = None
+
+    @property
+    def ExternalGeo(self):
+        if self._external is None:
+            self._external = list(self._sketch.ExternalGeo)
+        return self._external
+
+    def __getattr__(self, name):
+        return getattr(self._sketch, name)
+
+
 HIT_PIXELS = 11  # how near a double-click must be to a dimension's text, across it
 CHAR_PIXELS = 7.5  # about one character of the text, along it
 
@@ -893,21 +914,22 @@ def dimension_at(session, pos):
         x, y = view.getPointOnViewport(placement.multVec(App.Vector(p[0], p[1], 0)))
         return x / ratio, gl.height() - y / ratio
 
-    for index, c in enumerate(sketch.Constraints):
+    lists = _ReadOnce(sketch)
+    for index, c in enumerate(lists.Constraints):
         if c.Type in ("Radius", "Diameter"):
             # the text runs along the radius, beyond the circle (sketch_mode.label_point)
             try:
                 from . import sketch_mode
 
-                where = sketch_mode.label_point(sketch, index)
-                g = sketch.Geometry[c.First]
+                where = sketch_mode.label_point(lists, index)
+                g = lists.Geometry[c.First]
                 spot = (where.x, where.y)
                 pair = ((g.Center.x, g.Center.y), spot)
             except Exception:
                 continue
         else:
-            spot = label_point(sketch, index)
-            pair = measured_points(sketch, index)
+            spot = label_point(lists, index)
+            pair = measured_points(lists, index)
         if spot is None or pair is None:
             continue
         p1, p2 = core.level_stretch(c.Type, pair[0], pair[1])
