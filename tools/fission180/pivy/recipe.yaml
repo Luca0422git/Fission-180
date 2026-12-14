@@ -29,7 +29,8 @@ source:
   patches:
     # conda-forge's (pivy 0.6.10 and later): the install folder as a CMake path, for Windows
     - windows_cmake_install_path_fix.patch
-    # Fission 180's two fixes, written to be sent to pivy as they are (each file starts with its
+    # Fission 180's two fixes, kept in our tree only (Luca, 2026-12-14: nothing is offered to outside
+    # projects; each file starts with its
     # description); byte for byte the files tools/fission180/android/deps/pivy/ applies for the Quest
     - pivy-typemaps-leak.patch
     - pivy-cast-type-cache.patch
