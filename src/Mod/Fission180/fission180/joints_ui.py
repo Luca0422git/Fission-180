@@ -3134,6 +3134,20 @@ def install():
 
 
 # -- commands --------------------------------------------------------------------------------------
+def has_parts(doc, at_least):
+    """True when the design has at least `at_least` parts (joints.parts), counting only that
+    far: the ASSEMBLE commands ask this to grey themselves when their menu opens, and the VR
+    palette twice a second, and listing every part of a 6,000-object design took ~20 ms a
+    command (S07-05). The answer is the same."""
+    found = 0
+    for obj in doc.Objects:
+        if joints.is_part(obj):
+            found += 1
+            if found >= at_least:
+                return True
+    return False
+
+
 class _Command:
     text = ""
     tip = ""
@@ -3164,7 +3178,7 @@ class JointCommand(_Command):
     icon = "joint"
 
     def IsActive(self):
-        return App.ActiveDocument is not None and len(joints.parts(App.ActiveDocument)) >= 2
+        return App.ActiveDocument is not None and has_parts(App.ActiveDocument, 2)
 
     def run(self):
         if App.ActiveDocument is not None and len(joints.parts(App.ActiveDocument)) < 2:
@@ -3201,7 +3215,7 @@ class JointOriginCommand(_Command):
     icon = "joint_origin"
 
     def IsActive(self):
-        return App.ActiveDocument is not None and bool(joints.parts(App.ActiveDocument))
+        return App.ActiveDocument is not None and has_parts(App.ActiveDocument, 1)
 
     def run(self):
         if App.ActiveDocument is None or not commands.finish_open_dialog():

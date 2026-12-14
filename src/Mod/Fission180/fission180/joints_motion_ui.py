@@ -1084,7 +1084,7 @@ class NewContactSetCommand(_Command):
 
     def IsActive(self):
         doc = App.ActiveDocument
-        return doc is not None and len(joints.parts(doc)) >= 2
+        return doc is not None and joints_ui.has_parts(doc, 2)
 
     def run(self):
         doc = App.ActiveDocument
