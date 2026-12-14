@@ -258,6 +258,34 @@ ANDROID_PUBLIC=()
 for f in "${F180_LLVM}/sysroot/usr/lib/${F180_TRIPLE}/34/"*.so; do ANDROID_PUBLIC+=("$(basename "${f}")"); done
 
 # ---------------------------------------------------------------------------------------------
+# Fission's own files come from FreeCAD's Android install (Mod/Fission180), which only
+# tools/fission180/android/freecad/build.sh's gui + install steps refresh: an APK built after a
+# change to src/Mod/Fission180 without them ships the OLD Fission (2026-12-14: five phone APKs had
+# no flat mode). Every file of the source must be in the install, the same bytes.
+if [ "${FLAVOR}" = "fission" ]; then
+    STALE="$("${HOST_PY}" -I - "${F180_REPO}/src/Mod/Fission180" "${FC_INSTALL}/Mod/Fission180" <<'PYEOF'
+import filecmp, os, sys
+src, inst = sys.argv[1], sys.argv[2]
+bad = []
+for root, dirs, files in os.walk(src):
+    dirs[:] = [d for d in dirs if d not in ("__pycache__", "Fission180Tests")]
+    for name in files:
+        if name == "CMakeLists.txt" or not name.endswith((".py", ".ui", ".svg", ".png", ".json", ".txt", ".qss")):
+            continue  # (CMakeLists.txt: the build's recipe, never installed)
+        a = os.path.join(root, name)
+        b = os.path.join(inst, os.path.relpath(a, src))
+        if not os.path.isfile(b) or not filecmp.cmp(a, b, shallow=False):
+            bad.append(os.path.relpath(a, src))
+print("%d %s" % (len(bad), " ".join(bad[:8])))
+PYEOF
+)"
+    if [ "${STALE%% *}" != "0" ]; then
+        die "FreeCAD's Android install has an old Fission (${STALE} ...): run tools/fission180/android/freecad/build.sh gui install first"
+    fi
+    f180_log "build_apk: Fission's files in FreeCAD's install match the source"
+fi
+
+# ---------------------------------------------------------------------------------------------
 # 2. Stage
 STAGE_ARGS=(--flavor "${FLAVOR}" --stage "${WORK}/stage" --package "${WORK}/package" --app-dir "${HERE}"
             --readelf "${READELF}" --prefix "${F180_PREFIX}" --python-lib "${PY_LIB}"

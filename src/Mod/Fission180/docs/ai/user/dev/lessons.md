@@ -157,6 +157,15 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 `docs/fission180/quest-native/`. What cost time, so the next session does not pay it again:
 
+- **The APK takes Fission's Python from FreeCAD's Android install, not from the source.** Only
+  `tools/fission180/android/freecad/build.sh gui install` refreshes `freecad-install/Mod/Fission180`;
+  five phone APKs were built without it and shipped an older Fission (no flat mode) while every
+  sandbox check passed (they test the source). `build_apk.sh` now refuses an install whose Fission
+  files differ from the source. After any change to `src/Mod/Fission180`: `build.sh gui install`,
+  then `build_apk.sh`.
+- **On a real phone, get a bug report** (Developer options > Take bug report): its "VM TRACES JUST
+  NOW" has every thread's native stack (FreeCAD idle in `runApplication` = started fine), and its
+  system log keeps the app's lines when the main buffer has wrapped.
 - **Desktop OpenGL names must never reach Android's own GL.** gl4es is built to export only
   `f180_` names and every GL-calling file is compiled with `-include f180_gl_names.h`; the gate is
   `llvm-nm -D --undefined-only` showing no plain `gl*`/`glX*`/`glu*` (gl4es-proof.md). A texture
