@@ -154,16 +154,16 @@ egl_ok = re.compile(r"(libQt6[\w-]+\.so|libplugins_[\w-]+\.so|libpyside6\.abi3\.
                     r".*Fission180XR.*|libgl4es_f180\.so|libopenxr_loader\.so)")
 used_public, gl_users, egl_users, host_paths = set(), [], [], []
 dyn_cache = {}
-def dyn(base):
+def dynsec(base):
     if base not in dyn_cache:
         dyn_cache[base] = subprocess.run([readelf, "-h", "-d", os.path.join(tmp, "lib", base)],
                                          capture_output=True, text=True).stdout
     return dyn_cache[base]
 def needed_of(base):
-    return re.findall(r"\(NEEDED\)\s+Shared library: \[(.*?)\]", dyn(base))
+    return re.findall(r"\(NEEDED\)\s+Shared library: \[(.*?)\]", dynsec(base))
 soname_of = {}
 for base in own:
-    m = re.search(r"\(SONAME\)\s+Library soname: \[(.*?)\]", dyn(base))
+    m = re.search(r"\(SONAME\)\s+Library soname: \[(.*?)\]", dynsec(base))
     soname_of[base] = m.group(1) if m else None
 app_lib = "libfission180_app.so"
 group = set(needed_of(app_lib)) if app_lib in own else set()
@@ -172,7 +172,7 @@ via_group = set()
 ft_unversioned, ft_versioned = [], 0
 for base in sorted(own):
     p = os.path.join(tmp, "lib", base)
-    out = dyn(base)
+    out = dynsec(base)
     machine = (re.search(r"Machine:\s+(.*)", out) or [None, "?"])[1].strip()
     if machine != "AArch64":
         bad("%s is %s, not AArch64" % (base, machine))
