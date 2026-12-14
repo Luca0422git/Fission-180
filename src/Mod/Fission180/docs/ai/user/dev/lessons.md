@@ -76,6 +76,16 @@ with `pe.DIRECTORY_ENTRY_EXPORT.struct.NumberOfNames` / `AddressOfNames`). Examp
 VR's handle fix sets FreeCAD's `So3DAnnotation::render` flag through ctypes; on Windows its
 name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped FreeCADGui.dll.
 
+**A full screen window on Windows shows no menu or tooltip over it** (2026-12-14, Luca: "on
+flat screen, clicking the View button does nothing"; the VIEW workspace goes full screen).
+FreeCAD's 3D view makes the main window an OpenGL window, and Windows takes a full screen OpenGL
+window for an exclusive full screen program: menus, tooltips and dialogs open unseen behind it
+(Qt for Windows, "Fullscreen OpenGL Based Windows"). The cure is a 1 px border in full screen
+(Qt's setHasBorderInFullScreen). FreeCAD's MainWindow.cpp means to set it, but its Qt 6 branch
+casts the QWindow instead of its platform window (`nativeInterface<QWindowsWindow>()`) and does
+nothing; from Python it is `titlebar_win.full_screen_border`. Linux (xvfb) cannot show this: a
+test there only checks that the border is asked for.
+
 ## Tests
 
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
@@ -131,6 +141,14 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
+- **A workspace that only shows the design must switch off Fission's own selection too**, not
+  only FreeCAD's selection node (2026-12-14, Luca's "Clicking on a face will freeze the program
+  for 3 seconds" in View, in VR). selection_ui handles the mouse before FreeCAD: a press that
+  moved a few pixels (a VR trigger held past 0.4 s, or pulled with a jerk) was its selection box,
+  which looked through all 6,518 faces, edges and corners of the turntable (4 s) and selected
+  what it found. A test click with a still mouse never showed it: drag a little, and count the
+  costly calls (`view_workspace_clicks` counts `_elements_in`, picks, Select Other, Component
+  Drag).
 
 ## Helpers (subagents)
 
