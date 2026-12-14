@@ -293,9 +293,16 @@ def base_face_at(base, point, normal_hint=None, tol=1e-4, loose=PICK_TOL):
     point = App.Vector(point)
     vertex = Part.Vertex(point)
     found = []
-    for i, face in enumerate(base.Shape.Faces, start=1):
+    shape = base.Shape
+    try:
+        # (each face's box kept per shape: a second click on the same part reads none again,
+        # sweep S06-06; the kept boxes are shared, so each is copied before it is enlarged)
+        faces = shape_checks.face_boxes(shape)
+    except Exception:
+        faces = [(face, None) for face in shape.Faces]
+    for i, (face, kept) in enumerate(faces, start=1):
         try:
-            box = face.BoundBox
+            box = App.BoundBox(kept) if kept is not None else face.BoundBox
             box.enlarge(max(tol * 10, loose))
             if not box.isInside(point):
                 continue
@@ -334,15 +341,21 @@ def base_edge_like(base, edge):
         return None
     import Part
 
-    for i, candidate in enumerate(base.Shape.Edges, start=1):
+    # (the length first, before any edge's corners are listed; the part's edges read once:
+    # 39 -> 19 ms on a part of 200 faces, sweep S06-06)
+    edges = base.Shape.Edges
+    length = edge.Length
+    for i, candidate in enumerate(edges, start=1):
+        if abs(candidate.Length - length) > 1e-6:
+            continue
         other = [v.Point for v in candidate.Vertexes]
-        if len(other) < 2 or abs(candidate.Length - edge.Length) > 1e-6:
+        if len(other) < 2:
             continue
         same = (other[0] - ends[0]).Length < 1e-6 and (other[-1] - ends[-1]).Length < 1e-6
         swapped = (other[0] - ends[-1]).Length < 1e-6 and (other[-1] - ends[0]).Length < 1e-6
         if same or swapped:
             return "Edge%d" % i
-    for i, candidate in enumerate(base.Shape.Edges, start=1):
+    for i, candidate in enumerate(edges, start=1):
         if candidate.Curve.TypeId not in ("Part::GeomLine", "Part::GeomLineSegment"):
             continue
         try:
@@ -649,11 +662,13 @@ def references(hole):
     return found
 
 
-def set_position(hole, base, face_name, point, refs=None):
+def set_position(hole, base, face_name, point, refs=None, attached=False):
     """Put a Single Hole on `face_name` of `base` at `point` (body coordinates). refs:
     [((obj, "EdgeN"), distance or None), ...]; a None distance takes the distance the point
     has now. Two parallel edges cannot both be references (the second is dropped). Returns
-    the hole's (x, y) in its sketch after the references moved it."""
+    the hole's (x, y) in its sketch after the references moved it. `attached`: make_single
+    has just put the sketch on this face at this point (_attach looked for the step that
+    made the face): its history is not walked a second time."""
     sketch = helper_sketch(hole)
     if sketch is None:
         raise HoleError("This hole is placed from a sketch; edit that sketch to move it.")
@@ -665,7 +680,11 @@ def set_position(hole, base, face_name, point, refs=None):
         raise HoleError("That face is gone. Click a face of the part.")
     current = sketch.AttachmentSupport
     if face.Surface.TypeId == "Part::GeomPlane":
-        src, src_name = earliest_face(base, face_name, point)
+        src = None
+        if attached and current and len(current[0][1]) == 1:
+            src, src_name = current[0][0], current[0][1][0]  # (what earliest_face found)
+        if src is None:
+            src, src_name = earliest_face(base, face_name, point)
     else:
         src, src_name = None, ""  # a curved face: always placed again (tangent plane)
     same_face = (
@@ -779,7 +798,7 @@ def make_single(body, base, face_name, point, options=None, name="Hole", refs=No
     body.Tip = hole
     sketch.Label = helper_label(hole)
     _hide(sketch)
-    set_position(hole, base, face_name, point, refs)
+    set_position(hole, base, face_name, point, refs, attached=True)
     apply(hole, dict(options_with_defaults(options), placement="single", flip=False))
     return hole
 
