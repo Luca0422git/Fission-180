@@ -120,7 +120,7 @@ UNSTRIPPED="${BUILD_ROOT}/unstripped"
 MANIFEST="${BUILD_ROOT}/installed-files.txt"
 STAMP="${BUILD_ROOT}/installed.stamp"
 SITE="${F180_PREFIX}/lib/python${PY_MM}/site-packages"
-READELF="${F180_LLVM}/bin/llvm-readelf"
+F180_READELF="${F180_LLVM}/bin/llvm-readelf"  # (not READELF: native_env unsets that)
 LLVM_STRIP="${F180_LLVM}/bin/llvm-strip"
 NDK_SYSROOT="${F180_LLVM}/sysroot"
 NDK_LIBDIR="${NDK_SYSROOT}/usr/lib/${F180_TRIPLE}"
@@ -144,7 +144,7 @@ android_env() {
     export PATH="${F180_LLVM}/bin:${PATH}"
     export CC="${CC_ANDROID}" CXX="${CXX_ANDROID}"
     export AR="${F180_LLVM}/bin/llvm-ar" RANLIB="${F180_LLVM}/bin/llvm-ranlib"
-    export NM="${F180_LLVM}/bin/llvm-nm" STRIP="${LLVM_STRIP}" READELF="${READELF}"
+    export NM="${F180_LLVM}/bin/llvm-nm" STRIP="${LLVM_STRIP}" READELF="${F180_READELF}"
     export LD="${F180_LLVM}/bin/ld.lld" OBJDUMP="${F180_LLVM}/bin/llvm-objdump"
     export CFLAGS="${F180_CFLAGS}" CXXFLAGS="${F180_CFLAGS}" LDFLAGS="${F180_LDFLAGS}"
     export CPPFLAGS=""
@@ -769,7 +769,7 @@ check_install() {
     f180_log "python: checking ${#elves[@]} installed ELF files (architecture, NEEDED, RUNPATH)"
     for f in "${elves[@]}"; do
         file -L "${f}" | grep -q "ARM aarch64" || { f180_log "python: not aarch64: ${f}"; bad=1; continue; }
-        dyn="$("${READELF}" -d "${f}")"
+        dyn="$("${F180_READELF}" -d "${f}")"
         if grep -Eq 'RUNPATH|RPATH' <<<"${dyn}"; then f180_log "python: RUNPATH/RPATH in ${f}"; bad=1; fi
         for n in $(awk '/NEEDED/ {gsub(/[\[\]]/, "", $NF); print $NF}' <<<"${dyn}"); do
             if [[ "${ALLOWED_SYSTEM_LIBS}" != *" ${n} "* ]] && [ ! -f "${F180_PREFIX}/lib/${n}" ]; then
@@ -787,15 +787,15 @@ check_install() {
     # global symbol scope that a dlopen'd module could use instead).
     for f in "${elves[@]}"; do
         case "${f}" in *.cpython-311.so)
-            grep -q "NEEDED.*\[libpython${PY_MM}\.so\]" <<<"$("${READELF}" -d "${f}")" \
+            grep -q "NEEDED.*\[libpython${PY_MM}\.so\]" <<<"$("${F180_READELF}" -d "${f}")" \
                 || { f180_log "python: ${f} does not need libpython${PY_MM}.so"; bad=1; } ;;
         esac
     done
-    grep -q "SONAME.*\[libpython${PY_MM}\.so\]" <<<"$("${READELF}" -d "${F180_PREFIX}/lib/libpython${PY_MM}.so")" \
+    grep -q "SONAME.*\[libpython${PY_MM}\.so\]" <<<"$("${F180_READELF}" -d "${F180_PREFIX}/lib/libpython${PY_MM}.so")" \
         || { f180_log "python: libpython SONAME is not libpython${PY_MM}.so"; bad=1; }
-    grep -q 'SONAME.*\[libcrypto_3\.so\]' <<<"$("${READELF}" -d "${F180_PREFIX}/lib/libcrypto_3.so")" \
+    grep -q 'SONAME.*\[libcrypto_3\.so\]' <<<"$("${F180_READELF}" -d "${F180_PREFIX}/lib/libcrypto_3.so")" \
         || { f180_log "python: libcrypto SONAME is not libcrypto_3.so"; bad=1; }
-    grep -q 'SONAME.*\[libssl_3\.so\]' <<<"$("${READELF}" -d "${F180_PREFIX}/lib/libssl_3.so")" \
+    grep -q 'SONAME.*\[libssl_3\.so\]' <<<"$("${F180_READELF}" -d "${F180_PREFIX}/lib/libssl_3.so")" \
         || { f180_log "python: libssl SONAME is not libssl_3.so"; bad=1; }
     # No build-machine path inside the libraries.
     for f in "${elves[@]}"; do
@@ -806,7 +806,7 @@ check_install() {
     # Every OpenSSL function Qt 6.8.3's TLS plugin resolves by name exists (qt-openssl-symbols.txt).
     local ossl_exports qt_missing
     ossl_exports="$(for f in "${F180_PREFIX}/lib/libssl_3.so" "${F180_PREFIX}/lib/libcrypto_3.so"; do
-        "${READELF}" -W --dyn-syms "${f}" | awk '$7 != "UND" && $5 == "GLOBAL" {sub(/@.*/, "", $8); print $8}'; done | sort -u)"
+        "${F180_READELF}" -W --dyn-syms "${f}" | awk '$7 != "UND" && $5 == "GLOBAL" {sub(/@.*/, "", $8); print $8}'; done | sort -u)"
     qt_missing="$(comm -23 <(grep -v '^#' "${HERE}/qt-openssl-symbols.txt" | sort -u) <(echo "${ossl_exports}"))"
     if [ -n "${qt_missing}" ]; then
         f180_log "python: OpenSSL lacks functions Qt's TLS plugin resolves: $(echo ${qt_missing})"; bad=1
@@ -816,7 +816,7 @@ check_install() {
     [ "${bad}" = 0 ] || return 1
 
     write_checker
-    "${HOSTPY}" -I "${BUILD_ROOT}/elfcheck.py" "${READELF}" "${F180_PREFIX}/lib" \
+    "${HOSTPY}" -I "${BUILD_ROOT}/elfcheck.py" "${F180_READELF}" "${F180_PREFIX}/lib" \
         "${NDK_LIBDIR}/${F180_API}" "${NDK_LIBDIR}" "${elves[@]}"
 
     # ABI against Qt's PySide6 / shiboken6 6.8.3 Android wheels (unpacked by deps/qt-pyside).
@@ -824,16 +824,16 @@ check_install() {
     pyside_sos="$(find "${SITE}/PySide6" "${SITE}/shiboken6" -maxdepth 1 -name '*.so' 2>/dev/null || true)"
     if [ -n "${pyside_sos}" ]; then
         local exported needed_syms missing_abi
-        exported="$("${READELF}" -W --dyn-syms "${F180_PREFIX}/lib/libpython${PY_MM}.so" \
+        exported="$("${F180_READELF}" -W --dyn-syms "${F180_PREFIX}/lib/libpython${PY_MM}.so" \
             | awk '$7 != "UND" && ($5 == "GLOBAL" || $5 == "WEAK") && $6 == "DEFAULT" {sub(/@.*/, "", $8); print $8}' | sort -u)"
-        needed_syms="$(for f in ${pyside_sos}; do "${READELF}" -W --dyn-syms "${f}" | awk '$7 == "UND" {sub(/@.*/, "", $8); print $8}'; done \
+        needed_syms="$(for f in ${pyside_sos}; do "${F180_READELF}" -W --dyn-syms "${f}" | awk '$7 == "UND" {sub(/@.*/, "", $8); print $8}'; done \
             | grep -E '^_?Py' | sort -u)"
         missing_abi="$(comm -23 <(echo "${needed_syms}") <(echo "${exported}"))"
         if [ -n "${missing_abi}" ]; then
             f180_log "python: libpython lacks symbols PySide6/shiboken6 import: ${missing_abi}"; return 1
         fi
         local pyneed
-        pyneed="$(for f in ${pyside_sos}; do "${READELF}" -d "${f}" | grep -o 'libpython[^]]*'; done | sort -u | tr '\n' ' ')"
+        pyneed="$(for f in ${pyside_sos}; do "${F180_READELF}" -d "${f}" | grep -o 'libpython[^]]*'; done | sort -u | tr '\n' ' ')"
         f180_log "python: PySide6/shiboken6: $(wc -l <<<"${pyside_sos}") modules need [${pyneed% }] and import $(wc -l <<<"${needed_syms}") Python C-API symbols: all exported by this libpython${PY_MM}.so"
     else
         f180_log "python: PySide6 not unpacked in ${SITE}: ABI check against it skipped (run deps/qt-pyside/build.sh)"
@@ -866,7 +866,7 @@ fail:
 }
 EOF
     "${CC_ANDROID}" -O2 -I"${inc}" "${t}/embed.c" -L"${F180_PREFIX}/lib" -lpython${PY_MM} -o "${t}/embed"
-    grep -q "NEEDED.*\[libpython${PY_MM}\.so\]" <<<"$("${READELF}" -d "${t}/embed")" \
+    grep -q "NEEDED.*\[libpython${PY_MM}\.so\]" <<<"$("${F180_READELF}" -d "${t}/embed")" \
         || { f180_log "python: embed link test does not need libpython${PY_MM}.so"; return 1; }
     # 2. OpenSSL client (what Python's _ssl and Qt's TLS plugin call).
     cat > "${t}/tls.c" <<'EOF'
@@ -884,7 +884,7 @@ int main(void) {
 }
 EOF
     "${CC_ANDROID}" -O2 -I"${F180_PREFIX}/include" "${t}/tls.c" -L"${F180_PREFIX}/lib" -lssl -lcrypto -o "${t}/tls"
-    grep -q 'NEEDED.*\[libssl_3\.so\]' <<<"$("${READELF}" -d "${t}/tls")" \
+    grep -q 'NEEDED.*\[libssl_3\.so\]' <<<"$("${F180_READELF}" -d "${t}/tls")" \
         || { f180_log "python: OpenSSL link test does not need libssl_3.so"; return 1; }
     # 3. A numpy C-API extension module (the way FreeCAD-side modules would use numpy).
     cat > "${t}/npytest.c" <<'EOF'
@@ -903,7 +903,7 @@ EOF
     "${CC_ANDROID}" -O2 -fPIC -shared -I"${inc}" -I"${SITE}/numpy/core/include" "${t}/npytest.c" \
         -L"${F180_PREFIX}/lib" -lpython${PY_MM} -Wl,--no-undefined -o "${t}/npytest.cpython-311.so"
     for f in embed tls npytest.cpython-311.so; do f180_check_elf "${t}/${f}" >/dev/null; done
-    "${HOSTPY}" -I "${BUILD_ROOT}/elfcheck.py" "${READELF}" "${F180_PREFIX}/lib" \
+    "${HOSTPY}" -I "${BUILD_ROOT}/elfcheck.py" "${F180_READELF}" "${F180_PREFIX}/lib" \
         "${NDK_LIBDIR}/${F180_API}" "${NDK_LIBDIR}" "${t}/embed" "${t}/tls" "${t}/npytest.cpython-311.so"
     f180_log "python: link tests passed (embedding, OpenSSL client, numpy C-API module) in ${t}"
 }

@@ -25,9 +25,10 @@ What I found, biggest saving on the Quest first:
    900-hole plate). Only FreeCAD's mesher lets go (frozen 9-20 ms instead of 730-910 ms). So the
    Quest's headset thread must be pure C++, and "work in the background" needs small C++ helpers that
    let go of Python while they compute.
-3. **In VR, dragging a handle in most dialogs freezes the picture about 40 % of the time**, in
-   chunks of up to a quarter of a second (E6-03). The preview pacing was tuned for a desktop mouse.
-   In VR the handle should move freely and the part follow when the hand pauses.
+3. **In VR, dragging a handle in most dialogs freezes the picture 40-80 % of the time**, in
+   chunks of up to a quarter of a second (E6-03, the real pacing code on a simulated clock). The
+   preview pacing was tuned for a desktop mouse, and a rebuild longer than 0.15 s loses the pause it
+   was meant to leave. In VR the handle should move freely and the part follow when the hand pauses.
 4. **"Is this point inside?" rebuilds its whole search structure for every single point**
    (E6-04): 16-32 ms per point on a detailed part, also for points nowhere near it. Keeping the
    structure and checking the box first: 40 points 555 ms -> 25 ms (platter), 880 -> 43 ms (900 holes),
@@ -103,7 +104,7 @@ Source: `occt_costs.py` -> `occt_costs.log`, `occt_costs.json`. `obj.Shape` on a
 |-|-|-|-|-|-|
 | E6-01 | FaceMakerBullseye / FaceMakerRing are quadratic in the number of sketch loops (FreeCAD) | freeze | per operation (Pad / Pocket / Extrude rebuild and preview, sketch rebuild with areas on) | 0.33 / 2.0 / 10.1 s for 144 / 400 / 900 loops; 900-hole Pocket 35 s, 12/14 samples in it | box test before the face classifier (core patch, same faces) |
 | E6-02 | Part's Python calls hold the GIL: no Python thread can take geometry off the main thread | freeze | per operation / per event | main thread frozen for the whole call: 147-173 ms (platter cut), 539-650 ms (grille), 734-908 ms (tessellate); 9-20 ms with MeshPart | pure-C++ XR thread; GIL-free native batch helpers on copies |
-| E6-03 | Preview pacing blocks a VR drag ~40 % of the time, in chunks up to 250 ms | freeze | per frame while dragging in VR | derived from `taskui.py:1731-1738, 1978, 1994`; preview steps measured 0.17-0.27 s (pi5 case), 2.1-2.8 s (144 holes) | in VR, rebuild at the pause (frame-budget SLOW_DRAG) |
+| E6-03 | Preview pacing blocks a VR drag 40-80 % of the time, in blocks up to 250 ms | freeze | per frame while dragging in VR | real `schedule`/`_tick` on a simulated clock: 40 % busy at 40-120 ms rebuilds, 73-80 % at 160-240 ms; preview steps measured 0.17-0.27 s (pi5 case), 2.1-2.8 s (144 holes) | keep the calm gap after long rebuilds; in VR, rebuild at the pause |
 | E6-04 | `isInside` builds a new classifier per point and tests no box | freeze | per operation / per event | 40 points: 555 -> 54 (reuse) -> 25 ms (box + reuse), grille 880 -> 43 ms; Python box-first 683 -> 364 ms | `shape_checks.inside()` with a kept box; native `inside_many` |
 | E6-05 | "element at a point" loops run `distToShape` on every face / edge | freeze | per click / pick, per preview | faces 753 -> 4 ms (platter), 1,012 -> 1.9 ms (grille); edges 772 -> 1.9 ms, 2,619 -> 12 ms | `shape_checks.element_at()` with kept per-element boxes |
 | E6-06 | Lists, boxes and mass properties recomputed at every access, inside loops | cpu | per operation / per event | 100 x `Faces[i]` 1,582 vs 15 ms; `match_face` 628 -> 5.8 ms | one shape-facts cache (the `shape_checks.py` pattern), hoist invariants |
@@ -206,31 +207,46 @@ changes stay on the main thread; a result that arrives after the design changed 
 generation counter). **Test:** the GIL-stall probe as a headless test (main-thread stall below 20 ms
 while a native helper computes a 500 ms query), plus a TSan build of the helper on the bodies above.
 
-### E6-03 In VR, a dragged handle freezes the picture about 40 % of the time (preview pacing tuned for the desktop)
+### E6-03 In VR, a dragged handle freezes the picture 40-80 % of the time (preview pacing tuned for the desktop)
 
 **Where.** `taskui.py:1731-1738` (`PREVIEW_MS = 60`, `PREVIEW_MAX_MS = 400`, `PAUSE_MS = 200`,
 `SLOW_DRAG = 0.25`), `:1836-1867` (`schedule`), `:1938-1998` (`_tick`). The VR frame loop is a Qt timer
 on the same thread (`vr_view.py:753-757`, interval 0).
 
-**How much (derived from the code, then the measured rebuild costs).** During a drag a rebuild of cost
-`c` <= `SLOW_DRAG` is followed by a wait of `max(60 ms, min(400 ms, 1.5 c))` (`:1978`, `:1994`), then the
-next rebuild. The frame loop is blocked `c / (c + max(0.06, 1.5 c))` of the drag: 25 % at c = 20 ms,
-40 % for any c from 40 to 250 ms, in single blocks of `c`: at 90 Hz up to 22 lost frames in a row, two
-to three times a second, with the hands, the laser and the handle standing still. Only dialogs with
-their own live picture (`REST_FIRST`, `settle=True`: Extrude, Press Pull, Shell, Draft:
-`live_shapes.py:828-950`, `draft_live.py`) and rebuilds over 0.25 s avoid it. Preview rebuilds measured
-in the GUI (`runs/tax1.json`, `preview.recompute` after touching the body's last step): 0.17-0.27 s on the
-56-face Pi 5 case, 2.1-2.8 s on the 144-hole plate, 51-54 s on the 900-hole plate. On the Quest more
-dialogs fall into the 11-250 ms band (slower cores; guess).
+**How much (the real `schedule` / `_tick` driven by a simulated clock, `pacing_sim.py`).** A 3 s drag with
+a pointer move every 11.1 ms (90 Hz), the rebuild given a fixed cost; moves that arrive during a
+rebuild are delivered as one right after it (Qt's mouse-move compression):
 
-**Fix.** While VR runs (or `quest_mode`), use the frame budget as `SLOW_DRAG` (one frame, 11-14 ms): every
-rebuild during a drag then waits for the pause (`PAUSE_MS`) or the release (`settle_now`), and the handle
-moves at full frame rate. Desktop untouched. Once the pure-C++ headset thread (E6-02) draws while the
-main thread computes, this can be relaxed again. **Risk:** behaviour changes in VR only (the part
-follows at pauses instead of every ~0.15-0.6 s): **needs Luca's OK** (Fusion parity is a desktop
-mouse). **Test:** a unit test of `schedule` / `_tick` with an injected clock (the rule from
-`check_waits.py`): a stream of changes every 11 ms with VR on gives no rebuild until 200 ms of calm;
-with VR off the existing behaviour (existing taskui tests unchanged).
+| rebuild cost | rebuilds in 3 s | main thread busy | longest block (frames at 90 Hz) |
+|-|-|-|-|
+| 11 ms | 42 | 15 % | 11 ms (0) |
+| 20 ms | 37 | 25 % | 20 ms (1) |
+| 40 / 80 / 120 ms | 30 / 15 / 10 | 40 % | 40 / 80 / 120 ms (3 / 7 / 10) |
+| 160 / 200 / 240 ms | 14 / 12 / 10 | 73 / 77 / 80 % | 160 / 200 / 240 ms (14 / 18 / 21) |
+| 300 / 500 ms | 1 | 10 / 17 % | 300 / 500 ms (26 / 45), then it waits for the pause |
+
+The same with the button held or not. Between 150 and 250 ms the calm gap the docstring promises
+(`:1939-1943`, "1.5 times this one's time") is lost: `streaming` compares the move after a rebuild with
+the move before it (`:1849-1850`, `STREAM_GAP = 0.15` at `:1733`), so a rebuild longer than 0.15 s makes the drag look
+ended and the next rebuild starts after only `PREVIEW_MS` (60 ms). Each block is a stretch where the hands,
+the laser and the handle stand still in the headset. Only dialogs with their own live picture
+(`REST_FIRST`, `settle=True`: Extrude, Press Pull, Shell, Draft: `live_shapes.py:828-950`, `draft_live.py`)
+avoid it. Preview rebuilds measured in the GUI (`runs/tax1.json`, `preview.recompute` after touching the
+body's last step): 0.17-0.27 s on the 56-face Pi 5 case, 2.1-2.8 s on the 144-hole plate, 51-54 s on the
+900-hole plate. On the Quest more dialogs fall into the 11-250 ms band (slower cores; guess).
+
+**Fix.** (a) Everywhere: count the stream from the end of the last rebuild (or compare against
+`STREAM_GAP` plus the last rebuild's cost), so the documented 1.5 x calm gap holds for 150-250 ms
+rebuilds too: busy 73-80 % -> 40 % of a drag (the 40-120 ms rows). This changes desktop pacing in that
+band towards what the docstring says. (b) While VR runs (or `quest_mode`), use the frame budget as
+`SLOW_DRAG` (one frame, 11-14 ms): every rebuild during a drag then waits for the pause (`PAUSE_MS`) or the
+release (`settle_now`), and the handle moves at full frame rate. Desktop untouched. Once the pure-C++
+headset thread (E6-02) draws while the main thread computes, (b) can be relaxed again. **Risk:** (a) low;
+(b) behaviour changes in VR only (the part follows at pauses instead of every ~0.1-0.4 s): **needs Luca's
+OK** (Fusion parity is a desktop mouse). **Test:** `pacing_sim.py` turned into a unit test with an
+injected clock (the rule from `check_waits.py`): (a) busy share <= 40 % at 160-240 ms; (b) with VR on, a
+stream of changes every 11 ms gives no rebuild until 200 ms of calm; with VR off the existing taskui
+tests unchanged.
 
 ### E6-04 `isInside` builds a new point classifier for every point and tests no box
 
@@ -430,5 +446,5 @@ appears when it matters). **Risk:** a warning no longer printed for an invalid i
 Scratch (`.fission180-cache/quest-native/E6-geometry/`): `bodies.py`, `occt_costs.py` (+ `.log`, `.json`),
 `gil_and_access.py` (+ `.log`), `helpers_bench.py` (+ `.log`), `classifier_reuse.cpp`, `check_parallel.cpp`,
 `facemaker.py`, `facemaker_ring.py`, `headless_tax.py`, `cut_breakdown.py`, `pocket30.py` + `stacks.txt`,
-`validating_cut.py`, `view_mesh.py`, `tess_shared.py`, `box_safety.py`, `e6probe.py` + `run_gui.sh` + `runs/tax1.json`,
+`validating_cut.py`, `view_mesh.py`, `tess_shared.py`, `box_safety.py`, `pacing_sim.py`, `e6probe.py` + `run_gui.sh` + `runs/tax1.json`,
 `scan_calls.py` (+ `.json`), `scan_invariant.py` (+ `.json`), `results.txt`.

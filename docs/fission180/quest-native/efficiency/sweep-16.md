@@ -137,7 +137,7 @@ as 2 to 3 times slower than this sandbox per thread.
      (a press does its own pick). Needed: a counter bumped by `selection_ui._add_gate` /
      `_remove_gate` counted in `scene_changed()`, plus a slow unconditional refresh (1-2 s) for
      gates set from C++.
-  2. VR draws handles at a size that follows the head (`vr_scene.py:625-639`) and picks them at
+  2. VR draws handles at a size that follows the head (`vr_scene.py:629-642`) and picks them at
      that size with notifications held (`:745-793`), so a head move can change what a still laser
      hits on a handle without a notification. In E3 `extrude` the design root gets
      `DepthBuffer.field` 1.01/frame, which keeps the gate open while bands exist; a handle kit
@@ -351,7 +351,7 @@ as 2 to 3 times slower than this sandbox per thread.
   (`coin/src/nodes/SoTexture2.cpp:706-720`); the GL texture is replaced in `GLRender` (`:533-566`),
   which never runs while the panel's switch hides it. So the GL copy stays until the panel is
   drawn again, and the 1 x 1 picture frees only the CPU copy. Traps: (1) `vr_keypad._hide` runs
-  every frame while no value field exists (`vr_keypad.py:300-318`, `:317`); blanking there must
+  every frame while no value field exists (`vr_keypad.py:308-323`, `_hide` at `:322`); blanking there must
   happen only when the pad goes from shown to hidden, or it uploads a 1 x 1 picture and notifies
   the room every frame. (2) Not in `Panel.visible` for every panel: `MirrorPanel` skips unchanged
   uploads (`vr_panels.py:606-609`) and would come back blank. Revised saving: ~13.7 MB of RAM
@@ -409,7 +409,7 @@ as 2 to 3 times slower than this sandbox per thread.
 - **Verification (2026-12-14): CONFIRMED.** `fit()` only asks `isValid()` (`view_fit.py:253-254`);
   `content_box` has no other caller (grep: only `view_fit.py:253`); `_add` skips invalid boxes
   (`:61-65`), so the union is valid iff one box is. `has_content` must keep the per-object
-  `try/except: continue` (`:141-152`) and the same filters, including `_shows`. `bench_fitbox.out`:
+  `try/except: continue` (`:138-152`) and the same filters, including `_shows`. `bench_fitbox.out`:
   17.42 ms vs 0.11 ms (freecadcmd). Per Fit, not per frame.
 
 ### S16-09 Small things asked again every frame (CPU; every frame)
@@ -455,9 +455,9 @@ as 2 to 3 times slower than this sandbox per thread.
 - **Verification (2026-12-14): CONFIRMED.** The 40 ms timer (`viewcube_ui.py:50`, `:949-957`) keeps
   running while held; `_tick` then only compares visibility (`:906-926`); `hold` calls `_tick`
   (`:946`); only `view_ui.py:562` holds. Two edges for the fix: `enable()` starts the timer
-  unconditionally (`:953-957`) and must not while a hold is on; a release after `disable()` must
+  unconditionally (`:949-958`) and must not while a hold is on; a release after `disable()` must
   not restart it (`_state["on"]` false). The filter reads three enums per event
-  (`view_ui.py:916-925`), as said.
+  (`view_ui.py:914-923`), as said.
 
 ## Checked and not reported
 
