@@ -88,13 +88,14 @@ class Builder:
 
         for obj in self.doc.Objects:
             keys = [obj.Name, obj.Label]
-            if obj.TypeId == "PartDesign::Body":
+            type_id = obj.TypeId  # (read once per object, not once per key: S02-09)
+            if type_id == "PartDesign::Body":
                 # "Body1 (Bracket)": every component's first body is called Body1
                 keys.append(bodies.clear_name(obj))
             for key in keys:
                 if key not in self.objects:
                     self.objects[key] = obj
-                    if obj.TypeId == "Sketcher::SketchObject":
+                    if type_id == "Sketcher::SketchObject":
                         self.ops[key] = "sketch"
 
     # -- helpers --------------------------------------------------------
