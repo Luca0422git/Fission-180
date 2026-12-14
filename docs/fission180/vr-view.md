@@ -171,7 +171,7 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   value is the line at the top of the number pad.
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
-ending the app from Virtual Desktop's menu.
+ending the app from Virtual Desktop's menu. Closing Fission 180 while VR runs stops VR first.
 
 Fission 180's report view (View > Panels > Report view) has lines starting
 `[Fission 180] VR:` that say what was found (the runtime, the picture size, the controllers,

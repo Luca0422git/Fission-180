@@ -19,7 +19,8 @@ ends with the command or the button again, Esc in the View workspace, Close VR i
 the headset leaving the app.
 The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR
 lets go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before
-its view providers go, not after), and shows what is in front now.
+its view providers go, not after), and shows what is in front now. Fission 180 closing (its
+window's x, any quit) stops VR first (_hook_quit).
 Bare hands (hand tracking) only move and zoom the world: the laser, the panels and the clicks
 are the controllers' (Luca, 2026-12-11: "the full control of Fission will need controllers").
 
@@ -841,6 +842,7 @@ def start(view=None):
             Gui.addDocumentObserver(STATE["gui_watch"])
         except Exception as exc:
             warn("VR: %s" % exc)
+        _hook_quit()
         timer = QtCore.QTimer()
         timer.setInterval(0)  # every frame waits in wait() for the headset's timing
         timer.timeout.connect(_tick)
@@ -854,11 +856,45 @@ def start(view=None):
         return False
 
 
-def stop():
+_QUIT = {"hooked": False}
+
+
+def _hook_quit():
+    """VR stops when Fission 180 closes (once per run: FreeCAD's mainWindowClosed, the window's
+    close accepted after every design is closed; Qt's aboutToQuit, any other quit). Left running,
+    VR's objects (its GL context, the room, the panels) were destroyed with Python's at exit,
+    after Qt's: FreeCAD crashed as it closed (2026-12-14, 6 exits in 10 with the Y palette open:
+    Python's heap corrupted), and its crash report then waited forever on the broken heap."""
+    if _QUIT["hooked"]:
+        return
+    try:
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(_quitting)
+        main = Gui.getMainWindow()
+        if main is not None:
+            QtCore.QObject.connect(main, QtCore.SIGNAL("mainWindowClosed()"), _quitting)
+        _QUIT["hooked"] = True
+    except Exception as exc:
+        warn("VR: cannot follow Fission 180 closing (VR may stay on as it closes): %s" % exc)
+
+
+def _quitting():
+    """Fission 180 closes while VR runs: VR stops now, while Qt, Coin and Python are all there."""
+    try:
+        if running():
+            log("VR: Fission 180 is closing: VR stops")
+            stop(now=True)
+    except Exception as exc:
+        warn("VR: stopping as Fission 180 closes: %s" % exc)
+
+
+def stop(now=False):
     """Ends VR (nothing happens when it is not running). Asked during a frame (a layer's own
-    code), it ends right after that frame is shown."""
+    code), it ends right after that frame is shown; now: at once all the same (Fission 180 is
+    closing: there is no next frame; the frame's own render() is then a quiet no-op)."""
     ctx = STATE.get("ctx")
-    if STATE.get("in_frame") and ctx is not None:
+    if STATE.get("in_frame") and ctx is not None and not now:
         ctx.closing = True
         return
     timer, STATE["timer"] = STATE.get("timer"), None
