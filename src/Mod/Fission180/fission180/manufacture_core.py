@@ -1707,7 +1707,12 @@ def parse_gcode(text):
     """[(command, {letter: number}, line number)] of a G-code text: every G or M word is a
     command with the line's other words as its parameters; a line of coordinates alone
     repeats the motion before it (command "" there: the reader fills it in)."""
-    out = []
+    return list(iter_gcode(text))
+
+
+def iter_gcode(text):
+    """parse_gcode's commands one at a time, for a reader that goes through them once
+    (moves): the whole list is never held (about 0.5 KB a line, 52 MB for 100,000)."""
     for number, raw in enumerate(str(text).splitlines(), 1):
         line = strip_comment(raw)
         if not line or line.startswith("%"):
@@ -1724,8 +1729,7 @@ def parse_gcode(text):
         if not commands and params:
             commands = [""]
         for command in commands:
-            out.append((command, params, number))
-    return out
+            yield (command, params, number)
 
 
 MOTION = ("G0", "G1", "G2", "G3")
