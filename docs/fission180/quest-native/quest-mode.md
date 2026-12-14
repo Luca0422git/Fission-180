@@ -102,8 +102,9 @@ rows 5, 6, 8).
 - **Esc, Shift-click, double-click and formulas in the headset** (section 21). A quick tap of the
   right controller's **B** is the Esc key (it ends a constraint tool, cancels a half-drawn line or
   the command, closes a value box); **holding B while you click** adds to the selection, like
-  Shift-click on the PC. Two quick trigger clicks are a double-click (to change a placed sketch
-  dimension). The keyboard has an **Esc** key; the number pad has **= abc**, which starts a
+  Shift-click on the PC. Two quick trigger clicks are a double-click (on the PC that changes a
+  placed sketch dimension; not yet on the Quest, where the laser does not light the dimension:
+  section 21). The keyboard has an **Esc** key; the number pad has **= abc**, which starts a
   formula and brings the keyboard for a parameter's name (`=width/2`). A click on a window no
   longer waits 0.3 s for it to become active, and the Appearance and Material lists no longer
   start a drag that only a real mouse could end.
@@ -906,6 +907,10 @@ Tests: unit `TapOrHold` (`test_vr_input.py`), `DoubleClicks` (`test_vr_pointer_c
 face, a double-click opens a dimension's box, a B tap closes it and ends a constraint tool, no Esc in
 View); Quest GUI steps G2 (`quest_mode_gui.py`: no hold, "= abc" then w i d t h / 2 makes
 "=width/2", B's Esc cancels the dialog, no drag on either list, with a control that sees a drag when
-drags are on). Not covered: FreeCAD's own formula box opened from a bound field (the code path is
-there; no GUI check yet), and the selection box drawn in the VR room (the audit's W5 item asks for
-it too; not done here).
+drags are on); the Quest journey's QJ4b B step (`quest_journey_steps.qj4_esc`: B ends Sketch
+Dimension) runs since this merge. Still waiting there (`WAITING_FOR`): `qj4_edit`, the laser
+double-click that edits a placed dimension: the double-click arrives, but in Quest mode (VR the only
+screen) the laser on a dimension's value lights nothing (no preselection), so `sketch_mode`'s
+in-place edit finds no dimension (found by the merge's check, not fixed). Not covered: FreeCAD's
+own formula box opened from a bound field (the code path is there; no GUI check yet), and the
+selection box drawn in the VR room (the audit's W5 item asks for it too; not done here).
