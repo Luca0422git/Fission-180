@@ -33,7 +33,53 @@ STEP_COLORS = []  # functions(item) -> ["#rrggbb", ...]
 
 
 def step_colors(item):
-    """The colour marks of a step (STEP_COLORS), or []."""
+    """The colour marks of a step (STEP_COLORS), or []. Asked again for every step at every
+    paint of the timeline (and of its VR panel): the answer is remembered until the design
+    changes (doc_epoch), the active design or the Component Color Swatch setting changes, so
+    a paint no longer looks the design's components up twice per step (~60 us a step)."""
+    if not STEP_COLORS:
+        return []
+    try:
+        colors_ui = _colors_ui()
+        if colors_ui is None or not doc_epoch.installed():
+            return _step_colors(item)  # (no design change watch: asked every time, as before)
+        swatch = colors_ui.swatch_on()
+        if not swatch and len(STEP_COLORS) == 1 and STEP_COLORS[0] is colors_ui.step_colors:
+            return []  # (the swatch's answer while it is off, without asking it twice)
+        doc = App.ActiveDocument
+        key = (doc_epoch.value(), doc.Name if doc is not None else None, swatch, tuple(STEP_COLORS))
+        if _MARKS["key"] != key:
+            _MARKS["key"] = key
+            _MARKS["steps"] = {}
+        step = (getattr(item, "name", None), getattr(item, "component", None))
+        marks = _MARKS["steps"].get(step)
+        if marks is None:
+            marks = _MARKS["steps"][step] = tuple(_step_colors(item))
+        return list(marks)
+    except Exception:
+        return _step_colors(item)
+
+
+# The marks of the steps painted since the last change: {"key": (design change count, active
+# design, swatch on, the functions asked), "steps": {(step name, its component): colours}}.
+# Any change of a component, of its colour or of a step moves the design change count.
+_MARKS = {"key": None, "steps": {}}
+_COLORS_UI = []
+
+
+def _colors_ui():
+    """component_colors_ui (it registers the marks' function), or None."""
+    if not _COLORS_UI:
+        try:
+            from . import component_colors_ui
+
+            _COLORS_UI.append(component_colors_ui)
+        except Exception:
+            return None
+    return _COLORS_UI[0]
+
+
+def _step_colors(item):
     for fn in STEP_COLORS:
         try:
             colors = fn(item)
