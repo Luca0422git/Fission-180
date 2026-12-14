@@ -29,12 +29,26 @@ NOTE_STYLE = "color: #9fb3c8;"
 def open_folder(path):
     """Show the folder in the system's file browser (Fusion's 'open folder' after an export)."""
     try:
+        if _on_the_quest():
+            # VR is the only screen there: no file browser to show (Android would open one
+            # outside VR, or nothing). The tell after an export already says where it went.
+            log("export: the folder %s is not opened on the Quest" % path)
+            return
         if OPEN_FOLDER is not None:
             OPEN_FOLDER(path)
             return
         QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path))
     except Exception as exc:
         warn("could not open the folder %s: %s" % (path, exc))
+
+
+def _on_the_quest():
+    try:
+        from . import quest_mode
+
+        return quest_mode.active()
+    except Exception:
+        return False
 
 
 def start_program(command):
