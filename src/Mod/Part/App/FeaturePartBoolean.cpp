@@ -163,7 +163,22 @@ App::DocumentObjectExecReturn* Boolean::execute()
             return new App::DocumentObjectExecReturn("Resulting shape is null");
         }
 
-        throwIfInvalidIfCheckModel(resShape);
+        try {
+            throwIfInvalidIfCheckModel(resShape);
+        }
+        catch (...) {
+            // FISSION180: the result is invalid: say first which input was not valid, as the
+            // two-shape operation did before it checked its inputs only when it fails
+            // (docs/fission180/core-patches.md #25)
+            if (auto op = dynamic_cast<FCBRepAlgoAPI_BooleanOperation*>(mkBool.get())) {
+                try {
+                    op->warnInvalidInputs();
+                }
+                catch (...) {  // the result's error is the one to report
+                }
+            }
+            throw;
+        }
 
         TopoShape res(0);
         res.makeElementShape(*mkBool, shapes, opCode());

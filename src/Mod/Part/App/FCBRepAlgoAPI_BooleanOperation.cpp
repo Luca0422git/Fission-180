@@ -36,6 +36,7 @@
 #include <Precision.hxx>
 #include <FuzzyHelper.h>
 #include <Base/Console.h>
+#include <exception>
 
 FCBRepAlgoAPI_BooleanOperation::FCBRepAlgoAPI_BooleanOperation()
 {
@@ -57,6 +58,7 @@ FCBRepAlgoAPI_BooleanOperation::FCBRepAlgoAPI_BooleanOperation(
     myCheckS1 = theS1;
     myCheckS2 = theS2;
     myCheckInputs = true;
+    myHasCheckInputs = true;
 
     setAutoFuzzy();
     SetRunParallel(Standard_True);
@@ -106,6 +108,24 @@ void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progress
     // compound cases below call Build again for their parts); see warnInvalidInputs
     const bool checkInputs = myCheckInputs;
     myCheckInputs = false;
+    // (an operation that throws has failed too: warn on the way out, as before the change the
+    // warnings came before Build)
+    struct WarnIfThrown
+    {
+        FCBRepAlgoAPI_BooleanOperation* op;
+        bool armed;
+        int before = std::uncaught_exceptions();
+        ~WarnIfThrown()
+        {
+            if (armed && std::uncaught_exceptions() > before) {
+                try {
+                    op->warnInvalidInputs();
+                }
+                catch (...) {  // never a second exception while one is on its way
+                }
+            }
+        }
+    } warnIfThrown {this, checkInputs};
     if (progressRange.UserBreak()) {
         Standard_ConstructionError::Raise("User aborted");
     }
@@ -145,6 +165,10 @@ void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progress
 // validates both whole shapes just to warn
 void FCBRepAlgoAPI_BooleanOperation::warnInvalidInputs()
 {
+    if (!myHasCheckInputs) {
+        return;  // not a two-shape operation, or warned already
+    }
+    myHasCheckInputs = false;
     if (!BRepCheck_Analyzer(myCheckS1).IsValid()) {
         Base::Console().warning("Base shape is not valid for boolean operation");
     }
