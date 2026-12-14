@@ -389,7 +389,10 @@ def _reachable_numpy(np, points, normals, directions, triangles, lift, chunk=Non
 
 
 def zebra_parameters(points, normals, view, right, up, centre, radius, vertical=False):
-    """zebra_parameter for many points at once (numpy when there is one)."""
+    """zebra_parameter for many points at once (numpy when there is one). `points` and
+    `normals` may be lists of (x, y, z) or float64 numpy arrays of shape (n, 3): arrays are
+    used as they are (not copied, not changed), so a caller that keeps them saves converting
+    the whole mesh at every camera move."""
     try:
         import numpy as np
     except ImportError:
@@ -416,7 +419,7 @@ def zebra_parameters(points, normals, view, right, up, centre, radius, vertical=
     ratio = rel.dot(axis) / np.where(size > EPS, size, 1.0)
     out = 0.5 + np.arcsin(np.clip(ratio, -1.0, 1.0)) / math.pi
     out[size <= EPS] = 0.5
-    return [float(v) for v in out]
+    return out.tolist()  # the same Python floats as float(v) for each, made in one go
 
 
 # -- Minimum Radius --------------------------------------------------------------------------
