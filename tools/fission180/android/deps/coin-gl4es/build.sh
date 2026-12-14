@@ -14,7 +14,7 @@
 #                             FreeType, zlib, GLU, OpenAL, simage, bzip2, fontconfig, SpiderMonkey;
 #                             HAVE_SOUND off, no JavaScript, no GLX/EGL glue (the app owns EGL)
 #   include/f180_gl_names.h   "#define glFoo f180_glFoo" for every GL name gl4es exports (W1's
-#                             make_gl_names.sh) + "#define gluFoo f180_gluFoo" for GLU's 59 functions
+#                             make_gl_names.sh: 1,222) + "#define gluFoo f180_gluFoo" for GLU's 59 functions
 #   include/gl4es/            GL/gl.h, GL/glext.h, GL/gl_mangle.h (gl4es), GL/glu.h, GL/glu_mangle.h (GLU),
 #                             gl4esinit.h, gl4eshint.h. Only these: gl4es' own old EGL/GLES/KHR headers
 #                             are not installed (they must never hide the NDK's)
@@ -53,7 +53,17 @@
 #     the GLX/WGL/AGL/CGL glue, none of which exists in this build.
 #   - Coin's bin/coin-config and share/Coin/conf/ are removed (a host shell tool with build-machine
 #     paths; FreeCAD and pivy use the CMake config).
-#   gl4es is configured exactly as the spike (same options), so f180_gl_names.h equals the spike's (checked).
+#   gl4es is configured exactly as the spike (same options; only -ffile-prefix-map added, which changes
+#   path strings, not code), so the GL part of f180_gl_names.h equals the spike's (checked every build).
+#
+# Two additions so FreeCAD's GUI files, which put Qt's OpenGL classes and GL/gl.h in one file, compile
+# (check_qt_headers proves both include orders with Qt 6.8.3 for Android):
+#   - f180_gl_names.h first includes Qt's <QOpenGLExtraFunctions> in C++ files that can see Qt: Qt's
+#     <QOpenGLFunctions>/<QOpenGLExtraFunctions> #undef 143/215 GL names, which would undo the renames
+#     for the rest of the file (calls compiled to the real GLES names, or errors). Included first, their
+#     #undefs run before the renames exist. F180_GL_NAMES_NO_QT turns this off.
+#   - the installed GL/glext.h declares glShaderSource / PFNGLSHADERSOURCEPROC const-correct, as the
+#     NDK's GLES2/gl2.h (which Qt's <qopengl.h> includes) does: gl4es' older form is a typedef conflict.
 #
 # Everything is built into a staging folder, checked there (the gate), and only then copied into the
 # prefix; files of an earlier install (install manifest) are removed first. Unstripped libraries stay
