@@ -53,6 +53,16 @@ measurement verifications; fixes go to develop first with full tests. Lessons to
 Mesher.cpp CRLF->LF (restored; check line endings on FreeCAD files); the AI doc copies must be regenerated
 (make_ai_docs.py) whenever docs/fission180 changes or test_ai_docs_contract fails; frequent pushes cancel every
 CI run (none finished since 01:01): the full unit suite was run locally instead (4,797 OK).
+**~09:20 UTC: EFFICIENCY FIX WAVE running** (workflows fission-efficiency-fixes x2): 210 confirmed + fix-safe
+findings (173 sweep + 44 measurement, deduped) in 12 groups (`.fission180-cache/quest-native/fixes/groups.json`):
+g01-g11 on develop (151 files), g12-vr on experimental-vr (11 VR-only files incl. Fission180XR C++). Each fixer
+works in its own worktree /home/user/fix-<g> on local branch fix/eff-<g> (never pushed), commits per finding;
+a verifier marks each commit keep/drop. Coordinator then: merge kept commits into develop, run the full unit
+suite + golden + scenarios locally, push develop (CI there can finish: develop is not pushed constantly), merge
+develop into experimental-vr, then g12-vr; remove the worktrees. pivy fixed for Android (leak + 27 us -> 1 us;
+desktop pivy is FreeCAD's: Luca to decide whether to ship a patched pivy on the PC and whether to send the patches
+upstream). FreeCAD for Android fully built + installed (29 libraries, GL gate clean); the Fission APK is being
+packaged (integration agent; RTTI single-load-group and FreeType versioning risks sent to it).
 Luca at bedtime (no answers yet, so these are the working assumptions): first Quest version leaves out
 Simulation, Manufacture, DWG, video export (they stay on the PC); efficiency fixes to shared code go to develop
 first, unreleased until he says; nothing is published or released without him. For him tomorrow: developer
