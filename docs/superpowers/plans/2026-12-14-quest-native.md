@@ -1,0 +1,95 @@
+# Fission 180 fully native on the Quest: the program (branch `experimental-vr`)
+
+Status: started 2026-12-14. Luca: "We're not just going to do the test. I don't care what it takes. Go full
+native ... This thing has to be fast, efficient, and fully native. That means making sure that all of
+Fission's code is as efficient as possible ... saving RAM, saving CPU resources, saving GPU resources ...
+Make no mistakes." Background and the facts behind this plan: `docs/fission180/quest-native-study.md`.
+
+Every agent working on this reads this file first. The coordinator (the main Claude session) owns git.
+
+## 1. Target
+
+One Android app (APK, arm64-v8a) for Quest 3 / 3S / Pro: the whole of Fission 180 (FreeCAD's core and the
+modules Fission needs, OpenCASCADE, Coin, Qt, Python 3.11, PySide6, pivy, Fission's Python) running on the
+headset, shown only in VR (no desktop window), with Meta's OpenXR runtime, real passthrough, the Quest
+controllers and the same VR interface as the PC version (`fission180/vr_*.py`).
+
+Graphics, first choice (to be proven by W1): Coin and FreeCAD keep their desktop OpenGL calls, translated to
+OpenGL ES 3 by **gl4es**, linked statically. Fallbacks if W1 fails: Mesa Zink over Vulkan; porting Coin's
+drawing to OpenGL ES / Vulkan.
+
+## 2. What is already known (do not rediscover)
+
+- Quest: Android on ARM, OpenGL ES 3.2 and Vulkan only, 8 GB shared memory, Snapdragon XR2 Gen 2.
+- FreeCAD asks for OpenGL 2.0 compatibility profile with the old functions (`src/Gui/Application.cpp`,
+  `src/Gui/StartupProcess.cpp`); 78 `glBegin` calls in 17 FreeCAD files plus 132 other legacy calls.
+- gl4es (github.com/ptitSeb/gl4es) findings, 2026-12-14:
+  - A texture gl4es did not create (OpenXR's swapchain images) is replaced by a new empty one when it is
+    attached through gl4es' `glFramebufferTexture2D` (`gl4es_getTexture` creates a fresh entry). Attach
+    the swapchain image with the **real** GLES function, on an FBO gl4es created and bound.
+  - Built normally, gl4es also exports EGL functions; built with `NOEGL` it takes a "get proc address"
+    callback (`set_getprocaddress`) and initialises against the current context (`initialize_gl4es`,
+    with `NO_INIT_CONSTRUCTOR`).
+  - On Android the system's libGLESv2 is already loaded and global: any GL name looked up at run time
+    (Coin's `cc_glglue_getprocaddress` -> `dlsym(process)`) finds the system's function, not gl4es'.
+    Hence: gl4es linked statically into the same shared library as Coin and the app, references bound at
+    link time (`-Bsymbolic`), and a small Coin patch that asks `gl4es_GetProcAddress` first.
+- Coin 4.0.9 has EGL glue and no Boost; FreeCAD 1.1.4's AppImage ships Coin 4.0.3.
+- sRGB: GLES always encodes into an sRGB swapchain image; Coin's colours are already display colours.
+  Switch encoding off with `GL_EXT_sRGB_write_control` (real GLES call) or the colours wash out.
+- Fission's Python: 709 program files, 455,000 lines (`src/Mod/Fission180/fission180`), 1,265 test files.
+  pivy is used by 82 files, numpy by 18. Child processes (`subprocess`, `QProcess`) in 9 files.
+- PySide6 publishes official `android_aarch64` wheels for cp311 (6.9.1, 6.10.x) on download.qt.io.
+- Toolchain: `tools/fission180/android/get_android_sdk.sh` (NDK r26b 26.1.10909125, build-tools 34.0.0,
+  platform android-32, platform-tools) into `.fission180-cache/android/sdk`. r26b because Qt 6.8 and
+  PySide6's Android builds use it: every library in the APK must share one libc++_shared.so.
+- The session's network allows dl.google.com and download.qt.io (environment "Fission-180"), plus GitHub,
+  PyPI, Maven Central, conda, npm and the other package registries.
+
+## 3. Workstreams
+
+| | Workstream | Wave | Output |
+|-|-|-|-|
+| W1 | Graphics proof: Coin through gl4es on Linux (pixels compared with desktop GL), then the spike APK | 1 | `tools/fission180/quest_spike/` |
+| W2 | Android toolchain and every C/C++/Python-native dependency cross-compiled | 1 | `tools/fission180/android/deps/<name>/build.sh`, prefix `.fission180-cache/android/prefix/arm64-v8a` |
+| W3 | FreeCAD + Fission built for Android (the modules Fission needs) | 2 | CMake toolchain + presets, `tools/fission180/android/` |
+| W4 | Fission180XR's Android binding (EGL / GLES, Android loader init, passthrough) and the app shell (activity, manifest, Qt + OpenXR loop) | 2 | `src/Mod/Fission180XR/`, `tools/fission180/android/app/` |
+| W5 | VR-only Fission: every window, question and text field reachable in VR with no desktop | 1 audit, 2 build | `fission180/vr_*.py`, tested on Linux with Monado |
+| W6 | Quest platform services: NAS (SMB), key storage, updates / APK, keyboard, storage, permissions | 1 audit, 2 build | |
+| W7 | Efficiency of all of Fission: RAM, CPU, GPU (startup, idle, per frame, per operation) | 1 measure + audit, 2 fix | `docs/fission180/quest-native/efficiency/` then fixes |
+| W8 | Port research: FreeCAD modules Fission needs, dependency matrix, GL call audit vs gl4es, Qt on Quest | 1 | `docs/fission180/quest-native/*.md` |
+
+Wave 1 (now): W1, W2, W5/W6 audits, W7 measurement and audits, W8. Wave 2 starts from wave 1's verified
+results. Gates: W1's Linux pixel comparison, then Luca's headset run of the spike APK.
+
+## 4. Rules for every agent
+
+1. **Git**: never commit, push, merge, rebase, stash, reset or switch branches. The coordinator commits.
+2. **Files**: write only the files and folders your brief names. In wave 1 do not edit existing Fission or
+   FreeCAD source files (findings say what to change; wave 2 changes it with tests).
+3. **Evidence**: every claim carries its evidence: `path:line`, a command and what it printed, a measured
+   number, or a source URL you actually read. Mark anything not checked as a guess.
+4. **Measurements**: say where they ran (sandbox: 4 x86_64 cores shared with other agents, Mesa llvmpipe,
+   no GPU). Prefer counts (calls, timer fires per second, bytes, nodes, allocations) over wall-clock times,
+   which other agents' builds disturb; when timing, take several samples and give the spread.
+5. **CPU**: 4 cores for everyone. Builds use `-j2`. Hold `flock .fission180-cache/android/build.lock`
+   around any build longer than a few minutes, so two big builds never run at once.
+6. **Downloads**: pin versions; record sha256 in the script; untrusted archives into their own new folder;
+   no script runs from inside a downloaded tree except that project's own build.
+7. **Versions**: match `pixi.lock` (what FreeCAD 1.1.4 / Fission build with today) unless Android needs
+   otherwise; then say why.
+8. **Fission's rules still hold** (CLAUDE.md): log lines start `[Fission 180]`; no exception escapes a
+   command, timer or handler; FreeCAD changes get `FISSION180:` and a `docs/fission180/core-patches.md`
+   entry; Fission's own code in `src/Mod/Fission180`; copy Fusion's behaviour, never its assets.
+9. **Reports** are for Luca too: plain words first (what it means for the Quest), then the precise
+   details. No filler, no guesses presented as facts.
+10. **Efficiency changes must not change behaviour.** Every wave-2 fix keeps the tests green (unit,
+    golden models, GUI scenarios, `check_waits.py`, `xr_check.sh` for VR) and says what it saves, measured.
+    Fixes in code shared with the desktop go to `develop` first; `experimental-vr` merges `develop`.
+
+## 5. Directory map
+
+- `tools/fission180/android/`: toolchain (`get_android_sdk.sh`), `deps/<name>/build.sh`, later the app.
+- `.fission180-cache/android/`: SDK, sources, builds, prefix (never committed).
+- `tools/fission180/quest_spike/`: W1.
+- `docs/fission180/quest-native/`: wave-1 reports; `efficiency/` for W7.
