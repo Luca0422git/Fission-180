@@ -45,9 +45,10 @@ LIT_EMISSIVE = (0.45, 0.45, 0.45)
 
 
 class _PartNode:
-    def __init__(self, coin, part, texture, lit=None):
+    def __init__(self, coin, part, texture, lit=None, ready=None):
         self.coin = coin
         self.part = part
+        self.ready = ready  # ready(level): a lit texture painted before it is first shown
         self.node = coin.SoSeparator()
         self.transform = coin.SoTransform()
         self.node.addChild(self.transform)
@@ -101,6 +102,8 @@ class _PartNode:
         elif self.printed:
             diffuse, emissive, ambient = LIT_DIFFUSE, LIT_EMISSIVE, (0.35, 0.35, 0.35)
             want = 2 if level >= (core.TOUCHED + core.PRESSED) / 2.0 else 1
+            if self.ready is not None:
+                self.ready(core.PRESSED if want == 2 else core.TOUCHED)
         else:
             diffuse, emissive = core.lit(self.base, accent, level)
             ambient = tuple(c * 0.35 for c in self.base)
@@ -145,14 +148,16 @@ class Controller:
         self.image = None  # (the texture's picture, its colour table as the model has it)
         self.table = None
         self.texture = self._texture()
-        # the printed buttons' lit textures (lit_palette: the glow with the letter on it)
+        # the printed buttons' lit textures (lit_palette: the glow with the letter on it), each
+        # painted the first time a button shows it (3 MB each: most sessions light few buttons)
         self.lit_textures = None
         if self.texture is not None:
             self.lit_textures = {level: self._new_texture() for level in (core.TOUCHED, core.PRESSED)}
         self.lit_colours = {}
+        self.lit_painted = {}  # level -> the colour table its lit texture holds (painted so far)
         self.parts = {}
         for part in self.model.parts:
-            pn = _PartNode(coin, part, self.texture, self.lit_textures)
+            pn = _PartNode(coin, part, self.texture, self.lit_textures, self._lit_ready)
             self.parts[part.name] = pn
             self.node.addChild(pn.node)
         self.body_material = self.parts["body"].material if "body" in self.parts else None
@@ -192,7 +197,8 @@ class Controller:
 
     def _paint(self, palette, key=None):
         """The texture in the look's colours (its colour table recoloured: no pixel touched), and
-        the printed buttons' lit textures (core.lit_palette)."""
+        the printed buttons' lit colours (core.lit_palette; their textures are painted in them
+        when a button first shows one: _lit_ready)."""
         if self.texture is None or self.image is None:
             return
         colours = core.texture_table(self.table, self.model.tones, palette)
@@ -200,10 +206,22 @@ class Controller:
             return
         self._fill(self.texture, colours)
         self.texture_colours = colours
-        for level, texture in (self.lit_textures or {}).items():
+        for level in (self.lit_textures or {}):
             lit = core.texture_table(self.table, self.model.tones, core.lit_palette(palette, level, key))
-            self._fill(texture, lit)
             self.lit_colours[level] = lit
+
+    def _lit_ready(self, level):
+        """A printed button is about to show the lit texture of `level`: painted in the lit
+        colours now if it does not hold them yet."""
+        texture = (self.lit_textures or {}).get(level)
+        colours = self.lit_colours.get(level)
+        if texture is None or colours is None or self.lit_painted.get(level) == colours:
+            return
+        try:
+            self._fill(texture, colours)
+            self.lit_painted[level] = colours
+        except Exception as exc:  # (the button then glows without its letter; the rest goes on)
+            self._once("lit", "VR: the %s controller's lit buttons: %s" % (self.side, exc))
 
     def _fill(self, texture, colours):
         """An SoTexture2 holds the model's picture with this colour table."""
