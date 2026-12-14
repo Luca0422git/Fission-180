@@ -37,7 +37,8 @@ coin() {  # coin VARIANT CMAKE_ARGS...
         "$@" > "${OUT}/coin-${variant}.cmake.log"
     flock "${LOCK}" ninja -C "${OUT}/coin-${variant}" -j"${JOBS}" install > "${OUT}/coin-${variant}.build.log"
 }
-coin gl4es -DCOIN_BUILD_EGL=OFF -DOpenGL_GL_PREFERENCE=LEGACY \
+# (GLU_RUNTIME_LINKING off: Coin must never load a system GLU, whose GL calls would bypass gl4es)
+coin gl4es -DCOIN_BUILD_EGL=OFF -DGLU_RUNTIME_LINKING=OFF -DOpenGL_GL_PREFERENCE=LEGACY \
     -DOPENGL_INCLUDE_DIR="${OUT}/gl4es/src/include" -DOPENGL_gl_LIBRARY="${GL4ES_LIB}" \
     -DCMAKE_C_FLAGS="-include ${OUT}/f180_gl_names.h -DCOIN_GL4ES" \
     -DCMAKE_CXX_FLAGS="-include ${OUT}/f180_gl_names.h -DCOIN_GL4ES"

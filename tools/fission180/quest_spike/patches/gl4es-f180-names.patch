@@ -52,6 +52,47 @@ index aa7d9d63..1ee2efb5 100644
     #define NonAliasExportDecl(RET,NAME,DEF) EXPORT \
        RET APIENTRY_GL4ES NAME DEF
    #elif defined(_MSC_VER)
+diff --git a/src/gl/getter.c b/src/gl/getter.c
+index 4f6fb996..68a8925c 100644
+--- a/src/gl/getter.c
++++ b/src/gl/getter.c
+@@ -321,6 +321,14 @@ int gl4es_commonGet(GLenum pname, GLfloat *params) {
+         case GL_DOUBLEBUFFER:
+             *params = 1;    // Fake double buffering...
+             break;
++        // FISSION180: OpenGL ES is always RGBA. Unanswered, Coin (SoGLLazyElement) believed the
++        // context was in colour-index mode and never sent a colour: every design drew white.
++        case 0x0C31:  // GL_RGBA_MODE
++            *params = 1;
++            break;
++        case 0x0C30:  // GL_INDEX_MODE
++            *params = 0;
++            break;
+         case GL_POLYGON_OFFSET_FACTOR:
+             *params = glstate->polygon_offset_factor;
+             break;
+diff --git a/src/gl/stencil.c b/src/gl/stencil.c
+index c4f4311e..7e4ddd28 100644
+--- a/src/gl/stencil.c
++++ b/src/gl/stencil.c
+@@ -78,7 +78,7 @@ void APIENTRY_GL4ES gl4es_glStencilFuncSeparate(GLenum face, GLenum func, GLint
+         return;
+     }
+     if(face==GL_FRONT_AND_BACK) {
+-        glStencilFunc(func, ref, mask);
++        gl4es_glStencilFunc(func, ref, mask);  // FISSION180: gl4es' own
+         return;
+     }
+ 
+@@ -132,7 +132,7 @@ void APIENTRY_GL4ES gl4es_glStencilOpSeparate(GLenum face, GLenum sfail, GLenum
+         return;
+     }
+     if(face==GL_FRONT_AND_BACK) {
+-        glStencilOp(sfail, zfail, zpass);
++        gl4es_glStencilOp(sfail, zfail, zpass);  // FISSION180: gl4es' own
+         return;
+     }
+ 
 diff --git a/src/gl/stubs.c b/src/gl/stubs.c
 index 807d3889..4fbf6128 100644
 --- a/src/gl/stubs.c
@@ -65,3 +106,16 @@ index 807d3889..4fbf6128 100644
 +#define F180_GLNAME(ENM) ENM
 +#endif
 +NonAliasExportDecl(void,F180_GLNAME(glClampColorARB),(GLenum target, GLenum clamp)){STUB}
+diff --git a/src/gl/texgen.c b/src/gl/texgen.c
+index 104e945f..955489c4 100644
+--- a/src/gl/texgen.c
++++ b/src/gl/texgen.c
+@@ -252,7 +252,7 @@ void eye_loop_dual(const GLfloat *verts, const GLfloat *param1, const GLfloat* p
+     // based on https://www.opengl.org/wiki/Mathematics_of_glTexGen
+     // First get the ModelviewMatrix
+     GLfloat ModelviewMatrix[16], InvModelview[16];
+-    glGetFloatv(GL_MODELVIEW_MATRIX, InvModelview);
++    gl4es_glGetFloatv(GL_MODELVIEW_MATRIX, InvModelview);  // FISSION180: gl4es' own, never another library's
+     // column major -> row major
+     matrix_transpose(InvModelview, ModelviewMatrix);
+     // And get the inverse

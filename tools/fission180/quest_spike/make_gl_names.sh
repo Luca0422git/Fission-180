@@ -14,6 +14,12 @@ if "${NM}" -D --defined-only "${LIB}" | awk '{print $NF}' | grep -q '^gl[A-Z]'; 
     echo "[Fission 180] ${LIB} still exports plain gl names (built without F180_GL_NAMES?)" >&2
     exit 1
 fi
+# gl4es must not call a plain gl name itself (it would resolve to whatever library answers it):
+UNDEF="$("${NM}" -D --undefined-only "${LIB}" | awk '{print $NF}' | grep -E '^(gl|egl|glX)[A-Z]' || true)"
+if [ -n "${UNDEF}" ]; then
+    echo "[Fission 180] ${LIB} calls plain GL names (fix in patches/gl4es-f180-names.patch): ${UNDEF}" >&2
+    exit 1
+fi
 TMP="${OUT}.tmp"
 {
     echo "/* SPDX-License-Identifier: LGPL-2.1-or-later"

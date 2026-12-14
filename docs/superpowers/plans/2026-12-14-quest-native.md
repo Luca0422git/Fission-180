@@ -43,8 +43,14 @@ drawing to OpenGL ES / Vulkan.
 - Toolchain: `tools/fission180/android/get_android_sdk.sh` (NDK r26b 26.1.10909125, build-tools 34.0.0,
   platform android-32, platform-tools) into `.fission180-cache/android/sdk`. r26b because Qt 6.8 and
   PySide6's Android builds use it: every library in the APK must share one libc++_shared.so.
-- The session's network allows dl.google.com and download.qt.io (environment "Fission-180"), plus GitHub,
-  PyPI, Maven Central, conda, npm and the other package registries.
+- The session's network allows dl.google.com, download.qt.io and its mirror qt.mirror.constant.com
+  (environment "Fission-180"), plus GitHub, PyPI, Maven Central, conda, npm and the other registries.
+- Qt 6.8.3 for Android + host Qt + PySide6/shiboken6 6.8.3 Android wheels are fetched
+  (`tools/fission180/android/deps/qt-pyside/build.sh` -> `.fission180-cache/android/qt/6.8.3/`, `wheels/`).
+  Measured from their `.note.android.ident`: PySide6's libraries target **API 34** (Android 14), Qt's API 28,
+  both NDK r26b. So the Fission APK's minSdkVersion is **34** (the Quest needs a Horizon OS built on
+  Android 14); libraries we build stay at API 29 (they run on 34). The graphics spike APK can stay at 29.
+- Submodules `src/3rdParty/GSL` and `src/3rdParty/OndselSolver` are checked out (FreeCAD's Gui and Assembly).
 
 ## 3. Workstreams
 

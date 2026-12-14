@@ -1,0 +1,241 @@
+--- a/src/xercesc/util/Transcoders/Iconv/IconvTransService.cpp
++++ b/src/xercesc/util/Transcoders/Iconv/IconvTransService.cpp
+@@ -84,6 +84,104 @@
+     return len;
+ }
+ 
++// ---------------------------------------------------------------------------
++// FISSION180: XMLCh holds UTF-16 but wchar_t holds UTF-32 where it is 32 bits wide (Android,
++// Linux, macOS). A character outside the Basic Multilingual Plane (emoji, rarer CJK) is one
++// surrogate pair in XMLCh and must be one wchar_t for the C library, and back. Before this,
++// wcsrtombs() wrote each half of the pair on its own (invalid UTF-8, or an error) and
++// mbsrtowcs() results were cut to 16 bits (a different character).
++// ---------------------------------------------------------------------------
++static const bool gWideIsUTF32 = (sizeof(wchar_t) >= 4);
++
++static inline bool isHighSurrogate(const XMLCh ch)
++{
++    return ch >= 0xD800 && ch <= 0xDBFF;
++}
++
++static inline bool isLowSurrogate(const XMLCh ch)
++{
++    return ch >= 0xDC00 && ch <= 0xDFFF;
++}
++
++static inline bool needsSurrogatePair(const wchar_t wc)
++{
++    return gWideIsUTF32 && (unsigned long)wc > 0xFFFF && (unsigned long)wc <= 0x10FFFF;
++}
++
++// The wide character at src (NUL terminated): a surrogate pair is joined into one character;
++// 'used' is set to the number of XMLCh it took (1 or 2).
++static inline wchar_t nextWideChar(const XMLCh* const src, XMLSize_t& used)
++{
++    if (gWideIsUTF32 && isHighSurrogate(src[0]) && isLowSurrogate(src[1]))
++    {
++        used = 2;
++        return (wchar_t)(0x10000 + (((unsigned long)src[0] - 0xD800) << 10)
++                         + ((unsigned long)src[1] - 0xDC00));
++    }
++    used = 1;
++    return (wchar_t)src[0];
++}
++
++// The first srcLen XMLCh of src as wide characters in dst (surrogate pairs joined), followed by
++// a NUL; dst needs room for srcLen + 1. Returns the number of wide characters written.
++static XMLSize_t xmlChToWide(const XMLCh* const src, const XMLSize_t srcLen, wchar_t* const dst)
++{
++    XMLSize_t in = 0;
++    XMLSize_t out = 0;
++    while (in < srcLen)
++    {
++        if (gWideIsUTF32 && in + 1 < srcLen && isHighSurrogate(src[in]) && isLowSurrogate(src[in + 1]))
++        {
++            XMLSize_t used;
++            dst[out++] = nextWideChar(src + in, used);
++            in += used;
++        }
++        else
++            dst[out++] = (wchar_t)src[in++];
++    }
++    dst[out] = 0;
++    return out;
++}
++
++// How many XMLCh the first srcLen wide characters of src need (two for one outside the BMP).
++static XMLSize_t xmlChLength(const wchar_t* const src, const XMLSize_t srcLen)
++{
++    XMLSize_t len = srcLen;
++    for (XMLSize_t i = 0; i < srcLen; i++)
++    {
++        if (needsSurrogatePair(src[i]))
++            len++;
++    }
++    return len;
++}
++
++// The first srcLen wide characters of src as UTF-16 in dst, at most maxChars XMLCh (a pair is
++// never cut in two), followed by a NUL; dst needs room for maxChars + 1. Returns the count.
++static XMLSize_t wideToXMLCh(const wchar_t* const src, const XMLSize_t srcLen,
++                             XMLCh* const dst, const XMLSize_t maxChars)
++{
++    XMLSize_t out = 0;
++    for (XMLSize_t i = 0; i < srcLen; i++)
++    {
++        if (needsSurrogatePair(src[i]))
++        {
++            if (out + 2 > maxChars)
++                break;
++            const unsigned long wc = (unsigned long)src[i] - 0x10000;
++            dst[out++] = (XMLCh)(0xD800 + (wc >> 10));
++            dst[out++] = (XMLCh)(0xDC00 + (wc & 0x3FF));
++        }
++        else
++        {
++            if (out + 1 > maxChars)
++                break;
++            dst[out++] = (XMLCh)src[i];
++        }
++    }
++    dst[out] = 0;
++    return out;
++}
++
+ 
+ 
+ // ---------------------------------------------------------------------------
+@@ -226,22 +324,25 @@
+     if (!srcText)
+         return 0;
+ 
++    // FISSION180: each character is bounded by the bytes left, not by MB_CUR_MAX: in bionic's
++    // "C" locale (which a setlocale(LC_NUMERIC, "C") selects for the whole process) MB_CUR_MAX
++    // is 1 although bionic always decodes UTF-8, and the (size_t)-2 that mbrlen() then returned
++    // for "incomplete" moved src backwards. Incomplete input is an error now; characters
++    // outside the BMP count two XMLCh.
+     XMLSize_t len = 0;
+     const char *src = srcText;
+-#if HAVE_MBRLEN
++    size_t left = strlen(srcText);
+     mbstate_t st;
+     memset(&st, 0, sizeof(st));
+-#endif
+-    for ( ; *src; ++len)
++    while (left)
+     {
+-#if HAVE_MBRLEN
+-        int l=::mbrlen( src, MB_CUR_MAX, &st );
+-#else
+-        int l=::mblen( src, MB_CUR_MAX );
+-#endif
+-        if( l == TRANSCODING_ERROR )
++        wchar_t wc;
++        const size_t l = ::mbrtowc(&wc, src, left, &st);
++        if (l == TRANSCODING_ERROR || l == (size_t)-2 || l == 0)
+             return 0;
++        len += needsSurrogatePair(wc) ? 2 : 1;
+         src += l;
++        left -= l;
+     }
+     return len;
+ }
+@@ -267,11 +368,8 @@
+     else
+         wideCharBuf = tmpWideCharArr;
+ 
+-    for (XMLSize_t i = 0; i < wLent; i++)
+-    {
+-        wideCharBuf[i] = srcText[i];
+-    }
+-    wideCharBuf[wLent] = 0x00;
++    // FISSION180: surrogate pairs joined (see xmlChToWide).
++    xmlChToWide(srcText, wLent, wideCharBuf);
+ 
+     const XMLSize_t retVal = ::wcstombs(NULL, wideCharBuf, 0);
+ 
+@@ -321,11 +419,8 @@
+     else
+         wideCharBuf = tmpWideCharArr;
+ 
+-    for (unsigned int i = 0; i < wLent; i++)
+-    {
+-        wideCharBuf[i] = toTranscode[i];
+-    }
+-    wideCharBuf[wLent] = 0x00;
++    // FISSION180: surrogate pairs joined (see xmlChToWide).
++    xmlChToWide(toTranscode, wLent, wideCharBuf);
+ 
+     // Ok, go ahead and try the transcoding. If it fails, then ...
+     size_t mblen = ::wcstombs(toFill, wideCharBuf, maxBytes);
+@@ -364,15 +459,10 @@
+         return true;
+     }
+ 
+-    XMLSize_t     len = calcRequiredSize(toTranscode);
+     wchar_t       tmpWideCharArr[gTempBuffArraySize];
+     wchar_t*      allocatedArray = 0;
+     wchar_t*      wideCharBuf = 0;
+ 
+-    if (len > maxChars) {
+-        len = maxChars;
+-    }
+-
+     if (maxChars >= gTempBuffArraySize)
+         wideCharBuf = allocatedArray = (wchar_t*) manager->allocate
+         (
+@@ -381,18 +471,17 @@
+     else
+         wideCharBuf = tmpWideCharArr;
+ 
+-    if (::mbstowcs(wideCharBuf, toTranscode, maxChars) == (size_t)-1)
++    // FISSION180: the count comes from mbstowcs() itself (no separate calcRequiredSize() pass)
++    // and characters outside the BMP become surrogate pairs (see wideToXMLCh).
++    const size_t wLen = ::mbstowcs(wideCharBuf, toTranscode, maxChars);
++    if (wLen == (size_t)-1)
+     {
+         if (allocatedArray)
+           manager->deallocate(allocatedArray);
+         return false;
+     }
+ 
+-    for (XMLSize_t i = 0; i < len; i++)
+-    {
+-        toFill[i] = (XMLCh) wideCharBuf[i];
+-    }
+-    toFill[len] = 0x00;
++    wideToXMLCh(wideCharBuf, wLen, toFill, maxChars);
+ 
+     if (allocatedArray)
+       manager->deallocate(allocatedArray);
+@@ -439,10 +528,13 @@
+             size_t i;
+             for (i=0; i<gTempBuffArraySize-1; ++i)
+             {
+-                srcBuffer[i] = toTranscode[srcCursor];
++                // FISSION180: surrogate pairs joined (see nextWideChar); a pair is never
++                // split between two pieces.
++                XMLSize_t used;
++                srcBuffer[i] = nextWideChar(toTranscode + srcCursor, used);
+                 if (srcBuffer[i] == '\0')
+                     break;
+-                ++srcCursor;
++                srcCursor += used;
+             }
+             src = srcBuffer;
+         }
+@@ -518,10 +610,10 @@
+             reallocString<wchar_t>(tmpString, resultSize, manager, tmpString != localBuffer);
+     }
+     // make a final copy, converting from wchar_t to XMLCh:
+-    XMLCh* resultString = (XMLCh*)manager->allocate((dstCursor + 1) * sizeof(XMLCh));
+-    size_t i;
+-    for (i=0; i<dstCursor; ++i)
+-        resultString[i] = tmpString[i];
++    // FISSION180: characters outside the BMP become surrogate pairs (see wideToXMLCh).
++    const XMLSize_t xmlLen = xmlChLength(tmpString, dstCursor);
++    XMLCh* resultString = (XMLCh*)manager->allocate((xmlLen + 1) * sizeof(XMLCh));
++    dstCursor = wideToXMLCh(tmpString, dstCursor, resultString, xmlLen);
+     if (tmpString != localBuffer) // did we allocate something?
+         manager->deallocate(tmpString);
+ #else
