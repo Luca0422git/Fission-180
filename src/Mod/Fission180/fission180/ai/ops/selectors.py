@@ -98,8 +98,15 @@ def _radius(element, kind):
     return None
 
 
-def _same_edge(a, b):
-    return a.isSame(b)
+def _edge_numbers(shape, edges):
+    """The numbers (1 for Edge1) the shape gives these edges: one map look-up per edge,
+    the same edges a.isSame(b) against every edge of the shape finds."""
+    found = set()
+    for edge in edges:
+        kind, number = shape.findSubShape(edge)
+        if kind == "Edge" and number > 0:
+            found.add(number)
+    return found
 
 
 def select(shape, spec, element="edges"):
@@ -173,11 +180,13 @@ def select(shape, spec, element="edges"):
         key = "on_faces" if "on_faces" in spec else "not_on_faces"
         face_names = select(shape, spec[key], "faces")
         face_edges = [e for name in face_names for e in shape.getElement(name).Edges]
-        inside = [(i, e) for i, e in items if any(_same_edge(e, fe) for fe in face_edges)]
+        # The shape's own edge numbers of those face edges, looked up in OpenCASCADE's edge
+        # map (findSubShape matches like isSame: same edge, orientation ignored; (None, 0)
+        # when not found), instead of comparing every edge with every face edge.
+        inside_ids = _edge_numbers(shape, face_edges)
         if key == "on_faces":
-            items = inside
+            items = [(i, e) for i, e in items if i in inside_ids]
         else:
-            inside_ids = {i for i, _ in inside}
             items = [(i, e) for i, e in items if i not in inside_ids]
     if "at" in spec:
         conditions = spec["at"] if isinstance(spec["at"], list) else [spec["at"]]
