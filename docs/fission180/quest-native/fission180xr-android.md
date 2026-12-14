@@ -1,9 +1,11 @@
 # Fission 180's VR module on the Quest (W4a, `fission180xr-android`)
 
-Status 2026-12-14, branch `experimental-vr`: **the module builds for the Quest and passes every check that
-can run here; the PC version is unchanged (proved token for token) and its full VR check passes.** The
-headset itself has not run it: that needs the Fission APK (W3 + W4b) and Luca's Quest. Plan:
-`docs/superpowers/plans/2026-12-14-quest-native.md`. Graphics model: `gl4es-proof.md` (W1).
+Status 2026-12-14, branch `experimental-vr`: **the module builds for the Quest against the Android prefix
+(its gl4es package, Coin and Python 3.11, the way FreeCAD's Quest build will build it) and passes every
+check that can run here; the PC version is unchanged (the same preprocessed source and the same compiled
+code) and its full VR check passes.** The headset itself has not run it: that needs the Fission APK
+(W3 + W4b) and Luca's Quest. Plan: `docs/superpowers/plans/2026-12-14-quest-native.md`. Graphics model:
+`gl4es-proof.md` (W1). The verifier's five findings of the same day are fixed: section 9 lists them.
 
 ## In plain words
 
@@ -25,6 +27,16 @@ headset itself has not run it: that needs the Fission APK (W3 + W4b) and Luca's 
   (gl4es) must keep one drawing context for the whole app, so the module now makes its own; and gl4es
   holds back the last piece of each picture until told to send it, so the module tells it at the end of
   each eye (without that, sketch points, text and some edges could be missing in the headset).
+- **One drawing state for the whole app:** gl4es remembers ONE picture of the graphics state for the
+  whole app. So VR's context must be the only one Coin ever draws in through gl4es: any Coin drawing
+  through gl4es in another context, at any time (before, during or after VR), puts gl4es out of step
+  with VR's context, and VR then draws wrongly. Section 7 says what the app must do about it.
+- **Less memory traffic on the Quest's graphics chip:** at the end of each eye the depth buffer is now
+  thrown away before anything sends the eye on, so the chip never writes it to memory (the order was
+  the other way round before, and then the throwing-away came too late to save anything).
+- **Colours:** the picture format is chosen on purpose from the headset's list (the one that gives the
+  PC's colours first) and written to the log; an odd list can no longer give washed-out colours plus a
+  graphics error, and a list with nothing usable stops VR with a clear message.
 - What only the headset can answer is listed in section 6.
 
 ## 1. What changed
@@ -34,12 +46,14 @@ Only `src/Mod/Fission180XR/` and this document. No FreeCAD file, so no `FISSION1
 | File | Change |
 |-|-|
 | `xr_platform.h` | an Android branch first (`#if defined(__ANDROID__)`): `jni.h`, EGL, gl4es' `GL/gl.h` and `gl4esinit.h`, `XR_USE_PLATFORM_ANDROID` + `XR_USE_GRAPHICS_API_OPENGL_ES` (line 9) |
-| `xr_android.h`, `xr_android.cpp` (new, Android only) | the JavaVM and activity from Qt and Khronos' loader start; VR's own OpenGL ES context (`startGl`, `GlScope`); the real OpenGL ES functions (`RealGles`, from W1's `f180_gles.h`); gl4es' start; Coin's cache context; logcat |
-| `xr_view.cpp` | Android-only blocks: loader start, Android instance, extensions, GLES binding, swapchain format and image type, depth attached once through gl4es, real attach / sRGB off / gl4es flush / depth invalidation / real read-back per eye, passthrough, Touch Pro / Plus profiles, pause instead of end, `info()["blend"]`, GL context scope around every call that needs it |
-| `CMakeLists.txt` | an `if(ANDROID)` branch (Khronos' Android loader, gl4es names model, EGL + log, Qt 6 Core, Python linked by name); the desktop branch unchanged; the GLX check skips Android |
+| `xr_android.h`, `xr_android.cpp` (new, Android only) | the JavaVM and activity from Qt and Khronos' loader start; VR's own OpenGL ES context (`startGl`, `GlScope`); the real OpenGL ES functions (`RealGles`, from W1's `f180_gles.h`); gl4es' start; `sendHeldDrawing` (gl4es sends what it holds back, no flush); Coin's cache context; logcat |
+| `xr_format.h` (new, used on Android only) | the picture format chosen from the runtime's list (section 2.5 step 3); plain C++ so it is tested on any machine |
+| `xr_view.cpp` | Android-only blocks: loader start, Android instance, extensions, GLES binding, picture format chosen and logged, image type, depth attached once through gl4es, per eye: real attach, sRGB encoding off when chosen, gl4es' held drawing sent, depth / stencil invalidated, real read-back (tests), gl4es' flush; passthrough, Touch Pro / Plus profiles, pause instead of end, `info()["blend"]`, GL context scope around every call that needs it |
+| `CMakeLists.txt` | an `if(ANDROID)` branch: gl4es from the prefix's package (`find_package(Fission180GL4ES)`, target `Fission180::gl4es`) or W1's spike tree (`F180_GL4ES_DIR` + `F180_GL_NAMES_H`), Khronos' Android loader, EGL + log, Qt 6 Core, `QT_NO_KEYWORDS`, Python linked by name; the desktop branch unchanged; the GLX check skips Android |
 | `android_gl_gate.cmake` (new) | the GL-symbol gate, run after every Android link (fails the build on a plain `gl*`/`glX*`/`glu*` import) |
-| `tests/android_check.sh` (new) | builds the module standalone for the Quest and checks it (section 4) |
-| `tests/gl4es_context_check.cpp` (new) | a Linux check of the two gl4es facts the Android design rests on (sections 2.3, 2.5) |
+| `tests/android_check.sh` (new) | builds the module standalone for the Quest against the prefix and checks it, with the format test (section 4) |
+| `tests/test_xr_format.cpp` (new) | the picture format choice, 9 cases (runs on any machine; `android_check.sh` runs it) |
+| `tests/gl4es_context_check.cpp` (new) | a Linux check of the gl4es facts the Android design rests on (sections 2.3, 2.5), with the real calls of the end of an eye recorded in order |
 | `module.cpp`, `xr_view.h`, `xr_math.h`, `tests/test_xr_math.cpp` | **unchanged** (`cmp` against the originals) |
 
 ## 2. How each piece works on the Quest, and why
@@ -54,16 +68,16 @@ ever runs; a `JNI_OnLoad` + hook would need the app shell's cooperation. **Chose
 (`docs/fission180/quest-native/qt-on-quest.md:86`, `qquick3dxrmanager_openxr.cpp:416-431, 2057-2064`
 read there), and the app runs in Qt's `QtActivity` (`qt-on-quest.md` section 2). The activity is held
 as a JNI global reference (a `QJniObject`) for the app's life; the loader is started once per process
-and before any other OpenXR call, also from `probe()` (`xr_view.cpp:311`, `:1631`). Cost: the module
+and before any other OpenXR call, also from `probe()` (`xr_view.cpp:315`, `:1661`). Cost: the module
 links Qt 6 Core on Android (FreeCAD's build has the `Qt6::Core` target anyway).
 
 ### 2.2 OpenXR on Android
 
 - Instance: `XR_KHR_opengl_es_enable` and `XR_KHR_android_create_instance` required; `XR_FB_passthrough`,
   `XR_FB_touch_controller_pro`, `XR_META_touch_controller_plus` enabled when offered; hand tracking and
-  local floor as on the PC. `XrInstanceCreateInfoAndroidKHR` (VM + activity) chained (`xr_view.cpp:392`).
+  local floor as on the PC. `XrInstanceCreateInfoAndroidKHR` (VM + activity) chained (`xr_view.cpp:396`).
 - Session: `xrGetOpenGLESGraphicsRequirementsKHR` asked first (the spec requires it), then
-  `XrGraphicsBindingOpenGLESAndroidKHR` with VR's own display / config / context (`xr_view.cpp:448`).
+  `XrGraphicsBindingOpenGLESAndroidKHR` with VR's own display / config / context (`xr_view.cpp:452`).
 - Khronos' Android loader 1.1.49 from Maven Central (the AAR W1 uses, sha256
   `9a731db8…f0cd` pinned in `tools/fission180/quest_spike/build_apk.sh`); headers from
   `src/3rdParty/OpenXR-SDK/include` (also 1.1.49).
@@ -73,11 +87,11 @@ links Qt 6 Core on Android (FreeCAD's build has the `Qt6::Core` target anyway).
 The brief said: use the current EGL context (Python's `QOpenGLContext` from `fission180/vr_view.py`) and
 start gl4es on it. **That breaks at the second VR start**, so the module makes **one EGL context of its
 own for the whole app**, at the first start, from the display (and, when it can make OpenGL ES 3
-pbuffer contexts, the configuration) of the context Python made current (`xr_android.cpp:217-326`).
+pbuffer contexts, the configuration) of the context Python made current (`xr_android.cpp:227-338`).
 It is not shared with Python's (nothing needs sharing: Python never calls GL in VR). OpenXR gets this
 context; gl4es starts on it once; every module call that draws or talks to OpenXR's GL side
 (`start`, `wait`, `render`, `stop`) runs in a `GlScope` that makes it current and puts Python's back
-(`xr_android.cpp:367` on, `xr_view.cpp:1691, 1715, 1730, 1774`).
+(`xr_android.cpp:379` on, `xr_view.cpp:1721, 1745, 1760, 1804`).
 
 Why: gl4es keeps **one** picture of the GL state for the whole process unless it makes the contexts
 itself (`gl-audit.md` section 8 rule 2, `gl4es/src/gl/glstate.c:13`), and Python makes a **new**
@@ -89,7 +103,13 @@ blending was already on. Every enable, binding and program would go wrong the sa
 context the same test passes across two VR starts with two different Python contexts
 (`gl4es_context_check own`: both pictures correct, Python's context current again after each).
 
-Coin's cache context: on Android the first start's is kept (`xr_android.cpp:358`, `xr_view.cpp:1692`):
+The rule that follows, for the whole app: gl4es' one picture of the GL state must always be VR's
+context's. Any Coin drawing through gl4es in another EGL context, at any time (before VR's first start,
+while VR runs, or after it stopped, between two starts), changes gl4es' picture to that context's state,
+and from then on gl4es skips or mis-sends calls in VR's context exactly as in the `stale` test. Section 7
+says what the app must guarantee.
+
+Coin's cache context: on Android the first start's is kept (`xr_android.cpp:370`, `xr_view.cpp:1722`):
 the same GL context, so Coin's display lists and buffers stay valid across starts and those of freed
 nodes are deleted at the next drawing instead of piling up under a forgotten id.
 
@@ -100,10 +120,29 @@ on the headset (section 6). If it shows, `wait()` is the candidate to drop it (o
 ### 2.4 The gl4es names model and the gate
 
 As W1 proved: every file of the module is compiled with `-include f180_gl_names.h -idirafter
-<gl4es>/include` and linked to `libgl4es_f180.so` (`CMakeLists.txt` lines 26-68); lookups by name go
-to `gl4es_GetProcAddress` only (`xr_view.cpp:123`, the framebuffer functions; all ten are in gl4es'
-`glesfuncs.inc` by their plain names); the few real OpenGL ES calls come from Android's GLES library
-opened privately (`RTLD_LOCAL`) plus `eglGetProcAddress` (`RealGles`, from W1's `f180_gles.cpp`).
+<gl4es>/include` and linked to `libgl4es_f180.so` (`CMakeLists.txt:31-97`). Both normally come from the
+Android prefix's package `Fission180GL4ES` (installed by `tools/fission180/android/deps/coin-gl4es`):
+`find_package(Fission180GL4ES 1.0 CONFIG)` (`CMakeLists.txt:44`), and the module links its target
+`Fission180::gl4es`, whose usage requirements carry `-include <prefix>/include/f180_gl_names.h
+-idirafter <prefix>/include/gl4es` (and `-DF180_GL4ES`, which nothing in the module reads: the module's
+own `F180_GL4ES` definition is gone). This is how FreeCAD's Android build
+(`tools/fission180/android/freecad/build.sh`, which has the prefix in `CMAKE_PREFIX_PATH` and passes
+the package's `Fission180GL4ES-OpenGL.cmake` with `-C`) finds it. GLU is not linked: the module calls
+none. W1's spike tree stays the fallback: set both `F180_GL4ES_DIR` and `F180_GL_NAMES_H`
+(`CMakeLists.txt:37-43`, `:66-71`); setting only one is an error.
+
+The prefix's `include/f180_gl_names.h` is used as installed (not regenerated): it renames GLU too, and in
+every C++ file that can see Qt it first includes Qt's `<QtGui/qopenglextrafunctions.h>`, so Qt's
+`#undef`s of GL names cannot undo the renames later in the file. Because of that block, Qt's keyword
+macros now reach `module.cpp` before `Python.h`, and Qt's `slots` broke Python's `object.h:239`
+(`PyType_Slot *slots;`: "expected member name", the first build here). The module therefore defines
+`QT_NO_KEYWORDS` (`CMakeLists.txt:90`), as FreeCAD's build does for every file
+(`cMake/FreeCAD_Helpers/SetupQt.cmake:50`); the module uses no Qt keyword.
+
+Lookups by name go to `gl4es_GetProcAddress` only (`xr_view.cpp:123`, the framebuffer functions; all
+ten are in gl4es' `glesfuncs.inc` by their plain names); the few real OpenGL ES calls come from
+Android's GLES library opened privately (`RTLD_LOCAL`) plus `eglGetProcAddress` (`RealGles`, from W1's
+`f180_gles.cpp`).
 
 Deliberately **not** linked: `libGLESv2` / `libGLESv3` (the brief listed GLESv3). Unlinked, a plain GL
 call that slipped through is a **link error** (the NDK links with `--no-undefined`), before the gate
@@ -111,42 +150,81 @@ even runs. Proved: a test library calling `glEnable` without the rename header f
 `ld.lld: error: undefined symbol: glEnable`.
 
 The gate (`android_gl_gate.cmake`, run after every Android link): `llvm-nm -D --undefined-only` must
-show no `gl[A-Z]*`, `glX*`, `glu[A-Z]*`. On the built module: "no plain GL imports, 12 gl4es (f180_)
-imports". Proved to catch a bad library: on W1's desktop-GL Coin it fails and lists `glAccum, glAlphaFunc,
-glBegin, …`.
+show no `gl[A-Z]*`, `glX*`, `glu[A-Z]*`. On the module built against the prefix: "no plain GL imports,
+12 gl4es (f180_) imports" (`f180_glClear` … `f180_glViewport`; besides them it imports gl4es'
+`gl4es_GetProcAddress`, `gl4es_pre_swap`, `initialize_gl4es`, `set_getprocaddress`,
+`set_getmainfbsize`, which the gate rightly lets through). Proved to catch a bad library: on W1's
+desktop-GL Coin it fails and lists `glAccum, glAlphaFunc, glBegin, …`.
 
-### 2.5 Drawing an eye (`renderEye`, `xr_view.cpp:1242-1353`)
+### 2.5 Drawing an eye (`renderEye`, `xr_view.cpp:1262-1381`)
+
+gl4es sources cited below: `.fission180-cache/android/src/coin-gl4es/gl4es/` (the prefix's gl4es; its
+`src/` is identical to W1's `.fission180-cache/quest-spike/src/gl4es/src`, `diff -rq` silent).
 
 1. gl4es binds VR's framebuffer (made by gl4es at `createSwapchains`, with gl4es' depth / stencil
-   buffer attached once there, `:654`; gl4es splits `GL_DEPTH_STENCIL_ATTACHMENT` into depth + stencil,
-   `.fission180-cache/quest-spike/src/gl4es/src/gl/framebuffers.c:896-901`).
-2. OpenXR's picture is attached with the **real** `glFramebufferTexture2D` (`:1253`): through gl4es it
+   buffer attached once there, `:674`; gl4es splits `GL_DEPTH_STENCIL_ATTACHMENT` into depth + stencil,
+   `src/gl/framebuffers.c:896-901`).
+2. OpenXR's picture is attached with the **real** `glFramebufferTexture2D` (`:1275`): through gl4es it
    would be swapped for an empty texture (W1's trap).
-3. sRGB swapchain only when `GL_EXT_sRGB_write_control` exists, and then encoding off with the real
-   `glDisable(GL_FRAMEBUFFER_SRGB_EXT)` (`:594`, `:1256`); otherwise RGBA8. Coin's colours are already
-   display colours.
+3. **The picture format** (`createSwapchains`, `:600`; the rule in `xr_format.h`). OpenGL ES always
+   encodes into an sRGB picture, and the runtime reads an sRGB format as sRGB and every other format as
+   linear values (OpenXR specification, `specification/sources/chapters/rendering.adoc` lines 26-33,
+   read from github.com/KhronosGroup/OpenXR-Docs). Coin's colours are already display colours, so:
+   1. `GL_SRGB8_ALPHA8` when `GL_EXT_sRGB_write_control` exists; then at every eye the real
+      `glDisable(GL_FRAMEBUFFER_SRGB_EXT)` (`:1277`): the PC's colours;
+   2. else `GL_RGBA8`, else `GL_RGB10_A2` (colour formats with alpha, which see-through needs; both
+      renderable in every OpenGL ES 3.0): the PC's own fallback, read as linear by the runtime, so the
+      colours may come out lighter than with 1 (a headset check, section 6);
+   3. else `GL_SRGB8_ALPHA8` with the encoding left on (colours lighter), and **no** `glDisable` (without
+      the extension that enum is `GL_INVALID_ENUM`);
+   4. else VR does not start: "the VR runtime offers no picture format Fission can draw into (offered:
+      …)". The runtime's depth formats (it lists them too) are never taken.
+
+   Before, an odd list left the runtime's first format, which could be sRGB without write control
+   (washed-out colours and a `GL_INVALID_ENUM` at every eye) or a depth format. Logged at every start:
+   "eye picture format: … (0x…); the runtime offers 0x… 0x…; GL_EXT_sRGB_write_control yes|no", and named
+   in the start message. Tested: `tests/test_xr_format.cpp`, 9 cases (the verifier's case among them).
 4. Completeness checked with the real call; Coin draws through gl4es.
-5. **gl4es' `glFlush()` at the end of the eye** (`:1308`). gl4es holds immediate-mode geometry
-   (`glBegin`/`glEnd`, `glstate->list.pending`) and `glBitmap` drawing (`bitmap_flush`) until a later call
-   such as `glFlush` (`.fission180-cache/quest-spike/src/gl4es/src/gl/gl4es.c:1075-1083`). Without it the last batch is still in gl4es when
-   the picture is read or detached with the real calls. Measured (`gl4es_context_check noflush`): the
-   quad is missing (centre pixel = clear colour); with the flush (`own`) it is there. FreeCAD draws with
-   `glBegin` in 17 files and Coin draws text and markers with `glBitmap` (`gl-audit.md` section 3).
-6. Snapshot (tests only): the real `glReadPixels`, pack alignment put back (`:1321`).
-7. `glInvalidateFramebuffer(depth, stencil)` (real, OpenGL ES 3.0; skipped if absent) (`:1332`): the
-   Quest's tile GPU then never writes the depth values of an eye back to memory. A hint that changes no
-   picture; saves memory bandwidth each eye.
-8. The picture is detached (real call) and gl4es' previous framebuffer bound again.
+5. **The end of the eye, in this order** (`:1325-1362`). The Quest's GPU is a tile GPU: it keeps
+   colour, depth and stencil on the chip and writes every attachment still valid to memory when the
+   render pass ends, which a real `glFlush`, a read-back or detaching the picture all cause. gl4es'
+   `glFlush` sends what gl4es holds back and then calls the real `glFlush` (`src/gl/gl4es.c:1075-1083`,
+   the real call at `:1082`), so invalidating after it (the order before) came too late. Invalidating
+   right after Coin's render would be too early: gl4es still holds the last `glBegin`/`glEnd` batch
+   (`glstate->list`) and the `glBitmap` drawing (`bitmap_flush`), and those draws still test against the
+   depth buffer. So:
+   1. `Android::sendHeldDrawing()` (`:1339`) = gl4es' exported `gl4es_pre_swap()`
+      (`src/gl/gl4es.c:1273-1283`): draws the held list and bitmaps and calls **no** real flush. Its only
+      other work, gl4es' own main framebuffer, exists only when gl4es makes the EGL surfaces itself
+      (`createMainFBO` is called only from `src/glx/glx.c:1490, 1585`, and `glx.c` is not built for
+      Android: `src/CMakeLists.txt:142-170`).
+   2. The real `glInvalidateFramebuffer(depth, stencil)` (OpenGL ES 3.0; skipped if absent), `:1340`; the
+      colour picture is kept. A hint that changes no picture; the depth and stencil of an eye are never
+      written to memory.
+   3. Snapshot (tests only): the real `glReadPixels`, pack alignment put back (`:1353`).
+   4. gl4es' `glFlush()` (`:1362`): nothing is left in gl4es; the real flush sends the eye to the GPU.
+
+   Measured on Linux (`gl4es_context_check own`, which hands gl4es recording wrappers for the real
+   `glDrawArrays`, `glDrawElements`, `glInvalidateFramebuffer`, `glFlush`): the real calls from `glBegin`
+   on are `PDIF` (P = the test calls `gl4es_pre_swap`, D = the quad's draw, I = invalidate, F = flush) at
+   both VR starts: gl4es held the quad until `gl4es_pre_swap`, drew it before the invalidation, and no
+   flush came before it. The old order (gl4es' `glFlush`, then invalidate) records `PDFIF`: a real flush
+   before the invalidation (negative control, run once, not kept). Without step 1 the quad is missing
+   (`noflush`: centre pixel = clear colour). FreeCAD draws with `glBegin` in 17 files and Coin draws text
+   and markers with `glBitmap` (`gl-audit.md` section 3). Coin's own `glFlush` calls are only in nodes
+   that render to textures or shadows (`SoSceneTexture2`, `SoSceneTextureCubeMap`, `SoShadowGroup`,
+   `SoGLSLShaderObject`, `CoinOffscreenGLCanvas`), not in a normal scene's drawing.
+6. The picture is detached (real call) and gl4es' previous framebuffer bound again.
 
 ### 2.6 Real see-through (passthrough)
 
 Meta's runtime offers its own apps only an opaque blend; see-through is the `XR_FB_passthrough` layer
-under the pictures. The module (`xr_view.cpp:852-935`, `:1391`):
+under the pictures. The module (`xr_view.cpp:872-953`, `:1420`):
 - makes the passthrough feature and a reconstruction layer **paused** at session start (cameras off);
 - at each frame with pictures, when Python's background alpha is under 1: starts / resumes them,
   submits the passthrough layer first, then the pictures with `BLEND_TEXTURE_SOURCE_ALPHA`; the clear
   colour is premultiplied as on the PC (alpha 0 = the room); when alpha is 1 again, pauses them;
-- reports `info()["blend"] == "alpha"` when see-through is possible (`:1494`), so Python's existing rule
+- reports `info()["blend"] == "alpha"` when see-through is possible (`:1524`), so Python's existing rule
   (`vr_settings_core.void`, `vr_settings_core.py:153-161`: alpha 0 for a black key on an "alpha" runtime)
   works unchanged: **on the Quest the black background key shows the real room**;
 - falls back to the PC way (the runtime's own `ALPHA_BLEND`, if it offers it) when passthrough is
@@ -162,7 +240,7 @@ The PC binds `/interaction_profiles/oculus/touch_controller` (every control) and
 `/interaction_profiles/khr/simple_controller`. On Android the same Touch bindings are also suggested for
 `/interaction_profiles/facebook/touch_controller_pro` (Quest Pro) and
 `/interaction_profiles/meta/touch_controller_plus` (Quest 3 / 3S) when the runtime offers their
-extensions (`xr_view.cpp:717-756`). Both profiles' paths are supersets of the Touch profile's, read in
+extensions (`xr_view.cpp:737-776`). Both profiles' paths are supersets of the Touch profile's, read in
 the OpenXR spec sources (`OpenXR-Docs/specification/sources/chapters/extensions/meta/meta_touch_controller_plus.adoc`,
 `.../fb/fb_touch_controller_pro.adoc`, via raw.githubusercontent.com): every path the module binds
 (x/y/a/b click and touch, menu, squeeze, trigger value and touch, thumbstick, its click and touch,
@@ -175,7 +253,7 @@ message, and the Touch profile still works (Meta maps newer controllers onto it)
 On the PC, `STOPPING` ends VR ("the headset ended the VR view"). On the Quest it means "the app was
 paused" (headset off, Meta's menu): the module ends the session, pauses passthrough and keeps going;
 `READY` begins it again (existing code), and meanwhile `wait()` returns "running, no frame", which
-`vr_view.py` already handles (20 ms polls). Only `EXITING` / `LOSS_PENDING` end VR (`xr_view.cpp:1019-1032`).
+`vr_view.py` already handles (20 ms polls). Only `EXITING` / `LOSS_PENDING` end VR (`xr_view.cpp:1039-1057`).
 This matches Meta's own framework and the OpenXR spec as read by the Qt-on-Quest report
 (`qt-on-quest.md` section 3.4, item 1).
 
@@ -195,37 +273,48 @@ This matches Meta's own framework and the OpenXR spec as read by the Qt-on-Quest
 
 `src/Mod/Fission180XR/tests/android_check.sh [OUT]` (default `.fission180-cache/quest-native/fission180xr-android`):
 standalone CMake build with NDK r26b (`tools/fission180/android/deps/common.sh`: arm64-v8a, API 29,
-c++_shared), JOBS 2. Inputs (environment overrides in the script's header):
+c++_shared), JOBS 2. It first builds and runs `tests/test_xr_format.cpp` on this machine. Inputs
+(environment overrides in the script's header; prefix = `.fission180-cache/android/prefix/arm64-v8a`):
 
 | Input | Used here |
 |-|-|
-| gl4es (`F180_GL_NAMES`) + `f180_gl_names.h` | W1's Android build, `.fission180-cache/quest-spike/build/android/{gl4es/src,f180_gl_names.h}` |
-| Coin (gl4es-named) | W1's, `.fission180-cache/quest-spike/build/android/prefix` |
-| OpenXR loader | Khronos 1.1.49 AAR, `.fission180-cache/quest-spike/build/android/openxr/lib/libopenxr_loader.so` |
+| gl4es + `f180_gl_names.h` | the prefix's package `lib/cmake/Fission180GL4ES` (`tools/fission180/android/deps/coin-gl4es`): `lib/libgl4es_f180.so`, `include/f180_gl_names.h`, `include/gl4es/`, found by the module's `find_package`. W1's spike tree only when `F180_GL4ES_DIR` and `F180_GL_NAMES_H` are set (then W1's Coin too) |
+| Coin (gl4es-named) | the prefix's Coin 4.0.9, found with `find_package(Coin)` (`lib/cmake/Coin-4.0.9`), as FreeCAD's Android build finds it; `F180_COIN_PREFIX` names another |
+| OpenXR loader | Khronos 1.1.49 AAR, `.fission180-cache/quest-spike/build/android/openxr/lib/libopenxr_loader.so` (the prefix has none yet) |
 | Qt | 6.8.3 for Android + host, `.fission180-cache/android/qt/6.8.3/{android_arm64_v8a,gcc_64}` (`Qt6_DIR`, `QT_HOST_PATH`) |
-| Python | **No Python for Android is in the W2 prefix yet** (`tools/fission180/android/deps/` has no `python`). Built against **Chaquopy's `target-3.11.14-0-arm64-v8a.zip`** from Maven Central (sha256 `b9265128…81a1`, as `dependencies.md` 1.1; checked), headers and `libpython3.11.so` unpacked into their own folder. The module uses only Python's stable ABI (`Py_LIMITED_API` 3.11), so any 3.11 build fits. The script takes W2's install instead once it exists. |
+| Python | the prefix's CPython 3.11 for Android (`tools/fission180/android/deps/python`): `include/python3.11`, `lib/libpython3.11.so` with SONAME `libpython3.11.so` (`llvm-readelf -d`). Not Chaquopy's: that is only the script's fallback when the prefix has no Python (sha256 `b9265128…81a1`, `dependencies.md` 1.1). The module uses only Python's stable ABI (`Py_LIMITED_API` 3.11). |
 
-Result (measured): `Fission180XR.so`, ELF AArch64, Android note API 29 / NDK r26b 10909125, 1,178,152
-bytes (136,040 stripped). NEEDED: `libopenxr_loader.so libgl4es_f180.so libEGL.so liblog.so
-libQt6Core_arm64-v8a.so libCoin.so libpython3.11.so libm.so libc++_shared.so libdl.so libc.so` (all
-names, no build-machine path; Python linked with `-l` because Chaquopy's library has no SONAME,
-`dependencies.md` 6.1). Compiled with `-Wall -Wextra`: no warnings in the module's code apart from
-OpenXR's usual `{XR_TYPE_...}` initialisers (`-Wmissing-field-initializers`, as on the PC).
+Result (measured, built against the prefix): `Fission180XR.so`, ELF AArch64, Android note API 29 /
+NDK r26b 10909125, 1,181,544 bytes (136,776 stripped with the NDK's `llvm-strip`). NEEDED:
+`libopenxr_loader.so libgl4es_f180.so libEGL.so liblog.so libQt6Core_arm64-v8a.so libCoin.so
+libpython3.11.so libm.so libc++_shared.so libdl.so libc.so` (all names, no build-machine path; no
+`libGLU_f180.so`). The compile lines carry the prefix's `-include …/f180_gl_names.h -idirafter
+…/include/gl4es`, `-DF180_GL4ES` (from the package) and `-DQT_NO_KEYWORDS`. Compiled with `-Wall
+-Wextra` (the build's own three compile lines plus `-fsyntax-only`): no warnings in the module's code
+apart from OpenXR's usual `{XR_TYPE_...}` initialisers (`-Wmissing-field-initializers`: 57 in
+`xr_view.cpp`, 1 in `xr_android.cpp`, as on the PC).
 
-In FreeCAD's own build (W3): `src/Mod/CMakeLists.txt:39-40` adds the module with `BUILD_FISSION180_XR`;
-pass `F180_GL4ES_DIR`, `F180_GL_NAMES_H`, `F180_OPENXR_ANDROID`; Coin and Qt come from FreeCAD's targets;
-`Python3_LIBRARIES` is linked on Android too (mind the SONAME: `patchelf --set-soname` first, or `-l`).
+In FreeCAD's own build (W3, `tools/fission180/android/freecad/build.sh`, which today passes
+`-DBUILD_FISSION180_XR=OFF`): `src/Mod/CMakeLists.txt:39` adds the module with `BUILD_FISSION180_XR`
+(and `BUILD_GUI`). gl4es is found by the package (the script already has the prefix in
+`CMAKE_PREFIX_PATH` and gives `Fission180GL4ES-OpenGL.cmake` to `-C`); its global flags and the
+package's target both force-include the same header (include guard: harmless). Pass
+`F180_OPENXR_ANDROID` (the prefix has no OpenXR loader yet). Coin and Qt come from FreeCAD's targets;
+`QT_NO_KEYWORDS` is FreeCAD's own already; `Python3_LIBRARIES` (the prefix's libpython, with its SONAME)
+is linked on Android too, so NEEDED says `libpython3.11.so`.
 
 ## 5. Checks run here
 
 | Check | Command | Result |
 |-|-|-|
-| Android build + gate | `src/Mod/Fission180XR/tests/android_check.sh` | passed: AArch64, "no plain gl*/glX*/glu* imports; 12 gl4es (f180_) imports", no path in NEEDED, `PyInit_Fission180XR` exported, every NEEDED shipped or an NDK system library |
+| Android build + gate, against the prefix | `JOBS=2 src/Mod/Fission180XR/tests/android_check.sh` | passed: "gl4es from the prefix's package Fission180GL4ES", "Python from the prefix (W2)", format choice "passed: 0 failure(s)", AArch64, "no plain gl*/glX*/glu* imports; 12 gl4es (f180_) imports", no path in NEEDED, `PyInit_Fission180XR` exported, every NEEDED shipped or an NDK system library |
+| Picture format choice | `tests/test_xr_format.cpp` (g++ `-Wall -Wextra -Werror`) | 9 PASS, among them "sRGB first, no RGBA8-class, no write control -> 0x8c43, encoding off no" and "nothing drawable -> 0x0" |
 | Gate catches a bad library | `cmake -DNM=… -DLIBRARY=<W1 desktop Coin> -P android_gl_gate.cmake` | fails, lists the plain imports |
-| Stray GL call | NDK clang, `glEnable` without the rename header, `--no-undefined`, no GLES linked | `undefined symbol: glEnable` |
-| Context design | `tests/gl4es_context_check.cpp` modes `stale`, `noflush`, `own` (Linux, Mesa EGL, W1's gl4es) | stale state shown; lost batch shown; own context: both starts correct |
+| Stray GL call | NDK clang, `glEnable` without the rename header, `--no-undefined`, no GLES linked | `undefined symbol: glEnable` (first version; not repeated) |
+| Context design + end-of-eye order | `tests/gl4es_context_check.cpp` modes `stale`, `noflush`, `own` (Linux, Mesa EGL, W1's Linux gl4es) | stale state shown; lost batch shown; own context: both starts correct, real calls `PDIF` at both (old order: `PDFIF`, caught) |
 | PC preprocessed source | `g++ -E -P` before / after, Linux GLX, no GLX, Windows | identical |
-| PC VR | `tools/fission180/xr_check.sh` | all three parts passed |
+| PC compiled code | Linux objects of the old and new sources, `objcopy --strip-debug`, `cmp` | identical |
+| PC VR | `tools/fission180/xr_check.sh` | see section 3 |
 
 ## 6. What only the headset can confirm
 

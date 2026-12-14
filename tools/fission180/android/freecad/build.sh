@@ -325,9 +325,10 @@ build_targets() {
     local name="$1"; shift
     [ -f "${BUILD_DIR}/build.ninja" ] || { f180_log "${name}: not configured yet"; return 2; }
     f180_log "${name}: ninja ${*} (-j${F180_JOBS}); log ${LOG_DIR}/${name}.log"
-    if ! f180_locked ninja -C "${BUILD_DIR}" -j"${F180_JOBS}" "$@" > "${LOG_DIR}/${name}.log" 2>&1; then
+    # -k 0: keep compiling what does not depend on a failed file, so one run shows every error.
+    if ! f180_locked ninja -C "${BUILD_DIR}" -j"${F180_JOBS}" -k 0 "$@" > "${LOG_DIR}/${name}.log" 2>&1; then
         f180_log "${name} failed:"
-        grep -n -A8 -E "error:|FAILED:|undefined" "${LOG_DIR}/${name}.log" | head -60 | sed 's/^/[Fission 180]   /'
+        grep -E "error:" "${LOG_DIR}/${name}.log" | sort | uniq -c | sort -rn | head -40 | sed 's/^/[Fission 180]   /'
         return 1
     fi
     f180_log "${name}: built"
