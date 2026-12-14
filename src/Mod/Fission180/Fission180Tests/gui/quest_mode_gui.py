@@ -17,6 +17,15 @@ A  at start: Quest mode is on; FreeCAD's BIM and Draft workbenches did not run t
    thread; FreeCAD's splash screen is off; Fission is the workbench FreeCAD opened in.
 B  windows: the main window is WA_DontShowOnScreen, laid out (visible to Qt) but never on the
    screen; Qt's on-screen keyboard is off; Qt's own file dialogs.
+O  designs (fission180/quest_android.py; the runner sets F180_SHARED_DOCUMENTS to a folder of the
+   run and F180_ALL_FILES_ACCESS=1, as the app's activity does on Android): designs are saved to
+   and opened from <shared Documents>/Fission 180 Designs (the project folder, where Save, the
+   Data Panel and the file dialogs start); recovery copies stay in the private folder; without
+   all-files access the app's own folder as before, with a notice; given again, the shared one.
+N  (pretend headset) VR cannot start (the module answers as on a phone: no VR runtime): the
+   status screen (plain Android text; here its words reach a stand-in for the app's native
+   module) says so at once, with the start steps reached (Python, FreeCAD, Fission, Quest mode),
+   where designs go and where the logs are; when VR then starts (C) it is hidden.
 C  VR started by itself, with no design in front (an empty world); frames run; VR's text keyboard
    is one of its layers; every way out of VR is guarded.
 D  the VR command, View's VR button, Esc in View and Close VR do not end VR (VR keeps showing
@@ -163,6 +172,88 @@ def b_windows():
     h.check("B windows made off the screen counted", qm().status()["off_screen"] >= 1, qm().status())
 
 
+# -- O --------------------------------------------------------------------------------------------
+def o_designs():
+    from fission180 import quest_android, versions, versions_ui
+
+    documents = os.environ.get("F180_SHARED_DOCUMENTS")
+    if not documents:
+        h.note("designs", "F180_SHARED_DOCUMENTS is not set (run through quest_mode_check.sh): not checked")
+        return
+    shared = os.path.join(documents, "Fission 180 Designs")
+    h.check("O designs go to the shared Documents folder (all-files access given)",
+            versions_ui.project_folder() == shared and os.path.isdir(shared), versions_ui.project_folder())
+    h.check("O ... Save and Fission's file dialogs start there", versions_ui.start_folder() == shared,
+            versions_ui.start_folder())
+    recovery = versions_ui.recovery_folder()
+    h.check("O ... recovery copies stay in the app's private folder", not versions.inside(documents, recovery),
+            recovery)
+    h.check("O ... no notice (the shared folder is used)", quest_android.status()["notices"] == [],
+            quest_android.status()["notices"])
+    # Without all-files access: the app's own folder (as before), a notice; then given again.
+    saved = (list(quest_android.STATE["notices"]), list(quest_android.screen().notices))
+    folder = quest_android.apply_designs_folder({"F180_SHARED_DOCUMENTS": documents, "F180_ALL_FILES_ACCESS": "0"})
+    h.check("O without all-files access: the app's own folder, as before",
+            folder == versions_ui.standard_designs_folder() == versions_ui.project_folder()
+            and versions_ui.QUEST_DESIGNS_FOLDER is None, folder)
+    notices = quest_android.status()["notices"]
+    h.check("O ... with a notice that says how to give the access",
+            len(notices) == 1 and "All files access" in notices[0] and "appops" in notices[0], notices)
+    said = h.new_errors()  # (expected here: taken so the step's own error check does not count it)
+    h.check("O ... and one report line (a warning)", len(said) == 1
+            and "designs are saved in the app's own folder" in said[0], said)
+    quest_android.STATE["notices"][:], quest_android.screen().notices[:] = saved
+    folder = quest_android.apply_designs_folder()
+    h.check("O access given again: the shared folder", folder == shared == versions_ui.project_folder(), folder)
+
+
+# -- N --------------------------------------------------------------------------------------------
+NO_RUNTIME = "the headset's VR runtime did not answer (XrResult -51)"  # (Fission180XR on a phone)
+
+
+def n_no_vr():
+    from fission180 import quest_android, quest_mode_core
+
+    if qm().mode() != quest_mode_core.TEST_FAKE:
+        h.note("status screen", "with Monado VR starts at launch: the pretend headset's run checks the screen")
+        return
+    from Fission180Tests.gui import fake_xr
+
+    class NoRuntime(fake_xr.FakeXR):
+        def start(self, root_address, cache_context, resolution_scale=1.0):
+            self._note("start")
+            return False, NO_RUNTIME
+
+    S["screen"] = []
+    quest_android.BRIDGE = S["screen"].append
+    vv().XR_MODULE = NoRuntime()
+    qm().try_start()
+    S["vr_said"] = h.new_errors()  # (expected: VR's start problem, told once; checked in n_screen)
+
+
+n_no_vr.done = lambda: S.get("screen") is None or bool(S["screen"])  # (Monado: no screen asked for)
+n_no_vr.done_what = "the status screen shown"
+
+
+def n_screen():
+    if S.get("screen") is None:
+        return
+    text = S["screen"][-1]
+    lines = text.splitlines()
+    h.check("N VR could not start: the status screen says so at once (no VR runtime)",
+            "VR could not start on this device: this device has no VR runtime." in lines, text)
+    h.check("N ... with VR's own words", "(VR said: %s)" % NO_RUNTIME in lines, text)
+    h.check("N ... the start steps reached", all("  [x] %s" % name in lines
+                                                 for name in ("Python", "FreeCAD", "Fission", "Quest mode"))
+            and "  [!] VR" in lines, text)
+    h.check("N ... where designs go and where the logs are",
+            any(line.startswith("Designs: ") for line in lines) and any("adb logcat" in line for line in lines), text)
+    h.check("N ... shown once (each failure again has the same words)", len(S["screen"]) == 1, len(S["screen"]))
+    said = S.get("vr_said") or []
+    h.check("N ... and VR's problem told once in the report view", len(said) == 1 and NO_RUNTIME in said[0], said)
+    h.check("N VR is not running", not vv().running())
+
+
 # -- C --------------------------------------------------------------------------------------------
 def c_vr():
     from fission180 import quest_mode_core
@@ -191,6 +282,8 @@ def c_running():
     h.check("C ... none switched off", all(slot.on for slot in ctx.slots), names)
     guarded = qm().status()["guarded"]
     h.check("C every way out of VR is guarded", sorted(guarded) == ["close", "escape", "tell", "toggle"], guarded)
+    if S.get("screen"):
+        h.check("N VR started: the status screen is hidden", S["screen"][-1] == "", S["screen"][-1:])
     if S["xr"] is not None:
         xr = S["xr"]
         h.check("C the module's contract is kept", not xr.problems and xr.stray_renders == 0, xr.problems)
@@ -1158,7 +1251,7 @@ def l_no_context():
     h.check("L VR still on", vv().running())
 
 
-STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
+STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
          e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,

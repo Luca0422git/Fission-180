@@ -8,8 +8,11 @@
 // - env(): the environment FissionActivity.java sets before Qt calls main().
 // - waitForAppFiles(): the activity unpacks the app's files on its own thread (never Android's UI
 //   thread); main() calls this first and gets "" once they are ready, or what went wrong.
-// - registerPythonModule(): a tiny built-in module "_f180android" (log(), log_error()) so Python
-//   code can write to logcat; call it before Python starts.
+// - showStatus(): Fission's status screen (plain Android text over Qt's view, FissionActivity.java:
+//   for when VR cannot start); "" hides it.
+// - registerPythonModule(): a tiny built-in module "_f180android" (log(), log_error(),
+//   show_status()) so Python code can write to logcat and fill the status screen; call it before
+//   Python starts.
 #pragma once
 
 #include <string>
@@ -38,6 +41,11 @@ bool makeDirs(const std::string& path);
 
 // True if the path exists and is a regular file or a folder.
 bool exists(const std::string& path);
+
+// Shows TEXT on the status screen ("" hides it): FissionActivity.showStatus through JNI, which
+// changes the views on Android's UI thread (never waits for it). True when the activity was asked;
+// off Android (the Linux smoke test) it only logs and returns false.
+bool showStatus(const std::string& text);
 
 // Registers the built-in Python module "_f180android". Must run before Python is initialised.
 void registerPythonModule();

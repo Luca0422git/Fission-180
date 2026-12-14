@@ -15,10 +15,24 @@
 //   noplan       no install plan in the APK: onCreate still returns and Qt starts; main() gets the
 //                error, install-status.txt says FAILED, F180_INSTALL_ERROR is set
 //   time N       N first starts without a gate (fresh folders): prints the unpack times
+//   status       (a VR headset, files in place) the status screen: never shown by the activity
+//                itself; showStatus from Qt's main thread touches no view there and posts to the
+//                UI thread, where the text goes over Qt's view, on top; "" hides it; shown again it
+//                is the same one view; the device is described in the environment (headset 1,
+//                shared Documents, all-files access as given)
+//   phone        (not a VR headset, first start) the activity shows how far the start got at
+//                once and while unpacking (UI thread only), then Python's text replaces it and the
+//                unpack's progress no longer overwrites it; F180_VR_HEADSET=0
+//   devicefail   every question about the device throws: the safe answers (a headset, no
+//                all-files access), Qt still starts, the files are still ready
+//   nocontent    no content view to put the screen in: logged, nothing thrown, nothing shown
 // Prints "[Fission 180] hosttest: PASS <scenario>" or a FAIL line and exits 1.
 import android.content.res.AssetManager;
 import android.os.Bundle;
 import android.system.Os;
+import android.view.View;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import org.fission180.FissionActivity;
 import org.qtproject.qt.android.bindings.QtActivity;
@@ -101,6 +115,55 @@ public class HostTest
             }
         }
         return b.toString();
+    }
+
+    // The status screen: the view over Qt's layout in the activity's content, or null.
+    private static ScrollView statusView()
+    {
+        final android.widget.FrameLayout content = QtActivity.content;
+        if (content == null) {
+            return null;
+        }
+        for (int i = 0; i < content.getChildCount(); i++) {
+            if (content.getChildAt(i) instanceof ScrollView) {
+                return (ScrollView) content.getChildAt(i);
+            }
+        }
+        return null;
+    }
+
+    private static String statusShown()
+    {
+        final ScrollView view = statusView();
+        if (view == null || view.getVisibility() != View.VISIBLE || view.getChildCount() != 1) {
+            return null;
+        }
+        return String.valueOf(((TextView) view.getChildAt(0)).getText());
+    }
+
+    private static boolean onTop(View view)
+    {
+        final android.widget.FrameLayout content = QtActivity.content;
+        return content != null && content.getChildCount() > 0
+               && content.getChildAt(content.getChildCount() - 1) == view;
+    }
+
+    // Calls showStatus on a thread named like Qt's main thread (Python runs there) and waits for it.
+    private static void showFromQt(final String text) throws Exception
+    {
+        final Thread t = new Thread(() -> FissionActivity.showStatus(text), "QtMainThread-python");
+        t.start();
+        t.join(TimeUnit.MINUTES.toMillis(1));
+    }
+
+    private static int statusViews()
+    {
+        int n = 0;
+        final android.widget.FrameLayout content = QtActivity.content;
+        for (int i = 0; content != null && i < content.getChildCount(); i++) {
+            n += content.getChildAt(i) instanceof ScrollView ? 1 : 0;
+        }
+        return n;
     }
 
     public static void main(String[] args) throws Exception
@@ -214,6 +277,110 @@ public class HostTest
             check(read(status).startsWith("[Fission 180] FAILED: preparing the app's files"),
                   "install-status.txt: " + read(status).split("\n")[0]);
             check(Os.ENV.containsKey("F180_INSTALL_ERROR"), "F180_INSTALL_ERROR = " + Os.ENV.get("F180_INSTALL_ERROR"));
+            break;
+        }
+        case "status": {
+            new FissionActivity().onCreate(new Bundle());
+            QtActivity.qtMainThread.join(TimeUnit.MINUTES.toMillis(1));
+            QtActivity.runUiQueue();
+            check("".equals(QtActivity.mainWaitResult), "files ready");
+            check("1".equals(Os.ENV.get("F180_VR_HEADSET")), "F180_VR_HEADSET = " + Os.ENV.get("F180_VR_HEADSET"));
+            check(new File(new File(root, "shared"), "Documents").getPath().equals(Os.ENV.get("F180_SHARED_DOCUMENTS")),
+                  "F180_SHARED_DOCUMENTS = " + Os.ENV.get("F180_SHARED_DOCUMENTS"));
+            check("1".equals(Os.ENV.get("F180_ALL_FILES_ACCESS")), "F180_ALL_FILES_ACCESS = "
+                  + Os.ENV.get("F180_ALL_FILES_ACCESS") + " (given)");
+            check(statusView() == null && FissionActivity.statusText().isEmpty(),
+                  "a VR headset: the activity shows no status screen by itself");
+            check(QtActivity.content.getChildCount() == 1 && QtActivity.content.getChildAt(0) == QtActivity.qtLayout,
+                  "only Qt's view in the activity's content");
+            View.THREADS.clear();
+            showFromQt("VR could not start on this device: test");
+            check(View.THREADS.isEmpty(), "showStatus from Qt's main thread touched no view there " + View.THREADS);
+            check(QtActivity.UI_QUEUE.size() == 1, "... it posted the change to the UI thread ("
+                  + QtActivity.UI_QUEUE.size() + ")");
+            check(statusView() == null, "... nothing shown before the UI thread ran it");
+            QtActivity.runUiQueue();
+            check("VR could not start on this device: test".equals(statusShown()), "shown: " + statusShown());
+            check(onTop(statusView()), "over Qt's view (on top)");
+            check(View.THREADS.size() == 1 && View.THREADS.contains("main"), "views touched on the UI thread only "
+                  + View.THREADS);
+            final ScrollView first = statusView();
+            check(((TextView) first.getChildAt(0)).color == 0xFFFFFFFF && first.background == 0xFF101418,
+                  "white text on a dark background");
+            showFromQt("");
+            QtActivity.runUiQueue();
+            check(statusShown() == null && first.getVisibility() == View.GONE, "\"\" hides it");
+            check("".equals(FissionActivity.statusText()), "statusText() \"\" while hidden");
+            showFromQt("again");
+            QtActivity.runUiQueue();
+            check("again".equals(statusShown()) && statusView() == first && statusViews() == 1,
+                  "shown again: the same view, once in the content (" + statusViews() + ")");
+            showFromQt(null);
+            QtActivity.runUiQueue();
+            check(statusShown() == null, "null hides it too");
+            final java.lang.reflect.Method destroy = FissionActivity.class.getDeclaredMethod("onDestroy");
+            destroy.setAccessible(true);
+            destroy.invoke(new FissionActivity());   // (another instance: the running one stays)
+            showFromQt("still there");
+            QtActivity.runUiQueue();
+            check("still there".equals(statusShown()), "another activity's onDestroy leaves the screen working");
+            break;
+        }
+        case "phone": {
+            final CountDownLatch gate = new CountDownLatch(1);
+            AssetManager.GATE = gate;
+            View.THREADS.clear();
+            new FissionActivity().onCreate(new Bundle());
+            check("0".equals(Os.ENV.get("F180_VR_HEADSET")), "F180_VR_HEADSET = " + Os.ENV.get("F180_VR_HEADSET"));
+            check("0".equals(Os.ENV.get("F180_ALL_FILES_ACCESS")), "F180_ALL_FILES_ACCESS = "
+                  + Os.ENV.get("F180_ALL_FILES_ACCESS") + " (not given)");
+            final String early = statusShown();
+            check(early != null && early.startsWith("Fission 180 is starting (build ")
+                  && early.contains("App files: unpacking") && early.contains("not a VR headset")
+                  && early.contains("adb pull " + results.getPath()),
+                  "not a VR headset: the start shown at once, while the unpack waits:\n" + early);
+            check(onTop(statusView()), "over Qt's view");
+            gate.countDown();
+            QtActivity.qtMainThread.join(TimeUnit.MINUTES.toMillis(5));
+            QtActivity.runUiQueue();
+            check("".equals(QtActivity.mainWaitResult), "files ready");
+            final String ready = statusShown();
+            check(ready != null && ready.contains("App files: ready"), "the unpack's end shown: "
+                  + (ready == null ? null : ready.split("\n")[2]));
+            check(View.THREADS.size() == 1 && View.THREADS.contains("main"),
+                  "views touched on the UI thread only (the unpack thread posted) " + View.THREADS);
+            showFromQt("Fission 180 test started.");
+            QtActivity.runUiQueue();
+            check("Fission 180 test started.".equals(statusShown()), "Python's text replaces the activity's");
+            // (the unpack's progress, were it still running, no longer overwrites Python's text)
+            final java.lang.reflect.Method start = FissionActivity.class.getDeclaredMethod("showStartStatus");
+            start.setAccessible(true);
+            start.invoke(null);
+            QtActivity.runUiQueue();
+            check("Fission 180 test started.".equals(statusShown()), "... and the activity no longer overwrites it");
+            break;
+        }
+        case "devicefail": {
+            new FissionActivity().onCreate(new Bundle());
+            QtActivity.qtMainThread.join(TimeUnit.MINUTES.toMillis(1));
+            QtActivity.runUiQueue();
+            check("main".equals(QtActivity.superOnCreateThread), "Qt's onCreate still ran");
+            check("".equals(QtActivity.mainWaitResult), "files ready");
+            check("1".equals(Os.ENV.get("F180_VR_HEADSET")) && "0".equals(Os.ENV.get("F180_ALL_FILES_ACCESS"))
+                  && !Os.ENV.containsKey("F180_SHARED_DOCUMENTS"),
+                  "the safe answers: a headset, no all-files access, no shared folder ("
+                  + Os.ENV.get("F180_VR_HEADSET") + ", " + Os.ENV.get("F180_ALL_FILES_ACCESS") + ", "
+                  + Os.ENV.get("F180_SHARED_DOCUMENTS") + ")");
+            check(statusView() == null, "nothing shown by itself (taken for a headset)");
+            break;
+        }
+        case "nocontent": {
+            new FissionActivity().onCreate(new Bundle());
+            QtActivity.qtMainThread.join(TimeUnit.MINUTES.toMillis(1));
+            showFromQt("nowhere to go");
+            QtActivity.runUiQueue();   // (would throw out of the UI thread's runnable if not caught)
+            check(statusView() == null, "no content view: nothing shown, nothing thrown");
+            check("nowhere to go".equals(FissionActivity.statusText()), "the text is kept");
             break;
         }
         case "time": {

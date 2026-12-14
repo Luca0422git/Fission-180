@@ -158,6 +158,21 @@ std::string waitForAppFiles()
 #endif
 }
 
+bool showStatus(const std::string& text)
+{
+#ifdef __ANDROID__
+    // (any thread Java knows: Python calls this on Qt's main thread, attached as "QtMainThread";
+    // QJniObject clears a Java exception, and showStatus itself catches everything)
+    const QJniObject jtext = QJniObject::fromString(QString::fromStdString(text));
+    QJniObject::callStaticMethod<void>("org/fission180/FissionActivity", "showStatus",
+                                       "(Ljava/lang/String;)V", jtext.object<jstring>());
+    return true;
+#else
+    log("status screen (Android only): %s", text.empty() ? "(hidden)" : text.c_str());
+    return false;
+#endif
+}
+
 bool makeDirs(const std::string& path)
 {
     if (path.empty()) {
@@ -205,9 +220,21 @@ PyObject* pyLogError(PyObject*, PyObject* args)
     Py_RETURN_NONE;
 }
 
+// show_status(text) -> bool: the status screen (FissionActivity.showStatus); "" hides it.
+PyObject* pyShowStatus(PyObject*, PyObject* args)
+{
+    const char* text = nullptr;
+    if (!PyArg_ParseTuple(args, "s", &text)) {
+        return nullptr;
+    }
+    const bool asked = showStatus(text);
+    return PyBool_FromLong(asked ? 1 : 0);
+}
+
 PyMethodDef g_methods[] = {
     {"log", pyLog, METH_VARARGS, nullptr},
     {"log_error", pyLogError, METH_VARARGS, nullptr},
+    {"show_status", pyShowStatus, METH_VARARGS, nullptr},
     {nullptr, nullptr, 0, nullptr},
 };
 

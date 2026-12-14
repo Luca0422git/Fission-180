@@ -4,7 +4,11 @@ full APK build (hours) would otherwise show wrong:
 
 - the app's icon: the manifest names @mipmap/ic_launcher, and android/res/mipmap-*/ holds it in
   every density, at Android's sizes, the same mark tools/fission180/make_app_icons.py draws;
-  check_apk.sh checks the built APK for it.
+  check_apk.sh checks the built APK for it;
+- the Android side of Quest mode: the manifest asks for all-files access (designs in the shared
+  Documents folder); the names the activity sets and Python reads, and the status screen's call
+  (Python _f180android.show_status -> native showStatus -> FissionActivity.showStatus), agree in
+  the three languages; the host test runs the status screen's scenarios.
 
 They read the repository and are skipped in an installed copy of the module.
 """
@@ -63,6 +67,44 @@ class AppIconTest(unittest.TestCase):
         self.assertIn("application-icon-", check)
         for dpi in ("160", "240", "320", "480", "640"):
             self.assertIn('"%s"' % dpi, check)
+
+
+ACTIVITY = os.path.join(APP, "android", "src", "org", "fission180", "FissionActivity.java")
+FISSION = os.path.join(REPO, "src", "Mod", "Fission180", "fission180")
+
+
+@unittest.skipUnless(os.path.isfile(MANIFEST), "needs the repository (not an installed copy)")
+class AndroidSideTest(unittest.TestCase):
+    def test_manifest_asks_for_all_files_access_and_check_apk_checks_it(self):
+        self.assertIn('<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />', _read(MANIFEST))
+        self.assertIn('"android.permission.MANAGE_EXTERNAL_STORAGE"', _read(APP, "check_apk.sh"))
+
+    def test_the_activity_sets_what_python_reads(self):
+        java = _read(ACTIVITY)
+        core = _read(FISSION, "quest_android_core.py")
+        for name in ("F180_VR_HEADSET", "F180_SHARED_DOCUMENTS", "F180_ALL_FILES_ACCESS", "F180_RESULTS_DIR"):
+            self.assertIn('setEnv("%s"' % name, java, name)
+            self.assertIn(name, core, name)
+        self.assertIn('hasSystemFeature("android.hardware.vr.headtracking")', java)
+        self.assertIn("Environment.isExternalStorageManager()", java)
+
+    def test_python_native_and_java_agree_on_the_status_screen(self):
+        cpp = _read(APP, "native", "f180_android.cpp")
+        self.assertIn('{"show_status", pyShowStatus, METH_VARARGS, nullptr}', cpp)
+        self.assertIn('"org/fission180/FissionActivity", "showStatus",', cpp)
+        self.assertIn('"(Ljava/lang/String;)V"', cpp)
+        java = _read(ACTIVITY)
+        self.assertIn("public static void showStatus(String text)", java)
+        self.assertIn("runOnUiThread(", java)
+        glue = _read(FISSION, "quest_android.py")
+        self.assertIn('getattr(_f180android, "show_status", None)', glue)
+
+    def test_the_host_test_runs_the_status_screen_scenarios(self):
+        script = _read(APP, "activity_hosttest.sh")
+        test = _read(APP, "hosttest", "HostTest.java")
+        for scenario in ("status", "phone", "devicefail", "nocontent"):
+            self.assertRegex(script, r"run \"\$\{W\}/\w\" %s \|\| rc=1" % scenario)
+            self.assertIn('case "%s":' % scenario, test)
 
 
 if __name__ == "__main__":

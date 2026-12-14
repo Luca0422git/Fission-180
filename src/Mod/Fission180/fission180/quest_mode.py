@@ -61,6 +61,11 @@ Once FreeCAD runs (a moment after Fission's own start):
   import check fills it; a later traceback reads the file again);
 - every second, the OpenGL guard is put on the scene of any design opened since (quest_gl).
 
+On Android (fission180/quest_android.py): designs go to the shared Documents folder when Fission
+may use it (else the app's own folder, with a notice), and when VR cannot start (a phone has no VR
+runtime; on the Quest, starts that keep failing) a plain Android status screen says why, which start
+steps were reached and where the logs are; it goes when VR starts.
+
 Never lets an exception out of a timer or handler: one report line, Fission goes on.
 """
 
@@ -90,6 +95,7 @@ STATE = {
     "guarded": [],  # the ways out of VR guarded ("toggle", "close", "escape", "tell")
     "refused": [],  # the ways out refused (why), in order (tests)
     "told": set(),  # VR start problems already reported
+    "last_problem": None,  # what VR said when it last did not start (the status screen)
     "cache_freed": None,  # (files, characters) emptied from linecache
     "focus_freed": 0,  # pop-ups hidden with the keyboard focus still in them (_popup_hidden)
     "gui_steps": None,  # quest_mode_core.run_steps' result at window start
@@ -119,6 +125,17 @@ def active():
     return mode() is not None
 
 
+def _android(name, *args):
+    """quest_android.NAME(*ARGS) (the status screen, the designs folder); never raises."""
+    try:
+        from . import quest_android
+
+        return getattr(quest_android, name)(*args)
+    except Exception as exc:
+        _warn_once("the Android side (%s)" % name, exc)
+        return None
+
+
 # -- Init.py: before any workbench's start-up ------------------------------------------------------
 def at_init():
     """From Init.py. On the Quest: the start-up settings above. True when Quest mode is on."""
@@ -133,6 +150,7 @@ def at_init():
         App.ParamGet(SPLASH[0]).SetBool(SPLASH[1], False)
         log("Quest mode: %s. VR is the only screen; the start-up code of FreeCAD's %s is not run"
             % (core.describe(mode()), ", ".join(core.SKIPPED_GUI_ADDONS)))
+        _android("step", "Fission")  # (the status screen's start steps)
         try:
             from . import quest_gl
 
@@ -401,6 +419,7 @@ def at_gui_init():
         (launch, lambda: QtCore.QTimer.singleShot(0, _launch)),
         ("the phone keyboard off", lambda: app.setAutoSipEnabled(False)),  # (VR has its own)
         ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
+        ("the designs folder", lambda: _android("apply_designs_folder")),  # (Android: shared Documents)
         ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
         (hook, lambda: _install_hook(app), launch),
         ("the main window off the screen", lambda: _off_screen(Gui.getMainWindow()), hook),
@@ -413,6 +432,7 @@ def at_gui_init():
     STATE["gui_steps"] = result
     if launch not in result["done"]:
         return False
+    _android("step", "Quest mode")
     log("Quest mode: windows off the screen, the 3D view does not draw, VR starts by itself%s"
         % ("" if not result["failed"] and not result["skipped"]
            else " (not done: %s)" % ", ".join(result["failed"] + result["skipped"])))
@@ -491,6 +511,7 @@ def _guard_exits(vr_view):
 
         def _tell(text):
             """Quest mode: a VR start problem goes to the report view, once per kind."""
+            STATE["last_problem"] = text  # (the status screen says it when VR cannot start)
             if text in STATE["told"]:
                 return
             STATE["told"].add(text)
@@ -587,6 +608,7 @@ def try_start(now=None):
         if vr_view.running():
             if restarts.started_at is None:
                 restarts.started(now)
+                _android("vr_started")
             return True
         if not restarts.due(now):
             return False
@@ -595,13 +617,17 @@ def try_start(now=None):
         if not vr_view.available():
             if restarts.failed(now, "no VR module"):
                 warn("Quest mode: this build has no VR module (Fission180XR): nothing can be shown")
+            _android("vr_failed", "no VR module")
             return False
+        STATE["last_problem"] = None
         if vr_view.start():
             restarts.started(now)
             log("Quest mode: VR started (%s)" % (vr_view.STATE.get("doc") or "no design in front yet"))
+            _android("vr_started")
             return True
         if restarts.failed(now, "start"):
             log("Quest mode: VR did not start; trying again in %.0f s" % restarts.delay())
+        _android("vr_failed", STATE.get("last_problem") or "VR did not say why")
         return False
     except Exception as exc:
         _warn_once("starting VR", exc)
@@ -620,6 +646,7 @@ def _watch():
         if vr_view.running():
             if restarts.started_at is None:
                 restarts.started(now)
+                _android("vr_started")
             return
         if restarts.started_at is not None:
             restarts.ended(now)

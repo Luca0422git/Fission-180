@@ -12,7 +12,7 @@
      - OpenGL ES 3.2, head tracking, passthrough (required: Fission is a mixed-reality app), hand
        tracking (optional),
        OpenXR permissions and the queries for the runtime broker (Khronos loader AAR 1.1.49's
-       manifest), internet (AI, NAS).
+       manifest), internet (AI, NAS), all-files access (designs in the shared Documents folder).
      - The app's icon (its Library tile): res/mipmap-*/ic_launcher.png, Fission's own mark, made by
        tools/fission180/make_app_icons.py (check_apk.sh checks it is in the APK).
      - No %%INSERT_PERMISSIONS / %%INSERT_FEATURES: everything is declared here, so androiddeployqt
@@ -33,6 +33,14 @@
     <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- All-files access (Luca's choice, 2026-12-14): designs go to the shared Documents folder
+         (Documents/Fission 180 Designs), which survives an uninstall, shows over USB and in the
+         Quest's Files app, and holds what other apps save there. Android grants it only by the
+         person's own hand, once: Settings > Apps > Fission 180 > All files access, or from a PC
+         with adb's appops command (fission-apk.md section 6; an XML comment cannot hold its two
+         dashes). Without it designs stay in the app's own folder, with a notice
+         (fission180/quest_android.py). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" />
 

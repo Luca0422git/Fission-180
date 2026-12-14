@@ -100,6 +100,7 @@ need_in_manifest = {
     "OpenXR runtime broker query": "org.khronos.openxr.runtime_broker",
     "OpenXRRuntimeService query": "org.khronos.openxr.OpenXRRuntimeService",
     "android.permission.INTERNET": "android.permission.INTERNET",
+    "android.permission.MANAGE_EXTERNAL_STORAGE (designs in shared Documents)": "android.permission.MANAGE_EXTERNAL_STORAGE",
     "com.oculus.supportedDevices quest2|quest3|quest3s|questpro": '"quest2|quest3|quest3s|questpro"',
     "com.oculus.vr.focusaware": "com.oculus.vr.focusaware",
     "FissionActivity": "org.fission180.FissionActivity",

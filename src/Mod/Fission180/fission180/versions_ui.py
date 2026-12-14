@@ -127,12 +127,23 @@ def start_folder(doc=None):
     return os.path.expanduser("~")
 
 
-def default_project_folder():
+# QUEST HOOK (fission180/quest_android.py): on Android, the folder designs go to by default when
+# Fission may use the shared Documents folder (Luca's choice); None everywhere else (the PC).
+QUEST_DESIGNS_FOLDER = None
+
+
+def standard_designs_folder():
+    """<Documents>/Fission 180 Designs, Documents as Qt finds it (on Android: the app's own folder,
+    which Android deletes with the app)."""
     try:
         documents = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DocumentsLocation)
     except Exception:
         documents = ""
     return os.path.join(documents or os.path.expanduser("~"), "Fission 180 Designs")
+
+
+def default_project_folder():
+    return QUEST_DESIGNS_FOLDER or standard_designs_folder()
 
 
 def project_folder():

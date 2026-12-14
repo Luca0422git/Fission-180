@@ -6,6 +6,8 @@
 #
 # ASSETS: a staged Gradle project's assets folder (holding f180/install.txt and the zips); default
 # the last python-qt build's (.fission180-cache/android/app-shell/python-qt/package/assets).
+# Work folder: F180_HOSTTEST_DIR (default .fission180-cache/android/app-shell/activity-hosttest;
+# emptied first: give a folder of your own when others may run it too).
 # Compiles the real android/src/org/fission180/FissionActivity.java against small stand-ins for the
 # Android classes it uses (hosttest/stubs: Os, Log, AssetManager, QtActivity, ...; the stand-in
 # QtActivity does what Qt and our main() do: onCreate starts "QtMainThread", which calls
@@ -18,8 +20,15 @@
 #   noexternal  no external files folder: the results folder falls back to <files>/results
 #   broken      a damaged zip: main() gets the error, install-status.txt says FAILED, no stamp
 #   noplan      no install plan in the APK: Qt still starts, main() gets the error, FAILED status
+#   status      (a VR headset) the status screen: never shown by the activity itself; Python's
+#               showStatus touches views only on the UI thread, over Qt's view; "" hides it
+#   phone       (not a VR headset) the start shown at once and while unpacking; Python takes over
+#   devicefail  the device questions throw: safe answers, Qt still starts
+#   nocontent   no content view for the status screen: nothing thrown
 #   --time N    N first starts on fresh folders: the unpack time of these zips on this machine
-# What it cannot show: ART instead of HotSpot, the headset's storage, Android's own classes.
+# What it cannot show: ART instead of HotSpot, the headset's storage, Android's own classes (the
+# views are stand-ins: whether the status screen is really seen over Qt's view, on a phone and on
+# the Quest, only a device shows).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../deps/common.sh
@@ -33,7 +42,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -f "${ASSETS}/f180/install.txt" ] || { f180_log "hosttest: no ${ASSETS}/f180/install.txt (build_apk.sh stages it)"; exit 2; }
-W="${F180_ANDROID}/app-shell/activity-hosttest"
+W="${F180_HOSTTEST_DIR:-${F180_ANDROID}/app-shell/activity-hosttest}"   # (emptied first)
 rm -rf "${W}" && mkdir -p "${W}/classes"
 export JAVA_TOOL_OPTIONS="" _JAVA_OPTIONS=""   # quiet the JVM's "Picked up ..." lines
 
@@ -71,6 +80,11 @@ mv "${W}/broken-assets/${first_zip}.x" "${W}/broken-assets/${first_zip}"
 A="${W}/broken-assets" run "${W}/c" broken || rc=1
 mkdir -p "${W}/empty-assets"
 A="${W}/empty-assets" run "${W}/d" noplan || rc=1
+A="${ASSETS}"
+JOPTS="-Df180.allFiles=1" run "${W}/a" status || rc=1
+JOPTS="-Df180.headset=0" run "${W}/e" phone || rc=1
+JOPTS="-Df180.deviceThrows=1" run "${W}/a" devicefail || rc=1
+JOPTS="-Df180.noContent=1" run "${W}/a" nocontent || rc=1
 if [ "${rc}" = 0 ]; then
     f180_log "hosttest: FissionActivity passed every scenario"
 else

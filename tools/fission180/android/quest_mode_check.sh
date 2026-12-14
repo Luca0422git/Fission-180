@@ -8,6 +8,9 @@
 #   2. monado (with --monado): the real VR module Fission180XR, built for this machine, with
 #      Monado's simulated headset and null compositor as the OpenXR runtime (xr_check.sh's
 #      setup): VR starts by itself at launch, before the test script runs.
+# Each run is told what the app's activity tells Python on Android: a shared Documents folder (in
+# the run's profile) and all-files access given (F180_SHARED_DOCUMENTS, F180_ALL_FILES_ACCESS:
+# fission180/quest_android.py), so designs go there.
 # Each run passes when the test's checks pass, FreeCAD printed no Python error, ended with exit
 # code 0 and left no Fission crash marker (Quest mode closes the off-screen main window
 # FreeCAD's own way when quitting: Qt's quit does not close off-screen windows).
@@ -53,7 +56,9 @@ run() {
         mkdir -p "${profile}/Mod/Fission180XR"
         ln -s "${module}" "${profile}/Mod/Fission180XR/Fission180XR.so"
     fi
+    # (as the app's activity says on Android: the shared Documents folder, all-files access given)
     FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE="${mode}" FISSION180_SMOKE_OUT="${dir}" \
+        F180_SHARED_DOCUMENTS="${profile}/shared/Documents" F180_ALL_FILES_ACCESS=1 \
         timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${GUI}" > "${dir}/quest_mode.log" 2>&1
     rc=$?
     grep -aoE "\[Fission 180\] quest_mode (FAIL|note).*" "${dir}/quest_mode.log" | cut -c1-400

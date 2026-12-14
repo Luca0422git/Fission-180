@@ -16,17 +16,33 @@
 //      APK's zips hold thousands of files, and a UI thread blocked that long makes Android report
 //      the app as not responding. Qt starts as usual meanwhile; main() (on Qt's own thread) calls
 //      waitForFiles() through JNI before it touches the files (native/f180_android.cpp).
+//   3. tells Python what this device is and may do, in the environment too: F180_VR_HEADSET (1 on
+//      a VR headset, 0 on a phone or tablet), F180_SHARED_DOCUMENTS (the shared Documents folder)
+//      and F180_ALL_FILES_ACCESS (1 when the person gave Fission 180 all-files access, else 0):
+//      fission180/quest_android.py picks where designs go and what the status screen says;
+//   4. the status screen: a plain Android text over Qt's (empty) view, for when VR cannot start
+//      (a phone has no VR runtime; on the Quest, a VR start that keeps failing). Fission's Python
+//      fills it through showStatus() (native/f180_android.cpp: _f180android.show_status) and
+//      hides it when VR starts; on a device that is not a VR headset the activity shows how far
+//      the start got by itself until Python takes over. On the Quest with VR running it never
+//      appears. Views are only touched on Android's UI thread (runOnUiThread).
 // Nothing else: no logic. Every failure is logged ("[Fission 180]", tag Fission180), written to
 // install-status.txt and handed to main() (waitForFiles' answer, or F180_INSTALL_ERROR); no
-// exception leaves onCreate or the unpack thread.
+// exception leaves onCreate, the unpack thread, showStatus or the status screen's UI work.
 package org.fission180;
 
 import android.content.res.AssetManager;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.SystemClock;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import org.qtproject.qt.android.bindings.QtActivity;
 
@@ -66,11 +82,133 @@ public class FissionActivity extends QtActivity
     private static volatile String s_progress = "not started";
     private static volatile File s_status;                // install-status.txt, once the folder is known
 
+    // The status screen (4. above). Statics: Python calls showStatus() without an activity at hand.
+    private static volatile FissionActivity s_activity;   // the activity Qt runs in
+    private static volatile String s_statusText = "";     // what the screen shows; "" = hidden
+    private static volatile boolean s_pythonSpoke;        // Python has filled the screen (the activity stops)
+    private static volatile boolean s_headset = true;     // a VR headset (the activity then shows nothing itself)
+    private static volatile String s_buildId = "";
+    private static volatile String s_resultsDir = "";
+    private ScrollView m_statusView;                      // UI thread only
+    private TextView m_statusTextView;
+
     @Override
     public void onCreate(Bundle savedInstanceState)
     {
         prepareFiles();   // never throws; returns at once when an unpack is needed (it runs on its thread)
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState);   // (Qt sets its own view here: the status screen goes above it)
+        s_activity = this;
+        try {
+            if (!s_statusText.isEmpty()) {
+                postStatus(this);             // asked for before this activity existed
+            } else if (!s_headset) {
+                showStartStatus();            // a phone or tablet: how far the start got, at once
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the status screen could not be shown", e);
+        }
+    }
+
+    @Override
+    protected void onDestroy()
+    {
+        if (s_activity == this) {
+            s_activity = null;
+        }
+        super.onDestroy();
+    }
+
+    /**
+     * Fission's status screen: TEXT shown over Qt's view, plain Android text that scrolls; "" (or
+     * null) hides it. Any thread (Python calls it on Qt's main thread through JNI); the views change
+     * on Android's UI thread. Never throws, never waits.
+     */
+    public static void showStatus(String text)
+    {
+        s_pythonSpoke = true;
+        setStatus(text);
+    }
+
+    /** What the status screen shows now ("" = hidden): for tests and diagnostics. */
+    public static String statusText()
+    {
+        return s_statusText;
+    }
+
+    private static void setStatus(String text)
+    {
+        try {
+            s_statusText = text == null ? "" : text;
+            final FissionActivity activity = s_activity;
+            if (activity != null) {
+                postStatus(activity);
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the status screen could not be updated", e);
+        }
+    }
+
+    private static void postStatus(final FissionActivity activity)
+    {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run()
+            {
+                activity.applyStatus();
+            }
+        });
+    }
+
+    // Until Fission's Python takes over: on a device that is not a VR headset, how far the start got.
+    private static void showStartStatus()
+    {
+        if (s_headset || s_pythonSpoke) {
+            return;
+        }
+        setStatus("Fission 180 is starting (build " + s_buildId + ").\n\n"
+                + "App files: " + s_progress + "\n"
+                + "Next: Python, FreeCAD, Fission, Quest mode, then VR.\n\n"
+                + "This device is not a VR headset. Fission 180 for the Quest shows its 3D view and "
+                + "its windows only in VR, so this screen only says how far the start got.\n\n"
+                + "Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)\n"
+                + "Files: adb pull " + s_resultsDir + "\n");
+    }
+
+    // UI thread: the screen made once, put over Qt's view, its text set; hidden for "".
+    private void applyStatus()
+    {
+        try {
+            final String text = s_statusText;
+            if (text.isEmpty()) {
+                if (m_statusView != null) {
+                    m_statusView.setVisibility(View.GONE);
+                }
+                return;
+            }
+            if (m_statusView == null) {
+                m_statusTextView = new TextView(this);
+                m_statusTextView.setTextColor(0xFFFFFFFF);
+                m_statusTextView.setTextSize(18f);   // (sp)
+                m_statusTextView.setPadding(48, 48, 48, 48);
+                m_statusView = new ScrollView(this);
+                m_statusView.setBackgroundColor(0xFF101418);
+                m_statusView.addView(m_statusTextView);
+            }
+            if (m_statusView.getParent() == null) {
+                final ViewGroup content = findViewById(android.R.id.content);
+                if (content == null) {
+                    Log.e(TAG, "[Fission 180] the status screen has nowhere to go (no content view)");
+                    return;
+                }
+                content.addView(m_statusView, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            }
+            m_statusTextView.setText(text);
+            m_statusView.setVisibility(View.VISIBLE);
+            m_statusView.bringToFront();
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] the status screen could not be shown", e);
+        }
     }
 
     /**
@@ -156,8 +294,10 @@ public class FissionActivity extends QtActivity
         }
         results.mkdirs();
         setEnv("F180_RESULTS_DIR", results.getAbsolutePath());
+        s_resultsDir = results.getAbsolutePath();
         final File status = new File(results, STATUS);
         s_status = status;
+        describeDevice();
 
         // 2. The rest of the environment: every value is known before the unpack.
         final List<String[]> plan = readPlan();
@@ -176,6 +316,7 @@ public class FissionActivity extends QtActivity
         setEnv("F180_NATIVE_LIBS", nativeLibs);
         setEnv("F180_APK", getApplicationInfo().sourceDir);
         setEnv("F180_BUILD_ID", id);
+        s_buildId = id;
         for (String[] op : plan) {
             if (op[0].equals("env") && op.length == 3) {
                 setEnv(op[1], op[2].replace("${F180_HOME}", home.getAbsolutePath())
@@ -210,12 +351,14 @@ public class FissionActivity extends QtActivity
                     final String summary = install(files, home, nativeLibs, plan, stamp, status, buildId);
                     final long ms = SystemClock.elapsedRealtime() - t0;
                     s_progress = "ready";
+                    showStartStatus();
                     Log.i(TAG, "[Fission 180] files for build " + buildId + " ready in " + ms + " ms");
                     writeStatus(status, "ready: files for build " + buildId + " unpacked in " + ms + " ms ("
                             + summary + ")\n");
                 } catch (Throwable e) {
                     s_error = "unpacking the app's files failed: " + e;
                     s_progress = "FAILED: " + e;
+                    showStartStatus();
                     Log.e(TAG, "[Fission 180] unpacking the app's files failed", e);
                     writeStatus(status, "FAILED: unpacking the files for build " + buildId + " after "
                             + (SystemClock.elapsedRealtime() - t0) + " ms: " + e + "\n" + stackTrace(e));
@@ -342,10 +485,45 @@ public class FissionActivity extends QtActivity
                 nextReport += 500;
             }
             s_progress = text;
+            showStartStatus();   // (a phone or tablet only, until Python takes over)
             Log.i(TAG, "[Fission 180] preparing Fission: " + text);
             writeStatus(status, text + " for build " + id + "\n"
                     + "If this stays the last line, the unpack failed or was cut short: adb logcat -s Fission180\n");
         }
+    }
+
+    // UI thread, before Qt starts (3. above). Each answer on its own: one that fails is logged and
+    // leaves its variable as the safe answer (a headset, no all-files access).
+    private void describeDevice()
+    {
+        boolean headset = true;
+        try {
+            // (every Quest declares it; the manifest requires it; phones and tablets do not have it)
+            headset = getPackageManager().hasSystemFeature("android.hardware.vr.headtracking");
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] cannot tell whether this device is a VR headset", e);
+        }
+        s_headset = headset;
+        setEnv("F180_VR_HEADSET", headset ? "1" : "0");
+        try {
+            final File documents = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+            if (documents != null) {
+                setEnv("F180_SHARED_DOCUMENTS", documents.getAbsolutePath());
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] cannot find the shared Documents folder", e);
+        }
+        String access = "0";
+        try {
+            // (MANAGE_EXTERNAL_STORAGE, granted by the person: Settings > Apps > Fission 180 >
+            // All files access, or adb shell appops set --uid <package> MANAGE_EXTERNAL_STORAGE allow)
+            access = Environment.isExternalStorageManager() ? "1" : "0";
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] cannot tell whether Fission 180 has all-files access", e);
+        }
+        setEnv("F180_ALL_FILES_ACCESS", access);
+        Log.i(TAG, "[Fission 180] this device: " + (headset ? "a VR headset" : "not a VR headset (no VR)")
+                + "; all-files access " + ("1".equals(access) ? "given" : "not given"));
     }
 
     private List<String[]> readPlan() throws IOException
