@@ -322,6 +322,20 @@ def _open_for_state(global_pos, view_widget=None):
     return open_at(global_pos)
 
 
+def _type_number(kind):
+    return int(getattr(kind, "value", kind))
+
+
+# The three kinds of event the filter acts on, as plain numbers made once: a 3D view hands its
+# filters every event (each mouse move, paint and timer; every frame in VR), and the test that
+# lets almost all of them through untouched should not build Qt's enum members each time
+# (S08-20).
+_PRESS = _type_number(QtCore.QEvent.MouseButtonPress)
+_RELEASE = _type_number(QtCore.QEvent.MouseButtonRelease)
+_CONTEXT_MENU = _type_number(QtCore.QEvent.ContextMenu)
+_WANTED = frozenset((_PRESS, _RELEASE, _CONTEXT_MENU))
+
+
 class _RightClickFilter(QtCore.QObject):
     """Turns a short right click on the 3D view into the marking menu."""
 
@@ -331,17 +345,19 @@ class _RightClickFilter(QtCore.QObject):
 
     def eventFilter(self, obj, event):
         try:
-            kind = event.type()
-            if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.RightButton:
+            kind = _type_number(event.type())
+            if kind not in _WANTED:
+                return False
+            if kind == _PRESS and event.button() == QtCore.Qt.RightButton:
                 self.pressed_at = event.globalPosition().toPoint()
                 return True
-            if kind == QtCore.QEvent.MouseButtonRelease and event.button() == QtCore.Qt.RightButton:
+            if kind == _RELEASE and event.button() == QtCore.Qt.RightButton:
                 start, self.pressed_at = self.pressed_at, None
                 pos = event.globalPosition().toPoint()
                 if start is not None and (pos - start).manhattanLength() <= CLICK_SLOP:
                     _open_for_state(pos, obj)
                 return True
-            if kind == QtCore.QEvent.ContextMenu:
+            if kind == _CONTEXT_MENU:
                 return True  # FreeCAD's own context menu is replaced
         except Exception as exc:
             warn("marking menu: %s" % exc)
