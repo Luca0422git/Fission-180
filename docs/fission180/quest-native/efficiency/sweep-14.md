@@ -37,7 +37,7 @@ second spent here is a second of frozen picture. The worst things found:
 6. Smaller ones: whole bodies copied only to read them (S14-12), face lists built only to count
    them (S14-14), the Split Face bookkeeping after every recompute (S14-15), the zebra stripes
    converting 200,000 points on every camera move (S14-16), and four small polling timers
-   (S14-21).
+   (S14-20).
 
 None of the fixes changes what is drawn or built: each computes exactly the same answer with
 less work, and each names the test that proves it.
@@ -79,11 +79,8 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
 | S14-17 | sketch double-click chain O(n^2) | per double-click | 0.33-0.40 s (1,000 curves), 1.5 s (2,000) |
 | S14-18 | surface modify steps find their picks twice | per recompute | estimate |
 | S14-19 | Isoparametric Curve re-reads the face's surface 257 times | per value change | 4.6-5.0 ms -> 0.2-0.3 ms |
-| S14-20 | Minimum Radius dialog hint and Project panel timers | (folded) | see S14-05, S14-21 |
-| S14-21 | polling timers while a sketch / tool / zebra is open | idle | 4 to 11 wake-ups a second each |
+| S14-20 | polling timers while a sketch / tool / zebra is open | idle | 4 to 11 wake-ups a second each |
 
-(S14-20 is kept as a placeholder id so the numbering in the table matches the sections below; its
-two items are reported inside S14-05 and S14-21.)
 
 ### S14-01 Every shown surface analysis recomputes all its colours and rebuilds its Coin nodes after any recompute in the design (freeze, GPU re-upload; per operation)
 
@@ -508,9 +505,7 @@ two items are reported inside S14-05 and S14-21.)
 - **Fix**: `surface = face.Surface` once in `lengths` and pass it to `_point`.
 - **Behaviour risk**: none. **Test**: `lengths` old vs new; Isoparametric Curve scenario.
 
-### S14-20 (folded into S14-05 and S14-21)
-
-### S14-21 Polling timers while a sketch, a tool or a zebra is open (battery; idle)
+### S14-20 Polling timers while a sketch, a tool or a zebra is open (battery; idle)
 
 - `RightAngleMarks._poll` every 120 ms (`sketch_right_angles.py:37, 246-248, 321-330`) for the
   whole time a sketch with a right-angle mark is open (most sketches), even when nothing moves:
