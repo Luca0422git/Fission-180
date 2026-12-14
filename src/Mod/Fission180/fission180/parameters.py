@@ -509,12 +509,14 @@ def fix_constraint_paths(sketch):
         held = list(sketch.ExpressionEngine)
     except Exception:
         return 0
-    touched = "Touched" in sketch.State
+    held = [(path, expr) for path, expr in held if path.startswith(".Constraints")]
+    if not held:
+        return 0  # nothing to re-bind (most sketches)
+    touched = "Touched" in sketch.State  # (read before the first formula is re-bound)
     for path, expr in held:
-        if path.startswith(".Constraints"):
-            sketch.setExpression(path, None)
-            sketch.setExpression(path[1:], expr)
-            moved += 1
+        sketch.setExpression(path, None)
+        sketch.setExpression(path[1:], expr)
+        moved += 1
     if moved and not touched:
         try:
             sketch.purgeTouched()  # the same formulas on the same dimensions: nothing to rebuild
@@ -526,7 +528,12 @@ def fix_constraint_paths(sketch):
 def fix_document(doc):
     """fix_constraint_paths for every sketch of a design (when it is opened)."""
     moved = 0
-    for obj in doc.Objects:
+    try:
+        # only the sketches are asked, not every object of the design (each activation)
+        found = doc.findObjects("Sketcher::SketchObject")
+    except Exception:
+        found = doc.Objects
+    for obj in found:
         if obj.TypeId == "Sketcher::SketchObject":
             try:
                 moved += fix_constraint_paths(obj)
@@ -668,7 +675,8 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out = read(doc, name, expect, unit=unit)
         out.created = name
         return out
-    params = kinds(doc)
+    every = kinds(doc)  # (worked out once: it lists every parameter)
+    params = dict(every)
     if skip is not None:
         params.pop(skip, None)
     length_unit = unit if unit in core.LENGTH_UNITS else design_unit(doc)
@@ -676,14 +684,14 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     try:
         out = core.read(rest, params, length_unit, expect, True, _resolver(doc), angle_unit)
     except core.ParameterError as mine:
-        if skip is not None and skip in kinds(doc) and skip in _names_in(rest):
+        if skip is not None and skip in every and skip in _names_in(rest):
             raise core.ParameterError("'%s' cannot be worked out from itself." % skip)
         # something FreeCAD's formulas can do that Fission 180's reader does not know
         try:
             expr = core.to_freecad(rest, params)
             compute(doc, expr)
         except Exception:
-            if isinstance(mine, core.UnknownName) and not kinds(doc):
+            if isinstance(mine, core.UnknownName) and not every:
                 raise core.ParameterError(
                     "%s This design has no user parameters yet (MODIFY > Change Parameters, "
                     "or type %s = a value)." % (mine, mine.name)
@@ -890,11 +898,12 @@ def _props_of(obj):
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:
+        have = set(obj.PropertiesList)  # (read once, not once per size)
         return [
             (prop, label)
             for prop, label in known
             # hidden or read-only for this feature's mode: not a size of it now
-            if prop in obj.PropertiesList
+            if prop in have
             and not obj.getEditorMode(prop)
             and not (kind == "Thread" and prop == "Length" and getattr(obj, "FullLength", False))
         ]

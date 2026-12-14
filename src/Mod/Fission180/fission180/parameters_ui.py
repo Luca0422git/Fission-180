@@ -353,9 +353,9 @@ class ParametersDialog(QtWidgets.QDialog):
     def reload(self):
         self._loading = True
         try:
-            self._fill_user()
+            user_rows = self._fill_user()
             model_rows = self._fill_model()
-            self._fill_favorites(model_rows)
+            self._fill_favorites(model_rows, user_rows)
             self._filter()
         except Exception as exc:
             warn("parameters: the lists could not be filled: %s" % exc)
@@ -391,6 +391,7 @@ class ParametersDialog(QtWidgets.QDialog):
                     item.setData(QtCore.Qt.UserRole, row["unit"])
                 self.user.setItem(r, c, item)
         self.user.resizeColumnsToContents()
+        return rows
 
     def _fill_model(self):
         expanded = {
@@ -419,9 +420,9 @@ class ParametersDialog(QtWidgets.QDialog):
             self.model.resizeColumnToContents(c)
         return rows
 
-    def _fill_favorites(self, model_rows):
+    def _fill_favorites(self, model_rows, user_rows):
         entries = []
-        for row in parameters.user_rows(self.doc):
+        for row in user_rows:  # (the rows _fill_user listed: read once per reload)
             if row["favorite"]:
                 cells = [row["name"], unit_label(row["unit"]), row["shown"], row["display"]]
                 entries.append((("user", row["name"]), cells + ["User Parameters"]))
