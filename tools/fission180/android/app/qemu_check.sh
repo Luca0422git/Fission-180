@@ -4,6 +4,9 @@
 # and linker, before a headset.
 #
 #   tools/fission180/android/app/qemu_check.sh [APK]   (default: .fission180-cache/android/apk/fission180-python-qt.apk)
+#   F180_QEMU_ROOT=<Android system root>  (default: Android 10's, below; qemu_root_34.sh makes Android 14's)
+#   F180_QEMU_WORK=<work folder>          (default: .fission180-cache/android/app-shell/qemu-check[-fission];
+#                                          emptied first: give each run of a different root its own)
 #
 # For the Fission APK (it holds libfission180_app.so) it then runs the APK's own FreeCAD + Fission
 # the way the app loads them: first, each on its own, the libraries Qt's loader loads before main()
@@ -32,23 +35,41 @@
 # libraries and links: the standard library zip, its native modules, shiboken6, PySide6's modules
 # (and numpy / pivy when the APK has them).
 # What it cannot show: the app's linker namespace, Qt's Java side (no QApplication), the
-# Quest's GPU, API 34 (the image is Android 10: a PySide6 library that needs a newer C library
-# function fails here and not on the Quest, so those are reported, not failed).
+# Quest's GPU. On Android 10 a PySide6 library that needs a newer C library function fails here and
+# not on the Quest, so those are reported, not failed; on a root of API 34 or newer they must load.
+# Android 14 (the Quest's: Scudo allocator, newer linker): tools/fission180/android/app/qemu_root_34.sh
+# makes its root, F180_QEMU_ROOT points here to it; a root made that way says what it is and which
+# APEX library folders the device's linker adds (.f180-root.sh). Any "Scudo ERROR" fails the check.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../deps/common.sh
 source "${HERE}/../deps/common.sh"
 APK="${1:-${F180_ANDROID}/apk/fission180-python-qt.apk}"
-ROOT="${F180_BUILD}/python/qemu-root"
+ROOT="${F180_QEMU_ROOT:-${F180_BUILD}/python/qemu-root}"
+# What the root is, and the APEX library folders the device's linker gives the system libraries
+# (Android 10's ICU is in its runtime APEX). A root from qemu_root_34.sh says its own (.f180-root.sh).
+F180_ROOT_NAME="Android 10"
+F180_ROOT_API=29
+F180_ROOT_LD_PATH="/apex/com.android.runtime/lib64"
+# shellcheck disable=SC1091
+[ -f "${ROOT}/.f180-root.sh" ] && source "${ROOT}/.f180-root.sh"
 FISSION=0
 python3 -I -c 'import sys, zipfile; sys.exit(0 if "lib/arm64-v8a/libfission180_app.so" in zipfile.ZipFile(sys.argv[1]).namelist() else 1)' "${APK}" 2>/dev/null && FISSION=1
 W="${F180_ANDROID}/app-shell/qemu-check"
 [ "${FISSION}" = 1 ] && W="${F180_ANDROID}/app-shell/qemu-check-fission"
+if [ -n "${F180_QEMU_WORK:-}" ]; then
+    W="${F180_QEMU_WORK}"
+    # The work folder is emptied first: never a folder that is not one of these (no marker, not empty).
+    if [ -d "${W}" ] && [ ! -f "${W}/.f180-qemu-work" ] && [ -n "$(ls -A "${W}")" ]; then
+        f180_log "qemu: ${W} is not empty and not a qemu_check.sh work folder: give a new or empty one"; exit 2
+    fi
+fi
 PY="$(command -v python3.11)"
 command -v qemu-aarch64 > /dev/null || { f180_log "qemu: no qemu-aarch64 on this machine"; exit 2; }
 [ -f "${ROOT}/system/bin/linker64" ] || { f180_log "qemu: no Android system root at ${ROOT} (F180_QEMU_TEST=1 deps/python/build.sh)"; exit 2; }
 [ -f "${APK}" ] || { f180_log "qemu: no APK ${APK}"; exit 2; }
 rm -rf "${W}" && mkdir -p "${W}/nativelibs" "${W}/files" "${W}/apk"
+touch "${W}/.f180-qemu-work"
 
 "${PY}" -I -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); z.extractall(sys.argv[2], [n for n in z.namelist() if n.startswith(("lib/", "assets/"))])' "${APK}" "${W}/apk"
 cp -a "${W}/apk/lib/arm64-v8a/." "${W}/nativelibs/"
@@ -85,7 +106,8 @@ for n in ("zlib", "_ssl", "ssl", "_sqlite3", "_ctypes", "_lzma", "_bz2", "_decim
 need("shiboken6")
 for m in ("QtCore", "QtGui", "QtWidgets", "QtSvg", "QtOpenGL", "QtOpenGLWidgets", "QtNetwork", "QtXml",
           "QtConcurrent", "QtPrintSupport", "QtUiTools", "QtSvgWidgets"):
-    need("PySide6." + m, required=False)   # Android 10's C library may lack what API 34 libraries use
+    # Android 10's C library may lack what API 34 libraries use; from API 34 on they must load.
+    need("PySide6." + m, required=int(os.environ.get("F180_ROOT_API", "29")) >= 34)
 site = os.path.join(sys.prefix, "lib", "python3.11", "site-packages")
 need("numpy", required=os.path.isdir(os.path.join(site, "numpy")))        # required when the APK has it
 need("pivy.coin", required=os.path.isdir(os.path.join(site, "pivy")))
@@ -111,14 +133,36 @@ if failed:
     raise SystemExit(1)
 EOF
 
-f180_log "qemu: running the APK's Python on Android 10's bionic (qemu-aarch64)"
+f180_log "qemu: running the APK's Python on ${F180_ROOT_NAME}'s bionic (qemu-aarch64, root ${ROOT}, work ${W})"
 set +e
-(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs" timeout 900 qemu-aarch64 -L "${ROOT}" \
+(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs" F180_ROOT_API="${F180_ROOT_API}" timeout 900 qemu-aarch64 -L "${ROOT}" \
     "${W}/qemu_pyprobe" "${F180_HOME}/bin/Fission180" "${W}/probe.py") > "${W}/run.log" 2>&1
 rc=$?
 set -e
 grep -v "unused DT entry" "${W}/run.log" | sed 's/^/    /' | head -80
 f180_log "qemu: exit code ${rc} (log ${W}/run.log)"
+# Scudo (Android 11 and later) stops the program on heap misuse; its report goes to stderr here.
+scudo_errors() {
+    local n
+    n="$(cat "$@" 2>/dev/null | grep -c "Scudo ERROR" || true)"
+    [ "${n}" = 0 ] && return 0
+    f180_log "qemu: ${n} Scudo error(s), the allocator stopped the program:"
+    grep -h -A 12 "Scudo ERROR" "$@" 2>/dev/null | sed 's/^/    /' | head -60
+    return 1
+}
+scudo_errors "${W}/run.log" || rc=1
+# The control for that check: a double free, on purpose (native/qemu_heapprobe.c). From API 30 on the
+# root's allocator must stop it, or a "Scudo ERROR" check here could never fire.
+"${CC_ANDROID}" -O0 -fPIE -pie "${HERE}/native/qemu_heapprobe.c" -o "${W}/qemu_heapprobe"
+(cd "${W}" && timeout 120 qemu-aarch64 -L "${ROOT}" "${W}/qemu_heapprobe") > "${W}/heap.log" 2>&1 || true
+if grep -q "Scudo ERROR" "${W}/heap.log"; then
+    f180_log "qemu: ${F180_ROOT_NAME}'s allocator (Scudo) stopped a double free on purpose: $(grep -o "Scudo ERROR.*" "${W}/heap.log" | head -1)"
+elif [ "${F180_ROOT_API}" -ge 30 ]; then
+    f180_log "qemu: ${F180_ROOT_NAME}'s allocator let a double free pass (log ${W}/heap.log): this root has no Scudo"
+    rc=1
+else
+    f180_log "qemu: note: ${F180_ROOT_NAME}'s allocator (jemalloc) lets a double free pass; the Quest's (Scudo) stops it: run this check with F180_QEMU_ROOT set to qemu_root_34.sh's root too"
+fi
 [ "${FISSION}" = 1 ] || exit "${rc}"
 PY_RC="${rc}"
 
@@ -143,11 +187,12 @@ FONT="${W}/fonts/$(basename "${FONT_SRC}")"
 "${PY}" -I "${HERE}/qemu_fission.py" bindings "${W}/nativelibs" "${L}/llvm-readelf" "${L}/llvm-nm" "${W}/bindings.txt"
 export FREECAD_USER_HOME="${F180_USER}/freecad" FREECAD_USER_DATA="${F180_USER}/freecad" FREECAD_USER_TEMP="${W}/cache/freecad"
 mkdir -p "${FREECAD_USER_HOME}" "${FREECAD_USER_TEMP}"
-f180_log "qemu: the APK's FreeCAD + Fission on Android 10's bionic, load groups as on the headset (log ${W}/fission.log)"
+f180_log "qemu: the APK's FreeCAD + Fission on ${F180_ROOT_NAME}'s bionic, load groups as on the headset (log ${W}/fission.log)"
 set +e
 # (Android 10 keeps ICU, which libandroid.so needs (the OpenXR loader and Qt's plugin need libandroid), in
-#  its runtime APEX: on the device the linker's namespace config adds that folder; here the path does)
-SYSLIBS="/apex/com.android.runtime/lib64"
+#  its runtime APEX, Android 14 in its i18n APEX: on the device the linker's namespace config adds that
+#  folder; here the path does)
+SYSLIBS="${F180_ROOT_LD_PATH}"
 (cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/fission-results.json" \
     F180_QEMU_FONT="${FONT}" COIN_FONT_PATH="${W}/fonts" COIN_DEBUG_FONTSUPPORT=1 F180_QEMU_QT_HOME="${W}/qtpaths" \
     timeout 3600 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" group "${W}/first.txt" \
@@ -160,6 +205,7 @@ set -e
 grep -v -e "^BIND " -e "unused DT entry" "${W}/fission.log" | grep -E "Fission 180|Error|rror:|Traceback|FAIL" \
     | sed 's/^/    /' | head -120 || true
 f180_log "qemu: FreeCAD's exit code ${FC_RC}"
+scudo_errors "${W}/fission.log" "${W}/control.log" || FC_RC=1
 # The PC's FreeCAD runs the same script (reference numbers), when the AppImage is unpacked here.
 PC_FC="${F180_REPO}/.fission180-cache/freecad/squashfs-root/usr/bin/freecadcmd"
 PC_RESULTS=""
