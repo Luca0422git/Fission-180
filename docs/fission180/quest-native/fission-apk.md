@@ -253,8 +253,17 @@ Results (`.fission180-cache/android/app-shell/fission-qemu.log`, `qemu-check-fis
 
 ### 4.3 Also built and checked
 
-- **Milestone APK** (`fission180-python-qt.apk`, rebuilt with numpy and the final shell): `app-shell.md`
-  section 8 (check passed, qemu exit 0).
+- **Milestone APK** (`fission180-python-qt.apk`, rebuilt 10:22 with numpy and the final shell:
+  43,099,378 bytes, sha256 `800efab778d07b1a7081f2e1180e9f939c314e0036fb5dee80c4c383b8f4e928`):
+  `check_apk.sh` passed, `qemu_check.sh` exit 0 (numpy `linalg.solve`, pivy, 143 CA certificates
+  "set by sitecustomize", Python finalised cleanly); `app-shell.md` section 8.
+- **The activity's own Java on this PC's JVM** (`activity_hosttest.sh` on the Fission package's
+  assets): every scenario passed (`fresh`, `again`, `noexternal`, `broken`, `noplan`); the real
+  unpack of the Fission APK's files: "ready: files for build ...-d07e79abc890ff05 unpacked in 1618 ms
+  (3 zips, 5326 files, 137754692 bytes, 106 native module links)" (one run, a warm machine; the
+  headset will be slower, `app-shell.md` 9.2).
+- **The shell on Linux** (`linux_smoke.sh`, the FreeCAD AppImage's Python, the changed `stage.py` and
+  `sitecustomize.py`): "python-qt check: PASSED (exit code 0; Python finalised cleanly)".
 - **FreeCAD for Android, rebuilt with ICU** (`tools/fission180/android/freecad/build.sh configure core
   modules gui install check`): "check: 0 problem(s)", 31 ELF files; Part's 9 `FT_` references carry
   the version.
