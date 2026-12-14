@@ -19,22 +19,31 @@ Nothing was built for this report. Scratch files: `.fission180-cache/quest-nativ
   Xerces, ICU, yaml-cpp, fmt, FreeType, Coin, GLU, gl4es, pivy and numpy.
 - **Easy savings:**
   - FreeCAD uses ICU only to ask "is this character a letter?", and that answer is compiled into
-    ICU's code. Its 30.7 MB data file can be left out.
+    ICU's code. Its 30.7 MB data file can be left out. *(Verifier, 2026-12-14: since this was
+    written, wave 2 went further: on Android FreeCAD no longer uses ICU at all and asks Qt instead,
+    `docs/fission180/core-patches.md` entry #23, `CMakeLists.txt:81-85`, `src/Base/Tools.cpp:25-47`.)*
   - FreeCAD needs 34 of the 51 OpenCASCADE libraries in today's desktop build.
-  - Chaquopy's Python library is 5.4 MB, against 25.5 MB in today's desktop build.
+  - ~~Chaquopy's Python library is 5.4 MB, against 25.5 MB in today's desktop build.~~
+    *Corrected by the verifier:* this is not a real saving. The desktop file is big because it
+    carries debugging information (`file`: "with debug_info, not stripped"); stripped, it is
+    5,766,776 bytes, against Chaquopy's 5,389,896. The code itself is about the same size
+    (`size`: 6,033,071 bytes of text+data+bss on the PC, `llvm-size`: 5,662,452 for Chaquopy's).
 - **Something to fix in Fission:** cutting a mesh with the "Uniform" fill uses a FreeCAD mesher that
   lives in the simulation libraries. On the Quest that call would fail. Fission already has another
   way to do the same fill, used for big cuts. It needs to be used here too.
-- **Blocker today:** Qt's own files cannot be downloaded in this sandbox. These are Qt for Android,
-  the host Qt and the PySide6 Android wheels. `download.qt.io` answers, but it sends every real file on
-  to a mirror site, and the sandbox's network refuses the mirror. One Qt mirror host has to be allowed,
-  or the files come from Luca's PC.
+- ~~**Blocker today:** Qt's own files cannot be downloaded in this sandbox.~~ *Resolved since
+  (verifier, 2026-12-14):* the Qt mirror `qt.mirror.constant.com` is now allowed. Qt 6.8.3 for
+  Android, the host Qt and both 6.8.3 Android wheels are downloaded
+  (`.fission180-cache/android/aqtinstall.log`, `.fission180-cache/android/wheels/`), and their
+  sha256 match the ones in this report.
 - **Two traps found (details in section 6):**
   - Chaquopy's Python library has no SONAME, its internal name. If FreeCAD is linked against it the
     usual CMake way, every library records a path on the build machine, and the headset cannot load
     it. I tested this in the sandbox.
-  - PySide6's Android wheels were probably compiled for Android 14 (API 34). The Quest then needs
-    Horizon OS v76 or later. This is a guess until a wheel can be downloaded and checked.
+  - PySide6's Android wheels are compiled for Android 14 (API 34). *Now measured by the verifier*
+    (`.note.android.ident` of `libpyside6.abi3.so`, `QtCore.abi3.so`, `libshiboken6.abi3.so`: API 34,
+    NDK r26b 10909125). The Quest then needs a Horizon OS built on Android 14 (v76 or later, from a
+    search summary of Meta's docs: **unverified**).
 
 ---
 
@@ -44,7 +53,7 @@ Nothing was built for this report. Scratch files: `.fission180-cache/quest-nativ
 
 | Option | 3.11 available? | Evidence | Fit for Fission |
 |-|-|-|-|
-| **Chaquopy's prebuilt Python, Maven Central `com.chaquo.python:target`** | Yes: 3.11.0-2, 3.11.6-0, 3.11.10-0, 3.11.10-1, **3.11.14-0**, 3.11.17-0 | `https://repo1.maven.org/maven2/com/chaquo/python/target/maven-metadata.xml` (read). 3.11.14-0 has `target-3.11.14-0-arm64-v8a.zip` (6,358,349 bytes, sha1 `cb52fcbd912fe4e8abe491a3bb22e0621555a28e`, sha256 `b92651286e61d3e72b8fcb23289d6a2eb243b9c2b8ee7bde9a350f8923e481a1`), `-stdlib.zip` and `-stdlib-pyc.zip` (4,819,241 bytes). | **Recommended.** It is the same 3.11.14 as `pixi.lock:347`. MIT licence (`chaquo/chaquopy` `LICENSE.txt`). |
+| **Chaquopy's prebuilt Python, Maven Central `com.chaquo.python:target`** | Yes: 3.11.0-2, 3.11.6-0, 3.11.10-0, 3.11.10-1, **3.11.14-0**, 3.11.17-0 | `https://repo1.maven.org/maven2/com/chaquo/python/target/maven-metadata.xml` (read). 3.11.14-0 has `target-3.11.14-0-arm64-v8a.zip` (6,358,349 bytes, sha1 `cb52fcbd912fe4e8abe491a3bb22e0621555a28e`, sha256 `b92651286e61d3e72b8fcb23289d6a2eb243b9c2b8ee7bde9a350f8923e481a1`), `-stdlib.zip` and `-stdlib-pyc.zip` (4,819,241 bytes; size **unverified**: Maven Central answered the verifier with HTTP 429). | **Recommended.** It is the same 3.11.14 as `pixi.lock:347`. MIT licence (`chaquo/chaquopy` `LICENSE.txt`). |
 | python-for-android (Kivy) recipe | Possible by pinning. Default is now 3.14.2 | `kivy/python-for-android` `pythonforandroid/recipes/python3/__init__.py:57` (`version = '3.14.2'`), `:207-208` (a 3.11 patch), `:394` (`INSTSONAME=libpython3.11.so`-style soname), `:66` (needs hostpython3, sqlite3, openssl, libffi) | It builds for its own app framework (`pyside6-android-deploy` drives it through buildozer: `deployment-pyside6-android-deploy.rst:6-12`). That framework does not fit our OpenXR activity. Only worth taking its recipe ideas. |
 | BeeWare Python-Android-support | 3.7-3.10, "experimental" 3.11 | `beeware/Python-Android-support` `README.rst:1-11`: "This project has been archived ... that role is now performed by Chaquopy" | No |
 | BeeWare mobile-forge (wheels) | No Android | `beeware/mobile-forge` `README.md:1-24`: semi-retired, "currently only tested for iOS" | No |

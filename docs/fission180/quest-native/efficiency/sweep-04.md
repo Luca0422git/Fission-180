@@ -95,7 +95,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
   SOLID tab), and every face picked or dropped in Edit Delete Face.
 - Evidence: `delete.py:659-664` `delete_faces`: `heal(feature.Shape, faces)  # refuse before
   anything is added`, result thrown away, then `bodies.insert_after_tip` makes the step;
-  `delete.run` recomputes (`delete.py:476`, `timeline_ops.recompute(doc)`) and the step's
+  `delete.run` recomputes (`delete.py:484`, `timeline_ops.recompute(doc)`) and the step's
   execute `DeleteFaceFeature._build` (`delete.py:575-591`) runs
   `obj.Shape = heal(base.Shape, faces, refine=bool(obj.Refine))`: the same base (the new step's
   BaseFeature is the old Tip, `feature`) and the same faces (`source.Shape.getElement(name)`,
@@ -207,8 +207,8 @@ times slower per core than this sandbox; nothing here ran on a headset.
 ### S04-04 A decal weighs its whole body three times on every rebuild (freeze; per operation)
 
 - When: every recompute of a decal: its OK, each value typed or handle released in the Decal
-  dialog (`decal_ui.py:500-525` apply -> schedule), each change of its body (the decal is a
-  later step), stale decals after undo / redo (`decal_ui.py:704-711`).
+  dialog (`decal_ui.py:516-520` apply -> schedule), each change of its body (the decal is a
+  later step), stale decals after undo / redo (`decal_ui.py:708-713`).
 - Evidence: `decal.build` (`decal.py:807-820`) -> `remember_face(obj, face)` (`:634-647`) ->
   `face_record(face, point, shape)` (`:427-447`) -> `_mass(shape)` (`:450-462`):
   `total = sum(s.Volume for s in solids)`, then per solid
@@ -237,7 +237,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
   Nothing is let go when the dialog closes.
 - Evidence: `drafting._face_at` (`drafting.py:962-998`) stores `_FACE_AT[key] = (found,
   shape)` "the shape is kept" for every (shape, point); for the second hinge group it is called
-  on the first group's result, a new solid per angle (`_draft_shape` `:929-939` ->
+  on the first group's result, a new solid per angle (`_draft_shape` `:937-939` ->
   `_scratch` `:1013-1020`). Cleared only past 256 entries (`:996-997`).
   `draft_walls._cached` (`draft_walls.py:98-121`) keeps `(names, shape)` per
   (shape, names, pull), cleared only past 256 entries. `draft_ui.DraftPanel.cleanup`
@@ -281,8 +281,8 @@ times slower per core than this sandbox; nothing here ran on a headset.
 
 ### S04-07 drawing.all_pages scans every object of a design on every rebuild of every design (CPU; per operation)
 
-- When: `drawing_ui`'s watch calls `drawing.drawings(doc)` after every recompute of every open
-  design, with or without drawings (`drawing_ui.py:362-367`), so also after each preview
+- When: `drawing_ui`'s watch (`_Observer`, `drawing_ui.py:354`) calls `drawing.drawings(doc)` after
+  every recompute of every open design, with or without drawings (`drawing_ui.py:362-367`), so also after each preview
   recompute inside any dialog; `_align` on every X / Y change of a view or annotation (each
   step of dragging a view on a sheet, `drawing_ui.py:383-412`); the refresh passes of S04-06.
 - Evidence: `drawing.py:136-146` `sorted([o for o in doc.Objects if o.TypeId == PAGE], ...)`.
@@ -297,7 +297,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
 
 ### S04-08 Derive scans every object on every undo, redo, save and app activation, and re-hashes an out-of-date source each time (CPU; per event)
 
-- When: `derive_ui._Watch` (`derive_ui.py:816-852`): every undo and redo of any design
+- When: `derive_ui._Watch` (`derive_ui.py:814-852`): every undo and redo of any design
   (`_quiet_check` -> `derive.masters(doc)`), every save (`check_all` over every open design,
   `:833-837` -> `:803-813`), every time Fission 180 comes back to the front
   (`applicationStateChanged`, `:873-886`, `:896`), every design opened (`:819-824`).
@@ -324,8 +324,8 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - When: after every Insert Derive / Derive / Edit Derive dialog, until the next one opens.
 - Evidence: `derive_ui.py:122`, `:129` `DerivePanel.last = self`, never cleared (`cleanup`,
   `:539-546`); the panel holds `self.data` = `read_source`'s dict with `shape.copy()` of every
-  body of the source design (`derive.py:160-191`, `:178`) and every sketch's geometry
-  (`:203-215`). Nothing reads `DerivePanel.last` (grep: only `derive_ui.py`).
+  body of the source design (`derive.py:159-191`, `:178`) and every sketch's geometry
+  (`:206-215`). Nothing reads `DerivePanel.last` (grep: only `derive_ui.py`).
 - Cost (`m_misc.py`): one copy of a 406-face solid without triangles = 1.11 MB; a source of
   50 such bodies keeps ~55 MB (guess, scaled).
 - Fix: in `cleanup`: `if DerivePanel.last is self: DerivePanel.last = None` and
@@ -345,7 +345,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
     `_rigid` (`:499-510`) computes every face's `Area` again and `_congruent` again.
   - `_in_place` -> `find_face` (`:282-306`): `face.distToShape(Part.Vertex(point))` for every
     face, a new Vertex each time (`:292`); `_moved_plane` / `_resized_cylinder` the same
-    (`:330-349`, `:352-...`).
+    (`:323-348`, `:351-392`).
   - `chained` (`:650-675`, Chain Faces is on by default): `shape.ancestorsOfType(edge,
     Part.Face)` per edge of each chained face - FreeCAD maps all edges of the whole shape to
     their faces on every call (`src/Mod/Part/App/TopoShapePyImp.cpp:945-947`) - and
@@ -399,7 +399,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
   for as long as the panel exists (the whole session).
 - Evidence: `data_panel_ui.py:999` `self._thumbs = {}`; `_thumbnail` (`:1507-1520`) adds
   `(path, 96) -> (mtime, QIcon of a 96 px pixmap)` for every design listed; nothing removes
-  entries (`refresh` resets `_counts`, `:1325`, not `_thumbs`).
+  entries (`refresh` resets `_counts`, `:1369`, not `_thumbs`).
 - Cost: 96 x 96 x 4 bytes = 36 KB per design with a picture (computed); browsing or searching
   1,000 designs of a project folder or NAS keeps ~36 MB.
 - Fix (same pictures): an LRU cap (`OrderedDict`, `move_to_end` on a hit, drop the oldest past
@@ -431,7 +431,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
 
 ## Looked at and not worth changing (numbers for the record)
 
-- Draft's live picture per mouse move (`draft_live.py:337-372`, `:504-521`): 0.19-0.38 ms for
+- Draft's live picture per mouse move (`draft_live.py:387-401`, `:523-536`): 0.19-0.38 ms for
   268 points (`m_draftlive.py`); handing numpy arrays to Coin was no faster (0.22-0.39 ms) and
   gave the same values.
 - Document tabs (`doc_tabs.py:215-235`), synced every 700 ms by the ribbon
@@ -459,7 +459,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - `design_units._asked_for` disassembles the calling code on a UnitSystem change nobody asked
   for (`design_units.py:118-152`): rare, small. `dialog_fit._check` per focus change of a
   window: a loop over top-level widgets.
-- Data Panel card painting (`data_panel_ui.py:72-174`) makes a few QFont / QFontMetrics /
+- Data Panel card painting (`data_panel_ui.py:77-191`) makes a few QFont / QFontMetrics /
   QColor per card per paint: not measured; the panel is a small list.
 - `derive.read_doc` copies every source body (`derive.py:178`) and every sketch geometry
   (`:215`, `obj.Geometry` already hands out copies): per Derive operation; the shape copy may
@@ -469,7 +469,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
 
 - `surface_analysis.analyses` (`surface_analysis.py:216-217`, another chunk) scans
   `doc.Objects`; S04-03 calls it after every change. Same fix as S04-08 (a).
-- `bodies_row_ui._highlight` (`bodies_row_ui.py:238-244`) hands `extrude_bodies.before_shape`
+- `bodies_row_ui._highlight` (`bodies_row_ui.py:240-244`) hands `extrude_bodies.before_shape`
   to `BodyHighlight.show`, which calls `shape.tessellate()`: if that shape shares its
   OpenCASCADE faces with a document object, the 5.7-degree triangulation is stored on that
   object's faces until it recomputes (RAM). Guess, not checked: the owner of
