@@ -621,10 +621,11 @@ busier: load average 6.7 to 9.9 during the re-runs, so times are higher than the
 are what count.
 
 In plain words for Luca: the report holds up. Its two biggest items (the boolean on every drag step,
-S10-01, and the slow Tangent Chain, S10-04) are real and their fixes give the same results. Four
-fixes need a change before wave 2 makes them, or they would change behaviour: S10-02 (the cache key),
-S10-06 (no rounded-point memo), S10-07 (the handles must keep saying "I am alive" every poll) and
-S10-09 (no Qt import at the top of `preview.py`). One claim was mostly wrong: a Revolve preview does
+S10-01, and the slow Tangent Chain, S10-04) are real and their fixes give the same results. Five
+fixes need a change before wave 2 makes them, or they could change behaviour: S10-02 and S10-05 (a
+cache keyed by `hashCode()` must keep the shape it measured), S10-06 (no rounded-point memo), S10-07
+(the handles must keep saying "I am alive" every poll) and S10-09 (no Qt import at the top of
+`preview.py`). One claim was mostly wrong: a Revolve preview does
 not run its "cut or join?" boolean twice (S10-05); it only builds the revolved solid twice.
 
 | Finding | Verdict | What changed against the report |
@@ -633,7 +634,7 @@ not run its "cut or join?" boolean twice (S10-05); it only builds the revolved s
 | S10-02 | confirmed, fix needs changes | Body path is a body selection, not any 3D click; shared pieces bit-identical (~0.57 s saved here); key/hash/time-limit caveats |
 | S10-03 | confirmed | Re-measured 1.33 ms per move; clicks gain more (`_region_near`) |
 | S10-04 | confirmed | Identical from all 158 start faces; ~1.2 s only for long tangent runs, ~17 ms for a single face |
-| S10-05 | primitives confirmed, Revolve half refuted | Revolve repeats only `tool_shape`, not the copy + `common` |
+| S10-05 | primitives confirmed, Revolve half refuted | Revolve repeats only `tool_shape`, not the copy + `common`; memo must hold the shape |
 | S10-06 | confirmed (wider) | Extrude, Sweep, Loft copy on every call; rounded-point memo unsafe |
 | S10-07 | cost confirmed, handle fix unsafe | `follow_box` is the handle heartbeat (`taskui.live_handles`) |
 | S10-08 | confirmed (not measured) | Keep nodes per region for `set_through` |

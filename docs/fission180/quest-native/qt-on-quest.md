@@ -199,6 +199,8 @@ from C++ with Qt's `JavaVM`/activity handles exactly as Qt Quick 3D Xr does.
    timers (3.1), so Fission's `QTimer` would never poll the STOPPING event and never call `xrEndSession`
    until the app is resumed. Qt Quick 3D Xr's posted-event loop keeps running through `onPause`, but both
    designs freeze at `onStop` (3.1). (Inferred from the sources above; not yet seen on a headset.)
+   *(Verification: true only with Qt's default `android.app.background_running = false`; with `true` the
+   timers keep running and nothing blocks, 3.1. Points 1 and 3 do not depend on this.)*
 3. **Freezes during recompute.** While FreeCAD recomputes on the main thread nothing calls `xrWaitFrame`;
    the study (`docs/fission180/quest-native-study.md` 4.5) already says the world must not freeze.
 
@@ -222,6 +224,15 @@ loop, so Qt's pause/stop never blocks it):
   card (a texture uploaded once, drawn with real GLES in the XR thread's own EGL context, never gl4es).
   The design disappears for that moment instead of freezing in front of the eyes (better looks, e.g.
   keeping the last eye pictures, cost an extra copy of both eyes every frame; decide after measuring).
+  *(Verification, two cautions: (a) for desktop OpenGL (the PC / Monado test path) OpenXR says the
+  session's context "must: not be bound in another thread by the application when calling" `xrBeginFrame`,
+  `xrEndFrame`, `xrAcquireSwapchainImage`, ... (`KhronosGroup/OpenXR-Docs@main:.../extensions/khr/khr_opengl_enable.adoc:62-80`),
+  and VR's context may still be current on the busy main thread; for OpenGL ES the rule is left open "This
+  is an oversight" (`spec:extensions/khr/khr_opengl_es_enable.adoc:55-62`). So the XR thread must only end a
+  frame while the main thread has released VR's context, or the busy-frame path stays Quest-only and
+  untested on the PC. (b) The "working" card's swapchain images are textures of the session's context; the
+  XR thread's own context must share with it, or the card must be a static image (written once by the main
+  thread) that the XR thread only submits.)*
 
 ### 3.5 Priorities and performance levels
 
