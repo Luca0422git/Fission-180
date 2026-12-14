@@ -306,7 +306,10 @@ class HoverLook:
         points, index = [], []
         for face in faces:
             try:
-                verts, tris = face.tessellate(0.1)
+                # A copy of the face is meshed: meshing the design's own face left the fine mesh
+                # stored on the design's shape until the view meshed it again (tens of MB on a
+                # detailed part). The same triangles; the copy shares the face's geometry.
+                verts, tris = face.copy(False).tessellate(0.1)
             except Exception:
                 continue
             start = len(points)

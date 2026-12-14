@@ -1091,6 +1091,12 @@ def check_hover_mesh_not_stored():
         check("hover mesh points", coords.point.getNum() == made, (coords.point.getNum(), made))
         after = _stored_triangles(step.Shape)
         check("hover mesh not stored", after == before, (before, after))
+        # The same triangles as meshing the design's own (unmeshed) faces, as it did before
+        copies = [f.copy(False).tessellate(0.1) for f in faces]
+        own = [f.tessellate(0.1) for f in faces]
+        for i, (a, b) in enumerate(zip(copies, own)):
+            same = [tuple(v) for v in a[0]] == [tuple(v) for v in b[0]] and a[1] == b[1]
+            check("hover mesh same triangles %d" % i, same, (len(a[1]), len(b[1])))
     finally:
         close(doc)
 
@@ -1105,6 +1111,7 @@ CHECKS = [
     check_follow_find,
     check_dimension_at,
     check_made_by,
+    check_hover_mesh_not_stored,
 ]
 
 
