@@ -25,6 +25,8 @@
 #     (libTKOffset's TryProject tests BuildCurve3d's result). One more patch of our own,
 #     f180-0001: four DE providers include a header of TKBinXCAF (not built) and never use it;
 #     the include is removed (no code change; the desktop's TKDE* libraries do not need TKBinXCAF);
+#     f180-0002: FreeType 2.13.3 made FT_Outline.tags unsigned (the prefix has 2.14.1, the desktop
+#     OCCT was compiled against 2.12.1): one line of StdPrs_BRepFont, fixed as OCCT 7.9.0 does;
 #   - exceptions kept in Release (BUILD_RELEASE_DISABLE_EXCEPTIONS=OFF): FreeCAD catches
 #     Standard_Failure; OCCT's default would remove the range checks that throw it;
 #   - RapidJSON on (headers only, at the commit conda-forge's rapidjson 1.1.0.post20240409 uses,
@@ -93,6 +95,8 @@ PATCHES=(
     "0018-Fix-0033576-BRepTools_NurbsConvertModification-NewPo.patch 2a4447051125acd28509575f40db99ec7f8d1533ac7b535b4d99d458161b5bf3"
     # Fission 180's own: needed only because TKBinXCAF is not built (no code change; see the file).
     "f180-0001-drop-unused-BinXCAFDrivers-include.patch cb53d8faff4217bdf6600f6b7d41ec81be3f9d58d3970b24ed50eeb3c045b301"
+    # FreeType 2.13.3+ (the prefix has 2.14.1): OCCT 7.9.0's own fix of the same line.
+    "f180-0002-freetype-2.13.3-outline-tags.patch e8e1301ca4f6ad64beaf7eb09eb33334a8f786d9d77d109480da306bd32d0207"
 )
 
 SRC_ROOT="${F180_SRC}/occt"
@@ -227,9 +231,14 @@ build_locked() {
     n="$(grep -o '^build lin64/clang/lib/lib[A-Za-z0-9]*\.so' "${BUILD_DIR}/build.ninja" | sort -u | wc -l)"
     [ "${n}" = "${#TOOLKITS[@]}" ] || { f180_log "occt: CMake plans ${n} libraries, expected ${#TOOLKITS[@]}"; return 1; }
 
+    # -k 0: keep compiling past a failure, so one run shows every error (printed from this run only).
+    local start
+    touch "${LOG_DIR}/build.log"
+    start="$(($(wc -l < "${LOG_DIR}/build.log") + 1))"
     f180_log "occt: compile ${n} toolkits (-j${OCCT_JOBS}; log: ${LOG_DIR}/build.log)"
-    cmake --build "${BUILD_DIR}" -j "${OCCT_JOBS}" >> "${LOG_DIR}/build.log" 2>&1 \
-        || { grep -B2 -A12 -m3 'error:\|FAILED:' "${LOG_DIR}/build.log" | tail -60; f180_log "occt: compile failed"; return 1; }
+    cmake --build "${BUILD_DIR}" -j "${OCCT_JOBS}" -- -k 0 >> "${LOG_DIR}/build.log" 2>&1 \
+        || { tail -n "+${start}" "${LOG_DIR}/build.log" | grep -E '^FAILED:|error:' | cut -c1-300 | head -40
+             f180_log "occt: compile failed"; return 1; }
 
     # Remove an earlier OCCT install first (these paths hold nothing else), then install.
     f180_log "occt: install into ${F180_PREFIX}"

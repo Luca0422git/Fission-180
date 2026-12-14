@@ -347,9 +347,9 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   (`:446-461`: `remove_document` over every object, `remove` + `_strip` walks each view provider's
   whole scene, `:350-376`, `:412-418`) and after the save `_to_neon` (`:464-480`: `apply_document`
   on every object). Its hooks call this chunk's `neon_scene._before_save` / `_after_save`
-  (`neon_scene.py:237-260`, registered `:369-372`): `_paint_views`, `_sketch_colours`, `repaint()` ->
+  (`neon_scene.py:237-260`, registered at `:378-381`): `_paint_views`, `_sketch_colours`, `repaint()` ->
   `sweep` (`:196-218`) over `_scene_roots` (`:118-140`, which reads `obj.ViewObject.RootNode` of
-  every object of every design), twice per save (`_again`, `:295-302`). All of it exists so the
+  every object of every design), twice per save (`_again`, `:300-307`). All of it exists so the
   thumbnail FreeCAD draws into the file (`src/Gui/Document.cpp:1880`, preference
   `Document/SaveThumbnail`) is in normal colours.
 - **Cost**: not timed (needs the GUI). Counted: on the robot 5,960 objects, so 2 x 5,960 view
@@ -358,7 +358,7 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   after each save and recovery copy.
 - **Fix (same result)**: when `SaveThumbnail` is off (the plan's must-do turns it off on the Quest,
   `2026-12-14-quest-native.md` 2b) skip the neon save hooks entirely (`neon_view` observer and
-  `neon_scene._SaveObserver` `:314-351`): no picture is drawn, so nothing changes in the file.
+  `neon_scene._SaveObserver` `:319-355`): no picture is drawn, so nothing changes in the file.
 - **Saving**: two full-scene passes and a full re-upload per save / recovery copy on the Quest.
 - **Risk**: none with the thumbnail off. **Test**: `neon_scene`, `neon_switch` scenarios; a save in
   Neon with `SaveThumbnail` off leaves every view provider untouched (a node sensor count of 0).
