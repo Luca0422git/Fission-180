@@ -900,12 +900,27 @@ class _Element:
         "segments",
         "outline",
         "samples",
+        "faces",
     )
 
     def __init__(self, doc, obj, sub, feature, short, kind):
         self.doc, self.obj, self.sub = doc, obj, sub
         self.feature, self.short, self.kind = feature, short, kind
         self.points, self.segments, self.outline, self.samples = [], [], None, []
+        self.faces = None  # faces whose sample points are worked out when asked (samples None)
+
+    def sample_points(self):
+        """The points the visibility test looks at, in order. A face's are worked out the first
+        time they are asked: a box made them for every face of the design before its box test,
+        though only the faces it takes are looked at, and only without Select Through or inside
+        a dialog (290 ms of a 780 ms box on a part of 486 faces). A body's come face by face, in
+        face order, so the test stops working them out at the first point that shows."""
+        if self.samples is not None:
+            return self.samples
+        if len(self.faces) == 1:
+            self.samples = _face_samples(self.faces[0])
+            return self.samples
+        return (point for face in self.faces for point in _face_samples(face))
 
     def key(self):
         return (self.feature.Name if self.feature is not None else self.obj, self.short)
@@ -951,8 +966,8 @@ def _polyline(points):
 
 
 def _face_geometry(face, to_screen):
-    """points, segments, outline (the outer wire) of a face on screen, and sample points
-    on the face for the visibility test."""
+    """points, segments, outline (the outer wire) of a face on screen (its sample points for
+    the visibility test: _face_samples, when they are asked)."""
     points, segments, outline = [], [], []
     try:
         wires = face.Wires
@@ -970,6 +985,12 @@ def _face_geometry(face, to_screen):
             segments.extend(_polyline(screen))
             if outer is not None and wire.isSame(outer):
                 outline.extend(screen)
+    return points, segments, outline
+
+
+def _face_samples(face):
+    """Sample points on a face for the visibility test (its middle, the middle of its
+    parameters, else its first vertex)."""
     samples = []
     try:
         com = face.CenterOfMass
@@ -989,7 +1010,7 @@ def _face_geometry(face, to_screen):
             samples.append(face.Vertexes[0].Point)
         except Exception:
             pass
-    return points, segments, outline, samples
+    return samples
 
 
 def _candidates(doc):
@@ -1181,11 +1202,12 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
             el = _Element(doc_name, obj.Name, "", obj, "", "bodies")
             el.points = [to_screen(v.Point) for v in shape.Vertexes]
             faces = []
+            el.faces, el.samples = [], None  # (their samples when asked: sample_points)
             for face in shape.Faces:
-                pts, segs, outline, samples = _face_geometry(face, to_screen)
+                pts, segs, outline = _face_geometry(face, to_screen)
                 faces.append((pts, segs, outline))
                 el.segments.extend(segs)
-                el.samples.extend(samples)
+                el.faces.append(face)
             el.outline = faces  # every face's outline: the box inside any of them touches
             found.append(el)
             continue
@@ -1193,7 +1215,8 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
             for i, face in enumerate(shape.Faces, start=1):
                 short = "Face%d" % i
                 el = _Element(doc_name, obj.Name, prefix + short, feature, short, "faces")
-                el.points, el.segments, el.outline, el.samples = _face_geometry(face, to_screen)
+                el.points, el.segments, el.outline = _face_geometry(face, to_screen)
+                el.faces, el.samples = [face], None  # (its samples when asked: sample_points)
                 found.append(el)
         if "edges" in kinds:
             for i, edge in enumerate(shape.Edges, start=1):
@@ -1233,8 +1256,11 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
             taken.append(el)
     if not filters_.select_through and taken:
         # (planes and axes are drawn see-through: one that shows can be boxed: Guess)
+        per_box = {}
         taken = [
-            el for el in taken if el.kind == "work_geometry" or _is_visible(view, gl, el, to_screen)
+            el
+            for el in taken
+            if el.kind == "work_geometry" or _is_visible(view, gl, el, to_screen, per_box)
         ]
     spent = time.perf_counter() - started
     if spent > 0.5:
@@ -1253,26 +1279,38 @@ def _pixel_mm(view, gl):
         return 0.0
 
 
-def _is_visible(view, gl, el, to_screen):
+def _is_visible(view, gl, el, to_screen, per_box=None):
     """Without Select Through: the element shows at one of its sample points (the pick
     there lands on it, not on something in front of it).
 
     "In front" is measured along the line of sight: a sketch curve lying on a face is
     seen, though the pick at its pixel may land on the face a pixel's width beside the
-    curve's own point (graphics drivers break that depth tie differently)."""
-    try:
-        diag = el.feature.Shape.BoundBox.DiagonalLength
-    except Exception:
-        diag = 100.0
-    tol = core.depth_tolerance(diag)
-    try:
-        look = App.Vector(view.getViewDirection())
-        look = App.Vector(look).normalize() if look.Length > 1e-12 else None
-    except Exception:
-        look = None
-    slack = 2.0 * _pixel_mm(view, gl)
-    ratio = gl.devicePixelRatioF()
-    for point in el.samples:
+    curve's own point (graphics drivers break that depth tie differently).
+
+    per_box: a dict kept for the elements of one box (the view does not change meanwhile):
+    the line of sight, a pixel's size and each part's depth tolerance are read once."""
+    per_box = {} if per_box is None else per_box
+    feature = getattr(el.feature, "Name", None)
+    tol = per_box.get(("tol", feature)) if feature is not None else None
+    if tol is None:
+        try:
+            diag = el.feature.Shape.BoundBox.DiagonalLength
+        except Exception:
+            diag = 100.0
+        tol = core.depth_tolerance(diag)
+        if feature is not None:
+            per_box[("tol", feature)] = tol
+    if "look" not in per_box:
+        try:
+            look = App.Vector(view.getViewDirection())
+            look = App.Vector(look).normalize() if look.Length > 1e-12 else None
+        except Exception:
+            look = None
+        per_box["look"] = look
+        per_box["slack"] = 2.0 * _pixel_mm(view, gl)
+        per_box["ratio"] = gl.devicePixelRatioF()
+    look, slack, ratio = per_box["look"], per_box["slack"], per_box["ratio"]
+    for point in el.sample_points():
         x, y = to_screen(point)
         if not (0 <= x < gl.width() * ratio and 0 <= y < gl.height() * ratio):
             continue
@@ -1306,8 +1344,9 @@ def _shown_faces_first(view, gl, elements):
     hidden = []
     shown = []
     to_screen = _project(view)
+    per_box = {}
     for el in elements:
-        if el.kind == "faces" and not _is_visible(view, gl, el, to_screen):
+        if el.kind == "faces" and not _is_visible(view, gl, el, to_screen, per_box):
             hidden.append(el)
         else:
             shown.append(el)
