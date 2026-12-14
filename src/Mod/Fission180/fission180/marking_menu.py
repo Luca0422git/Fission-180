@@ -392,6 +392,16 @@ def enable():
         _watch["area"] = area
 
 
+def _alive(widget):
+    """False only for a widget Qt has deleted (when it cannot be told: kept, as before)."""
+    try:
+        import shiboken6
+
+        return bool(shiboken6.isValid(widget))
+    except Exception:
+        return True
+
+
 def _install():
     if _watch["filter"] is None:
         return
@@ -399,6 +409,9 @@ def _install():
         widgets = _view_widgets()
     except RuntimeError:
         return
+    # the views of closed designs: Qt has deleted them, only their Python wrappers were left
+    # here, one more for every design opened (E5-09)
+    _filters[:] = [w for w in _filters if _alive(w)]
     for widget in widgets:
         try:
             if widget not in _filters:
