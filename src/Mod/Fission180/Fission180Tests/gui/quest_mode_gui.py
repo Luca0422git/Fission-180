@@ -22,8 +22,10 @@ C  VR started by itself, with no design in front (an empty world); frames run; V
 D  the VR command, View's VR button, Esc in View and Close VR do not end VR (VR keeps showing
    frames), each refusal said once.
 E  a design opened: VR shows it; the desktop 3D view's drawing widget has updates off and keeps
-   its real size (VR's laser needs it); a change to the design and the desktop's redraw request
-   send it no paint event while VR shows frames.
+   its real size (VR's laser needs it: a pick at the view's middle finds the box); a change to
+   the design and the desktop's redraw request send it no paint event while VR shows frames; it
+   never made an OpenGL context (QOpenGLWidget::isValid() false; true on a normal desktop run);
+   with the real module, the left eye's picture shows the design (VR draws it).
 F  a window opened later (a message box) is off the screen too, and VR shows it as a panel.
 G  VR's text keyboard: a dialog asking for a name opens with its name field ready: the keyboard
    comes on the left controller, below it; Shift b o d y space 2 types "Body 2" into the field
@@ -201,7 +203,7 @@ class PaintCounter(QtCore.QObject):
 def e_design():
     doc = App.newDocument("QuestBox")
     box = doc.addObject("Part::Box", "Box")
-    box.Length, box.Width, box.Height = 40.0, 30.0, 20.0
+    box.Length, box.Width, box.Height = 400.0, 200.0, 100.0  # (vr_app's size: well seen by the eye)
     doc.recompute()
     S["doc"] = doc.Name
 
@@ -247,10 +249,14 @@ def e_quiet_view():
     view.graphicsView().installEventFilter(S["counter"])
     S["paints"] = 0
     doc = App.getDocument(S["doc"])
-    doc.getObject("Box").Length = 60.0
+    doc.getObject("Box").Length = 420.0
     doc.recompute()
     view.redraw()  # (what FreeCAD does when the design changes: asks the view to draw)
     view.fitAll()
+    width, height = view.getSize()
+    info = view.getObjectInfo((width // 2, height // 2))
+    h.check("E the view still picks what is under a pixel without drawing (VR's laser does that)",
+            bool(info) and info.get("Object") == "Box", info)
     mark()
 
 
@@ -263,6 +269,26 @@ def e_no_paint():
     h.check("E no paint event reached the desktop 3D view while VR showed frames", S["paints"] == 0, S["paints"])
     h.check("E ... and its OpenGL context was never made (only VR's own context runs Coin)",
             not S.get("gl_valid") and not _gl_made(gl), (S.get("gl_valid"), _gl_made(gl)))
+    if S["xr"] is None:  # (the real module draws: ask for the left eye's next picture)
+        vv().context().reset_world()
+        vv().snapshot(os.path.join(h.OUT_DIR, "quest-left.ppm"))
+        mark()
+
+
+e_no_paint.done = lambda: S["xr"] is not None or frames_since(10)()
+e_no_paint.done_what = "10 frames after asking for the eye's picture"
+
+
+def e_picture():
+    """(the real module) The left eye sees the design: VR draws it, the desktop view never did."""
+    if S["xr"] is not None:
+        return
+    from Fission180Tests.gui import vr_app_steps
+
+    facts = vr_app_steps.eye_picture("quest-left")
+    if facts is not None:
+        h.check("E the eye sees the design in the middle (VR draws it; the desktop view never did)",
+                facts["middle_other"] > 150, facts)
 
 
 # -- F --------------------------------------------------------------------------------------------
@@ -446,6 +472,6 @@ h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 
 h.run("quest_mode", [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view,
-                     e_no_paint, f_message, f_off_screen, g_dialog, g_keyboard_place, g_backspace, g_password,
+                     e_no_paint, e_picture, f_message, f_off_screen, g_dialog, g_keyboard_place, g_backspace, g_password,
                      g_password_typed, g_password_hidden, g_enter, g_press_enter, g_done, h_cache],
       paced_by="state")

@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Checks Fission's Quest mode (src/Mod/Fission180/fission180/quest_mode.py) on Linux, without a
+# Quest: real FreeCAD (tools/fission180/get_freecad.sh) on a virtual screen (xvfb, the GUI tests'
+# environment: tools/fission180/gui_env.sh), started as if it ran on the Quest
+# (FISSION180_TEST_QUEST_MODE), running Fission180Tests/gui/quest_mode_gui.py:
+#   1. fake:   the pretend headset in Python (Fission180Tests/gui/fake_xr.py);
+#   2. monado (with --monado): the real VR module Fission180XR, built for this machine, with
+#      Monado's simulated headset and null compositor as the OpenXR runtime (xr_check.sh's
+#      setup): VR starts by itself at launch, before the test script runs.
+# Each run passes when the test's checks pass, FreeCAD printed no Python error, ended with exit
+# code 0 and left no Fission crash marker (Quest mode closes the off-screen main window
+# FreeCAD's own way when quitting: Qt's quit does not close off-screen windows).
+#
+#   tools/fission180/android/quest_mode_check.sh [--monado] [--xr PATH/Fission180XR.so] [OUT_DIR]
+#
+# --xr: the module to use (default: the one tools/fission180/xr_check.sh builds,
+#       .fission180-cache/xr-check/build/b/xr/Fission180XR.so; run xr_check.sh first).
+set -uo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+MONADO=0
+XR_SO="${REPO}/.fission180-cache/xr-check/build/b/xr/Fission180XR.so"
+OUT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --monado) MONADO=1; shift ;;
+        --xr) XR_SO="$2"; shift 2 ;;
+        *) OUT="$1"; shift ;;
+    esac
+done
+OUT="${OUT:-${REPO}/.fission180-cache/quest-mode-check}"
+mkdir -p "${OUT}"
+OUT="$(cd "${OUT}" && pwd)"
+APPDIR="${REPO}/.fission180-cache/freecad/squashfs-root"
+[ -x "${APPDIR}/AppRun" ] || "${REPO}/tools/fission180/get_freecad.sh" "${REPO}/.fission180-cache/freecad"
+APPRUN="${APPDIR}/AppRun"
+# (run_tests.sh's copy keeps gui_env.sh's fonts; the plain AppRun when it has not made one yet)
+[ -x "${APPDIR}/AppRun-fission180-tests" ] && APPRUN="${APPDIR}/AppRun-fission180-tests"
+# shellcheck source=../gui_env.sh
+source "${REPO}/tools/fission180/gui_env.sh"
+export FISSION180_NO_INTERNET=1 FISSION180_AI_NAMES=off
+GUI="${REPO}/src/Mod/Fission180/Fission180Tests/gui/quest_mode_gui.py"
+FAILED=()
+
+# run NAME MODE [MODULE]: one start of FreeCAD in a fresh profile, its log in OUT/NAME/.
+run() {
+    local name="$1" mode="$2" module="${3:-}" dir="${OUT}/$1" profile rc ok=1
+    rm -rf "${dir}" && mkdir -p "${dir}"
+    profile="$(mktemp -d)"
+    mkdir -p "${profile}/Mod"
+    ln -s "${REPO}/src/Mod/Fission180" "${profile}/Mod/Fission180"
+    if [ -n "${module}" ]; then  # (FreeCAD puts each Mod folder on Python's path at start)
+        mkdir -p "${profile}/Mod/Fission180XR"
+        ln -s "${module}" "${profile}/Mod/Fission180XR/Fission180XR.so"
+    fi
+    FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE="${mode}" FISSION180_SMOKE_OUT="${dir}" \
+        timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${GUI}" > "${dir}/quest_mode.log" 2>&1
+    rc=$?
+    grep -aoE "\[Fission 180\] quest_mode (FAIL|note).*" "${dir}/quest_mode.log" | cut -c1-400
+    grep -aoE "\[Fission 180\] Quest mode.*" "${dir}/quest_mode.log" | cut -c1-200
+    if grep -aq "Traceback (most recent call last)" "${dir}/quest_mode.log"; then
+        grep -a -A 8 "Traceback (most recent call last)" "${dir}/quest_mode.log" | head -40
+        ok=0
+    fi
+    python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print('[Fission 180] quest_mode_check: %s: %d checks, %d failed' % (sys.argv[2], len(r['checks']), sum(not c['ok'] for c in r['checks']))); sys.exit(0 if r['passed'] else 1)" \
+        "${dir}/quest_mode-result.json" "${name}" 2>/dev/null || ok=0
+    if [ "${rc}" != 0 ]; then
+        echo "[Fission 180] quest_mode_check: ${name}: FreeCAD ended with exit code ${rc}"
+        ok=0
+    fi
+    if compgen -G "${profile}/Fission180/crash/running-*.json" > /dev/null; then
+        echo "[Fission 180] quest_mode_check: ${name}: Fission's crash marker was left (FreeCAD did not end cleanly)"
+        ok=0
+    fi
+    rm -rf "${profile}"
+    if [ "${ok}" = 1 ]; then
+        echo "[Fission 180] quest_mode_check: ${name}: passed"
+    else
+        echo "[Fission 180] quest_mode_check: ${name}: FAILED (see ${dir}/quest_mode.log)"
+        FAILED+=("${name}")
+    fi
+}
+
+echo "[Fission 180] quest_mode_check: 1. the pretend headset"
+run fake fake
+
+if [ "${MONADO}" = 1 ]; then
+    echo "[Fission 180] quest_mode_check: 2. Monado's simulated headset, the real VR module"
+    if [ ! -f "${XR_SO}" ]; then
+        echo "[Fission 180] quest_mode_check: no ${XR_SO}: run tools/fission180/xr_check.sh first (it builds it)"
+        FAILED+=("monado (no module)")
+    else
+        export XDG_RUNTIME_DIR="${OUT}/runtime"
+        mkdir -p "${XDG_RUNTIME_DIR}" && chmod 700 "${XDG_RUNTIME_DIR}"
+        rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
+        # (monado-service watches its standard input: a pipe held open, as xr_check.sh does)
+        mkfifo "${XDG_RUNTIME_DIR}/monado-stdin"
+        XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 XRT_LOG=warning monado-service \
+            < "${XDG_RUNTIME_DIR}/monado-stdin" > "${OUT}/monado.log" 2>&1 &
+        monado=$!
+        exec 9> "${XDG_RUNTIME_DIR}/monado-stdin"
+        # Monado makes its socket in XDG_RUNTIME_DIR once it runs: wait for that, not a time
+        for _ in $(seq 1 100); do
+            compgen -G "${XDG_RUNTIME_DIR}/monado*_comp_ipc" > /dev/null && break
+            kill -0 "${monado}" 2>/dev/null || break
+            sleep 0.1
+        done
+        # GLX, not EGL: OpenXR's Linux OpenGL binding takes a GLX context (xr_check.sh)
+        QT_XCB_GL_INTEGRATION=xcb_glx XR_RUNTIME_JSON="${XR_RUNTIME_JSON:-/usr/share/openxr/1/openxr_monado.json}" \
+            run monado 1 "$(cd "$(dirname "${XR_SO}")" && pwd)/$(basename "${XR_SO}")"
+        exec 9>&-
+        kill "${monado}" 2>/dev/null
+        wait "${monado}" 2>/dev/null
+    fi
+fi
+
+if [ ${#FAILED[@]} -gt 0 ]; then
+    joined="$(printf '%s, ' "${FAILED[@]}")"
+    echo "[Fission 180] quest_mode_check: FAILED: ${joined%, }"
+    exit 1
+fi
+echo "[Fission 180] quest_mode_check: passed (logs in ${OUT})"

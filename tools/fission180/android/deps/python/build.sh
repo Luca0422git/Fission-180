@@ -53,6 +53,8 @@
 #   FORCE=1      rebuild everything (each step is otherwise skipped when its stamp matches)
 #   JOBS=n       parallel jobs (default 2)
 #   F180_RECHECK=1   run the checks and the size report again on an existing install
+#   F180_QEMU_TEST=1 also run the build on Android 10's bionic under qemu-aarch64 (downloads the
+#                    474 MB arm64 emulator image once; see qemu_test)
 
 set -euo pipefail
 
@@ -894,6 +896,233 @@ EOF
     f180_log "python: link tests passed (embedding, OpenSSL client, numpy C-API module) in ${t}"
 }
 
+# =============================================================================================
+# Optional (F180_QEMU_TEST=1, needs qemu-aarch64 and debugfs): RUN the build on Android's real C
+# library. Android 10's arm64 emulator image (API 29 = our minimum) gives bionic's linker64,
+# libc/libm/libdl, liblog, libz...; qemu-user runs our aarch64 python3.11 with them on this x86
+# machine. Proves what static checks cannot: the interpreter starts, every extension module loads
+# and works (OpenSSL handshake, libffi callbacks, numpy maths), PySide6's modules load against
+# this libpython. Not the Quest (no GPU, no Horizon OS), but the same C library and loader rules.
+QEMU_IMG_URL="https://dl.google.com/android/repository/sys-img/android/arm64-v8a-29_r08.zip"
+QEMU_IMG_SHA256="7fd1610e16a69ac2e202278e82077de134ce404fe099d872019f69f3a340acdd"   # sha1 fa0d67d7... in Google's sys-img2-3.xml
+qemu_root() {
+    local dir="${SRC_ROOT}/android-runtime" root="${BUILD_ROOT}/qemu-root" zip l t
+    zip="${dir}/arm64-v8a-29_r08.zip"
+    [ -f "${root}/.ready" ] && return 0
+    f180_fetch "${QEMU_IMG_URL}" "${zip}" "${QEMU_IMG_SHA256}"
+    rm -rf "${dir}/arm64-v8a" "${root}"
+    unzip -o -q "${zip}" arm64-v8a/system.img -d "${dir}"
+    # system.img = GPT disk; its "super" partition holds the logical partitions (liblp metadata).
+    "${HOSTPY}" -I - "${dir}/arm64-v8a/system.img" "${dir}/system.ext4" <<'EOF'
+import struct, sys
+img, out = sys.argv[1], sys.argv[2]
+f = open(img, "rb")
+f.seek(512); hdr = f.read(92)
+assert hdr[:8] == b"EFI PART"
+lba, n, size = struct.unpack_from("<QII", hdr, 72)
+f.seek(lba * 512)
+parts = {}
+for _ in range(n):
+    e = f.read(size)
+    first, last = struct.unpack_from("<QQ", e, 32)
+    parts[e[56:128].decode("utf-16-le").rstrip("\0")] = first * 512
+sup = parts["super"]
+f.seek(sup + 4096); g = f.read(4096)
+assert struct.unpack_from("<I", g, 0)[0] == 0x616C4467            # LP geometry
+max_size = struct.unpack_from("<I", g, 40)[0]
+f.seek(sup + 3 * 4096); h = f.read(max_size)
+assert struct.unpack_from("<I", h, 0)[0] == 0x414C5030            # LP metadata header
+hsize = struct.unpack_from("<I", h, 8)[0]
+(po, pn, ps), (eo, en, es) = struct.unpack_from("<III", h, 80), struct.unpack_from("<III", h, 92)
+t = h[hsize:]
+ext = [struct.unpack_from("<QIQI", t, eo + i * es) for i in range(en)]
+for i in range(pn):
+    e = t[po + i * ps: po + (i + 1) * ps]
+    if e[:36].rstrip(b"\0") != b"system":
+        continue
+    first, num = struct.unpack_from("<II", e, 40)
+    with open(out, "wb") as o:
+        for nsec, kind, start, _ in ext[first:first + num]:
+            assert kind == 0
+            f.seek(sup + start * 512); left = nsec * 512
+            while left:
+                b = f.read(min(left, 1 << 24)); o.write(b); left -= len(b)
+EOF
+    mkdir -p "${root}/system/bin" "${root}/apex"
+    debugfs -R "rdump /system/apex/com.android.runtime.debug ${root}/apex" "${dir}/system.ext4" >/dev/null 2>&1
+    mv "${root}/apex/com.android.runtime.debug" "${root}/apex/com.android.runtime"
+    debugfs -R "rdump /system/lib64 ${root}/system" "${dir}/system.ext4" >/dev/null 2>&1
+    # Absolute symlinks (/apex/...) would point into the build machine: make them relative.
+    while IFS= read -r l; do
+        t="$(readlink "${l}")"
+        case "${t}" in /*) ln -sfn "$(realpath -m --relative-to="$(dirname "${l}")" "${root}${t}")" "${l}" ;; esac
+    done < <(find "${root}/system" "${root}/apex" -type l)
+    cp "${root}/apex/com.android.runtime/bin/linker64" "${root}/system/bin/linker64"
+    rm -rf "${dir}/arm64-v8a" "${dir}/system.ext4"
+    [ -f "${root}/apex/com.android.runtime/lib64/bionic/libc.so" ] || { f180_log "python: no bionic in the image"; return 1; }
+    touch "${root}/.ready"
+}
+
+qemu_test() {
+    if ! command -v qemu-aarch64 >/dev/null || ! command -v debugfs >/dev/null; then
+        f180_log "python: qemu run test skipped (needs qemu-aarch64 and debugfs)"; return 0
+    fi
+    qemu_root
+    local root="${BUILD_ROOT}/qemu-root" t="${BUILD_ROOT}/qemu-test"
+    local qtlib="${F180_ANDROID}/qt/6.8.3/android_arm64_v8a/lib"
+    rm -rf "${t}"; mkdir -p "${t}/lib"
+    cp "${NDK_LIBDIR}/libc++_shared.so" "${t}/lib/"
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=localhost \
+        -days 2 -keyout "${t}/key.pem" -out "${t}/cert.pem" >/dev/null 2>&1
+    cat > "${t}/quest_python_test.py" <<'EOF'
+"""Fission 180: runs on the Quest build of CPython (bionic under qemu). Prints one line per check."""
+import os, sys, time
+results = []
+def check(name, fn, optional=False):
+    t0 = time.perf_counter()
+    try:
+        detail = fn()
+        results.append(True)
+        print(f"[Fission 180] OK   {name}: {detail} ({time.perf_counter() - t0:.2f} s under qemu)")
+    except Exception as exc:
+        results.append(optional)
+        word = "INFO" if optional else "FAIL"
+        print(f"[Fission 180] {word} {name}: {type(exc).__name__}: {exc}")
+
+def interpreter():
+    import sysconfig
+    assert sys.version_info[:3] == (3, 11, 14)
+    return (f"{sys.version.split()[0]} {sys.platform} api={sys.getandroidapilevel()} "
+            f"soabi={sysconfig.get_config_var('SOABI')} home={sys.prefix}")
+def stdlib_imports():
+    names = ("_ssl ssl hashlib hmac ctypes zlib bz2 lzma sqlite3 decimal _decimal json _json select "
+             "socket struct mmap array math cmath datetime unicodedata pyexpat xml.etree.ElementTree "
+             "xml.dom.minidom binascii zipfile tempfile subprocess threading queue uuid random "
+             "statistics base64 csv html secrets pickle fractions colorsys wave http.client "
+             "urllib.request multiprocessing asyncio faulthandler resource signal platform cProfile "
+             "pstats shlex glob difflib dis inspect runpy getpass importlib.metadata unittest "
+             "sqlite3 _multiprocessing fcntl termios grp pwd _posixsubprocess _bisect _heapq _csv "
+             "_struct _pickle _datetime _zoneinfo _sha512 _blake2 _sha3 _md5 _sha1 _sha256 _lsprof "
+             "_queue _random _socket _statistics _contextvars _asyncio _elementtree _opcode "
+             "_codecs_cn _codecs_jp _multibytecodec syslog").split()
+    import importlib
+    for n in names:
+        importlib.import_module(n)
+    return f"{len(set(names))} modules"
+def pyc_mode():
+    import os as m, importlib.util
+    pyc = importlib.util.cache_from_source(m.__file__)
+    flags = int.from_bytes(open(pyc, "rb").read(8)[4:8], "little")
+    assert flags == 1, flags        # hash-based, not checked against the source
+    return f"{os.path.basename(pyc)} flags={flags} (unchecked-hash)"
+def compression():
+    import zlib, bz2, lzma
+    data = os.urandom(1000) * 50
+    for mod in (zlib, bz2, lzma):
+        assert mod.decompress(mod.compress(data)) == data
+    return "zlib bz2 lzma round trips"
+def hashes():
+    import hashlib, hmac
+    assert hashlib.sha256(b"abc").hexdigest().startswith("ba7816bf")
+    assert hashlib.md5(b"abc").hexdigest() == "900150983cd24fb0d6963f7d28e17f72"
+    assert hashlib.sha3_256(b"").hexdigest().startswith("a7ffc6f8")
+    hashlib.blake2b(b"x").hexdigest(); hmac.new(b"k", b"m", "sha256").hexdigest()
+    return f"{len(hashlib.algorithms_available)} algorithms available"
+def tls_loopback():
+    import ssl
+    here = os.path.dirname(__file__)
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.load_cert_chain(os.path.join(here, "cert.pem"), os.path.join(here, "key.pem"))
+    client = ssl.create_default_context(cafile=os.path.join(here, "cert.pem"))
+    a, b = ssl.MemoryBIO(), ssl.MemoryBIO(); c, d = ssl.MemoryBIO(), ssl.MemoryBIO()
+    s = server.wrap_bio(a, b, server_side=True)
+    cl = client.wrap_bio(c, d, server_hostname="localhost")
+    for _ in range(10):
+        for obj, inp, out, peer_in in ((cl, c, d, a), (s, a, b, c)):
+            try:
+                obj.do_handshake()
+            except ssl.SSLWantReadError:
+                pass
+            data = out.read()
+            if data:
+                peer_in.write(data)
+    cl.write(b"ping"); a.write(d.read()); msg = s.read(4)
+    assert msg == b"ping"
+    return f"{ssl.OPENSSL_VERSION}, {cl.version()} {cl.cipher()[0]}"
+def https_via_proxy():
+    import urllib.request, ssl
+    if not os.environ.get("HTTPS_PROXY"):
+        return "skipped (no HTTPS_PROXY)"
+    with urllib.request.urlopen("https://pypi.org/simple/numpy/", timeout=60) as r:
+        body = r.read(200)
+        return f"HTTP {r.status}, {len(body)} bytes read, verified with {ssl.get_default_verify_paths().cafile or os.environ.get('SSL_CERT_FILE')}"
+def ctypes_ffi():
+    import ctypes
+    libc = ctypes.CDLL("libc.so")
+    assert libc.strlen(b"Fission") == 7
+    CMP = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int))
+    arr = (ctypes.c_int * 6)(5, 3, 9, 1, 7, 2)
+    libc.qsort(arr, 6, ctypes.sizeof(ctypes.c_int), CMP(lambda x, y: x[0] - y[0]))
+    assert list(arr) == [1, 2, 3, 5, 7, 9]
+    ctypes.CDLL(None); ctypes.CDLL("libpython3.11.so"); ctypes.CDLL("libz.so")
+    import ctypes.util
+    return f"strlen, qsort with a Python callback (libffi closure), CDLL(None/by soname); find_library('c')={ctypes.util.find_library('c')}"
+def sqlite():
+    import sqlite3
+    con = sqlite3.connect(":memory:")
+    con.execute("create table t(x)"); con.executemany("insert into t values (?)", [(i,) for i in range(100)])
+    assert con.execute("select sum(x) from t").fetchone()[0] == 4950
+    return f"SQLite {sqlite3.sqlite_version}"
+def decimal_json_threads():
+    import decimal, json, threading, queue
+    assert str(decimal.Decimal(1) / decimal.Decimal(7))[:8] == "0.142857"
+    assert json.loads(json.dumps({"a": [1, 2.5, None]})) == {"a": [1, 2.5, None]}
+    q = queue.Queue(); ts = [threading.Thread(target=q.put, args=(i,)) for i in range(8)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    return f"decimal (C), json, 8 threads; {os.cpu_count()} CPUs"
+def numpy_checks():
+    import numpy as np, importlib.metadata
+    assert np.__version__ == "1.26.4" and importlib.metadata.version("numpy") == "1.26.4"
+    rng = np.random.default_rng(1)
+    m = rng.random((1000, 3, 3)) + np.eye(3) * 3
+    b = rng.random((1000, 3, 1))
+    x = np.linalg.solve(m, b)
+    assert np.allclose(m @ x, b)
+    assert np.allclose(np.linalg.det(m), [np.linalg.det(k) for k in m[:]])
+    s = np.einsum("nij,nkj->nik", m, m)
+    w = np.linalg.eigvalsh(s); assert (w > 0).all()
+    v = rng.random(200000).astype(np.float32); assert (np.diff(np.sort(v)) >= 0).all()
+    assert np.finfo(np.longdouble).nmant == 112        # IEEE binary128 on aarch64 Android
+    feats = np.core._multiarray_umath.__cpu_features__
+    on = [k for k, v in feats.items() if v]
+    return f"numpy {np.__version__}: solve/det/eigvalsh on 1000 stacked 3x3, einsum, sort; CPU features in use {on}"
+def pyside():
+    import shiboken6, PySide6
+    from PySide6 import QtCore
+    return f"PySide6 {PySide6.__version__}, Qt {QtCore.qVersion()}, shiboken6 {shiboken6.__version__}"
+
+for name, fn in [("interpreter", interpreter), ("stdlib imports", stdlib_imports), (".pyc", pyc_mode),
+                 ("compression", compression), ("hashlib/hmac", hashes), ("TLS handshake", tls_loopback),
+                 ("ctypes/libffi", ctypes_ffi), ("sqlite3", sqlite),
+                 ("decimal/json/threads", decimal_json_threads), ("numpy", numpy_checks)]:
+    check(name, fn)
+# Need the network (the sandbox's proxy) and PySide6 + Qt from deps/qt-pyside: reported, not required.
+check("HTTPS through the sandbox proxy", https_via_proxy, optional=True)
+check("PySide6 + QtCore load against this libpython", pyside, optional=True)
+print(f"[Fission 180] {sum(results)}/{len(results)} checks passed")
+EOF
+    f180_log "python: running the Quest build under qemu-aarch64 on Android 10's bionic"
+    local status=0
+    PYTHONHOME="${F180_PREFIX}" PYTHONDONTWRITEBYTECODE=1 SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" \
+        LD_LIBRARY_PATH="${F180_PREFIX}/lib:${t}/lib:${qtlib}" \
+        timeout 1800 qemu-aarch64 -L "${root}" "${F180_PREFIX}/bin/python${PY_MM}" "${t}/quest_python_test.py" \
+        2>&1 | tee "${t}/result.log" || status=1
+    LD_LIBRARY_PATH="${F180_PREFIX}/lib:${t}/lib" timeout 600 qemu-aarch64 -L "${root}" \
+        "${BUILD_ROOT}/linktest/embed" "${F180_PREFIX}" 2>&1 | tee -a "${t}/result.log" || status=1
+    grep -q 'FAIL' "${t}/result.log" && status=1
+    return "${status}"
+}
+
 module_report() {
     local dyn="${F180_PREFIX}/lib/python${PY_MM}/lib-dynload"
     f180_log "python: extension modules built ($(find "${dyn}" -name '*.so' | wc -l) in lib-dynload):"
@@ -940,6 +1169,7 @@ if [ "${F180_RECHECK:-0}" = 1 ] && [ -f "${STAMP}" ]; then
     check_install
     module_report
     report_sizes
+    [ "${F180_QEMU_TEST:-0}" != 1 ] || qemu_test
     exit 0
 fi
 
@@ -969,5 +1199,6 @@ install_into_prefix
 check_install
 module_report
 report_sizes
+[ "${F180_QEMU_TEST:-0}" != 1 ] || qemu_test
 final_hash > "${STAMP}"
 f180_log "python ${PY_VER} + numpy ${NUMPY_VER}: done"

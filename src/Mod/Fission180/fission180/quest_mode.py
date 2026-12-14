@@ -20,14 +20,13 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   them (QWidget.grab) and click through them;
 - Qt's own on-screen keyboard is off (QApplication.autoSipEnabled): the Android phone keyboard
   does not belong in VR; VR's keyboard (vr_keyboard.py) types instead;
-- the desktop 3D view never draws: each QOpenGLWidget gets setUpdatesEnabled(False) as it is
-  shown. Not a 0 x 0 size: VR's laser drives the 3D view with mouse events at the pixel under
-  the laser (vr_pointer.py), which needs the view's real size. With updates off Qt never sends it
-  a paint event (QWidget.update / repaint return at once, the repaint manager skips it), so
-  FreeCAD's QuarterWidget.paintEvent, the only place it draws, never runs; and its OpenGL
-  context is never made on the Quest (QOpenGLWidget makes it on Show only for a window that is
-  composed on screen, which a WA_DontShowOnScreen window never is), so only VR's own context
-  ever runs Coin (gl4es' one-context rule, qt-on-quest.md 5.4);
+- the desktop 3D view never draws and never makes an OpenGL context, so only VR's own context
+  ever runs Coin (gl4es' one-context rule, qt-on-quest.md 5.4): each QOpenGLWidget gets
+  setUpdatesEnabled(False) (Qt then never sends it a paint event: QWidget.update / repaint
+  return at once, the repaint manager skips it, so FreeCAD's QuarterWidget.paintEvent, the only
+  place it draws, never runs), and the Show and Resize events in which Qt would make its context
+  never reach it (_gl_event). Not a 0 x 0 size: VR's laser drives the 3D view with mouse events
+  at the pixel under the laser (vr_pointer.py), which needs the view's real size;
 - Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used;
 - when the application is asked to quit, FreeCAD's main window is closed first, its own way (Qt
   closes only windows that are on a screen: _quit_asked).
@@ -133,20 +132,24 @@ class _Hook:
     def make(cls):
         if cls.cls is None:
             QtCore, _QtWidgets = _qt()
-            show, quit_event = QtCore.QEvent.Show, QtCore.QEvent.Quit
+            show, resize, quit_event = QtCore.QEvent.Show, QtCore.QEvent.Resize, QtCore.QEvent.Quit
             application = QtCore.QCoreApplication
 
             class WindowHook(QtCore.QObject):
-                """Every widget shown: a window goes off the screen, an OpenGL widget stops
-                drawing (see the module's text). The application asked to quit: FreeCAD's main
-                window closes first (_quit_asked). Nothing else does anything."""
+                """A window shown goes off the screen; an OpenGL widget never makes its OpenGL
+                context (_gl_event); the application asked to quit: FreeCAD's main window closes
+                first (_quit_asked). Every other event goes on untouched. (An application-wide
+                filter sees each event before the widget's own filters and handlers.)"""
 
                 def eventFilter(self, obj, event):
                     try:
                         kind = event.type()
-                        if kind == show:
+                        if kind == show or kind == resize:
                             if obj.isWidgetType():
-                                _shown(obj)
+                                if obj.inherits("QOpenGLWidget"):
+                                    return _gl_event(obj, kind == show)
+                                if kind == show and obj.isWindow():
+                                    _off_screen(obj)
                         elif kind == quit_event and isinstance(obj, application):
                             return _quit_asked()
                     except Exception as exc:
@@ -198,11 +201,21 @@ def _quit_asked():
     return True
 
 
-def _shown(widget):
-    if widget.isWindow():
-        _off_screen(widget)
-    elif widget.inherits("QOpenGLWidget"):
-        quiet_view(widget)
+def _gl_event(widget, shown):
+    """A QOpenGLWidget is shown or resized. Qt 6.8.3 makes such a widget's OpenGL context (and
+    FreeCAD then runs its initializeGL and draws once) in its resizeEvent, in event(Show) when
+    its window is composed with Qt's RHI (FreeCAD's main window always is: MainWindow.cpp makes a
+    hidden OpenGL widget for that, and Qt then creates the RHI even off the screen) and in
+    paintEvent (qtbase src/openglwidgets/qopenglwidget.cpp:1504, 1724, 1532; seen here with gdb).
+    So its updates go off (no paint event ever) and its Show never reaches it; nor does its
+    Resize, unless it is a scroll area's viewport (FreeCAD's 3D view): the scroll area takes that
+    one itself (QAbstractScrollArea::viewportEvent: Coin's viewport size, which VR's laser needs)
+    and never passes it to QOpenGLWidget::resizeEvent. True: the event is not delivered."""
+    quiet_view(widget)
+    if shown:
+        return True
+    parent = widget.parentWidget()
+    return parent is None or not parent.inherits("QAbstractScrollArea")
 
 
 def at_gui_init():
@@ -222,6 +235,14 @@ def at_gui_init():
         STATE["hook"] = hook
         main = Gui.getMainWindow()
         _off_screen(main)
+        # FreeCAD's hidden OpenGL widget (MainWindow.cpp: it makes Qt compose the window with
+        # OpenGL from the start): never shown here, so it never makes a context
+        from PySide6 import QtOpenGLWidgets
+
+        for gl in main.findChildren(QtOpenGLWidgets.QOpenGLWidget):
+            if gl.parentWidget() is not None and gl.parentWidget().isWindow():
+                quiet_view(gl)
+                gl.hide()
         for widget in app.topLevelWidgets():  # (anything already up: the splash on a PC test)
             if widget.isVisible():
                 _off_screen(widget)

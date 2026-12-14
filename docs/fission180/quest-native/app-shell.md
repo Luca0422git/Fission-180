@@ -296,7 +296,7 @@ and pivy (Coin 4.0.3); Qt's offscreen platform; sandbox (4 shared x86-64 cores, 
 
 Result: **PASSED**, all required checks, Python finalised cleanly (`main()` exit 0):
 - Python found itself from `argv[0]` alone: prefix, `sys.path` as in 5.1, `encodings` from
-  `lib/python311.zip` (635 stdlib files compiled from the AppImage's sources, stored, 11.8 MB);
+  `lib/python311.zip` (636 stdlib files compiled from the AppImage's sources, stored, 12.1 MB);
 - every native module through a renamed library + link (110 links, 113 libraries): `ssl` (OpenSSL
   3.6.0, 120 CA certificates), `sqlite3`, `ctypes`, `lzma`, `bz2`, `decimal`, `zlib`; shiboken6,
   the 12 PySide6 modules; numpy (`linalg.solve`, random); pivy (`SoDB.init`, a scene);

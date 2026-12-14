@@ -58,6 +58,25 @@ drawing to OpenGL ES / Vulkan.
   AI features fail. The app shell sets PYTHONHOME / sys.path itself (no Chaquopy Gradle plugin). DWG
   import/export calls an outside converter program: not available on the Quest (say so in the UI).
 
+## 2b. Must-dos found by wave 1 (verified reports), for whoever touches the area next
+
+- **One GL context only** (gl-audit.md risk 2, qt-on-quest.md 5): gl4es has a single state. On the Quest
+  only VR's context may draw Coin. Turn off on Android: the desktop 3D view's painting, FreeCAD's save
+  thumbnail (`src/Gui/Thumbnail.cpp:99`, renders offscreen on EVERY save: set its preference off from
+  quest_mode or patch it), the Neon self-test context (`neon_shader.py:141-147`, `neon_selfcheck.py:195-205`),
+  the report view's GL widget (`report_ui.py:99-104`). Log `[Fission 180]` if Coin ever renders elsewhere.
+- **VR frame cost** (efficiency/vr-frame.md, verification pending): field lookups by name from Python leak
+  44 bytes each and cost ~30 us (11-113 per frame): cache them; laser picking searches every triangle twice
+  per frame (43.6 ms on 123k triangles here): one pick per frame, bounding boxes first.
+- **Startup** (efficiency/startup.md): ship precompiled .pyc (else +5.3 s, +34 MiB per start on a read-only
+  install); do not run BIM/Draft workbench start-up code; Fission's own memory at start 422 -> 160 MiB measured
+  with four fixes.
+- **gl4es RAM** (gl-audit.md risk 3): a CPU copy of every buffer and display list (+128 MiB measured on a test
+  scene); patch only with care (the copy is used inside gl4es: see the verifier's caveat there).
+- **Sketch in VR** (gl-audit.md risk 4): SoDatumLabel textures rebuilt per frame per eye; icons via
+  glDrawPixels; markers via glBitmap: cache.
+- **Python ssl**: ship a CA bundle (above).
+
 ## 3. Workstreams
 
 | | Workstream | Wave | Output |

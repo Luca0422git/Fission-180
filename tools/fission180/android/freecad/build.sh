@@ -273,13 +273,16 @@ cmake_args() {
     if [ "${gui}" = "OFF" ]; then
         ARGS+=(-DCMAKE_PROJECT_INCLUDE="${HERE}/nogui-linguist.cmake")
     else
-        ARGS+=(-DCMAKE_PROJECT_INCLUDE=)
+        ARGS+=(-UCMAKE_PROJECT_INCLUDE)
     fi
     if [ "${gui}" = "ON" ]; then
         # = Fission180GL4ES_COMPILE_FLAGS (lib/cmake/Fission180GL4ES/Fission180GL4ESConfig.cmake)
         local gl="-include ${F180_PREFIX}/include/f180_gl_names.h -idirafter ${F180_PREFIX}/include/gl4es -DF180_GL4ES"
         # -U: the non-GUI stage cached "no GL/gl.h" (ConfigureChecks.cmake:12, QuarterWidget.cpp:59).
-        ARGS=(-C "${GL4ES_CMAKE}/Fission180GL4ES-OpenGL.cmake" -UHAVE_GL_GL_H "${ARGS[@]}")
+        # HAVE_GLESv2: Qt6Gui's FindGLESv2 test-links glClear against libGLESv2; with gl4es' names
+        # force-included that call is f180_glClear, which only gl4es defines, so the test cannot
+        # pass. The NDK's GLESv2 is there (API 29 sysroot): the answer is given instead.
+        ARGS=(-C "${GL4ES_CMAKE}/Fission180GL4ES-OpenGL.cmake" -UHAVE_GL_GL_H -DHAVE_GLESv2=ON "${ARGS[@]}")
         ARGS+=(
             -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections ${flags} ${gl}"
             -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections ${flags} ${gl}"

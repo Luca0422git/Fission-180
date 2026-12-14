@@ -197,7 +197,24 @@ make_names_header() {
     [ "$(tail -n 1 "${gl}")" = "#endif" ] || fail "unexpected end of ${gl}"
     tmp="${out}.tmp"
     {
-        sed '$d' "${gl}"
+        # W1's header up to its guard, then the Qt block, then W1's names, then GLU's.
+        sed -n '1,/^#define F180_GL_NAMES_H$/p' "${gl}"
+        cat <<'QT'
+/* Qt (tools/fission180/android/deps/coin-gl4es): Qt's <QOpenGLFunctions> and <QOpenGLExtraFunctions>
+   #undef 143 and 215 GL names (against GLEW), which would silently undo the renames below for the
+   rest of a file: later calls would name the real OpenGL ES functions again, or not compile. So in
+   C++ files that can see Qt they are included here, before the renames: their inline functions keep
+   Qt's own real OpenGL ES calls (Qt's GL is outside gl4es: docs/fission180/quest-native/gl4es-proof.md
+   4.5), and their include guards make every later #include of them a no-op. A call to one of
+   QOpenGLFunctions' gl members after this point does not compile (the member keeps its plain name):
+   on purpose, such a call would bypass gl4es. Define F180_GL_NAMES_NO_QT to leave Qt out. */
+#if defined(__cplusplus) && !defined(F180_GL_NAMES_NO_QT) && defined(__has_include)
+#  if __has_include(<QtGui/qopenglextrafunctions.h>)
+#    include <QtGui/qopenglextrafunctions.h>
+#  endif
+#endif
+QT
+        sed -n '/^#define F180_GL_NAMES_H$/,$p' "${gl}" | sed '1d;$d'
         echo "/* GLU (libGLU_f180.so, tools/fission180/android/deps/coin-gl4es): its API under f180_ names too. */"
         grep -o 'GLAPIENTRY glu[A-Za-z0-9_]*' "${SRC_ROOT}/glu/include/GL/glu.h" | awk '{print $2}' \
             | LC_ALL=C sort -u | awk '{print "#define " $1 " f180_" $1}'
@@ -215,6 +232,21 @@ make_names_header() {
             diff "${spike_h}" "${gl}" | head -20 || true
         fi
     fi
+}
+
+# gl4es' GL/glext.h is older than the NDK's GLES2/gl2.h, which Qt for Android's <qopengl.h> includes:
+# glShaderSource's string argument is "const GLchar* *" there and "const GLchar *const*" in GLES (and in
+# today's Khronos glext.h), so a file that sees both (FreeCAD's View3DInventorViewer.cpp, NaviCube.cpp,
+# QuarterWidget.cpp, ... include Qt's OpenGL classes and GL/gl.h) stops on "typedef redefinition with
+# different types" (PFNGLSHADERSOURCEPROC; found by check_qt_headers). The installed header gets the
+# const-correct form; the added const changes no ABI (C linkage, same pointer type).
+fix_glext() {
+    local h="$1" n
+    n="$(grep -c 'GLsizei count, const GLchar\* \*string, const GLint \*length);' "${h}" || true)"
+    [ "${n}" = 2 ] || fail "${h}: expected 2 old glShaderSource declarations, found ${n}"
+    sed -i 's|GLsizei count, const GLchar\* \*string, const GLint \*length);|GLsizei count, const GLchar *const*string, const GLint *length); /* FISSION180: const as GLES2/gl2.h (deps/coin-gl4es) */|' "${h}"
+    n="$(grep -c 'const GLchar \*const\*string, const GLint \*length); /\* FISSION180' "${h}" || true)"
+    [ "${n}" = 2 ] || fail "${h}: glShaderSource fix not applied (${n})"
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -240,6 +272,7 @@ build_locked() {
     for h in GL/gl.h GL/glext.h GL/gl_mangle.h gl4esinit.h gl4eshint.h; do
         cp "${SRC_ROOT}/gl4es/include/${h}" "${STAGE}/include/gl4es/${h}"
     done
+    fix_glext "${STAGE}/include/gl4es/GL/glext.h"
 
     # 2. The rename header (needs the built gl4es and GLU's glu.h).
     make_names_header
@@ -414,8 +447,7 @@ install_to_prefix() {
 #  1. find_package(Coin CONFIG) + find_package(Fission180GL4ES CONFIG), a program using Coin, GL and GLU;
 #  2. FreeCAD's own SetupOpenGL() and SetupCoin3D() macros with `cmake -C Fission180GL4ES-OpenGL.cmake`,
 #     then a FreeCADGui-shaped target (its include/link lines, the flags W3 uses);
-#  3. (information for W3/W4, not a gate) Qt 6.8.3 for Android's OpenGL headers in the same file as
-#     gl4es' GL headers, compiled with the rename header, in both include orders.
+#  3. Qt 6.8.3 for Android's OpenGL classes in the same file as the GL headers (check_qt_headers).
 check_consumers() {
     local t="${B}/consumers" out mode exe und
     rm -rf "${t}"; mkdir -p "${t}/src"
@@ -513,44 +545,55 @@ EOF
         f180_log "coin-gl4es: consumer (${mode}): built; needs $("${READELF}" -d "${exe}" | awk '/NEEDED/ {gsub(/[\[\]]/, "", $NF); printf "%s ", $NF}')| imports f180_glEnable, f180_gluNewTess, no plain GL"
     done
 
-    # 3. Qt's OpenGL headers next to gl4es' (information for W3/W4).
-    local qt="${F180_ANDROID}/qt/6.8.3/android_arm64_v8a"
-    if [ -d "${qt}/include/QtOpenGLWidgets" ]; then
-        local qinc=() m
-        for m in "" QtCore QtGui QtWidgets QtOpenGL QtOpenGLWidgets; do qinc+=(-I"${qt}/include/${m}"); done
-        cat > "${t}/src/gl_then_qt.cpp" <<'EOF'
-#include <GL/gl.h>
-#include <GL/glext.h>
-#include <GL/glu.h>
-#include <Inventor/system/gl.h>
-#include <QOpenGLWidget>
-#include <QOpenGLFramebufferObject>
-#include <QOpenGLFunctions>
-#include <QOpenGLContext>
-void f180_probe(QOpenGLFunctions* fn) { fn->glClear(GL_COLOR_BUFFER_BIT); glClear(GL_COLOR_BUFFER_BIT); }
-EOF
-        cat > "${t}/src/qt_then_gl.cpp" <<'EOF'
-#include <QOpenGLWidget>
-#include <QOpenGLFramebufferObject>
-#include <QOpenGLFunctions>
-#include <QOpenGLContext>
-#include <GL/gl.h>
-#include <GL/glext.h>
-#include <GL/glu.h>
-#include <Inventor/system/gl.h>
-void f180_probe(QOpenGLFunctions* fn) { fn->glClear(GL_COLOR_BUFFER_BIT); glClear(GL_COLOR_BUFFER_BIT); }
-EOF
-        for m in gl_then_qt qt_then_gl; do
-            if "${CXX_ANDROID}" -std=c++17 -fPIC -fsyntax-only -include "${F180_PREFIX}/include/f180_gl_names.h" \
-                -idirafter "${F180_PREFIX}/include/gl4es" -DF180_GL4ES -I"${F180_PREFIX}/include" "${qinc[@]}" \
-                "${t}/src/${m}.cpp" > "${t}/${m}.log" 2>&1; then
-                f180_log "coin-gl4es: Qt 6.8.3 OpenGL headers + gl4es' GL headers (${m//_/ }): compile ($(grep -c 'warning:' "${t}/${m}.log" || true) warnings)"
-            else
-                f180_log "coin-gl4es: NOTE Qt 6.8.3 OpenGL headers + gl4es' GL headers (${m//_/ }) do not compile: $(grep -c 'error:' "${t}/${m}.log" || true) errors, first: $(grep -m1 'error:' "${t}/${m}.log" | sed "s|${F180_ANDROID}/||g")"
-                f180_log "coin-gl4es:   (${t}/${m}.log)"
-            fi
-        done
+    check_qt_headers "${t}"
+}
+
+# 3. Qt 6.8.3 for Android's OpenGL classes and the GL headers in one file, as FreeCAD's
+#    View3DInventorViewer.cpp, NaviCube.cpp, QuarterWidget.cpp, SoFCOffscreenRenderer.cpp do, in both
+#    include orders, compiled with the flags W3 uses: it must compile, and the file's own GL calls must
+#    stay gl4es' (glBindTexture is one of the names Qt's <QOpenGLFunctions> #undefs). The object's
+#    undefined symbols are read: f180_ names only, no plain gl*.
+check_qt_headers() {
+    local t="$1" qt="${F180_ANDROID}/qt/6.8.3/android_arm64_v8a" qinc=() m und
+    if [ ! -d "${qt}/include/QtOpenGLWidgets" ]; then
+        f180_log "coin-gl4es: Qt for Android not in ${qt}: Qt + GL header check skipped"
+        return 0
     fi
+    for m in "" QtCore QtGui QtWidgets QtOpenGL QtOpenGLWidgets; do qinc+=(-I"${qt}/include/${m}"); done
+    local gl='#include <GL/gl.h>
+#include <GL/glext.h>
+#include <GL/glu.h>
+#include <Inventor/system/gl.h>
+#include <Inventor/nodes/SoSeparator.h>'
+    local qtgl='#include <QOpenGLWidget>
+#include <QOpenGLFramebufferObject>
+#include <QOpenGLFunctions>
+#include <QOpenGLExtraFunctions>
+#include <QOpenGLContext>'
+    local body='int f180_probe(QOpenGLContext* c, unsigned int tex)
+{
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glBegin(GL_LINES); glVertex3f(0, 0, 0); glEnd();
+    GLUtesselator* tess = gluNewTess(); gluDeleteTess(tess);
+    return c->functions()->hasOpenGLFeature(QOpenGLFunctions::Framebuffers) ? 1 : 0;  // as StartupProcess.cpp
+}'
+    printf '%s\n%s\n%s\n' "${gl}" "${qtgl}" "${body}" > "${t}/src/gl_then_qt.cpp"
+    printf '%s\n%s\n%s\n' "${qtgl}" "${gl}" "${body}" > "${t}/src/qt_then_gl.cpp"
+    for m in gl_then_qt qt_then_gl; do
+        "${CXX_ANDROID}" -std=c++17 -fPIC -c -o "${t}/${m}.o" \
+            -include "${F180_PREFIX}/include/f180_gl_names.h" -idirafter "${F180_PREFIX}/include/gl4es" -DF180_GL4ES \
+            -DQT_NO_KEYWORDS -I"${F180_PREFIX}/include" "${qinc[@]}" "${t}/src/${m}.cpp" > "${t}/${m}.log" 2>&1 \
+            || { grep -m5 'error:' "${t}/${m}.log" | sed "s|${F180_ANDROID}/||g"; fail "Qt + GL headers (${m//_/ }) do not compile (${t}/${m}.log)"; }
+        und="$("${NM}" --undefined-only "${t}/${m}.o" | awk '{print $NF}')"
+        if grep -Eq '^(gl|glX|glu)[A-Z]' <<<"${und}"; then
+            fail "Qt + GL headers (${m//_/ }): plain GL calls: $(grep -E '^(gl|glX|glu)[A-Z]' <<<"${und}" | tr '\n' ' ')"
+        fi
+        for n in f180_glClear f180_glBindTexture f180_glBegin f180_gluNewTess; do
+            grep -qx "${n}" <<<"${und}" || fail "Qt + GL headers (${m//_/ }): no ${n} call"
+        done
+        f180_log "coin-gl4es: Qt 6.8.3 OpenGL classes + GL headers (${m//_/ }): compile ($(grep -c 'warning:' "${t}/${m}.log" || true) warnings); calls are f180_glClear, f180_glBindTexture, f180_glBegin, f180_gluNewTess, no plain GL"
+    done
 }
 
 report_sizes() {
