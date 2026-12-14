@@ -323,6 +323,8 @@ public class HostTest
                   "F180_SHARED_DOCUMENTS = " + Os.ENV.get("F180_SHARED_DOCUMENTS"));
             check("1".equals(Os.ENV.get("F180_ALL_FILES_ACCESS")), "F180_ALL_FILES_ACCESS = "
                   + Os.ENV.get("F180_ALL_FILES_ACCESS") + " (given)");
+            check(Os.ENV.get("F180_SCREEN_DP") == null, "F180_SCREEN_DP = " + Os.ENV.get("F180_SCREEN_DP")
+                  + " (none while Android does not know the screen's size)");
             check(statusView() == null && FissionActivity.statusText().isEmpty(),
                   "a VR headset: the activity shows no status screen by itself");
             check(QtActivity.content.getChildCount() == 1 && QtActivity.content.getChildAt(0) == QtActivity.qtLayout,
@@ -374,6 +376,8 @@ public class HostTest
             check("0".equals(Os.ENV.get("F180_VR_HEADSET")), "F180_VR_HEADSET = " + Os.ENV.get("F180_VR_HEADSET"));
             check("0".equals(Os.ENV.get("F180_ALL_FILES_ACCESS")), "F180_ALL_FILES_ACCESS = "
                   + Os.ENV.get("F180_ALL_FILES_ACCESS") + " (not given)");
+            check("411".equals(Os.ENV.get("F180_SCREEN_DP")), "F180_SCREEN_DP = " + Os.ENV.get("F180_SCREEN_DP")
+                  + " (the screen's shorter side, -Df180.smallestDp=411: a phone's interface size)");
             final String early = statusShown();
             check(early != null && early.startsWith("Fission 180 is starting (build ")
                   && early.contains("App files: unpacking") && early.contains("not a VR headset")

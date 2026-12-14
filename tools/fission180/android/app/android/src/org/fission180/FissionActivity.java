@@ -18,7 +18,8 @@
 //      waitForFiles() through JNI before it touches the files (native/f180_android.cpp).
 //   3. tells Python what this device is and may do, in the environment too: F180_VR_HEADSET (1 on
 //      a VR headset, 0 on a phone or tablet), F180_SHARED_DOCUMENTS (the shared Documents folder)
-//      and F180_ALL_FILES_ACCESS (1 when the person gave Fission 180 all-files access, else 0):
+//      F180_ALL_FILES_ACCESS (1 when the person gave Fission 180 all-files access, else 0) and
+//      F180_SCREEN_DP (the screen's shorter side in dp: a phone's interface size, interface_scale.py):
 //      fission180/quest_android.py picks where designs go and what the status screen says;
 //   4. the status screen: a plain Android text over Qt's (empty) view, for when VR cannot start
 //      (a phone has no VR runtime; on the Quest, a VR start that keeps failing). Fission's Python
@@ -760,6 +761,18 @@ public class FissionActivity extends QtActivity
         }
         s_headset = headset;
         setEnv("F180_VR_HEADSET", headset ? "1" : "0");
+        int screenDp = 0;
+        try {
+            // (the screen's shorter side in dp, which are Qt's pixels at 100 %: on a phone or
+            // tablet Fission picks its interface size from it before Qt starts, unless the person
+            // chose one: fission180/interface_scale.py phone_size)
+            screenDp = getResources().getConfiguration().smallestScreenWidthDp;
+            if (screenDp > 0) {
+                setEnv("F180_SCREEN_DP", String.valueOf(screenDp));
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "[Fission 180] cannot read the screen's size", e);
+        }
         try {
             final File documents = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
             if (documents != null) {
@@ -778,7 +791,8 @@ public class FissionActivity extends QtActivity
         }
         setEnv("F180_ALL_FILES_ACCESS", access);
         Log.i(TAG, "[Fission 180] this device: " + (headset ? "a VR headset" : "not a VR headset (no VR)")
-                + "; all-files access " + ("1".equals(access) ? "given" : "not given"));
+                + "; all-files access " + ("1".equals(access) ? "given" : "not given")
+                + "; screen's shorter side " + (screenDp > 0 ? screenDp + " dp" : "not known"));
     }
 
     private List<String[]> readPlan() throws IOException

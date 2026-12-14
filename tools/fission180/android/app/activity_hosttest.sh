@@ -85,7 +85,7 @@ mkdir -p "${W}/empty-assets"
 A="${W}/empty-assets" run "${W}/d" noplan || rc=1
 A="${ASSETS}"
 JOPTS="-Df180.allFiles=1" run "${W}/a" status || rc=1
-JOPTS="-Df180.headset=0" run "${W}/e" phone || rc=1
+JOPTS="-Df180.headset=0 -Df180.smallestDp=411" run "${W}/e" phone || rc=1
 JOPTS="-Df180.deviceThrows=1" run "${W}/a" devicefail || rc=1
 JOPTS="-Df180.noContent=1" run "${W}/a" nocontent || rc=1
 JOPTS="-Df180.headset=0" run "${W}/f" refresh || rc=1

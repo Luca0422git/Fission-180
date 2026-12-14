@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.content.res.Resources;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -56,6 +57,7 @@ public class QtActivity extends Context
     public ApplicationInfo getApplicationInfo() { return info; }
     public AssetManager getAssets() { return new AssetManager(assets); }
     public PackageManager getPackageManager() { return new PackageManager(); }
+    public Resources getResources() { return new Resources(); }
 
     public void runOnUiThread(Runnable action)
     {
