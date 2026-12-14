@@ -194,6 +194,10 @@ public:
     bool snapshot(const std::string& path, std::string& message);
 
     bool over = false;
+    // the runtime asked the app to quit (OpenXR's EXITING: on the Quest, Quit from Meta's menu),
+    // not just the VR view ending: Python's Quest mode then ends Fission instead of starting VR
+    // again (VrView::exitAsked)
+    bool exitAsked = false;
     float background[4] = {0.02f, 0.02f, 0.03f, 1.0f};  // the clear colour (VrView sets it)
 
 private:
@@ -210,6 +214,9 @@ private:
     void createHandTrackers();
     void buildEyeRoot(SoNode* room);
     void handleEvents(std::string& message);
+#if defined(__ANDROID__)
+    void logInteractionProfiles();
+#endif
     bool locate(XrSpace space, XrTime time, MaybePose& out) const;
     void readController(int hand, XrTime time, HandInput& out);
     void readJoints(int hand, XrTime time, HandInput& out);
@@ -1017,6 +1024,51 @@ bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionS
     return true;
 }
 
+#if defined(__ANDROID__)
+// The session state's name, for Android's log (first-run diagnosis: how Horizon OS drives Fission
+// when the headset comes off, Meta's menu opens, Quit is chosen).
+static const char* stateName(XrSessionState state)
+{
+    switch (state) {
+        case XR_SESSION_STATE_IDLE: return "IDLE";
+        case XR_SESSION_STATE_READY: return "READY";
+        case XR_SESSION_STATE_SYNCHRONIZED: return "SYNCHRONIZED";
+        case XR_SESSION_STATE_VISIBLE: return "VISIBLE";
+        case XR_SESSION_STATE_FOCUSED: return "FOCUSED";
+        case XR_SESSION_STATE_STOPPING: return "STOPPING";
+        case XR_SESSION_STATE_LOSS_PENDING: return "LOSS_PENDING";
+        case XR_SESSION_STATE_EXITING: return "EXITING";
+        default: return "UNKNOWN";
+    }
+}
+
+// The controllers' profile in use for each hand (after the runtime says it changed), for the log.
+void Session::logInteractionProfiles()
+{
+    std::string hands[2];
+    for (int hand = 0; hand < 2; ++hand) {
+        XrInteractionProfileState state {XR_TYPE_INTERACTION_PROFILE_STATE};
+        if (XR_FAILED(xrGetCurrentInteractionProfile(_session, _handPaths[hand], &state))) {
+            hands[hand] = "(not read)";
+            continue;
+        }
+        if (state.interactionProfile == XR_NULL_PATH) {
+            hands[hand] = "none";
+            continue;
+        }
+        char text[XR_MAX_PATH_LENGTH] = {0};
+        uint32_t length = 0;
+        if (XR_SUCCEEDED(xrPathToString(_instance, state.interactionProfile, XR_MAX_PATH_LENGTH, &length, text))) {
+            hands[hand] = text;
+        }
+        else {
+            hands[hand] = "(no name)";
+        }
+    }
+    Android::log("VR controllers in use: left %s, right %s", hands[0].c_str(), hands[1].c_str());
+}
+#endif
+
 void Session::handleEvents(std::string& message)
 {
     XrEventDataBuffer event {XR_TYPE_EVENT_DATA_BUFFER};
@@ -1024,6 +1076,9 @@ void Session::handleEvents(std::string& message)
         if (event.type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
             auto* changed = reinterpret_cast<XrEventDataSessionStateChanged*>(&event);
             _state = changed->state;
+#if defined(__ANDROID__)
+            Android::log("VR session state: %s", stateName(_state));
+#endif
             if (_state == XR_SESSION_STATE_READY) {
                 XrSessionBeginInfo begin {XR_TYPE_SESSION_BEGIN_INFO};
                 begin.primaryViewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
@@ -1050,7 +1105,20 @@ void Session::handleEvents(std::string& message)
                 message = "the headset ended the VR view";
 #endif
             }
-            else if (_state == XR_SESSION_STATE_EXITING || _state == XR_SESSION_STATE_LOSS_PENDING) {
+            else if (_state == XR_SESSION_STATE_EXITING) {
+                // The runtime asks the app to quit (the Quest: Quit from Meta's menu). Its own flag
+                // (exitAsked): Python's Quest mode keeps the work and ends Fission, never starts VR
+                // again. (The PC: the same words as before; nothing there reads the flag.)
+                _sessionRunning = false;
+                over = true;
+                exitAsked = true;
+#if defined(__ANDROID__)
+                message = "the Quest asked Fission 180 to quit";
+#else
+                message = "the headset ended the VR view";
+#endif
+            }
+            else if (_state == XR_SESSION_STATE_LOSS_PENDING) {
                 _sessionRunning = false;
                 over = true;
                 message = "the headset ended the VR view";
@@ -1060,7 +1128,24 @@ void Session::handleEvents(std::string& message)
             _sessionRunning = false;
             over = true;
             message = "the VR runtime is shutting down";
+#if defined(__ANDROID__)
+            Android::log("VR runtime shutting down (instance loss pending)");
+#endif
         }
+#if defined(__ANDROID__)
+        // (Android only, log lines and nothing else: first-run diagnosis)
+        else if (event.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED) {
+            logInteractionProfiles();
+        }
+        else if (event.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
+            auto* pending = reinterpret_cast<XrEventDataReferenceSpaceChangePending*>(&event);
+            Android::log("VR recentred (reference space %d)", int(pending->referenceSpaceType));
+        }
+        else if (event.type == XR_TYPE_EVENT_DATA_EVENTS_LOST) {
+            auto* lost = reinterpret_cast<XrEventDataEventsLost*>(&event);
+            Android::log("VR events lost: %u", unsigned(lost->lostEventCount));
+        }
+#endif
         event = {XR_TYPE_EVENT_DATA_BUFFER};
     }
 }
@@ -1707,6 +1792,7 @@ bool VrView::probe(std::string& message)
 bool VrView::start(SoNode* room, unsigned int cacheContext, double resolutionScale, std::string& message)
 {
     stop();
+    _exitAsked = false;
     if (room == nullptr) {
         message = "nothing to show (no room)";
         return false;
@@ -1747,6 +1833,9 @@ bool VrView::wait(FrameInput& frame, bool& begun, std::string& message)
     bool ok = guarded("VR frame", message, [&] { return _session->wait(frame, begun, message); });
     if (!ok) {
         _session->over = true;
+    }
+    if (_session->exitAsked) {
+        _exitAsked = true;  // (kept after stop(), until the next start())
     }
     return ok;
 }
@@ -1817,6 +1906,11 @@ bool VrView::running() const
     return _session != nullptr && !_session->over;
 }
 
+bool VrView::exitAsked() const
+{
+    return _exitAsked;
+}
+
 std::string VrView::status() const
 {
     return _session != nullptr ? _session->status() : std::string("VR is not running");
@@ -1883,6 +1977,10 @@ void VrView::stop()
 bool VrView::running() const
 {
     return false;
+}
+bool VrView::exitAsked() const
+{
+    return _exitAsked;  // (never set without OpenXR)
 }
 std::string VrView::status() const
 {

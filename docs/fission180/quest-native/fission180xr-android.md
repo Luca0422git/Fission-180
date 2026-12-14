@@ -253,9 +253,18 @@ message, and the Touch profile still works (Meta maps newer controllers onto it)
 On the PC, `STOPPING` ends VR ("the headset ended the VR view"). On the Quest it means "the app was
 paused" (headset off, Meta's menu): the module ends the session, pauses passthrough and keeps going;
 `READY` begins it again (existing code), and meanwhile `wait()` returns "running, no frame", which
-`vr_view.py` already handles (20 ms polls). Only `EXITING` / `LOSS_PENDING` end VR (`xr_view.cpp:1039-1057`).
+`vr_view.py` already handles (20 ms polls). Only `EXITING` / `LOSS_PENDING` end VR (`Session::handleEvents`).
 This matches Meta's own framework and the OpenXR spec as read by the Qt-on-Quest report
 (`qt-on-quest.md` section 3.4, item 1).
+
+`EXITING` (the runtime asks the app to quit: Quit from Meta's menu) has its own flag: the module's
+`exit_asked()` says so after the session ended, until the next `start()` (`VrView::exitAsked`), and
+the Quest's message is "the Quest asked Fission 180 to quit". Quest mode then keeps the work and
+ends Fission instead of starting VR again (`quest-mode.md` section 16). On the PC the message is
+unchanged and nothing reads the flag (there `STOPPING` ends VR first). For a first run's diagnosis,
+Android's log (tag Fission180) also gets one line per session state ("VR session state: FOCUSED"),
+the controllers' profile in use for each hand when the runtime says it changed, each recentre
+(`REFERENCE_SPACE_CHANGE_PENDING`) and each count of lost events; nothing else changes with them.
 
 ## 3. The PC is unchanged: evidence
 

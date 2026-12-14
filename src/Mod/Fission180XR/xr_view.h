@@ -122,6 +122,10 @@ public:
     void stop();
 
     bool running() const;
+    // True when the last session ended because the runtime asked the app to quit (OpenXR's
+    // EXITING: on the Quest, Quit from Meta's menu), not because the VR view just ended. Kept
+    // after stop() until the next start().
+    bool exitAsked() const;
     // A short line for the report view: runtime, eye size, frames shown, late frames.
     std::string status() const;
     // Tests: the next picture of the left eye is kept; writes it as a PPM file. False before
@@ -130,6 +134,7 @@ public:
 
 private:
     Session* _session = nullptr;
+    bool _exitAsked = false;
     float _background[4] = {0.02f, 0.02f, 0.03f, 1.0f};
 };
 
