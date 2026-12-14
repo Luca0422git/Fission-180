@@ -510,6 +510,8 @@ c_link_args = ['-Wl,--gc-sections', '-Wl,--build-id=sha1', '-Wl,--no-rosegment',
 cpp_link_args = ['-Wl,--gc-sections', '-Wl,--build-id=sha1', '-Wl,--no-rosegment', '-Wl,--as-needed', '-Wl,-Bsymbolic-functions']
 EOF
     export PKG_CONFIG_LIBDIR="${F180_PREFIX}/lib/pkgconfig" PKG_CONFIG_PATH=""
+    # Cython runs on the build machine: meson looks for it there (PATH), not in the cross file.
+    export PATH="${HOSTTOOLS}/bin:${PATH}"
     f180_log "python: numpy ${NUMPY_VER}: meson setup"
     (cd "${src}" && logged "${x}/setup.log" "${HOSTPY}" vendored-meson/meson/meson.py setup "${b}" \
         --cross-file "${x}/android-arm64.ini" --prefix=/usr/local \
