@@ -106,9 +106,16 @@ def mark():
     s["undo"] = len(App.ActiveDocument.UndoNames)
 
 
+def in_panel(p, name):
+    """The panel's widget `name` (its OK / Cancel float above the Tasks panel's scroll area)."""
+    from fission180 import sketch_panel_buttons
+
+    return sketch_panel_buttons.find(p, name)
+
+
 def click_panel(name, pos=None):
     p = panel()
-    widget = p.findChild(QtWidgets.QWidget, name) if p is not None else None
+    widget = in_panel(p, name)
     if widget is None or not widget.isVisible():
         h.check("the OFFSET panel shows %s" % name, False)
         return
@@ -171,7 +178,7 @@ def a_chain_off():
     h.check("the OFFSET panel shows", p is not None)
     if p is None:
         return
-    ok = p.findChild(QtWidgets.QPushButton, "Fission180OffsetOK")
+    ok = in_panel(p, "Fission180OffsetOK")
     h.check("OK is greyed until curves are picked", ok is not None and not ok.isEnabled())
     chain = p.findChild(QtWidgets.QCheckBox, "Fission180OffsetChain")
     h.check("Chain Selection starts ticked", chain is not None and chain.isChecked())
@@ -199,7 +206,7 @@ def a_hover():
         "the panel counts it",
         p is not None
         and p.findChild(QtWidgets.QPushButton, "Fission180OffsetCurves").text() == "1 selected"
-        and p.findChild(QtWidgets.QPushButton, "Fission180OffsetOK").isEnabled(),
+        and in_panel(p, "Fission180OffsetOK").isEnabled(),
     )
     st.hover(V(-70, -19, 0), towards=V(0, -1, 0))
     curves = st.preview().get("curves", [])
@@ -383,7 +390,7 @@ def e_chain_off():
     p = panel()
     h.check(
         "OK greyed again",
-        p is not None and not p.findChild(QtWidgets.QPushButton, "Fission180OffsetOK").isEnabled(),
+        p is not None and not in_panel(p, "Fission180OffsetOK").isEnabled(),
     )
     click_chain()
 

@@ -94,7 +94,7 @@ def cancel():
     if d is None:
         h.check("Text panel open for Cancel", False)
         return
-    box = d.findChild(QtWidgets.QDialogButtonBox, "Fission180TextButtons")
+    box = d.buttons  # (above the Tasks panel's scroll area: sketch_panel_buttons)
     press_button(box.button(QtWidgets.QDialogButtonBox.Cancel))
 
 
