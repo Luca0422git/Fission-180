@@ -1300,6 +1300,13 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
             _camera->aspectRatio = float(t.width) / float(t.height);
             _render->setViewportRegion(SbViewportRegion(t.width, t.height));
             _render->apply(_eyeRoot);
+#if defined(__ANDROID__)
+            // gl4es holds immediate-mode geometry (glBegin / glEnd) and glBitmap drawing in a batch
+            // it sends at its next flush: sent now, into this eye's picture, before the picture is
+            // read or handed back with the real calls below (measured on Linux: without this the
+            // last batch never reaches the picture).
+            glFlush();
+#endif
 
             if (eye == 0 && _wantSnapshot) {
                 _shotW = t.width;

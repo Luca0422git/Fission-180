@@ -1,0 +1,503 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Fission 180 on the Quest (W4b, app shell): stage everything the APK carries.
+
+Run by build_apk.sh with the build machine's Python 3.11 (python3.11 -I stage.py ...). It writes
+PACKAGE_DIR, the folder androiddeployqt copies over Qt's own template
+(QT_ANDROID_PACKAGE_SOURCE_DIR):
+
+  AndroidManifest.xml, build.gradle, src/org/fission180/FissionActivity.java
+  libs/arm64-v8a/*.so      every native library except Qt's (androiddeployqt adds Qt's, from the one
+                           Qt kit, together with libc++_shared.so)
+  assets/f180/install.txt  FissionActivity's plan: zips to unpack, links to make, the build's stamp
+  assets/f180/*.zip        the files Python and FreeCAD read, laid out as <F180_HOME>/...
+
+and STAGE_DIR/report.json (what went in, what is missing).
+
+The layout under F180_HOME (= <app files>/f180) is FreeCAD's own install layout plus Python's:
+  bin/Fission180                      empty; argv[0] (FreeCAD's home = bin/..; Python's landmark)
+  lib/python311.zip                   the standard library, compiled, stored (no zlib needed)
+  lib/python3.11/lib-dynload/*.so     links to the installed native libraries
+  lib/python3.11/site-packages/       PySide6, shiboken6, numpy, pivy (compiled, no sources)
+  lib/, Mod/, Ext/, share/ ...        FreeCAD's install (fission flavour), Mod/Fission180 in its own zip
+
+Native files: Android installs only lib*.so files from the APK (and only those are on the app's
+library path), so every ELF goes to libs/arm64-v8a. A library others link by name keeps its name
+(it must already be lib*.so). A Python module (QtCore.abi3.so, _ssl.cpython-311.so, ...) gets a
+unique lib*.so name ("libpym.<where>.<name>.so") and FissionActivity links its Python path to it.
+
+Python code: FreeCAD's and Fission's keep their .py files plus __pycache__/*.cpython-311.pyc
+(unchecked-hash, so the source is never re-read): FreeCAD executes Init.py / InitGui.py from
+source and Fission finds its commands by listing *_ui.py files (commands.py _feature_commands),
+so the layout must stay as on the PC (startup.md E1-02). Third-party packages and the standard
+library ship compiled only (no sources), as Chaquopy and python-for-android do.
+"""
+import argparse
+import hashlib
+import json
+import os
+import py_compile
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import zipfile
+
+PY_TAG = "cpython-311"
+STDLIB_SKIP = ("test/", "idlelib/", "tkinter/", "turtledemo/", "lib2to3/tests/", "ensurepip/",
+               "distutils/tests/", "unittest/test/", "ctypes/test/", "sqlite3/test/", "tkinter",
+               "turtle.pyc", "pydoc_data/", "venv/scripts/")
+SITE_SKIP_DIRS = {"tests", "test", "__pycache__", "include", "jar", "typesystems", "glue",
+                  "scripts", "_pyinstaller"}
+SITE_SKIP_EXT = (".pyi", ".pxd", ".h", ".c", ".cpp", ".a", ".la", ".lib", ".cmake", ".pc")
+FREECAD_SKIP_TOP = ("include/", "lib/cmake/", "lib/pkgconfig/", "share/doc/", "share/man/",
+                    "share/applications/", "share/metainfo/", "share/mime/", "share/icons/",
+                    "share/thumbnailers/")
+LIB_NAME = re.compile(r"lib[A-Za-z0-9._+-]+\.so")
+QT_DEPLOYED = re.compile(r"(libQt6\w+_arm64-v8a\.so|libplugins_\w+_arm64-v8a\.so|libc\+\+_shared\.so)")
+
+# PySide6 modules FreeCAD and Fission import (dependencies.md 3, deps/qt-pyside/build.sh PYSIDE_NEEDED
+# without QtTest, which only the PC's tests use).
+PYSIDE_KEEP = ["QtCore", "QtGui", "QtWidgets", "QtSvg", "QtSvgWidgets", "QtUiTools", "QtNetwork",
+               "QtOpenGL", "QtOpenGLWidgets", "QtPrintSupport", "QtXml", "QtConcurrent"]
+
+
+def log(msg):
+    print("[Fission 180] stage: " + msg, flush=True)
+
+
+def is_elf(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
+class Elf:
+    """What llvm-readelf says about one ELF file (cached)."""
+    cache = {}
+    readelf = None
+
+    def __init__(self, path):
+        out = subprocess.run([self.readelf, "-h", "-d", "-l", "--wide", path],
+                             capture_output=True, text=True, check=True).stdout
+        self.machine = (re.search(r"Machine:\s+(.*)", out) or [None, "?"])[1].strip()
+        self.type = (re.search(r"Type:\s+(\w+)", out) or [None, "?"])[1]
+        self.needed = re.findall(r"\(NEEDED\)\s+Shared library: \[(.*?)\]", out)
+        sonames = re.findall(r"\(SONAME\)\s+Library soname: \[(.*?)\]", out)
+        self.soname = sonames[0] if sonames else None
+        self.interp = "INTERP" in out and "Requesting program interpreter" in out
+
+    @classmethod
+    def of(cls, path):
+        real = os.path.realpath(path)
+        if real not in cls.cache:
+            cls.cache[real] = Elf(real)
+        return cls.cache[real]
+
+
+class Stage:
+    def __init__(self, a):
+        self.a = a
+        self.home = os.path.join(a.stage, "home")          # mirror of F180_HOME, zipped by group
+        self.package = a.package
+        self.libs = {}       # APK lib name -> source path
+        self.links = {}      # path under F180_HOME -> APK lib name
+        self.groups = {}     # path under F180_HOME -> asset zip name
+        self.touch = []
+        self.report = {"flavor": a.flavor, "notes": [], "missing": [], "python_modules": 0,
+                       "compiled": {"sourceless": 0, "cached": 0}, "packages": {}}
+        self.runtime_home = "/data/user/0/%s/files/f180" % a.package_name
+        for d in (self.home, self.package):
+            if os.path.exists(d):
+                shutil.rmtree(d)
+        os.makedirs(self.home)
+        os.makedirs(os.path.join(self.package, "libs", "arm64-v8a"))
+        os.makedirs(os.path.join(self.package, "assets", "f180"))
+        # Where NEEDED names are looked up (first hit wins).
+        self.search = []
+        for d in [a.python_libdir, os.path.join(a.prefix, "lib")] + a.lib_dir:
+            if d and os.path.isdir(d):
+                self.search.append(d)
+
+    # -- bookkeeping --------------------------------------------------------------------------
+    def note(self, msg):
+        self.report["notes"].append(msg)
+        log(msg)
+
+    def put_file(self, rel, src, group):
+        dst = os.path.join(self.home, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+        self.groups[rel] = group
+
+    def put_bytes(self, rel, data, group):
+        dst = os.path.join(self.home, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(data)
+        self.groups[rel] = group
+
+    def add_lib(self, src, name=None):
+        name = name or os.path.basename(src)
+        if not LIB_NAME.fullmatch(name):
+            raise SystemExit("[Fission 180] stage: %s cannot be an APK library name" % name)
+        old = self.libs.get(name)
+        if old and os.path.realpath(old) != os.path.realpath(src):
+            if open(old, "rb").read() != open(src, "rb").read():
+                raise SystemExit("[Fission 180] stage: two different files want the name %s: %s, %s"
+                                 % (name, old, src))
+        self.libs[name] = src
+        return name
+
+    @staticmethod
+    def mangle(rel):
+        r = rel
+        for prefix, short in (("lib/python3.11/site-packages/", "sp/"),
+                              ("lib/python3.11/lib-dynload/", "dyn/"),
+                              ("lib/python3.11/", "py/")):
+            if r.startswith(prefix):
+                r = short + r[len(prefix):]
+                break
+        name = "libpym." + r.replace("/", ".")
+        if not name.endswith(".so"):
+            name += ".so"
+        if not LIB_NAME.fullmatch(name):
+            raise SystemExit("[Fission 180] stage: cannot name %s for the APK" % rel)
+        return name
+
+    def add_native(self, src, rel):
+        """An ELF found at REL (under F180_HOME)."""
+        e = Elf.of(src)
+        if "AArch64" not in e.machine:
+            raise SystemExit("[Fission 180] stage: %s is not AArch64 (%s)" % (src, e.machine))
+        if e.interp or e.type == "EXEC":
+            self.note("left out (a program, not a library): %s" % rel)
+            return
+        base = os.path.basename(rel)
+        if LIB_NAME.fullmatch(base) and (e.soname in (None, base)):
+            self.add_lib(src, base)            # found by the linker under its own name
+        else:
+            name = self.add_lib(src, self.mangle(rel))
+            self.links[rel] = name
+            self.report["python_modules"] += 1
+
+    # -- Python code ----------------------------------------------------------------------------
+    def compile_sourceless(self, src, rel, group):
+        """X.py -> X.pyc next to where X.py would be (no source shipped)."""
+        dst_rel = rel[:-3] + ".pyc"
+        dst = os.path.join(self.home, dst_rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        py_compile.compile(src, cfile=dst, dfile=self.runtime_home + "/" + rel, doraise=True,
+                           invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        self.groups[dst_rel] = group
+        self.report["compiled"]["sourceless"] += 1
+
+    def compile_cached(self, src, rel, group):
+        """X.py kept, plus __pycache__/X.cpython-311.pyc that Python uses without reading X.py."""
+        self.put_file(rel, src, group)
+        d, f = os.path.split(rel)
+        pyc_rel = os.path.join(d, "__pycache__", f[:-3] + "." + PY_TAG + ".pyc")
+        dst = os.path.join(self.home, pyc_rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        py_compile.compile(src, cfile=dst, dfile=self.runtime_home + "/" + rel, doraise=True,
+                           invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        self.groups[pyc_rel] = group
+        self.report["compiled"]["cached"] += 1
+
+    def add_tree(self, src_root, dest_rel, group, mode, skip=None):
+        """Every file under SRC_ROOT to DEST_REL: ELF -> libs, .py -> compiled (MODE), rest copied."""
+        n = 0
+        for d, dirs, files in os.walk(src_root):
+            dirs[:] = sorted(x for x in dirs if x != "__pycache__")
+            for f in sorted(files):
+                src = os.path.join(d, f)
+                rel_in = os.path.relpath(src, src_root)
+                rel = os.path.normpath(os.path.join(dest_rel, rel_in))
+                if os.path.islink(src) and not os.path.exists(src):
+                    continue
+                if skip and skip(rel_in):
+                    continue
+                if f.endswith((".pyc", ".pyo")):
+                    continue
+                if is_elf(src):
+                    self.add_native(src, rel)
+                elif f.endswith(".py"):
+                    if mode == "cached" or f in ("Init.py", "InitGui.py"):
+                        self.compile_cached(src, rel, group)
+                    else:
+                        self.compile_sourceless(src, rel, group)
+                else:
+                    self.put_file(rel, src, group)
+                n += 1
+        return n
+
+    # -- the pieces -----------------------------------------------------------------------------
+    def python(self):
+        a = self.a
+        self.add_lib(a.python_lib, "libpython3.11.so")
+        # Standard library: one zip, entries stored (zipimport then needs no zlib), without
+        # tests, IDLE, Tk and pip's bundled wheels.
+        out = os.path.join(self.home, "lib", "python311.zip")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        kept = skipped = 0
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as dst:
+            if a.stdlib_zip:
+                with zipfile.ZipFile(a.stdlib_zip) as src:
+                    for info in src.infolist():
+                        name = info.filename
+                        if info.is_dir() or name.startswith(STDLIB_SKIP) or name.endswith(".exe"):
+                            skipped += 1
+                            continue
+                        dst.writestr(zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0)), src.read(info))
+                        kept += 1
+            else:  # a stdlib folder of .py files: compile each
+                for d, dirs, files in os.walk(a.stdlib_dir):
+                    dirs[:] = sorted(x for x in dirs if x not in ("__pycache__", "site-packages", "lib-dynload"))
+                    for f in sorted(files):
+                        if not f.endswith(".py"):
+                            continue
+                        src = os.path.join(d, f)
+                        rel = os.path.relpath(src, a.stdlib_dir)
+                        if rel.startswith(STDLIB_SKIP):
+                            skipped += 1
+                            continue
+                        tmp = os.path.join(a.stage, "tmp.pyc")
+                        py_compile.compile(src, cfile=tmp, dfile="lib/python3.11/" + rel, doraise=True,
+                                           invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+                        with open(tmp, "rb") as fh:
+                            dst.writestr(zipfile.ZipInfo(rel[:-3] + ".pyc", date_time=(2026, 1, 1, 0, 0, 0)),
+                                         fh.read())
+                        kept += 1
+        self.groups["lib/python311.zip"] = "python"
+        self.report["stdlib"] = {"entries": kept, "left_out": skipped, "bytes": os.path.getsize(out)}
+        self.note("standard library: %d files in lib/python311.zip (%d left out)" % (kept, skipped))
+        # Native standard library modules.
+        n = 0
+        for f in sorted(os.listdir(a.dynload)):
+            src = os.path.join(a.dynload, f)
+            if f.endswith(".so") and is_elf(src):
+                self.add_native(src, "lib/python3.11/lib-dynload/" + f)
+                n += 1
+        self.note("lib-dynload: %d native modules" % n)
+        # site-packages: the packages Fission needs, nothing else.
+        site_rel = "lib/python3.11/site-packages"
+        for pkg, required in (("shiboken6", True), ("PySide6", True), ("numpy", True), ("pivy", False)):
+            src = os.path.join(a.site, pkg)
+            if not os.path.isdir(src):
+                self.report["packages"][pkg] = "not in the prefix"
+                msg = "%s: not in %s" % (pkg, a.site)
+                if required:
+                    self.report["missing"].append({"what": pkg, "why": msg})
+                self.note(msg + (" (REQUIRED)" if required else " (optional: left out)"))
+                continue
+
+            def skip(rel_in, pkg=pkg):
+                parts = rel_in.split(os.sep)
+                if any(p in SITE_SKIP_DIRS for p in parts[:-1]) or rel_in.endswith(SITE_SKIP_EXT):
+                    return True
+                if parts[-1] in ("py.typed",):
+                    return True
+                if pkg == "PySide6":
+                    m = re.match(r"(Qt\w+)\.abi3\.so$", parts[-1])
+                    if m and m.group(1) not in PYSIDE_KEEP:
+                        return True
+                    if parts[-1] == "libpyside6qml.abi3.so" or parts[0] == "QtAsyncio":
+                        return True
+                return False
+
+            n = self.add_tree(src, site_rel + "/" + pkg, "python", "sourceless", skip)
+            version = "?"
+            for info in os.listdir(a.site):
+                if info.startswith(pkg + "-") and info.endswith(".dist-info"):
+                    version = info[len(pkg) + 1:-len(".dist-info")]
+                    meta = os.path.join(a.site, info, "METADATA")
+                    if os.path.isfile(meta):   # importlib.metadata.version() keeps working
+                        self.put_file(site_rel + "/" + info + "/METADATA", meta, "python")
+            self.report["packages"][pkg] = version
+            self.note("%s %s: %d files" % (pkg, version, n))
+        # The milestone's check script.
+        if a.flavor == "python-qt":
+            self.compile_sourceless(os.path.join(a.app_dir, "python", "f180_selftest.py"),
+                                    site_rel + "/f180_selftest.py", "python")
+        self.touch.append("bin/Fission180")
+
+    def freecad(self):
+        a = self.a
+        root = a.freecad_install
+
+        def skip(rel_in):
+            r = rel_in.replace(os.sep, "/")
+            return (r.startswith(FREECAD_SKIP_TOP) or r.endswith((".a", ".la", ".h", ".hpp", ".cmake"))
+                    or r.startswith("bin/"))
+
+        n_fc = n_fis = 0
+        for top in sorted(os.listdir(root)):
+            src = os.path.join(root, top)
+            if top == "Mod" and os.path.isdir(src):
+                for mod in sorted(os.listdir(src)):
+                    group = "fission" if mod in ("Fission180",) else "freecad"
+                    m = self.add_tree(os.path.join(src, mod), "Mod/" + mod, group, "cached",
+                                      lambda r: "Fission180Tests" in r.split(os.sep))
+                    if group == "fission":
+                        n_fis += m
+                    else:
+                        n_fc += m
+            elif os.path.isdir(src):
+                n_fc += self.add_tree(src, top, "freecad", "cached",
+                                      lambda r, t=top: skip(t + "/" + r))
+            elif not skip(top):
+                self.put_file(top, src, "freecad")
+        self.note("FreeCAD install: %d files, Fission: %d files" % (n_fc, n_fis))
+
+    # -- the libraries' libraries -------------------------------------------------------------------
+    def find(self, name):
+        for d in self.search:
+            p = os.path.join(d, name)
+            if os.path.isfile(p):
+                return p
+        return None
+
+    def closure(self):
+        public = set(self.a.android_public)
+        queue = sorted(self.libs)
+        seen = set()
+        qt = set()
+        while queue:
+            name = queue.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            for need in Elf.of(self.libs[name]).needed:
+                if need in public or need in self.libs:
+                    continue
+                if QT_DEPLOYED.fullmatch(need):
+                    qt.add(need)               # androiddeployqt brings it (checked in the APK)
+                    continue
+                src = self.find(need)
+                if src:
+                    if not LIB_NAME.fullmatch(need):
+                        self.report["missing"].append({"what": need, "why": "needed by %s under a name "
+                                                       "Android does not install (not lib*.so)" % name})
+                        continue
+                    self.add_lib(src, need)
+                    queue.append(need)
+                else:
+                    self.report["missing"].append({"what": need, "why": "needed by %s, found nowhere" % name})
+        # Names other libraries need that only a renamed Python module carries.
+        renamed = {os.path.basename(r): lib for r, lib in self.links.items()}
+        for m in self.report["missing"]:
+            if m["what"] in renamed:
+                m["why"] += ("; it is the Python module %s: give it a lib*.so SONAME in the build" % m["what"])
+        self.report["qt_from_androiddeployqt"] = sorted(qt)
+        for m in self.report["missing"]:
+            log("MISSING: %s (%s)" % (m["what"], m["why"]))
+
+    # -- output ---------------------------------------------------------------------------------
+    def write(self):
+        a = self.a
+        libdir = os.path.join(self.package, "libs", "arm64-v8a")
+        total_libs = 0
+        for name, src in sorted(self.libs.items()):
+            shutil.copyfile(src, os.path.join(libdir, name))
+            os.chmod(os.path.join(libdir, name), 0o755)
+            total_libs += os.path.getsize(src)
+        # Asset zips, one per group (python, freecad, fission), entries relative to F180_HOME.
+        by_group = {}
+        for rel, group in self.groups.items():
+            by_group.setdefault(group, []).append(rel)
+        digest = hashlib.sha256()
+        zips = []
+        for group in sorted(by_group):
+            out = os.path.join(self.package, "assets", "f180", group + ".zip")
+            with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                for rel in sorted(by_group[group]):
+                    info = zipfile.ZipInfo(rel.replace(os.sep, "/"), date_time=(2026, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.external_attr = (stat.S_IFREG | 0o644) << 16
+                    with open(os.path.join(self.home, rel), "rb") as fh:
+                        data = fh.read()
+                    z.writestr(info, data, compresslevel=9)
+            with open(out, "rb") as fh:
+                digest.update(fh.read())
+            zips.append((group, out, len(by_group[group])))
+        for name in sorted(self.libs):
+            digest.update(name.encode())
+            with open(self.libs[name], "rb") as fh:
+                digest.update(hashlib.sha256(fh.read()).digest())
+        stamp = "%s-%s" % (a.version_name, digest.hexdigest()[:16])
+        lines = ["# Fission 180: FissionActivity's install plan (written by stage.py). Tab-separated.",
+                 "stamp\t" + stamp]
+        for group, out, n in zips:
+            lines.append("zip\tf180/%s.zip\t." % group)
+        for rel in sorted(self.links):
+            lines.append("link\t%s\t%s" % (rel, self.links[rel]))
+        for rel in self.touch:
+            lines.append("touch\t" + rel)
+        lines.append("env\tF180_FLAVOR\t" + a.flavor)
+        with open(os.path.join(self.package, "assets", "f180", "install.txt"), "w") as f:
+            f.write("\n".join(lines) + "\n")
+        # Manifest, Gradle file, Java: from the app's android/ folder.
+        src_android = os.path.join(a.app_dir, "android")
+        for d, dirs, files in os.walk(src_android):
+            for f in files:
+                src = os.path.join(d, f)
+                rel = os.path.relpath(src, src_android)
+                dst = os.path.join(self.package, rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                if f == "AndroidManifest.xml":
+                    text = open(src, encoding="utf-8").read()
+                    text = text.replace("@PACKAGE@", a.package_name).replace("@LABEL@", a.label)
+                    open(dst, "w", encoding="utf-8").write(text)
+                else:
+                    shutil.copyfile(src, dst)
+        self.report.update({
+            "stamp": stamp,
+            "libs": len(self.libs), "libs_bytes": total_libs,
+            "links": len(self.links),
+            "zips": {g: {"files": n, "bytes": os.path.getsize(p)} for g, p, n in zips},
+            "lib_names": sorted(self.libs),
+        })
+        with open(os.path.join(a.stage, "report.json"), "w") as f:
+            json.dump(self.report, f, indent=1)
+        log("%d libraries (%.1f MB), %d module links, zips: %s; stamp %s" % (
+            len(self.libs), total_libs / 1e6, len(self.links),
+            ", ".join("%s %d files %.1f MB" % (g, n, os.path.getsize(p) / 1e6) for g, p, n in zips), stamp))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--flavor", choices=("python-qt", "fission"), required=True)
+    p.add_argument("--stage", required=True, help="work folder (home mirror, report.json)")
+    p.add_argument("--package", required=True, help="QT_ANDROID_PACKAGE_SOURCE_DIR to write")
+    p.add_argument("--app-dir", required=True)
+    p.add_argument("--readelf", required=True)
+    p.add_argument("--prefix", required=True)
+    p.add_argument("--python-lib", required=True)
+    p.add_argument("--python-libdir", default="", help="extra folder for libraries Python needs")
+    p.add_argument("--stdlib-zip", default="")
+    p.add_argument("--stdlib-dir", default="")
+    p.add_argument("--dynload", required=True)
+    p.add_argument("--site", required=True)
+    p.add_argument("--freecad-install", default="")
+    p.add_argument("--lib-dir", action="append", default=[], help="more folders to find NEEDED libraries")
+    p.add_argument("--android-public", nargs="*", default=[])
+    p.add_argument("--package-name", required=True)
+    p.add_argument("--label", required=True)
+    p.add_argument("--version-name", required=True)
+    a = p.parse_args()
+    if not a.stdlib_zip and not a.stdlib_dir:
+        p.error("--stdlib-zip or --stdlib-dir")
+    Elf.readelf = a.readelf
+    s = Stage(a)
+    s.python()
+    if a.flavor == "fission":
+        s.freecad()
+    s.closure()
+    s.write()
+    return 1 if s.report["missing"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

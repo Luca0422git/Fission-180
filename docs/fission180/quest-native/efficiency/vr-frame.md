@@ -326,7 +326,7 @@ Other per-frame counts (`out/full1`, `out/full2`):
 - **When / how much**: per pointer event while handles are shown (Extrude): 32 `getNode` (30 us
   each) and 15 `getField("pickCulling")` (30 us + 49 B leak each) per event: ~1.4 ms per moved
   frame here.
-- **Evidence**: `vr_scene.picking` (`vr_scene.py:745-793`), the list at `:763`, `:771`; cProfile
+- **Evidence**: `vr_scene.picking` (`vr_scene.py:745-794`), the list at `:763`, `:771`; cProfile
   `out/full2/prof-extrude.pstats` (callers of `getNode` / `getField`).
 - **Fix (same results)**: when `_find` makes a `_Kit`, keep the list of separator nodes on its path
   and their `pickCulling` fields; `_refresh` already finds the kits again when a path changes
@@ -359,7 +359,7 @@ Other per-frame counts (`out/full1`, `out/full2`):
   is not found walks all 1,258-1,463 widgets of the main window once a second (1.8-2.5 ms, a
   spike); the palette re-reads the ribbon (`ribbon_pins.load` per group) and the menu its model
   every 0.5 s (menu 0.45 ms); `_follow_view` every 0.5 s (two scene-graph wrappers).
-- **Evidence**: `vr_windows.py:30`, `:273-290`, `:296-321`; `vr_menus.py:69`, `:513-521`; `vr_view.py:666-675`;
+- **Evidence**: `vr_windows.py:30`, `:273-290`, `:296-321`; `vr_menus.py:69`, `:513-521` (palette), `:1311-1314` (menu); `vr_view.py:666-675`;
   measured in `facts` (`out/full1`).
 - **Fix**: an application event filter for Show / Hide of top-level windows, `Gui.Control`'s
   dialog open / close, the ribbon's own change signal, `Gui.Selection`/document observers instead
@@ -427,7 +427,7 @@ Other per-frame counts (`out/full1`, `out/full2`):
 
 ### E3-14 The module holds Python's lock while it waits for the headset
 
-- **When / how much**: per frame: `xr_wait` and `xr_render` (`module.cpp:208-240`) never release
+- **When / how much**: per frame: `xr_wait` and `xr_render` (`module.cpp:213-258`) never release
   the GIL (no `Py_BEGIN_ALLOW_THREADS` in `module.cpp` / `xr_view.cpp`), so any other Python thread
   (AI bridge, downloads, background saves) is stopped for most of every frame. Not a CPU cost of
   its own.
