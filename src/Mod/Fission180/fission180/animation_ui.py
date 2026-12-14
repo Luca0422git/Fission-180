@@ -459,6 +459,11 @@ def space_plays(focus=None, modal=None, popup=None):
         return False
 
 
+# The only events _SpaceFilter looks at, looked up once: the filter sees every event of the
+# application while the workspace shows
+_SPACE_KEYS = (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride)
+
+
 class _SpaceFilter(QtCore.QObject):
     """Takes the Space key for the workspace before FreeCAD's own Space (Toggle Visibility)
     or a button that happens to have the keyboard gets it."""
@@ -466,7 +471,7 @@ class _SpaceFilter(QtCore.QObject):
     def eventFilter(self, obj, event):
         try:
             kind = event.type()
-            if kind not in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
+            if kind not in _SPACE_KEYS:
                 return False
             if event.key() != QtCore.Qt.Key_Space:
                 return False
