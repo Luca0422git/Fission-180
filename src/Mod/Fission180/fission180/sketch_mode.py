@@ -3900,18 +3900,29 @@ def finish_sketch():
     return True
 
 
+def _broken_after(sketch):
+    """The labels of the objects built on `sketch` that are broken now, in the design's
+    order."""
+    broken = []
+    for obj in sketch.Document.Objects:
+        if obj is sketch:
+            continue
+        state = list(obj.State)
+        if "Invalid" not in state and "Error" not in state:
+            continue
+        # Only a broken object is asked for its whole dependency list (asking every object
+        # of the design made each Finish Sketch slow on big designs)
+        if sketch in obj.OutListRecursive:
+            broken.append(obj.Label)
+    return broken
+
+
 def _tell_broken_features(sketch):
     """Features built on the sketch that could not be rebuilt after the edit (a profile
     left open, a projected edge gone): say so next to the mouse instead of leaving the
     part silently unchanged (Fusion marks them in the timeline and shows a message)."""
     try:
-        broken = []
-        for obj in sketch.Document.Objects:
-            if obj is sketch or sketch not in obj.OutListRecursive:
-                continue
-            state = list(obj.State)
-            if "Invalid" in state or "Error" in state:
-                broken.append(obj.Label)
+        broken = _broken_after(sketch)
         if broken:
             from . import commands
 
