@@ -26,6 +26,7 @@ PINS = {
     "libgl": ("1.7.0", "ha4b6fd6_2"),
 }
 SITE = "lib/python3.11/site-packages/pivy/"
+ISC = "Copyright (c) 2002-2007 Systems in Motion\n\nPermission to use, copy, modify, and distribute this software\n"
 
 
 def need_tools():
@@ -98,7 +99,8 @@ class Recipe(unittest.TestCase):
         self.assertIn("steps.package.outcome == 'success'", block)
         self.assertIn("linux/AppDir/usr/bin/python", block)
         self.assertIn("bin/python.exe", block)
-        self.assertIn("check_pivy.py", block)
+        self.assertIn("check_pivy.py --installed", block, "the fixes and pivy's licence text")
+        self.assertIn('check_pivy.py" --installed', read("tools", "fission180", "pivy", "build_pc_pivy.sh"))
 
 
 WRAP_FIXED = """
@@ -184,7 +186,7 @@ class IntoEnv(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(data, handle)
 
-    def package(self, files=None, pins=None, version="0.6.9", placeholder=False):
+    def package(self, files=None, pins=None, version="0.6.9", placeholder=False, licence=True):
         files = files if files is not None else {
             SITE + "__init__.py": "fixed init", SITE + "_coin.so": "fixed coin", SITE + "gui/__init__.py": "fixed gui"}
         pins = pins if pins is not None else PINS
@@ -208,6 +210,8 @@ class IntoEnv(unittest.TestCase):
                           "sha256": hashlib.sha256(b"test").hexdigest(), "size_in_bytes": 4})
             members["info/index.json"] = json.dumps(index)
             members["info/paths.json"] = json.dumps({"paths": paths, "paths_version": 1})
+            if licence:  # the recipe's license_file (not in paths.json: conda never installs it)
+                members["info/licenses/LICENSE"] = ISC
             for rel, text in members.items():
                 data = text.encode()
                 info = tarfile.TarInfo(rel)
@@ -250,8 +254,14 @@ class IntoEnv(unittest.TestCase):
         self.assertEqual(self.metas(), ["pivy-0.6.9-py311qt6habc_2_fission180.json"])
         with open(os.path.join(self.env, "conda-meta", self.metas()[0]), encoding="utf-8") as handle:
             meta = json.load(handle)
-        self.assertEqual(sorted(meta["files"]), sorted([SITE + "__init__.py", SITE + "_coin.so", SITE + "gui/__init__.py"]))
+        self.assertEqual(sorted(meta["files"]), sorted([SITE + "__init__.py", SITE + "_coin.so", SITE + "gui/__init__.py",
+                                                        SITE + "LICENSE"]))
         self.assertEqual(meta["requested_specs"], ["pivy"])
+        # pivy's licence text (ISC: it goes with every copy) is shipped in pivy's folder
+        self.assertEqual(self.text(SITE + "LICENSE"), ISC)
+        self.assertIn("pivy's licence: " + SITE + "LICENSE", result.stdout)
+        licence = [p for p in meta["paths_data"]["paths"] if p["_path"] == SITE + "LICENSE"]
+        self.assertEqual(licence[0]["sha256"], hashlib.sha256(ISC.encode()).hexdigest())
         self.assertEqual(self.tool("finish", "--env", self.env).returncode, 0)
         self.assertFalse(os.path.exists(os.path.join(self.env, ".fission180-pivy-old")))
         self.assertEqual(self.tool("undo", "--env", self.env).returncode, 1, "nothing to undo after finish")
@@ -262,6 +272,7 @@ class IntoEnv(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.text(SITE + "_coin.so"), "conda-forge " + SITE + "_coin.so")
         self.assertEqual(self.text(SITE + "gui/__pycache__/x.pyc"), "conda-forge " + SITE + "gui/__pycache__/x.pyc")
+        self.assertFalse(os.path.exists(os.path.join(self.env, SITE, "LICENSE")), "the licence goes with the new pivy")
         self.assertEqual(self.metas(), ["pivy-0.6.9-py311qt6h646dae5_2.json"])
         self.assertFalse(os.path.exists(os.path.join(self.env, ".fission180-pivy-old")))
 
@@ -301,6 +312,14 @@ class IntoEnv(unittest.TestCase):
 
     def test_refuses_a_package_that_lacks_a_module(self):
         self.assert_refused(self.package(files={SITE + "_coin.so": "x", SITE + "__init__.py": "y"}), "lacks files")
+
+    def test_refuses_a_package_without_pivys_licence(self):
+        self.assert_refused(self.package(licence=False), "has no info/licenses/LICENSE")
+
+    def test_keeps_a_licence_the_package_already_installs(self):
+        files = {SITE + "__init__.py": "i", SITE + "_coin.so": "c", SITE + "gui/__init__.py": "g", SITE + "LICENSE": "own"}
+        self.assertEqual(self.tool("install", "--env", self.env, "--package", self.package(files=files)).returncode, 0)
+        self.assertEqual(self.text(SITE + "LICENSE"), "own")
 
 
 if __name__ == "__main__":

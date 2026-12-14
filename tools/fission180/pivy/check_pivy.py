@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180: does this pivy have Fission 180's two fixes? Run it with the Python that uses it:
 
-    python check_pivy.py            (exit 0: both fixes are in; 1: not, with the reason)
+    python check_pivy.py [--installed]   (exit 0: both fixes are in; 1: not, with the reason)
 
 Run by the pivy package's own test (recipe.yaml), by build_pc_pivy.sh on the FreeCAD environment
 after putting the package in, and by the build workflow on what was packed (the Linux AppDir, the
 Windows bundle's bin/python.exe). Takes about a second; prints one line per check.
+--installed (build_pc_pivy.sh, the build workflow): pivy's licence text is there too, LICENSE in
+pivy's folder (pivy_into_env.py install puts it there; the package's own test has none).
 
 1. pivy-typemaps-leak.patch: a field looked up by name (t.getField("translation"), which every
    node.field read does), setName(str) and SoType.fromName(str) keep no memory (unpatched: 36-44
@@ -17,6 +19,7 @@ Windows bundle's bin/python.exe). Takes about a second; prints one line per chec
 3. Same answers: the Python types of returned fields and nodes are unchanged.
 """
 import gc
+import os
 import sys
 import time
 import tracemalloc
@@ -117,6 +120,19 @@ def main():
 
     sep.unref()
     t.unref()
+
+    if "--installed" in sys.argv[1:]:
+        licence = os.path.join(os.path.dirname(pivy.__file__), "LICENSE")
+        try:
+            with open(licence, encoding="utf-8") as handle:
+                text = handle.read()
+            why = "" if "Permission to use, copy, modify, and distribute" in text else "not pivy's ISC licence"
+        except (OSError, ValueError) as exc:
+            why = str(exc)
+        if why:
+            failed.append(f"pivy's licence text, {licence}: {why} (pivy_into_env.py install puts it there)")
+        else:
+            log(f"pivy's licence text: {licence}")
     if failed:
         for line in failed:
             log("FAILED: " + line)

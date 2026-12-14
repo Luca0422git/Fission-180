@@ -23,9 +23,10 @@
 #      (check_wrapper.py), and tests the package in a fresh environment of the same builds: pivy's
 #      own tests (94) and check_pivy.py;
 #   3. pivy_into_env.py install puts the package into the environment in place of conda-forge's pivy
-#      (checked: same version, made for those exact builds, only pivy's own files, sha256s);
-#   4. check_pivy.py with the environment's own Python; if it fails, conda-forge's pivy is put back
-#      (pivy_into_env.py undo) and this script fails.
+#      (checked: same version, made for those exact builds, only pivy's own files, sha256s), with
+#      pivy's licence text as site-packages/pivy/LICENSE (conda never installs a package's licence);
+#   4. check_pivy.py --installed with the environment's own Python (the fixes and the licence text);
+#      if it fails, conda-forge's pivy is put back (pivy_into_env.py undo) and this script fails.
 # A failure anywhere leaves the environment with conda-forge's pivy, as before this change, so the
 # build workflow runs this step with continue-on-error: the build is never lost; its last step
 # (check_pivy.py on what was packed) turns the run red when the fixes are not in.
@@ -116,7 +117,7 @@ log "package: ${pkgs[0]} ($(wc -c < "${pkgs[0]}") bytes)"
     || fail "putting it into ${ENV_DIR}; the build keeps conda-forge's pivy"
 
 # 4. checked with the environment's own Python; conda-forge's pivy back if not right
-if "${ENV_PY}" -I "${HERE}/check_pivy.py"; then
+if "${ENV_PY}" -I "${HERE}/check_pivy.py" --installed; then
     "${ENV_PY}" -I "${HERE}/pivy_into_env.py" finish --env "${ENV_DIR}"
 else
     "${ENV_PY}" -I "${HERE}/pivy_into_env.py" undo --env "${ENV_DIR}" || true

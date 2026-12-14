@@ -69,8 +69,10 @@ How: the build workflow's step "pivy with Fission 180's two fixes" runs
 (`tools/fission180/pivy/recipe.yaml`, rattler-build) against exactly the Coin, Python, Qt and SoQt
 the program ships with and SWIG 4.3 like FreeCAD, runs pivy's own tests and a check of both fixes
 (`check_pivy.py`), and puts it in place of conda-forge's pivy before the installer, the portable
-build and the AppImage are made. If that step fails, the build still finishes with conda-forge's
-pivy (as before) and the run's last step, which checks the packed pivy, turns the run red. The
+build and the AppImage are made, together with pivy's licence text (`pivy/LICENSE` in Python's
+`site-packages`: conda never installs a package's licence file, so the program shipped pivy without
+it before). If that step fails, the build still finishes with conda-forge's pivy (as before) and the
+run's last step, which checks the packed pivy and its licence text, turns the run red. The
 fixes are the same files the Quest build uses (`pivy-typemaps-leak.patch`,
 `pivy-cast-type-cache.patch`; each starts with what it fixes); they were not sent to the pivy project
 (Luca's decision). FreeCAD's own build files are unchanged. Only a full build brings it (a quick

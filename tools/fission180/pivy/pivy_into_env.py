@@ -12,7 +12,10 @@
         exact Python / Coin / Qt / SoQt builds in ENV, holds only files of pivy's folder in
         site-packages (and its test's files in etc/conda/test-files, which are not installed) and
         needs no prefix rewriting, and that every file it unpacks has the sha256
-        the package lists. The old files are moved aside first and put back if anything fails, so
+        the package lists. pivy's licence text goes in too, as LICENSE in pivy's folder
+        (site-packages/pivy/LICENSE): a conda package keeps it in info/licenses/, which is never
+        installed, so the program shipped pivy without it until now (pivy's ISC licence asks for
+        its text in every copy). The old files are moved aside first and put back if anything fails, so
         ENV holds either the old pivy or the new one, never a mix. ENV's conda-meta record is
         replaced by the package's (pixi's lock file still names conda-forge's pivy, so a later
         `pixi install` of ENV would put that back: build_pc_pivy.sh runs after the last one).
@@ -35,6 +38,8 @@ import time
 from pathlib import Path, PurePosixPath
 
 PINNED = ("python", "coin3d", "qt6-main", "soqt6")
+# where rattler-build puts the recipe's license_file in the package (never installed by conda)
+LICENCE = "info/licenses/LICENSE"
 
 
 class Refused(Exception):
@@ -104,6 +109,12 @@ def pivy_folder(rel):
     return len(parts) > i + 2 and parts[i + 1] == "pivy"
 
 
+def pivy_dir(rel):
+    """'lib/python3.11/site-packages/pivy/gui/soqt.py' -> 'lib/python3.11/site-packages/pivy'."""
+    parts = PurePosixPath(rel).parts
+    return str(PurePosixPath(*parts[:parts.index("site-packages") + 2]))
+
+
 def exact_pin(spec):
     """'coin3d ==4.0.3 hd74d64a_2' -> ('coin3d', '4.0.3', 'hd74d64a_2'), else None."""
     m = re.match(r"^(\S+)\s+==?(\S+)\s+(\S+)$", spec.strip())
@@ -166,6 +177,10 @@ def cmd_install(args):
         missing = sorted(modules(old_files) - modules(new_files))
         if missing:
             raise Refused(f"{pkg.name} lacks files conda-forge's pivy has: {missing[:10]}")
+        # pivy's licence text (recipe.yaml, license_file), put next to pivy's own files
+        if LICENCE not in members:
+            raise Refused(f"{pkg.name} has no {LICENCE} (pivy's licence text)")
+        licence_rel = pivy_dir(new_files[0]) + "/LICENSE"
 
         # Unpack into a staging folder in ENV (same disk: the swap below is renames only).
         stage = env / ".fission180-pivy-new"
@@ -185,6 +200,10 @@ def cmd_install(args):
                     shutil.copyfileobj(src, out)
                 if members[rel].mode & 0o111:
                     dst.chmod(0o755)
+            if licence_rel not in new_files:
+                (stage / licence_rel).parent.mkdir(parents=True, exist_ok=True)
+                with open(stage / licence_rel, "wb") as out:
+                    shutil.copyfileobj(tar.extractfile(members[LICENCE]), out)
         except BaseException:
             shutil.rmtree(stage, ignore_errors=True)
             raise
@@ -194,6 +213,11 @@ def cmd_install(args):
         if want and sha256(stage / rel) != want:
             shutil.rmtree(stage, ignore_errors=True)
             raise Refused(f"{rel}: sha256 differs from the package's paths.json")
+    if licence_rel not in new_files:  # listed with pivy's files: `undo` and conda remove it with them
+        by_path[licence_rel] = {"_path": licence_rel, "path_type": "hardlink",
+                                "sha256": sha256(stage / licence_rel),
+                                "size_in_bytes": (stage / licence_rel).stat().st_size}
+        new_files.append(licence_rel)
 
     # Swap: old files aside, new files in; on any error the old ones go back.
     moved_old, placed_new = [], []
@@ -262,7 +286,8 @@ def cmd_install(args):
         json.dump({"old_files": moved_old, "new_files": new_files, "old_meta": old["_meta_file"],
                    "new_meta": str(new_meta)}, f, indent=1)
     log(f"{env}: conda-forge's pivy {old['version']} {old['build']} ({len(old_files)} files) replaced by"
-        f" {index['build']} ({len(new_files)} files, {pkg.name}; its {len(test_files)} test files left out)")
+        f" {index['build']} ({len(new_files)} files, {pkg.name}; its {len(test_files)} test files left out;"
+        f" pivy's licence: {licence_rel})")
     return 0
 
 
