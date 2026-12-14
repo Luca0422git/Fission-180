@@ -354,13 +354,35 @@ def owner_body(obj):
     return parent
 
 
+_WHOLE_FACES = {}  # (document, sketch) -> (sketch shape, its faces): the last few asked
+WHOLE_FACES_KEPT = 8
+
+
 def _whole_sketch_faces(sketch):
+    """The faces of the sketch's closed wires (FreeCAD's Bullseye face maker). Kept per
+    sketch shape: many tools ask again for the same sketch (a preview at every change), and
+    making them takes seconds at a few hundred holes. Handed out as copies, as new as
+    before (a caller may move them)."""
     import Part
 
-    wires = [w for w in sketch.Shape.Wires if w.isClosed()]
+    shape = sketch.Shape
+    try:
+        key = (sketch.Document.Name, sketch.Name)
+        kept = _WHOLE_FACES.get(key)
+        if kept is not None and kept[0].isSame(shape):
+            return [face.copy() for face in kept[1]]
+    except Exception:
+        key = None
+    wires = [w for w in shape.Wires if w.isClosed()]
     if not wires:
         return []
-    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+    faces = list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+    if key is not None:
+        _WHOLE_FACES.pop(key, None)
+        while len(_WHOLE_FACES) >= WHOLE_FACES_KEPT:
+            _WHOLE_FACES.pop(next(iter(_WHOLE_FACES)))  # (the oldest)
+        _WHOLE_FACES[key] = (shape, [face.copy() for face in faces])
+    return faces
 
 
 def local_faces(obj, sub):
