@@ -20,9 +20,14 @@ the field is clicked again. A password field shows dots on the keyboard's line, 
 
 Where it sits: in the plane of the left controller's panels (vr_panels.hand_frame), below the
 controller, between the dialogs (on the left of the controller, vr_panels_core.left_stack) and
-under the X panel (right of the controller, above it): nothing of those is covered.
+under the X panel (right of the controller, above it), and below the number pad (in the Y
+palette's ring hole, right of the controller: vr_keypad_core.pad_pose): nothing of those is
+covered. The pad and the keyboard are both on screen for a moment when the focus goes from a
+text field to a number field or back (each stays GRACE_S after its field): place() keeps the
+keyboard's top below the pad's bottom, from the two cores' own sizes.
 """
 
+from . import vr_keypad_core
 from . import vr_math as m
 
 BACKSPACE = "⌫"  # ⌫
@@ -73,8 +78,12 @@ DISPLAY_M = 0.020
 # the controller, LIFT in front of the plane (the laser meets it before anything behind).
 # The dialogs' right edges are at -vr_panels_core.LEFT_GAP (-0.05) and the X panel starts
 # vr_panels_core.X_ABOVE (0.03) up the plane: the keyboard keeps clear of both.
+# It also stays PAD_CLEARANCE below the number pad (pad_rect: the pad's own layout, scaled into
+# the ring's hole as vr_keypad does), so the two never overlap: the top is
+# min(KEYBOARD_TOP, the pad's bottom - PAD_CLEARANCE) wherever they would share a column.
 KEYBOARD_LEFT = -0.035
 KEYBOARD_TOP = -0.035
+PAD_CLEARANCE = 0.006
 LIFT = 0.008
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
@@ -123,17 +132,68 @@ def key_at(keys, x, y):
     return None
 
 
-def keyboard_pose(frame, width_m, height_m, left=KEYBOARD_LEFT, top=KEYBOARD_TOP, lift=LIFT):
+def pad_rect(menus_core=None):
+    """The number pad's rectangle (x0, y0, x1, y1) in the panels' plane (x right, y up, metres;
+    the controller at 0, 0), as vr_keypad places it: its own layout scaled to fit the Y palette's
+    ring hole (vr_keypad_core.fit_scale with the ring's inner radius), its left edge PAD_GAP right
+    of the controller, its middle level with it (vr_keypad_core.pad_pose)."""
+    if menus_core is None:
+        from . import vr_menus_core as menus_core
+    ring = vr_keypad_core.ring_inner(menus_core)
+    known = _PAD_RECTS.get(ring)
+    if known is not None:
+        return known  # (asked every frame the keyboard shows: worked out once per ring size)
+    width, height, _keys = vr_keypad_core.layout()
+    scale = vr_keypad_core.fit_scale(ring, width, height)
+    w, h = width * scale, height * scale
+    x0 = vr_keypad_core.PAD_GAP
+    _PAD_RECTS[ring] = (x0, -h / 2.0, x0 + w, h / 2.0)
+    return _PAD_RECTS[ring]
+
+
+_PAD_RECTS = {}
+
+
+def rect(width_m, height_m, left, top):
+    """(x0, y0, x1, y1) of a panel whose top-left corner is at (left, top) in the plane."""
+    return (left, top - height_m, left + width_m, top)
+
+
+def overlap(a, b):
+    """True when two rectangles (x0, y0, x1, y1) share an area (touching edges do not)."""
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
+def place(width_m, height_m, pad=None, left=KEYBOARD_LEFT, top=KEYBOARD_TOP, clearance=PAD_CLEARANCE):
+    """(left, top) of the keyboard's top-left corner in the panels' plane: at (left, top), lowered
+    to `clearance` below the number pad (pad: its rectangle, default pad_rect()) when the two
+    would share a column. They are on screen together for a moment when the focus moves between
+    a text field and a number field (each stays its GRACE_S): never one over the other."""
+    pad = pad_rect() if pad is None else pad
+    if min(left + width_m, pad[2]) > max(left, pad[0]):  # (a column in common)
+        top = min(top, pad[1] - clearance)
+    return left, top
+
+
+def keyboard_pose(frame, width_m, height_m, left=None, top=None, lift=LIFT):
     """The keyboard's pose (its middle) in the left controller's space: in the panels' plane
-    `frame` (vr_panels.hand_frame), its top-left corner at (left, top) in that plane, `lift` in
-    front of it. Static to the controller: it never turns to face the head (Luca's rule for
-    everything on the left hand)."""
+    `frame` (vr_panels.hand_frame), its top-left corner at (left, top) in that plane (default:
+    place(): below the controller and the number pad), `lift` in front of it. Static to the
+    controller: it never turns to face the head (Luca's rule for everything on the left hand)."""
+    if left is None or top is None:
+        at = place(width_m, height_m)
+        left = at[0] if left is None else left
+        top = at[1] if top is None else top
     middle = (left + width_m / 2.0, top - height_m / 2.0, lift)
     return m.pose_mul(frame, (middle, NO_TURN))
 
 
-def corners(width_m, height_m, left=KEYBOARD_LEFT, top=KEYBOARD_TOP):
-    """The keyboard's four corners (x, y) in the panels' plane."""
+def corners(width_m, height_m, left=None, top=None):
+    """The keyboard's four corners (x, y) in the panels' plane (default: where place() puts it)."""
+    if left is None or top is None:
+        at = place(width_m, height_m)
+        left = at[0] if left is None else left
+        top = at[1] if top is None else top
     return [(left, top), (left + width_m, top), (left, top - height_m), (left + width_m, top - height_m)]
 
 

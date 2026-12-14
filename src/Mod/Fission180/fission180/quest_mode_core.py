@@ -193,3 +193,159 @@ def exit_refused(why):
     what = EXITS.get(why, str(why))
     return ("Quest: %s does not end VR here (VR is the only screen on the Quest; "
             "Fission ends from the Quest's own menu)" % what)
+
+
+# -- start-up steps that never stop each other ----------------------------------------------------
+def run_steps(steps, on_error=None):
+    """Runs the steps in order: each (name, fn) or (name, fn, needs), needs being the name of an
+    earlier step that must have run without raising (else this one is skipped: e.g. no window
+    goes off the screen unless VR's start was scheduled). A step that raises is passed to
+    on_error(name, exc) (which itself never stops the others) and the next one runs.
+    {"done": [names], "failed": [names], "skipped": [names]}."""
+    result = {"done": [], "failed": [], "skipped": []}
+    for step in steps:
+        name, fn = step[0], step[1]
+        needs = step[2] if len(step) > 2 else None
+        if needs is not None and needs not in result["done"]:
+            result["skipped"].append(name)
+            continue
+        try:
+            fn()
+        except Exception as exc:
+            result["failed"].append(name)
+            if on_error is not None:
+                try:
+                    on_error(name, exc)
+                except Exception:
+                    pass
+            continue
+        result["done"].append(name)
+    return result
+
+
+# -- one OpenGL context: VR's ---------------------------------------------------------------------
+class CoinWatch:
+    """Coin's pictures of a design (a GL render traversal of its scene), each judged by the
+    OpenGL context it ran in: VR's (fine) or any other one (on the Quest that disturbs gl4es'
+    single OpenGL state). render(current, vr) -> True the first time a picture is drawn outside
+    VR's context (worth one log line), False otherwise. current / vr: anything comparable that
+    names a context (its address), None for none (no context current; VR not running)."""
+
+    def __init__(self):
+        self.renders = 0
+        self.in_vr = 0
+        self.outside = 0
+        self.told = False
+        self.first = None  # (current, vr) of the first picture outside VR's context
+
+    def render(self, current, vr):
+        self.renders += 1
+        if current is not None and vr is not None and current == vr:
+            self.in_vr += 1
+            return False
+        self.outside += 1
+        if self.told:
+            return False
+        self.told = True
+        self.first = (current, vr)
+        return True
+
+
+def coin_outside_vr(current, vr):
+    """The one log line when Coin drew a design outside VR's OpenGL context."""
+    where = "no OpenGL context current" if current is None else "OpenGL context %s" % current
+    vr_words = "VR is not running" if vr is None else "VR's is %s" % vr
+    return ("Quest mode: Coin drew a design in an OpenGL context that is not VR's (%s; %s): on the "
+            "Quest that disturbs gl4es' single OpenGL state (said once)" % (where, vr_words))
+
+
+_ONE_CONTEXT = "on the Quest only VR may draw the design (one OpenGL context: VR's)"
+# What is not made on the Quest, and the words that say so (no word a test reads as an error)
+NO_PICTURES = {
+    "capture": "Capture Image is not available on the Quest: %s, so the 3D view takes no pictures",
+    "ai_screenshot": ("The 3D view takes no pictures on the Quest (%s). Use the render tool with "
+                      "renderer software (or auto) for a picture of the design"),
+    "export_picture": "Export Everything writes no picture on the Quest (%s); the other files are written",
+    "video": "Publishing a video is not available on the Quest: %s, so the 3D view renders no frames",
+    "sim_animation": ("Saving a simulation animation is not available on the Quest: %s, so the 3D "
+                      "view renders no frames"),
+    "sim_report": "The simulation report has no pictures of the 3D view on the Quest (%s)",
+    "neon_self_test": "not tried on the Quest (%s; its test picture would need a context of its own)",
+    "neon_self_check": ("The Neon self-check is not run on the Quest: it measures the desktop 3D "
+                        "view, which never draws there (%s)"),
+    "gpu": "the Quest's (not read here: %s)",
+}
+
+
+def no_pictures(what):
+    """The plain sentence for something Quest mode turns off to keep one OpenGL context."""
+    return NO_PICTURES.get(what, "%s: not on the Quest (%%s)" % what) % _ONE_CONTEXT
+
+
+# Every place in Fission's Python (fission180/, the tests aside) that makes an OpenGL context,
+# makes one current, or has Coin draw off screen ("file:function" as the unit test finds it:
+# a call of saveImage / grabFramebuffer / makeCurrent / doneCurrent, or a new QOpenGLContext /
+# QOffscreenSurface / QOpenGLFramebufferObject), with what Quest mode does there
+# (fission180/quest_gl.py). Unit test: QuestGlSitesTest.
+GL_SITES = {
+    "capture_ui.py:save": "refused on the Quest (Capture Image's dialog and the AI's screenshot "
+                          "say why); Capture Image's command says why before its dialog",
+    "export_ui.py:export_everything.screenshot": "not called on the Quest (export.export_everything "
+                                                 "gets no picture function: the other files are written)",
+    "ai/actions/make_actions.py:export_everything.picture": "the same (AI's Export Everything)",
+    "animation_video.py:Job._render": "never reached on the Quest: animation_video.check refuses "
+                                      "the video (Publish Video and the AI's publish say why)",
+    "simulation_results_panels.py:save_animation": "refused on the Quest (its dialog says why)",
+    "simulation_results_panels.py:_setup_picture": "no picture on the Quest (the report has none)",
+    "simulation_results_panels.py:_pictures_of": "no pictures on the Quest (the report has none)",
+    "simulation_results_panels.py:_pictures": "no pictures on the Quest (the report has none)",
+    "neon_shader.py:_render": "never reached on the Quest: neon_shader.check answers 'not tried' "
+                              "(Hologram is the flat see-through look)",
+    "neon_selfcheck.py:gpu_string": "answers without a context on the Quest",
+    "report_ui.py:_read_gl": "reads the OpenGL strings through VR's own context on the Quest",
+    "vr_view.py:_Context.__init__": "VR's own context: the one that may draw Coin",
+    "vr_view.py:_Context.makeCurrent": "VR's own context",
+    "vr_view.py:_Context.doneCurrent": "VR's own context",
+    "quest_gl.py:vr_gl_strings": "Quest mode's: VR's own context, for the report's OpenGL line",
+}
+GL_CALLS = ("saveImage", "grabFramebuffer", "makeCurrent", "doneCurrent")
+GL_MAKERS = ("QOpenGLContext", "QOffscreenSurface", "QOpenGLFramebufferObject")
+
+
+class AfterImport:
+    """A finder for sys.meta_path that runs after[name](module) once a module of that name has
+    been executed (imported). It finds nothing itself: the other finders do; only the loader's
+    exec_module is wrapped, so the module is the same as without it. after[name] must never
+    raise (a raise would fail the import)."""
+
+    def __init__(self, after):
+        self.after = dict(after)
+
+    def find_spec(self, name, path=None, target=None):
+        call = self.after.get(name)
+        if call is None:
+            return None
+        spec = None
+        for finder in list(sys.meta_path):
+            if finder is self or isinstance(finder, AfterImport):
+                continue
+            find = getattr(finder, "find_spec", None)
+            if find is None:
+                continue
+            try:
+                spec = find(name, path, target)
+            except Exception:
+                spec = None
+            if spec is not None:
+                break
+        loader = getattr(spec, "loader", None) if spec is not None else None
+        exec_module = getattr(loader, "exec_module", None)
+        if exec_module is None:
+            return None  # (let the normal import go its way)
+
+        def exec_then_call(module):
+            exec_module(module)
+            call(module)
+
+        loader.exec_module = exec_then_call  # (the loader is this module's own)
+        return spec

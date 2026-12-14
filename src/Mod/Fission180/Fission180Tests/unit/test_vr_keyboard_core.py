@@ -10,7 +10,9 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from fission180 import vr_keyboard_core as core  # noqa: E402
+from fission180 import vr_keypad_core  # noqa: E402
 from fission180 import vr_math as m  # noqa: E402
+from fission180 import vr_menus_core  # noqa: E402
 from fission180 import vr_panels_core  # noqa: E402
 
 
@@ -113,8 +115,8 @@ class PlaceTest(unittest.TestCase):
         width, height = core.size()
         frame = vr_panels_core.READ_FRAME
         pose = core.keyboard_pose(frame, width, height)
-        expected = m.pose_mul(frame, ((core.KEYBOARD_LEFT + width / 2, core.KEYBOARD_TOP - height / 2, core.LIFT),
-                                      core.NO_TURN))
+        left, top = core.place(width, height)
+        expected = m.pose_mul(frame, ((left + width / 2, top - height / 2, core.LIFT), core.NO_TURN))
         for a, b in zip(pose[0] + pose[1], expected[0] + expected[1]):
             self.assertAlmostEqual(a, b)
         # the same turn as the plane: it faces where the palette faces
@@ -127,6 +129,78 @@ class PlaceTest(unittest.TestCase):
         pose = core.keyboard_pose(frame, width, height)
         self.assertAlmostEqual(pose[0][2], core.LIFT)
         self.assertGreater(core.LIFT, 0.0)
+
+
+class PadClearTest(unittest.TestCase):
+    """The keyboard and the number pad are both shown for a moment when the focus moves between a
+    text field and a number field (each layer keeps its panel GRACE_S after its field went):
+    they must never overlap. Before: about 11 x 5.6 cm of the pad lay under the keyboard."""
+
+    def pad(self, ring=None):
+        class Menus:
+            RING_INNER_M = ring
+
+        return core.pad_rect(Menus if ring is not None else vr_menus_core)
+
+    def test_the_pad_is_where_the_keypad_core_puts_it(self):
+        width, height, _keys = vr_keypad_core.layout()
+        scale = vr_keypad_core.fit_scale(vr_menus_core.RING_INNER_M, width, height)
+        x0, y0, x1, y1 = core.pad_rect()
+        self.assertAlmostEqual(x0, vr_keypad_core.PAD_GAP)
+        self.assertAlmostEqual(x1 - x0, width * scale)
+        self.assertAlmostEqual(y1 - y0, height * scale)
+        self.assertAlmostEqual(y0 + y1, 0.0)  # (its middle level with the controller)
+        # the same middle as vr_keypad_core.pad_pose puts it at (in a plane with no turn)
+        pose = vr_keypad_core.pad_pose(((0.0, 0.0, 0.0), core.NO_TURN), width * scale)
+        self.assertAlmostEqual(pose[0][0], (x0 + x1) / 2.0)
+        self.assertAlmostEqual(pose[0][1], (y0 + y1) / 2.0)
+
+    def test_the_old_place_overlapped_the_pad(self):
+        width, height = core.size()
+        old = core.rect(width, height, core.KEYBOARD_LEFT, core.KEYBOARD_TOP)
+        pad = core.pad_rect()
+        self.assertTrue(core.overlap(old, pad))
+        across = min(old[2], pad[2]) - max(old[0], pad[0])
+        down = min(old[3], pad[3]) - max(old[1], pad[1])
+        self.assertAlmostEqual(across, 0.110, places=3)
+        self.assertAlmostEqual(down, 0.0565, places=3)
+
+    def test_never_over_the_pad_on_either_page(self):
+        for page in (core.LETTERS_PAGE, core.SYMBOLS_PAGE):
+            keys = core.layout(page)
+            width, height = core.size()
+            right = max(x + w for _label, (x, _y, w, _h) in keys) + core.MARGIN_M
+            bottom = max(y + h for _label, (_x, y, _w, h) in keys) + core.MARGIN_M
+            self.assertLessEqual(right, width + 1e-12)
+            self.assertLessEqual(bottom, height + 1e-12)
+            left, top = core.place(width, height)
+            self.assertFalse(core.overlap(core.rect(width, height, left, top), core.pad_rect()), page)
+            # its top at least PAD_CLEARANCE below the pad's bottom
+            self.assertLessEqual(top, core.pad_rect()[1] - core.PAD_CLEARANCE + 1e-12)
+
+    def test_never_over_the_pad_whatever_the_ring(self):
+        width, height = core.size()
+        for ring in (0.09, 0.12, vr_menus_core.RING_INNER_M, 0.2, 0.4):  # (0.4: the pad at true size)
+            pad = self.pad(ring)
+            left, top = core.place(width, height, pad)
+            self.assertFalse(core.overlap(core.rect(width, height, left, top), pad), ring)
+
+    def test_a_pad_elsewhere_leaves_the_keyboard_where_it_was(self):
+        width, height = core.size()
+        far = (1.0, -0.3, 1.2, 0.3)  # (no column in common)
+        self.assertEqual(core.place(width, height, far), (core.KEYBOARD_LEFT, core.KEYBOARD_TOP))
+
+    def test_still_clear_of_the_dialogs_and_the_x_panel(self):
+        width, height = core.size()
+        x0, y0, x1, y1 = core.rect(width, height, *core.place(width, height))
+        self.assertGreater(x0, -vr_panels_core.LEFT_GAP)  # (the dialogs' right edges)
+        self.assertLess(y1, vr_panels_core.X_ABOVE)  # (the X panel's bottom)
+        self.assertLess(y1, 0.0)  # (below the controller)
+
+    def test_overlap(self):
+        self.assertTrue(core.overlap((0, 0, 2, 2), (1, 1, 3, 3)))
+        self.assertFalse(core.overlap((0, 0, 1, 1), (1, 0, 2, 1)))  # (an edge in common)
+        self.assertFalse(core.overlap((0, 0, 1, 1), (0, 2, 1, 3)))
 
 
 class TypingTest(unittest.TestCase):

@@ -2,8 +2,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Fission 180 on the Quest (W4b, app shell): checks a built app APK.
 #
-#   tools/fission180/android/app/check_apk.sh APK [python-qt|fission]
+#   tools/fission180/android/app/check_apk.sh APK [python-qt|fission] [release|debug]
 #
+# - the variant: release (not debuggable) or debug, as aapt2 reads it; the third argument, when
+#   given, must match. Only a release APK proves the native module names on the headset: Android
+#   installs files not named lib*.so from a debuggable APK too (ApkParsing.cpp:64-70)
+# - the flavour's required parts: python-qt needs numpy and the CA bundle; fission also FreeCAD's
+#   core libraries, the Part module, Coin, OCCT (+ its licence), pivy and Fission180XR. A missing one
+#   FAILS the check; with F180_ALLOW_MISSING=1 it is a loud warning and the last line says
+#   "INCOMPLETE" instead of "passed" (for trying the shell only)
 # - aapt2: package, SDK levels (min 34, target 34), arm64-v8a only, the manifest's Quest/OpenXR
 #   entries (both VR categories, vr_only, head tracking, passthrough, ES 3.2, OpenXR permissions
 #   and queries, focus aware, supported devices, extractNativeLibs=true), Qt's library lists
@@ -23,11 +30,13 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../deps/common.sh" || exit 1
 APK="$1"
 FLAVOR="${2:-python-qt}"
+EXPECT_VARIANT="${3:-}"
 BUILD_TOOLS="${ANDROID_HOME}/build-tools/34.0.0"
 HOST_PY="${F180_HOST_PYTHON:-$(command -v python3.11 || command -v python3)}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 FAILED=0
+INCOMPLETE=0
 
 "${BUILD_TOOLS}/aapt2" dump badging "${APK}" > "${TMP}/badging.txt" 2>&1 || { echo "aapt2 dump badging failed"; FAILED=1; }
 "${BUILD_TOOLS}/aapt2" dump xmltree --file AndroidManifest.xml "${APK}" > "${TMP}/manifest.txt" 2>&1 || FAILED=1
@@ -38,9 +47,9 @@ else
     echo "apksigner verify: FAILED" >> "${TMP}/verify.txt"
 fi
 
-"${HOST_PY}" -I - "${APK}" "${FLAVOR}" "${TMP}" "${F180_LLVM}" "${F180_TRIPLE}" "${F180_REPO}" <<'EOF' || FAILED=1
+"${HOST_PY}" -I - "${APK}" "${FLAVOR}" "${TMP}" "${F180_LLVM}" "${F180_TRIPLE}" "${F180_REPO}" "${EXPECT_VARIANT}" <<'EOF'
 import os, re, subprocess, sys, zipfile
-apk, flavor, tmp, llvm, triple, repo = sys.argv[1:7]
+apk, flavor, tmp, llvm, triple, repo, expect_variant = sys.argv[1:8]
 readelf, nm = os.path.join(llvm, "bin", "llvm-readelf"), os.path.join(llvm, "bin", "llvm-nm")
 problems = []
 def bad(msg):
@@ -56,6 +65,13 @@ show("aapt2 badging", [l for l in badging.splitlines()
                        if l.startswith(("package:", "sdkVersion", "targetSdkVersion", "native-code",
                                         "uses-feature", "uses-permission", "launchable-activity",
                                         "application-label:"))])
+variant = "debug" if re.search(r"^application-debuggable", badging, re.M) else "release"
+show("variant", ["%s (%s)" % (variant, "not debuggable: Android installs only lib*.so files from it, "
+                                       "as on the headset" if variant == "release" else
+                              "debuggable: Android also installs files not named lib*.so from it, "
+                              "so this APK cannot prove the module names; release is the default")])
+if expect_variant and expect_variant != variant:
+    bad("the APK is %s, %s was asked for" % (variant, expect_variant))
 if "native-code: 'arm64-v8a'" not in badging:
     bad("native code is not arm64-v8a only")
 if "sdkVersion:'34'" not in badging:
@@ -234,6 +250,49 @@ show("install plan", ["stamp %s" % (stamp[0] if stamp else "MISSING"),
                       "numpy native modules: %d" % sum(1 for op in links if "/numpy/" in op[1]),
                       "pivy: %s" % ("yes" if any("/pivy/" in op[1] for op in links) else "no")])
 
+# --- the flavour's required parts ------------------------------------------------------------------------
+env = {op[1]: op[2] for op in plan if op[0] == "env" and len(op) == 3}
+def has_link(suffix):
+    return any(op[1].endswith(suffix) for op in links)
+def module_links(part):
+    return sum(1 for op in links if part in op[1])
+cacert_n = 0
+for zn in zips:
+    an = "assets/" + zn
+    if an in names:
+        inner = zipfile.ZipFile(z.open(an))
+        if "ssl/cacert.pem" in inner.namelist():
+            cacert_n = inner.read("ssl/cacert.pem").count(b"-----BEGIN CERTIFICATE-----")
+required = [
+    ("numpy", module_links("/numpy/") > 0 and "lib/python3.11/site-packages/numpy/__init__.pyc" in home_files,
+     "%d native modules" % module_links("/numpy/")),
+    ("PySide6 QtCore QtGui QtWidgets",
+     all(has_link("/PySide6/%s.abi3.so" % m) for m in ("QtCore", "QtGui", "QtWidgets")), ""),
+    ("CA bundle ssl/cacert.pem (Python's ssl)", cacert_n >= 100
+     and env.get("SSL_CERT_FILE") == "${F180_HOME}/ssl/cacert.pem"
+     and "lib/python3.11/site-packages/sitecustomize.pyc" in home_files,
+     "%d certificates, SSL_CERT_FILE %s, sitecustomize" % (cacert_n, env.get("SSL_CERT_FILE", "not set"))),
+]
+if flavor == "fission":
+    required += [
+        ("FreeCAD's core libraries (FreeCADBase, App, Gui)",
+         all(n in own for n in ("libFreeCADBase.so", "libFreeCADApp.so", "libFreeCADGui.so")), ""),
+        ("FreeCAD's Part module (lib/Part.so)", has_link("lib/Part.so"), ""),
+        ("Coin (libCoin.so)", "libCoin.so" in own, ""),
+        ("OpenCASCADE (libTKernel.so) and its licence", "libTKernel.so" in own
+         and "share/doc/opencascade/LICENSE_LGPL_21.txt" in home_files
+         and "share/doc/opencascade/OCCT_LGPL_EXCEPTION.txt" in home_files, ""),
+        ("pivy", module_links("/pivy/") > 0 and "lib/python3.11/site-packages/pivy/__init__.pyc" in home_files, ""),
+        ("Fission180XR (VR)", has_link("Fission180XR.so"), ""),
+    ]
+missing = [what for what, ok, _ in required if not ok]
+show("required parts (%s)" % flavor, ["%s %s%s" % ("ok     " if ok else "MISSING", what, " (%s)" % detail if detail else "")
+                                      for what, ok, detail in required])
+allow_missing = os.environ.get("F180_ALLOW_MISSING") == "1"
+if missing and not allow_missing:
+    for what in missing:
+        bad("required part missing: " + what)
+
 # --- sizes -----------------------------------------------------------------------------------------------
 parts = {}
 def part(n):
@@ -269,15 +328,29 @@ if problems:
     for p in problems:
         print("[Fission 180] check: PROBLEM: " + p)
     sys.exit(1)
+if missing:   # only here with F180_ALLOW_MISSING=1
+    for what in missing:
+        print("[Fission 180] check: WARNING: required part missing (allowed by F180_ALLOW_MISSING=1): " + what)
+    print("[Fission 180] check: WARNING: this APK is INCOMPLETE: not for the headset")
+    sys.exit(3)
 EOF
+rc=$?
+case "${rc}" in
+    0) ;;
+    3) INCOMPLETE=1 ;;
+    *) FAILED=1 ;;
+esac
+VARIANT_SEEN="$(grep -q "^application-debuggable" "${TMP}/badging.txt" && echo debug || echo release)"
 
 grep -E "Verified using v[234]|Signer #1 certificate SHA-256|apksigner verify" "${TMP}/verify.txt" | sed 's/^/    /'
 grep -qE "Verified using v[23] scheme .*: true" "${TMP}/verify.txt" || { echo "[Fission 180] check: PROBLEM: no v2/v3 signature"; FAILED=1; }
 grep -q "apksigner verify: ok" "${TMP}/verify.txt" || FAILED=1
 
-if [ "${FAILED}" = 0 ]; then
-    echo "[Fission 180] check_apk: passed (${APK})"
-else
-    echo "[Fission 180] check_apk: FAILED (${APK})"
+if [ "${FAILED}" != 0 ]; then
+    echo "[Fission 180] check_apk: FAILED (${VARIANT_SEEN} variant, ${APK})"
     exit 1
+elif [ "${INCOMPLETE}" != 0 ]; then
+    echo "[Fission 180] check_apk: INCOMPLETE, required parts missing (allowed by F180_ALLOW_MISSING=1; ${VARIANT_SEEN} variant, ${APK})"
+else
+    echo "[Fission 180] check_apk: passed (${VARIANT_SEEN} variant, ${APK})"
 fi

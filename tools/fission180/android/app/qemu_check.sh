@@ -31,7 +31,7 @@ rm -rf "${W}" && mkdir -p "${W}/nativelibs" "${W}/files" "${W}/apk"
 
 "${PY}" -I -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); z.extractall(sys.argv[2], [n for n in z.namelist() if n.startswith(("lib/", "assets/"))])' "${APK}" "${W}/apk"
 cp -a "${W}/apk/lib/arm64-v8a/." "${W}/nativelibs/"
-"${PY}" -I "${HERE}/emulate_activity.py" "${W}/apk/assets" "${W}/files" "${W}/nativelibs" > "${W}/env.sh"
+"${PY}" -I "${HERE}/emulate_activity.py" "${W}/apk/assets" "${W}/files" "${W}/nativelibs" "${W}/results" > "${W}/env.sh"
 # shellcheck disable=SC1090
 source "${W}/env.sh"
 
@@ -65,11 +65,26 @@ need("shiboken6")
 for m in ("QtCore", "QtGui", "QtWidgets", "QtSvg", "QtOpenGL", "QtOpenGLWidgets", "QtNetwork", "QtXml",
           "QtConcurrent", "QtPrintSupport", "QtUiTools", "QtSvgWidgets"):
     need("PySide6." + m, required=False)   # Android 10's C library may lack what API 34 libraries use
-need("numpy", required=False)
-need("pivy.coin", required=False)
+site = os.path.join(sys.prefix, "lib", "python3.11", "site-packages")
+need("numpy", required=os.path.isdir(os.path.join(site, "numpy")))        # required when the APK has it
+need("pivy.coin", required=os.path.isdir(os.path.join(site, "pivy")))
+if "numpy" in sys.modules:
+    import numpy as np
+    m = np.array([[4.0, 1.0], [1.0, 3.0]])
+    assert np.allclose(m @ np.linalg.solve(m, [1.0, 2.0]), [1.0, 2.0])
+    say("numpy", np.__version__, "linalg.solve ok")
 import zlib, hashlib, sqlite3
 assert zlib.decompress(zlib.compress(b"q" * 99)) == b"q" * 99
 con = sqlite3.connect(":memory:"); con.execute("create table t(x)")
+# Python's ssl must use the APK's CA bundle (SSL_CERT_FILE + sitecustomize.py), on bionic too.
+import ssl
+cafile = os.environ.get("SSL_CERT_FILE", "")
+in_bundle = open(cafile, "rb").read().count(b"-----BEGIN CERTIFICATE-----") if os.path.isfile(cafile) else 0
+loaded = len(ssl.create_default_context().get_ca_certs())
+say("ssl:", loaded, "CA certificates loaded, the bundle", cafile, "has", in_bundle,
+    "| set by", getattr(ssl.SSLContext.set_default_verify_paths, "__module__", "ssl"))
+if in_bundle < 100 or loaded != in_bundle:
+    failed.append("ssl CA bundle")
 say("required imports failed:", failed or "none", "| not available here:", nope or "none")
 if failed:
     raise SystemExit(1)
