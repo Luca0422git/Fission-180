@@ -4,6 +4,14 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 03:41 UTC: 0.1.0-beta.4.3.2.1 published** (patch release run 49203036121 from `Release`'s workflow,
+develop 5eb1c5c897, tests run 49179952628 green on it; Luca: "Yes, publish the non-VR beta as well"). In it:
+Extrude no longer freezes on a detailed body (Luca's turntable platter: extrude_bodies' contact checks
+counted and budgeted, box-first samples; details in the experimental-vr MEMORY entry of vr.3.1) and opening
+a saved design with a section drawing no longer marks it as changed (drawing_core.same_color: FreeCAD keeps
+colours at 0-255 a channel). Verified: an installed 4.3.2 (core 9c7dea3e90) is offered the quick update
+(18.6 MB); an installed vr.3.1 stays on its line (current). The same fixes shipped in vr.3.1 (experimental-vr).
+
 **2026-12-12: Luca's home server builds Linux, with a working compile cache.** Runner "grid-server"
 (Docker on Luca's Ryzen 5 3600, 8 threads, 18 GB; set up by his Master Control session, Amadeus's rule: only
 workflow_dispatch / fission180-v* tag jobs, never pull_request; docs/fission180/self-hosted-runner.md).
