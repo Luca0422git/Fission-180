@@ -182,9 +182,10 @@ def analyze(mesh, self_intersections=False):
     if mesh.CountFacets > core.BIG_MESH:
         return _analyze_big(mesh, info)
     points, facets = topology(mesh)
-    info["holes"] = len(core.boundary_loops(facets))
-    info["open_edges"] = len(core.boundary_edges(facets))
-    info["non_manifold"] = len(core.non_manifold_edges(facets))
+    open_edges, non_manifold = core.open_and_non_manifold_edges(facets)  # one pass
+    info["holes"] = len(core.boundary_loops(facets, open_edges))
+    info["open_edges"] = len(open_edges)
+    info["non_manifold"] = len(non_manifold)
     try:
         info["flipped"] = int(mesh.countNonUniformOrientedFacets())
     except Exception:

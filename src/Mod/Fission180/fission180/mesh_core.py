@@ -235,12 +235,28 @@ def boundary_edges(facets):
     return [directed[k] for k, n in count.items() if n == 1]
 
 
-def boundary_loops(facets):
+def open_and_non_manifold_edges(facets):
+    """(boundary_edges(facets), non_manifold_edges(facets)) from one pass over the edges:
+    the open edges in the same order and winding, the edges with more than two facets in
+    the same order (mesh.analyze walked every edge three times for them)."""
+    count = {}
+    directed = {}
+    for a, b, c in facets:
+        for u, v in ((a, b), (b, c), (c, a)):
+            key = (u, v) if u < v else (v, u)
+            count[key] = count.get(key, 0) + 1
+            directed[key] = (u, v)
+    open_edges = [directed[k] for k, n in count.items() if n == 1]
+    return open_edges, [k for k, n in count.items() if n > 2]
+
+
+def boundary_loops(facets, open_edges=None):
     """The holes: closed loops of open edges (point indices, in the facets' winding). Where
     two loops touch at one point (a bow tie) each loop still closes on itself; a chain that
-    does not close is left out."""
+    does not close is left out. `open_edges`: boundary_edges(facets) when the caller has
+    them already."""
     outgoing = {}
-    for u, v in boundary_edges(facets):
+    for u, v in boundary_edges(facets) if open_edges is None else open_edges:
         outgoing.setdefault(u, []).append(v)
     loops = []
     while outgoing:
