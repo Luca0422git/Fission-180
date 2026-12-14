@@ -439,9 +439,22 @@ def arrow_spots(shape, names, options, toward=None):
         except Exception:
             return spots
         best = None  # (score, point, wall normal, opening normal): the rim spot facing you
+        # Every face's edges listed once by hash code, so each rim edge finds the faces it
+        # borders without comparing it with every edge of the part (34 s on a 486-face plate).
+        # The same edge in two faces has the same hash code (isSame confirms it), and the
+        # faces are taken in face order, as before.
+        by_hash = {}
+        for i, face in enumerate(solid.Faces, start=1):
+            for e in face.Edges:
+                by_hash.setdefault(e.hashCode(), []).append((i, face, e))
         for edge in opening.Edges:
-            for i, face in enumerate(solid.Faces, start=1):
-                if "Face%d" % i in names or not any(e.isSame(edge) for e in face.Edges):
+            touching = {}
+            for i, face, e in by_hash.get(edge.hashCode(), ()):
+                if i not in touching and e.isSame(edge):
+                    touching[i] = face
+            for i in sorted(touching):
+                face = touching[i]
+                if "Face%d" % i in names:
                     continue
                 # several spots along the edge: a round rim (a cup) is one edge whose middle
                 # is not the side turned toward you; the middle wins a tie (a straight edge)
