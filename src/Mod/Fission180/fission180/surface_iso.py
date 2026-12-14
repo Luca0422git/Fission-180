@@ -45,8 +45,7 @@ def ranges(face, direction):
     return ((u0, u1), (v0, v1)) if direction == "U" else ((v0, v1), (u0, u1))
 
 
-def _point(face, direction, across, along):
-    surface = face.Surface
+def _point(surface, direction, across, along):
     return surface.value(across, along) if direction == "U" else surface.value(along, across)
 
 
@@ -55,10 +54,13 @@ def lengths(face, direction, samples=SAMPLES):
     steps of the parameter the curves are spread over."""
     (a, b), (c, d) = ranges(face, direction)
     middle = 0.5 * (c + d)
+    # face.Surface hands out a new copy of the surface at every read: read it once, not
+    # once per sample (the same surface, so the same points)
+    surface = face.Surface
     out = [0.0]
-    last = _point(face, direction, a, middle)
+    last = _point(surface, direction, a, middle)
     for i in range(1, samples + 1):
-        here = _point(face, direction, a + (b - a) * i / float(samples), middle)
+        here = _point(surface, direction, a + (b - a) * i / float(samples), middle)
         out.append(out[-1] + (here - last).Length)
         last = here
     return out
