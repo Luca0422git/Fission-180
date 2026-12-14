@@ -39,11 +39,22 @@
 
 // That macro uses inline const because some older compilers to not properly support constexpr
 // for std::string. It should be changed into static constepxr once we migrate to newer compiler.
+#ifdef __ANDROID__
+// FISSION180: the NDK's clang 17 cannot deduce ParameterDefinition's type from designated
+// initializers (no viable deduction guide); positional ones plus the deduction guide below give the
+// same object (core-patches.md #23).
+#define DEFINE_STYLE_PARAMETER(_name_, _defaultValue_) \
+    static inline const Gui::StyleParameters::ParameterDefinition _name_ \
+    { \
+        #_name_, (_defaultValue_), \
+    }
+#else
 #define DEFINE_STYLE_PARAMETER(_name_, _defaultValue_) \
     static inline const Gui::StyleParameters::ParameterDefinition _name_ \
     { \
         .name = #_name_, .defaultValue = (_defaultValue_), \
     }
+#endif
 
 namespace Gui::StyleParameters
 {
@@ -153,6 +164,11 @@ struct ParameterDefinition
     /// The default value of the parameter.
     T defaultValue;
 };
+#ifdef __ANDROID__
+// FISSION180: for DEFINE_STYLE_PARAMETER on Android (see there).
+template<typename T>
+ParameterDefinition(const char*, T) -> ParameterDefinition<T>;
+#endif
 
 /**
  * @struct Parameter
