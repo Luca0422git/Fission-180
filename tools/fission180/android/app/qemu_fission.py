@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fission 180 on the Quest (app shell): the build machine's half of qemu_check.sh's Fission run.
 
+  qemu_fission.py first RESOURCES                   what Qt's loader loads before main(), in its order
+                                                    (aapt2 dump resources: qt_libs, load_local_libs),
+                                                    then libFission180_arm64-v8a.so
   qemu_fission.py bindings LIBDIR READELF NM OUT    the relocations the binding probe reads
                                                     (native/qemu_fcprobe.c): FreeCAD's readlink and
                                                     QSurfaceFormat::setDefaultFormat, every FT_*
@@ -25,6 +28,19 @@ QT = re.compile(r"(libQt6\w+_arm64-v8a\.so|libplugins_\w+\.so|libpym\.sp\.PySide
                 r"libshiboken6\.abi3\.so|libpym\.sp\.shiboken6\..*)")
 REL = re.compile(r"^([0-9a-f]+)\s+[0-9a-f]+\s+(R_AARCH64_(?:GLOB_DAT|JUMP_SLOT|ABS64))\s+[0-9a-f]+\s+(\S+)"
                  r"(?:\s+\+\s+([0-9a-f]+))?")
+
+
+def cmd_first(resources):
+    res = open(resources).read()
+
+    def arr(name):
+        m = re.search(r"array/%s\n(.*?)(?=\n\s+resource |\n\s+type |\Z)" % name, res, re.S)
+        return re.findall(r'"([^"]*)"', m.group(1)) if m else []
+    for x in arr("qt_libs"):
+        print("lib%s.so" % x.split(";")[-1])
+    for x in arr("load_local_libs"):
+        print(x.split(";")[-1])
+    print("libFission180_arm64-v8a.so")
 
 
 def relocs(readelf, path):
@@ -171,7 +187,9 @@ def cmd_analyze(libdir, nm, group_log, control_log, fc_results, pc_results=None)
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "bindings":
+    if sys.argv[1] == "first":
+        cmd_first(sys.argv[2])
+    elif sys.argv[1] == "bindings":
         cmd_bindings(*sys.argv[2:6])
     elif sys.argv[1] == "analyze":
         sys.exit(cmd_analyze(*sys.argv[2:]))

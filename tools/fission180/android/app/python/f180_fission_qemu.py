@@ -100,7 +100,8 @@ def _box():
 def _fillet():
     import Part
     a, b, c, r = 10.0, 20.0, 60.0, 2.0
-    s = Part.makeBox(a, b, c).makeFillet(r, Part.makeBox(a, b, c).Edges)
+    box = Part.makeBox(a, b, c)
+    s = box.makeFillet(r, box.Edges)
     v = s.Volume
     ia, ib, ic = a - 2 * r, b - 2 * r, c - 2 * r
     exact = ia * ib * ic + 2 * r * (ia * ib + ib * ic + ia * ic) + math.pi * r * r * (ia + ib + ic) \
@@ -124,14 +125,18 @@ def _cut():
     return "%.6f mm3 (expected %.6f)" % (v, exact)
 
 
-@check("OCCT exception caught across libraries (Part.OCCError)")
+@check("OCCT exception caught across libraries (TKFillet throws, Part catches, Python sees it)")
 def _occ_error():
     import Part
+    box = Part.makeBox(1, 1, 1)
     try:
-        Part.makeBox(0, 0, 0)
-    except Part.OCCError as exc:
-        return "Part.OCCError: %s" % exc
-    raise AssertionError("no exception for a zero box")
+        box.makeFillet(5, box.Edges)   # radius far too large: OCCT's fillet fails
+    except Exception as exc:
+        kind = type(exc).__name__
+        if kind not in ("OCCError", "CADKernelError", "OCCDomainError", "OCCRangeError"):
+            raise AssertionError("%s: %s (not FreeCAD's CAD kernel error)" % (kind, exc))
+        return "%s: %s" % (kind, exc)
+    raise AssertionError("no exception for a fillet larger than the box")
 
 
 @check("Sketcher: rectangle, fully constrained, solved")
@@ -151,11 +156,10 @@ def _sketch():
     sk.addConstraint(cons)
     rc = sk.solve()
     doc.recompute()
-    dof = sk.getDoF() if hasattr(sk, "getDoF") else "?"
     if rc != 0:
         raise AssertionError("solve() = %r" % rc)
-    VALUES["sketch_dof"] = dof
-    return "solve 0, %d constraints, DoF %s" % (len(sk.Constraints), dof)
+    return "solve 0, %d constraints, fully constrained: %s" % (
+        len(sk.Constraints), getattr(sk, "FullyConstrained", "?"))
 
 
 @check("PartDesign: body, pad of the sketch 15 mm (volume 9000 mm3)")
@@ -180,7 +184,8 @@ def _mesh():
     import Mesh
     import MeshPart
     import Part
-    s = Part.makeBox(10, 20, 60).makeFillet(2, Part.makeBox(10, 20, 60).Edges)
+    box = Part.makeBox(10, 20, 60)
+    s = box.makeFillet(2, box.Edges)
     m = MeshPart.meshFromShape(Shape=s, LinearDeflection=0.05, AngularDeflection=0.2)
     VALUES["mesh_facets"] = m.CountFacets
     VALUES["mesh_volume"] = m.Volume
@@ -257,6 +262,8 @@ def _shapestring():
 @check("pivy.coin: SoText3 bounding box through Coin's FreeType")
 def _text3():
     from pivy import coin
+    if not coin.SoDB.isInitialized():
+        coin.SoDB.init()
     font = os.environ.get("F180_QEMU_FONT", "")
     root = coin.SoSeparator()
     f = coin.SoFont()
@@ -268,7 +275,8 @@ def _text3():
     root.addChild(t)
     bba = coin.SoGetBoundingBoxAction(coin.SbViewportRegion(400, 400))
     bba.apply(root)
-    lo, hi = bba.getBoundingBox().getBounds()
+    bb = bba.getBoundingBox()
+    lo, hi = bb.getMin().getValue(), bb.getMax().getValue()
     w = hi[0] - lo[0]
     VALUES["text3_width"] = round(w, 4)
     if not (w > 10):

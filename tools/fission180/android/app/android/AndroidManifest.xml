@@ -9,7 +9,8 @@
        xr_simple example and Meta's XrPassthrough sample (solid black on app switches).
      - Both VR launcher categories: com.oculus.intent.category.VR (Qt's example) and Khronos'
        IMMERSIVE_HMD (Meta's current samples); plus the vr_only flag.
-     - OpenGL ES 3.2, head tracking, passthrough (required: Fission is a mixed-reality app),
+     - OpenGL ES 3.2, head tracking, passthrough (required: Fission is a mixed-reality app), hand
+       tracking (optional),
        OpenXR permissions and the queries for the runtime broker (Khronos loader AAR 1.1.49's
        manifest), internet (AI, NAS).
      - No %%INSERT_PERMISSIONS / %%INSERT_FEATURES: everything is declared here, so androiddeployqt
@@ -23,6 +24,11 @@
     <uses-feature android:glEsVersion="0x00030002" android:required="true" />
     <uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1" />
     <uses-feature android:name="com.oculus.feature.PASSTHROUGH" android:required="true" />
+    <!-- Hand tracking (Fission180XR uses XR_EXT_hand_tracking as on the PC): Meta's documented
+         feature and permission names (docs/fission180/quest-native/fission180xr-android.md section 7;
+         not required: the controllers work without it). -->
+    <uses-feature android:name="oculus.software.handtracking" android:required="false" />
+    <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="org.khronos.openxr.permission.OPENXR" />

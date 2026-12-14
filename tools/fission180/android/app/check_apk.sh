@@ -102,6 +102,8 @@ need_in_manifest = {
     "FissionActivity": "org.fission180.FissionActivity",
     "extractNativeLibs=true": "extractNativeLibs(0x010104ea)=true",
     "extract_android_style none": '"none"',
+    "hand tracking (oculus.software.handtracking, optional)": "oculus.software.handtracking",
+    "com.oculus.permission.HAND_TRACKING": "com.oculus.permission.HAND_TRACKING",
 }
 found = []
 for label, needle in need_in_manifest.items():

@@ -497,8 +497,8 @@ Python object overhead in big structures, measured in plain Python
 - **Test**: GUI: call `Gui.getMainWindow()` 50,000 times and check glibc bytes in use grow by less
   than 100 kB (with the core patch); count calls for 30 s idle with a design open, expect under 1 a
   second (with the accessor). All GUI scenarios unchanged.
-- **Verification (2026-12-14): CONFIRMED, and ~10x UNDERSTATED for the Quest: VR calls it every
-  frame.** Code as quoted (`PythonWrapper.cpp:438` runs on every call; nothing disconnects it).
+- **Verification (2026-12-14): CONFIRMED, and ~25-30x UNDERSTATED for the Quest: VR hits it ~3.4
+  times every frame.** Code as quoted (`PythonWrapper.cpp:438` runs on every call; nothing disconnects it).
   Re-measured under Quest mode with VR running (`FISSION180_TEST_QUEST_MODE=fake`, the pretend
   headset of `Fission180Tests/gui/fake_xr.py`, pi5_case open, idle; `E5-memory-verify/
   hook_vr_rates.py`, `hook_vr_growth.py`, `runs/quest_vr_*.json`): **1.18 `getMainWindow()` calls
@@ -734,7 +734,7 @@ problem on the Quest:
 
 | id | verdict | revised saving on the Quest | fix keeps behaviour |
 |-|-|-|-|
-| E5-06 | confirmed, understated ~25x for VR | **~130-160 MB per hour of VR (3.4 leaked connections a frame), >1 GB per 8 h** | yes (core patch: still invalidates the wrapper; accessor: must notice a test's fake) |
+| E5-06 | confirmed, understated ~25-30x for VR | **~130-160 MB per hour of VR (3.4 leaked connections a frame), >1 GB per 8 h** | yes (core patch: still invalidates the wrapper; accessor: must notice a test's fake) |
 | E5-02 | confirmed; part 1 needs a FreeCAD core patch | 100-126 MB at 20 steps on this small design (5.1 MB/step App-level, 6.5 MB/step with the GUI) | part 1 no (Luca); part 2 unknown |
 | E5-05 | confirmed | ~54 MB per 100,000 moves kept (62.1 -> ~8 MB; ~6 MB with shared endpoints) + 52.5 MB parse peak | yes, if the dict view is identical |
 | E5-03 | confirmed as a gap; trim levels wrong for API 34 | tens of MB per session; only `UI_HIDDEN` / `BACKGROUND` arrive from Android | yes, with the `hover_ghost.hide` caveat |

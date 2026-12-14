@@ -5,6 +5,23 @@
 #
 #   tools/fission180/android/app/qemu_check.sh [APK]   (default: .fission180-cache/android/apk/fission180-python-qt.apk)
 #
+# For the Fission APK (it holds libfission180_app.so) it then runs the APK's own FreeCAD + Fission
+# the way the app loads them: first, each on its own, the libraries Qt's loader loads before main()
+# (libc++_shared, the APK's qt_libs, the platform plugin, libFission180_arm64-v8a.so), then
+# libfission180_app.so with one dlopen() (ONE load group: FreeCAD, every module, Fission180XR,
+# pivy), then FreeCAD without a window (FreeCAD's MainCmd.cpp main, built into that library) running
+# python/f180_fission_qemu.py: FreeCAD's home found by the app's readlink, Python from the layout,
+# Part / PartDesign / Sketcher / Mesh / MeshPart / Import / ... imported, a box (12000 mm3), a fillet,
+# a cut, a sketch solved, a pad, STEP and STL round trips, a document saved and opened, Materials,
+# a ShapeString and a Coin SoText3 through FreeType, numpy, PySide6 modules that need no display,
+# the Gui modules' expected refusal without a window, every fission180 *_core module, Quest mode.
+# Before FreeCAD runs, the binding probe (native/qemu_fcprobe.c, qemu_fission.py) reads what the
+# Android linker bound: FreeCAD's readlink and setDefaultFormat to the app's, every FT_* call to our
+# libfreetype.so (not Qt's FreeType), and each type_info used by several libraries to one address.
+# A negative control loads two of FreeCAD's libraries one by one (as Python's imports would) and
+# shows type_info split in two. The PC's freecadcmd (FreeCAD 1.1.4 AppImage) runs the same script
+# for reference numbers when it is there.
+#
 # Takes the APK apart as Android would install it (lib/arm64-v8a -> a "native library folder"),
 # runs FissionActivity's install step (emulate_activity.py: unpack, links, stamp), then starts
 # Python with FreeCAD's configuration and argv[0] = <F180_HOME>/bin/Fission180 (native/
@@ -22,7 +39,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../deps/common.sh"
 APK="${1:-${F180_ANDROID}/apk/fission180-python-qt.apk}"
 ROOT="${F180_BUILD}/python/qemu-root"
+FISSION=0
+python3 -I -c 'import sys, zipfile; sys.exit(0 if "lib/arm64-v8a/libfission180_app.so" in zipfile.ZipFile(sys.argv[1]).namelist() else 1)' "${APK}" 2>/dev/null && FISSION=1
 W="${F180_ANDROID}/app-shell/qemu-check"
+[ "${FISSION}" = 1 ] && W="${F180_ANDROID}/app-shell/qemu-check-fission"
 PY="$(command -v python3.11)"
 command -v qemu-aarch64 > /dev/null || { f180_log "qemu: no qemu-aarch64 on this machine"; exit 2; }
 [ -f "${ROOT}/system/bin/linker64" ] || { f180_log "qemu: no Android system root at ${ROOT} (F180_QEMU_TEST=1 deps/python/build.sh)"; exit 2; }
@@ -96,6 +116,57 @@ set +e
     "${W}/qemu_pyprobe" "${F180_HOME}/bin/Fission180" "${W}/probe.py") > "${W}/run.log" 2>&1
 rc=$?
 set -e
-sed 's/^/    /' "${W}/run.log" | head -80
+grep -v "unused DT entry" "${W}/run.log" | sed 's/^/    /' | head -80
 f180_log "qemu: exit code ${rc} (log ${W}/run.log)"
-exit "${rc}"
+[ "${FISSION}" = 1 ] || exit "${rc}"
+PY_RC="${rc}"
+
+# ---------------------------------------------------------------------------------------------
+# The Fission APK: FreeCAD + Fission in one load group (see the header).
+L="${F180_LLVM}/bin"
+"${CC_ANDROID}" -O1 -fPIE -pie "${HERE}/native/qemu_fcprobe.c" -o "${W}/qemu_fcprobe" -ldl
+cp "${HERE}/python/f180_fission_qemu.py" "${W}/f180_fission_qemu.py"
+FONT_SRC="${F180_QEMU_FONT_SRC:-/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}"
+mkdir -p "${W}/fonts" "${W}/tmp" "${W}/cache"
+[ -f "${FONT_SRC}" ] && cp "${FONT_SRC}" "${W}/fonts/"
+FONT="${W}/fonts/$(basename "${FONT_SRC}")"
+# What Qt's loader loads before main(), in its order (the APK's res/values/libs.xml).
+"${ANDROID_HOME}/build-tools/34.0.0/aapt2" dump resources "${APK}" > "${W}/resources.txt"
+"${PY}" -I "${HERE}/qemu_fission.py" first "${W}/resources.txt" > "${W}/first.txt"
+"${PY}" -I "${HERE}/qemu_fission.py" bindings "${W}/nativelibs" "${L}/llvm-readelf" "${L}/llvm-nm" "${W}/bindings.txt"
+export FREECAD_USER_HOME="${F180_USER}/freecad" FREECAD_USER_DATA="${F180_USER}/freecad" FREECAD_USER_TEMP="${W}/cache/freecad"
+mkdir -p "${FREECAD_USER_HOME}" "${FREECAD_USER_TEMP}"
+f180_log "qemu: the APK's FreeCAD + Fission on Android 10's bionic, one load group (log ${W}/fission.log)"
+set +e
+(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/fission-results.json" \
+    F180_QEMU_FONT="${FONT}" COIN_FONT_PATH="${W}/fonts" COIN_DEBUG_FONTSUPPORT=1 \
+    timeout 3600 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" group "${W}/first.txt" \
+    "${W}/nativelibs/libfission180_app.so" "${F180_HOME}/bin/Fission180" "${W}/f180_fission_qemu.py" \
+    "${W}/bindings.txt") > "${W}/fission.log" 2>&1
+FC_RC=$?
+(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs" timeout 900 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" control \
+    "${W}/bindings.txt" libFreeCADApp.so libpym.lib.Materials.so) > "${W}/control.log" 2>&1
+set -e
+grep -v -e "^BIND " -e "unused DT entry" "${W}/fission.log" | grep -E "Fission 180|Error|rror:|Traceback|FAIL" \
+    | sed 's/^/    /' | head -120 || true
+f180_log "qemu: FreeCAD's exit code ${FC_RC}"
+# The PC's FreeCAD runs the same script (reference numbers), when the AppImage is unpacked here.
+PC_FC="${F180_REPO}/.fission180-cache/freecad/squashfs-root/usr/bin/freecadcmd"
+PC_RESULTS=""
+if [ -x "${PC_FC}" ] && [ "${F180_QEMU_PC:-1}" = 1 ]; then
+    mkdir -p "${W}/pc"
+    (cd "${W}/pc" && F180_QEMU_RESULTS="${W}/pc/results.json" F180_QEMU_FONT="${FONT}" HOME="${W}/pc" \
+        timeout 900 "${PC_FC}" "${W}/f180_fission_qemu.py") > "${W}/pc/run.log" 2>&1 || true
+    [ -f "${W}/pc/results.json" ] && PC_RESULTS="${W}/pc/results.json"
+fi
+set +e
+"${PY}" -I "${HERE}/qemu_fission.py" analyze "${W}/nativelibs" "${L}/llvm-nm" "${W}/fission.log" "${W}/control.log" \
+    "${W}/fission-results.json" ${PC_RESULTS:+"${PC_RESULTS}"}
+AN_RC=$?
+set -e
+if [ "${PY_RC}" = 0 ] && [ "${FC_RC}" = 0 ] && [ "${AN_RC}" = 0 ]; then
+    f180_log "qemu: Fission APK passed (Python probe, FreeCAD + Fission, bindings)"
+    exit 0
+fi
+f180_log "qemu: Fission APK FAILED (Python probe ${PY_RC}, FreeCAD ${FC_RC}, checks ${AN_RC})"
+exit 1
