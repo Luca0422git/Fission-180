@@ -317,6 +317,9 @@ class MeshPanel(insert_ui._InsertPanel):
     def _recompute(self):
         if getattr(self, "_closed", False):
             return
+        # the step's mesh is rebuilt now: what result_health kept is of the mesh before
+        # (dropped before super()._recompute(), whose show_status reports the new one)
+        self._health = None
         super()._recompute()
         try:
             if self.step is not None and bodies.alive(self.step):
@@ -353,17 +356,26 @@ class MeshPanel(insert_ui._InsertPanel):
 
     def result_health(self):
         """', closed' or what is wrong with the result (Repair says it itself; pieces are
-        bodies of their own)."""
+        bodies of their own). Kept until the next recompute of the step (_recompute, the only
+        place its mesh changes while the dialog is open; Undo closes the dialog): the info
+        line is said again on every pick in Direct Edit and twice per preview, and the
+        analysis takes 1.6-1.8 s at 204,000 facets (efficiency sweep S08-02)."""
         if self.step_kind == "MeshRepair" or self.step is None or mesh.pieces_of(self.step):
             return ""
+        kept = getattr(self, "_health", None)
+        if kept is not None and kept[0] is self.step:
+            return kept[1]
         try:
             info = mesh.analyze(self.step.Mesh)
         except Exception:
             return ""
         problems = core.analysis_lines(info)
         if problems:
-            return "; " + ", ".join(problems)
-        return ", closed" if info.get("closed") else "; not closed"
+            text = "; " + ", ".join(problems)
+        else:
+            text = ", closed" if info.get("closed") else "; not closed"
+        self._health = (self.step, text)
+        return text
 
     def show_status(self):
         self.report()

@@ -125,7 +125,37 @@ def b_deleted():
         p.edit_list.count() and p.edit_list.item(0).text(),
     )
     h.check("the pick is cleared", p.selected == [], len(p.selected))
+    state["info"] = p.info.text()
+    count_analyses(p)
     e.choose(p, "selection", "Window")
+
+
+def count_analyses(p):
+    """Count from now on how often the mesh is analyzed and the dialog rebuilds its step: the
+    info line's analysis of the unchanged mesh is kept between rebuilds (efficiency sweep
+    S08-02: every pick analyzed it again, 1.6 s at 204,000 facets)."""
+    from fission180 import mesh as fission_mesh
+
+    counts = {"analyze": 0, "recompute": 0}
+    real_analyze, real_recompute = fission_mesh.analyze, p._recompute
+
+    def analyze(*args, **kwargs):
+        counts["analyze"] += 1
+        return real_analyze(*args, **kwargs)
+
+    def recompute(*args, **kwargs):
+        counts["recompute"] += 1
+        return real_recompute(*args, **kwargs)
+
+    fission_mesh.analyze = analyze
+    p._recompute = recompute
+    state["counts"] = counts
+
+    def stop():
+        fission_mesh.analyze = real_analyze
+        p.__dict__.pop("_recompute", None)
+
+    state["stop_counting"] = stop
 
 
 # -- C ----------------------------------------------------------------------------------------
@@ -155,6 +185,14 @@ def c_with_back():
     )
     e.press_button(p, "clear")
     i.set_check(p.back_faces, False)
+    counts = dict(state["counts"])
+    state["stop_counting"]()
+    h.check(
+        "the picks did not analyze the unchanged mesh again",
+        counts["analyze"] <= counts["recompute"],
+        counts,
+    )
+    h.check("the info line says the same", p.info.text() == state["info"], p.info.text())
 
 
 def c_box_again():
