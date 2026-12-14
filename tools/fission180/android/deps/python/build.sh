@@ -1201,8 +1201,8 @@ module_report() {
     # ("unable to find library -lpython3.11"); "make install" runs setup.py again once libpython
     # exists, and that pass is the one that counts.
     local log="${BUILD_ROOT}/cpython-cross/f180-install.log" missing
-    missing="$(sed -n '/necessary bits to build these optional modules were not found/,/^$/p' "${log}" 2>/dev/null \
-        | sed 1d | grep -v '^To find' | tr -s ' \n' ' ')"
+    missing="$(awk '/necessary bits to build these optional modules were not found/ {f = 1; next}
+                    f && (/^$/ || /^To find/) {exit} f' "${log}" 2>/dev/null | tr -s ' \n' ' ')"
     [ -z "${missing// /}" ] || f180_log "python: not built (nothing to build them with, as intended): ${missing}"
     if grep -qE '^(Failed to build|The following modules .*removed)' "${log}" 2>/dev/null; then
         grep -E '^(Failed to build|The following modules .*removed)' -A4 "${log}" | sed 's/^/    /'
