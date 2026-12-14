@@ -320,16 +320,32 @@ class _Watcher(QtCore.QObject):
     """On the main window: its size and state (the grips, the maximize button). On the top
     row: a press on an empty part moves the window, a double-click maximizes / restores."""
 
+    # The only events acted on; every other one is let through at once, before the window
+    # and the top row are looked up (that look-up searched the whole window for every event on
+    # the top row: ~60-85 us an event, sweep S15-11).
+    _WINDOW = (QtCore.QEvent.Resize, QtCore.QEvent.WindowStateChange, QtCore.QEvent.Show)
+    _CLICKS = (
+        QtCore.QEvent.MouseButtonDblClick,
+        QtCore.QEvent.MouseButtonPress,
+        QtCore.QEvent.MouseButtonRelease,
+    )
+
     def eventFilter(self, obj, event):
         try:
             kind = event.type()
-            mw = _main()
-            if obj is mw:
-                if kind in (QtCore.QEvent.Resize, QtCore.QEvent.WindowStateChange, QtCore.QEvent.Show):
+            if kind in self._WINDOW:
+                if obj is _main():
                     _place_grips()
                     controls = _state["controls"]
                     if controls is not None and kind == QtCore.QEvent.WindowStateChange:
                         controls.refresh()
+                return False
+            if kind not in self._CLICKS and not (
+                kind == QtCore.QEvent.MouseMove and _state["drag"] is not None
+            ):
+                return False
+            mw = _main()
+            if obj is mw:
                 return False
             if not wanted() or obj is not _row():
                 return False
