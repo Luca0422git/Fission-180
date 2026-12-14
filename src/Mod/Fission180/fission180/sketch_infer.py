@@ -754,6 +754,8 @@ class Inference:
         if self._cache is not None:
             return self._cache
         sketch = self.session.sketch
+        # sketch.Geometry hands out a new copy of every curve at each read: read it once
+        geometry = sketch.Geometry
         verts = [((-1, 1), (0.0, 0.0))]  # the origin
         curves = [("line", (0.0, 0.0), (1.0, 0.0)), ("line", (0.0, 0.0), (0.0, 1.0))]
         curve_geos = [-1, -2]  # the sketch curve of each entry of `curves` (the axes)
@@ -769,16 +771,14 @@ class Inference:
             except Exception:
                 continue
         helper_circles = {
-            i
-            for i in helpers
-            if i < len(sketch.Geometry) and sketch.Geometry[i].TypeId == "Part::GeomCircle"
+            i for i in helpers if i < len(geometry) and geometry[i].TypeId == "Part::GeomCircle"
         }
         from . import sketch_helpers
 
         # helper curves that are not drawn are never snapped to (a circular pattern's
         # spokes, a polygon's corner circle and spoke, a fit point spline's control circles)
         helper_circles |= sketch_helpers.hidden(sketch)
-        for i, geo in enumerate(sketch.Geometry):
+        for i, geo in enumerate(geometry):
             if i in helper_circles:
                 continue
             try:
@@ -798,7 +798,7 @@ class Inference:
         keyed = dict(verts)
         self._cache = (verts, curves, lines, keyed)
         items = [("point", -1, (0.0, 0.0))]  # the origin (FreeCAD's point -1, 1)
-        for i, geo in enumerate(sketch.Geometry):
+        for i, geo in enumerate(geometry):
             if i not in helper_circles:
                 items.append(describe(i, geo))
         for k, geo in enumerate(external):
