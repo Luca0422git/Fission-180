@@ -331,6 +331,10 @@ Consequences for Fission:
   (380 KB in `fission180/fonts`; *verification: 380 KB is `du` disk use, the five `.ttf` are 352,652 bytes*);
   these need real files on disk (section 7). Two places ask for
   "DejaVu Sans Mono" / "Monospace", which Android does not have by those names (falls back; guess).
+  *(Verification: three files: `vr_skybox.py:76` "DejaVu Sans Mono", `neon_boot.py:73-75` and
+  `neon_home.py:342` "Monospace". Qt's loader sets `QT_ANDROID_FONTS_MONOSPACE` to "Droid Sans Mono;Droid
+  Sans;Droid Sans Fallback" (`qtbase@v6.8.3:.../QtLoader.java:107-108`); whether the Quest has those fonts:
+  unverified.)*
 
 ### 4.5 The 3D view widget must never draw on the Quest
 
@@ -484,6 +488,11 @@ place and skips the calls Coin needs: wrong pictures, not crashes, which makes t
   (`build.py:268-288`).
 - The PySide6 recipe copies the wheel's Qt libraries and each `Qt<Module>.abi3.so` into the APK's
   `lib/<abi>` folder so Android loads them (`pyside-setup 6.8.3 deploy_android/recipes_PySide6___init__.tmpl.py:23-50`).
+  *(Verification: it first unzips the whole wheel into the target site-packages (`:28-30`), which p4a packs
+  into `libpybundle.so` and unpacks into app storage at start; that unpacked copy is where Python imports
+  `PySide6.QtCore` from. p4a's Gradle template forces extraction of native libraries:
+  `packagingOptions { jniLibs { useLegacyPackaging = true } }`
+  (`kivy/python-for-android@develop:.../bootstraps/common/build/templates/build.tmpl.gradle:46-48`).)*
 - Our `main()` is FreeCAD's C++ (Python is embedded), not `main.py`, and the `dependencies` report chose
   Chaquopy's prebuilt Python 3.11.14. So: borrow the mechanisms, not the tool.
 
@@ -495,19 +504,28 @@ PySide6-6.8.3-6.8.3-cp311-cp311-android_aarch64.whl: 3262 files, 205,867,276 byt
   145 Qt libraries in PySide6/Qt/lib, 115,766,504 bytes; 1 platform plugin (android); 10 Qt .jar files
 shiboken6-...android_aarch64.whl: 11 files, 470,852 bytes
 ```
+*(Verification, re-measured with Python's `zipfile`: totals, 145 libraries / 115,766,504 bytes, the single
+platform plugin and shiboken6's 11 files / 470,852 bytes are exact. Two counts were off: the 53 `.abi3.so`
+files are **51** Python modules (`Qt*.abi3.so`) plus `libpyside6.abi3.so` and `libpyside6qml.abi3.so`; there
+are **11** `.jar` files, not 10. All 7 modules named are present.)*
 The wheel's Qt libraries are **byte-identical** to the Qt 6.8.3 Android kit (sha256 equal for Core,
 Gui, Widgets, OpenGL, OpenGLWidgets, Svg, Network, Xml, Concurrent, PrintSupport, SvgWidgets, UiTools;
 these 12 total 24.9 MB). So FreeCAD, built against the kit, and PySide6 can load **one** copy from
 `lib/arm64-v8a` (file names `libQt6<Module>_arm64-v8a.so`). Fission imports QtCore (3,295 mentions),
 QtWidgets (3,064), QtGui (983), QtSvg (5), QtMultimedia (5), QtOpenGL (4), QtOpenGLWidgets (4)
 (`grep -rhoE` over `fission180/*.py`); the other ~40 PySide modules and their Qt libraries stay out.
+*(Verification: sha256 of the 12 libraries re-computed: all equal, 24,953,464 bytes; the kit has only 17
+`.so` files and all 17 match the wheel. Mention counts re-run on today's tree: QtCore 3,336, QtWidgets 3,078,
+QtGui 986, QtOpenGLWidgets 6, QtSvg 5, QtMultimedia 5, QtOpenGL 4, no other PySide module; the small rises
+are wave-2 edits made after the report. QtMultimedia is not in the kit, so its Qt libraries come from the
+wheel only.)*
 
 ### 7.3 How Python code and native modules are loaded
 
 | Kind | Proposed place | Why / evidence |
 |-|-|-|
-| All native libraries (Qt, FreeCAD, OCCT, Coin + gl4es, `libpython3.11.so`, PySide6 `*.abi3.so`, pivy `_coin`, numpy) | APK `lib/arm64-v8a/`, installed by Android | the place p4a uses for PySide6 (7.1); Android itself loads from there. Whether module files without the `lib` prefix are installed with `extractNativeLibs` on and off: **not checked** (open question) |
-| Python standard library | a zip on `sys.path` | Chaquopy's `stdlib-pyc.zip` is 4,819,241 bytes (`dependencies` report, Chaquopy row) |
+| All native libraries (Qt, FreeCAD, OCCT, Coin + gl4es, `libpython3.11.so`, PySide6 `*.abi3.so`, pivy `_coin`, numpy) | APK `lib/arm64-v8a/`, installed by Android | the place p4a uses for PySide6 (7.1); Android itself loads from there. Whether module files without the `lib` prefix are installed with `extractNativeLibs` on and off: **not checked** (open question). **Answered in part by verification (extraction on):** Android 14's installer takes an entry from `lib/<abi>/` only if its name starts with `lib` and ends in `.so`, and only in a **non-debuggable** app; a debuggable app gets any name; sub-folders are never taken (`aosp-mirror/platform_frameworks_base@android14-release:libs/androidfw/ApkParsing.cpp:59-70`, used by `core/jni/com_android_internal_content_NativeLibraryHelper.cpp:270-280`). So `QtCore.abi3.so`, pivy's `_coin*.so` and numpy's modules would install in a debug build and **vanish in a release build**. Python extension modules therefore belong in app storage (unpacked like p4a's pybundle, 7.1) or must be renamed `lib*.so` and loaded by a custom import hook. With extraction off: still not checked. Whether Horizon OS changes this AOSP code: unverified |
+| Python standard library | a zip on `sys.path` | Chaquopy's `stdlib-pyc.zip` is 4,819,241 bytes (`dependencies` report, Chaquopy row; *verified now: Maven Central `content-length: 4819241` for `target-3.11.14-0-stdlib-pyc.zip`*) |
 | Fission's Python (709 files) | a versioned zip in the app's private storage, on `sys.path` first | measured below |
 | Fission's data (859 SVG, 380 PNG, 5 WAV, 5 TTF, JSON) | extracted to the app's private storage on version change | Fission and Qt open them by file path (`os.path.join(__file__, ...)`), so they must be real files; Qt alone could read `assets:/` (`androidjnimain.cpp:383`), Python's `open()` cannot |
 | FreeCAD's `Mod/*` Python and resources | as Fission's | same reason |
@@ -529,6 +547,12 @@ copy lines 397-410, 446-449, 463-467).
 
 `-OO` / `PYTHONOPTIMIZE=2` is safe for Fission today: 0 `assert` statements, and the only two `__doc__`
 uses write it (`legacy.py:130`, `extrude_finish.py:80`), none read it for behaviour.
+*(Verification: all five sizes reproduced byte for byte by re-zipping the author's snapshot in
+`pycsize/src` (`zip -9`); today's tree, 713 files, compiles with `-OO` to 25,765,795 bytes from 17,788,552,
+same picture. 0 asserts and the 2 `__doc__` lines re-checked; `extrude_finish.py:80` copies one docstring
+to another (`wrapped.__doc__ = accept.__doc__`), harmless. Scope: Fission only. `PYTHONOPTIMIZE` applies to
+the whole process; FreeCAD's own `Mod/*` Python (105 `__doc__` lines, mostly module docstrings) and
+third-party packages were not checked.)*
 
 ### 7.4 Quick updates (sideloaded app)
 
@@ -562,11 +586,12 @@ uses write it (`legacy.py:130`, `extrude_finish.py:80`), none read it for behavi
 | Exit | EXITING: end the app (finish the activity) | `spec:session.adoc:618` onwards |
 | Passthrough | `com.oculus.feature.PASSTHROUGH` | 2, manifest table |
 | Boundary (guardian) | `XR_META_boundary_visibility`: the app may ask to hide the boundary; the runtime may refuse, e.g. when the app fully hides the real world (so: only with passthrough); permission `com.oculus.permission.BOUNDARY_VISIBILITY` | `spec:extensions/meta/meta_boundary_visibility.adoc:19-60`; `meta:XrSamples/XrSceneModel/Projects/Android/AndroidManifest.xml:24` |
-| Hands | `com.oculus.permission.HAND_TRACKING`, `oculus.software.handtracking` (`required="false"`) | `qt3dxr-quest-quick-start.qdoc:56-57`; `meta:XrSamples/XrVirtualKeyboard/... :20-25` |
+| Hands | `com.oculus.permission.HAND_TRACKING`, `oculus.software.handtracking` (`required="false"`) | `qt3dxr-quest-quick-start.qdoc:56-57`; `meta:XrSamples/XrVirtualKeyboard/... :20-25` *(verification: Qt's doc spells it `oculus.software.hand-tracking` (`:57`); Meta's samples and Qt's own `xr_input`/`xr_anchors` manifests use `handtracking`; use Meta's spelling)* |
 | Network (AI, NAS) | `android.permission.INTERNET` | Qt Xr example manifest `:8` |
 | Runtime discovery | `org.khronos.openxr.permission.OPENXR_SYSTEM` + `<queries>` | section 2 |
 | Experimental Meta features | `debug.oculus.experimentalEnabled 1`, reset at every reboot | `meta-quest/Meta-OpenXR-SDK` `README.md` Build section |
-| Minimum OS | PySide6's libraries target API 34 (plan section 2, measured by W2), so the Quest needs a Horizon OS on Android 14 | plan section 2 |
+| Minimum OS | PySide6's libraries target API 34 (plan section 2, measured by W2), so the Quest needs a Horizon OS on Android 14 | plan section 2 *(verified: `.note.android.ident` of `PySide6/QtCore.abi3.so` reads API 34, NDK r26b 10909125; `libQt6Core_arm64-v8a.so` API 28)* |
+| *(added by verification)* Other Quest manifest entries seen in Meta's samples, not discussed above | `com.oculus.vr.focusaware` meta-data "aware of VrApi focus states required for system overlays" (`XrDynamicObjects ... AndroidManifest.xml:69-73`); `com.oculus.feature.BOUNDARYLESS_APP` (`XrColocationDiscovery ...:18-21`); `com.oculus.experimental.enabled` (`XrDynamicObjects ...:27-31`); Khronos also recommends `android.permission.VIBRATE` for haptics (`OpenXR-SDK-Source loader/runtime.adoc:262-268`). Whether Horizon OS needs any of them for an OpenXR app: unverified (Meta's manifest page not readable) | Meta sample manifests fetched from `raw.githubusercontent.com/meta-quest/Meta-OpenXR-SDK/main` |
 
 ---
 
@@ -613,16 +638,24 @@ uses write it (`legacy.py:130`, `extrude_finish.py:80`), none read it for behavi
 The Python VR layer (`vr_*.py`) keeps the same `wait()` / `render()` dictionary interface; only what
 happens inside `Fission180XR` changes (study, section 3).
 
+*Verification notes on the diagram:* "onPause: Qt stops timers / onStop: Qt blocks" is Qt's default; with
+`android.app.background_running = true` on the activity neither happens (3.1). "PySide6 ... .abi3.so, pivy
+_coin" in `lib/arm64-v8a/` would be dropped by Android's installer in a release (non-debuggable) build because
+their names do not start with `lib` (7.3); put them in app storage or rename them. "3D view: never draws
+(0x0)" needs its Show event blocked too (4.5). "own EGL context" for the busy frame must share with VR's
+context, and OpenXR's context-current rules apply (3.4).
+
 ## 11. Wave-2 changes this report asks for
 
 | # | Change | Where | Workstream |
 |-|-|-|-|
 | 1 | Default surface format OpenGL ES 3.2 on Android | `src/Gui/Application.cpp:2524-2546`, `src/Gui/Quarter/QuarterWidget.cpp:166-170` (`FISSION180:` + core-patches entry) | W3 |
-| 2 | STOPPING = asleep: end session, keep it, begin again on READY; only EXITING / LOSS_PENDING end the app | `src/Mod/Fission180XR/xr_view.cpp:745-756`; `vr_view.py` `_tick` / `stop()` | W4 |
+| 2 | STOPPING = asleep: end session, keep it, begin again on READY; only EXITING / LOSS_PENDING end the app | `src/Mod/Fission180XR/xr_view.cpp:745-756` (*now `:1019-1036`; Android branch already done by wave 2*); `vr_view.py` `_tick` / `stop()` | W4 |
 | 3 | XR thread + busy frame + thread types + perf levels | `src/Mod/Fission180XR/` | W4 |
-| 4 | EGL / GLES binding from VR's context; loader init with Qt's `JavaVM` / activity | `xr_platform.h`, `xr_view.cpp:355-385` | W4 |
+| 4 | EGL / GLES binding from VR's context; loader init with Qt's `JavaVM` / activity | `xr_platform.h`, `xr_view.cpp:355-385` (*now `:440-500`; wave 2 added `xr_android.cpp/.h`*) | W4 |
 | 5 | Every top-level window `WA_DontShowOnScreen`; `setAutoSipEnabled(False)` | Fission's Quest start-up | W5 |
-| 6 | 3D view never draws on the Quest (0 x 0 viewport or updates disabled) | Fission's Quest start-up or a FreeCAD patch in `QuarterWidget` | W5 / W3 |
+| 6 | 3D view never draws on the Quest (0 x 0 viewport or updates disabled) *(verification: updates off is not enough; also block its Show / resize events, 4.5)* | Fission's Quest start-up or a FreeCAD patch in `QuarterWidget` | W5 / W3 |
+| 6b | *(added by verification)* Decide `android.app.background_running` (3.1); close FreeCAD's main window ourselves on quit (4.3); never `QWidget.grab` a window holding a `QOpenGLWidget` (5.3); Python extension modules outside `lib/<abi>/` or renamed (7.3) | manifest, Quest start-up, `vr_windows.py` / `vr_panels.py`, app shell | W4 / W5 |
 | 7 | Offscreen rendering (`saveImage`, Neon self-test) through VR's context with gl4es-made FBOs | `src/Gui/SoFCOffscreenRenderer.cpp:610-675`, `neon_shader.py:132-166` | W3 / W5 |
 | 8 | Fission's own VR keyboard panel; later `XR_META_virtual_keyboard` with a glTF -> Coin converter | `vr_*` | W5 / W6 |
 | 9 | Python / data packaging with version stamps, update zip first on `sys.path` | app shell | W4 / W6 |
@@ -631,6 +664,8 @@ happens inside `Fission180XR` changes (study, section 3).
 
 1. **Intent category**: Qt's examples use `com.oculus.intent.category.VR`, Meta's current samples the Khronos
    `IMMERSIVE_HMD`; which one current Horizon OS needs was not readable (Meta's manifest page blocked).
+   *(Verification: Meta's samples use both: 13 of 16 fetched `IMMERSIVE_HMD`, 3 `com.oculus.intent.category.VR`;
+   so both are still accepted, a guess from Meta's own samples.)*
 2. **EGL without desktop GL** (5.1) is inferred from Qt's code and Android's ES-only EGL, not seen on the
    headset.
 3. **Lifecycle timing** (3.4): that `onPause` precedes STOPPING is inferred from Meta's asserts; the exact
@@ -644,9 +679,97 @@ happens inside `Fission180XR` changes (study, section 3).
    Coin (5.3) silently corrupts gl4es' single state; needs a guard (a log line `[Fission 180]` when Coin
    renders in a context other than VR's).
 8. **Native module install names** (7.3): whether Android installs `QtCore.abi3.so`-style names from
-   `lib/arm64-v8a` with `extractNativeLibs` on / off.
+   `lib/arm64-v8a` with `extractNativeLibs` on / off. *(Verification: with extraction on, AOSP Android 14
+   installs them only in debuggable builds (`ApkParsing.cpp:64-70`): works in testing, breaks in a release
+   build. Extraction off and Horizon OS differences: unverified.)*
 9. **Bluetooth keyboard focus** (6): key delivery to windows that were never activated.
 10. **Font start-up cost** (4.4): Qt scans all of `/system/fonts`.
 11. **Store limits** (8) are search summaries only.
 12. **Network here**: `doc.qt.io`, `developers.meta.com`, `registry.khronos.org`, `code.qt.io` refused; the
     rendered Meta pages (manifest, keyboard, performance, store) should be read by someone who can open them.
+13. *(added by verification)* **OpenGL context and the XR thread** (3.4): OpenXR forbids, for desktop GL,
+    having the session's context current on another thread while calling `xrBeginFrame` / `xrEndFrame` /
+    swapchain calls; for GLES the rule is unspecified. The busy frame must be designed around it.
+14. *(added by verification)* **Quit and hidden windows** (4.3): Qt's quit ignores `WA_DontShowOnScreen`
+    windows, so FreeCAD's main window is not closed (no "save changes?") unless Fission does it.
+15. *(added by verification)* **OpenGL widgets drawing anyway** (4.2, 4.5, 5.3): the main window's RHI, the 3D
+    view's Show event and any `QWidget.grab` of a window holding a `QOpenGLWidget` each create or draw in a
+    context other than VR's.
+16. *(added by verification)* **`background_running = true`** (3.1): keeps Qt's loop alive in the background,
+    but Qt warns it "may cause unexpected crash if the application tries to draw after" suspension; needs a
+    headset test before relying on it.
+
+## Verification (2026-12-14)
+
+**In plain words.** Most of this report holds up: the cited Qt, OpenXR, Meta, gl4es and FreeCAD lines say
+what the report says, and its measurements reproduce exactly. Four things were wrong or missing and change the
+plan a little: (1) Qt **does** have a manifest switch that keeps its event loop running when the headset is
+taken off; (2) FreeCAD's main window makes a Qt OpenGL context even when it is never shown, and the 3D view
+can still start drawing when it is "shown", so switching its updates off is not enough; (3) Android's
+installer drops Python's native modules (`QtCore.abi3.so`, pivy, numpy) from a release APK because their names
+do not start with `lib`; (4) OpenXR's rules on which thread holds the OpenGL context make the "busy frame"
+thread harder than the report says. Corrections are marked *(Verification ...)* / *Corrected by
+verification* in place; nothing was deleted except struck-through wrong sentences.
+
+Done by the verifier (adversarial pass), sandbox x86_64, no headset. Scratch:
+`.fission180-cache/quest-native/qt-on-quest/verify/`.
+
+### What was checked, and how
+
+| Area | Check | Result |
+|-|-|-|
+| Author's 96 downloaded source files (`src/<owner>/<repo>/<ref>/...`) | each re-fetched from `raw.githubusercontent.com` and compared by sha256 (`verify/cmp.txt`) | 96 / 96 identical (HTTP 200) |
+| gl4es copy (`gl-audit/gl4es`) | `blend.c`, `fpe.c`, `texture_params.c`, `framebuffers.c`, `glstate.c`, `texture.c` re-fetched from `ptitSeb/gl4es@master` | identical |
+| `qtdoc android-platform-notes.qdoc`, pyside-setup recipe + `buildozer.py` + `android-deploy.rst`, Chaquopy `android.rst` | re-fetched (`qt/qtdoc@v6.8.3`, `pyside/pyside-setup@v6.8.3`, `chaquo/chaquopy@master`) | identical; quotes and lines correct |
+| Network claim | `curl` to `doc.qt.io`, `developers.meta.com` | both `CONNECT tunnel failed, response 403` (the other two hosts not re-tested) |
+| Section 2 (activity, manifest) | every cited line in `qandroidplatformwindow.cpp`, `QtThread.java`, `QtNative.java`, `androidjnimain.cpp`, `qquick3dxrmanager_openxr.cpp`, Qt and Meta manifests, Khronos loader / instance specs, `runtime.adoc`; plus 16 Meta sample manifests fetched | correct except: Meta samples use both intent categories; `resizeableActivity` not in `XrPassthrough` (corrected) |
+| Section 3 (threads) | `QtActivityBase.java`, `androidjnimain.cpp`, `qandroideventdispatcher.cpp`, `qeventdispatcher_unix.cpp`, `qthread_unix.cpp`, Qt Xr frame loop, `session.adoc`, `rendering.adoc`, `khr_android_thread_settings.adoc`, Meta `XrApp.cpp/.h`; all 53 Qt Quick 3D Xr sources re-fetched and grepped | lines correct; **two errors**: the "no manifest switch" claim (there is `android.app.background_running`, `QtLoader.java:112,117-122`, Qt doc `android-manifest-file-configuration.qdoc:153-161`) and "does not use `XR_EXT_performance_settings`" (it enables it, `:1953-1954`). Pause has a multi-window condition (`QtActivityBase.java:146`) |
+| Section 4 (no window) | platform plugin CMake, kit and wheel plugin listing (`ls`, `zipfile`), `qandroidplatformintegration.cpp`, `qrhibackingstore*`, `qwidget.cpp`, `qwidgetrepaintmanager.cpp`, `qopenglwidget.cpp`, font database, Fission fonts, `QuarterWidget`, `MainWindow.cpp` | table rows correct; **error**: "the RHI is only created in `flush()`" is false for windows holding a `QOpenGLWidget` (`qwidget.cpp:1377-1383`, `MainWindow.cpp:344-351`); `setUpdatesEnabled(false)` does not stop context creation (`qopenglwidget.cpp:1532`, `1715-1731`, `1051-1068`); quit skips such windows (`qapplication.cpp:1599-1600, 1681-1682`) |
+| Section 5 (GL) | `qtgui-config.h` of the kit, `qopenglcontext.cpp`, `qeglconvenience.cpp`, `qeglplatformcontext.cpp`, `qguiapplication.cpp`, `Application.cpp`, `QuarterWidget.cpp`, all gl4es lines, `SoFCOffscreenRenderer.cpp`, `neon_shader.py`, `report_ui.py`, `vr_view.py` | correct; gl4es frame-buffer-0 line is `:256-257` and the "main FBO" is 0 in our setup; added the `QWidget.grab` path (`qwidget.cpp:5594-5603`) |
+| Section 6 (text) | `qapplication.cpp`, `qandroidinputcontext.cpp`, `meta_virtual_keyboard.adoc`, `xr.xml:18214`, Meta VK manifest and README | correct |
+| Section 7 (Python) | p4a `PythonActivity.java`, `PythonUtil.java`, `build.py`, Gradle template; wheel re-measured with `zipfile`; sha256 of the 12 Qt libraries; import counts re-run; zips re-made from `pycsize/src` with `zip -9`; today's tree compiled with the AppImage's Python 3.11.14 `-OO`; asserts / `__doc__` re-grepped; Maven `HEAD` for `stdlib-pyc.zip`; AOSP `ApkParsing.cpp` (android14-release) | sizes exact (5,071,311 / 10,871,159 / 6,755,929 / 17,730,549 / 25,642,655); 51 modules not 53, 11 jars not 10; stdlib zip 4,819,241 bytes confirmed; **added**: lib-prefix install rule |
+| Sections 8-9 | `freecad-modules.md:8-14`, `session.adoc`, `meta_boundary_visibility.adoc`, `XrSceneModel` manifest, Quest quick-start qdoc, API level from `.note.android.ident` (`readelf -n`) | correct; Qt doc's `hand-tracking` spelling noted; PySide6 API 34 confirmed |
+| Fission files edited after the report (`vr_view.py` 05:55, `xr_view.cpp` 06:00, `vr_windows.py` 06:01; report 05:35) | file times (`stat`) and current line numbers | cited behaviour still true on the PC; line numbers updated next to the old ones; wave 2 already implemented parts of sections 3.4, 4.3, 4.5 (`quest_mode.py`, `xr_view.cpp` Android branch) |
+
+### What was corrected, and why
+
+1. 3.1 / summary / 3.4 / diagram: the claim that Qt 6.8.3 has no way to keep its event loop running in the
+   background. It has one (`android.app.background_running`); the author grepped only the Java files they had
+   downloaded, and `QtLoader.java` was not among them.
+2. 3.2: Qt Quick 3D Xr does enable `XR_EXT_performance_settings` (a case-sensitive grep missed the macro);
+   it still never sets a level.
+3. 4.2 / 4.3 / 4.5 / summary / 11 #6: the RHI and the 3D view's context are created even for never-shown
+   windows (main window's hidden `QOpenGLWidget`; `QOpenGLWidget::event(Show)`; `paintEvent` initialises before
+   the updates check). The "updates off" guard alone does not prevent the context.
+4. 5.3 / summary: added `QWidget.grab` of a window with a GL child as a fourth Qt-meets-Coin place.
+5. 7.3 / 12 #8 / diagram: Python extension modules in `lib/<abi>/` vanish from non-debuggable APKs (AOSP rule).
+6. 2: Meta's samples use both intent categories; `resizeableActivity` / `density` notes.
+7. 7.2: module and jar counts.
+8. 3.4: OpenXR context-current rule and share-group need for the busy frame.
+9. 5.2: gl4es line `:256-257` and what "main frame buffer" means here.
+10. Small: font bytes, monospace places (3 files), 18 not 13 files naming `QOpenGLWidget` (and not all are
+    filters), stale line numbers in files edited after the report, `-OO` scope (Fission only).
+
+### Not checked (still unverified)
+
+Meta's own pages (manifest requirements, intent category, overlay keyboard, store and OBB limits, performance
+guidance); that the Quest's EGL has no desktop-GL configs; Horizon OS multi-window state for an immersive
+activity; whether `background_running = true` is safe on the headset; whether `xrSetAndroidApplicationThreadKHR`
+must be repeated after each `xrBeginSession`; native-library install with `extractNativeLibs` off; whether
+Horizon OS changes AOSP's install rule; `/system/fonts` contents on the Quest; panel pixel density; Bluetooth
+keyboard focus; `adb run-as` / external-files update path; Android rules on loading native code from app
+storage. Every one needs either a headset or a page this session cannot open.
+
+### Missing from the report (one line each)
+
+- Storage permissions on Android 14 for opening / saving designs outside the app (scoped storage; that the Qt
+  example's `WRITE_EXTERNAL_STORAGE` has no effect from API 30 is a guess from memory, unverified): not covered.
+- Meta manifest entries `com.oculus.vr.focusaware`, `com.oculus.feature.BOUNDARYLESS_APP`,
+  `com.oculus.experimental.enabled`, and Khronos' recommended `VIBRATE`: now listed in section 9, not analysed.
+- How controller / hand input reaches Qt widgets with no window on screen (Fission's synthetic events vs
+  Android's input path) is described only for text, not for pointer input.
+- Memory-pressure rules (Android `onTrimMemory`, Horizon OS killing background apps) for an 8 GB headset.
+
+Rule note: the verifier ran one read-only `git log -1 -- src/Mod/Fission180/fission180/vr_view.py` to date a
+file change, against rule 1 ("no git operations"); nothing was modified. All other evidence came from files,
+`curl` and the tools named above.

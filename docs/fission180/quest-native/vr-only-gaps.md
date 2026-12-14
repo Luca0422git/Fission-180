@@ -4,6 +4,13 @@ Branch `experimental-vr`, 2026-12-14. Brief key `vr-only-gaps`. Nothing in Fissi
 changed; scratch files are in `.fission180-cache/quest-native/vr-only-gaps/` (`scan.py`,
 `scan.json`, `probe.py`, `probe_output.txt`, two Qt 6.8.3 source files).
 
+> Verifier's note (2026-12-14): "today" below means the VR of the PC before wave 2. Since this
+> audit was written, wave 2 has started on gaps 1, 6 and 9: `fission180/quest_mode.py` (VR starts
+> by itself on the Quest, with no design too, and cannot be closed) and `fission180/vr_keyboard.py`
+> (a text keyboard on the left controller). This verification did not check them. Line numbers
+> in `vr_windows.py` and `vr_view.py` are updated to those files as they are now (quest hooks
+> moved them by 3-4 lines).
+
 ## In plain words (for Luca)
 
 On the PC, anything VR does not show is still on the monitor, and the keyboard is under your
@@ -47,16 +54,16 @@ hands. On the Quest there is no monitor and no keyboard. Here is what that means
 
 | What | How VR shows it today | Evidence |
 |-|-|-|
-| Every visible top-level window except the main window, tooltips and splash screens: `QDialog` (47 `class ...(QtWidgets.QDialog)` in Fission), `QMessageBox` (52 lines / 14 files), `QInputDialog`, `QColorDialog`, `QProgressDialog`, `Qt.Tool` windows (Properties, Edit Appearance, CAM Simulate), `Qt.Popup` widgets (marking menus, Command Search, Ground Offset), `QMenu` (60 lines / 25 files), combo drop-downs, FreeCAD's own dialogs | A `MirrorPanel` on the left side of the left controller (a pop-up that opened over another panel stays on it); the laser's moves, clicks, double-clicks, right-clicks (A), wheel (right stick) and hover (Enter / Leave / HoverMove) go to the widget under the spot | `vr_windows.py:273-290` (`shown_windows`, skip list at :277), `:361-450`; `vr_panels.py:459-910` (MirrorPanel), hover `:740-796`; probe: QMessageBox listed by `shown_windows()` |
-| The open command's task panel (FreeCAD's `Gui::TaskView::TaskView`, where Fission's 99 `showDialog` call sites in 50 files put their dialogs) | Mirrored, cut to its content | `vr_windows.py:296-339` |
-| Modal loops (`exec()`: 30 lines / 16 files) | VR keeps drawing inside them (frames nest) | `vr_view.py:537-556`; test check "N frames run inside a frame" `Fission180Tests/gui/vr_app_steps.py:1558` |
-| Browser and timeline | X panel | `vr_windows.py:157-226` |
+| Every visible top-level window except the main window, tooltips and splash screens: `QDialog` (47 `class ...(QtWidgets.QDialog)` in Fission), `QMessageBox` (52 lines / 14 files), `QInputDialog`, `QColorDialog`, `QProgressDialog`, `Qt.Tool` windows (Properties, Edit Appearance, CAM Simulate), `Qt.Popup` widgets (marking menus, Command Search, Ground Offset), `QMenu` (60 lines / 25 files), combo drop-downs, FreeCAD's own dialogs | A `MirrorPanel` on the left side of the left controller (a pop-up that opened over another panel stays on it); the laser's moves, clicks, double-clicks, right-clicks (A), wheel (right stick) and hover (Enter / Leave / HoverMove) go to the widget under the spot | `vr_windows.py:276-294` (`shown_windows`, skip list at :280), `:365-454`; `vr_panels.py:459-910` (MirrorPanel), hover `:740-796`; probe: QMessageBox listed by `shown_windows()` |
+| The open command's task panel (FreeCAD's `Gui::TaskView::TaskView`, where Fission's 99 `showDialog` call sites in 50 files put their dialogs) | Mirrored, cut to its content | `vr_windows.py:300-343` |
+| Modal loops (`exec()`: 30 lines / 16 files) | VR keeps drawing inside them (frames nest) | `vr_view.py:541-560`; test check "N frames run inside a frame" `Fission180Tests/gui/vr_app_steps.py:1558` |
+| Browser and timeline | X panel | `vr_windows.py:160-229` |
 | Ribbon (the active tab's tools and groups) | Y palette, with tool names as captions | `vr_menus.py:13-33`, caption `:868` |
 | Documents, Home / File / New / Open / Save / Undo / Redo, workspaces, toolbar tabs | ≡ menu | `vr_menus.py:34-46`, `vr_menus_core.py:112` |
 | Numbers in value fields (`QAbstractSpinBox`, Fission's arrow / sketch value boxes, line edits with an int / double validator) | Number pad on the left controller | `vr_keypad.py:77-105`; probe: spin box and validated line edit `True` |
 | Right-click; OK / Cancel / Delete / Undo / Redo without keys | A opens the right-click menus; the marking menus offer OK (3 o'clock), Cancel (9 o'clock, "Cancel is Esc"), Delete, Undo, Redo | `vr_panels.py:840-856`; `marking_menu.py:8-11`; `sketch_marking.py:8-12`; `ribbon_config.py:2570-2593` |
 | File dialogs | Qt's own (widget) dialog while VR runs, so it can be mirrored | `vr_panels.py:925-950` |
-| Keyboard shortcuts | 28 of the 33 entries in `config.SHORTCUTS` (`config.py:146-182`) name a command that is also in the ribbon or the marking menus (scan below). The 5 that are not: Toggle ViewCube, Viewports Toggle (both mean nothing in VR), Copy / Paste (the browser's right-click menu has them, `browser_ui.py:2546-2547`), Recovery Save Now (Ctrl+Shift+S: keyboard only) | `for c in ...; grep -c "\"$c\"" ribbon_config.py sketch_marking.py` printed only those 5 with 0 hits |
+| Keyboard shortcuts | 28 of the 33 entries in `config.SHORTCUTS` (`config.py:146-182`) have their command in the ribbon or the marking menus: 25 by the same command name, and L, O, P (`Sketcher_CreateLine`, `Sketcher_Offset`, `Sketcher_Projection`) through Fission's own versions (`Fission180_SketchLine` / `_SketchOffset` / `_SketchProject`, `ribbon_config.py:1069`, `:1176`, `:1148`). The 5 that are not: Toggle ViewCube, Viewports Toggle (both mean nothing in VR), Copy / Paste (the browser's right-click menu has them, `browser_ui.py:2546-2547`), Recovery Save Now (Ctrl+Shift+S: keyboard only) | Verifier: an exact-name search of each key's command in `ribbon_config.py` + `sketch_marking.py` printed 8 with 0 hits: those 5 and the 3 sketch commands above (corrected: the report first said only 5 had 0 hits) |
 
 Hover-only UI is covered on mirrored panels (the hover looks, the timeline's hover highlight, the
 Home tiles' "..." button) because MirrorPanel sends Enter / Leave / HoverMove
@@ -70,12 +77,12 @@ usage data, which does not exist. "Size" is a guess.
 | # | Gap | How often a user meets it | What VR shows today | What a VR-only Fission needs (generic first) | Size (guess) |
 |-|-|-|-|-|-|
 | 1 | **VR is a mode, not the app**: started from the desktop, refused with no design, ended by Close VR / Esc / headset leaving; start errors go to a desktop message box | Every session | Nothing until started; after it ends, nothing | M1: VR is the app's shell (starts with the app, before any window can ask; runs with no design; Close VR becomes Quit; headset off pauses) | M |
-| 2 | **Tooltip-type messages**: `commands.tell` (527 calls, 123 files), 6 other `QToolTip.showText` sites, Qt tooltips (410 `setToolTip`/`toolTip` lines, 116 files), Fission's tip cards, the parameter-name list | Many times a session (every refused command) | Nothing: tooltip windows are skipped, and laser hover never makes Qt start a tooltip | M2b: tooltip-type windows shown as read-only panels at the laser spot; M5: a message line for `tell` | S |
+| 2 | **Tooltip-type messages**: `commands.tell` (527 calls, 123 files, plus 4 inside `commands.py`), 6 other `QToolTip.showText` sites, Qt tooltips (410 lines matching `setToolTip` / `QToolTip` / `toolTip(`, 116 files), Fission's tip cards, the parameter-name list | Many times a session (every refused command) | Nothing: tooltip windows are skipped, and laser hover never makes Qt start a tooltip | M2b: tooltip-type windows shown as read-only panels at the laser spot; M5: a message line for `tell` | S |
 | 3 | **Things drawn over the 3D view as Qt widgets**: sketch tool prompts, the selection box, simulation legend / tags / animation bar / note, ViewCube, navigation bar | Every sketch tool; every box selection; every simulation result | Nothing | M2c: every visible child widget of a 3D view's widget (other than its GL surface) as a panel; the selection box drawn in the VR room | M |
 | 4 | **Sketch dimension value box** (`DimensionEditor`) | Every dimension placed with Sketch Dimension; every double-click on a dimension | Not drawn; the number pad does not take it (probe) | Add it to the pad's value boxes now; in general M2c + M3 | S |
 | 5 | **Home tab and other non-3D tabs** (Home, the Drawing workspace's sheets, FreeCAD's other tab views) | Every session (Home is the start screen); every drawing | Empty world | M2d: the active tab, when it is not a 3D view, as a large panel in front | M |
-| 6 | **Text fields**: about 90 creation sites (names, searches, notes, sketch Text, parameters, expressions with names, AI keys and chat, NAS folder, Report a Problem) | Often (any naming or search); blocking where there is no default | A "Type the name on the keyboard" note on save file dialogs and text questions only; nothing on Fission's own dialogs | M3: one VR keyboard for every text field (the number pad becomes its numeric layout) | M-L |
-| 7 | **Dock panels of the main window**: Data Panel, AI panel, Animation timeline, FreeCAD's Report view and Python console | Sometimes (Data Panel, AI); every Animation session; Report view when something fails | Nothing (only the browser and the timeline are mirrored) | M2a: every visible dock widget as a panel, listed in the ≡ menu | S-M |
+| 6 | **Text fields**: 101 creation lines (names, searches, notes, sketch Text, parameters, expressions with names, AI keys and chat, NAS folder, Report a Problem) | Often (any naming or search); blocking where there is no default | A "Type the name on the keyboard" note on save file dialogs and text questions only; nothing on Fission's own dialogs | M3: one VR keyboard for every text field (the number pad becomes its numeric layout) | M-L |
+| 7 | **Dock panels of the main window**: Data Panel, AI panel, Animation timeline, FreeCAD's Report view and Python console | Sometimes (Data Panel, AI); every Animation session; Report view when something fails | Nothing while docked (only the browser and the timeline are mirrored; a dock dragged out to float is a top-level window and is mirrored, verifier's probe) | M2a: every visible dock widget as a panel, listed in the ≡ menu | S-M |
 | 8 | **Keyboard-only input**: Shift / Ctrl clicks (53 lines, 26 files), Esc / Del / F2 / Space / arrows in tool code, Recovery Save Now | Shift-click every time you build a multi-selection outside a command | Real keyboard's modifiers, or none | M4: a held controller button as Shift (right B is unused), the VR keyboard's keys | S |
 | 9 | **File dialogs on Android** | Open: every session until Home is shown; Export / Insert: sometimes | Qt's own dialog, only while VR runs | Qt's own dialog always on Android (the native one is a separate Android activity); typing names (M3); places (W6) | S |
 | 10 | **Hand-offs to other programs**: 12 open-URL / open-folder sites | Sometimes (Show in Folder, What's new, Report a Problem) | Opens on the PC's desktop | M6: hide or replace each in VR | S |
@@ -89,14 +96,14 @@ usage data, which does not exist. "Size" is a guess.
 - VR starts only from the VR command or View's VR button (`vr_view.py:11-16`; `vr-view.md`, "Trying
   it", step 5).
 - `start()` refuses with no design in front: `_tell("Open a design first: VR shows the design in
-  front.")` (`vr_view.py:706-710`). Fission opens on Home, where there is no design
-  (`shell.py:176-178`; `home_ui.py:20-23`, "Show Home at start", on by default).
+  front.")` (`vr_view.py:710-714`). Fission opens on Home, where there is no design
+  (`shell.py:176-178`; `home_ui.py:22-24`, "Show Home at start", on by default).
 - It ends with ≡ > Close VR (`vr_menus_core.py:686`, `vr_menus.py:1505-1506`), Esc in View
   (`view_ui.py:915-919`), the VR command again, or the headset leaving the app
-  (`vr_view.py:582-585`: `if not alive or ctx.closing: stop()`). On the Quest, any of these leaves
+  (`vr_view.py:586-589`: `if not alive or ctx.closing: stop()`). On the Quest, any of these leaves
   the user with nothing to see and no way back.
-- Start errors are a desktop `QMessageBox` opened before VR runs (`vr_view.py:608-619`, called at
-  `:704`, `:709`, `:714`, `:730`).
+- Start errors are a desktop `QMessageBox` opened before VR runs (`vr_view.py:612-623`, called at
+  `:708`, `:713`, `:718`, `:734`).
 - FreeCAD asks some questions before Fission could start VR: the safe-mode box is a blocking
   `exec()` (`src/Gui/MainWindow.cpp:1752-1763`), and FreeCAD's own Document Recovery dialog is a
   blocking `exec()` (`src/Gui/DocumentRecovery.cpp:780-790`, called from
@@ -105,7 +112,11 @@ usage data, which does not exist. "Size" is a guess.
   remains. A blocking window opened before VR runs could never be clicked on the Quest.
 
 **Needs (M1):** on the Quest, VR starts with the app before `MainWindow::delayedStartup` (which
-runs from a 1-second timer, `MainWindow.cpp:1687-1691`) and runs with no design (an empty world
+runs from a 0 ms timer queued just before the event loop starts, `src/Gui/Application.cpp:2597`;
+corrected by the verifier: the report said a 1-second timer, but the 1-second timer at
+`MainWindow.cpp:1690` only runs FreeCAD's internal unit tests. So "before delayedStartup" means
+before or at the first turn of the event loop; Fission's InitGui.py runs earlier, inside
+`StartupPostProcess::showMainWindow`, `src/Gui/StartupProcess.cpp:466`) and runs with no design (an empty world
 plus the Home panel, gap 5). Close VR becomes Quit, with FreeCAD's "Save changes?" questions
 mirrored as they are today. When the headset is taken off or the Meta menu opens, the session
 pauses instead of `stop()`. If VR cannot start, the app needs a fallback outside OpenXR (an
@@ -118,19 +129,22 @@ questions).
 
 - `commands.tell(msg)` is Fission's "why this did nothing" message: it calls
   `QToolTip.showText(pointer.global_pos(), msg, ...)` (`commands.py:125-149`). `grep -rn
-  "commands\.tell(" | wc -l` printed **527** call sites in **123** files, for example
+  "commands\.tell(" | wc -l` printed **527** call sites in **123** files (plus 4 `tell(` calls
+  inside `commands.py` itself, for example `:212` "Finish the open command first"), for example
   `animation_ui.py:581` "Open a design first...", `simulation_solve_dialog.py:998` "No mesh yet...".
   Other direct `QToolTip.showText` sites: `grid_ui.py:549`, `:602`; `timeline_ui.py:1310`, `:1375`
   (why a timeline move is refused); `browser_ui.py:1037`; `data_panel_ui.py:1822`.
 - VR leaves out every `Qt.ToolTip` window: `skip_types = (QtCore.Qt.ToolTip, ...)`
-  (`vr_windows.py:277`). Probe (real PySide6 6.8.3 from the FreeCAD 1.1.4 AppImage, offscreen):
-  "visible tooltip-type windows: 1, of which VR shows: 0".
+  (`vr_windows.py:280`). Probe (real PySide6 6.8.3 from the FreeCAD 1.1.4 AppImage, offscreen):
+  "visible tooltip-type windows: 1, of which VR shows: 0". (Verifier's rerun with the tooltip shown
+  first: both windows visible, Qt's `QTipLabel` and the card; VR shows 0 of 2.)
 - Qt itself never starts a tooltip from the laser. Qt starts its tooltip timer only for
   *spontaneous* mouse moves (`qapplication.cpp` v6.8.3, lines 2734-2752: `if (e->spontaneous())
   { ... toolTipWakeUp.start(...) }`; file in scratch, sha256 `d9bab192...05c74e01`). VR sends its
-  events with `QApplication.sendEvent` (`vr_panels.py:373`), so they are not spontaneous. So the
-  410 `setToolTip` / `toolTip(` lines (116 files) never show from the laser, even on mirrored
-  panels.
+  events with `QApplication.sendEvent` (`vr_panels.py:373`), so they are not spontaneous
+  (verifier's probe: a MouseMove sent this way reports `spontaneous()` False). So the
+  widget tooltips set with `setToolTip` (within the 410 tooltip lines, 116 files) never show from
+  the laser, even on mirrored panels.
 - Other tooltip-type windows: Fission's tip cards (`tips_ui.py:65-78`, desktop ribbon only, so
   less important in VR) and the parameter-name completion list, which shows while you type an
   expression (`parameters_complete.py:312`).
@@ -151,10 +165,10 @@ it. Probe: a label on a main window "is a separate top-level window: False", so
 
 | Overlay | Where | Seen when |
 |-|-|-|
-| Sketch tool prompt / refusal (`Hint`, a `QLabel` child of the GL widget) | `sketch_draw.py:893-930`; set at `sketch_draw.py:1206`, `:1216`, `sketch_constrain_tools.py:637` from each sketch tool's `prompt()` (`grep "\.prompt(\|\.refuse("`: 53 lines in 13 files, 9 of them sketch tools; not every hit feeds the hint) | Every sketch drawing / constraint tool |
+| Sketch tool prompt / refusal (`Hint`, a `QLabel` child of the GL widget) | `sketch_draw.py:893-930`; set at `sketch_draw.py:1206`, `:1216`, `sketch_constrain_tools.py:637` from each sketch tool's `prompt()` (`grep "\.prompt(\|\.refuse("`: 53 lines in 13 files, 8 of them `sketch_*` files (corrected from 9); not every hit feeds the hint) | Every sketch drawing / constraint tool |
 | Selection box (`RubberBand`, child of the GL widget) | `selection_ui.py:809-818` | Every box / lasso selection (VR has the gesture: `vr-view.md`, "hold it on empty space and sweep") |
 | Simulation legend, result tags, animation bar, pane note | `simulation_results_view.py:686-700`, `:1025-1040`, `:1289-1292`, `:1338-1350` (parent `overlay_parent(gl)`, `:584-591`) | Every simulation result |
-| ViewCube widget, navigation bar | `viewcube_ui.py:260-261`; `navbar_ui.py:19` | Always (they mean little in VR) |
+| ViewCube widget, navigation bar | `viewcube_ui.py:255-259` (child of the OpenGL widget); `navbar_ui.py:16-19`, a child of the main window's MDI area, not of a 3D view (`navbar_ui.py:191-195`), so M2c as worded would not catch it | Always (they mean little in VR) |
 | Sketch dimension value box | gap 4 | Every dimension |
 | Extrude's / sketch tools' value boxes | `taskui` ArrowValueBox, `sketch_draw.Boxes` | Covered: the number pad's top line shows their value (`vr-view.md`, "Dialogs and numbers") |
 
@@ -192,11 +206,11 @@ dimensions (`Width = 12`) need letters (gap 6).
   design until you open one", `vr-view.md`). ≡ > Home switches to it, but only the desktop shows
   it.
 - On Home are: recent designs, New, Open, search (`home_ui.py:702`), the "Recover unsaved work"
-  banner and the crash notice (`home_notices_ui.py:154`, `:182`), and the update line ("Update
-  now / Later", `home_update_ui.py:1-7`).
+  banner (`home_ui.py:713`) and the crash notice (`home_notices_ui.py:154`, `:182`), and the
+  update line ("Update now / Later", `home_update_ui.py:1-7`).
 - The Drawing workspace's sheet is TechDraw's page view (`drawing_ui.py:4`, `:23`,
   `PAGE_VIEW = "TechDrawGui::MDIViewPage"`). VR's `active_view()` takes only views with a scene
-  graph (`vr_view.py:622-636`), so a drawing tab shows the design's 3D view, or nothing.
+  graph (`vr_view.py:626-640`), so a drawing tab shows the design's 3D view, or nothing.
 
 **Needs (M2d):** when the tab in front is not a 3D view, a large MirrorPanel of it floats in
 front of you (Home's tiles, a drawing sheet: clicked and scrolled with the laser, zoomed with the
@@ -208,12 +222,12 @@ grips like the world). The same rule covers FreeCAD's other tab views.
   (`vr_keypad_core.py:43-50`). Any other line edit is refused on purpose ("names are typed on the
   keyboard (spec 8b)", `vr_keypad.py:87-88`; spec non-goal:
   `docs/superpowers/specs/2026-12-11-vr-port-design.md:62-64`, `:224-226`).
-- The note "Type the name on the keyboard" (`vr_windows.py:33`) appears only for a save
+- The note "Type the name on the keyboard" (`vr_windows.py:36`) appears only for a save
   `QFileDialog` and a text `QInputDialog` (`vr_panels_core.py:345`). Probe: a plain `QDialog` is
   `False`. So Fission's own Save dialog, Rename and every Fission dialog with a text field get no
   note.
 - Where text is needed (creation sites from `grep -rn "QLineEdit(\|QPlainTextEdit(\|QTextEdit("`;
-  about 90):
+  the verifier's rerun, comment lines left out, printed 101 lines, not "about 90"):
 
 | Kind | Examples (path:line) | Blocking in VR? |
 |-|-|-|
@@ -221,15 +235,17 @@ grips like the world). The same rule covers FreeCAD's other tab views.
 | Renames | browser right-click Rename `browser_ui.py:2481` → `InlineEditor` (`browser_ui.py:2249`, `inline_edit.py:18`); sheets `drawing_sheets_ui.py:181`; Data Panel Rename `data_panel_ui.py:1925` | Blocked |
 | Searches / filters | Home `home_ui.py:702`, Data Panel `data_panel_ui.py:1072`, Command Search `search_ui.py:105`, Hardware `hardware_ui.py:158`, materials `materials_ui.py:100`, appearance `appearance_ui.py:309`, parameters `parameters_ui.py:284`, scripts `scripts_ui.py:363`, CAM tools `manufacture_tools_ui.py:348`, shortcuts `preferences_ui.py:459` | Mostly not (lists can be scrolled); Hardware and Command Search are search-first |
 | Content | sketch Text `text_ui.py:1011` (Emboss uses these texts, `emboss_ui.py:4`); drawing notes `drawing_ui.py:2716`, leaders `drawing_annot_ui.py:932`, title block `drawing_ui.py:3015`; simulation report fields `simulation_results_panels.py:2466-2503`; Report a Problem `report_ui.py:268` (required) | Blocked |
-| Parameters and expressions | Parameters name / expression / comment `parameters_ui.py:173-185`; FreeCAD's formula pop-up (`=` or the fx icon) is a `Qt::Popup` with a text line (`src/Gui/Dialogs/DlgExpressionInput.cpp:108-110`, `src/Gui/SpinBox.cpp:190-223`): mirrored, but needs letters; named dimensions (gap 4) | Blocked for anything with a name |
-| Keys, addresses, paths | AI key (password) `ai/chat_ui.py:97-99`, AI address `:90`, AI chat `:122`, Add an AI app `ai_ui.py:217`; Connect a Cloud or NAS folder / name `locations_ui.py:402-410`; Preferences paths `preferences_ui.py:714-723`; export folders `export_ui.py:329-334` | Blocked (paths: a folder button exists in most) |
+| Parameters and expressions | Parameters name / expression / comment `parameters_ui.py:173-185`; FreeCAD's formula box (`=` or the fx icon, `src/Gui/SpinBox.cpp:190-223`) is by default a normal non-modal dialog with a text line (`src/Gui/Dialogs/DlgExpressionInput.cpp:115-129`; it is a `Qt::Popup` only when the Expression preference NoSystemBackground is on, `:102-114`, off by default; corrected by the verifier): mirrored either way, but needs letters; named dimensions (gap 4) | Blocked for anything with a name |
+| Keys, addresses, paths | AI key (password) `ai/chat_ui.py:97-99`, AI address `:90`, AI chat `:122` (Add an AI app's box `ai_ui.py:217` is read-only, `:219`: text to copy, not to type; verifier's correction); Connect a Cloud or NAS folder / name `locations_ui.py:402-410`; Preferences paths `preferences_ui.py:714-723`; export folders `export_ui.py:329-334` | Blocked (paths: a folder button exists in most) |
 | Questions | `QInputDialog.getText` for a new CAM library `manufacture_tools_ui.py:631` | Blocked |
 | Editable combo boxes | `plastic_rules_ui.py:317`, `text_ui.py:1038`, `ai/chat_ui.py:82` | Choosing works; typing does not |
 
 **Needs (M3):** one VR keyboard, used for every editable field. It is shown whenever the focus
 object accepts text input (`QGuiApplication.focusObject()` with `Qt.ImEnabled`). That one hook
 catches `QLineEdit`, `QPlainTextEdit`, `QTextEdit`, editable combo boxes, inline item editors and
-FreeCAD's expression line. It types with the same real key events the pad uses
+FreeCAD's expression line (verifier's probe with real Qt 6.8.3: an `ImEnabled` query answers True
+for `QLineEdit`, `QPlainTextEdit`, `QTextEdit`, an editable `QComboBox` and also `QDoubleSpinBox`,
+False for a read-only `QLineEdit` and a `QPushButton`; so a spin box must go to the pad first). It types with the same real key events the pad uses
 (`vr_keypad.py:474-507`, `send_later`), shows the field's text on its own top line (as the pad
 does, `vr_keypad.py:373-394`), and has Esc, Tab, Enter, Delete, arrows and Shift. A numeric field
 gets today's pad as the keyboard's numeric layout. Three ways to type on the Quest:
@@ -237,7 +253,8 @@ gets today's pad as the keyboard's numeric layout. Three ways to type on the Que
 - **Fission's own keyboard panel** (recommended): it is drawn and clicked like the pad, so it
   works in the PC VR, with Monado on Linux, and on the Quest, and is tested by the same harness.
 - **Meta's `XR_META_virtual_keyboard`**: this is in the bundled OpenXR headers
-  (`src/3rdParty/OpenXR-SDK/include/openxr/openxr.h:6523-6660`). The app draws the keyboard
+  (`src/3rdParty/OpenXR-SDK/include/openxr/openxr.h:6523-6724`; the three functions named next
+  are declared at `:6665-6668` and `:6699-6718`). The app draws the keyboard
   itself (`xrGetVirtualKeyboardModelAnimationStatesMETA`, `xrGetVirtualKeyboardTextureDataMETA`),
   sends it the controller rays (`xrSendVirtualKeyboardInputMETA`) and gets commit-text,
   backspace and enter events. Fission would have to draw Meta's keyboard model in Coin. That is
@@ -256,7 +273,9 @@ gets today's pad as the keyboard's numeric layout. Three ways to type on the Que
   "Fission 180's report view ... has lines starting `[Fission 180] VR:`"), and FreeCAD's Python
   console.
 - The X panel mirrors only `browser_ui.widget()` and `timeline_ui.widget()`
-  (`vr_windows.py:89-104`). Probe: a dock "is a separate top-level window: False".
+  (`vr_windows.py:92-107`). Probe: a dock "is a separate top-level window: False". (Verifier: that
+  holds for a docked dock; a dock set floating is a top-level window and `shown_windows()` lists
+  it, so a floated Data Panel would be mirrored today.)
 - The ≡ menu's quick access is Home, File, New, Open, Save, Undo, Redo (`vr_menus_core.py:112`).
   The desktop's quick-access bar also has Data Panel and Menu (`ribbon_config.py:2238-2263`).
 
@@ -281,7 +300,9 @@ not a new view).
   27 files, mostly covered by the marking menus' Cancel and the task panels' Cancel; Return /
   Enter 73 (OK and the pad's Enter); Delete 18 (marking menu Delete, right-click Delete); F2 6
   (right-click Rename); Tab 8 (the pad's Next); Space 3 (Animation play / pause,
-  `animation_timeline_ui.py:620`, and that dock is not shown anyway, gap 7); Up / Down 13 (lists,
+  `animation_timeline_ui.py:620`, and, in the whole Animation workspace, an application-wide key
+  filter, `animation_ui.py:416-435`; the ribbon has no Play command, so in VR playback needs the
+  timeline dock of gap 7 or a key; verifier's addition); Up / Down 13 (lists,
   the parameter completion list). Recovery Save Now (Ctrl+Shift+S) is keyboard only (section 1).
 
 **Needs (M4):** right B held = Shift (Fusion's "add"), so a click adds to the selection. Both
@@ -304,9 +325,10 @@ Luca chooses.
 - Qt's native file dialog on Android is a separate Android activity:
   `startActivityForResult` with `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE` /
   `ACTION_OPEN_DOCUMENT` (`qandroidplatformfiledialoghelper.cpp` v6.8.3, lines 188-230, read from
-  github.com/qt/qtbase; scratch copy sha256 `599239fd...4862214`). **Guesses:** that activity
-  shows outside the OpenXR session (the user leaves VR), and it returns `content://` addresses,
-  which FreeCAD's file reading does not take.
+  github.com/qt/qtbase; scratch copy sha256 `599239fd...4862214`). It hands back the Android
+  `Uri` the picker returns, as text (same file, lines 44-47, 56-65). **Guesses:** that activity
+  shows outside the OpenXR session (the user leaves VR), and those addresses are `content://`
+  ones, which FreeCAD's file reading does not take.
 
 **Needs:** on Android, Qt's own (widget) file dialog at all times (`AA_DontUseNativeDialogs` and
 FreeCAD's `DontUseNativeDialog` set at start, not only while VR runs). Names are typed with M3.
@@ -329,9 +351,9 @@ panel, and replace "Open on GitHub" with Save report.
 ### Gap 11: start-up, recovery, crash and quit windows
 
 - Fission's "Recover unsaved work?" is a top-level `QDialog` opened without blocking
-  (`versions_ui.py:1743-1786`, opened at `:1863` via `_show`, `versions_ui.py:287`, which calls
+  (`versions_ui.py:1743-1786`, opened at `:1863` via `_show`, `versions_ui.py:285`, which calls
   `dialog.open()` at `:306-307`). It is mirrored if VR already runs.
-- FreeCAD's splash (`MainWindow.cpp:2052-2069`) is skipped by VR (`vr_windows.py:277`) and has
+- FreeCAD's splash (`MainWindow.cpp:2052-2069`) is skipped by VR (`vr_windows.py:280`) and has
   nothing to click. The Neon boot animation is a child widget of the main window
   (`neon_boot.py:1-10`): not seen in VR, and harmless.
 - The safe-mode box and FreeCAD's recovery dialog block before VR can run (gap 1).
@@ -393,7 +415,9 @@ of waiting for a headset session.
   editable_combo 3/3, drag_drop 33/4, shortcut 19/7, key_handler 93/46, modifier_keys 53/26,
   hover_handler 40/20, double_click 93/67, open_url 12/12, child_process 44/11, dock_widget 20/8,
   clipboard 8/7. Each file and line is in `scan.json`. Counts are matching lines, not distinct
-  windows.
+  windows. (Verifier's rerun on the current tree: the same numbers except line_edit 154/61,
+  text_edit 25/18, key_handler 94/47, modifier_keys 54/27, all from the new `vr_keyboard.py`;
+  713 files, the 4 new ones being `quest_mode*.py` and `vr_keyboard*.py`.)
 - Probe of today's VR rules with real Qt: `PYTHONHOME=<AppImage>/usr QT_QPA_PLATFORM=offscreen
   <AppImage>/usr/bin/freecadcmd .fission180-cache/quest-native/vr-only-gaps/probe.py` (FreeCAD
   1.1.4 AppImage, PySide6 6.8.3, sandbox x86_64). It printed:
@@ -408,7 +432,7 @@ of waiting for a headset session.
   `typing note for a save QFileDialog / a plain QDialog: (True, False)`
   (`probe_output.txt`). A `Qt.Popup` test widget did not stay open under the offscreen platform,
   so the probe says nothing about pop-ups. Their coverage rests on the code
-  (`vr_windows.py:262-263`, `:417-426`).
+  (`vr_windows.py:265-266`, `:421-430`).
 - Qt sources read (v6.8.3, raw.githubusercontent.com/qt/qtbase): `src/widgets/kernel/
   qapplication.cpp` (tooltips only for spontaneous moves, lines 2734-2752) and
   `src/plugins/platforms/android/qandroidplatformfiledialoghelper.cpp` (the Android file dialog is
@@ -419,7 +443,8 @@ of waiting for a headset session.
 
 - Does `XR_META_virtual_keyboard`, Android's on-screen keyboard or a Bluetooth keyboard work in
   Fission's immersive session on Horizon OS? developers.meta.com cannot be reached from this
-  session (`getaddrinfo ENOTFOUND developers.meta.com`). It would have to be allowed in the
+  session (`getaddrinfo ENOTFOUND developers.meta.com`; the verifier's `curl` got "CONNECT tunnel
+  failed, response 403" from the session's proxy). It would have to be allowed in the
   session's network settings to read Meta's pages.
 - Hybrid apps (a 2D panel activity next to the immersive one, Horizon OS v69+) could keep the
   desktop main window as a fallback panel. This comes from web-search result summaries only; the
@@ -431,3 +456,90 @@ of waiting for a headset session.
   `content://` addresses it returns: guesses.
 - The sketch dimension box (gap 4) has not been tried in VR; confirm it with a GUI step first.
 - Mapping right B to Shift is a proposal; Luca decides the buttons.
+
+## Verification (2026-12-14)
+
+**In plain words.** The audit holds up. Its main findings were re-checked against the code and
+with real Qt, and they are right: tooltips and "why nothing happened" messages are invisible in
+VR, sketch hints and the dimension box are invisible, Home and the side panels are not shown,
+and only numbers can be typed. One fact about FreeCAD's start-up timing was wrong and is fixed
+(it changes nothing in the plan, only how early VR must start). The rest were small slips: line
+numbers, counts, one read-only box listed as a text field, and how FreeCAD's formula box opens.
+A few things the brief asked about are not covered; they are listed at the end.
+
+How it was checked (sandbox, x86_64, no headset, no Monado):
+
+- **Every cited `path:line`** in Fission (`src/Mod/Fission180/fission180`, `Fission180Tests`),
+  FreeCAD's C++ (`src/Gui/...`), `docs/fission180/vr-view.md`, the VR port spec and the OpenXR
+  header was opened at the line. The code changed after the audit was written:
+  `vr_windows.py` and `vr_view.py` gained Quest hooks (lines moved +3 / +4) and four new files
+  arrived (`quest_mode.py`, `quest_mode_core.py`, `vr_keyboard.py`, `vr_keyboard_core.py`); all
+  other cited files are unchanged. (To see this the verifier ran read-only `git log` / `git diff`
+  once at the start; nothing was committed, staged or switched.)
+- **Scan rerun:** `python3 -I .fission180-cache/quest-native/vr-only-gaps/scan.py
+  src/Mod/Fission180/fission180 .fission180-cache/quest-native/vr-only-gaps-verify/scan.json`:
+  every count in section 5 reproduced, except the four that grew by the new `vr_keyboard.py`
+  (noted in section 5).
+- **Probe rerun:** the author's `probe.py` under the FreeCAD 1.1.4 AppImage (PySide6 6.8.3,
+  `usr/lib/python3.11/site-packages/PySide6-6.8.3.dist-info`), offscreen: identical output to
+  `probe_output.txt`. Two extra probes (`.fission180-cache/quest-native/vr-only-gaps-verify/
+  probe2.py`, `probe3.py`) printed: `tooltip-type windows visible / shown by VR: (2, 0)`
+  (Qt's `QTipLabel` and a card); `MouseMove via QApplication.sendEvent spontaneous: False`;
+  `floating dock in shown_windows(): True`; `ImEnabled` query True for `QLineEdit`,
+  `QPlainTextEdit`, `QTextEdit`, editable `QComboBox`, `QDoubleSpinBox`, False for a read-only
+  `QLineEdit` and `QPushButton`.
+- **Qt sources:** re-downloaded `qapplication.cpp` and `qandroidplatformfiledialoghelper.cpp` from
+  raw.githubusercontent.com/qt/qtbase/v6.8.3: sha256 `d9bab192...05c74e01` and
+  `599239fd...4862214`, the same as the scratch copies. Lines 2734-2752 (tooltip timer only inside
+  `if (e->spontaneous())`) and 188-230 (the Android dialog is `startActivityForResult` with
+  `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE` / `ACTION_OPEN_DOCUMENT`) say what the
+  report says.
+- **Greps rerun:** `commands.tell(` 527 / 123 files; `QToolTip.showText` 6 other sites;
+  `class ...(QtWidgets.QDialog)` 47; `QMessageBox` 52 / 14; `showDialog(` 99 / 50; all 26 file
+  dialog call sites and all 12 open-URL sites at the cited lines; the key counts (Esc 45 lines in
+  27 files; Return 38 + Enter 35 = 73 occurrences; Delete 18; F2 6; Tab 8; Up 5 + Down 8 = 13).
+- **developers.meta.com:** still unreachable (proxy: 403).
+
+What was corrected, and why:
+
+| Where | Report said | Now says | Evidence |
+|-|-|-|-|
+| Gap 1, Needs (M1) | `delayedStartup` "runs from a 1-second timer, `MainWindow.cpp:1687-1691`" | runs from a 0 ms timer queued just before the event loop (`Application.cpp:2597`); the 1-second timer at `MainWindow.cpp:1690` is FreeCAD's internal test run only | `grep -rn delayedStartup src/Gui` finds the only scheduling at `Application.cpp:2597`: `QTimer::singleShot(0, &mw, SLOT(delayedStartup()))` |
+| Section 1, shortcuts | the grep "printed only those 5 with 0 hits" | 8 have no exact-name hit; L, O, P are in the ribbon as Fission's own sketch commands; the 5 keyboard-only ones stand | `ribbon_config.py:1069`, `:1148`, `:1176`; `sketch_marking.py:30`, `:46-47` |
+| Gap 6 | "about 90" text-field creation sites | 101 lines | the report's own grep, comment lines left out |
+| Gap 6 table | Add an AI app `ai_ui.py:217` as a blocked text field | read-only text to copy | `ai_ui.py:219` `setReadOnly(True)` |
+| Gap 6 table | FreeCAD's formula box "is a `Qt::Popup`" | a normal non-modal dialog by default; a pop-up only with the NoSystemBackground preference | `src/Gui/Dialogs/DlgExpressionInput.cpp:102-129` |
+| Gap 3 table | "9 of them sketch tools" | 8 `sketch_*` files of the 13 | the report's grep with `-l` |
+| Gap 3 table | navigation bar is over the 3D view (`navbar_ui.py:19`) | a child of the MDI area, so M2c as worded misses it; ViewCube lines `255-259` | `navbar_ui.py:16-19`, `:191-195`; `viewcube_ui.py:255-259` |
+| Gap 5 | recovery banner at `home_notices_ui.py:154`, `:182` | banner `home_ui.py:713`; those two lines are the crash notice | `home_ui.py:713` `setObjectName("Fission180HomeRecovery")` |
+| Gap 7 / table row 7 | docks are not shown | docked ones are not; a floating dock is mirrored | probe2 |
+| Gap 8 | Space only in the Animation dock | also a workspace-wide key filter; no ribbon Play | `animation_ui.py:416-435`; no Play in `ribbon_config.py` |
+| Gap 2 | 410 "`setToolTip` / `toolTip(`" lines | 410 lines matching `setToolTip` / `QToolTip` / `toolTip(`; plus 4 `tell(` calls inside `commands.py` | scan pattern in `scan.py`; `commands.py:212`, `:303`, `:311`, `:364` |
+| Gap 6 | XR header `openxr.h:6523-6660` | `:6523-6724` (the named functions are at `:6665-6668`, `:6699-6718`) | `grep -n VirtualKeyboard openxr.h` |
+| Small line slips | `home_ui.py:20-23`, `versions_ui.py:287` | `:22-24`, `:285` | opened at the line |
+| `vr_windows.py`, `vr_view.py` | lines as when written | current lines (+3 / +4) | quest hooks added after the audit |
+
+Not checked (left as the report marks them, or marked here):
+
+- Pop-up (`Qt.Popup`) mirroring: code read only, as the report says; the offscreen probe cannot
+  keep a pop-up open.
+- Everything about the headset: `XR_META_virtual_keyboard`'s behaviour (from the header only),
+  Android's on-screen keyboard, Bluetooth keyboards, hybrid apps, the document picker leaving VR,
+  `content://` paths, Meta's browser pausing the session, QDrag with a synthetic press.
+- The texture sizes (8 MiB, 2 MiB) are arithmetic from the code, not measured.
+- The "how often" column and the ranking are judgement; there is no usage data to check them
+  against.
+- Wave 2's `quest_mode.py` and `vr_keyboard.py` were not reviewed.
+
+Missing from the report (things the brief asked about; one line each):
+
+- FreeCAD 1.1's settings-migration question is a blocking `exec()` before the event loop
+  (`src/Gui/StartupProcess.cpp:631-636`, `src/Gui/Dialogs/DlgVersionMigrator.cpp:180-194`); probably
+  not shown on a fresh Quest install (guess), but M1 must start VR before it or skip it.
+- AI consent is not named: `ai/bridge.py:455-469` asks "Allow / Deny" in a blocking
+  `QMessageBox.exec_()`; mirrored while VR runs, so covered by section 1 once M1 holds.
+- "Update now" runs an installer program (`update_ui.py:758-766`, `subprocess.Popen`): on the Quest
+  updates are APKs (W6); the report covers only the update line on Home.
+- FreeCAD's notification list and status bar: Fission hides the status bar (`shell.py:600-607`) and
+  keeps notification balloons closed (`sketch_mode.py:125-131`), so FreeCAD's warnings reach only
+  the Report view (gap 7); not said.

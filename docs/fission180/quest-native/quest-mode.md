@@ -25,12 +25,14 @@ Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11 
   the real field. Passwords show as dots. The number pad keeps the number fields.
 - **Less memory at start.** FreeCAD's BIM and Draft workbenches (and Tux, which loads BIM's
   icons) no longer run their start-up code on the Quest, numpy starts one thread instead of three,
-  and Python's copy of source files is emptied after start. Measured on the PC build: Fission's own
-  memory after start goes from **422 MiB to 198 MiB** (−224 MiB, −53 %).
+  and Python's copy of source files is emptied after start. Measured in this sandbox (Linux,
+  FreeCAD 1.1.4 AppImage): the program's own memory (RssAnon) after start goes from **422 MiB to
+  198 MiB** (−224 MiB, −53 %). The Quest's numbers will differ; the saving should carry over.
 - **On the PC nothing changes.** Every piece of Quest mode is switched off unless Fission runs on
   Android (or a test asks for it). Proven: unit tests, the GUI smoke / journey / restart / quit
   tests and the four VR scenarios all pass with the change in place.
-- **Two traps found and fixed on the way** (both would have hit the headset): Qt does not close
+- **Two traps found and fixed on the way** (seen here on Linux; the Qt code behind both is the
+  same on Android, so both would very likely have hit the headset): Qt does not close
   off-screen windows when the app quits (FreeCAD then crashed at exit and skipped its "save
   changes?"), and FreeCAD's own start-up makes Qt create OpenGL contexts for the 3D view even when
   the window is off the screen. Details in sections 4 and 5.
@@ -225,10 +227,10 @@ No FreeCAD file was changed.
 | What | Command | Result here |
 |-|-|-|
 | unit tests of the new logic (41) | `python3 -m unittest discover -s Fission180Tests/unit` | all 41 pass; the whole suite: 4,797 tests, 2 failures that are not this work's (`test_ai_docs_contract`: `docs/ai/user/core-patches.md` and `quest-native-study.md` out of date after other agents edited `docs/fission180/core-patches.md` (05:40) and `quest-native-study.md`; fix: `tools/fission180/make_ai_docs.py`) |
-| Quest mode, pretend headset | `tools/fission180/android/quest_mode_check.sh` | passed: 43 checks, exit code 0, no crash marker |
-| Quest mode, real module + Monado | `tools/fission180/android/quest_mode_check.sh --monado --xr <Fission180XR.so>` (default: the one `xr_check.sh` builds) | passed: 44 checks (the eye picture too). Module used: the Linux build another agent's `xr_check.sh` made at 06:11 from the current `xr_view.cpp` (sha256 `2629d31d...`), copied, not rebuilt |
-| PC unchanged | `tools/fission180/run_tests.sh --only gui-base` | all passed: smoke 81, journey 26, restart 8 + 9, quit saved 8, quit changed 11 checks |
-| PC VR unchanged | `tools/fission180/run_tests.sh --scenario vr_app,vr_panels,vr_menus,vr_pointer` | see the session's final answer (run last) |
+| Quest mode, pretend headset | `tools/fission180/android/quest_mode_check.sh` | passed: 43 checks, exit code 0, no crash marker (`.fission180-cache/quest-native/quest-mode/logs/quest_mode_check/fake/`) |
+| Quest mode, real module + Monado | `tools/fission180/android/quest_mode_check.sh --monado --xr <Fission180XR.so>` (default: the one `xr_check.sh` builds) | passed: 44 checks (the eye picture too). Module used: the Linux build another agent's `xr_check.sh` made at 06:11 from the current `xr_view.cpp` (sha256 `2629d31d...`), copied, not rebuilt (`logs/quest_mode_check/monado/`, `quest-left.png`) |
+| PC unchanged | `tools/fission180/run_tests.sh --only gui-base` | all passed: smoke 81, journey 26, restart 8 + 9, quit saved 8, quit changed 11 checks (`logs/pc-gui/`) |
+| PC VR unchanged | `tools/fission180/run_tests.sh --scenario vr_app,vr_panels,vr_menus,vr_pointer` (pretend headset) | all passed: vr_app 225, vr_menus 253, vr_panels 124, vr_pointer 41 checks (the four VR modules in their PC order, the PC's ways out of VR still end it) |
 | no fixed waits | `tools/fission180/check_waits.py` | 0 / 0 |
 
 Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpipe, xvfb.
@@ -248,8 +250,10 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
    / `QT_FONT_DPI` if the Quest's density makes panels too large (risk 5 of `qt-on-quest.md`).
 4. **W3:** the `MainWindow.cpp` / `QuarterWidget` patches of section 4.2 (one GLES context less).
 5. **Cost of the hook.** Every Qt event passes one Python call in Quest mode (show, resize and
-   quit do more). The GUI test notes the count per VR frame (`quest_mode-result.json`, note
-   "events"); its time on the Quest's CPU is for W7 to measure.
+   quit do more). Counted by the GUI test with a design open and VR idle: 126 events in 47 frames
+   (2.7 per frame) with the pretend headset, 248 in 45 (5.5 per frame) with Monado: a few hundred
+   calls a second at 72-90 Hz. Their time on the Quest's CPU is for W7 to measure; moving the
+   hook into C++ (Fission180XR) would remove it.
 6. **Bluetooth keyboard** (risk 9) unchanged: windows are never active, so a real keyboard's keys
    have no focus window to go to. VR's keyboard does not need it (it sends to the field directly).
 7. `titlebar_ui`'s frameless window flag (startup E1-11) is pointless on the Quest; skipping it
