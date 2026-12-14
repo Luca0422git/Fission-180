@@ -23,6 +23,7 @@ set(F180_VERSION_CODE "1" CACHE STRING "versionCode")
 set(F180_FREECAD_MAIN_OBJECT "" CACHE FILEPATH "MainGui.cpp compiled with FreeCAD's flags, main renamed")
 set(F180_FREECAD_CMD_OBJECT "" CACHE FILEPATH "MainCmd.cpp compiled with FreeCAD's flags, main renamed (qemu check)")
 set(F180_PRELOAD_LIBS "" CACHE STRING "libraries libfission180_app.so needs, in order (full paths; stage.py preload.txt)")
+set(F180_CXX_SHARED "" CACHE FILEPATH "the NDK's libc++_shared.so (first in libfission180_app.so's NEEDED list)")
 set(F180_FREECAD_LIBDIR "" CACHE PATH "FreeCAD's installed lib/ (libFreeCADBase/App/Gui.so)")
 set(F180_FREECAD_EXTRA_LIBS "" CACHE STRING "libraries FreeCADBase/App/Gui link (fmt, boost, ...), full paths")
 
@@ -77,10 +78,24 @@ if(F180_FLAVOR STREQUAL "fission")
     target_include_directories(fission180_app PRIVATE "${F180_PYTHON_INCLUDE}")
     target_link_directories(fission180_app PRIVATE "${F180_PYTHON_LIBDIR}" "${F180_FREECAD_LIBDIR}")
     target_link_options(fission180_app PRIVATE "LINKER:--no-as-needed")
-    # MainGui.cpp / MainCmd.cpp call into FreeCAD's core libraries and these directly (fmt::format,
-    # boost); lld only resolves symbols from libraries named on the command line.
-    target_link_libraries(fission180_app PRIVATE ${F180_PRELOAD_LIBS} ${F180_FREECAD_EXTRA_LIBS}
-                          Qt6::Core Qt6::Gui Qt6::Widgets python3.11 log dl)
+    # NEEDED order = the order the linker searches group 1 (breadth first). The libraries Qt's
+    # loader loaded before main() come first, in Qt's order (libc++_shared, then the qt_libs order of
+    # res/values/libs.xml): those were bound in their own groups already, so a symbol they define
+    # (std:: templates without a key function, e.g. typeinfo for std::basic_filebuf<char>) must
+    # bind to their copy for FreeCAD too; with FreeCAD's libraries first, FreeCAD bound
+    # libFreeCADBase's copy and libc++_shared kept its own (qemu_check's binding probe). Then
+    # FreeCAD's core libraries (F180_PRELOAD_LIBS). MainGui.cpp / MainCmd.cpp call into those and
+    # the F180_FREECAD_EXTRA_LIBS directly (fmt::format, boost); lld only resolves symbols from
+    # libraries named on the command line.
+    # (Qt's libraries by their files, in Qt's load order: CMake would move its imported targets
+    #  behind their dependents; the targets follow for their include folders and definitions.)
+    set(_f180_qt_first "")
+    foreach(m Core Concurrent Gui Network OpenGL Widgets OpenGLWidgets PrintSupport Svg SvgWidgets UiTools Xml)
+        list(APPEND _f180_qt_first "$<TARGET_FILE:Qt6::${m}>")
+    endforeach()
+    target_link_libraries(fission180_app PRIVATE "${F180_CXX_SHARED}" ${_f180_qt_first}
+                          python3.11 ${F180_PRELOAD_LIBS} ${F180_FREECAD_EXTRA_LIBS}
+                          Qt6::Core Qt6::Gui Qt6::Widgets log dl)
 endif()
 
 set_target_properties(Fission180 PROPERTIES

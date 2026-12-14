@@ -125,10 +125,16 @@ PY_RC="${rc}"
 # ---------------------------------------------------------------------------------------------
 # The Fission APK: FreeCAD + Fission in one load group (see the header).
 L="${F180_LLVM}/bin"
-"${CC_ANDROID}" -O1 -fPIE -pie "${HERE}/native/qemu_fcprobe.c" -o "${W}/qemu_fcprobe" -ldl
+# (with native/qemu_qtpaths.cpp: Android's answer to QStandardPaths, which needs Java on a device)
+QT_INC="${F180_ANDROID}/qt/6.8.3/android_arm64_v8a/include"
+"${CC_ANDROID}" -O1 -fPIE -c "${HERE}/native/qemu_fcprobe.c" -o "${W}/qemu_fcprobe.o"
+"${CXX_ANDROID}" -O1 -fPIE -std=c++17 -I"${QT_INC}" -I"${QT_INC}/QtCore" -c "${HERE}/native/qemu_qtpaths.cpp" \
+    -o "${W}/qemu_qtpaths.o"
+"${CXX_ANDROID}" -fPIE -pie -rdynamic "${W}/qemu_fcprobe.o" "${W}/qemu_qtpaths.o" -o "${W}/qemu_fcprobe" \
+    -L"${W}/nativelibs" -l:libQt6Core_arm64-v8a.so -ldl
 cp "${HERE}/python/f180_fission_qemu.py" "${W}/f180_fission_qemu.py"
 FONT_SRC="${F180_QEMU_FONT_SRC:-/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}"
-mkdir -p "${W}/fonts" "${W}/tmp" "${W}/cache"
+mkdir -p "${W}/fonts" "${W}/tmp" "${W}/cache" "${W}/qtpaths"
 [ -f "${FONT_SRC}" ] && cp "${FONT_SRC}" "${W}/fonts/"
 FONT="${W}/fonts/$(basename "${FONT_SRC}")"
 # What Qt's loader loads before main(), in its order (the APK's res/values/libs.xml).
@@ -143,7 +149,7 @@ set +e
 #  its runtime APEX: on the device the linker's namespace config adds that folder; here the path does)
 SYSLIBS="/apex/com.android.runtime/lib64"
 (cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/fission-results.json" \
-    F180_QEMU_FONT="${FONT}" COIN_FONT_PATH="${W}/fonts" COIN_DEBUG_FONTSUPPORT=1 \
+    F180_QEMU_FONT="${FONT}" COIN_FONT_PATH="${W}/fonts" COIN_DEBUG_FONTSUPPORT=1 F180_QEMU_QT_HOME="${W}/qtpaths" \
     timeout 3600 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" group "${W}/first.txt" \
     "${W}/nativelibs/libfission180_app.so" "${F180_HOME}/bin/Fission180" "${W}/f180_fission_qemu.py" \
     "${W}/bindings.txt") > "${W}/fission.log" 2>&1

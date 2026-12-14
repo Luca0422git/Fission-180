@@ -323,7 +323,8 @@ EOF
     done
     CMAKE_EXTRA+=(-DF180_FREECAD_MAIN_OBJECT="${WORK}/MainGui.o" -DF180_FREECAD_CMD_OBJECT="${WORK}/MainCmd.o"
                   -DF180_FREECAD_LIBDIR="${FC_INSTALL}/lib" -DF180_FREECAD_EXTRA_LIBS="${EXTRA_LINK}"
-                  -DF180_PRELOAD_LIBS="${PRELOAD}")
+                  -DF180_PRELOAD_LIBS="${PRELOAD}"
+                  -DF180_CXX_SHARED="${F180_LLVM}/sysroot/usr/lib/${F180_TRIPLE}/libc++_shared.so")
 fi
 
 # ---------------------------------------------------------------------------------------------

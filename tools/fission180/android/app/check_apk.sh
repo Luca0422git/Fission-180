@@ -356,11 +356,16 @@ if flavor == "fission":
     modules_in_g1 = [b for b in module_libs if b in seen]
     outside2 = [b for b in module_libs if b not in group]
     prefix_ok = mods_needed[:len(g1)] == g1
+    # what Qt loaded before main() (its own groups), first in group 1 and in Qt's order
+    qt_order = ["lib%s.so" % x.split(";")[-1] for x in qt_libs]
+    qt_first_ok = [n for n in app_needed if n in qt_order] == qt_order and app_needed[:len(qt_order)] == qt_order
     plan_env = env.get("F180_LOAD_GROUP")
     show("load groups (libfission180_app.so, libfission180_mods.so)",
          ["group 1: libfission180_app.so needs FreeCAD's core libraries (%s): %s; modules in group 1: %s"
           % (" ".join(fc_libs), "yes" if not outside1 else "NO, missing " + " ".join(outside1),
              " ".join(modules_in_g1) or "none"),
+          "group 1 starts with what Qt loaded before main(), in Qt's order (%s ... %s): %s"
+          % (qt_order[0] if qt_order else "?", qt_order[-1] if qt_order else "?", "yes" if qt_first_ok else "NO"),
           "group 1 in load order: %d libraries; libfission180_mods.so needs them first, in that order: %s"
           % (len(g1), "yes" if prefix_ok else "NO"),
           "group 2: FreeCAD / Fission180XR / pivy modules: %d, all needed by libfission180_mods.so: %s"
@@ -382,6 +387,8 @@ if flavor == "fission":
         bad("not in group 2 (libfission180_mods.so): " + " ".join(outside2))
     if not prefix_ok:
         bad("libfission180_mods.so does not start with group 1's load order")
+    if not qt_first_ok:
+        bad("libfission180_app.so does not need Qt's preloaded libraries first, in Qt's order: %s" % app_needed[:len(qt_order) + 2])
     if plan_env != mods_lib:
         bad("the install plan does not set F180_LOAD_GROUP=%s" % mods_lib)
     if fc_in_main:
