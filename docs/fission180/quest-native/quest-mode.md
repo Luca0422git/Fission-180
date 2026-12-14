@@ -330,10 +330,16 @@ watch) does three things.
 **FreeCAD's save thumbnail off.** On every save `Gui::Document::Save` (`src/Gui/Document.cpp:1880`,
 preference `User parameter:BaseApp/Preferences/Document/SaveThumbnail`, default true) has
 `Thumbnail::SaveDocFile` call `View3DInventorViewer::imageFromFramebuffer` (`src/Gui/Thumbnail.cpp:99`),
-which makes the 3D view's own `QOpenGLWidget` context current (`View3DInventorViewer.cpp:2358`,
-creating it) and draws the design in it. `quest_gl.at_init` sets the preference false (from Python,
-no C++ change) before any design opens. (`AutoSaver.cpp:176-234` turns it off around a recovery
-save and puts back what it read: false stays false.) GUI test I: a design saved in Quest mode has
+which calls `makeCurrent()` on the 3D view's `QOpenGLWidget` (`View3DInventorViewer.cpp:2360`) and
+draws the design in whatever context is then current. On a PC that is the 3D view's own; in Quest
+mode the widget never made one, so `QOpenGLWidget::makeCurrent` returns at once (Qt 6.8.3
+`qopenglwidget.cpp:1301-1305`) and the design is drawn in some other context. Measured (probe
+`logs/fixes/probe/thumb_probe.py`, Quest mode, preference switched back on, the guard already on
+the scene): the save drew the design once outside VR's context (the guard's line: "OpenGL context
+0x7fc7200021a0; VR is not running") and the file got `thumbnails/Thumbnail.png`
+(`logs/fixes/thumbnail-probe/`). `quest_gl.at_init` sets the preference false (from Python, no C++
+change) before any design opens. (`AutoSaver.cpp:176-234` turns it off around a recovery save and
+puts back what it read: false stays false.) GUI test I: a design saved in Quest mode has
 `GuiDocument.xml` and no `thumbnails/`, the 3D view still has no context, the guard saw nothing.
 
 **Every place in Fission's Python that makes a context or draws off screen**, found with

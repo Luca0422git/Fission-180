@@ -11,8 +11,10 @@ Quest:
 
 - FreeCAD's save thumbnail is off (its preference Document/SaveThumbnail: on every save
   Gui::Document::Save -> Thumbnail::SaveDocFile -> View3DInventorViewer::imageFromFramebuffer
-  made the 3D view's own context current and drew the design in it, src/Gui/Thumbnail.cpp:99,
-  src/Gui/Document.cpp:1880): at_init, before any design is opened;
+  draws the design in the context current then: on a PC the 3D view's own, in Quest mode some
+  other one, as the 3D view never made its own; src/Gui/Thumbnail.cpp:99,
+  src/Gui/Document.cpp:1880; measured: quest-mode.md section 11): at_init, before any design
+  is opened;
 - what makes a context of its own or has Coin draw off screen is turned off with a plain
   sentence (quest_mode_core.no_pictures), or reads through VR's own context:
   Capture Image (capture_ui.save / show), the AI's screenshot (bridge.GuiHost.screenshot; the
