@@ -2603,35 +2603,93 @@ def show_panel():
     dock = _ensure_dock()
     if not _state.get("beside"):  # (it was made while Home hid the browser)
         _state["beside"] = _panel_beside_browser(_main(), dock)
-    _browser_width(True)
+    wide = None if dock.isVisible() else _browser_before_panel()
     dock.show()
     dock.raise_()
+    if wide is not None:
+        _browser_beside_panel(dock, wide)
     _state["panel"].refresh()
 
 
 def hide_panel():
     dock = _state.get("dock")
+    # the browser's width beside the panel (a person may have widened it there)
+    wide = _browser_width() if dock is not None and _alive(dock) else None
     if dock is not None:
         try:
             dock.hide()
         except RuntimeError:
             pass
-    _browser_width(False)
+    _browser_back(wide)
 
 
-def _browser_width(panel_shown):
-    """While the panel shows, the browser beside it keeps at least the width it had."""
+def _browser_beside():
+    """The browser, when the panel stands beside it (the panel's own place), else None."""
+    kept = _state.get("browser_min")
+    if not kept or not _state.get("beside"):
+        return None
+    try:
+        if kept[0].isFloating() or not kept[0].isVisible():
+            return None
+    except RuntimeError:
+        _state["browser_min"] = None
+        return None
+    return kept[0]
+
+
+def _browser_width():
+    browser = _browser_beside()
+    try:
+        return browser.width() if browser is not None else None
+    except RuntimeError:
+        return None
+
+
+def _browser_before_panel():
+    """The panel is about to come back beside the browser: the browser's width now (None
+    when the panel is not beside it), kept as its least width while the panel shows."""
+    browser = _browser_beside()
+    if browser is None:
+        return None
+    try:
+        wide = max(browser.width(), 200)
+        browser.setMinimumWidth(wide)
+        return wide
+    except Exception as exc:
+        warn("data panel: the browser's width: %s" % exc)
+        return None
+
+
+def _browser_beside_panel(dock, wide):
+    """The panel is back: the browser keeps the width it had, the 3D view gives the room (Qt
+    shares the browser's room between the two otherwise: the browser came out 200 px wide the
+    second time the panel showed), as when the panel first came (_panel_beside_browser)."""
+    browser = _browser_beside()
+    if browser is None:
+        return
+    try:
+        _main().resizeDocks([dock, browser], [PANEL_WIDTH, wide], QtCore.Qt.Horizontal)
+    except Exception as exc:
+        warn("data panel: the browser's width: %s" % exc)
+
+
+def _browser_back(wide):
+    """The panel went: the browser gets back the width it had beside it, the 3D view the
+    panel's room. Qt gave the panel's room to the browser: it stayed about twice as wide
+    (256 -> 498 px), the 3D view that much narrower, also for the next design (phone pass,
+    2026-12-14; on the PC too). `wide` None: only the browser's own least width back."""
     kept = _state.get("browser_min")
     if not kept:
         return
     browser, least = kept
     try:
-        if panel_shown:
-            browser.setMinimumWidth(max(least, 200))
-        else:
-            browser.setMinimumWidth(least)
+        browser.setMinimumWidth(least)
+        if wide is not None:
+            _main().resizeDocks([browser], [wide], QtCore.Qt.Horizontal)
     except RuntimeError:
         _state["browser_min"] = None
+    except Exception as exc:
+        warn("data panel: the browser's width: %s" % exc)
 
 
 def toggle_panel():
