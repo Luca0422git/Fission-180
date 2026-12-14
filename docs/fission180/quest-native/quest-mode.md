@@ -57,6 +57,12 @@ rows 5, 6, 8).
   pad then ignored the number fields you clicked. Quest mode now lets that focus go.
 - **The keyboard and the number pad no longer overlap** (section 14): for half a second when you
   go from a text field to a number field both are shown; the keyboard now sits below the pad.
+- **Fixed: Fission would have crashed right after the first message box on the Quest** (section 16,
+  found by the new checks). Qt's message boxes switch the off-screen setting themselves, and Qt then
+  kept a closed one on its list of open "modal" windows; once the box was gone from memory (every
+  "Save changes?" or error box is), the next look at that list (VR's keyboard looks every frame)
+  crashed Fission. On the Quest a message box is now not "modal" to Qt while it is up; VR still
+  blocks clicks on other windows until it is answered.
 - **Window parts VR never shows no longer paint** (section 15, efficiency E8-06). Qt kept painting
   the ribbon, the navigation bar, the window's edges and the 3D view's frame into memory although
   the headset never shows them: 23 small pictures on every change of a design, about 50 on every
@@ -263,6 +269,7 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `fission180/vr_windows.py` | 3 lines after `SKIP_PROPERTY`; the skip line in `shown_windows()` split in two | `OFF_SCREEN_SHOWN = False` (`# QUEST HOOK`) |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
+| `fission180/vr_panels.py` | `MODAL_BOX = None` after `_SERIAL`; 2 lines in `MirrorPanel._blocked` | `# QUEST HOOK`, set by `quest_mode._modal_boxes_in_vr` (section 16) |
 
 No FreeCAD file was changed. The follow-ups (sections 11-14) added no hook to any `vr_*.py`
 file: the OpenGL guards wrap Fission modules from `quest_gl.py` when they are imported, as
@@ -494,3 +501,38 @@ and the L check (every 3D view's frame quiet) in `quest_mode_gui.py`: without th
 Left as it is (VR shows it): the task panel's overlay still repaints on workspace switches (27
 paints each); switching it off between dialogs is riskier (E8-06's verification). On a PC nothing
 of this runs (every entry point is Quest mode's).
+
+## 16. Message boxes and Qt's list of modal windows (found by the finish wave's GUI test, fixed)
+
+Qt's `QMessageBox`, `QErrorMessage`, `QColorDialog` and `QFontDialog` set `WA_DontShowOnScreen` to
+"a native dialog is in use" every time they are shown or hidden (qtbase v6.8.3
+`src/widgets/dialogs/qmessagebox.cpp:1670-1673`, `qerrormessage.cpp:415-418`,
+`qcolordialog.cpp:2159-2168`, `qfontdialog.cpp:963-968`). On the Quest (Qt's own dialogs only)
+that clears the attribute before the box is hidden, so `QWidgetPrivate::hide_sys` takes the path of
+a window that was on a screen, which never calls `QGuiApplicationPrivate::hideModalWindow`
+(`qwidget.cpp:8239-8267`); the box was never really shown, so nothing else takes it off Qt's
+`modalWindowList`, and showing it added it twice (Quest mode's hook sets the attribute during the
+Show event, then `show_sys` runs). Measured in this sandbox with real FreeCAD in Quest mode:
+after `done()` the closed box was still `QApplication.activeModalWidget()` (on the PC: `None`), so
+VR's `MirrorPanel._blocked` refused clicks on every other window; and once the box was deleted
+(`WA_DeleteOnClose`, or a static `QMessageBox.question`, whose box lives on the C++ stack) the next
+`activeModalWidget()` crashed with SIGSEGV in `QMetaObject::cast` (the QWindow destructor removes
+one entry). VR's keyboard calls it every frame, so the first "Save changes?" on the Quest would
+have ended Fission. Plain `QDialog`s and `QWidget`s are not affected (checked).
+
+Fix (`quest_mode._box_shown` / `_box_hidden`, `quest_mode_core.SELF_SWITCHING`, `Boxes`): when a
+window of those kinds is shown modal, Quest mode's hook makes it non-modal to Qt before it goes off
+the screen (`QWidget.setWindowModality`, not `QMessageBox.setWindowModality`, which sets the parent
+again and hides the box), keeps its modality and gives it back when it is hidden (`QDialog.open` and
+`exec` then reset it as they do). Its own event loop (`exec`) does not need Qt's modality. VR still
+treats the box up as modal: `vr_panels.MODAL_BOX = quest_mode.modal_box` (set at VR's start), which
+`MirrorPanel._blocked` asks first (the box blocks every other window's panel). Tests: unit
+`SelfSwitchingDialogsTest`; GUI test F (a box with `WA_DeleteOnClose` closed with a laser click: Qt
+has no modal window left, VR runs on, the main window's panels take clicks again). Before the fix
+the same GUI run crashed at that step (with Check for Updates' answer, the same kind of box).
+
+Tests, 2026-12-14 (logs in `.fission180-cache/quest-native/finish/quest-shell/`): unit
+`python3 -m unittest Fission180Tests.unit.test_quest_mode_core Fission180Tests.unit.test_quest_mode_steps`
+(46 + 20 pass); `tools/fission180/android/quest_mode_check.sh OUT`, `--monado` too: passed, exit
+code 0, no crash marker. The experiments behind the cause (off-screen and PC, `done()`, a click, a
+static question, `QDialog`, `QWidget`): `exp/` there.

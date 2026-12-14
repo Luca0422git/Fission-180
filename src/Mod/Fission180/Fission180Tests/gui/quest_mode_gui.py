@@ -26,7 +26,12 @@ E  a design opened: VR shows it; the desktop 3D view's drawing widget has update
    the design and the desktop's redraw request send it no paint event while VR shows frames; it
    never made an OpenGL context (QOpenGLWidget::isValid() false; true on a normal desktop run);
    with the real module, the left eye's picture shows the design (VR draws it).
-F  a window opened later (a message box) is off the screen too, and VR shows it as a panel.
+F  a window opened later (a message box) is off the screen too, and VR shows it as a panel. A
+   message box is not modal to Qt while it is up (it switches the off-screen attribute itself,
+   and Qt kept a closed one on its list of modal windows: deleted, it crashed Fission at the next
+   look at that list); VR treats it as modal (it blocks the main window's panels); closed with a
+   laser click on its OK and deleted (WA_DeleteOnClose), Qt's list is empty again, its modality
+   was given back, and VR runs on (its keyboard reads that list every frame).
 G  VR's text keyboard: a dialog asking for a name opens with its name field ready: the keyboard
    comes on the left controller, below it; Shift b o d y space 2 types "Body 2" into the field
    (keys pressed at their pixels on the keyboard's panel); Backspace and 3 make it "Body 3"; a
@@ -727,6 +732,65 @@ f_off_screen.done = lambda: not S["box"].isVisible() and not _mirrored(S["box"])
 f_off_screen.done_what = "the message box gone from VR"
 
 
+def _gone(widget):
+    try:
+        return widget is None or not widget.isVisible()
+    except RuntimeError:
+        return True  # (deleted on close)
+
+
+def f_box():
+    box = QtWidgets.QMessageBox(Gui.getMainWindow())
+    box.setWindowTitle("Quest")
+    box.setText("A box deleted when it closes")
+    box.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)  # (as Check for Updates' answers)
+    box.addButton(QtWidgets.QMessageBox.Ok)
+    S["made_before"] = qm().status()["boxes_made"]
+    box.open()
+    S["delete_box"] = box
+
+
+f_box.done = lambda: S["delete_box"].isVisible() and _mirrored(S["delete_box"])
+f_box.done_what = "the message box shown in VR"
+
+
+def _main_panel_blocked():
+    """Whether VR refuses a click on a panel of the main window (the browser's, the timeline's:
+    MirrorPanel._blocked, which reads only the panel's widget)."""
+    import types
+
+    from fission180 import vr_panels
+
+    return vr_panels.MirrorPanel._blocked(types.SimpleNamespace(widget=Gui.getMainWindow()))
+
+
+def f_box_seen():
+    from fission180 import vr_panels
+
+    box = S["delete_box"]
+    h.check("F a message box up is not modal to Qt (Qt would keep it on its modal list once closed)",
+            box.windowModality() == QtCore.Qt.NonModal and QtWidgets.QApplication.activeModalWidget() is not box,
+            box.windowModality())
+    h.check("F ... Quest mode keeps it as the modal box VR sees", qm().modal_box() is box
+            and vr_panels.MODAL_BOX is not None and vr_panels.MODAL_BOX() is box)
+    h.check("F ... counted", qm().status()["boxes_made"] == S["made_before"] + 1, qm().status()["boxes_made"])
+    h.check("F ... VR treats it as modal: a panel of the main window takes no click", _main_panel_blocked())
+    _laser_click(box.button(QtWidgets.QMessageBox.Ok))
+    mark()
+
+
+f_box_seen.done = lambda: _gone(S["delete_box"]) and frames_since(10)()
+f_box_seen.done_what = "the box closed by a laser click (deleted), 10 more VR frames"
+
+
+def f_box_gone():
+    h.check("F the box closed and deleted: Qt has no modal window left", QtWidgets.QApplication.activeModalWidget()
+            is None)
+    h.check("F ... nor Quest mode a modal box", qm().modal_box() is None)
+    h.check("F ... and VR runs on (its keyboard reads Qt's modal list every frame)", vv().running())
+    h.check("F ... a panel of the main window takes clicks again", not _main_panel_blocked())
+
+
 # -- J --------------------------------------------------------------------------------------------
 def _off(widget):
     handle = widget.windowHandle()
@@ -1159,7 +1223,8 @@ def l_no_context():
 
 
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
-         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
+         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, f_box,
+         f_box_seen, f_box_gone, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
