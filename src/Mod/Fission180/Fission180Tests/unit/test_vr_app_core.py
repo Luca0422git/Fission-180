@@ -136,6 +136,63 @@ class LeftTriggerBacksOut(unittest.TestCase):
         self.assertEqual(asked, [])
 
 
+class LeftTriggerIsShift(unittest.TestCase):
+    """The audit of 2026-12-14, item 7: no Shift in VR, so no multi-select outside a tool. The LEFT
+    trigger held while no left-hand panel is open (X, Y and ≡ closed) is Shift held for the right
+    trigger's clicks on the design. With a panel open the left trigger backs out of it (next_panel):
+    that pull is never Shift, also once the panel has closed under it."""
+
+    def shift(self, *lefts, panel=None):
+        """Shift after each frame of the left hand; `panel`: the left-hand panel open before the
+        first frame (next_panel runs after shift_held each frame, as in vr_view)."""
+        held, current, seen = False, panel, []
+        for f in run(*lefts):
+            held = core.shift_held(held, current is not None, f.hands[0])
+            current = core.next_panel(current, f.hands[0])
+            seen.append(held)
+        return seen
+
+    def test_held_with_no_panel_open(self):
+        self.assertEqual(self.shift({}, {"trigger": 1.0}, {"trigger": 1.0}, {}), [False, True, True, False])
+
+    def test_the_pull_that_closes_a_panel_is_not_shift(self):
+        self.assertEqual(self.shift({"trigger": 1.0}, {"trigger": 1.0}, {}, {"trigger": 1.0}, {}, panel="x"),
+                         [False, False, False, True, False])
+
+    def test_a_panel_opened_while_held_keeps_it_until_let_go(self):
+        self.assertEqual(self.shift({"trigger": 1.0}, {"trigger": 1.0, "primary": True}, {"trigger": 1.0}, {}),
+                         [True, True, True, False])
+
+    def test_the_trigger_name_is_in_one_place(self):
+        self.assertEqual(vi.SHIFT, "trigger")
+
+    def test_no_left_controller_no_shift(self):
+        f = vi.read(vi.frame_dict(0.0, left=vi.hand_dict()))
+        self.assertFalse(core.shift_held(True, False, f.hands[0]))
+        self.assertFalse(core.shift_held(True, False, None))
+
+
+class EscapeRoute(unittest.TestCase):
+    """The audit of 2026-12-14, item 4: B is Esc (vr_input.ESCAPE), sent where the desktop's
+    keyboard would send it: an open pop-up (a menu, the marking menu, Select Other) first, then a
+    modal dialog, else the value box that has the keyboard, else the 3D view (the tool running, the
+    sketch). Never in the View workspace: Esc there leaves View and ends VR."""
+
+    def test_where_esc_goes(self):
+        self.assertEqual(core.escape_route(popup=True, dialog=True, view_workspace=True, typing=True), "popup")
+        self.assertEqual(core.escape_route(popup=False, dialog=True, view_workspace=True, typing=True), "dialog")
+        self.assertEqual(core.escape_route(popup=False, dialog=False, view_workspace=False, typing=True), "field")
+        self.assertEqual(core.escape_route(popup=False, dialog=False, view_workspace=False, typing=False), "view")
+
+    def test_never_ends_vr_from_the_view_workspace(self):
+        self.assertIsNone(core.escape_route(popup=False, dialog=False, view_workspace=True, typing=False))
+        self.assertIsNone(core.escape_route(popup=False, dialog=False, view_workspace=True, typing=True))
+
+    def test_b_is_esc_a_stays_the_right_click(self):
+        self.assertEqual(vi.ESCAPE, "secondary")
+        self.assertEqual(vi.RIGHT_CLICK, "primary")
+
+
 class Laser(unittest.TestCase):
     def test_only_a_right_controller_has_a_laser(self):
         aim = (0.2, 1.3, -0.3, 0.0, 0.0, 0.0, 1.0)

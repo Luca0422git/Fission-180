@@ -26,8 +26,9 @@ How it works, once per frame of the headset (a Qt timer, _tick):
    scale label) follows: the head light, the controllers, the grips moving the world;
 3. the left hand's panel buttons: X, Y and a SHORT press of ≡ open or close their panel
    (ctx.open_panel), the left trigger backs out: the panel's owner steps back inside it first
-   (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes;
-4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_keypad,
+   (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes; pulled
+   with no panel open and held, it is Shift (ctx.shift, vr_app_core.shift_held; vr_keys);
+4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_keypad, vr_keys,
    vr_pointer) does its part with ctx (the Context below). A module that is not there is
    skipped; one that raises is switched off for the rest of the session (one line in the
    report view) and VR keeps running;
@@ -62,7 +63,7 @@ from .compat import QtCore, QtWidgets
 XR_MODULE = None
 # The VR modules that do their part each frame, in this order (each has layer(ctx) -> an
 # object with name, update(ctx) and close()).
-LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
+LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_keys", "vr_pointer"]
 # Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
 EXTRA_LAYERS = []
 
@@ -307,6 +308,8 @@ class Context:
     laser        Laser: origin, direction, distance, claimed, claim(name, distance)
     open_panel   OpenPanel: the one left-hand panel open (None, "x", "y", "menu");
                  on_back(name, fn): the left trigger steps back inside that panel first
+    shift        True while the left trigger, pulled with no panel open, is held: Shift for the
+                 right trigger's clicks (vr_app_core.shift_held; vr_keys passes it on)
     settings     the vr_settings module (background_rgb(), keying(), skybox(), smoothing(),
                  SKYBOXES, SMOOTHING_LEVELS, BACKGROUNDS (colour presets), resolution_scale() ...)
     info         Fission180XR.info() (runtime, eye size, blend, hand tracking, floor)
@@ -334,6 +337,7 @@ class Context:
         self.world = room.world
         self.laser = Laser()
         self.open_panel = OpenPanel()
+        self.shift = False  # the left trigger held as Shift (vr_app_core.shift_held)
         self.settings = vr_settings
         self.info = {}
         self.keying = False
@@ -483,6 +487,11 @@ def _frame(ctx, frame_dict):
         ctx.room.update(ctx)
     except Exception as exc:
         ctx.once("room", "VR: the room: %s" % exc)
+    try:  # (before the panel buttons: a pull that backs out of an open panel is never Shift)
+        ctx.shift = vr_app_core.shift_held(ctx.shift, bool(ctx.open_panel), ctx.frame.hands[0])
+    except Exception as exc:
+        ctx.shift = False
+        ctx.once("shift", "VR: the left trigger as Shift: %s" % exc)
     try:
         ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0],
                                                      back=ctx.open_panel.back)
@@ -789,6 +798,12 @@ def stop():
                 slot.layer.close()
             except Exception as exc:
                 warn("VR: closing %s: %s" % (slot.name, exc))
+    try:
+        from . import pointer
+
+        pointer.set_vr_shift(False)  # (whatever happened to vr_keys: no Shift stays held on the desktop)
+    except Exception:
+        pass
     xr = STATE.get("xr")
     if xr is not None:
         try:

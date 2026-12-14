@@ -736,8 +736,11 @@ class DeskFreePointer(vp.Pointer):
     def _qt_held(self):
         return None
 
+    def _double_click_limits(self):
+        return (0.4, 5)  # (Qt's defaults: mouseDoubleClickInterval, mouseDoubleClickDistance)
+
     def _mouse_event(self, kind, name=None, steps=0):
-        return kind
+        return kind if name in (None, "left") else "%s %s" % (kind, name)
 
     def _send(self, gl, camera, pixel, make, refit=None):
         if refit is not None:
@@ -875,6 +878,71 @@ class ClickOrDrag(unittest.TestCase):
             drv.frame(aim=turned_aim(min(i * 0.25, 1.0)), trigger=1.0)  # 1 degree: no click's turn
         pressed, after = after_the_press(drv.pointer.events)
         self.assertTrue(any(px != pressed for px in after), "a handle drags from the start")
+
+
+class DoubleClicks(unittest.TestCase):
+    """The audit of 2026-12-14, item 2: VR sent the 3D view only presses, releases, moves and the
+    wheel, never a double-click (change a sketch dimension, select a curve's chain, end a line
+    chain, edit a sketch text). Two trigger clicks close together in place and time are a
+    double-click, delivered as a real mouse's (Qt: press, release, double-click, release), timed by
+    the VR frame's clock."""
+
+    def setUp(self):
+        self._grabbed = vp.handle_grabbed
+        vp.handle_grabbed = lambda: False
+        self.drv = WeightedDriver()
+        for _ in range(40):
+            self.drv.frame()  # (the drawn laser on the aim)
+
+    def tearDown(self):
+        vp.handle_grabbed = self._grabbed
+
+    def click(self, frames=2, aim=AIM, **button):
+        button = button or {"trigger": 1.0}
+        up = {name: (0.0 if name == "trigger" else False) for name in button}
+        for _ in range(frames):
+            self.drv.frame(aim=aim, **button)
+        for _ in range(frames):
+            self.drv.frame(aim=aim, **up)
+
+    def kinds(self):
+        return [kind for kind, _pixel in self.drv.pointer.events if kind != "move"]
+
+    def test_two_quick_clicks_on_one_spot_are_a_double_click(self):
+        self.click()
+        self.click()
+        self.assertEqual(self.kinds(), ["press", "release", "dblclick", "release"])
+        presses = [pixel for kind, pixel in self.drv.pointer.events if kind in ("press", "dblclick")]
+        self.assertEqual(presses[0], presses[1], "where the first click was")
+
+    def test_a_third_quick_click_is_a_click_again(self):
+        for _ in range(3):
+            self.click()
+        self.assertEqual(self.kinds(), ["press", "release", "dblclick", "release", "press", "release"])
+
+    def test_two_clicks_a_while_apart_are_two_clicks(self):
+        self.click()
+        for _ in range(36):  # (half a second)
+            self.drv.frame()
+        self.click()
+        self.assertEqual(self.kinds(), ["press", "release", "press", "release"])
+
+    def test_two_quick_clicks_on_two_spots_are_two_clicks(self):
+        self.click()
+        for i in range(1, 4):
+            self.drv.frame(aim=turned_aim(2.0 * i))
+        self.click(aim=turned_aim(6.0))
+        self.assertEqual(self.kinds(), ["press", "release", "press", "release"])
+
+    def test_a_double_click_with_a_trigger_pulls_jerk(self):
+        self.click()
+        self.click(aim=turned_aim(0.7))
+        self.assertEqual(self.kinds(), ["press", "release", "dblclick", "release"])
+
+    def test_a_is_never_doubled(self):
+        self.click(primary=True)
+        self.click(primary=True)
+        self.assertEqual(self.kinds(), ["press right", "release right", "press right", "release right"])
 
 
 class NoRightHand(unittest.TestCase):

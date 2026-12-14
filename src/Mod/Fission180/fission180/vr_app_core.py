@@ -9,6 +9,10 @@
   is let go, and only after a press
   shorter than MENU_TAP_S: holding ≡ is Virtual Desktop's own menu (Luca: it only acts when
   held).
+- The left trigger held while no left-hand panel is open is Shift (the audit of 2026-12-14,
+  item 7): the right trigger's clicks on the design add to the selection (shift_held). The pull
+  that backs out of an open panel is never Shift, also once the panel has closed under it.
+- B is Esc (vr_keys): escape_route says where the desktop's keyboard would send it.
 - The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch. Bare
   hands do nothing else: no laser, no panel buttons (only controllers drive Fission).
 - The frame-rate meter for the report view's status line.
@@ -17,6 +21,8 @@ No Qt, no FreeCAD: unit tested in Fission180Tests/unit/test_vr_app_core.py.
 """
 
 from collections import deque
+
+from .vr_input import SHIFT
 
 MENU_TAP_S = 0.6  # ≡ held shorter than this is a tap (ours); longer is Virtual Desktop's
 PANELS = ("x", "y", "menu")
@@ -51,6 +57,33 @@ def next_panel(current, left, back=None):
     if left.released("menu") and left.held_before("menu") < MENU_TAP_S:
         current = _toggle(current, "menu")
     return current
+
+
+def shift_held(was, panel_open, left):
+    """Shift held this frame: the LEFT trigger (vr_input.SHIFT) held, pulled while no left-hand
+    panel was open. was: Shift was held the frame before; panel_open: a left-hand panel (X, Y, ≡)
+    was open before this frame's buttons (vr_view asks before next_panel: a pull with a panel open
+    backs out of it, never Shift); left: the left vr_input.Hand, or None."""
+    if left is None or left.source != "controller" or not left.down(SHIFT):
+        return False
+    if left.pressed(SHIFT):
+        return not panel_open
+    return bool(was)
+
+
+def escape_route(popup, dialog, view_workspace, typing):
+    """Where B (Esc in VR, vr_keys) goes, as the desktop's keyboard sends Esc: "popup" (an open
+    menu, the marking menu, Select Other, a drop-down list: Esc closes it), "dialog" (a modal
+    dialog: Esc cancels it), None in the View workspace (its Esc leaves View and ends VR; B never
+    ends VR), "field" (a value box has the keyboard: Esc goes to it) or "view" (the 3D view: the
+    tool running, the sketch, the selection)."""
+    if popup:
+        return "popup"
+    if dialog:
+        return "dialog"
+    if view_workspace:
+        return None
+    return "field" if typing else "view"
 
 
 def laser_pose(frame):

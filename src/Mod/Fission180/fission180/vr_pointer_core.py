@@ -48,6 +48,9 @@ DEFAULT_DEPTH_PICKS = 100.0  # nothing hit yet: take the hit this many pick_mm a
 CLICK_S = 0.4  # a press this young ...
 CLICK_DEG = 2.0  # ... whose laser turned less than this (a trigger pull's jerk) ...
 CLICK_PICKS = 1.0  # ... and whose start moved less than this many pick reaches (6 mm) is still a click
+DOUBLE_CLICK_S = 0.4  # Qt's double-click interval (QStyleHints) when Qt cannot say ...
+DOUBLE_CLICK_PX = 5  # ... and its double-click distance (widget pixels)
+DOUBLE_CLICK_DEG = 1.0  # a shaky hand: the second press turned less than this from the first ...
 ZOOM_TILT = 0.3  # the right stick's zoom starts past this tilt
 ZOOM_RATE = 1.5  # e-fold of zoom per second at full tilt
 
@@ -275,6 +278,34 @@ def press_holds(camera, vp, pixel, start, start_direction, origin, direction, pi
     if at_press is not None and within_slop(camera, vp, at_press, origin, direction, depth):
         return True
     return click_still(start, start_direction, origin, direction, pick_mm, held_s, on_handle)
+
+
+def double_click(first, now, pixel, origin, direction, pick_mm, interval_s=DOUBLE_CLICK_S,
+                 distance_px=DOUBLE_CLICK_PX):
+    """True when a trigger press is the second click of a double-click (the audit of 2026-12-14:
+    VR sent the 3D view no double-click; Fission's own double-clicks change a sketch dimension,
+    select a curve's chain, end a line chain, edit a sketch text). As Qt counts one for a mouse: the
+    press comes less than interval_s after the first (the VR frame's time) and lands within
+    distance_px of it each way (widget pixels). A laser in a hand is shakier than a mouse on a
+    desk: a press whose hand's aim turned less than DOUBLE_CLICK_DEG and moved less than
+    CLICK_PICKS pick reaches since the first counts too (half a click's own forgiveness,
+    click_still: two quick Shift clicks on neighbouring edges stay two clicks).
+    first: (time, widget pixel, hand origin mm, hand direction) of the press before, or None (no
+    press yet, or it was itself the second click of a double-click); (origin, direction): the
+    hand's aim now (the design's mm)."""
+    if first is None:
+        return False
+    when, first_pixel, start, start_direction = first
+    if not 0.0 <= float(now) - float(when) < float(interval_s):
+        return False
+    if first_pixel is not None and pixel is not None:
+        if abs(pixel[0] - first_pixel[0]) <= distance_px and abs(pixel[1] - first_pixel[1]) <= distance_px:
+            return True
+    if origin is None or direction is None or start is None or start_direction is None:
+        return False
+    if m.dot(m.normalized(start_direction), m.normalized(direction)) < math.cos(math.radians(DOUBLE_CLICK_DEG)):
+        return False
+    return m.length(m.sub(origin, start)) <= CLICK_PICKS * max(float(pick_mm), 0.0)
 
 
 def zoom_factor(stick_y, dt):
