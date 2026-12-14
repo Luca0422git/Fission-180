@@ -151,8 +151,8 @@ def _merged_away(lines, shape):
     although the face it lay on is still there: Refine merged the two halves."""
     import Part
 
-    if not lines or shape.isNull() or not shape.Faces:
-        return False
+    if not lines or shape.isNull() or shape.countElement("Face") == 0:
+        return False  # (counted: listing every face only to see if there is one cost ~50 ms)
     try:
         edges = Part.makeCompound(shape.Edges)
     except Exception:
@@ -171,6 +171,11 @@ def _merged_away(lines, shape):
 
 def _still_there(lines, shape):
     """The lines that are still edges of `shape` (the others were used up or covered)."""
+    return [lines[i] for i in _still_there_at(lines, shape)]
+
+
+def _still_there_at(lines, shape):
+    """_still_there as the places of those lines in `lines`."""
     import Part
 
     if not lines or shape.isNull():
@@ -178,16 +183,67 @@ def _still_there(lines, shape):
     try:
         edges = Part.makeCompound(shape.Edges)
     except Exception:
-        return list(lines)
+        return list(range(len(lines)))
     kept = []
-    for line in lines:
+    for i, line in enumerate(lines):
         try:
             mid = Part.Vertex(line.valueAt((line.FirstParameter + line.LastParameter) / 2.0))
             if edges.distToShape(mid)[0] < 1e-6:
-                kept.append(line)
+                kept.append(i)
         except Exception:
             continue
     return kept
+
+
+# The last answers of _merged_away and _still_there for each step, by document: keep_splits
+# runs after every recompute, and a step that did not change still has the very same shape,
+# so it asked the same question about the same shape and the same lines again (~0.5 s for a
+# 1,500-face step at every settle, S14-15). An answer is given again only for the same shape
+# (isEqual: the shape is kept with it, so its memory cannot be taken by a new one) and the
+# same lines (the exact points where the answer looks at them).
+_LOOKS = {}  # document name -> {(step name, question): (shape, line middles, answer)}
+
+
+def _middle(line):
+    """The point of `line` that _merged_away and _still_there look at, as numbers."""
+    try:
+        p = line.valueAt((line.FirstParameter + line.LastParameter) / 2.0)
+        return (p.x, p.y, p.z)
+    except Exception:
+        return None
+
+
+class _Looks:
+    """The kept answers for one keep_splits pass over a document. Only the steps looked at
+    in this pass are kept for the next (a deleted step's shape is let go)."""
+
+    def __init__(self, doc):
+        self.name = doc.Name
+        self.old = _LOOKS.get(self.name, {})
+        self.new = _LOOKS[self.name] = {}
+
+    def _answer(self, obj, question, lines, shape, work):
+        middles = tuple(_middle(line) for line in lines)
+        key = (obj.Name, question)
+        kept = self.old.get(key)
+        if kept is not None and kept[1] == middles and kept[0].isEqual(shape):
+            answer = kept[2]
+        else:
+            answer = work(lines, shape)
+        self.new[key] = (shape, middles, answer)
+        return answer
+
+    def merged_away(self, obj, lines, shape):
+        return self._answer(obj, "merged", lines, shape, _merged_away)
+
+    def still_there(self, obj, lines, shape):
+        kept = self._answer(obj, "kept", lines, shape, _still_there_at)
+        return [lines[i] for i in kept]
+
+
+def forget_looks(doc_name):
+    """Let go of the kept answers of a closed document."""
+    _LOOKS.pop(doc_name, None)
 
 
 def keep_splits(doc):
@@ -196,6 +252,7 @@ def keep_splits(doc):
     Called after a recompute (timeline_ops.settle; without the GUI: the observer below).
     The steps that changed (empty: none): the caller recomputes."""
     changed = []
+    looks = _Looks(doc)
     for body in doc.Objects:
         if body.TypeId != "PartDesign::Body":
             continue
@@ -214,16 +271,19 @@ def keep_splits(doc):
                 else:
                     always = True  # too many lines to look at one by one
                 continue
-            if "Refine" in obj.PropertiesList:
+            if "Refine" not in obj.PropertiesList:
+                pass
+            elif not seen:
+                # (no Split Face before it: its state and shape are not read)
+                if _set_refine(obj, False):
+                    changed.append(obj)
+            else:
                 try:
                     state = list(obj.State)
                     shape = obj.Shape
                 except Exception:
                     continue
-                if not seen:
-                    if _set_refine(obj, False):
-                        changed.append(obj)
-                elif _marked(obj) and not obj.Refine:
+                if _marked(obj) and not obj.Refine:
                     pass  # switched for a split that is still before it: stays
                     # (Marked but with Refine on again: a dialog wrote the step anew, as
                     # Extrude does at every change of its preview. It is looked at like an
@@ -231,11 +291,11 @@ def keep_splits(doc):
                     # first look came between two changes in the dialog, wave 7 replay.)
                 elif "Invalid" in state or "Error" in state or shape.isNull():
                     pass
-                elif obj.Refine and (always or _merged_away(lines, shape)):
+                elif obj.Refine and (always or looks.merged_away(obj, lines, shape)):
                     if _set_refine(obj, True):
                         changed.append(obj)  # (built again without Refine: its lines stay)
                 else:
-                    lines = _still_there(lines, shape)
+                    lines = looks.still_there(obj, lines, shape)
             if source:
                 # a pattern that repeats a Split Face: its copies' lines are not looked at
                 # one by one, the steps after it are switched
@@ -245,7 +305,14 @@ def keep_splits(doc):
 
 class _Keeper:
     """Without the GUI (the golden models, the AI tools run headless) nothing settles a
-    design after a recompute: the same look is taken right after each one."""
+    design after a recompute: the same look is taken right after each one. (With or
+    without it: a closed design's kept answers are let go.)"""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            forget_looks(doc.Name)
+        except Exception:
+            pass
 
     def slotRecomputedDocument(self, doc):
         if _KEEPER["busy"] or App.GuiUp:
