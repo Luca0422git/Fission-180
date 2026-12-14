@@ -277,10 +277,12 @@ def interference(named_shapes, include_coincident=False):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
     with include_coincident, that only touch: volume 0, shape = the shared faces)."""
     found = []
+    # Each shape's box once (FreeCAD works a box out again on every read): n boxes, not n^2
+    boxes = [shape.BoundBox for _label, shape in named_shapes]
     for i in range(len(named_shapes)):
         for j in range(i + 1, len(named_shapes)):
             (la, a), (lb, b) = named_shapes[i], named_shapes[j]
-            if not a.BoundBox.intersect(b.BoundBox):
+            if not boxes[i].intersect(boxes[j]):
                 continue
             try:
                 common = a.common(b)
