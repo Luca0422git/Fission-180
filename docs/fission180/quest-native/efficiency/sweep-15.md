@@ -132,6 +132,18 @@ times slower per core than this sandbox; nothing here ran on a headset.
   (extrude, cut, hole, fillet, shell, pattern, a plate with holes) and compares the face index
   lists; `Fission180Tests/gui/scenarios/timeline_browser_qa4.py` (it reads `hovered()`); the
   timing on the 366 / 411-face pair (< 0.2 s). VR: `tools/fission180/xr_check.sh`.
+- **Verification (2026-12-14): CONFIRMED.** `timeline_hover.py:70-71` tests every step face
+  against the base faces with `any()`; `_same_surface` (16-55) reads `a.Surface`, `b.Surface`,
+  `normalAt` and `Vertexes[0]` per pair. Trigger checked: `_ItemButton.enterEvent`
+  (`timeline_ui.py:330-335`) -> `hover` (1247-1260) -> `HoverLook.show` (93-113); `leaveEvent` clears it
+  (337-342), so passing back over a step rebuilds. VR: `vr_panels.py:741-764` posts `QEnterEvent`s.
+  Numbers re-read from `hover_bench.out` / `hover_bench2.out`: today 3,124-5,138 ms (4 runs), prototype 2
+  92.7-104.7 ms, same 45 faces. (`hover_bench2.out` prints 27,877 calls: it ran `made_by` once but divides
+  by 3; the real count is 83,631.) The prototype keeps a = step face, b = base face, so the asymmetric plane
+  and axis tests are unchanged; the bucket only reorders `any()`. Edge case kept by the report: today a
+  `BoundBox`/`Area` failure raises only when a same-kind pair is reached, while reading them up front can
+  raise for a face never compared (or, with the bucket, not raise where today would): only on an invalid
+  face, and the hover then fails with a warning either way.
 
 ### S15-02 Drag arrows poll 33 times a second and re-read the same Coin values 16 times per poll (CPU, battery; idle with a dialog open)
 
@@ -178,6 +190,30 @@ times slower per core than this sandbox; nothing here ran on a headset.
   `polish2_value_boxes.py`, `hover_after_drag.py`, `extrude_feel*.py`, `book_modifyc_hole_drag.py`),
   `check_waits.py`, `xr_check.sh` (the laser grabs arrows through `pointer.as_seen`); a GUI timing
   test: one poll < 0.5 ms with the Extrude dialog open.
+- **Verification (2026-12-14): CONFIRMED (cost), fix needs two corrections.** `POLL_MS = 30`
+  (`taskui.py:1295`), timer started in `__init__` (1380-1384) and stopped only by `remove`/`_view_gone`;
+  counted per `_poll` with a value box: `distance()` 11 (1 increments, 1 `_draw`, 4 hover args, 1
+  `_follow_zoom`, 4 `box_geometry`), `mm_per_px` 5; 18 `SoFieldContainer_getField` per poll in the
+  profile (11 translation, 2 `isActive`: `drag_guard.py:118` and `box_active`, 5 camera `height`:
+  FreeCAD's orthographic camera). 18 dialog modules create `ArrowDragger`, 7 other classes subclass
+  `BoxCarrier` (grep). Corrections:
+  1. "Read the distance once at the start of `_poll`" is not the same value: `on_drag` / `on_release`
+     run inside the poll and call `set_distance` (Press Pull `presspull_ui.py:664`, 793 "the arrow
+     stops at the limit"; Surface `surface_ui.py:885-891`, 2224). Today the later `_draw`, hover,
+     `_follow_zoom` and `follow_box` read the clamped distance; a value read before the callbacks
+     would put the guide, scales and box one poll at the unclamped place (and `_draw` back to it).
+     Read it again after the callbacks (or have `set_distance` refresh the cached value).
+  2. Step 3 (skip `follow_box` when nothing changed) must still stamp `_polled_at` and
+     `_LIVE_HANDLES` (`taskui.py:940-945`): `live_handles()` drops a handle silent for 0.5 s
+     (`taskui.py:847-856`), and `selection_ui.py:781` and `vr_pointer.py:275` use it to start a
+     drag instead of a selection box. The skip key must also cover `box.refresh()`'s text and the
+     other handles' pixels / boxes (`follow_box` 952-962).
+  Missed saving, RAM: each field lookup by name leaks (vr-frame.md E3-02). Measured here
+  (`.fission180-cache/quest-native/sweep/v15/leak_check.py`, headless, 20,000 calls, tracemalloc):
+  `dragger.translation.getValue()` 88.1 B/call, `dragger.isActive.getValue()` 82.1 B/call, a camera
+  field 44.1 B/call, a kept field 0.0 B. With the counts above: ~1.35 KB per poll, ~45 KB/s, ~160 MB
+  per hour per open Extrude arrow (estimate from measured per-call bytes x counted calls; the
+  AngleDragger adds its own). Fix 1 (fields kept) removes most of it.
 
 ### S15-03 Cosmetic threads are rebuilt for every open design after every recompute, with a ray test per tapped through hole (freeze; per operation)
 
@@ -221,6 +257,22 @@ times slower per core than this sandbox; nothing here ran on a headset.
   `book_library2_thread_look.py` (they read `CosmeticThreads`), `hole_thread_inside.py`,
   `book_hardware_holes.py`, plus a new check: the node object is the same after a recompute
   of an unrelated step, and a tapped through-all hole's refresh costs < 5 ms after its first.
+- **Verification (2026-12-14): CONFIRMED (cost), cache key needs care.** `refresh_all`
+  (`thread_ui.py:1082-1091`) refreshes every open document; `refresh` (1103-1129) removes the old node
+  and adds a new one every time; `_AppWatch` (1185-1213) schedules it on every recompute, undo, redo,
+  activation, Tip/Suppressed/Visibility change. `cosmetic_threads` (`hole.py:1741-1782`) calls
+  `through_length` (974-987) for ThroughAll + "Hole Depth" (set at `hole.py:1529-1531`), which runs
+  `shape.common(line)` (957-971) on the base solid (`axis_bench.out`: 93-104 / 492-560 ms). The 80 ms
+  timer restarts on every schedule (1063-1072), so a fast drag coalesces previews; the cost is still
+  paid at every pause. Fix caveats:
+  1. `hashCode()` is the TShape address plus location: after two recomputes inside one 80 ms window
+     a new shape can take a freed shape's address and match a stored integer (a stale thread drawn).
+     Keep the `Shape` objects themselves in the cache entry (their TShapes stay alive, so no address
+     can be reused) and compare with `isSame()` / `hashCode()` against those.
+  2. `centres` (`hole.py:888-919`) also reads the profile sketch's shape and placement, `Profile` and
+     `Reversed`: covered through the hole's own shape only after the hole recomputes, as today's
+     schedule also waits for a recompute.
+  3. Keeping the node: a view opened since (`_views`, 1093-1101) must still get it.
 
 ### S15-04 The tooltip card keeps every picture it ever showed (RAM; per hover, kept for the session)
 
@@ -238,6 +290,12 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none (the same pixmap from the same file).
 - Test: `tips_hover.py` (it reads `show_seconds`), `tips_sketch_drawing_hover.py`; a GUI check
   that `len(card._pictures) <= 8` after 30 expanded tooltips.
+- **Verification (2026-12-14): CONFIRMED.** `Card._pictures` (`tips_ui.py:83`) is filled by
+  `picture_of` (146-155) and never emptied; one `Card` per hover helper (`tips_ui.py:526`).
+  `icons/tips/` holds 378 PNGs, all 320 x 200 (checked), so 256,000 B each decoded; 378 x 256,000 B =
+  ~92 MiB if every one is shown. `gui_probe.json` `tips_cache`: +24,904 KB for 100, 15 MB back on
+  clearing. The label keeps its own reference to the shown pixmap, so an LRU never empties the card
+  on screen. Fix is behaviour-neutral.
 
 ### S15-05 The timeline's read asks FreeCAD about 22 things per step, many of them more than once (CPU; idle and while anything changes)
 
@@ -283,6 +341,18 @@ times slower per core than this sandbox; nothing here ran on a headset.
   `Item` field, `marker`, `tips`, `before`) and `core.signature` before / after; the timeline
   scenarios (`timeline_browser*.py`, `polish2_timeline_groups.py`, `timeline_roll_view.py`,
   `gaps_timeline_start.py`); `perf_big_model.py`'s "Timeline: read again" line.
+- **Verification (2026-12-14): CONFIRMED (repeated reads and cadence); saving is an
+  unprototyped guess.** `snapshot` (`timeline_ops.py:908-953`) per step: `is_suppressed`,
+  `is_component`, `problem` (700-742, `_link_props` builds `PropertiesList` each call, 606-622),
+  `_follower_problem` (import inside a `try`, 988-995), `container_of`, `_step_label` (`PropertiesList`
+  again, 2617-2620), `type_key`, `_key`, `obj.ID`, `rolls_back`, `_locked` (import, 956-961). Gate:
+  400 ms timer (`timeline_ui.py:726-728`), `doc_epoch` key or `SAFETY = 5.0` (`doc_epoch.py:23`,
+  `timeline_ui.py:801-814`). `timeline_prof.out`: 24,798 getattr / 10 reads = 2,480 per read;
+  `_handle_fromlist` 2,763 / 10 = 276 per read; `timeline_bench.out` 11.2-14.7 ms. In the profile
+  getattr is ~20 % of the read, `_link_props` + `_step_label` ~13 %, the imports ~3 %: 30-50 % is
+  optimistic; 20-40 % is the more likely range. Fix caveat: keep the `extrude_bodies` import inside
+  a `try` when hoisting it (today an import failure gives ("", ""), a hoisted bare import would drop
+  the whole read).
 
 ### S15-06 Finding a step's edges again rebuilds the part's edge list and every edge's box for each edge (freeze; per operation)
 
@@ -308,6 +378,12 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Test: the prototype's comparison as a headless test (`twin_bench.py`'s case); the golden models
   and scenarios that move steps or add at a rolled-back marker (`timeline_rolled_cut.py`,
   `book_modify_thread_chamfer.py`, `journey_plastic_timeline.py`).
+- **Verification (2026-12-14): CONFIRMED.** `_twin_name` (`timeline_ops.py:2335-2348`) reads
+  `shape.Edges` / `shape.Faces` per element and `_same_place` (2351-2364) each candidate's `BoundBox`;
+  callers `repair_references` (2452-2508, `[_twin_name(shape, e) for e in elements]`) and `_names_on`
+  (2308-2332). `twin_bench.out`: 553-734 ms today, 43-50 ms prototype, same names. The prototype keeps
+  index order and the first match. `_names_on` can return `None` after the first unmatched element:
+  computing all twins first costs a little more there, same result (no side effects).
 
 ### S15-07 The first drag in a dialog lists every face of every solid just to count them (freeze; per dialog)
 
@@ -325,6 +401,10 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none (the same count, sweep 1 checked).
 - Test: `extrude_feel*.py`, `extrude_cut_drag_live.py` (the slow-drag path), a headless check
   that the count matches `len(Faces)` on the golden models' shapes.
+- **Verification (2026-12-14): CONFIRMED.** `_heavy_part` (`taskui.py:1902-1922`) is cached per
+  dialog (`self._heavy`) and reached from `_slow` only with a button held and no `_held_cost`
+  (1888-1899): once per dialog, at the first drag. `s01/faces_bench.out`: `len(Faces)` 53.9-63.6 ms,
+  `countSubElements Face` 0.47-15.7 ms, both 3,006. Small (one-off, tens of ms) but behaviour-neutral.
 
 ### S15-08 Sketch Text keeps the outlines of every font tried, for the whole session (RAM; per font previewed)
 
@@ -343,6 +423,15 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none (same outlines; re-outlining a font costs ~0.1-0.2 s, sandbox).
 - Test: `sketch_text_*.py`, `text_on_face.py`, the text golden models; a check that
   `len(text._GLYPHS) <= 4` after previewing 10 fonts.
+- **Verification (2026-12-14): CONFIRMED (RAM); the LRU of 4 as written can make things much
+  slower.** `_GLYPHS` (`text.py:264-273`) is never emptied; `glyph_bench.out`: 216 glyphs, 8.4 MB back
+  on clearing, 11 fonts outlined in 2.4 s (~0.2 s per font). But plans are not cached: the open sketch's
+  text layer re-plans every text on every refresh (`text_ui.py:380-384` -> `plan_of`, 187-191 ->
+  `text.plan` -> `font_glyphs`, `text.py:531`), 60 ms after any sketch change, and each text recompute
+  plans again. A sketch or design with 5 or more fonts in use would cycle a 4-font LRU (each access
+  evicts the next font needed) and re-outline every font on every refresh: ~0.2 s per font, ~1 s per
+  refresh with 5 fonts. Fix: never evict a font used by a text of an open document (pin them); evict
+  only fonts that were previewed and are not used, keeping the last 4 of those.
 
 ### S15-09 The text frame is found by copying the sketch's whole geometry list up to 8 times (CPU; per sketch refresh and per drag move)
 
@@ -367,6 +456,14 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none (first match kept, `if not geo_id` kept).
 - Test: `sketch2_text_frame.py`, `sketch_text_*.py`; a headless test comparing `read_frame`
   before / after on sketches with deleted and re-added frame lines.
+- **Verification (2026-12-14): CONFIRMED.** `geo_index` (`text.py:728-739`) does
+  `len(sketch.Geometry)`; `read_frame` (757-776) calls it 4 times plus `sketch.Geometry[index]` 4 times.
+  `GeometryCount` is `Geometry.getSize()` (`SketchObjectPyImp.cpp:2513-2516`): the same count.
+  Callers checked: `_refresh_now` -> `plan_of` -> `frame_of` -> `read_frame` per text per refresh,
+  `_is_fixed` (`text_ui.py:405-410`), `frame_corner_at` (520-535), `move_frame` / `set_frame` per drag
+  move (597, 620). `text_bench.out`: 1.76-1.98 -> 0.26-0.36 ms, same frame. The id map must keep
+  `setdefault` (first index) and, as today, stop at the first index whose `getGeometryId` raises;
+  `set_frame` must read the frame again after its solve (it does, through `read_frame`).
 
 ### S15-10 With Component Color Swatch on, each step's paint re-scans the design's components (CPU; per timeline repaint)
 
@@ -387,6 +484,13 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: low (`doc_epoch` must be installed, as the timeline's `start()` does).
 - Test: `book_library2_color_swatch.py` (`marks_shown`), plus a check that toggling the swatch
   and cycling a component's colour repaint the marks.
+- **Verification (2026-12-14): CONFIRMED, only with the swatch on.** `paintEvent`
+  (`timeline_ui.py:377-382`) -> `step_colors` -> `component_colors_ui.step_colors` (374-395):
+  `list_components` there and again in `component_color` (57) per owner. The swatch is off unless the
+  person turns it on (`swatch_on`, `component_colors_ui.py:295-299`, `GetBool(..., False)`).
+  `swatch_bench.out`: 66.3 us per step on, ~6 us off. The memo's inputs are all document state that
+  moves `doc_epoch` (its App observer has `slotChangedObject`, `doc_epoch.py:76`) or are in the key
+  (swatch preference, document); `PALETTE` is a constant (`component_colors_ui.py:21`).
 
 ### S15-11 The title bar's event filter searches the whole window for every event of the top row (CPU; per event)
 
@@ -410,6 +514,12 @@ times slower per core than this sandbox; nothing here ran on a headset.
   In a VR-only Quest build the title bar is not needed at all (startup report E1-11).
 - Risk: none (non-mouse events return False today too).
 - Test: `Fission180Tests/gui/scenarios/title_bar.py` (move, double-click maximize, grips).
+- **Verification (2026-12-14): CONFIRMED.** `_Watcher.eventFilter` (`titlebar_ui.py:323-357`)
+  calls `_main()` per event, then for anything not the main window `wanted()` and `_row()` (72-76,
+  `findChild` over the window) before testing the type; only DblClick, Press, MouseMove with a drag
+  under way and Release act. E2-idle `N1.json`: 690 calls in 60 s, 59.7 ms (86.5 us each);
+  `smoke5.json`: 69 calls, 4.4 ms in a ~3 s window. The type-first test returns False exactly where
+  today returns False; keep the `obj is mw` branch first for the three window types.
 
 ### S15-12 Letters are merged pair by pair, each pair recomputing both boxes (CPU; per text recompute)
 
@@ -427,6 +537,11 @@ times slower per core than this sandbox; nothing here ran on a headset.
   for long ones.
 - Risk: none.
 - Test: the text golden models, `sketch_text_wrap.py`, `sketch_text_cut.py`.
+- **Verification (2026-12-14): CONFIRMED.** `_overlap` (`text.py:434-441`) reads both
+  `BoundBox`es per pair; `_merge_overlaps` (444-471) calls it for every face against every grouped
+  face. `text_bench.out`: 231 calls (22 x 21 / 2) for 22 faces, 11.3-11.6 ms -> 0.65-1.02 ms, same
+  result. Keying by `id(face)` is safe: the input list keeps every face alive for the whole loop.
+  Small (~8 % of `Plan.faces`) but behaviour-neutral.
 
 ## Checked and not reported
 
@@ -497,3 +612,34 @@ Also opened for context (outside the chunk): `doc_epoch.py`, `handle_look.py` (l
 1505-1545, 1741-1782), `preview.py` (88-112, 734-748), `sketch_areas.py` (98-175),
 `sketch_areas_core.py` (32-72), `vr_panels.py` (575-610, 735-763), `ribbon_ui.py` (795-830),
 `src/Mod/Sketcher/App/SketchObject.pyi`, `SketchObjectPyImp.cpp` (2508-2516).
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding against the code at the cited lines, its callers and triggers,
+and the raw outputs in `.fission180-cache/quest-native/sweep/s15/`. One new measurement, headless
+in the sandbox (FreeCAD 1.1.4 AppImage `freecadcmd`, 4 shared x86_64 cores):
+`.fission180-cache/quest-native/sweep/v15/leak_check.py` (20,000 calls each, tracemalloc).
+No source file changed.
+
+**Coverage**: the 43 files in "Files read" are exactly chunk 15's 43 files in `chunks.json`
+(set difference empty).
+
+| id | verdict | fix as written keeps behaviour? | note |
+|-|-|-|-|
+| S15-01 | confirmed | yes | 83,631 calls is right (`hover_bench2.out`'s 27,877 is a /3 print slip) |
+| S15-02 | confirmed | **no, two corrections** | re-read the distance after `on_drag` / `on_release` (they call `set_distance`); a "nothing changed" skip must still stamp `_polled_at` (`live_handles`); plus a RAM leak the report missed: ~45 KB/s per idle arrow (measured per call) |
+| S15-03 | confirmed | **no, as worded** | key on kept `Shape` objects, not bare `hashCode()` integers (a freed TShape's address can come back within one 80 ms window); new views must get the kept node |
+| S15-04 | confirmed | yes | |
+| S15-05 | confirmed | yes (keep the import's `try`) | saving not prototyped: 20-40 % more likely than 30-50 % |
+| S15-06 | confirmed | yes | |
+| S15-07 | confirmed | yes | once per dialog, small |
+| S15-08 | confirmed (RAM) | **no** | a 4-font LRU thrashes when 5+ fonts are in use (the text layer re-plans every text per refresh): pin fonts used by open documents' texts |
+| S15-09 | confirmed | yes | |
+| S15-10 | confirmed | yes | only with the swatch on (off by default) |
+| S15-11 | confirmed | yes | |
+| S15-12 | confirmed | yes | small |
+
+Probe artefacts noticed (not cited by the report, so no finding changes): `gui_probe.json`'s
+`arrow_polls_in_5s_idle: 0` comes from patching `type(h)._poll` after the timer had already
+connected the bound method (`taskui.py:1384`); the 30 ms interval is shown by `gui_probe2.json`
+`live_handles` and the A/B (969 vs 937 ms/s, one 10 s window each: 32 ms/s vs the computed 49).
