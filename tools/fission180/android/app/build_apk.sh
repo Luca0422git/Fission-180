@@ -63,6 +63,9 @@ OPENXR_AAR_SHA="9a731db8a21bfc5c4be47c8862a508a2e4db3d7167062dc65683cedf7563f0cd
 
 die() { f180_log "build_apk: $*"; exit 1; }
 
+# Everything below is one function, read whole before it runs: editing this file while a build
+# runs cannot change the running build.
+main() {
 # ---------------------------------------------------------------------------------------------
 # 1. Inputs
 if [ "${FLAVOR}" = "auto" ]; then
@@ -194,7 +197,15 @@ EOF
     "${F180_LLVM}/bin/llvm-objcopy" --redefine-sym=main=fission180_freecad_main "${WORK}/MainGui.o"
     "${F180_LLVM}/bin/llvm-nm" "${WORK}/MainGui.o" | grep -q " T fission180_freecad_main$" \
         || die "MainGui.o has no fission180_freecad_main after renaming"
-    CMAKE_EXTRA+=(-DF180_FREECAD_MAIN_OBJECT="${WORK}/MainGui.o" -DF180_FREECAD_LIBDIR="${FC_INSTALL}/lib")
+    # The prefix libraries FreeCAD's three core libraries link (fmt, Boost, ...): MainGui.o may
+    # call them directly.
+    EXTRA_LINK=""
+    for n in $("${READELF}" -d "${FC_INSTALL}/lib/libFreeCADGui.so" "${FC_INSTALL}/lib/libFreeCADApp.so" \
+                 "${FC_INSTALL}/lib/libFreeCADBase.so" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}' | sort -u); do
+        [ -f "${F180_PREFIX}/lib/${n}" ] && EXTRA_LINK="${EXTRA_LINK:+${EXTRA_LINK};}${F180_PREFIX}/lib/${n}"
+    done
+    CMAKE_EXTRA+=(-DF180_FREECAD_MAIN_OBJECT="${WORK}/MainGui.o" -DF180_FREECAD_LIBDIR="${FC_INSTALL}/lib"
+                  -DF180_FREECAD_EXTRA_LIBS="${EXTRA_LINK}")
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -223,7 +234,7 @@ rm -rf "${WORK}/build/android-build"
 ok=0
 for attempt in 1 2 3 4; do
     if f180_locked "${QT_H}/bin/androiddeployqt" --input "${SETTINGS}" --output "${WORK}/build/android-build" \
-            --android-platform "${PLATFORM}" --gradle --verbose > "${WORK}/deploy.log" 2>&1; then
+            --android-platform "${PLATFORM}" --verbose > "${WORK}/deploy.log" 2>&1; then
         ok=1; break
     fi
     if grep -q "429" "${WORK}/deploy.log"; then
@@ -263,3 +274,6 @@ if "${HERE}/check_apk.sh" "${APK}" "${FLAVOR}" | tee "${OUT_DIR}/fission180-${FL
 else
     die "the checks failed (${OUT_DIR}/fission180-${FLAVOR}.check.txt)"
 fi
+}
+
+main "$@"

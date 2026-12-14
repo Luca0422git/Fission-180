@@ -19,6 +19,7 @@ set(F180_VERSION_CODE "1" CACHE STRING "versionCode")
 # fission flavour only
 set(F180_FREECAD_MAIN_OBJECT "" CACHE FILEPATH "MainGui.cpp compiled with FreeCAD's flags, main renamed")
 set(F180_FREECAD_LIBDIR "" CACHE PATH "FreeCAD's installed lib/ (libFreeCADBase/App/Gui.so)")
+set(F180_FREECAD_EXTRA_LIBS "" CACHE STRING "libraries FreeCADBase/App/Gui link (fmt, boost, ...), full paths")
 
 if(NOT F180_PYTHON_INCLUDE OR NOT EXISTS "${F180_PYTHON_INCLUDE}/Python.h")
     message(FATAL_ERROR "[Fission 180] F180_PYTHON_INCLUDE must hold Python.h (got '${F180_PYTHON_INCLUDE}')")
@@ -59,7 +60,9 @@ endforeach()
 target_link_options(Fission180 PRIVATE "LINKER:--no-as-needed")
 if(F180_FLAVOR STREQUAL "fission")
     target_link_directories(Fission180 PRIVATE "${F180_FREECAD_LIBDIR}")
-    target_link_libraries(Fission180 PRIVATE FreeCADGui FreeCADApp FreeCADBase)
+    # MainGui.cpp calls into these directly (fmt::format, boost); lld only resolves symbols from
+    # libraries named on the command line.
+    target_link_libraries(Fission180 PRIVATE FreeCADGui FreeCADApp FreeCADBase ${F180_FREECAD_EXTRA_LIBS})
 endif()
 
 set_target_properties(Fission180 PROPERTIES

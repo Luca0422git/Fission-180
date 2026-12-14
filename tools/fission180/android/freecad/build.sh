@@ -33,18 +33,22 @@
 # Why each FreeCAD change is there: docs/fission180/core-patches.md #23 (all guarded by if(ANDROID) /
 # __ANDROID__, so desktop builds do not change).
 #
-# Python: Chaquopy's CPython 3.11.14 from tools/fission180/android/deps/python (headers in
-# include/python3.11, lib/libpython3.11.so). Chaquopy's library has no SONAME (dependencies.md 6.1):
-# CMake notices that itself and links it as -lpython3.11, so FreeCAD's libraries record
-# NEEDED [libpython3.11.so] either way (measured on libFreeCADBase.so); the check step refuses any
-# NEEDED entry that is a path. The build machine's python3.11 runs FreeCAD's code generators (same
+# Python: CPython 3.11.14 as tools/fission180/android/deps/python installs it (headers in
+# include/python3.11, lib/libpython3.11.so with SONAME libpython3.11.so, as Qt's PySide6 wheels
+# expect). Should a libpython without SONAME ever be used (Chaquopy's has none: dependencies.md
+# 6.1), CMake notices it and links it as -lpython3.11, so FreeCAD's libraries still record
+# NEEDED [libpython3.11.so] (measured on libFreeCADBase.so built against Chaquopy's 3.11.14 file);
+# the check step refuses any NEEDED entry that is a path. The build machine's python3.11 runs FreeCAD's code generators (same
 # minor version as the headset's).
 #
 # Graphics (gui step): docs/fission180/quest-native/gl4es-proof.md section 4 is W1's decision: every
 # GL call goes to gl4es' f180_ names (libgl4es_f180.so, f180_gl_names.h force-included), Coin 4.0.9
-# with W1's patch, a GLU built against gl4es' headers. The gui step needs all three in the prefix
-# (lib/libgl4es_f180.so, include/f180_gl_names.h, include/gl4es/GL, lib/libCoin.so, lib/libGLU.so)
-# and stops before compiling anything otherwise.
+# with W1's patch, GLU on gl4es (libGLU_f180.so). tools/fission180/android/deps/coin-gl4es installs
+# them with lib/cmake/Fission180GL4ES: its Fission180GL4ES-OpenGL.cmake is given to CMake (-C) so
+# FindOpenGL takes gl4es and that GLU, and its compile flags (-include f180_gl_names.h -idirafter
+# include/gl4es -DF180_GL4ES) go on every file: on Base/App too, which call no GL (harmless; it
+# means switching from the non-GUI stage to F180_GUI=1 recompiles them once). The gui step stops
+# before compiling anything if one of them is missing.
 #
 # Shiboken / PySide (gui step only): the Android wheels' libraries (site-packages/shiboken6,
 # PySide6) and the C++ headers (PySide6/include from the wheel, shiboken6_generator/include from
@@ -109,10 +113,13 @@ have_boost() {
 have_occt() {
     [ -f "${F180_PREFIX}/lib/cmake/opencascade/OpenCASCADEConfig.cmake" ]
 }
+GL4ES_CMAKE="${F180_PREFIX}/lib/cmake/Fission180GL4ES"
 have_gui_deps() {
-    [ -f "${F180_PREFIX}/lib/libgl4es_f180.so" ] && [ -f "${F180_PREFIX}/include/f180_gl_names.h" ] \
-        && [ -f "${F180_PREFIX}/lib/libCoin.so" ] && [ -f "${F180_PREFIX}/include/Inventor/So.h" ] \
-        && [ -f "${F180_PREFIX}/lib/libGLU.so" ] && [ -f "${F180_PREFIX}/include/GL/glu.h" ]
+    [ -f "${GL4ES_CMAKE}/Fission180GL4ES-OpenGL.cmake" ] && [ -f "${F180_PREFIX}/lib/libgl4es_f180.so" ] \
+        && [ -f "${F180_PREFIX}/include/f180_gl_names.h" ] && [ -f "${F180_PREFIX}/include/gl4es/GL/glu.h" ] \
+        && [ -f "${F180_PREFIX}/lib/libGLU_f180.so" ] && [ -f "${F180_PREFIX}/lib/libCoin.so" ] \
+        && [ -f "${F180_PREFIX}/include/Inventor/So.h" ] && [ -f "${SITE}/PySide6/libpyside6.abi3.so" ] \
+        && [ -f "${SITE}/shiboken6_generator/include/sbkversion.h" ]
 }
 
 # Prints one line per missing piece; returns 1 if configure cannot run yet.
@@ -147,7 +154,7 @@ step_status() {
     if have_gui_deps; then
         f180_log "gui: Coin, gl4es and GLU for Android are in the prefix"
     else
-        f180_log "gui: waiting for gl4es (lib/libgl4es_f180.so, include/f180_gl_names.h), Coin 4.0.9 + W1 patch (lib/libCoin.so), GLU (lib/libGLU.so) in the prefix"
+        f180_log "gui: waiting for deps/coin-gl4es (lib/cmake/Fission180GL4ES, libgl4es_f180.so, libGLU_f180.so, libCoin.so) and deps/qt-pyside (PySide6, shiboken6 headers) in the prefix"
     fi
     return 0
 }
@@ -269,14 +276,13 @@ cmake_args() {
         ARGS+=(-DCMAKE_PROJECT_INCLUDE=)
     fi
     if [ "${gui}" = "ON" ]; then
-        local gl="-include ${F180_PREFIX}/include/f180_gl_names.h -idirafter ${F180_PREFIX}/include/gl4es"
+        # = Fission180GL4ES_COMPILE_FLAGS (lib/cmake/Fission180GL4ES/Fission180GL4ESConfig.cmake)
+        local gl="-include ${F180_PREFIX}/include/f180_gl_names.h -idirafter ${F180_PREFIX}/include/gl4es -DF180_GL4ES"
+        # -U: the non-GUI stage cached "no GL/gl.h" (ConfigureChecks.cmake:12, QuarterWidget.cpp:59).
+        ARGS=(-C "${GL4ES_CMAKE}/Fission180GL4ES-OpenGL.cmake" -UHAVE_GL_GL_H "${ARGS[@]}")
         ARGS+=(
             -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections ${flags} ${gl}"
             -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections ${flags} ${gl}"
-            -DOpenGL_GL_PREFERENCE=LEGACY
-            -DOPENGL_INCLUDE_DIR="${F180_PREFIX}/include/gl4es"
-            -DOPENGL_gl_LIBRARY="${F180_PREFIX}/lib/libgl4es_f180.so"
-            -DOPENGL_glu_LIBRARY="${F180_PREFIX}/lib/libGLU.so"
             -DCoin_DIR="$(dirname "$(compgen -G "${F180_PREFIX}/lib/cmake/Coin-*/coin-config.cmake" | head -1)")"
             -DShiboken6_INCLUDE_DIR="${SITE}/shiboken6_generator/include"
             -DSHIBOKEN_INCLUDE_DIR="${SITE}/shiboken6_generator/include"
