@@ -375,6 +375,18 @@ def _one_gl_context():
     quest_gl.install()
 
 
+def _flat():
+    """True when flat mode took over (a phone or tablet: Fission's window on the screen, VR never
+    started); Quest mode's window steps are then not run. Never raises."""
+    try:
+        from . import flat_mode
+
+        return flat_mode.at_gui_init()
+    except Exception as exc:
+        _warn_once("flat mode", exc)
+        return False
+
+
 def at_gui_init():
     """From InitGui.py (the end of it). On the Quest: the window settings above, and VR's start
     once FreeCAD runs. Each step on its own (quest_mode_core.run_steps): one that raises is told
@@ -393,6 +405,8 @@ def at_gui_init():
             raise RuntimeError("no QApplication yet")
     except Exception as exc:
         _warn_once("at window start", exc)
+        return False
+    if _flat():  # (FLAT HOOK: a phone or tablet, no VR runtime: fission180/flat_mode.py)
         return False
     launch = "VR's start"
     hook = "the window hook"

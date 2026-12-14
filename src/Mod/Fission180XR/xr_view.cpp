@@ -74,6 +74,19 @@ static std::string resultText(XrInstance instance, XrResult result)
     return "XrResult " + std::to_string(int(result));
 }
 
+#if defined(__ANDROID__)
+// What probe() and start() say when the OpenXR loader finds no runtime at all (a phone or a
+// tablet: no runtime broker, no runtime file). Fission's flat mode reads "no VR runtime" and
+// opens its window on the screen instead (fission180/flat_mode_core.py no_runtime()).
+static std::string noRuntime(XrResult r)
+{
+    if (r == XR_ERROR_RUNTIME_UNAVAILABLE) {
+        return "no VR runtime on this device (XR_ERROR_RUNTIME_UNAVAILABLE): not a VR headset";
+    }
+    return "the headset's VR runtime did not answer (" + resultText(XR_NULL_HANDLE, r) + ")";
+}
+#endif
+
 static Vec3 toVec(const XrVector3f& v)
 {
     return {v.x, v.y, v.z};
@@ -320,7 +333,7 @@ bool Session::createInstance(std::string& message)
     XrResult r = xrEnumerateInstanceExtensionProperties(nullptr, 0, &count, nullptr);
     if (XR_FAILED(r)) {
 #if defined(__ANDROID__)
-        message = "the headset's VR runtime did not answer (" + resultText(XR_NULL_HANDLE, r) + ")";
+        message = noRuntime(r);
 #else
         message = "no VR runtime found (" + resultText(XR_NULL_HANDLE, r)
             + "). Start Virtual Desktop's streamer (with VDXR as the OpenXR runtime), SteamVR or Meta's PC app first.";
@@ -1666,7 +1679,7 @@ bool VrView::probe(std::string& message)
     XrResult r = xrEnumerateInstanceExtensionProperties(nullptr, 0, &count, nullptr);
     if (XR_FAILED(r)) {
 #if defined(__ANDROID__)
-        message = "the headset's VR runtime did not answer (" + resultText(XR_NULL_HANDLE, r) + ")";
+        message = noRuntime(r);
 #else
         message = "no VR runtime is active. Start Virtual Desktop's streamer (OpenXR runtime: VDXR), SteamVR or Meta's PC app, connect the headset, and try again.";
 #endif

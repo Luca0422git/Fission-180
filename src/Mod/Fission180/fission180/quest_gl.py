@@ -48,6 +48,9 @@ from . import log, warn
 from . import quest_mode_core as core
 
 THUMBNAIL = ("User parameter:BaseApp/Preferences/Document", "SaveThumbnail")
+# FLAT HOOK (fission180/flat_mode.py sets it on a phone or tablet): a function() -> the one
+# QOpenGLContext Coin may draw in (the flat screen's); None: VR's (the Quest)
+ALLOWED_CONTEXT = None
 GUARD_NODE = "Fission180QuestGlGuard"
 
 STATE = {
@@ -79,6 +82,10 @@ def _refused(what, tell_once=True):
     time itself)."""
     STATE["refused"][what] = STATE["refused"].get(what, 0) + 1
     text = core.no_pictures(what)
+    if ALLOWED_CONTEXT is not None:  # (flat mode: a phone or tablet's words)
+        from . import flat_mode_core
+
+        text = flat_mode_core.flat_words(text)
     if tell_once and what not in STATE["told"]:
         STATE["told"].add(what)
         log("Quest mode: %s" % text)
@@ -426,6 +433,11 @@ def _address(obj):
 
 
 def _vr_context_address():
+    if ALLOWED_CONTEXT is not None:  # (flat mode: the flat screen's context, not VR's)
+        try:
+            return _address(ALLOWED_CONTEXT())
+        except Exception:
+            return None
     gl = _vr_gl()
     return _address(getattr(gl, "context", None)) if gl is not None else None
 

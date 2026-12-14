@@ -14,7 +14,9 @@
 #      the summary says which passed;
 #   4. Quest mode (Fission as it runs on the Quest: VR the only screen, one OpenGL context) with
 #      the pretend headset in Python: tools/fission180/android/quest_mode_check.sh (its logs in
-#      OUT_DIR/quest-mode/fake/). It needs no module build, so it runs even when 2 failed.
+#      OUT_DIR/quest-mode/fake/). It needs no module build, so it runs even when 2 failed;
+#   5. flat mode (the same app on a phone: no VR runtime, Fission's window on the screen, one
+#      OpenGL context): tools/fission180/android/flat_mode_check.sh (OUT_DIR/flat-mode/phone/).
 #
 #   tools/fission180/xr_check.sh [--install] [OUT_DIR]
 #
@@ -147,6 +149,14 @@ if "${REPO}/tools/fission180/android/quest_mode_check.sh" "${OUT}/quest-mode"; t
 else
     echo "[Fission 180] xr_check: 4. Quest mode: FAILED (see ${OUT}/quest-mode/fake/quest_mode.log)"
     FAILED+=("4. Quest mode")
+fi
+
+echo "[Fission 180] xr_check: 5. flat mode on a pretend phone (no VR runtime)"
+if "${REPO}/tools/fission180/android/flat_mode_check.sh" "${OUT}/flat-mode"; then
+    echo "[Fission 180] xr_check: 5. flat mode: passed"
+else
+    echo "[Fission 180] xr_check: 5. flat mode: FAILED (see ${OUT}/flat-mode/phone/flat_mode.log)"
+    FAILED+=("5. flat mode")
 fi
 
 if [ ${#FAILED[@]} -gt 0 ]; then
