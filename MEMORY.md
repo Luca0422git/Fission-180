@@ -14,6 +14,13 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 - **Release with develop's fixes: yes, but later.** First get the Quest APK truly finished; fixes found on the
   way are collected and go into develop **all at once** (one batch, then the release when Luca says). Until
   then develop-bound commits sit on a local staging branch and on experimental-vr (pushed), not on develop.
+- **Quest controls and storage (Luca, same day):** right controller B: a tap is Esc, held while clicking is
+  Shift (add to the selection). Designs on the headset go to the **shared Documents folder** (survives an
+  uninstall; needs the all-files permission, granted once at install). **Drawings are hidden on the Quest**
+  (first version). **APK signing key:** Luca has a copy (sent 2026-12-14); this session cannot write GitHub
+  Actions secrets (the proxy refuses that path), so a GitHub copy is up to Luca. Every future APK must be signed
+  with that key (`.fission180-cache/android/keys/fission180-debug.keystore` + `.pass`, never committed): a new
+  container needs Luca to hand the two files back.
 
 **2026-12-14 (afternoon): efficiency fix wave on develop and experimental-vr; the APK rebuilt with it.**
 develop fc75dd3070 (fast-forward, 171 commits: groups g01-g11, verified; a bounding-box audit reverted S03-07,
