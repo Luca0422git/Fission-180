@@ -14,6 +14,11 @@ modules Fission needs, OpenCASCADE, Coin, Qt, Python 3.11, PySide6, pivy, Fissio
 headset, shown only in VR (no desktop window), with Meta's OpenXR runtime, real passthrough, the Quest
 controllers and the same VR interface as the PC version (`fission180/vr_*.py`).
 
+**Scope of the first version (Luca, 2026-12-14): a proper working modeling program.** Not in it:
+Simulation, Manufacture, DWG, video export and similar extras. Every optimization also goes to the main
+project (develop, the PC releases), in one batch with the other fixes once the APK is finished; nothing is
+offered to outside projects (pivy included).
+
 Graphics, first choice (to be proven by W1): Coin and FreeCAD keep their desktop OpenGL calls, translated to
 OpenGL ES 3 by **gl4es**, linked statically. Fallbacks if W1 fails: Mesa Zink over Vulkan; porting Coin's
 drawing to OpenGL ES / Vulkan.

@@ -4,10 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14: LUCA'S DECISIONS (morning after the overnight run).**
+- **Every optimization goes to the main project** (develop and its releases), not only to the Quest: the
+  pivy leak fix and type cache too (the PC builds take pivy from conda-forge today: build it with our patches).
+- **No patches are offered to the pivy project** (or any other outside project): Luca does not know their
+  stand on AI-written code. Keep our patches in our tree.
+- **First Quest version = a proper working modeling program.** Leave out Simulation, Manufacture, DWG and video
+  export (and similar extras).
+- **Release with develop's fixes: yes, but later.** First get the Quest APK truly finished; fixes found on the
+  way are collected and go into develop **all at once** (one batch, then the release when Luca says). Until
+  then develop-bound commits sit on a local staging branch and on experimental-vr (pushed), not on develop.
+
 **2026-12-14 (afternoon): efficiency fix wave on develop and experimental-vr; the APK rebuilt with it.**
 develop fc75dd3070 (fast-forward, 171 commits: groups g01-g11, verified; a bounding-box audit reverted S03-07,
-S06-06, S09-02) then 656e1a22dc + a0b144801c (local, pushed after develop's tests run 49319437992 ends: do not
-push develop while it runs). experimental-vr: merge 60e80a75be (unit 5,028 OK, check_waits clean, xr_check 4/4,
+S06-06, S09-02) then 656e1a22dc + a0b144801c (pushed after develop's tests run 49319437992 passed). experimental-vr: merge 60e80a75be (unit 5,028 OK, check_waits clean, xr_check 4/4,
 Quest mode 87/87) and d6d2e0de94 (develop's two commits). Dropped by verifiers (real reasons): E2-14 (Windows
 folder lock), S09-03/S09-11 (bug), S03-03 (slower), S14-07 / E6-05 / S07-02 (box-first prefilters: FreeCAD's
 BoundBox has gap 0 and after meshing can be up to 0.035 mm smaller than the geometry, so "boxes don't touch" is
