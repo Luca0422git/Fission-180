@@ -705,6 +705,14 @@ def _install_hook():
                 text = translate(text)
         except Exception:
             pass
+        try:
+            # Qt re-styles and repaints a shown widget on every call, even with the same text
+            # (panels refresh on every drag step or timer tick): left out when the widget
+            # already has exactly this style sheet (in the colours of the look in use).
+            if widget.styleSheet() == text:
+                return None
+        except Exception:
+            pass
         return original(widget, text)
 
     QtWidgets.QWidget.setStyleSheet = set_style_sheet
