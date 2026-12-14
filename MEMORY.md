@@ -4,6 +4,17 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (late night): WHY THE PHONE APKs FAILED - the APK's Fission was stale.** Luca's second bug report
+(candidate 5) had no "Flat mode" line: the APK's fission.zip had no flat_mode at all. build_apk.sh stages Mod/Fission180
+from FreeCAD's Android install, which only `tools/fission180/android/freecad/build.sh gui install` refreshes; c1-c5 were
+built without it after flat mode and the phone fixes merged, and every sandbox check tested the source. build_apk.sh now
+refuses an install that differs from the source (ac795fdbe7). Candidate 6 (sha256 a43e762e..., ac795fdbe7's tree, sent):
+flat mode's decision run inside the APK under qemu with F180_VR_HEADSET=0 gives FLAT. Also from the log: the app folder has
+two spellings (/data/user/0/<pkg> from the activity, /data/data/<pkg> in FreeCAD), so sitecustomize missed the first FreeCAD
+module and loaded it outside load group 2 ("Part.so not found: needed by ...Sketcher.so"); fixed (d13cf99f6b, real folder
+paths), in candidate 7 with the VR-efficiency merge (7d65b0094a). Both bug reports: FreeCAD itself starts in ~16 s on the
+phone and sits idle in runApplication (thread dump). Lessons in docs/fission180/dev/lessons.md.
+
 **2026-12-14 (night): FIRST REAL ANDROID DEVICE (Luca's Moto G 2025) - what it showed.** Candidate 1 on the phone:
 the start screen stayed on "App files ready" for 10+ minutes. Luca's bug report (Developer options > Take bug report;
 main log buffer wrapped, system buffer kept) showed the process up in ~16 s and Quest mode retrying VR every 30 s
