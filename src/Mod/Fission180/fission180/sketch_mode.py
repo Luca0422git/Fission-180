@@ -965,6 +965,28 @@ def find_node(root, name):
     return node, parent
 
 
+def edit_root(view, kept):
+    """Where to look for the open sketch's own Coin nodes: the viewer's EditingRoot, where
+    FreeCAD moves the sketch's edit nodes (before the design's own), else the whole scene. A
+    node that is not there (a missing points layer, a spline frame never drawn) was looked for
+    through every node of the design.
+
+    kept: a dict of the caller's that keeps the EditingRoot between calls. It is used only
+    while it is still a child of this view's scene (the viewer keeps it for its whole life;
+    the test compares pointers, so it never touches a node that is gone)."""
+    root = view.getSceneGraph()
+    edit = kept.get("edit")
+    try:
+        if edit is not None and root.findChild(edit) >= 0:
+            if edit.getName().getString() == "EditingRoot":
+                return edit
+    except Exception:
+        pass
+    edit, _parent = find_node(root, "EditingRoot")
+    kept["edit"] = edit
+    return edit if edit is not None else root
+
+
 def view_widget(gl=None):
     """The 3D view widget that has the keyboard (Gui::View3DInventorViewer): a real
     keyboard sends its keys there, not to the OpenGL drawing area inside it (which gets
@@ -3496,6 +3518,7 @@ class DisplayOptions:
 
     def __init__(self, session):
         self.session = session
+        self.kept_nodes = {}  # (edit_root's)
         self.saved_styles = {}
         self.hidden_curves = set()  # Projected Curves hidden by Show Projected Geometries
         self._timer = QtCore.QTimer()
@@ -3512,7 +3535,7 @@ class DisplayOptions:
             return
         try:
             hidden = self._hidden()
-            root = self.session.view.getSceneGraph()
+            root = edit_root(self.session.view, self.kept_nodes)
             self._styles(root, hidden)
             self._constraints(root, hidden)
             if any(hidden.values()):
@@ -3527,6 +3550,10 @@ class DisplayOptions:
     def _styles(self, root, hidden):
         from pivy import coin
 
+        if not hidden["projected"] and not hidden["points"] and not self.saved_styles:
+            # nothing to hide and nothing to give back: the loop below would change nothing
+            self._projected_curves(False)
+            return
         names = ["CurvesExternalDrawStyle", "CurvesExternalDefiningDrawStyle"]
         wanted = {n: hidden["projected"] for n in names}
         for layer in range(4):
@@ -3593,7 +3620,7 @@ class DisplayOptions:
     def remove(self):
         self._timer.stop()
         try:
-            root = self.session.view.getSceneGraph()
+            root = edit_root(self.session.view, self.kept_nodes)
             for name, style in list(self.saved_styles.items()):
                 node, _ = find_node(root, name)
                 if node is not None:
@@ -3651,6 +3678,7 @@ class FixedColour:
 
     def __init__(self, session):
         self.session = session
+        self.kept_nodes = {}  # (edit_root's)
         self._items = None  # (blocked curves, locked points), rebuilt after a change
         self._map = None  # material index per curve / point, rebuilt after a change
         self._poked = False
@@ -3729,7 +3757,7 @@ class FixedColour:
                 return
             if not self._timer.isActive():
                 self._timer.start()
-            root = self.session.view.getSceneGraph()
+            root = edit_root(self.session.view, self.kept_nodes)
             curves, points = self._mapping()
             for sub, name in ((0, "CurvesMaterials0"), (1, "CurvesMaterials1")):
                 self._paint(root, name, [curves[sub][g] for g in blocked if g in curves[sub]])
@@ -3914,6 +3942,7 @@ class PolygonPreview:
 
     def __init__(self, session):
         self.session = session
+        self.kept_nodes = {}  # (edit_root's)
         self.active = False
         self.node = None
         self.saved = None
@@ -3954,7 +3983,7 @@ class PolygonPreview:
     def _draw(self):
         from pivy import coin
 
-        root = self.session.view.getSceneGraph()
+        root = edit_root(self.session.view, self.kept_nodes)
         coords, parent = find_node(root, "EditCurvesCoordinate")
         style, _ = find_node(root, "EditCurvesDrawStyle")
         if coords is None or style is None or parent is None:
@@ -4023,7 +4052,7 @@ class PolygonPreview:
         # FreeCAD (found by the ribbon sweep scenario, faulthandler stack in MEMORY.md).
         if editing_sketch() is self.session.sketch:
             try:
-                root = self.session.view.getSceneGraph()
+                root = edit_root(self.session.view, self.kept_nodes)
                 style, _ = find_node(root, "EditCurvesDrawStyle")
                 if style is not None and self.saved is not None:
                     style.style = self.saved
@@ -4053,7 +4082,9 @@ class ControlFrames:
 
     def __init__(self, session):
         self.session = session
+        self.kept_nodes = {}  # (edit_root's)
         self.drawn = []  # the polylines drawn last (sketch points), for the tests
+        self.placed = False  # our node was put in the scene (and not taken out since)
 
     def polylines(self):
         from . import sketch_draw_helpers as helpers
@@ -4081,16 +4112,20 @@ class ControlFrames:
             from pivy import coin
 
             lines = self.polylines()
-            root = self.session.view.getSceneGraph()
+            if not lines and not self.placed:
+                self.drawn = []
+                return  # (no frame to draw and none put in the scene: nothing to look for)
+            root = edit_root(self.session.view, self.kept_nodes)
             node, parent = find_node(root, self.NAME)
             if not lines:
                 if node is not None and parent is not None:
                     parent.removeChild(node)
                 self.drawn = []
+                self.placed = False
                 return
             if node is None:
-                _coords, edit_root = find_node(root, "EditCurvesCoordinate")
-                if edit_root is None:
+                _coords, parent_root = find_node(root, "EditCurvesCoordinate")
+                if parent_root is None:
                     return
                 node = coin.SoSeparator()
                 node.setName(self.NAME)
@@ -4103,7 +4138,8 @@ class ControlFrames:
                 pick.style = coin.SoPickStyle.UNPICKABLE
                 for child in (pick, style, color, coin.SoCoordinate3(), coin.SoLineSet()):
                     node.addChild(child)
-                edit_root.addChild(node)
+                parent_root.addChild(node)
+                self.placed = True
             coords, lineset = node.getChild(3), node.getChild(4)
             flat = [(x, y, 0.004) for line in lines for x, y in line]
             coords.point.setValues(0, len(flat), flat)
@@ -4120,13 +4156,14 @@ class ControlFrames:
         # them, when it closes; a deleted node must not be touched)
         try:
             if editing_sketch() is self.session.sketch:
-                root = self.session.view.getSceneGraph()
+                root = edit_root(self.session.view, self.kept_nodes)
                 node, parent = find_node(root, self.NAME)
                 if node is not None and parent is not None:
                     parent.removeChild(node)
         except Exception:
             pass
         self.drawn = []
+        self.placed = False
 
 
 def _patch_profilelib():
