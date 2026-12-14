@@ -819,21 +819,27 @@ def _renames_refused(folder):
     return key in _direct
 
 
-def _freecad_save(save, path):
+def _freecad_save(save, path, note=None):
     """FreeCAD's save; in a folder where renames are refused, with FreeCAD's
     "BackupPolicy" off for it: FreeCAD then writes the design file itself, with no
-    temporary file to rename."""
+    temporary file to rename. In VR the headset first shows `note` ("Saving a version of
+    Bracket…"): its picture stands still while FreeCAD writes (vr_feedback.busy)."""
+    from . import vr_feedback
+
     folder = os.path.dirname(os.path.abspath(path))
     if os.path.isdir(folder):
         _renames_refused(folder)
+    note = note or "Saving %s…" % core.design_name(path)
     if _folder_key(path) not in _direct:
-        return save()
+        with vr_feedback.busy(note):
+            return save()
     group = App.ParamGet(DOC_PARAMS)
     had = "BackupPolicy" in group.GetBools()
     old = group.GetBool("BackupPolicy", True)
     group.SetBool("BackupPolicy", False)
     try:
-        return save()
+        with vr_feedback.busy(note):
+            return save()
     finally:
         if had:
             group.SetBool("BackupPolicy", old)
@@ -889,7 +895,7 @@ def _first_save(doc_name, path, after=None, save_as=False):
         )
         started = time.time()
         try:
-            _freecad_save(lambda: doc.saveAs(path), path)  # None (1.1.4); raises on failure
+            _freecad_save(lambda: doc.saveAs(path), path, "Saving %s…" % doc.Label)  # None (1.1.4); raises on failure
             failed = None
         except Exception as exc:
             failed = exc
@@ -924,7 +930,7 @@ def _save_version(doc_name, description, after=None, milestone=False):
         started = time.time()
         # FreeCAD's save() returns None (1.1.4) and raises when it fails: the file tells.
         try:
-            _freecad_save(doc.save, doc.FileName)
+            _freecad_save(doc.save, doc.FileName, "Saving a version of %s…" % doc.Label)
             failed = None
         except Exception as exc:
             failed = exc
@@ -963,7 +969,7 @@ def save_version_now(doc, description=""):
         before = _mtime(path)
         started = time.time()
         try:
-            _freecad_save(doc.save, path)
+            _freecad_save(doc.save, path, "Saving a version of %s…" % doc.Label)
             failed = None
         except Exception as exc:
             failed = exc

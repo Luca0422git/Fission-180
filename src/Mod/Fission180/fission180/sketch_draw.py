@@ -890,6 +890,17 @@ HINT_STYLE = (
 )
 
 
+def _vr_prompt(text, warning, hint):
+    """In VR the prompt (and a refusal, in orange) shows under the laser's dot too: VR draws no
+    widget over the 3D view (vr_feedback). Nothing happens while VR is off."""
+    try:
+        from . import vr_feedback
+
+        vr_feedback.prompted(text, warning, hint)
+    except Exception:
+        pass
+
+
 class Hint(QtWidgets.QLabel):
     """What the tool wants next, beside the pointer (Fusion shows its prompts there).
     A child of the 3D view that lets the mouse through, so it never blocks the drawing
@@ -923,6 +934,7 @@ class Hint(QtWidgets.QLabel):
             pass
 
     def _show(self, text, warning):
+        _vr_prompt(text, warning, self)
         self.setText(text)
         if bool(self.property("warning")) != warning:
             self.setProperty("warning", warning)
@@ -972,6 +984,7 @@ class Hint(QtWidgets.QLabel):
         return limit
 
     def discard(self):
+        _vr_prompt(None, False, self)
         try:
             self._timer.stop()
             self.hide()
