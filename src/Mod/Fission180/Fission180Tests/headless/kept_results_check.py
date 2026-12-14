@@ -15,6 +15,9 @@ flat          flatpattern._bend_axis reads one face by its name: the same axis a
 text_frame    text.read_frame / geo_indices find the frame lines in one pass: the same frame
               and indices as one geo_index per line, with frame lines deleted and added again
 text_merge    text._merge_overlaps with each letter's box worked out once: the same faces
+trim          Trim / Break keep where other curves cross the hovered curve: sketch_build.piece
+              with the kept cuts gives the same pieces; the tool's cuts() works them out once
+              per curve and again after the sketch changed (changed / undone / a new snapshot)
 """
 
 import FreeCAD as App
@@ -352,8 +355,61 @@ def text_merge():
         _print(key(new) == key(old), "text_merge font: %d faces == %d" % (len(new), len(old)))
 
 
+def trim():
+    import Part
+
+    from fission180 import sketch_build as build
+    from fission180 import sketch_modify_tools as tools
+
+    doc = App.newDocument("KeptTrim")
+    try:
+        sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+        for k in range(6):
+            x = k * 30.0
+            pts = [V(x, 0, 0), V(x + 20, 0, 0), V(x + 20, 20, 0), V(x, 20, 0)]
+            for i in range(4):
+                sk.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+        line = sk.addGeometry(Part.LineSegment(V(-5, 10, 0), V(200, 10, 0)))
+        circle = sk.addGeometry(Part.Circle(V(50, 10, 0), V(0, 0, 1), 12))
+        doc.recompute()
+        for geo in (line, circle, 0, 5):
+            cuts = build.intersections(sk, geo)
+            for x in (-4.0, 12.0, 41.0, 55.0, 133.0, 199.0):
+                point = (x, 10.0 if geo != 0 else 0.0)
+                old, new = build.piece(sk, geo, point), build.piece(sk, geo, point, cuts)
+                _print(new == old, "trim piece of %d at %g: %r == %r" % (geo, x, new, old))
+
+        class Tool:  # what _CurveTool.cuts reads: the sketch and its geometry snapshot
+            def __init__(self):
+                self.sketch = sk
+                self.snapshot = object()
+
+            def geometry(self):
+                return self.snapshot
+
+        tool = Tool()
+        asked = []
+        real = build.intersections
+        build.intersections = lambda s, g: asked.append(g) or real(s, g)
+        try:
+            first = tools._CurveTool.cuts(tool, line)
+            again = tools._CurveTool.cuts(tool, line)
+            tools._CurveTool.cuts(tool, circle)
+            _print(first is again and asked == [line, circle], "trim cuts once per curve")
+            tool.snapshot = object()  # the sketch changed: a new snapshot
+            tools._CurveTool.cuts(tool, line)
+            _print(asked == [line, circle, line], "trim cuts again after a change")
+            tool._cuts = None  # (what changed() / undone() do)
+            tools._CurveTool.cuts(tool, line)
+            _print(asked == [line, circle, line, line], "trim cuts again after changed()")
+        finally:
+            build.intersections = real
+    finally:
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for case in (com, interference, flat, text_frame, text_merge):
+    for case in (com, interference, flat, text_frame, text_merge, trim):
         try:
             case()
         except Exception as exc:

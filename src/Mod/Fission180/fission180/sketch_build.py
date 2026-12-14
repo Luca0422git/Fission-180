@@ -420,17 +420,18 @@ def intersections(sketch, geo):
     return out
 
 
-def piece(sketch, geo, point):
+def piece(sketch, geo, point, cuts=None):
     """(t0, t1, closed) of the piece of curve `geo` between the intersections nearest to
     `point` on each side (Fusion's Trim and Break work on that piece); t0/t1 are the
     curve's own ends when no intersection lies that way. For a closed curve with fewer
-    than two intersections: None (no piece: the whole curve)."""
+    than two intersections: None (no piece: the whole curve). `cuts`: intersections(sketch,
+    geo) when the caller kept them (Trim / Break while the pointer stays on a curve)."""
     g = sketch.Geometry[geo]
     t = g.parameter(_v(point))
     first, last = g.FirstParameter, g.LastParameter
-    cuts = [
-        c for c in intersections(sketch, geo) if first + 1e-9 < c < last - 1e-9 or _is_closed(g)
-    ]
+    if cuts is None:
+        cuts = intersections(sketch, geo)
+    cuts = [c for c in cuts if first + 1e-9 < c < last - 1e-9 or _is_closed(g)]
     if _is_closed(g):
         period = last - first
         if len(cuts) < 2:
