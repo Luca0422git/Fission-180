@@ -343,13 +343,15 @@ def _sensitivity():
         return 2.0
 
 
-def turn_about_pivot(view, centre, dx, dy, width, height):
+def turn_about_pivot(view, centre, dx, dy, width, height, settings=None):
     """Shift + middle-drag with a pivot set: the view turns about `centre` for a mouse move
-    of (dx, dy) pixels, as much per pixel as FreeCAD's own orbit on a view this size."""
+    of (dx, dy) pixels, as much per pixel as FreeCAD's own orbit on a view this size.
+    `settings`: (sensitivity, mode) read once for a whole drag, else read now."""
+    sensitivity, how = settings if settings is not None else (_sensitivity(), mode())
     cam, position, rotation = _camera(view)
-    deg_x, deg_y = orbit.degrees_per_pixel(width, height, _sensitivity())
+    deg_x, deg_y = orbit.degrees_per_pixel(width, height, sensitivity)
     new_position, new_rotation = orbit.orbit_camera(
-        position, rotation, (centre.x, centre.y, centre.z), dx, dy, mode(), deg_x, deg_y
+        position, rotation, (centre.x, centre.y, centre.z), dx, dy, how, deg_x, deg_y
     )
     _place(view, cam, new_position, new_rotation)
 
@@ -487,6 +489,9 @@ class _Press:
         self.turning = False  # Fission 180 orbits about the pivot itself
         self.done = False  # acted on already (a double-click): only its release is left
         self.last = QtCore.QPointF(event.position())
+        # Found when the turn starts and kept for the drag (neither changes during it):
+        self.view = None  # the 3D view being turned
+        self.settings = None  # (orbit sensitivity, orbit mode) from the preferences
 
 
 class _ViewFilter(QtCore.QObject):
@@ -572,6 +577,7 @@ class _ViewFilter(QtCore.QObject):
                 # From here, not from the press: FreeCAD's own orbit drops the first move
                 # of a drag too, so the two turn the same amount for the same drag.
                 press.last = pos
+                press.settings = (_sensitivity(), mode())
             else:
                 modifiers = CTRL if press.plan == "zoom" else press.modifiers
                 self._forward(
@@ -587,9 +593,13 @@ class _ViewFilter(QtCore.QObject):
         if press.turning:
             dx, dy = pos.x() - press.last.x(), pos.y() - press.last.y()
             press.last = pos
-            view = _view_for(obj)
+            if press.view is None:
+                press.view = _view_for(obj)
+            view = press.view
             if view is not None:
-                turn_about_pivot(view, press.centre, dx, dy, obj.width(), obj.height())
+                turn_about_pivot(
+                    view, press.centre, dx, dy, obj.width(), obj.height(), press.settings
+                )
             return True
         if press.plan == "zoom":
             self._forward(
