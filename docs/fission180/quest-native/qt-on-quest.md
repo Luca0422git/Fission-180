@@ -243,7 +243,9 @@ loop, so Qt's pause/stop never blocks it):
 | OpenCASCADE / recompute workers, Python network threads | `XR_ANDROID_THREAD_TYPE_APPLICATION_WORKER_KHR` | "background CPU tasks" (`:51-52`) |
 
 The thread id is the kernel `gettid()` (`:79-80`); the call is per session, so it is repeated after each
-`xrBeginSession` (Meta does it there: `meta:SampleXrFramework/Src/XrApp.cpp:195-204`). `QThread` priorities
+`xrBeginSession` (Meta does it there: `meta:SampleXrFramework/Src/XrApp.cpp:195-204`; *verification: the
+spec takes a session handle but does not say a re-call after `xrBeginSession` is required; repeating it is
+Meta's practice, unverified as a requirement*). `QThread` priorities
 cannot do this on Android (3.1). Meta's framework sets CPU level 2 (`SUSTAINED_HIGH`) and GPU level 3
 (`BOOST`) through `xrPerfSettingsSetPerformanceLevelEXT` right after `xrBeginSession`
 (`meta:SampleXrFramework/Src/XrApp.h:295-296`, `XrApp.cpp:143-193`). For Fission: low levels while idle,
@@ -273,7 +275,15 @@ high while drawing or recomputing (a measurement for W7 on the headset).
   backing store** (`class QRhiBackingStore : public QRasterBackingStore`,
   `qtbase:src/gui/painting/qrhibackingstore_p.h:22`): widgets are painted by the CPU into an image; the GPU
   (an RHI / OpenGL ES context) is only created when that image is put on screen, in `flush()`
-  (`qrhibackingstore.cpp:18-48`).
+  (`qrhibackingstore.cpp:18-48`). **Corrected by verification: not for every window.** When a top-level is
+  created, Qt checks whether it or any child asks for RHI composition and, if so, creates the RHI **up
+  front** ("Trigger creation of support infrastructure up front", `qtbase:src/widgets/kernel/qwidget.cpp:1377-1383`,
+  child search `:1108-1131`). Every `QOpenGLWidget` asks for it (`rhiConfig()` returns OpenGL,
+  `qtbase:src/openglwidgets/qopenglwidget.cpp:551`), and FreeCAD's main window always holds one: "this
+  forces QT to switch to OpenGL mode" (`src/Gui/MainWindow.cpp:344-351`, a hidden `QOpenGLWidget` at
+  -100,-100). So the main window gets a Qt OpenGL ES context (real GLES, not gl4es) even with
+  `WA_DontShowOnScreen`: memory, and it lets the 3D view's `QOpenGLWidget` initialise on Show (4.5).
+  Wave 2 saw this in the sandbox (`fission180/quest_mode.py:205-214`, written after this report).
 - `QOffscreenSurface` is an EGL pbuffer (`qandroidplatformintegration.cpp:368-379`).
 - Window grabbing from the screen is not implemented on Android (`ScreenWindowGrabbing: return false`,
   `:336`): only widget rendering (`QWidget::grab`) works, which is what Fission uses.
@@ -289,11 +299,11 @@ Read from `qtbase:src/widgets/kernel/qwidget.cpp` and `qwidgetrepaintmanager.cpp
 | `show_sys()` | marks the widget mapped, invalidates its backing store, registers modality, and returns **without** making the platform window visible (no Android surface, no EGL surface) | `qwidget.cpp:8100-8118` |
 | attribute set on an already visible widget | `hide_sys(); show_sys();` (so it can be set from the show event) | `qwidget.cpp:11514-11521` |
 | repaints | allowed: a sync is discarded only if not mapped or not visible (`shouldDiscardSyncRequest`), so dirty widgets are painted into the raster backing store | `qwidgetrepaintmanager.cpp:638-666` |
-| flush to screen | skipped ("`if (tlw->testAttribute(Qt::WA_DontShowOnScreen) ... return;`"), so no RHI / GL is ever created for widgets | `qwidgetrepaintmanager.cpp:1010-1017` |
+| flush to screen | skipped ("`if (tlw->testAttribute(Qt::WA_DontShowOnScreen) ... return;`"), so no RHI / GL is ever created for widgets *(corrected by verification: flush never creates one, but a window with an OpenGL widget child already made its RHI when it was created, 4.2)* | `qwidgetrepaintmanager.cpp:1010-1017` |
 
 Consequences for Fission:
 - Windows stay "visible" to Fission's logic: `vr_windows.py` mirrors "every visible window other than the
-  main window" (`isVisible()` at `vr_windows.py:279-281`), and `vr_panels.py` watches `Paint`/`Resize`
+  main window" (`isVisible()` at `vr_windows.py:279-281`; *now `:284`, file edited after this report*), and `vr_panels.py` watches `Paint`/`Resize`
   events to know a widget changed (`vr_panels.py:403-405`). Both keep working. Plain hidden widgets would
   not: they get no paint events and fail the `isVisible()` tests.
 - `QWidget.grab` (`vr_panels.py:598`) renders with the raster engine into a `QPixmap`
@@ -305,6 +315,11 @@ Consequences for Fission:
 - How to set it on every window (wave 2, to be tested): an application-wide event filter that sets
   `WA_DontShowOnScreen` on `QEvent::Show` of any `isWindow()` widget (allowed by the table above), plus
   setting it on FreeCAD's main window before its first `show()`.
+- *(Added by verification)* Qt's quit path skips such windows: `QApplicationPrivate::tryCloseAllWidgetWindows`
+  and `QApplication::event(Quit)` ignore every `WA_DontShowOnScreen` top-level
+  (`qtbase:src/widgets/kernel/qapplication.cpp:1599-1600, 1681-1682`), so FreeCAD's main window is never
+  closed by a quit (no "save changes?" question) unless Fission closes it itself (wave 2 does:
+  `fission180/quest_mode.py:184-202`).
 
 ### 4.4 Fonts
 
@@ -313,7 +328,8 @@ Consequences for Fission:
   33-42`); default family "Roboto" (`:20`). How many files the Quest has: not checked (start-up cost to
   measure on the headset).
 - Fission registers its own 5 fonts with `QFontDatabase.addApplicationFont(os.path.join(FONTS, name))`
-  (380 KB in `fission180/fonts`); these need real files on disk (section 7). Two places ask for
+  (380 KB in `fission180/fonts`; *verification: 380 KB is `du` disk use, the five `.ttf` are 352,652 bytes*);
+  these need real files on disk (section 7). Two places ask for
   "DejaVu Sans Mono" / "Monospace", which Android does not have by those names (falls back; guess).
 
 ### 4.5 The 3D view widget must never draw on the Quest
@@ -329,8 +345,20 @@ window "shown" (4.3) the 3D view would render every change of the design invisib
   viewport;
 - a resize to an empty size sets `fakeHidden` and returns before creating anything (`:1497-1500`): keep
   the viewport at 0 x 0, so it never creates its context and frame buffer.
+
+*Corrected by verification: the first guard alone does not stop the context.* `paintEvent` calls
+`d->initialize()` (context creation, FreeCAD's `initializeGL`) **before** the `updatesEnabled()` test
+(`qopenglwidget.cpp:1532-1535`), and three more paths initialise and draw whatever the updates flag says:
+a non-empty resize (`:1498-1513`), the Show event when the window has an RHI, which FreeCAD's main window has
+(4.2; `:1715-1731`), and any `grabFramebuffer`, including a `QWidget::grab` of an ancestor (5.3;
+`:1051-1068`). So the 3D view needs updates off **and** its Show (and resize) events kept from it, or a
+0 x 0 size that never grows; wave 2 found the same (`fission180/quest_mode.py:205-214`).
+
 Fission code that looks for `QOpenGLWidget` by class name (13 files, e.g. `selection_ui.py`,
 `navigate_ui.py`) only installs desktop mouse / keyboard filters; on the Quest these are idle.
+*(Verification: now 18 files, `grep -rln QOpenGLWidget --include=*.py`; not all are filters:
+`simulation_results_view.py:577` uses it as the overlays' parent, `report_ui.py:90-95` makes its context
+current to read GL strings (only `if widget.isValid()`), `neon_effects.py:1560` waits for its frames in tests.)*
 
 ### 4.6 Pixel density (risk)
 
@@ -376,7 +404,10 @@ gl4es keeps a shadow copy of the GL state and **skips calls it believes are redu
   its own name for a texture (`tex->glname`, `:208`).
 - frame buffers: binding a name gl4es did not create fails with `GL_INVALID_VALUE` and **binds nothing**
   (`find_framebuffer` -> `errorShim(GL_INVALID_VALUE); return;`, `gl4es:src/gl/framebuffers.c:220-231`);
-  binding 0 binds gl4es' own "main" frame buffer (`:252-253`).
+  binding 0 binds gl4es' own "main" frame buffer (`:252-253`). *(Verification: the line is `:256-257`
+  (`framebuffer = glstate->fbo.mainfbo_fbo`), and `mainfbo_fbo` is 0, the real default frame buffer, unless
+  gl4es' own GLX layer made a main FBO (`createMainFBO`, `framebuffers.c:1209`, called from `glx/glx.c:1490,
+  1585`), which a `NOEGL` build driven by our contexts does not use.)*
 - the state is **one global pointer for the whole process**, not per thread
   (`glstate_t *glstate = NULL;`, `gl4es:src/gl/glstate.c:13`); per-context states exist but must be
   switched by hand: `NewGLState(shared, es2only)` / `ActivateGLState(state)` (`glstate.c:65, 627-645`),
