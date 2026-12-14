@@ -18,6 +18,10 @@ NDK_ZIP="android-ndk-r26b-linux.zip"
 TOOLS_ZIP="commandlinetools-linux-11076708_latest.zip"
 BUILD_TOOLS="34.0.0"
 PLATFORM="android-32"
+# Qt 6.8's Android packaging (androiddeployqt + Gradle) pulls AndroidX libraries that must be
+# compiled against API 34 or later (Gradle's checkReleaseAarMetadata refuses android-32), and the
+# Fission APK's minSdk is 34 (PySide6's Android wheels): the Qt app compiles against android-34.
+QT_PLATFORM="android-34"
 
 mkdir -p "${TARGET}"
 TARGET="$(cd "${TARGET}" && pwd)"
@@ -46,11 +50,12 @@ if [ ! -x "${TARGET}/cmdline-tools/latest/bin/sdkmanager" ]; then
     rm -f "${TARGET}/${TOOLS_ZIP}"
 fi
 
-if [ ! -x "${TARGET}/build-tools/${BUILD_TOOLS}/aapt2" ] || [ ! -f "${TARGET}/platforms/${PLATFORM}/android.jar" ]; then
-    echo "[Fission 180] installing build-tools ${BUILD_TOOLS} and ${PLATFORM}"
+if [ ! -x "${TARGET}/build-tools/${BUILD_TOOLS}/aapt2" ] || [ ! -f "${TARGET}/platforms/${PLATFORM}/android.jar" ] \
+    || [ ! -f "${TARGET}/platforms/${QT_PLATFORM}/android.jar" ]; then
+    echo "[Fission 180] installing build-tools ${BUILD_TOOLS}, ${PLATFORM} and ${QT_PLATFORM}"
     yes | "${TARGET}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${TARGET}" --licenses >/dev/null 2>&1 || true
     "${TARGET}/cmdline-tools/latest/bin/sdkmanager" --sdk_root="${TARGET}" \
-        "build-tools;${BUILD_TOOLS}" "platforms;${PLATFORM}" "platform-tools" >/dev/null
+        "build-tools;${BUILD_TOOLS}" "platforms;${PLATFORM}" "platforms;${QT_PLATFORM}" "platform-tools" >/dev/null
 fi
 
 echo "[Fission 180] Android SDK ready:"
