@@ -60,14 +60,14 @@ Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11 
 | Change | How | Evidence |
 |-|-|-|
 | BIM, Draft and Tux do not run their InitGui.py | `App.ConfigSet("DisabledAddons", ...)` adds them; FreeCAD's GUI phase reads that value for each module (`FreeCADGuiInit.py:309-316`, `--disable-addon`'s mechanism, `src/App/Application.cpp:2389-2396`). Their App-phase Init.py already ran: import / export types stay registered, their folders stay on `sys.path`, so Draft's DXF / SVG importers still load when used. | GUI test A: `BIMWorkbench` / `DraftWorkbench` not registered, `Arch_rc` / `Draft_rc` / `NavigationIndicatorGui` never imported. Startup report E1-01 measured "0 missing commands" with BIM and Draft off. |
-| Why Tux too | Tux's InitGui.py does `import Arch_rc` (BIM's 38 MB icon module) to detect an old BIM add-on (`.fission180-cache/freecad/squashfs-root/usr/Mod/Tux/InitGui.py:39-46`). Found with an import probe: with only BIM and Draft skipped, the stack of the `Arch_rc` import ended in `Tux/InitGui.py`, line 43, and the source cache still held 41.5 M characters after start. Tux's two other parts are the desktop's status-bar navigation indicator and toolbar keeper (E1-05 turned Tux off with no missing command). | probe log, this session; with Tux skipped the cache held 3.8 M characters |
+| Why Tux too | Tux's InitGui.py does `import Arch_rc` (BIM's 38 MB icon module) to detect an old BIM add-on (`.fission180-cache/freecad/squashfs-root/usr/Mod/Tux/InitGui.py:42-46`). Found with an import probe (`.fission180-cache/quest-native/quest-mode/probe/probe_hook.py`): with only BIM and Draft skipped, the stack of the `Arch_rc` import ended in `Tux/InitGui.py`, line 43 (`logs/arch_rc-import-probe.log`), and the source cache still held 41.5 M characters after start. Tux's two other parts are the desktop's status-bar navigation indicator and toolbar keeper (E1-05 turned Tux off with no missing command). | probe log, this session; with Tux skipped the cache held 3.8 M characters |
 | One OpenBLAS thread | `OPENBLAS_NUM_THREADS=1` unless the launcher set it (`env_to_set`), before numpy loads (startup.md E1-07) | threads after start 19 → 16 (table below) |
 | No splash screen | `General/ShowSplasher = false` (read by `MainWindow::startSplasher`, `src/Gui/MainWindow.cpp:2050-2074`, which runs after the App phase) | GUI test A |
 | Source cache emptied | `linecache.clearcache()` once `shell.settling()` is false (E1-01; PySide's import check fills it) | GUI test H; log line "start-up source cache emptied (80 files, 3.8 million characters)" |
 
 **Memory after start-up has settled** (sandbox, FreeCAD 1.1.4 AppImage + Fission linked as an
 add-on, xvfb, no design, VR not started; 2 starts each, both identical to 0.1 MiB; probe
-`/tmp/.../qm/probe/mem.py` read `/proc/self/status`):
+`.fission180-cache/quest-native/quest-mode/probe/mem.py` read `/proc/self/status`):
 
 | | PC (Quest mode off) | Quest mode (`FISSION180_TEST_QUEST_MODE=fake`) |
 |-|-|-|
@@ -131,7 +131,7 @@ them to `QOpenGLWidget::resizeEvent` (`qtbase v6.8.3 src/widgets/widgets/qabstra
 1036-1064`, read on GitHub), so Coin still gets the view's size. FreeCAD's hidden widget is also
 hidden for good (`gl.hide()` before the window is shown).
 
-Measured after the change (same gdb trace): **4 contexts in Quest mode against 6 on the PC**:
+Measured after the change (same gdb trace, `.fission180-cache/quest-native/quest-mode/logs/gdb-quest-mode.log` and `gdb-pc.log`): **4 contexts in Quest mode against 6 on the PC**:
 Qt's global share context, FreeCAD's start-up check (`StartupProcess.cpp:350`, temporary) and
 Qt's composition RHI (fallback surface + context); neither `QOpenGLWidget` makes one. GUI test E:
 the viewport has updates off and its real size (1538 × 769), `QOpenGLWidget::isValid()` is false
@@ -155,7 +155,7 @@ skips `WA_DontShowOnScreen` windows and `QApplication::event(Quit)` ignores them
 main window was therefore never closed: no "save changes?", no window settings, and it was torn
 down after the event loop while still open. Seen here: the first Quest-mode test run ended with
 `SIGSEGV` in a Python slot of `QMdiArea::subWindowActivated` called from `QWidget::~QWidget`
-(exit code 1); the same quit on the PC ended with exit code 0.
+(exit code 1; `.fission180-cache/quest-native/quest-mode/logs/arch_rc-import-probe.log`, end); the same quit on the PC ended with exit code 0 (`logs/pc-quit-no-crash.log`).
 
 Fix: the hook also sees the application's `Quit` event and first closes the main window FreeCAD's
 own way (`_quit_asked`: `main.close()` runs `MainWindow::closeEvent`; an unsaved design's question
@@ -173,7 +173,7 @@ finishes was not checked.
 |-|-|-|
 | VR starts by itself | `_launch` (after Fission's start) → `try_start()` → `vr_view.start()` | GUI test C; Monado log "VR session started on Monado(XRT) ... 21.0.0" before the test script ran |
 | With no design in front | **hook in `vr_view.py`**: `EMPTY_START` (False on a PC); `start()` then skips "Open a design first" (`Room(None)` already works: `vr_room.py:360-364`; VR already runs without a design after one closes) | test C: `STATE["view"] is None`, frames run; test E: opening a design shows it in VR ("now showing QuestBox") |
-| Ways out refused | wrappers installed by `_guard_exits`: `vr_view.toggle` (the VR command `commands.py:620-628` and View's button `view_ui.toggle_vr`), `vr_view.Context.close_vr` (≡ > Close VR, `vr_menus.py:1505-1506`), `view_ui._vr_stop` (Esc in View, `view_ui.py:702-711`). `vr_view.stop()` itself is untouched, so the headset leaving, a VR failure and quitting still end VR. | test D: all four refused, VR still showing frames |
+| Ways out refused | wrappers installed by `_guard_exits`: `vr_view.toggle` (the VR command `commands.py:607-628` and View's button `view_ui.toggle_vr`, `view_ui.py:715`), `vr_view.Context.close_vr` (≡ > Close VR, `vr_menus.py:1505-1506`), `view_ui._vr_stop` (Esc in View: `view_ui._escape`, `view_ui.py:702-713`). `vr_view.stop()` itself is untouched, so the headset leaving, a VR failure and quitting still end VR. | test D: all four refused, VR still showing frames |
 | Start problems | `vr_view._tell` wrapped: report view only, once per text (a message box would be an invisible window, then a pile of panels once VR runs) | code |
 | VR ended by the headset | a 1 s watch (`_watch`) starts it again: at once after a session of 60 s or more, else after 0, 1, 2, 4, 8, 15, 30 s (`quest_mode_core.Restarts`) | unit tests `RestartsTest` |
 | Quitting | `aboutToQuit`: watch stopped, hook removed, `vr_view.stop()` (session and context end cleanly) | exit code 0 in both test modes |
@@ -237,7 +237,7 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
 
 1. **Click activation hold on the Quest (VR session).** `vr_panels.Layer._activate` asks a window
    to become active and holds the click up to 0.3 s, then does not wait for that window again for
-   10 s (`vr_panels.py:676-700`). On the Quest no window ever becomes active (none is on a
+   10 s (`vr_panels.py:677-700`). On the Quest no window ever becomes active (none is on a
    screen), so the first click on a window every 10 s waits 0.3 s. From reading the code; not
    measured on a headset. Suggestion: in Quest mode skip the hold.
 2. **≡ > Close VR** is refused on the Quest; the VR session may want to hide or rename it there

@@ -429,7 +429,9 @@ place and skips the calls Coin needs: wrong pictures, not crashes, which makes t
 | `SoQtOffscreenRenderer::renderFromBase` (FreeCAD `saveImage`: thumbnails on save, Fission's capture, AI image export, animation video, simulation frames) | new `QOpenGLContext` + `QOffscreenSurface` per call, `QOpenGLFramebufferObject` (Qt) `->bind()`, then Coin draws, then Qt `toImage()` (`src/Gui/SoFCOffscreenRenderer.cpp:605, 622-675`) | clashes three ways: a Qt-made FBO gl4es cannot bind, Qt-made state, and a second context sharing gl4es' single global state. Needs an Android path: draw in VR's context into an FBO made **through gl4es**, read back through gl4es |
 | `neon_shader._render` (Neon self-test) | its own `QOpenGLContext`, a Qt `QOpenGLFramebufferObject`, then `SoGLRenderAction` (`src/Mod/Fission180/fission180/neon_shader.py:132-166`) | same clash; route through the same Android path |
 | `report_ui` GL info | Qt's `functions().glGetString` only (`report_ui.py:99-108`) | harmless (reports the real ES driver, not gl4es) |
-| VR's own context (`vr_view._Context`, `vr_view.py:132-168`) | a Qt context in the share group on an offscreen surface; only Coin draws in it | the right model: keep it, and make it the **only** context that runs gl4es |
+| VR's own context (`vr_view._Context`, `vr_view.py:132-168`; *now `:136-170`*) | a Qt context in the share group on an offscreen surface; only Coin draws in it (*verified: no `QOpenGL*` call in `vr_*.py` besides creating it, `vr_view.py:146-147`*) | the right model: keep it, and make it the **only** context that runs gl4es |
+| *(added by verification)* `QWidget.grab` of a window that contains a `QOpenGLWidget` (VR panels, `vr_panels.py:598`) | rendering a widget tree into a pixmap has no repaint manager, so for a render-to-texture child Qt calls `grabFramebuffer()` (`qtbase:src/widgets/kernel/qwidget.cpp:5594-5603`), which initialises the child's own context and renders it (`qopenglwidget.cpp:1051-1068`) | a second context running Coin through gl4es: no window holding a 3D view may be grabbed for VR, or its GL widget must be skipped |
+| *(added by verification)* FreeCAD main window's RHI | Qt's own OpenGL ES context for compositing, made at window creation because of the hidden `QOpenGLWidget` (4.2) | real GLES only (no gl4es), but memory and a share-group member; consider not creating that hidden widget on Android (`src/Gui/MainWindow.cpp:344-351`) |
 
 ### 5.4 Rules (for W1/W4 and the FreeCAD patches)
 
@@ -438,7 +440,8 @@ place and skips the calls Coin needs: wrong pictures, not crashes, which makes t
 2. **Qt never draws in that context.** No `QOpenGLFramebufferObject`, `QOpenGLWidget`, `QOpenGLFunctions` or
    `QPainter`-on-GL there. Qt only creates it, makes it current and gives OpenXR its EGL handles
    (`QNativeInterface::QEGLContext`, as Qt Quick 3D Xr does, or `eglGetCurrentContext/Display` +
-   `EGL_CONFIG_ID` in C++, mirroring the GLX code at `src/Mod/Fission180XR/xr_view.cpp:365-382`).
+   `EGL_CONFIG_ID` in C++, mirroring the GLX code at `src/Mod/Fission180XR/xr_view.cpp:365-382`; *now
+   `:477-500`; wave 2 meanwhile makes VR's ES context in C++, `xr_view.cpp:447-455`*).
 3. **FBOs that Coin draws into are made through gl4es**; the swapchain image is attached with the **real**
    `glFramebufferTexture2D` on that gl4es-made FBO (plan section 2, gl4es findings).
 4. **Real-GLES code reaches the driver through `eglGetProcAddress` pointers**, never by plain symbol
