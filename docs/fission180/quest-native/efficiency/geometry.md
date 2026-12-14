@@ -169,6 +169,45 @@ wire count, `isSame` order of outer wires) over: the grid, holes in an outline, 
 islands in holes, touching holes, letters (`text.py`) and every golden model; plus a count of
 classifier calls (a counter in a test build) that must fall from n(n-1)/2.
 
+**Verification (2026-12-14): CONFIRMED. The saving holds only if the patch is written as corrected below.**
+The code is as cited: the `break`s at `:137`, `:143`, `:145` only leave the `switch`, so every face is tested.
+Re-measured here (`E6-geometry-verify/fm_now.py`, `fm_now.log`): 144 / 400 / 900 loops took 0.30-0.41 /
+2.06-2.77 / 11.46-11.60 s, 900 holes in a rim 7.7 s, Simple 0.03 / 0.13-0.14 / 0.20-0.22 s. I then
+rebuilt the Bullseye algorithm (its no-reuse path, `:74-257`, `:270-282`, `:337-357`) against the
+AppImage's OCCT in `bullseye_box.cpp` (log: `bullseye_box.log`) and ran it three ways on the same wires.
+All 10 cases gave the same faces: same count, order, area, wire count and outer wire `IsSame`. The cases:
+grids of 144/400/900 circles, a rim with 144/400/900 holes, a 40-ring target, 64 holes with islands,
+near or touching holes, and rims next to diagonal circles.
+
+| case | today | + (u,v) box skip | + hole-box split |
+|-|-|-|-|
+| grid of 900 circles | 5.91 s, 404,550 classifier runs | 0.159 s, 0 | 0.159 s, 0 |
+| rim + 900 holes | 3.54 s, 1,799 | 3.68 s, 1,799 | 0.103 s, 900 |
+| rim + 64 holes with islands | 0.097 s, 2,271 | 0.061 s, 255 | 0.041 s, 192 |
+
+Corrections:
+1. **The box skip alone does nothing for a plate outline with holes**, the most common sketch: every
+   hole lies inside the outline's box. The hole-box split is what saves there (3.5 s -> 0.1 s in the
+   copy), so both parts are needed.
+2. **Hoist the vertex out of the loop.** In FreeCAD 8 of 40 gdb samples of a 900-loop build
+   (`fm900_stacks_summary.txt`; 30 of 40 are in the classifier) are not in the classifier. They are in
+   `hitTest`'s `shape.getSubShape(TopAbs_VERTEX, 1)`, which copies the wire's TopoShape and allocates a
+   new `TopoShapeCache` on every call (`TopoShape.cpp:342-347`). A skip placed inside `hitTest` after
+   that line would leave about 20 % of today's time (~2 s at 900 loops). Take each wire's first vertex,
+   its point, tolerance and (u,v) once, outside the `rit` loop, and test the box before anything else.
+3. **Test in the plane, not in 3D.** Compare the point's (u,v) on the plane against the outer wire's
+   (u,v) box enlarged by tol (the classifier works on that projection, `:220-223`); do not compare the 3D
+   vertex with a flat 3D box. With a plane the caller supplied (`planeSupplied`) or one found within
+   tolerance, a vertex can sit off the plane: outside the 3D box, yet IN after projection.
+4. **FaceMakerRing:** keep its "vertex on an existing hole wire -> Hit" check (`:210-214`) before the
+   skip, or test against the box of the outer wire and its holes. My copy does not cover Ring's hole
+   merging (WireJoiner); the core patch's own test must.
+
+With these changes the 0.2-0.6 s estimate stands: the copy took 0.16 s, plus FreeCAD's per-face element
+mapping, which Simple's 0.2 s already includes. On the Quest the saving is large only for sketches with
+roughly 100 or more loops (grilles, hole grids drawn in a sketch, long texts). One part of "who runs
+it" is wrong: a SubShapeBinder profile reaches the Pocket as faces, not wires (E6-07's verification).
+
 ### E6-02 Part's Python calls hold Python's lock: Python threads cannot take geometry off the main thread
 
 **Evidence.** No `Py_BEGIN_ALLOW_THREADS` / `PyGILStateRelease` anywhere in `src/Mod/Part` (grep:
@@ -206,6 +245,27 @@ these bodies (more on the Quest). CPU and battery unchanged. **Risk:** medium (t
 changes stay on the main thread; a result that arrives after the design changed is dropped by a
 generation counter). **Test:** the GIL-stall probe as a headless test (main-thread stall below 20 ms
 while a native helper computes a 500 ms query), plus a TSan build of the helper on the bodies above.
+
+**Verification (2026-12-14): CONFIRMED. One correction: MeshPart must be given a copy.** The grep is as
+cited: only MeshPart and Sandbox release the lock. I re-ran the test with a different script
+(`gil_probe.py`, `gil_probe.log`; platter, worker thread vs a spinning main thread):
+
+| worker does | worker call | main thread's longest stall |
+|-|-|-|
+| `common` | 137-151 ms | 145.7 ms |
+| `isInside` | 20-25 ms | 20.3 ms |
+| `copy().tessellate(0.5)` | 640-728 ms | 683 ms |
+| `MeshPart.meshFromShape` | 136-148 ms | 1.2 ms |
+| sleep (baseline) | 205 ms | 0.8 ms |
+
+The correction: MeshPart lets go of the lock, but it still changes the shape it is given. Its standard
+mesher runs `BRepTools::Clean(shape)` and then `BRepMesh_IncrementalMesh` on that shape in place, with
+the lock released (`MeshPart/App/Mesher.cpp:229-231`, `AppMeshPartPy.cpp:477-481`). If a thread passes
+it `obj.Shape`, it writes into the document's faces while the main thread may be reading or re-meshing
+them (a data race), and it wipes the view's stored mesh. So point (3) here, and E6-08's "MeshPart in a
+thread", need a `copy()` made on the main thread first (14 ms platter, 28 ms grille900), just like (2).
+Saving: none in CPU or battery (the copy adds work). The gain is responsiveness: the stalls measured
+above leave the frame loop.
 
 ### E6-03 In VR, a dragged handle freezes the picture 40-80 % of the time (preview pacing tuned for the desktop)
 
@@ -247,6 +307,23 @@ OK** (Fusion parity is a desktop mouse). **Test:** `pacing_sim.py` turned into a
 injected clock (the rule from `check_waits.py`): (a) busy share <= 40 % at 160-240 ms; (b) with VR on, a
 stream of changes every 11 ms gives no rebuild until 200 ms of calm; with VR off the existing taskui
 tests unchanged.
+
+**Verification (2026-12-14): CONFIRMED (mechanism and numbers). Both fixes have a cost, and (b) does not
+reach "0 blocked frames".** The author's harness reproduces the table exactly (`pacing_fix_sim.py`,
+`pacing_fix_sim.log`). The fall-off starts slightly below 0.15 s: a 149 ms rebuild is already 71 % busy,
+because the move after a rebuild is compared with the move before it, which can be up to one frame
+older than the rebuild's start. VR counts as a held button (`pointer.buttons()` includes the VR
+trigger, `pointer.py:157-170`), and held=True gives the same rows.
+
+- **Fix (a), simulated** (a change within STREAM_GAP of a rebuild's end counts as streaming): rebuilds
+  of 149-240 ms fall to 40-42 % busy, as predicted. The price is that the part follows less often: the
+  longest wait between two rebuilds grows from 209-300 ms to 372-600 ms (5-8 rebuilds in 3 s instead of
+  10-15). That is a visible desktop change too.
+- **Fix (b), simulated** (SLOW_DRAG = 1/90 s): one rebuild per 3 s drag (two with a 300 ms stop), 1-8 %
+  busy. But that one rebuild (10-21 frames at 120-240 ms) still comes at the start of the drag whenever
+  the dialog's last known cost is one frame or less, or unknown: `_slow()` needs a known cost above
+  SLOW_DRAG (`taskui.py:1888-1900`). To get no rebuild during the drag, treat an unknown or trivial cost
+  as slow while VR runs. (b) changes what the user sees, so it needs Luca's OK, as the finding says.
 
 ### E6-04 `isInside` builds a new point classifier for every point and tests no box
 
@@ -290,6 +367,34 @@ a meshed shape. **Test:** the same-answers check above as a headless test over t
 each also meshed at the view's deflection first, with random points and points on curved faces; a count
 of classifier builds (one per batch).
 
+**Verification (2026-12-14): CONFIRMED for solids. For faces, about half the sites named, a box test
+saves nothing.** `TopoShapePyImp.cpp:2034` is as cited.
+- **C++ re-run** (`classifier_reuse_rerun.log`, under heavier load). Same answers every time.
+
+  | 40 points | new classifier per point | one classifier | box + one classifier |
+  |-|-|-|-|
+  | platter | 807-911 ms | 89-94 ms | 40-41 ms |
+  | grille900 | 1,231-1,517 ms | 120-161 ms | 47-78 ms |
+
+- **Box safety re-run** (`box_rerun.log`): on a cylinder of radius 10 meshed at 1 mm, the meshed
+  `BoundBox` has YMax 9.99689, and 6 of 360 surface points lie outside it while `isInside(on=True)` says
+  True. No point lies outside `optimalBoundingBox(False, True)`.
+
+The correction: 9 of the 21 sites named test a face, not a solid. They are `extrude.py:544, 749`,
+`pattern.py:756`, `text.py:1422`, `sketch_areas.py:356`, `sketch_regions.py:132, 150`,
+`offset_type.py:84` and `ai/ops/core.py:350`.
+- On a face, `isInside` is one BRepExtrema distance per point (`:2019-2031`), and these sites sample
+  their points on the face itself, so a box rules nothing out.
+- Example: `extrude.interior_point`'s 21 x 21 grid (`extrude.py:540-546`, run for ring-like faces) had
+  0 of 441 points outside the face's box. It cost 43-44 ms on a ring and 1,473-1,666 ms on a face with
+  144 holes, 3.3 ms per point (`face_inside.py`, `face_inside.log`).
+- Only the native helper helps there, with a 2D face classifier built once per face
+  (`BRepTopAdaptor_FClass2d`). Its tolerance for "on the boundary" is not the same as BRepExtrema's, so
+  it needs its own same-answers test.
+
+Saving for solids: as stated. For faces: about zero from the Python helper; not measured for the
+native one.
+
 ### E6-05 "Which face / edge is this point on?" measures the distance to every element
 
 **Where.** 123 `distToShape` call sites inside loops (81 files); 91 of them in functions with no box test
@@ -319,6 +424,30 @@ than the element by the mesh's deflection). **Risk:** low with geometry boxes. *
 headless check over golden bodies, unmeshed and meshed at the view's deflection (first match index equal
 for points on, near and off every element); call counts of `distToShape`.
 
+**Verification (2026-12-14): CONFIRMED for "first element within tol" lookups. The list of sites counts
+too many.** Re-run (`element_at.py`, `element_at.log`; 3 points on the last faces, same answers):
+
+| | plain loop | kept boxes first | distToShape calls per lookup |
+|-|-|-|-|
+| platter | 175-285 ms | 3.7-5.7 ms | 409-411 -> 4 |
+| grille900 | 787-829 ms | 2.9-4.3 ms | 908-910 -> 1 |
+
+Building the 411 / 910 geometry boxes once took 16 / 9 ms.
+
+Corrections to the site list:
+- `rebuild.py:2030` is a false positive of the scan. It already sorts faces by box lower bound and
+  stops early (`rebuild.py:2004-2030`, `_Distances`).
+- `decal_ui.py:333`, `emboss_ui.py:438`, `plastic_lip_ui.py:708`, `surfmod.py:1164` and
+  `pattern.py:2042` want the **nearest** element, so a tol box does not apply. They need the
+  lower-bound pruning that `_Distances` already does (same answer, fewer calls).
+- `delete.py:119`, `direct.py:281`, `hole.py:349` and `drafting.py:755` already filter by area, length
+  or curve type first, so only look-alikes reach `distToShape`. What remains is the per-face
+  `Area`/`Length`, an E6-06 item.
+- `fillet_section.py:363` loops over points, not elements, and `loft_ui.py:745` measures only
+  `isSame` matches.
+
+So far fewer than the 91 sites gain the 100-400x. The plain idiom (`move_face.py:53` and the like) does.
+
 ### E6-06 Lists, boxes and mass properties recomputed at every access, inside loops
 
 FreeCAD keeps none of these: each `shape.Faces` builds a new list of Python faces (6.9 ms platter,
@@ -347,6 +476,17 @@ holds a few shapes (RAM: the kept lists, e.g. 910 face wrappers; bounded at a fe
 unit tests of the cache (hit, miss after a change, eviction, no reuse of a dead shape's key) and the
 same-answers checks.
 
+**Verification (2026-12-14): CONFIRMED (the costs). The proposed cache key is unsafe.** `pickpanel.py:150-165`
+is as cited: `isSame` is tested first, but `item.Area` is recomputed for every candidate. The key
+`hashCode` + `ShapeType` + `isSame` ignores orientation. Measured on a box and its `reversed()`
+(`key_check.py`, `key_check.log`): same hashCode, `isSame` True, `isEqual` False, Volume 1000 against
+-1000, `Faces[0]` normals opposite. A facts cache keyed like `shape_checks` would hand a reversed shape
+the other shape's Volume sign and faces. Key on `isEqual`, or add `Orientation` to the key.
+`shape_checks.face_boxes` has the same latent issue: it returns the first shape's face objects. That is
+harmless for the boxes, but not for a caller that reads those faces' normals. One more caution: a
+TShape changed in place (`fix()`, `sewShape()`, meshing in place) keeps its key, so the cache must not
+be used across such calls.
+
 ### E6-07 The profile face is built twice per "through all" Pocket; Fission's whole-sketch faces are not kept
 
 **Where.** `src/Mod/PartDesign/App/FeatureExtrude.cpp:338` calls `getThroughAllLength()`, which builds the
@@ -362,6 +502,32 @@ faces again at each of its 30+ callers' calls. Measured: both calls are in the s
 (0.33-10 s before E6-01; still the larger part of the remaining face making after it). **Risk:** low.
 **Test:** the Pocket's result identical (faces, volume, element names via the golden models) and a
 counter of face builds per rebuild.
+
+**Verification (2026-12-14): CONFIRMED for sketch profiles. Fission's binder profiles already build the
+face once.** `FeatureExtrude.cpp:338`, `:341` and `:368` are as cited.
+
+Measured (`binder_pocket.py`, `binder_pocket.log`; a "through all" Pocket of n circles, touch +
+recompute, 3 runs each). Volume and face count are the same in both columns:
+
+| profile | 144 circles | 400 circles |
+|-|-|-|
+| the sketch itself | 1.52-2.03 s | 8.35-12.16 s |
+| a SubShapeBinder of the same sketch | 0.83-1.00 s | 3.77-4.00 s |
+
+Why: a SubShapeBinder makes the faces itself at its own recompute (`MakeFace` defaults to true,
+`PartDesign/App/ShapeBinder.cpp:351, 920-925`), so the Pocket receives faces and never runs the face
+maker. Fission uses a binder only when `_needs_binder` says so (`extrude.py:1575-1581`: start offset,
+several objects, or another body); otherwise it links the sketch itself (`:2302-2304`). So the common
+case pays twice. And because `_binder` reassigns `Support` at every build (`extrude.py:1686`), binder
+profiles pay one face build per build.
+
+Also missed in the same chain (GUI only, not measured): `ViewProviderSketchBased::updateProfileShape`
+builds the profile face once more at every `Profile` change and every preview update
+(`PartDesign/Gui/ViewProviderSketchBased.cpp:96-132`). Fission assigns `feature.Profile` at every
+build (`extrude.py:2304`), and `PropertyLink*::setValue` has no same-value guard
+(`App/PropertyLinks.cpp:730-740`), so this is plausibly one more face build per build in the GUI. A
+Fission-only way out (a binder for every profile) would change element names of existing designs:
+keep the core patch, and also skip the `Profile` assignment when the value is unchanged.
 
 ### E6-08 Fine meshes made on the design's own shapes stay stored on them
 
@@ -385,6 +551,19 @@ triangles, nothing stored. Separately, a mesh that is only drawn could use the v
 that changes how fine the highlight is drawn, **Luca's OK**. **Risk:** low for the copy. **Test:** after a
 hover / highlight, the document shape's stored triangle count is unchanged (headless count as above).
 
+**Verification (2026-12-14): CONFIRMED.** Re-run on the platter (`tess_rerun.py`, `tess_rerun.log`):
+- The document's shape stored 1,437 triangles before (what a coarse request makes on an unmeshed shape)
+  and 40,302 after `face.tessellate(0.1)` on `obj.Shape.Faces`.
+- With `face.copy(False).tessellate(0.1)` instead, it stays at 1,437.
+
+The hover does mesh the document's own faces: `timeline_hover.py:130` -> `made_by` passes
+`obj.Shape.Faces` (`:59-72`). The view's next update cleans the shape before meshing
+(`ViewProviderExt.cpp:1102-1109`), so the fine mesh never replaces the view's. "Identical triangles"
+holds as long as no finer mesh was already stored on the face (OCCT returns a stored finer mesh as it
+is). The same hover has a bigger cost: `made_by` compares every pair of faces, 3.0-3.1 s on the platter
+and 11.1-11.5 s on grille900 measured here (`hover_cost.py`, `hover_cost.log`). That is sweep-15's
+finding.
+
 ### E6-09 Full validity checks on every build result, mostly uncached
 
 `isValid()` costs 153 ms (platter) and 2,060 ms (grille900), `check(True)` 1.3 s and 10.2 s. Build paths
@@ -401,6 +580,24 @@ build, then its dialog's status line, then OK: the reason the cache was made). *
 check (0.15-2 s on detailed parts). **Risk:** none (same answer for the same shape). **Test:** a count of
 `BRepCheck` runs per preview step (one per new shape).
 
+**Verification (2026-12-14): REFUTED as stated. Every site listed is the first check of a shape just
+built, so a cache saves nothing there.**
+- Each site checks the result its own function has just made: `combine.py:194` (`result`),
+  `shelling.py:211` (the offset's result) and `:387` (the final result), `blend.py:896`,
+  `scale.py:121`, `presspull_core.py:315` (`healed`) and `:332` (`result`), `split_face.py:345, 560`
+  (`out`), `move_face.py:83` (`out`), `fillet_sets.py:920`, and `surfmod.py:968` (a new face per
+  candidate).
+- Each answer decides the outcome (an error, or another route), so the check must run once and cannot
+  be skipped.
+- Every rebuild makes a new TShape, so the next preview cannot hit the cache either.
+
+The same shape is checked again only in the dialogs: after the build path has checked the result, the
+OK and status-line code checks `obj.Shape` once more at `shell_ui.py:876` and `scale_ui.py:753`
+(`fillet_ui` and `draft_ui` already use the cache). Using `shape_checks.is_valid` in both the build path
+and those two dialogs saves one check per OK there (0.15-2 s on detailed parts). That works only if
+`obj.Shape` keeps the result's location (not checked). The cost per check is confirmed by the author's
+numbers.
+
 ### E6-10 TechDraw section cuts validate the whole part twice, only to print a warning (FreeCAD core)
 
 `src/Mod/Part/App/FCBRepAlgoAPI_BooleanOperation.cpp:54-60`: the two-shape constructor runs
@@ -411,6 +608,23 @@ boolean features (`FeaturePartCut.cpp:46` etc.; Fission creates none: grep, only
 (`validating_cut.py`). **Fix:** check only when the cut fails or its result is invalid (the warning still
 appears when it matters). **Risk:** a warning no longer printed for an invalid input whose cut succeeded.
 **Test:** section views of the drawing golden models unchanged; BRepCheck count per section update.
+
+**Verification (2026-12-14): CONFIRMED, and it reaches further than TechDraw: Python's `Shape.slice`
+pays it too.** `FCBRepAlgoAPI_BooleanOperation.cpp:47-60` is as cited, and Fission does make TechDraw
+section views (`drawing.py:43-45, 121`).
+
+The same validating two-shape constructor is used by `CrossSection::sliceSolid` (`CrossSection.cpp:146,
+316`), which is what `Shape.slice` runs (`TopoShapePyImp.cpp:755-767` -> `makeElementSlice`). Measured
+(`slice_probe.py`, `slice_probe.log`, `slice_stacks.txt`):
+- grille900: `slice` 3.28-3.50 s against 2.07-2.08 s for `isValid` of the same solid; 14 of 20 gdb
+  samples of the slice are in `BRepCheck_Analyzer`, under `FCBRepAlgoAPI_BooleanOperation`.
+- platter: `slice` 295-308 ms against 153-156 ms for `isValid`.
+
+Fission calls `Shape.slice` in `drawing.py:2903` (each body of a drawing section), `loft.py:407` (8
+stations per profile pair when rails guide the loft) and `sheetmetal_unfold.py:834`. TechDraw's detail
+views (`DrawViewDetail.cpp:300, 319, 339`), geometric hatches (`DrawGeomHatch.cpp:344`), broken views
+and `DrawProjectSplit` use the same constructor. The proposed core patch fixes all of them: about
+0.15 s (platter) to 2 s (grille900) saved per slice or cut. The risk is as stated.
 
 ## Checked and not a problem (or covered elsewhere)
 
@@ -448,3 +662,83 @@ Scratch (`.fission180-cache/quest-native/E6-geometry/`): `bodies.py`, `occt_cost
 `facemaker.py`, `facemaker_ring.py`, `headless_tax.py`, `cut_breakdown.py`, `pocket30.py` + `stacks.txt`,
 `validating_cut.py`, `view_mesh.py`, `tess_shared.py`, `box_safety.py`, `pacing_sim.py`, `e6probe.py` + `run_gui.sh` + `runs/tax1.json`,
 `scan_calls.py` (+ `.json`), `scan_invariant.py` (+ `.json`), `results.txt`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above by a second agent, same sandbox (4 shared x86_64 cores, load
+1.3-5.7 during the runs, FreeCAD 1.1.4 AppImage, OCCT 7.8.1, no GPU). Scratch scripts, logs and the
+lines they printed: `.fission180-cache/quest-native/E6-geometry-verify/` (`results.txt`). No source file
+was changed.
+
+### For Luca, in plain words
+
+Most of this report holds up, and its biggest finding is real:
+- **Sketch faces (E6-01).** I rebuilt FreeCAD's face-making routine on its own and tried the proposed
+  fix on 10 kinds of sketches. It gave exactly the same faces every time and was far faster: 900
+  separate circles 5.9 s -> 0.16 s, a plate with 900 holes 3.5 s -> 0.1 s. That only works if the
+  patch is written a little differently from what the report says (details under E6-01).
+- **Validity check cache (E6-09).** It would save almost nothing where the report says, because each
+  check there is the first check of a brand-new shape. Only two dialogs check the same shape twice.
+- **Shape-facts cache (E6-06).** As proposed, it could give wrong answers for a part that is "turned
+  inside out" (a reversed shape): negative volume, faces pointing the other way. It needs a stricter
+  key.
+- **Background meshing (E6-02).** FreeCAD's mesher can run in the background, but it must get its own
+  copy of the part, or it scribbles on the design's own data while the screen reads it.
+- **A bigger miss.** Cutting a part with a plane (`Shape.slice`, used by drawings, lofts with rails and
+  sheet-metal unfolding) spends 60-70 % of its time on a check that only prints a warning. The same
+  small FreeCAD fix as E6-10 removes it.
+
+### Verdicts
+
+| id | verdict | revised saving on the Quest |
+|-|-|-|
+| E6-01 | confirmed; fix corrected (both parts needed, vertex hoisted out of the face loop, test in the plane's (u,v), Ring's hole check kept) | copy of the algorithm, same faces: grid 900 5.91 -> 0.16 s, rim + 900 holes 3.54 -> 0.10 s; FreeCAD today 11.5 s / 7.7 s. Only for sketches with ~100+ loops |
+| E6-02 | confirmed; MeshPart needs a copy (it cleans and meshes its input in place, GIL released) | stalls 146 ms (cut), 20 ms (isInside), 683 ms (tessellate) leave the frame loop; no CPU or battery gain (+ the copy) |
+| E6-03 | confirmed; (a) halves busy time but doubles the wait for the part (372-600 ms); (b) still lets one rebuild through at drag start when the cost is unknown or trivial | (a) 71-80 % -> 40-42 % busy at 149-240 ms rebuilds; (b) 1-8 % busy, one block of 10-21 frames per drag unless unknown cost counts as slow in VR |
+| E6-04 | confirmed for solids; 9 of the 21 sites test faces, where the box helps nothing | solids: 807-911 -> 40-41 ms per 40 points (C++); face sites: Python helper ~0, native one with a 2D classifier unmeasured (today 3.3 ms per point on a 144-hole face) |
+| E6-05 | confirmed for first-within-tol lookups; list overcounts (`rebuild.py:2030` already box-first; nearest searches need lower-bound pruning; several sites already prefilter) | 175-829 ms -> 3-6 ms per 3 lookups where the idiom is plain; boxes 9-16 ms once per shape |
+| E6-06 | confirmed (costs); the key must include orientation (`isEqual`) | as stated, once the key is safe |
+| E6-07 | confirmed for sketch profiles; binder profiles already build once; the GUI view provider adds one more build per `Profile` write | one face build per through-all rebuild with a sketch profile (400 circles: 8.4-12.2 s vs 3.8-4.0 s with a binder) |
+| E6-08 | confirmed | as stated (1,437 -> 40,302 stored triangles on the platter; copy keeps 1,437) |
+| E6-09 | refuted as stated (listed sites are first checks of new shapes) | one check per OK in `shell_ui.py:876` and `scale_ui.py:753` only |
+| E6-10 | confirmed, and wider: Python `Shape.slice` pays it (60-70 % of a slice) | 0.15-2 s per section cut, slice, detail view or hatch on detailed parts |
+
+### Costs in this area the report missed
+
+- `Shape.slice` validates the whole solid on every call (`CrossSection.cpp:146, 316` -> validating
+  `FCBRepAlgoAPI_Cut`): 14 of 20 samples, grille900 slice 3.3-3.5 s against `isValid` 2.07 s. Fission:
+  `drawing.py:2903`, `loft.py:407` (8 per profile pair), `sheetmetal_unfold.py:834`. Fix: E6-10's patch.
+- Bullseye's `hitTest` copies the wire's TopoShape and allocates a new `TopoShapeCache` per face pair
+  (`TopoShape.cpp:342-347`): 8 of 40 samples (20 %) of a 900-loop build. It must be hoisted for E6-01's
+  saving.
+- GUI: `ViewProviderSketchBased::updateProfileShape` rebuilds the profile face at every `Profile`
+  write and preview update (`ViewProviderSketchBased.cpp:96-132`). Fission writes `Profile` at every
+  build (`extrude.py:2304`), so that is one more Bullseye per build (not measured).
+- `MeshPart.meshFromShape` changes its input in place with the GIL released (`Mesher.cpp:229-231`):
+  calling it on `obj.Shape` from a thread races with the main thread and drops the view's stored mesh.
+- `shape_checks` keys (`hashCode` + `ShapeType` + `isSame`) ignore orientation; `face_boxes` can hand
+  back a reversed shape's faces with the wrong orientation (latent).
+- TechDraw detail views, geometric hatches, broken views and `DrawProjectSplit` use the same validating
+  boolean constructor as sections (`DrawViewDetail.cpp:300, 319, 339`, `DrawGeomHatch.cpp:344`).
+- Covered elsewhere, not missed: timeline hover's `made_by` (3.0-3.1 s platter, 11.1-11.5 s grille900
+  per hover, measured here) is sweep-15's finding.
+
+### Ranking after verification
+
+E6-01 (with the corrected patch) stays first for designs with many sketch loops. E6-10 moves up
+(slices, sections, details, hatches) and E6-07 next to it. Then E6-02 and E6-03 for VR responsiveness,
+then E6-05 / E6-04 (solids) / E6-06 (with a safe key) and E6-08. E6-09 drops to two dialog sites.
+
+### Files
+
+`.fission180-cache/quest-native/E6-geometry-verify/`:
+- `bullseye_box.cpp` (+ `.log`): copy of the Bullseye algorithm, three variants, same-faces check and
+  classifier counts.
+- `fm_now.py` (+ `.log`): FreeCAD face-maker timings now.
+- `fm900_loop.py` + `fm900_stacks.txt` + `fm900_stacks_summary.txt`: gdb samples of the 900-loop build.
+- `binder_pocket.py` (+ `.log`), `gil_probe.py` (+ `.log`), `pacing_fix_sim.py` (+ `.log`),
+  `face_inside.py` (+ `.log`), `classifier_reuse_rerun.log`, `box_rerun.py` (+ `.log`),
+  `element_at.py` (+ `.log`), `key_check.py` (+ `.log`), `tess_rerun.py` (+ `.log`),
+  `hover_cost.py` (+ `.log`).
+- `slice_probe.py` (+ `.log`) + `slice_stacks.txt`: the `Shape.slice` validation share.
+- `results.txt`: every line these printed.
