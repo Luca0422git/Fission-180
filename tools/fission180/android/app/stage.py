@@ -170,8 +170,8 @@ class Stage:
     def add_native(self, src, rel):
         """An ELF found at REL (under F180_HOME)."""
         e = Elf.of(src)
-        if "AArch64" not in e.machine:
-            raise SystemExit("[Fission 180] stage: %s is not AArch64 (%s)" % (src, e.machine))
+        if self.a.machine not in e.machine:
+            raise SystemExit("[Fission 180] stage: %s is not %s (%s)" % (src, self.a.machine, e.machine))
         if e.interp or e.type == "EXEC":
             self.note("left out (a program, not a library): %s" % rel)
             return
@@ -300,7 +300,7 @@ class Stage:
                 if parts[-1] in ("py.typed",):
                     return True
                 if pkg == "PySide6":
-                    m = re.match(r"(Qt\w+)\.abi3\.so$", parts[-1])
+                    m = re.match(r"(Qt\w+)\.(abi3|cpython-[\w-]+)\.so$", parts[-1])
                     if m and m.group(1) not in PYSIDE_KEEP:
                         return True
                     if parts[-1] == "libpyside6qml.abi3.so" or parts[0] == "QtAsyncio":
@@ -486,6 +486,7 @@ def main():
     p.add_argument("--package-name", required=True)
     p.add_argument("--label", required=True)
     p.add_argument("--version-name", required=True)
+    p.add_argument("--machine", default="AArch64", help="ELF machine (X86-64 for linux_smoke.sh)")
     a = p.parse_args()
     if not a.stdlib_zip and not a.stdlib_dir:
         p.error("--stdlib-zip or --stdlib-dir")

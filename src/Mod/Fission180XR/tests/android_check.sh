@@ -74,29 +74,34 @@ cmake -S "${BUILD}" -B "${BUILD}/b" "${F180_CMAKE_ARGS[@]}" \
 f180_log "android_check: building (-j${F180_JOBS})"
 cmake --build "${BUILD}/b" -j"${F180_JOBS}" > "${OUT}/build.log" 2>&1 || { tail -60 "${OUT}/build.log"; exit 1; }
 LIB="${BUILD}/b/xr/Fission180XR.so"
-grep -a "GL gate" "${OUT}/build.log" | sed 's/^-- //'
+# (the gate also runs after each link; here again, also when nothing had to be rebuilt)
+cmake -DNM="${NM}" -DLIBRARY="${LIB}" -P "${REPO}/src/Mod/Fission180XR/android_gl_gate.cmake" 2>&1 | sed 's/^-- //'
 
 FAILED=0
 f180_log "android_check: ${LIB} ($(stat -c %s "${LIB}") bytes)"
 f180_check_elf "${LIB}" || FAILED=1
-PLAIN="$("${NM}" -D --undefined-only "${LIB}" | awk '{print $NF}' | grep -E '^(gl[A-Z]|glX|glu[A-Z])' || true)"
+IMPORTS="$("${NM}" -D --undefined-only "${LIB}" | awk '{print $NF}')"
+PLAIN="$(echo "${IMPORTS}" | grep -E '^(gl[A-Z]|glX|glu[A-Z])' || true)"
 if [ -n "${PLAIN}" ]; then
     f180_log "android_check: FAILED: plain GL imports: ${PLAIN}"
     FAILED=1
 else
-    f180_log "android_check: no plain gl*/glX*/glu* imports; $("${NM}" -D --undefined-only "${LIB}" | awk '{print $NF}' | grep -c '^f180_gl') gl4es (f180_) imports"
+    f180_log "android_check: no plain gl*/glX*/glu* imports; $(echo "${IMPORTS}" | grep -c '^f180_gl') gl4es (f180_) imports"
 fi
-if "${READELF}" -d "${LIB}" | awk '/NEEDED/ {print $NF}' | grep -q '/'; then
+# (outputs read whole first: with pipefail, grep -q stopping early would fail the pipeline)
+NEEDED="$("${READELF}" -d "${LIB}" | awk '/NEEDED/ {print $NF}')"
+if echo "${NEEDED}" | grep -q '/'; then
     f180_log "android_check: FAILED: a NEEDED entry is a path"
     FAILED=1
 fi
-if ! "${NM}" -D --defined-only "${LIB}" | awk '{print $NF}' | grep -qx PyInit_Fission180XR; then
+EXPORTS="$("${NM}" -D --defined-only "${LIB}" | awk '{print $NF}')"
+if ! echo "${EXPORTS}" | grep -qx PyInit_Fission180XR; then
     f180_log "android_check: FAILED: PyInit_Fission180XR is not exported"
     FAILED=1
 fi
 # Every NEEDED library: one the APK carries (W1's, Qt's, Python's, the NDK's libc++_shared) or an NDK system one.
 SYSTEM_LIBS="$(ls "${F180_LLVM}/sysroot/usr/lib/aarch64-linux-android/${F180_API}/" | grep '\.so$' || true)"
-for n in $("${READELF}" -d "${LIB}" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print $NF}'); do
+for n in $(echo "${NEEDED}" | tr -d '[]'); do
     case "${n}" in
         libgl4es_f180.so|libopenxr_loader.so|libCoin.so|libpython3.11.so|libQt6Core_arm64-v8a.so|libc++_shared.so) ;;
         *) echo "${SYSTEM_LIBS}" | grep -qx "${n}" || { f180_log "android_check: FAILED: NEEDED ${n} is neither shipped nor an NDK system library"; FAILED=1; } ;;

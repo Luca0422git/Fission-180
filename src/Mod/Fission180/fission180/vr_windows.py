@@ -30,6 +30,9 @@ DIALOG_PX_PER_M = 1800.0  # a 450 px dialog is 25 cm wide
 SCAN_EVERY = 0.1  # seconds between looks for new windows
 ANCHOR_REACH = 24  # pixels: a pop-up this close to a mirrored window belongs to it
 SKIP_PROPERTY = "fission180_vr_skip"  # a window with this property set is never shown in VR
+# QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): on the Quest every window is
+# WA_DontShowOnScreen (VR is the only screen), so that attribute no longer means "not shown".
+OFF_SCREEN_SHOWN = False
 NOTE_TEXT = "Type the name on the keyboard"
 NOTE_SIZE = (0.26, 0.032)
 
@@ -282,7 +285,8 @@ def shown_windows():
                 continue
             if widget.windowType() in skip_types or widget.width() < 8 or widget.height() < 8:
                 continue
-            if widget.testAttribute(QtCore.Qt.WA_DontShowOnScreen) or widget.property(SKIP_PROPERTY):
+            off_screen = widget.testAttribute(QtCore.Qt.WA_DontShowOnScreen) and not OFF_SCREEN_SHOWN  # (QUEST HOOK)
+            if off_screen or widget.property(SKIP_PROPERTY):
                 continue
             found.append(widget)
         except RuntimeError:

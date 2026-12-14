@@ -319,7 +319,7 @@ bool startGl(std::string& message)
     }
     auto text = [](const unsigned char* s) { return std::string(s != nullptr ? reinterpret_cast<const char*>(s) : "?"); };
     gGl.srgbWriteControl = gReal.hasExtension("GL_EXT_sRGB_write_control");
-    gGl.info = "OpenGL ES " + text(gReal.getString(kVersion)) + " / " + text(gReal.getString(kRenderer)) + "; gl4es "
+    gGl.info = text(gReal.getString(kVersion)) + " / " + text(gReal.getString(kRenderer)) + "; gl4es "
         + text(glGetString(GL_VERSION)) + "; sRGB write control " + (gGl.srgbWriteControl ? "yes" : "no");
     log("VR's OpenGL ES context: %s", gGl.info.c_str());
     return true;

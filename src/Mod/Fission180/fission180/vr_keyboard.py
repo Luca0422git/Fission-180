@@ -15,9 +15,10 @@ until the field is clicked again.
 
 Which field: Qt's focus widget when Fission's window is active (a PC); else (the Quest, where no
 window is ever active on screen; or another program in front on a PC) the focus widget of the
-window the laser last clicked in, or of the main window when its focus just moved to a text
-field (a tool opened its text box, the browser opened a rename box). A text field that already
-had the keyboard before (a search box at start) does not bring the keyboard by itself.
+window the laser last clicked in, of a dialog waiting for an answer (a modal one: it opened with
+its text field ready), or of the main window when its focus just moved to a text field (a tool
+opened its text box, the browser opened a rename box). A text field of the main window that
+already had the keyboard before (a search box at start) does not bring the keyboard by itself.
 
 Quest mode (quest_mode.py) adds this layer to VR's layers; on a PC it is not loaded (the PC has a
 keyboard). Never lets an exception out: one log line, VR goes on.
@@ -126,6 +127,18 @@ def _main_window():
         return None
 
 
+def _ptr(obj):
+    """The address of a Qt object (Python may give a new wrapper for it each time), or None."""
+    if obj is None:
+        return None
+    try:
+        import shiboken6
+
+        return shiboken6.getCppPointer(obj)[0]
+    except Exception:
+        return id(obj)
+
+
 def _key_code(name):
     return getattr(QtCore.Qt, core.key_name(name), QtCore.Qt.Key_unknown)
 
@@ -187,19 +200,25 @@ class Layer:
         pressed = vp.STATE.get("press_widget")
         if vp.alive(pressed):
             windows.append(pressed.window())
+        modal = QtWidgets.QApplication.activeModalWidget()  # (a dialog asking for something)
+        if modal is not None:
+            windows.append(modal)
         main = _main_window()
         if main is not None:
             windows.append(main)
+        main_key = _ptr(main)
         seen, found = {}, None
         for window in windows:
             try:
                 child = window.focusWidget()
             except RuntimeError:
                 continue
-            key = id(window)
+            key = _ptr(window)
             before = self._focus.get(key, _UNSEEN)
-            moved = before is not _UNSEEN and before is not child
-            seen[key] = child
+            # its focus moved to this widget; or a window other than the main one seen for the
+            # first time (a dialog that opened with its text field ready)
+            moved = (key != main_key) if before is _UNSEEN else before != _ptr(child)
+            seen[key] = _ptr(child)
             candidate = text_field(child)
             if found is None and candidate is not None and (
                     candidate is self.held or moved or self._clicked(candidate)):

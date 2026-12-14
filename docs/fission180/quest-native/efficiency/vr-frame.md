@@ -24,7 +24,7 @@ pretend headset, and again with the real VR module and Monado's simulated headse
   depending on what you do. On an 8 GB headset a long session would run out of memory. A quick
   test of the fix on the busiest places (look each property up once and keep it) halved the
   Python time per frame (1.11 to 0.61 ms; 4.23 to 2.07 ms with the laser moving) and cut the leak
-  by 80 to 87 % in those states.
+  by 79 to 87 % in those states.
 - **Menus and panels redraw their whole picture** when the laser moves over a different button:
   5 to 6 ms each here (10 to 24 ms on the Quest), up to 18 times a second. Each one is a dropped
   frame on the Quest. Panels that mirror Fission's own windows (the browser, a command's dialog)
@@ -92,7 +92,8 @@ of the saving I expect on the Quest.
    and dot, scale label).
 4. `render()` inside `vr_scene.drawing` (`vr_view.py:592`, `vr_scene.py:598`): per picture
    `_refresh` (a full search of the design every 3 s), handles resized for VR, then the module
-   draws both eyes (`xr_view.cpp:960-1050`: one `SoGLRenderAction` per eye), then everything is put
+   draws both eyes (`Session::renderEye` / `drawEyes`, `xr_view.cpp:1242-1390` as of 06:00 today,
+   while W4 was editing it: one `SoGLRenderAction::apply` per eye, `:1302`), then everything is put
    back.
 
 ## 3. Cost per frame, measured
@@ -324,7 +325,7 @@ Other per-frame counts (`out/full1`, `out/full2`):
 ### E3-07 vr_scene re-walks every handle's path on each laser event
 
 - **When / how much**: per pointer event while handles are shown (Extrude): 32 `getNode` (30 us
-  each) and 15 `getField("pickCulling")` (30 us + 49 B leak each) per event: ~1.4 ms per moved
+  each) and 15 `getField("pickCulling")` (30 us + a 44 B leak each) per event: ~1.4 ms per moved
   frame here.
 - **Evidence**: `vr_scene.picking` (`vr_scene.py:745-794`), the list at `:763`, `:771`; cProfile
   `out/full2/prof-extrude.pstats` (callers of `getNode` / `getField`).

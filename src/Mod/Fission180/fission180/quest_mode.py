@@ -32,7 +32,8 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
 Once FreeCAD runs (a moment after Fission's own start):
 - VR starts by itself (FISSION180_TEST_QUEST_MODE=fake: once the test gave vr_view.XR_MODULE its
   pretend headset and called try_start), with no design in front too (an empty world until one is opened from the
-  ≡ menu). It is VR-only: the VR command, View's VR button, Esc in View and Close VR do not end it
+  ≡ menu), showing every window as a panel although each is off the screen (vr_windows'
+  OFF_SCREEN_SHOWN). It is VR-only: the VR command, View's VR button, Esc in View and Close VR do not end it
   (one report line says why); a problem starting it goes to the report view, never into a box
   nobody can see. When VR ends without Fission quitting (the headset left), it is started again
   (at once after a long session, later after repeated failures: quest_mode_core.Restarts);
@@ -301,6 +302,15 @@ def _prepare_vr():
         vr_view.EMPTY_START = True  # (VR starts with no design in front: an empty world)
     else:
         warn("Quest mode: vr_view has no EMPTY_START: VR waits for a design to start")
+    try:
+        from . import vr_windows
+
+        if hasattr(vr_windows, "OFF_SCREEN_SHOWN"):
+            vr_windows.OFF_SCREEN_SHOWN = True  # (every window is off the screen: VR shows them all)
+        else:
+            warn("Quest mode: vr_windows has no OFF_SCREEN_SHOWN: VR shows no dialogs")
+    except Exception as exc:
+        _warn_once("VR's windows", exc)
     layers = getattr(vr_view, "LAYER_MODULES", None)
     if isinstance(layers, list) and "vr_keyboard" not in layers:
         at = layers.index("vr_pointer") if "vr_pointer" in layers else len(layers)
