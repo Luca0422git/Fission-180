@@ -29,6 +29,17 @@ from . import vr_math as m
 
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
+# -- a panel's picture as a texture ---------------------------------------------------------------
+def texture_side(n):
+    """A side (pixels) of a panel's picture as uploaded into its texture: as it is when a power
+    of two, else one texel more, a transparent row or column. The right and top edges blend into
+    it exactly as they did into the padding up to the next power of two that pictures used to
+    get (Coin and gl4es take textures of any size; that padding took up to three times the
+    memory and the upload)."""
+    n = max(int(n), 1)
+    return n if n & (n - 1) == 0 else n + 1
+
+
 # -- the laser on a panel ------------------------------------------------------------------------
 
 AIM_BACK = 0.4  # tests: how far in front of a panel aim_ray starts the laser (metres)

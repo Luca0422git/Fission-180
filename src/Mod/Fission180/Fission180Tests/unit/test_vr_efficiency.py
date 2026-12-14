@@ -11,6 +11,7 @@ efficiency/): the same scene as before, for less work.
   (E3-07);
 - a printed button's lit texture is painted the first time a button shows it (E3-11);
 - the matrix skybox's dome leaves out what its strips hide (E4-03);
+- a panel's picture is padded by one transparent texel, not to a power of two (E4-06).
 
 Runs without FreeCAD: Coin is a pretend one (FakeNode) that counts look-ups and sets."""
 
@@ -27,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from fission180 import vr_controller  # noqa: E402
 from fission180 import vr_controller_core as controller_core  # noqa: E402
 from fission180 import vr_input as vi  # noqa: E402
+from fission180 import vr_panels_core  # noqa: E402
 from fission180 import vr_pointer  # noqa: E402
 from fission180 import vr_room  # noqa: E402
 from fission180 import vr_scene  # noqa: E402
@@ -550,6 +552,19 @@ class MatrixDome(unittest.TestCase):
                     hit = _wall_hit(eye, sample)
                     self.assertIsNotNone(hit, (eye, sample))
                     self.assertTrue(bottom <= hit[1] <= top, (eye, sample, hit))
+
+
+# -- E4-06: a panel's texture ----------------------------------------------------------------------
+class PanelTexture(unittest.TestCase):
+    def test_one_transparent_texel_more_unless_a_power_of_two(self):
+        cases = {416: 417, 643: 644, 560: 561, 1120: 1121, 43: 44, 256: 256, 512: 512, 4: 4, 1: 1, 4095: 4096,
+                 4096: 4096, 3: 4, 2: 2}
+        for n, want in cases.items():
+            self.assertEqual(vr_panels_core.texture_side(n), want, n)
+
+    def test_far_smaller_than_the_powers_of_two(self):
+        fan = vr_panels_core.texture_side(560) * vr_panels_core.texture_side(1120)
+        self.assertLess(fan, 0.31 * 1024 * 2048)
 
 
 if __name__ == "__main__":

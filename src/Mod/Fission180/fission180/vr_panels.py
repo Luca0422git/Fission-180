@@ -105,10 +105,6 @@ def room_pose(panel, ctx):
     return panel.pose
 
 
-def _pot(n):
-    return 1 << max(int(n) - 1, 0).bit_length()
-
-
 # -- Panel -----------------------------------------------------------------------------------------
 
 
@@ -256,7 +252,8 @@ class Panel:
 
     def _upload(self, image):
         """Into Coin's texture: RGBA bytes, rows bottom-up (OpenGL's order, Qt's are top-down),
-        padded to a power of two (the picture fills the s, t part of it)."""
+        padded by a transparent row or column where its side is not a power of two
+        (core.texture_side; the picture fills the s, t part of it)."""
         img = image.convertToFormat(QtGui.QImage.Format_RGBA8888)
         w, h = img.width(), img.height()
         if w < 1 or h < 1:
@@ -265,7 +262,7 @@ class Panel:
             img = img.scaled(min(w, MAX_TEXTURE), min(h, MAX_TEXTURE), QtCore.Qt.KeepAspectRatio,
                              QtCore.Qt.SmoothTransformation)
             w, h = img.width(), img.height()
-        full_w, full_h = _pot(w), _pot(h)
+        full_w, full_h = core.texture_side(w), core.texture_side(h)
         rows = img.mirrored(False, True)
         if (full_w, full_h) != (w, h):
             rows = rows.copy(0, 0, full_w, full_h)  # (outside the picture: 0, see-through)
