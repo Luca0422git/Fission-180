@@ -94,6 +94,49 @@ gl4es): direct loses everything after a saved-and-restored framebuffer, fbo draw
 - Sizes: Qt's high-DPI scaling makes Qt's pixels Android's dp; dialogs are kept on the screen by
   `dialog_fit`. A phone (shortest side under 600 dp) or a tablet is named in the report view.
 
+## Taps in menus, drop-downs and dialogs: Qt's platform plugin, rebuilt
+
+**The bug.** With Qt 6.8.3 a finger tap in any window that is not at the screen's top-left corner (a
+menu, a drop-down list, a dialog) reached Qt at the wrong place. The tap's position is moved by the
+window's position twice: Qt's Java side (`QtWindow.onTouchEvent`, in the kit's `Qt6Android.jar`) adds
+the window's place in its parent view, then Qt's Android platform plugin (`androidjniinput.cpp`,
+`touchAdd()`) adds the window's position again with `QWindow::mapToGlobal` (in device-independent
+pixels). Qt's own reports: QTBUG-127925, QTBUG-130576. Qt fixed it in 6.9.1 with two commits that go
+together: `1bf44cc7` in the plugin (`touchAdd()` maps with `window->handle()->mapToGlobalF()`) and
+`141f0611` in the Java code (Java stops adding the window's position).
+
+**The backport.** Only the plugin changes, only `touchAdd()`
+(`tools/fission180/android/deps/qt-android-plugin/touch-mapping.patch`, which explains it line by
+line): a top-level window's touch is taken as Java sends it (already the global position); a child
+window's gets its parent's position added (`QPlatformWindow::mapToGlobalF`, physical pixels). That is
+the position Qt 6.9.1's two commits give together. Upstream's plugin line alone would not do here:
+with 6.8.3's Java code unchanged it would add the window's position twice again. Qt's Java jar and
+every other file of Qt stay as shipped.
+
+**How it is built.** `tools/fission180/android/deps/qt-android-plugin/build.sh` (once; `FORCE=1`
+rebuilds) downloads qtbase 6.8.3's source (pinned sha256), applies the patch and builds the plugin
+with Qt's own build rules, which the Qt kit carries (`Qt6BuildInternals`), against the installed Qt
+for Android: the same sources, features (Vulkan, style assets), flags (`-Oz`, hidden visibility,
+stack protector, ...), version script and plugin metadata as Qt's build, NDK r26b, API 28 as Qt's.
+It installs `.fission180-cache/android/prefix/arm64-v8a/plugins/platforms/libplugins_platforms_qtforandroid_arm64-v8a.so`
+and checks it against the kit's prebuilt plugin every run: no SONAME and the same 11 NEEDED libraries
+in the same order, the same 8 exported symbols (versions included), the same plugin metadata, every
+undefined symbol exported by its libraries, and undefined symbols that differ from the prebuilt's
+only by `touchAdd()`'s two (`+ QPlatformWindow::mapToGlobalF`, `- QWindow::mapToGlobal(QPointF)`).
+Measured on the first build (2026-12-14): 635,720 bytes against the prebuilt's 635,672, every section
+the same size except `.text` (+32 bytes) and `.dynstr` (+10); compared instruction by instruction
+(the operation, not its addresses: 78,456 instructions in the prebuilt, 78,464 here), every
+difference is in `androidjniinput.cpp`'s code (`touchAdd()` and the compiler's outlined helpers of
+that file), so the rest is the same code as Qt's own build.
+
+**In the APK.** `build_apk.sh` stops at once without it (also with `F180_ALLOW_MISSING=1`), puts it in
+the package folder, which androiddeployqt copies over the kit's prebuilt plugin, and checks that the
+Gradle project holds this one; `check_apk.sh` checks that the APK's plugin is the fixed one (by its
+symbols, so Gradle's stripping does not matter).
+
+Not checkable here: a tap on a real phone. Watch: a drop-down list's items, a menu's entries, a
+dialog's buttons.
+
 ## The app shell's no-VR status screen
 
 `flat_mode.hide_status_screen()` is the hook: PySide has no Java bridge on Android, so the shell is

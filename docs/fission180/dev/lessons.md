@@ -197,3 +197,13 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   stops before building when either file is missing or is another key (`signing_key.sh`);
   `F180_NEW_SIGNING_KEY=1` only on purpose. Never commit the key, never sign a Quest build with any
   other.
+- **Backporting one upstream fix: read its commit message and find its companions first.**
+  (2026-12-14) Taps landing in the wrong place in Qt 6.8.3's menus and dialogs looked like a
+  one-line fix in Qt's Android plugin (Qt 6.9.1, `1bf44cc7`, `touchAdd()`). Its sister commit of the
+  same day and the same bug numbers (`141f0611`) deletes a line in Qt's Java `QtWindow.onTouchEvent`
+  that already adds the window's position; with 6.8.3's Java unchanged, the plugin line alone would
+  have moved every tap by the window's position twice again. Check the other side (`javap -c` on the
+  kit's `jar/Qt6Android.jar` shows what actually ships) and list the commits between the two tags:
+  `git clone --bare --filter=blob:none --shallow-exclude=v6.9.0 --branch v6.9.1
+  https://github.com/qt/qtbase` works here (GitHub's API is refused for qt/qtbase).
+  `deps/qt-android-plugin/touch-mapping.patch` is the result.

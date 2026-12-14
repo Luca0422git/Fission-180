@@ -18,6 +18,9 @@
 # - every file in lib/arm64-v8a is lib*.so (Android installs nothing else), AArch64, and every
 #   library it needs is in the APK or one of Android's public NDK libraries (API 34); no
 #   build-machine paths; one Qt, one libc++_shared.so
+# - Qt's Android platform plugin is the one rebuilt with the touch fix (deps/qt-android-plugin), not
+#   the Qt kit's: it uses QPlatformWindow::mapToGlobalF and no longer QWindow::mapToGlobal(QPointF)
+#   (with the kit's, taps in menus, drop-downs and dialogs land in the wrong place)
 # - the GL-symbol gate (gl4es-proof.md section 4): no library calls a plain OpenGL name
 #   (gl*/glX*/glu*) except Qt's own libraries and PySide6's Qt modules, which use the real
 #   OpenGL ES; plain egl* only in Qt, PySide6, Fission180XR, gl4es and the OpenXR loader
@@ -263,6 +266,21 @@ if [n for n in names if "/Qt/lib/" in n or "PySide6/Qt/" in n]:
     bad("a second Qt inside the APK (PySide6/Qt)")
 if "libc++_shared.so" not in own:
     bad("no libc++_shared.so")
+# Qt's platform plugin: the rebuilt one (deps/qt-android-plugin/touch-mapping.patch changes the
+# references of touchAdd(): + QPlatformWindow::mapToGlobalF(QPointF), - QWindow::mapToGlobal(QPointF)).
+qpa = "libplugins_platforms_qtforandroid_arm64-v8a.so"
+if qpa not in own:
+    bad("no Qt platform plugin " + qpa)
+else:
+    qpa_undef = subprocess.run([nm, "-D", "--undefined-only", os.path.join(tmp, "lib", qpa)],
+                               capture_output=True, text=True).stdout
+    qpa_fixed = ("_ZNK15QPlatformWindow12mapToGlobalFERK7QPointF" in qpa_undef
+                 and "_ZNK7QWindow11mapToGlobalERK7QPointF" not in qpa_undef)
+    show("Qt platform plugin (%s)" % qpa,
+         ["rebuilt with the touch fix (deps/qt-android-plugin): %s" % ("yes" if qpa_fixed else
+          "NO: the Qt kit's own, taps in menus, drop-downs and dialogs land in the wrong place")])
+    if not qpa_fixed:
+        bad("%s is not the rebuilt one with the touch fix (tools/fission180/android/deps/qt-android-plugin/build.sh)" % qpa)
 main_lib = "libFission180_arm64-v8a.so"
 if main_lib not in own:
     bad("no " + main_lib)
