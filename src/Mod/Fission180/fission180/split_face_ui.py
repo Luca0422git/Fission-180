@@ -242,7 +242,8 @@ class SplitFacePanel(BodyPanel):
             bodies.show_tip(bodies.body_of(self.target))
             base = self.target.BaseFeature
             if base is not None and not self.target.Shape.isNull():
-                extra = len(self.target.Shape.Faces) - len(base.Shape.Faces)
+                # counted, no lists of faces made (two per preview, for a note)
+                extra = self.target.Shape.countElement("Face") - base.Shape.countElement("Face")
                 self.note.setText(
                     "%d more face%s" % (extra, "" if extra == 1 else "s") if extra > 0 else ""
                 )

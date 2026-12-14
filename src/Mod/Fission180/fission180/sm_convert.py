@@ -171,7 +171,7 @@ class ConvertFeature:
     def execute(self, obj):
         base = obj.BaseFeature
         try:
-            if base is None or base.Shape.isNull() or not base.Shape.Solids:
+            if base is None or base.Shape.isNull() or base.Shape.countElement("Solid") == 0:
                 raise ConvertError("Convert to Sheet Metal needs a solid before it")
             face = ""
             if obj.Face:

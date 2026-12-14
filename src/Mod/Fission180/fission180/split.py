@@ -316,7 +316,7 @@ class SplitFeature:
     def execute(self, obj):
         body = bodies.body_of(obj)
         base = obj.BaseFeature
-        if base is None or base.Shape.isNull() or not base.Shape.Faces:
+        if base is None or base.Shape.isNull() or base.Shape.countElement("Face") == 0:
             raise SplitError("There is no body before this step to split.")
         refs = feature_tools(obj)
         if not refs:
