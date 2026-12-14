@@ -566,11 +566,6 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
     od = outer_diameter(s)
     edges = []
     rib_edges = []  # base edges of the ribs (beyond the shank's root circle)
-    # The body's edges with their boxes (1e-3 mm wider), read once for every candidate: the
-    # list was built again for each one and each of its edges measured (0.2 s per new edge on
-    # a body of 2,700 edges). `base` is build_shape's copy, without a mesh, so each box comes
-    # from the edge's geometry and holds every point within 1e-6 of it.
-    old_edges = None
     for edge in result.Edges:
         try:
             mid = edge.valueAt(
@@ -596,20 +591,8 @@ def _root_fillet(result, base, roots, radius, s, label, notes=None):
         try:
             if base.distToShape(Part.Vertex(mid))[0] > 1e-5:
                 continue
-            if old_edges is None:
-                found = []
-                for old in base.Edges:
-                    box = old.BoundBox
-                    if box.isValid():
-                        box.enlarge(1e-3)
-                        found.append((old, box))
-                    else:
-                        found.append((old, None))  # (no box: always measured)
-                old_edges = found
             on_old = False
-            for old, box in old_edges:
-                if box is not None and not box.isInside(mid):
-                    continue  # farther than 1e-3 from this edge
+            for old in base.Edges:
                 if old.distToShape(Part.Vertex(mid))[0] < 1e-6:
                     on_old = True
                     break
