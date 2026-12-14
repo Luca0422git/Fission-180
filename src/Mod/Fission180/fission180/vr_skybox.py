@@ -165,8 +165,10 @@ def _white(coin, sep):
     sep.addChild(white)
 
 
-def _dome(coin, colours, latitudes=core.LATITUDES):
-    points, tris, elevations = core.dome(core.RADIUS, core.AROUND, latitudes=latitudes)
+def _dome(coin, colours, latitudes=core.LATITUDES, shape=None):
+    """The dome in the colours' ramp (shape: (points, triangles, elevations), core.dome's by
+    default)."""
+    points, tris, elevations = shape or core.dome(core.RADIUS, core.AROUND, latitudes=latitudes)
     return _faces(coin, points, tris, colours=[core.ramp(colours["stops"], e) for e in elevations])
 
 
@@ -236,7 +238,7 @@ def build_vaporwave(coin, colours, _skybox=None):
 
 def build_matrix(coin, colours, skybox=None):
     sep = coin.SoSeparator()
-    sep.addChild(_dome(coin, colours))
+    sep.addChild(_dome(coin, colours, shape=core.matrix_dome()))  # (none of it behind the strips)
     texture = rgb_texture(matrix_image(colours))
     groups = [[] for _speed in core.MATRIX_SPEEDS]
     for i, strip in enumerate(core.strips()):

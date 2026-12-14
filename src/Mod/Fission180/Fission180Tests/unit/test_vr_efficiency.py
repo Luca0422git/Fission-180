@@ -10,10 +10,12 @@ efficiency/): the same scene as before, for less work.
 - the separators on a drag handle's path are found once per handle, not on every laser event
   (E3-07);
 - a printed button's lit texture is painted the first time a button shows it (E3-11);
+- the matrix skybox's dome leaves out what its strips hide (E4-03);
 
 Runs without FreeCAD: Coin is a pretend one (FakeNode) that counts look-ups and sets."""
 
 import contextlib
+import math
 import os
 import sys
 import types
@@ -28,6 +30,7 @@ from fission180 import vr_input as vi  # noqa: E402
 from fission180 import vr_pointer  # noqa: E402
 from fission180 import vr_room  # noqa: E402
 from fission180 import vr_scene  # noqa: E402
+from fission180 import vr_skybox_core as sky  # noqa: E402
 
 
 # -- a pretend Coin --------------------------------------------------------------------------------
@@ -490,6 +493,63 @@ class Separators(unittest.TestCase):
         kit.full, kit.top, kit.length = FakePath([coin.SoSeparator()]), coin.SoSeparator(), 1
         kit.culling = None
         self.assertEqual(len(kit.separators(coin)), 2)
+
+
+# -- E4-03: the matrix's dome without what the strips hide -----------------------------------------
+def _wall_hit(eye, point):
+    """Where the ray from eye to point crosses the strips' wall (a 32-sided prism, sky.strips):
+    (t along the ray, height there), or None."""
+    best = None
+    for corners, _uv in sky.strips():
+        (x0, _y0, z0), (x1, _y1, z1) = corners[0], corners[1]
+        dx, dz = point[0] - eye[0], point[2] - eye[2]
+        ex, ez = x1 - x0, z1 - z0
+        det = dx * (-ez) - dz * (-ex)
+        if abs(det) < 1e-12:
+            continue
+        rx, rz = x0 - eye[0], z0 - eye[2]
+        t = (rx * (-ez) - rz * (-ex)) / det
+        s = (dx * rz - dz * rx) / det
+        if 0.0 < t < 1.0 and -1e-9 <= s <= 1.0 + 1e-9 and (best is None or t < best[0]):
+            best = (t, eye[1] + t * (point[1] - eye[1]))
+    return best
+
+
+class MatrixDome(unittest.TestCase):
+    def test_the_hidden_band_lies_inside_the_strips(self):
+        low, high = sky.matrix_hidden()
+        top = math.degrees(math.atan2(sky.MATRIX_SPAN[1], sky.MATRIX_RADIUS))
+        bottom = math.degrees(math.atan2(sky.MATRIX_SPAN[0], sky.MATRIX_RADIUS))
+        self.assertGreater(sky.MATRIX_HIDDEN_MARGIN, 0.0)
+        self.assertTrue(bottom < low < 0.0 < high < top, (bottom, low, high, top))
+
+    def test_two_thirds_of_the_dome_left_out(self):
+        points, kept, elevations = sky.matrix_dome()
+        full = sky.dome(sky.RADIUS, sky.AROUND, latitudes=sky.LATITUDES)
+        self.assertEqual((points, elevations), (full[0], full[2]), "the same points and colours")
+        self.assertEqual((len(full[1]), len(kept)), (384, 128))
+        self.assertTrue(set(kept) <= set(full[1]))
+        self.assertEqual(sky.triangles("matrix"), 128 + 2 * sky.STRIPS)
+        self.assertEqual(sky.triangles("gradient"), 384, "the other skies keep their whole dome")
+
+    def test_every_triangle_left_out_is_behind_the_strips(self):
+        """Seen from either eye and from a head up to a metre off the sky's middle (the sky follows
+        the head every frame), every corner, edge middle and middle of each triangle left out is
+        behind the strips' wall (opaque, drawn after the dome with no depth test): the same
+        picture without it."""
+        points, kept, _e = sky.matrix_dome()
+        dropped = [t for t in sky.dome(sky.RADIUS, sky.AROUND, latitudes=sky.LATITUDES)[1] if t not in set(kept)]
+        bottom, top = sky.MATRIX_SPAN
+        for eye in ((0.0, 0.0, 0.0), (0.032, 0.0, 0.0), (-0.032, 0.0, 0.0), (0.0, 0.3, 0.0), (0.0, -0.3, 0.0),
+                    (0.5, 0.0, 0.5), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)):
+            for tri in dropped:
+                a, b, c = (points[i] for i in tri)
+                mids = [tuple((p[k] + q[k]) / 2.0 for k in range(3)) for p, q in ((a, b), (b, c), (c, a))]
+                middle = tuple((a[k] + b[k] + c[k]) / 3.0 for k in range(3))
+                for sample in [a, b, c] + mids + [middle]:
+                    hit = _wall_hit(eye, sample)
+                    self.assertIsNotNone(hit, (eye, sample))
+                    self.assertTrue(bottom <= hit[1] <= top, (eye, sample, hit))
 
 
 if __name__ == "__main__":

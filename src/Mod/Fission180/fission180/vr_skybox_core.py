@@ -46,6 +46,11 @@ MATRIX_RADIUS = 30.0
 MATRIX_SPAN = (-25.0, 25.0)  # metres below and above the head
 TILE_M = 24.0  # metres the texture covers, across and down
 MATRIX_SPEEDS = (0.03, 0.045, 0.06)  # textures a second, the strips' three speeds
+# The strips hide most of the matrix's dome (they are opaque and drawn after it, with no depth
+# test): the dome is built without the triangles behind them (matrix_dome), a third of a full
+# layer of pixels less per eye. Kept this many degrees inside the strips' top and bottom edges
+# as seen from their middle (the dome's triangles are flat; the eyes are off the middle).
+MATRIX_HIDDEN_MARGIN = 5.0
 GLYPHS = "0123456789ABCDEFHKMNTXZ:=*+<>"
 
 # city
@@ -290,6 +295,24 @@ def strips(radius=MATRIX_RADIUS, bottom=MATRIX_SPAN[0], top=MATRIX_SPAN[1], coun
     return out
 
 
+def matrix_hidden(radius=MATRIX_RADIUS, bottom=MATRIX_SPAN[0], top=MATRIX_SPAN[1], margin=MATRIX_HIDDEN_MARGIN):
+    """The elevations (low, high: degrees) the strips hide all round, seen from their middle
+    (where their corners are farthest: the lowest top edge, the highest bottom edge), less the
+    margin."""
+    return (math.degrees(math.atan2(bottom, radius)) + margin,
+            math.degrees(math.atan2(top, radius)) - margin)
+
+
+def matrix_dome(radius=RADIUS, around=AROUND, latitudes=LATITUDES, hidden=None):
+    """The matrix's dome: dome() without the triangles whose three corners all lie within the
+    elevations the strips hide (hidden: (low, high) degrees; matrix_hidden() when None). The
+    points stay as they are (the kept triangles' colours unchanged)."""
+    low, high = matrix_hidden() if hidden is None else hidden
+    points, tris, elevations = dome(radius, around, latitudes=latitudes)
+    kept = [t for t in tris if not all(low <= elevations[i] <= high for i in t)]
+    return points, kept, elevations
+
+
 def matrix_glyphs(seed=7, columns=MATRIX_COLUMNS, rows=MATRIX_ROWS):
     """The characters painted on the matrix's texture: per column, rows from the top, each
     (character, brightness 0..1): one or two drops, a bright head (1.0) with a fading trail
@@ -358,7 +381,7 @@ def building_quads(blds, radius):
 
 def triangles(kind):
     """How many triangles a skybox draws (its cost)."""
-    count = len(dome(latitudes=LATITUDES)[1])
+    count = len((matrix_dome() if kind == "matrix" else dome(latitudes=LATITUDES))[1])
     if kind == "vaporwave":
         count += 2 * len(sun_bands()[0])
     elif kind == "matrix":
