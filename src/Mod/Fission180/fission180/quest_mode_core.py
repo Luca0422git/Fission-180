@@ -16,6 +16,15 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
   run, later after repeated failures (a clock the caller gives: tests drive it).
 - exit_refused(why): what Fission says when a person's way out of VR is refused (there is no
   desktop to go back to).
+- run_steps: the start-up steps of Quest mode, each one on its own (a step that raises is told
+  and the others still run; a step that needs an earlier one is skipped when that one did not
+  happen: no window goes off the screen unless VR's start is scheduled).
+- One OpenGL context (gl-audit.md risk 2, qt-on-quest.md 5; fission180/quest_gl.py): CoinWatch
+  tells when Coin draws a design in an OpenGL context that is not VR's; no_pictures says what is
+  not made on the Quest and why; GL_SITES lists every place in Fission's Python that makes an
+  OpenGL context or draws Coin off screen, with what Quest mode does there (a unit test finds
+  them all in the source: a new one must be listed); AfterImport runs a function on a module
+  as soon as it is imported (the guards wrap modules only when something loads them).
 """
 
 import sys

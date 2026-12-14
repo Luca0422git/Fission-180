@@ -175,9 +175,9 @@ times slower per core than this sandbox; nothing here ran on a headset.
   plus a screenshot comparison by Luca.
 - **Verification (2026-12-14): CONFIRMED as a cost; the fix changes the look (as the report
   says), so it is not a no-change fix.** `cut_preview.py:60-61` as quoted; the angular limit
-  is `defaultAngularDeflection` (`TopoShape.cpp:223-231`) used by `getFaces`
+  is `defaultAngularDeflection` (`TopoShape.cpp:224-231`) used by `getFaces`
   (`:3651-3667`); the view's own meshing reads `MeshDeviation` / `MeshAngularDeflection`
-  (`ViewProviderExt.cpp:941-942`) and meshes at `Part::Tools::getDeflection` and that angle
+  (`ViewProviderExt.cpp:942-943`) and meshes at `Part::Tools::getDeflection` and that angle
   (`:1079-1109`, `Tools.cpp:890-897`). The callers hand in fresh shapes or copies
   (`presspull_ui.py:1024` `tool.copy()`; `extrude_bodies.before_shape` defaults to
   `copy=True`, `extrude_bodies.py:494`). The triangle counts are in `s04/m_cutprev2.out`.
@@ -233,10 +233,10 @@ times slower per core than this sandbox; nothing here ran on a headset.
   analysis scenarios (cover / uncover), `check_waits.py`; the g_gui.py numbers again.
 - **Verification (2026-12-14): CONFIRMED; do (a) and (b), and leave (c) out until a GUI run
   proves it.** The code is as described: the observer is at `display_ui.py:677-711`, added
-  once by `enable` (`:727-729`); `schedule` / `_run` is at `:194-217`; `draw` at `:265-279`;
+  once by `enable` (`:728-730`); `schedule` / `_run` is at `:194-217`; `draw` at `:265-279`;
   the loop at `:550-580`. `hide` needs a switched-off kind and `_STATE["on"]` (`:557`). (a)
   gives the same result: with `_STATE["hidden"]` empty every pass computes `hide = False`, and
-  only held keys (none for this design) or deleted objects are acted on (`:575-580`). (b)
+  only held keys (none for this design) or deleted objects are acted on (`:579-581`). (b)
   gives the same list: `Document::findObjects` keeps document order and uses `isDerivedFrom`
   (`src/App/Document.cpp:3694-3727`). An `App::` type never imports a module
   (`src/Base/Type.cpp:113-116`), and analyses are only made as `App::FeaturePython`
@@ -350,9 +350,9 @@ times slower per core than this sandbox; nothing here ran on a headset.
   wide exact and 50.0000 with a mesh; a sphere is 20.0000 and 19.9878. So the fingerprint
   strings change, and they flip when a source gets or loses its mesh (shown or hidden),
   which sets off a full `hidden_lines` run. (a) also saves nothing when the source or its
-  component has a Placement, because `global_shape` copies then anyway (`bodies.py:357-361`).
+  component has a Placement, because `global_shape` copies then anyway (`bodies.py:360-364`).
   (b) `global_shape` also applies the parent component's global Placement
-  (`bodies.py:353-363`). A key made only of each source's own (`hashCode`, Placement) would
+  (`bodies.py:359-364`). A key made only of each source's own (`hashCode`, Placement) would
   keep an old fingerprint after a component is moved, and the section's lines would not
   update.
   The same saving, done safely: keep the copies and key the fingerprint memo by each source's
@@ -491,9 +491,9 @@ times slower per core than this sandbox; nothing here ran on a headset.
   in the GUI does, a face's box can lie inside the face. Measured (`v04/v_facebox.py`,
   `.out`): a round face's box stopped at ZMax 29.9589 while the face reaches 30.0000. Whole
   shapes: `v04/v_bbox.out`. `drafting._face_at` is safe because it falls back to a full
-  `distToShape` scan (`drafting.py:983-990`). `find_face` has no fallback. Today the margin
+  `distToShape` scan (`drafting.py:985-993`). `find_face` has no fallback. Today the margin
   `max(tol, slack)` is usually larger than that shrink, because `slack` is half the decal's
-  smaller side (`decal.py:316-321`), but nothing guarantees it: a tiny decal or a coarse
+  smaller side (`decal.py:315-320`), but nothing guarantees it: a tiny decal or a coarse
   MeshDeviation preference would skip the right face. Add the mesh deflection to the margin,
   e.g. the box's (X+Y+Z)/300 times the larger of 0.2 and the Part MeshDeviation preference.
   (c) Build the map in `shape.Faces` order, with no repeats by `isSame`, as
@@ -575,9 +575,9 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Test: `navbar_display.py` (each style, ground shadow / plane, offset slider).
 - **Verification (2026-12-14): CONFIRMED as a cost; the key as written misses the ground
   height.** The code is as described: `_hidden_edges` (`display_ui.py:369-411`); `_ground`
-  calls `ground_box` and then `ground_z`, which calls it again (`:431-438`). `sa.mesh` keeps
+  calls `ground_box` and then `ground_z`, which calls it again (`:441`, `:444`, `:431-435`). `sa.mesh` keeps
   no cache (`surface_analysis.py:666-683`). The failure: every shadow point is placed at
-  `z + lift` (`:486`), and `z` comes from the box of ALL shown bodies (`:430-434`). Drag one
+  `z + lift` (`:487`), and `z` comes from the box of ALL shown bodies (`:431-435`). Drag one
   component below the others and the ground drops, but the reused shadows of the unchanged
   bodies stay at the old height. Fix: add `z` (and the `lift`) to the shadow's key, or build
   the shadows at z = 0 under one `SoTranslation` that each draw sets. The fill mesh also
@@ -663,3 +663,69 @@ Opened outside the chunk to establish when code runs or what it costs (not audit
 `src/Gui/Quarter/QuarterWidget.cpp`, `src/Mod/Part/App/TopoShape.cpp`,
 `src/Mod/Part/App/TopoShapePyImp.cpp`, `src/Mod/Part/App/Tools.cpp`,
 `src/Mod/Part/Gui/ViewProviderExt.cpp`, `src/Mod/TechDraw/App/DrawViewPartPyImp.cpp`.
+
+## Verification (2026-12-14)
+
+An adversarial check of every finding above, by a second agent. No source file was changed,
+and there were no git operations. Scratch scripts and their outputs are in
+`.fission180-cache/quest-native/sweep/v04/`.
+
+**In plain words, for Luca.** All 13 slow spots are real: the code does what the report
+says, as often as it says. Five of the proposed fixes are right as written (S04-04, -05, -08,
+-09, -12). S04-11 is right too, with a small saving. Six need a correction before wave 2
+codes them. Without the correction they would change what Fission does or cost memory:
+
+- S04-07: the faster object search would load the whole TechDraw module (12 MB more RAM)
+  into every session that never makes a drawing. A one-line guard avoids that.
+- S04-06: dropping the shape copies would make the section-view check depend on whether a
+  part is shown in the 3D view. The memo key also has to include the component's position,
+  or a moved component would not update the section. A safe version saves the same time.
+- S04-13: reusing each body's ground shadow would leave shadows at the old floor height when
+  another part moves lower. The floor height has to be part of the key.
+- S04-10 (a): the "skip faces far from the point" shortcut relies on FreeCAD's boxes always
+  enclosing their faces. They do not once the 3D view has meshed a shape. A slightly larger
+  margin makes it safe.
+- S04-03 (c): stop asking for an extra frame only after a GUI run shows nothing relied on it.
+  Parts (a) and (b) are safe and give most of the saving.
+- S04-01: right, but with several bodies in one Delete it saves only the last body's heal
+  unless the memo keeps one entry per body. It should also drop each entry once used.
+- S04-02 changes the look, as the report already says, and the cut picture's box changes by
+  up to 0.07 mm on round tools.
+
+| id | verdict | fix as written | what to change |
+|-|-|-|-|
+| S04-01 | confirmed (2 heals per delete, same inputs, measured) | safe | one entry per body in a multi-body Delete; drop an entry once used |
+| S04-02 | confirmed | changes the look (needs Luca's OK) | boxes of round tools change too (<= 0.07 mm here); MeshPart needed on Android |
+| S04-03 | confirmed | (a) (b) safe, (c) unproven | ship (a) + (b); (c) only after GUI scenarios prove it |
+| S04-04 | confirmed | safe | none |
+| S04-05 | confirmed | safe | none |
+| S04-06 | confirmed (9 runs counted) | not the same | keep the copies; memo keyed with the parent's global Placement; build `_whole` only when the signature changed |
+| S04-07 | confirmed | costs 12 MB RAM | guard: `App.Base.TypeId.fromName(PAGE).isBad()` -> `[]` |
+| S04-08 | confirmed | safe | at most one digest per path |
+| S04-09 | confirmed | safe | none |
+| S04-10 | confirmed | (a) unsafe margin; (b) (c) (d) safe | add the mesh deflection to (a)'s margin; (c) in `shape.Faces` order |
+| S04-11 | confirmed | safe (low risk) | none |
+| S04-12 | confirmed | safe | cap at least as large as the longest listing |
+| S04-13 | confirmed | misses the ground height | add `z` / `lift` to the shadow key (or one shared translation) |
+
+**Coverage.** The "Files read" list names exactly the 43 files of chunk 4 in
+`.fission180-cache/quest-native/sweep/chunks.json`, with none missing and none extra
+(28,538 lines, the chunk's count). Checked with a script that compares the two lists.
+
+**What was run** (sandbox: 4 shared x86_64 cores, Mesa llvmpipe, no GPU; FreeCAD 1.1.4
+AppImage):
+- `v_delete.py`: a real `delete.run` (plain solid, then a body's Tip), `heal` wrapped to
+  record its inputs: 2 calls each, same key, `isSame` True.
+- `v_bbox.py`, `v_facebox.py`, `v_facebox_dev1.py`: `BoundBox` with and without the 3D
+  view's mesh. Torus 54.1196 -> 50.0000; sphere 20.0000 -> 19.9878; a round face's top
+  30.0000 -> 29.9589. The shrink depends on where the mesh nodes fall: it was 0.0033 with a
+  coarser MeshDeviation 1.0.
+- `v_cutbox.py`: the cut tool's box after today's mesh and after the proposed one.
+- `v_findobjects.py`, `v_typeguard.py` (headless) and `g_techdraw_loaded.py` (real GUI under
+  `xvfb-run`, throw-away profile with Fission 180 linked in, `tools/fission180/gui_env.sh`):
+  TechDraw is not loaded in a session without drawings; `findObjects` with a TechDraw type
+  loads it (+12.1 MB RSS headless); the TypeId guard does not.
+
+**Not checked here.** S04-03 (c) in a GUI scenario. The Quest-side guesses. The sweep's own
+timings were not re-measured except S04-01's heal. The decal `tessellate` side effect noted
+under S04-10 was not measured.
