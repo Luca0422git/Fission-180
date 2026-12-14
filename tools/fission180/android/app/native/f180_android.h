@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Fission 180 on the Quest (W4b, app shell): what both entry points share.
+//
+// - log(): Android's log (logcat), tag "Fission180", every line starts "[Fission 180]".
+//   Built for Linux (the shell's own smoke test) it writes to stderr instead.
+// - redirectStdio(): file descriptors 1 and 2 go nowhere in an Android app; this sends every line
+//   written to them (Python's own error output, Py_FatalError, FreeCAD's console) to logcat.
+// - env(): the environment FissionActivity.java sets before Qt calls main().
+// - registerPythonModule(): a tiny built-in module "_f180android" (log(), log_error()) so Python
+//   code can write to logcat; call it before Python starts.
+#pragma once
+
+#include <string>
+
+namespace f180
+{
+
+void log(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+void logError(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+
+// Starts a thread that copies whatever is written to stdout / stderr into logcat, line by line.
+// Safe to call more than once (only the first call does anything).
+void redirectStdio();
+
+// Value of an environment variable, or fallback when it is unset or empty.
+std::string env(const char* name, const char* fallback = "");
+
+// mkdir -p; true if the folder exists afterwards.
+bool makeDirs(const std::string& path);
+
+// True if the path exists and is a regular file or a folder.
+bool exists(const std::string& path);
+
+// Registers the built-in Python module "_f180android". Must run before Python is initialised.
+void registerPythonModule();
+
+}  // namespace f180
