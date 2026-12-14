@@ -71,6 +71,13 @@ protected:  //! @name Constructors
     );
 
 private:
+    // FISSION180: the two-shape constructor's inputs, checked only when the operation fails
+    // (docs/fission180/core-patches.md #23)
+    Standard_EXPORT void warnInvalidInputs();
+    TopoDS_Shape myCheckS1;
+    TopoDS_Shape myCheckS2;
+    bool myCheckInputs = false;
+
     Standard_EXPORT void RecursiveAddTools(const TopoDS_Shape& theTool);
     Standard_EXPORT void RecursiveCutFusedTools(
         const TopTools_ListOfShape& theOriginalArguments,
