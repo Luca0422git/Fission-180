@@ -4,6 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14: study, Fission 180 natively on the Quest (Luca's question, nothing built):**
+`docs/fission180/quest-native-study.md`. The Quest is Android on ARM with OpenGL ES / Vulkan only (Meta: ES
+legacy, Vulkan recommended). Coin3D and FreeCAD need desktop OpenGL 2.0 with the old functions (78 glBegin in
+17 FreeCAD files + 132 other legacy calls; Neon's GLSL is old-style). No FreeCAD or Coin Android or ES port
+exists. These carry over: the VR Python (the C++ API is thin), OCCT and the other C++ libraries, Qt, PySide6
+(official android_aarch64 wheels for cp311 = our Python). New: a graphics translation (gl4es first, Zink
+unproven on the Quest), an Android binding for xr_view (EGL/ES or Vulkan, real passthrough), an NDK build
+outside conda (pivy + numpy needed), VR with no desktop behind it (every dialog, text entry), long
+recomputes off the frame loop, NAS (SMB), Keystore, APK delivery. Ways: A full native (roughly 2-4 months
+if spikes pass), B Fission on PC/server + a small Vulkan Quest app drawing streamed meshes (roughly 3-6
+weeks), C today's Virtual Desktop. Proposed gates: graphics spike (an .iv scene through gl4es + OpenXR in an
+APK) and engine spike (FreeCADCmd + the turntable recompute timed on the Quest).
+[ ] Luca's choice: run the two spikes? (needs his Quest in developer mode, sideload by adb from his PC)
+
 **2026-12-14 01:00 UTC: 0.1.0-beta.4.3.2.vr.3.1 published (quick update, patch release run 49185530897,
 line experimental-vr, commit a66683b9d1; tests run 49179927433 green on it).** In it:
 - **Extrude freeze fixed** (Luca's "Indexing Turntable 5deg", body Platter: tip Chamfer4, 831 faces, top face
