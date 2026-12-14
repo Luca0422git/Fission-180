@@ -248,6 +248,25 @@ def cut_shapes(doc):
     return found
 
 
+class _Cap:
+    """One body's cut by one section: its solid and the cut it was made for (held, so they
+    are compared as the very same shape), the cut faces, each face's mesh {face index:
+    (points, triangles)} and the hatch {spacing: segments}, worked out when first drawn."""
+
+    def __init__(self, shape, where, faces):
+        self.shape = shape
+        self.where = where
+        self.faces = faces
+        self.meshes = {}
+        self.hatch = {}
+
+    def holds(self, shape, where):
+        try:
+            return where == self.where and self.shape.isEqual(shape)
+        except Exception:
+            return False
+
+
 def _body_color(obj):
     try:
         color = obj.ViewObject.ShapeColor
@@ -316,6 +335,7 @@ class ViewProviderSection:
             return
         content.removeAllChildren()
         if obj not in shown:
+            self._caps = {}  # (nothing drawn: the bodies' cuts are not kept)
             return
         place = obj.CutPlacement
         n = section.normal_of(place)
@@ -323,27 +343,46 @@ class ViewProviderSection:
         for other in shown:
             if other is not obj:
                 content.addChild(_clip_node(other.CutPlacement))
+        cuts = cut_shapes(doc)  # (once: it looks at every object of the design)
         size = 1.0
-        for _o, shape in cut_shapes(doc):
+        for _o, shape in cuts:
             size = max(size, shape.BoundBox.DiagonalLength)
         lift = n * (size * 1e-4)
-        for target, shape in cut_shapes(doc):
-            faces = section.cap_faces(shape, place)
+        # A body's cut faces (a boolean with the cut plane, the slow part), their meshes and
+        # their hatch are kept while the body's solid and the cut stay the very same: a change
+        # elsewhere in the design (another body, a colour, a sketch) no longer redoes the cut
+        # of every body. Bodies no longer cut are let go.
+        kept = getattr(self, "_caps", None) or {}
+        where = (tuple(place.Base), tuple(place.Rotation.Q))
+        self._caps = caps = {}
+        for target, shape in cuts:
+            cap = kept.get(target.Name)
+            if cap is None or not cap.holds(shape, where):
+                cap = _Cap(shape, where, section.cap_faces(shape, place))
+            caps[target.Name] = cap
+            faces = cap.faces
             if not faces:
                 continue
             if obj.SectionColor == "Custom":
                 color = tuple(obj.CustomColor)[:3]
             else:
                 color = _body_color(target)
-            for face in faces:
-                self._face(coin, content, face, color, lift)
+            for i, face in enumerate(faces):
+                self._face(coin, content, face, color, lift, cap.meshes, i)
             if obj.ShowHatch:
                 spacing = max(0.5, size / 45.0)
-                for a, b in section.hatch_lines(faces, place, spacing):
+                if spacing not in cap.hatch:  # (the last spacing only)
+                    cap.hatch = {spacing: section.hatch_lines(faces, place, spacing)}
+                for a, b in cap.hatch[spacing]:
                     self._line(coin, content, a + lift * 2, b + lift * 2)
 
-    def _face(self, coin, parent, face, color, lift):
-        points, triangles = face.tessellate(max(0.01, face.BoundBox.DiagonalLength / 400.0))
+    def _face(self, coin, parent, face, color, lift, meshes=None, i=0):
+        mesh = meshes.get(i) if meshes is not None else None
+        if mesh is None:
+            mesh = face.tessellate(max(0.01, face.BoundBox.DiagonalLength / 400.0))
+            if meshes is not None:
+                meshes[i] = mesh
+        points, triangles = mesh
         if not triangles:
             return
         sep = coin.SoSeparator()
