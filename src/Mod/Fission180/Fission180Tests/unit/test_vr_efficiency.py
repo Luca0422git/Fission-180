@@ -7,6 +7,8 @@ efficiency/): the same scene as before, for less work.
   not set a field again to the value it already holds (S16-02, E3-10);
 - a laser event holds the notifications of FreeCAD's light, which turns with the camera, while
   the camera is swapped (S16-07, E3-06);
+- the separators on a drag handle's path are found once per handle, not on every laser event
+  (E3-07);
 - a printed button's lit texture is painted the first time a button shows it (E3-11);
 
 Runs without FreeCAD: Coin is a pretend one (FakeNode) that counts look-ups and sets."""
@@ -25,6 +27,7 @@ from fission180 import vr_controller_core as controller_core  # noqa: E402
 from fission180 import vr_input as vi  # noqa: E402
 from fission180 import vr_pointer  # noqa: E402
 from fission180 import vr_room  # noqa: E402
+from fission180 import vr_scene  # noqa: E402
 
 
 # -- a pretend Coin --------------------------------------------------------------------------------
@@ -437,6 +440,56 @@ class LightHeld(unittest.TestCase):
             with vr_pointer.swapped_camera(view, camera()):
                 self.assertTrue(view.rotation.notify, "not FreeCAD's light: left alone")
             self.assertEqual(view.camera.getField("position").value, (0.0, 0.0, 10.0))
+
+
+# -- E3-07: a handle's separators, found once ------------------------------------------------------
+class FakePath:
+    def __init__(self, nodes):
+        self.nodes = list(nodes)
+        self.gets = 0
+
+    def getLength(self):
+        return len(self.nodes)
+
+    def getNode(self, i):
+        self.gets += 1
+        return self.nodes[i]
+
+
+class Separators(unittest.TestCase):
+    def kit(self, coin, nodes):
+        kit = vr_scene._Kit.__new__(vr_scene._Kit)
+        kit.full = FakePath(nodes)
+        kit.length = kit.full.getLength()
+        kit.top = coin.SoSeparator()
+        kit.culling = kit._separators(coin, kit.length)
+        return kit
+
+    def test_found_once_while_the_path_holds(self):
+        coin = fake_coin()
+        root, group, sep, shape = coin.SoSeparator(), coin.SoGroup(), coin.SoSeparator(), coin.SoScale()
+        kit = self.kit(coin, [root, group, sep, shape])
+        kit.full.gets = FakeNode.lookups = 0
+        found = kit.separators(coin)
+        self.assertEqual([n for _k, n, _f in found], [root, sep, kit.top], "the separators in order, then its top")
+        self.assertTrue(all(f is n.getField("pickCulling") for _k, n, f in found))
+        FakeNode.lookups = 0
+        kit.separators(coin)
+        self.assertEqual((kit.full.gets, FakeNode.lookups), (0, 0), "nothing walked or looked up again")
+
+    def test_walked_again_when_the_path_was_shortened(self):
+        coin = fake_coin()
+        root, sep, shape = coin.SoSeparator(), coin.SoSeparator(), coin.SoScale()
+        kit = self.kit(coin, [root, sep, shape])
+        kit.full.nodes = [root]  # (a node on it was taken out: Coin truncates the path)
+        self.assertEqual([n for _k, n, _f in kit.separators(coin)], [root, kit.top], "as the old walk found")
+
+    def test_a_failed_look_up_leaves_it_to_the_walk(self):
+        coin = fake_coin()
+        kit = vr_scene._Kit.__new__(vr_scene._Kit)
+        kit.full, kit.top, kit.length = FakePath([coin.SoSeparator()]), coin.SoSeparator(), 1
+        kit.culling = None
+        self.assertEqual(len(kit.separators(coin)), 2)
 
 
 if __name__ == "__main__":

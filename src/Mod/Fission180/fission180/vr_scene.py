@@ -203,6 +203,27 @@ class _Kit:
         self.inner_scale = self.inner.getField("scaleFactor")
         self.caching = self.top.getField("renderCaching")
         self.our_scale = self.scale.getField("scaleFactor")
+        # the separators on its path and its own top, with their pickCulling fields (picking()
+        # switches their culling off for each laser event), found once: valid while the path keeps
+        # its length (it holds those nodes; Coin shortens it when one is taken out or replaced)
+        try:
+            self.culling = self._separators(coin, self.length)
+        except Exception:
+            self.culling = None  # (picking() looks them up itself, as before)
+
+    def _separators(self, coin, length):
+        out = []
+        for node in [self.full.getNode(i) for i in range(length)] + [self.top]:
+            if node is not None and node.isOfType(coin.SoSeparator.getClassTypeId()):
+                out.append((_key(node), node, node.getField("pickCulling")))
+        return out
+
+    def separators(self, coin):
+        """(key, separator, its pickCulling field) on its path, then its top: as found when it
+        was made, or looked up again (as then) when the path changed since."""
+        if self.culling is not None and self.full.getLength() == self.length:
+            return self.culling
+        return self._separators(coin, self.full.getLength())
 
     def centre(self, coin, action):
         """Where its centre is (the design's mm), as the scene has it now (action: an
@@ -764,15 +785,10 @@ class Scene:
                     note = kit.inner.enableNotify(False)
                     undo.append((kit, note, _vec(kit.inner_scale)))
                     kit.inner_scale.setValue(kit.drawn, kit.drawn, kit.drawn)
-                    nodes = [kit.full.getNode(i) for i in range(kit.full.getLength())] + [kit.top]
-                    for node in nodes:
-                        if node is None or not node.isOfType(coin.SoSeparator.getClassTypeId()):
-                            continue
-                        key = _key(node)
+                    for key, node, field in kit.separators(coin):
                         if key in seen:
                             continue
                         seen.add(key)
-                        field = node.getField("pickCulling")
                         note = node.enableNotify(False)
                         culled.append((node, note, field, field.getValue()))
                         field.setValue(coin.SoSeparator.OFF)
