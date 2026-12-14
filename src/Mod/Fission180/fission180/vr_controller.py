@@ -13,7 +13,8 @@ vertex under its own SoTransform and SoMaterial:
     node: SoSeparator
       SoShapeHints (counter-clockwise, solid: the back faces are skipped), SoPolygonOffset
       one SoSeparator per part: SoTransform (how it moves),
-                                SoSwitch (the texture, shared: on at rest, off while it glows),
+                                SoSwitch (the texture, shared: on at rest, off while it glows;
+                                a printed button's: its lit texture while lit, the letter kept),
                                 SoMaterial (white under the texture; its colour and glow when lit),
                                 SoIndexedFaceSet (with its SoVertexProperty)
       lines: where the white plastic meets the face, the rims of the holes (Neon Lights only)
@@ -39,8 +40,12 @@ def _vec(coin, v):
     return coin.SbVec3f(float(v[0]), float(v[1]), float(v[2]))
 
 
+LIT_DIFFUSE = (0.7, 0.7, 0.7)  # a printed button lit: its lit texture, bright from every side
+LIT_EMISSIVE = (0.45, 0.45, 0.45)
+
+
 class _PartNode:
-    def __init__(self, coin, part, texture):
+    def __init__(self, coin, part, texture, lit=None):
         self.coin = coin
         self.part = part
         self.node = coin.SoSeparator()
@@ -50,6 +55,13 @@ class _PartNode:
         if texture is not None:
             self.textured.addChild(texture)
             self.textured.whichChild = 0
+        # a printed button (A, B, X, Y, the menu button) lit shows its lit texture: the face in the
+        # glow colour and the letter kept (Luca, 2026-12-14: lit buttons were "opaque"); children
+        # 1 (touched) and 2 (pressed) of the switch
+        self.printed = bool(texture is not None and lit and core.printed(part) and part.uvs)
+        if self.printed:
+            self.textured.addChild(lit[core.TOUCHED])
+            self.textured.addChild(lit[core.PRESSED])
         self.node.addChild(self.textured)
         self.material = coin.SoMaterial()
         self.material.shininess = 0.28
@@ -79,12 +91,16 @@ class _PartNode:
 
     def glow(self, level, accent):
         """At rest: the texture (white under it: its colours as painted). Lit: the part's own
-        colour glowing in the accent colour (the texture off: it would darken the glow)."""
+        colour glowing in the accent colour (the texture off: it would darken the glow); a
+        printed button: its lit texture (the glow with its letter on it), bright from every side."""
         if level == self.level:
             return
         if level <= 0.0 and self.has_texture:
             diffuse, emissive, ambient = WHITE, (0.0, 0.0, 0.0), (0.35, 0.35, 0.35)
             want = 0
+        elif self.printed:
+            diffuse, emissive, ambient = LIT_DIFFUSE, LIT_EMISSIVE, (0.35, 0.35, 0.35)
+            want = 2 if level >= (core.TOUCHED + core.PRESSED) / 2.0 else 1
         else:
             diffuse, emissive = core.lit(self.base, accent, level)
             ambient = tuple(c * 0.35 for c in self.base)
@@ -129,9 +145,14 @@ class Controller:
         self.image = None  # (the texture's picture, its colour table as the model has it)
         self.table = None
         self.texture = self._texture()
+        # the printed buttons' lit textures (lit_palette: the glow with the letter on it)
+        self.lit_textures = None
+        if self.texture is not None:
+            self.lit_textures = {level: self._new_texture() for level in (core.TOUCHED, core.PRESSED)}
+        self.lit_colours = {}
         self.parts = {}
         for part in self.model.parts:
-            pn = _PartNode(coin, part, self.texture)
+            pn = _PartNode(coin, part, self.texture, self.lit_textures)
             self.parts[part.name] = pn
             self.node.addChild(pn.node)
         self.body_material = self.parts["body"].material if "body" in self.parts else None
@@ -157,22 +178,35 @@ class Controller:
                 image = image.convertToFormat(QtGui.QImage.Format_Indexed8)
             self.image = image
             self.table = [((c >> 16) & 255, (c >> 8) & 255, c & 255) for c in image.colorTable()]
-            texture = self.coin.SoTexture2()
-            texture.model = self.coin.SoTexture2.MODULATE
-            texture.wrapS = self.coin.SoTexture2.CLAMP
-            texture.wrapT = self.coin.SoTexture2.CLAMP
-            return texture
+            return self._new_texture()
         except Exception as exc:
             self._once("texture", "VR: the %s controller's texture: %s" % (self.side, exc))
             return None
 
-    def _paint(self, palette):
-        """The texture in the look's colours (its colour table recoloured: no pixel touched)."""
+    def _new_texture(self):
+        texture = self.coin.SoTexture2()
+        texture.model = self.coin.SoTexture2.MODULATE
+        texture.wrapS = self.coin.SoTexture2.CLAMP
+        texture.wrapT = self.coin.SoTexture2.CLAMP
+        return texture
+
+    def _paint(self, palette, key=None):
+        """The texture in the look's colours (its colour table recoloured: no pixel touched), and
+        the printed buttons' lit textures (core.lit_palette)."""
         if self.texture is None or self.image is None:
             return
         colours = core.texture_table(self.table, self.model.tones, palette)
         if colours == self.texture_colours:
             return
+        self._fill(self.texture, colours)
+        self.texture_colours = colours
+        for level, texture in (self.lit_textures or {}).items():
+            lit = core.texture_table(self.table, self.model.tones, core.lit_palette(palette, level, key))
+            self._fill(texture, lit)
+            self.lit_colours[level] = lit
+
+    def _fill(self, texture, colours):
+        """An SoTexture2 holds the model's picture with this colour table."""
         from .compat import QtGui
 
         image = QtGui.QImage(self.image)
@@ -183,8 +217,7 @@ class Controller:
         raw = bytes(rgb.constBits())[: line * h]
         if line != w * 3:
             raw = b"".join(raw[y * line : y * line + w * 3] for y in range(h))
-        self.texture.image.setValue(self.coin.SbVec2s(w, h), 3, raw[: w * h * 3])
-        self.texture_colours = colours
+        texture.image.setValue(self.coin.SbVec2s(w, h), 3, raw[: w * h * 3])
 
     def _lines(self):
         coin = self.coin
@@ -223,7 +256,7 @@ class Controller:
             self.look = name
             for pn in self.parts.values():
                 pn.colour(core.part_colour(pn.part, palette), palette["specular"])
-            self._paint(palette)
+            self._paint(palette, key)
             if self.lines is not None:
                 self.line_colour.rgb.setValue(*palette["line"])
                 want = self.coin.SO_SWITCH_ALL if palette["lines_on"] else self.coin.SO_SWITCH_NONE

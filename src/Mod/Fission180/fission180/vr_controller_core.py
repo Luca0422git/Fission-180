@@ -361,6 +361,39 @@ def texture_table(table, tones, palette):
     return out
 
 
+def printed(part):
+    """True when the part has a print on its texture: a letter (A, B, X, Y) or the left menu
+    button's lines. Lit, it keeps the print readable (lit_palette)."""
+    return bool(part.label) or part.name == "menu"
+
+
+def _luminance(rgb):
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+
+INK_DARK = (0.04, 0.04, 0.05)
+INK_LIGHT = (0.96, 0.96, 0.97)
+
+
+def lit_palette(palette, level, key=None):
+    """The texture's colours for a printed button lit `level` (TOUCHED: a soft glow, PRESSED: the
+    accent colour): its face glows towards the accent colour, its print turns black or white,
+    whichever stands out more against it (Luca, 2026-12-14: lit buttons were "opaque ... very
+    hard to see what buttons it is": the glow had covered the letters). key: the green-screen
+    colour in use ((r, g, b) 0..255) or None; the glow and the print are kept clear of it."""
+    level = min(max(float(level), 0.0), 1.0)
+    face = _mix(palette["dark"], palette["accent"], level)
+    ink = INK_DARK if _luminance(face) > 0.4 else INK_LIGHT
+    out = dict(palette)
+    out["dark"], out["label"] = face, ink
+    if key is not None:
+        from . import vr_look
+
+        for name in ("dark", "label"):
+            out[name] = _rgb(vr_look.away_from_key(hex_colour(out[name]), key))
+    return out
+
+
 def lit(base, accent, level):
     """(diffuse, emissive) of a part that lights up `level` (NONE .. PRESSED): it glows in the
     accent colour (kept its own hue: nothing is added past full brightness)."""
