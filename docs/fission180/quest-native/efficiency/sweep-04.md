@@ -548,6 +548,12 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none visible.
 - Test: `data_panel_fusion.py`, `book_shell_data_panel.py`, `delete_designs.py`,
   `Fission180Tests/unit/test_data_panel_core.py`.
+- **Verification (2026-12-14): CONFIRMED; the fix is safe.** `data_panel_ui.py:999`,
+  `:1507-1520`. The only other reader is the test helper `has_thumbnail` (`:1541-1544`). A
+  listed card keeps its own QIcon, so evicting an entry never changes what is shown. A card
+  picture is at most 96 x 96 (`THUMB`, `:35`; scaled with KeepAspectRatio, `:1529-1531`).
+  Keep the cap at least as large as the longest listing, so a refresh does not read again
+  the pictures it just read.
 
 ### S04-13 Hidden-edge styles and the ground shadow are rebuilt for every body on every change (CPU; per event, only with those settings)
 
@@ -567,6 +573,17 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Saving: all of it for unchanged bodies (every other body during a drag of one component).
 - Risk: low (Coin groups can sit under a new separator; refcounts as `group_for` makes them).
 - Test: `navbar_display.py` (each style, ground shadow / plane, offset slider).
+- **Verification (2026-12-14): CONFIRMED as a cost; the key as written misses the ground
+  height.** The code is as described: `_hidden_edges` (`display_ui.py:369-411`); `_ground`
+  calls `ground_box` and then `ground_z`, which calls it again (`:431-438`). `sa.mesh` keeps
+  no cache (`surface_analysis.py:666-683`). The failure: every shadow point is placed at
+  `z + lift` (`:486`), and `z` comes from the box of ALL shown bodies (`:430-434`). Drag one
+  component below the others and the ground drops, but the reused shadows of the unchanged
+  bodies stay at the old height. Fix: add `z` (and the `lift`) to the shadow's key, or build
+  the shadows at z = 0 under one `SoTranslation` that each draw sets. The fill mesh also
+  depends on the Part mesh preferences (`display_tolerance`), so clear the kept groups when
+  they change. The per-body transform from `group_for` (`surface_analysis_ui.py:300-309`)
+  is covered by "global Placement".
 
 ## Looked at and not worth changing (numbers for the record)
 
