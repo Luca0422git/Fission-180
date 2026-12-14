@@ -16,7 +16,6 @@ pieces came. Anything else the panel writes closes that paragraph first.
 """
 
 import html
-import os
 import queue
 import threading
 
@@ -25,17 +24,9 @@ import FreeCAD as App
 from .. import commands, log, secrets_store, warn
 from ..compat import QtCore, QtGui, QtWidgets
 from . import bridge, chat_core, providers
+from .chat_prefs import PREFS, key_name, secrets_folder  # noqa: F401 (kept here too)
 
-PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/AI"
 TOOL_WAIT = 180.0  # seconds the worker waits for one tool call (a question may be open)
-
-
-def secrets_folder():
-    return os.path.join(App.getUserAppDataDir(), "Fission180", "secrets")
-
-
-def key_name(provider):
-    return "ai.%s" % provider
 
 
 def _rebuilding():
