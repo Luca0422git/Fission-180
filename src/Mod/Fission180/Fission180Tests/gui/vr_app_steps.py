@@ -52,6 +52,8 @@ J  VR survives entering and leaving the View workspace; View's VR button is tick
    grid shows only in View.
 S  What the design shows in the headset (vr_scene_steps.py): Extrude's arrow and Create Sketch's
    plane squares are seen, the laser grabs the arrow as it is drawn...
+AI The AI panel in VR (vr_ai_steps.py): ≡ > AI panel shows the desktop's AI panel live on the left
+   controller, clicked and scrolled with the laser, the typing note, its X; UTILITIES > AI too.
 K  The VR command stops VR; the 3D view still draws.
 L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
@@ -281,7 +283,7 @@ def b_running():
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
-    h.check("B the four VR modules run, in order", names == ["menus", "panels", "keypad", "pointer"], names)
+    h.check("B the five VR modules run, in order", names == ["menus", "panels", "ai", "keypad", "pointer"], names)
     h.check("B ... none switched off", all(slot.on for slot in c.slots), names)
     h.check("B keying is off by default: a plain dark void", c.keying is False and c.background == vr_settings_core.VOID_RGB,
             (c.keying, c.background))
@@ -1722,11 +1724,12 @@ STEPS = [
 def steps(xr=None, pictures=False):
     """The steps; xr: a pretend module (fake_xr.FakeXR) or None for the real one; pictures:
     look at the left eye's pictures (the real module only). What the design shows in the
-    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O."""
-    from Fission180Tests.gui import vr_scene_steps
+    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O, then the AI panel in
+    VR (vr_ai_steps.py)."""
+    from Fission180Tests.gui import vr_ai_steps, vr_scene_steps
 
     S["xr"] = xr
     S["pictures"] = bool(pictures) and xr is None
     at = STEPS.index(o_checked) + 1
-    return STEPS[:at] + list(vr_scene_steps.STEPS) + STEPS[at:]
+    return STEPS[:at] + list(vr_scene_steps.STEPS) + list(vr_ai_steps.STEPS) + STEPS[at:]
 

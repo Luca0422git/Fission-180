@@ -112,6 +112,9 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
   every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
   sketch, and the one that takes it away, need `while_busy`.
+- A Qt list (QListWidget, any item view) lays out rows added from code a moment later: right
+  after 40 `addItem`s its scroll bar's range is still 0 (2026-12-14, the VR AI panel's Activity
+  list). A check that the list scrolls waits for it in a `done` (`bar.maximum() > 0`).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 

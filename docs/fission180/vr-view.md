@@ -103,7 +103,7 @@ group of the Y palette fanned out it folds the group back first, the next pull c
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
   Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
-  tabs (they change what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
+  tabs (they change what Y shows), the **AI panel** (below), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
   (**Wireframe** ...), **Close VR**, and **Green screen · Skybox · Smoothing**: the colour Virtual
   Desktop keys out as **R, G, B** sliders 0-255 (drag with the laser and trigger; the left
   stick left / right moves the slider you pointed at by 1; set the same numbers in Virtual
@@ -114,6 +114,15 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   tenth), **Normal** (half that) or **Off** (no lag at all; the controllers are never smoothed). A
   level chosen in 0.1.0-beta.4.3.2.vr.2.2 (when Smoothing smoothed the controllers) is not kept:
   Strong until you choose again. Back or the left trigger return.
+- **AI panel**: ≡ > **AI panel: Chat · Activity** (or UTILITIES > AI from Y) opens the desktop's
+  AI panel, and VR shows it on the **left side of your left controller**, where the dialogs go
+  (beyond any dialog open now): its title bar with the X, AI control, Your AIs, and the **Chat**
+  and **Activity** tabs, live, so you see the AI working (a new Activity line or chat message
+  shows within a second). Click it with the laser and trigger, scroll a list with the right
+  stick. Type your message on the real keyboard: while the chat's message box has the keyboard,
+  a note above the panel says "Type your message on the keyboard". Its **X**, the same ≡ row or
+  UTILITIES > AI again close it, in VR and on the desktop. An AI call while it is closed opens it
+  on Activity, as on the desktop.
 - The palette and the menus stay put on the left controller: they turn with it, never towards
   your head.
 
@@ -147,6 +156,8 @@ hand tracking) and, now and then, the frames per second and the scale.
   "controller bindings refused" would mean the Quest controllers were not accepted).
 - Do the laser and the trigger hit where you point? Do sketching and dragging arrows work?
 - Do X, Y and a short ≡ press open their panels? Are the panels readable and well placed?
+- Is the AI panel readable where it is (left of the left controller)? Would you rather have it
+  bigger, or placed in the room in front of you?
 - Is it smooth, or does it stutter (the frames per second line)?
 
 ## Known limits of this version
@@ -154,7 +165,9 @@ hand tracking) and, now and then, the frames per second and the scale.
 - **No OpenXR see-through with Virtual Desktop**: use its green screen on the void colour.
 - Undo while drawing lines: the Line tool goes on from the last line's end only when the
   desktop window shows that end; otherwise click where the next line starts.
-- Typing names (Save As, renaming) is on the real keyboard.
+- Typing names (Save As, renaming) and AI chat messages is on the real keyboard.
+- A drop-down list opened on the AI panel (the chat's AI choice) sits with the dialogs beside
+  the controller, not on the AI panel.
 - **The 3D window keeps working**, but Fission's window can feel less smooth while VR runs (the
   VR pictures are drawn on the same thread).
 - Linux: works with a GLX desktop (`QT_XCB_GL_INTEGRATION=xcb_glx`); Wayland is not supported.
@@ -192,8 +205,14 @@ builds the scene and does everything else, so most fixes ship as quick updates.
 - `src/3rdParty/OpenXR-SDK/`: Khronos' OpenXR loader (Apache-2.0), built static.
 - `src/Mod/Fission180/fission180/vr_view.py`: the VR app: VR's own OpenGL context (shared with
   the 3D views), the frame timer (wait, the room, the left hand's panel buttons, the layers
-  `vr_menus`, `vr_panels`, `vr_keypad`, `vr_pointer` in that order, render), the `Context` every
+  `vr_menus`, `vr_panels`, `vr_ai`, `vr_keypad`, `vr_pointer` in that order, render), the `Context` every
   layer gets. A layer that raises is switched off with one line in the report view.
+- `vr_ai.py` (the rules in `vr_ai_core.py`): the AI panel in VR: while the desktop's AI dock shows
+  (`ai_panel_ui`), a `vr_panels.MirrorPanel` of it on the left controller, beyond the dialogs
+  (`vr_panels_core.left_stack`); a new picture only when the dock repainted (the panels layer's
+  capture throttling; a minimized window every `POLL_S`); the typing note while one of its text
+  fields has the keyboard. The ≡ menu's AI row (`vr_menus_core.Menu(ai=...)`) runs
+  `ai_panel_ui.toggle`, as UTILITIES > AI does.
 - `vr_room.py`: the scene (head light, skybox, floor grid, the world with the 3D view's own scene
   graph, ruler, the scale on the right controller, controllers, laser, finger tips);
   `vr_skybox.py`: the skyboxes (pictures: `docs/fission180/vr-feedback/skybox-*.png`, made by
