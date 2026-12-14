@@ -4,6 +4,7 @@ first shown object with a box instead of measuring every object (efficiency swee
 17 ms per Fit with 120 parts). It must give the same answer as content_box(doc).isValid()
 with the same filters. Stand-in FreeCAD objects, no FreeCAD needed."""
 
+import importlib
 import os
 import sys
 import types
@@ -73,7 +74,7 @@ class HasContent(unittest.TestCase):
         sys.modules["FreeCAD"] = app
         sys.modules["FreeCADGui"] = types.ModuleType("FreeCADGui")
         sys.modules.pop("fission180.view_fit", None)
-        from fission180 import view_fit
+        view_fit = importlib.import_module("fission180.view_fit")  # fresh, with the stand-ins
 
         self.vf = view_fit
         self.measured = []
@@ -91,6 +92,12 @@ class HasContent(unittest.TestCase):
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = module
+        package = sys.modules.get("fission180")
+        if package is not None:
+            if "fission180.view_fit" in sys.modules:
+                package.view_fit = sys.modules["fission180.view_fit"]
+            elif hasattr(package, "view_fit"):
+                del package.view_fit
 
     def doc(self, objs):
         return types.SimpleNamespace(Objects=objs)
@@ -114,7 +121,10 @@ class HasContent(unittest.TestCase):
             [FakeObj("Empty")],
             [FakeObj("Hidden", shown=False, box=box)],
             [FakeObj("X_Axis", "App::Line", box=box), FakeObj("Origin", "App::Origin", box=box)],
-            [FakeObj("Comp", "App::Part", box=box), FakeObj("Group", "App::DocumentObjectGroup", box=box)],
+            [
+                FakeObj("Comp", "App::Part", box=box),
+                FakeObj("Group", "App::DocumentObjectGroup", box=box),
+            ],
             [FakeObj("Pad", "PartDesign::Pad", parent=body, box=box)],
             [FakeObj("Sketch", "Sketcher::SketchObject", parent=body, box=box)],
             [FakeObj("Empty"), FakeObj("Shown", box=box)],

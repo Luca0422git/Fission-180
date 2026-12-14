@@ -541,9 +541,7 @@ class TransformPanel(AnimPanel):
         kept = self._kept_for(source) if source is not None else {}
         world = kept.get("world")
         if world is None:
-            world = animation.global_of(
-                self.doc, animation.placements_of(self.doc, board, self.at)
-            )
+            world = animation.global_of(self.doc, animation.placements_of(self.doc, board, self.at))
             if source is not None:
                 kept["world"] = world  # the preview's copy places them as `source` does
         for comp in self.moving():

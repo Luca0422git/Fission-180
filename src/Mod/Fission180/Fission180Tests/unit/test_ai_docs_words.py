@@ -43,8 +43,13 @@ class MemoisedWords(unittest.TestCase):
         self.assertGreater(checked, 50)
 
     def test_odd_words(self):
-        for text in ("", "The AND of", "fillet_sets __x__ a_b_c holes_", "Sketches RUNNING ies",
-                     "x" * 5 + " 1234 12_34 ünïcode café_au_lait"):
+        for text in (
+            "",
+            "The AND of",
+            "fillet_sets __x__ a_b_c holes_",
+            "Sketches RUNNING ies",
+            "x" * 5 + " 1234 12_34 ünïcode café_au_lait",
+        ):
             self.assertEqual(docs_core.words(text), old_words(text), text)
 
     def test_one_string_per_word(self):
@@ -63,7 +68,9 @@ class MemoisedWords(unittest.TestCase):
         try:
             docs_core._MEMO.clear()
             docs_core.MEMO_MAX = 3
-            self.assertEqual(docs_core.words("one two three four five"), old_words("one two three four five"))
+            self.assertEqual(
+                docs_core.words("one two three four five"), old_words("one two three four five")
+            )
             self.assertEqual(len(docs_core._MEMO), 3)
         finally:
             docs_core._MEMO.clear()

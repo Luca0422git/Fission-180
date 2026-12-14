@@ -92,7 +92,9 @@ def old_auto_operation(coil, base, points):
 
 class AutoOperation(unittest.TestCase):
     def setUp(self):
-        self._saved = {name: sys.modules.get(name) for name in ("FreeCAD", "Part", "fission180.coil")}
+        self._saved = {
+            name: sys.modules.get(name) for name in ("FreeCAD", "Part", "fission180.coil")
+        }
         self._before = set(sys.modules)
         app = types.ModuleType("FreeCAD")
         app.__getattr__ = lambda name: (lambda *a, **k: None)

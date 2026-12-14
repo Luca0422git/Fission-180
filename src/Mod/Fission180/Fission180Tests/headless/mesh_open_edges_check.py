@@ -22,7 +22,12 @@ _count = [0]
 
 def _box_triangles(x=0.0, y=0.0, z=0.0, size=10.0):
     """A closed cube's 12 triangles, outward."""
-    p = [V(x + dx * size, y + dy * size, z + dz * size) for dz in (0, 1) for dy in (0, 1) for dx in (0, 1)]
+    p = [
+        V(x + dx * size, y + dy * size, z + dz * size)
+        for dz in (0, 1)
+        for dy in (0, 1)
+        for dx in (0, 1)
+    ]
     quads = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
     tris = []
     for a, b, c, d in quads:
@@ -43,15 +48,20 @@ def cases():
     fin = _box_triangles() + [[V(0, 0, 0), V(10, 0, 0), V(5, -5, 5)]]
     found["closed cube with a fin on an edge"] = _mesh(fin)
     found["three facets on one edge"] = _mesh(
-        [[V(0, 0, 0), V(1, 0, 0), V(0, 1, 0)], [V(0, 0, 0), V(1, 0, 0), V(0, -1, 0)],
-         [V(0, 0, 0), V(1, 0, 0), V(0, 0, 1)]]
+        [
+            [V(0, 0, 0), V(1, 0, 0), V(0, 1, 0)],
+            [V(0, 0, 0), V(1, 0, 0), V(0, -1, 0)],
+            [V(0, 0, 0), V(1, 0, 0), V(0, 0, 1)],
+        ]
     )
     unwelded = []
     for i, tri in enumerate(_box_triangles()):
         shift = 0.01 * (i + 1)
         unwelded.append([V(p.x + shift, p.y, p.z) for p in tri])
     found["unwelded cube"] = _mesh(unwelded)
-    found["closed cube with a degenerate facet"] = _mesh(_box_triangles() + [[V(0, 0, 0), V(0, 0, 0), V(10, 0, 0)]])
+    found["closed cube with a degenerate facet"] = _mesh(
+        _box_triangles() + [[V(0, 0, 0), V(0, 0, 0), V(10, 0, 0)]]
+    )
     found["empty mesh"] = Mesh.Mesh()
     sphere = Mesh.createSphere(5.0, 40)
     found["sphere"] = sphere
@@ -81,7 +91,11 @@ def main():
             got = (facts.get("open_edges"), facts.get("non_manifold"))
             quick = export_report._closed_and_manifold(mesh)
             ok = got == want and (not quick or want == (0, 0))
-            print("open edges %s %s: report %s, counted %s, quick %s" % ("ok" if ok else "BAD", name, got, want, quick), flush=True)
+            print(
+                "open edges %s %s: report %s, counted %s, quick %s"
+                % ("ok" if ok else "BAD", name, got, want, quick),
+                flush=True,
+            )
         except Exception as exc:
             print("open edges BAD %s: %s" % (name, exc), flush=True)
         _count[0] += 1
