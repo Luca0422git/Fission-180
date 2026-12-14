@@ -273,6 +273,21 @@ file: the OpenGL guards wrap Fission modules from `quest_gl.py` when they are im
 
 Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpipe, xvfb.
 
+**Follow-ups (sections 11-14), run again 2026-12-14 07:20-07:50** (logs kept in
+`.fission180-cache/quest-native/quest-mode/logs/fixes/`; load 3-5):
+
+| What | Command | Result here |
+|-|-|-|
+| unit tests of the new logic | `python3 -m unittest Fission180Tests.unit.test_quest_mode_core Fission180Tests.unit.test_quest_mode_steps Fission180Tests.unit.test_vr_keyboard_core` | 36 + 8 + 30 pass (new: `RunStepsTest`, `CoinWatchTest`, `NoPicturesTest`, `AfterImportTest`, `QuestGlSitesTest`, `AtGuiInitTest`, `LaunchTest`, `PadClearTest`) |
+| the whole unit suite | `python3 -m unittest discover -s Fission180Tests/unit -t .` (from `src/Mod/Fission180`) | 4,830 tests, OK (60 skipped), 71 s (`unit-all.log`) |
+| Quest mode, pretend headset | `tools/fission180/android/quest_mode_check.sh` | passed: 83 checks, exit code 0, no crash marker (`quest_mode_check/fake/`) |
+| Quest mode, real module + Monado | `quest_mode_check.sh --monado --xr <Fission180XR.so>` | passed: 80 checks. Module: built by `xr_check.sh` in this session from the current sources (sha256 `6f554300...`) |
+| the same without the pop-up focus fix (probe) | `logs/fixes/probe/run_probe.sh` with `quest_mode_gui_nofix.py` | the number pad never came for the clicked number field (30 s; focus left in `QComboBoxListView`): `no-focus-fix/quest_mode.log` |
+| xr_check with its new step 4 | `tools/fission180/xr_check.sh OUT` (here with a `nproc` that says 2: the plan's `-j2`) | passed: 1, 2, 3a, 3b and 4 (`xr_check/xr_check.log`) |
+| PC unchanged | `tools/fission180/run_tests.sh --only gui-base` | all passed: smoke 81, journey 26, restart, quit (`pc-gui/`) |
+| PC VR unchanged | `tools/fission180/run_tests.sh --scenario vr_app,vr_panels` | passed: vr_app 225, vr_panels 124 checks (`pc-vr/`) |
+| no fixed waits | `tools/fission180/check_waits.py` | 0 / 0 |
+
 ## 10. Open points
 
 1. **Click activation hold on the Quest (VR session).** `vr_panels.Layer._activate` asks a window
@@ -296,3 +311,133 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
    have no focus window to go to. VR's keyboard does not need it (it sends to the field directly).
 7. `titlebar_ui`'s frameless window flag (startup E1-11) is pointless on the Quest; skipping it
    needs a hook in that file (not done).
+8. **Tooltips in VR** (section 4.1; `vr-only-gaps.md` gap 2, M2b): for the VR session. Until then
+   `commands.tell` messages show only in the report view on the Quest (Capture Image's refusal
+   uses a message box instead, so it is seen).
+9. **No VR at all** (section 12): if this build has no VR module, or VR never starts, the windows
+   stay off the screen (VR is retried every 30 s at most). Putting them back on the screen would
+   only help if the Quest showed a 2D window for an immersive app at all: for W4 to decide.
+10. **W3, two FreeCAD patches for one OpenGL context** (section 11): MeshGui's 3MF thumbnail and
+    its visible-facets pick draw their own scenes in contexts of their own, which the guard cannot
+    see.
+
+## 11. One OpenGL context: VR's (follow-up; plan section 2b, `gl-audit.md` risk 2, `qt-on-quest.md` 5)
+
+On the Quest, gl4es keeps one OpenGL state for the whole program; only VR's own context may draw
+Coin. `quest_gl.py` (Quest mode only; called from `quest_mode.at_init`, `at_gui_init` and the 1 s
+watch) does three things.
+
+**FreeCAD's save thumbnail off.** On every save `Gui::Document::Save` (`src/Gui/Document.cpp:1880`,
+preference `User parameter:BaseApp/Preferences/Document/SaveThumbnail`, default true) has
+`Thumbnail::SaveDocFile` call `View3DInventorViewer::imageFromFramebuffer` (`src/Gui/Thumbnail.cpp:99`),
+which makes the 3D view's own `QOpenGLWidget` context current (`View3DInventorViewer.cpp:2358`,
+creating it) and draws the design in it. `quest_gl.at_init` sets the preference false (from Python,
+no C++ change) before any design opens. (`AutoSaver.cpp:176-234` turns it off around a recovery
+save and puts back what it read: false stays false.) GUI test I: a design saved in Quest mode has
+`GuiDocument.xml` and no `thumbnails/`, the 3D view still has no context, the guard saw nothing.
+
+**Every place in Fission's Python that makes a context or draws off screen**, found with
+`grep` and checked by a unit test that walks the source with `ast` (`QuestGlSitesTest`: a call
+of `saveImage`, `grabFramebuffer`, `makeCurrent`, `doneCurrent`, or a new `QOpenGLContext`,
+`QOffscreenSurface`, `QOpenGLFramebufferObject`, outside the tests; each must be listed in
+`quest_mode_core.GL_SITES`, and each listed one must still be there):
+
+| Place | What it does | On the Quest |
+|-|-|-|
+| `capture_ui.py` `save` | File > Capture Image, and the AI's screenshot (through `bridge.GuiHost.screenshot`): `view.saveImage` | `save` raises with "Capture Image is not available on the Quest: ..." (the dialog shows it); the command's `show` shows that sentence in a message box (a VR panel) before any dialog |
+| `ai/bridge.py` `GuiHost.screenshot` | the AI's screenshot / window render | refused: the AI is told to use `render` with renderer software |
+| `ai/actions` `ACTIONS["render"]` | the AI's render tool, "auto" picks the window when there is one | "auto" becomes "software" (`render_core`, no OpenGL): the AI still gets a picture; "window" is refused as above |
+| `export_ui.py` `export_everything.screenshot`, `ai/actions/make_actions.py` `export_everything.picture` | Export Everything's PNG: `view.saveImage` | `export.export_everything` gets no picture function: STEP, STL, 3MF, OBJ and the README are written, no PNG (one log line) |
+| `animation_video.py` `Job._render` | Publish Video's frames: `view.saveImage` | never reached: `animation_video.check` raises "Publishing a video is not available on the Quest: ..." (its dialog and the AI's publish say it) |
+| `simulation_results_panels.py` `save_animation` | a simulation's animation: `view.saveImage` per frame | raises "Saving a simulation animation is not available on the Quest: ..." (its dialog says it) |
+| `simulation_results_panels.py` `_setup_picture`, `_pictures`, `_pictures_of` | the simulation report's pictures | return no picture: the report is written without them (one log line) |
+| `neon_shader.py` `_render` | the Neon rim light's self-test: its own `QOffscreenSurface` + `QOpenGLContext` + FBO, Coin draws a test sphere (`:139-166`) | never reached: `neon_shader.check` answers "not tried on the Quest ..." (Hologram is the flat see-through look, as after any failed self-test) |
+| `neon_selfcheck.py` `gpu_string` | a context of its own to read the graphics card's name (`:195-221`) | no context: read through VR's context, or "the Quest's (not read here ...)" while VR is off |
+| `neon_selfcheck.py` `run` | Diagnostics > Neon self-check: orbits the desktop 3D view 120 frames | not run: its report says "The Neon self-check is not run on the Quest: it measures the desktop 3D view, which never draws there ..." |
+| `report_ui.py` `_read_gl`, `gl_info` | the report's OpenGL line: the 3D view's context if made, else a context of its own (`:90-110`) | read through VR's own context while VR runs (not kept before VR runs) |
+| `vr_view.py` `_Context`, `_call` | VR's own context | the one that may draw Coin |
+| `quest_gl.py` `vr_gl_strings` | Quest mode's own reads through VR's context | VR's context |
+
+The modules are wrapped when something imports them (`quest_mode_core.AfterImport`, a
+`sys.meta_path` finder that only wraps the loader's `exec_module`): Quest mode loads none of them
+early (start-up memory). A wrapper keeps the original as `__wrapped__`; a target that is missing
+or renamed gives a warning ("could not be guarded") and GUI test I fails ("every guard is in").
+None of the sentences contains a word the GUI tests read as an error (unit test `NoPicturesTest`).
+
+**The guard.** `quest_gl.guard_views` appends an `SoCallback` (named `Fission180QuestGlGuard`) to
+each 3D view's scene graph (`view.getSceneGraph()`, FreeCAD's `pcViewProviderRoot`,
+`View3DInventorViewer.cpp:550-578`, which VR's room draws too), every second for designs opened
+since. For each `SoGLRenderAction` through it, the current `QOpenGLContext` is compared with VR's
+(`quest_mode_core.CoinWatch`); the first picture drawn in any other context gives one line
+"Quest mode: Coin drew a design in an OpenGL context that is not VR's (...)". It also sees what
+FreeCAD's own C++ draws of a design: its screenshot command and `view.saveImage`
+(`View3DInventorViewer::savePicture` renders `pcViewProviderRoot` in a new context,
+`SoFCOffscreenRenderer.cpp:610-675`), TechDraw's 3D-view grab (`Grabber3d.cpp:59`), printing
+(`View3DInventor.cpp:341`). A new context always gets a new Coin cache context, so its first
+picture always traverses the scene (Coin's caches are per cache context). GUI test I: no picture
+outside VR's context during the whole run until the test calls FreeCAD's raw `view.saveImage`
+twice: then exactly one line. With Monado the guard saw 158 pictures of the design, all in VR's
+context (two eyes per frame); its callback ran 173 times by frame 175, about 2.2 per VR frame.
+Cost per call, measured with `logs/fixes/probe/guard_cost.py` in `freecadcmd` (sandbox, load 3.5,
+5 samples of 20,000): 3.9-14 µs for a GL render action, 0.24 µs for any other action.
+
+**What the guard cannot see** (FreeCAD drawing a scene of its own in a context of its own), for
+W3, FreeCAD patches on Android: MeshGui's 3MF thumbnail (`src/Mod/Mesh/Gui/ThumbnailExtension.cpp:88`,
+registered for every 3MF export by `src/Mod/Mesh/Gui/AppMeshGui.cpp:162`, so Fission's Export
+Everything and 3D Print too; `Mesh.export` takes the extensions, `MeshObject.write` does not) and
+MeshGui's visible-facets pick (`src/Mod/Mesh/Gui/ViewProvider.cpp:1559`). Not reachable from
+Python: FreeCAD's start-up OpenGL check (`StartupProcess.cpp:350`, a temporary context, no Coin)
+and Qt's composition RHI context (section 4.2).
+
+## 12. Start-up steps that never stop each other (follow-up)
+
+`at_gui_init` and `_launch` were each one `try`: one failing call skipped everything after it, VR's
+start included, while the main window could already be off the screen. Now each step runs on its
+own (`quest_mode_core.run_steps`): a step that raises gives one warning
+("Quest mode: at window start: <step>: ...") and the next one runs. Order at window start:
+
+1. VR's start scheduled (`QTimer.singleShot(0, _launch)`), first;
+2. Qt's phone keyboard off; Qt's own file dialogs; `aboutToQuit` connected;
+3. the window hook, **only if 1 happened**; the main window off the screen and the windows already
+   up off the screen, **only if the hook is in** (it is what closes an off-screen main window at
+   quit, section 5);
+4. FreeCAD's hidden OpenGL widget quiet; opening in Fission; the OpenGL guards (section 11).
+
+So a failed step never leaves the windows off the screen with no VR start scheduled. `_launch`
+likewise: VR's hooks (empty start, every window in VR, the keyboard layer, the ways out guarded),
+then VR's start, the watch, the OpenGL guard, the source cache, each on its own: a VR hook that
+cannot be set does not keep VR from starting nor the restart watch from running. Unit tests with
+stand-ins for Qt and FreeCAD (`test_quest_mode_steps.py`): a failing step is told and the rest run;
+no VR start scheduled → the main window stays on the screen and the hook is not installed; no
+hook → no window off the screen; two failing VR hooks → VR still started, the watch still runs.
+`quest_mode.status()` gives each run's `done` / `failed` / `skipped`.
+
+## 13. Pop-ups and the keyboard focus (follow-up, found by GUI test J)
+
+A pop-up (menu, drop-down list) takes the keyboard focus when it opens (Qt counts an open pop-up
+as active). When it closes, Qt gives the focus back only to the active window; on the Quest none
+is ever active, so `QApplication.focusWidget()` stayed the hidden `QComboBoxListView`. VR's number
+pad (`vr_keypad.focus_field`) looks at the window the laser clicked only while no widget has the
+focus, so after the first drop-down list it never came for a clicked number field. Measured: the
+same GUI test with the fix switched off waited 30 s for the pad, "focus: QComboBoxListView"
+(`logs/fixes/no-focus-fix/quest_mode.log`). The fix is in Quest mode's own hook
+(`quest_mode._popup_hidden`): when a `Qt.Popup` window is hidden with the focus still inside it,
+and no other pop-up is open, the focus is cleared (as with no active window). GUI test J: after a
+menu and after a drop-down list the focus is not left in them, and Quest mode counted the release;
+test G: the number pad comes for the number field clicked through its dialog's VR panel.
+
+## 14. The keyboard and the number pad side by side (follow-up)
+
+Each layer keeps its panel 0.5 s (`GRACE_S`) after its field goes, so both are shown when the
+focus moves between a text field and a number field. The pad sits in the Y palette's ring hole:
+its own layout (14.2 × 23.6 cm) scaled by `vr_keypad_core.fit_scale` to the ring's inner radius
+(0.163 m) is 11.0 × 18.3 cm, x from 2 to 13 cm, y ±9.1 cm. The keyboard's top-left was at
+(−3.5, −3.5) cm: they overlapped 11.0 × 5.65 cm (`PadClearTest.test_the_old_place_overlapped_the_pad`).
+`vr_keyboard_core.place` now keeps the keyboard's top `PAD_CLEARANCE` (6 mm) below the pad's
+bottom wherever they share a column, from the two cores' own sizes (`pad_rect`, worked out once
+per ring size): top −9.7 cm, bottom −24.2 cm; still clear of the dialogs and the X panel. Unit tests:
+no overlap on either page, for ring radii 9 to 40 cm (40: the pad at true size), the pad where
+`vr_keypad_core.pad_pose` puts it. GUI test G (both modes): with both panels on screen at that
+moment ("keyboard and number pad both shown: True"), their rectangles in the hand's plane, read from
+the live panels' poses, do not overlap and the keyboard is below the pad.
+

@@ -41,6 +41,18 @@ Coin+gl4es+GLU then pivy, FreeCAD for Android (W3; Android-only guards committed
 in the plan's section 2b (one GL context only incl. FreeCAD's save thumbnail, lib*.so rule for native Python
 modules, CA bundle, VR-frame leak + picking, pyc). Coordinator commits with a checkpoint script (docs/tools
 directly; Python only with passing unit tests; Fission180XR only when the desktop module compiles).
+**~08:00 UTC:** OCCT 7.8.1 (34 toolkits, desktop's 16 patches), CPython 3.11.14 (self-built), Coin+gl4es+GLU,
+pivy built + verified for Android; numpy rebuilding (Cython on PATH fix). FreeCAD for Android: Base, App, Part,
+Sketcher built; other modules then Gui compiling. Python+Qt milestone APK built (debug + release variants; QEMU on
+bionic passed). Fission180XR follow-ups (prefix gl4es via find_package, invalidate before flush, format) running.
+Code sweep DONE: 240 findings, 237 confirmed / 2 refuted / 1 uncertain; 173 confirmed with a fix judged safe
+(cpu 79, freeze 62, ram 17, battery 9, gpu 3, startup 3) in 139 files: list in
+`.fission180-cache/quest-native/fixes/sweep-confirmed.json` (regenerate from the two sweep workflow journals if
+the cache is gone: wf_c6f6a88f-a78, wf_8fd9a08b-4fb). Fix wave waits for the FreeCAD build (CPU) and the 7
+measurement verifications; fixes go to develop first with full tests. Lessons today: an agent's edit turned
+Mesher.cpp CRLF->LF (restored; check line endings on FreeCAD files); the AI doc copies must be regenerated
+(make_ai_docs.py) whenever docs/fission180 changes or test_ai_docs_contract fails; frequent pushes cancel every
+CI run (none finished since 01:01): the full unit suite was run locally instead (4,797 OK).
 Luca at bedtime (no answers yet, so these are the working assumptions): first Quest version leaves out
 Simulation, Manufacture, DWG, video export (they stay on the PC); efficiency fixes to shared code go to develop
 first, unreleased until he says; nothing is published or released without him. For him tomorrow: developer
