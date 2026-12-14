@@ -5,6 +5,8 @@ efficiency/): the same scene as before, for less work.
 - the room, the drawn controllers and the skybox look each Coin field up once, when its node is
   made (pivy's node.field looks it up by name on every use: about 30 us each), and the room does
   not set a field again to the value it already holds (S16-02, E3-10);
+- a laser event holds the notifications of FreeCAD's light, which turns with the camera, while
+  the camera is swapped (S16-07, E3-06);
 - a printed button's lit texture is painted the first time a button shows it (E3-11);
 
 Runs without FreeCAD: Coin is a pretend one (FakeNode) that counts look-ups and sets."""
@@ -21,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from fission180 import vr_controller  # noqa: E402
 from fission180 import vr_controller_core as controller_core  # noqa: E402
 from fission180 import vr_input as vi  # noqa: E402
+from fission180 import vr_pointer  # noqa: E402
 from fission180 import vr_room  # noqa: E402
 
 
@@ -353,6 +356,87 @@ class LitTextures(unittest.TestCase):
             c._lit_ready(controller_core.TOUCHED)
             c._lit_ready(controller_core.TOUCHED)
         self.assertEqual(len(told), 1, told)
+
+
+# -- S16-07, E3-06: FreeCAD's light held during a camera swap --------------------------------------
+class View:
+    """A 3D view whose scene is laid out as FreeCAD's (View3DInventorViewer: the light's rotation
+    first in the first SoTransformSeparator, connected to the camera's orientation)."""
+
+    def __init__(self, coin, connected=True, layout=True):
+        self.camera = coin.SoPerspectiveCamera()
+        for name, value in (("position", (0.0, 0.0, 10.0)), ("orientation", (0.0, 0.0, 0.0, 1.0)),
+                            ("nearDistance", 1.0), ("farDistance", 100.0), ("focalDistance", 10.0),
+                            ("heightAngle", 0.7)):
+            self.camera.getField(name).setValue(value)
+        self.root = coin.SoSeparator()
+        self.rotation = coin.SoRotation()
+        self.rotation.getField("rotation").connected = connected
+        light = coin.SoTransformSeparator() if layout else coin.SoSeparator()
+        light.addChild(self.rotation)
+        self.root.addChild(light)
+        self.root.addChild(coin.SoSeparator())
+        self.scene_calls = 0
+
+    def getCameraNode(self):
+        return self.camera
+
+    def getSceneGraph(self):
+        self.scene_calls += 1
+        return self.root
+
+
+def camera():
+    return types.SimpleNamespace(position=(1.0, 2.0, 3.0), orientation=(0.0, 0.0, 0.0, 1.0), near=0.5,
+                                 far=50.0, focal=5.0, perspective=True, height_angle=lambda: 0.1)
+
+
+class LightHeld(unittest.TestCase):
+    def setUp(self):
+        self.coin = fake_coin()
+        self.coin.SoPerspectiveCamera = _Kind("SoPerspectiveCamera", (self.coin.SoCamera,), {})
+        patches = contextlib.ExitStack()
+        self.addCleanup(patches.close)
+        patches.enter_context(pivy_is(self.coin))
+        patches.enter_context(mock.patch.dict(vr_pointer._LIGHT, {"view": None, "rotation": None}))
+
+    def test_held_while_the_camera_is_swapped(self):
+        view = View(self.coin)
+        with vr_pointer.swapped_camera(view, camera()) as node:
+            self.assertIs(node, view.camera)
+            self.assertFalse(view.rotation.notify, "the light's turn tells nobody meanwhile")
+            self.assertFalse(view.camera.notify)
+            self.assertEqual(view.camera.getField("position").value, (1.0, 2.0, 3.0))
+        self.assertTrue(view.rotation.notify and view.camera.notify)
+        self.assertEqual(view.camera.getField("position").value, (0.0, 0.0, 10.0), "the camera as it was")
+
+    def test_held_also_when_the_block_raises_and_when_nested(self):
+        view = View(self.coin)
+        with self.assertRaises(KeyError):
+            with vr_pointer.swapped_camera(view, camera()):
+                with vr_pointer.swapped_camera(view, camera()):
+                    self.assertFalse(view.rotation.notify)
+                self.assertFalse(view.rotation.notify, "the inner swap gives back what it found")
+                raise KeyError("a handler failed")
+        self.assertTrue(view.rotation.notify)
+
+    def test_found_once_per_view(self):
+        view = View(self.coin)
+        for _ in range(3):
+            with vr_pointer.swapped_camera(view, camera()):
+                pass
+        self.assertEqual(view.scene_calls, 1)
+        self.assertEqual(view.rotation.refs, 1, "kept alive while kept")
+        other = View(self.coin)
+        with vr_pointer.swapped_camera(other, camera()):
+            self.assertFalse(other.rotation.notify)
+        self.assertEqual((view.rotation.refs, other.rotation.refs), (0, 1), "the old view's let go")
+
+    def test_another_layout_swaps_as_before(self):
+        for view in (View(self.coin, connected=False), View(self.coin, layout=False)):
+            with vr_pointer.swapped_camera(view, camera()):
+                self.assertTrue(view.rotation.notify, "not FreeCAD's light: left alone")
+            self.assertEqual(view.camera.getField("position").value, (0.0, 0.0, 10.0))
 
 
 if __name__ == "__main__":

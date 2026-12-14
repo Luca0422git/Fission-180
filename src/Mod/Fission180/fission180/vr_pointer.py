@@ -109,14 +109,58 @@ def _camera_values(camera):
     return values
 
 
+# The view whose light turn _light_rotation found last, and that SoRotation (held: ref()).
+_LIGHT = {"view": None, "rotation": None}
+
+
+def _light_rotation(view):
+    """The SoRotation FreeCAD turns its fill light with: its rotation field is connected to the
+    camera's orientation, so it changes with every camera swap and tells the design's root
+    (src/Gui/View3DInventorViewer.cpp: lightRotation, the first child of the first
+    SoTransformSeparator under the view's scene root; the same node for the view's life, only
+    connected again when the camera's type changes). None when the scene is not laid out so
+    (the swap then works as before). Looked up once per view."""
+    if _LIGHT["view"] is view:
+        return _LIGHT["rotation"]
+    found = None
+    try:
+        from pivy import coin
+
+        root = view.getSceneGraph()
+        for i in range(root.getNumChildren() if root is not None else 0):
+            child = root.getChild(i)
+            if child.isOfType(coin.SoTransformSeparator.getClassTypeId()):
+                if child.getNumChildren():
+                    first = child.getChild(0)
+                    if first.isOfType(coin.SoRotation.getClassTypeId()) and first.rotation.isConnected():
+                        found = first
+                break
+    except Exception:
+        found = None
+    if found is not None:
+        found.ref()  # (kept alive while it is kept here)
+    old = _LIGHT["rotation"]
+    _LIGHT["view"], _LIGHT["rotation"] = view, found
+    if old is not None:
+        try:
+            old.unref()
+        except Exception:
+            pass
+    return found
+
+
 @contextlib.contextmanager
 def swapped_camera(view, camera):
     """While the block runs, the view's camera node holds `camera` (a vr_pointer_core.Camera);
     afterwards it holds exactly what it held before, also when the block raised. Coin is not
-    told of either change (notifications held), so nothing redraws for it."""
+    told of either change (notifications held), so nothing redraws for it: neither the camera's
+    nor those of FreeCAD's light, which turns with the camera (_light_rotation; it reads the
+    camera's own value again afterwards)."""
     node = view.getCameraNode()
     saved = _read_camera(node)
+    light = _light_rotation(view)
     notify = node.enableNotify(False)
+    light_notify = light.enableNotify(False) if light is not None else None
     try:
         _write_values(node, _camera_values(camera))
         yield node
@@ -125,6 +169,8 @@ def swapped_camera(view, camera):
             _write_values(node, saved)
         finally:
             node.enableNotify(notify)
+            if light is not None:
+                light.enableNotify(light_notify)
 
 
 # -- the real mouse, kept out while VR drags -----------------------------------------------------
