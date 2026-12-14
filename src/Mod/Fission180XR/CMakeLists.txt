@@ -83,6 +83,11 @@ if(ANDROID)
         find_package(Qt6 REQUIRED COMPONENTS Core)
     endif()
     target_link_libraries(Fission180XR PRIVATE Qt6::Core)
+    # The prefix's f180_gl_names.h includes Qt's OpenGL headers first in every file that can see
+    # Qt (its Qt block), so Qt's keyword macros reach module.cpp before Python.h, whose
+    # "PyType_Slot *slots;" Qt's "slots" would break. FreeCAD's own build defines this for every
+    # file (cMake/FreeCAD_Helpers/SetupQt.cmake); here it is said again for the standalone build.
+    target_compile_definitions(Fission180XR PRIVATE QT_NO_KEYWORDS)
     if(CMAKE_NM)
         add_custom_command(TARGET Fission180XR POST_BUILD
             COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIBRARY=$<TARGET_FILE:Fission180XR>

@@ -132,6 +132,23 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   search on random rays, both views).
 - **Test**: `Fission180Tests` Direct Edit scenarios (window / crossing / free form, back faces off);
   a headless test comparing `_in_view` old vs new on the 204k sphere and a mesh with overhangs.
+- **Verification (2026-12-14): CONFIRMED for the orthographic camera; the fix as written is
+  slower in perspective.** Code as described: `_in_view` (`mesh_direct_ui.py:621-652`) casts one
+  `nearestFacetOnRay` (`:639`) per facet left after `ec.facing` (`:580-582`); the overload used
+  loops over every facet with no grid (`src/Mod/Mesh/App/Core/Algorithm.cpp:84-120`). Same answers:
+  `meshFromSegment` keeps the given order (`Mesh.cpp:2073-2087`) and the search keeps the first of
+  equal distances (strict `<`, `Algorithm.cpp:109`); `Foraminate` has no tolerance and meets the
+  whole line, behind the start too (`Elements.cpp:887-935`), which the box test also covers.
+  But `b9` only tried one direction (all 60 rays parallel). In perspective (`eye` set,
+  `mesh_direct_ui.py:629-630`) every ray has its own direction, so the projection is per ray:
+  measured here (`.fission180-cache/quest-native/sweep/v08/v_persp.out`, 204,160 facets, 30 rays):
+  full search median 23.7 ms, candidates 41.3 ms (40.6 ms of it the per-ray numpy projection),
+  same facet and point on 30/30. Fission's default camera is Orthographic
+  (`nav_core.py:77`), but Perspective and Perspective with Ortho Faces are one click away
+  (`display_ui.py:134-142`). Wave 2: use the candidates only for an orthographic camera, or take
+  them from the facets' screen boxes that `select_polygon` already computed (`screen`, `:577`),
+  which works for both cameras. Revised saving: 7-13x per ray in orthographic; none (1.7x slower)
+  in perspective as written.
 
 ### S08-02 Direct Edit re-analyzes the unchanged mesh on every selection change (freeze; per event)
 
@@ -157,6 +174,20 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   the dialog is open: `taskui`'s document watch closes or rebuilds the dialog; check).
 - **Test**: Direct Edit scenarios (the info line after a pick still says closed / open);
   a count test: no `mesh.analyze` call between two recomputes.
+- **Verification (2026-12-14): CONFIRMED, and it runs more often than reported.** The chain is as
+  written (`mesh_direct_ui.py:654-678`, `:1053-1059`, `mesh_ui.py:336-366`). In addition, every
+  MeshPanel recompute calls `report()` twice: `taskui.Panel._recompute` calls `self.show_status()`
+  (`taskui.py:2000-2008`), which MeshPanel overrides as `self.report()` (`mesh_ui.py:368-369`;
+  `insert_ui._InsertPanel`, `insert_ui.py:163-282`, does not override `_recompute`), and
+  `MeshPanel._recompute` then calls `self.report()` again (`mesh_ui.py:328`). Remove Last Edit
+  adds a third (`mesh_direct_ui.py:814`). So `mesh.analyze` runs twice per preview of every MESH
+  dialog (S08-03, S08-05). **Where to drop the kept text matters**: at the start of
+  `MeshPanel._recompute`, before `super()._recompute()`; dropped after it, the `show_status()`
+  inside `super()._recompute()` would reuse the text of the mesh before the recompute (a stale
+  info line). OK's own `doc.recompute()` (`mesh_ui.py:388`) calls `report()` only on failure,
+  which skips `result_health`. Undo while the dialog is open: not checked. Revised saving:
+  1.6-1.85 s per selection change at 204k as claimed, plus one of the two analyses per preview
+  recompute of every MESH dialog.
 
 ### S08-03 A Direct Edit drag step (Move) or edit costs about 3 s at 204k facets (freeze; per event)
 
@@ -193,6 +224,21 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Test**: `test_mesh_edit_core` replay tests; Direct Edit scenarios (move by drag and typed value,
   delete, erase and fill, smooth, remove last edit, reopen the step); a headless check that the
   step's `Mesh.Topology` equals the old code's after each op on the 51k sphere.
+- **Verification (2026-12-14): CONFIRMED; the total is understated.** `replayed` copies twice with
+  nothing new (`mesh.py:1768`, `:1778`); `find_facets` tables every facet (`mesh_core.py:1075-1077`)
+  per `apply` (`mesh_edit_core.py:171`); `from_topology` makes an `App.Vector` per point
+  (`mesh.py:165-171`); `DirectEditPanel._recompute` empties `_work` and redraws (`:1029-1033`) and
+  `_recompute_now` does it again (`:798-802`): a second identical rebuild. Not counted: the
+  analysis runs twice per recompute (S08-02), so one rebuild is ~4.9 s at 204k (0.69 + 2 x
+  1.6-1.85 + 0.82 s), an edit ~5.7 s, Remove Last ~7.5 s. Frequency: a rebuild over 0.25 s makes
+  `taskui` wait until the mouse rests (`taskui.py:1737-1738`, `:1851`, `_slow` `:1888`), so it is
+  one freeze per pause or release of the drag, not per mouse move. (c) checked:
+  `Mesh.Mesh((points, facets))` leaves out facets that would make an edge non-manifold
+  (`MeshPyImp.cpp:801-823`, check on), which depends on the facets only, and a move keeps them
+  (`move_facets`, `mesh_edit_core.py:240-248`), so copy + `setPoint` gives the same mesh, as `b2`
+  found; but (c) needs a FreeCAD mesh of the kept state held too (+35 B/facet, see S08-10).
+  (a) stays medium risk: edits change the lists in place (`mesh_edit_core.py:246-248`).
+  Revised saving: ~4.9 s -> ~1.1 s per rebuild at 204k with (a)-(e), S08-02's kept text and S08-05.
 
 ### S08-04 Direct Edit's paint brush: 4 full-body rays and 3 area sums per mouse move (cpu; per event)
 
@@ -212,6 +258,13 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   and mesh, rebuilt when either changes).
 - **Saving**: ~158 -> ~40 ms per move at 204k (4 x 7 ms + one Area), far less with the bucket grid.
 - **Risk**: low. **Test**: Direct Edit paint scenarios (same faces picked for the same stroke).
+- **Verification (2026-12-14): CONFIRMED.** `work()` (`:471` reads `Area`) is called by
+  `_facet_under` (`:486`), `paint_at` (`:544`), `draw_marks` (`:729`, through `_take` ->
+  `set_selection`, `:665`) and with Face Groups `_take` (`:658`): 3-4 area sums per move; 4
+  brute-force rays (`:506-517`). The 4 rays share one direction (only their start is nudged,
+  `:507`), so in perspective one projection per move is enough (~40 ms at 204k, `v_persp.out`).
+  Revised saving: ~158 -> ~40 ms per move at 204k in orthographic; ~158 -> ~60-75 ms in
+  perspective (with S08-01's caveat).
 
 ### S08-05 `mesh.analyze` walks every edge three times (freeze; per operation)
 
@@ -231,6 +284,12 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving (measured)**: 0.38-0.40 -> 0.19-0.23 s (51k), 1.61-1.66 -> 0.80-0.95 s (204k): 40-52 %.
 - **Risk**: none (pure function, compared). **Test**: `test_mesh_core`; the MESH scenarios' info
   lines; the prototype's equality check as a unit test.
+- **Verification (2026-12-14): CONFIRMED.** `mesh.py:184-186` and `mesh_core.py:211-278` as
+  described. The one pass gives the same open edges in the same order (same loop and dict
+  insertion order as `boundary_edges`) and `count > 2` equals `len(owners) > 2` (one append per
+  occurrence). `b10` re-read: same info dict on closed and broken meshes. Callers checked:
+  `mesh_ui.py:360`, `mesh.py:244` (`describe`), `:428`, `:474`. Per S08-02 it runs twice per
+  preview, so the saving counts twice there.
 
 ### S08-06 `move.seam_circle` scans every edge and lists the faces again per edge (freeze; per event)
 
@@ -251,6 +310,11 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Risk**: low (compared on every vertex of the plate and 41 of the robot body).
 - **Test**: Move point-to-point scenarios on a round edge's start vertex (it must still take the
   circle's centre) and on a real corner; the prototype as a unit test.
+- **Verification (2026-12-14): CONFIRMED.** `move.py:532-547` as described; callers
+  `move_ui.py:933`, `:1054`, `component_move_ui.py:148` through `point_of` (`move.py:503-509`). The
+  ancestor version keeps the rule: edges sorted by their index give the same first circle; any
+  open non-seam edge returns None whatever the order; an edge with no face gives `any([])` False
+  in both. `b8`: same answers 105/105; `b7` timed the old one again at 656-767 ms.
 
 ### S08-07 Measure re-measures every pick on every refresh, and copies whole bodies (freeze; per event)
 
@@ -274,6 +338,14 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: the first pick's whole measurement on every later refresh (1-1.9 s per free-form body
   here); 122 ms and one body-sized copy per body pick.
 - **Risk**: low. **Test**: Measure scenarios (precision change, second pick, snap, undo after a pick).
+- **Verification (2026-12-14): CONFIRMED.** `_refresh` measures every entity (`measure_ui.py:397`)
+  and is called from `:252`, `:454` (Precision), `:460`, `:522`, `:559`, `:700`, `:748`.
+  `_revalidate` (`:730-751`) makes new Entities for every pick with an object (a loose point is kept:
+  its rows are coordinates), so rows kept on an Entity are measured again after an undo. Dropping
+  `.copy()` (`measure.py:115`): nothing in `measure.py` / `measure_ui.py` transforms `e.shape`, and
+  Part's General Fuse is non-destructive (`src/Mod/Part/App/TopoShape.cpp:2018`,
+  `TopoShapeExpansion.cpp:4200`). Kept rows also stop the digits from changing between refreshes
+  (S08-08's time cap).
 
 ### S08-08 `mass_exact`: volume and area cut the same solid twice (freeze; per event)
 
@@ -295,6 +367,13 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   the PC and the "exact" numbers can differ in their last digits from the PC's for the same design.
   Not efficiency, but Luca's NREAL benchmark depends on it: wave 2 should decide (count-based cap).
 - **Test**: `test_mass_exact` (values unchanged); the read-out scenarios.
+- **Verification (2026-12-14): CONFIRMED; the fix needs one condition to keep results
+  identical.** `mass_exact.py:84-112`, `:144-165` as described; the read-out passes
+  `global_shape(..., copy=False)` (`properties_readout_ui.py:73-81`), so a re-selection gives an
+  `isEqual` shape. Edge case: `_converged` stops on wall-clock time (`SLOW_S`, `:108-109`). With the
+  volume pass's cuts kept, the area pass runs faster and can go on to 16 pieces where it stops at
+  8 today, giving different digits. Keep each cut's original time with it and count it in
+  `_converged` (or make the cap count-based, as the note proposes). Saving as claimed.
 
 ### S08-09 Physical Material re-integrates every body's volume per click; library rescans per key (freeze; per event)
 
@@ -316,6 +395,11 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: ~0.85 s per click on the robot (to ~0.03 s); per keystroke 22-63 ms -> ~3 ms.
 - **Risk**: low. **Test**: Physical Material scenarios (masses after a click, a new own material
   listed and found by search).
+- **Verification (2026-12-14): CONFIRMED.** `material_ui.py:276-283` -> `material.mass` (`material.py:601-606`)
+  + `effective` again per visible solid body; keystroke: `search` -> `available()` ->
+  `user_entries()` (one scan, `material.py:300-326`, `:487-498`), then `density_of` -> `entry` ->
+  `user_entries()` per own material (`:198-203`, `:523-534`): U+1 scans. A volume is deterministic,
+  so an `isEqual`-matched cache gives the same masses.
 
 ### S08-10 Direct Edit's RAM: Python lists at 249 bytes per facet, kept after the dialog closes (ram; per operation)
 
@@ -337,6 +421,12 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: 249 bytes per facet per Direct Edit step after closing (124 MB at 499k).
 - **Risk**: low (output identical; a rare replay is slower). **Test**: reopen a Direct Edit step,
   roll the marker across it: same mesh; RSS after closing.
+- **Verification (2026-12-14): CONFIRMED.** `cache["direct"]` is written at `mesh.py:1778` and never
+  removed (`grep`: no other writer); `DirectEditPanel.cleanup` (`mesh_direct_ui.py:1061-1075`) does
+  not touch it. `EditState.copy` shares the point and facet tuples (`copy` `mesh_edit_core.py:67-70` -> `__init__` `:59-60`:
+  `tuple()` of a tuple is the same object), so while the dialog is open the kept and replayed
+  states share them; after closing the cache alone holds them (124 MB at 499k). Trade-off as
+  stated: the first edit after reopening replays from scratch (seconds at 499k).
 
 ### S08-11 Neon Lights: each save and recovery copy takes the look off every object and puts it back (freeze; per operation)
 
@@ -362,6 +452,14 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: two full-scene passes and a full re-upload per save / recovery copy on the Quest.
 - **Risk**: none with the thumbnail off. **Test**: `neon_scene`, `neon_switch` scenarios; a save in
   Neon with `SaveThumbnail` off leaves every view provider untouched (a node sensor count of 0).
+- **Verification (2026-12-14): CONFIRMED (not timed).** `saveCopy` -> `saveToFile`
+  (`src/App/Document.cpp:1713-1717`) emits the save signals (`:1765`, `:1899`); `neon_view._Observer`
+  (`neon_view.py:526-544`) -> `_to_normal` / `_to_neon` (`:446-480`) -> this chunk's hooks
+  (`neon_scene.py:237-260`, `_again` `:300-307`). Everything Neon does to the 3D view is display
+  only (`neon_view.py:4-5`), and its sketch parameters leave out the one FreeCAD copies into a
+  saved property (`neon_scene_core.py:141-144`), so the thumbnail is the only thing the hooks
+  change in the file (`src/Gui/Document.cpp:1880`). `quest_gl.py:88-92` turns `SaveThumbnail`
+  off in Quest mode. Skipping the hooks then writes the same file.
 
 ### S08-12 Mesh dialogs recompute per-body constants on every click or change (cpu; per event)
 
@@ -382,6 +480,11 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   `mesh_pick_ui.py:102-106`); take the centroid from the kept topology; rays as S08-01.
 - **Saving**: Section preview 272 -> ~52 ms (204k); group click 200 -> ~33 ms; copies per click / step.
 - **Risk**: none. **Test**: Section Sketch, Plane Cut, Combine Face Groups scenarios.
+- **Verification (2026-12-14): CONFIRMED.** `mesh_cut_ui.py:655-662` -> `mesh.py:2349-2352`;
+  `body_size` (`:212-219`) from `show_squares` (`:310`) and per drag move `_dragged_distance`
+  (`:386`); Combine click `mesh_groups_ui.py:77-86` + `facet_at` `mesh_ui.py:772-783`. Risk is
+  low, not none: an undo or redo while the dialog is open can change the source. Clear the kept data
+  then too (`taskui`'s undo watch), as well as in `set_body` / `after_body`.
 
 ### S08-13 The browser stamps every mesh body with `Mesh.Area` on every read (cpu; idle)
 
@@ -400,6 +503,10 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   2 ms/s at idle per such body with today's 5 s re-read; more on every change while editing).
 - **Risk**: low. **Test**: browser scenarios with an open / inside-out mesh (the warning appears
   and goes after Repair / Reverse Normal).
+- **Verification (2026-12-14): CONFIRMED.** `browser_ui.py:424-427` -> `_mesh_note` (`:688-694`) ->
+  `mesh.py:263-310`, stamp `:277`; 5 s re-read per `idle.md` E2-04. Fix note: the observer must
+  also clear a design's entries when it closes (keys `(doc.Name, obj.Name)` come back when a
+  design is reopened under the same name) and on undo / redo.
 
 ### S08-14 Neon effects keep the full-window still picture twice (ram; idle)
 
@@ -412,6 +519,13 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   (raster pixmaps hold the same pixels) when a texture is rebuilt (rare).
 - **Saving**: 8-33 MB while the effects are on. **Risk**: none. **Test**: `neon_effects` and
   `look_compare` pictures.
+- **Verification (2026-12-14): REFUTED: the pixels are held once.** `QPixmap.fromImage` of a
+  `Format_ARGB32_Premultiplied` image (what `build_still` makes, `neon_effects.py:365`) shares the
+  image's buffer, and `setDevicePixelRatio` with the ratio the image already has (`:416`, then
+  `:826`) does not copy it. Measured with the AppImage's PySide6 6.8.3
+  (`.fission180-cache/quest-native/sweep/v08/v_still.out`): a 3840x2160 image +33.7 MB, the pixmap
+  made from it +0.1 MB, dropping the image frees nothing, and `still_px.toImage()` has the
+  image's `cacheKey`. Qt uses raster pixmaps on Android too. Revised saving: ~0.
 
 ### S08-15 Simulate rebuilds its nodes and every point as Python tuples on each 60 ms tick (cpu; per frame)
 
@@ -427,6 +541,10 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: ~1-4 ms per tick x 16.7 ticks/s (17-63 ms/s) plus the per-tick re-cache of the static
   nodes (GPU upload through gl4es, not measured).
 - **Risk**: low. **Test**: Simulate scenarios (`counts()["simulation"]`, `tool_at`).
+- **Verification (2026-12-14): CONFIRMED.** `manufacture_view.py:359-417` makes new nodes each call and
+  `_set_part` (`:103-116`) swaps them; `show_now` runs per 60 ms tick
+  (`manufacture_simulate_ui.py:25`, `:109`, `:156-162`, `:183-192`). The kept nodes must be rebuilt
+  when the grid's size changes (another setup) and the tool node removed when there is no tool.
 
 ### S08-16 Plane Cut and Separate keep whole meshes on the step's proxy for the life of the design (ram; per operation)
 
@@ -440,6 +558,16 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: about the body's size in C++ mesh memory per Plane Cut / Separate step (7 MB at 204k,
   17 MB at 499k). **Risk**: low (rare lone piece recompute is slower). **Test**: mesh separate / cut
   scenarios, undo / redo, reopen.
+- **Verification (2026-12-14): CONFIRMED (the RAM is held); the fix as written BREAKS Separate.**
+  The cache is read right after a recompute: `SeparatePanel.sync_pieces` takes the number of
+  pieces from it (`mesh_ui.py:855-861`), called from `MeshPanel._recompute` after
+  `super()._recompute()` (`mesh_ui.py:323-324`); the AI's mesh action does the same after
+  `doc.recompute()` (`ai/actions/mesh_actions.py:457-460`). `preview.recompute` runs
+  `doc.recompute` (`preview.py:88-97`), whose `slotRecomputedDocument` comes before those reads:
+  with the meshes dropped there, the Separate dialog reads 0 and `set_piece_count(step, 0)`
+  deletes every piece (`mesh.py:2173-2185`), and the AI makes none. Safe variant: keep the piece
+  count apart (for example `cache["count"]`) and drop only the meshes, or drop them when no MESH
+  dialog is open; a lone piece then recomputes its step (`mesh.py:1902-1907`).
 
 ### S08-17 Repair > Rebuild keeps ray crossings that Fast and Blocky never read (ram; per operation)
 
@@ -455,6 +583,9 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   crossing lists grow with the number of rays, density squared: about 4x at density 256). It runs on
   every preview change while Preview is ticked.
 - **Risk**: none (compared). **Test**: `test_mesh_core` rebuild tests.
+- **Verification (2026-12-14): CONFIRMED.** `mesh_core.py:1743`, `:1752-1753`, default Fast `:20`;
+  `b3`: identical output. Note `solid_cells` returns a bare `inside` when `keep_rays` is False
+  (`:1497`), so the call site must unpack by kind.
 
 ### S08-18 Move's manipulator hover test projects 36 points per mouse move (cpu; per event)
 
@@ -467,6 +598,10 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   `_mmpp` caching already keys on the look, `:105-153`) and hit-test from the kept screen points.
 - **Risk**: low (stale points after a camera change: key on the camera's fields).
 - **Test**: Move scenarios (hover lights the handle under the mouse after orbit and zoom).
+- **Verification (2026-12-14): CONFIRMED (code); the saving is unmeasured.** `handle_at`
+  (`move_ui.py:305-333`): 6 + 3 x (9 + 1) = 36 `getPointOnViewport` (`:301-303`,
+  `arc_points(i, 8)`), plus `reach_px`, per mouse move while not dragging (`:414-420`). The
+  saving remains a guess (well under a millisecond per move on x86).
 
 ### S08-19 Neon title fit walks the whole main window on every Tasks panel layout change (cpu; per event)
 
@@ -478,6 +613,9 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   and fit only those; re-find on a `RuntimeError`.
 - **Saving**: one whole-window walk (~0.3-1 ms, by E2-02's measures) per dialog layout change.
 - **Risk**: low. **Test**: `neon_dialog_titles`-style scenario (long titles fit after switching).
+- **Verification (2026-12-14): CONFIRMED.** `TitleWatch` (`neon_qss_panels.py:704-713`) ->
+  `_fit_later` (`:717-725`) -> `_task_views` (`:669-683`); `_fit["views"]` is used only where it is
+  made (`:573`). The saving comes from E2-02's measure; it was not measured again.
 
 ### S08-20 Per-event filters in this chunk build enum tuples on every event (cpu; per event)
 
@@ -491,6 +629,9 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   once, `int(event.type())` tested first.
 - **Saving**: ~1-3 us per event per filter (E2-08's measure of the same pattern); per frame in VR on
   the view filters. **Risk**: none. **Test**: `filters` phase of the idle probe.
+- **Verification (2026-12-14): CONFIRMED (small).** `marking_menu.py:332-348`, `navbar_ui.py:124-127`,
+  `neon_effects.py:930-957`, `neon_home.py:460-483` compare `event.type()` with enum members
+  looked up on every event. The saving is E2-08's measure, not measured again.
 
 ### S08-21 Neon pop-up lists grow with every pop-up and are never pruned (ram; per event)
 
@@ -500,6 +641,10 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
   deleted menus stay.
 - **Fix**: `translucent` is never read: stop appending; keep `solid` as weak references or prune dead
   entries on append. **Saving**: tiny (a wrapper per menu opened). **Risk**: none.
+- **Verification (2026-12-14): CONFIRMED (tiny).** The lists are appended at `neon_popups.py:103`, `:107`
+  and cleared only in `disable()` (`:515-524`); `"translucent"` is never read (`:26`, `:103`, `:524`
+  only). Fission's menus are made with a parent (`QMenu(parent)`), so the list holds wrappers,
+  not whole menus.
 
 ## Checked and fine (no finding)
 
@@ -561,3 +706,54 @@ Opened outside the chunk to establish when code runs or what it costs (not audit
 `src/App/Document.cpp`, `src/Gui/Document.cpp`, `src/Gui/AutoSaver.cpp`,
 `docs/fission180/quest-native/efficiency/idle.md`, `render.md`, `startup.md`, `sweep-07.md`,
 `sweep-09.md`, `sweep-11.md`.
+
+## Verification (2026-12-14)
+
+An adversarial check of every finding above. I read each cited line, followed callers and
+triggers, re-read the bench scripts and outputs in `.fission180-cache/quest-native/sweep/s08/`, and
+ran two new measurements (`.fission180-cache/quest-native/sweep/v08/`: `v_persp.py` / `.out` with
+the AppImage's `freecadcmd`, throw-away `HOME`; `v_still.py` / `.out` with its PySide6 6.8.3,
+offscreen). No source file was changed; this report is the only file edited.
+
+**In plain words for Luca:** 18 of the 21 findings hold as written, and some cost more than the
+report says. One is wrong: the Neon glow picture is not kept twice, because Qt shares its pixels
+(S08-14). Two need changes before wave 2 builds them:
+
+- S08-16: as written, the fix would delete the pieces of a Separate.
+- S08-01: the faster box selection only helps with the orthographic camera, which is Fission's
+  default. With a perspective camera, the prototype's method is slower than today.
+
+S08-08's cache also needs one guard to keep exactly the same numbers.
+
+| id | verdict | note |
+|-|-|-|
+| S08-01 | confirmed (ortho) | perspective: candidates 41.3 ms vs full search 23.7 ms per ray (`v_persp.out`); use screen boxes or ortho only |
+| S08-02 | confirmed, more often | `report()` runs twice per MeshPanel recompute (`taskui.py:2007` `show_status` + `mesh_ui.py:328`), three times per Remove Last; drop the kept text before `super()._recompute()` |
+| S08-03 | confirmed, understated | ~4.9 s per rebuild at 204k with the double analysis; one freeze per rest of the drag (`taskui` `SLOW_DRAG`) |
+| S08-04 | confirmed | perspective saving smaller (~60-75 ms per move left) |
+| S08-05 | confirmed | saving counts twice per preview (S08-02) |
+| S08-06 | confirmed | |
+| S08-07 | confirmed | |
+| S08-08 | confirmed | `SLOW_S` time cap: cached cuts can change where the area pass stops; count the cuts' original time |
+| S08-09 | confirmed | |
+| S08-10 | confirmed | |
+| S08-11 | confirmed (not timed) | thumbnail is the only file effect; `quest_gl.py:88-92` turns it off |
+| S08-12 | confirmed | risk low, not none (undo while open) |
+| S08-13 | confirmed | clear entries on document close and undo too |
+| S08-14 | **refuted** | `QPixmap.fromImage` shares the image's pixels: +0.1 MB, not +33 MB (`v_still.out`) |
+| S08-15 | confirmed | |
+| S08-16 | confirmed; **fix unsafe** | Separate's `sync_pieces` (`mesh_ui.py:855-861`) and the AI's mesh action (`mesh_actions.py:457-460`) read the cache after the recompute |
+| S08-17 | confirmed | `solid_cells` return shape differs without rays |
+| S08-18 | confirmed (code) | saving unmeasured |
+| S08-19 | confirmed | |
+| S08-20 | confirmed (small) | |
+| S08-21 | confirmed (tiny) | |
+
+**Coverage:** the report's "Files read (52)" lists exactly the 52 files of chunk 8 in
+`.fission180-cache/quest-native/sweep/chunks.json` (compared by script: none missing, none extra).
+
+**Missed by the sweep (found while verifying):** the double `report()` per MeshPanel recompute
+(see S08-02). It doubles `mesh.analyze` after every preview of every MESH dialog (Remesh, Reduce,
+Smooth, Shell, Combine, Face Groups, Erase and Fill, Delete Faces, Direct Edit...): 1.6-1.85 s
+wasted per preview at 204k facets on x86. S08-02's kept text removes it when it is dropped at the
+start of `MeshPanel._recompute`.

@@ -5,11 +5,17 @@
 //   stale    gl4es started on a context A that is then replaced by a new one, B (as Python's VR
 //            context is at every VR start): gl4es' single state no longer matches the driver's
 //            (expected; this is why the module draws in a context of its own)
-//   noflush  the module's way without gl4es' glFlush before the real read / detach: the last
-//            glBegin / glEnd batch never reaches the picture (expected; why renderEye flushes)
+//   noflush  the module's way without gl4es sending what it holds before the real read / detach:
+//            the last glBegin / glEnd batch never reaches the picture (expected; why renderEye
+//            calls sendHeldDrawing)
 //   own      the module's way: VR's own context V, gl4es on it, Python's context P1 replaced by P2
 //            between two VR starts; each start draws into an image made outside gl4es (as OpenXR's)
-//            attached with the real glFramebufferTexture2D and read back with the real glReadPixels
+//            attached with the real glFramebufferTexture2D and read back with the real glReadPixels;
+//            the end of each eye as renderEye on Android: gl4es_pre_swap (gl4es sends what it
+//            holds, no real flush), the real glInvalidateFramebuffer(depth, stencil), the
+//            read-back, gl4es' glFlush. The real calls gl4es makes are recorded (its "get proc
+//            address" hands it recording wrappers), so the order is checked: every real draw of the
+//            eye before the invalidation, no real glFlush before it, one after it.
 // Build and run (each mode in its own process: gl4es starts once per process):
 //   L=.fission180-cache/quest-spike/build/linux
 //   g++ -std=c++17 -include $L/f180_gl_names.h -idirafter $L/gl4es/src/include (continued)
@@ -27,15 +33,76 @@ extern "C" {
 #include <cstring>
 #include <string>
 
+extern "C" void gl4es_pre_swap(void);  // (exported by gl4es built with NOEGL; the module's sendHeldDrawing)
+
 static void* gles()
 {
     static void* h = dlopen("libGLESv2.so.2", RTLD_NOW | RTLD_LOCAL);
     return h;
 }
-static void* lookup(const char* name)
+static void* realLookup(const char* name)
 {
     void* p = dlsym(gles(), name);
     return p ? p : reinterpret_cast<void*>(eglGetProcAddress(name));
+}
+
+// The real calls that matter for the end of an eye, recorded in order while `recording`:
+// 'D' a draw (glDrawArrays / glDrawElements), 'I' glInvalidateFramebuffer, 'F' glFlush; the test
+// itself adds 'P' where it calls gl4es_pre_swap.
+static std::string calls;
+static bool recording = false;
+typedef void (*DrawArraysFn)(unsigned, int, int);
+typedef void (*DrawElementsFn)(unsigned, int, unsigned, const void*);
+typedef void (*InvalidateFn)(unsigned, int, const unsigned*);
+typedef void (*FlushFn)();
+static DrawArraysFn realDrawArrays;
+static DrawElementsFn realDrawElements;
+static InvalidateFn realInvalidate;
+static FlushFn realFlush;
+static void recDrawArrays(unsigned m, int f, int c)
+{
+    if (recording) calls += 'D';
+    realDrawArrays(m, f, c);
+}
+static void recDrawElements(unsigned m, int c, unsigned t, const void* i)
+{
+    if (recording) calls += 'D';
+    realDrawElements(m, c, t, i);
+}
+static void recInvalidate(unsigned t, int n, const unsigned* a)
+{
+    if (recording) calls += 'I';
+    realInvalidate(t, n, a);
+}
+static void recFlush()
+{
+    if (recording) calls += 'F';
+    realFlush();
+}
+// gl4es' "get proc address" and the module's RealGles: the recording wrappers for those four.
+static void* lookup(const char* name)
+{
+    void* p = realLookup(name);
+    if (p == nullptr) {
+        return nullptr;
+    }
+    if (std::strcmp(name, "glDrawArrays") == 0) {
+        realDrawArrays = (DrawArraysFn)p;
+        return (void*)&recDrawArrays;
+    }
+    if (std::strcmp(name, "glDrawElements") == 0) {
+        realDrawElements = (DrawElementsFn)p;
+        return (void*)&recDrawElements;
+    }
+    if (std::strcmp(name, "glInvalidateFramebuffer") == 0) {
+        realInvalidate = (InvalidateFn)p;
+        return (void*)&recInvalidate;
+    }
+    if (std::strcmp(name, "glFlush") == 0) {
+        realFlush = (FlushFn)p;
+        return (void*)&recFlush;
+    }
+    return p;
 }
 static void fbSize(int* w, int* h) { *w = 16; *h = 16; }
 
@@ -104,7 +171,7 @@ static void startGl4es()
 
 // One "VR start" in the current context: an image made outside gl4es (real calls), gl4es' FBO with
 // a gl4es depth buffer, the image attached with the real call, gl4es draws, real readback.
-static bool flush = true;
+static bool flush = true;  // false: no sendHeldDrawing / invalidation / flush at the end of the eye
 
 static bool drawOnce(float clearR, float quadG, const char* label)
 {
@@ -116,6 +183,7 @@ static bool drawOnce(float clearR, float quadG, const char* label)
     auto readPixels = (ReadFn)lookup("glReadPixels");
     auto pixelStore = (PixelStoreFn)lookup("glPixelStorei");
     auto getInt = (GetIntFn)lookup("glGetIntegerv");
+    auto invalidate = (InvalidateFn)lookup("glInvalidateFramebuffer");
     // the "swapchain image": made with the real GLES, the real 2D binding put back as gl4es had it
     int oldTex = 0;
     getInt(0x8069, &oldTex);
@@ -155,6 +223,8 @@ static bool drawOnce(float clearR, float quadG, const char* label)
         glLoadIdentity();
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
+        calls.clear();
+        recording = true;
         glColor3f(0, quadG, 0);
         glBegin(GL_QUADS);
         glVertex3f(-0.5f, -0.5f, 0);
@@ -163,19 +233,29 @@ static bool drawOnce(float clearR, float quadG, const char* label)
         glVertex3f(-0.5f, 0.5f, 0);
         glEnd();
         if (flush) {
-            glFlush();  // (gl4es: its pending begin/end batch and bitmaps into this framebuffer, then the real flush)
+            // renderEye's end of the eye on Android (xr_view.cpp): 1. gl4es sends what it holds,
+            // no real flush; 2. depth and stencil invalidated with the real call
+            calls += 'P';
+            gl4es_pre_swap();
+            const unsigned attachments[2] = {0x8D00, 0x8D20};  // GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT
+            invalidate(0x8D40, 2, attachments);
         }
+        // 3. the read-back
         int alignment = 4;
         getInt(0x0D05, &alignment);
         pixelStore(0x0D05, 1);
         readPixels(0, 0, 64, 64, 0x1908, 0x1401, px);
         pixelStore(0x0D05, alignment);
+        if (flush) {
+            glFlush();  // 4. gl4es' glFlush: nothing left in gl4es, the real flush
+        }
+        recording = false;
     }
     attach(0x8D40, 0x8CE0, 0x0DE1, 0, 0);
     g.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
     const unsigned char* corner = &px[0];
     const unsigned char* centre = &px[(32 * 64 + 32) * 4];
-    char text[200];
+    char text[400];
     std::snprintf(text, sizeof(text), "%s: framebuffer complete", label);
     check(complete, text);
     std::snprintf(text, sizeof(text), "%s: corner is the clear colour (%d,%d,%d), centre the quad (%d,%d,%d)", label,
@@ -183,6 +263,20 @@ static bool drawOnce(float clearR, float quadG, const char* label)
     bool ok = corner[0] > 200 * clearR - 5 && corner[0] < 255 * clearR + 5 && corner[1] < 5 && centre[0] < 5
         && centre[1] > 250 * quadG - 5 && centre[1] < 255 * quadG + 5;
     check(ok, text);
+    if (flush) {
+        // the order of the real calls from glBegin on: draws, then the invalidation, then the flush
+        size_t i = calls.find('I');
+        bool heldUntilPreSwap = calls.find('P') != std::string::npos && calls.find('D') > calls.find('P');
+        bool drawsBefore = i != std::string::npos && calls.find('D') < i;
+        bool noDrawAfter = i != std::string::npos && calls.find('D', i) == std::string::npos;
+        bool noFlushBefore = i != std::string::npos && calls.find('F') > i;
+        bool oneFlushAfter = i != std::string::npos && calls.find('F', i) != std::string::npos
+            && calls.find('F', calls.find('F', i) + 1) == std::string::npos;
+        std::snprintf(text, sizeof(text), "%s: real calls in order \"%s\" (P gl4es_pre_swap, D draw, I invalidate, "
+                      "F flush): gl4es held the quad until P, drew it before the invalidation, no flush before it, one after",
+                      label, calls.c_str());
+        check(heldUntilPreSwap && drawsBefore && noDrawAfter && noFlushBefore && oneFlushAfter, text);
+    }
     g.deleteFramebuffers(1, &fbo);
     g.deleteRenderbuffers(1, &depth);
     return ok;

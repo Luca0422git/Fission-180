@@ -1,0 +1,390 @@
+# Qt interface cost: widgets, style sheets, repaints, rebuilds (W7, E8-qt-ui)
+
+Wave 1 measurement and audit, 2026-12-14, branch `experimental-vr`. No source file was changed: each
+finding says what to change; wave 2 makes the change with its test. Scripts, raw results and logs:
+`.fission180-cache/quest-native/E8-qt-ui/` (not committed; `README.txt` there lists every run).
+
+## In plain words (for Luca)
+
+On the Quest, Fission's 2D interface (ribbon, browser, timeline, command dialogs) still exists: Qt
+builds it, lays it out and paints it into memory, and VR shows parts of it as panels by copying
+their pixels (`qt-on-quest.md` 4.3). So everything the interface does costs memory, processor time and
+battery on the headset, including work for windows nobody can see. I measured what the interface
+does when you use it (switching workspaces, changing a design, opening dialogs, hovering, sketching)
+and looked for waste. Biggest saving on the Quest first:
+
+1. **Command dialogs are never freed** (E8-01). Each time an Extrude or Fillet dialog is opened and
+   cancelled, about 0.5-0.7 MB stays in memory for good (the whole dialog's Python side, its preview
+   pieces of the 3D scene, ~1,350 Python objects). The cause is one small coding pattern (a helper
+   class made anew inside a function) that PySide never lets go of once it is used as an event
+   filter: proven on its own outside Fission (100 of 100 kept, against 0 with the class made once).
+   Over a long session of a few hundred commands that is 100+ MB of the Quest's 8 GB, never given
+   back. The fix is mechanical and changes nothing you see.
+2. **Every sketch you open leaves a full copy of FreeCAD's menus behind** (E8-02): 58 hidden menu
+   widgets and 1.2-1.6 MB per sketch opened and closed, never freed. This is a FreeCAD bug (it clears
+   its menu bar on every workbench change without deleting the menus), which Fission triggers each
+   time a sketch opens and closes. Deleting the leftovers in the measurement freed 6.5 MB after five
+   switches. Fission can clean them up itself; FreeCAD can be patched too.
+3. **On the Quest, the browser and the timeline keep reading the whole design although nobody sees
+   them** (E8-03). They are only visible in VR when the X panel is open, yet after every change they
+   re-read the design (40-50 ms of the main thread on a 40-body design here, more on the headset: a
+   visible stutter in VR) and poll while idle. Pausing them while the X panel is closed removes all of
+   it.
+4. **Panels re-apply a style that did not change** (E8-04). Setting a widget's style again with the
+   same text costs 0.27-0.31 ms each here (Qt recomputes the widget's look), against 0.0006 ms to
+   check first. Sketch > Move/Copy does it three times on every drag step (0.44 ms -> 0.045 ms per
+   step with the check), CAM Simulate 17 times a second while playing, the command tips on every tip
+   shown. A one-line check fixes it.
+5. Smaller: clicking a browser eye or renaming re-reads the whole design (E8-05); on the Quest the
+   ribbon, status bar, ViewCube and nav bar still paint into memory although VR never shows them
+   (E8-06); adding a step repaints every timeline step (E8-07); a blinking text cursor in a dialog
+   shown in VR makes VR copy the whole dialog twice a second (E8-08).
+
+Good news, also measured: no software blur or shadow effects are active (FreeCAD's overlay has them
+attached but switched off), no animations run outside Neon Lights, no picture is scaled inside a
+paint, fonts load once (Neon only), switching ribbon tabs and workspaces creates no widgets, and the
+app-wide style sheet costs little per paint (switching it off made panels at most ~0.7 ms faster to
+draw, some slower). The interface is idle when nothing happens (E2 measured 0 widget paints at idle
+in the normal looks).
+
+Not measured here: the Quest itself. This is a 4-core x86 sandbox shared with other agents' builds
+(load average 5.5-5.9 during the runs), Mesa llvmpipe, no GPU. Counts (widgets, events, paints, style
+recalculations, objects, bytes) are the same on the headset; times will be larger there (Python and
+Qt's raster painting on a phone-class ARM core: a guess of 2-4x, not measured). Memory numbers carry
+over (both 64-bit).
+
+## How it was measured
+
+Real FreeCAD 1.1.4 (`.fission180-cache/freecad/squashfs-root`, the AppImage the tests use, PySide6
+6.8.3) with Fission 180 from this checkout linked in as a user module (as `run_tests.sh` does), under
+Xvfb with `tools/fission180/gui_env.sh`'s screen (1920 x 1200, 96 DPI), fonts and Mesa llvmpipe, a
+throw-away profile per run, `FISSION180_NO_INTERNET=1`. In `.fission180-cache/quest-native/E8-qt-ui/`:
+
+- `probe_mod/e8_early.py`, loaded from the profile's `Mod/AAAE8Probe` before any `InitGui.py`: wraps
+  `QWidget.setStyleSheet` and `QApplication.setStyleSheet` (records call site, widget class, time,
+  then calls the original with the same arguments). Fission's own style-sheet hook
+  (`theme.py:691-711`) wraps this wrapper, so every Python `setStyleSheet` passes it.
+- `qt_probe.py`, run by FreeCAD as the GUI scenarios' launcher runs a scenario. It waits for
+  Fission's start to settle, then per phase: builds a 40-body design (each body a sketch + Pad, as
+  the E2-idle probe: 125 objects, 80 timeline steps, 98 browser rows) and drives actions. Every action
+  runs in a "window": an application-wide counting event filter (every event by type; paint events
+  by receiver with their painted area; widgets added; polishes), main-thread CPU from
+  `/proc/self/task/<pid>/schedstat`, `mallinfo2` (malloc in use), widget counts, style sheets set,
+  wrappers on `BrowserWidget` / `TimelineWidget` `refresh`, `_rebuild`, `_sync_selection` (count and
+  own time; the methods run unchanged), the `doc_epoch` counter, and `cProfile` in one repetition.
+- `run_probe.sh RUN PHASES` starts it. Runs used: `A1` (inventory, workspaces), `B1` (document
+  changes x5, forced rebuilds x6, hover, style-sheet micro tests, VR-style grabs with the app style
+  sheet on/off, dialogs), `D1`, `E1`, `F1`, `G2`, `H1` (sketch cycles, workbench switches, Move/Copy
+  panel, dialogs opened and cancelled, object growth and its referrer chain, idle before / after).
+- `micro/filter_keepalive.py`, `micro/class_per_call.py`: plain PySide6 6.8.3 (the AppImage's
+  Python, offscreen), no FreeCAD, for E8-01's mechanism.
+
+Caveat: in `B1` and `D1` dialogs were closed with `Gui.Control.closeDialog()`, which skips the panels'
+own Cancel; that left preview event filters installed and stacked (see "Checked" below), so B1/D1
+dialog timings after the first dialog are inflated and their leak numbers are not used. All leak
+numbers below come from `E1`, `F1`, `G2`, `H1`, which press the panel's Cancel button as a person
+does (`harness.task_button`).
+
+## The interface in numbers (40-body design unless said)
+
+| What | Measured | Run |
+|-|-|-|
+| Widgets at Home / visible | 1,252 / 75; 194 top-level widgets (1 visible) | t1 |
+| ... of which in the ribbon bar | 751 (60 %); 190 hidden `QMenu` with 1,740 actions; 400 `QToolButton` | t1 |
+| Widgets with a 40-body design / visible | 1,348 / 256 (+80 timeline step buttons) | t1 |
+| Per workspace (total / visible) | DESIGN 1,374 / 256, ANIMATION 1,375 / 156 (+27 made on first entry), MANUFACTURE 1,374 / 152, VIEW 1,377 / 54, SIMULATION 1,374 / 159 | A1 |
+| Sketch edit | +340 widgets while in edit (1,359 -> 1,699) | C1 |
+| Command dialog widgets made per open | Box 42-48, Fillet 115-121, Extrude 202-208 | B1 |
+| App style sheet | 8,284 characters, 80 rules, set once at start (77 ms) | t1 |
+| Widgets with an own style sheet | 12 at Home, 14 with a design, 24 in sketch edit | t1, C1 |
+| Workspace switch (call + events, 3 cycles) | ANIMATION 141-235 ms, back to DESIGN 163-232, MANUFACTURE 95-100, VIEW 165-208, SIMULATION 209-265; 147-308 paints; 0-27 widgets made | A1 |
+| Ribbon tab switch | 23-80 ms, 25-57 paints, 0 widgets made (all built at start: E1-04) | A1 |
+| Browser read (no change) / forced rebuild | 24-38 ms / 28-47 ms, of which the Qt rebuild (98 rows) 2.9-8.3 ms | B1 |
+| Timeline read (no change) / forced rebuild | 11.6-13.8 ms / 14-33 ms, of which the rebuild 1.8-4.2 ms | B1 |
+| One picture of a panel (`QWidget.grab`, what VR does) | browser 256 x 788: 2.8-3.2 ms; timeline 1,800 x 43: 3.0-6.2; ribbon 1,800 x 147: 3.3-4.3; Box dialog 382 x 594: 2.2-2.9 | B1 |
+| `setStyleSheet` with the same text on a shown label | 230-331 us (medians 265, 307); a container of 31 widgets: 17-26 ms | B1, t2 |
+| One Python app-wide event filter | +2.7-3.0 us per event (7.8-8.1 against 4.9-5.4 us) | C1 |
+
+## Findings (largest saving on the Quest first)
+
+### E8-01 Command dialogs are never freed: their event-filter classes are made per call
+
+- **When**: per operation: every Extrude / Fillet / other dialog with drag arrows or a preview,
+  opened and closed (OK or Cancel). RAM, for the rest of the session.
+- **How much**: dialog opened and cancelled with its Cancel button, slope over 6-8 cycles after a
+  warm-up: Extrude **+0.54 MB malloc per cycle** (E1 395.91 -> 399.15 MB over 6; H1 388.30 -> 392.08
+  over 7; F1 0.73), **+1,346 Python objects per cycle**, RssAnon +0.35 MB per cycle; Fillet +0.42-0.68
+  MB and +729 objects per cycle; Box +0.055 MB and +224 objects (no arrows at that stage). The widget
+  count stays constant (1,458 in E1), so the C++ widgets are deleted, but their Python side stays.
+  Per Extrude cycle (F1): +9 `taskui.DistanceField`, +5 `extrude_ui.SelectionField`, +8
+  `preview.FormulaInput`, +8 `handle_look.PixelScale`, **+14 `pivy.coin.SoSeparator`** (preview and
+  handle scene pieces), +67 `QWidget`, +45 `QLabel`, +22 `QScrollBar` wrappers, +914 weakrefs; per
+  Fillet cycle +7 `Shiboken.ObjectType` and +7 `QMetaObject` (new classes kept). After 3 Extrude
+  cycles, 3 `ExtrudePanel` objects are alive (G2), only one of them held on purpose
+  (`ExtrudePanel.last`, `extrude_ui.py:598, 611`). Quest estimate: a session with 200 such dialogs
+  keeps ~100-140 MB (the count of dialogs is a guess; the per-dialog numbers are measured).
+- **Evidence**: referrer chain of a cancelled `ExtrudePanel` (G2, `qt_probe.py ph_leakchain`):
+  `ExtrudePanel <- bound method ExtrudePanel._dragged <- taskui.ArrowDragger <- bound method
+  ArrowDragger._poll <- taskui.PollOnMove <- cell <- function PollOnMove.__init__.<locals>.MoveFilter.eventFilter
+  <- MoveFilter's class dict`. `taskui.py:418-442`: `PollOnMove.__init__` defines `class
+  MoveFilter(QtCore.QObject)` inside the function, its `eventFilter` closes over `guard = self`, and an
+  instance is installed with `installEventFilter` (`:442`); `remove()` (`:453-460`) removes the filter
+  but the class stays. Mechanism proven without Fission (`micro/filter_keepalive.py`, PySide6 6.8.3):
+  a class made per call whose method closes over its holder, once used with `installEventFilter`,
+  keeps **100 of 100** holders alive after `gc.collect()`, removed or not; the same class defined once
+  at module level with the holder on the instance: **0 of 100**. Without `installEventFilter` the
+  per-call class is freed (`micro/class_per_call.py`: 0 of 200), so it is the filter use that pins
+  the class. The same pattern (a Qt class defined inside a function or `__init__` and installed as an
+  event filter, closing over its owner), found by an AST scan of `fission180/`:
+  `taskui.py:424` (MoveFilter, per drag handle), `taskui.py:1176` (KeyFilter, `:1189`),
+  `preview.py:546` (`UndoCancels.KeyFilter`, app-wide, every preview dialog), `handles3d.py:105`
+  (app-wide), `extrude_ui.py:1273` (MouseFilter), `blend_field.py:124, 271`, `value_limits.py:822`
+  (app-wide), `theme.py:319` (`keep_opaque.Watch`, per OwnBackground panel in the overlay). Neon's
+  `_make_filter` / `_filter_class` factories (`neon_*.py`) and `quest_mode._Hook.make` build their
+  class once and are not affected.
+- **Fix** (behaviour identical): define each filter class once at module level and give it its
+  owner as an attribute (`self.guard = guard`; or a `weakref` to it), e.g. `class _MoveFilter(QObject):
+  def __init__(self, guard): super().__init__(); self.guard = guard`, and in `PollOnMove.__init__`:
+  `self.filter = _MoveFilter(self)`. Same for the other sites listed. `remove()` can also drop
+  `self.filter.guard = None`. Separately, `ExtrudePanel.last` keeps one closed panel (with its
+  preview nodes) on purpose; if only its settings are needed, keep those instead of the panel.
+- **Risk**: low (the same code runs, from a class made once); the filters must still be removed where
+  they are today.
+- **Test**: unit test of `taskui.PollOnMove` with a stub poll: after `remove()` and `gc.collect()` a
+  `weakref` to the owner is dead. GUI scenario: open Extrude, Cancel, five times; assert at most one
+  `ExtrudePanel` (`ExtrudePanel.last`) and no `taskui.DistanceField` beyond the live dialog's in
+  `gc.get_objects()`, and malloc growth per cycle under 0.1 MB (`qt_probe.py ph_leak` /
+  `ph_leaktypes` measure both). The extrude / fillet / hole / pattern GUI scenarios stay green.
+
+### E8-02 Each sketch opened and closed leaves a full set of FreeCAD menus behind (FreeCAD core)
+
+- **When**: per operation: every workbench change, which FreeCAD does twice per sketch edit (into
+  Sketcher and back). RAM, for the rest of the session.
+- **How much**: per sketch entered and left (D1, 5 cycles): **+58 widgets, +1.58 MB malloc**, +678
+  Python objects, linear (in edit 1,758 -> 1,990; after leaving 1,561 -> 1,793). Workbench switched
+  to Sketcher and back with no sketch (E1, 5 cycles): +58 widgets, +16 menus left directly under the
+  menu bar, **+1.19 MB per cycle**; deleting the 93 left-over menus after 5 cycles freed **325 widgets
+  and 6.46 MB**. Quest estimate: 50 sketches in a session keep ~60-80 MB.
+- **Evidence**: `src/Gui/MenuManager.cpp:224` `menuBar->clear();` then `:226` reads
+  `menuBar->actions()` (now always empty, so the reuse branch never runs) and `:240` makes a new
+  `QMenu` per top-level menu with `menuBar->addMenu(...)`. `QMenuBar::clear()` removes the actions;
+  the menus stay as children of the menu bar. Grown types after 3 sketch cycles (D1): `QMenu#&File`,
+  `&Edit`, `&View`, `&Tools`, `&Macro`, `&Windows`, `&Help`, `Standard &Views`, `&Zoom`, `&Stereo`, ...
+  +2 each per cycle, Sketcher's +1 each, 21 unnamed submenus. Fission hides the menu bar
+  (`shell.py:547-551`) and never shows these menus, so all of them are dead weight.
+- **Fix**: either (a) Fission: in `shell.on_workbench` (`shell.py:74`, connected to
+  `workbenchActivated`, `:64-71`), after FreeCAD's setup, `deleteLater()` every direct `QMenu` child
+  of the menu bar whose `menuAction()` is not in `menuBar.actions()` (E1 did exactly this as an
+  experiment); or (b) FreeCAD patch in `MenuManager::setup`: before `menuBar->clear()`, collect the
+  menus of the current actions and `deleteLater()` them (with a `FISSION180:` comment and a
+  `core-patches.md` entry). (a) needs no core change. The application menu that copies FreeCAD's
+  menus (`ribbon_ui.py:933-941`) reads `menuBar().actions()` when opened, so it sees only live ones.
+- **Risk**: low-medium: something holding a pointer to an old menu would see it deleted. In FreeCAD
+  the commands own their actions (not the menus), and `MenuManager` keeps no menu pointers; Python
+  wrappers held by Fission: none found (grep `menuBar()`: `ribbon_ui.py:933`, `shell.py:548, 556`).
+- **Test**: GUI scenario: enter and leave a sketch 5 times; the count of `QMenu` widgets and of all
+  widgets is the same after the 2nd and the 5th cycle (`qt_probe.py ph_sketchcycle`,
+  `ph_workbench`); FreeCAD's menus still work from the application menu (open it, run Help > About).
+
+### E8-03 On the Quest the browser and the timeline work for a panel nobody sees
+
+- **When**: per operation (every design change), per event (selection, hover in the 3D view) and idle,
+  on the Quest whenever the X panel (browser + timeline on the left controller) is closed: most of
+  the time.
+- **How much**: per design change on the 40-body design (B1, reps 1-4, no profiler): browser read
+  25.6-45.0 ms (+ rebuild 2.9-5.7 ms when rows change) and timeline read 12.1-22.7 ms (+ rebuild
+  2.0-5.1 ms when steps change): **~40-50 ms of the main thread per change**, in one go (VR's frame
+  budget at 72 Hz is 13.9 ms: on the Quest, with a 2-4x slower core, an estimated 6-14 frames). Idle:
+  the 5-second safety read (E2-04: browser 26-44 ms + timeline 12-24 ms each time, measured again in
+  H1) and the browser's selection walk 3-5 ms per 2 s (B1 `noop`): ~10 ms/s here. Per hover in the 3D
+  view the browser also looks for the row to light (S03-05). Paints: the timeline repaints its steps
+  on every change (E8-07), the browser its viewport.
+- **Evidence**: on the Quest every window is "shown" off screen (`quest_mode.py:16-20`,
+  `qt-on-quest.md` 4.3), so the docks count as visible. The browser starts its 500 ms poll and its
+  selection observer when shown (`browser_ui.py:1402-1426`, from `:3040-3061`) and stops only in
+  `stop()` (`:1428-1437`); the timeline likewise (400 ms, `timeline_ui.py:726-729`, `start` `:744-755`,
+  `stop` `:757-767`, `show` / `hide` `:1887-1899`). VR shows them only in the X panel
+  (`vr_windows.py:160-230`: `XPanel.update` mirrors `_browser_widget()` / `_timeline_widget()`
+  (`:92`, `:101`) when `open_panel_name(ctx) == "x"`, `close()` `:225`). `doc_epoch.SAFETY = 5.0`
+  (`doc_epoch.py:23`).
+- **Fix** (Quest mode only; the PC unchanged): when the X panel closes (and at Quest start), call the
+  browser's and the timeline's `stop()`, and mark them stale; their `refresh(force=True)` from commands
+  (52 call sites: `grep -rn "refresh(force=True)"`) returns at once while stopped and only marks them
+  stale. When the X panel opens, `start()` (which already refreshes before the first picture). After
+  E2-04's fix (event-driven polls) the per-change reads remain, so this saving stands on its own.
+- **Risk**: medium: code that reads the browser's rows for logic while it is stopped would see old
+  rows. Readers found: `manufacture_browser.py:216` (`item_for`), the browser's own `find` (tests,
+  Find in Browser). Find in Browser from VR must open the X panel first (it does: it shows the row).
+- **Test**: Quest-mode GUI test (`FISSION180_TEST_QUEST_MODE=fake`, as `quest_mode_gui.py`): with the X
+  panel closed, change the design 5 times: `BrowserWidget.refresh` / `TimelineWidget.refresh` run 0
+  times (wrappers as in `qt_probe.py wrap_methods`); open the X panel: its first picture shows the
+  changed design (rows and steps match `timeline_ops.timeline`). `xr_check.sh` green.
+
+### E8-04 Style sheets set again with the same text re-style the widget each time
+
+- **When**: per event: Sketch > Move/Copy (and Mirror, Scale, Pattern) on every drag step of a handle;
+  CAM Simulate on every playback tick; simulation panels on every preview; command tips on every tip
+  shown; the solve status window every 150 ms while solving.
+- **How much**: on a shown `QLabel` of a command dialog under Fission's app style sheet,
+  `setStyleSheet(same text)` costs **230-331 us** (B1, 5 x 200 calls, medians 265-307 us; with or
+  without Fission's hook alike) and sends 1 `StyleChange` and 2 `PaletteChange` events, plus a repaint;
+  comparing `styleSheet()` first costs **0.5-0.6 us**, `setText(same)` 0.55-1.1 us. On a container of 31
+  widgets: **17-26 ms per call** (63 `StyleChange`, 122 `PaletteChange`, 4 `Polish` per call). In place:
+  Move/Copy's `MovePanel.refresh` sets 3 style sheets per call: **0.42-0.46 ms per refresh, 0.045 ms
+  with unchanged style sheets skipped** (E1, 2 x 50 calls; the experiment swapped the probe's wrapper,
+  no source change). VR moves the pointer once per frame, so a drag runs ~72 refreshes a second:
+  ~30 ms/s here, an estimated 60-120 ms/s on the Quest. CAM Simulate: one restyle per 60 ms tick,
+  ~4.5-5 ms/s here. During widget construction (not yet shown) a style sheet costs only 0.02-0.15 ms
+  (B1 `stylesheet_dialog` rows), so only re-styling shown widgets matters. This corrects S13-15 / sweep-14
+  ("0.077 ms for three", "negligible"), which were measured on a synthetic panel without Fission's app
+  style sheet: in the real window it is about 10x more.
+- **Evidence**: `sketch_move_tool.py:1393-1415` (`setStyleSheet` at `:1399`, `:1409`), reached from
+  `drag_grab` (`:901-923`) -> `_changed` (`:494-498`); `sketch_mirror_tool.py:604-605`,
+  `sketch_scale_tool.py:353, 356`, `sketch_pattern_tool.py:1498`; `manufacture_simulate_ui.py:217, 232`
+  in `show_now` (`:183`), called by `_tick` every `TICK_MS = 60` (`:25`, `:108-109`, `:156-167`);
+  `simulation_panels.py:1251-1254` (`_preview`); `simulation_solve_dialog.py:751-789` from the 150 ms
+  poll (`:342-343`, `:473`); `tips_ui.py:124-143`: guarded in Neon (`:130`), not in the other looks
+  (`:137`), called from `fill` (`:157-159`) on every tip; `animation_timeline_ui.py:745` (already
+  S03-04). Qt re-polishes on every `setStyleSheet` of a polished widget without comparing the text
+  (`QWidget::setStyleSheet` -> `QStyleSheetStyle::repolish`); the measured events confirm it. Two
+  places already guard (`parameters_complete.py:289-296`, `tips_ui.py:130`).
+- **Fix**: compare before setting. Simplest everywhere: in Fission's hook (`theme.py:701-708`), after
+  translating, `if widget.styleSheet() == text: return`. Narrower: a helper `theme.set_style(widget,
+  text)` used at the sites above. Behaviour identical: Qt would compute the same look.
+- **Risk**: low. A caller that re-sets the same text on purpose to force a re-polish after changing a
+  dynamic property would stop working; grep finds none in Fission (`setProperty` followed by
+  `setStyleSheet`: only `parameters_complete.py:296`, which is already guarded); the property-driven
+  ones use `unpolish/polish` explicitly (`timeline_ui.py:1170-1171`, `sketch_draw.py:647-648`, ...).
+  The hook also sees other add-ons' Python calls: the helper variant avoids that.
+- **Test**: unit test of the guard (a fake widget records calls). GUI: Move/Copy scenario
+  (`sketch_move` scenarios) green; a counting test: 50 `MovePanel.refresh()` with nothing changed send
+  0 `StyleChange` events (`qt_probe.py ph_sketchmove`).
+
+### E8-05 A click on a browser eye, a rename or an activation re-reads the whole design
+
+- **When**: per event: each eye click, rename, Activate in the browser (desktop, and VR's X panel).
+- **How much**: `refresh(force=True)` on the 40-body design: **28-47 ms** (B1, 6 samples), of which the
+  Qt rebuild of 98 rows 2.9-8.3 ms and the rest the design read; the change itself touches one row.
+  Quest estimate 60-150 ms: a visible hitch after a laser click on an eye.
+- **Evidence**: `_set_visible` (`browser_ui.py:1949-1966`) and `_set_visible_rows` (`:1980-1997`),
+  `_activate` (`:2138-2142`), `activate_component` (`:2144-2155`), `_renamed` (`:2253-2279`) end in
+  `_refresh_soon` (`:2287-2289`) -> `refresh(force=True)` (`:1494-1515`): `self.tree()` reads every
+  object, then `_rebuild` (`:1517-1532`) clears and re-adds every row.
+- **Fix**: for an eye click, update the row(s) in place: set the node's `visible` from
+  `_shows(node)` (`:1967`) for the clicked node and its children, `viewport().update(rect)`, and let the
+  next poll's normal (gated) read catch anything else; for a rename, set the item's text. Keep the forced
+  refresh for structural changes (move, delete).
+- **Risk**: medium: a component's eye hides rows inside it (`_component_eye`); updating only the
+  clicked rows must cover them (walk `core.walk(node)` as `_set_visible` already does).
+- **Test**: browser GUI scenarios (eye, rename, activate, components) green; a count test: one eye
+  click runs 0 `BrowserWidget.tree` calls and repaints only the rows concerned.
+
+### E8-06 On the Quest, window parts that VR never shows still paint into memory
+
+- **When**: per event / per operation on the Quest: every design change, selection, workspace switch.
+- **How much**: per design change (B1): 8-16 ribbon button paints, the empty Tasks overlay repainted
+  in 7 stacked layers (227,000-240,000 px each, ~1.6 Mpx in all), ViewCube, NavBar, resize grips; per
+  workspace switch (A1): 147-308 paints, 14-45 Mpx painted (the 3D view's containers, which Quest mode
+  already silences, are about half of it). Cost per widget paint, from the grabs: the ribbon's 72
+  paints take 3.3-4.3 ms, ~50-60 us each here, so ~1-2 ms per change and ~5-12 ms per workspace switch
+  (estimate). On the Quest that is CPU raster painting into a backing store nothing displays
+  (`qt-on-quest.md` 4.3: repaints are allowed off screen; VR then paints the panels it shows a second
+  time with `grab()`).
+- **Evidence**: paint receivers per action in `out/B1.json` `docchange[*].events.paint_area_by_receiver`
+  and `out/A1.json` `workspaces`. VR mirrors only other windows, the X panel and dialogs
+  (`vr_windows.py:222`, `:431`). Measured semantics (D1 `menuoff`): a ribbon with updates off still
+  lets its 125 drop-down menus (own windows) paint and be grabbed (`updatesEnabled` stays True on
+  them; a grab shows 20 distinct colours); a `grab()` of a widget with updates off is **blank** (C1), so
+  this is only for parts VR never grabs.
+- **Fix** (Quest mode only): `setUpdatesEnabled(False)` on the ribbon bar
+  (`QToolBar#Fission180RibbonBar`), the status bar, the NavBar, the ViewCube (or `viewcube_ui.disable()`,
+  as sweep-16 proposes) and the title-bar grips, from `quest_mode.at_gui_init` after they exist.
+  Not on the browser, timeline or Tasks area (VR grabs those).
+- **Risk**: low-medium: anything that reads pixels of these parts (screenshots, tests) gets blank
+  pictures on the Quest; VR's menus are separate windows and keep working (measured).
+- **Test**: Quest-mode GUI test: after a design change, 0 paint events reach the ribbon, status bar,
+  NavBar and ViewCube; a ribbon menu opened from VR still shows (non-blank grab).
+
+### E8-07 Adding or removing one step repaints every step of the timeline
+
+- **When**: per operation: every new step, delete, undo / redo that changes the step list.
+- **How much**: adding one body (2 steps) on the 80-step design: **91 `_ItemButton` paints** (B1 `add`,
+  4 of 4 reps), undo: 45; each step button paints in Python (`_ItemButton.paintEvent`,
+  `timeline_ui.py:377-415`). From the timeline grab (58 paints in 3.0-3.3 ms) ~55 us a paint: ~5 ms
+  here per change; with the X panel open VR then grabs the whole timeline again (3-6 ms).
+- **Evidence**: `_rebuild` (`timeline_ui.py:935-945`) -> `_clear(keep_steps=True)` (`:906-925`) takes
+  every widget out of the row layout and `_build_row` (`:947-1021`) adds them all back; the buttons are
+  reused (`_item_button`, `:1065-1099`) but every one is re-laid out and repainted.
+- **Fix**: when the reused buttons keep their order (the common case: steps added or removed at the
+  end or at the marker), insert / remove only the changed widgets with `insertWidget` /
+  `removeWidget` and leave the others in place.
+- **Risk**: medium: group headers, the marker and the hidden-steps note must end up where
+  `_build_row` puts them; compare the resulting widget order with a full rebuild in a test.
+- **Test**: timeline GUI scenarios green; a test that the row's widget order after an incremental
+  update equals a full rebuild's, and that adding a step at the end paints fewer than 10 step buttons.
+
+### E8-08 A blinking text cursor in a dialog shown in VR re-copies the whole dialog twice a second
+
+- **When**: idle, while a text or number field of a dialog mirrored in VR has the focus.
+- **How much**: Qt blinks the cursor every `cursorFlashTime / 2` = 500 ms (measured flash time 1,000
+  ms): 2 paints a second of the field; each paint marks the mirrored panel dirty (`vr_panels.py:394-412`)
+  and VR grabs the whole dialog (Box dialog 2.2-2.9 ms here per grab, B1) plus a hash and maybe an
+  upload: ~5 ms/s here, more on the Quest. Small on its own.
+- **Evidence**: `focusidle` phase (D1): focus in `Gui::QuantitySpinBox`'s line edit, 34 line-edit paints
+  in 6 s (with other repaints of the panel in the same window); `vr_panels.MirrorPanel.wants_grab` /
+  `refresh` (`:579-623`).
+- **Fix**: E3-04's "grab only the dirty rectangle" (`vr-frame.md`) makes this a 2 x 20-pixel copy;
+  nothing else needed. (A steady cursor in VR, `QApplication.setCursorFlashTime(0)` while VR runs,
+  would also remove it, but that changes what the person sees: only with Luca's OK.)
+- **Risk / Test**: as E3-04.
+
+## Checked, nothing worth changing (or already reported elsewhere)
+
+- **QGraphicsEffect (software shadows, blur, glow)**: Fission sets none (`grep setGraphicsEffect`: 0 in
+  `fission180/`). FreeCAD's overlay panels attach two `OverlayGraphicsEffect` each (tab bar, splitter:
+  `src/Gui/OverlayWidgets.cpp:374-379`), but its blur runs only when `enableEffect` is set
+  (`OverlayWidgets.h:81, 440`, `.cpp:1570`): measured False on all four overlays (C1 `overlay`). Its
+  `draw()` then just draws the source (`.cpp:2803-2806`). Nothing to do unless a theme turns it on.
+- **Animations**: the only `QVariantAnimation`s are Neon's pop-ups (`neon_popups.py:172, 389`); no
+  `QPropertyAnimation` anywhere. Neon's animated Home is E2-03.
+- **Fonts**: only Neon registers fonts (`neon_style.py:49`, 5 files, once, cached in `_state`); 6
+  families seen here. Android's font database at start: `qt-on-quest.md` 4.4.
+- **Pictures scaled in paint events**: none. Every Python `paintEvent` / `paint` (34) was scanned for
+  `scaled`, `QPixmap(`, `QImage(`, `load(`: the Home and Data Panel thumbnails are scaled once when
+  loaded and cached (`home_ui.py:205-232`, `data_panel_ui.py:1505-1530`). The ViewCube makes a 140 x
+  140 image per paint (`viewcube_ui.py:360-382`): small, and it should be off on the Quest anyway
+  (sweep-16).
+- **The app-wide style sheet**: 80 rules, set once. Grabs with it switched off (B1, experiment): browser
+  3.5-4.8 ms (on: 2.8-3.2), timeline 4.1-5.0 (on: 3.0-6.2), ribbon 3.2-3.5 (on: 3.3-4.3), Box dialog
+  1.9-2.6 (on: 2.2-2.9). At most ~0.7 ms per dialog picture: not worth a rewrite that risks the look.
+  Switching it (a look change) re-styles every widget: 571-814 ms, 3,262 `StyleChange` events; rare.
+- **`theme.OwnBackground` per paint** (sketch palette and other panels): its regex 2.9 us and the
+  overlay walk 4.7 us per paint against a 0.98 ms repaint (C1): negligible (sweep-15 noted it too).
+- **Widget counts**: 60 % of all widgets are the ribbon's (751 of 1,252), mostly hidden menus: E1-04 /
+  S11-07 (build the ribbon's tabs and menus on demand) cover it. Workspace switches and ribbon tab
+  switches create no widgets (A1); first entry into ANIMATION makes 27.
+- **Repaint storms on a document change**: none in the widgets themselves; a change repaints the
+  changed rows, the timeline (E8-07) and the 3D view's stack (the Quest silences the latter). Browser
+  hover repaints only the hovered row (12,800 px, D1); ribbon hover the button and the transparent
+  layers under it (2,200-232,000 px).
+- **Python app-wide event filters**: each costs +2.7-3.0 us per event here (C1). E2-08 covers
+  `sketch_area_pick` and `preview.KeyFilter`; `quest_mode`'s `WindowHook` (`quest_mode.py:159-182`) is
+  one more on the Quest. Same frozenset type test as E2-08 recommends.
+- **Preview filters left installed** (robustness, not a user path today): when a preview dialog is
+  closed by `Gui.Control.closeDialog()` instead of its own OK / Cancel, `preview.UndoCancels.remove()`
+  never runs and its app-wide filter stays: in B1 6-8 of them were stacked (33,256 Python filter calls
+  while my counter saw 5,545 events). Fission's own close paths call the panels' cleanup first
+  (`taskui.py:2098`, `browser_ui.py:3005`), and with Cancel nothing stays (H1: idle main-thread CPU
+  250 ms per 6 s before 20 dialogs, 334 after, the difference being one more safety read in the window,
+  no left-over filter). Wave 2 could tie `remove()` to the dialog's `destroyed` signal as a guard.
+- **Dialog construction time**: Box 96-140 ms, Fillet 290-424, Extrude 467-654 ms (call, profiled rep
+  in B1; later reps inflated by the stacked filters above). Mostly Fission's own logic (picker,
+  timeline read, first preview: `extrude_ui._start` 125 ms, `_recompute` 101 ms), not Qt; the sweeps
+  cover those paths.
+
+## Measurement files
+
+- Scripts: `.fission180-cache/quest-native/E8-qt-ui/run_probe.sh`, `qt_probe.py`, `probe_mod/`,
+  `micro/class_per_call.py`, `micro/filter_keepalive.py`, `README.txt`.
+- Raw data: `.fission180-cache/quest-native/E8-qt-ui/out/{t1,t2,A1,B1,C1,D1,E1,F1,G2,H1}.json` and
+  `.log`.

@@ -384,8 +384,11 @@ def i_turned_off():
             and words in str(exc) and not os.path.exists(target), exc)
     before = qg().status()["refused"].get("capture", 0)
     Gui.runCommand("Fission180_CaptureImage")
-    h.check("I ... and its command says so before any dialog", qg().status()["refused"].get("capture", 0)
-            == before + 1 and capture_ui._state.get("dialog") is None, qg().status()["refused"])
+    box = qg().STATE["box"]
+    h.check("I ... and its command says so in a message (a panel in VR) before any dialog",
+            qg().status()["refused"].get("capture", 0) == before + 1 and capture_ui._state.get("dialog") is None
+            and box is not None and box.isVisible() and words in box.text(), qg().status()["refused"])
+    S["capture_box"] = box
     host = bridge.GuiHost()
     answer = executor.run("screenshot", {"width": 96, "height": 64}, host)
     h.check("I the AI's screenshot is refused and told what to use", answer.get("is_error")
@@ -434,6 +437,19 @@ def i_turned_off():
     h.check("I every guard is in (none renamed)", not status["missing"] and len(status["wrapped"]) >= 15,
             status)
     h.check("I none of this drew the design outside VR's context", status["renders_outside_vr"] == 0, status)
+
+
+
+def i_capture_box():
+    box = S["capture_box"]
+    h.check("I Capture Image's message is shown in VR as a panel", _mirrored(box))
+    box.done(0)
+
+
+i_capture_box.ready = lambda: _mirrored(S["capture_box"])
+i_capture_box.ready_what = "Capture Image's message shown in VR"
+i_capture_box.done = lambda: not S["capture_box"].isVisible() and not _mirrored(S["capture_box"])
+i_capture_box.done_what = "Capture Image's message gone from VR"
 
 
 def _guard_lines():
@@ -852,7 +868,7 @@ h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
-         e_picture, i_one_context, i_turned_off, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
+         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,

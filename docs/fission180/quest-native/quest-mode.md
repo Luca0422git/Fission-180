@@ -1,11 +1,14 @@
 # Quest mode: how Fission behaves when it runs on the Quest
 
 Wave-2 report, workstream W5 (start-up part), key `quest-mode`. Written 2026-12-14 on branch
-`experimental-vr`. Code: `src/Mod/Fission180/fission180/quest_mode.py` (Qt side),
-`quest_mode_core.py` (pure logic), `vr_keyboard.py` / `vr_keyboard_core.py` (VR's text keyboard).
-Tests: `Fission180Tests/unit/test_quest_mode_core.py`, `test_vr_keyboard_core.py`,
-`Fission180Tests/gui/quest_mode_gui.py`, run by `tools/fission180/android/quest_mode_check.sh`.
-Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11 rows 5, 6, 8).
+`experimental-vr`; follow-ups (key `quest-mode-fixes`, sections 11-14) the same day. Code:
+`src/Mod/Fission180/fission180/quest_mode.py` (Qt side), `quest_mode_core.py` (pure logic),
+`quest_gl.py` (one OpenGL context: section 11), `vr_keyboard.py` / `vr_keyboard_core.py` (VR's
+text keyboard). Tests: `Fission180Tests/unit/test_quest_mode_core.py`, `test_quest_mode_steps.py`,
+`test_vr_keyboard_core.py`, `Fission180Tests/gui/quest_mode_gui.py`, run by
+`tools/fission180/android/quest_mode_check.sh` (which `tools/fission180/xr_check.sh` now runs too,
+its step 4). Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11
+rows 5, 6, 8).
 
 ## What this means for the Quest (plain words)
 
@@ -36,6 +39,22 @@ Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11 
   off-screen windows when the app quits (FreeCAD then crashed at exit and skipped its "save
   changes?"), and FreeCAD's own start-up makes Qt create OpenGL contexts for the 3D view even when
   the window is off the screen. Details in sections 4 and 5.
+- **Only VR's OpenGL context draws the design** (follow-up, section 11). On the Quest one graphics
+  layer (gl4es) serves the whole program, and a second drawing context would spoil VR's picture.
+  So on the Quest FreeCAD no longer draws a thumbnail on every save, and the things that took an
+  off-screen picture of the 3D view (Capture Image, the AI's screenshot, Export Everything's
+  picture, Publish Video, a simulation's animation and report pictures, the Neon self-tests) say
+  plainly that they are not available on the Quest; the AI's render tool uses its own software
+  renderer there, so the AI still sees the design. A guard writes one line in the report view if
+  anything ever draws the design in another context.
+- **Start-up cannot leave you with a blank headset** (section 12). Quest mode's start-up steps
+  now run one by one: if one goes wrong it is reported and the others still happen. VR's start is
+  arranged first, and windows only leave the screen once it is.
+- **Fixed: the number pad never came after a drop-down list** (section 13, found by the new
+  check). On the Quest, a closed menu or drop-down list kept the keyboard focus, and the number
+  pad then ignored the number fields you clicked. Quest mode now lets that focus go.
+- **The keyboard and the number pad no longer overlap** (section 14): for half a second when you
+  go from a text field to a number field both are shown; the keyboard now sits below the pad.
 
 ---
 
@@ -55,7 +74,7 @@ Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11 
 | File | Change |
 |-|-|
 | `src/Mod/Fission180/Init.py` (end) | `quest_mode.at_init()` in a `try` (as the blocks above it). Init.py runs in FreeCAD's App phase, before any module's InitGui.py (`src/App/FreeCADInit.py` runs every `Init.py`; the GUI phase comes later in `src/Gui/FreeCADGuiInit.py:333-339`). |
-| `src/Mod/Fission180/InitGui.py` (end) | `quest_mode.at_gui_init()` in a `try`. InitGui runs before FreeCAD shows its main window (`src/Gui/StartupProcess.cpp:456-479` runs the GUI init scripts, then `activateWorkbench()` shows the window in `loadWindowSettings()`, `:517-523`). Being last, its `QTimer.singleShot(0, _launch)` fires after Fission's own `_fission180_startup`. |
+| `src/Mod/Fission180/InitGui.py` (end) | `quest_mode.at_gui_init()` in a `try`. InitGui runs before FreeCAD shows its main window (`src/Gui/StartupProcess.cpp:456-479` runs the GUI init scripts, then `activateWorkbench()` shows the window in `loadWindowSettings()`, `:517-523`). Being last, its `QTimer.singleShot(0, _launch)` fires after Fission's own `_fission180_startup`. Its steps run one by one (section 12). |
 
 ## 3. Start-up changes (Init.py, `at_init`)
 
@@ -66,6 +85,7 @@ Architecture behind it: `qt-on-quest.md` (sections 4.3, 4.5, 5.4, 6; section 11 
 | One OpenBLAS thread | `OPENBLAS_NUM_THREADS=1` unless the launcher set it (`env_to_set`), before numpy loads (startup.md E1-07) | threads after start 19 → 16 (table below) |
 | No splash screen | `General/ShowSplasher = false` (read by `MainWindow::startSplasher`, `src/Gui/MainWindow.cpp:2050-2074`, which runs after the App phase) | GUI test A |
 | Source cache emptied | `linecache.clearcache()` once `shell.settling()` is false (E1-01; PySide's import check fills it) | GUI test H; log line "start-up source cache emptied (80 files, 3.8 million characters)" |
+| FreeCAD's save thumbnail off | `quest_gl.at_init`: `Document/SaveThumbnail = false` (section 11) | GUI test I |
 
 **Memory after start-up has settled** (sandbox, FreeCAD 1.1.4 AppImage + Fission linked as an
 add-on, xvfb, no design, VR not started; 2 starts each, both identical to 0.1 MiB; probe
@@ -98,6 +118,17 @@ opens, `qt-on-quest.md` 6), `AA_DontUseNativeDialogs` (Qt's own file dialog, whi
 `WA_DontShowOnScreen` (`vr_windows.py:285` before this change): on the Quest VR would have shown
 no dialog at all. A flag `OFF_SCREEN_SHOWN` (False on a PC; Quest mode sets it) keeps that skip on
 the PC only. GUI test F: the message box becomes a VR panel.
+
+**Pop-ups** (follow-up, GUI test J). The hook makes pop-ups off-screen too; checked that they
+still reach VR: a `QMenu` opened with `popup()` and a combo box's drop-down list (Qt's
+`QComboBoxPrivateContainer`, a `Qt.Popup` window of its own, `vr_windows.window_kind` "popup")
+are each `WA_DontShowOnScreen`, never exposed, and shown in VR as panels (the list on its
+dialog's panel). A tooltip (`QToolTip.showText`, Qt's `QTipLabel`) is off the screen too but is
+**not** shown in VR: `vr_windows.shown_windows()` leaves every `Qt.ToolTip` window out, on the PC
+as well (`vr_windows.py:280`; `vr-only-gaps.md` gap 2, plan M2b: read-only panels). The GUI test
+records that as a note ("VR shows tooltip windows: False") until M2b is done. On the Quest this
+matters more than on a PC: `commands.tell`, Fission's "why nothing happened" message, is a
+tooltip, so it is seen only in the report view until then.
 
 ### 4.2 The desktop 3D view: what was chosen, and why
 
@@ -148,6 +179,9 @@ Left for others (not reachable from Fission's side):
   window on Android: a `FISSION180:` patch of `MainWindow.cpp:344-351` (`#ifndef Q_OS_ANDROID`)
   and, for the 3D view, a plain `QWidget` viewport in `QuarterWidget` on Android (W3).
 - **Explicit `grabFramebuffer()` calls** still initialise a widget (row 7, offscreen rendering).
+  Fission's Python makes none (section 11); FreeCAD's C++ does only when its `View/SavePicture`
+  preference says `GrabFramebuffer` (`View3DInventorViewer.cpp:1801`; default: off-screen
+  renderer), and the guard of section 11 would see it.
 
 ## 5. Quitting: Qt skips off-screen windows (found here, fixed)
 
@@ -177,7 +211,7 @@ finishes was not checked.
 | With no design in front | **hook in `vr_view.py`**: `EMPTY_START` (False on a PC); `start()` then skips "Open a design first" (`Room(None)` already works: `vr_room.py:360-364`; VR already runs without a design after one closes) | test C: `STATE["view"] is None`, frames run; test E: opening a design shows it in VR ("now showing QuestBox") |
 | Ways out refused | wrappers installed by `_guard_exits`: `vr_view.toggle` (the VR command `commands.py:607-628` and View's button `view_ui.toggle_vr`, `view_ui.py:715`), `vr_view.Context.close_vr` (≡ > Close VR, `vr_menus.py:1505-1506`), `view_ui._vr_stop` (Esc in View: `view_ui._escape`, `view_ui.py:702-713`). `vr_view.stop()` itself is untouched, so the headset leaving, a VR failure and quitting still end VR. | test D: all four refused, VR still showing frames |
 | Start problems | `vr_view._tell` wrapped: report view only, once per text (a message box would be an invisible window, then a pile of panels once VR runs) | code |
-| VR ended by the headset | a 1 s watch (`_watch`) starts it again: at once after a session of 60 s or more, else after 0, 1, 2, 4, 8, 15, 30 s (`quest_mode_core.Restarts`) | unit tests `RestartsTest` |
+| VR ended by the headset | a 1 s watch (`_watch`) starts it again: at once after a session of 60 s or more, else after 0, 1, 2, 4, 8, 15, 30 s (`quest_mode_core.Restarts`) | unit tests `RestartsTest`; GUI test K (pretend headset): the headset ends the session, Quest mode starts VR again with the design in front and the keyboard among its layers (one end, one more start, "Quest mode: VR ended" in the report view) |
 | Quitting | `aboutToQuit`: watch stopped, hook removed, `vr_view.stop()` (session and context end cleanly) | exit code 0 in both test modes |
 
 The wrappers are not edits of `vr_view.py` / `view_ui.py`; the `EMPTY_START` comment in
@@ -199,7 +233,8 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
   the focus before VR started does not bring the keyboard.
 - Layout (`vr_keyboard_core.PAGES`): 11 columns, 5 rows, letters page and signs page, 2 cm keys,
   26 × 14.5 cm, below the left controller in the panels' plane, its left edge 3.5 cm left of the
-  controller: clear of the dialogs (right edges at −5 cm) and of the X panel (from 3 cm up). It
+  controller: clear of the dialogs (right edges at −5 cm) and of the X panel (from 3 cm up), and
+  since the follow-up below the number pad (section 14: its top 9.7 cm below the controller). It
   overlaps the Y palette's ring if that is open at the same time (the palette then takes the laser
   first: layers' order).
 - Keys: Shift (once / caps / off), ?123 / abc, ← →, ⌫, space, Enter (one line: takes it, keyboard
@@ -219,8 +254,11 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `fission180/vr_view.py` | 4 comment/flag lines after `EXTRA_LAYERS`; 1 changed condition in `start()` | `EMPTY_START = False` (`# QUEST HOOK`) |
 | `fission180/vr_windows.py` | 3 lines after `SKIP_PROPERTY`; the skip line in `shown_windows()` split in two | `OFF_SCREEN_SHOWN = False` (`# QUEST HOOK`) |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
+| `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
 
-No FreeCAD file was changed.
+No FreeCAD file was changed. The follow-ups (sections 11-14) added no hook to any `vr_*.py`
+file: the OpenGL guards wrap Fission modules from `quest_gl.py` when they are imported, as
+`_guard_exits` does for VR's ways out.
 
 ## 9. Tests and how to run them
 

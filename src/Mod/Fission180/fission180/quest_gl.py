@@ -58,6 +58,7 @@ STATE = {
     "watch": core.CoinWatch(),
     "calls": 0,  # the guard's callback: every action through a design's scene
     "vr_reads": 0,  # OpenGL strings read through VR's context
+    "box": None,  # the last message box shown (Capture Image's refusal)
     "warned": set(),
 }
 
@@ -118,6 +119,23 @@ def _wrap(module, name, make):
     STATE["wrapped"].append(label)
 
 
+def _message(title, text):
+    """A plain message box (not waited for: open()), on the Quest a panel in VR. Never raises."""
+    try:
+        import FreeCADGui as Gui
+        from PySide6 import QtWidgets
+
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Information, title, text, QtWidgets.QMessageBox.Ok,
+                                    Gui.getMainWindow())
+        box.setObjectName("Fission180QuestMessage")
+        box.open()
+        STATE["box"] = box  # (kept: Python would drop it)
+        return box
+    except Exception as exc:
+        _warn_once("a message", exc)
+        return None
+
+
 def _guard_capture(module):
     """Capture Image (and the AI's screenshot, which calls capture_ui.save)."""
 
@@ -130,14 +148,10 @@ def _guard_capture(module):
 
     def make_show(original):
         def show(*args, **kwargs):
-            """Quest mode: Capture Image says why it is not there, before its dialog."""
-            text = _refused("capture", tell_once=False)
-            try:
-                from . import commands
-
-                commands.tell(text)
-            except Exception as exc:
-                _warn_once("Capture Image", exc)
+            """Quest mode: Capture Image says why it is not there, before its dialog: in a
+            message box, which VR shows as a panel (Fission's usual short message is a tooltip,
+            and VR shows no tooltips yet: vr-only-gaps.md gap 2)."""
+            _message("Capture Image", _refused("capture"))
             return None
 
         return show
