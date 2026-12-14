@@ -1260,6 +1260,37 @@ class RibbonWidget(QtWidgets.QWidget):
         if self._out_of_date_ticks % 3 == 0:  # every 2 s: it reads files' dates
             self.refresh_out_of_date()
 
+    # The 700 ms ticks run only while the ribbon shows (it is hidden while FreeCAD's own
+    # interface is on, and in VR): hidden, they woke the app 1.4 times a second to update a
+    # title and tabs nobody saw and to read linked files' dates. Shown again, it catches up
+    # at once. (A window only minimized keeps its ticks: Qt still counts it as shown.)
+    def showEvent(self, event):
+        super().showEvent(event)
+        try:
+            if not self._timer.isActive():
+                self._timer.start()
+                QtCore.QTimer.singleShot(0, self._catch_up)
+        except Exception as exc:
+            warn("ribbon ticks: %s" % exc)
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        try:
+            if not self.isVisible():
+                self._timer.stop()
+        except Exception as exc:
+            warn("ribbon ticks: %s" % exc)
+
+    def _catch_up(self):
+        """What the ticks missed while the ribbon was hidden: tabs, title, Out-of-Date."""
+        try:
+            self._refresh_title()
+            self.refresh_out_of_date()
+        except RuntimeError:
+            pass  # (the ribbon was deleted meanwhile)
+        except Exception as exc:
+            warn("ribbon ticks: %s" % exc)
+
     def refresh_out_of_date(self):
         """Show the Out-of-Date button while the active design has something newer."""
         try:
