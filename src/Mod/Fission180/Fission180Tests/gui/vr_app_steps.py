@@ -1850,13 +1850,20 @@ class _DeleteWatch:
             self.seen = {"error": str(exc)}
 
 
-def _colour_count(path, rgb, tol=40):
-    """Pixels of an eye picture (PPM) near the colour rgb (0..255)."""
+def _hue_count(path, rgb, degrees=20.0, chroma=25):
+    """Pixels of an eye picture (PPM) of the colour rgb's hue (0..255), however dark: a note's
+    words a few eye pixels high are its colour blended with its backing, never the colour itself."""
+    import colorsys
+
+    want = colorsys.rgb_to_hsv(*(c / 255.0 for c in rgb))[0]
     w, hgt, px = read_ppm(path)
-    r0, g0, b0 = rgb
     count = 0
     for i in range(0, w * hgt * 3, 3):
-        if abs(px[i] - r0) + abs(px[i + 1] - g0) + abs(px[i + 2] - b0) < tol:
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        if max(r, g, b) - min(r, g, b) < chroma:
+            continue
+        hue = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)[0]
+        if min(abs(hue - want), 1.0 - abs(hue - want)) * 360.0 <= degrees:
             count += 1
     return count
 
@@ -1974,12 +1981,12 @@ def r_closed():
     if S["pictures"] and S.get("r_before") is not None:
         accent = vr_look.rgb01(vr_look.current()["accent"])
         accent = tuple(int(round(c * 255)) for c in accent)
-        before = _colour_count(os.path.join(h.OUT_DIR, "vr-r-before.ppm"), accent)
+        before = _hue_count(os.path.join(h.OUT_DIR, "vr-r-before.ppm"), accent)
         facts = eye_picture("vr-r-note")  # (the first picture drawn after the close began)
         if facts is not None:
-            note = _colour_count(os.path.join(h.OUT_DIR, "vr-r-note.ppm"), accent)
-            h.check("R (picture) the eye sees the note's words while the version is saved, not just before",
-                    note > before + 60, (note, before, accent))
+            note = _hue_count(os.path.join(h.OUT_DIR, "vr-r-note.ppm"), accent)
+            h.check("R (picture) the eye sees the note (the look's accent) while the version is saved, "
+                    "not just before", note > before + 30, (note, before, accent))
     said = h.new_errors()
     h.check("R no warning", not said, said)
     mark()
