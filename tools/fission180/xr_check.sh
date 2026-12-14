@@ -31,6 +31,8 @@ fi
 OUT="${1:-${REPO}/.fission180-cache/xr-check}"
 mkdir -p "${OUT}"
 OUT="$(cd "${OUT}" && pwd)"
+SHORT_RUNTIME=""   # (run_with_headset: Monado's folder when OUT is too long for its socket)
+trap '[ -z "${SHORT_RUNTIME}" ] || rm -rf "${SHORT_RUNTIME}"' EXIT
 FREECAD_DIR="${REPO}/.fission180-cache/freecad"
 APPDIR="${FREECAD_DIR}/squashfs-root"
 FAILED=()
@@ -77,6 +79,13 @@ run_with_headset() {
     [ -n "${controllers}" ] && monado_env=(SIMULATED_LEFT="${controllers}" SIMULATED_RIGHT="${controllers}")
     [ -n "${eye}" ] && eye_env=(OXR_VIEWPORT_SCALE_PERCENTAGE="${eye}")
     export XDG_RUNTIME_DIR="${OUT}/runtime"
+    # Monado's socket, <XDG_RUNTIME_DIR>/monado_comp_ipc, must fit a Unix socket's path (108 bytes
+    # with its end): with a long OUT, monado-service and FreeCAD's OpenXR client abort ("buffer
+    # overflow detected", FreeCAD exit code 134). Then a short folder in /tmp, removed at the end.
+    if [ "${#XDG_RUNTIME_DIR}" -gt 90 ]; then
+        [ -n "${SHORT_RUNTIME:-}" ] || SHORT_RUNTIME="$(mktemp -d /tmp/f180-xr-XXXXXX)"
+        XDG_RUNTIME_DIR="${SHORT_RUNTIME}"
+    fi
     mkdir -p "${XDG_RUNTIME_DIR}" && chmod 700 "${XDG_RUNTIME_DIR}"
     rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
     # (monado-service watches its standard input: a pipe, never /dev/null, which epoll refuses)

@@ -114,6 +114,11 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   sketch, and the one that takes it away, need `while_busy`.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+- **A Monado run that dies at once with "buffer overflow detected" (FreeCAD exit code 134) is a
+  too-long OUT folder**, not the code. (2026-12-14) Monado's socket is
+  `<XDG_RUNTIME_DIR>/monado_comp_ipc` and a Unix socket's path holds 108 bytes: every run whose
+  path was 108 or longer aborted, every shorter one passed. `xr_check.sh` and `quest_mode_check.sh`
+  now move Monado's folder to a short one in `/tmp` when OUT is long.
 
 ## A freeze or a slow command
 

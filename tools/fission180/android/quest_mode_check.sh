@@ -96,6 +96,13 @@ if [ "${MONADO}" = 1 ]; then
         FAILED+=("monado (no module)")
     else
         export XDG_RUNTIME_DIR="${OUT}/runtime"
+        # Monado's socket, <XDG_RUNTIME_DIR>/monado_comp_ipc, must fit a Unix socket's path (108
+        # bytes with its end): with a long OUT, monado-service and FreeCAD's OpenXR client abort
+        # ("buffer overflow detected", FreeCAD exit code 134). Then a short folder in /tmp.
+        if [ "${#XDG_RUNTIME_DIR}" -gt 90 ]; then
+            XDG_RUNTIME_DIR="$(mktemp -d /tmp/f180-qm-XXXXXX)"
+            trap 'rm -rf "${XDG_RUNTIME_DIR}"' EXIT
+        fi
         mkdir -p "${XDG_RUNTIME_DIR}" && chmod 700 "${XDG_RUNTIME_DIR}"
         rm -rf "${XDG_RUNTIME_DIR}"/monado* 2>/dev/null
         # (monado-service watches its standard input: a pipe held open, as xr_check.sh does)
