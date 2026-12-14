@@ -4,7 +4,8 @@
 # built exactly by W1's linking model (docs/fission180/quest-native/gl4es-proof.md section 4), into
 # .fission180-cache/android/prefix/arm64-v8a:
 #
-#   lib/libgl4es_f180.so      gl4es at W1's pinned commit with W1's patches: desktop OpenGL on OpenGL ES,
+#   lib/libgl4es_f180.so      gl4es at W1's pinned commit with W1's patches (+ Fission's glDrawPixels fix,
+#                             gl4es-blit-textures.patch): desktop OpenGL on OpenGL ES,
 #                             every GL function exported only as f180_<name> (NOEGL, NO_INIT_CONSTRUCTOR,
 #                             logcat), configured exactly as W1's spike APK (quest_spike/build_apk.sh)
 #   lib/libGLU_f180.so        GLU (ptitSeb's Android port of Mesa GLU 9.0.0) compiled against gl4es'
@@ -143,6 +144,13 @@ tree_ready() {  # TREE COMMIT PATCH
         && patch -p1 -R --dry-run --force -s -d "$1" < "$3" > /dev/null 2>&1
 }
 
+# gl4es carries two patches: its names (f180_), and Fission's glDrawPixels fix (pictures drew as black
+# boxes on a phone, 2026-12-14). Both must be in.
+gl4es_ready() {  # TREE
+    tree_ready "$1" "${GL4ES_COMMIT}" "${SPIKE}/patches/gl4es-f180-names.patch" \
+        && patch -p1 -R --dry-run --force -s -d "$1" < "${SPIKE}/patches/gl4es-blit-textures.patch" > /dev/null 2>&1
+}
+
 snapshot() {  # FROM TO: a copy without .git
     rm -rf "$2.tmp" "$2"
     mkdir -p "$2.tmp"
@@ -158,14 +166,14 @@ prepare_sources() {
         || fail "W1's Coin pin is now ${COIN_TAG:-unreadable}, this script was checked with ${EXPECT_COIN_TAG}: review it"
     mkdir -p "${SRC_ROOT}"
 
-    if tree_ready "${SPIKE_SRC}/gl4es" "${GL4ES_COMMIT}" "${SPIKE}/patches/gl4es-f180-names.patch" \
+    if gl4es_ready "${SPIKE_SRC}/gl4es" \
         && tree_ready "${SPIKE_SRC}/coin" "${COIN_TAG_COMMIT}" "${SPIKE}/patches/coin-gl4es.patch"; then
         f180_log "coin-gl4es: W1's sources are at the pins with the patches applied (${SPIKE_SRC})"
     else
         f180_log "coin-gl4es: W1's fetch_sources.sh"
         "${SPIKE}/fetch_sources.sh"
-        tree_ready "${SPIKE_SRC}/gl4es" "${GL4ES_COMMIT}" "${SPIKE}/patches/gl4es-f180-names.patch" \
-            || fail "gl4es in ${SPIKE_SRC}/gl4es is not ${GL4ES_COMMIT} + gl4es-f180-names.patch"
+        gl4es_ready "${SPIKE_SRC}/gl4es" \
+            || fail "gl4es in ${SPIKE_SRC}/gl4es is not ${GL4ES_COMMIT} + gl4es-f180-names.patch + gl4es-blit-textures.patch"
         tree_ready "${SPIKE_SRC}/coin" "${COIN_TAG_COMMIT}" "${SPIKE}/patches/coin-gl4es.patch" \
             || fail "Coin in ${SPIKE_SRC}/coin is not ${COIN_TAG_COMMIT} + coin-gl4es.patch"
     fi
@@ -174,6 +182,8 @@ prepare_sources() {
     # (the snapshots still carry the patches: checked again on the copies)
     patch -p1 -R --dry-run --force -s -d "${SRC_ROOT}/gl4es" < "${SPIKE}/patches/gl4es-f180-names.patch" > /dev/null \
         || fail "gl4es snapshot lacks gl4es-f180-names.patch"
+    patch -p1 -R --dry-run --force -s -d "${SRC_ROOT}/gl4es" < "${SPIKE}/patches/gl4es-blit-textures.patch" > /dev/null \
+        || fail "gl4es snapshot lacks gl4es-blit-textures.patch"
     patch -p1 -R --dry-run --force -s -d "${SRC_ROOT}/coin" < "${SPIKE}/patches/coin-gl4es.patch" > /dev/null \
         || fail "Coin snapshot lacks coin-gl4es.patch"
 

@@ -16,7 +16,10 @@
 #      the pretend headset in Python: tools/fission180/android/quest_mode_check.sh (its logs in
 #      OUT_DIR/quest-mode/fake/). It needs no module build, so it runs even when 2 failed;
 #   5. flat mode (the same app on a phone: no VR runtime, Fission's window on the screen, one
-#      OpenGL context): tools/fission180/android/flat_mode_check.sh (OUT_DIR/flat-mode/phone/).
+#      OpenGL context): tools/fission180/android/flat_mode_check.sh (OUT_DIR/flat-mode/phone/);
+#   6. pictures drawn the old OpenGL way (glDrawPixels: FreeCAD's constraint icons, Coin's labels)
+#      through the phone's gl4es on Mesa's OpenGL ES: tools/fission180/android/gl4es_pixels_check.py
+#      (black boxes on a phone, 2026-12-14; needs the Linux gl4es of quest_spike/build_linux.sh).
 #
 #   tools/fission180/xr_check.sh [--install] [OUT_DIR]
 #
@@ -166,6 +169,17 @@ if "${REPO}/tools/fission180/android/flat_mode_check.sh" "${OUT}/flat-mode"; the
 else
     echo "[Fission 180] xr_check: 5. flat mode: FAILED (see ${OUT}/flat-mode/phone/flat_mode.log)"
     FAILED+=("5. flat mode")
+fi
+
+echo "[Fission 180] xr_check: 6. pictures through the phone's gl4es (glDrawPixels: icons, labels)"
+mkdir -p "${OUT}/gl4es-pixels"
+if python3 -I "${REPO}/tools/fission180/android/gl4es_pixels_check.py" > "${OUT}/gl4es-pixels/check.log" 2>&1; then
+    grep -E "^frame|SKIP|gl4es_pixels_check" "${OUT}/gl4es-pixels/check.log"
+    echo "[Fission 180] xr_check: 6. pictures through gl4es: passed"
+else
+    grep -E "^frame|gl4es_pixels_check|Error" "${OUT}/gl4es-pixels/check.log" | head -5
+    echo "[Fission 180] xr_check: 6. pictures through gl4es: FAILED (see ${OUT}/gl4es-pixels/check.log)"
+    FAILED+=("6. pictures through gl4es")
 fi
 
 if [ ${#FAILED[@]} -gt 0 ]; then

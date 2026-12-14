@@ -4,7 +4,8 @@
 #   tools/fission180/quest_spike/fetch_sources.sh      -> .fission180-cache/quest-spike/src/{gl4es,coin}
 # gl4es (MIT): desktop OpenGL 1.x/2.x on OpenGL ES. Coin 4.0.9 (BSD-3): FreeCAD's 3D engine,
 # patched (patches/coin-gl4es.patch) so the GL functions it looks up at run time come from gl4es.
-# gl4es is patched (patches/gl4es-f180-names.patch) to export f180_<name> in libgl4es_f180.so.
+# gl4es is patched (patches/gl4es-f180-names.patch) to export f180_<name> in libgl4es_f180.so, and
+# (patches/gl4es-blit-textures.patch) so glDrawPixels pictures draw (they were black boxes).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "${HERE}/../../.." && pwd)"
@@ -29,6 +30,9 @@ get coin https://github.com/coin3d/coin.git "${COIN_COMMIT}"
 # The patches, applied to a clean checkout each time (idempotent).
 git -C "${SRC}/gl4es" checkout -q -f "${GL4ES_COMMIT}"
 git -C "${SRC}/gl4es" apply "${HERE}/patches/gl4es-f180-names.patch"
+# (Fission's fix, 2026-12-14: glDrawPixels pictures drew as black boxes: the blitted texture's filter
+#  never reached the GPU, and the picture was never blended; patches/gl4es-blit-textures.patch)
+git -C "${SRC}/gl4es" apply "${HERE}/patches/gl4es-blit-textures.patch"
 git -C "${SRC}/coin" checkout -q -f "${COIN_COMMIT}"
 git -C "${SRC}/coin" apply "${HERE}/patches/coin-gl4es.patch"
 echo "[Fission 180] quest spike sources ready in ${SRC} (gl4es ${GL4ES_COMMIT:0:10}, Coin ${COIN_COMMIT:0:10} + patch)"
