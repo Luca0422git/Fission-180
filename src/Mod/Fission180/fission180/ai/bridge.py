@@ -37,7 +37,30 @@ import FreeCADGui as Gui
 
 from .. import commands, crashlog, log, warn
 from ..compat import QtCore, QtWidgets
-from . import bridge_core, catalog, executor, progress
+from . import bridge_core, progress
+
+# The tool catalogue and the executor (and GuiHost, made on them) are imported when the bridge
+# starts or the first call comes (_load), not with this module: ai_ui imports this module at
+# every start, with AI control off by default, and the catalogue is 20+ modules.
+catalog = executor = None
+
+
+def _load():
+    """The catalogue and the executor, imported once (on Fission 180's own thread: start(),
+    call(), host(); never first on the bridge's thread, which runs only after start())."""
+    global catalog, executor
+    if executor is None:
+        from . import catalog as _catalog
+        from . import executor as _executor
+
+        catalog, executor = _catalog, _executor
+
+
+def __getattr__(name):
+    # bridge.GuiHost (tests and the docs runner make their own): made on first use (PEP 562)
+    if name == "GuiHost":
+        return _gui_host_class()
+    raise AttributeError("module %r has no attribute %r" % (__name__, name))
 
 OPTION = ("User parameter:BaseApp/Preferences/Mod/Fission180/AI", "AllowControl")
 WAIT = 115.0  # seconds a call waits for Fission 180 (the MCP server waits 120)
@@ -358,6 +381,7 @@ def _ignore_broken_pipes():
 def start():
     if running():
         return
+    _load()  # (here, on the window's thread: the bridge's thread uses the catalogue)
     _ignore_broken_pipes()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     server.daemon_threads = True
@@ -499,6 +523,7 @@ def call(tool, args, from_chat=False, call_id=None):
                 progress.doing_words(live.get("what"), live.get("done"), live.get("total")),
             )
         )
+    _load()
     problems = catalog.validate(tool, args)
     if problems:
         return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
@@ -526,9 +551,10 @@ def call(tool, args, from_chat=False, call_id=None):
     return _record(tool, answer)
 
 
-class GuiHost(executor.Host):
+class _GuiHost:
     """The executor's host inside the Fission 180 window: the 3D view's active body, the
-    questions to the person, Fission 180's own saving (version history) and screenshots."""
+    questions to the person, Fission 180's own saving (version history) and screenshots.
+    GuiHost is this on executor.Host (_gui_host_class), made once the executor is loaded."""
 
     gui = True
 
@@ -791,11 +817,26 @@ def _highlight_node(doc, marked):
 
 
 _HOST = []
+_GUI_HOST = []
+
+
+def _gui_host_class():
+    """GuiHost: the methods above on the executor's Host (as `class GuiHost(executor.Host)`)."""
+    if not _GUI_HOST:
+        _load()
+        cls = type(
+            "GuiHost",
+            (_GuiHost, executor.Host),
+            {"__module__": __name__, "__doc__": _GuiHost.__doc__, "__qualname__": "GuiHost"},
+        )
+        _GUI_HOST.append(cls)
+        globals()["GuiHost"] = cls
+    return _GUI_HOST[0]
 
 
 def host():
     if not _HOST:
-        _HOST.append(GuiHost())
+        _HOST.append(_gui_host_class()())
     return _HOST[0]
 
 
