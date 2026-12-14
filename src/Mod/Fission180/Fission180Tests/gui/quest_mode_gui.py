@@ -80,6 +80,16 @@ N  VR's message line (fission180/vr_messages.py) on the right controller: a tool
    is the line's text while the tool runs; with the sketch closed and a face selected, the
    selection read-out is. The ≡ menu's Messages page lists them, newest first (the refusal, the
    failed step, the tool's prompt); the stick scrolls it; Back goes back to the ≡ menu.
+QJ the Quest journey (Fission180Tests/gui/quest_journey_steps.py, run last, in a design of its own): a
+   whole modeling session driven only the way a person in the headset can: ≡ New; Y > Create
+   Sketch and the laser on the XY square; a 2-point rectangle drawn with two laser clicks; Sketch
+   Dimension, 60 typed on the VR keyboard into its box, Enter; Finish Sketch; Extrude, 10 Enter on
+   the number pad; Fillet on an edge the laser picks, 2 Enter; Change Parameters (the palette's
+   MODIFY fanned out by the laser): the extrude's cell double-clicked, 15 typed, OK; ≡ Save
+   through Fission's dialog, the name typed; ≡ > File > Export, STEP, its name typed; ≡ x closes
+   the design and ≡ Open opens it again through Qt's file dialog (a double-click into the folder,
+   the file name typed): the same features, sizes and volume, and the STEP file holds the solid.
+   Steps waiting for a fix made elsewhere are listed in its WAITING_FOR (a note says so).
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -103,6 +113,7 @@ import FreeCADGui as Gui  # noqa: E402
 from PySide import QtCore, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
+from Fission180Tests.gui import quest_journey_steps  # noqa: E402
 
 S = {"paints": 0, "xr": None}
 
@@ -830,11 +841,22 @@ def f_off_screen():
     h.check("F a window opened later is off the screen too", box.testAttribute(QtCore.Qt.WA_DontShowOnScreen))
     h.check("F ... never on a screen", handle is None or not handle.isExposed())
     h.check("F ... and VR shows it as a panel", _mirrored(box))
+    h.check("F ... and it is Qt's modal window while open", QtWidgets.QApplication.activeModalWidget() is box,
+            QtWidgets.QApplication.activeModalWidget())
+    S["modal_freed"] = qm().status()["modal_freed"]
     box.done(0)
 
 
 f_off_screen.done = lambda: not S["box"].isVisible() and not _mirrored(S["box"])
 f_off_screen.done_what = "the message box gone from VR"
+
+
+def f_closed():
+    modal = QtWidgets.QApplication.activeModalWidget()
+    h.check("F a closed message box is no longer Qt's modal window (QApplication.activeModalWidget())",
+            modal is None, None if modal is None else (modal.metaObject().className(), modal.windowTitle()))
+    h.check("F ... taken off Qt's list of modal windows by Quest mode (Qt's off-screen hide skips it)",
+            qm().status()["modal_freed"] == S["modal_freed"] + 1, (S["modal_freed"], qm().status()["modal_freed"]))
 
 
 # -- J --------------------------------------------------------------------------------------------
@@ -1540,7 +1562,8 @@ def vr_menus_core():
 
 
 STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
-         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
+         e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen,
+         f_closed, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
@@ -1548,4 +1571,5 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, d
          m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, n_refused, n_refused_seen, n_failure, n_failure_seen,
          n_sketch, n_tool, n_tool_seen, n_readout, n_readout_seen, n_menu, n_messages, n_messages_seen, n_back,
          n_closed]
+STEPS += quest_journey_steps.STEPS  # (last: the Quest journey, in a design of its own)
 h.run("quest_mode", STEPS, paced_by="state")

@@ -26,6 +26,7 @@ import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from PySide import QtCore
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import polish2_steps as p2
@@ -161,7 +162,12 @@ def p2_dialog():
     if d is None:
         return
     d.choose(os.path.join(s["project"], "Old"))
-    wi.click(p2.child(d, "Fission180MoveCopyOk"))
+    ok, new_folder = p2.child(d, "Fission180MoveCopyOk"), p2.child(d, "Fission180MoveCopyNewFolder")
+    if h.check("P2 Enter is Copy (its default button), not New Folder",
+               ok.isDefault() and not new_folder.isDefault(), (ok.isDefault(), new_folder.isDefault())):
+        wi.key(p2.child(d, "Fission180MoveCopyFolders"), QtCore.Qt.Key_Return)  # Enter in the folder list
+    else:
+        wi.click(ok)
 
 
 def p2_copied():

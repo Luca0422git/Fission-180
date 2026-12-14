@@ -1,0 +1,1200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The Quest journey: a whole modeling session in Quest mode, driven only the way a person in
+the headset can (finish audit, plan.blockers "Prove a whole modeling session works in Quest
+mode"). Steps for quest_mode_gui.py (they run at its end, in a design of their own, so its
+earlier checks are unaffected); quest_mode_check.sh and xr_check.sh step 4 run them.
+
+How the person's hands are played (nothing calls a FreeCAD command directly):
+- the left controller's buttons (≡, Y) through vr_input.TEST (Fission180Tests/gui/vr_drive.py),
+  as vr_view reads them every frame (vr_app_core.next_panel);
+- the laser on a VR panel (the ≡ menu, the Y palette, a mirrored dialog, the number pad, the
+  keyboard): the panel's own on_hover / on_press / on_release at the pixel the laser is on (what
+  the panels layer calls: vr_panels.Layer._dispatch);
+- the laser in the 3D view: a vr_pointer.Pointer on the design's 3D view, moved with a laser
+  ray in the design's millimetres and its button pressed and let go (vr_pointer's own event
+  path: the pointer camera swapped in, the Qt event sent to the view's drawing widget), as the
+  pointer layer does each frame (Fission180Tests/gui/scenarios/vr_pointer.py does the same);
+- typing: the number pad's and the keyboard's keys pressed at their pixels.
+
+The session (QJ = Quest journey):
+QJ1  ≡ New: a new design in front, VR shows it.
+QJ2  Y > Create Sketch, the laser on the XY square: a sketch open on XY.
+QJ3  Y > 2-Point Rectangle, two laser clicks: four lines.
+QJ4  Y > Sketch Dimension, the laser on the bottom line and beside it: the dimension box
+     (Fission180DimensionValue) has the keyboard; 6 0 typed on the VR keyboard, Enter: 60 mm.
+QJ5  Y > Finish Sketch: the sketch closed.
+QJ6  Y > Extrude, the laser on the rectangle's area, 1 0 Enter on the number pad, OK on the
+     mirrored task panel: a 60 x 30 x 10 solid.
+QJ7  Y > Fillet, the laser on a vertical edge, 2 Enter on the number pad, OK: the edge rounded.
+QJ8  Y > MODIFY (fanned out by the laser) > Change Parameters: the Extrude distance's cell
+     double-clicked with the laser, 15 typed, Enter, OK: the solid is 15 tall.
+QJ9  ≡ Save: Fission's Save dialog, its name typed on the keyboard, Enter: the design saved.
+QJ10 ≡ > File > Export: Export's dialog, STEP, its name typed on the keyboard, Export: the STEP
+     file written.
+QJ11 ≡ x closes the design; ≡ Open: Qt's file dialog, a double-click into the folder, the file
+     name typed on the keyboard, Enter: the design open again, the same as saved.
+
+QJ4b (waits, see below) B (Esc) ends Sketch Dimension; a laser double-click on the 60 mm value opens
+     its box, the keyboard on it, 6 0 Enter.
+
+Steps that wait for a fix being made elsewhere are listed in WAITING_FOR (each says which fix and
+what the journey does meanwhile); delete the entry once that fix has landed (or name the step in
+FISSION180_QJ_ENABLE to try it first), so the test then does it the VR way. A waiting step never
+skips silently: it records a note "<step> waits for: ...".
+"""
+
+import math
+import os
+import tempfile
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets
+
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import vr_drive
+
+V = App.Vector
+J = {"t": 0.0, "pointer": None, "view": None, "opened_folder": []}
+LEFT = (-0.25, -0.3, -0.35)  # the left hand, metres from the head (its panel buttons)
+EYE = V(30.0, -160.0, 220.0)  # where the laser starts (design mm): above, in front of the work
+PICK = 1.0  # mm round the laser a pick reaches where it hits
+NAME = "questjourney"  # what is typed for the design's name
+STEP_NAME = "questpart"  # ... and for the STEP file's
+
+# Gaps another group is closing today: the step works round them meanwhile (and says so in a
+# note). None = landed: the step does it the VR way. (The keys are the steps' names.)
+WAITING_FOR = {
+    "qj4_esc": "B as Esc (right controller; vr-gap-audit item 4, being added today): it ends Sketch "
+               "Dimension. Meanwhile Finish Sketch (QJ5) ends the tool, as it does on the desktop",
+    "qj4_edit": "a double-click from the laser in the 3D view (vr_pointer sends none today, being added): "
+                "it edits a placed dimension in place. Meanwhile Change Parameters (QJ8) changes sizes",
+}
+# Once a fix has landed: delete its entry above, or try it first without editing this file:
+#   FISSION180_QJ_ENABLE=qj4_esc,qj4_edit tools/fission180/android/quest_mode_check.sh
+for _step in os.environ.get("FISSION180_QJ_ENABLE", "").split(","):
+    WAITING_FOR.pop(_step.strip(), None)
+
+
+# -- the app -----------------------------------------------------------------------------------------
+def vv():
+    from fission180 import vr_view
+
+    return vr_view
+
+
+def ctx():
+    return vv().context()
+
+
+def slot(name):
+    c = ctx()
+    for s in (c.slots if c is not None else []):
+        if s.name == name:
+            return s.layer
+    return None
+
+
+def menus():
+    return slot("menus")
+
+
+def keyboard():
+    return slot("keyboard")
+
+
+def keypad():
+    return slot("keypad")
+
+
+def frames():
+    return vv().STATE["frames"]
+
+
+def mark():
+    J["mark"] = frames()
+
+
+def frames_since(n):
+    return lambda: vv().running() and frames() >= J.get("mark", 0) + n
+
+
+def doc():
+    return App.getDocument(J["doc"]) if J.get("doc") in App.listDocuments() else None
+
+
+def waiting(step):
+    """The fix this step waits for, or None (recorded as a note: never a silent skip)."""
+    why = WAITING_FOR.get(step)
+    if why:
+        h.note("journey", "%s waits for: %s" % (step, why))
+    return why
+
+
+# -- the left controller -----------------------------------------------------------------------------
+def hands():
+    if J.get("hands") is None:
+        from fission180 import vr_input
+
+        J["hands"] = vr_drive.Hands()
+        J["hands"].then(2, left=dict(at=LEFT))
+        vr_input.TEST = J["hands"]
+    return J["hands"]
+
+
+def left_tap(button):
+    """A short press of a left controller button ("menu" is ≡, "secondary" is Y)."""
+    hands().then(2, left={button: True}).then(2, left={button: False})
+
+
+def open_panel():
+    c = ctx()
+    return c.open_panel.name if c is not None else None
+
+
+# -- the laser on a VR panel ---------------------------------------------------------------------------
+def panel_click(panel, x, y, double=False):
+    """The laser onto panel pixel (x, y), the trigger pressed and let go (twice: a double-click),
+    as the panels layer calls a panel's handlers."""
+    panel.on_hover(x, y)
+    for _ in range(2 if double else 1):
+        panel.on_press("left", x, y)
+        panel.on_release("left", x, y)
+
+
+def menu_click(action):
+    menu = menus().menu
+    panel, x, y = menu.spot(action)
+    panel_click(panel, x, y)
+
+
+def palette_state():
+    return menus().state()
+
+
+def palette_click(target):
+    panel, x, y = menus().palette.spot(target)
+    panel_click(panel, x, y)
+
+
+def tool_target(label):
+    st = palette_state()
+    tools = st.get("tools") or []
+    if label in tools:
+        return ("tool", tools.index(label))
+    fan = st.get("fan") or []
+    if label in fan:
+        palette = menus().palette
+        group = palette.palette.fanned
+        return ("item", group, [c.label for c in palette.items[group]].index(label))
+    return None
+
+
+def mirrored(widget):
+    """The VR panel showing widget's window (or the task panel it is in), or None."""
+    from fission180 import vr_panels
+
+    node = widget
+    while node is not None:
+        for panel in vr_panels.live():
+            if getattr(panel, "widget", None) is node and panel.visible:
+                return panel
+        node = node.parentWidget()
+    return None
+
+
+def widget_click(widget, point=None, double=False):
+    """The laser on the widget (its middle, or `point` in it) where its window's panel shows it."""
+    panel = mirrored(widget)
+    if panel is None:
+        h.check("QJ the laser finds %s on a VR panel" % h.describe(widget), False)
+        return False
+    point = point if point is not None else widget.rect().center()
+    x, y = panel.panel_pixel(widget.mapTo(panel.widget, point))
+    panel_click(panel, x, y, double)
+    return True
+
+
+def _shown_text(layer):
+    """What the pad's or the keyboard's display line shows of its field now (None: no field)."""
+    try:
+        from fission180 import vr_keypad
+
+        return vr_keypad.field_text(layer.field) if layer.field is not None else None
+    except Exception:
+        return None
+
+
+def press_keys(layer, labels):
+    """Each key pressed with the laser at its pixel; before the next one, as a person does: the
+    key's events delivered, two VR frames on (the pad and the keyboard look again each frame at
+    which field has the keyboard), and a character key's text on the display line (Extrude's
+    box takes the first digit a moment after it was typed: a slow frame, Monado's, must not
+    let the next digit start the value afresh)."""
+    from fission180 import vr_panels
+
+    for label in labels:
+        before = _shown_text(layer)
+        x, y = layer.key_pixel(label)
+        layer.panel.on_hover(x, y)
+        layer.panel.on_press("left", x, y)
+        layer.panel.on_release("left", x, y)
+        start = frames()
+        char = len(label) == 1 and (label.isalnum() or label in ".,-_()")
+
+        def seen(before=before, start=start, char=char):
+            if frames() < start + 2 or vr_panels.pending_events():
+                return False
+            return not char or _shown_text(layer) != before
+
+        h.wait_for(seen, "the key %s delivered and shown, two VR frames on" % label)
+
+
+def type_word(text):
+    """Letters (Shift before a capital), digits and . _ - typed on the VR keyboard (the letters
+    page)."""
+    from fission180 import vr_keyboard_core as core
+
+    keys = []
+    for c in text:
+        if c == " ":
+            keys.append(core.SPACE)
+        elif c.isupper():
+            keys += [core.SHIFT, c.lower()]
+        else:
+            keys.append(c)
+    press_keys(keyboard(), keys)
+
+
+# -- the laser in the 3D view ----------------------------------------------------------------------------
+def pointer():
+    from fission180 import vr_pointer
+
+    view = Gui.ActiveDocument.ActiveView
+    if J["pointer"] is None or J["view"] is not view:
+        J["pointer"] = vr_pointer.Pointer(view)
+        J["pointer"].clock = lambda: J["t"]  # (VR gives it the frame's time; here the steps move it)
+        J["view"] = view
+    return J["pointer"]
+
+
+def aim(target, origin=None):
+    origin = EYE if origin is None else origin
+    d = V(target) - V(origin)
+    d.normalize()
+    return pointer().move((origin.x, origin.y, origin.z), (d.x, d.y, d.z), PICK)
+
+
+def laser_click(target, towards=V(1.0, 0.6, 0.0)):
+    """The laser comes onto the 3D point in a few steps and the trigger clicks there."""
+    for f in (3.0, 2.0, 1.0, 0.0):
+        aim(V(target) + towards * f)
+    h.press_pace()
+    pointer().button("left", True)
+    pointer().button("left", False)
+    J["t"] += 0.5
+
+
+# -- steps ------------------------------------------------------------------------------------------------
+def qj_setup():
+    """Where the journey's files go (a fresh folder; the project folder Save starts in, and the
+    folder the Open dialog starts in: the one above, so Open goes into a folder)."""
+    from fission180 import export_ui, versions_ui
+
+    J["root"] = tempfile.mkdtemp(prefix="fission180-quest-journey-")
+    J["folder"] = os.path.join(J["root"], "designs")
+    os.makedirs(J["folder"])
+    versions_ui.set_project_folder(J["folder"])
+    App.ParamGet("User parameter:BaseApp/Preferences/Mod/Fission180").SetString("LastOpenFolder", J["root"])
+    App.ParamGet("User parameter:BaseApp/Preferences/Mod/Fission180").SetString("LastExportFolder", "")
+    # 'Open the folder afterwards' (Export) would start the system's file browser: recorded
+    J["open_folder_was"] = export_ui.OPEN_FOLDER
+    export_ui.OPEN_FOLDER = J["opened_folder"].append
+    hands()
+    mark()
+
+
+qj_setup.done = lambda: hands().done() and frames_since(3)()
+qj_setup.done_what = "the pretend left controller in the room"
+
+
+def qj1_menu():
+    J["docs_before"] = set(App.listDocuments())
+    left_tap("menu")
+
+
+qj1_menu.done = lambda: hands().done() and open_panel() == "menu" and menus().menu.shown
+qj1_menu.done_what = "≡ opened the menu"
+
+
+def qj1_new():
+    menu_click(("quick", "New"))
+
+
+def _new_in_front():
+    new = set(App.listDocuments()) - J["docs_before"]
+    return (len(new) == 1 and App.ActiveDocument is not None and App.ActiveDocument.Name in new
+            and vv().STATE.get("doc") == App.ActiveDocument.Name and ctx().view is not None)
+
+
+qj1_new.done = _new_in_front
+qj1_new.done_what = "≡ New: a new design in front, shown in VR"
+
+
+def qj1_check():
+    J["doc"] = App.ActiveDocument.Name
+    h.check("QJ1 ≡ New made a new design, VR shows it", doc() is not None, J["doc"])
+
+
+def _palette_open(tab=None):
+    def ready():
+        st = palette_state()
+        return (hands().done() and open_panel() == "y" and st.get("palette_shown")
+                and (tab is None or st.get("tab") == tab))
+
+    return ready
+
+
+def _slug(text):
+    return text.lower().replace(" ", "_").replace("-", "")
+
+
+def open_y(tab, why):
+    """A step: Y opens the palette (it follows the desktop ribbon's tab: `tab`)."""
+
+    def step():
+        if open_panel() != "y":
+            left_tap("secondary")
+
+    step.__name__ = "qj_y_for_%s" % _slug(why)
+    step.done = _palette_open(tab)
+    step.done_what = "Y opened the palette on %s" % tab.upper()
+    return step
+
+
+def choose(label, ready=None, done=None, done_what=None):
+    """A step: the laser + trigger on `label` (on the palette's inner arc, or in the group the
+    laser fanned out)."""
+
+    def step():
+        target = tool_target(label)
+        if h.check("QJ %s is on the palette" % label, target is not None,
+                   (palette_state().get("tools"), palette_state().get("fan"))):
+            palette_click(target)
+
+    step.__name__ = "qj_choose_%s" % _slug(label)
+    if done is not None:
+        step.done, step.done_what = done, done_what
+    return step
+
+
+def palette_tool(label, tab, done=None, done_what=None):
+    """Steps: Y, then the laser + trigger on `label`."""
+    return [open_y(tab, label), choose(label, done=done, done_what=done_what)]
+
+
+def picker():
+    from fission180 import sketch_ui
+
+    return sketch_ui.PlanePicker.LIVE[-1] if sketch_ui.PlanePicker.LIVE else None
+
+
+def qj2_plane():
+    p = picker()
+    J["t"] += 1.0
+    laser_click(p.spot("XY_Plane", 0.6, 0.6))
+
+
+qj2_plane.ready = lambda: picker() is not None
+qj2_plane.ready_what = "Create Sketch's plane squares"
+qj2_plane.done = lambda: h.in_sketch() is not None
+qj2_plane.done_what = "a sketch open after the laser clicked the XY square"
+
+
+def sk():
+    return h.in_sketch()
+
+
+def g(x, y):
+    return sk().getGlobalPlacement().multVec(V(x, y, 0))
+
+
+def lines():
+    return [geo for geo in sk().Geometry if geo.TypeId == "Part::GeomLineSegment"] if sk() is not None else []
+
+
+RECT = ((10.0, 10.0), (50.0, 40.0))
+
+
+def qj3_rectangle():
+    J["sketch"] = sk().Name
+    for corner in RECT:
+        laser_click(g(*corner))
+        h.settle()
+
+
+qj3_rectangle.ready = lambda: sk() is not None and sk().Name and _tool_running()
+qj3_rectangle.ready_what = "the rectangle tool running"
+qj3_rectangle.done = lambda: len(lines()) == 4
+qj3_rectangle.done_what = "four lines after two laser clicks"
+
+
+def _tool_running():
+    try:
+        return h.gl_widget().cursor().shape() != QtCore.Qt.ArrowCursor
+    except Exception:
+        return False
+
+
+def _dimension_box():
+    main = Gui.getMainWindow()
+    for edit in main.findChildren(QtWidgets.QLineEdit, "Fission180DimensionValue"):
+        if edit.isVisible():
+            return edit
+    return None
+
+
+def qj3_check():
+    xs = sorted({round(p, 6) for geo in lines() for p in (geo.StartPoint.x, geo.EndPoint.x)})
+    ys = sorted({round(p, 6) for geo in lines() for p in (geo.StartPoint.y, geo.EndPoint.y)})
+    h.check("QJ3 the rectangle runs between the two spots the laser clicked",
+            xs == [10.0, 50.0] and ys == [10.0, 40.0], (xs, ys))
+
+
+def bottom_line():
+    """(index, line) of the rectangle's lowest horizontal line."""
+    found = [(i, geo) for i, geo in enumerate(sk().Geometry) if geo.TypeId == "Part::GeomLineSegment"
+             and abs(geo.StartPoint.y - geo.EndPoint.y) < 1e-6]
+    return min(found, key=lambda f: f[1].StartPoint.y)
+
+
+def qj4_pick():
+    _i, line = bottom_line()
+    mid = (line.StartPoint + line.EndPoint) * 0.5
+    laser_click(g(mid.x + 5.0, mid.y))
+    h.settle()
+    laser_click(g(mid.x, mid.y - 8.0))
+
+
+qj4_pick.ready = _tool_running
+qj4_pick.ready_what = "Sketch Dimension running"
+qj4_pick.done = lambda: _dimension_box() is not None and keyboard().visible() and keyboard().field is _dimension_box()
+qj4_pick.done_what = "the dimension box shown, the VR keyboard on it"
+
+
+def qj4_type():
+    from fission180 import vr_keyboard_core as core
+
+    J["box"] = _dimension_box()
+    type_word("60")
+    press_keys(keyboard(), [core.ENTER])
+
+
+def _distance(value):
+    s = doc().getObject(J["sketch"])
+    return any(c.Type in ("Distance", "DistanceX", "DistanceY") and abs(c.Value - value) < 1e-6
+               for c in s.Constraints)
+
+
+qj4_type.done = lambda: _dimension_box() is None and _distance(60.0)
+qj4_type.done_what = "6 0 Enter on the VR keyboard: a 60 mm dimension"
+
+
+def qj4_check():
+    _i, line = bottom_line()
+    h.check("QJ4 the bottom line is 60 mm (the dimension typed on the VR keyboard)",
+            abs(line.length() - 60.0) < 1e-6, line.length())
+
+
+def body_solid():
+    from Fission180Tests.gui import bodies_steps as s
+
+    bodies = s.bodies()
+    return bodies[0] if bodies else None
+
+
+def volume():
+    body = body_solid()
+    try:
+        return body.Shape.Volume if body is not None and not body.Shape.isNull() else 0.0
+    except Exception:
+        return 0.0
+
+
+def task_panel():
+    from fission180 import taskui
+
+    return taskui.current()
+
+
+def task_name():
+    panel = task_panel()
+    return type(panel).__name__ if panel is not None else None
+
+
+def qj6_profile():
+    """Extrude takes the single area of the sketch just finished by itself (Fusion's way, seen in
+    VR as the area lit): only when it did not does the laser click the area."""
+    panel = task_panel()
+    J["auto_profile"] = bool(panel.profiles)
+    h.note("journey", "QJ6 Extrude took the finished sketch's area by itself: %s" % J["auto_profile"])
+    if not J["auto_profile"]:
+        s = doc().getObject(J["sketch"])
+        J["t"] += 1.0
+        laser_click(s.getGlobalPlacement().multVec(V(30.0, 25.0, 0.0)), towards=V(0.0, 0.0, 0.0))
+
+
+qj6_profile.ready = lambda: task_name() == "ExtrudePanel"
+qj6_profile.ready_what = "Extrude's dialog open"
+
+
+def _pad_on_view_box():
+    from fission180 import vr_keypad
+
+    pad = keypad()
+    return pad is not None and pad.visible() and pad.mode == "view" and pad.field is not None \
+        and pad.field.objectName() == "Fission180ArrowValue" and vr_keypad.value_field(pad.field) is not None
+
+
+qj6_profile.done = lambda: _pad_on_view_box() and bool(task_panel().profiles)
+qj6_profile.done_what = "the profile picked: Extrude's value box and the number pad"
+
+
+def qj6_distance():
+    from fission180 import vr_keypad_core as core
+
+    pad = keypad()
+    J["pad_before"] = (pad.mode, pad.field.objectName(), pad.field.text())
+    press_keys(pad, ["1", "0"])
+    J["pad_typed"] = pad.field.text() if pad.field is not None else None
+    press_keys(pad, [core.ENTER])
+
+
+def _extrude_distance():
+    panel = task_panel()
+    try:
+        return float(panel.distance.value())
+    except Exception:
+        return None
+
+
+qj6_distance.done = lambda: ((_extrude_distance() is not None and abs(_extrude_distance() - 10.0) < 1e-9)
+                             or (task_panel() is None and abs(volume() - 18000.0) < 1e-3))
+qj6_distance.done_what = "1 0 Enter on the number pad: Extrude's distance 10 mm"
+
+
+def qj6_typed():
+    h.note("journey", "QJ6 the pad on %s, then typed: %r" % (J.get("pad_before"), J.get("pad_typed")))
+    J["enter_finished"] = task_panel() is None
+    h.note("journey", "QJ6 Enter on the pad finished Extrude by itself: %s" % J["enter_finished"])
+    h.check("QJ6 Extrude's distance typed on the number pad: 10 mm", J["enter_finished"]
+            or abs(_extrude_distance() - 10.0) < 1e-9, (_extrude_distance(), J.get("pad_before"), J.get("pad_typed")))
+
+
+def ok_button():
+    """The OK button of the open task panel (FreeCAD's TaskView, mirrored on the left hand)."""
+    for widget in Gui.getMainWindow().findChildren(QtWidgets.QAbstractButton):
+        if widget.isVisible() and widget.text().replace("&", "") == "OK":
+            node = widget
+            while node is not None and node.metaObject().className() != "Gui::TaskView::TaskView":
+                node = node.parentWidget()
+            if node is not None:
+                return widget
+    return None
+
+
+def qj_ok():
+    if task_panel() is None:
+        return  # (Enter on the pad finished it already)
+    widget_click(ok_button())
+
+
+qj_ok.ready = lambda: task_panel() is None or (ok_button() is not None and mirrored(ok_button()) is not None)
+qj_ok.ready_what = "the task panel's OK on a VR panel"
+qj_ok.done = lambda: task_panel() is None
+qj_ok.done_what = "OK closed the dialog"
+
+
+def qj6_check():
+    h.check("QJ6 Extrude 10 mm: a 60 x 30 x 10 solid", abs(volume() - 18000.0) < 1e-3, volume())
+    J["volume_box"] = volume()
+
+
+def vertical_edge():
+    """The front-left vertical edge of the solid (seen from EYE): its middle."""
+    shape = body_solid().Shape
+    edges = [e for e in shape.Edges if abs(e.Vertexes[0].Point.z - e.Vertexes[-1].Point.z) > 1.0
+             and abs(e.Vertexes[0].Point.x - e.Vertexes[-1].Point.x) < 1e-6]
+    edge = min(edges, key=lambda e: (round(e.Vertexes[0].Point.y, 6), e.Vertexes[0].Point.x))
+    return (edge.Vertexes[0].Point + edge.Vertexes[-1].Point) * 0.5, edge.Length
+
+
+def qj7_edge():
+    J["t"] += 1.0
+    J["edge_at"], J["edge_length"] = vertical_edge()
+    laser_click(J["edge_at"], towards=V(0.0, 0.0, 0.0))
+
+
+qj7_edge.ready = lambda: task_name() == "FilletPanel"
+qj7_edge.ready_what = "Fillet's dialog open"
+
+
+def _pad_on_field():
+    pad = keypad()
+    return pad is not None and pad.visible() and pad.field is not None
+
+
+qj7_edge.done = lambda: _pad_on_field() and len(Gui.Selection.getSelectionEx("", 0)) >= 1
+qj7_edge.done_what = "the edge picked and the number pad on Fillet's radius"
+
+
+def qj7_radius():
+    from fission180 import vr_keypad_core as core
+
+    pad = keypad()
+    J["fillet_pad"] = (pad.mode, pad.field.objectName(), pad.field.metaObject().className(), field_text_of(pad))
+    J["fillet_sel"] = [(o.ObjectName, list(o.SubElementNames)) for o in Gui.Selection.getSelectionEx("", 0)]
+    press_keys(pad, ["2"])
+    J["fillet_typed"] = field_text_of(pad)
+    press_keys(pad, [core.ENTER])
+
+
+def field_text_of(pad):
+    from fission180 import vr_keypad
+
+    try:
+        return vr_keypad.field_text(pad.field)
+    except Exception as exc:
+        return repr(exc)
+
+
+def rounded(length):
+    """What a 2 mm round takes off an edge `length` long."""
+    return (1.0 - math.pi / 4.0) * 2.0 * 2.0 * length
+
+
+qj7_radius.done = lambda: abs(volume() - (18000.0 - rounded(J["edge_length"]))) < 0.05 or task_panel() is None
+qj7_radius.done_what = "2 Enter on the number pad: the edge rounded (the preview), or Fillet finished"
+
+
+def qj7_check():
+    fillets = [(o.Name, o.TypeId, str(getattr(o, "Radius", "")), getattr(o, "Base", None) and o.Base[1])
+               for o in doc().Objects if "illet" in o.TypeId or "illet" in o.Name]
+    expected = 18000.0 - rounded(J["edge_length"])
+    h.check("QJ7 Fillet 2 mm on the edge the laser picked", abs(volume() - expected) < 0.05,
+            (volume(), fillets, J.get("edge_at"), J.get("fillet_sel"), J.get("fillet_pad"), J.get("fillet_typed")))
+
+
+def qj8_fan():
+    st = palette_state()
+    groups = st.get("groups") or []
+    if h.check("QJ8 MODIFY is on the palette", "MODIFY" in groups, groups):
+        palette_click(("group", groups.index("MODIFY")))
+
+
+qj8_fan.done = lambda: palette_state().get("fanned") == "MODIFY"
+qj8_fan.done_what = "the laser fanned MODIFY out"
+
+
+def params_dialog():
+    from fission180 import parameters_ui
+
+    dialog = parameters_ui.ParametersDialog.last
+    try:
+        return dialog if dialog is not None and dialog.isVisible() else None
+    except RuntimeError:
+        return None
+
+
+def qj8_choose():
+    palette_click(tool_target("Change Parameters"))
+
+
+qj8_choose.done = lambda: params_dialog() is not None and mirrored(params_dialog()) is not None
+qj8_choose.done_what = "Change Parameters open, shown in VR"
+
+
+def distance_item(value="10"):
+    """The model parameters' row of the Extrude's distance (its value starting with `value`)."""
+    tree = params_dialog().model
+    found = []
+
+    def walk(item):
+        for k in range(item.childCount()):
+            child = item.child(k)
+            text = " ".join(child.text(c) for c in range(tree.columnCount()))
+            if child.text(3).startswith(value) and ("istance" in text or "ength" in text):
+                found.append(child)
+            walk(child)
+
+    walk(tree.invisibleRootItem())
+    return found[0] if found else None
+
+
+def qj8_edit():
+    tree = params_dialog().model
+    item = distance_item()
+    if not h.check("QJ8 the Extrude's 10 mm is a model parameter", item is not None):
+        return
+    tree.scrollToItem(item)
+    rect = tree.visualItemRect(item)
+    column = 2  # Expression
+    x = tree.header().sectionViewportPosition(column) + 10
+    widget_click(tree.viewport(), QtCore.QPoint(x, rect.center().y()), double=True)
+
+
+def _cell_editor():
+    dialog = params_dialog()
+    if dialog is None:
+        return None
+    focus = QtWidgets.QApplication.focusWidget() or dialog.focusWidget()
+    return focus if isinstance(focus, QtWidgets.QLineEdit) and dialog.model.isAncestorOf(focus) else None
+
+
+def _typing_layer_on(field):
+    for layer in (keyboard(), keypad()):
+        if layer is not None and layer.visible() and layer.field is field:
+            return layer
+    return None
+
+
+qj8_edit.done = lambda: _cell_editor() is not None and _typing_layer_on(_cell_editor()) is not None
+qj8_edit.done_what = "the cell's editor open with the keyboard (or the number pad) on it"
+
+
+def qj8_type():
+    from fission180 import vr_keyboard_core as kcore
+    from fission180 import vr_keypad_core as pcore
+
+    editor = _cell_editor()
+    layer = _typing_layer_on(editor)
+    J["cell_layer"] = layer.name
+    if layer.name == "keypad":
+        press_keys(layer, ["1", "5", pcore.ENTER])
+    else:
+        clear = [kcore.BACKSPACE] * len(editor.text()) if editor.selectedText() != editor.text() else []
+        press_keys(layer, clear + ["1", "5", kcore.ENTER])
+
+
+qj8_type.done = lambda: _cell_editor() is None and distance_item("15") is not None
+qj8_type.done_what = "15 typed in the cell, Enter: the row says 15"
+
+
+def qj8_ok():
+    buttons = params_dialog().findChild(QtWidgets.QDialogButtonBox)
+    widget_click(buttons.button(QtWidgets.QDialogButtonBox.Ok))
+
+
+qj8_ok.done = lambda: params_dialog() is None
+qj8_ok.done_what = "Change Parameters closed with OK"
+
+
+def qj8_check():
+    expected = 60.0 * 30.0 * 15.0 - rounded(J["edge_length"])
+    h.check("QJ8 Change Parameters made the solid 15 tall", abs(volume() - expected) < 0.05,
+            (volume(), expected, J.get("cell_layer")))
+    J["volume"] = volume()
+    J["features"] = sorted(o.TypeId for o in doc().Objects)
+    J["model"] = model_facts(doc())
+    h.check("QJ8 the design: one body, one sketch, one extrude, one fillet",
+            J["model"]["count"] == {"PartDesign::Body": 1, "Sketcher::SketchObject": 1, "PartDesign::Pad": 1,
+                                    "PartDesign::Fillet": 1}, J["model"]["count"])
+    h.check("QJ8 ... the extrude 15 mm, the sketch's dimension 60 mm, the fillet 2 mm",
+            J["model"]["pad"] == 15.0 and 60.0 in J["model"]["dims"] and J["model"]["fillet"] == 2.0, J["model"])
+
+
+def model_facts(d):
+    """The design's features counted, the extrude's length, the sketch's dimensions, the fillet's
+    radius and the body's volume."""
+    count = {}
+    for o in d.Objects:
+        if o.TypeId in ("PartDesign::Body", "Sketcher::SketchObject", "PartDesign::Pad", "PartDesign::Fillet"):
+            count[o.TypeId] = count.get(o.TypeId, 0) + 1
+    pads = [o for o in d.Objects if o.TypeId == "PartDesign::Pad"]
+    sketches = [o for o in d.Objects if o.TypeId == "Sketcher::SketchObject"]
+    fillets = [o for o in d.Objects if o.TypeId == "PartDesign::Fillet"]
+    bodies = [o for o in d.Objects if o.TypeId == "PartDesign::Body"]
+    return {
+        "count": count,
+        "pad": round(float(pads[0].Length.Value), 9) if pads else None,
+        "dims": sorted(round(c.Value, 9) for c in sketches[0].Constraints
+                       if c.Type in ("Distance", "DistanceX", "DistanceY")) if sketches else [],
+        "fillet": round(float(fillets[0].Radius.Value), 9) if fillets else None,
+        "volume": round(bodies[0].Shape.Volume, 6) if bodies else None,
+    }
+
+
+def save_dialog():
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        if widget.objectName() == "Fission180SaveDialog" and widget.isVisible():
+            return widget
+    return None
+
+
+def qj9_menu():
+    if open_panel() != "menu":
+        left_tap("menu")
+
+
+qj9_menu.done = lambda: hands().done() and open_panel() == "menu" and menus().menu.shown
+qj9_menu.done_what = "≡ opened the menu"
+
+
+def qj9_save():
+    menu_click(("quick", "Save"))
+
+
+qj9_save.done = lambda: (save_dialog() is not None and mirrored(save_dialog()) is not None
+                         and keyboard().visible() and keyboard().field is save_dialog().name)
+qj9_save.done_what = "Fission's Save dialog in VR, the keyboard on its name"
+
+
+def qj9_type():
+    from fission180 import vr_keyboard_core as core
+
+    box = save_dialog().name
+    clear = [core.BACKSPACE] * len(box.text()) if box.selectedText() != box.text() else []
+    press_keys(keyboard(), clear)
+    type_word(NAME)
+    J["save_typed"] = (box.text(), save_dialog().location.text())
+    press_keys(keyboard(), [core.ENTER])
+    h.note("journey", "QJ9 typed %r; then the keyboard sent %r; keyboard on %s" % (
+        J["save_typed"], keyboard().sent[-4:], keyboard().field))
+
+
+qj9_type.done = lambda: (save_dialog() is None and doc() is not None and bool(doc().FileName)
+                         and os.path.isfile(doc().FileName)) or (save_dialog() is not None
+                                                                and bool(save_dialog().message.text()))
+qj9_type.done_what = "the design saved under the typed name"
+
+
+def qj9_check():
+    dialog = save_dialog()
+    if not h.check("QJ9 Enter on the VR keyboard saved (the Save dialog took the name)", dialog is None,
+                   (J.get("save_typed"), dialog.message.text() if dialog is not None else None)):
+        return
+    path = doc().FileName
+    h.check("QJ9 ≡ Save saved the design under the name typed in VR",
+            os.path.basename(path) == NAME + ".FCStd" and os.path.isfile(path), path)
+    J["saved"] = path
+
+
+def export_dialog():
+    from fission180 import export_ui
+
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        if isinstance(widget, export_ui.ExportDialog) and widget.isVisible():
+            return widget
+    return None
+
+
+def qj10_file():
+    if open_panel() != "menu":
+        left_tap("menu")
+
+
+qj10_file.done = lambda: hands().done() and open_panel() == "menu" and menus().menu.shown
+qj10_file.done_what = "≡ opened the menu"
+
+
+def qj10_page():
+    menu_click(("file_menu",))
+
+
+qj10_page.done = lambda: palette_state().get("menu_page") == "file"
+qj10_page.done_what = "the File page"
+
+
+def qj10_export():
+    labels = [label for a, label, _c in palette_state()["menu"] if a[0] == "file"]
+    if h.check("QJ10 the File page has Export", "Export" in labels, labels):
+        menu_click(("file", labels.index("Export")))
+
+
+qj10_export.done = lambda: export_dialog() is not None and mirrored(export_dialog()) is not None
+qj10_export.done_what = "Export's dialog in VR"
+
+
+def qj10_name():
+    dialog = export_dialog()
+    h.check("QJ10 Export's type is STEP", dialog.type.currentText() == "STEP", dialog.type.currentText())
+    modal = QtWidgets.QApplication.activeModalWidget()
+    if modal is not None:
+        h.note("journey", "QJ10 a modal window before the click: %s %r %r visible %s modality %s blocked %s" % (
+            modal.metaObject().className(), modal.windowTitle(), getattr(modal, "text", lambda: "")(),
+            modal.isVisible(), str(modal.windowModality()), mirrored(dialog.name)._blocked()))
+    widget_click(dialog.name)
+
+
+qj10_name.done = lambda: keyboard().visible() and keyboard().field is export_dialog().name
+qj10_name.done_what = "the keyboard on Export's name field"
+
+
+def qj10_type():
+    from fission180 import vr_keyboard_core as core
+
+    box = export_dialog().name
+    press_keys(keyboard(), [core.RIGHT] * len(box.text()) + [core.BACKSPACE] * len(box.text()))
+    type_word(STEP_NAME)
+
+
+qj10_type.done = lambda: export_dialog().name.text() == STEP_NAME
+qj10_type.done_what = "the STEP file's name typed"
+
+
+def step_path():
+    return os.path.join(export_dialog().folder.text() if export_dialog() else J["folder"], STEP_NAME + ".step")
+
+
+def qj10_go():
+    J["step"] = step_path()
+    widget_click(export_dialog().export_button)
+
+
+qj10_go.done = lambda: export_dialog() is None and os.path.isfile(J["step"])
+qj10_go.done_what = "Export wrote the STEP file"
+
+
+def qj10_check():
+    import Part
+
+    shape = Part.read(J["step"])
+    h.check("QJ10 the STEP file holds the solid", abs(shape.Volume - J["volume"]) < 0.5,
+            (shape.Volume, J["volume"]))
+    h.check("QJ10 'Open the folder afterwards' did not try to open a file browser on the Quest",
+            not J["opened_folder"], J["opened_folder"])
+
+
+def qj11_menu():
+    if open_panel() != "menu":
+        left_tap("menu")
+
+
+qj11_menu.done = lambda: hands().done() and open_panel() == "menu" and menus().menu.shown
+qj11_menu.done_what = "≡ opened the menu"
+
+
+def qj11_close():
+    label = doc().Label
+    docs = [(a, text) for a, text, _c in palette_state()["menu"] if a[0] == "doc"]
+    mine = [a for a, text in docs if text.startswith(label)]
+    if h.check("QJ11 the design's tab in ≡", mine, docs):
+        menu_click(("doc_close", mine[0][1]))
+
+
+qj11_close.done = lambda: J["doc"] not in App.listDocuments()
+qj11_close.done_what = "the saved design closed from ≡"
+
+
+def file_dialog():
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        if isinstance(widget, QtWidgets.QFileDialog) and widget.isVisible():
+            return widget
+    return None
+
+
+def qj11_open():
+    if open_panel() != "menu":
+        left_tap("menu")
+        return
+    menu_click(("quick", "Open"))
+
+
+qj11_open.done = lambda: file_dialog() is not None and mirrored(file_dialog()) is not None
+qj11_open.done_what = "≡ Open: Qt's file dialog in VR"
+
+
+def _list_view():
+    dialog = file_dialog()
+    for name in ("listView", "treeView"):
+        view = dialog.findChild(QtWidgets.QAbstractItemView, name)
+        if view is not None and view.isVisible():
+            return view
+    return None
+
+
+def _index_of(view, text):
+    model = view.model()
+    root = view.rootIndex()
+    for row in range(model.rowCount(root)):
+        index = model.index(row, 0, root)
+        if index.data() == text:
+            return index
+    return None
+
+
+def qj11_folder():
+    dialog = file_dialog()
+    J["dialog_start"] = dialog.directory().absolutePath()
+    view = _list_view()
+    index = _index_of(view, "designs")
+    if h.check("QJ11 the dialog lists the folder 'designs'", index is not None, J["dialog_start"]):
+        widget_click(view.viewport(), view.visualRect(index).center(), double=True)
+
+
+qj11_folder.ready = lambda: _list_view() is not None and _index_of(_list_view(), "designs") is not None
+qj11_folder.ready_what = "the file dialog listing 'designs'"
+qj11_folder.done = lambda: os.path.normcase(file_dialog().directory().absolutePath()) == os.path.normcase(J["folder"])
+qj11_folder.done_what = "a double-click went into the folder"
+
+
+def _file_name_edit():
+    return file_dialog().findChild(QtWidgets.QLineEdit, "fileNameEdit")
+
+
+def qj11_name():
+    widget_click(_file_name_edit())
+
+
+qj11_name.done = lambda: keyboard().visible() and keyboard().field is _file_name_edit()
+qj11_name.done_what = "the keyboard on the file dialog's name field"
+
+
+def qj11_type():
+    from fission180 import vr_keyboard_core as core
+
+    type_word(NAME + ".FCStd")
+    press_keys(keyboard(), [core.ENTER])
+
+
+def _reopened():
+    for name in App.listDocuments():
+        d = App.getDocument(name)
+        if d.FileName and os.path.normcase(d.FileName) == os.path.normcase(J["saved"]):
+            return d
+    return None
+
+
+qj11_type.done = lambda: file_dialog() is None and _reopened() is not None
+qj11_type.done_what = "the design open again"
+
+
+def qj11_check():
+    d = _reopened()
+    d.recompute()
+    from Fission180Tests.gui import bodies_steps as s
+
+    bodies = [o for o in d.Objects if o.TypeId == "PartDesign::Body"]
+    vol = bodies[0].Shape.Volume if bodies else 0.0
+    h.check("QJ11 re-opened: the same solid", abs(vol - J["volume"]) < 1e-6, (vol, J["volume"]))
+    h.check("QJ11 ... the same features", sorted(o.TypeId for o in d.Objects) == J["features"],
+            (sorted(o.TypeId for o in d.Objects), J["features"]))
+    h.check("QJ11 ... the same sizes (extrude, dimension, fillet) and features", model_facts(d) == J["model"],
+            (model_facts(d), J["model"]))
+    h.check("QJ11 ... VR shows it", vv().STATE.get("doc") == d.Name, vv().STATE.get("doc"))
+    del s
+
+
+def qj_end():
+    from fission180 import export_ui, vr_input
+
+    export_ui.OPEN_FOLDER = J.get("open_folder_was")
+    if J.get("hands") is not None:
+        J["hands"].clear()
+        vr_input.TEST = None
+    h.check("QJ the journey ran to the end, VR still on", vv().running())
+
+
+# -- QJ4b (waits: WAITING_FOR): B ends Sketch Dimension; a laser double-click edits the dimension ------
+RIGHT_DOWN = (-math.sin(math.radians(45.0)), 0.0, 0.0, math.cos(math.radians(45.0)))  # laser to the floor
+
+
+def qj4_esc():
+    if waiting("qj4_esc"):
+        return
+    hands().then(2, right=dict(at=(0.25, -0.3, -0.35), turn=RIGHT_DOWN, active=True, secondary=True))
+    hands().then(2, right=dict(secondary=False)).then(1, right=dict(active=False))
+
+
+qj4_esc.done = lambda: bool(WAITING_FOR.get("qj4_esc")) or (hands().done() and not _tool_running())
+qj4_esc.done_what = "B (Esc) ended Sketch Dimension"
+
+
+def _dimension_text_point():
+    """Where the open sketch's 60 mm dimension's value is drawn (the design's mm), or None."""
+    from pivy import coin
+
+    from Fission180Tests.gui import vr_scene_steps
+
+    kind = coin.SoType.fromName("SoDatumLabel")
+    search = coin.SoSearchAction()
+    search.setType(kind)
+    search.setInterest(coin.SoSearchAction.ALL)
+    search.setSearchingAll(True)
+    search.apply(Gui.ActiveDocument.ActiveView.getSceneGraph())
+    paths = search.getPaths()
+    for i in range(paths.getLength()):
+        path = paths[i]
+        text = path.getTail().getField("string")
+        if text is not None and text.getNum() and "60" in str(text.getValues()[0]):
+            return V(*vr_scene_steps.text_centre(path.getTail(), path.copy()))
+    return None
+
+
+def qj4_edit():
+    if waiting("qj4_edit") or WAITING_FOR.get("qj4_esc"):
+        return
+    spot = _dimension_text_point()
+    if not h.check("QJ4b the dimension's value is drawn in the 3D view", spot is not None):
+        return
+    for f in (3.0, 2.0, 1.0, 0.0):
+        aim(spot + V(1.0, 0.6, 0.0) * f)
+    for _ in range(2):  # two trigger clicks on the same spot, within a double-click's time
+        h.press_pace()
+        pointer().button("left", True)
+        pointer().button("left", False)
+
+
+qj4_edit.done = lambda: bool(WAITING_FOR.get("qj4_edit") or WAITING_FOR.get("qj4_esc")) or (
+    _dimension_box() is not None and keyboard().visible() and keyboard().field is _dimension_box())
+qj4_edit.done_what = "a laser double-click on the dimension: its box, the keyboard on it"
+
+
+def qj4_edit_type():
+    from fission180 import vr_keyboard_core as core
+
+    if WAITING_FOR.get("qj4_edit") or WAITING_FOR.get("qj4_esc"):
+        return
+    type_word("60")
+    press_keys(keyboard(), [core.ENTER])
+
+
+qj4_edit_type.done = lambda: _dimension_box() is None
+qj4_edit_type.done_what = "the edited dimension taken (Enter)"
+
+
+def qj5_closed():
+    h.check("QJ5 Finish Sketch closed the sketch", h.in_sketch() is None)
+
+
+def _task(name):
+    return lambda: task_name() == name
+
+
+def qj_ok_again():
+    qj_ok()
+
+
+qj_ok_again.ready, qj_ok_again.ready_what = qj_ok.ready, qj_ok.ready_what
+qj_ok_again.done, qj_ok_again.done_what = qj_ok.done, qj_ok.done_what
+
+
+STEPS = (
+    [qj_setup, qj1_menu, qj1_new, qj1_check]
+    + palette_tool("Create Sketch", "solid", lambda: picker() is not None, "Create Sketch's plane squares")
+    + [qj2_plane]
+    + palette_tool("2-Point Rectangle", "sketch", _tool_running, "the rectangle tool running")
+    + [qj3_rectangle, qj3_check]
+    + palette_tool("Sketch Dimension", "sketch", _tool_running, "Sketch Dimension running")
+    + [qj4_pick, qj4_type, qj4_check, qj4_esc, qj4_edit, qj4_edit_type, qj4_check]
+    + palette_tool("Finish Sketch", "sketch", lambda: h.in_sketch() is None, "the sketch closed")
+    + [qj5_closed]
+    + palette_tool("Extrude", "solid", _task("ExtrudePanel"), "Extrude's dialog open")
+    + [qj6_profile, qj6_distance, qj6_typed, qj_ok, qj6_check]
+    + palette_tool("Fillet", "solid", _task("FilletPanel"), "Fillet's dialog open")
+    + [qj7_edge, qj7_radius, qj_ok_again, qj7_check]
+    + [open_y("solid", "change parameters"), qj8_fan, qj8_choose, qj8_edit, qj8_type, qj8_ok, qj8_check]
+    + [qj9_menu, qj9_save, qj9_type, qj9_check]
+    + [qj10_file, qj10_page, qj10_export, qj10_name, qj10_type, qj10_go, qj10_check]
+    + [qj11_menu, qj11_close, qj11_open, qj11_folder, qj11_name, qj11_type, qj11_check, qj_end]
+)
