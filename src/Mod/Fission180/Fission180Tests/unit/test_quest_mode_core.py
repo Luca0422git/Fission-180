@@ -533,3 +533,52 @@ class QuestGlSitesTest(unittest.TestCase):
         self.assertIn("saveImage", [n for n, _l in found["capture_ui.py:save"]])
         self.assertIn("QOpenGLContext", [n for n, _l in found["neon_shader.py:_render"]])
         self.assertIn("QOffscreenSurface", [n for n, _l in found["report_ui.py:_read_gl"]])
+
+
+class SelfSwitchingDialogsTest(unittest.TestCase):
+    """Qt's message box, error message, colour and font dialogs are not modal to Qt while they
+    are up on the Quest (a closed one stayed on Qt's list of modal windows and, deleted, crashed
+    Fission): which they are, and the bookkeeping that gives their modality back."""
+
+    def test_which(self):
+        kinds = {"QMessageBox": ("QMessageBox", "QDialog", "QWidget"), "QDialog": ("QDialog", "QWidget"),
+                 "QFileDialog": ("QFileDialog", "QDialog", "QWidget"), "Mine": ("Mine", "QMessageBox", "QDialog"),
+                 "QColorDialog": ("QColorDialog", "QDialog"), "QFontDialog": ("QFontDialog", "QDialog"),
+                 "QErrorMessage": ("QErrorMessage", "QDialog"), "QInputDialog": ("QInputDialog", "QDialog")}
+        switching = sorted(k for k, names in kinds.items() if core.self_switching(lambda n, names=names: n in names))
+        # (a QFileDialog clears the attribute only when it may be native: never on the Quest)
+        self.assertEqual(switching, ["Mine", "QColorDialog", "QErrorMessage", "QFontDialog", "QMessageBox"])
+
+    def test_boxes_give_back_their_modality(self):
+        boxes = core.Boxes()
+        boxes.shown(1, "a", "window", False)
+        boxes.shown(2, "b", "application", True)
+        self.assertEqual(boxes.made, 2)
+        self.assertEqual(boxes.top(lambda box: True), "b")  # (the newest one up)
+        self.assertEqual(boxes.hidden(2), ("application", True))
+        self.assertIsNone(boxes.hidden(2))  # (not one of them any more)
+        self.assertEqual(boxes.top(lambda box: True), "a")
+        self.assertEqual(boxes.hidden(1), ("window", False))
+        self.assertIsNone(boxes.top(lambda box: True))
+
+    def test_shown_again_is_one_entry(self):
+        boxes = core.Boxes()
+        boxes.shown(1, "a", "window", False)
+        boxes.shown(1, "a", "application", False)
+        self.assertEqual(len(boxes.up), 1)
+        self.assertEqual(boxes.hidden(1), ("application", False))
+
+    def test_gone_ones_are_forgotten(self):
+        boxes = core.Boxes()
+        boxes.shown(1, "kept", "window", False)
+        boxes.shown(2, "deleted", "window", False)
+
+        def alive(box):
+            if box == "deleted":
+                raise RuntimeError("Internal C++ object already deleted.")
+            return True
+
+        self.assertEqual(boxes.top(alive), "kept")
+        self.assertEqual([k for k, *_rest in boxes.up], [1])
+        self.assertIsNone(boxes.top(lambda box: False))
+        self.assertEqual(boxes.up, [])

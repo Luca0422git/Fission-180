@@ -42,12 +42,15 @@ pinned_after, and the palette keeps its place (Palette.after_pin: the group stil
 tool lit where it is now).
 
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
-access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3), the workspaces, the toolbar
-tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, the
-VR page and the Messages page). File turns the menu to its File page (FileMenu): the desktop's File
-menu (ribbon_config.FILE_MENU), two to a row, with Back. Messages turns it to the Messages page
-(MessagesMenu): what VR's message line said and Fission's own report lines, newest first, with
-Back. The VR page (VrMenu): the green-screen colour
+access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3; on the Quest Recent is in
+Home's place, quest_shell_core.QUICK), the workspaces, the toolbar tabs, and VR's own section
+(reset to true size, close VR, Hologram and the draw styles, the VR page and the Messages page).
+File turns the menu to its File page (FileMenu): the desktop's File menu
+(ribbon_config.FILE_MENU), two to a row, with Back; Recent to its Recent page (a FileMenu titled
+RECENT: Home's recent designs). Messages turns it to the Messages page (MessagesMenu): what VR's
+message line said and Fission's own report lines, newest first, with Back. A note (one dim line,
+the Quest's "... are on the PC") can stand under the workspaces and at the end of a page. The VR
+page (VrMenu): the green-screen colour
 as three sliders R, G, B (0-255, Virtual Desktop's own numbers), Keying on / off, presets, a
 warning when the look uses a colour near the key; the skybox; smoothing. It reads and changes
 vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
@@ -119,6 +122,8 @@ FILE = "File"
 # its whole row. The action stays ("close_vr",): Quest mode's wrapper of vr_view.Context.close_vr
 # quits Fission.
 QUIT_LABEL = None
+RECENT = "Recent"  # (the Quest's quick-access row: it opens the Recent page)
+LINE_M = 0.018  # a note's line (the Quest's "... are on the PC")
 FILE_W = 0.40  # the File page: two to a row, room for "Project and Recovery Settings"
 FILE_COLUMNS = 2
 
@@ -657,17 +662,20 @@ class Menu:
     the one in front; workspaces / tabs: [(id, label)], current_workspace / current_tab: ids;
     hologram: on; style: a DRAW_STYLES name; key: the green-screen colour (r, g, b) 0-255, None
     with keying off (the VR page's button shows it); doc_rows: room for this many documents
-    (doc_rows_for by default; scroll: the first one shown)."""
+    (doc_rows_for by default; scroll: the first one shown); quick: the quick-access row's labels
+    (QUICK; the Quest's has RECENT); note: one dim line under the workspaces ("" none)."""
 
     def __init__(self, docs, current_doc, workspaces, current_workspace, tabs, current_tab, hologram=False,
-                 style="as_is", key=None, doc_rows=None, scroll=0):
+                 style="as_is", key=None, doc_rows=None, scroll=0, quick=QUICK, note=""):
         docs = list(docs)
+        quick = tuple(quick) or QUICK
         self.doc_rows = doc_rows_for(len(docs)) if doc_rows is None else max(1, int(doc_rows))
         self.scroll_limit = max(0, len(docs) - self.doc_rows)
         self.scroll = min(max(int(scroll), 0), self.scroll_limit)
         self.width = MENU_W
         self.buttons = []
         self.headers = []  # (rect, text)
+        self.notes = []  # (rect, text): dim lines
         inner = MENU_W - 2 * PAD
         y = PAD
         # the document tabs, each with its x
@@ -679,13 +687,21 @@ class Menu:
             y += ROW_M + GAP
         y += PAD - GAP
         # quick access
-        width = (inner - (len(QUICK) - 1) * GAP) / len(QUICK)
-        for k, label in enumerate(QUICK):
-            action = ("file_menu",) if label == FILE else ("quick", label)
+        width = (inner - (len(quick) - 1) * GAP) / len(quick)
+        for k, label in enumerate(quick):
+            if label == FILE:
+                action = ("file_menu",)
+            elif label == RECENT:
+                action = ("recent_page",)
+            else:
+                action = ("quick", label)
             self._add((PAD + k * (width + GAP), y, width, QUICK_H), action, label, "quick")
         y += QUICK_H + PAD
         y = self._grid(y, "WORKSPACE", [(("workspace", w), label, "choice", w == current_workspace)
                                         for w, label in workspaces])
+        if note:
+            self.notes.append(((PAD, y - PAD, inner, LINE_M), str(note)))
+            y += LINE_M
         y = self._grid(y, "TOOLBAR", [(("tab", t), title, "choice", t == current_tab) for t, title in tabs])
         # VR's own section
         self.headers.append(((PAD, y, inner, HEAD_M), "VR"))
@@ -745,13 +761,16 @@ class FileMenu:
     """The ≡ menu's File page: the desktop's File menu in its order, FILE_COLUMNS to a row; each
     part between the desktop menu's separators starts a new row, a little apart. Back at the top
     (the left trigger goes back too). entries: [(label, enabled), or None for a separator]; the
-    entries' actions are ("file", i), i counting the entries only. The same reading as Menu
-    (width, height, buttons, headers, scroll_limit, hit, find)."""
+    entries' actions are (action, i), i counting the entries only. The same reading as Menu
+    (width, height, buttons, headers, notes, scroll_limit, hit, find). The Recent page is one too
+    (title "RECENT", action "recent": Home's recent designs). note: one dim line at the end
+    ("" none)."""
 
-    def __init__(self, entries):
+    def __init__(self, entries, title="FILE", action="file", note=""):
         self.width = FILE_W
         self.buttons = []
         self.headers = []
+        self.notes = []
         self.doc_rows = 0
         self.scroll = self.scroll_limit = 0
         inner = FILE_W - 2 * PAD
@@ -759,7 +778,7 @@ class FileMenu:
         y = PAD
         back = (inner - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
         self.buttons.append(Button((PAD, y, back, ROW_M), ("back",), "‹ Back", "action"))
-        self.headers.append(((PAD + back + GAP, y, inner - back - GAP, ROW_M), "FILE"))
+        self.headers.append(((PAD + back + GAP, y, inner - back - GAP, ROW_M), title))
         y += ROW_M + PAD
         col, index, apart = 0, 0, False
         for entry in entries:
@@ -773,7 +792,7 @@ class FileMenu:
                 y += PAD - GAP
                 apart = False
             label, enabled = entry
-            self.buttons.append(Button((PAD + col * (cell + GAP), y, cell, ROW_M), ("file", index), label, "file",
+            self.buttons.append(Button((PAD + col * (cell + GAP), y, cell, ROW_M), (action, index), label, "file",
                                        enabled=enabled))
             index += 1
             col += 1
@@ -782,6 +801,9 @@ class FileMenu:
                 col = 0
         if col:
             y += ROW_M + GAP
+        if note:
+            self.notes.append(((PAD, y, inner, LINE_M), str(note)))
+            y += LINE_M + GAP
         self.height = y - GAP + PAD
 
     def hit(self, x, y):

@@ -48,6 +48,11 @@ LASER_ON_PANEL = 0.5  # metres: the laser's length when a held panel's spot is u
 
 _PANELS = []  # every live panel, oldest first
 _SERIAL = itertools.count(1)
+# QUEST HOOK (fission180/quest_mode.py sets it; None on a PC): on the Quest a message box (and Qt's
+# error message, colour and font dialogs) is not modal to Qt while it is up (Qt kept a closed one
+# on its list of modal windows: quest_mode._box_shown), so VR asks Quest mode for the one up and
+# treats it as modal: a function() -> that dialog, or None.
+MODAL_BOX = None
 STATE = {
     "last_press": None,  # {"point": room point, "time": frame time, "panel": Panel or None}
     "press_widget": None,  # the widget the last VR press went to (vr_keypad)
@@ -713,8 +718,12 @@ class MirrorPanel(Panel):
         return inside, world
 
     def _blocked(self):
-        """A modal dialog blocks this window on the desktop (a real click would not reach it)."""
-        modal = QtWidgets.QApplication.activeModalWidget()
+        """A modal dialog blocks this window on the desktop (a real click would not reach it).
+        (The Quest without Qt's hideModalWindow: the message box up blocks every other window:
+        MODAL_BOX.)"""
+        modal = MODAL_BOX() if MODAL_BOX is not None else None
+        if modal is None:
+            modal = QtWidgets.QApplication.activeModalWidget()
         # (Quest mode: a closed message box can stay Qt's active modal widget, hidden, and
         # every click on another window was refused after it: quest_mode_gui's Quest journey)
         if modal is None or not modal.isVisible():

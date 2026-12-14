@@ -79,6 +79,26 @@ rows 5, 6, 8).
 - **Designs go to the headset's shared Documents folder** (section 18, Luca's choice):
   `Documents/Fission 180 Designs`, once Fission 180 has all-files access (one install step); without
   it, the app's own folder as before, with a notice.
+- **A start screen, and Recent on the ≡ menu** (section 20, the finish wave). With no design open,
+  a small card stands about a metre in front of you: "≡ › New, Open or Recent" (≡ is the menu
+  button on the left controller). The ≡ menu has **Recent** where Home was (Home is a tab VR
+  cannot show); Recent lists Home's recent designs, and one click opens one.
+- **What the first Quest version leaves out is not offered** (section 20, Luca's choice): drawings,
+  Simulation, Manufacture, DWG and video export, and the palette's VR item (VR is always on there).
+  One line on the ≡ menu says "Drawings, Simulation and Manufacture are on the PC". A design that has
+  a drawing, a study or a setup still opens and keeps them.
+- **No update check on the Quest** (section 20): the Quest app is updated from the PC with
+  `adb install -r`, and Check for Updates says exactly that. **No folder windows** either (the
+  Quest has no file browser): "Open the folder afterwards" is gone, the message says where the file
+  went, 3D Print just saves the file.
+- **Fixed: Fission would have crashed right after the first message box on the Quest** (section 19,
+  found by the new checks). Qt's message boxes switch the off-screen setting themselves, and Qt then
+  kept a closed one on its list of open "modal" windows; once the box was gone from memory (every
+  "Save changes?" or error box is), the next look at that list (VR's keyboard looks every frame)
+  crashed Fission. Quest mode now takes a closed box off that list itself (Qt's own step, the
+  same fix found by the Quest journey); should that Qt step ever be missing from a Qt build, a
+  message box is instead not "modal" to Qt while it is up, and VR still blocks clicks on other
+  windows until it is answered.
 - **Window parts VR never shows no longer paint** (section 15, efficiency E8-06). Qt kept painting
   the ribbon, the navigation bar, the window's edges and the 3D view's frame into memory although
   the headset never shows them: 23 small pictures on every change of a design, about 50 on every
@@ -291,6 +311,11 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `fission180/vr_messages.py` | `SCAN_TOOLTIPS = False` (`# QUEST HOOK`, section 17) | Quest mode sets it (`_tooltips_in_vr`, a step of `_launch`); `_refused` also calls `vr_messages.say` |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
+| `fission180/vr_menus.py` | `QUICK`, `LEAVE_OUT`, `VIEW_CLASS` after `_WARNED`; the Recent page; filters where the tab, the File page, the workspaces, the toolbar tabs and the document rows are read (section 20) | `# QUEST HOOKS`, set by `quest_shell.py` |
+| `fission180/vr_menus_core.py` | `Menu(quick=, note=)`, `FileMenu(title=, action=, note=)`, `RECENT`, `LINE_M` (defaults: the PC's menu) | section 20 |
+| `fission180/vr_panels.py` | `MODAL_BOX = None` after `_SERIAL`; 2 lines in `MirrorPanel._blocked` | `# QUEST HOOK`, set by `quest_mode._modal_boxes_in_vr` (section 19) |
+| `fission180/browser_core.py` | `DRAWINGS = True` after `DRAWING_TYPES`; 1 condition in `_folders`, 3 lines in `menu_for` | `# QUEST HOOK` (section 20) |
+| `fission180/export_ui.py` | `DESKTOP = True` after `NOTE_STYLE`; `_no_row`; a few `if not DESKTOP` lines in the Export, 3D Print and Save As Mesh dialogs, `open_folder`, `found_slicers` | `# QUEST HOOK` (section 20) |
 
 No FreeCAD file was changed. The follow-ups (sections 11-14) added no hook to any `vr_*.py`
 file: the OpenGL guards wrap Fission modules from `quest_gl.py` when they are imported, as
@@ -707,3 +732,117 @@ in `quest_mode_gui.py` (designs in the run's shared folder, the fallback and bac
 that answers as on a phone: the screen at once with the steps, hidden when VR then starts), the app
 shell's host test (`activity_hosttest.sh`: `status`, `phone`, `devicefail`, `nocontent`). Only a
 device shows the views themselves.
+## 19. Message boxes and Qt's list of modal windows (found by the finish wave's GUI test, fixed)
+
+Qt's `QMessageBox`, `QErrorMessage`, `QColorDialog` and `QFontDialog` set `WA_DontShowOnScreen` to
+"a native dialog is in use" every time they are shown or hidden (qtbase v6.8.3
+`src/widgets/dialogs/qmessagebox.cpp:1670-1673`, `qerrormessage.cpp:415-418`,
+`qcolordialog.cpp:2159-2168`, `qfontdialog.cpp:963-968`). On the Quest (Qt's own dialogs only)
+that clears the attribute before the box is hidden, so `QWidgetPrivate::hide_sys` takes the path of
+a window that was on a screen, which never calls `QGuiApplicationPrivate::hideModalWindow`
+(`qwidget.cpp:8239-8267`); the box was never really shown, so nothing else takes it off Qt's
+`modalWindowList`, and showing it added it twice (Quest mode's hook sets the attribute during the
+Show event, then `show_sys` runs). Measured in this sandbox with real FreeCAD in Quest mode:
+after `done()` the closed box was still `QApplication.activeModalWidget()` (on the PC: `None`), so
+VR's `MirrorPanel._blocked` refused clicks on every other window; and once the box was deleted
+(`WA_DeleteOnClose`, or a static `QMessageBox.question`, whose box lives on the C++ stack) the next
+`activeModalWidget()` crashed with SIGSEGV in `QMetaObject::cast` (the QWindow destructor removes
+one entry). VR's keyboard calls it every frame, so the first "Save changes?" on the Quest would
+have ended Fission. Plain `QDialog`s and `QWidget`s are not affected (checked).
+
+Two fixes were made for this the same day, independently, and both are kept (merge of
+`fix/fin-quest-shell` into `experimental-vr`, 2026-12-14):
+
+- **The fix that runs**: `quest_mode._modal_hidden` (the Quest journey's fix, verified with the
+  pretend headset and with Monado). When a modal window is hidden and Qt has cleared its
+  off-screen attribute, Quest mode makes the call Qt skipped, `QGuiApplicationPrivate::hideModalWindow`
+  (found through ctypes in the loaded Qt Gui library). The box stays modal to Qt while it is up,
+  so `QApplication.activeModalWidget()` is the box, as on a PC (the AI bridge, Esc in View,
+  measure, animation and the VR keyboard see it), and nothing after it is closed.
+- **The fallback** (below: `_box_shown`), only when that private Qt function is not found in a Qt
+  build: then `_box_shown` makes the box non-modal to Qt while it is up instead of leaving the
+  crash in place. With the function found, `_box_shown` does nothing and `vr_panels.MODAL_BOX`
+  answers `None`, so the two never act on the same box; with it missing, `_modal_hidden` does
+  nothing. `vr_panels.MirrorPanel._blocked` asks `MODAL_BOX` first, then Qt, and ignores a hidden
+  modal widget (a backup). GUI test F checks the first; its box with `WA_DeleteOnClose` is run
+  with the function hidden, so the fallback is checked too.
+
+Fallback (`quest_mode._box_shown` / `_box_hidden`, `quest_mode_core.SELF_SWITCHING`, `Boxes`): when a
+window of those kinds is shown modal, Quest mode's hook makes it non-modal to Qt before it goes off
+the screen (`QWidget.setWindowModality`, not `QMessageBox.setWindowModality`, which sets the parent
+again and hides the box), keeps its modality and gives it back when it is hidden (`QDialog.open` and
+`exec` then reset it as they do). Its own event loop (`exec`) does not need Qt's modality. VR still
+treats the box up as modal: `vr_panels.MODAL_BOX = quest_mode.modal_box` (set at VR's start), which
+`MirrorPanel._blocked` asks first (the box blocks every other window's panel). Tests: unit
+`SelfSwitchingDialogsTest`; GUI test F (a box with `WA_DeleteOnClose` closed with a laser click: Qt
+has no modal window left, VR runs on, the main window's panels take clicks again). Before the fix
+the same GUI run crashed at that step (with Check for Updates' answer, the same kind of box).
+
+Tests, 2026-12-14 (logs in `.fission180-cache/quest-native/finish/quest-shell/`): unit
+`python3 -m unittest Fission180Tests.unit.test_quest_mode_core Fission180Tests.unit.test_quest_mode_steps`
+(46 + 20 pass); `tools/fission180/android/quest_mode_check.sh OUT`, `--monado` too: passed, exit
+code 0, no crash marker. The experiments behind the cause (off-screen and PC, `done()`, a click, a
+static question, `QDialog`, `QWidget`): `exp/` there.
+
+## 20. The Quest's shell: the start card, Recent, what v1 leaves out, updates, folders (finish wave)
+
+Finish-audit should-fix items "Start screen", "Hide out-of-scope entries in Quest mode", "Switch the
+automatic update check off" and "Export and open-folder actions" (`.fission180-cache/quest-native/
+finish-audit/audit.json`), with Luca's choices for the first Quest version (a modeling program; no
+drawings, Simulation, Manufacture, DWG or video export). Code: `fission180/quest_shell_core.py` (the
+rules, pure), `fission180/quest_shell.py` (puts them in place: one step of `at_gui_init`, "the
+Quest's shell"), `fission180/vr_start_card.py` (the card, a VR layer). Like `quest_gl.py`,
+`quest_shell.py` acts on each module when it is imported (`quest_mode_core.AfterImport`) or at once
+if it already is; on a PC it never runs and every hook keeps its PC default.
+
+- **Start card** (`vr_start_card.Layer`, added to `vr_view.LAYER_MODULES` before `vr_panels`): while
+  VR's 3D view is `None` (no design in front) a 0.40 × 0.10 m panel in room space says
+  "≡ › New, Open or Recent" / "≡ is the menu button on your left controller". It is placed 1.0 m
+  ahead along the head's heading, 0.12 m lower, level and facing you (`card_pose`); when you have
+  looked more than 45° away from it for 1.5 s it comes back in front of you (`CardPlace`). It goes
+  the frame a design is in front. Painted once in the look's colours (again when the look changes,
+  looked at every 30 frames). It is a panel, so the laser stops on it; a click does nothing.
+- **Recent**: the ≡ menu's quick-access row is `quest_shell_core.QUICK` (Recent in Home's place).
+  Recent turns the menu to a page built like the File page (`FileMenu(title="RECENT",
+  action="recent")`) from Home's recent list (`home_core.ordered(home_ui.load_state())`, resolved
+  with `home_core.resolve`): pinned first, then newest, at most 12, each design once, one not found
+  greyed. It is read once each time the page opens. A click opens the design as Home's tile does
+  (`home_ui.open_design`), and the menu goes back to its main page.
+- **Left out** (`LEFT_OUT_*`, `keep_items`): the Simulation and Manufacture workspaces; the
+  `drawing`, `sim_setup`, `sim_results` and `cam_milling` toolbar tabs; New Drawing and New Drawing
+  From Animation (File page), Publish Video (its PUBLISH group goes), the palette's VR item, Export
+  DWG; Create Drawing in the browser's right-click menus and the browser's Drawings folder
+  (`browser_core.DRAWINGS`); DWG in the Export dialog's Type list. The document rows list only tabs
+  whose window is a design's 3D view (no Home tab, no drawing sheet: VR shows only designs). The
+  ≡ menu's main page (under the workspaces) and the File page end with "Drawings, Simulation and
+  Manufacture are on the PC". Nothing is deleted: a design with drawings, studies or setups opens
+  and keeps them; Command Search still finds the left-out commands (open point below).
+- **Updates** (`update_ui` wrapped): `_start_if_due` logs once "Quest: the automatic update check
+  is off (the Quest app is updated from the PC with adb install -r)"; `start_check` never asks
+  GitHub, and a check a person asked for (Help > Check for Updates) answers "On the Quest, Fission
+  180 is updated from your PC: connect the headset with its USB cable and install the new APK with
+  adb install -r. Your designs and settings stay."
+- **Folders** (`export_ui.DESKTOP`): "Open the folder afterwards" (Export) and "Open the folder after
+  saving" (3D Print) unticked and their rows hidden (`QFormLayout.setRowVisible`); `open_folder`
+  logs where the files are (Export Everything; the export's own message names the folder). 3D
+  Print looks for no slicer, starts on "a file only" and hides the slicer rows (Send to, Program,
+  the found line, "Also save a copy"); OK asks where to save (Qt's own file dialog, a VR panel) and
+  the message says "Saved <path>". Save As Mesh hides "Send to 3D Print Utility". Show in Folder
+  (`versions_ui._show_in_folder`, Home's `_open_folder`) and Scripts and Add-Ins' Open File Location
+  (`scripts_ui.open_location`) say "On the Quest no folder window opens: it is in <folder>"
+  instead of opening one (the entries stay: they now tell where the file is).
+
+Open points: Command Search can still run a left-out command (VR is refused by Quest mode, New
+Drawing opens a sheet VR cannot show); the Quest's real Documents folder and its file dialog
+(audit "Where designs are saved") are another group's.
+
+Tests, 2026-12-14 (logs in `.fission180-cache/quest-native/finish/quest-shell/`):
+
+| What | Command | Result here |
+|-|-|-|
+| unit tests of the rules | `python3 -m unittest Fission180Tests.unit.test_quest_shell_core` | 26 pass (left-out entries and that nothing of their kind stays in a tab or the File menu, Recent rows, the card's place over time, the words; `vr_menus_core`'s quick row, note and titled page; `browser_core.DRAWINGS`) |
+| Quest mode, pretend headset and real module + Monado | `quest_mode_check.sh --monado --xr OUT/xr/build/b/xr/Fission180XR.so OUT` | passed: fake 144 checks (new: N; F's box, section 19), Monado 141, exit code 0, no crash marker (`qm6/`) |
+| VR on the PC and Quest mode | `tools/fission180/xr_check.sh OUT` | passed: 1, 2, 3a, 3b, 4 (`xr/`, `xr_run.txt`) |
+| PC unchanged | `tools/fission180/run_tests.sh --scenario export_print,send_to_slicer,exchange2_export,mesh_print,export_formats,vr_app,vr_menus,vr_panels` | all passed: 44, 107, 89, 34, 54, 225, 253, 124 checks (`pc/`) |
+| the whole unit suite | `tools/fission180/run_tests.sh --only unit` | 5,116 tests, OK (11 skipped) (`unit2/`) |
+| no fixed waits | `tools/fission180/check_waits.py` | 0 / 0 |

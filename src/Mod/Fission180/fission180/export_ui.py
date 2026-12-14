@@ -24,15 +24,23 @@ PROGRAM_DIALOG = None
 SLICER_ENV = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 NOTE_STYLE = "color: #9fb3c8;"
+# QUEST HOOK (fission180/quest_shell.py sets it False on the Quest; True on a PC): the Quest has no
+# file browser to open and no slicer program to start. There the "Open the folder" boxes are
+# unticked and hidden (the export's message says where the file is), open_folder only logs where
+# the files are, 3D Print and Save As Mesh save a file only, and the Export dialog offers no DWG
+# (it needs a converter program on a PC).
+DESKTOP = True
 
 
 def open_folder(path):
     """Show the folder in the system's file browser (Fusion's 'open folder' after an export)."""
     try:
-        if _on_the_quest():
+        if not DESKTOP or _on_the_quest():
             # VR is the only screen there: no file browser to show (Android would open one
             # outside VR, or nothing). The tell after an export already says where it went.
-            log("export: the folder %s is not opened on the Quest" % path)
+            from . import quest_shell_core
+
+            log(quest_shell_core.saved_in_text(path))
             return
         if OPEN_FOLDER is not None:
             OPEN_FOLDER(path)
@@ -49,6 +57,17 @@ def _on_the_quest():
         return quest_mode.active()
     except Exception:
         return False
+
+
+def _no_row(form, widget):
+    """The Quest: a dialog's row taken out of sight (its label too, when it has one)."""
+    try:
+        form.setRowVisible(widget, False)
+    except Exception:  # (a Qt before 6.4: the widget and its label hidden one by one)
+        widget.setVisible(False)
+        label = form.labelForField(widget)
+        if label is not None:
+            label.setVisible(False)
 
 
 def start_program(command):
@@ -329,7 +348,12 @@ class ExportDialog(_MeshDialog):
         preselected = bool(Gui.Selection.getSelectionEx())
         self.what.setCurrentText(SELECTED if preselected else WHOLE)
         self.type = QtWidgets.QComboBox()
-        self.type.addItems([entry[0] for entry in exchange_core.EXPORT_TYPES])
+        types = [entry[0] for entry in exchange_core.EXPORT_TYPES]
+        if not DESKTOP:  # (the Quest: no DWG)
+            from . import quest_shell_core
+
+            types = quest_shell_core.export_types(types)
+        self.type.addItems(types)
         if self.flat is not None and self.flat[0].TypeId == "Sketcher::SketchObject":
             self.type.setCurrentText("DXF")
         form.addRow("Type", self.type)
@@ -353,8 +377,10 @@ class ExportDialog(_MeshDialog):
         row.addWidget(browse)
         form.addRow("Location", location)
         self.open_folder = QtWidgets.QCheckBox("Open the folder afterwards")
-        self.open_folder.setChecked(True)
+        self.open_folder.setChecked(DESKTOP)  # (the Quest: no folder window to open)
         form.addRow(self.open_folder)
+        if not DESKTOP:
+            _no_row(form, self.open_folder)
         self.note = QtWidgets.QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet(NOTE_STYLE)
@@ -617,6 +643,8 @@ def found_slicers():
     install folders and the PATH; nothing is started). Tests set SLICER_ENV to look in a
     folder of their own instead of the machine's."""
     try:
+        if not DESKTOP:  # (the Quest: no slicer programs; 3D Print saves a file)
+            return []
         if SLICER_ENV is not None:
             env, home = dict(SLICER_ENV), SLICER_ENV.get("HOME", "")
         else:
@@ -724,12 +752,25 @@ class PrintDialog(_MeshDialog):
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
         start = slicer_core.default_target(self.found, export.print_send_to(), self.other_program)
+        if not DESKTOP:  # (the Quest: a file only)
+            start = slicer_core.FILE_ONLY
         self.send_to.setCurrentIndex(max(0, self.send_to.findData(start)))
         self.send_to.currentIndexChanged.connect(lambda *_: self._send_to_changed(True))
         self._send_to_changed(False)
+        if not DESKTOP:
+            self._file_only()
         if self.bodies.count() == 0:
             self.say("There is no body to print yet.")
         self.schedule_count()
+
+    def _file_only(self):
+        """The Quest: 3D Print saves a file only (no slicer program to send it to, no folder
+        window to open): the slicer's rows and the "Open the folder" box are out of sight and
+        unticked; OK asks where to save (the message then says where it went)."""
+        self.open_folder.setChecked(False)
+        self.save_copy.setChecked(False)
+        for widget in (self.send_to, self.program_caption, self.found_note, self.save_copy, self.open_folder):
+            _no_row(self.form, widget)
 
     # -- Send to ------------------------------------------------------------------------
     def target(self):
@@ -968,6 +1009,8 @@ class SaveAsMeshDialog(PrintDialog):
             "Hand the mesh to your slicer instead of saving a file (what 3D Print does)"
         )
         form.insertRow(row, self.send_box)
+        if not DESKTOP:  # (the Quest: no slicer, so nothing to send to)
+            _no_row(form, self.send_box)
         label = form.labelForField(self.send_to)
         if label is not None:
             label.setText("Print Utility")
