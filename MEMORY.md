@@ -4,6 +4,22 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (night): FIRST REAL ANDROID DEVICE (Luca's Moto G 2025) - what it showed.** Candidate 1 on the phone:
+the start screen stayed on "App files ready" for 10+ minutes. Luca's bug report (Developer options > Take bug report;
+main log buffer wrapped, system buffer kept) showed the process up in ~16 s and Quest mode retrying VR every 30 s
+(OpenXR loader: no runtime broker): flat mode had NOT been chosen and Python never updated the start screen. Fixed in
+candidate 5 (c80b959dd1, sha256 7856b435..., sent): flat_mode._headset trusts the activity's F180_VR_HEADSET
+(PackageManager vr.headtracking) first; the Java start screen hides itself when display-state.txt says "flat: window
+up" (deleted at each start) and on a long press; every [Fission 180] line also goes to fission-log.txt (results folder
++ Documents/Fission 180 Logs with all-files access) and the start screen shows elapsed seconds, the native step
+(native-progress.txt) and Fission's last message. Still unknown until Luca's next run: whether the flat 3D view draws
+through gl4es on the Mali-G57 (black 3D area = gl4es / Qt FBO issue: render to a gl4es FBO and blit), and why Python's
+showStatus bridge (JNI from Qt's main thread) did not update the screen. A research agent's notes on Qt 6.8.3's Android
+start: .fission180-cache/quest-native/finish/phone-hang/notes.txt (main() is gated on the first layout pass; 176 of 180
+libs are 4 KB aligned: 16 KB-page devices would fail to load: relink with -z max-page-size=16384 later).
+Candidates: c1 c31aca0f (11ef038620), c2 54cecbe8 (6c5cd22adf), c3 642e4c7c (18566c7400, + controller group),
+c4 90bd804d (f4865fa77c, + live start screen), c5 7856b435 (c80b959dd1).
+
 **2026-12-14 (evening): QUEST FINISH ROUND + FLAT MODE FOR PHONES; APK candidates for Luca's work test.**
 An audit (4 areas + critic: `.fission180-cache/quest-native/finish-audit/audit.json`) listed 6 blockers and 17
 should-fix items; fixed in worktrees by fixer + independent verifier each, merged into experimental-vr:

@@ -19,9 +19,11 @@ window. It installs over an earlier Fission 180 APK and keeps its data (same sig
 
 **What should happen**
 
-- First a plain screen: "Fission 180 is starting", the app files unpacking (can take a few minutes the
-  first time on this phone), then the start steps ticking.
-- Then Fission's window, full screen in landscape.
+- First a plain screen: "Fission 180 is starting" with the seconds counting, the app files unpacking (can
+  take a few minutes the first time), then the last start step and Fission's last message.
+- Then Fission's window, full screen in landscape (Fission itself starts in about 16 s on the Moto G).
+- If the start screen stays although nothing changes any more: **long-press it** to hide it (Fission's
+  window may be up behind it), and send `Documents/Fission 180 Logs/fission-log.txt`.
 
 **Things to try** (note what works, what doesn't, and roughly how long things take)
 
