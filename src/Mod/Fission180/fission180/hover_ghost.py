@@ -22,8 +22,13 @@ COLOUR = Live((0.45, 0.62, 0.92), "hover")
 TRANSPARENCY = 0.72
 DEFLECTION = 0.002  # of the shape's size: coarse is fine for a ghost
 _STATE = {"node": None, "view": None, "object": None}
-_CACHE = {}  # (document, object) -> (key, coin node)
+_CACHE = {}  # (document, object) -> (key, coin node, size: its number of face indices)
 _LIMIT = 40
+# The kept ghosts together hold at most this many face indices (4 a triangle, ~16 MB in
+# Coin): a ghost of a big part held about 2 MB per 200 holes (efficiency sweep S06-03), and
+# 40 of them could take hundreds of MB. The oldest go first; a dropped ghost is built again,
+# the same, on its next hover.
+_BUDGET = 4000000
 
 
 def current():
@@ -57,8 +62,10 @@ def _visible(obj):
         return False
 
 
-def _placed(obj):
-    """(shape or mesh in design coordinates, key) of one solid thing, or (None, None)."""
+def _placed(obj, copied=True):
+    """(shape or mesh in design coordinates, key) of one solid thing, or (None, None).
+    `copied` False: (None, key) without the copy, enough to find a kept ghost (copying the
+    whole body on every hover took 7-49 ms on big plates: efficiency sweep S06-04)."""
     try:
         place = obj.getGlobalPlacement()
     except Exception:
@@ -67,15 +74,22 @@ def _placed(obj):
         return None, None  # the marker stands before its first step: nothing exists yet
     mesh = getattr(obj, "Mesh", None)
     if mesh is not None and obj.isDerivedFrom("Mesh::Feature"):
+        key = ("mesh", obj.Name, mesh.CountFacets, tuple(place.toMatrix().A))
+        if not copied:
+            return None, key
         copy = mesh.copy()
         copy.Placement = place
-        return copy, ("mesh", obj.Name, mesh.CountFacets, tuple(place.toMatrix().A))
+        return copy, key
     shape = getattr(obj, "Shape", None)
-    if shape is None or shape.isNull() or not (shape.Faces or shape.Solids):
+    # counted, not listed: shape.Faces makes a list of every face
+    if shape is None or shape.isNull() or not (shape.countElement("Face") or shape.Solids):
         return None, None
+    key = ("shape", obj.Name, shape.hashCode(), tuple(place.toMatrix().A))
+    if not copied:
+        return None, key
     copy = shape.copy()
     copy.Placement = place
-    return copy, ("shape", obj.Name, shape.hashCode(), tuple(place.toMatrix().A))
+    return copy, key
 
 
 def _pieces(obj):
@@ -128,6 +142,11 @@ def build(pieces, colour=COLOUR, transparency=TRANSPARENCY):
 
 
 def _build(pieces, colour=COLOUR, transparency=TRANSPARENCY):
+    return _build_counted(pieces, colour, transparency)[0]
+
+
+def _build_counted(pieces, colour=COLOUR, transparency=TRANSPARENCY):
+    """(_build's node or None, how many face indices it holds)."""
     from pivy import coin
 
     sep = coin.SoSeparator()
@@ -144,16 +163,14 @@ def _build(pieces, colour=COLOUR, transparency=TRANSPARENCY):
     material.emissiveColor.setValue(*(c * 0.35 for c in colour))
     material.transparency.setValue(transparency)
     sep.addChild(material)
-    drawn = 0
+    drawn = size = 0
     for placed in pieces:
         points, triangles = _faces(placed)
         if not points or not triangles:
             continue
         coords = coin.SoCoordinate3()
         coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
-        index = []
-        for tri in triangles:
-            index += [int(tri[0]), int(tri[1]), int(tri[2]), -1]
+        index = [i for tri in triangles for i in (int(tri[0]), int(tri[1]), int(tri[2]), -1)]
         faces = coin.SoIndexedFaceSet()
         faces.coordIndex.setValues(0, len(index), index)
         group = coin.SoSeparator()
@@ -161,27 +178,33 @@ def _build(pieces, colour=COLOUR, transparency=TRANSPARENCY):
         group.addChild(faces)
         sep.addChild(group)
         drawn += 1
-    return sep if drawn else None
+        size += len(index)
+    return (sep, size) if drawn else (None, 0)
 
 
 def _ghost_of(obj):
     """The Coin node of `obj`'s ghost (kept until its shapes or places change), or None."""
-    placed, keys = [], []
+    pieces, keys = [], []
     for piece in _pieces(obj):
         if piece is not obj and obj.TypeId == "App::Part" and _rolled_back(piece):
             continue
-        shape, key = _placed(piece)
-        if shape is not None:
-            placed.append(shape)
+        _none, key = _placed(piece, copied=False)
+        if key is not None:
+            pieces.append(piece)
             keys.append(key)
-    if not placed:
+    if not pieces:
         return None
     key = tuple(keys)
     memo = (obj.Document.Name, obj.Name)
     found = _CACHE.get(memo)
     if found is not None and found[0] == key:
         return found[1]
-    built = _build(placed)
+    placed = []  # copied only now, for a ghost not kept
+    for piece in pieces:
+        shape, _key = _placed(piece)
+        if shape is not None:
+            placed.append(shape)
+    built, size = _build_counted(placed)
     if built is None:
         return None
     built.ref()  # kept alive between hovers (the cache owns it)
@@ -190,15 +213,26 @@ def _ghost_of(obj):
             found[1].unref()
         except Exception:
             pass
-    _CACHE[memo] = (key, built)
-    if len(_CACHE) > _LIMIT:
-        old = next(iter(_CACHE))
-        if old != memo:
-            try:
-                _CACHE.pop(old)[1].unref()
-            except Exception:
-                pass
+    _CACHE[memo] = (key, built, size)
+    _trim(memo)
     return built
+
+
+def _trim(keep):
+    """Drop the oldest kept ghosts (never `keep`, the one just built) while more than _LIMIT
+    are kept or together they hold more than _BUDGET face indices."""
+    total = sum(entry[2] for entry in _CACHE.values())
+    for old in list(_CACHE):
+        if len(_CACHE) <= _LIMIT and total <= _BUDGET:
+            return
+        if old == keep:
+            continue
+        entry = _CACHE.pop(old)
+        total -= entry[2]
+        try:
+            entry[1].unref()
+        except Exception:
+            pass
 
 
 def wanted(obj):
@@ -255,8 +289,16 @@ def hide():
 
 
 def forget(doc_name=None):
-    """Drop the kept ghosts (of one document, or all)."""
-    hide()
+    """Drop the kept ghosts (of one document, or all): bodies_gui calls it when a design is
+    closed, so the ghosts' meshes do not stay for the session (efficiency sweep S06-03). The
+    ghost shown goes too when it is one of them."""
+    shown = _STATE["object"]
+    try:
+        shown_doc = shown.Document.Name if shown is not None else None
+    except Exception:
+        shown_doc = None  # its design is going: take the ghost out
+    if doc_name is None or shown_doc is None or shown_doc == doc_name:
+        hide()
     for memo in [m for m in _CACHE if doc_name is None or m[0] == doc_name]:
         try:
             _CACHE.pop(memo)[1].unref()

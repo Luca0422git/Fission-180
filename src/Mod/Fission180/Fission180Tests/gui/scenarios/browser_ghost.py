@@ -12,6 +12,8 @@ Plate (Body) and block (Body2) as in the joint scenarios.
      over the block's row: the same ghost again (kept, not built anew). The mouse into the
      3D view: the ghost goes.
   C  Over the block's row, then a click on its eye: the block shows, the ghost goes.
+  D  The design closed: its kept ghosts are let go (efficiency sweep S06-03: they stayed
+     for the session).
 """
 
 import FreeCAD as App
@@ -125,12 +127,25 @@ def c_shown():
     s.no_popups("C")
 
 
+def d_close():
+    g = ghost()
+    state["doc"] = App.ActiveDocument.Name
+    h.check("D: the block's ghost is kept", any(m[0] == state["doc"] for m in g._CACHE))
+    App.closeDocument(state["doc"])
+
+
+def d_forgotten():
+    kept = [m for m in ghost()._CACHE if m[0] == state["doc"]]
+    h.check("D: closing the design lets go of its kept ghosts", not kept, kept)
+
+
 h.run(
     "browser_ghost",
     [s.new_design("BrowserGhost")]
     + j.two_boxes()
     + [a_hide_block, a_hidden, a_hover, a_ghost]
     + [b_plate, b_no_ghost, b_back, b_same_ghost, b_leave, b_gone]
-    + [c_hover, c_eye, c_shown],
+    + [c_hover, c_eye, c_shown]
+    + [d_close, d_forgotten],
     paced_by="state",
 )

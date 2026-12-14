@@ -185,6 +185,12 @@ class Watch:
                 drafting.forget()  # the shapes Draft kept
         except Exception:
             pass
+        try:
+            from . import hover_ghost
+
+            hover_ghost.forget(doc.Name)  # the browser's kept ghosts of its hidden bodies
+        except Exception:
+            pass
 
     def _run(self, name):
         self._pending.discard(name)
