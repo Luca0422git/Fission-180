@@ -53,6 +53,36 @@ mode's rule with the flat screen in VR's place:
   navigation cube and axis cross (Fission's ViewCube widget is shown), "on top" annotations drawn
   after the scene (So3DAnnotation). Other OpenGL widgets (a material preview) stay blank.
 
+## How the flat screen draws on Android: "direct" (default) or the "fbo" fallback
+
+Qt binds the flat screen's framebuffer with the **real** OpenGL ES before each `paintGL`, behind
+gl4es' back: gl4es still believes framebuffer 0 is bound. **direct** (the default) draws Coin
+through gl4es straight into it. That is right as long as nothing makes gl4es bind "0" again: gl4es
+turns 0 into its main framebuffer, which is 0 in our build (`gl4es_glBindFramebuffer`,
+`framebuffers.c` 256-261; the same in `readfboEnd` 64-76, `ReadDraw_Pop` 285-294,
+`gl4es_setCurrentFBO` 1507-1510, used by glAccum), so the REAL framebuffer 0 gets bound and the rest
+of the picture is lost. In Coin only `SoSceneTexture2` saves and restores a framebuffer (as 0, what
+gl4es reports) during a picture; FreeCAD's scenes have none, and gl4es' read-backs rebind only
+with different read and draw framebuffers, so on paper the direct path is safe.
+
+**fbo** is a fallback for a phone that shows a black 3D area anyway. Coin draws into a framebuffer
+gl4es made and bound itself (so every rebind of gl4es comes back to it), with a depth / stencil
+buffer through gl4es and a colour buffer attached with the real call: VR's eyes' pattern
+(`xr_view.cpp` createSwapchains / renderEye). After `gl4es_pre_swap` the picture is copied into
+Qt's framebuffer with the real `glBlitFramebuffer`; real bindings and the scissor test are put back
+as they were, so gl4es' cached state stays true (`flat_mode._FboPath`). Any failure (an incomplete
+framebuffer, an error from the copy: a multisampled Qt framebuffer) gives one `[Fission 180]` line
+and the direct path for the rest of the run.
+
+To switch it on, put a file **`flat-render.txt`** containing the one word **`fbo`** in the folder
+that holds `display.txt` (the results folder, `Android/data/<package>/files`, over USB), then start
+Fission again; `direct`, or no file, is today's path. Tests: `F180_FLAT_RENDER=fbo|direct`. Read once,
+when the flat screen starts gl4es; `flat_mode.status()["render"]` says which path runs and why.
+Checked on Linux with the real gl4es on Mesa's OpenGL ES 3.2 (`tools/fission180/android/
+flat_fbo_check.py`: a Qt-like framebuffer bound with the real calls, Coin-like drawing through
+gl4es): direct loses everything after a saved-and-restored framebuffer, fbo draws every scene
+(also after a resize and with the scissor test left on). Never checkable here: Mali's driver.
+
 ## Touch, keyboard, Back
 
 - Qt's on-screen keyboard is on: Android's keyboard opens for a text box.

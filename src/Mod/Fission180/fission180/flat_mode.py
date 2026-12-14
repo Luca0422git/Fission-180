@@ -86,6 +86,9 @@ STATE = {
     "gl4es": None,  # Android: gl4es (libgl4es_f180.so), started on the flat screen's context
     "gl4es_needed": False,  # Android: Coin draws only once gl4es started
     "gl4es_said": "",
+    "render": core.RENDER_DIRECT,  # Android: how the flat screen draws (flat-render.txt), read once
+    "render_said": "",
+    "fbo": None,  # the "fbo" fallback (_FboPath), None: direct
     "warned": set(),
 }
 
@@ -470,9 +473,246 @@ def _start_gl4es(screen):
         STATE["gl4es"] = gl4es
         STATE["gl4es_said"] = "started on the flat screen's context"
         log("Flat mode: gl4es started on the flat screen's OpenGL ES context")
+        _choose_render(gl4es, lookup)
     except Exception as exc:
         STATE["gl4es_said"] = "could not start: %s" % exc
         warn("Flat mode: gl4es could not start (%s): designs are not drawn in this run" % exc)
+
+
+def _choose_render(gl4es, lookup):
+    """Android, once (gl4es just started): "direct" (default) or the "fbo" fallback
+    (flat_mode_core.render_choice: F180_FLAT_RENDER, or flat-render.txt next to display.txt).
+    Never raises: the fallback that cannot start leaves the direct path, with one line."""
+    try:
+        files = [(path, _read(path)) for path in core.render_paths(os.environ)]
+        choice, where = core.render_choice(os.environ, files)
+        STATE["render"] = choice
+        if choice != core.RENDER_FBO:
+            STATE["render_said"] = "direct (%s)" % where
+            return
+        STATE["fbo"] = _FboPath(gl4es, lookup)
+        STATE["render_said"] = "fbo (%s)" % where
+        log("Flat mode: the design is drawn in a framebuffer of gl4es' and copied into the flat "
+            "screen's (fallback chosen by %s)" % where)
+    except Exception as exc:
+        STATE["render"], STATE["fbo"] = core.RENDER_DIRECT, None
+        STATE["render_said"] = "direct (the fbo fallback could not start: %s)" % exc
+        warn("Flat mode: the fbo fallback could not start (%s): drawing directly" % exc)
+
+
+# The real OpenGL ES enums the fallback uses (OpenGL ES 3.0)
+GL_FRAMEBUFFER = 0x8D40
+GL_READ_FRAMEBUFFER = 0x8CA8
+GL_DRAW_FRAMEBUFFER = 0x8CA9
+GL_FRAMEBUFFER_BINDING = 0x8CA6
+GL_RENDERBUFFER = 0x8D41
+GL_RENDERBUFFER_BINDING = 0x8CA7
+GL_COLOR_ATTACHMENT0 = 0x8CE0
+GL_DEPTH_STENCIL_ATTACHMENT = 0x821A
+GL_RGBA8 = 0x8058
+GL_DEPTH24_STENCIL8 = 0x88F0
+GL_FRAMEBUFFER_COMPLETE = 0x8CD5
+GL_COLOR_BUFFER_BIT = 0x4000
+GL_NEAREST = 0x2600
+GL_SCISSOR_TEST = 0x0C11
+GL_VIEWPORT = 0x0BA2
+
+
+class _FboPath:
+    """The "fbo" fallback (flat-render.txt). Qt binds the flat screen's framebuffer with the REAL
+    OpenGL ES before paintGL, behind gl4es' back: gl4es believes framebuffer 0 is bound, and each
+    time it binds "0" again (Coin's own glBindFramebuffer(0), a framebuffer Coin saved as 0 and
+    put back, gl4es' read-backs and accumulation) it binds the REAL 0, not Qt's: that drawing is
+    lost (gl4es framebuffers.c gl4es_glBindFramebuffer, readfboEnd, gl4es_setCurrentFBO). Here
+    Coin draws into a framebuffer gl4es made and bound itself, so every rebind of gl4es comes back
+    to it; then, with the real OpenGL ES, its picture is copied (glBlitFramebuffer) into Qt's.
+    The pattern of VR's eyes (xr_view.cpp createSwapchains / renderEye): the framebuffer and its
+    depth / stencil buffer through gl4es, the colour attached with the real call. Real state it
+    changes (renderbuffer and framebuffer bindings, the scissor test) is put back as it was, so
+    gl4es' idea of the state stays true. Raises on any failure (the caller goes back to direct)."""
+
+    REAL = (
+        ("glGetIntegerv", None, ("c_uint", "c_void_p")),
+        ("glBindFramebuffer", None, ("c_uint", "c_uint")),
+        ("glGenRenderbuffers", None, ("c_int", "c_void_p")),
+        ("glDeleteRenderbuffers", None, ("c_int", "c_void_p")),
+        ("glBindRenderbuffer", None, ("c_uint", "c_uint")),
+        ("glRenderbufferStorage", None, ("c_uint", "c_uint", "c_int", "c_int")),
+        ("glFramebufferRenderbuffer", None, ("c_uint", "c_uint", "c_uint", "c_uint")),
+        ("glCheckFramebufferStatus", "c_uint", ("c_uint",)),
+        ("glBlitFramebuffer", None, ("c_int",) * 8 + ("c_uint", "c_uint")),
+        ("glIsEnabled", "c_ubyte", ("c_uint",)),
+        ("glEnable", None, ("c_uint",)),
+        ("glDisable", None, ("c_uint",)),
+        ("glGetError", "c_uint", ()),
+    )
+    GL4ES = (
+        ("f180_glGenFramebuffers", ("c_int", "c_void_p")),
+        ("f180_glDeleteFramebuffers", ("c_int", "c_void_p")),
+        ("f180_glBindFramebuffer", ("c_uint", "c_uint")),
+        ("f180_glGenRenderbuffers", ("c_int", "c_void_p")),
+        ("f180_glDeleteRenderbuffers", ("c_int", "c_void_p")),
+        ("f180_glBindRenderbuffer", ("c_uint", "c_uint")),
+        ("f180_glRenderbufferStorage", ("c_uint", "c_uint", "c_int", "c_int")),
+        ("f180_glFramebufferRenderbuffer", ("c_uint", "c_uint", "c_uint", "c_uint")),
+    )
+
+    def __init__(self, gl4es, lookup):
+        """gl4es: its library (ctypes); lookup(b"glXxx"): the address of a REAL OpenGL ES function."""
+        import ctypes
+
+        class Real:
+            pass
+
+        self.real = Real()
+        for name, restype, argtypes in self.REAL:
+            address = lookup(name.encode("ascii"))
+            if not address:
+                raise RuntimeError("no real %s" % name)
+            proto = ctypes.CFUNCTYPE(getattr(ctypes, restype) if restype else None,
+                                     *[getattr(ctypes, a) for a in argtypes])
+            setattr(self.real, name, proto(address))
+        for name, argtypes in self.GL4ES:
+            function = getattr(gl4es, name)
+            function.restype = None
+            function.argtypes = [getattr(ctypes, a) for a in argtypes]
+        self.gl4es = gl4es
+        self.size = core.FboSize()
+        self.fbo = self.depth = self.color = 0
+        self.target = 0
+        self.frames = 0
+
+    def _int(self, what):
+        import ctypes
+
+        value = (ctypes.c_int * 4)()
+        self.real.glGetIntegerv(what, value)
+        return list(value)
+
+    def _make(self, width, height):
+        import ctypes
+
+        g, real = self.gl4es, self.real
+        ids = (ctypes.c_uint * 1)()
+        g.f180_glGenFramebuffers(1, ids)
+        self.fbo = ids[0]
+        g.f180_glGenRenderbuffers(1, ids)
+        self.depth = ids[0]
+        real.glGenRenderbuffers(1, ids)
+        self.color = ids[0]
+        if not (self.fbo and self.depth and self.color):
+            raise RuntimeError("no framebuffer names")
+        # depth and stencil: gl4es' renderbuffer, attached through gl4es (it tracks it)
+        g.f180_glBindRenderbuffer(GL_RENDERBUFFER, self.depth)
+        g.f180_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height)
+        g.f180_glBindRenderbuffer(GL_RENDERBUFFER, 0)
+        # the colour: a real renderbuffer (gl4es never sees it), the real binding put back
+        before = self._int(GL_RENDERBUFFER_BINDING)[0]
+        real.glBindRenderbuffer(GL_RENDERBUFFER, self.color)
+        real.glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height)
+        real.glBindRenderbuffer(GL_RENDERBUFFER, before)
+        g.f180_glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
+        g.f180_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, self.depth)
+        real.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, self.color)
+        status = real.glCheckFramebufferStatus(GL_FRAMEBUFFER)
+        if status != GL_FRAMEBUFFER_COMPLETE:
+            raise RuntimeError("its framebuffer is not complete (0x%04X)" % status)
+        self.size.made(width, height)
+
+    def release(self):
+        """Its framebuffer and buffers deleted (made again at the next frame). Never raises."""
+        import ctypes
+
+        try:
+            ids = (ctypes.c_uint * 1)()
+            if self.fbo:
+                ids[0] = self.fbo
+                self.gl4es.f180_glDeleteFramebuffers(1, ids)
+            if self.depth:
+                ids[0] = self.depth
+                self.gl4es.f180_glDeleteRenderbuffers(1, ids)
+            if self.color:
+                ids[0] = self.color
+                self.real.glDeleteRenderbuffers(1, ids)
+        except Exception:
+            pass
+        self.fbo = self.depth = self.color = 0
+        self.size.forget()
+
+    def begin(self, fallback_size=(0, 0)):
+        """Before Coin draws: Qt's framebuffer (the real binding Qt made for paintGL) remembered,
+        gl4es' framebuffer (made or made again for Qt's size: Qt's real viewport) bound through
+        gl4es."""
+        self.target = self._int(GL_FRAMEBUFFER_BINDING)[0]
+        width, height = self._int(GL_VIEWPORT)[2:4]
+        if not core.FboSize.usable(width, height):
+            width, height = fallback_size
+        if not core.FboSize.usable(width, height):
+            raise RuntimeError("the flat screen has no size")
+        if self.size.needs(width, height):
+            self.release()
+            self._make(width, height)
+        self.gl4es.f180_glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
+
+    def end(self):
+        """After Coin drew and gl4es sent what it held (gl4es_pre_swap): gl4es back on
+        "framebuffer 0" as in the direct path; the picture copied into Qt's framebuffer with the
+        real OpenGL ES, Qt's framebuffer bound again (the real one), the scissor test as it was."""
+        g, real = self.gl4es, self.real
+        width, height = self.size.size
+        g.f180_glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        for _ in range(16):  # (errors gl4es left behind are not the copy's)
+            if real.glGetError() == 0:
+                break
+        scissor = bool(real.glIsEnabled(GL_SCISSOR_TEST))
+        if scissor:
+            real.glDisable(GL_SCISSOR_TEST)
+        real.glBindFramebuffer(GL_READ_FRAMEBUFFER, self.fbo)
+        real.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, self.target)
+        real.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST)
+        error = real.glGetError()
+        real.glBindFramebuffer(GL_FRAMEBUFFER, self.target)
+        if scissor:
+            real.glEnable(GL_SCISSOR_TEST)
+        if error:
+            raise RuntimeError("copying the picture into Qt's framebuffer: OpenGL ES error 0x%04X" % error)
+        self.frames += 1
+
+    def abandon(self):
+        """After a failure: gl4es and the real OpenGL ES back on Qt's framebuffer as in the direct
+        path, everything deleted. Never raises."""
+        try:
+            self.gl4es.f180_glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            self.real.glBindFramebuffer(GL_FRAMEBUFFER, self.target)
+        except Exception:
+            pass
+        self.release()
+
+
+def _fbo_failed(exc):
+    """The fbo fallback failed: the direct path from now on (one line), a new picture asked for."""
+    fbo, STATE["fbo"] = STATE["fbo"], None
+    STATE["render"] = core.RENDER_DIRECT
+    STATE["render_said"] = "direct (the fbo fallback failed: %s)" % exc
+    warn("Flat mode: the fbo fallback failed (%s): drawing directly from now on" % exc)
+    if fbo is not None:
+        fbo.abandon()
+    try:
+        screen = STATE["screen"]
+        if screen is not None:
+            screen.update()
+    except Exception:
+        pass
+
+
+def _screen_pixels():
+    """The flat screen's size in pixels (Qt's framebuffer), (0, 0) when unknown."""
+    try:
+        screen = STATE["screen"]
+        ratio = screen.devicePixelRatio()
+        return int(screen.width() * ratio), int(screen.height() * ratio)
+    except Exception:
+        return 0, 0
 
 
 def screen_context():
@@ -494,9 +734,21 @@ def _paint():
         if STATE["gl4es_needed"] and STATE["gl4es"] is None:
             return  # (Android without gl4es started: Coin's first GL call would crash the app)
         manager = view.getViewer().getSoRenderManager()
+        fbo = STATE["fbo"] if STATE["gl4es"] is not None else None
+        if fbo is not None:
+            try:
+                fbo.begin(_screen_pixels())
+            except Exception as exc:
+                _fbo_failed(exc)
+                fbo = None
         manager.render(True, True)
         if STATE["gl4es"] is not None:
             STATE["gl4es"].gl4es_pre_swap()  # (gl4es' held glBegin/glEnd and glBitmap batches: drawn now)
+        if fbo is not None:
+            try:
+                fbo.end()
+            except Exception as exc:
+                _fbo_failed(exc)
         STATE["paints"] = STATE.get("paints", 0) + 1
     except Exception as exc:
         _warn_once("drawing the design", exc)
@@ -929,6 +1181,7 @@ def status():
         "kind": STATE["kind"],
         "status_screen": STATE["status_screen"],
         "gl4es": STATE["gl4es_said"],
+        "render": STATE["render_said"],
         "steps": STATE["steps"],
         "start_steps": STATE.get("start_steps"),
     }

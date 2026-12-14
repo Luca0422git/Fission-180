@@ -14,6 +14,8 @@ nothing here imports FreeCAD or Qt.
   with nothing open, a first press says how to quit and a second one within QUIT_WINDOW_S asks
   to quit the normal way, unsaved designs included). A clock the caller gives (tests drive it).
 - screen_kind(): a phone or a tablet, from the window's size in Qt's device-independent pixels.
+- render_choice(): how the flat screen draws on Android, "direct" (default) or the "fbo" fallback
+  (F180_FLAT_RENDER, or a one-word file flat-render.txt next to display.txt); FboSize.
 """
 
 FLAT = "flat"
@@ -185,6 +187,91 @@ class BackKey:
         self.presses.append(action)
         del self.presses[:-50]
         return action
+
+
+# -- how the flat screen draws on Android (flat-render.txt) -------------------------------------------
+# "direct" (the default): Coin draws through gl4es straight into Qt's framebuffer of the flat screen,
+# which Qt bound with the real OpenGL ES behind gl4es' back (gl4es believes framebuffer 0 is bound).
+# "fbo" (a fallback for a black 3D area): Coin draws into a framebuffer gl4es made and knows, whose
+# picture is copied into Qt's with the real glBlitFramebuffer after gl4es sent what it held:
+# docs/fission180/quest-native/flat-mode.md. Read once, when the flat screen starts gl4es.
+RENDER_ENV = "F180_FLAT_RENDER"  # direct | fbo (tests; the file is for a person)
+RENDER_NAME = "flat-render.txt"  # one word, '#' starts a comment; looked for where display.txt is
+RENDER_DIRECT = "direct"
+RENDER_FBO = "fbo"
+RENDER_FBO_WORDS = ("fbo", "framebuffer", "blit", "fallback", "copy")
+RENDER_DIRECT_WORDS = ("direct", "default", "auto", "normal", "off")
+
+
+def parse_render(text):
+    """RENDER_DIRECT, RENDER_FBO or None (nothing / not understood) from a setting's text: its first
+    word outside '#' comments."""
+    for line in str(text or "").splitlines():
+        word = line.split("#", 1)[0].strip().lower()
+        if not word:
+            continue
+        word = word.split()[0]
+        if word in RENDER_FBO_WORDS:
+            return RENDER_FBO
+        if word in RENDER_DIRECT_WORDS:
+            return RENDER_DIRECT
+        return None
+    return None
+
+
+def render_paths(environ):
+    """[path] of flat-render.txt in the app's folders (those the environment names), in order."""
+    import os
+
+    out = []
+    for name in SETTINGS_DIRS:
+        folder = str(environ.get(name, "") or "").strip()
+        if folder:
+            path = os.path.join(folder, RENDER_NAME)
+            if path not in out:
+                out.append(path)
+    return out
+
+
+def render_choice(environ, files=()):
+    """(RENDER_DIRECT | RENDER_FBO, where): the environment variable first, then each file
+    [(path, text or None: not there)] in order; nothing understood: (RENDER_DIRECT, "default")."""
+    value = str(environ.get(RENDER_ENV, "") or "")
+    choice = parse_render(value)
+    if choice is not None:
+        return choice, "%s=%s" % (RENDER_ENV, value.strip())
+    for path, text in files:
+        if text is None:
+            continue
+        choice = parse_render(text)
+        if choice is not None:
+            return choice, path
+    return RENDER_DIRECT, "default"
+
+
+class FboSize:
+    """The fallback's framebuffer size bookkeeping: made again only when Qt's framebuffer (the flat
+    screen's size in pixels) changes; a size under 1 pixel is never made."""
+
+    def __init__(self):
+        self.size = None
+
+    @staticmethod
+    def usable(width, height):
+        try:
+            return int(width) > 0 and int(height) > 0
+        except Exception:
+            return False
+
+    def needs(self, width, height):
+        """True when the framebuffer must be (re)made for width x height."""
+        return self.usable(width, height) and self.size != (int(width), int(height))
+
+    def made(self, width, height):
+        self.size = (int(width), int(height))
+
+    def forget(self):
+        self.size = None
 
 
 # -- small screens ----------------------------------------------------------------------------------
