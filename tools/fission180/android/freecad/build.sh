@@ -255,7 +255,12 @@ cmake_args() {
         # SWIG: found on CMAKE_PROGRAM_PATH (SetupSwig.cmake:6-9 unsets SWIG_EXECUTABLE and
         # searches again on every configure, so a -DSWIG_EXECUTABLE would be thrown away).
         -DCMAKE_PROGRAM_PATH="${SWIG_DIR}/bin"
-        # Libraries from the prefix.
+        # Libraries from the prefix. ICU 75.1 is there as static libraries (deps/icu: libicuuc.a,
+        # libicui18n.a, stub data): FreeCAD's own find_package(ICU REQUIRED COMPONENTS uc i18n)
+        # finds them, so Base::Tools::getIdentifier names objects exactly as on the PC; about 60 KB
+        # of it ends up in libFreeCADBase.so, nothing exported (deps/icu/build.sh).
+        # No CMake package registry (~/.cmake/packages): only the prefix and Qt's kit are searched.
+        -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
         -DFREECAD_USE_EXTERNAL_FMT=ON
         -DFREECAD_USE_FREETYPE=ON
         -DOCCT_CMAKE_FALLBACK=OFF

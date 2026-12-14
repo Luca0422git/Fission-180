@@ -24,10 +24,12 @@
 #   the standard library zip is stored (zipimport needs no zlib)
 # - FreeType: every FT_* reference outside Qt carries the version F180_FREETYPE_2.14.1, so it binds
 #   to our libfreetype.so and never to the copy inside libQt6Gui (deps/freetype/build.sh)
-# - fission: one load group. libfission180_app.so (which main() dlopen()s) needs every FreeCAD /
-#   Fission180XR / pivy library and module (stage.py preload.txt), and main()'s own library needs
-#   none of FreeCAD's; a NEEDED name Android cannot install (PartGui.so -> "Part.so") is allowed
-#   only as the SONAME of a library of that group (native/fission_app.cpp says why)
+# - fission: the load groups (stage.py's docstring says why). Group 1: libfission180_app.so (which
+#   main() dlopen()s) needs FreeCAD's core libraries and no module; main()'s own library needs none
+#   of FreeCAD's. Group 2: libfission180_mods.so (sitecustomize.py dlopen()s it, the plan's
+#   F180_LOAD_GROUP names it) needs group 1's libraries in group 1's breadth-first load order first,
+#   then every FreeCAD module, Fission180XR and pivy; a NEEDED name Android cannot install
+#   (PartGui.so -> "Part.so") is allowed only as the SONAME of a library group 2 needs
 # - licences: share/doc/licenses/ holds every part's texts (none missing)
 # - apksigner verify (v2/v3), the signing certificate's SHA-256
 # - sizes: the APK, by part, and an estimate of the installed size
@@ -166,7 +168,8 @@ for base in own:
     m = re.search(r"\(SONAME\)\s+Library soname: \[(.*?)\]", dynsec(base))
     soname_of[base] = m.group(1) if m else None
 app_lib = "libfission180_app.so"
-group = set(needed_of(app_lib)) if app_lib in own else set()
+mods_lib = "libfission180_mods.so"
+group = set(needed_of(mods_lib)) if mods_lib in own else set()
 by_soname = {so: b for b, so in soname_of.items() if so and so != b and b in group}
 via_group = set()
 ft_unversioned, ft_versioned = [], 0
@@ -182,7 +185,7 @@ for base in sorted(own):
         if need in public:
             used_public.add(need)
             continue
-        if need in by_soname:   # loaded already, in the group of libfission180_app.so
+        if need in by_soname:   # loaded already, in the group of libfission180_mods.so
             via_group.add("%s=%s" % (need, by_soname[need]))
             continue
         bad("%s needs %s, which is neither in the APK nor an Android public library" % (base, need))
@@ -337,22 +340,50 @@ if flavor == "fission":
                           and not op[1].startswith("lib/python3.11/")}
                          | {op[2] for op in links if "/pivy/" in op[1]})
     fc_libs = sorted(b for b in own if b.startswith("libFreeCAD"))
-    outside = [b for b in module_libs + fc_libs if b not in group]
-    show("one load group (libfission180_app.so)",
-         ["%d libraries it needs; FreeCAD / Fission180XR / pivy libraries and modules: %d, all in it: %s"
-          % (len(group), len(module_libs) + len(fc_libs), "yes" if not outside else "NO, missing: " + " ".join(outside[:8])),
-          "main()'s library needs FreeCAD's: %s" % (" ".join(fc_in_main) or "no (they load with the group, on Qt's main thread)"),
-          "examples: " + " ".join(sorted(via_group)[:5])])
-    if app_lib not in own:
-        bad("no libfission180_app.so (FreeCAD's load group)")
+    app_needed = needed_of(app_lib) if app_lib in own else []
+    mods_needed = needed_of(mods_lib) if mods_lib in own else []
+    # group 1 in the Android linker's breadth-first order (Android's own libraries as leaves)
+    g1, queue, seen = [], [app_lib], {app_lib}
+    while queue:
+        b = queue.pop(0)
+        g1.append(b)
+        if b in own:
+            for n in needed_of(b):
+                if n not in seen:
+                    seen.add(n)
+                    queue.append(n)
+    outside1 = [b for b in fc_libs if b not in app_needed]
+    modules_in_g1 = [b for b in module_libs if b in seen]
+    outside2 = [b for b in module_libs if b not in group]
+    prefix_ok = mods_needed[:len(g1)] == g1
+    plan_env = env.get("F180_LOAD_GROUP")
+    show("load groups (libfission180_app.so, libfission180_mods.so)",
+         ["group 1: libfission180_app.so needs FreeCAD's core libraries (%s): %s; modules in group 1: %s"
+          % (" ".join(fc_libs), "yes" if not outside1 else "NO, missing " + " ".join(outside1),
+             " ".join(modules_in_g1) or "none"),
+          "group 1 in load order: %d libraries; libfission180_mods.so needs them first, in that order: %s"
+          % (len(g1), "yes" if prefix_ok else "NO"),
+          "group 2: FreeCAD / Fission180XR / pivy modules: %d, all needed by libfission180_mods.so: %s"
+          % (len(module_libs), "yes" if not outside2 else "NO, missing: " + " ".join(outside2[:8])),
+          "the install plan names it (F180_LOAD_GROUP, read by sitecustomize): %s" % (plan_env or "NO"),
+          "main()'s library needs FreeCAD's: %s" % (" ".join(fc_in_main) or "no (they load in group 1, on Qt's main thread)"),
+          "NEEDED names found through group 2's SONAMEs, e.g.: " + " ".join(sorted(via_group)[:5])])
+    if app_lib not in own or mods_lib not in own:
+        bad("no libfission180_app.so / libfission180_mods.so (FreeCAD's load groups)")
     else:
         app_defs = subprocess.run([nm, "-D", "--defined-only", os.path.join(tmp, "lib", app_lib)],
                                   capture_output=True, text=True).stdout
         for sym in ("fission180_app_main", "readlink", "_ZN14QSurfaceFormat16setDefaultFormatERKS_"):
             if not re.search(r" T %s$" % re.escape(sym), app_defs, re.M):
                 bad("libfission180_app.so does not define %s" % sym)
-    if outside:
-        bad("not in the load group of libfission180_app.so: " + " ".join(outside))
+    if outside1 or modules_in_g1:
+        bad("group 1 (libfission180_app.so): core libraries missing %s, modules in it %s" % (outside1, modules_in_g1))
+    if outside2:
+        bad("not in group 2 (libfission180_mods.so): " + " ".join(outside2))
+    if not prefix_ok:
+        bad("libfission180_mods.so does not start with group 1's load order")
+    if plan_env != mods_lib:
+        bad("the install plan does not set F180_LOAD_GROUP=%s" % mods_lib)
     if fc_in_main:
         bad("main()'s library needs FreeCAD libraries itself (they would load in a second group): " + " ".join(fc_in_main))
     required += [

@@ -25,18 +25,22 @@ The layout under F180_HOME (= <app files>/f180) is FreeCAD's own install layout 
   share/doc/opencascade/              OCCT's licence and LGPL exception (when OCCT is in the APK)
   share/doc/licenses/<part>/          the licence texts of everything in the APK (--licence), README.txt
 
-One load group (fission flavour): Android's C++ runtime compares type_info by address, and the
+Load groups (fission flavour): Android's C++ runtime compares type_info by address, and the
 Android linker resolves a library's symbols within the group of the dlopen() call that loaded it, so
-a type without a key function (Xerces' DOM interfaces, Boost's exception wrappers, ...) gets one
-type_info copy per group: dynamic_cast and catch fail across two groups (measured: Xerces verifier,
-.fission180-cache/android/verify/xerces-c). Python's import of every extension module is its own
-dlopen(). So every native library and Python module of FreeCAD, Fission180XR and pivy is listed in
-STAGE_DIR/preload.txt; build_apk.sh links the app's FreeCAD library (libfission180_app.so) against all
-of them (NEEDED), main() dlopen()s it once, and they all load in that one group before Python starts.
-Python's later import finds each already loaded (same file) and reuses it. This also resolves NEEDED
-names Android never installs (PartGui.so needs "Part.so"): the linker matches them against the SONAME
-of a library already loaded in the group (bionic linker.cpp find_loaded_library_by_soname; every
-direct NEEDED of the group's root is read, SONAME included, before any of their own NEEDED).
+a type without a key function (Xerces' DOM interfaces, Boost's exception wrappers, PyCXX's
+exceptions, ...) gets one type_info copy per group: dynamic_cast and catch fail across two groups
+(measured: Xerces verifier, .fission180-cache/android/verify/xerces-c). Python's import of every
+extension module is its own dlopen(). So every native library and Python module of FreeCAD,
+Fission180XR and pivy is listed in STAGE_DIR/preload.txt: FreeCAD's core libraries (libFreeCAD*)
+load with libfission180_app.so (group 1, main() dlopen()s it); all the others load together as group
+2 through libfission180_mods.so, whose NEEDED list starts with group 1's own load order (so both
+groups bind every symbol group 1 knows to the same definition), when Python first imports one of
+them (python/sitecustomize.py; the install plan's F180_LOAD_GROUP): FreeCAD's GUI modules read
+FreeCAD's preferences in static constructors, so they cannot load before FreeCAD's App has started.
+Python's import then finds each already loaded (same file) and reuses it. Group 2 also resolves
+NEEDED names Android never installs (PartGui.so needs "Part.so"): the linker matches them against
+the SONAME of a library of the group (bionic linker.cpp find_loaded_library_by_soname; every direct
+NEEDED of the group's root is read, SONAME included, before any of their own NEEDED).
 
 Native files: Android installs only lib*.so files from the APK (and only those are on the app's
 library path), so every ELF goes to libs/arm64-v8a. A library others link by name keeps its name
@@ -68,7 +72,7 @@ STDLIB_SKIP = ("test/", "idlelib/", "tkinter/", "turtledemo/", "lib2to3/tests/",
 SITE_SKIP_DIRS = {"tests", "test", "__pycache__", "include", "jar", "typesystems", "glue",
                   "scripts", "_pyinstaller"}
 SITE_SKIP_EXT = (".pyi", ".pxd", ".h", ".c", ".cpp", ".a", ".la", ".lib", ".cmake", ".pc")
-FREECAD_SKIP_TOP = ("include/", "lib/cmake/", "lib/pkgconfig/", "share/doc/", "share/man/",
+FREECAD_SKIP_TOP = ("include/", "lib/cmake/", "lib/pkgconfig/", "share/pkgconfig/", "share/doc/", "share/man/",
                     "share/applications/", "share/metainfo/", "share/mime/", "share/icons/",
                     "share/thumbnailers/")
 # FreeCAD's modules for a Python started outside FreeCAD ("import FreeCAD" from python3): the app
@@ -580,6 +584,9 @@ class Stage:
         for rel in self.touch:
             lines.append("touch\t" + rel)
         lines.append("env\tF180_FLAVOR\t" + a.flavor)
+        if a.flavor == "fission" and self.preload:
+            # python/sitecustomize.py loads group 2 with this library (module docstring)
+            lines.append("env\tF180_LOAD_GROUP\tlibfission180_mods.so")
         for name, value in self.env:
             lines.append("env\t%s\t%s" % (name, value))
         with open(os.path.join(self.package, "assets", "f180", "install.txt"), "w") as f:

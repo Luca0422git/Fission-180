@@ -8,14 +8,15 @@
 # For the Fission APK (it holds libfission180_app.so) it then runs the APK's own FreeCAD + Fission
 # the way the app loads them: first, each on its own, the libraries Qt's loader loads before main()
 # (libc++_shared, the APK's qt_libs, the platform plugin, libFission180_arm64-v8a.so), then
-# libfission180_app.so with one dlopen() (ONE load group: FreeCAD, every module, Fission180XR,
-# pivy), then FreeCAD without a window (FreeCAD's MainCmd.cpp main, built into that library) running
+# libfission180_app.so with one dlopen() (load group 1: FreeCAD's core libraries), then FreeCAD
+# without a window (FreeCAD's MainCmd.cpp main, built into that library), whose Python loads group 2
+# (libfission180_mods.so: every module, Fission180XR, pivy) at the first module import, running
 # python/f180_fission_qemu.py: FreeCAD's home found by the app's readlink, Python from the layout,
 # Part / PartDesign / Sketcher / Mesh / MeshPart / Import / ... imported, a box (12000 mm3), a fillet,
 # a cut, a sketch solved, a pad, STEP and STL round trips, a document saved and opened, Materials,
 # a ShapeString and a Coin SoText3 through FreeType, numpy, PySide6 modules that need no display,
 # the Gui modules' expected refusal without a window, every fission180 *_core module, Quest mode.
-# Before FreeCAD runs, the binding probe (native/qemu_fcprobe.c, qemu_fission.py) reads what the
+# After FreeCAD has run, the binding probe (native/qemu_fcprobe.c, qemu_fission.py) reads what the
 # Android linker bound: FreeCAD's readlink and setDefaultFormat to the app's, every FT_* call to our
 # libfreetype.so (not Qt's FreeType), and each type_info used by several libraries to one address.
 # A negative control loads two of FreeCAD's libraries one by one (as Python's imports would) and
@@ -136,7 +137,7 @@ FONT="${W}/fonts/$(basename "${FONT_SRC}")"
 "${PY}" -I "${HERE}/qemu_fission.py" bindings "${W}/nativelibs" "${L}/llvm-readelf" "${L}/llvm-nm" "${W}/bindings.txt"
 export FREECAD_USER_HOME="${F180_USER}/freecad" FREECAD_USER_DATA="${F180_USER}/freecad" FREECAD_USER_TEMP="${W}/cache/freecad"
 mkdir -p "${FREECAD_USER_HOME}" "${FREECAD_USER_TEMP}"
-f180_log "qemu: the APK's FreeCAD + Fission on Android 10's bionic, one load group (log ${W}/fission.log)"
+f180_log "qemu: the APK's FreeCAD + Fission on Android 10's bionic, load groups as on the headset (log ${W}/fission.log)"
 set +e
 # (Android 10 keeps ICU, which libandroid.so needs (the OpenXR loader and Qt's plugin need libandroid), in
 #  its runtime APEX: on the device the linker's namespace config adds that folder; here the path does)

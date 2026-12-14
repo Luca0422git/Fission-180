@@ -7,9 +7,10 @@
 // Fission through the same code as the PC: branding, App::Application::init (Python, modules),
 // Gui::Application::initApplication, Gui::Application::runApplication, App::Application::destruct.
 // That code lives in libfission180_app.so (native/fission_app.cpp), which this main() dlopen()s
-// once: it loads FreeCAD, every FreeCAD / Fission180XR / pivy module and their libraries as one
-// load group, here on Qt's main thread (not on Android's UI thread, where Qt loads this library),
-// before Python starts. fission_app.cpp says why one group.
+// once: it loads FreeCAD's core libraries with Coin, Qt's and Python's as load group 1, here on
+// Qt's main thread (not on Android's UI thread, where Qt loads this library). FreeCAD's modules,
+// Fission180XR and pivy follow as group 2 at their first import (python/sitecustomize.py).
+// fission_app.cpp says why groups.
 //
 // What this wrapper adds, for Android only:
 //  - stdout / stderr to logcat (FreeCAD's console observer and Python write there);
@@ -90,7 +91,7 @@ int main(int argc, char** argv)
     }
     args.push_back(nullptr);
 
-    // FreeCAD, its modules, Fission180XR and pivy: one dlopen(), one load group (fission_app.cpp).
+    // FreeCAD's core libraries: one dlopen(), load group 1 (fission_app.cpp).
     const auto t0 = std::chrono::steady_clock::now();
     void* app = dlopen("libfission180_app.so", RTLD_NOW);
     if (!app) {
@@ -103,7 +104,7 @@ int main(int argc, char** argv)
         f180::logError("libfission180_app.so has no fission180_app_main: %s", dlerror());
         return 5;
     }
-    f180::log("Fission: FreeCAD and its modules loaded in %lld ms (one load group)",
+    f180::log("Fission: FreeCAD's core libraries loaded in %lld ms (load group 1)",
               static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                   std::chrono::steady_clock::now() - t0).count()));
     const int rc = appMain(static_cast<int>(storage.size()), args.data());

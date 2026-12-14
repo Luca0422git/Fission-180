@@ -7,19 +7,25 @@
 //   - FreeCAD's own main() from src/Main/MainGui.cpp, compiled with the exact flags of W3's build,
 //     `main` renamed to fission180_freecad_main (and MainCmd.cpp's to fission180_freecad_cmd_main,
 //     which only the qemu check calls: FreeCAD without a window, on Android's C library);
-//   - NEEDED on every native library and Python module of FreeCAD, Fission180XR and pivy
-//     (stage.py's preload.txt, linked --no-as-needed), so ONE dlopen() loads them all as ONE load
-//     group before Python starts. Why (app-shell.md section 6.3; fission-apk.md):
+//   - NEEDED on FreeCAD's core libraries (libFreeCADBase/App/Gui) and, through them, Coin, Qt,
+//     Python, Xerces, ...: load group 1, which main()'s dlopen() of this library makes.
+//     FreeCAD's modules, Fission180XR and pivy form load group 2: libfission180_mods.so (an empty
+//     library build_apk.sh links) needs group 1's libraries in group 1's own load order, then all of
+//     them, and Python's sitecustomize dlopen()s it when FreeCAD first imports one of them (after
+//     FreeCAD's App has started: some GUI modules read its preferences in static constructors,
+//     Mod/Sketcher/Gui/EditModeCoinManagerParameters.cpp, which crashed when loaded earlier).
+//     Why groups at all (app-shell.md section 6.3; fission-apk.md):
 //       * Android's libc++ compares type_info by address, and the Android linker resolves a
 //         library's symbols within the group of the dlopen() that loaded it: a type without a key
-//         function (Xerces' DOM interfaces, Boost's exception wrappers, ...) would get one type_info
-//         per group, and dynamic_cast / catch would fail between FreeCAD's libraries and a module
-//         Python imported later (its own dlopen()). In one group every library binds the same copy.
-//       * PartGui.so needs "Part.so", a name Android never installs: in the group the linker
-//         matches it against the SONAME of the library already loaded (libpym.lib.Part.so).
+//         function (Xerces' DOM interfaces, Boost's exception wrappers, PyCXX's exceptions, ...)
+//         would get one type_info per group, and dynamic_cast / catch would fail between FreeCAD's
+//         libraries and each module Python imported on its own. Group 2 lists group 1 first, so a
+//         symbol group 1 defines binds to the same definition in both.
+//       * PartGui.so needs "Part.so", a name Android never installs: in group 2 the linker matches
+//         it against the SONAME of the library already read (libpym.lib.Part.so).
 //     Python's later import of a module finds the same file already loaded and reuses it.
-//   - two definitions that take precedence, in this group only, over the ones FreeCAD would get
-//     (the group's root is searched first: bionic linker.cpp soinfo_do_lookup, local group in
+//   - two definitions that take precedence, in groups 1 and 2 only, over the ones FreeCAD would get
+//     (this library is the first of both groups: bionic linker.cpp soinfo_do_lookup, local group in
 //     breadth-first order). Both exist because FreeCAD's own code assumes a desktop:
 //       * readlink("/proc/self/exe"): FreeCAD finds its home folder (Mod/, lib/, Ext/) from it
 //         (src/App/ApplicationDirectories.cpp findHomePath, Linux branch). On Android that is the

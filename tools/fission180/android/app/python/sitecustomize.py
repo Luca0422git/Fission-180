@@ -18,6 +18,16 @@ loads <F180_HOME>/ssl/cacert.pem (certifi's bundle; the activity also points SSL
 It costs nothing at start: ssl is not imported here. A finder at the front of sys.meta_path waits
 for the first `import ssl`, wraps that one module's loader so the change is made right after
 ssl.py has run, and steps aside. Nothing here may raise: a failure is logged ("[Fission 180]").
+
+Second job, Fission APK only (the install plan sets F180_LOAD_GROUP=libfission180_mods.so): the
+first time Python is about to load one of FreeCAD's extension modules (<home>/lib/*.so, Mod/) or
+pivy's, it first dlopen()s that library, which needs every FreeCAD module, Fission180XR and pivy, so
+they all join ONE load group (app-shell.md section 6.3: Android's C++ runtime compares type_info by
+address, and a module loaded by its own dlopen() would bind its own copy). Not earlier: some of
+FreeCAD's GUI modules read FreeCAD's preferences in their static constructors
+(Mod/Sketcher/Gui/EditModeCoinManagerParameters.cpp: Gui::ViewParams::instance()), which exist only
+once FreeCAD's App has started; FreeCAD imports its modules only after that, as on the PC. The hook
+wraps ExtensionFileLoader.create_module (the step that dlopen()s an extension) and acts once.
 """
 import sys
 
@@ -109,7 +119,56 @@ def _install():
     sys.meta_path.insert(0, _SslFinder(cafile))
 
 
+_GROUP = {"handle": None, "done": False}
+
+
+def _load_group(name):
+    """dlopen() the group library once (RTLD_NOW, local: its own load group)."""
+    import os
+    import time
+
+    import _ctypes
+
+    t0 = time.perf_counter()
+    try:
+        _GROUP["handle"] = _ctypes.dlopen(name, os.RTLD_NOW)
+        _log("FreeCAD's modules loaded as one group (%s, %.0f ms)" % (name, (time.perf_counter() - t0) * 1000))
+    except Exception as exc:  # noqa: BLE001 - the import goes on (and reports its own error)
+        _log("loading FreeCAD's modules as one group failed (%s: %s)" % (type(exc).__name__, exc))
+
+
+def _install_group():
+    import os
+
+    name = os.environ.get("F180_LOAD_GROUP", "")
+    if not name:
+        return
+    from importlib import machinery
+
+    home = os.environ.get("F180_HOME") or sys.prefix
+    roots = (os.path.join(home, "lib") + os.sep, os.path.join(home, "Mod") + os.sep,
+             os.path.join(home, "lib", "python3.11", "site-packages", "pivy") + os.sep)
+    stdlib = os.path.join(home, "lib", "python3.11") + os.sep
+    pivy = roots[2]
+    original = machinery.ExtensionFileLoader.create_module
+
+    def create_module(self, spec):
+        if not _GROUP["done"]:
+            origin = getattr(spec, "origin", None) or ""
+            if origin.startswith(roots) and (not origin.startswith(stdlib) or origin.startswith(pivy)):
+                _GROUP["done"] = True
+                _load_group(name)
+        return original(self, spec)
+
+    create_module.__doc__ = "Fission 180 (Quest): FreeCAD's modules as one load group (sitecustomize.py)."
+    machinery.ExtensionFileLoader.create_module = create_module
+
+
 try:
     _install()
 except Exception as _exc:  # noqa: BLE001 - never stop Python's start
     _log("sitecustomize failed (%s: %s)" % (type(_exc).__name__, _exc))
+try:
+    _install_group()
+except Exception as _exc:  # noqa: BLE001 - never stop Python's start
+    _log("sitecustomize: the load group hook failed (%s: %s)" % (type(_exc).__name__, _exc))

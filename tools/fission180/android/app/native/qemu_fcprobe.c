@@ -6,11 +6,13 @@
  *   qemu_fcprobe group FIRST APP_LIB ARGV0 SCRIPT BINDINGS
  *                        first every library listed in the file FIRST, each dlopen()ed on its own, in
  *                        order (what Qt's loader does on the headset before main(): libc++_shared,
- *                        the Qt libraries of the APK's qt_libs, then libFission180_arm64-v8a.so), then
- *                        dlopen(APP_LIB) = libfission180_app.so from the APK, ONE load group (as
- *                        main() does), the binding probe, then FreeCAD without a window
+ *                        the Qt libraries of the APK's qt_libs, the platform plugin, then
+ *                        libFission180_arm64-v8a.so), then dlopen(APP_LIB) = libfission180_app.so
+ *                        from the APK (load group 1, as main() does), then FreeCAD without a window
  *                        (fission180_app_console = FreeCAD's MainCmd.cpp main) running SCRIPT,
- *                        argv[0] = ARGV0 (<F180_HOME>/bin/Fission180)
+ *                        argv[0] = ARGV0 (<F180_HOME>/bin/Fission180); Python's sitecustomize loads
+ *                        group 2 (libfission180_mods.so) at FreeCAD's first module import. After
+ *                        FreeCAD has returned (the libraries stay loaded): the binding probe
  *   qemu_fcprobe control BINDINGS LIB...                   the negative control: each LIB dlopen()ed on
  *                        its own (as Python imports extension modules: one group each), then the
  *                        binding probe
@@ -104,9 +106,8 @@ int main(int argc, char** argv)
             printf("[Fission 180] fcprobe: dlopen %s failed: %s\n", argv[3], dlerror());
             return 10;
         }
-        printf("[Fission 180] fcprobe: %s loaded (one load group)\n", argv[3]);
+        printf("[Fission 180] fcprobe: %s loaded (load group 1)\n", argv[3]);
         fflush(stdout);
-        probe(argv[6]);
         int (*console)(int, char**) = (int (*)(int, char**))dlsym(app, "fission180_app_console");
         if (!console) {
             printf("[Fission 180] fcprobe: no fission180_app_console: %s\n", dlerror());
@@ -114,8 +115,10 @@ int main(int argc, char** argv)
         }
         char* fcArgv[] = {argv[4], argv[5], NULL};
         int rc = console(2, fcArgv);
+        fflush(NULL);
         printf("[Fission 180] fcprobe: FreeCAD returned %d\n", rc);
         fflush(stdout);
+        probe(argv[6]);
         return rc;
     }
     if (argc >= 4 && strcmp(argv[1], "control") == 0) {

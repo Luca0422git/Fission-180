@@ -155,6 +155,59 @@ does (`harness.task_button`).
   `ExtrudePanel` (`ExtrudePanel.last`) and no `taskui.DistanceField` beyond the live dialog's in
   `gc.get_objects()`, and malloc growth per cycle under 0.1 MB (`qt_probe.py ph_leak` /
   `ph_leaktypes` measure both). The extrude / fillet / hole / pattern GUI scenarios stay green.
+- **Verification (2026-12-14): CONFIRMED (leak, size, fix); the mechanism is stated wrongly, the site
+  list needs two corrections, and the fix leaves a smaller second leak.**
+  - *Leak re-measured, and the fix tried* (real FreeCAD 1.1.4 + Fission under xvfb, 8-body design,
+    Extrude then Fillet opened and closed with the panel's Cancel 8 times each;
+    `E8-qt-ui-verify/leakfix_probe.py`, `run_leakfix.sh`, `out/V0.json`, `V1.json`, `V2.json`):
+    as-is, per cycle after the first: Extrude **+521-555 KB malloc, +1,124 Python objects**, Fillet
+    **+634-684 KB, +731**; after 8 cycles 8 `ExtrudePanel`, 16 `PollOnMove`, 72 `DistanceField`, 113
+    `SoSeparator` alive, +7 classes per Fillet cycle (`Shiboken.ObjectType` 976 -> 1025). With the
+    report's fix applied at run time by the probe (each per-call filter class swapped right after
+    its `__init__` for one defined once, owner as an attribute: `PollOnMove`, `TypeOverView`,
+    `UndoCancels`, `blend_field.ValueField.Steps`, `blend_field.SaveFinishes`, `theme.keep_opaque`;
+    no source changed): **1 `ExtrudePanel` (the `last` one), 0 `PollOnMove`, 1 `SoSeparator`, no new
+    classes** after 8 cycles; Extrude +96-187 KB and +313 objects per cycle, Fillet +164-210 KB and
+    +141. So the fix removes about **70-75 %** of the leak (Extrude ~0.54 -> ~0.14 MB per cycle, Fillet
+    ~0.66 -> ~0.19).
+  - *What is left after the fix* (`out/V2.json grown`, cycles 2 -> 7): per Extrude cycle +60 `QWidget`,
+    +22 `QScrollBar`, +17 `QLabel`, +14 `QFrame`, +11 `QListView`, +9 `QLineEdit`, +9 `QAbstractSpinBox`
+    Python wrappers of widgets Qt already deleted (the widget count stays 1,286), +137 weakrefs, +9
+    `AttributeError` ("'QAbstractSpinBox' object has no attribute 'valueChanged'", with no Python
+    referrer: held from C; raised once per `DistanceField` by `self.widget.valueChanged.connect`,
+    `taskui.py:253`, on FreeCAD's QuantitySpinBox, which PySide sees as a `QAbstractSpinBox`; a plain
+    `QAbstractSpinBox` does not keep it, `micro/attr_error.py`) and +8 `QTreeWidgetItemIterator`
+    (`browser_ui._items`, `:1564-1568`). Not traced to a root here. Hence the report's test threshold
+    ("malloc growth per cycle under 0.1 MB") **fails with E8-01's fix alone** (0.13-0.19 MB measured):
+    wave 2 must find this second holder too, or set the threshold to what it reaches.
+  - *Mechanism, corrected*: it is not `installEventFilter` that pins the class. A PySide6 6.8.3
+    instance holds **two** references to its class, one of them invisible to Python's garbage
+    collector (`micro/typeref.py`: 2.0 per instance, a plain class 1.0), so **any reference cycle
+    that runs through a PySide class object can never be collected**. A per-call class whose
+    method closes over an object that holds an instance of it is such a cycle, filter or not
+    (`micro/pin_mechanism3.py`: PollOnMove's shape with `installEventFilter` 50/50 kept, **without
+    it also 50/50**; the class made per call but taking its owner as an attribute 0/50; the same
+    closure cycle with a plain Python class 0/50; `micro/typeref.py`: instance -> per-call QObject
+    class -> closure -> instance, 50/50 kept). `class_per_call.py` found 0 kept only because its
+    closure held an unrelated object, not the instance's holder. The original
+    `filter_keepalive.py` result was reproduced (100/100 vs 0/100, 2 runs). So wave 2's rule is
+    "no PySide (or pivy) subclass defined inside a function whose methods use the function's
+    locals", whatever it is used for.
+  - *Sites, corrected* (AST scan of `fission180/` for Qt subclasses defined in a function and
+    closing over its locals: `E8-qt-ui-verify/scan_nested_qt_classes.txt`, 27 classes, 17 with
+    closures): leaking as described: `taskui.py:424` (holds the panel through `poll`: the big one),
+    `blend_field.py:124` (the field and its panel), `theme.py:319` (the panel widget's Python side),
+    `taskui.py:1176`, `preview.py:546`, `blend_field.py:271` (these three set `panel = None` in
+    `remove()`, so only the small guard object and its class stay). **Not leaking** on the normal
+    path: `handles3d.py:105` (`remove()` drops the filter: `self.filter = None`, `:142-143`, which
+    breaks the cycle), `extrude_ui.py:1273` (the panel's close drops `_mouse_filter`, `:1339`),
+    `value_limits.py:822` (its class closes over `kinds`, `move`, `none` only, not over its owner).
+    **Missing from the list**: `neon_popups.py:377` (`Overlay` per Neon error glitch, closes over
+    `owner`, which holds it as `self.overlay`), `vr_pointer.py:247` (`Filter` per `RealMouseGuard`,
+    closes over `guard`, which holds it as `self.filter`, `:166`: one per VR pointer, small).
+    Converting the non-leaking ones too is harmless and keeps one rule.
+  - Fix safe: the probe ran both dialogs 8 times each with the swapped classes and no error
+    (`errors: []`); the GUI scenarios named in the test remain the proof.
 
 ### E8-02 Each sketch opened and closed leaves a full set of FreeCAD menus behind (FreeCAD core)
 
@@ -237,6 +290,36 @@ does (`harness.task_button`).
   panel closed, change the design 5 times: `BrowserWidget.refresh` / `TimelineWidget.refresh` run 0
   times (wrappers as in `qt_probe.py wrap_methods`); open the X panel: its first picture shows the
   changed design (rows and steps match `timeline_ops.timeline`). `xr_check.sh` green.
+- **Verification (2026-12-14): the cost is CONFIRMED in Quest mode; the fix as written is NOT safe
+  (it would change how designs behave on the Quest).**
+  - *Measured in Quest mode* (`E8-qt-ui-verify/quest_probe.py`, `run_quest.sh`, `out/Q1.json`: real
+    FreeCAD + Fission with `FISSION180_TEST_QUEST_MODE=fake`, the pretend headset of `fake_xr.py`
+    started as `quest_mode_gui.py` starts it, VR running (70 frames), main window off screen,
+    **X panel closed** (`open_panel_name` None), 8-body design): browser and timeline "visible",
+    both poll timers active; each of 3 design changes ran `BrowserWidget.refresh` 1, `.tree` 1,
+    `TimelineWidget.refresh` 1; 6 s idle ran 2 browser and 1 timeline safety reads. So on the Quest
+    every change pays the reads for panels nobody sees, as claimed (times as in B1).
+  - *Why `stop()` must not be used*: `TimelineWidget.stop()` (`timeline_ui.py:757-767`) also calls
+    `ops.remove_guard()` (`timeline_ops.py:341-348`), which takes away the `RecomputeGuard` document
+    observer that settles the design after every recompute (`timeline_ops.py:248-276`), and removes
+    the `_UndoWatcher` (`timeline_ui.py:418-428`) through which Fission recomputes after Undo / Redo
+    as Fusion does (`after_undo`, `:769-794`). On the PC the timeline is stopped only when Fission's
+    interface is switched off (`shell.py:385-397`). Stopping it whenever the X panel closes would
+    leave red / waiting steps after an undo and skip the settle step on the Quest: a behaviour change.
+    On the browser side, `refresh()` is what keeps Fusion's Active Component Visibility up to date
+    (`browser_ui.py:1503` -> `_follow_active` `:825-833` -> `component_look.update`; "The browser
+    calls update() as it follows the active component", `component_look.py:9-11`; no other caller):
+    a `refresh(force=True)` that only marks the browser stale would leave the 3D view un-dimmed (or
+    wrongly dimmed) in VR after a component is activated or a body added, until the X panel opens.
+  - *Fix that keeps behaviour*: Quest mode only, while the X panel is closed: stop only the two poll
+    timers (`_timer`) and make `refresh()` skip the design read and row rebuild (mark stale), but keep
+    everything `start()` installed (doc_epoch, undo_fast, `ops.install_guard`, the undo watcher) and
+    still run `_follow_active(doc)` on each change (it reads only the active component,
+    `component_look.py:66-96`); the selection observer may pause. On opening: refresh before
+    `XPanel._keep` builds the mirror (`vr_windows.py:213-221` checks `isVisible()` first; the
+    timeline's `_follow_history_mode` may hide its dock on that refresh). Saving unchanged (the reads
+    are the cost); risk medium. Add to the test: in Quest mode with the X panel closed, activate a
+    component and check the outside bodies are dimmed; undo a step and check the design recomputed.
 
 ### E8-04 Style sheets set again with the same text re-style the widget each time
 
@@ -359,6 +442,25 @@ does (`harness.task_button`).
   pictures on the Quest; VR's menus are separate windows and keep working (measured).
 - **Test**: Quest-mode GUI test: after a design change, 0 paint events reach the ribbon, status bar,
   NavBar and ViewCube; a ribbon menu opened from VR still shows (non-blank grab).
+- **Verification (2026-12-14): CONFIRMED but smaller than estimated, and it misses the larger
+  painters.** Measured in Quest mode (`out/Q1.json`, see E8-03's verification: VR running, X panel
+  closed, a Pad length changed + recompute, 3 reps, identical): **23 paint events per change**, 0 in 6
+  s idle. Of those, the parts this fix targets: 8 unnamed `QToolButton`s, 1 `Fission180NavBar`, 1
+  `Fission180ResizeGrip` (10 paints; no status bar or ViewCube paint seen). The rest: the empty Tasks
+  overlay, 9 layers (`OverlayTabWidget#OverlayRight` ... `TaskPanel`), and the 3D view's
+  containers, 4 (`QMdiSubWindow`, `Gui::View3DInventor`, `QStackedWidget`,
+  `Gui::View3DInventorViewer`). The report's remark that "Quest mode already silences" the view's
+  containers is wrong: only the `QOpenGLWidget` is silenced (`quest_mode.py:218-223`); the four
+  containers still paint once per change, each about 1.18 Mpx (B1 `paint_area_by_receiver`, `doc
+  length`). VR never grabs them (VR draws the scene itself; mouse events still reach a widget with
+  updates off), so they belong in this fix (not timed: how much each container paint costs was not
+  measured). The Tasks overlay: VR mirrors it only while a dialog is open (`vr_windows.py:298-305, 390-392`;
+  `task_region`), so it repaints for nobody between dialogs; switching it off and on around dialogs
+  is riskier (left as an idea). VR reads the ribbon only as data (`vr_menus.py:403-415, 1138-1166`:
+  entries, tab buttons, doc tabs); the only VR pixel grab is `vr_panels.py:598` (mirrored windows),
+  so updates off on the ribbon does not blank anything VR shows. Revised saving: ~10 small paints per
+  change (~0.5 ms here at ~50 us each), more with the view containers added; workspace switch in
+  Quest mode not measured.
 
 ### E8-07 Adding or removing one step repaints every step of the timeline
 
@@ -407,6 +509,19 @@ does (`harness.task_button`).
   nothing else needed. (A steady cursor in VR, `QApplication.setCursorFlashTime(0)` while VR runs,
   would also remove it, but that changes what the person sees: only with Luca's OK.)
 - **Risk / Test**: as E3-04.
+- **Verification (2026-12-14): REFUTED for the Quest (true on a PC running VR).** On the Quest no
+  window is ever active (all are `WA_DontShowOnScreen`, `quest_mode.py:198-215`), and Qt gives a
+  widget the real keyboard focus, which starts the caret blinking, only in the active window: the
+  widget becomes the window's focus child and nothing more. Measured twice: plain PySide6 6.8.3
+  under xvfb (`micro/caret_offscreen.py`): a normal dialog's line edit with focus painted **7 times
+  in 4 s**, the same dialog with `WA_DontShowOnScreen` was not active, its edit had no focus and
+  painted **0 times**; and in Quest mode (`out/Q1.json caret`): a dialog given the focus the way VR
+  gives it (`vr_panels.give_focus` + `activateWindow`): off screen, `isActiveWindow` False,
+  `QApplication.focusWidget()` not the edit, `hasFocus` False, the window's focus widget the edit,
+  **0 paints of the edit in 4 s** (cursorFlashTime 1,000). So no caret blinks and nothing is
+  re-copied on the headset. (Side note for the VR-only work, not efficiency: it also means no text
+  caret is drawn at all in a Quest dialog field.) On a PC with a headset the cost stands as
+  described (D1: 34 paints in 6 s), small; E3-04 covers it.
 
 ## Checked, nothing worth changing (or already reported elsewhere)
 
@@ -458,3 +573,88 @@ does (`harness.task_button`).
   `micro/class_per_call.py`, `micro/filter_keepalive.py`, `README.txt`.
 - Raw data: `.fission180-cache/quest-native/E8-qt-ui/out/{t1,t2,A1,B1,C1,D1,E1,F1,G2,H1}.json` and
   `.log`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above (verdicts also under each finding). Sandbox: 4 shared
+x86_64 cores (load 3-5 from other agents' builds), Mesa llvmpipe, real FreeCAD 1.1.4 AppImage
+(PySide6 6.8.3, Python 3.11) with Fission from this checkout under xvfb (`gui_env.sh`), and plain
+PySide6 for the small tests. No source file changed; everything is in
+`.fission180-cache/quest-native/E8-qt-ui-verify/` (`README.txt` lists the runs).
+
+### In plain words (for Luca)
+
+- The biggest one holds: command dialogs stay in memory after they close (E8-01). I re-measured it
+  (about 0.55 MB per Extrude, 0.65 MB per Fillet) and tried the proposed fix in the running program:
+  it frees about three quarters of it. A smaller part (0.13-0.19 MB per dialog) still stays and needs
+  its own hunt in wave 2. The report's explanation of the cause was slightly off (it is any "loop" of
+  references through a class made inside a function, not the event filter as such); that widens
+  the rule wave 2 must follow, not the fix.
+- The FreeCAD menu leak on every sketch (E8-02) holds as written.
+- Stopping the browser and timeline while the X panel is closed (E8-03) would save what the report
+  says, but done as written it would also switch off two things that change your designs (the
+  clean-up after every rebuild, and Fusion's rebuild after Undo) and the dimming of other components.
+  I wrote down a safe way to do it.
+- The style-sheet check (E8-04) holds and is safe.
+- Three smaller ones are weaker than claimed: the browser-eye fix (E8-05) as written would only move
+  the work half a second later; the timeline fix (E8-07) helps only when all steps fit on screen; the
+  blinking cursor (E8-08) does not happen on the Quest at all (no window there is ever "active", so
+  no cursor blinks).
+- New: every right-click menu (timeline, browser, application menu, workspace menu and 13 more) is
+  kept in memory after it closes: about 66-244 KB each, for the whole session.
+
+### Verdicts
+
+| Finding | Verdict | Fix keeps behaviour? | Saving after verification |
+|-|-|-|-|
+| E8-01 dialogs never freed | confirmed (mechanism and sites corrected) | yes | ~0.40 MB per Extrude, ~0.47 MB per Fillet (measured: 0.54 -> 0.14, 0.66 -> 0.19); 0.13-0.19 MB per dialog still kept |
+| E8-02 FreeCAD menus per sketch | confirmed | yes (fix a) | 1.2-1.6 MB, 58 widgets per sketch edit (data re-read) |
+| E8-03 browser/timeline unseen on the Quest | confirmed (measured in Quest mode) | **no, as written**: safe variant given | 1 browser + 1 timeline read per change (~40-50 ms here) and the idle safety reads |
+| E8-04 same style sheet re-set | confirmed | yes | ~0.3-0.4 ms per Move/Copy drag event; 61-102 us (bare) / 230-331 us (window) per call vs 0.4 us |
+| E8-05 browser eye re-reads | uncertain | as written yes, but it saves nothing | ~0 as written; up to 28-47 ms per click only with the gate / signature kept in step |
+| E8-06 hidden parts paint on the Quest | confirmed, smaller | yes | ~10 small paints per change in Quest mode (~0.5 ms here); add the 3D view's 4 containers |
+| E8-07 timeline step repaint | uncertain | not checked (ordering) | ~4-5 ms per add only when every step fits; ~0 on long timelines |
+| E8-08 caret blink in VR | refuted for the Quest | n/a | 0 on the Quest (0 caret paints measured); stands on a PC with a headset |
+
+### Missed in this area
+
+- **Right-click and drop-down menus are never deleted** (per event: each time one opens; RAM for the
+  session). 17 places make `QtWidgets.QMenu(<long-lived widget>)`, `exec_()` it and never
+  `deleteLater()` it (AST scan): `timeline_ui.py:1726` (step menu) and `:1607`, `browser_ui.py:2466`
+  (row menu, shown at `:2453`), `ribbon_ui.py:918` (the application menu, which also builds a copy
+  of each FreeCAD menu, `:952`), `:846` (workspace menu), `:789`, `:815`, `:1025`, `:1311`,
+  `animation_timeline_ui.py:542, 803`, `appearance_ui.py:822, 839`, `material_ui.py:294`,
+  `data_panel_ui.py:957, 1906`, `drawing_sheets_ui.py:145`, `scripts_ui.py:568`. Measured
+  (`micro/menu_leak.py`, a 24-entry menu with a submenu, 200 opens): **+2 widgets and +66 KB per
+  menu** under xcb (the same with `WA_DontShowOnScreen`, as on the Quest), **+244 KB** with Qt's
+  offscreen raster platform (backing store kept in the process, as on Android); with `deleteLater()`
+  after it closes: +1.4-1.5 KB. Fix: `menu.deleteLater()` after `exec_()` returns (or
+  `WA_DeleteOnClose`); behaviour identical. Test: open/close each menu 20 times, widget count flat.
+- **Signal connections to a lambda / `functools.partial` that closes over the owner of a
+  Python-owned QObject are never freed** (same root as E8-01: the connection is held where Python's
+  collector cannot see it; `micro/signal_cycle.py`: QTimer held by its owner, `timeout` connected to
+  `lambda: self.tick()`: 50/50 owners kept; a bound method `self.tick`: 0/50). A scan of
+  `self.X = QtCore.QTimer()` / `QObject()` without parent followed by such a connection found none;
+  widgets deleted by Qt release their connections. Wave 2: add both patterns to one leak check.
+- **Sketch edit keeps ~0.4 MB and ~660 Python objects per enter/leave beyond the menus** (D1
+  `sketchcycle`: +678 objects and +1.58 MB per cycle; E1 `workbench` round trip without a sketch: +20
+  objects and +1.18 MB). Not traced; likely the same class of reference loop in the sketch tools.
+- **On the Quest the 3D view's containers still paint on every change** (Q1: `QMdiSubWindow`,
+  `View3DInventor`, `QStackedWidget`, `View3DInventorViewer`, 1 paint each per change, ~1.18 Mpx each
+  in B1): see E8-06's verification.
+- Not efficiency, for the VR-only work: on the Quest no dialog field ever has the real keyboard focus,
+  so no text caret is drawn (E8-08's verification).
+
+### How it was checked
+
+- E8-01: `micro/pin_mechanism*.py`, `typeref.py`, `traverse.py`, `attr_error.py` (plain PySide6);
+  `leakfix_probe.py` in real FreeCAD: `out/V0.json` (as-is), `V1.json` (report's fix applied at run
+  time), `V2.json` (fix + grown types), `V3.json` (referrer chains); AST scan
+  `scan_nested_qt_classes.py` -> `scan_nested_qt_classes.txt`.
+- E8-02: code and the report's raw `E1.json` / `D1.json` (not re-run).
+- E8-03 / E8-06 / E8-08: `quest_probe.py` in Quest mode (`FISSION180_TEST_QUEST_MODE=fake`):
+  `out/Q1.json`; `micro/caret_offscreen.py` (xcb).
+- E8-04: `micro/same_qss.py` with Fission's own app style sheet text.
+- E8-05: code reading and B1's `epoch_delta` / method times.
+- E8-07: `micro/timeline_relayout.py`.
+- Missed menus: `micro/menu_leak.py`, `menu_leak_dontshow.py`; signal loops: `micro/signal_cycle.py`.

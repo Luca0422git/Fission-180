@@ -305,27 +305,15 @@ EOF
         || die "MainGui.o has no fission180_freecad_main after renaming"
     "${F180_LLVM}/bin/llvm-nm" "${WORK}/MainCmd.o" | grep -q " T fission180_freecad_cmd_main$" \
         || die "MainCmd.o has no fission180_freecad_cmd_main after renaming"
-    # The load group (stage.py preload.txt): libfission180_app.so needs each of these under its
-    # APK name. lld writes a library's SONAME into NEEDED, and FreeCAD's modules keep SONAMEs such
-    # as Part.so (an APK cannot install that name), so those are linked through an empty stand-in
-    # whose SONAME is the APK name (stubs/, link time only; the APK holds the real file).
+    # Group 1 (stage.py preload.txt, its libFreeCAD* part): libfission180_app.so needs FreeCAD's
+    # core libraries (MainGui.o calls them); the modules form group 2 (step 4b).
     PRELOAD=""
-    rm -rf "${WORK}/stubs" && mkdir -p "${WORK}/stubs"
-    : > "${WORK}/stubs/empty.c"
     while IFS= read -r n; do
-        [ -n "${n}" ] || continue
-        real="${WORK}/package/libs/${F180_ABI}/${n}"
-        [ -f "${real}" ] || die "preload library ${n} is not in the package"
-        so="$("${READELF}" -d "${real}" | sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p')"
-        if [ "${so}" = "${n}" ]; then
-            item="${real}"
-        else
-            item="${WORK}/stubs/${n}"
-            "${CC_ANDROID}" -shared -nostdlib -Wl,-soname,"${n}" -o "${item}" "${WORK}/stubs/empty.c"
-        fi
-        PRELOAD="${PRELOAD:+${PRELOAD};}${item}"
+        case "${n}" in libFreeCAD*) ;; *) continue ;; esac
+        [ -f "${WORK}/package/libs/${F180_ABI}/${n}" ] || die "preload library ${n} is not in the package"
+        PRELOAD="${PRELOAD:+${PRELOAD};}${WORK}/package/libs/${F180_ABI}/${n}"
     done < "${WORK}/stage/preload.txt"
-    [ -n "${PRELOAD}" ] || die "stage.py listed no library for the load group"
+    [ -n "${PRELOAD}" ] || die "stage.py listed no FreeCAD core library for the load group"
     # The prefix libraries FreeCAD's three core libraries link (fmt, Boost, ...): MainGui.o may
     # call them directly.
     EXTRA_LINK=""
@@ -358,6 +346,72 @@ SETTINGS="${WORK}/build/android-Fission180-deployment-settings.json"
 [ -f "${SETTINGS}" ] || die "no ${SETTINGS}"
 
 # ---------------------------------------------------------------------------------------------
+# 4b. (fission) libfission180_mods.so: group 2, every FreeCAD module, Fission180XR and pivy
+#     (python/sitecustomize.py dlopen()s it at Python's first import of one of them; stage.py's
+#     docstring says why not earlier). Its NEEDED list is group 1's load order (the breadth-first
+#     order the Android linker builds for libfission180_app.so, root first), then the modules: a
+#     symbol group 1 defines therefore binds to the same definition in both groups. lld writes a
+#     library's SONAME into NEEDED, and FreeCAD's modules keep SONAMEs such as Part.so (an APK
+#     cannot install that name), so those are linked through an empty stand-in whose SONAME is the
+#     APK name (stubs/, link time only; the APK holds the real file). An empty library itself.
+if [ "${FLAVOR}" = "fission" ]; then
+    rm -rf "${WORK}/stubs" && mkdir -p "${WORK}/stubs"
+    : > "${WORK}/stubs/empty.c"
+    SYSROOT_LIB="${F180_LLVM}/sysroot/usr/lib/${F180_TRIPLE}"
+    "${HOST_PY}" -I - "${READELF}" "${WORK}/build/libfission180_app.so" "${WORK}/stage/preload.txt" \
+        "${WORK}/package/libs/${F180_ABI}" "${QT_A}/lib" "${SYSROOT_LIB}" "${SYSROOT_LIB}/${F180_API}" \
+        > "${WORK}/group2.txt" <<'GROUP2'
+import os, re, subprocess, sys
+readelf, root, preload, pkg, qtlib, sysroot, sysapi = sys.argv[1:8]
+def where(name):
+    for d in (pkg, qtlib, sysroot):
+        if os.path.isfile(os.path.join(d, name)):
+            return os.path.join(d, name)
+    if os.path.isfile(os.path.join(sysapi, name)):
+        return "SYSTEM"          # Android's own library: a leaf here (its own NEEDED are Android's)
+    sys.exit("[Fission 180] group 2: %s found nowhere" % name)
+def needed(path):
+    out = subprocess.run([readelf, "-d", path], capture_output=True, text=True, check=True).stdout
+    return re.findall(r"\(NEEDED\)\s+Shared library: \[(.*?)\]", out)
+# group 1 in the linker's breadth-first order, the root first
+order, queue, seen = [], [("libfission180_app.so", root)], {"libfission180_app.so"}
+while queue:
+    name, path = queue.pop(0)
+    order.append((name, path))
+    if path == "SYSTEM":
+        continue
+    for n in needed(path):
+        if n not in seen:
+            seen.add(n)
+            queue.append((n, where(n)))
+modules = [n for n in open(preload).read().split() if not n.startswith("libFreeCAD")]
+for n in modules:
+    if n in seen:
+        sys.exit("[Fission 180] group 2: module %s is already in group 1" % n)
+for name, path in order:
+    print("%s\t%s" % (name, os.path.join(root if name == "libfission180_app.so" else (sysapi if path == "SYSTEM" else os.path.dirname(path)), name)))
+for n in modules:
+    print("%s\t%s" % (n, os.path.join(pkg, n)))
+GROUP2
+    MODS_ITEMS=()
+    while IFS=$'\t' read -r n path; do
+        so="$("${READELF}" -d "${path}" | sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p')"
+        if [ "${so}" = "${n}" ]; then
+            MODS_ITEMS+=("${path}")
+        else
+            "${CC_ANDROID}" -shared -nostdlib -Wl,-soname,"${n}" -o "${WORK}/stubs/${n}" "${WORK}/stubs/empty.c"
+            MODS_ITEMS+=("${WORK}/stubs/${n}")
+        fi
+    done < "${WORK}/group2.txt"
+    "${CC_ANDROID}" -shared -nostdlib -Wl,-soname,libfission180_mods.so -Wl,--no-as-needed \
+        -o "${WORK}/build/libfission180_mods.so" "${WORK}/stubs/empty.c" "${MODS_ITEMS[@]}" \
+        || die "linking libfission180_mods.so failed"
+    N_MODS="$(grep -vc "^libFreeCAD" "${WORK}/stage/preload.txt" || true)"
+    N_ALL="$(grep -c . "${WORK}/group2.txt")"
+    f180_log "build_apk: load groups: group 1 (libfission180_app.so) $((N_ALL - N_MODS)) libraries in load order; group 2 (libfission180_mods.so) needs those, then ${N_MODS} modules"
+fi
+
+# ---------------------------------------------------------------------------------------------
 # 5. androiddeployqt + Gradle: --release = Gradle's release build type (not debuggable), unsigned
 #    (step 6 signs it); otherwise the debug build type (debuggable, so `adb shell run-as` reaches the
 #    app's files). The native code is our Release build either way. Gradle's 8.10 wrapper and the
@@ -371,8 +425,8 @@ rm -rf "${WORK}/build/android-build"
 mkdir -p "${WORK}/build/android-build/libs/${F180_ABI}"
 cp "${WORK}/build/libFission180_${F180_ABI}.so" "${WORK}/build/android-build/libs/${F180_ABI}/"
 if [ "${FLAVOR}" = "fission" ]; then
-    # (into the package folder androiddeployqt copies; not a Qt "extra lib": nothing loads it before main())
-    cp "${WORK}/build/libfission180_app.so" "${WORK}/package/libs/${F180_ABI}/"
+    # (into the package folder androiddeployqt copies; not Qt "extra libs": nothing loads them before main())
+    cp "${WORK}/build/libfission180_app.so" "${WORK}/build/libfission180_mods.so" "${WORK}/package/libs/${F180_ABI}/"
 fi
 ok=0
 for attempt in 1 2 3 4; do
