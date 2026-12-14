@@ -294,6 +294,44 @@ def _words(text):
     return [_stem(w) for w in re.findall(r"[a-z0-9]+", str(text or "").lower()) if w not in _STOP]
 
 
+# The words of the texts every search reads again (each GOALS phrase; each tool's name and
+# title, ribbon place and description), worked out once per text instead of at every search
+# (S01-08: 7-12 ms -> 0.1-0.3 ms a search, the same scores). Kept by the exact texts, so a
+# changed text is worked out anew.
+_GOAL_WORDS = {}  # phrase -> its words
+_TOOL_WORDS = {}  # (name, title, ribbon, description) -> (own words, ribbon's, purpose's)
+_MOST_KEPT = 4096  # (only the catalogue's texts in practice; a guard against endless growth)
+
+
+def _goal_words(phrase):
+    if type(phrase) is not str:
+        return set(_words(phrase))
+    words = _GOAL_WORDS.get(phrase)
+    if words is None:
+        if len(_GOAL_WORDS) >= _MOST_KEPT:
+            _GOAL_WORDS.clear()
+        words = _GOAL_WORDS[phrase] = frozenset(_words(phrase))
+    return words
+
+
+def _tool_words(name, entry):
+    """(own, ribbon, about): the words find_tools scores a tool by."""
+    texts = (name, entry.get("title", ""), entry.get("ribbon", ""), entry.get("description", ""))
+    kept = _TOOL_WORDS.get(texts) if all(type(t) is str for t in texts) else None
+    if kept is not None:
+        return kept
+    own = set(_words(name.replace("_", " ")))
+    own |= set(_words(texts[1]))
+    ribbon = set(_words(texts[2]))
+    about = set(_words(purpose(texts[3], limit=400)))
+    found = (frozenset(own), frozenset(ribbon), frozenset(about))
+    if all(type(t) is str for t in texts):
+        if len(_TOOL_WORDS) >= _MOST_KEPT:
+            _TOOL_WORDS.clear()
+        _TOOL_WORDS[texts] = found
+    return found
+
+
 def find_tools(query, tools, limit=10):
     """The tools for a goal in plain words ("round the edges", "make it hollow", "turn a mesh
     into a solid"), best first: [(name, score)]. tools: {name: {"title", "ribbon",
@@ -304,7 +342,7 @@ def find_tools(query, tools, limit=10):
         return []
     scores = {}
     for phrase, names in GOALS:
-        goal_words = set(_words(phrase))
+        goal_words = _goal_words(phrase)
         hit = len(asked & goal_words)
         if not hit:
             continue
@@ -313,10 +351,7 @@ def find_tools(query, tools, limit=10):
             if name in tools:
                 scores[name] = scores.get(name, 0.0) + weight / (1.0 + 0.25 * rank)
     for name, entry in tools.items():
-        own = set(_words(name.replace("_", " ")))
-        own |= set(_words(entry.get("title", "")))
-        ribbon = set(_words(entry.get("ribbon", "")))
-        about = set(_words(purpose(entry.get("description", ""), limit=400)))
+        own, ribbon, about = _tool_words(name, entry)
         score = 1.5 * len(asked & own) + 0.8 * len(asked & ribbon) + 0.4 * len(asked & about)
         if score:
             scores[name] = scores.get(name, 0.0) + score / max(1.0, len(asked)) ** 0.5
