@@ -118,7 +118,7 @@ def _send(text):
         except Exception as exc:
             _warn_once("the status screen", exc)
     if not text:
-        log("Quest mode: the status screen is hidden (VR runs)")
+        log("Quest mode: the status screen is hidden (%s)" % ("Fission's window is up" if STATE.get("window_up") else "VR runs"))
         return
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     problem = [line for line in lines if line.startswith("VR could not start")]

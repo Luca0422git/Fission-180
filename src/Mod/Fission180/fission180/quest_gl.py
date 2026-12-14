@@ -320,6 +320,14 @@ def _guard_report(module):
             state = getattr(module, "_state", None)
             if isinstance(state, dict) and state.get("gl") is not None:
                 return state["gl"]
+            try:  # a phone or tablet (flat mode): read on the flat screen's context at its start
+                from . import flat_mode
+
+                said = flat_mode.STATE.get("gl_strings")
+                if said:
+                    return said
+            except Exception:
+                pass
             text = vr_gl_strings(getattr(module, "_gl_strings", _strings))
             if text is None:
                 return "the Quest's (read through VR's OpenGL once VR runs)"

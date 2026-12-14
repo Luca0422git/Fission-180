@@ -171,6 +171,24 @@ def b_settings_kept():
     preferences_ui.save({"interface_size": "100"})
 
 
+def b_on_screen():
+    from fission180 import home_notices_ui, marking_menu
+
+    main = Gui.getMainWindow()
+    area = main.frameGeometry()
+    menu = marking_menu.open_at(QtCore.QPoint(area.center().x(), area.bottom() - 10))
+    rect = menu.frameGeometry()
+    h.check("B a right click at the window's bottom: the whole menu is on the screen (moved up)",
+            area.contains(rect), (rect, area))
+    menu.close()
+    sheet = home_notices_ui.CheatSheet(main, "# Cheat sheet")
+    screen = main.screen().availableGeometry()
+    h.check("B the cheat sheet is no taller or wider than the screen",
+            sheet.height() <= screen.height() - 40 and sheet.width() <= screen.width() - 40,
+            (sheet.size(), screen))
+    sheet.deleteLater()
+
+
 # -- C --------------------------------------------------------------------------------------------
 def c_design():
     doc = App.newDocument("FlatBox")
@@ -428,7 +446,7 @@ def h_idle():
     h.check("H nothing changes, nothing is drawn (no picture loop through the Coin sensor)", grown <= 1, grown)
 
 
-STEPS = [a_chosen, b_window, b_settings_kept, c_design, c_fit, c_drawn, d_one_context, d_second, d_second_seen, d_back_to_first,
+STEPS = [a_chosen, b_window, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
          h_idle_start, h_idle]
 h.run("flat_mode", STEPS, paced_by="state")

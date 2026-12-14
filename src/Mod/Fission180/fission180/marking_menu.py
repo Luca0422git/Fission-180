@@ -264,10 +264,29 @@ def _dialog_open():
 
 
 def open_at(global_pos):
-    menu = MarkingMenu(global_pos, Gui.getMainWindow())
+    main = Gui.getMainWindow()
+    menu = MarkingMenu(global_pos, main)
+    keep_inside(menu, main)
     menu.show()
     menu.raise_()
     return menu
+
+
+def keep_inside(menu, main):
+    """A right click near the window's edge: the menu (420 x 640, centred on the click) moved
+    the least so that all of it shows, as the sketch's own menu does (sketch_marking). On a
+    phone's 686-pixel-high window a click in the lower half put the bottom rows off the screen
+    (2026-12-14). Never raises."""
+    try:
+        from . import dialog_fit
+
+        area, rect = main.frameGeometry(), menu.frameGeometry()
+        x, y, _w, _h = dialog_fit.fitted((rect.x(), rect.y(), rect.width(), rect.height()),
+                                         (area.x(), area.y(), area.width(), area.height()))
+        if (x, y) != (rect.x(), rect.y()):
+            menu.move(x, y)
+    except Exception as exc:
+        warn("marking menu: %s" % exc)
 
 
 def _open_for_state(global_pos, view_widget=None):

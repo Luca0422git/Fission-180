@@ -87,6 +87,7 @@ STATE = {
     "gl4es": None,  # Android: gl4es (libgl4es_f180.so), started on the flat screen's context
     "gl4es_needed": False,  # Android: Coin draws only once gl4es started
     "gl4es_said": "",
+    "gl_strings": "",  # Android: the graphics chip and driver (_gl_strings), for Report a problem
     "render": core.RENDER_DIRECT,  # Android: how the flat screen draws (flat-render.txt), read once
     "render_said": "",
     "fbo": None,  # the "fbo" fallback (_FboPath), None: direct
@@ -424,6 +425,31 @@ class _Screen:
 GL4ES_LIB = "libgl4es_f180.so"
 
 
+def _gl_strings(lookup, gl4es):
+    """The phone's graphics chip and driver, read on the flat screen's context while it is current
+    (OpenGL ES's own answers, then gl4es' version): Help > Report a problem shows it (quest_gl's
+    report guard) and the log keeps it, for drawing problems that only one chip has. "" when it
+    cannot be read. Never raises."""
+    import ctypes
+
+    try:
+        address = lookup(b"glGetString")
+        if not address:
+            return ""
+        get = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_uint)(address)
+
+        def text(name):
+            value = get(name)
+            return value.decode("utf-8", "replace") if value else "?"
+
+        gl4es.f180_glGetString.restype = ctypes.c_char_p
+        version = gl4es.f180_glGetString(0x1F02)
+        return "%s / %s (%s); gl4es %s" % (text(0x1F02), text(0x1F01), text(0x1F00),
+                                          version.decode("utf-8", "replace") if version else "?")
+    except Exception:
+        return ""
+
+
 def _loaded_lib(name):
     """The path of an app library already loaded (/proc/self/maps), else its name."""
     try:
@@ -493,7 +519,8 @@ def _start_gl4es(screen):
                 break
         STATE["gl4es"] = gl4es
         STATE["gl4es_said"] = "started on the flat screen's context"
-        log("Flat mode: gl4es started on the flat screen's OpenGL ES context")
+        STATE["gl_strings"] = _gl_strings(lookup, gl4es)
+        log("Flat mode: gl4es started on the flat screen's OpenGL ES context (%s)" % STATE["gl_strings"])
         _choose_render(gl4es, lookup)
     except Exception as exc:
         STATE["gl4es_said"] = "could not start: %s" % exc
@@ -934,7 +961,11 @@ def _full_screen():
             STATE["full_screen"] += 1
             main.showFullScreen()
         geometry = main.screen().availableGeometry() if main.screen() is not None else main.geometry()
-        kind = core.screen_kind(geometry.width(), geometry.height())
+        # (Android's own size first, the screen's shorter side in dp: Qt's pixels are not dp any more
+        #  once an interface size is chosen; a 60 % phone looked like a tablet)
+        said = str(os.environ.get("F180_SCREEN_DP", "") or "").strip()
+        kind = (core.screen_kind(int(said), int(said)) if said.isdigit() and int(said) > 0
+                else core.screen_kind(geometry.width(), geometry.height()))
         if kind != STATE["kind"]:
             STATE["kind"] = kind
             log("Flat mode: full screen on a %s (%d x %d device-independent pixels)"
