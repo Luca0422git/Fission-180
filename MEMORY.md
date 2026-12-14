@@ -4,6 +4,18 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (night): FIRST PHONE RUN WORKS (candidate 6, Luca's $40 Moto G 2025).** Window up, 3D drawn, a sketch
+extruded into Body1. c6 lacks c7's load-group path fix (Sketcher/Part loaded outside group 2 when Python names the app
+folder /data/data/...), so some broken tools may be that. Luca: "kinda mega cooked... if we run through all the tests we
+could get it in proper working order": agree the test plan with him (his list of what is broken first; then the whole
+suite in phone mode on a phone-sized screen; then ONE new APK, wait for his result) before building anything. UI far too
+big (pixel ratio ~1.75: ~410 Qt pixels tall); a smaller interface size never showed. Root cause: Fission's Preferences
+changed it only in memory, FreeCAD writes user.cfg only at a clean exit, a phone ends apps without one, and flat mode
+(unlike Quest mode) never saved on leaving the front. Proven in qemu: a saved 75 % sets QT_SCALE_FACTOR=0.75 (libc sees
+it) before Qt starts. Fixed in 99e1694461 (not in an APK yet): preferences_ui.save writes user.cfg at once (also a PC
+fix: goes to develop with the batch), flat_mode._app_state saves settings + recovery copies on leaving the front, 50 % and
+60 % sizes, a log line with the screen's pixels / pixel ratio / size in use. Open question to Luca: phones start at 60 %?
+
 **2026-12-14 (late night): WHY THE PHONE APKs FAILED - the APK's Fission was stale.** Luca's second bug report
 (candidate 5) had no "Flat mode" line: the APK's fission.zip had no flat_mode at all. build_apk.sh stages Mod/Fission180
 from FreeCAD's Android install, which only `tools/fission180/android/freecad/build.sh gui install` refreshes; c1-c5 were
@@ -1454,24 +1466,6 @@ whatever branch name the session was given (Claude Code makes up names like
 Quick updates come from green "Fission 180 tests" runs on `develop`.
 
 ---
-
-## 2026-12-14 (late): FIRST PHONE RUN WORKS; settings lost on a phone (fixed, not in an APK yet)
-
-- Luca's Moto G 2025 ran the flat APK c6 (a $40 phone): window up, 3D drawn, a sketch
-  extruded into Body1. c6 lacks c7's load-group path fix (Sketcher/Part modules loaded outside
-  group 2 when Python names the app folder /data/data/...): some "cooked" tools may be that. His verdict: "kinda mega cooked... if we run through all the tests we could
-  get it in proper working order". Next: agree the test plan with him before building anything.
-- UI far too big (phone pixel ratio ~1.75: only ~410 Qt pixels tall). Choosing a smaller interface
-  size did nothing after a restart. Root cause: Fission's Preferences changed the setting only in
-  memory; FreeCAD writes user.cfg only at a clean exit, and a phone ends apps without one; flat
-  mode (unlike Quest mode) never saved on leaving the front. Proven in qemu: with the setting
-  saved, Init.py sets QT_SCALE_FACTOR=0.75 and libc's getenv sees it before Qt starts.
-- Fix (experimental-vr): preferences_ui.save writes user.cfg at once (as FreeCAD's own window,
-  respects SaveUserParameter; also a PC fix, goes to develop with the batch); flat_mode._app_state
-  saves settings + recovery copies when Fission leaves the front (quest_mode.save_work(who=));
-  50 % and 60 % sizes; a log line with the screen's pixels, pixel ratio and the size in use.
-  Tests: unit/test_settings_kept_on_phone.py; flat_mode_check 52/0, quest_mode_check passed,
-  unit 5,421 OK, check_waits 0.
 
 ## Where things live
 
