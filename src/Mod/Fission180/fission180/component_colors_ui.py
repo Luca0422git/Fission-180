@@ -12,7 +12,7 @@ node per design, put into each of its 3D views and drawn again after every chang
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import components, log, warn
+from . import components, doc_epoch, log, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore
@@ -49,15 +49,37 @@ def _cycled(obj):
         return 0
 
 
+# components.list_components and each component's place in it, kept while the design does
+# not change: the browser asked for them twice per component row on every repaint (a hover
+# in the 3D view repaints it), 28-36 ms with 30 component rows of a 300-component design
+# (sweep S03-06). The order depends only on which App::Part exist and their IDs; making or
+# deleting one (undo / redo too) moves doc_epoch's counter. Without the watch: no keeping.
+_LISTED = {"key": None, "parts": [], "places": {}}
+
+
+def _listed(doc):
+    """(components.list_components(doc), {component: its place in that list})."""
+    key = (doc.Name, doc_epoch.value()) if doc is not None and doc_epoch.installed() else None
+    if key is not None and _LISTED["key"] == key:
+        return _LISTED["parts"], _LISTED["places"]
+    parts = components.list_components(doc)
+    places = {}
+    for i, part in enumerate(parts):
+        places.setdefault(part, i)  # (the first place, as list.index gives)
+    if key is not None:
+        _LISTED.update(key=key, parts=parts, places=places)
+    return parts, places
+
+
 def component_color(doc, component):
     """The colour of a component (None: the design itself, its top component): one of the
     palette in turn, moved on by Cycle Component Color."""
     index = 0
     if component is not None:
-        parts = components.list_components(doc)
-        try:
-            index = 1 + parts.index(component) + _cycled(component)
-        except ValueError:
+        place = _listed(doc)[1].get(component)
+        if place is not None:
+            index = 1 + place + _cycled(component)
+        else:
             index = 1 + _cycled(component)
     return PALETTE[index % len(PALETTE)]
 
@@ -323,13 +345,13 @@ def row_color(node):
     doc = App.ActiveDocument
     if doc is None:
         return None
-    parts = components.list_components(doc)
+    parts, places = _listed(doc)
     if not parts:
         return None
     if kind == "document":
         return hex_of(component_color(doc, None))
     obj = doc.getObject(node.get("object") or "")
-    if obj is None or obj not in parts:
+    if obj is None or obj not in places:
         return None
     return hex_of(component_color(doc, obj))
 
@@ -380,7 +402,7 @@ def step_colors(item):
     doc = App.ActiveDocument
     if doc is None:
         return []
-    parts = components.list_components(doc)
+    parts, places = _listed(doc)
     if not parts:
         return []
     obj = doc.getObject(getattr(item, "name", "") or "")
@@ -389,7 +411,7 @@ def step_colors(item):
         owners = [_step_owner(doc, item, obj)]
     colors = []
     for owner in owners:
-        color = hex_of(component_color(doc, owner if owner in parts else None))
+        color = hex_of(component_color(doc, owner if owner in places else None))
         if color not in colors:
             colors.append(color)
     return colors
