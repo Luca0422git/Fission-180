@@ -229,10 +229,253 @@ def check_body_patterns_found():
         close(doc)
 
 
+# --- pattern: copies of a pattern of bodies (each copy body bakes only its own) -------------
+
+
+def _old_body_copy_shapes(definition):
+    import Part
+
+    from fission180 import pattern
+
+    kind = pattern.kind_of(definition)
+    options = pattern.read_body_pattern(definition)
+    sources = pattern.source_bodies(definition)
+    shapes = []
+    for index in range(len(sources)):
+        step = pattern.source_step_at(definition, index)
+        shapes.append(pattern._source_shape(step) if step is not None else None)
+    shapes = [s if s is not None and not s.isNull() else None for s in shapes]
+    if all(s is None for s in shapes):
+        return []
+    frame = next((b for b in sources if b is not None), None)
+    place = frame.getGlobalPlacement() if frame is not None else App.Placement()
+    locals_ = []
+    for shape in shapes:
+        if shape is None:
+            continue
+        local = shape.copy()
+        local.transformShape(place.inverse().toMatrix(), True)
+        locals_.append(local)
+    center = Part.makeCompound(locals_).BoundBox.Center if kind == "path" else None
+    moves = pattern.placements(kind, options, [(local, "add") for local in locals_], center)
+    copies = []
+    for move in moves:
+        for shape in shapes:
+            if shape is None:
+                copies.append(None)
+            elif isinstance(move, tuple):
+                _tag, point, normal = move
+                copies.append(shape.mirror(place.multVec(point), place.Rotation.multVec(normal)))
+            else:
+                whole = place.multiply(move).multiply(place.inverse())
+                copy = shape.copy()
+                copy.transformShape(whole.toMatrix(), True)
+                copies.append(copy)
+    return copies
+
+
+def _old_computed_copies(definition):
+    from fission180 import pattern
+
+    try:
+        state = set(definition.State)
+        shape = definition.Shape
+        complete = all(
+            pattern.source_step_at(definition, i) is not None
+            for i in range(pattern.source_count(definition))
+        )
+        if complete and not shape.isNull() and not state & {"Touched", "Invalid", "Error"}:
+            children = [pattern._baked(c) for c in shape.childShapes()]
+            if children:
+                return children
+    except Exception:
+        pass
+    return _old_body_copy_shapes(definition)
+
+
+def _shape_key(shape):
+    """What must be equal between two copies made the old and the new way."""
+    if shape is None:
+        return None
+    box = shape.BoundBox
+    return (
+        shape.ShapeType,
+        round(shape.Volume, 6) if shape.Solids else round(shape.Area, 6),
+        tuple(round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)),
+        tuple(round(v, 6) for v in shape.Placement.Base) + tuple(shape.Placement.Rotation.Q),
+        len(shape.Faces),
+        tuple(tuple(round(c, 6) for c in v.Point) for v in shape.Vertexes),
+        tuple(sorted(shape.ElementMap.items())),
+    )
+
+
+def _same_shapes(name, new, old):
+    check(name + " count", len(new) == len(old), (len(new), len(old)))
+    for i, (a, b) in enumerate(zip(new, old)):
+        ka, kb = _shape_key(a), _shape_key(b)
+        check("%s copy %d" % (name, i), ka == kb, "%s != %s" % (str(ka)[:300], str(kb)[:300]))
+
+
+def _filleted_body(doc, name, x, y):
+    """A body with a fillet and a hole: a shape with a real element map."""
+    body = _cube_body(doc, name, x, y, 12.0)
+    doc.recompute()
+    fillet = body.newObject("PartDesign::Fillet", name + "Fillet")
+    fillet.Base = (body.Group[-2], ["Edge1", "Edge3"])
+    fillet.Radius = 2.0
+    cyl = body.newObject("PartDesign::SubtractiveCylinder", name + "Hole")
+    cyl.Radius = 2.0
+    cyl.Height = 30.0
+    cyl.Placement = App.Placement(V(x + 6, y + 6, -5), App.Rotation())
+    doc.recompute()
+    return body
+
+
+def check_body_pattern_copies():
+    import Part
+
+    from fission180 import pattern
+
+    doc = new_doc("SameBodyCopies")
+    try:
+        a = _filleted_body(doc, "A", 0, 0)
+        b = _cube_body(doc, "B", 0, 30)
+        doc.recompute()
+        check("pattern source has an element map", len(a.Shape.ElementMap) > 0)
+        line = doc.addObject("Part::Feature", "PathLine")
+        line.Shape = Part.makePolygon([V(0, -20, 0), V(80, -20, 0), V(120, 20, 0)])
+        doc.recompute()
+        made = {}
+        made["rectangular"] = pattern.build(
+            "rectangular",
+            {
+                "pattern_type": "bodies",
+                "objects": [(a, ""), (b, "")],
+                "direction": (_origin(a, "X_Axis"), ""),
+                "quantity": 4,
+                "distance": 20.0,
+                "distribution": "spacing",
+            },
+        )
+        doc.recompute()
+        made["circular"] = pattern.build(
+            "circular",
+            {
+                "pattern_type": "bodies",
+                "objects": [(a, "")],
+                "axis": (_origin(a, "Z_Axis"), ""),
+                "quantity": 3,
+                "circular_type": "full",
+            },
+        )
+        doc.recompute()
+        made["mirror"] = pattern.build(
+            "mirror",
+            {
+                "pattern_type": "bodies",
+                "operation": "new_body",
+                "objects": [(a, ""), (b, "")],
+                "plane": (_origin(a, "YZ_Plane"), ""),
+            },
+        )
+        doc.recompute()
+        made["path"] = pattern.build(
+            "path",
+            {
+                "pattern_type": "bodies",
+                "objects": [(b, "")],
+                "path": (line, "Edge1"),
+                "quantity": 3,
+                "distance": 15.0,
+                "distribution": "spacing",
+            },
+        )
+        doc.recompute()
+        for kind, feature in made.items():
+            check("pattern %s built" % kind, "Invalid" not in feature.State, feature.State)
+            old = _old_body_copy_shapes(feature)
+            _same_shapes("body_copy_shapes %s" % kind, pattern.body_copy_shapes(feature), old)
+            check(
+                "copy count %s" % kind,
+                pattern._copy_count(feature) == len(old) and len(old) > 0,
+                (pattern._copy_count(feature), len(old)),
+            )
+            olds = _old_computed_copies(feature)
+            for index in range(len(olds) + 1):
+                count, copy = pattern._computed_copy(feature, index)
+                check("computed copy %s %d count" % (kind, index), count == len(olds))
+                want = olds[index] if index < len(olds) else None
+                check(
+                    "computed copy %s %d" % (kind, index),
+                    _shape_key(copy) == _shape_key(want),
+                )
+            # Each copy body as the pattern made it
+            for copy_obj in pattern._copies_of(feature):
+                want = olds[copy_obj.Index]
+                body = pattern._body_of_copy(copy_obj)
+                check(
+                    "copy body %s %d" % (kind, copy_obj.Index),
+                    body is not None
+                    and round(body.Shape.Volume, 6) == round(want.Volume, 6)
+                    and body.Shape.BoundBox.isInside(want.BoundBox.Center),
+                )
+
+        # One rebuild after a change to A: each copy bakes its own copy only (was N x N)
+        rect = made["rectangular"]
+        copies = len(pattern._copies_of(rect)) + len(pattern._copies_of(made["circular"]))
+        copies += len(pattern._copies_of(made["mirror"]))
+        baked = [0]
+        keep = pattern._baked
+
+        def counting(shape):
+            baked[0] += 1
+            return keep(shape)
+
+        pattern._baked = counting
+        try:
+            a.Group[0].Length = 13.0
+            doc.recompute()
+        finally:
+            pattern._baked = keep
+        check("one bake per copy body", baked[0] == copies, (baked[0], copies))
+        for kind, feature in made.items():
+            olds = _old_computed_copies(feature)
+            for copy_obj in pattern._copies_of(feature):
+                want = olds[copy_obj.Index]
+                body = pattern._body_of_copy(copy_obj)
+                check(
+                    "copy body follows %s %d" % (kind, copy_obj.Index),
+                    body is not None and round(body.Shape.Volume, 6) == round(want.Volume, 6),
+                )
+
+        # A copied body deleted: its places stay (None), the count is the same
+        doc.removeObject(b.Name)  # (the body only: its features stay, as in a plain delete)
+        doc.recompute()
+        for kind in ("rectangular", "mirror", "path"):
+            feature = made[kind]
+            old = _old_body_copy_shapes(feature)
+            _same_shapes("deleted body %s" % kind, pattern.body_copy_shapes(feature), old)
+            check(
+                "deleted body count %s" % kind,
+                pattern._copy_count(feature) == len(old),
+                (pattern._copy_count(feature), len(old)),
+            )
+            olds = _old_computed_copies(feature)
+            for index in range(len(olds)):
+                count, copy = pattern._computed_copy(feature, index)
+                check(
+                    "deleted body computed %s %d" % (kind, index),
+                    count == len(olds) and _shape_key(copy) == _shape_key(olds[index]),
+                )
+    finally:
+        close(doc)
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
     check_body_patterns_found,
+    check_body_pattern_copies,
 ]
 
 

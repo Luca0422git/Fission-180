@@ -2825,19 +2825,19 @@ class BodyCopyFeature:
             # The pattern step was deleted: the copy keeps its shape (pattern_ui removes such
             # orphans right after a delete, as Fusion deletes the copies with the pattern).
             return
-        copies = _computed_copies(definition)
-        if obj.Index >= len(copies):
+        count, copy = _computed_copy(definition, obj.Index)
+        if obj.Index >= count:
             return  # about to be removed by the pattern (fewer copies now)
-        if copies[obj.Index] is None:
+        if copy is None:
             return  # the body it copies was deleted (the pattern step says so): keep the shape
         # design coordinates -> the new body's own (a body in a moved component: components-2)
         body = _body_of_copy(obj)
         if body is not None:
             from . import bodies
 
-            obj.Shape = bodies.to_local(copies[obj.Index], body)
+            obj.Shape = bodies.to_local(copy, body)
         else:
-            obj.Shape = copies[obj.Index]
+            obj.Shape = copy
 
     def dumps(self):
         return None
@@ -2903,16 +2903,7 @@ def body_copy_shapes(definition, shapes=None):
     # The references (an edge of the body, its origin axes) are read in the (first) body's
     # own coordinates; the movements are applied in design coordinates.
     place = frame.getGlobalPlacement() if frame is not None else App.Placement()
-    locals_ = []
-    for shape in shapes:
-        if shape is None:
-            continue
-        local = shape.copy()
-        local.transformShape(place.inverse().toMatrix(), True)
-        locals_.append(local)
-    # Pattern on Path moves the bodies together: their common centre goes along the path
-    center = Part.makeCompound(locals_).BoundBox.Center if kind == "path" else None
-    moves = placements(kind, options, [(local, "add") for local in locals_], center)
+    moves = _body_moves(kind, options, shapes, place)
     copies = []
     for move in moves:
         for shape in shapes:
@@ -2923,15 +2914,54 @@ def body_copy_shapes(definition, shapes=None):
                 copies.append(shape.mirror(place.multVec(point), place.Rotation.multVec(normal)))
             else:
                 whole = place.multiply(move).multiply(place.inverse())
-                copy = shape.copy()
-                copy.transformShape(whole.toMatrix(), True)
-                copies.append(copy)
+                # (one geometry copy, moved: as copy() and then transformShape(.., True), which
+                # copied the geometry twice; the same element names)
+                copies.append(shape.transformed(whole.toMatrix(), True))
     return copies
 
 
-def _computed_copies(definition):
-    """The copies as the pattern step computed them (its compound: it is recomputed before
-    its copies), else computed here (the step is not up to date)."""
+def _body_moves(kind, options, shapes, place):
+    """The moves of a pattern of bodies (placements()), with the copied bodies' shapes in
+    design coordinates (None for a deleted one) and the first body's placement."""
+    locals_ = []
+    center = None
+    if kind == "path":
+        # Pattern on Path moves the bodies together: their common centre goes along the
+        # path, in the (first) body's own coordinates. Only a path needs the bodies' shapes.
+        for shape in shapes:
+            if shape is None:
+                continue
+            local = shape.copy()
+            local.transformShape(place.inverse().toMatrix(), True)
+            locals_.append(local)
+        center = Part.makeCompound(locals_).BoundBox.Center
+    return placements(kind, options, [(local, "add") for local in locals_], center)
+
+
+def _copy_count(definition):
+    """len(body_copy_shapes(definition)), without making the copies: copies x bodies (a
+    deleted body's places included), 0 when every copied body is gone."""
+    kind = kind_of(definition)
+    if kind == "path":
+        return len(body_copy_shapes(definition))  # its moves need the bodies' shapes
+    options = read_body_pattern(definition)
+    sources = source_bodies(definition)
+    present = False
+    for index in range(len(sources)):
+        step = source_step_at(definition, index)
+        # (as body_copy_shapes: a missing step or an empty shape counts as gone)
+        if step is not None and not step.Shape.isNull():
+            present = True
+    if not present:
+        return 0
+    return len(placements(kind, options)) * len(sources)
+
+
+def _computed_copy(definition, index):
+    """(how many copies the step has, copy number `index` or None), as the pattern step
+    computed them (its compound: it is recomputed before its copies), else computed here (the
+    step is not up to date). Only the copy asked for is baked: each copy body asks for its
+    own, and baking every copy for each of them made N x N whole-body copies per rebuild."""
     try:
         state = set(definition.State)
         shape = definition.Shape
@@ -2939,12 +2969,13 @@ def _computed_copies(definition):
             source_step_at(definition, i) is not None for i in range(source_count(definition))
         )
         if complete and not shape.isNull() and not state & {"Touched", "Invalid", "Error"}:
-            children = [_baked(c) for c in shape.childShapes()]
+            children = shape.childShapes()
             if children:
-                return children
+                return len(children), (_baked(children[index]) if index < len(children) else None)
     except Exception:
         pass
-    return body_copy_shapes(definition)
+    copies = body_copy_shapes(definition)
+    return len(copies), (copies[index] if index < len(copies) else None)
 
 
 def _baked(shape):
@@ -3011,7 +3042,7 @@ def _match_copies(feature, sources=None):
         sources = source_bodies(feature)
     if not sources:
         return False
-    count = len(body_copy_shapes(feature))
+    count = _copy_count(feature)
     copies = _copies_of(feature)
     changed = False
     for copy in copies[count:]:
