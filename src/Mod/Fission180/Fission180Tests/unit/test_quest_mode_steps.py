@@ -213,11 +213,13 @@ class LaunchTest(StepsTestBase):
         self.patch("_guard_scenes", lambda: self.calls.append("guard scenes"))
         self.patch("quiet_unseen_parts", lambda: self.calls.append("quiet parts"))
         self.patch("_empty_cache_when_settled", lambda polls: self.calls.append("cache"))
+        self.patch("_x_panel_rests", lambda: self.calls.append("x panel rests"))
+        self.patch("_viewcube_held", lambda: self.calls.append("viewcube held"))
 
     def test_every_step_runs(self):
         quest_mode._launch()
         for done in ("windows in VR", "exits guarded", "try_start", "watch", "guard scenes", "quiet parts",
-                     "cache"):
+                     "cache", "x panel rests", "viewcube held"):
             self.assertIn(done, self.calls)
         self.assertTrue(self.vr.EMPTY_START)
         self.assertIn("vr_keyboard", self.vr.LAYER_MODULES)
@@ -362,6 +364,7 @@ class UnseenPartsTest(StepsTestBase):
         saved = (sys.modules.get("fission180.shell", missing), getattr(fission180, "shell", missing))
         sys.modules["fission180.shell"] = fission180.shell = shell
         self.patch("empty_source_cache", lambda: self.calls.append("cache"))
+        self.patch("_set_aside_at_start", lambda: self.calls.append("set aside"))
         try:
             self.main.children.remove(self.ribbon)
             quest_mode.quiet_unseen_parts()
@@ -369,10 +372,15 @@ class UnseenPartsTest(StepsTestBase):
             quest_mode._empty_cache_when_settled(0)
             self.assertFalse(self.ribbon.on)
             self.assertIn("cache", self.calls)
+            self.assertEqual(self.calls[-2:], ["cache", "set aside"])  # (then the long-lived objects)
             self.patch("quiet_unseen_parts", self.calls.boom("quiet parts"))
             quest_mode._empty_cache_when_settled(0)  # (a failure is told; the cache still goes)
             self.assertEqual(self.calls.count("cache"), 2)
-            self.assertEqual([what for what, _e in self.warned], ["the parts VR never shows"])
+            self.patch("empty_source_cache", self.calls.boom("cache"))
+            quest_mode._empty_cache_when_settled(0)  # (and the objects are still set aside)
+            self.assertEqual(self.calls.count("set aside"), 3)
+            self.assertEqual([what for what, _e in self.warned], ["the parts VR never shows", "the parts VR never shows",
+                                                                   "emptying the source cache"])
         finally:
             if saved[0] is missing:
                 sys.modules.pop("fission180.shell", None)
@@ -461,6 +469,92 @@ class ViewFrameTest(StepsTestBase):
         self.assertTrue(quest_mode._gl_event(gl, True))
         self.assertEqual(gl.switched, [False])
         self.assertEqual(self.warned, [("the 3D view's frame", "the frame is gone")])
+
+
+# -- Python's long-lived objects set aside from its garbage collector (gc.freeze) ------------------
+class Collector:
+    """A stand-in for the gc module: what was asked, in order."""
+
+    def __init__(self):
+        self.asked = []
+        self.frozen = 0
+
+    def unfreeze(self):
+        self.asked.append("unfreeze")
+        self.frozen = 0
+
+    def collect(self):
+        self.asked.append("collect")
+
+    def freeze(self):
+        self.asked.append("freeze")
+        self.frozen = 1000
+
+    def get_freeze_count(self):
+        return self.frozen
+
+
+class SetAsideTest(StepsTestBase):
+    def setUp(self):
+        super().setUp()
+        quest_mode.STATE.update(freezes=core.Freezes(), frozen=None)  # (put back by tearDown)
+        self.gc = Collector()
+        self.logged = []
+        self.patch("log", self.logged.append)
+        self.designs = []
+        self.patch("_design_names", lambda: list(self.designs))
+        self.set_aside = quest_mode.set_aside
+        self.patch("set_aside", lambda action, why: self.set_aside(action, why, collector=self.gc))
+
+    def test_collected_then_set_aside_once_the_start_settled(self):
+        quest_mode._set_aside_at_start()
+        self.assertEqual(self.gc.asked, ["collect", "freeze"])  # (the start's garbage freed first)
+        self.assertEqual(quest_mode.status()["frozen"]["objects"], 1000)
+        self.assertEqual(quest_mode.status()["frozen"]["times"], 1)
+        self.assertIn("set aside from the garbage collector (the start has settled", self.logged[-1])
+
+    def test_a_design_opened_is_set_aside_from_the_watch(self):
+        quest_mode._set_aside_at_start()
+        self.designs.append("Box")
+        quest_mode._set_aside_after_open()  # (opened: still being read and shown)
+        self.assertEqual(self.gc.asked, ["collect", "freeze"])
+        quest_mode._set_aside_after_open()
+        self.assertEqual(self.gc.asked, ["collect", "freeze"] * 2)
+        self.assertIn("(a design was opened", self.logged[-1])
+        quest_mode._set_aside_after_open()
+        self.assertEqual(len(self.gc.asked), 4)  # (once)
+
+    def test_a_design_closed_is_given_back_to_the_collector_first(self):
+        self.designs.append("Box")
+        quest_mode._set_aside_at_start()
+        self.designs.clear()
+        quest_mode._set_aside_after_open()
+        quest_mode._set_aside_after_open()
+        self.assertEqual(self.gc.asked[2:], ["unfreeze", "collect", "freeze"])
+        self.assertIn("(a design was closed", self.logged[-1])
+
+    def test_the_watch_looks(self):
+        looked = []
+        self.patch("_guard_scenes", lambda: None)
+        self.patch("_set_aside_after_open", lambda: looked.append(True))
+        self.patch("_vr", lambda: types.SimpleNamespace(running=lambda: True))
+        quest_mode.STATE.update(restarts=core.Restarts())
+        quest_mode._watch()
+        self.assertEqual(looked, [True])
+
+    def test_a_failure_is_told_never_raised(self):
+        def broken():
+            raise RuntimeError("no FreeCAD")
+
+        self.patch("_design_names", broken)
+        quest_mode._set_aside_at_start()
+        quest_mode._set_aside_after_open()
+        self.assertEqual(self.warned, [("setting long-lived objects aside", "no FreeCAD")] * 2)
+        self.assertEqual(self.gc.asked, [])
+
+    def test_nothing_else_is_asked_of_the_collector(self):
+        self.assertFalse(self.set_aside(None, "why", collector=self.gc))
+        self.assertEqual(self.gc.asked, [])
 
 
 if __name__ == "__main__":

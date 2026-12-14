@@ -63,6 +63,15 @@ rows 5, 6, 8).
   ribbon tab switch, 90 on every workspace switch. On the Quest they are now switched off: a
   design change paints nothing at all there. What VR shows (the browser, the timeline, command
   dialogs, menus, including the ribbon's drop-down menus) still paints.
+- **Fewer hitches and no slow memory growth in VR** (section 16). Python's tidy-up of unused
+  memory used to look at all of Fission's ~165,000 long-lived objects each time (35-60 ms here, a
+  visible hitch in the headset); they are now set aside once the start has settled and after a
+  design opens, and the tidy-up takes under a millisecond. While the X panel is closed, the
+  browser and the timeline no longer re-read the whole design after every change (nobody sees
+  them then); they catch up the moment it opens. The ViewCube, which the headset never shows, no
+  longer follows the camera 25 times a second. And VR no longer asks FreeCAD for the main window
+  and the 3D view's widget every frame (FreeCAD 1.1.4 keeps 144 bytes each time): memory while
+  you look around went from **+462 bytes per frame (~120 MB an hour) to about 0**.
 
 ---
 
@@ -261,6 +270,8 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 |-|-|-|
 | `fission180/vr_view.py` | 4 comment/flag lines after `EXTRA_LAYERS`; 1 changed condition in `start()` | `EMPTY_START = False` (`# QUEST HOOK`) |
 | `fission180/vr_windows.py` | 3 lines after `SKIP_PROPERTY`; the skip line in `shown_windows()` split in two | `OFF_SCREEN_SHOWN = False` (`# QUEST HOOK`) |
+| `fission180/vr_windows.py` | 4 lines after `OFF_SCREEN_SHOWN`; `XPanel.rest`, two calls in `XPanel.update`, one in `Windows.close` (section 16) | `REST_WHILE_X_CLOSED = False` (`# QUEST HOOK`) |
+| `fission180/browser_ui.py`, `timeline_ui.py` | `rest(on)` (module and widget), a resting branch in `refresh` / `_poll`, `find` reads even resting (section 16) | idle on a PC: `_REST["on"]` is never set there |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
 
@@ -494,3 +505,66 @@ and the L check (every 3D view's frame quiet) in `quest_mode_gui.py`: without th
 Left as it is (VR shows it): the task panel's overlay still repaints on workspace switches (27
 paints each); switching it off between dialogs is riskier (E8-06's verification). On a PC nothing
 of this runs (every entry point is Quest mode's).
+
+## 16. Cheap fixes for VR stutter and per-frame waste (finish audit, wave "vr-efficiency")
+
+Four changes; the first three only in Quest mode, the fourth in VR's own code (the PC's VR too).
+
+1. **Python's long-lived objects set aside from its garbage collector** (`quest_mode.set_aside`,
+   `quest_mode_core.Freezes`; startup.md verifier: "GC pauses 58-124 ms"). Once the start has
+   settled (after the source cache is emptied) Quest mode runs `gc.collect()` then `gc.freeze()`;
+   the watch (once a second) does it again once a newly opened design has stayed open for a whole
+   look and nothing is being opened or recomputed (`doc_epoch.busy`). After a design was closed it
+   first runs `gc.unfreeze()`, so objects of the closed design that only the collector can free
+   (loops of references) are not kept for good. One report line each
+   (`Quest mode: N long-lived Python objects set aside ...`).
+2. **The browser and the timeline rest while VR's X panel is closed** (efficiency/qt-ui.md E8-03,
+   its verifier's safe way). `vr_windows.REST_WHILE_X_CLOSED` (a Quest hook, set by
+   `quest_mode._x_panel_rests`): `XPanel.update` calls `browser_ui.rest(True)` /
+   `timeline_ui.rest(True)` when it sees the panel closed and `rest(False)` when it opens, before it
+   builds the mirrors (and when VR ends). While resting, `refresh()` and the polls do not read the
+   design: they mark the rows / steps stale (`"force"` when a forced refresh was asked); the
+   browser still runs `_follow_active` (Fusion's Active Component Visibility, `component_look`,
+   seen in VR) on each change its poll sees, the timeline still hides itself for a design without
+   history. Nothing `start()` installed is removed (doc_epoch, undo_fast, `ops.install_guard`, the
+   undo watcher): `stop()` is not used. The selection is matched to the rows when they wake. Find
+   in Browser / Find in Timeline read the design even while resting. A widget made while the panel
+   is closed starts resting.
+3. **The ViewCube held off** (`viewcube_ui.hold("quest", True)`, sweep-16 / E2-05): its 40 ms
+   timer (camera follow) stops, no cube is made or shown. VR never shows it.
+4. **VR keeps FreeCAD's wrappers** (memory.md E5-06, the Fission half; the FreeCAD core patch
+   c96923a302 is for the C++ round). `vr_keyboard._main_window` and `vr_windows._main_window` use
+   `fission180.main_window()`; `vr_keypad.view_widgets` keeps the view's viewer per view and
+   `vr_pointer.Pointer.widget` per pointer, each asked again once shiboken says it is gone; the
+   drawing widget is read from the kept viewer each time (Qt's own call: a replaced viewport is
+   seen at once). `main_window()`, `vr_panels.alive` and the pointer's check no longer run an
+   import statement per call (each passed PySide's Python import hook).
+
+Measured in Quest mode with the pretend headset (real FreeCAD 1.1.4, pi5_case in front, X panel
+closed; probe and runs in `.fission180-cache/quest-native/finish/vr-efficiency/`, `runs/base3`
+before, `runs/new1` after; sandbox: 4 shared x86 cores, load 6-9):
+
+| | before | after |
+|-|-|-|
+| a full `gc.collect()` after the start settled (5 samples) | 31-55 ms (median 33) | 0.4-5 ms (median 0.4) |
+| ... after a design opened | 32-70 ms (median 44) | 0.0-0.2 ms |
+| objects a full collection looks at | 165,388 | 1,586 (163,697 set aside) |
+| glibc bytes in use, 2,000 idle frames | +929 kB (462 B a frame) | +28 kB (14 B a frame) |
+| Python's traced bytes (tracemalloc), 2,000 idle frames | +85 kB (42 B a frame) | +38 kB (19 B a frame, mostly the test harness) |
+| `Gui.getMainWindow()` calls per frame | 1.13 | 0.005 |
+| browser / timeline reads, 5 changes of a box | 5 / 5 | 0 / 0 |
+| browser / timeline reads, 8 s idle | 1 / 1 (the 5 s safety read) | 0 / 0 |
+| ViewCube timer | 25 a second | stopped |
+| a VR frame's work (`vr_view._frame`), median / p95 | 0.23 / 0.51 ms | 0.19 / 0.49 ms |
+
+The setting aside itself took 36-107 ms once at start (one full collection, as Python would have
+done anyway) and 0-1 ms after each design opened. Frame times are noisy here (shared cores); the
+counts and bytes carry over to the Quest. On the PC the set-aside (1) would save the same
+collection pauses; it is Quest-only for now (develop later). (2) and (3) are Quest-only by nature
+(the PC's desktop shows the panels and the cube). (4) is VR code and also helps the PC's VR (the
+number pad's look-up runs every frame there too).
+
+Tests: `FreezesTest` (`test_quest_mode_core.py`), `SetAsideTest`, `LaunchTest`, the settle test
+(`test_quest_mode_steps.py`), `ViewerKept` (`test_vr_efficiency.py`), `MainWindowKept`; GUI tests
+N, O, P, Q in `quest_mode_gui.py` (all 123 checks pass; with the old code N fails at once: the
+reads happen and there is no rest).

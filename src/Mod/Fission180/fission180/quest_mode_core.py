@@ -14,6 +14,9 @@ Fission180Tests/unit/test_quest_mode_core.py; nothing here imports FreeCAD or Qt
   startup.md E1-01, E1-05), numpy's OpenBLAS starts one thread instead of one per core (E1-07).
 - Restarts: VR is started again when it ends while Fission is not quitting, sooner after a short
   run, later after repeated failures (a clock the caller gives: tests drive it).
+- Freezes: when Python's long-lived objects are set aside from the garbage collector (gc.freeze),
+  so a full collection no longer walks them all (a stall of several VR frames): once the start
+  has settled and after a design opened; looked at again after one closed.
 - exit_refused(why): what Fission says when a person's way out of VR is refused (there is no
   desktop to go back to).
 - run_steps: the start-up steps of Quest mode, each one on its own (a step that raises is told
@@ -180,6 +183,48 @@ class Restarts:
             return
         self.failures += 1
         self.next_at = float(now) + self.delay()
+
+
+# -- Python's garbage collector: the long-lived objects set aside ---------------------------------
+FREEZE = "freeze"  # gc.collect(), then gc.freeze(): what is new since the last time set aside
+REFREEZE = "refreeze"  # gc.unfreeze() first: a design closed, its objects are looked at once more
+
+
+class Freezes:
+    """When Quest mode sets Python's long-lived objects aside from the garbage collector
+    (gc.freeze: a full collection walked all ~165,000 of them, 35-60 ms here, efficiency/
+    startup.md; on the Quest several VR frames). First once Fission's start has settled
+    (settled(names)), then again after a design opened: look(names, busy), once a second,
+    answers FREEZE when the designs open have changed and stayed the same for a whole look
+    (the design is read and shown) and nothing is being opened or recomputed (busy);
+    REFREEZE when one of them was closed since (its objects, set aside, must be looked at again
+    or what only the collector frees would be kept for good); None otherwise. names: the
+    names of the designs open now."""
+
+    def __init__(self):
+        self.frozen = None  # the designs open at the last freeze (None: not yet: the start)
+        self.seen = None  # the designs open at the last look
+        self.count = 0  # freezes done
+
+    def settled(self, names):
+        """The start has settled: freeze now (the caller does it). FREEZE."""
+        self.frozen = self.seen = frozenset(names)
+        self.count += 1
+        return FREEZE
+
+    def look(self, names, busy=False):
+        if self.frozen is None or busy:
+            return None
+        names = frozenset(names)
+        if names != self.seen:
+            self.seen = names  # (changed: wait one look for it to stay so)
+            return None
+        if names == self.frozen:
+            return None
+        closed = bool(self.frozen - names)
+        self.frozen = names
+        self.count += 1
+        return REFREEZE if closed else FREEZE
 
 
 # A person's ways out of VR, which Quest mode refuses: VR is the only screen there.

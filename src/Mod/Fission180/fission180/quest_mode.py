@@ -58,7 +58,15 @@ Once FreeCAD runs (a moment after Fission's own start):
   again once the start has settled. What VR shows keeps painting: the browser, the timeline,
   the task panel, and the ribbon's drop-down menus, windows of their own (quiet_unseen_parts);
 - once Fission's start has settled, Python's cache of source lines is emptied (E1-01: PySide's
-  import check fills it; a later traceback reads the file again);
+  import check fills it; a later traceback reads the file again), then Python's long-lived
+  objects are set aside from its garbage collector (gc.freeze, set_aside): a full collection
+  walked all ~165,000 of them (35-60 ms here, several VR frames on the Quest); again once a
+  design opened has settled, and after one closed (given back to the collector first);
+- the browser and the timeline are seen only in VR's X panel: while it is closed they rest
+  (vr_windows.REST_WHILE_X_CLOSED: no read of the design for rows nobody sees, efficiency/
+  qt-ui.md E8-03's safe way; read once when it opens);
+- the ViewCube is held off (viewcube_ui.hold: VR never shows it; its timer followed the camera
+  25 times a second for nobody);
 - every second, the OpenGL guard is put on the scene of any design opened since (quest_gl).
 
 Never lets an exception out of a timer or handler: one report line, Fission goes on.
@@ -91,6 +99,8 @@ STATE = {
     "refused": [],  # the ways out refused (why), in order (tests)
     "told": set(),  # VR start problems already reported
     "cache_freed": None,  # (files, characters) emptied from linecache
+    "freezes": core.Freezes(),  # when long-lived objects are set aside from Python's collector
+    "frozen": None,  # {objects, times, ms} of the last set_aside
     "focus_freed": 0,  # pop-ups hidden with the keyboard focus still in them (_popup_hidden)
     "gui_steps": None,  # quest_mode_core.run_steps' result at window start
     "launch_steps": None,  # ... and when VR was launched
@@ -528,6 +538,21 @@ def _keyboard_layer():
         layers.insert(at, "vr_keyboard")  # (after the number pad: its fields come first)
 
 
+def _x_panel_rests():
+    from . import vr_windows
+
+    if hasattr(vr_windows, "REST_WHILE_X_CLOSED"):
+        vr_windows.REST_WHILE_X_CLOSED = True  # (the browser and timeline are seen only in it)
+    else:
+        warn("Quest mode: vr_windows has no REST_WHILE_X_CLOSED: the browser and timeline read every change")
+
+
+def _viewcube_held():
+    from . import viewcube_ui
+
+    viewcube_ui.hold("quest", True)  # (its camera follow, 25 times a second, for a cube nobody sees)
+
+
 def _prepare_steps():
     """VR made ready for the Quest, step by step (_launch runs them, each on its own)."""
     return [
@@ -535,6 +560,8 @@ def _prepare_steps():
         ("every window shown in VR", _all_windows_in_vr),
         ("VR's text keyboard", _keyboard_layer),
         ("VR's ways out guarded", lambda: _guard_exits(_vr())),
+        ("the browser and timeline rest while the X panel is closed", _x_panel_rests),
+        ("the ViewCube off", _viewcube_held),
     ]
 
 
@@ -614,6 +641,7 @@ def _watch():
         if STATE["quitting"]:
             return
         _guard_scenes()  # (a design opened since: the OpenGL guard on its scene too)
+        _set_aside_after_open()  # (a design opened since: its objects set aside once it settled)
         vr_view = _vr()
         restarts = STATE["restarts"]
         now = time.monotonic()
@@ -682,9 +710,67 @@ def _empty_cache_when_settled(polls):
             quiet_unseen_parts()
         except Exception as exc:
             _warn_once("the parts VR never shows", exc)
-        empty_source_cache()
+        try:
+            empty_source_cache()
+        except Exception as exc:
+            _warn_once("emptying the source cache", exc)
+        _set_aside_at_start()
     except Exception as exc:
         _warn_once("emptying the source cache", exc)
+
+
+# -- Python's garbage collector: the long-lived objects set aside (gc.freeze) ---------------------
+def _design_names():
+    import FreeCAD as App
+
+    return list(App.listDocuments())
+
+
+def set_aside(action, why, collector=None):
+    """quest_mode_core.Freezes' answer done: Python's garbage collector collects once (the
+    start's or the new design's garbage is freed, not kept for good), then the objects that live
+    on (FreeCAD's and Fission's modules, classes, the windows, the design's objects) are set aside
+    (gc.freeze): a full collection walked all ~165,000 of them, 35-60 ms of the main thread
+    here and several VR frames on the Quest, and now walks only what is new since. A design
+    closed (REFREEZE): its objects are given back to the collector first (gc.unfreeze), or what
+    only the collector frees (objects in a loop of references) would be kept for good. True when
+    done. collector: Python's gc module (tests give a stand-in)."""
+    if action not in (core.FREEZE, core.REFREEZE):
+        return False
+    gc = collector
+    if gc is None:
+        import gc
+
+    started = time.monotonic()
+    if action == core.REFREEZE:
+        gc.unfreeze()
+    gc.collect()
+    gc.freeze()
+    took = (time.monotonic() - started) * 1000.0
+    STATE["frozen"] = {"objects": gc.get_freeze_count(), "times": STATE["freezes"].count, "ms": round(took, 1)}
+    log("Quest mode: %d long-lived Python objects set aside from the garbage collector (%s; %.0f ms)"
+        % (STATE["frozen"]["objects"], why, took))
+    return True
+
+
+def _set_aside_at_start():
+    """Once Fission's start has settled (after the source cache went): set_aside."""
+    try:
+        set_aside(STATE["freezes"].settled(_design_names()), "the start has settled")
+    except Exception as exc:
+        _warn_once("setting long-lived objects aside", exc)
+
+
+def _set_aside_after_open():
+    """From the watch (once a second): a design opened (or closed) and settled: set_aside."""
+    try:
+        from . import doc_epoch
+
+        action = STATE["freezes"].look(_design_names(), busy=doc_epoch.busy())
+        if action is not None:
+            set_aside(action, "a design was closed" if action == core.REFREEZE else "a design was opened")
+    except Exception as exc:
+        _warn_once("setting long-lived objects aside", exc)
 
 
 def status():
@@ -701,6 +787,7 @@ def status():
         "vr_starts": restarts.starts if restarts is not None else 0,
         "vr_ends": restarts.ends if restarts is not None else 0,
         "cache_freed": STATE["cache_freed"],
+        "frozen": STATE["frozen"],
         "launched": STATE["launched"],
         "focus_freed": STATE["focus_freed"],
         "gui_steps": STATE.get("gui_steps"),

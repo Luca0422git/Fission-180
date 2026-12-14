@@ -148,6 +148,68 @@ class RestartsTest(unittest.TestCase):
         self.assertEqual(r.ends, 2)
 
 
+class FreezesTest(unittest.TestCase):
+    """When Python's long-lived objects are set aside from the garbage collector (gc.freeze):
+    once the start settled, then after a design opened and stayed open for a whole look (once a
+    second), given back first after one closed."""
+
+    def test_nothing_before_the_start_settled(self):
+        f = core.Freezes()
+        self.assertIsNone(f.look(["A"]))
+        self.assertIsNone(f.look(["A"]))
+        self.assertEqual(f.count, 0)
+
+    def test_the_start(self):
+        f = core.Freezes()
+        self.assertEqual(f.settled([]), core.FREEZE)
+        self.assertEqual(f.count, 1)
+        for _ in range(3):
+            self.assertIsNone(f.look([]))  # (nothing opened since)
+
+    def test_a_design_opened_is_set_aside_once_it_stayed_open_for_a_look(self):
+        f = core.Freezes()
+        f.settled([])
+        self.assertIsNone(f.look(["Box"]))  # (just opened: it is still being read and shown)
+        self.assertEqual(f.look(["Box"]), core.FREEZE)
+        self.assertIsNone(f.look(["Box"]))  # (once)
+        self.assertEqual(f.count, 2)
+
+    def test_a_design_closed_is_given_back_first(self):
+        f = core.Freezes()
+        f.settled(["Box", "Case"])
+        self.assertIsNone(f.look(["Case"]))
+        self.assertEqual(f.look(["Case"]), core.REFREEZE)
+
+    def test_one_closed_and_another_opened_is_given_back_too(self):
+        f = core.Freezes()
+        f.settled(["Box"])
+        f.look(["Case"])
+        self.assertEqual(f.look(["Case"]), core.REFREEZE)
+
+    def test_waits_while_a_design_is_opened_or_recomputed(self):
+        f = core.Freezes()
+        f.settled([])
+        f.look(["Big"])
+        self.assertIsNone(f.look(["Big"], busy=True))
+        self.assertIsNone(f.look(["Big"], busy=True))
+        self.assertEqual(f.look(["Big"]), core.FREEZE)
+
+    def test_a_list_still_changing_waits(self):
+        f = core.Freezes()
+        f.settled([])
+        self.assertIsNone(f.look(["A"]))
+        self.assertIsNone(f.look(["A", "B"]))  # (a second one opening: wait again)
+        self.assertEqual(f.look(["B", "A"]), core.FREEZE)  # (the order does not matter)
+
+    def test_back_to_what_was_set_aside_needs_nothing(self):
+        f = core.Freezes()
+        f.settled(["A"])
+        f.look(["A", "B"])  # (B opened and closed again before a look saw it stay)
+        self.assertIsNone(f.look(["A"]))
+        self.assertIsNone(f.look(["A"]))
+        self.assertEqual(f.count, 1)
+
+
 class ExitsTest(unittest.TestCase):
     def test_each_way_out_is_named(self):
         for why in ("toggle", "close", "escape"):

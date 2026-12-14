@@ -729,6 +729,9 @@ class TimelineWidget(QtWidgets.QWidget):
         self._undo_watch = None
         self._move_timeline = self._timeline
         self._hover = None  # timeline_hover.HoverLook, made on first use
+        # Quest: resting while VR's X panel is closed (rest()): nobody sees the steps
+        self._resting = _REST["on"]  # (a timeline made while it is closed starts resting)
+        self._stale = self._resting  # steps not read while resting: False, True or "force"
 
         outer = QtWidgets.QHBoxLayout(self)
         outer.setContentsMargins(8, 3, 8, 3)
@@ -812,6 +815,35 @@ class TimelineWidget(QtWidgets.QWidget):
                 pass
             self._undo_watch = None
 
+    # -- Quest: resting while nobody sees it (efficiency/qt-ui.md E8-03) ------------------------
+    def rest(self, on):
+        """On the Quest the timeline is seen only in VR's X panel (vr_windows.REST_WHILE_X_CLOSED;
+        never on a PC). While that is closed (on) the design is not read for steps nobody sees
+        (12-23 ms per change on a 40-body design, and every 5 s while idle): refresh() and the
+        poll only mark the steps stale, and still hide the timeline for a design without
+        history (as a read does). Not stop(): that would also take away the settle after every
+        recompute and the recompute after Undo (ops.install_guard, the undo watcher), which
+        stay. When it opens (off): the design read once (refresh), before VR mirrors it."""
+        on = bool(on)
+        if on == self._resting:
+            return
+        self._resting = on
+        if on:
+            return
+        stale, self._stale = self._stale, False
+        if stale:
+            self.refresh(force=stale == "force")
+        else:  # (nothing changed meanwhile: the doc_epoch key, as the poll trusts it)
+            self._follow_history_mode()
+            self._sync_selection()
+
+    def _rest_read(self, key, force=False):
+        """Resting: what a read would change outside the steps (the timeline shown or not)."""
+        self._stale = "force" if force or self._stale == "force" else True
+        self._follow_history_mode()
+        if key is not None:
+            self._gate.done(key)
+
     def after_undo(self):
         """Fusion recomputes after Undo/Redo; FreeCAD puts the shapes back but leaves
         steps that were red (or waiting) in that state until the next recompute. When the
@@ -852,6 +884,10 @@ class TimelineWidget(QtWidgets.QWidget):
             if doc_epoch.busy():
                 return  # a long recompute runs the timers from inside it: read it once done
             key = doc_epoch.key()
+            if self._resting:
+                if key is None or self._gate.ready(key):
+                    self._rest_read(key)
+                return
             if key is not None and not self._gate.ready(key):
                 self._sync_selection()
                 return
@@ -862,6 +898,9 @@ class TimelineWidget(QtWidgets.QWidget):
     def refresh(self, force=False):
         if self._busy or self._drag is not None or self._editor is not None:
             return  # never pull the widgets from under the mouse or the keyboard
+        if self._resting:
+            self._rest_read(doc_epoch.key(), force)
+            return
         key = doc_epoch.key()  # (before reading: a change during the read is read again)
         self._follow_history_mode()
         try:
@@ -1891,9 +1930,32 @@ def find(name):
     w = widget()
     if w is None:
         return False
-    w.refresh()
-    w.select([name])
+    resting, w._resting = w._resting, False  # (Find reads the design, even resting)
+    try:
+        w.refresh()
+        w.select([name])
+    finally:
+        w._resting = resting
     return bool(w.selected())
+
+
+_REST = {"on": False}  # Quest: the timeline rests while VR's X panel is closed (rest)
+
+
+def rest(on):
+    """Quest (vr_windows.REST_WHILE_X_CLOSED): the timeline rests while VR's X panel is closed
+    (on), and reads the design again when it opens (TimelineWidget.rest); a timeline made later
+    starts resting too. Never raises."""
+    _REST["on"] = bool(on)
+    w = widget()
+    if w is None:
+        return
+    try:
+        w.rest(on)
+    except RuntimeError:
+        pass  # (the window is closing)
+    except Exception as exc:
+        warn("timeline: %s" % exc)
 
 
 # Pages that have no timeline while they are in front (Home, a drawing): {reason: True}. The
