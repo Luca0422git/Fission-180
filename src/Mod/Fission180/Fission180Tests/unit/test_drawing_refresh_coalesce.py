@@ -83,11 +83,12 @@ class RefreshCoalesce(unittest.TestCase):
         ui.drawing_exploded = types.SimpleNamespace(STALE=set())
 
     def tearDown(self):
+        # every module as it was before (the fission180 modules other tests imported too:
+        # importing them again would give those tests' classes a second copy)
         for name in list(sys.modules):
             if name not in self._saved_modules:
                 del sys.modules[name]
         sys.modules.update(self._saved_modules)
-        _purge_fission180()
 
     def recompute(self):
         """What the observer does after a recompute: the first look 30 ms later."""

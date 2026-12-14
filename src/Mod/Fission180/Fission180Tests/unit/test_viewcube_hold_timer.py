@@ -62,11 +62,12 @@ class ViewCubeHoldTimer(unittest.TestCase):
         viewcube_ui._cubes = lambda: []
 
     def tearDown(self):
+        # every module as it was before (the fission180 modules other tests imported too:
+        # importing them again would give those tests' classes a second copy)
         for name in list(sys.modules):
             if name not in self._saved_modules:
                 del sys.modules[name]
         sys.modules.update(self._saved_modules)
-        _purge_fission180()
 
     def test_hold_stops_and_release_restarts(self):
         self.ui.enable()
