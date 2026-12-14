@@ -452,6 +452,7 @@ tools/fission180/android/app/build_apk.sh python-qt        # the milestone, rele
 tools/fission180/android/app/build_apk.sh fission debug    # the debuggable variant (adb shell run-as)
 tools/fission180/android/app/linux_smoke.sh                # the shell's logic on Linux (no Android)
 tools/fission180/android/app/qemu_check.sh [APK]           # the APK's Python on Android's bionic (qemu)
+tools/fission180/android/app/qemu_root_34.sh               # Android 14's root; then F180_QEMU_ROOT=... qemu_check.sh
 tools/fission180/android/app/activity_hosttest.sh [ASSETS] # FissionActivity.java on the PC's JVM
 tools/fission180/android/app/activity_hosttest.sh ASSETS --time 3   # its unpack time
 ```

@@ -156,6 +156,9 @@ tools/fission180/android/deps/freetype/build.sh          # once: FreeType with i
 tools/fission180/android/freecad/build.sh                # FreeCAD for Android (W3), into freecad-install
 tools/fission180/android/app/build_apk.sh fission        # the APK (release); builds Fission180XR too
 tools/fission180/android/app/qemu_check.sh .fission180-cache/android/apk/fission180-fission.apk
+tools/fission180/android/app/qemu_root_34.sh             # once: the Android 14 root (section 4.2b)
+F180_QEMU_ROOT=$PWD/.fission180-cache/android/build/qemu-root-34 F180_QEMU_WORK=<a new folder> \
+    tools/fission180/android/app/qemu_check.sh .fission180-cache/android/apk/fission180-fission.apk
 ```
 
 `build_apk.sh` runs `check_apk.sh` at its end and fails if any check fails. `F180_LOCK=0` runs its
@@ -259,6 +262,81 @@ Results (`.fission180-cache/android/app-shell/fission-qemu.log`, `qemu-check-fis
   first at the front of group 1.
 - Also shown: a library that needs `Part.so` loads inside a group that has `libpym.lib.Part.so` and
   fails alone ("library "Part.so" not found"), on the same Android 10 linker.
+
+### 4.2b The same on Android 14, the Quest's own C library (Scudo allocator): passed
+
+In plain words: the Quest runs Android 14. Its memory manager (Scudo) stops a program that frees the
+same memory twice, or frees memory it never got, where Android 10's (jemalloc, what 4.2 ran on) lets it
+pass and the bug stays hidden until something else breaks. The same check on Android 14's own C library
+and linker passed with the same numbers, and Scudo found nothing to stop.
+
+How: `qemu_root_34.sh` takes from Google's Android 14 arm64 emulator image (`arm64-v8a-34_r04`, build
+UE1A.230829.036.A1, sha256 pinned, sha1 as in Google's `sys-img2-3.xml`) only what qemu needs:
+`/system/lib64`, the runtime APEX (`linker64`, bionic: its `libc.so` holds Scudo, no jemalloc), the
+i18n APEX (ICU, needed by `libandroid.so`) and the tzdata APEX, into
+`.fission180-cache/android/build/qemu-root-34` (277 MB). It checks that 15 public NDK libraries and
+everything they need (214 libraries in all) are there. `qemu_check.sh` takes the root and its work folder from
+`F180_QEMU_ROOT` and `F180_QEMU_WORK` (defaults as before), reads what the root is from its
+`.f180-root.sh`, fails on any "Scudo ERROR" in its logs, requires every PySide6 module on API 34, and
+runs a control (`native/qemu_heapprobe.c`: one block freed twice, on purpose).
+
+Results (APK of 14 Dec 18:54, sha256 `5f9646df0363e662711ff158da31e5c977232c99041ca97a3587b7e54ac28823`;
+both roots on the same copy, each with its own work folder under
+`.fission180-cache/quest-native/finish/android14-qemu/`):
+
+- **Control**: Android 14: "scudo: Scudo ERROR: invalid chunk state when deallocating address ...",
+  then SIGABRT. Android 10: the double free passes silently. So the check can fire, and Android 10
+  does hide this kind of bug.
+- **Python probe**: exit 0; 17 standard modules, shiboken6, all 12 PySide6 modules (required here),
+  numpy (`linalg.solve`), `pivy.coin`, ssl with the APK's 143 certificates.
+- **FreeCAD + Fission: 46 checks, 0 failed**, FreeCAD returned 0. Every value is identical to the
+  Android 10 run and to the PC's FreeCAD 1.1.4: box 12000.000000000, fillet 11701.687229558 (26
+  faces), cut 11717.256661177, pad 9000, STEP 12000, mesh 2,796 facets / 11699.917, ShapeString 10
+  wires, `SoText3` width 33.25, 114 `*_core` modules.
+- **Bindings**: 8,543 relocations; `readlink` and `setDefaultFormat` to `libfission180_app.so`, 108
+  FreeType calls to `libfreetype.so`, 1,883 shared `type_info` with one address each; the negative
+  control splits the same 27. Same as Android 10's run of this APK.
+- **Scudo errors: 0** (Python probe, FreeCAD run, control run).
+- Differences from Android 10, none a problem: Android 14's linker warns "failed to find generated
+  linker configuration from /linkerconfig/ld.config.txt" (nothing generates it under qemu; it then
+  uses its default library folders); the saved `.FCStd` is a few bytes larger or smaller on every run
+  (dates, a UUID and ID counters: 9216 and 9218 bytes on Android 10, 9221 and 9222 on 14). The
+  Android 10 root has no time zone data ("couldn't find any tzdata when looking for posixrules"); the
+  Android 14 root has it. The Python-only probe's "loading FreeCAD's modules as one group failed
+  (... libicu.so not found ...)" is printed on both roots (on Android 10: libandroidicu.so): that probe
+  runs without the APEX library folders; the FreeCAD run, which needs the group, has them.
+- **Stricter than the Quest, once by hand**: Android's own heap checker, malloc debug, on the same
+  root (`LIBC_DEBUG_MALLOC_OPTIONS="guard=32 free_track=4096 verify_pointers abort_on_error"`: guard
+  bytes around every block, the last 4,096 freed blocks kept and checked for later writes, every
+  `free()` checked, the program stopped at the first finding). Shown to work under qemu on small test
+  programs: it caught a one-byte overflow ("CORRUPTED REAR GUARD") and a write after `free()` (at exit;
+  its exit-time report is lost under qemu because its own exit step closes stderr first, so
+  `abort_on_error` makes it show as the exit code). FreeCAD + Fission
+  under it: 46 checks, 0 failed, the same values, **no finding**, during the run or at exit (exit code
+  0; 23 minutes under qemu, against half a minute without it; FreeCAD's step only, Coin's font
+  messages off, see the next point; the runner, `tools/fc_run.sh`, and the logs, `exp-*.log`, are in
+  the folder above).
+- **Found on the way (not a Quest problem today)**: with malloc debug on, the first try stopped at exit
+  with "fdsan: attempted to close file descriptor 2, expected to be unowned, actually owned by FILE*
+  ...". Traced with a preloaded `close`/`fclose`/`fdopen` logger: Coin's `coin_get_stderr()`
+  (`libCoin.so`, `src/tidbits.cpp`) does `dup(2)` and `fdopen(2, "w")` the first time Coin's default
+  message handler prints (here because `qemu_check.sh` sets `COIN_DEBUG_FONTSUPPORT=1`), so fd 2 then
+  belongs to Coin's `FILE` in Android's fd checker (fdsan); malloc debug's exit step (bionic
+  `MallocFiniImpl`, `malloc_common_dynamic.cpp`) closes `stdin`, `stdout` and `stderr`, and fdsan
+  stops the program at `close(2)`. Without malloc debug that exit step does not exist (the plain runs
+  exit 0), and in the app FreeCAD's GUI routes Coin's messages to its own handler
+  (`src/Gui/Application.cpp:2588`, `runApplication`), so Coin should not reach `coin_get_stderr()`.
+  Worth knowing for anyone who turns on malloc debug for the app on the headset (it would stop at the
+  app's exit after any Coin message printed before `runApplication`); without Coin's font messages the
+  malloc-debug run exits cleanly.
+- Measured, worth knowing: on Android, Scudo cannot catch `new[]` released with `free()` (Android's
+  `operator new` is plain `malloc`; `SCUDO_OPTIONS=dealloc_type_mismatch=true` changes nothing), and
+  without memory tagging a write after `free()` or one byte past a block passes silently too. Android's
+  malloc debug (above) catches the last two; neither catches the first.
+- What this cannot show: the app's own linker namespace (ART's class-loader namespace lets the app link
+  only Android's public libraries: all 9 system libraries the APK needs are in Android 14's
+  `public.libraries.txt`, and `check_apk.sh` checks every `NEEDED` against the NDK's API 34 list), the
+  GPU, and Meta's own changes to Android 14 in Horizon OS.
 
 ### 4.3 Also built and checked
 
