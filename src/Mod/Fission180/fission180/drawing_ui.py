@@ -1164,6 +1164,7 @@ class DrawingPanel(taskui.Panel):
         self.page = page
         self.gv = page_widget()
         self.overlay = []
+        self._swept = False  # the whole sheet searched for preview items once (clear_overlay)
         self._scene_ref = None
         self.hint = QtWidgets.QLabel("")
         self.hint.setWordWrap(True)
@@ -1252,17 +1253,30 @@ class DrawingPanel(taskui.Panel):
             )
         )
 
-    def clear_overlay(self):
-        self.overlay = []
+    def clear_overlay(self, everything=False):
+        """The preview items off the sheet. Every mouse move of a tool comes here: the items
+        this panel drew are removed from its own list; the whole sheet (every item TechDraw
+        drew) is searched for preview items only the first time and with `everything` (at
+        cleanup), so left-overs of an earlier panel still go."""
+        drawn, self.overlay = self.overlay, []
         scene = self._scene()
         if scene is None:
             return
-        try:
-            for item in scene.items():
-                if item.data(OVERLAY_KEY) == OVERLAY_KEY:
+        if everything or not getattr(self, "_swept", False):
+            self._swept = True
+            try:
+                for item in scene.items():
+                    if item.data(OVERLAY_KEY) == OVERLAY_KEY:
+                        scene.removeItem(item)
+            except RuntimeError:
+                pass
+            return
+        for item in drawn:
+            try:
+                if item.scene() is not None:
                     scene.removeItem(item)
-        except RuntimeError:
-            pass
+            except RuntimeError:
+                pass  # (TechDraw deleted it with the sheet's items)
 
     def tolerance(self):
         return PICK_PIXELS * mm_per_pixel(self.gv, self.page) if self.gv is not None else 2.0
@@ -1315,7 +1329,7 @@ class DrawingPanel(taskui.Panel):
                 pass
 
     def cleanup(self):
-        self.clear_overlay()
+        self.clear_overlay(everything=True)
         if STATE["input"] is not None and STATE["input"].handler is self:
             STATE["input"].handler = None
         super().cleanup()
