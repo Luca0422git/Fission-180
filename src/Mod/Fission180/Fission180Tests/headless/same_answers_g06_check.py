@@ -924,6 +924,177 @@ def check_dimension_at():
         close(doc)
 
 
+# --- timeline_hover.made_by: each face read once, compared at its place first ----------------
+
+
+def _old_made_by(obj):
+    from fission180 import timeline_hover as th
+
+    try:
+        shape = obj.Shape
+        if shape.isNull():
+            return []
+        base = getattr(obj, "BaseFeature", None)
+        base_faces = [] if base is None or base.Shape.isNull() else base.Shape.Faces
+    except Exception:
+        return []
+    found = []
+    for face in shape.Faces:
+        if not any(th._same_surface(face, old) for old in base_faces):
+            found.append(face)
+    return found
+
+
+def _face_numbers(shape, faces):
+    all_faces = shape.Faces
+    out = []
+    for face in faces:
+        out.append(next((i for i, f in enumerate(all_faces) if f.isSame(face)), None))
+    return out
+
+
+class _Step:
+    """Stands in for a step: made_by reads only Shape and BaseFeature."""
+
+    def __init__(self, shape, base=None):
+        self.Shape, self.BaseFeature = shape, base
+
+
+HOVER_MODELS = (
+    "blend_fillet_boss_feature",
+    "blend_chamfer_angle",
+    "bracket_inner_fillet",
+    "chamfer_top_edges",
+    "edit_extrude_then_shell",
+    "edit_width_after_fillet_and_hole",
+    "extrude_taper_cut",
+    "extrude_thin_tube",
+    "extrude_to_cylinder_face",
+    "comp_pattern_circular_6",
+    "book_thread_m6_in_6mm_hole",
+    "hole_countersink",
+    "hole_taper_npt",
+    "modify2_draft_fixed_two_side",
+    "emboss_cylinder_rect",
+    "fillet2_full_round_rib",
+    "direct_silhouette_body_sphere",
+    "pattern_rect_hole_grid_fusion",
+)
+
+
+def _hover_cases():
+    """(name, step) pairs: a plate with 360 holes and bosses on it, round and free-form
+    surfaces, and every step with a base of some golden models."""
+    import Part
+
+    plate = Part.makeBox(190, 210, 5)
+    holes = [
+        Part.makeCylinder(3, 5, V(5 + i * 10, 5 + j * 10, 0)) for i in range(18) for j in range(20)
+    ]
+    base = plate.cut(Part.makeCompound(holes))
+    extra = [Part.makeBox(4, 4, 3, V(2 + i * 20, 200, 5)) for i in range(9)]
+    yield "plate", _Step(base.fuse(Part.makeCompound(extra)).removeSplitter(), _Step(base))
+    block = Part.makeBox(40, 40, 20)
+    round_ = block.fuse(Part.makeSphere(8, V(20, 20, 20))).fuse(
+        Part.makeCone(6, 2, 10, V(5, 5, 20))
+    )
+    round_ = round_.fuse(Part.makeTorus(10, 2, V(20, 20, 0))).removeSplitter()
+    yield "round", _Step(round_, _Step(block))
+    yield "round back", _Step(block.cut(Part.makeSphere(8, V(20, 20, 20))), _Step(round_))
+    wire1 = Part.makePolygon([V(0, 0, 0), V(30, 0, 0), V(30, 30, 0), V(0, 30, 0), V(0, 0, 0)])
+    wire2 = Part.Wire(Part.makeCircle(10, V(15, 15, 25)))
+    loft = Part.makeLoft([wire1, wire2], True)
+    lofted = block.fuse(loft.translated(V(5, 5, 20))).removeSplitter()
+    yield "loft", _Step(lofted, _Step(block))
+    yield "loft on loft", _Step(lofted.cut(Part.makeBox(5, 5, 50, V(18, 18, 0))), _Step(lofted))
+    yield "no base", _Step(block)
+    yield "null", _Step(Part.Shape(), _Step(block))
+
+    from Fission180Tests.golden import runner
+    from Fission180Tests.golden.builder import Builder
+
+    for model in runner.load_models():
+        if model["id"] not in HOVER_MODELS:
+            continue
+        doc = App.newDocument("hover_" + model["id"])
+        try:
+            builder = Builder(doc)
+            for step in model["steps"]:
+                if step["op"] != "check":
+                    builder.run(step)
+        except Exception as exc:
+            check("hover model %s built" % model["id"], False, exc)
+        for d in {doc, getattr(builder, "doc", doc)}:
+            for obj in d.Objects:
+                if "BaseFeature" in obj.PropertiesList:
+                    yield "%s %s" % (model["id"], obj.Name), obj
+        for d in {doc, getattr(builder, "doc", doc)}:
+            close(d)
+
+
+def check_made_by():
+    from fission180 import timeline_hover as th
+
+    steps = 0
+    lit = 0
+    for name, step in _hover_cases():
+        try:
+            old = _face_numbers(step.Shape, _old_made_by(step)) if not step.Shape.isNull() else []
+        except Exception as exc:
+            old = "raised %s" % type(exc).__name__
+        try:
+            new = th.made_by(step)
+            new = _face_numbers(step.Shape, new) if not step.Shape.isNull() else []
+        except Exception as exc:
+            new = "raised %s" % type(exc).__name__
+        check("made_by %s" % name, new == old, "%s != %s" % (str(new)[:300], str(old)[:300]))
+        steps += 1
+        lit += len(old) if isinstance(old, list) else 0
+    check("made_by steps compared", steps > 60, steps)
+    check("made_by faces lit", lit > 100, lit)
+
+
+def _stored_triangles(shape):
+    copy = shape.copy(True, True)  # keeps a stored mesh; a coarse request reuses a finer one
+    return sum(len(f.tessellate(1000.0)[1]) for f in copy.Faces)
+
+
+def check_hover_mesh_not_stored():
+    """Lighting up a step's faces meshes copies of them: the design's own shape keeps the
+    mesh it had (a 0.1 mm mesh of a detailed part stayed on it until the view re-meshed)."""
+    import Part
+    from pivy import coin
+
+    from fission180 import timeline_hover as th
+
+    doc = new_doc("SameHoverMesh")
+    try:
+        plate = Part.makeBox(120, 120, 6)
+        holes = [
+            Part.makeCylinder(2, 6, V(6 + i * 12, 6 + j * 12, 0))
+            for i in range(9)
+            for j in range(9)
+        ]
+        base = doc.addObject("Part::Feature", "Base")
+        base.Shape = plate.cut(Part.makeCompound(holes))
+        step = doc.addObject("Part::Feature", "Step")
+        step.Shape = base.Shape.fuse(Part.makeCylinder(10, 8, V(60, 60, 6))).removeSplitter()
+        doc.recompute()
+        before = _stored_triangles(step.Shape)
+        faces = th.made_by(_Step(step.Shape, base))
+        check("hover mesh faces lit", len(faces) >= 2, len(faces))
+        root = coin.SoSeparator()
+        th.HoverLook._faces(coin, root, faces)
+        check("hover mesh drawn", root.getNumChildren() == 3, root.getNumChildren())
+        coords = root.getChild(1)
+        made = len(sum((f.copy(False).tessellate(0.1)[0] for f in faces), []))
+        check("hover mesh points", coords.point.getNum() == made, (coords.point.getNum(), made))
+        after = _stored_triangles(step.Shape)
+        check("hover mesh not stored", after == before, (before, after))
+    finally:
+        close(doc)
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
@@ -933,6 +1104,7 @@ CHECKS = [
     check_decal_mass,
     check_follow_find,
     check_dimension_at,
+    check_made_by,
 ]
 
 
