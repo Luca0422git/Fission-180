@@ -22,16 +22,8 @@
  *                                                                         *
  ***************************************************************************/
 
-#ifdef __ANDROID__
-// FISSION180: Android (the Quest) has no ICU; Qt's own Unicode tables answer the same question
-// there (core-patches.md #23).
-#include <QChar>
-#include <QList>
-#include <QString>
-#else
 #include <unicode/unistr.h>
 #include <unicode/uchar.h>
-#endif
 #include <vector>
 #include <string>
 #include <sstream>
@@ -42,82 +34,6 @@
 #include "Interpreter.h"
 #include "Tools.h"
 
-#ifdef __ANDROID__
-// FISSION180: the same rules as the ICU version below, with QChar's Unicode general categories
-// in place of ICU's (core-patches.md #23).
-namespace
-{
-constexpr char32_t underscore = U'_';
-
-bool isValidFirstChar(char32_t c)
-{
-    const QChar::Category category = QChar::category(c);
-
-    return (c == underscore)
-        || (category == QChar::Letter_Uppercase || category == QChar::Letter_Lowercase
-            || category == QChar::Letter_Titlecase || category == QChar::Letter_Modifier
-            || category == QChar::Letter_Other || category == QChar::Number_Letter);
-}
-
-bool isValidSubsequentChar(char32_t c)
-{
-    const QChar::Category category = QChar::category(c);
-    return (c == underscore)
-        || (category == QChar::Letter_Uppercase || category == QChar::Letter_Lowercase
-            || category == QChar::Letter_Titlecase || category == QChar::Letter_Modifier
-            || category == QChar::Letter_Other || category == QChar::Number_Letter
-            || category == QChar::Number_DecimalDigit || category == QChar::Mark_NonSpacing
-            || category == QChar::Mark_SpacingCombining
-            || category == QChar::Punctuation_Connector);
-}
-
-std::string unicodeCharToStdString(char32_t c)
-{
-    return QString::fromUcs4(&c, 1).toStdString();
-}
-
-};  // namespace
-
-std::string Base::Tools::getIdentifier(const std::string& name)
-{
-    if (name.empty()) {
-        return "_";
-    }
-
-    // UTF-8 to code points (malformed bytes become U+FFFD, as with ICU's fromUTF8)
-    const QList<uint> uName =
-        QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())).toUcs4();
-    if (uName.isEmpty()) {
-        return "_";
-    }
-    std::stringstream result;
-
-    // Handle the first character independently, prepending an underscore if it is not a valid
-    // first character, but *is* a valid later character
-    const char32_t firstChar = uName.front();
-    if (!isValidFirstChar(firstChar)) {
-        result << "_";
-        if (isValidSubsequentChar(firstChar)) {
-            result << unicodeCharToStdString(firstChar);
-        }
-    }
-    else {
-        result << unicodeCharToStdString(firstChar);
-    }
-
-    for (qsizetype i = 1; i < uName.size(); ++i) {
-        const char32_t c = uName.at(i);
-        if (isValidSubsequentChar(c)) {
-            result << unicodeCharToStdString(c);
-        }
-        else {
-            result << "_";
-        }
-    }
-
-    return result.str();
-}
-#else
 namespace
 {
 constexpr auto underscore = static_cast<UChar32>(U'_');
@@ -190,7 +106,6 @@ std::string Base::Tools::getIdentifier(const std::string& name)
 
     return result.str();
 }
-#endif  // FISSION180: __ANDROID__
 
 std::wstring Base::Tools::widen(const std::string& str)
 {
