@@ -12,7 +12,7 @@ curves are shown selected (FreeCAD's selection colour).
 
 import FreeCADGui as Gui
 
-from . import log, sketch_project, theme, warn
+from . import log, sketch_panel_buttons, sketch_project, theme, warn
 from . import sketch_draw as draw
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtWidgets
@@ -258,7 +258,6 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
         self.hint = QtWidgets.QLabel("")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
-        row = QtWidgets.QHBoxLayout()
         self.next = QtWidgets.QPushButton("Next")
         self.next.setObjectName("Fission180ProjectNext")
         self.next.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._next))
@@ -270,11 +269,13 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
         cancel.clicked.connect(lambda: QtCore.QTimer.singleShot(0, self._cancel))
         for button in (self.next, self.ok, cancel):
             button.setFocusPolicy(QtCore.Qt.NoFocus)
-            row.addWidget(button)
+        row = sketch_panel_buttons.box(self.next, self.ok, cancel)
         layout.addRow(row)
         if panel is not None and panel.layout() is not None:
             panel.layout().insertWidget(0, self)
         self.show()
+        # Next / OK / Cancel above the Tasks panel's scroll area, always in sight
+        sketch_panel_buttons.float_buttons(self, row)
         self.refresh()
 
     def refresh(self):

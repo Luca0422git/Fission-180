@@ -33,7 +33,8 @@ Never lets an exception out of an event handler (warn() and carry on).
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, sketch_select, sketch_select_core, theme, ui_icon, value_limits, warn
+from . import log, sketch_panel_buttons, sketch_select, sketch_select_core, theme, ui_icon
+from . import value_limits, warn
 from . import sketch_draw as draw
 from . import sketch_offset_build as build
 from . import sketch_offset_core as core
@@ -771,21 +772,20 @@ class OffsetPanel(theme.OwnBackground, QtWidgets.QFrame):
         self.message.setStyleSheet("color: #9fd2ff;")
         layout.addRow(self.message)
 
-        buttons = QtWidgets.QHBoxLayout()
         self.ok = QtWidgets.QPushButton("OK")
         self.ok.setObjectName("Fission180OffsetOK")
         self.ok.clicked.connect(lambda *_: self._later(self.tool.accept))
         cancel = QtWidgets.QPushButton("Cancel")
         cancel.setObjectName("Fission180OffsetCancel")
         cancel.clicked.connect(lambda *_: self._later(self.tool.stop))
-        buttons.addStretch(1)
-        buttons.addWidget(self.ok)
-        buttons.addWidget(cancel)
+        buttons = sketch_panel_buttons.box(self.ok, cancel)
         layout.addRow(buttons)
         for widget in self.findChildren(QtWidgets.QAbstractButton) + [self.direction]:
             widget.setFocusPolicy(QtCore.Qt.NoFocus)
         panel.layout().insertWidget(0, self)
         self.show()
+        # OK / Cancel above the Tasks panel's scroll area, always in sight (a phone's window)
+        sketch_panel_buttons.float_buttons(self, buttons)
         self.refresh()
 
     def keyPressEvent(self, event):

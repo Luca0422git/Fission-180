@@ -315,8 +315,10 @@ def c_spline_made():
 
 
 def mirror_widget(name):
+    from fission180 import sketch_panel_buttons
+
     frame = Gui.getMainWindow().findChild(QtWidgets.QFrame, "Fission180MirrorPanel")
-    return frame.findChild(QtWidgets.QWidget, name) if frame is not None else None
+    return sketch_panel_buttons.find(frame, name)
 
 
 def click_mirror(name):
