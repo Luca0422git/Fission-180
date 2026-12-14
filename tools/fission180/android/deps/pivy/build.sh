@@ -98,6 +98,8 @@ PIVY_TREE="399dab8650ea0ade96b07ea76a08159998ba9466"
 # conda-forge's recipe pins for https://github.com/coin3d/pivy/archive/refs/tags/0.6.9.tar.gz:
 PIVY_TAR_SHA256="3a2003eb08e9dcb23f288d2440d3eee3ee557bf8815335a79eb64617cd705d42"
 PIVY_TGZ_SHA256="c207f5ed73089b2281356da4a504c38faaab90900b95639c80772d9d25ba0bbc"
+# Applied in this order by step "source" (patch -p1): ours, then the two fixes meant for upstream pivy.
+PATCHES=(android.patch pivy-typemaps-leak.patch pivy-cast-type-cache.patch)
 COIN_VERSION="4.0.9"
 PY_MM="3.11"
 SWIG_VER="4.3.1"
@@ -266,7 +268,7 @@ EOF
 
 # ---------------------------------------------------------------------------------------------
 # source: pivy 0.6.9 at its pinned commit, verified, unpacked fresh (pivy's install_helpers.py writes
-# swigified copies of Coin's headers into the source folder), android.patch applied.
+# swigified copies of Coin's headers into the source folder), PATCHES applied in order.
 step_source() {
     local repo="${SRC_ROOT}/git/pivy.git" got tgz
     if ! git --git-dir="${repo}" cat-file -e "${PIVY_COMMIT}^{commit}" 2>/dev/null; then
@@ -286,8 +288,11 @@ step_source() {
     fi
     rm -rf "${WORK_SRC}" && mkdir -p "${WORK_SRC}"
     git --git-dir="${repo}" archive --format=tar "${PIVY_COMMIT}" | tar --no-same-owner -x -C "${WORK_SRC}"
-    patch -d "${WORK_SRC}" -p1 --forward --quiet < "${HERE}/android.patch" || fail "android.patch does not apply"
-    f180_log "pivy: ${PIVY_VER} unpacked and patched in ${WORK_SRC}"
+    local p
+    for p in "${PATCHES[@]}"; do
+        patch -d "${WORK_SRC}" -p1 --forward --quiet < "${HERE}/${p}" || fail "${p} does not apply"
+    done
+    f180_log "pivy: ${PIVY_VER} unpacked and patched (${PATCHES[*]}) in ${WORK_SRC}"
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -299,7 +304,7 @@ build_inputs() {
     # re-install of the same Python does not force a rebuild; Coin counts by headers and library.
     {
         echo "${PIVY_COMMIT} ${SWIG_VER} ${F180_API} ${COIN_VERSION} $(ext_suffix)"
-        sha256sum "${HERE}/android.patch" "${BASH_SOURCE[0]}" "${F180_PREFIX}/lib/libCoin.so" \
+        sha256sum "${PATCHES[@]/#/${HERE}/}" "${BASH_SOURCE[0]}" "${F180_PREFIX}/lib/libCoin.so" \
             "${F180_PREFIX}/lib/libgl4es_f180.so" "${F180_PREFIX}/include/f180_gl_names.h" | cut -d' ' -f1
         find "${F180_PREFIX}/include/Inventor" "${F180_PREFIX}/include/gl4es" "${PY_INC}" -type f -print0 \
             | sort -z | xargs -0 sha256sum | sha256sum
@@ -350,10 +355,31 @@ __build() {
     f180_log "pivy: SWIG ${SWIG_VER} on coin.i, compile, link (-j${F180_JOBS}; log ${LOGS}/build.log)"
     t0="$(date +%s)"
     logged "${LOGS}/build.log" ninja -C "${BUILD_DIR}" -j"${F180_JOBS}"
+    check_wrapper "${BUILD_DIR}/pivy/coinPYTHON_wrap.cxx"
     f180_log "pivy: built in $(( $(date +%s) - t0 )) s; SWIG warnings: $(grep -c 'Warning' "${LOGS}/build.log" || true) (listed in the log)"
     logged "${LOGS}/install.log" cmake --install "${BUILD_DIR}"
     [ -f "${STAGE}/lib/python${PY_MM}/site-packages/pivy/_coin${ext}" ] || fail "no _coin${ext} in ${STAGE}"
     build_inputs > "${STAMP}"
+}
+
+# The two pivy fixes reached the generated wrapper: no str is encoded into a bytes object that is never
+# released (only SoSFImage/SoSFImage3.setValue still encode a str, and release it), and every type
+# query of cast_internal() goes through pivy_type_query().
+check_wrapper() {
+    local w="$1" n
+    [ -f "${w}" ] || fail "no generated wrapper ${w}"
+    n="$(grep -c 'PyBytes_AsString(PyUnicode_AsEncodedString' "${w}" || true)"
+    [ "${n}" = 0 ] || fail "${n} leaking str -> bytes conversions left in ${w} (pivy-typemaps-leak.patch not applied?)"
+    n="$(grep -c 'PyUnicode_AsEncodedString' "${w}" || true)"
+    [ "${n}" = 2 ] || fail "expected 2 PyUnicode_AsEncodedString (SoSFImage, SoSFImage3) in ${w}, found ${n}"
+    grep -q 'if (b_pixels != pixels) { Py_XDECREF(b_pixels); }' "${w}" || fail "SoSFImage's str pixels are not released in ${w}"
+    grep -q 'Py_XDECREF(keep4);' "${w}" || fail "the name lists of SoMFName/SoMFString.setValues are not released in ${w}"
+    n="$(grep -c 'swig_type = pivy_type_query(' "${w}" || true)"
+    [ "${n}" = 2 ] || fail "cast_internal() does not query through pivy_type_query() in ${w} (pivy-cast-type-cache.patch not applied?)"
+    if grep -q 'swig_type = SWIG_TypeQuery(ptr_type)\|swig_type = SWIG_TypeQuery(cast_name)' "${w}"; then
+        fail "cast_internal() still calls SWIG_TypeQuery() directly in ${w}"
+    fi
+    f180_log "pivy: wrapper has both fixes (no leaking str conversion; cast_internal() remembers type queries)"
 }
 
 # ---------------------------------------------------------------------------------------------
