@@ -33,7 +33,7 @@ It works in all three looks (Dark, Light, Neon Lights).
 - Your controllers are drawn where they are, as real Quest 3 (Touch Plus) controllers, so you can
   see where every button is: the stick outside, the buttons inside, the menu button (≡) under the
   left stick, the Fission logo on the right one's system button. The trigger, the grip and the
-  stick move with your fingers, what you press lights up and what your thumb or finger rests on
+  stick move with your fingers, what you press lights up (A, B, X, Y and ≡ keep their letters readable on the glow) and what your thumb or finger rests on
   glows softly (the controllers' touch sensors). They follow the look: the real white
   ones in Light, dark plastic in Dark, neon letters and edges in Neon Lights. The right one has a
   laser. (The model is Meta's, from the WebXR Input Profiles project, under the MIT licence.)

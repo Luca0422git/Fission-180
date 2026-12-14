@@ -317,6 +317,32 @@ class Colours(unittest.TestCase):
         self.assertEqual(core.texture_table(table, tones, core.colours("light", self.ROLES))[:3],
                          [(226, 226, 226), (35, 35, 35), (163, 170, 177)])  # (Light: as Meta made it)
 
+    def test_printed_buttons(self):
+        # the parts with a print on them: A / B, X / Y and the left one's menu button
+        self.assertEqual([p.name for p in model("right").parts if core.printed(p)], ["primary", "secondary"])
+        self.assertEqual([p.name for p in model("left").parts if core.printed(p)], ["primary", "secondary", "menu"])
+
+    def test_letters_readable_when_lit(self):
+        # Luca (2026-12-14): a lit button was "opaque ... it makes it very hard to see what
+        # buttons it is": lit, its face glows and its letter stands out against it
+        tones = {"light": [226, 226, 226], "dark": [35, 35, 35], "label": [163, 170, 177]}
+        table = [(226, 226, 226), (35, 35, 35), (163, 170, 177)]
+        lum = lambda rgb: (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255.0  # noqa: E731
+        for look in ("dark", "light", "neon"):
+            c = core.colours(look, self.ROLES)
+            rest = core.texture_table(table, tones, c)
+            for level in (core.TOUCHED, core.PRESSED):
+                out = core.texture_table(table, tones, core.lit_palette(c, level))
+                face, letter = out[1], out[2]
+                self.assertGreater(abs(lum(face) - lum(letter)), 0.35, (look, level, face, letter))
+                self.assertNotEqual(face, rest[1], (look, level))  # (the face does light up)
+            pressed = core.texture_table(table, tones, core.lit_palette(c, core.PRESSED))[1]
+            touched = core.texture_table(table, tones, core.lit_palette(c, core.TOUCHED))[1]
+            accent = tuple(int(round(v * 255)) for v in c["accent"])
+            self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(pressed, accent)), (look, pressed, accent))
+            self.assertLess(sum(abs(a - b) for a, b in zip(touched, rest[1])),  # (touched: a soft glow,
+                            sum(abs(a - b) for a, b in zip(pressed, rest[1])))  #  nearer its rest colour)
+
     def test_lit_keeps_the_accent_hue(self):
         accent = (0.25, 0.66, 0.96)
         base = (0.15, 0.15, 0.16)

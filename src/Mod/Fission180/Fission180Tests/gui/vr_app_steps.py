@@ -1625,6 +1625,38 @@ def _look_check(name):
                 (c.look, as255(palette["light"]), as255(palette["dark"]), as255(palette["label"]), len(shown)))
         on = c.lines is not None and c.lines.whichChild.getValue() != -1
         h.check("T %s: ... its neon edges only in Neon Lights" % name, on == (name == "neon"), on)
+    # a lit button keeps its letter readable (Luca, 2026-12-14: lit buttons were "opaque ... very
+    # hard to see what buttons it is"): A pressed, B touched, on the right controller
+    from fission180 import vr_input as vi
+
+    def read(**kw):  # (a hand of its own: the pretend headset's hands, vr_input.TEST, set aside)
+        test, vi.TEST = vi.TEST, None
+        try:
+            return vi.read(vi.frame_dict(1.0, right=vi.hand_dict(**kw)), None).hands[1]
+        finally:
+            vi.TEST = test
+
+    right = room.controllers[1]
+    if right is not None:
+        grip = (0.2, 1.0, -0.3, 0.0, 0.0, 0.0, 1.0)
+        hand = read(grip=grip, aim=grip, primary=True, touch=["secondary"])
+        right.update(hand)
+        a, b = right.parts["primary"], right.parts["secondary"]
+        lit = getattr(right, "lit_colours", {}) or {}
+        pressed = lit.get(vr_controller_core.PRESSED) or []
+        touched = lit.get(vr_controller_core.TOUCHED) or []
+        lum = lambda rgb: 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]  # noqa: E731
+        spread = lambda colours: (max(map(lum, colours)) - min(map(lum, colours))) / 255.0 if colours else 0.0  # noqa: E731
+        h.check("T %s: A pressed shows its letter on the glow (the pressed texture)" % name,
+                a.textured.whichChild.getValue() == 2 and spread(pressed) > 0.35,
+                (a.textured.whichChild.getValue(), spread(pressed)))
+        h.check("T %s: B touched shows its letter on the soft glow" % name,
+                b.textured.whichChild.getValue() == 1 and spread(touched) > 0.35,
+                (b.textured.whichChild.getValue(), spread(touched)))
+        right.update(read(grip=grip, aim=grip))
+        h.check("T %s: ... let go: both at rest again" % name,
+                a.textured.whichChild.getValue() == 0 and b.textured.whichChild.getValue() == 0,
+                (a.textured.whichChild.getValue(), b.textured.whichChild.getValue()))
     h.check("T %s: the scale label on the look's panel colour" % name, room.label.backing == look["label_backing"],
             (room.label.backing, look["label_backing"]))
     h.check("T %s: VR's colours are this look's" % name, theme.name() == name, theme.name())
