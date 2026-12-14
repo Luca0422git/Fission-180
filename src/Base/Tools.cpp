@@ -26,6 +26,7 @@
 // FISSION180: Android (the Quest) has no ICU; Qt's own Unicode tables answer the same question
 // there (core-patches.md #23).
 #include <QChar>
+#include <QList>
 #include <QString>
 #else
 #include <unicode/unistr.h>

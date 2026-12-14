@@ -11,12 +11,14 @@
 # xerces-c-3.3.0-h988505b_0); same Apache tarball, same sha256 as that package's recipe.
 # Configuration, and why it is safe:
 #   - no network accessor (-Dnetwork=OFF): no curl, no sockets. conda-forge builds the socket one,
-#     but FreeCAD never asks Xerces for http:// (it parses files and memory buffers); a document
-#     naming an http:// DTD now gets a parse error instead of a download. Checked below: the
-#     library imports no socket/DNS function.
-#   - no ICU (conda-forge uses it): ICU would add ~30 MB of data to the APK for nothing FreeCAD's
-#     XML needs. XML input in UTF-8, UTF-16, UCS-4, ASCII, ISO-8859-1, Windows-1252 and EBCDIC
-#     is read by Xerces' own built-in transcoders whatever the backend; FreeCAD writes UTF-8 only.
+#     but FreeCAD already switches external loading off (src/Base/Reader.cpp:78 no external DTD,
+#     src/Base/Parameter.cpp:1909 and :2129 no default entity resolution); a document naming an
+#     http:// DTD now gets "unsupported protocol in URL" instead of a download. Checked below:
+#     the library imports no socket/DNS function.
+#   - no ICU (conda-forge uses it): the FreeCAD 1.1.4 AppImage carries 30.7 MB of libicudata plus
+#     2.6 MB of libicuuc for it. XML in UTF-8, UTF-16, UCS-4, ASCII, ISO-8859-1, Windows-1252 and
+#     EBCDIC (IBM037/1047/1140) is read by Xerces' own built-in transcoders whatever the backend
+#     (util/TransService.cpp:219-480); FreeCAD writes UTF-8.
 #   - transcoder "iconv" (the C library's wide-character functions, mbsrtowcs/wcsrtombs), not
 #     "gnuiconv" (iconv_open), chosen from the code (bionic = Android's C library):
 #       * FreeCAD's StrX/XStr (element names, character data, parameter names, file paths) use the
@@ -67,6 +69,10 @@
 #        .../build.sh --host-check   builds the same patched source for this Linux machine
 #        (x86_64, glibc: wchar_t is UTF-32 there too) into build/xerces-c/host-check and runs
 #        Xerces' own test suite and the FreeCAD-style check program (cannot run Android code here).
+# On the headset (adb): push prefix/arm64-v8a/lib/libxerces-c.so, the NDK's libc++_shared.so and
+# build/xerces-c/linktest/xercescheck to /data/local/tmp, then
+#   adb shell 'cd /data/local/tmp && LD_LIBRARY_PATH=. ./xercescheck /data/local/tmp'
+# should end with "Xerces-C checks: 243 passed, 0 failed".
 
 set -euo pipefail
 
