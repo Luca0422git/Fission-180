@@ -34,8 +34,8 @@ PC-class processor; the headset is guessed 2 to 3 times slower):
    own "what touches this corner" map, same answers on 105 corners (S08-06).
 7. **Measure** measures every picked body again on every refresh (the second pick, a change of
    Precision, a snap point): 1 to 1.9 s wasted per refresh for one free-form body; it also copies
-   whole bodies to measure them (0.12 s per pick of a 1,970-face part) (S08-07). The exact volume and area of a free-form
-   body cut the same body twice (S08-08).
+   whole bodies to measure them (0.12 s per pick of a 1,970-face part) (S08-07). The exact
+   volume and area of a free-form body cut the same body twice (S08-08).
 8. **Physical Material**: every body clicked re-measures the volume of every body of the
    design: 0.9 s per click on the robot (298 bodies) instead of about 0.03 s (S08-09).
 9. **Memory**: Direct Edit keeps about 250 bytes per triangle in Python lists, twice while open
@@ -383,7 +383,7 @@ those scripts. **Quest numbers are guesses**: CPython and OpenCASCADE on the XR2
 - **Saving**: Section preview 272 -> ~52 ms (204k); group click 200 -> ~33 ms; copies per click / step.
 - **Risk**: none. **Test**: Section Sketch, Plane Cut, Combine Face Groups scenarios.
 
-### S08-13 The browser stamps every mesh object with `Mesh.Area` on every read (cpu; idle)
+### S08-13 The browser stamps every mesh body with `Mesh.Area` on every read (cpu; idle)
 
 - **When**: every browser read of the design (every 5 s at idle and on every change: `idle.md` E2-04)
   for every mesh body listed (the newest step of each mesh body and the pieces; used-up steps are
