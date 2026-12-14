@@ -259,12 +259,81 @@ def describe(mesh):
 
 
 _HEALTH = {}
+_HEALTH_WATCH = []  # the document observer that forgets a note when its mesh changes
+
+
+class _HealthWatch:
+    """Forgets browser_note's answer for a mesh body whose Mesh changes (an edit, undo,
+    redo), is deleted or made again under its name, and for every body of a document that
+    closes (a new one can reuse its name), undoes, redoes or is made. The note no longer
+    needs the mesh's area added up on every browser read to tell a changed mesh."""
+
+    def slotChangedObject(self, obj, prop):
+        try:
+            if prop == "Mesh":
+                _forget_note(obj.Document.Name, obj.Name)
+        except Exception:
+            pass
+
+    def slotCreatedObject(self, obj):
+        try:
+            _forget_note(obj.Document.Name, obj.Name)
+        except Exception:
+            pass
+
+    def slotDeletedObject(self, obj):
+        try:
+            _forget_note(obj.Document.Name, obj.Name)
+        except Exception:
+            pass
+
+    def _forget_document(self, doc):
+        try:
+            name = doc.Name
+            for key in [k for k in _HEALTH if k[0] == name]:
+                _HEALTH.pop(key, None)
+        except Exception:
+            _HEALTH.clear()
+
+    def slotCreatedDocument(self, doc):
+        self._forget_document(doc)
+
+    def slotDeletedDocument(self, doc):
+        self._forget_document(doc)
+
+    def slotUndoDocument(self, doc):
+        self._forget_document(doc)
+
+    def slotRedoDocument(self, doc):
+        self._forget_document(doc)
+
+    def slotAbortTransaction(self, doc):
+        self._forget_document(doc)
+
+
+def _forget_note(doc_name, name):
+    _HEALTH.pop((doc_name, name), None)
+
+
+def _health_watched():
+    """True once the observer above is installed (then the area is not needed)."""
+    if not _HEALTH_WATCH:
+        try:
+            import FreeCAD as App
+
+            watch = _HealthWatch()
+            App.addDocumentObserver(watch)
+            _HEALTH_WATCH.append(watch)
+        except Exception:
+            return False
+    return True
 
 
 def browser_note(obj):
     """("warning", text) for a mesh body the browser should flag (Fusion puts a warning
     beside a mesh body that is not closed: its tip lists the problems, Repair fixes them),
-    or None. Cached per triangle count: the browser refreshes often."""
+    or None. Cached until the body's mesh changes (_HealthWatch): the browser refreshes
+    often."""
     if not is_mesh(obj):
         return None
     failed = problem(obj)
@@ -275,7 +344,9 @@ def browser_note(obj):
         if mesh.CountFacets == 0:
             return None
         key = (obj.Document.Name, obj.Name)
-        stamp = (mesh.CountFacets, mesh.CountPoints, round(mesh.Area, 6))
+        stamp = (mesh.CountFacets, mesh.CountPoints)
+        if not _health_watched():
+            stamp += (round(mesh.Area, 6),)  # (no observer: the area tells a changed mesh)
         cached = _HEALTH.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
