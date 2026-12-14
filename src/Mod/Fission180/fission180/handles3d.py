@@ -100,20 +100,7 @@ class ReleaseWatch:
 
         self.handle = handle
         self.filter = None
-        watch = self
-
-        class _Filter(QtCore.QObject):
-            def eventFilter(self, obj, event):
-                try:
-                    if event.type() == QtCore.QEvent.MouseButtonRelease and (
-                        event.button() == QtCore.Qt.LeftButton
-                    ):
-                        watch.released()
-                except Exception:
-                    pass
-                return False
-
-        self.filter = _Filter()
+        self.filter = _ReleaseFilter(self)
         QtWidgets.QApplication.instance().installEventFilter(self.filter)
         WATCHES.add(self)
 
@@ -140,7 +127,31 @@ class ReleaseWatch:
                 pass
             # deleted later, never inside its own eventFilter call
             QtCore.QTimer.singleShot(0, self.filter.deleteLater)
+            self.filter.watch = None
             self.filter = None
+
+
+class _ReleaseFilter(QtCore.QObject):
+    """ReleaseWatch's event filter. A class made once, with its watch as an attribute: a
+    Qt class made in a function whose method uses the function's names is a reference loop
+    PySide never frees (E8-01; ReleaseWatch.remove() broke that loop already)."""
+
+    def __init__(self, watch):
+        super().__init__()
+        self.watch = watch  # None once removed
+
+    def eventFilter(self, obj, event):
+        watch = self.watch
+        try:
+            if (
+                watch is not None
+                and event.type() == QtCore.QEvent.MouseButtonRelease
+                and event.button() == QtCore.Qt.LeftButton
+            ):
+                watch.released()
+        except Exception:
+            pass
+        return False
 
 
 def watch_release(handle):

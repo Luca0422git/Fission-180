@@ -1263,29 +1263,10 @@ class ExtrudePanel(
         """Remember where the mouse is over the 3D view: a dragged arrow snaps to the face or
         point under it (Fusion). An event filter on the view's widget that only reads the
         position (the event goes on to FreeCAD unchanged)."""
-        panel = self
-        kinds = (
-            QtCore.QEvent.MouseMove,
-            QtCore.QEvent.MouseButtonPress,
-            QtCore.QEvent.MouseButtonRelease,
-        )
-
-        class MouseFilter(QtCore.QObject):
-            def eventFilter(self, obj, event):
-                try:
-                    if event.type() in kinds:
-                        where = event.position() if hasattr(event, "position") else event.pos()
-                        panel._mouse = QtCore.QPoint(int(where.x()), int(where.y()))
-                        # what the position was seen with (the VR pointer's camera)
-                        panel._mouse_spot = pointer.spot()
-                except Exception:
-                    pass
-                return False
-
         try:
             gl = taskui.view_widget()
             if gl is not None:
-                self._mouse_filter = (gl, MouseFilter())
+                self._mouse_filter = (gl, _MouseFilter(self))
                 gl.installEventFilter(self._mouse_filter[1])
         except Exception as exc:
             warn("extrude: mouse tracking unavailable: %s" % exc)
@@ -1342,6 +1323,7 @@ class ExtrudePanel(
                 tracked[0].removeEventFilter(tracked[1])
             except Exception:
                 pass  # the view closed with its document
+            tracked[1].panel = None
         self._clear_snap_mark()
 
     # -- picks ------------------------------------------------------------------------------
@@ -3442,6 +3424,35 @@ class ExtrudePanel(
         except Exception as exc:
             warn("cut preview: %s" % exc)
         super().cleanup()
+
+
+class _MouseFilter(QtCore.QObject):
+    """ExtrudePanel._track_mouse's event filter: notes where the mouse is over the 3D view.
+    A class made once, with its panel as an attribute: a Qt class made in a function whose
+    method uses the function's names is a reference loop PySide never frees (E8-01; the
+    panel's _unwatch broke that loop already)."""
+
+    KINDS = (
+        QtCore.QEvent.MouseMove,
+        QtCore.QEvent.MouseButtonPress,
+        QtCore.QEvent.MouseButtonRelease,
+    )
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel  # None once removed
+
+    def eventFilter(self, obj, event):
+        try:
+            panel = self.panel
+            if panel is not None and event.type() in self.KINDS:
+                where = event.position() if hasattr(event, "position") else event.pos()
+                panel._mouse = QtCore.QPoint(int(where.x()), int(where.y()))
+                # what the position was seen with (the VR pointer's camera)
+                panel._mouse_spot = pointer.spot()
+        except Exception:
+            pass
+        return False
 
 
 def _show_profile_sketches(feature):

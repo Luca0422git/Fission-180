@@ -292,7 +292,9 @@ class FormulaInput:
         edit = field.widget.findChild(QtWidgets.QLineEdit)
         if edit is not None:
             edit.textEdited.connect(self._edited)
-        field.widget.editingFinished.connect(self._finished)
+        from . import taskui
+
+        taskui.connect_box(field.widget, "editingFinished", "editingFinished()", self._finished)
 
     def _edited(self, text):
         self.raw = text
@@ -533,7 +535,7 @@ class UndoCancels:
     live = []  # the guards of the dialogs open now (dialog_takes)
 
     def __init__(self, panel):
-        from .compat import QtCore, QtWidgets
+        from .compat import QtWidgets
 
         self.panel = panel
         guard = self
@@ -542,12 +544,7 @@ class UndoCancels:
             self.steps_before = int(panel.doc.UndoCount)
         except Exception:
             self.steps_before = None
-
-        class KeyFilter(QtCore.QObject):
-            def eventFilter(self, obj, event):
-                return guard._filter(event)
-
-        self.filter = KeyFilter()
+        self.filter = _key_filter_class()(self)
         QtWidgets.QApplication.instance().installEventFilter(self.filter)
 
         class DocWatch:
@@ -719,6 +716,34 @@ class UndoCancels:
         except ValueError:
             pass
         self.panel = None
+        self.filter.guard = None
+
+
+_KEY_FILTER = []  # UndoCancels' event filter class, made on first use (Qt loads late here)
+
+
+def _key_filter_class():
+    """The class of UndoCancels' event filter: it hands each event to its guard's
+    _filter(event). Made once, with the guard as an attribute: a class made inside
+    UndoCancels.__init__ (it used to be) kept every guard alive for the rest of the session,
+    as PySide never frees a reference loop that goes through a Qt class made in a function
+    (E8-01)."""
+    if not _KEY_FILTER:
+        from .compat import QtCore
+
+        class KeyFilter(QtCore.QObject):
+            def __init__(self, guard):
+                super().__init__()
+                self.guard = guard  # None once removed
+
+            def eventFilter(self, obj, event):
+                guard = self.guard
+                if guard is None:
+                    return False
+                return guard._filter(event)
+
+        _KEY_FILTER.append(KeyFilter)
+    return _KEY_FILTER[0]
 
 
 def _close_task_panel():
