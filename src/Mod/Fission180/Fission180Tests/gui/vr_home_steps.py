@@ -258,17 +258,29 @@ def q_search():
     laser_click(spot_on(home_panel(), page().search))
 
 
-q_search.done = lambda: a.hands().done() and page().search.hasFocus() and home_screen().note is not None
-q_search.done_what = "the trigger on Home's search box: it has the keyboard, the note shows"
+def keypad():
+    """VR's number pad (the "keypad" layer), or None."""
+    return next((slot.layer for slot in a.ctx().slots if slot.name == "keypad"), None)
+
+
+def _pad_for_search():
+    pad = keypad()
+    return pad is not None and pad.visible() and pad.field is page().search
+
+
+q_search.done = lambda: a.hands().done() and page().search.hasFocus() and _pad_for_search()
+q_search.done_what = "the trigger on Home's search box: it has the keyboard, the pad comes for it"
 
 
 def q_typed():
     from fission180 import vr_home
 
-    note, panel = home_screen().note, home_panel()
-    h.check("Q2 the search box has the keyboard: \"%s\" over the screen" % vr_home.NOTE_TEXT,
-            note is not None and note.visible and note.parent == panel.parent, note)
-    h.check("Q2 ... above it", note is not None and note.pose[0][1] > panel.pose[0][1], note and note.pose)
+    pad = keypad()
+    # (the pad types words on its ABC page: no "type on the keyboard" note over the screen)
+    h.check("Q2 the search box has the keyboard: the pad on its ABC page for it",
+            pad is not None and pad.page == "ABC" and pad.field is page().search, pad and pad.page)
+    h.check("Q2 ... and no typing note over the screen (%r is for boxes the pad does not serve)" % vr_home.NOTE_TEXT,
+            home_screen().note is None, home_screen().note)
     QtTest.QTest.keyClicks(page().search, "zzqq")  # (typed on the real keyboard)
 
 

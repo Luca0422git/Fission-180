@@ -617,14 +617,13 @@ def home_screen():
                "the Home screen's picture is the desktop's Home page")
     stays_put([panel], "the Home screen")
     click(aim_widget(panel, page.search))
-    h.wait_for(lambda: tick() or (page.search.hasFocus() and screens.home.note is not None),
-               "the trigger on Home's search box: it has the keyboard, the note over the screen")
-    note = screens.home.note
-    h.check("the note says %r" % vr_home.NOTE_TEXT, note is not None and note.visible and note.parent == panel.parent)
-    h.check("...above the screen", note is not None and note.pose[0][1] > panel.pose[0][1] + panel.height_m / 2.0,
-            note and note.pose)
+    keypad = s["keypad"]
+    h.wait_for(lambda: tick() or (page.search.hasFocus() and keypad.visible() and keypad.field is page.search),
+               "the trigger on Home's search box: it has the keyboard, the pad comes for it")
+    h.check("...on its ABC page (the pad types words: no typing note over the screen)",
+            keypad.page == "ABC" and screens.home.note is None, (keypad.page, screens.home.note))
     page.search.clearFocus()
-    h.wait_for(lambda: tick() or screens.home.note is None, "the keyboard away: the note goes")
+    h.wait_for(lambda: tick() or not keypad.visible(), "the keyboard away: the pad goes")
     h.check("the note's panel is gone", note.destroyed)
     area.setActiveSubWindow(s["design_sub"])
     h.wait_for(lambda: tick() or not screens.home.shown(), "the design's tab in front: the Home screen goes")
