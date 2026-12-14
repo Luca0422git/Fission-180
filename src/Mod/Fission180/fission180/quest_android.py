@@ -128,6 +128,8 @@ def _send(text):
 
 def _refresh():
     """The screen again after a step or a notice: Python's words replace what showed before."""
+    if STATE.get("window_up"):
+        return  # (a phone's flat window is on the screen: the status screen stays away)
     current = screen()
     if current.problem is not None and current.shown:
         _send(current.text())
@@ -171,6 +173,25 @@ def vr_started():
                 commands.tell(text)
     except Exception as exc:
         _warn_once("the status screen (VR started)", exc)
+
+
+def window_up():
+    """A phone or tablet: Fission's own window is on the screen (flat mode), so the status screen
+    goes and the designs notice is told there (commands.tell). Never raises."""
+    try:
+        STATE["window_up"] = True
+        screen().started()
+        _send("")
+        if STATE["notices"] and not STATE["told"]:
+            STATE["told"] = True
+            from . import commands
+
+            for text in STATE["notices"]:
+                commands.tell(text)
+        return STATE["bridge"]
+    except Exception as exc:
+        _warn_once("the status screen (the window is up)", exc)
+        return None
 
 
 def status():

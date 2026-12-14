@@ -374,15 +374,18 @@ newer on a 64-bit ARM chip** (arm64-v8a; most phones since about 2017 have one; 
 `adb shell getprop ro.build.version.release` and `adb shell getprop ro.product.cpu.abi`). Install it
 the same way (developer options and USB debugging on the phone, then step 3; about 600 MB free after
 the first start). The manifest's headset entries are filters for app stores, which `adb install`
-should not apply: not tried on a phone yet. A phone has no VR runtime, so Fission's 3D
-view and windows (which exist only in VR) cannot appear; instead the app shows a plain **status
-screen**: "Fission 180 is starting" with the app files' unpack progress at once, then which start
-steps were reached (Python, FreeCAD, Fission, Quest mode), "VR could not start on this device: this
-device has no VR runtime (it is not a VR headset)", where designs go and where the logs are
-(`FissionActivity.java`, `fission180/quest_android.py`). That proves FreeCAD and Fission start on that
-device; nothing more can be done there. On the Quest the same screen appears only when VR fails to
-start three times in a row, and goes when VR starts (whether Horizon OS shows an immersive app's
-plain Android view at all is a headset fact, not checked yet).
+should not apply: not tried on a phone yet. While it starts, the app shows a plain **status screen**: "Fission 180 is starting" with the app
+files' unpack progress, then which start steps were reached (Python, FreeCAD, Fission). A phone has no
+VR runtime, so Fission then opens **flat**: its normal window full screen in landscape, with touch
+controls (tap selects, one finger orbits, two fingers pan, pinch zooms, a long press opens the marking
+menu, double tap on empty space fits the design, finger scrolling in panels; Android's Back closes
+what is open, twice with nothing open quits), and the status screen goes (`fission180/flat_mode.py`,
+`touch_input.py`, `docs/fission180/quest-native/flat-mode.md`). `display.txt` containing `flat` or
+`vr` in the results folder forces either. Memory use is written to `memory.txt` in the results folder
+at start and each time a design comes in front (`fission180/memory_note.py`). On the Quest the
+status screen appears only when VR fails to start three times in a row, and goes when VR starts
+(whether Horizon OS shows an immersive app's plain Android view at all is a headset fact, not checked
+yet).
 
 ## 7. Problems left open
 

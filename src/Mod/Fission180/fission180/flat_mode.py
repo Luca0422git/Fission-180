@@ -834,6 +834,14 @@ def hide_status_screen():
 
     folder = os.environ.get("F180_NATIVE_LIBS", "")
     found = "no native hook %s (the app shell has none yet)" % STATUS_SCREEN_SYMBOL
+    try:  # (the app shell's status screen: quest_android, through the app's _f180android module)
+        from . import quest_android
+
+        bridge = quest_android.window_up()
+        if bridge is not None:
+            found, folder = "hidden (quest_android: %s)" % bridge, ""
+    except Exception as exc:
+        _warn_once("hiding the status screen", exc)
     if folder:
         paths = []
         try:
