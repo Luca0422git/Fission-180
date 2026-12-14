@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The ANIMATION workspace's speed-ups (trail lines worked out per chain of components) give
-the answers they gave before, in real FreeCAD: runs
-Fission180Tests/headless/animation_speed_check.py without a window. Skipped when FreeCAD is
-not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+"""The ANIMATION workspace's speed-ups (trail lines worked out per chain of components; the
+store, the components and the storyboards kept while no design changes) give the answers
+they gave before, in real FreeCAD: runs Fission180Tests/headless/animation_speed_check.py
+without a window. Skipped when FreeCAD is not found (run_tests.sh gives its command in
+FISSION180_FC_CMD)."""
 
 import os
 import re
@@ -33,7 +34,7 @@ class AnimationSpeed(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"animation check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 9, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 60, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"animation check BAD (.*)", self.output), [])

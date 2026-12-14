@@ -29,14 +29,21 @@ import json
 import FreeCAD as App
 
 from . import animation_core as core
-from . import bodies, components, log, warn
+from . import bodies, components, doc_epoch, log, warn
 
 STORE_TYPE = "Animation"
 PROP = "Fission180Animation"
 AnimationError = core.AnimationError
 V = App.Vector
 
-_CACHE = {}  # document name -> (stored text, raw data)
+_CACHE = {}  # document name -> (stored text, raw data, doc_epoch count when read or None)
+# What a playback frame asks again and again (the store 6 times, the components 4 times a
+# frame: 7 ms of each 33 ms frame on a robot of 300 components), kept while nothing in any
+# design changed: document name -> (doc_epoch count, the answer). Only while doc_epoch
+# watches the documents (its count moves on every object made, changed or deleted, undo,
+# redo); without the watch every call reads the design, as before.
+_STORES = {}
+_MOVABLES = {}
 # The names of the undo steps the workspace made in this session: Undo in the workspace
 # stops at a step that is not one of these (it is the design's: animation_ui).
 STEPS = set()
@@ -70,17 +77,30 @@ class StoreProxy:
         return None
 
 
+def _epoch():
+    """doc_epoch's count when its watch is installed, else None (then nothing is kept)."""
+    return doc_epoch.value() if doc_epoch.installed() else None
+
+
 def store(doc, create=False):
     """The object holding the design's storyboards (None when there is none yet)."""
     if doc is None:
         return None
+    epoch = _epoch()
+    kept = _STORES.get(doc.Name) if epoch is not None else None
+    if kept is not None and kept[0] == epoch and (kept[1] is not None or not create):
+        return kept[1]
     # (FreeCAD's own filter by type: a design of thousands of objects is asked this on
     # every tick of the workspace)
+    found = None
     for obj in components.of_type(doc, "App::FeaturePython"):
         if bodies.kind(obj) == STORE_TYPE:
-            return obj
-    if not create:
-        return None
+            found = obj
+            break
+    if epoch is not None:
+        _STORES[doc.Name] = (epoch, found)
+    if found is not None or not create:
+        return found
     obj = doc.addObject("App::FeaturePython", "Animation")
     StoreProxy(obj)
     bodies.mark(obj, STORE_TYPE)
@@ -104,7 +124,14 @@ def is_store(obj):
 def movables(doc):
     """The components an animation can move: every component of the design, in the order
     they were made. (Bodies of the top level are not animated, as in Fusion.)"""
-    return [c for c in components.list_components(doc) if components.alive(c)]
+    epoch = _epoch() if doc is not None else None
+    kept = _MOVABLES.get(doc.Name) if epoch is not None else None
+    if kept is not None and kept[0] == epoch:
+        return list(kept[1])  # (a list of its own: callers may change theirs)
+    found = [c for c in components.list_components(doc) if components.alive(c)]
+    if epoch is not None:
+        _MOVABLES[doc.Name] = (epoch, tuple(found))
+    return found
 
 
 def movable_names(doc):
@@ -182,17 +209,21 @@ def need_components(doc):
 
 # -- reading ---------------------------------------------------------------------------------
 def _raw(doc):
+    epoch = _epoch()
+    cached = _CACHE.get(doc.Name)
+    if cached is not None and epoch is not None and cached[2] == epoch:
+        return cached[1]  # nothing changed since it was read: not even the text is read
     obj = store(doc)
     text = getattr(obj, PROP, "") if obj is not None else ""
-    cached = _CACHE.get(doc.Name)
     if cached is not None and cached[0] == text:
+        _CACHE[doc.Name] = (text, cached[1], epoch)
         return cached[1]
     try:
         data = core.normalise(json.loads(text)) if text else core.empty()
     except Exception as exc:
         warn("the design's storyboards could not be read: %s" % exc)
         data = core.empty()
-    _CACHE[doc.Name] = (text, data)
+    _CACHE[doc.Name] = (text, data, epoch)
     return data
 
 
@@ -228,6 +259,8 @@ def dropped(doc, name=None):
 
 def forget(doc_name):
     _CACHE.pop(doc_name, None)
+    _STORES.pop(doc_name, None)
+    _MOVABLES.pop(doc_name, None)
 
 
 def storyboards(doc):
