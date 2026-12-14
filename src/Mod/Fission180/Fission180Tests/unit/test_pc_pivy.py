@@ -102,6 +102,15 @@ class Recipe(unittest.TestCase):
         self.assertIn("check_pivy.py --installed", block, "the fixes and pivy's licence text")
         self.assertIn('check_pivy.py" --installed', read("tools", "fission180", "pivy", "build_pc_pivy.sh"))
 
+    def test_the_bundles_package_list_names_the_shipped_pivy(self):
+        for os_name, listed in (("linux", "AppDir/packages.txt"), ("windows", "${copy_dir}/packages.txt")):
+            script = read("package", "rattler-build", os_name, "create_bundle.sh")
+            pixi_list = script.index("pixi list -e default > " + listed)
+            fix = script.index("pivy_into_env.py package-list --env ../.pixi/envs/default")
+            self.assertLess(pixi_list, fix, os_name)
+            self.assertIn("--file " + listed + " || echo", script, os_name + ": never stops the bundle")
+            self.assertIn("FISSION180:", script[pixi_list:fix], os_name)
+
 
 WRAP_FIXED = """
   swig_type = pivy_type_query(ptr_type);
@@ -320,6 +329,53 @@ class IntoEnv(unittest.TestCase):
         files = {SITE + "__init__.py": "i", SITE + "_coin.so": "c", SITE + "gui/__init__.py": "g", SITE + "LICENSE": "own"}
         self.assertEqual(self.tool("install", "--env", self.env, "--package", self.package(files=files)).returncode, 0)
         self.assertEqual(self.text(SITE + "LICENSE"), "own")
+
+    # package-list: the bundle's packages.txt (`pixi list`, from pixi.lock) names the pivy it ships
+    LIST = ("\nLIST OF PACKAGES:\n"
+            "pivy                       0.6.9         py311qt6h646dae5_2    2.4 MiB     conda  https://conda.anaconda.org/conda-forge/\n"
+            "pixman                     0.46.4        h54a6638_1            440.6 KiB   conda  https://conda.anaconda.org/conda-forge/\n")
+
+    def package_list(self, text, newline="\n"):
+        path = os.path.join(self.tmp, "packages.txt")
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text.replace("\n", newline))
+        result = self.tool("package-list", "--env", self.env, "--file", path)
+        with open(path, encoding="utf-8", newline="") as handle:
+            return result, handle.read()
+
+    def test_package_list_names_the_shipped_pivy(self):
+        self.assertEqual(self.tool("install", "--env", self.env, "--package", self.package()).returncode, 0)
+        size = os.path.getsize(os.path.join(self.tmp, "out", "linux-64", "pivy-0.6.9-py311qt6habc_2_fission180.tar.bz2"))
+        result, text = self.package_list(self.LIST)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = text.split("\n")
+        self.assertEqual(lines[:2], ["", "LIST OF PACKAGES:"])
+        self.assertEqual(lines[2].split()[:6], ["pivy", "0.6.9", "py311qt6habc_2_fission180", "%.1f" % (size / 1024), "KiB", "conda"])
+        self.assertIn("Fission 180's build (tools/fission180/pivy", lines[2])
+        self.assertNotIn("py311qt6h646dae5_2", text)
+        self.assertEqual(lines[3], self.LIST.split("\n")[3], "other lines are left alone")
+        self.assertEqual(lines[3].index("0.46.4"), lines[2].index("0.6.9"), "same columns")
+
+    def test_package_list_keeps_windows_line_ends(self):
+        self.assertEqual(self.tool("install", "--env", self.env, "--package", self.package()).returncode, 0)
+        result, text = self.package_list(self.LIST, "\r\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(text.count("\r\n"), 4)
+        self.assertNotIn("\n", text.replace("\r\n", ""))
+        self.assertIn("py311qt6habc_2_fission180", text)
+
+    def test_package_list_is_right_with_conda_forges_pivy(self):
+        result, text = self.package_list(self.LIST)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(text, self.LIST)
+
+    def test_package_list_without_a_pivy_line_fails_and_changes_nothing(self):
+        self.assertEqual(self.tool("install", "--env", self.env, "--package", self.package()).returncode, 0)
+        text = self.LIST.replace("pivy ", "pivx ")
+        result, after = self.package_list(text)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("0 pivy lines, expected 1", result.stdout)
+        self.assertEqual(after, text)
 
 
 if __name__ == "__main__":

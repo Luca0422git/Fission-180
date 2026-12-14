@@ -77,8 +77,10 @@ it before). If that step fails, the build still finishes with conda-forge's pivy
 run's last step, which checks the packed pivy and its licence text, turns the run red. The
 fixes are the same files the Quest build uses (`pivy-typemaps-leak.patch`,
 `pivy-cast-type-cache.patch`; each starts with what it fixes); they were not sent to the pivy project
-(Luca's decision). FreeCAD's own build files are unchanged. Only a full build brings it (a quick
-update cannot: `tools/fission180/pivy` counts for the core id).
+(Luca's decision). FreeCAD's recipe, `pixi.toml` and `pixi.lock` are unchanged; the bundle scripts
+write the program's list of packages (`packages.txt`) from `pixi.lock`, so they now correct its
+pivy line to name the pivy the program really has (core patch #26). Only a full build brings it (a
+quick update cannot: `tools/fission180/pivy` counts for the core id).
 
 ## Compatibility: Fission 180 next to FreeCAD
 

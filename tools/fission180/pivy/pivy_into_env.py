@@ -24,6 +24,12 @@
     python pivy_into_env.py finish --env ENV     forget them (the new pivy stays)
     python pivy_into_env.py undo --env ENV       put conda-forge's pivy back
 
+    python pivy_into_env.py package-list --env ENV --file packages.txt
+        The bundle scripts (package/rattler-build/*/create_bundle.sh) write the program's list of
+        packages with `pixi list`, which reads pixi's lock file: its pivy line names conda-forge's
+        pivy. When ENV has this pivy, that line is changed to name it (build, size, where it comes
+        from); with conda-forge's pivy the list is already right and is left alone.
+
 Never raises: prints "[Fission 180] pivy: FAILED: ..." and exits 1.
 """
 import argparse
@@ -336,6 +342,45 @@ def cmd_undo(args):
     return 0
 
 
+OURS = "_fission180"  # the end of this pivy's build string (recipe.yaml, build: string)
+SOURCE = "Fission 180's build (tools/fission180/pivy: conda-forge's recipe + two fixes)"
+
+
+def size_text(size):
+    """Bytes as pixi list writes them: 2.4 MiB, 581.3 KiB."""
+    return f"{size / 1048576:.1f} MiB" if size >= 1048576 else f"{size / 1024:.1f} KiB"
+
+
+def cmd_package_list(args):
+    """The pivy line of the bundle's packages.txt (`pixi list`: pixi.lock) names the pivy in ENV."""
+    pivy = records(args.env).get("pivy")
+    if not pivy or not pivy["build"].endswith(OURS):
+        log(f"{args.file}: the environment has conda-forge's pivy, the list is right as it is")
+        return 0
+    with open(args.file, encoding="utf-8", newline="") as f:  # its line ends kept as they are
+        lines = f.read().split("\n")
+    # pixi list's columns: Package, Version, Build, Size (two words), Kind, Source; the same
+    # columns are kept (a longer build string pushes the rest of its line along)
+    found = 0
+    for i, line in enumerate(lines):
+        m = re.match(r"^(pivy\s+)(\S+\s+)(\S+\s+)(\S+ \S+\s+)(\S+\s+)\S.*?(\r?)$", line)
+        if not m:
+            continue
+
+        def cell(old, new):
+            return new + " " * max(2, len(old) - len(new))
+        size = size_text(pivy["size"]) if pivy.get("size") else m.group(4).strip()
+        lines[i] = (m.group(1) + cell(m.group(2), pivy["version"]) + cell(m.group(3), pivy["build"])
+                    + cell(m.group(4), size) + m.group(5) + SOURCE + m.group(6))
+        found += 1
+    if found != 1:
+        raise Refused(f"{args.file}: {found} pivy lines, expected 1")
+    with open(args.file, "w", encoding="utf-8", newline="") as f:
+        f.write("\n".join(lines))
+    log(f"{args.file}: pivy {pivy['version']} {pivy['build']} (the list named conda-forge's)")
+    return 0
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -347,10 +392,14 @@ def main(argv):
     p.add_argument("--package", required=True)
     for name in ("finish", "undo"):
         sub.add_parser(name).add_argument("--env", required=True)
+    p = sub.add_parser("package-list")
+    p.add_argument("--env", required=True)
+    p.add_argument("--file", required=True)
     args = ap.parse_args(argv)
     t0 = time.time()
     try:
-        return {"pins": cmd_pins, "install": cmd_install, "finish": cmd_finish, "undo": cmd_undo}[args.cmd](args)
+        return {"pins": cmd_pins, "install": cmd_install, "finish": cmd_finish, "undo": cmd_undo,
+                "package-list": cmd_package_list}[args.cmd](args)
     except Refused as exc:
         log(f"FAILED: {exc}")
         return 1
