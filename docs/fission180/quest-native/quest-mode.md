@@ -325,9 +325,10 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
 9. **No VR at all** (section 12): if this build has no VR module, or VR never starts, the windows
    stay off the screen (VR is retried every 30 s at most). Putting them back on the screen would
    only help if the Quest showed a 2D window for an immersive app at all: for W4 to decide.
-10. **W3, two FreeCAD patches for one OpenGL context** (section 11): MeshGui's 3MF thumbnail and
-    its visible-facets pick draw their own scenes in contexts of their own, which the guard cannot
-    see.
+10. **W3, FreeCAD patches for one OpenGL context** (section 11): MeshGui's 3MF thumbnail is done
+    (not registered on Android, `core-patches.md` #26: a 3MF file there has no picture inside).
+    MeshGui's visible-facets pick still draws its own scene in a context of its own, which the
+    guard cannot see; only FreeCAD's own mesh selection tools reach it, and Fission uses none.
 
 ## 11. One OpenGL context: VR's (follow-up; plan section 2b, `gl-audit.md` risk 2, `qt-on-quest.md` 5)
 
@@ -395,13 +396,20 @@ context (two eyes per frame); its callback ran 173 times by frame 175, about 2.2
 Cost per call, measured with `logs/fixes/probe/guard_cost.py` in `freecadcmd` (sandbox, load 3.5,
 5 samples of 20,000): 3.9-14 µs for a GL render action, 0.24 µs for any other action.
 
-**What the guard cannot see** (FreeCAD drawing a scene of its own in a context of its own), for
-W3, FreeCAD patches on Android: MeshGui's 3MF thumbnail (`src/Mod/Mesh/Gui/ThumbnailExtension.cpp:88`,
-registered for every 3MF export by `src/Mod/Mesh/Gui/AppMeshGui.cpp:162`, so Fission's Export
-Everything and 3D Print too; `Mesh.export` takes the extensions, `MeshObject.write` does not) and
-MeshGui's visible-facets pick (`src/Mod/Mesh/Gui/ViewProvider.cpp:1559`). Not reachable from
-Python: FreeCAD's start-up OpenGL check (`StartupProcess.cpp:350`, a temporary context, no Coin)
-and Qt's composition RHI context (section 4.2).
+**What the guard cannot see** (FreeCAD drawing a scene of its own in a context of its own):
+
+- MeshGui's 3MF thumbnail (`src/Mod/Mesh/Gui/ThumbnailExtension.cpp:88`, drawn on every 3MF export,
+  so Fission's Export Everything and 3D Print too; `Mesh.export` takes the extensions,
+  `MeshObject.write` does not). **Fixed in FreeCAD on Android** (`core-patches.md` #26):
+  `src/Mod/Mesh/Gui/AppMeshGui.cpp` does not register its producer there, so a 3MF export on the
+  Quest makes no second context and the file carries no picture. Desktop builds are unchanged.
+- MeshGui's visible-facets pick (`src/Mod/Mesh/Gui/ViewProvider.cpp:1559`): still open (W3); only
+  FreeCAD's own mesh selection tools reach it, and Fission uses none.
+
+Not reachable from Python: FreeCAD's start-up OpenGL check (`StartupProcess.cpp`, `checkOpenGL`: a
+temporary context, no Coin; on Android it is made current on an offscreen surface, an EGL pbuffer,
+not on a window that is never shown, whose surface could make the start wait for ever:
+`core-patches.md` #23) and Qt's composition RHI context (section 4.2).
 
 ## 12. Start-up steps that never stop each other (follow-up)
 
