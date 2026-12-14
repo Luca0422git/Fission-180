@@ -34,11 +34,18 @@ a0b144801c (warnInvalidInputs public, once; on failure, throw, or rejected resul
 versionCode 263481544 (check_apk passed, qemu 46/46; sent to Luca; installs over the first). Rebuild steps:
 `tools/fission180/android/freecad/build.sh configure`, then `core modules gui install check`, then
 `tools/fission180/android/app/build_apk.sh fission` and `qemu_check.sh`.
-Round 3 running (workflow, worktrees /home/user/fix-g14, -g15, -g16-vr): E8-01 (PySide classes defined per call
-that close over their owner are never collected: dialogs leak ~0.5 MB each), E8-02 fix (a) (shell.py deletes
-the menus FreeCAD leaves under the hidden menu bar at each workbench switch), E8-04 (theme hook skips a style
-sheet equal to the current one), E8-06 + vr_pointer's filter (experimental-vr: Quest mode stops painting parts
-VR never shows). After it: merge kept commits, tests, rebuild the APK. The 64 confirmed-but-not-fix-safe
+**Round 3 done and merged** (experimental-vr bd4528a175: unit 5,086 OK, check_waits 0, xr_check 4/4, Quest mode
+102/102): E8-01 (a Qt class defined in a function whose methods use its locals is a cycle PySide never frees:
+filters made once now; plus shell._empty_parts' findChildren and FreeCAD UiLoader signal lookups kept widget
+wrappers: taskui.connect_box) Extrude dialog +534 KB -> +55 KB per open/close; E8-04 (theme hook skips a style
+sheet equal to the current one); E8-06 + vr_pointer (Quest mode: ribbon, status bar, NavBar, grips and the 3D
+view's frame paint no more, 23 -> 0 paints per change). The develop-bound commits are on LOCAL branch eff-merge
+in /home/user/merge-develop (afcdefa513, for the one batch; safe on GitHub through experimental-vr).
+**E8-02 is NOT fixable from Python:** deleting FreeCAD's leftover menus crashes it (reproduced): WorkbenchGroup::addTo
+(src/Gui/Action.cpp ~675-681) keeps a raw pointer to each View > Workbench submenu in a lambda. Needs the C++ fix in
+MenuManager::setup (C++ round, full build). Leads for later (reported, not fixed): findChildren on a wrapper that
+lives all session keeps every found widget's wrapper (shell._hide_panels, taskui._covered, ...); +9 QLineEdit
+wrappers per Extrude still kept (held from C). The 64 confirmed-but-not-fix-safe
 findings need redesign (later).
 
 **2026-12-14 ~10:40 UTC: THE FISSION APK FOR THE QUEST IS FINISHED AND CHECKED (not yet run on a headset).**
