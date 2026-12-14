@@ -386,7 +386,18 @@ void StartupPostProcess::checkOpenGL()
             );
         }
 #endif
+#ifdef __ANDROID__
+        // FISSION180: on Android every plain GL name is renamed to gl4es' (f180_gl_names.h,
+        // docs/fission180/quest-native/gl4es-proof.md section 4), but this check runs on Qt's own
+        // OpenGL ES context, outside gl4es: ask that context for its real glGetString
+        // (core-patches.md #23).
+        using GetStringFunc = const GLubyte* (*)(GLenum);
+        auto realGetString = reinterpret_cast<GetStringFunc>(context.getProcAddress("glGetString"));
+        const char* glVersion =
+            realGetString ? reinterpret_cast<const char*>(realGetString(GL_VERSION)) : "";
+#else
         const char* glVersion = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+#endif
         Base::Console().log("OpenGL version is: %d.%d (%s)\n", major, minor, glVersion);
     }
 }
