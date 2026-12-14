@@ -155,12 +155,21 @@ def match_face(base, obj, short):
         item = obj.Shape.getElement(short)
     except Exception:
         return None
+    # the picked face's area and middle are measured once, when first needed, not again for
+    # every face of the base (efficiency sweep S09-13)
+    item_area = item_centre = None
     for i, face in enumerate(base.Shape.Faces, start=1):
-        if face.isSame(item) or (
-            abs(face.Area - item.Area) < 1e-6 * max(1.0, item.Area)
-            and (face.CenterOfMass - item.CenterOfMass).Length < 1e-5
-        ):
+        if face.isSame(item):
             return "Face%d" % i
+        face_area = face.Area
+        if item_area is None:
+            item_area = item.Area
+        if abs(face_area - item_area) < 1e-6 * max(1.0, item_area):
+            face_centre = face.CenterOfMass
+            if item_centre is None:
+                item_centre = item.CenterOfMass
+            if (face_centre - item_centre).Length < 1e-5:
+                return "Face%d" % i
     return None
 
 

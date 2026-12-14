@@ -84,17 +84,32 @@ def _bold(text):
     return label
 
 
-def _same_edge(a, b, tol=1e-6):
-    if a.Curve.TypeId != b.Curve.TypeId or abs(a.Length - b.Length) > tol * max(1.0, a.Length):
+def _same_edge(a, b, tol=1e-6, known=None):
+    """True when edges a and b are the same line, arc... `known`: a dict that keeps what is
+    read of `a` (its curve type, length, corners and middle) for the next b, when a is
+    compared with every edge of a part (efficiency sweep S09-13)."""
+    known = {} if known is None else known
+    if "type" not in known:
+        known["type"] = a.Curve.TypeId
+    if known["type"] != b.Curve.TypeId:
         return False
-    pa = sorted((v.Point.x, v.Point.y, v.Point.z) for v in a.Vertexes)
+    if "length" not in known:
+        known["length"] = a.Length
+    length = known["length"]
+    if abs(length - b.Length) > tol * max(1.0, length):
+        return False
+    if "corners" not in known:
+        known["corners"] = sorted((v.Point.x, v.Point.y, v.Point.z) for v in a.Vertexes)
+    pa = known["corners"]
     pb = sorted((v.Point.x, v.Point.y, v.Point.z) for v in b.Vertexes)
     if len(pa) != len(pb):
         return False
     for p, q in zip(pa, pb):
         if (App.Vector(*p) - App.Vector(*q)).Length > 1e-5:
             return False
-    return (a.CenterOfMass - b.CenterOfMass).Length < 1e-5
+    if "middle" not in known:
+        known["middle"] = a.CenterOfMass
+    return (known["middle"] - b.CenterOfMass).Length < 1e-5
 
 
 def _local(shape, body):
@@ -1702,8 +1717,9 @@ class PatternPanel(Panel):
                 edge = obj.Shape.getElement(short)  # same body: same coordinates as the base
             except Exception:
                 return None
+            known = {}  # the picked edge's facts, read once for all candidates
             for i, candidate in enumerate(self.base.Shape.Edges, start=1):
-                if _same_edge(edge, candidate):
+                if _same_edge(edge, candidate, known=known):
                     return (self.base, "Edge%d" % i)
         return None
 

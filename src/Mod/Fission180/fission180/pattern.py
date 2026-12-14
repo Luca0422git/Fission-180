@@ -359,10 +359,13 @@ def native_axis_ref(ref):
         return ref
     face = _element(obj, sub)
     point, axis = axis_of(ref)
+    face_edges = None  # listed once, not again for every circular edge (efficiency S09-13)
     for i, edge in enumerate(obj.Shape.Edges, start=1):
         if not _is_circle(edge):
             continue
-        if not any(edge.isSame(e) for e in face.Edges):
+        if face_edges is None:
+            face_edges = face.Edges
+        if not any(edge.isSame(e) for e in face_edges):
             continue
         if abs(abs(_unit(edge.Curve.Axis).dot(axis)) - 1.0) > 1e-9:
             continue
@@ -789,12 +792,22 @@ def twin_element(shape, element, tol=1e-6):
     points = _sample_points(element)
     probes = [Part.Vertex(p) for p in points]
     size = _size(element)
+    # the element's own surface / curve type, read once (a B-spline surface is copied on
+    # every read; efficiency sweep S09-13); when it cannot be read, no candidate matches,
+    # as when it failed for each one
+    try:
+        if kind == "Face":
+            want = element.Surface.TypeId
+        elif kind == "Edge":
+            want = element.Curve.TypeId
+    except Exception:
+        return None
     best = None
     for i, candidate in enumerate(pool, start=1):
         try:
-            if kind == "Face" and candidate.Surface.TypeId != element.Surface.TypeId:
+            if kind == "Face" and candidate.Surface.TypeId != want:
                 continue
-            if kind == "Edge" and candidate.Curve.TypeId != element.Curve.TypeId:
+            if kind == "Edge" and candidate.Curve.TypeId != want:
                 continue
             box = candidate.BoundBox
             box.enlarge(10 * tol)
@@ -2314,12 +2327,18 @@ def faces_made_by(feature, shape, limit=400):
         tools = [tool for tool, _how in feature_tools(feature)]
     except Exception:
         return []
-    if not tools or len(shape.Faces) > limit:
+    if not tools:
+        return []
+    faces = shape.Faces  # listed once (efficiency sweep S09-13)
+    if len(faces) > limit:
         return []
     found = []
-    for face in shape.Faces:
+    boxes = None  # each tool's box, read once, not again for every face
+    for face in faces:
         box = face.BoundBox
-        near = [t for t in tools if t.BoundBox.intersect(box)]
+        if boxes is None:
+            boxes = [t.BoundBox for t in tools]
+        near = [t for t, tool_box in zip(tools, boxes) if tool_box.intersect(box)]
         if not near:
             continue
         points = _sample_points(face)[:3]
