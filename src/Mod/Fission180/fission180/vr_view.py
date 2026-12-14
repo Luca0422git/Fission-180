@@ -155,8 +155,11 @@ class _Context:
         self.surface.setFormat(self.context.format())
         self.surface.create()
         self.shared = share is not None and self.context.shareContext() is not None
+        self._current = QtGui.QOpenGLContext.currentContext
 
     def makeCurrent(self):
+        if self._current() is self.context:  # (still current: from wait() to render(), _call)
+            return
         if not self.context.makeCurrent(self.surface):
             raise RuntimeError("could not make VR's OpenGL context current")
 
@@ -185,17 +188,33 @@ def _cache_context():
 
 
 def _call(name, *args):
-    """A call into the VR module with VR's OpenGL context current (as every call needs)."""
+    """A call into the VR module with VR's OpenGL context current (as every call needs). After a
+    wait() that began a frame it stays current until that frame's render() (one switch a frame
+    instead of two: the app's part of the frame draws no OpenGL of its own); whatever makes
+    another context current meanwhile (a desktop 3D view drawing) just costs one switch back
+    then, as every call did before."""
     xr, gl = STATE["xr"], STATE["gl"]
     if xr is None:
         return None
     if gl is not None:
         gl.makeCurrent()
+    keep = False
     try:
-        return getattr(xr, name)(*args)
+        result = getattr(xr, name)(*args)
+        keep = name == "wait" and _frame_begun(result)
+        return result
     finally:
-        if gl is not None:
+        if gl is not None and not keep:
             gl.doneCurrent()
+
+
+def _frame_begun(waited):
+    """wait()'s answer (alive, message, frame or None) began a frame: its render() follows
+    (vr_app_core.frame_step)."""
+    try:
+        return waited[2] is not None
+    except Exception:
+        return False
 
 
 # -- what the layers get: the Context -------------------------------------------------------------
