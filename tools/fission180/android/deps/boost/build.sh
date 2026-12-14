@@ -236,17 +236,52 @@ post_install() {
     if grep -rlF "${STAGE}" "${STAGE}/lib/cmake"; then
         f180_log "boost: the stage folder is still named in the CMake files above"; return 1
     fi
-    # Remove what an earlier run of this script installed (files only; folders may be shared).
-    if [ -f "${MANIFEST}" ]; then
-        f180_log "boost: removing the previous install ($(wc -l < "${MANIFEST}") files)"
-        while IFS= read -r f; do rm -f "${F180_PREFIX}/${f}"; done < "${MANIFEST}"
-    fi
-    (cd "${STAGE}" && find . \( -type f -o -type l \) | sed 's|^\./||' | LC_ALL=C sort) > "${MANIFEST}.new"
-    cp -a "${STAGE}/." "${F180_PREFIX}/"
-    mv -f "${MANIFEST}.new" "${MANIFEST}"
+    sync_into_prefix
     # The staged headers (146 MB) are now in the prefix; the stage keeps lib/ for the checks.
     rm -rf "${STAGE}/include"
-    f180_log "boost: installed $(wc -l < "${MANIFEST}") files into ${F180_PREFIX} (list: ${MANIFEST})"
+}
+
+# Copy the stage into the shared prefix. A file whose bytes did not change is left alone (its
+# date too, so a rebuild of Boost does not make every FreeCAD object that includes a Boost header
+# look out of date); a new or changed file is written next to its place and renamed over it (a
+# compiler reading it meanwhile sees the old or the new file, never half of one); files an
+# earlier run installed that this one does not are removed. Writes the new install manifest.
+sync_into_prefix() {
+    python3 -I - "${STAGE}" "${F180_PREFIX}" "${MANIFEST}" <<'EOF'
+import filecmp, os, shutil, sys
+stage, prefix, manifest = sys.argv[1:4]
+new = []
+for root, dirs, files in os.walk(stage):
+    dirs.sort()
+    for name in sorted(files):
+        new.append(os.path.relpath(os.path.join(root, name), stage))
+old = []
+if os.path.exists(manifest):
+    with open(manifest) as f:
+        old = [line.rstrip("\n") for line in f if line.strip()]
+copied = same = removed = 0
+for rel in new:
+    src, dst = os.path.join(stage, rel), os.path.join(prefix, rel)
+    if os.path.isfile(dst) and not os.path.islink(dst) and filecmp.cmp(src, dst, shallow=False):
+        same += 1
+        continue
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = dst + ".f180-new"
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+    copied += 1
+for rel in sorted(set(old) - set(new)):
+    try:
+        os.remove(os.path.join(prefix, rel))
+        removed += 1
+    except FileNotFoundError:
+        pass
+with open(manifest + ".new", "w") as f:
+    f.write("".join(rel + "\n" for rel in new))
+os.replace(manifest + ".new", manifest)
+print(f"[Fission 180] boost: prefix updated: {copied} files written, {same} unchanged, "
+      f"{removed} stale removed ({len(new)} installed; list: {manifest})")
+EOF
 }
 
 # ---------------------------------------------------------------------------------------------

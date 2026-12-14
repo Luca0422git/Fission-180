@@ -230,7 +230,11 @@ SETTINGS="${WORK}/build/android-Fission180-deployment-settings.json"
 #    app's files; the native code is our Release build either way). Gradle's 8.10 wrapper and the
 #    Android Gradle plugin come from Qt's template; Maven Central sometimes answers 429: retried.
 f180_log "build_apk: androiddeployqt + Gradle (log ${WORK}/deploy.log)"
+# A fresh Gradle project each time (no leftovers from an earlier build), holding the main library
+# where androiddeployqt looks for it (Qt's CMake copies it there only when it relinks).
 rm -rf "${WORK}/build/android-build"
+mkdir -p "${WORK}/build/android-build/libs/${F180_ABI}"
+cp "${WORK}/build/libFission180_${F180_ABI}.so" "${WORK}/build/android-build/libs/${F180_ABI}/"
 ok=0
 for attempt in 1 2 3 4; do
     if f180_locked "${QT_H}/bin/androiddeployqt" --input "${SETTINGS}" --output "${WORK}/build/android-build" \
@@ -244,7 +248,7 @@ for attempt in 1 2 3 4; do
         break
     fi
 done
-[ "${ok}" = 1 ] || { grep -n -A6 "What went wrong\|error:" "${WORK}/deploy.log" | head -40; die "androiddeployqt / Gradle failed"; }
+[ "${ok}" = 1 ] || { { grep -n -A6 "What went wrong\|error:" "${WORK}/deploy.log" || tail -20 "${WORK}/deploy.log"; } | head -40; die "androiddeployqt / Gradle failed"; }
 UNSIGNED="$(ls -t "${WORK}"/build/android-build/build/outputs/apk/debug/*.apk | head -1)"
 
 # ---------------------------------------------------------------------------------------------
