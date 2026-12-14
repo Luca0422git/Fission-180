@@ -25,7 +25,7 @@ What I found, biggest saving on the Quest first:
    900-hole plate). Only FreeCAD's mesher lets go (frozen 9-20 ms instead of 730-910 ms). So the
    Quest's headset thread must be pure C++, and "work in the background" needs small C++ helpers that
    let go of Python while they compute.
-3. **In VR, dragging a handle in most dialogs freezes the picture 40-80 % of the time**, in
+3. **In VR, dragging a handle in many dialogs freezes the picture 40-80 % of the time**, in
    chunks of up to a quarter of a second (E6-03, the real pacing code on a simulated clock). The
    preview pacing was tuned for a desktop mouse, and a rebuild longer than 0.15 s loses the pause it
    was meant to leave. In VR the handle should move freely and the part follow when the hand pauses.
@@ -237,7 +237,7 @@ body's last step): 0.17-0.27 s on the 56-face Pi 5 case, 2.1-2.8 s on the 144-ho
 
 **Fix.** (a) Everywhere: count the stream from the end of the last rebuild (or compare against
 `STREAM_GAP` plus the last rebuild's cost), so the documented 1.5 x calm gap holds for 150-250 ms
-rebuilds too: busy 73-80 % -> 40 % of a drag (the 40-120 ms rows). This changes desktop pacing in that
+rebuilds too: busy 73-80 % -> about 40 % of a drag (expected from the 40-120 ms rows; not run). This changes desktop pacing in that
 band towards what the docstring says. (b) While VR runs (or `quest_mode`), use the frame budget as
 `SLOW_DRAG` (one frame, 11-14 ms): every rebuild during a drag then waits for the pause (`PAUSE_MS`) or the
 release (`settle_now`), and the handle moves at full frame rate. Desktop untouched. Once the pure-C++
