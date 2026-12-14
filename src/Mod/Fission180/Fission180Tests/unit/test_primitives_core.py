@@ -59,6 +59,38 @@ class RoundingTests(unittest.TestCase):
         self.assertIsNone(core.nearest_snap(1.5, 0.0, snaps, 1.0))
         self.assertIsNone(core.nearest_snap(0.0, 0.0, [], 1.0))
 
+    def test_snap_same_answers_as_measuring_every_point(self):
+        # the reach test along x and y first (efficiency S10-14) answers as the plain
+        # distance to every snap point did, also with points exactly at the reach and NaN
+        import random
+
+        def plain(x, y, snaps, reach):
+            best = None
+            for sx, sy in snaps:
+                gap = math.hypot(x - sx, y - sy)
+                if gap <= reach and (best is None or gap < best[0]):
+                    best = (gap, (sx, sy))
+            if best is None:
+                return None
+            nearest = best[1]
+            same = core.SAME_SPOT * reach
+            for sx, sy in snaps:
+                beside = math.hypot(sx - nearest[0], sy - nearest[1]) <= same
+                if beside and math.hypot(x - sx, y - sy) <= reach:
+                    return (sx, sy)
+            return nearest
+
+        rng = random.Random(14)
+        snaps = [(rng.uniform(-50, 50), rng.uniform(-50, 50)) for _ in range(800)]
+        snaps += [(0.0, 0.0), (0.0008, -0.026), (1.0, 0.0), (0.0, 1.0), (float("nan"), 2.0)]
+        snaps += [(s[0] + 0.01, s[1]) for s in snaps[:50]]  # spots a hair apart
+        for _ in range(700):
+            x, y = rng.uniform(-55, 55), rng.uniform(-55, 55)
+            reach = rng.choice([0.05, 0.7, 2.5, 10.0])
+            self.assertEqual(core.nearest_snap(x, y, snaps, reach), plain(x, y, snaps, reach))
+        for x, y, reach in ((0.0, 0.0, 1.0), (0.5, 0.5, 1.0), (2.0, 2.0, float("nan"))):
+            self.assertEqual(core.nearest_snap(x, y, snaps, reach), plain(x, y, snaps, reach))
+
     def test_round_halves_up_and_never_minus_zero(self):
         self.assertEqual(core.round_to(7.0, 2.0), 8.0)
         self.assertEqual(core.round_to(-0.1, 1.0), 0.0)

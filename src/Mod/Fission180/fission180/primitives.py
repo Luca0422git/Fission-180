@@ -407,8 +407,9 @@ def snap_points(doc, frame, limit=4000):
                 if isinstance(curve, Part.Circle):  # a circle or an arc of one
                     add(curve.Center)
                 if not edge.isClosed():
-                    add(edge.Vertexes[0].Point)
-                    add(edge.Vertexes[-1].Point)
+                    verts = edge.Vertexes  # (a new list each time it is read: once, S10-14)
+                    add(verts[0].Point)
+                    add(verts[-1].Point)
                 if len(out) >= limit:
                     break
         except Exception:
