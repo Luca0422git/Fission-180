@@ -215,20 +215,39 @@ def widget_click(widget, point=None, double=False):
     return True
 
 
+def _shown_text(layer):
+    """What the pad's or the keyboard's display line shows of its field now (None: no field)."""
+    try:
+        from fission180 import vr_keypad
+
+        return vr_keypad.field_text(layer.field) if layer.field is not None else None
+    except Exception:
+        return None
+
+
 def press_keys(layer, labels):
-    """Each key pressed with the laser at its pixel, then the app runs until its key events
-    are delivered and two VR frames went by (a person needs at least that between two keys:
-    the pad and the keyboard look again each frame at which field has the keyboard)."""
+    """Each key pressed with the laser at its pixel; before the next one, as a person does: the
+    key's events delivered, two VR frames on (the pad and the keyboard look again each frame at
+    which field has the keyboard), and a character key's text on the display line (Extrude's
+    box takes the first digit a moment after it was typed: a slow frame, Monado's, must not
+    let the next digit start the value afresh)."""
     from fission180 import vr_panels
 
     for label in labels:
+        before = _shown_text(layer)
         x, y = layer.key_pixel(label)
         layer.panel.on_hover(x, y)
         layer.panel.on_press("left", x, y)
         layer.panel.on_release("left", x, y)
         start = frames()
-        h.wait_for(lambda: frames() >= start + 2 and not vr_panels.pending_events(),
-                   "the key %s delivered, two VR frames on" % label)
+        char = len(label) == 1 and (label.isalnum() or label in ".,-_()")
+
+        def seen(before=before, start=start, char=char):
+            if frames() < start + 2 or vr_panels.pending_events():
+                return False
+            return not char or _shown_text(layer) != before
+
+        h.wait_for(seen, "the key %s delivered and shown, two VR frames on" % label)
 
 
 def type_word(text):
