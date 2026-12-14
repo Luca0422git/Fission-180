@@ -615,6 +615,147 @@ class RealMouseKeptOut(unittest.TestCase):
         self.assertFalse(self.decide(FakeEvent("move")))
 
 
+_HIDDEN = {}  # what PySide 6.8 keeps of each Qt object: its class, unseen by the collector
+
+
+class HiddenClassQObject:
+    """A stand-in for PySide's QObject: each instance holds a second reference to its class that
+    Python's garbage collector does not see (efficiency/qt-ui.md E8-01's verification), so a loop
+    of references that runs through a Qt class is never freed, as with PySide."""
+
+    def __init__(self, *args):
+        _HIDDEN[id(self)] = type(self)
+
+    def __del__(self):
+        _HIDDEN.pop(id(self), None)
+
+
+class FilteringApp:
+    def __init__(self):
+        self.filters = []
+
+    def installEventFilter(self, watcher):
+        if watcher in self.filters:
+            self.filters.remove(watcher)
+        self.filters.append(watcher)
+
+    def removeEventFilter(self, watcher):
+        if watcher in self.filters:
+            self.filters.remove(watcher)
+
+
+class GuardFilterFreed(unittest.TestCase):
+    """RealMouseGuard's Qt event filter (E8-01's VR site): one class made once, the guard an
+    attribute of the filter that release() drops, so a guard is freed once its pointer goes; the
+    filter still hands every event to its guard while a VR button is held."""
+
+    KINDS = ("MouseMove", "MouseButtonPress", "MouseButtonRelease", "MouseButtonDblClick")
+
+    def setUp(self):
+        import gc
+
+        self.app = FilteringApp()
+        app = self.app
+        core_qt = types.SimpleNamespace(QObject=HiddenClassQObject,
+                                        QEvent=types.SimpleNamespace(**{k: k for k in self.KINDS}))
+        widgets = types.SimpleNamespace(QApplication=types.SimpleNamespace(instance=lambda: app))
+        self.saved = sys.modules.get("fission180.compat")
+        sys.modules["fission180.compat"] = types.SimpleNamespace(QtCore=core_qt, QtWidgets=widgets)
+        self.saved_class = list(vp._FILTER_CLASS), vp._KINDS
+        del vp._FILTER_CLASS[:]
+        vp.shared.set_held(1)
+        gc.collect()
+
+    def tearDown(self):
+        if self.saved is None:
+            sys.modules.pop("fission180.compat", None)
+        else:
+            sys.modules["fission180.compat"] = self.saved
+        vp._FILTER_CLASS[:], vp._KINDS = self.saved_class
+        vp.shared.set_held(None)
+
+    def _freed(self, make):
+        import gc
+        import weakref
+
+        ref = weakref.ref(make())
+        gc.collect()
+        return ref() is None
+
+    def test_a_guard_is_freed_once_released(self):
+        def used():
+            guard = vp.RealMouseGuard()
+            guard.hold("the view's drawing widget")
+            self.assertEqual(self.app.filters, [guard.filter])
+            guard.release()
+            self.assertEqual(self.app.filters, [])
+            self.assertIsNone(guard.filter.guard)
+            return guard
+
+        self.assertTrue(self._freed(used))
+
+    def test_a_guard_still_holding_is_freed_with_its_pointer(self):
+        def held():
+            guard = vp.RealMouseGuard()
+            guard.hold("the view's drawing widget")
+            self.app.filters.remove(guard.filter)  # (VR ended: the app went first)
+            return guard
+
+        self.assertTrue(self._freed(held))
+
+    def test_the_class_is_made_once(self):
+        a, b = vp.RealMouseGuard(), vp.RealMouseGuard()
+        a.hold("view a")
+        b.hold("view b")
+        self.assertIs(type(a.filter), type(b.filter))
+        self.assertEqual(vp._KINDS, self.KINDS)
+        a.release()
+        b.release()
+
+    def test_the_filter_hands_events_to_its_guard_while_held(self):
+        guard = vp.RealMouseGuard()
+        gl = "the view's drawing widget"
+        guard.hold(gl)
+        flt = guard.filter
+        self.assertTrue(flt.eventFilter(gl, FakeEvent("MouseMove")))  # (the real mouse: kept out)
+        self.assertFalse(flt.eventFilter(gl, FakeEvent("Paint")))
+        self.assertFalse(flt.eventFilter("another widget", FakeEvent("MouseMove")))
+        self.assertEqual(guard.eaten, 1)
+        guard.release()
+        self.assertFalse(flt.eventFilter(gl, FakeEvent("MouseMove")))  # (released: let through)
+        guard.hold(gl)  # (the next VR drag: the same filter, its guard given back)
+        self.assertIs(guard.filter, flt)
+        self.assertIs(flt.guard, guard)
+        self.assertTrue(flt.eventFilter(gl, FakeEvent("MouseMove")))
+        guard.release()
+
+    def test_a_failing_guard_lets_the_event_through(self):
+        guard = vp.RealMouseGuard()
+        guard.hold("view")
+
+        def broken(obj, event, kinds):
+            raise RuntimeError("the view is gone")
+
+        guard.keeps_out = broken
+        self.assertFalse(guard.filter.eventFilter("view", FakeEvent("MouseMove")))
+        guard.release()
+
+    def test_the_stand_in_keeps_the_old_shape(self):
+        """(the stand-in does what PySide does: the class made per guard, closing over it, kept
+        the guard for good; these tests would fail on that shape)"""
+        def old_shape():
+            guard = vp.RealMouseGuard()
+
+            class Filter(HiddenClassQObject):
+                def eventFilter(self, obj, event):
+                    return guard.keeps_out(obj, event, ())
+
+            guard.filter = Filter()
+            return guard
+
+        self.assertFalse(self._freed(old_shape))
+
+
 class StickZoom(unittest.TestCase):
     """The right stick zooms the VR world about where the laser hits (never the desktop's
     camera); near true size it snaps to exactly 1:1, as the grips do."""

@@ -210,6 +210,7 @@ class RealMouseGuard:
                 return
             if self.filter is None:
                 self.filter = _guard_filter(self)
+            self.filter.guard = self  # (release() lets go of it)
             if self.widget is None:
                 self.eaten = 0
             if self.widget is not widget:
@@ -240,7 +241,8 @@ class RealMouseGuard:
             return False
 
     def release(self):
-        """Let the real mouse in again (safe to call when not holding)."""
+        """Let the real mouse in again (safe to call when not holding). The filter lets go of
+        this guard too (hold() gives it back): nothing of the filter's leads back here."""
         guarded, self.widget = self.widget, None
         self.window = None
         if self.filter is None:
@@ -253,6 +255,7 @@ class RealMouseGuard:
                 app.removeEventFilter(self.filter)
         except Exception as exc:
             warn("VR pointer: %s" % exc)
+        self.filter.guard = None
         if guarded is not None and self.eaten:
             from . import log
 
@@ -284,20 +287,43 @@ def _window_of(widget):
         return None
 
 
+_FILTER_CLASS = []  # the class of RealMouseGuard's Qt event filter, once made (_filter_class)
+_KINDS = ()  # Qt's event kinds of RealMouseGuard.KINDS, read with it
+
+
+def _filter_class():
+    """The class of RealMouseGuard's Qt event filter: made the first time VR drags (Qt is
+    imported only then) and kept here, one class for every guard. Each filter holds its guard
+    as an attribute, which release() drops; the class itself uses no name of this function.
+    (A class made per guard whose method used the guard that holds its filter was a loop of
+    references PySide never frees: a guard and a Qt class kept for good per VR pointer,
+    efficiency/qt-ui.md E8-01.) The event kinds are a value of this module, not of the class:
+    read through a Qt object they cost a tenth of a microsecond more on every event."""
+    global _KINDS
+    if not _FILTER_CLASS:
+        from .compat import QtCore
+
+        _KINDS = tuple(getattr(QtCore.QEvent, name) for name in RealMouseGuard.KINDS)
+
+        class Filter(QtCore.QObject):
+            def __init__(self, guard):
+                super().__init__()
+                self.guard = guard  # (None once released: every event goes through)
+
+            def eventFilter(self, obj, event):
+                try:
+                    guard = self.guard
+                    return guard is not None and guard.keeps_out(obj, event, _KINDS)
+                except Exception:
+                    return False  # never an exception out of an event filter; let it through
+
+        _FILTER_CLASS.append(Filter)
+    return _FILTER_CLASS[0]
+
+
 def _guard_filter(guard):
     """The Qt event filter of a RealMouseGuard (Qt is imported only when VR drags)."""
-    from .compat import QtCore
-
-    kinds = tuple(getattr(QtCore.QEvent, name) for name in RealMouseGuard.KINDS)
-
-    class Filter(QtCore.QObject):
-        def eventFilter(self, obj, event):
-            try:
-                return guard.keeps_out(obj, event, kinds)
-            except Exception:
-                return False  # never an exception out of an event filter; let it through
-
-    return Filter()
+    return _filter_class()(guard)
 
 
 def handle_grabbed():
