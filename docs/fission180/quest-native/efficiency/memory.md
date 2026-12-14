@@ -497,6 +497,41 @@ Python object overhead in big structures, measured in plain Python
 - **Test**: GUI: call `Gui.getMainWindow()` 50,000 times and check glibc bytes in use grow by less
   than 100 kB (with the core patch); count calls for 30 s idle with a design open, expect under 1 a
   second (with the accessor). All GUI scenarios unchanged.
+- **Verification (2026-12-14): CONFIRMED, and ~10x UNDERSTATED for the Quest: VR calls it every
+  frame.** Code as quoted (`PythonWrapper.cpp:438` runs on every call; nothing disconnects it).
+  Re-measured under Quest mode with VR running (`FISSION180_TEST_QUEST_MODE=fake`, the pretend
+  headset of `Fission180Tests/gui/fake_xr.py`, pi5_case open, idle; `E5-memory-verify/
+  hook_vr_rates.py`, `hook_vr_growth.py`, `runs/quest_vr_*.json`): **1.18 `getMainWindow()` calls
+  per VR frame** in three 20 s windows (4,194 / 4,273 / 4,195 calls; 207.6 a second at the
+  fake's 178 frames a second), almost all from `vr_keyboard.py:125` (`_main_window`, called by
+  `Keyboard._find` at `:206` every frame while no text field has the focus, i.e. nearly always)
+  and `vr_windows.py:257` (`shown_windows`, every `SCAN_EVERY` = 0.1 s); then `shell.py:61`,
+  `doc_tabs.py:23`, `titlebar_ui.py:67`. Bursts of 20,000 calls, twice each: `getMainWindow()`
+  **144.0 B/call**, and `view.graphicsView()` **144.0 B/call** too (the same leak through
+  `src/Gui/View3DPy.cpp:2775` -> `fromQWidget`), which `vr_pointer.Pointer.widget()` calls on each
+  laser move / press over the 3D view (`vr_pointer.py:321`, used at `:356`, `:416`, `:423`, `:443`,
+  `:467`; 0 calls in the idle fake run, where the laser is not on the view). glibc bytes in use
+  per VR frame: **450 to 466 B** as Fission is, **272 to 294 B** with VR's two look-ups answered
+  from one kept wrapper (in the test process only): the accessor saves ~170 B per frame. The
+  rest is the same leak again: heaptrack attached for 20 s of idle VR frames after that change
+  (`hook_vr_heaptrack.py`, `heaptrack/vr_idle_leaks.txt`, 3,705 frames): **1.04 MB kept in all,
+  ~1.01 MB of it `QObject::connectImpl` from `WrapperManager::addQObject`**: 8,224 calls from
+  `View3DInventorPy::graphicsView()` (**2.22 per frame**) and 163 from `getMainWindow()` (timers).
+  The per-frame `graphicsView()` calls are `vr_keypad.Keypad._find` (`vr_keypad.py:288-296`):
+  `focus_field(view)` calls `view_widgets(view)` (`:154`) whenever no widget has the focus (on the
+  Quest, nearly always) and `view_box(view)` calls it again (`:121`, `:294`). So **in idle VR this
+  one FreeCAD bug is ~3.4 leaked connections per frame, ~490 B per frame, essentially all of the
+  C-heap growth**: on the headset ~130 MB per hour at 72 Hz, ~160 MB per hour at 90 Hz (scaled
+  from the per-frame counts; the per-second callers counted once), over 1 GB in an 8-hour day,
+  never given back (not 5.1 MB per hour).
+  Fix order: the core patch (one line moved, `PythonWrapper.cpp:438` into the `nullptr` branch)
+  fixes every caller at once and should come first; then keep the wrappers in
+  `vr_keyboard._main_window`, `vr_windows._main_window`, `vr_keypad.view_widgets` (per view) and
+  `vr_pointer.Pointer.widget` (also CPU: no wrapper, no `findChild` per call). Accessor risk the finding missed: unit
+  tests put fakes in `FreeCADGui.getMainWindow` (`Fission180Tests/unit/test_quest_mode_steps.py:105`,
+  `test_smoke_fake_freecad.py:154`); a module-level cache must notice that the function was
+  replaced (keep the function it came from beside the wrapper) or a test gets the previous
+  test's fake. Fix safe with that.
 
 ### E5-07 The browser leaks one Qt iterator per selection change and per refresh (and they slow Qt down)
 
@@ -659,3 +694,92 @@ All in `.fission180-cache/quest-native/E5-memory/`:
   `py/cam_moves_mem.py` (CAM moves), `py/elementmap.py` and `py/rebuild_growth.py` (headless
   `freecadcmd`: shape and element-map sizes, memory per recompute without undo).
 - Raw results: `runs/*.json` and `runs/*.log`.
+
+## Verification (2026-12-14)
+
+Adversarial check of this report on the same machine (4 shared x86_64 cores, load 2.2 to 3.0,
+Mesa llvmpipe, Xvfb), the same FreeCAD 1.1.4 AppImage and today's tree. The report's probe
+(`E5-memory/e5probe.py`, `Probe0`, `apprun.sh`) was run read-only from a runner of its own;
+everything new is in `.fission180-cache/quest-native/E5-memory-verify/`. No source file was
+changed. Each finding above has its verdict under it.
+
+### In plain words (for Luca)
+
+The report's numbers hold: I re-read every raw file it quotes and re-ran the cheap measurements
+(CAM moves, the Qt iterator leak, the per-call leak of FreeCAD's main-window function) and got
+the same bytes. But it measured the PC with no headset running, and that hid the biggest memory
+problem on the Quest:
+
+1. **In VR, FreeCAD's small per-call leak (E5-06) happens about 3.4 times every frame**, not 10
+   times a second. Two VR helpers ask FreeCAD for "the 3D view's widget" twice a frame (the number
+   pad, `vr_keypad.py`) and for "the main window" once a frame (the keyboard, `vr_keyboard.py`);
+   each answer leaves 144 bytes behind. Measured with the pretend headset: that is essentially
+   all of the memory VR piles up while you just look around: **about 130 to 160 MB an hour on the
+   headset, over 1 GB in a working day**, never given back. A one-line fix in FreeCAD stops it
+   everywhere; keeping the answer in those four Fission helpers also saves the work. This should
+   be the first memory fix.
+2. **Android 14 no longer warns a running app that memory is low.** The Quest build targets
+   Android 14 (API 34), and Android's documentation says the "running low / critical" warnings
+   are no longer sent to apps from that version on. So Fission cannot wait for Android to ask: it
+   has to tidy up itself, after closing a design and with a slow check of its own size (E5-03).
+3. **Undo**: the cost is confirmed, and 78 % of it is FreeCAD's own data (5.1 MB per step even
+   without the 3D view). Limiting Undo by memory cannot be done from Fission alone: FreeCAD has
+   no way to drop just the oldest step, so it needs a small FreeCAD change, and your decision.
+4. Smaller corrections: memory given back after closing a design is ~10 MB on the Quest, not
+   30-50 (the PC number was mostly the desktop 3D view, which the Quest never makes); the Quest
+   3D-view test the report asks for already half exists; and the CAM saving is ~54 MB per
+   100,000 moves, as claimed.
+
+### Verdicts
+
+| id | verdict | revised saving on the Quest | fix keeps behaviour |
+|-|-|-|-|
+| E5-06 | confirmed, understated ~25x for VR | **~130-160 MB per hour of VR (3.4 leaked connections a frame), >1 GB per 8 h** | yes (core patch: still invalidates the wrapper; accessor: must notice a test's fake) |
+| E5-02 | confirmed; part 1 needs a FreeCAD core patch | 100-126 MB at 20 steps on this small design (5.1 MB/step App-level, 6.5 MB/step with the GUI) | part 1 no (Luca); part 2 unknown |
+| E5-05 | confirmed | ~54 MB per 100,000 moves kept (62.1 -> ~8 MB; ~6 MB with shared endpoints) + 52.5 MB parse peak | yes, if the dict view is identical |
+| E5-03 | confirmed as a gap; trim levels wrong for API 34 | tens of MB per session; only `UI_HIDDEN` / `BACKGROUND` arrive from Android | yes, with the `hover_ghost.hide` caveat |
+| E5-04 | confirmed | ~9-13 MiB per close (Quest mode, glibc); Scudo unknown; 7-9 ms per trim | yes |
+| E5-07 | confirmed (also Quest mode) | ~0.5 KB per selection change + growing row-removal cost | yes |
+| E5-08 | confirmed (also Quest mode) | ~50 kB per new design name | yes |
+| E5-09 | confirmed | KBs per design | yes |
+| E5-01 | confirmed (numbers); test half exists | 0 MB new (regression guard for ~43.5 MB per design) | yes (test only; use `_gl_made`, not `context()`) |
+
+### What the report missed
+
+- **VR's per-frame FreeCAD wrapper calls** (`vr_keypad.Keypad._find` -> `view_widgets` x2.22 a
+  frame, `vr_keyboard.Keyboard._find` -> `getMainWindow` x1 a frame, `vr_windows.shown_windows`
+  ~14 a second): measured ~490 B of C heap kept per idle VR frame, ~98 % of it this leak
+  (heaptrack). Folded into E5-06 above. The keypad's look-up also runs in PC VR (`view_box` every
+  frame), so PC VR leaks too.
+- **E3-02's pivy leak is invisible to glibc**: `pivy_cheap_leak.py` (`freecadcmd`, 3 x 100,000
+  `getField("translation")`): 0.0 B/call of glibc bytes in use without tracemalloc, 44.0 B/call
+  traced (the 101 B/call of glibc seen with tracemalloc on is tracemalloc's own bookkeeping). It
+  lives in pymalloc's mmap'd arenas, so every leak check proposed here (glibc bytes in use) must
+  also count pymalloc (`sys._debugmallocstats` arenas or tracemalloc), or the VR frame checks miss
+  E3-02 entirely.
+- **No low-memory warning while in front on API 34** (E5-03): a self-check budget is needed for
+  "keeps Fission from being the app Android kills".
+- **Undo memory is 78 % App-level** (headless 5,088 kB/step vs 6,520 kB/step in the GUI): part 2
+  of E5-02 can be investigated in `freecadcmd`; `_commitTransaction`'s `if` (drops one step per
+  commit) also matters to any cap change.
+- **Leak tests on the device**: bionic has `mallinfo()` (no `mallinfo2`) and no `malloc_trim`;
+  the proposed GUI checks need a per-platform byte counter (or `dumpsys meminfo` /
+  `/proc/self/status` RssAnon) to run on the headset.
+
+### Reproduce (all in `.fission180-cache/quest-native/E5-memory-verify/`)
+
+- `run.sh LABEL`: one FreeCAD start under xvfb with the E5-memory probe (read-only), runs in
+  `runs/`. Env as in E5-memory; `FISSION180_TEST_QUEST_MODE=fake` for Quest mode.
+- `hook_vr_rates.py` (`runs/quest_vr_rates.json`): getMainWindow calls per VR frame and where,
+  20,000-call bursts of `getMainWindow()` / `graphicsView()`, iterators per selection change,
+  grid / filters / component-look leftovers after three designs.
+- `hook_vr_growth.py` (`runs/quest_vr_growth.json`): glibc bytes per VR frame, 3 x 20 s as is,
+  3 x 20 s with VR's two main-window look-ups kept (test process only).
+- `hook_vr_trace.py` (`runs/quest_vr_trace.json`): tracemalloc diff over 20 s of VR frames (the
+  growth it sees is E3-02's 43-byte pivy names: 43.0 B x ~2 per frame per site, ending in
+  `vr_room.py:185`, E3-02's `_show`, called from `vr_room.py:602-669`).
+- `hook_vr_heaptrack.py` (`heaptrack/vr_idle.gz`, `heaptrack/vr_idle_leaks.txt`): heaptrack over
+  20 s of idle VR frames.
+- `hook_trim_time.py` (`runs/desktop_trim_time.json`): `malloc_trim(0)` time after 4 closes.
+- `undo_headless.py` (`runs/undo_headless.txt`), `pivy_cheap_leak.py`
+  (`runs/pivy_cheap_leak.txt`), `trim_time.py` (a synthetic heap; not used for any verdict).

@@ -3,10 +3,14 @@
  * linker (qemu_check.sh, under qemu-aarch64 with an Android system image), loaded the way the app
  * loads it:
  *
- *   qemu_fcprobe group   APP_LIB ARGV0 SCRIPT [BINDINGS]   dlopen(APP_LIB) = libfission180_app.so from
- *                        the APK, ONE load group (as main() does on the headset), the binding probe,
- *                        then FreeCAD without a window (fission180_app_console = FreeCAD's MainCmd.cpp
- *                        main) running SCRIPT, argv[0] = ARGV0 (<F180_HOME>/bin/Fission180)
+ *   qemu_fcprobe group FIRST APP_LIB ARGV0 SCRIPT BINDINGS
+ *                        first every library listed in the file FIRST, each dlopen()ed on its own, in
+ *                        order (what Qt's loader does on the headset before main(): libc++_shared,
+ *                        the Qt libraries of the APK's qt_libs, then libFission180_arm64-v8a.so), then
+ *                        dlopen(APP_LIB) = libfission180_app.so from the APK, ONE load group (as
+ *                        main() does), the binding probe, then FreeCAD without a window
+ *                        (fission180_app_console = FreeCAD's MainCmd.cpp main) running SCRIPT,
+ *                        argv[0] = ARGV0 (<F180_HOME>/bin/Fission180)
  *   qemu_fcprobe control BINDINGS LIB...                   the negative control: each LIB dlopen()ed on
  *                        its own (as Python imports extension modules: one group each), then the
  *                        binding probe
@@ -81,23 +85,33 @@ static int probe(const char* path)
 
 int main(int argc, char** argv)
 {
-    if (argc >= 5 && strcmp(argv[1], "group") == 0) {
-        void* app = dlopen(argv[2], RTLD_NOW);
+    if (argc >= 7 && strcmp(argv[1], "group") == 0) {
+        FILE* first = fopen(argv[2], "r");
+        char lib[512];
+        while (first && fscanf(first, "%511s", lib) == 1) {
+            void* h = dlopen(lib, RTLD_NOW);   /* each its own group, as Qt's Java loader */
+            printf("[Fission 180] fcprobe: before main(): dlopen %s: %s\n", lib, h ? "ok" : dlerror());
+            if (!h) {
+                return 9;
+            }
+        }
+        if (first) {
+            fclose(first);
+        }
+        void* app = dlopen(argv[3], RTLD_NOW);
         if (!app) {
-            printf("[Fission 180] fcprobe: dlopen %s failed: %s\n", argv[2], dlerror());
+            printf("[Fission 180] fcprobe: dlopen %s failed: %s\n", argv[3], dlerror());
             return 10;
         }
-        printf("[Fission 180] fcprobe: %s loaded (one load group)\n", argv[2]);
+        printf("[Fission 180] fcprobe: %s loaded (one load group)\n", argv[3]);
         fflush(stdout);
-        if (argc >= 6) {
-            probe(argv[5]);
-        }
+        probe(argv[6]);
         int (*console)(int, char**) = (int (*)(int, char**))dlsym(app, "fission180_app_console");
         if (!console) {
             printf("[Fission 180] fcprobe: no fission180_app_console: %s\n", dlerror());
             return 11;
         }
-        char* fcArgv[] = {argv[3], argv[4], NULL};
+        char* fcArgv[] = {argv[4], argv[5], NULL};
         int rc = console(2, fcArgv);
         printf("[Fission 180] fcprobe: FreeCAD returned %d\n", rc);
         fflush(stdout);
@@ -116,6 +130,6 @@ int main(int argc, char** argv)
         probe(argv[2]);
         return failed ? 12 : 0;
     }
-    fprintf(stderr, "usage: %s group APP_LIB ARGV0 SCRIPT [BINDINGS] | control BINDINGS LIB...\n", argv[0]);
+    fprintf(stderr, "usage: %s group FIRST APP_LIB ARGV0 SCRIPT BINDINGS | control BINDINGS LIB...\n", argv[0]);
     return 64;
 }
