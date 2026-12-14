@@ -235,6 +235,11 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         """Show whether new curves are drawn as construction (X with nothing selected
         switches that on: without this it was invisible until the next curve came out
         orange and made no profile); and the running tool's Feature Options."""
+        if self.session.closed:
+            # the sketch ended (its design closed: the sketch is deleted); the session
+            # takes the palette down in a moment
+            self._mode_timer.stop()
+            return
         try:
             self.features.refresh()
         except Exception as exc:

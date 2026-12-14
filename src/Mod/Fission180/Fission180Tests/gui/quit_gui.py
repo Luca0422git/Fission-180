@@ -3,10 +3,11 @@
 design open, no matter if ive saved or not, it freezes for 10 seconds, then gives me a
 'unsaved document. would you like to save' window. it should know if its saved or not").
 
-Run by run_tests.sh twice, each a whole start and quit of FreeCAD:
+Run by run_tests.sh three times, each a whole start and quit of FreeCAD:
 
     FISSION180_SMOKE_OUT=/dir FISSION180_QUIT_CASE=saved FreeCAD quit_gui.py
     FISSION180_SMOKE_OUT=/dir FISSION180_QUIT_CASE=changed FreeCAD quit_gui.py
+    FISSION180_SMOKE_OUT=/dir FISSION180_QUIT_CASE=sketch FreeCAD quit_gui.py
 
 saved: a design saved with Fission 180's Save stays saved when FreeCAD's workbench is switched
 away and back (switching the interface off and on puts FreeCAD's sketch settings back and
@@ -17,6 +18,11 @@ window layout.
 
 changed: with Automatic version on close off, a changed design gets Fission 180's own question
 at once, with Fission 180 still on; Don't Save quits.
+
+sketch: as changed, with the design's sketch open (a line added in it, not recomputed yet) when
+the window closes: the sketch ends with its design and Fission 180 writes no warning while
+FreeCAD quits (phone pass, 2026-12-14: "sketch fixed colour" and "sketch text" warnings
+"Cannot access attribute ... of deleted object" at every quit with a sketch open).
 
 The result (quit-<case>.json) is written when Qt quits; one written before the close says the
 quit did not happen, should FreeCAD never get there.
@@ -111,6 +117,12 @@ def _quitting():
                 check("... at once", asked[0][1] < ASK_LIMIT_S, "%.2f s" % asked[0][1])
                 check("... with Fission 180 still on", asked[0][2], asked[0])
         check("FreeCAD quits within %.0f s" % QUIT_LIMIT_S, took < QUIT_LIMIT_S, "%.2f s" % took)
+        if CASE == "sketch":
+            left = warnings_since_close()
+            check("No Fission 180 warning while quitting with a sketch open", not left, left)
+            from fission180 import sketch_mode
+
+            check("... the sketch ended with its design", sketch_mode.current() is None)
         check(
             "Fission 180 is still on while FreeCAD closes the designs",
             seen["on_when_closed"] and all(seen["on_when_closed"]),
@@ -147,7 +159,23 @@ def _answer():
     h._later(50, _answer)
 
 
+CLOSING = "quit test: the window closes now"
+
+
+def warnings_since_close():
+    """Fission 180's warnings logged since close_window (its log's recent lines)."""
+    import fission180
+
+    lines = list(fission180.RECENT)
+    marks = [i for i, line in enumerate(lines) if line.endswith(CLOSING)]
+    after = lines[marks[-1] + 1 :] if marks else lines
+    return [line for line in after if " WARNING " in line]
+
+
 def close_window():
+    import fission180
+
+    fission180.log(CLOSING)
     main = Gui.getMainWindow()
     App.addDocumentObserver(seen.setdefault("watch", _DocWatch()))
     QtCore.QObject.connect(main, QtCore.SIGNAL("mainWindowClosed()"), _window_closed)
@@ -168,6 +196,27 @@ def after_switch():
         pad.Length = 12
         App.ActiveDocument.recompute()
         check("The design is changed", modified() is True, modified())
+    if CASE == "sketch":
+        from fission180 import versions_ui
+
+        versions_ui.prefs().SetBool("VersionOnClose", False)
+        Gui.ActiveDocument.setEdit(App.ActiveDocument.getObject("Sketch"))
+        when_settled(sketch_open, "the sketch to open", h.WAIT_S)
+        return
+    when_settled(close_window, "the app to settle before closing", h.WAIT_S)
+
+
+def sketch_open():
+    """The sketch is open in Fusion's sketch mode; a line drawn in it (not recomputed yet: FreeCAD
+    recomputes it as it leaves the sketch, in an undo step of its own)."""
+    import Part
+
+    from fission180 import sketch_mode
+
+    check("The sketch is open in Fusion's sketch mode", sketch_mode.current() is not None)
+    sketch = App.ActiveDocument.getObject("Sketch")
+    sketch.addGeometry(Part.LineSegment(App.Vector(10, 30, 0), App.Vector(30, 30, 0)))
+    check("The design is changed", modified() is True, modified())
     when_settled(close_window, "the app to settle before closing", h.WAIT_S)
 
 
