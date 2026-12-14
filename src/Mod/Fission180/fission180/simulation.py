@@ -374,9 +374,23 @@ def _element_kind(sub):
     return "bodies"
 
 
-def _surface_of(obj, sub):
+def _global_once(obj, shapes):
+    """bodies.global_shape(obj, copy=False), kept in `shapes` for the caller's loop over its
+    picks: a moved body (or one in a moved component) is copied once, not once per pick
+    (40 ms a copy of a 366-face plate, sweep S12-06)."""
+    key = (obj.Document.Name, obj.Name)
+    shape = shapes.get(key)
+    if shape is None:
+        shape = shapes[key] = bodies.global_shape(obj, copy=False)
+    return shape
+
+
+def _surface_of(obj, sub, shapes=None):
     try:
-        element = bodies.global_shape(obj, copy=False).getElement(sub.split(".")[-1])
+        shape = (
+            bodies.global_shape(obj, copy=False) if shapes is None else _global_once(obj, shapes)
+        )
+        element = shape.getElement(sub.split(".")[-1])
         return element.Surface.TypeId.split("::")[-1].lower().replace("geom", "")
     except Exception:
         return None
@@ -385,18 +399,20 @@ def _surface_of(obj, sub):
 def describe_picks(refs):
     """[(element kind, surface)] of picks, as simulation_core.check wants them."""
     out = []
+    shapes = {}
     for obj, sub in _picks(refs):
         kind = _element_kind(sub)
-        out.append((kind, _surface_of(obj, sub) if kind == "faces" else None))
+        out.append((kind, _surface_of(obj, sub, shapes) if kind == "faces" else None))
     return out
 
 
 def round_axis(refs):
     """The axis (x, y, z) of the first round (cylindrical) face of the picks, in design
     coordinates, or None."""
+    shapes = {}
     for obj, sub in _picks(refs):
         try:
-            face = bodies.global_shape(obj, copy=False).getElement(sub.split(".")[-1])
+            face = _global_once(obj, shapes).getElement(sub.split(".")[-1])
             surface = face.Surface
             if "Cylinder" in surface.TypeId or "Cone" in surface.TypeId:
                 return (surface.Axis.x, surface.Axis.y, surface.Axis.z)
@@ -1167,10 +1183,11 @@ def _held_rows(item):
     opts = core.options("constraint", kind, data["options"])
     axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     out = []
+    shapes = {}  # (one copy per moved body, not one per pick: S12-06)
     for obj, names, _moved in resolve_picks(item):
         body = obj if bodies.is_body(obj) else (bodies.body_of(obj) or obj)
         try:
-            shape = bodies.global_shape(obj, copy=False)
+            shape = _global_once(obj, shapes)
         except Exception:
             continue
         for name in names:
