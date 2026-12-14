@@ -21,7 +21,9 @@ Wave-1 report, 2026-12-14, branch `experimental-vr`. Nothing in Fission or FreeC
   NAS settings (question for you in section 8). Fission would copy a design to the headset when you open it and
   send it back when you save (section 4.2).
 - **AI keys go into Android's key safe (the Keystore).** It works like Windows' DPAPI that Fission already
-  uses: the key is encrypted by the headset's secure hardware and useless on another device (section 4.3).
+  uses: the key is locked by a key that never leaves the headset, so a copied file is useless on another
+  device (section 4.3). *(Verification: Android says Keystore keys "can be bound to the secure hardware ...
+  When this feature is enabled"; whether the Quest 3's are hardware-backed was not checked.)*
 - **Internet (updates, AI) needs one extra step**: the Python we ship does not know where Android keeps its
   list of trusted certificate authorities, so every secure connection would fail until Fission hands it that
   list at start (section 4.4). Same for log lines: they must be sent to Android's log, or nobody can read them.
@@ -42,7 +44,7 @@ Wave-1 report, 2026-12-14, branch `experimental-vr`. Nothing in Fission or FreeC
 
 | What | How |
 |-|-|
-| Every OS / desktop dependency in `src/Mod/Fission180/fission180`, `Init.py`, `InitGui.py` | `grep` over the 709 program files for `subprocess`, `QProcess`, `os.system`, `os.startfile`, `webbrowser`, `QDesktopServices`, `ctypes`, `winreg`, `sys.platform`, `os.name`, `platform.*`, `expanduser`, `APPDATA`, `XDG_*`, `QStandardPaths`, `tempfile`, `QFileDialog`, `clipboard`, `urllib`, `ssl`, `socket`, `http.*`, `threading`, `multiprocessing`, `signal`, `faulthandler`, `keyring`, fonts, sounds; then every hit read in context |
+| Every OS / desktop dependency in `src/Mod/Fission180/fission180`, `Init.py`, `InitGui.py` | `grep` over the 709 program files (*verification: 713 now; `vr_windows.py`, `vr_keyboard.py`, `quest_mode_core.py`, `quest_mode.py` were added after this report and use no OS call beyond `sys.getandroidapilevel`*) for `subprocess`, `QProcess`, `os.system`, `os.startfile`, `webbrowser`, `QDesktopServices`, `ctypes`, `winreg`, `sys.platform`, `os.name`, `platform.*`, `expanduser`, `APPDATA`, `XDG_*`, `QStandardPaths`, `tempfile`, `QFileDialog`, `clipboard`, `urllib`, `ssl`, `socket`, `http.*`, `threading`, `multiprocessing`, `signal`, `faulthandler`, `keyring`, fonts, sounds; then every hit read in context |
 | What Python reports on the Quest | Chaquopy 3.11.14-0 target (fetched by the `dependencies` agent) and its `stdlib-pyc` zip (downloaded here: Maven Central, 4,819,241 bytes, sha256 `f073506702d3ab29130444a8c3be8b43476d8d4cb718de9a579c7287f164d697`), read with `unzip -l`, `strings`, `nm -D`, `readelf -d` |
 | What Fission decides on the Quest today | `probe/android_like_probe.py`: Fission's pure modules run with FreeCAD 1.1.4's own Python 3.11.14, `env -i HOME=<files> TMPDIR=<cache> PATH=<empty dir>`, `-I -S` (no keyring module, no desktop programs) |
 | Android behaviour | Android developer documentation pages, fetched (list in section 9); Qt 6.8.3 sources (`qt/qtbase` tag `v6.8.3` on GitHub); bionic (`aosp-mirror/platform_bionic` `main`); Chaquopy runtime (`chaquo/chaquopy` `master`); pyjnius 1.9.0 |
@@ -59,7 +61,7 @@ Blocked hosts (curl `CONNECT tunnel failed, response 403`): `source.android.com`
 | Fact | Evidence |
 |-|-|
 | Chaquopy's Python 3.11.14 reports `sys.platform == "linux"` | its stdlib holds `_sysconfigdata__linux_.pyc` (`unzip -l target-3.11.14-0-stdlib-pyc.zip`); the name is `_sysconfigdata_{abiflags}_{sys.platform}_{multiarch}` (`usr/lib/python3.11/sysconfig.py:456-461` in FreeCAD's AppImage) |
-| `sys.platform == "android"` only exists from Python 3.13 | PEP 738, cited in `docs/fission180/quest-native/dependencies.md:51` |
+| `sys.platform == "android"` only exists from Python 3.13 | PEP 738, cited in `docs/fission180/quest-native/dependencies.md:61` (*verification: line moved from :51 after that report was edited*); `strings` of Chaquopy's `libpython3.11.so` holds `linux` and no `android` |
 | The reliable Android test on 3.11 is `hasattr(sys, "getandroidapilevel")` | `strings libpython3.11.so` (Chaquopy) contains `getandroidapilevel($module, /)`; Python 3.11's own stdlib uses exactly this test: `subprocess.py:1815` (shell `/system/bin/sh`), `locale.py:654`, `multiprocessing/util.py:111` |
 | `os.name` is `"posix"`, so every `os.name != "nt"` branch also runs | probe output (`probe/android_like_probe.out`) |
 
@@ -77,7 +79,9 @@ What Fission's own code decides today in an Android-like process (probe, FreeCAD
 **Recommendation (wave 2, desktop-safe):** one helper, e.g. `fission180/platform_core.py: is_android()`
 returning `hasattr(sys, "getandroidapilevel")` (true on 3.11 Chaquopy and on 3.13+), checked **before** every
 `sys.platform.startswith("linux")` / `os.name` branch listed below. On the desktop it is always false, so the
-desktop behaviour cannot change.
+desktop behaviour cannot change. *(Verification: since this report, `quest_mode_core.android_api_level()` and
+`mode()` (`quest_mode_core.py:49-58, 62`) do exactly this test, with a test switch; wave 2 should reuse them
+instead of adding a second helper.)*
 
 ---
 
@@ -95,14 +99,15 @@ desktop behaviour cannot change.
 | `QStandardPaths.DocumentsLocation` / `DownloadLocation` | `getExternalFilesDir("Documents" / "Download")`, app-specific | `qstandardpaths_android.cpp:173-178, 189-192` |
 | `DesktopLocation` | `getFilesDir()` (private, invisible to the user) | `qstandardpaths_android.cpp:213-215` |
 | App-specific storage is **deleted on uninstall** | "When the user uninstalls your app, the files saved in app-specific storage are removed" | developer.android.com/training/data-storage/app-specific |
-| FreeCAD's program folder (`App.getHomePath()`) | from `readlink("/proc/self/exe")`, which in an Android app is the system's app starter, so roughly `/system/` (**guess**: not checked on a Quest) | `src/App/Application.cpp:3384-3432` |
-| Overrides FreeCAD already reads | `FREECAD_USER_HOME` (home, data and config), `FREECAD_USER_DATA`, `FREECAD_USER_TEMP` | `ApplicationDirectories.cpp:427-466`, used for home `:220-222`, data `:241`, config `:250`, cache `:260` |
+| FreeCAD's program folder (`App.getHomePath()`) | from `readlink("/proc/self/exe")`, which in an Android app is the system's app starter, so roughly `/system/` (**guess**: not checked on a Quest). *Verification: when Python is already running, it is `realpath(argv[0])` instead, and the app shell sets `argv[0]` (`app-shell.md:204`)* | *corrected by verification:* `src/App/ApplicationDirectories.cpp:703-752` (called from `Application.cpp:2498`); `Application.cpp:3384-3432` is an older copy that nothing calls any more |
+| Overrides FreeCAD already reads | `FREECAD_USER_HOME` (home, data and config), `FREECAD_USER_DATA`, `FREECAD_USER_TEMP`. *Verification: each is used only if that folder already exists; otherwise FreeCAD drops it without a word (`toNativePath` clears it, `ApplicationDirectories.cpp:434-442`)* | `ApplicationDirectories.cpp:427-466`, used for home `:220-222`, data `:241`, config `:250`, cache `:260` |
 
 ### 2.2 Recommendation
 
 - The app shell (W4) sets `FREECAD_USER_HOME=<filesDir>/fission` and `FREECAD_USER_TEMP=<cacheDir>` before
-  FreeCAD starts. Then settings, secrets, recovery copies, the AI bridge file and caches are private to the app,
-  and FreeCAD's "/data" home is never used.
+  FreeCAD starts, **and creates both folders first** (a missing folder makes FreeCAD ignore the variable and fall
+  back to `/data`, see 2.1). Then settings, secrets, recovery copies, the AI bridge file and caches are private
+  to the app, and FreeCAD's "/data" home is never used.
 - Crash logs and "Report a Problem" files go to the app-specific **external** folder instead (so a Claude session
   on Luca's PC can `adb pull` them; whether `adb` can read `Android/data/<package>` on Horizon OS: **guess**, to
   try).
@@ -123,8 +128,10 @@ desktop behaviour cannot change.
 Counts (grep, section 0): `subprocess` imported in 9 files, 8 of which start programs (`ai/installers.py`
 only formats a command line, `ai/installers.py:338-343`); `QProcess.startDetached` in 2 more files;
 `QDesktopServices.openUrl` at 12 call sites in 12 files (8 local files or folders, 4 web addresses); `ctypes`
-in 6 files; `sys.platform` / `os.name` / `platform.*` branches in 23 files; `QFileDialog` at 27 call sites in
-20 files; clipboard `setText` at 8 call sites in 7 files; 13 `threading.Thread(` sites plus one
+in 6 files; `sys.platform` / `os.name` / `platform.*` branches in 23 files (*verification recount: 22 files
+name `sys.platform` / `os.name` / `platform.<fn>()`; 24 counting `update_core.py` and `touchpad_core.py`, which
+branch on a platform string passed in*); `QFileDialog` at 27 call sites in 18 files (*corrected by verification:
+was "20 files"; `grep -rn 'QFileDialog\.get'` gives 27 lines in 18 files*); clipboard `setText` at 8 call sites in 7 files; 13 `threading.Thread(` sites plus one
 `ThreadingHTTPServer`. **None** of: `multiprocessing`, `concurrent.futures`, `os.startfile`, `webbrowser`,
 `os.system`, `os.popen`, `os.fork`, `keyring` as a hard dependency, `requests`, `certifi`, `sqlite3`, `dbus`.
 
@@ -139,7 +146,7 @@ there is no file to run: developer.android.com/guide/topics/manifest/application
 
 | Where | What it does | On the Quest | Replacement |
 |-|-|-|-|
-| `pattern_progress.py:36-49, 109-140` | heavy pattern booleans in a separate `FreeCADCmd` (`pattern_worker.py`) so the window lives, Cancel works and memory goes back (docstring: the knurl took 830 MB, `:4-6`) | no `FreeCADCmd` found, `build_outside` returns `None` and the build runs **in Fission's process** (`:14-15`): the VR world freezes for the whole build | first: the XR frame thread with a "working" sign (`qt-on-quest.md:28-33`); later, if needed, a `FreeCADCmd` built as `libfreecadcmd.so` or an Android `:worker` process (`<service android:process=...>`: developer.android.com/guide/topics/manifest/service-element). Each extra FreeCAD process costs hundreds of MB on an 8 GB headset (tier-1 Fission started at 447 MB RSS on the PC: `freecad-modules.md:16-17`) |
+| `pattern_progress.py:36-49, 109-140` | heavy pattern booleans in a separate `FreeCADCmd` (`pattern_worker.py`) so the window lives, Cancel works and memory goes back (docstring: the knurl took 830 MB, `:4-6`) | no `FreeCADCmd` found, `build_outside` returns `None` and the build runs **in Fission's process** (`:14-15`): the VR world freezes for the whole build | first: the XR frame thread with a "working" sign (`qt-on-quest.md:31-40`, *lines moved since this report*); later, if needed, a `FreeCADCmd` built as `libfreecadcmd.so` or an Android `:worker` process (`<service android:process=...>`: developer.android.com/guide/topics/manifest/service-element). *Corrected by verification:* the text said "each extra FreeCAD process costs hundreds of MB" from the 447 MB of the whole GUI Fission (`freecad-modules.md:18`). A headless `freecadcmd` with `Part` loaded measured **70-72 MB** RSS (`VmHWM`, AppImage 1.1.4, sandbox x86_64, 3 runs); the job's own memory (the knurl's 830 MB) comes on top, but it would be spent in-process too, and a worker gives it back when it ends. An Android `:worker` service process also carries the Java runtime (not measured) |
 | `simulation.py:2762-2786` (`ccx`, `gmsh`), `:2789-2806` (`FreeCADCmd` for Netgen), `:3618-3650` (`Popen` on a thread), `:3806-3810` | the FEM solver and meshers | programs absent; FEM modules are left out at first (`freecad-modules.md:11-12`) | not at first (section 5) |
 | `manufacture.py:1328-1343, 1430-1450` | the CAM engine in `FreeCADCmd` | absent; "could not find its command-line program" | not at first |
 | `animation_video.py:53-73, 288-300` | `ffmpeg` makes the MP4 | `ffmpeg()` returns `None` | PNG frames work; MP4 later through Android's encoder (MediaCodec) via JNI or an `ffmpeg` shipped as `libffmpeg.so` (**not checked**) |
@@ -155,9 +162,18 @@ there is no file to run: developer.android.com/guide/topics/manifest/application
 
 Qt on Android: web addresses go to an Android `ACTION_VIEW` intent; `file://` addresses only work through a
 `FileProvider` declared in the manifest, else `openUrl` returns false and Qt warns "No file provider found"
-(`qtbase v6.8.3 src/plugins/platforms/android/qandroidplatformservices.cpp:50-66, 85-92, 147`). A folder cannot be
-shared through a FileProvider (only files: `openUrlWithAuthority` builds a `File`, `:111-121`). Opening another
-app (the Quest Browser) from an immersive app very likely leaves VR (**guess**, to try).
+(`qtbase v6.8.3 src/plugins/platforms/android/qandroidplatformservices.cpp:50-66, 85-92, 147`). *Verification:
+even with a FileProvider, Qt 6.8.3 only uses it as a check: `openUrlWithAuthority` makes the `content://`
+address, then opens the original `file://` address (`:115-120`; `QtNative.openURL` passes non-`content` addresses
+through unchanged, `QtNative.java:136-140, 167-187`). Android throws `FileUriExposedException` when an app
+targeting Android 7+ "exposes a file:// Uri to another app" (developer.android.com/reference/android/os/FileUriExposedException);
+Qt catches it and returns false. Qt's `dev` branch now opens the `content://` address
+(`raw.githubusercontent.com/qt/qtbase/dev/.../qandroidplatformservices.cpp:115-129`, read 2026-12-14). So with Qt
+6.8.3, opening a local file needs Fission's own native helper (4.1) in any case; behaviour on a Quest not tried.*
+A folder cannot be shared through a FileProvider (only files: `openUrlWithAuthority` builds a `File`, `:111-121`)
+*(unverified: a `java.io.File` can name a folder, so the cited code does not prove this; that no Quest app opens a
+folder address is a guess)*. Opening another app (the Quest Browser) from an immersive app very likely leaves VR
+(**guess**, to try).
 
 | Where | Opens | On the Quest | Replacement |
 |-|-|-|-|
@@ -212,7 +228,9 @@ mounting needs root: **guess**). Also:
 
 - `computer()` uses `socket.gethostname()` (`locations_ui.py:80-83`), likely "localhost" on Android (**guess**), and
   `user()` / `versions._user()` / `drawing.py` / `report_ui.py:52-54` use `getpass.getuser()`, which on Android
-  is the app's Linux user name such as `u0_a123` (bionic `grp_pwd.cpp:495-517`). Lock notes on the NAS would read
+  is the app's Linux user name such as `u0_a123` (bionic `grp_pwd.cpp:495-517`) *(verification: only when no
+  `LOGNAME` / `USER` / `LNAME` / `USERNAME` variable is set, which `getpass.py:162` reads first; unverified on a
+  Quest)*. Lock notes on the NAS would read
   "u0_a123 on localhost". Use the device model (`Build.MODEL`) plus a "name of this device" setting.
 - The reachability looks (`folder_status`, `locations_ui.py:207-225`) already run on worker threads; with SMB
   they must reuse one connection (section 6).
@@ -249,7 +267,12 @@ Order: Qt Multimedia, `winsound`, Linux players, silence (`neon_sound.py:9-16, 1
 default** (`:6`). On the Quest: Qt Multimedia exists only if the APK ships it (PySide6's Android wheel has
 `QtMultimedia.abi3.so` 794,664 bytes, `libQt6Multimedia_arm64-v8a.so` 1,117,472, the Android media plugin
 538,136 and the FFmpeg media plugin 635,552: 3,085,824 bytes, `unzip -l`); otherwise silent. The five sounds are
-81,582 bytes in all (mono, 22,050 Hz, 16-bit; `ls -l`, `wave`). Section 4.7.
+81,582 bytes in all (mono, 22,050 Hz, 16-bit; `ls -l`, `wave`). Section 4.7. *Verification, two more costs of
+Qt Multimedia: (1) the FFmpeg plugin needs `libavformat`, `libavcodec`, `libswresample`, `libswscale` and
+`libavutil` (`readelf -d` NEEDED), which the wheel does not contain, so the 3.1 MB is not the whole bill;
+(2) the module's Android dependency file asks for the `CAMERA`, `RECORD_AUDIO`, `BLUETOOTH` and
+`MODIFY_AUDIO_SETTINGS` permissions (`PySide6/Qt/lib/Qt6Multimedia_arm64-v8a-android-dependencies.xml`), which
+Qt's deployment tool would put in the manifest unless removed. Both favour the SoundPool route.*
 
 ### 3.11 Clipboard
 
@@ -265,7 +288,7 @@ text is only useful for pasting into another Quest app.
 |-|-|-|
 | `update_core.py:110-158` | `urllib.request.urlopen` to `api.github.com` / `github.com` | needs `INTERNET` permission ("Allows applications to open network sockets": `Manifest.permission`) and CA certificates (4.4) |
 | `ai/providers/_common.py:66-72, 87-125`, `_stream.py:148` | Anthropic, OpenAI, Gemini over HTTPS; a new `ssl.create_default_context()` for **every** request | CA certificates (4.4); per-request cost (section 6) |
-| `ai/providers/openai_compat.py:35-36`, `chat_ui.py:93` | Ollama / LM Studio at `localhost` | `localhost` is the headset, not the PC: the address must be the PC's LAN address. Cleartext HTTP from Python is not blocked by Android's cleartext setting, which "platform components" enforce and third-party libraries are only "encouraged to honor" (application-element page, `usesCleartextTraffic`) (my reading; not tried) |
+| `ai/providers/openai_compat.py:35-36`, `ai/chat_ui.py:93` | Ollama / LM Studio at `localhost` | `localhost` is the headset, not the PC: the address must be the PC's LAN address. Cleartext HTTP from Python is not blocked by Android's cleartext setting, which "platform components" enforce and third-party libraries are only "encouraged to honor" (application-element page, `usesCleartextTraffic`) (my reading; not tried) |
 | `ai/bridge.py:344-379`, `ai/fission180_mcp.py` | 127.0.0.1 server for AI apps (off by default: `bridge.py:68-69`) | no AI apps on the headset; leave off / hide |
 | `urllib` proxies | on Linux-like systems urllib reads proxies **only from environment variables** (`urllib/request.py:2781-2783`) | an Android Wi-Fi proxy is ignored (rarely matters) |
 
@@ -273,8 +296,12 @@ Chaquopy's OpenSSL is 3.0.18 with `OPENSSLDIR "/usr/local/ssl"` (`strings libcry
 does not have (Android has no `/usr`: **guess**, not listed on a Quest). Chaquopy's own runtime therefore replaces
 `ssl.SSLContext.set_default_verify_paths` with its bundled `cacert.pem` (`chaquo/chaquopy
 product/runtime/src/main/python/java/android/__init__.py:101-115`), noting that OpenSSL ignores `SSL_CERT_FILE`
-"when getauxval(AT_SECURE) is enabled, which is always the case on Android" (`:106-110`). We use Chaquopy's
-Python **without** its runtime (`qt-on-quest.md` section 7, `dependencies.md` 1.1), so we must do this ourselves.
+"when getauxval(AT_SECURE) is enabled, which is always the case on Android" (`:106-110`). *Verification: the
+same comment goes on (`:109-110`): "TODO: ... we have now patched our OpenSSL build to ignore AT_SECURE, so we
+can probably use the environment variable now". So `SSL_CERT_FILE` may work with Chaquopy's OpenSSL (unverified);
+the plan below (Android's own CAs, one shared context) does not depend on it.* We use Chaquopy's
+Python **without** its runtime (`qt-on-quest.md` section 7, ":497 borrow the mechanisms, not the tool";
+`dependencies.md` 1.1), so we must do this ourselves.
 
 ### 3.13 Threads, processes and signals
 
@@ -287,9 +314,12 @@ Python **without** its runtime (`qt-on-quest.md` section 7, `dependencies.md` 1.
   Android", "/dev/shm, which doesn't exist on Android"); Chaquopy's lib-dynload has no `_posixshmem`
   (`unzip -l`).
 - `signal.signal(SIGPIPE, SIG_IGN)` (`update_ui.py:276-288`, `bridge.py:344-355`) must run on Python's main
-  thread; on Android that is the Qt thread that started Python (`qt-on-quest.md:115`). Fine as is.
+  thread; on Android that is the Qt thread that started Python (`qt-on-quest.md:121-122`, *line moved from :115
+  since this report*). Fine as is.
 - When the headset is taken off, Qt pauses its event loops (`QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED`,
   `QtLoader.java:112`), so Fission's timers stop; worker threads (a download) keep running. Acceptable.
+  *(Verification: only by default; the manifest entry `android.app.background_running = true` sets it to "0"
+  and keeps the loops running, `QtLoader.java:117-122`.)*
 
 ### 3.14 Crash reporter and logs
 
@@ -358,10 +388,10 @@ function returning a plain value and never raising into Qt:
 | | pysmb 1.2.15 | smbprotocol 1.17.0 | libsmb2 (7.0.0 in VLC's build) |
 |-|-|-|-|
 | Language | pure Python (`py3-none-any` wheel, 85,631 bytes) | pure Python, but needs `cryptography` (Rust + C) | C library |
-| Licence | zlib/libpng; deps pyasn1 (BSD-2-Clause), tqdm (MPL-2.0 AND MIT) | MIT; deps pyspnego (MIT), cryptography (Apache-2.0 OR BSD-3-Clause) | LGPL-2.1 (library), libdcerpc BSD-2-Clause (`README`) |
+| Licence | zlib/libpng; deps pyasn1 (BSD-2-Clause), tqdm (MPL-2.0 AND MIT) | MIT; deps pyspnego (MIT), cryptography (Apache-2.0 OR BSD-3-Clause) | LGPL-2.1-or-later (library: `COPYING` "version 2.1 of the License, or (at your option) any later version"; *verification: was "LGPL-2.1"*), libdcerpc BSD-2-Clause (`README`) |
 | Protocol | SMB1 and SMB2 (dialects 2.0.2, 2.1: `smb2_constants.py:53-55`) | SMB 2.0.2 to 3.1.1, encryption, signing; measured dialect `0x311` | SMB2 and SMB3, "seal: Enable SMB3 encryption", "sign: Require SMB2/3 signing", NTLMSSP built in (`README:85-91, 124-130`) |
-| Android build | nothing to build; imports on Python 3.11.14 (checked) | `cryptography` has no Android wheel on PyPI (51.0.1 file list) | builds with the NDK (VLC ships it on Android: `videolan/vlc contrib/src/smb2/rules.mak:2-3`; Fission's own NDK build not tried) |
-| Read CPU per MB (sandbox, loopback, 3 runs) | **0.0012-0.0016 s** | 0.0052-0.0058 s (0.0052-0.0054 with `encrypt=True`) | not measured |
+| Android build | nothing to build; imports on Python 3.11.14 (checked) | `cryptography` has no Android wheel on PyPI (51.0.1 file list; whether Chaquopy's own package index has one: unverified) | builds with the NDK (VLC's contrib builds libsmb2 7.0.0 for every non-Windows network build, Android included: `videolan/vlc contrib/src/smb2/rules.mak:2-3, 5-9`, *cite widened by verification*; that VLC's Android release ships it: unverified; Fission's own NDK build not tried) |
+| Read CPU per MB (sandbox, loopback, 3 runs) | **0.0012-0.0016 s** | 0.0053-0.0058 s (0.0052-0.0054 with `encrypt=True`) (*verification: was "0.0052-0.0058"; the three plain runs are 0.0054, 0.0053, 0.0058*) | not measured |
 | Write CPU per MB | **0.0006-0.0009 s** | 0.0028-0.0033 s | not measured |
 | Read speed (loopback, CPU-bound, shared cores) | 128-434 MB/s | 74-128 MB/s | "high performance ... zero-copy" (`README:3-4`), not measured |
 | Import: CPU / added memory | 0.068-0.069 s / **+12.3 MB** (22.8 vs 10.5 MB RSS) | 0.098-0.110 s / +23.7 MB (34.1-34.2 MB) | not measured |
@@ -441,10 +471,10 @@ Fission's Python changed):
 
 1. **Quick Python update (same core).** A release asset (new role, e.g. `"python"`) holding Fission's Python
    and data for that core (5.1 MB zip of sources or 10.9 MB pre-compiled, plus 6.8 MB of pictures and sounds:
-   `qt-on-quest.md:38-41`). Fission downloads it with today's `update_core.download` (SHA-256), unpacks with
+   `qt-on-quest.md:47-48`, *lines moved from :38-41 since this report*). Fission downloads it with today's `update_core.download` (SHA-256), unpacks with
    `safe_extract` (`:536-555`) into the private folder, and switches a pointer; at the next start the app shell
    puts it first on `sys.path` if its core id matches the APK's, and falls back to the APK's copy if that start
-   fails (`qt-on-quest.md:459`). No helper process is needed. Only Python and data, never native code: "Apps
+   fails (`qt-on-quest.md:559-560`, *moved from :459*). No helper process is needed. Only Python and data, never native code: "Apps
    should load only the binary code that's embedded within an app's APK file" (Android 10 page). Android 14's
    rule that dynamically loaded files must be read-only is written for DEX / JAR / APK files
    (developer.android.com/about/versions/14/behavior-changes-14, "Safer dynamic code loading"); making the zip
@@ -454,7 +484,9 @@ Fission's Python changed):
    application to request installing packages"). Android 14 documents that an installer holding that permission
    is **not** asked to confirm when it is "Updating itself", the session sets `USER_ACTION_NOT_REQUIRED`, the app
    targets a recent enough API (31+ on Android 14) and it declares `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
-   (`PackageInstaller.SessionParams.setRequireUserAction`); otherwise the system shows a confirmation
+   (`PackageInstaller.SessionParams.setRequireUserAction`; *verification: the page is not Android-14-specific, it
+   lists the target level per Android version, 29+ on 12 up to 35+ on the next; which Android version the
+   Quest's Horizon OS is based on was not checked here*); otherwise the system shows a confirmation
    (`STATUS_PENDING_USER_ACTION`). Whether Horizon OS allows either, and whether its dialog appears inside VR:
    **guess**, to test on the headset. Fallback that always works: a Claude session on Luca's PC runs
    `adb install -r`.
@@ -469,10 +501,11 @@ the Windows / AppImage hand-over code is never reached on the Quest.
 ### 4.6 Work that today runs in another program
 
 Android allows child processes but only from programs inside the APK (3.1). For the Quest, in order of cost:
-(1) run in Fission's process with the XR frame thread keeping VR alive (`qt-on-quest.md:28-33`); (2) a
+(1) run in Fission's process with the XR frame thread keeping VR alive (`qt-on-quest.md:31-40`); (2) a
 `libfreecadcmd.so` program in the APK with extracted native libraries; (3) an Android service in its own process
-(`android:process`). (2) and (3) each add a whole FreeCAD in memory; use them only for work that can blow up
-(the knurl's 830 MB boolean).
+(`android:process`). (2) and (3) each add a second FreeCAD in memory (*verification: a headless one with `Part`
+measured 70-72 MB on the PC, see 3.1, not hundreds*); use them only for work that can blow up (the knurl's 830 MB
+boolean), where the worker's exit also hands that memory back.
 
 ### 4.7 Sounds, fonts, clipboard, dialogs
 
@@ -497,7 +530,7 @@ console to logcat; crash files in the external app folder.
 |-|-|-|
 | Simulation (FEM) | needs `gmsh`, `ccx`, a second FreeCAD for Netgen, and FEM modules that are left out at first | `simulation.py:2762-2806, 3062-3138`; `freecad-modules.md:11-12` |
 | Manufacture (toolpaths) | the CAM engine runs in `FreeCADCmd`; CAM modules left out at first | `manufacture.py:1328-1450` |
-| Designs that already contain FEM / CAM objects | FreeCAD drops unknown objects on open and the next save writes the design without them | `freecad-modules.md:25-28` (measured there) |
+| Designs that already contain FEM / CAM objects | FreeCAD drops unknown objects on open and the next save writes the design without them (*verification, from that report's own correction: Fission's simulation studies and manufacture setups are plain FreeCAD objects and survive; what is lost is a solved study's FEM mesh, solver and results and objects of FreeCAD's own FEM / CAM tools*) | `freecad-modules.md:29-36` (measured there; *lines moved from :25-28*) |
 | 3D Print "send to slicer" (and the AI's) | no slicer programs on the headset | `export_ui.py:601-650`, `make_actions.py:173` |
 | MP4 video of an animation | no `ffmpeg`; PNG frames still work | `animation_video.py:53-73, 288-300` |
 | Heavy pattern builds without a frozen world | the separate build program is missing, so it builds in-process | `pattern_progress.py:14-15, 109-118` |
@@ -506,8 +539,8 @@ console to logcat; crash files in the external app folder.
 | Local AI models at "this computer" | `localhost` is the headset; needs the PC's address | `openai_compat.py:35-36` |
 | Cloud folders (Dropbox, OneDrive, Google Drive) | no desktop sync apps; nothing is detected | `locations_ui.py:281-316` |
 | NAS as a mounted folder | apps cannot mount shares; needs the SMB client (4.2) | `locations_ui.py:104-142` |
-| Open a folder / show in folder | Android cannot hand a folder to another app | `qandroidplatformservices.cpp:111-121` |
-| Open an exported file, a web page | needs a FileProvider and another app, which leaves VR (guess) | 3.2 |
+| Open a folder / show in folder | *reworded by verification:* Qt 6.8.3 offers no working way (local addresses go through a FileProvider and are then handed over as `file://`, 3.2); that any Quest app would open a folder is a guess | `qandroidplatformservices.cpp:110-121` |
+| Open an exported file, a web page | needs a FileProvider and another app, which leaves VR (guess); for files, Qt 6.8.3's own `openUrl` hands over a `file://` address that Android refuses (3.2), so Fission's native helper must build the `content://` address | 3.2 |
 | "Update now" installing by itself | until 4.5 is built: only the release page | probe, `update_core.py:405-408` |
 | Report a Problem's saved file | saved to the private folder (`DesktopLocation`) | `report_ui.py:230-239`, `qstandardpaths_android.cpp:213-215` |
 | Windows title bar, touchpad gestures | no desktop window, no touchpad | `titlebar_win.py:54-55`, `touchpad_ui.py:173` |
@@ -520,11 +553,11 @@ console to logcat; crash files in the external app folder.
 
 | Finding | Measured | Fix |
 |-|-|-|
-| A new `ssl.create_default_context()` for every AI request (`_common.py:69`), and `urllib.request.urlopen` makes its own per connection (update check) | **5.226-5.473 ms CPU** each (medians of 5 x 200; spread 5.17-6.13 ms) and **0.79 MB** RSS while it lives (3 runs, 50 contexts each: +39.3-39.4 MB), 120 CAs; sandbox x86_64 (`bench/ssl_ctx_bench.txt`, `bench/ssl_ctx_rss.txt`). The Quest's cores are slower (**guess**) | one shared context (thread-safe for this use), built once at start with the CA list (4.4). Desktop-safe, wave 2 on `develop` |
+| A new `ssl.create_default_context()` for every AI request (`_common.py:69`, also for plain-`http` local servers), and `urllib.request.urlopen` makes its own per connection (update check; `http/client.py:1441-1442` in FreeCAD's Python 3.11) | **5.226-5.473 ms CPU** each (medians of 5 x 200; spread 5.17-6.13 ms) and **0.79 MB** RSS while it lives (3 runs, 50 contexts each: +39.3-39.4 MB), 120 CAs; sandbox x86_64 (`bench/ssl_ctx_bench.txt`, `bench/ssl_ctx_rss.txt`). The Quest's cores are slower (**guess**). *Verification rerun (same script, `env -i`): 5.09 / 5.16 ms with the bundle given as file / text; 0.69 MB (VmRSS) to 0.75 MB (peak RSS) per context, 3 runs each. The "system default paths" line costs 5.47 ms only because the sandbox sets `SSL_CERT_FILE` (120 CAs); without it FreeCAD's Python finds no CA file and the call costs 0.18 ms but can verify nothing (same finding: `app-shell.md:341-343`)* | one shared context (thread-safe for this use: *unverified here*), built once at start with the CA list (4.4). Desktop-safe, wave 2 on `develop` |
 | SMB client choice | pysmb: 1/4 of smbprotocol's CPU per MB read, half its import memory (4.2.1) | pysmb |
 | NAS looks every 30 s per place | today a `os.path.isdir` on a worker thread; with SMB a reconnect each time would cost a TCP + SMB handshake | one kept session per place, SMB2 ECHO |
-| Sounds through Qt Multimedia | 3,085,824 bytes of libraries for 81,582 bytes of sounds | SoundPool / AAudio via the native API |
-| Extra FreeCAD processes (pattern, CAM, Netgen) | Fission tier 1 started at 447 MB RSS on the PC (`freecad-modules.md:16-17`) | in-process with the XR thread first (4.6) |
+| Sounds through Qt Multimedia | 3,085,824 bytes of libraries for 81,582 bytes of sounds (plus FFmpeg libraries the wheel lacks, and camera / microphone permissions: 3.10) | SoundPool / AAudio via the native API |
+| Extra FreeCAD processes (pattern, CAM, Netgen) | *corrected by verification:* a headless `freecadcmd` with `Part` is 70-72 MB RSS before its job (3 runs, PC AppImage); the 447 MB (`freecad-modules.md:18`) is the whole GUI Fission | in-process with the XR thread first (4.6) |
 | Desktop-only modules on the Quest | `titlebar_ui`, `touchpad_ui`, cloud detection, AppImage / PowerShell update paths, MCP installers | do not enable them when `is_android()` (their import and timers are then never paid) |
 | `extractNativeLibs` for helper programs | libraries stored twice (in the APK and on disk) | only if a helper program (4.6) is really shipped |
 
@@ -532,11 +565,12 @@ console to logcat; crash files in the external app folder.
 
 ## 7. Wave-2 work list from this audit (desktop-safe first)
 
-1. `is_android()` helper, used before every Linux branch in section 3 (tests: fake `sys.getandroidapilevel`).
+1. `is_android()` helper, used before every Linux branch in section 3 (tests: fake `sys.getandroidapilevel`);
+   *verification: `quest_mode_core.android_api_level()` now exists, reuse it.*
 2. One shared `SSLContext` (desktop gain too), then Android CAs through the native API.
 3. `KeystoreBackend` in `secrets_store` (pure part testable with stand-ins).
 4. Native API module (4.1) next to Fission180XR's Android code.
-5. App shell: `FREECAD_USER_HOME` / `FREECAD_USER_TEMP`; Python streams and FreeCAD console to logcat; native
+5. App shell: `FREECAD_USER_HOME` / `FREECAD_USER_TEMP` (folders made before FreeCAD starts); Python streams and FreeCAD console to logcat; native
    dialogs off at start; `INTERNET` permission; `allowBackup` off or secrets excluded; one release signing key.
 6. SMB places (pysmb) with the mirror rules as a pure `*_core.py`, tested against Samba on Linux.
 7. Updates: `"python"` and `"apk"` kinds; build step for the per-core Python zip.
@@ -593,3 +627,88 @@ Scratch (`.fission180-cache/quest-native/platform-code/`): `probe/android_like_p
 `bench/smb_bench2.py`, `bench/smb_bench_python.txt`, `bench/smb_import_rss.txt`, `bench/ssl_ctx_bench.py`,
 `bench/ssl_ctx_bench.txt`, `bench/ssl_ctx_rss.txt`; `smbbench/smb.conf`; `dl/` (downloaded sources, sha256 of each in `dl/SHA256SUMS`; branch heads `main` / `master` were read on 2026-12-14);
 `wheelpeek/` (PySide6 QtCore binary checked for JNI names); `venv311/` (pysmb, smbprotocol).
+
+---
+
+## Verification (2026-12-14)
+
+**In plain words:** the report holds up. Its main conclusions (Python on the Quest says "linux", so Fission
+quietly takes its Linux paths; designs must not stay in app storage; pysmb for the NAS; the Keystore for AI keys;
+Android's CA list and one shared TLS setup; APK + quick Python updates) are backed by the sources and I could
+reproduce its probe and its TLS measurement. I corrected a handful of details: one count, one benchmark range, a
+licence, an outdated FreeCAD line reference, cross-references into sibling reports that moved, and one
+overstatement (a second FreeCAD process costs about 71 MB to start, not "hundreds of MB"). I also found two things
+the report missed: Qt 6.8.3 cannot open a local file in another app even with a FileProvider, and FreeCAD silently
+ignores `FREECAD_USER_HOME` if that folder does not exist yet. Read-only checks; nothing in Fission or FreeCAD was
+changed. Scratch: `/tmp/claude-0/s/751019114100/scratchpad/` (probe rerun, TLS rerun, Qt `dev` copy).
+
+### What I checked
+
+| Claim | How | Result |
+|-|-|-|
+| Every Fission source citation (`path:line`) in sections 1-6 | opened each at the line (`sed -n`) | correct, apart from the corrections below |
+| Counts in section 3 | `grep -rn` over `fission180`, `Init.py`, `InitGui.py`, leaving out the 4 files added after the report | `subprocess` 9 files, `openUrl` 12 in 12 (8 local, 4 web), `ctypes` 6, clipboard 8 in 7, `threading.Thread(` 13, one `ThreadingHTTPServer`, none of `multiprocessing` / `webbrowser` / `os.system` / `requests` / `certifi` / `sqlite3` / `dbus`: all correct. `QFileDialog`: 27 calls in **18** files (was 20). Platform branches: 22-24 files by pattern (was 23). Desktop-window counts in 3.16: identical (58/12/10/6/4/3/3/1/1, 59 files) |
+| Android-like probe | reran `probe/android_like_probe.py` with FreeCAD 1.1.4's Python, `env -i`, `-I -S` | same output: secrets "file" + warning, layout `linux`, plan `browser`, no Linux sound player, `git` / `ffmpeg` / `sh` not found |
+| Chaquopy 3.11.14-0 | `sha256sum` of the stdlib zip (matches); `unzip -l` (`_sysconfigdata__linux_.pyc`; lib-dynload has `_ctypes`, `_multiprocessing`, no `_posixshmem`); `readelf -d _ctypes...so` (no libffi); `strings libcrypto_python.so` (OpenSSL 3.0.18, `OPENSSLDIR "/usr/local/ssl"`); `strings libpython3.11.so` (`getandroidapilevel`, `linux`) | correct |
+| CPython 3.11 stdlib lines | FreeCAD's `usr/lib/python3.11`: `sysconfig.py:456-461`, `subprocess.py:1815`, `locale.py:654`, `multiprocessing/util.py:111`, `urllib/request.py:2782-2784`, `http/client.py:1441-1442` | correct |
+| Downloaded sources | `sha256sum -c dl/SHA256SUMS` (57 files OK); re-fetched from upstream and compared: `qandroidplatformservices.cpp`, `QtLoader.java`, `qstandardpaths_android.cpp` (qtbase v6.8.3), bionic `grp_pwd.cpp` (main), Chaquopy `android/__init__.py` (master), pyjnius `jnius_jvm_android.pxi` (tag `1.9.0`; PyPI latest is 1.9.0) | identical |
+| Qt 6.8.3 lines | read: `QtLoader.java:105-114, 244-254`, `QtNative.java:125-194, 390-420`, `QtClipboardManager.java:30-42`, `qstandardpaths_android.cpp:173-266`, `qandroidplatformservices.cpp:50-150`, `qandroidplatformfiledialoghelper.cpp:180-216`, `qtlsbackend_openssl.cpp:383-386`, `qjnienvironment.cpp:64-80`, `qjnihelpers.cpp:282-294`, `qjniobject.cpp:378-424` | correct; one consequence missed (below) |
+| FreeCAD C++ | `ApplicationDirectories.cpp:194-262, 351-370, 422-482, 663-752`, `FCConfig.h:60-62`, `Application.cpp:2495-2500, 3384-3432` | correct except the home-path function cited (below) |
+| Android documentation quotes (17 pages in `dl/android-docs/`) | text extracted and searched for each quoted sentence | all quotes found as cited (execve / W^X, uninstall removes app-specific files, allowBackup default "true", cleartext "encouraged to honor", Keystore "non-exportable", GCM example, PackageInstaller "any app can create", silent self-update conditions, `INTERNET`, `REQUEST_INSTALL_PACKAGES`, exit reasons and tombstones, clipboard focus rule, signing key, Android 14 read-only DCL, all-files access) |
+| SMB numbers and licences | reread `bench/smb_bench_python.txt`, `bench/smb_import_rss.txt`; PyPI JSON in `dl/smb/`; pysmb `smb2_constants.py:53-55`; libsmb2 `README`, `COPYING`; VLC `rules.mak`; pysmb imported under FreeCAD's Python 3.11.14 | numbers match the raw output except one range; licences correct except libsmb2's "or later"; SMB server not rerun (the author removed its user and stopped it) |
+| TLS cost | reran `bench/ssl_ctx_bench.py` (5 x 200) and two RSS probes (3 runs each) with FreeCAD's Python | 5.09-5.16 ms per context with a 120-CA bundle (report: 5.23-5.47); 0.69-0.75 MB per context (report: 0.79) |
+| Second FreeCAD process | `AppRun freecadcmd` running `import Part; Part.makeBox(1,1,1)`, `VmHWM`, 3 runs | 71,456 / 72,184 / 71,784 kB |
+| Blocked hosts | `curl` | `source.android.com` and `codeload.github.com` refused (403) as stated; `raw.githubusercontent.com` reachable |
+| PySide6 6.8.3 Android wheel | `unzip -l`, `readelf -d` on the Qt Multimedia files, `strings QtCore.abi3.so` | sizes correct; no JNI classes exposed (correct); two Qt Multimedia costs missed (below) |
+
+### What I corrected, and why
+
+1. **`QFileDialog` "27 call sites in 20 files" -> 18 files** (`grep -rn 'QFileDialog\.get'`: 27 lines, 18 files).
+   Platform-branch file count annotated (22-24 depending on pattern; not wrong enough to replace).
+2. **"Each extra FreeCAD process costs hundreds of MB"** (3.1, 4.6, 6): the evidence was the 447 MB of the
+   whole GUI Fission. A headless `freecadcmd` with Part measured 70-72 MB. The recommendation (in-process with
+   the XR thread first) stands; the cost of the fallback is much smaller than stated.
+3. **FreeCAD's home-path citation** (2.1): `Application.cpp:3384-3432` (`Application::FindHomePath`) is no
+   longer called; the live code is `ApplicationDirectories.cpp:703-752` (called from `Application.cpp:2498`). It
+   also uses `realpath(argv[0])`, not `/proc/self/exe`, when Python is already running.
+4. **smbprotocol read CPU range** 0.0052-0.0058 -> 0.0053-0.0058 s/MB for the unencrypted runs (raw output).
+5. **libsmb2 licence**: LGPL-2.1-**or-later** (`COPYING`). VLC citation widened to the lines that show the
+   library is built for non-Windows targets (`rules.mak:5-9`); "VLC ships it on Android" marked unverified.
+6. **Cross-references into sibling reports** that were edited after this one: `qt-on-quest.md` :28-33 -> :31-40,
+   :115 -> :121-122, :38-41 -> :47-48, :459 -> :559-560; `dependencies.md:51` -> :61; `freecad-modules.md`
+   :16-17 -> :18, :25-28 -> :29-36 (with that report's own correction: Fission's studies and setups survive).
+7. **`chat_ui.py:93`** -> `ai/chat_ui.py:93`.
+
+### Added by verification (the report missed these; marked in place)
+
+- **Qt 6.8.3 cannot open a local file in another app** (3.2, 5): `openUrlWithAuthority` builds the
+  `content://` address only as a check and then opens the original `file://` address
+  (`qandroidplatformservices.cpp:115-120`); Android throws `FileUriExposedException` for that on apps
+  targeting 7+; Qt's `dev` branch fixed it. So "declare a FileProvider" is not enough with Qt 6.8.3: Fission's
+  own native helper must make the `content://` address. The claim that a FileProvider cannot take a folder is
+  not shown by the cited code (a `java.io.File` can name a folder): marked unverified.
+- **`FREECAD_USER_HOME` / `_DATA` / `_TEMP` are silently ignored if the folder does not exist**
+  (`ApplicationDirectories.cpp:434-442`): the app shell must create them first, or FreeCAD falls back to `/data`.
+- **Chaquopy's own comment** says its OpenSSL was patched to ignore `AT_SECURE`, so `SSL_CERT_FILE` may work after
+  all (`android/__init__.py:109-110`; unverified). The report quoted only the first half of that comment.
+- **Qt Multimedia** needs FFmpeg libraries the wheel lacks and its Android dependency file adds camera,
+  microphone, Bluetooth and audio-settings permissions: more reasons for SoundPool.
+- **The TLS "system default" figure** depended on the sandbox's `SSL_CERT_FILE`; without it FreeCAD's Python
+  loads no CAs at all (0.18 ms, verifies nothing). The 5 ms figures with an explicit bundle are the relevant ones.
+- `quest_mode_core.android_api_level()` (added after the report) already is the recommended `is_android()`.
+- Qt's event loops pause on suspend only by default (`android.app.background_running`, `QtLoader.java:117-122`).
+- Keystore hardware backing on the Quest 3 and the Horizon OS Android version: marked unverified.
+
+### Not checked (still marked in the report)
+
+The Quest-only guesses (Horizon OS all-files page, `adb` access to `Android/data`, `faulthandler` next to
+Android's crash handler, leaving VR for the browser, `socket.gethostname()`, `/system/fonts` size, silent
+self-update, NetBIOS lookup); the SMB benchmark itself (not rerun); libsmb2 speed; thread safety of one shared
+`SSLContext`; Android 14's CA folder move.
+
+### Missing from the report (one line each, not written here)
+
+- Home-relative default folders not listed: `drawing_ui.py:3205-3206` (`~/Documents`), `hardware_catalog.py:108`
+  (`~/Downloads`), `simulation_results.py:671` (`~`): on the Quest all land in the private files folder.
+- libsmb2 was not measured although `raw.githubusercontent.com` is reachable (sources could be fetched file by file).
+- No size or start-up cost for the proposed native API module or for pyjnius (the comparison in 4.1 is qualitative).
