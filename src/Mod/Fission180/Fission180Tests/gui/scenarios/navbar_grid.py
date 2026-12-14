@@ -288,6 +288,29 @@ def free():
     h.task_button("Cancel")
 
 
+def other_open():
+    st["main"] = App.ActiveDocument.Name
+    App.newDocument("GridOther")
+
+
+other_open.done = lambda: "GridOther" in grid()._STATE["nodes"]
+other_open.done_what = "a second design has its layout grid"
+
+
+def other_close():
+    App.closeDocument("GridOther")
+
+
+other_close.done = lambda: App.ActiveDocument is not None and App.ActiveDocument.Name == st["main"]
+other_close.done_what = "the first design is in front again"
+
+
+def other_gone():
+    nodes = grid()._STATE["nodes"]
+    h.check("a closed design's layout grid is let go", "GridOther" not in nodes, list(nodes))
+    h.check("the open design keeps its grid", grid_node() is not None, list(nodes))
+
+
 def grid_off():
     n.choose(GS, "Layout Grid")
 
@@ -327,6 +350,9 @@ h.run(
         stepped,
         free_again,
         free,
+        other_open,
+        other_close,
+        other_gone,
         grid_off,
         gone,
     ],
