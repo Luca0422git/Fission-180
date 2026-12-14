@@ -462,33 +462,74 @@ def _checked_changes(obj, kind, changes):
     return out
 
 
-def _edit_state(doc, obj, kind):
+class _EditState:
     """What an edit can change, to tell an edit that changed nothing: the step's options,
-    its formulas, its own shape and every solid."""
-    try:
-        definition = json_result(_read(obj, kind))["text"] if kind else None
-    except Exception:
-        definition = None
-    try:
-        shape = obj.Shape
-        box = shape.BoundBox
-        own = (
-            round(shape.Volume, 6),
-            round(shape.Area, 6),
-            round(shape.Length, 6),
-            len(shape.Faces),
-            len(shape.Edges),
-            tuple(
-                round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
-            ),
+    its formulas, its own shape and every solid. Two states are equal when all of them are.
+
+    The step's own shape is measured (volume, area, length, faces, edges, box) only when
+    everything else is equal: its Volume and Area took about 0.8 s each time on a
+    3,000-face part, and an edit that changed the options never needs them (efficiency
+    sweep S01-03). They are measured later on the shape as it was taken (a shape does not
+    change); the box is read at once, as before (FreeCAD's box can use the view's mesh,
+    which the recompute adds). A measure that fails makes that side's own shape None, as
+    before."""
+
+    def __init__(self, doc, obj, kind):
+        try:
+            self.definition = json_result(_read(obj, kind))["text"] if kind else None
+        except Exception:
+            self.definition = None
+        self.shape = self.facts = self._own = None
+        try:
+            shape = obj.Shape
+            box = shape.BoundBox
+            self.facts = (
+                round(shape.Length, 6),
+                shape.countSubElements("Face"),  # counted, not listed (same numbers)
+                shape.countSubElements("Edge"),
+                tuple(
+                    round(v, 6)
+                    for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+                ),
+            )
+            self.shape = shape
+        except Exception:
+            self.facts = None
+        try:
+            self.formulas = sorted(obj.ExpressionEngine)
+        except Exception:
+            self.formulas = None
+        self.signature = executor.shape_signature(doc)
+
+    def own(self):
+        """(volume, area, length, faces, edges, box) of the step's own shape, or None."""
+        if self.facts is None:
+            return None
+        if self._own is None:
+            try:
+                self._own = (round(self.shape.Volume, 6), round(self.shape.Area, 6)) + self.facts
+            except Exception:
+                self.facts = None  # as if measuring it had failed at once
+                return None
+        return self._own
+
+    def __eq__(self, other):
+        if not isinstance(other, _EditState):
+            return NotImplemented
+        return (
+            self.definition == other.definition
+            and self.formulas == other.formulas
+            and self.signature == other.signature
+            and self.own() == other.own()
         )
-    except Exception:
-        own = None
-    try:
-        formulas = sorted(obj.ExpressionEngine)
-    except Exception:
-        formulas = None
-    return definition, own, formulas, executor.shape_signature(doc)
+
+    def __ne__(self, other):
+        equal = self.__eq__(other)
+        return equal if equal is NotImplemented else not equal
+
+
+def _edit_state(doc, obj, kind):
+    return _EditState(doc, obj, kind)
 
 
 class _Unchanged(UserError):
