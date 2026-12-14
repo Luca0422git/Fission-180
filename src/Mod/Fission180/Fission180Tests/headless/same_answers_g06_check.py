@@ -1101,6 +1101,116 @@ def check_hover_mesh_not_stored():
         close(doc)
 
 
+# --- rebuild._merge: each piece's faces listed once ------------------------------------------
+
+
+def _old_merge(pairs):
+    from fission180 import rebuild
+
+    def touch(a, box_a, b, box_b):
+        if not rebuild._boxes_near(box_a, box_b, 1e-7):
+            return False
+        try:
+            for fa in a.Faces:
+                for fb in b.Faces:
+                    if fa.isSame(fb):
+                        return True
+        except Exception:
+            pass
+        return False
+
+    if len(pairs) < 2:
+        return pairs
+    boxes = [solid.BoundBox for solid, _v in pairs]
+    groups = []
+    for i, (solid, _v) in enumerate(pairs):
+        joined = [
+            g for g in groups if any(touch(solid, boxes[i], pairs[j][0], boxes[j]) for j in g)
+        ]
+        merged = [i]
+        for g in joined:
+            merged.extend(g)
+            groups.remove(g)
+        groups.append(merged)
+    out = []
+    for g in groups:
+        if len(g) == 1:
+            out.append(pairs[g[0]])
+            continue
+        solids = [pairs[j][0] for j in g]
+        try:
+            fused = solids[0].fuse(solids[1:]).removeSplitter()
+            if fused.Solids:
+                out.extend((s, s.Volume) for s in fused.Solids)
+            else:
+                out.extend(pairs[j] for j in g)
+        except Exception:
+            out.extend(pairs[j] for j in g)
+    return out
+
+
+def _old_on_full(row, p, tol):
+    import math
+
+    surface = row.face.Surface
+    u, v = surface.parameter(p)
+    if (surface.value(u, v) - p).Length > tol:
+        return False
+    u0, u1, v0, v1 = row.range
+    du = tol
+    if row.kind == "cylinder":
+        du = tol / max(surface.Radius, 1e-12)
+        turn = 2.0 * math.pi
+        while u < u0 - du:
+            u += turn
+        while u > u1 + du and u - turn >= u0 - du:
+            u -= turn
+    return u0 - du <= u <= u1 + du and v0 - tol <= v <= v1 + tol
+
+
+def _pieces_key(pairs):
+    out = []
+    for solid, volume in pairs:
+        box = solid.BoundBox
+        out.append(
+            (round(volume, 6), len(solid.Faces))
+            + tuple(
+                round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+            )
+        )
+    return out
+
+
+def check_rebuild_merge():
+    import Part
+
+    from fission180 import rebuild
+
+    a = Part.makeBox(20, 20, 10)
+    cases = {
+        "overlap": [Part.makeBox(20, 20, 10, V(10, 5, 0))],
+        "inside": [Part.makeCylinder(4, 30, V(10, 10, -10))],
+        "several": [Part.makeBox(5, 5, 20, V(2 + i * 6, 2, -5)) for i in range(3)],
+        "apart": [Part.makeBox(5, 5, 5, V(40, 0, 0)), Part.makeSphere(3, V(10, 10, 5))],
+    }
+    for name, tools in cases.items():
+        _fused, _map = a.generalFuse(tools)
+        pieces = [(s, s.Volume) for s in _fused.Solids]
+        old = _pieces_key(_old_merge(pieces))
+        new = _pieces_key(rebuild._merge(pieces))
+        check("merge %s" % name, new == old and len(pieces) > 1, "%s != %s" % (new, old))
+    # Faces read through the kept surface: the same answers on every sample point
+    shape = a.cut(Part.makeCylinder(3, 10, V(10, 10, 0)))
+    for i, face in enumerate(shape.Faces):
+        row = rebuild._FaceRow(i, face)
+        check("face row keeps its surface %d" % i, row.surface.TypeId == face.Surface.TypeId)
+        if not row.full:
+            continue
+        for p in row.points() + [V(30, 30, 30), V(10, 10, 5), V(0, 0, 0), V(20, 20, 10)]:
+            new = rebuild._on_full(row, p, 1e-6)
+            check("on_full %d" % i, new == _old_on_full(row, p, 1e-6))
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
@@ -1112,6 +1222,7 @@ CHECKS = [
     check_dimension_at,
     check_made_by,
     check_hover_mesh_not_stored,
+    check_rebuild_merge,
 ]
 
 
