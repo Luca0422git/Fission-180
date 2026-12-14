@@ -193,6 +193,47 @@ class EscapeRoute(unittest.TestCase):
         self.assertEqual(vi.RIGHT_CLICK, "primary")
 
 
+class BWithAPanelOpen(unittest.TestCase):
+    """The review of round 4: B (Esc) with a left-hand panel open (X, the Y palette and its pin
+    menu, the ≡ menu) steps back out of it as the left trigger does (step_back: its owner first,
+    else it closes) and sends no Esc: on the desktop Esc with a menu open only closes the menu (a
+    tool running stays, the selection stays)."""
+
+    def test_no_panel_open_esc_goes_out(self):
+        asked = []
+        self.assertEqual(core.b_press(None, back=lambda name: asked.append(name) or True), (None, True))
+        self.assertEqual(asked, [])
+
+    def test_the_panel_closes_no_esc(self):
+        for name in core.PANELS:
+            self.assertEqual(core.b_press(name, back=lambda n: False), (None, False), name)
+            self.assertEqual(core.b_press(name), (None, False), name)
+
+    def test_its_owner_steps_back_first(self):
+        asked = []
+        self.assertEqual(core.b_press("y", back=lambda n: asked.append(n) or True), ("y", False))
+        self.assertEqual(asked, ["y"])
+
+    def test_a_failing_owner_closes_it(self):
+        def back(name):
+            raise RuntimeError("a pretend bug")
+
+        self.assertEqual(core.b_press("menu", back=back), (None, False))
+
+    def test_a_qt_pop_up_over_it_closes_first(self):
+        """A menu Qt opened (A on a row of the X panel: its right-click menu, shown on the left
+        controller) is on top of the panel: Esc goes to it, the panel stays."""
+        asked = []
+        self.assertEqual(core.b_press("x", back=lambda n: asked.append(n) or False, popup=True), ("x", True))
+        self.assertEqual(asked, [])
+        self.assertEqual(core.b_press(None, popup=True), (None, True))
+
+    def test_the_same_step_as_the_left_trigger(self):
+        for steps in (True, False):
+            trigger = panels({"secondary": True}, {}, {"trigger": 1.0}, back=lambda n: steps)[-1]
+            self.assertEqual(core.b_press("y", back=lambda n: steps)[0], trigger)
+
+
 class Laser(unittest.TestCase):
     def test_only_a_right_controller_has_a_laser(self):
         aim = (0.2, 1.3, -0.3, 0.0, 0.0, 0.0, 1.0)

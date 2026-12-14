@@ -19,11 +19,12 @@ AIM = (0.0, 1.2, -0.2, 0.0, 0.0, 0.0, 1.0)
 
 
 class Driver:
-    def __init__(self, fail=False):
+    def __init__(self, fail=False, popup=False):
         self.escaped = []  # the views Esc was pressed on
         self.queued = []  # what waits for the end of the frame
         self.fail = fail
-        self.layer = vr_keys.Layer(escape=self._escape, later=self.queued.append)
+        self.popup = popup  # a Qt pop-up open
+        self.layer = vr_keys.Layer(escape=self._escape, later=self.queued.append, popup=lambda: self.popup)
         self.previous = None
         self.time = 0.0
 
@@ -32,12 +33,14 @@ class Driver:
             raise RuntimeError("a pretend bug")
         self.escaped.append(view)
 
-    def frame(self, shift=False, left=None, **right):
+    def frame(self, shift=False, left=None, panel=None, **right):
         self.time += 1.0 / 72.0
         d = vi.frame_dict(self.time, left=vi.hand_dict(grip=AIM, aim=AIM, **(left or {})),
                           right=vi.hand_dict(grip=AIM, aim=AIM, **right))
         self.previous = vi.read(d, self.previous)
         ctx = types.SimpleNamespace(frame=self.previous, view="view-1", shift=shift)
+        if panel is not None:
+            ctx.open_panel = panel
         self.layer.update(ctx)
         return ctx
 
@@ -92,6 +95,83 @@ class BIsEscape(unittest.TestCase):
         drv.layer.update(types.SimpleNamespace(frame=None, view=None, shift=False))
         drv.end_of_frame()
         self.assertEqual(drv.escaped, [])
+
+
+class Panel:
+    """vr_view.OpenPanel as the layers see it: name, back(name) (its owner steps back inside it:
+    True) and close()."""
+
+    def __init__(self, name, steps=0):
+        self.name = name
+        self.steps = steps
+        self.asked = []
+
+    def back(self, name=None):
+        self.asked.append(name)
+        if self.steps > 0:
+            self.steps -= 1
+            return True
+        return False
+
+    def __bool__(self):
+        return self.name is not None
+
+
+class BWithAPanelOpen(unittest.TestCase):
+    """The review of round 4: with the ≡ menu, the Y palette (its pin menu too) or the X panel open,
+    B steps back out of it as the left trigger does and sends no Esc (on the desktop Esc with a
+    menu open only closes the menu: the tool running and the selection stay)."""
+
+    def test_the_panel_closes_and_no_esc(self):
+        drv = Driver()
+        panel = Panel("menu")
+        drv.frame(panel=panel)
+        drv.frame(panel=panel, secondary=True)
+        drv.end_of_frame()
+        self.assertEqual(drv.escaped, [])
+        self.assertIsNone(panel.name)
+        self.assertEqual(panel.asked, ["menu"])
+        drv.frame(panel=panel)
+        drv.frame(panel=panel, secondary=True)
+        drv.end_of_frame()
+        self.assertEqual(drv.escaped, ["view-1"], "nothing open: B is Esc again")
+
+    def test_its_owner_steps_back_first(self):
+        drv = Driver()
+        panel = Panel("y", steps=1)  # (a pin menu open, or a group fanned out)
+        drv.frame(panel=panel, secondary=True)
+        drv.end_of_frame()
+        self.assertEqual((panel.name, drv.escaped), ("y", []))
+        drv.frame(panel=panel)
+        drv.frame(panel=panel, secondary=True)
+        drv.end_of_frame()
+        self.assertEqual((panel.name, drv.escaped), (None, []))
+        self.assertEqual(panel.asked, ["y", "y"])
+
+    def test_held_steps_back_once(self):
+        drv = Driver()
+        panel = Panel("y", steps=5)
+        for _ in range(4):
+            drv.frame(panel=panel, secondary=True)
+        drv.end_of_frame()
+        self.assertEqual(panel.asked, ["y"])
+
+    def test_a_qt_pop_up_over_the_panel_gets_esc(self):
+        drv = Driver(popup=True)
+        panel = Panel("x")
+        drv.frame(panel=panel, secondary=True)
+        drv.end_of_frame()
+        self.assertEqual((panel.name, panel.asked, drv.escaped), ("x", [], ["view-1"]))
+
+    def test_a_plain_name_and_a_closed_panel(self):
+        drv = Driver()
+        ctx = drv.frame(panel="x", secondary=True)
+        drv.end_of_frame()
+        self.assertEqual((ctx.open_panel, drv.escaped), (None, []))
+        drv.frame(panel=Panel(None))
+        drv.frame(panel=Panel(None), secondary=True)
+        drv.end_of_frame()
+        self.assertEqual(drv.escaped, ["view-1"])
 
 
 class LeftTriggerIsShift(unittest.TestCase):

@@ -37,8 +37,9 @@ S5 A sketch dimension shows its value (Luca, 2026-12-13, picture vr22-13: "the m
    directions, and VR's camera is in the room); the laser on the value lights the dimension up
    (it can be clicked); two quick trigger clicks there (a double-click; the audit of 2026-12-14:
    VR sent no double-click) open its value box; B (Esc) closes it, the value as it was; with
-   Sketch > Equal waiting for its curves, B ends the tool; the desktop's scene is as it was
-   between pictures. The sketch closed and deleted.
+   Sketch > Equal waiting for its curves and the ≡ menu open, B closes the menu only (the review
+   of round 4), B again ends the tool; the desktop's scene is as it was between pictures. The
+   sketch closed and deleted.
 S6 A is the right mouse button (Luca, 2026-12-13: "I propose the A button to be the right click"):
    the laser on the box's top face, A pressed and let go opens the right-click (marking) menu; B
    (Esc) opens nothing.
@@ -1012,7 +1013,31 @@ s5_equal.done_what = "Sketch > Equal waiting for its curves"
 s5_equal.while_busy = True
 
 
+def s5_menu():
+    """The review of round 4: B with one of VR's own menus open only closes the menu, as Esc on
+    the desktop (it sent Esc to the 3D view: the tool running was cancelled)."""
+    a.press("menu", 4)  # (a tap of ≡)
+
+
+s5_menu.done = lambda: a.hands().done() and a.ctx().open_panel == "menu"
+s5_menu.done_what = "the ≡ menu open"
+s5_menu.while_busy = True
+
+
+def s5_b_menu():
+    h.check("S5 the ≡ menu open with Sketch > Equal waiting", a.ctx().open_panel == "menu" and equal_waiting(),
+            (a.ctx().open_panel, equal_waiting()))
+    press_b()
+
+
+s5_b_menu.done = lambda: a.hands().done()
+s5_b_menu.done_what = "B pressed and let go with the ≡ menu open"
+s5_b_menu.while_busy = True
+
+
 def s5_b_tool():
+    h.check("S5 B with the ≡ menu open closes the menu", a.ctx().open_panel.name is None, a.ctx().open_panel)
+    h.check("S5 ... and only the menu: Sketch > Equal still waits for its curves", equal_waiting())
     press_b()
 
 
@@ -1243,7 +1268,7 @@ STEPS = (
     + [s4_sketch, s4_finish, s4_extrude] + picture_steps("vr-sketch-lines", look_at_sketch) + [s4_seen, s4_clean]
     + [s5_sketch, s5_paint] + picture_steps("vr-dimension-front", look_at_dimension)
     + picture_steps("vr-dimension-back", lambda: look_at_dimension(back=True))
-    + [s5_seen, s5_aim, s5_aimed, s5_double_aim, s5_double, s5_b_box, s5_equal, s5_b_tool, s5_b_checked]
+    + [s5_seen, s5_aim, s5_aimed, s5_double_aim, s5_double, s5_b_box, s5_equal, s5_menu, s5_b_menu, s5_b_tool, s5_b_checked]
     + [s5_untouched, s5_clean]
     + [s6_aim, s6_a, s6_menu, s6_b, s6_b_checked]
     + [s7_aim, s7_top, s7_front, s7_click_front, s7_let_go, s7_checked]
