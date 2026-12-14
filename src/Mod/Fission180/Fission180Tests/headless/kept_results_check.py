@@ -12,6 +12,9 @@ com           Center of Mass of every body (analysis.measure_com keeps each body
 interference  analysis.interference with each box worked out once: the same pairs and volumes
 flat          flatpattern._bend_axis reads one face by its name: the same axis as from the list
               of every face, for every face of a bent part (and none past the last face)
+text_frame    text.read_frame / geo_indices find the frame lines in one pass: the same frame
+              and indices as one geo_index per line, with frame lines deleted and added again
+text_merge    text._merge_overlaps with each letter's box worked out once: the same faces
 """
 
 import FreeCAD as App
@@ -176,8 +179,181 @@ def flat():
         _print(new == old, "flat face %d of %d: %r == %r" % (number, count, new, old))
 
 
+def _old_read_frame(sketch, ids):
+    """text.read_frame before 2026-12 (one geo_index and one Geometry read per line)."""
+    from fission180 import text, text_core
+
+    if not ids or len(ids) != 4:
+        return None
+    lines = []
+    for gid in ids:
+        index = text.geo_index(sketch, gid)
+        if index is None:
+            return None
+        geo = sketch.Geometry[index]
+        if not hasattr(geo, "StartPoint") or geo.TypeId != "Part::GeomLineSegment":
+            return None
+        lines.append(geo)
+    bottom, right, top, left = lines
+    bl = (bottom.StartPoint.x, bottom.StartPoint.y)
+    br = (bottom.EndPoint.x, bottom.EndPoint.y)
+    tr = (top.StartPoint.x, top.StartPoint.y)
+    tl = (top.EndPoint.x, top.EndPoint.y)
+    return text_core.frame_from_corners(bl, br, tr, tl)
+
+
+def text_frame():
+    import Part
+
+    from fission180 import text
+
+    doc = App.newDocument("KeptText")
+    try:
+        sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+        lines = []
+        for i in range(30):
+            x, y = (i % 6) * 12.0, (i // 6) * 12.0
+            pts = [V(x, y, 0), V(x + 10, y, 0), V(x + 10, y + 10, 0), V(x, y + 10, 0)]
+            lines += [Part.LineSegment(pts[k], pts[(k + 1) % 4]) for k in range(4)]
+        sk.addGeometry(lines[:60], False)
+        ids = text.add_frame(sk, (0.0, 200.0), 0.3, 80.0, 20.0)
+        sk.addGeometry(lines[60:], False)
+        sk.addGeometry(Part.Circle(V(5, 5, 0), V(0, 0, 1), 2), True)
+        doc.recompute()
+
+        def same(what, frame_ids):
+            old = _old_read_frame(sk, frame_ids)
+            new = text.read_frame(sk, frame_ids)
+            _print(new == old, "text_frame %s: %r == %r" % (what, new, old))
+            asked = list(frame_ids or []) + [0, None, 999999] + list(frame_ids or [])[:2]
+            one_by_one = [text.geo_index(sk, gid) for gid in asked]
+            _print(
+                text.geo_indices(sk, asked) == one_by_one,
+                "text_frame %s indices: %r" % (what, one_by_one),
+            )
+
+        same("whole", ids)
+        _print(text.read_frame(sk, ids) is not None, "text_frame found")
+        same("none", [])
+        same("three", ids[:3])
+        same("turned", [ids[1], ids[2], ids[3], ids[0]])
+        same(
+            "a circle for a line", [ids[0], ids[1], sk.getGeometryId(sk.GeometryCount - 1), ids[3]]
+        )
+        sk.delGeometries([0, 5, 17])  # curves before the frame go: its indices move
+        same("indices moved", ids)
+        _print(text.move_frame(sk, ids, 3.0, -2.0), "text_frame moved")
+        same("after a move", ids)
+        top = text.geo_index(sk, ids[2])
+        sk.delGeometry(top)  # a frame line gone
+        same("a line gone", ids)
+        _print(not text.move_frame(sk, ids, 1.0, 1.0), "text_frame no move without a line")
+        text.remove_frame(sk, ids)
+        same("removed", ids)
+        new_ids = text.add_frame(sk, (5.0, 5.0), 0.0, 40.0, 10.0)
+        same("added again", new_ids)
+        _print(text.set_frame(sk, new_ids, (6.0, 4.0), 0.1, 30.0, 12.0), "text_frame set")
+        same("after set", new_ids)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def _old_merge_overlaps(faces):
+    """text._merge_overlaps before 2026-12 (both boxes worked out for every pair)."""
+    from fission180 import text
+
+    def overlap(a, b):
+        ba, bb = a.BoundBox, b.BoundBox
+        return not (
+            ba.XMax < bb.XMin - text.TOL
+            or bb.XMax < ba.XMin - text.TOL
+            or ba.YMax < bb.YMin - text.TOL
+            or bb.YMax < ba.YMin - text.TOL
+        )
+
+    if len(faces) < 2:
+        return faces
+    groups = []
+    for face in faces:
+        hits = [
+            g for g in groups if any(overlap(face, o) and text._area_overlap(face, o) for o in g)
+        ]
+        if not hits:
+            groups.append([face])
+            continue
+        merged = [face]
+        for g in hits:
+            merged += g
+            groups.remove(g)
+        groups.append(merged)
+    out = []
+    for group in groups:
+        if len(group) == 1:
+            out.append(group[0])
+            continue
+        fused = group[0].fuse(group[1:]).removeSplitter()
+        out += list(fused.Faces)
+    return out
+
+
+def text_merge():
+    import Part
+
+    from fission180 import text
+
+    faces = []
+    for i in range(12):  # letters side by side, some pairs overlapping, one inside another
+        faces.append(
+            Part.Face(
+                Part.makePolygon(
+                    [
+                        V(i * 6.0, 0, 0),
+                        V(i * 6.0 + 5 + (i % 3 == 0) * 3, 0, 0),
+                        V(i * 6.0 + 5, 7, 0),
+                        V(i * 6.0, 7, 0),
+                        V(i * 6.0, 0, 0),
+                    ]
+                )
+            )
+        )
+    faces.append(
+        Part.Face(Part.makePolygon([V(1, 1, 0), V(3, 1, 0), V(3, 3, 0), V(1, 3, 0), V(1, 1, 0)]))
+    )
+    faces.append(
+        Part.Face(
+            Part.makePolygon(  # an underline through all of them
+                [V(-1, -0.5, 0), V(80, -0.5, 0), V(80, 0.5, 0), V(-1, 0.5, 0), V(-1, -0.5, 0)]
+            )
+        )
+    )
+    for what, given in (("letters", faces[:12]), ("all", faces), ("two", faces[:2])):
+        old = _old_merge_overlaps(list(given))
+        new = text._merge_overlaps(list(given))
+        key = lambda out: [(round(f.Area, 9), _vec(f.CenterOfMass)) for f in out]  # noqa: E731
+        _print(key(new) == key(old), "text_merge %s: %d faces == %d" % (what, len(new), len(old)))
+    try:
+        spec = dict(text.default_spec(), text="Fission 180 AVAWAY", height=5.0, width=150.0)
+        spec["font"] = text.default_family()
+        plan = text.plan(spec, None)
+        letters = []
+        for g in plan.glyphs:
+            if not g.shape.faces:
+                continue
+            m = text._matrix(g.transform)
+            wires = [w.transformGeometry(m) for w in g.shape.wires]
+            letters += text.make_faces([w for w in wires if w.isClosed()])
+    except Exception as exc:
+        letters = []
+        print("kept check (no font here: %s)" % exc, flush=True)
+    if letters:
+        old = _old_merge_overlaps(list(letters))
+        new = text._merge_overlaps(list(letters))
+        key = lambda out: [(round(f.Area, 9), _vec(f.CenterOfMass)) for f in out]  # noqa: E731
+        _print(key(new) == key(old), "text_merge font: %d faces == %d" % (len(new), len(old)))
+
+
 def main():
-    for case in (com, interference, flat):
+    for case in (com, interference, flat, text_frame, text_merge):
         try:
             case()
         except Exception as exc:
