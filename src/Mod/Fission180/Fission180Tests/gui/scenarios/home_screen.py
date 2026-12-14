@@ -22,7 +22,8 @@ Path 9, Luca's sketch: rows top to bottom, Recent then This computer. This compu
   Folder, Change Folder.... A new design's Save dialog starts in that folder, even after a
   save in another folder (Luca: his saves did not show in This computer).
 Path 10, a recovery copy left by an earlier session shows the banner; Recover... opens the
-  Recover dialog.
+  Recover dialog. A copy left while Home shows brings the banner by itself, and it goes
+  by itself with the copy (the recovery folder is watched).
 Path 11, Show Home at start off: closing the last design leaves the window empty, as before.
 """
 
@@ -505,6 +506,42 @@ def banner_gone():
     h.check("no pop-up left", not h.popups(), h.popups())
 
 
+def copy_left_meanwhile():
+    """Another session's copy comes while Home shows: the banner follows by itself (the
+    recovery folder is watched; it is no longer listed every 3 s)."""
+    from fission180 import versions, versions_ui
+
+    page = home()
+    h.check(
+        "the recovery folder is watched, not looked at every 3 s",
+        page.watching and not page.banner_timer.isActive(),
+        (page.watching, list(page.banner_watch.directories())),
+    )
+    folder = versions_ui.recovery_folder()
+    copy, _side = versions.recovery_paths(folder, "home-scenario-2")
+    shutil.copy(s["arm_moved"], copy)
+    versions.write_recovery_sidecar(folder, "home-scenario-2", "Arm", s["arm_moved"], "another")
+
+
+copy_left_meanwhile.done = lambda: home().banner.isVisible()
+copy_left_meanwhile.done_what = "the recovery banner shows by itself"
+
+
+def copy_gone_meanwhile():
+    from fission180 import versions, versions_ui
+
+    h.check("... it counts the design", "1 design" in home().banner_text.text())
+    versions.discard_recovery(versions_ui.recovery_folder(), "home-scenario-2")
+
+
+copy_gone_meanwhile.done = lambda: not home().banner.isVisible()
+copy_gone_meanwhile.done_what = "the recovery banner goes by itself"
+
+
+def banner_gone_by_itself():
+    h.check("... and goes by itself when the copy goes", not home().banner.isVisible())
+
+
 # -- Path 11 ------------------------------------------------------------------------------
 def option_off():
     from fission180 import home_ui, preferences_ui
@@ -577,6 +614,9 @@ h.run(
         banner_shown,
         recover_dialog_open,
         banner_gone,
+        copy_left_meanwhile,
+        copy_gone_meanwhile,
+        banner_gone_by_itself,
         option_off,
         close_with_option_off,
         no_home_with_option_off,
