@@ -109,6 +109,16 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/modify2_shell.py`, `shell_draft*.py`, `book_shell_dialogs.py`,
   `limits_shell_draft.py`, `plastic_rules.py`; a new unit test comparing `arrow_spots` old and new
   on the four plates of `bench_shell.py` (points and directions equal to 1e-12).
+- **Verification (CONFIRMED, fix safe):** `shelling.py:442-446` is as quoted; the only callers are
+  `shell_ui.py:447`, `478`, `611` -> `671`. `bench_shell.py:24-70` (the hashed version) drops a face
+  seen twice for one rim edge and sorts by face index, so it visits faces in today's order. An index
+  by `hashCode()` cannot miss a face `isSame` finds: a reversed edge is `isSame` and has the same
+  `hashCode()` (`s11v/v1_result.json`: `reversed_isSame` and `reversed_hash_eq` true; `tangent_faces`,
+  `shelling.py:129-149`, already relies on this). The times come from one run each, but a 27x gap is
+  far beyond the noise. Caveats for the second step: `toward` follows the camera, so a spots cache
+  keyed by it misses after any orbit; the hash index is the fix that counts. Any cache keyed by
+  `hashCode()` must keep the shape alive and confirm with `isSame`, as `shape_checks.py:5-7, 18-30`
+  does (otherwise a freed shape's address can be reused by a new one).
 
 ### S11-02 Sheet metal dialogs measure the sheet again on every pointer move over an element they refuse (freeze/cpu, per event; per frame in VR)
 
@@ -155,6 +165,23 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
   `smmore_corner.py`, `smmore_round.py`, `smmore_qa_refusals.py`, `journey_sheetmetal*.py`;
   unit `test_sheetmetal_bend_core.py`; a new scenario that hovers a refused edge 50 times and
   counts `edge_frame` calls (expect 1).
+- **Verification (CONFIRMED, cost corrected for Hem / Join by Bend):** the re-ask path is real: in
+  `Selection.cpp:837-839` only the current preselection returns early, and `rmvPreselect` runs at
+  841. A refused gate returns 0 at 890, before `DocName/FeatName/SubName` are set (896-898), so a
+  refused element is asked again on every move. But the quoted 52.8 ms `edge_frame` is the
+  **accepted** path: `bench_s11.py:121-127` times an outer top edge, which Hem takes. An accepted
+  element becomes the preselection and is asked once per entry. Measured here (`s11v/v2_result.json`,
+  same 390-face sheet, n=5): `edge_frame` on a refused edge (the 388 edges through the thickness)
+  took **1.37 ms** (1.28-1.69); on an accepted edge 55.3 ms (38.1-66.2); `ancestorsOfType` 0.56 ms.
+  For Hem and Join by Bend, then, a move over a refused edge costs about 1.4 ms (faces are refused
+  at once). The 55 ms is paid each time the pointer enters an accepted edge: crossing a perforated
+  sheet enters many, and VR jitter at an edge boundary re-enters it. Bend's stationary box on a
+  refused side face (32.4 ms, report) and sheet-metal Fillet/Chamfer `thickness_edge` on a refused
+  top edge (**32.7 ms**, 31.6-38.1, measured here) are paid on every move: confirmed. Corner Closure
+  (`end_frame`) was not measured. Fix: sound. Corner round's `accept_pick` also reads `self.sets`
+  (`sheetmetal_corner_round_ui.py:98-100`), but `_new_set` calls `_picks_updated`
+  (`sheetmetal_corner_round_ui.py:70`), where the memo is cleared, so that is covered. Keys built on
+  `hashCode()` must keep the shape alive (see S11-01).
 
 ### S11-03 Web / Rib build their tool twice per preview step, each with dozens of whole-part booleans (freeze, per operation / per drag step)
 
@@ -193,6 +220,19 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/sweep_loft_rib.py`, `sweep_loft_web.py`, `sweep_loft_qa_rib.py`,
   `sweep_loft_qa_web.py`, `plastic_rules.py`; golden models with ribs/webs; a counter on
   `_hit_distance` per preview step of a one-line web (expect 32 calls, not 64).
+- **Verification (CONFIRMED; fix part (2) not safe as written):** `rib_ui.py:352` `rib.build`
+  runs `tool_shape` (`rib.py:656`, with the `_check_joins` fuse at 495). After that,
+  `preview.recompute` (`rib_ui.py:338`) runs `execute`, which builds the tool again (579) and fuses
+  again (580). 15 rays per free end are 3 offsets x 5 fractions (`rib.py:426-431`), and a one-line
+  web is 2 + 30 = 32 rays per build. **Correction to (2):** with One Side thickness,
+  `left, right = (t, 0.0)` or `(0.0, t)` (`rib.py:411`). The offsets `(side*left, Vector(),
+  side*-right)` (426) then hold the zero offset twice, so 5 of the 15 rays per end are exact
+  duplicates. "The rays are distinct parallel lines" is false there, and a batched common must
+  remove duplicates first; removing them is also a free saving today, because duplicates cannot
+  change `min(hits)`. Memo (1): `execute` reads options back from properties (`fp_options`) and
+  refs through `_links`; a mismatch only causes a miss (safe). Keep the shapes alive (see S11-01).
+  (3) changes which shape `fuse` gets (a copy keeps the element map, so names should match, but
+  check them). The ~1.5 s per step is an estimate from the 45 ms ray (not timed end to end).
 
 ### S11-04 Scale counts faces by listing them, and builds the scaled part twice per preview (freeze, per operation)
 
@@ -223,6 +263,16 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/modify2_scale.py`, `shell_draft_scale.py`, `shell_draft_qa_scale.py`,
   `sketch_scale_dialog.py`, `book_sketch_c_scale.py`; unit `test_sketch_scale_freecad.py`; a check
   that a sketch on a scaled face keeps its face after the factor is edited.
+- **Verification (CONFIRMED, split of the 112 ms corrected):** the code and the two builds per
+  step are as quoted (`scale_ui.py:646`, then `656-659` -> `scale.py:256`). The test plate has
+  2,426 element names, so `_keep_names` also sets `ElementMap`, and the fix keeps that work.
+  Measured here (`s11v/v1_result.json`, n=5): the six lists **80.2 ms** (77.4-95.2); the
+  `ElementMap` setter 22.3 ms (20.7-28.8); the getter 0.6 ms; three `countElement` calls 0.75 ms;
+  the counts equal `len()` of the lists (checked). So each `_keep_names` saves about 79 ms, not 112.
+  Per preview step: 2 x 79 + 2 x 8.7 + one scaled build saved by the memo (about 0.22 s after the
+  count fix), roughly **0.4 s**, close to the report's 0.45 s. Memo: the trial gets
+  `point_of(self._point_for_trial())`, while `execute` gets `point_of(ref)`. Key on the resolved
+  vector, keep the shape alive, and return a `copy()`.
 
 ### S11-05 Box selection computes visibility samples for every face, though they are used only for faces that end up taken, and only in some modes (freeze, per operation)
 
@@ -253,6 +303,16 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Behaviour risk: low.
 - Test: `gui/scenarios/selection_box.py`, `selection_dialogs.py`, `selection_filters.py`,
   `selection_sketch.py`, `replay_04_tensegrity.py`; `check_waits.py`.
+- **Verification (CONFIRMED, fix safe):** samples are read only by `_is_visible` (1276). That runs
+  without Select Through (1235-1239) or, inside a dialog with Select Through, only for `faces`
+  elements (`_shown_faces_first`, 1300-1315). `DEFAULT_SELECT_THROUGH = True`
+  (`selection_core.py:64`). The GUI numbers are n=3 (`gui_result.json`) and their ranges do not
+  overlap (699-879 against 485-497 ms). For a `bodies` element the samples of every face are joined
+  in face order (1186-1189): the lazy version must produce them face by face in that order, as a
+  generator, so the early stop in `_is_visible` still saves work. The edge-projection cache is safe:
+  `_edge_points` (938-947) gives the same points in the same order for an edge and its reversed
+  copy, and for the two faces' own copies of a shared edge (`s11v/v4_result.json`: 36 edges, 28
+  shared pairs, 0 differences).
 
 ### S11-06 Section Analysis redoes every cap (a boolean per body) after every change to the design while a section is shown (cpu/freeze, per operation)
 
@@ -280,6 +340,14 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/inspect_section.py`, `inspect_qa2.py` ... `inspect_qa7.py`,
   `book_modifyc_section.py`, `replay_d_section_root.py`, `replay_07_geocache.py`; a counter on
   `cap_faces` across an unrelated recompute (expect 0).
+- **Verification (CONFIRMED, fix safe):** the triggers (`section_ui.py:83-106`, `292-294`) and
+  `redraw` (310-343, with `cut_shapes` at 327 and 330) are as quoted. `refresh` removes and
+  re-inserts every clip node on each call (209-227). `cap_faces` 57.3 ms (50.0-59.0, n=5) and
+  `hatch_lines` 7.0 ms (n=3) are in `headless_result.json`. Keys: `obj.Shape` carries the body's
+  placement as its location, so moving a body changes its `hashCode()`; keep the shapes alive (see
+  S11-01). The hatch spacing comes from the largest diagonal among all cut bodies (325-328, 339),
+  so it belongs in the hatch key, as the report says. The body colour must still be read on each
+  redraw (a `ShapeColor` change triggers no refresh today either).
 
 ### S11-07 The ribbon builds every tab and every drop-down menu at start (startup, ram)
 
@@ -307,6 +375,18 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/ribbon_sweep.py`, `ribbon_customize.py`, `ribbon_luca_linux.py`,
   `tips_hover.py`, `tips_solid_hover.py`, `tipsws_hover.py`, `tool_switch_any.py`, `vr_menus.py`,
   `neon_shell.py`; smoke test; unit `test_ribbon_config.py`, `test_ribbon_fit.py`.
+- **Verification (CONFIRMED; lazy menus safe):** `RibbonWidget.__init__` builds a `GroupWidget` for
+  every group of every tab (`ribbon_ui.py:613-633`). Each one builds its menu in `refresh`
+  (482-485). `vr_menus.py` uses `big_entries`, `resolve`, `run` and `is_checked`, never
+  `group_widgets` or these QMenus. Lazy menus lose nothing found here:
+  - no menu action gets `setShortcut`: keys are `QShortcut`s (`shortcuts.py:159`), and
+    `_park_actions` (173) only takes FreeCAD's keys off;
+  - a menu built later gets the current look from `ui_icon`;
+  - `open_menu` (542) and `replay_f_steps.py:418` read `.menu`, which a property keeps.
+
+  Note on the RAM figure: it is in-use heap (`mallinfo2`, 3 samples, 14.1-14.2 MB). In
+  `gui_result.json`, `rss_delta_second_ribbon_kb` is only 36, because a second ribbon reused freed
+  heap. At start the saving shows as less heap growth, but the RSS saving is not measured.
 
 ### S11-08 A 150 ms timer polls the Tasks panel for as long as the interface is on (battery/cpu, idle)
 
@@ -332,6 +412,13 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
   (e.g. 2 s) at first.
 - Test: `gui/scenarios/view_wheel_strip.py` (the wheel over the empty panel strip), every dialog
   scenario (the panel must take the mouse while a dialog is open); `check_waits.py`.
+- **Verification (CONFIRMED; step (1) safe):** 33 fires in 5 s matches 1000/150 = 6.7 per second.
+  Each tick runs `main.findChildren` over the main window (3,936 QObjects counted,
+  `gui_result.json`). When no dialog is open it also walks the overlay twice (`shell.py:679-699`).
+  `_PanelForward.watch` (732-736) installs a filter only on widgets it has not seen, so
+  re-checking costs nothing. Step (1) changes nothing a person sees (a hidden or minimized window
+  takes no mouse). Step (2) is medium risk, as the report says. The lazy ribbon (S11-07) would
+  also shorten every `findChildren` walk.
 
 ### S11-09 With the Body priority, every pointer move picks the scene twice (cpu, per event; per frame in VR)
 
@@ -354,6 +441,22 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/selection_filters.py`, `body_pick_hover_combine.py`, `vr_pointer.py`,
   `selection_other.py`; a new check comparing `lit_body()` at a grid of points with and without the
   change.
+- **Verification (CONFIRMED cost; the fix as written is NOT safe):** the second pick per move is
+  real (`selection_ui.py:2323`; measured 0.88 ms `getObjectInfo`, n=100). But the fix rests on a
+  wrong premise. FreeCAD does **not** give the gate the top object and sub path. `setPreselect`
+  resolves the pick before asking (`Selection.cpp:855-870`). The resolve mode is the Python default,
+  `OldStyleElement` (`int resolve = 1`, `Selection.cpp:3021`; documented at 2411), and `FilterGate`
+  is installed without a mode (`selection_ui.py:414` `add(gate)`). So `FilterGate.allow` gets the
+  **leaf** object and the bare element: `App::GeoFeature::resolveElement` returns `sobj`
+  (`src/App/GeoFeature.cpp:155, 187, 200`), e.g. `Pad` and `Face6`. For an XLink, that leaf lives
+  in the other document. A pick dict built from it has no `ParentObject` or `SubName`, so
+  `_body_target` (504-525) returns `(body, body, "")`. A body inside a component would then be
+  selected without the path its docstring says the view needs. A linked instance (Insert Design's
+  linked copies) would light the source body in the other document. Safe variant to try: install
+  `FilterGate` with `Gui.Selection.ResolveMode.NoResolve`, so the gate gets the top object and the
+  full subname (`kind_of_pick` already resolves paths, 267-288). That changes what every filter
+  check receives, so run all the filter scenarios. Also test the grid with bodies inside
+  components and linked designs.
 
 ### S11-10 Shell and Rip also build their result twice per preview (freeze, per operation)
 
@@ -385,6 +488,26 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Test: `gui/scenarios/modify2_shell.py`, `shell_draft_qa_shell.py`, `shell_draft_qa_sharp.py`,
   `limits_shell_draft.py`, `smmore_qa_refusals.py` (rip refusals), `flatpattern_refusals.py`,
   unit `test_shell_draft_core.py`.
+- **Verification (CONFIRMED in part; the ShellFeature memo is NOT safe as written; the
+  `_unchanged` saving is overstated):**
+  - Rip: confirmed. `rip_ui.py:133` builds, then 141 -> `RipFeature.execute` -> `rip.py:250`
+    builds again.
+  - Shell: a plain shell (faces picked, Inside or Outside) is FreeCAD's `PartDesign::Thickness`.
+    Fission's `ShellFeature` is used only for hollow or Both (`shelling.py:98-100`), and the report
+    keeps the trial for the native one. So "one build per settled preview" applies to Rip, to
+    hollow and Both shells, and to the single re-trial after a limit search.
+  - ShellFeature memo: `execute` builds with `tags=wall_tags(obj)` (`shelling.py:620`). The
+    trial builds without tags (`trial`, 394-397). For Both, the tags are set on the walls before
+    the fuse or cut (`_tagged`, 262, 328, 339), and they decide the result's element names. Reusing
+    a trial result in `execute` would give the walls other face names, the exact bug the tags fix:
+    a later sketch or Press Pull loses its face. Put the tags in the key (build the trial with the
+    feature's `wall_tags`) or leave ShellFeature out.
+  - `_unchanged`: the 62 ms was timed as `_unchanged(shape, shape)` (`bench_shell.py:93`). That is
+    the worst case: counts are equal, so both `Volume`s run too. When a wall is made, the counts
+    differ and `and` short-circuits, so only the two face lists run (estimate: about 26 ms for a
+    ~970-face result plus the 486-face solid, at 18 us per face). `countElement` therefore saves
+    about 25 ms per wall, not 46 ms. Passing the solid's volume down saves at most one `Volume`
+    (8 ms) per build.
 
 ### S11-11 The ribbon's 700 ms timer keeps checking the title and file dates while nothing happens (battery, idle)
 
@@ -404,6 +527,13 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Behaviour risk: low (the out-of-date icon may appear up to one tick later after the window
   becomes active again).
 - Test: `gui/scenarios` with Out-of-Date (versions / derive scenarios), `ribbon_sweep.py`, smoke test.
+- **Verification (CONFIRMED, small; fix safe if gated on visibility):** `ribbon_ui.py:670-673` and
+  `_refresh_title` (1270-1290) are as quoted, and 7 fires in 5 s matches 700 ms. `_saved_date`
+  (`versions_ui.py:3072-3084`) runs `os.stat`, and reads the file again only when the stamp
+  changes. Nothing else reads the hidden title label or calls `refresh_out_of_date` (grep). One
+  caution: the GUI tests run under xvfb with no window manager, so `isActiveWindow()` may never be
+  true there. Gate the out-of-date check on visibility, plus a check when the window is activated,
+  not on "active" alone, or the Out-of-Date scenarios may never see the icon.
 
 ### S11-12 Sheet metal corner checks repeat CenterOfMass for every pair of faces (cpu, per operation)
 
@@ -425,6 +555,22 @@ took 0.08 ms. `shape.copy()` 12.2 ms, `shape.isValid()` 97 ms, `shape.Volume` 8.
 - Behaviour risk: low.
 - Test: `gui/scenarios/smmore_corner.py`, `smmore_round.py`, `smmore_qa_reopen.py`,
   `journey_sheetmetal_tray.py`; unit `test_sheetmetal_bend_core.py`.
+- **Verification (CONFIRMED with corrected scope; the `round_shape` part of the fix is NOT safe):**
+  - `_flat_bases` (384-395) keeps only faces whose normal is parallel to the corner line before it
+    calls `face_thickness`, so it is not O(faces^2). Measured here (`s11v/v3_result.json`, 390-face
+    sheet): 2 `face_thickness` calls, **60.1 ms** (58.8-63.7, n=3). `corner_relief` runs it on two
+    different solids (453, then `cut` via 544), so a per-shape cache does not carry over between
+    them: about 0.12 s per relief recompute on that sheet.
+  - The O(faces^2) scan is `_lays_flat_any` (398-416). It runs only with Extend Aligned off on
+    flanges that are not square (276): **390 `face_thickness` calls, 11.9 s** on that sheet (n=1),
+    the unfold itself not included. That is a real freeze on a rarer path.
+  - `round_shape` (79-85): `result` changes after every fillet, so each result is searched once,
+    and today's loop stops at the first match. A dict of all edges' `CenterOfMass` per result does
+    more work, not less. Rounding to 1e-6 can also put two points 1e-7 apart into different buckets,
+    where today's test (distance < 1e-6) matches them: a corner found today could be refused ("Two
+    corners are too close together"). Drop that part.
+  - The plane table is sound if `CenterOfMass` is computed lazily: today only antiparallel planes
+    get one.
 
 ## Checked and small (no finding)
 
@@ -528,3 +674,53 @@ Read for context (outside the chunk): `orbit_ui.py:383-430, 677-700`, `body_hove
 `src/Gui/Selection/SoFCUnifiedSelection.cpp:585-640, 865-900`,
 `docs/fission180/quest-native/efficiency/sweep-10.md` (format), `tools/fission180/run_tests.sh`,
 `tools/fission180/gui_env.sh`, `Fission180Tests/gui/harness.py`, `Fission180Tests/gui/smoke_gui.py`.
+
+## Verification (2026-12-14)
+
+An adversarial check of every finding above. No source file or git state was changed. Scratch is in
+`.fission180-cache/quest-native/sweep/s11v/` (`v1.py` to `v4.py`, results `v1_result.json` to
+`v4_result.json`). They ran in the sandbox with FreeCAD 1.1.4 `freecadcmd`: 4 shared x86_64 cores,
+no GPU, times as min / median / max.
+
+**In plain words for Luca:** all twelve slow spots are real. Three proposed fixes need changes
+before wave 2 uses them, or they would change what Fission 180 does:
+
+- S11-09: the shortcut for Body priority would light the wrong body inside components and linked
+  designs.
+- S11-10: reusing the Shell trial would rename the faces of a Both shell.
+- S11-12: the corner-rounding lookup could refuse a corner it finds today.
+
+Two costs were overstated:
+
+- S11-02: Hem and Join by Bend cost about 1.4 ms per move over an edge they refuse, not 53 ms.
+  The 55 ms is paid when the pointer reaches an edge they take.
+- S11-10: `_unchanged` saves about 25 ms per wall, not 46 ms.
+
+One rare path is worse than the report said: Corner Closure with Extend Aligned off spends
+**12 s** checking faces on a 390-face sheet (S11-12).
+
+| id | verdict | fix as written keeps behaviour | revised saving |
+|-|-|-|-|
+| S11-01 | confirmed | yes | as reported (33 s per click at 486 faces, 1.9 s at 126) |
+| S11-02 | confirmed, cost corrected | yes (keep shapes alive) | Bend stationary and SM Fillet/Chamfer ~32 ms per move; Hem/Join ~1.4 ms per move + ~55 ms per accepted-edge entry |
+| S11-03 | confirmed | memo yes; ray batching no (One Side duplicates) | as estimated (~half of each step); duplicate rays a free extra |
+| S11-04 | confirmed | yes | ~0.4 s per step (lists 79 ms each, not 112) |
+| S11-05 | confirmed | yes | as reported (~290 ms of 782 ms) |
+| S11-06 | confirmed | yes | as reported (~64 ms per body per unrelated recompute) |
+| S11-07 | confirmed | lazy menus yes | as reported (in-use heap; RSS not measured) |
+| S11-08 | confirmed | step 1 yes | as reported |
+| S11-09 | confirmed (cost) | **no** (gate gets the leaf, not the path) | ~1 ms per move with Body priority |
+| S11-10 | confirmed in part | **no** for the ShellFeature memo (wall tags) | Rip: one build per preview; `_unchanged` ~25 ms per wall |
+| S11-11 | confirmed | yes if gated on visibility, not activeness | as reported (small) |
+| S11-12 | confirmed, scope corrected | **no** for `round_shape` | relief path ~0.12 s; Extend Aligned off path ~12 s on 390 faces |
+
+A rule for every memo in this report: a key built from `shape.hashCode()` must keep the shape
+alive and confirm a hit with `isSame`, as `shape_checks.py:5-7, 18-30` does. A hash code is the
+shape's address in memory, so after a recompute frees a shape a new one can get the same code. This
+applies to S11-01 (step 2), S11-02, S11-03, S11-04, S11-06, S11-10 and S11-12.
+
+Coverage: the 49 files under "Files read" are exactly chunk 11's 49 files in
+`.fission180-cache/quest-native/sweep/chunks.json` (compared by script: none missing, none extra).
+Every cited `path:line` checked here points at the quoted code. Measurement files cited by the
+report exist and hold the quoted numbers: `headless_result.json`, `shell_result.json`,
+`gui_result.json`, `mem_result.json`.
