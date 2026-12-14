@@ -116,6 +116,14 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   desktop_digest()`) holds only at a moment: a text box with the keyboard blinks its caret every
   half second. Keep what the wait saw when it succeeded (2026-12-14, vr_home_steps Q2), do not
   look again in the next step.
+- A `vr_app` run that stops early leaves VR running, and FreeCAD can then crash as it closes
+  (SIGSEGV); `run_tests.sh` hangs on that and retries the scenario in a fresh profile. Read the
+  first FAIL in `vr_app-result.json` and stop your own run instead of waiting (2026-12-14).
+- `doc.saveAs(path)` renames the design: its Label becomes the file's name. A test that expects
+  words with the design's name reads `doc.Label` after the save, not the name it was made with.
+- In a sketch, Line is FreeCAD's own tool under the hood (`sketch_line.LineChain`), not
+  Fission's `sketch_draw.DrawTool`: a test of the tool prompt beside the pointer (`Hint`) needs
+  one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 

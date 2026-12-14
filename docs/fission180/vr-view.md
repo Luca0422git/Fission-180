@@ -88,7 +88,8 @@ It works in all three looks (Dark, Light, Neon Lights).
 - These work as with the mouse on the desktop, whatever the desktop window shows: lines
   drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
   hold the trigger still on the design for about a second for **Select Other**; hold it on empty
-  space and sweep for a selection box. A tool's arrows (Extrude, Move, Revolve's disc) and
+  space and sweep for a selection box (drawn in the headset too: blue for a window, dashed green
+  for a crossing box, as on the desktop, on the plane through the laser's dot). A tool's arrows (Extrude, Move, Revolve's disc) and
   Create Sketch's plane squares are drawn in front of the design, as on the desktop, at a size
   of their own in the headset (a desktop pixel of a handle is 0.08 degrees: Extrude's arrow is
   about 2 cm long at arm's length, whatever the zoom); they light up under the laser and are
@@ -135,6 +136,23 @@ group of the Y palette fanned out it folds the group back first, the next pull c
 - The palette and the menus stay put on the left controller: they turn with it, never towards
   your head.
 
+**What Fission says**
+
+- **Why something did not happen**: what the desktop says next to the mouse (a tool that cannot
+  start, "Select a sketch (or a flat face) first ...", the timeline's "can't move the marker
+  there", any other tooltip) shows as a short line **just under the laser's dot**, facing you and
+  the same size in your view however far the dot is; a refusal in orange. A sketch tool's prompt
+  ("2-Point Circle: click ...") shows there too, its refusals in orange. The line fades after 4
+  seconds, or when something new is said; with the right controller out of sight it sits ahead of
+  you, a little down. (Not on the right controller's status display: that faces you only when you
+  turn your hand to read it; the reason has to be where you are already looking when a click did
+  nothing.)
+- **"Working…"**: while Fission saves or computes, the headset's picture stands still (VR draws on
+  the thread that computes). Just before a save ("Saving a version of Turntable…", also the
+  automatic version when a design closes), Compute All, or a preview of a design whose last one
+  was slow (Extrude on a detailed body: "Working on Turntable…"), VR shows one frame with the note
+  in front of your eyes, so the still picture says why. The note goes once the work is done.
+
 **Dialogs and numbers**
 
 - A tool's dialog, a message, a menu or a list that opens while VR runs sits on the **left side
@@ -173,6 +191,12 @@ hand tracking) and, now and then, the frames per second and the scale.
 - Undo while drawing lines: the Line tool goes on from the last line's end only when the
   desktop window shows that end; otherwise click where the next line starts.
 - Typing names (Save As, renaming) is on the real keyboard.
+- The message line shows the prompts of Fission's own sketch tools (circles, rectangles, arcs,
+  slots, fillet, offset ...); the Line tool is FreeCAD's own under the hood and its words are not
+  shown. The working note comes before Fission's saves, Compute All and the feature dialogs'
+  previews (after one that took half a second or more): FreeCAD's own long commands (Insert STEP,
+  a recompute started by FreeCAD itself) still freeze the picture without a word, and the picture
+  still stands still while Fission works (the note explains it, it does not keep VR moving).
 - **The 3D window keeps working**, but Fission's window can feel less smooth while VR runs (the
   VR pictures are drawn on the same thread).
 - Linux: works with a GLX desktop (`QT_XCB_GL_INTEGRATION=xcb_glx`); Wayland is not supported.
@@ -210,7 +234,9 @@ builds the scene and does everything else, so most fixes ship as quick updates.
 - `src/3rdParty/OpenXR-SDK/`: Khronos' OpenXR loader (Apache-2.0), built static.
 - `src/Mod/Fission180/fission180/vr_view.py`: the VR app: VR's own OpenGL context (shared with
   the 3D views), the frame timer (wait, the room, the left hand's panel buttons, the layers
-  `vr_menus`, `vr_panels`, `vr_keypad`, `vr_pointer` in that order, render), the `Context` every
+  `vr_menus`, `vr_panels`, `vr_keypad`, `vr_pointer`, `vr_feedback` in that order, render), the
+  `show_now(prepare)` frame shown at once outside the timer (a frame inside the frame when asked
+  during one, as a modal dialog's event loop runs them), the `Context` every
   layer gets. A layer that raises is switched off with one line in the report view.
 - `vr_room.py`: the scene (head light, skybox, floor grid, the world with the 3D view's own scene
   graph, ruler, the scale on the right controller, controllers, laser, finger tips);
@@ -261,6 +287,23 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   None then: the world is empty; `_follow_view` looks at once when Home comes or goes). A mirror
   panel's double-click is timed by the VR frame's clock and forgives the jerk of a trigger pull
   (`vr_panels_core.DOUBLE_SLOP_M`, the second press on the first one's spot).
+- `vr_feedback.py` (the rules and maths in `vr_feedback_core.py`): what the desktop says next to the
+  mouse, said in VR (the VR gap audit's items 3, 9, 10). Hooked at the source, never by reading
+  windows: `commands.tell` calls `said(text)` (a refusal), `sketch_draw.Hint` calls
+  `prompted(text, warning, hint)` (and `prompted(None, ...)` when it is discarded); any other
+  tooltip is read each frame (`QToolTip.isVisible()` / `text()`, said once when it appears). The
+  line (`MessageLine`: one message, the newest; 4 s of the frame's time, then a 0.6 s fade) sits
+  `line_place`: 1 degree under the laser's dot, 0.9 of the way from the eyes, 1.4 degrees a line,
+  36 characters a line, at most 3 lines. `with busy(text, slow_key=None)` round a blocking call
+  shows the working note through `vr_view.show_now` (wait() and render() only: no input read, no
+  layer run) and hides it after; `slow_key` (a design's name) only when that design's last call
+  under it took 0.5 s or more (`Slow`). Hooks: `versions_ui._freecad_save` (every Fission save,
+  the automatic version on close too), `compute_ui.compute_all`, `preview.recompute` (with
+  `slow_key`: every feature dialog's preview and OK). The selection box: while the pointer layer
+  holds the left button and `selection_ui`'s `RubberBand` has points, each of its pixels' rays
+  of the pointer camera (`vr_pointer_core.Camera.ray`) crosses the plane through the laser's dot
+  square to the laser (`on_plane`), in the design's mm, drawn in the room. Colours: `vr_look`'s
+  `refusal`, `panel_text`, `accent`, `box_window`, `box_crossing`.
 - The command `Fission180_VR` (`commands.py`, UTILITIES > UTILITY); `view_ui.py`: View's VR button.
 - Tests: the unit tests (`Fission180Tests/unit/test_vr_*.py`); the GUI scenario `vr_app` (the
   whole app with a pretend headset, `Fission180Tests/gui/fake_xr.py`, and pretend controllers,

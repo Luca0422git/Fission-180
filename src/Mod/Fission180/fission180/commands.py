@@ -124,8 +124,15 @@ def preferred(name):
 
 def tell(msg):
     """A short message next to the mouse pointer (and in the log), for when a command
-    cannot start: silence made it look like the keys and buttons were broken."""
+    cannot start: silence made it look like the keys and buttons were broken. In VR, where no
+    tooltip is seen, the same words show under the laser's dot (vr_feedback)."""
     log(msg)
+    try:
+        from . import vr_feedback
+
+        vr_feedback.said(msg, "refusal")
+    except Exception:
+        pass
     try:
         from .compat import QtCore, QtGui, QtWidgets
 

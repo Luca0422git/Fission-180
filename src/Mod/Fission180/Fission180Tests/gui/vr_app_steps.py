@@ -59,12 +59,22 @@ Q  The Home page in VR (vr_home_steps.py, Luca 2026-12-14: "There's no home scre
 R  The design shown closed from the ≡ menu while VR runs (Luca, 2026-12-14, his turntable: "Closing
    out of design freezes the whole program"): a saved design with a change, so Fission saves its
    automatic version first. While it saves (the frames stop for seconds on a big design), the
-   headset shows "Saving a version of <design>..." (drawn before the save, taken down after;
-   (pictures) the eye sees the amber note, not there just before); VR lets go of the design before
-   FreeCAD deletes its view providers and 3D view; VR runs on and shows what is in front.
+   headset shows W's working note "Saving a version of <design>..." (drawn before the file is
+   written, taken down after; (pictures) the eye sees its words, not there just before); VR lets
+   go of the design before FreeCAD deletes its view providers and 3D view; VR runs on and shows
+   what is in front.
 K  The VR command stops VR; the 3D view still draws.
 L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
+W  What the desktop says next to the mouse, said in VR (the VR gap audit's items 3, 9 and 10:
+   vr_feedback): a tool refused (Save As DXF with nothing selected) -> its reason on the message
+   line under the laser's dot, in orange, facing you; it fades after a few seconds of the frame's
+   time; another tooltip shows as a note; a sketch tool's prompt shows (the laser away: ahead of
+   you, a little down), its refusal in orange, gone with the tool; a save (the automatic version
+   on close's) shows a frame with "Saving a version of ..." in front of your eyes BEFORE the file
+   is written, the note gone after; a box dragged on empty space with the laser is drawn in VR
+   (blue for a window: the hand turned right) with a corner where the press pointed and one on
+   the laser's dot, gone once the trigger is let go.
 """
 
 import math
@@ -72,7 +82,7 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
@@ -291,7 +301,8 @@ def b_running():
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
-    h.check("B the four VR modules run, in order", names == ["menus", "panels", "keypad", "pointer"], names)
+    h.check("B the five VR modules run, in order (what VR says last: it draws at the laser's end)",
+            names == ["menus", "panels", "keypad", "pointer", "feedback"], names)
     h.check("B ... none switched off", all(slot.on for slot in c.slots), names)
     h.check("B keying is off by default: a plain dark void", c.keying is False and c.background == vr_settings_core.VOID_RGB,
             (c.keying, c.background))
@@ -1453,6 +1464,357 @@ o_checked.done = frames_since(5)
 o_checked.done_what = "5 more frames"
 
 
+# -- W: what the desktop says next to the mouse, said in VR (the VR gap audit, items 3, 9, 10) ------
+DXF_REFUSAL = "Select a sketch (or a flat face) first, then Save As DXF."
+
+
+def fb():
+    from fission180 import vr_feedback
+
+    return vr_feedback
+
+
+def fb_layer():
+    return fb().STATE["layer"]
+
+
+def _away():
+    """The design moved far behind you (the laser hits nothing), the right hand at R0 aiming
+    straight ahead, the trigger let go."""
+    from fission180 import vr_math as m
+
+    c = ctx()
+    c.reset_world()
+    c.world.position = m.add(c.world.position, (0.0, 0.0, 40.0))
+    c.room.grab = m.WorldGrab(c.world)
+    hands().state[1].update(at=R0, turn=(0.0, 0.0, 0.0, 1.0), active=True, trigger=0.0)
+
+
+def _degrees(a, b):
+    from fission180 import vr_math as m
+
+    return math.degrees(math.acos(max(-1.0, min(1.0, m.dot(m.normalized(a), m.normalized(b))))))
+
+
+def w_aim():
+    slots = {slot.name: slot for slot in ctx().slots}
+    h.check("W the feedback layer runs (it draws what VR says)", "feedback" in slots and slots["feedback"].on
+            and fb_layer() is not None, list(slots))
+    Gui.Selection.clearSelection()
+    _away()
+    mark()
+
+
+w_aim.done = frames_since(5)
+w_aim.done_what = "5 frames with the laser in empty space"
+
+
+def w_refuse():
+    h.check("W nothing on the message line before", fb().shown_text() is None, fb().shown_text())
+    h.check("W the laser hits nothing (its dot at the end of the drawn laser)", ctx().laser.distance == 3.0,
+            ctx().laser.distance)
+    Gui.runCommand("Fission180_SaveAsDXF")  # nothing selected: refused, the reason next to the mouse
+
+
+w_refuse.done = lambda: fb().shown_text() is not None
+w_refuse.done_what = "the refusal on VR's message line"
+
+
+def w_refused():
+    from fission180 import vr_feedback_core as core
+    from fission180 import vr_look
+    from fission180 import vr_math as m
+
+    lay = fb_layer()
+    h.check("W1 a tool refused: VR's message line says why", fb().shown_text() == (DXF_REFUSAL, "refusal"),
+            fb().shown_text())
+    h.check("W1 ... in orange (the look's refusal colour)", lay.line_colour == vr_look.current()["refusal"],
+            lay.line_colour)
+    h.check("W1 ... shown", lay.line.shown())
+    # where: under the laser's dot, from the input the test gave (the hand's place and aim)
+    head = ctx().frame.head[0]
+    origin = tuple(a + o for a, o in zip(hands().anchor, R0))
+    h.check("W1 (the laser starts at the hand the script put)", close(ctx().laser.origin, origin, 1e-6),
+            (ctx().laser.origin, origin))
+    dot = m.add(origin, (0.0, 0.0, -3.0))
+    centre, turn, height = lay.line.place
+    lines = lay.line.lines
+    below = _degrees(m.sub(dot, head), m.sub(centre, head))
+    want = core.BELOW_DEG + core.LINE_DEG * lines / 2.0
+    h.check("W1 ... just under the laser's dot as you see it", abs(below - want) < 0.05 and centre[1] < dot[1],
+            (below, want, centre, dot))
+    seen = 2.0 * math.degrees(math.atan(height / 2.0 / m.length(m.sub(centre, head))))
+    h.check("W1 ... %.1f degrees of your view a line (readable at 3 m as at 30 cm)" % core.LINE_DEG,
+            abs(seen - core.LINE_DEG * lines) < 0.1, (seen, lines))
+    h.check("W1 ... facing you", _degrees(m.qrot(turn, (0.0, 0.0, 1.0)), m.sub(head, dot)) < 0.01)
+    h.check("W1 ... in front of what the dot is on", m.length(m.sub(centre, head)) < m.length(m.sub(dot, head)))
+    h.check("W1 the desktop still says it next to the mouse",
+            QtWidgets.QToolTip.isVisible() and QtWidgets.QToolTip.text() == DXF_REFUSAL, QtWidgets.QToolTip.text())
+    S["said_at"] = ctx().frame.time
+    S["alphas"] = []
+
+
+def _faded():
+    lay = fb_layer()
+    S.setdefault("alphas", []).append(lay.line.alpha_now if lay.line.shown() else 0.0)
+    return fb().shown_text() is None
+
+
+w_refused.done = _faded
+w_refused.done_what = "the message faded out"
+
+
+def w_faded():
+    from fission180 import vr_feedback_core as core
+
+    waited = ctx().frame.time - S["said_at"]
+    h.check("W1 it stays %.0f s (the frame's time), then goes" % core.SHOW_S, waited >= core.SHOW_S,
+            (waited, core.SHOW_S))
+    h.check("W1 ... and gone from the room", not fb_layer().line.shown())
+    alphas = S.get("alphas") or []
+    h.check("W1 ... fading out, not cut off", any(0.0 < a < 1.0 for a in alphas), alphas[-12:])
+    QtWidgets.QToolTip.hideText()
+    QtWidgets.QToolTip.showText(QtCore.QPoint(200, 200), "A <b>tooltip</b> from the desktop", Gui.getMainWindow())
+
+
+w_faded.done = lambda: fb().shown_text() is not None
+w_faded.done_what = "the tooltip on VR's message line"
+
+
+def w_tooltip():
+    from fission180 import vr_look
+
+    h.check("W2 any other tooltip shows too (as a note, plain text)",
+            fb().shown_text() == ("A tooltip from the desktop", "note"), fb().shown_text())
+    h.check("W2 ... in the text colour", fb_layer().line_colour == vr_look.current()["panel_text"],
+            fb_layer().line_colour)
+    QtWidgets.QToolTip.hideText()
+    hands().state[1]["active"] = False  # (a laser on an open sketch never lets the harness settle)
+    from fission180 import commands, sketch_ui
+
+    body = commands.find_body()
+    planes = sketch_ui.origin_planes(body)
+    sketch = sketch_ui.create_sketch(body, (planes["XY_Plane"], ""))
+    App.ActiveDocument.recompute()
+    S["w_sketch"] = sketch.Name
+    Gui.Selection.clearSelection()
+    sketch_ui.open_sketch(sketch)
+
+
+w_tooltip.done = lambda: h.in_sketch() is not None
+w_tooltip.done_what = "a sketch open"
+
+
+def _tool():
+    from fission180 import sketch_draw
+
+    return sketch_draw.current_tool()
+
+
+def w_line():
+    Gui.runCommand("Fission180_SketchCircle2Point")  # (one of Fission's own tools: sketch_draw.DrawTool)
+
+
+w_line.done = lambda: _tool() is not None and bool(_tool().hint_text()) \
+    and fb().shown_text() == (_tool().hint_text(), "prompt")
+w_line.done_what = "the 2-Point Circle tool's prompt on VR's message line"
+
+
+def w_prompt():
+    from fission180 import vr_feedback_core as core
+    from fission180 import vr_look
+    from fission180 import vr_math as m
+
+    tool = _tool()
+    h.check("W3 a sketch tool started: its prompt shows in VR (the desktop's words)",
+            fb().shown_text() == (tool.hint_text(), "prompt") and tool.hint_text().startswith(tool.title),
+            (fb().shown_text(), tool.hint_text()))
+    h.check("W3 ... in the text colour", fb_layer().line_colour == vr_look.current()["panel_text"])
+    head = ctx().frame.head
+    centre = fb_layer().line.place[0]
+    ahead = _degrees(m.forward(head[1]), m.sub(centre, head[0]))
+    h.check("W3 ... with no laser: ahead of you, a little down",
+            core.NO_LASER_DOWN_DEG < ahead < core.NO_LASER_DOWN_DEG + 4.0 and centre[1] < head[0][1], ahead)
+    S["w_tool"] = tool.title
+    tool.say("too short")  # what the tool says when it refuses a click
+
+
+w_prompt.done = lambda: (fb().shown_text() or ("", ""))[1] == "refusal"
+w_prompt.done_what = "the tool's refusal on VR's message line"
+
+
+def w_tool_refused():
+    from fission180 import commands, vr_look
+
+    h.check("W3 the tool's refusal shows, in orange", fb().shown_text() == ("%s: too short" % S["w_tool"], "refusal")
+            and fb_layer().line_colour == vr_look.current()["refusal"], fb().shown_text())
+    commands.leave_edit()
+
+
+w_tool_refused.done = lambda: h.in_sketch() is None and fb().shown_text() is None
+w_tool_refused.done_what = "the sketch closed, its prompt gone from VR"
+
+
+def w_tool_gone():
+    h.check("W3 the tool ended: its words are gone from VR", fb().shown_text() is None, fb().shown_text())
+    doc = App.ActiveDocument
+    if doc.getObject(S.get("w_sketch", "")) is not None:
+        doc.openTransaction("Delete the test's sketch")
+        doc.removeObject(S.pop("w_sketch"))
+        doc.recompute()
+        doc.commitTransaction()
+    # W4: a design saved once, then changed (the automatic version on close saves it at once)
+    import Part
+
+    _unused = Part
+    S["first_view"] = Gui.ActiveDocument.ActiveView
+    doc = App.newDocument("VrMessages")
+    box = doc.addObject("Part::Box", "Small")
+    doc.recompute()
+    path = os.path.join(h.OUT_DIR, "vr-messages.FCStd")
+    if os.path.exists(path):
+        os.remove(path)
+    doc.saveAs(path)
+    box.Length = 20.0
+    doc.recompute()
+    S["w_path"] = path
+    mark()
+
+
+w_tool_gone.done = frames_since(3)
+w_tool_gone.done_what = "a saved design, changed"
+
+
+def _stamp(path):
+    try:
+        return os.stat(path).st_mtime_ns
+    except OSError:
+        return None
+
+
+def w_save():
+    from fission180 import versions_ui
+
+    path = S["w_path"]
+    doc = App.getDocument("VrMessages")
+    before = {"stamp": _stamp(path), "shown_now": vv().STATE["shown_now"],
+              "renders": S["xr"].renders if S["xr"] is not None else None}
+    seen = []
+
+    def told(text, shown):
+        lay = fb_layer()
+        seen.append({"text": text, "shown": shown, "stamp": _stamp(path), "shown_now": vv().STATE["shown_now"],
+                     "renders": S["xr"].renders if S["xr"] is not None else None,
+                     "note": lay.note.shown(), "note_text": lay.note_text, "note_place": lay.note.place})
+
+    label = doc.Label  # (the saved file's name since saveAs)
+    fb().ON_WORKING.append(told)
+    try:
+        saved = versions_ui.save_version_now(doc, "")
+    finally:
+        fb().ON_WORKING.remove(told)
+    h.check("W4 the design was saved (a version)", saved and _stamp(path) != before["stamp"], (saved, before))
+    first = seen[0] if seen else {}
+    h.check("W4 a working note for the save: 'Saving a version of <the design>...'",
+            len(seen) == 1 and first.get("text") == "Saving a version of %s…" % label and first.get("shown"),
+            (label, seen))
+    h.check("W4 ... a VR frame showing it was shown BEFORE the file was written",
+            first.get("stamp") == before["stamp"] and first.get("shown_now") == before["shown_now"] + 1,
+            (first, before))
+    if S["xr"] is not None:
+        h.check("W4 ... the headset got that frame (render) before the save", first.get("renders") == before["renders"] + 1,
+                (first.get("renders"), before["renders"]))
+    h.check("W4 ... with the note in it", first.get("note") is True and first.get("note_text") == first.get("text"),
+            first)
+    from fission180 import vr_feedback_core as core
+    from fission180 import vr_math as m
+
+    head = ctx().frame.head
+    centre = (first.get("note_place") or ((0.0, 0.0, 0.0),))[0]
+    away = m.length(m.sub(centre, head[0]))
+    ahead = _degrees(m.forward(head[1]), m.sub(centre, head[0]))
+    h.check("W4 ... in front of your eyes (%.1f m, a little down)" % core.NOTE_M,
+            abs(away - core.NOTE_M) < 0.05 and ahead < core.NOTE_DOWN_DEG + 3.0 and centre[1] < head[0][1],
+            (away, ahead, centre, head))
+    h.check("W4 the note is gone once the save is done", not fb_layer().note.shown() and fb_layer().note_text is None)
+    App.closeDocument("VrMessages")
+
+
+w_save.done = lambda: vv().running() and _scene_of(ctx().view) == _scene_of(S["first_view"])
+w_save.done_what = "the saved design closed, VR on the first design"
+
+
+# W5: the box (Luca's turntable: "hold the trigger on empty space and sweep")
+BOX_TURN_DEG = (-4.0, 3.0)  # the hand turned right 4 degrees and up 3 degrees while holding the trigger
+
+
+def _box_turn():
+    from fission180 import vr_math as m
+
+    yaw, pitch = (math.radians(a) for a in BOX_TURN_DEG)
+    return m.qnormalized(m.qmul(m.axis_angle((0.0, 1.0, 0.0), yaw), m.axis_angle((1.0, 0.0, 0.0), pitch)))
+
+
+def w_box_aim():
+    h.check("W4 VR runs on after the save", vv().running())
+    view = Gui.ActiveDocument.ActiveView
+    S["camera_type"] = view.getCameraType()
+    view.setCameraType("Perspective")
+    Gui.Selection.clearSelection()
+    _away()
+    mark()
+
+
+w_box_aim.done = frames_since(5)
+w_box_aim.done_what = "5 frames with the laser in empty space"
+
+
+def w_box_drag():
+    h.check("W5 no box before", not fb_layer().box.shown())
+    hands().then(3, right={"trigger": 1.0}).then(6, right={"turn": _box_turn()})
+
+
+w_box_drag.done = lambda: hands().done() and fb_layer().box.shown()
+w_box_drag.done_what = "the trigger held on empty space, the hand turned: the box in VR"
+
+
+def w_box():
+    from fission180 import vr_look
+    from fission180 import vr_math as m
+
+    box = fb_layer().box
+    corners = box.corners or []
+    origin = tuple(a + o for a, o in zip(hands().anchor, R0))
+    pressed = (0.0, 0.0, -1.0)
+    now = m.forward(_box_turn())
+    h.check("W5 (the laser hits nothing: its dot 3 m along it)", ctx().laser.distance == 3.0, ctx().laser.distance)
+    dot = m.add(origin, m.mul(now, 3.0))
+    start = m.add(origin, m.mul(pressed, 3.0 / m.dot(pressed, now)))  # the press's aim, on the box's plane
+    h.check("W5 a box dragged with the laser is drawn in VR: a closed outline of 4 corners", len(corners) == 4, corners)
+    on_plane = all(abs(m.dot(m.sub(c, dot), now)) < 1e-6 for c in corners)
+    h.check("W5 ... on the plane through the laser's dot, square to the laser", on_plane, corners)
+    near_dot = min((_degrees(m.sub(c, origin), m.sub(dot, origin)) for c in corners), default=99.0)
+    near_start = min((_degrees(m.sub(c, origin), m.sub(start, origin)) for c in corners), default=99.0)
+    h.check("W5 ... a corner on the laser's dot", near_dot < 0.05, near_dot)
+    h.check("W5 ... the opposite corner where the press pointed (from the hand: under 0.5 degrees)", near_start < 0.5,
+            near_start)
+    h.check("W5 ... the hand turned right: a window box, blue as on the desktop",
+            not box.crossing and close(box.colour.rgb[0].getValue(), vr_look.rgb01(vr_look.current()["box_window"]), 1e-6),
+            (box.crossing, box.colour.rgb[0].getValue()))
+    hands().then(3, right={"trigger": 0.0})
+
+
+w_box.done = lambda: hands().done() and not fb_layer().box.shown()
+w_box.done_what = "the trigger let go: the box gone"
+
+
+def w_box_gone():
+    h.check("W5 the box is gone once the trigger is let go", not fb_layer().box.shown() and fb_layer().box.corners is None)
+    Gui.ActiveDocument.ActiveView.setCameraType(S.pop("camera_type", "Orthographic"))
+    hands().state[1].update(active=False, turn=(0.0, 0.0, 0.0, 1.0))
+    ctx().reset_world()
+
+
 # -- R: the design shown closed while VR runs (Luca, 2026-12-14: "Closing out of design freezes the
 # whole program": his turntable, 684 objects; closing it saves its automatic version first) -------
 def _key(node_or_view):
@@ -1488,13 +1850,13 @@ class _DeleteWatch:
             self.seen = {"error": str(exc)}
 
 
-def _amber(path):
-    """Pixels of the busy note's amber in an eye picture (PPM)."""
+def _colour_count(path, rgb, tol=40):
+    """Pixels of an eye picture (PPM) near the colour rgb (0..255)."""
     w, hgt, px = read_ppm(path)
+    r0, g0, b0 = rgb
     count = 0
     for i in range(0, w * hgt * 3, 3):
-        r, g, b = px[i], px[i + 1], px[i + 2]
-        if r > 110 and 0.45 * r < g < 0.85 * r and b < 0.35 * r:
+        if abs(px[i] - r0) + abs(px[i + 1] - g0) + abs(px[i + 2] - b0) < tol:
             count += 1
     return count
 
@@ -1540,7 +1902,6 @@ def r_shown():
     h.check("R a saved design with a change in front: VR shows it", _under_world(S["r_view"]))
     h.check("R ... it has a change (closing it saves an automatic version first)",
             Gui.getDocument(S["r_doc"]).Modified)
-    S["r_saved_at"] = os.path.getmtime(S["r_path"])
     if S["pictures"]:
         vv().snapshot(os.path.join(h.OUT_DIR, "vr-r-junk.ppm"))  # (keeps the next picture)
     mark()
@@ -1552,22 +1913,24 @@ r_shown.done_what = "5 frames showing it"
 
 def r_close():
     """Its x in the ≡ menu, as Luca closed his turntable: FreeCAD's own close; Fission saves the
-    automatic version first (in the window's thread: no VR frame until it is saved), then
-    FreeCAD deletes the design."""
-    from fission180 import versions_ui
+    automatic version first (in the window's thread: no VR frame until it is saved; the working
+    note, vr_feedback.busy, says so), then FreeCAD deletes the design."""
+    from fission180 import vr_feedback
 
     h.new_errors()
-    seen = S["r_seen"] = {}
-    original = S["r_restore"] = versions_ui._freecad_save
-    S["r_note_frames"] = vv().STATE.get("note_frames", 0)
+    seen = S["r_seen"] = []
+    before = {"stamp": _stamp(S["r_path"]), "shown_now": vv().STATE.get("shown_now", 0)}
+    S["r_stamp"] = before["stamp"]
 
-    def save(save_fn, path):  # FreeCAD's save of the version: what the headset shows meanwhile
-        seen["note"] = getattr(ctx().room, "note_text", lambda: None)()
-        seen["note_frames"] = vv().STATE.get("note_frames", 0) - S["r_note_frames"]
-        seen["every frame shown"] = vv().STATE["renders"] == frames()
-        return original(save_fn, path)
+    def told(text, shown):  # (right after the working note's frame was shown, before the save)
+        lay = vr_feedback.STATE["layer"]
+        seen.append({"text": text, "shown": shown, "written": _stamp(S["r_path"]) != before["stamp"],
+                     "frames": vv().STATE.get("shown_now", 0) - before["shown_now"],
+                     "every frame shown": vv().STATE["renders"] == frames(),
+                     "note": lay is not None and lay.note.shown()})
 
-    versions_ui._freecad_save = save
+    vr_feedback.ON_WORKING.append(told)
+    S["r_told"] = told
     S["r_watch"] = _DeleteWatch(S["r_doc"], S["r_scene"])
     Gui.addDocumentObserver(S["r_watch"])
     if S["pictures"]:
@@ -1587,31 +1950,36 @@ r_close.timeout_s = 120
 
 
 def r_closed():
-    from fission180 import versions_ui
+    from fission180 import vr_feedback, vr_look
 
-    versions_ui._freecad_save = S.pop("r_restore")
+    vr_feedback.ON_WORKING.remove(S.pop("r_told"))
     Gui.removeDocumentObserver(S["r_watch"])
     seen, label = S["r_seen"], S["r_label"]
+    first = seen[0] if seen else {}
     h.check("R the design closed", S["r_doc"] not in App.listDocuments(), list(App.listDocuments()))
-    h.check("R ... its change saved first (the automatic version)",
-            bool(seen) and os.path.getmtime(S["r_path"]) > S["r_saved_at"], seen)
-    h.check("R while it saved, the headset showed 'Saving a version of %s...'" % label,
-            seen.get("note") == "Saving a version of %s..." % label, seen)
-    h.check("R ... drawn before the save began (every frame begun shown)",
-            seen.get("note_frames", 0) >= 1 and seen.get("every frame shown") is True, seen)
-    h.check("R ... and taken down after", getattr(ctx().room, "note_text", lambda: None)() is None
-            and vv().STATE.get("note") is None)
+    h.check("R ... its change saved first (the automatic version)", _stamp(S["r_path"]) != S["r_stamp"],
+            (_stamp(S["r_path"]), S["r_stamp"]))
+    h.check("R while it saved, the headset showed 'Saving a version of %s...' (vr_feedback's working note)" % label,
+            len(seen) == 1 and first.get("text") == "Saving a version of %s…" % label and first.get("shown")
+            and first.get("note"), seen)
+    h.check("R ... drawn before the file was written (every frame begun shown)",
+            first.get("written") is False and first.get("frames") == 1 and first.get("every frame shown") is True,
+            first)
+    lay = vr_feedback.STATE["layer"]
+    h.check("R ... and taken down after", lay is not None and not lay.note.shown() and lay.note_text is None)
     watch = S["r_watch"].seen
     h.check("R VR let go of the design before FreeCAD deleted it (its view providers, its 3D view)",
             watch is not None and watch.get("held") is False and watch.get("view") != S["r_scene"]
             and watch.get("doc") != S["r_doc"], watch)
     if S["pictures"] and S.get("r_before") is not None:
-        before = _amber(os.path.join(h.OUT_DIR, "vr-r-before.ppm"))
+        accent = vr_look.rgb01(vr_look.current()["accent"])
+        accent = tuple(int(round(c * 255)) for c in accent)
+        before = _colour_count(os.path.join(h.OUT_DIR, "vr-r-before.ppm"), accent)
         facts = eye_picture("vr-r-note")  # (the first picture drawn after the close began)
         if facts is not None:
-            note = _amber(os.path.join(h.OUT_DIR, "vr-r-note.ppm"))
-            h.check("R (picture) the eye sees the amber note while the version is saved, not just before",
-                    note > 150 and before < 20, (note, before))
+            note = _colour_count(os.path.join(h.OUT_DIR, "vr-r-note.ppm"), accent)
+            h.check("R (picture) the eye sees the note's words while the version is saved, not just before",
+                    note > before + 60, (note, before, accent))
     said = h.new_errors()
     h.check("R no warning", not said, said)
     mark()
@@ -1909,7 +2277,10 @@ STEPS = [
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
     h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, h3_palette, h3_fan, h3_a_on_tool,
     h3_pin, h3_pinned, h3_unpin, h3_unpinned, h3_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
-    r_open, r_shown, r_close, r_closed, r_after, k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
+    w_aim, w_refuse, w_refused, w_faded, w_tooltip, w_line, w_prompt, w_tool_refused, w_tool_gone, w_save, w_box_aim,
+    w_box_drag, w_box, w_box_gone,
+    r_open, r_shown, r_close, r_closed, r_after,
+    k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
     m_end,
 ]  # fmt: skip
 
