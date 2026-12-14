@@ -6,6 +6,8 @@ window; run by Fission180Tests/unit/test_timeline_speed_freecad.py. Prints "time
 - _Twins (a step's edges / faces found again on a new base: the shape's lists and boxes read
   once) names the same elements as one _twin_name per element did (kept below as
   _old_twin_name), on a plate of 1,000 edges, its faces and an edge that moved;
+- a timeline read's per-step answers (_step_label, _follower_problem, _locked) are those of
+  the old way (kept below) for every object of a small design.
 """
 
 import FreeCAD as App
@@ -25,6 +27,7 @@ def _print(ok, what):
 def main():
     try:
         _twins()
+        _per_step()
     except Exception as exc:
         import traceback
 
@@ -78,3 +81,41 @@ def _twins():
     _print(new == old, "the same names for %d elements (%d found)" % (len(old), found))
     _print(None in old and old.count(None) >= 2, "the moved edge and the vertex are not found")
     _print([ops._twin_name(shape, e) for e in picked] == old, "_twin_name alone as before")
+
+
+def _old_step_label(obj):
+    if ops.STEP_LABEL in obj.PropertiesList:
+        return getattr(obj, ops.STEP_LABEL, "") or obj.Name
+    return obj.Label
+
+
+def _per_step():
+    doc = App.newDocument("timeline_speed_check")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 0, 0)))
+    named = doc.addObject("App::FeaturePython", "Named")
+    named.addProperty("App::PropertyString", ops.STEP_LABEL, "Fission180", "")
+    named.Label = "Shown name"
+    empty = doc.addObject("App::FeaturePython", "Empty")
+    empty.addProperty("App::PropertyString", ops.STEP_LABEL, "Fission180", "")
+    named.Fission180StepLabel = "Repair 2"
+    doc.recompute()
+    from fission180 import extrude_bodies
+
+    for obj in doc.Objects:
+        _print(ops._step_label(obj) == _old_step_label(obj), "%s: the same step label" % obj.Name)
+        _print(
+            ops._follower_problem(obj, extrude_bodies) == ops._follower_problem(obj),
+            "%s: the same follower problem" % obj.Name,
+        )
+        _print(ops._follower_problem(obj, None) == ("", ""), "%s: no module, no problem" % obj.Name)
+        kept = []
+        first = ops._locked(obj, kept)
+        same = first == ops._locked(obj) == ops._locked(obj, kept)
+        _print(same, "%s: the same padlock" % obj.Name)
+    own = ops._step_label(named) == "Repair 2" and ops._step_label(empty) == "Empty"
+    _print(own, "own labels")
+    _print(ops._step_label(box) == box.Label, "a step without its own label: its Label")
+    App.closeDocument(doc.Name)

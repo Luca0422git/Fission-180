@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The timeline's speed-ups (a step's edges found again with the shape's lists and boxes
-read once) give the answers they gave before, in real FreeCAD: runs
-Fission180Tests/headless/timeline_speed_check.py without a window. Skipped when FreeCAD is
-not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+read once; a read asking each step's label, modules and padlock the cheaper way) give the
+answers they gave before, in real FreeCAD: runs Fission180Tests/headless/timeline_speed_check.py
+without a window. Skipped when FreeCAD is not found (run_tests.sh gives its command in
+FISSION180_FC_CMD)."""
 
 import os
 import re
@@ -33,7 +34,7 @@ class TimelineSpeed(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"timeline check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 3, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 57, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"timeline check BAD (.*)", self.output), [])

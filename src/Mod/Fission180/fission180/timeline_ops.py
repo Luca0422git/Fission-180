@@ -910,6 +910,13 @@ def snapshot(doc, deps=True):
     only needed to reorder; the timeline's 0.4 s refresh leaves it out."""
     from . import components
 
+    # (the modules each step asks, imported once per read: 276 imports a read before; a
+    # failed import of extrude_bodies leaves the followers' problems out, as it did)
+    try:
+        from . import extrude_bodies
+    except Exception:
+        extrude_bodies = None
+    explain = []  # sketch_explain, imported at the first sketch (as before)
     features = []
     for obj, body in steps(doc):
         off = is_suppressed(obj)
@@ -919,7 +926,7 @@ def snapshot(doc, deps=True):
         kind, reason = ("", "") if (off or component) else problem(obj)
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
-            kind, reason = _follower_problem(obj)
+            kind, reason = _follower_problem(obj, extrude_bodies)
         container = components.container_of(body if body is not None else obj)
         features.append(
             {
@@ -943,7 +950,7 @@ def snapshot(doc, deps=True):
                 # Outside the bodies, these roll back with the marker (timeline_core.build).
                 "rolls": rolls_back(obj),
                 # Fusion's padlock on a fully constrained sketch (read, not solved)
-                "locked": _locked(obj),
+                "locked": _locked(obj, explain),
             }
         )
     tips = {}
@@ -953,11 +960,16 @@ def snapshot(doc, deps=True):
     return features, tips
 
 
-def _locked(obj):
+def _locked(obj, explain=None):
+    """explain: a list holding sketch_explain once a call imported it (snapshot's, per read)."""
     if obj.TypeId != "Sketcher::SketchObject":
         return False
+    if explain:
+        return explain[0].fully_constrained(obj)
     from . import sketch_explain
 
+    if explain is not None:
+        explain.append(sketch_explain)
     return sketch_explain.fully_constrained(obj)
 
 
@@ -985,10 +997,16 @@ def followers(doc, names):
     return found
 
 
-def _follower_problem(obj):
-    try:
-        from . import extrude_bodies
+_IMPORT = object()  # _follower_problem: import extrude_bodies itself
 
+
+def _follower_problem(obj, extrude_bodies=_IMPORT):
+    """extrude_bodies: the module when the caller imported it (None: its import failed)."""
+    try:
+        if extrude_bodies is _IMPORT:
+            from . import extrude_bodies
+        if extrude_bodies is None:
+            return "", ""
         if extrude_bodies.lead_kind(obj):  # an extrude, revolve, sweep or loft
             return extrude_bodies.follower_problem(obj)
     except Exception:
@@ -2638,9 +2656,15 @@ def suppress_many(doc, names, on):
 STEP_LABEL = "Fission180StepLabel"
 
 
+_NO_LABEL = object()
+
+
 def _step_label(obj):
-    if STEP_LABEL in obj.PropertiesList:
-        return getattr(obj, STEP_LABEL, "") or obj.Name
+    # (getattr, not PropertiesList: a list of every property name for each step of every
+    # timeline read; a missing property raises AttributeError, so the default is the same test)
+    label = getattr(obj, STEP_LABEL, _NO_LABEL)
+    if label is not _NO_LABEL:
+        return label or obj.Name
     return obj.Label
 
 
