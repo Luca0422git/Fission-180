@@ -162,3 +162,215 @@ class ExitsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunStepsTest(unittest.TestCase):
+    def test_a_step_that_raises_does_not_stop_the_others(self):
+        ran, told = [], []
+
+        def boom():
+            raise RuntimeError("no")
+
+        result = core.run_steps([("a", lambda: ran.append("a")), ("b", boom), ("c", lambda: ran.append("c"))],
+                                lambda name, exc: told.append((name, str(exc))))
+        self.assertEqual(ran, ["a", "c"])
+        self.assertEqual(result, {"done": ["a", "c"], "failed": ["b"], "skipped": []})
+        self.assertEqual(told, [("b", "no")])
+
+    def test_a_step_that_needs_one_that_did_not_happen_is_skipped(self):
+        ran = []
+
+        def boom():
+            raise RuntimeError("no")
+
+        result = core.run_steps([("start", boom), ("off screen", lambda: ran.append("off"), "start"),
+                                 ("other", lambda: ran.append("other"))])
+        self.assertEqual(ran, ["other"])
+        self.assertEqual(result["skipped"], ["off screen"])
+        self.assertEqual(result["failed"], ["start"])
+
+    def test_a_chain_of_needs(self):
+        ran = []
+        result = core.run_steps([("a", lambda: ran.append("a")), ("b", lambda: ran.append("b"), "a"),
+                                 ("c", lambda: ran.append("c"), "b")])
+        self.assertEqual(ran, ["a", "b", "c"])
+        self.assertEqual(result["done"], ["a", "b", "c"])
+
+    def test_a_raising_report_never_stops_the_steps(self):
+        def boom():
+            raise RuntimeError("no")
+
+        def bad_report(name, exc):
+            raise ValueError("report")
+
+        result = core.run_steps([("a", boom), ("b", lambda: None)], bad_report)
+        self.assertEqual(result["done"], ["b"])
+
+
+class CoinWatchTest(unittest.TestCase):
+    def test_pictures_in_vr_are_fine(self):
+        watch = core.CoinWatch()
+        self.assertFalse(watch.render(7, 7))
+        self.assertFalse(watch.render(7, 7))
+        self.assertEqual((watch.renders, watch.in_vr, watch.outside, watch.told), (2, 2, 0, False))
+
+    def test_the_first_picture_outside_vr_is_told_once(self):
+        watch = core.CoinWatch()
+        self.assertTrue(watch.render(9, 7))  # (another context)
+        self.assertFalse(watch.render(9, 7))
+        self.assertFalse(watch.render(None, 7))  # (no context current)
+        self.assertEqual((watch.outside, watch.first), (3, (9, 7)))
+
+    def test_vr_not_running_or_no_context_is_outside(self):
+        self.assertTrue(core.CoinWatch().render(9, None))
+        self.assertTrue(core.CoinWatch().render(None, None))
+        self.assertTrue(core.CoinWatch().render(None, 7))
+
+    def test_the_line_says_where(self):
+        line = core.coin_outside_vr("0x10", "0x20")
+        self.assertIn("0x10", line)
+        self.assertIn("0x20", line)
+        self.assertIn("not VR's", line)
+        self.assertIn("VR is not running", core.coin_outside_vr(None, None))
+        self.assertIn("no OpenGL context current", core.coin_outside_vr(None, "0x20"))
+
+
+# what GUI tests count as an error in the report view (Fission180Tests/gui/harness.py)
+_ERROR_WORDS = ("error", "exception", "traceback", "failed", "invalid")
+
+
+class NoPicturesTest(unittest.TestCase):
+    def test_each_sentence_says_why_and_is_no_error_line(self):
+        for what in core.NO_PICTURES:
+            text = core.no_pictures(what)
+            self.assertIn("OpenGL context", text, what)
+            self.assertNotIn("%s", text, what)
+            self.assertFalse(any(word in text.lower() for word in _ERROR_WORDS), (what, text))
+
+    def test_the_ai_is_told_what_to_use(self):
+        self.assertIn("renderer software", core.no_pictures("ai_screenshot"))
+
+    def test_an_unknown_thing(self):
+        self.assertIn("thing", core.no_pictures("thing"))
+
+    def test_the_guard_line_is_no_error_line(self):
+        line = core.coin_outside_vr("0x1", "0x2").lower()
+        self.assertFalse(any(word in line for word in _ERROR_WORDS), line)
+
+
+class AfterImportTest(unittest.TestCase):
+    """The guards wrap a module once something imports it (nothing is imported early)."""
+
+    def setUp(self):
+        import tempfile
+
+        self.folder = tempfile.mkdtemp()
+        package = os.path.join(self.folder, "questpkg_after")
+        os.mkdir(package)
+        with open(os.path.join(package, "__init__.py"), "w") as handle:
+            handle.write("")
+        with open(os.path.join(package, "target.py"), "w") as handle:
+            handle.write("VALUE = 1\n\ndef save():\n    return 'saved'\n")
+        with open(os.path.join(package, "other.py"), "w") as handle:
+            handle.write("VALUE = 2\n")
+        sys.path.insert(0, self.folder)
+        self.seen = []
+        self.finder = core.AfterImport({"questpkg_after.target": self._after})
+        sys.meta_path.insert(0, self.finder)
+
+    def tearDown(self):
+        import shutil
+
+        sys.meta_path.remove(self.finder)
+        sys.path.remove(self.folder)
+        for name in [n for n in sys.modules if n.startswith("questpkg_after")]:
+            del sys.modules[name]
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def _after(self, module):
+        self.seen.append(module.__name__)
+        module.save = lambda: "refused"
+
+    def test_the_module_is_wrapped_when_imported(self):
+        from questpkg_after import target
+
+        self.assertEqual(self.seen, ["questpkg_after.target"])
+        self.assertEqual(target.VALUE, 1)  # (the module itself is the same)
+        self.assertEqual(target.save(), "refused")
+
+    def test_other_modules_are_left_alone(self):
+        from questpkg_after import other
+
+        self.assertEqual(other.VALUE, 2)
+        self.assertEqual(self.seen, [])
+
+    def test_a_missing_module_still_cannot_be_imported(self):
+        finder = core.AfterImport({"questpkg_after.nothing": self._after})
+        sys.meta_path.insert(0, finder)
+        try:
+            with self.assertRaises(ImportError):
+                import questpkg_after.nothing  # noqa: F401
+        finally:
+            sys.meta_path.remove(finder)
+        self.assertEqual(self.seen, [])
+
+
+class QuestGlSitesTest(unittest.TestCase):
+    """Every place in Fission's Python that makes an OpenGL context, makes one current, or has Coin
+    draw off screen is listed in quest_mode_core.GL_SITES with what Quest mode does there: on the
+    Quest only VR's context may draw Coin (gl4es keeps one OpenGL state). A new one fails here
+    until it is looked at and listed (and guarded in fission180/quest_gl.py)."""
+
+    _found = None
+
+    def sites(self):
+        if QuestGlSitesTest._found is None:  # (one walk through the source for the three tests)
+            QuestGlSitesTest._found = self._sites()
+        return QuestGlSitesTest._found
+
+    def _sites(self):
+        import ast
+
+        root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                            "fission180")
+        found = {}
+        for folder, _dirs, files in os.walk(root):
+            for name in files:
+                if not name.endswith(".py"):
+                    continue
+                path = os.path.join(folder, name)
+                rel = os.path.relpath(path, root).replace(os.sep, "/")
+                with open(path, "r", encoding="utf-8") as handle:
+                    tree = ast.parse(handle.read(), rel)
+                self._walk(tree, [], rel, found)
+        return found
+
+    def _walk(self, node, names, rel, found):
+        import ast
+
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                self._walk(child, names + [child.name], rel, found)
+                continue
+            if isinstance(child, ast.Call):
+                func = child.func
+                name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+                if name in core.GL_CALLS or name in core.GL_MAKERS:
+                    key = "%s:%s" % (rel, ".".join(names) or "<module>")
+                    found.setdefault(key, []).append((name, child.lineno))
+            self._walk(child, names, rel, found)
+
+    def test_every_site_is_listed(self):
+        found = self.sites()
+        unlisted = sorted(set(found) - set(core.GL_SITES))
+        self.assertEqual(unlisted, [], {k: found[k] for k in unlisted})
+
+    def test_every_listed_site_is_still_there(self):
+        gone = sorted(set(core.GL_SITES) - set(self.sites()))
+        self.assertEqual(gone, [])
+
+    def test_the_sites_found_are_the_known_kinds(self):
+        found = self.sites()
+        self.assertIn("saveImage", [n for n, _l in found["capture_ui.py:save"]])
+        self.assertIn("QOpenGLContext", [n for n, _l in found["neon_shader.py:_render"]])
+        self.assertIn("QOffscreenSurface", [n for n, _l in found["report_ui.py:_read_gl"]])

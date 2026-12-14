@@ -11,42 +11,52 @@ every finding below is for wave 2, with the test that proves it. Scripts, logs a
 The Quest 3 has 8 GB of memory shared by Horizon OS, passthrough, the compositor and the app.
 I could not find a published per-app limit, so this is a guess: plan for Fission to stay under
 about 3 GB in total, because Android ends an app without a warning when memory runs out. On the PC
-Fission uses about 690 MB right after start; startup.md (E1) already found how to cut most of it.
+Fission uses about 690 MB right after start; with Quest mode's start-up changes (from startup.md,
+E1) 442 MB, measured here. That leaves room, as long as memory does not pile up during a session.
 This report is about what happens after start: opening designs, closing them, undoing, using the
-AI, and the caches Fission fills on the way.
+AI, and the caches Fission fills on the way. The numbers are from the PC (no headset here):
+the Quest's memory allocator and graphics differ, so the exact megabytes will too.
 
-What I found, in order of importance for the Quest:
+What I found, biggest saving for the Quest first:
 
 1. **An open design costs 43 to 73 MB here, but almost none of that is the design.** The sample
    Raspberry Pi case holds 1.7 MB of shapes and 8,600 triangles; opening it costs 59 MB. The rest
-   is the desktop 3D view's own picture buffers (here in software, in main memory) and FreeCAD.
-   Fission adds nothing measurable per design: four designs open cost 473.4 MB in Fission and
-   473.3 MB in stock FreeCAD. ⟦VIEWS_PLAIN⟧
-2. **Closing a design does not give everything back, and a long session adds up.** Opening and
-   closing the same design ten times, Fission keeps about 0.4 MB more each time (stock FreeCAD
-   0.14 MB); with a different design each time, 1.2 MB each time. ⟦GRID_PLAIN⟧ Four small
-   causes are Fission's own: the layout grid of every design ever opened stays in memory, the
-   browser leaks one Qt helper object on every selection change and every refresh, the
-   right-click menu keeps a reference to every 3D view ever opened, and the Active Component look
-   keeps a record per design. After AI tool calls it is worse: 7 to 11 MB per reopen, because the
-   AI's snapshots of every body stay after the design is closed (already reported as S01-02; my
-   measurement below confirms it in the real window).
-3. **The memory freed when a design closes stays with the process.** After closing a design,
-   45 MB of freed memory stayed in the program until I asked the C library to give it back
-   (`malloc_trim`). On the Quest the same call (Android's `mallopt(M_PURGE)`) after a design
-   closes, and when Android says memory is low, gives it back to the system.
-4. **Nothing in Fission reacts when Android says memory is low.** About 40 caches in Fission's
-   modules (shapes kept for previews, pictures, the AI's documentation index) only empty
-   themselves when they are full or when Fission quits. The other agents measured several of them
-   (Draft 56 MB, fillets 12 MB, tooltips up to 94 MB, the AI index 29 MB). One "forget what you
-   can" function, called when a design closes and when Android asks the app to trim memory, gets
-   all of that back without changing anything a person sees.
-5. **Some data is kept in a wasteful shape.** A CAM toolpath is kept as one Python dictionary per
-   tool move: 621 bytes per move, 62 MB for a 100,000-move toolpath, and up to 64 toolpaths are
-   kept. The same points in a plain number array take 4.8 MB.
-6. **Undo.** ⟦UNDO_PLAIN⟧
+   is the desktop 3D view's own picture buffers (here in software, in main memory): even an empty
+   design costs 51 MB, and a second window on the same design 45 MB more. Fission adds nothing
+   measurable per design (four designs open: 473.4 MB in Fission, 473.3 MB in stock FreeCAD). On
+   the Quest this part is already gone: Quest mode never lets the desktop view make its pictures,
+   and the same design costs 15 MB there (measured with Quest mode's test switch). It has to stay
+   that way; a test should guard it (E5-01).
+2. **Undo keeps a full copy of everything a change rebuilt.** Changing the first step of the Pi
+   case costs 6.5 MB per undo step, 126 MB once FreeCAD's 20 steps are full; a design ten times
+   bigger would hold over a gigabyte. It is FreeCAD's undo, not Fission's (stock FreeCAD: the
+   same). The real cure on the Quest is to limit undo by memory as well as by count, which means
+   Undo would go back fewer steps on very big designs: that needs your decision (E5-02).
+3. **Nothing in Fission gives memory back when a design closes or when Android says memory is
+   low.** About 40 caches in Fission's modules (shapes kept for previews, pictures, the AI's
+   documentation index) only empty themselves when they are full or when Fission quits; three of
+   them even have a "forget" function that nothing calls. The other agents measured several (Draft
+   56 MB, fillets 12 MB, tooltips up to 94 MB, the AI index 29 MB); with AI calls I measured 7 to 11
+   MB kept per design reopened. One "forget what you can" path, run when a design closes and when
+   Android asks the app to trim, gets it all back without changing anything a person sees (E5-03).
+4. **Freed memory stays with the program.** After each design closed, 30 to 50 MB of freed memory
+   stayed in the process until I asked the C library to hand it back (`malloc_trim`). On the Quest
+   the same call (Android's `mallopt(M_PURGE)`) belongs at the end of that "forget" path (E5-04).
+5. **A CAM toolpath is kept in a wasteful shape**: one Python dictionary per tool move, 621 bytes a
+   move, 62 MB for a 100,000-move toolpath, up to 64 toolpaths kept. The same points as plain
+   numbers take 4.8 MB (E5-05).
+6. **A slow leak while doing nothing**: a FreeCAD function that Fission calls about ten times a
+   second (to find its main window) keeps 144 bytes each time: 5 MB an hour, 41 MB over an
+   8-hour session. Fission can ask once and keep the answer; FreeCAD's bug is a one-line fix
+   (E5-06).
+7. **Small leaks per design and per click.** Opening and closing the same design ten times,
+   Fission keeps 0.4 MB each time (stock FreeCAD 0.14 MB); with a different design each time,
+   1.2 MB each time (part of that is Home's picture of each recent design, which is fine). Three
+   causes are Fission's own: the browser leaks one Qt helper object on every selection change and
+   refresh (E5-07), the layout grid of every design ever opened stays (E5-08), and the right-click
+   menu and the Active Component look keep a little per design (E5-09).
 
-None of the fixes changes what Fission does or shows; each one is listed with its test.
+All of these fixes keep Fission behaving exactly as now, except E5-02 part 1 (Luca decides).
 
 ## How it was measured
 
@@ -83,7 +93,7 @@ None of the fixes changes what Fission does or shows; each one is listed with it
 - **Attribution**: tracemalloc (12 frames) for Python allocations; `gc.get_referrers` chains for
   the objects that grew (`hook_holders.py`); clearing each Fission cache in turn and measuring the
   bytes given back (`hook_attrib.py`); FreeCAD's `Shape.MemSize` and Coin's
-  `SoGetPrimitiveCountAction` for the geometry; heaptrack for the C++ side ⟦HEAPTRACK_HOW⟧.
+  `SoGetPrimitiveCountAction` for the geometry; heaptrack for the C++ side (heaptrack 1.5.0 attached after two warm-up cycles, `hook_heaptrack.py`; "leaked" = allocated during four recorded cycles and still held at the end, the process ended with `os._exit` so nothing is freed at shutdown; the same run on stock FreeCAD to compare).
 
 ## Results
 
@@ -93,21 +103,23 @@ None of the fixes changes what Fission does or shows; each one is listed with it
 |-|-|-|
 | after start, settled (RSS / RssAnon / malloc, MB) | 691 / 438 / 232 | 612 / 348 / 195 |
 | pi5_case open (malloc, median of 9 cycles, range) | +58.8 MB (57.5 to 76.4) | +69.7 MB (68.6 to 70.9) |
-| 4 designs open together: pi5_case, PartDesignExample, EngineBlock, AssemblyExample (malloc) | 473.4 MB (+241.5) | 473.3 MB (+278.1) |
+| 4 designs open together: pi5_case, PartDesignExample, EngineBlock, AssemblyExample (malloc) | 473.4 MB (+241.5) | 473.3 MB (+277.9) |
 | ... each design in turn (malloc) | +73.4 (first: +13 MB is code and panels loaded once), +42.7, +53.3, +72.0 | +97.2 (first), +47.6, +52.3, +80.7 |
 | after closing the four (malloc / RssAnon) | 248.5 / 479.1 | 224.4 / 407.4 |
 
 What one open pi5_case is made of (`hook_attrib.py`, `runs/attrib_pi5.json`):
 
 - the shapes of all 44 objects: **1.68 MB** (`Shape.MemSize`, B-rep and triangulation; the two
-  bodies' tips 0.17 MB each, the 18 hidden intermediate steps 1.3 MB together);
+  bodies' tips 0.17 MB each, counted again as the bodies' shapes; the 14 hidden intermediate steps
+  0.97 MB together; the 10 sketches 0.04 MB);
 - Coin: 2,259 node paths, **8,592 triangles** drawn (the two bodies, 1,224 and 1,320 triangles;
   hidden steps are not tessellated: 0 triangles each);
 - Fission's caches for this design: emptying every non-empty container of every Fission module
   gave back at most 0.3 MB (the AI documentation's file list), nothing per design;
-- EngineBlock (36 objects): 0.52 MB of shapes, 6,326 triangles, +55 MB to open.
+- EngineBlock (36 objects, `runs/attrib_engine.json`): 0.52 MB of shapes, 6,326 triangles,
+  +68.7 MB to open (as the first design of its run: ~13 MB of that is loaded once).
 
-So 55 MB or more of each open design is neither the geometry nor Fission. ⟦VIEWS_RESULT⟧
+So about 45 MB of each open design is neither the geometry nor Fission. It is the desktop 3D view itself (`hook_views.py`): a new **empty** design costs +51.2 MB, and a second and third view of the open pi5_case, which add no geometry, cost +44.8 and +50.9 MB (stock FreeCAD +37.2 and +44.8 MB). Under Quest mode (`FISSION180_TEST_QUEST_MODE=fake`), where the desktop view never makes an OpenGL context, pi5_case costs **15.3 MB** on every reopen (`quest_same6`, 6 cycles, 15.2 to 15.3), and the four designs together +84.5 MB instead of +241.5 MB (`quest_multi4`; EngineBlock alone +36.3 MB there, the first time a design of its kind is opened). See E5-01.
 
 ### 2. Opening and closing a design ten times
 
@@ -122,9 +134,9 @@ So 55 MB or more of each open design is neither the geometry nor Fission. ⟦VIE
 So Fission keeps about **270 kB per open/close** more than FreeCAD, and about **820 kB more for
 every new design name**. Python's share of that, by tracemalloc (`diff10_trace`, closed 2 to 10):
 about 25 kB per cycle in all. The objects that grow per cycle in Fission and not in stock FreeCAD
-(type histogram, closed 1 -> closed 10): 23 `QTreeWidgetItemIterator` (E5-05), 47 weak
-references, 1 `SoSeparator` per new design name (the layout grid, E5-04), and PySide wrappers of
-deleted widgets held by Fission lists (E5-06). Stock FreeCAD itself leaks one wrapper of each of
+(type histogram, closed 1 -> closed 10): 23 `QTreeWidgetItemIterator` (E5-07), 47 weak
+references, 1 `SoSeparator` per new design name (the layout grid, E5-08), and PySide wrappers of
+deleted widgets held by Fission lists (E5-09). Stock FreeCAD itself leaks one wrapper of each of
 its view's widgets per cycle (QMainWindow, QMdiSubWindow, QGraphicsView... +1 each) and 13
 `QAction`s: not Fission's.
 
@@ -132,22 +144,32 @@ The first cycle keeps more (+13.4 MB malloc, +20 MB RssAnon): code loaded and pa
 first time a design is open (timeline, browser rows, the design's menus). Stock FreeCAD's first
 cycle keeps +26.5 MB (it loads PartDesign then).
 
-⟦GRID_RESULT⟧
+Where the ~0.8 MB per new design name goes (measured one by one): the layout grid keeps 697 points and 348 line segments per design (`hook_grid.py`); switching the grid off lowered the per-cycle growth from 1,078 to 1,028 kB (`grid_on8`, `grid_off8`, one run each: ~50 kB, E5-08). Home's Recent row adds one 132 x 132 tile picture (70 KB) for every new design, up to its 50 remembered designs (`home_core.py:31`, `home_ui.py:47`, `:205-229`): bounded at ~3.5 MB, the list Home shows, not a leak. Home's tiles also explain why stock FreeCAD does not grow with new names (it has no such page).
 
-⟦HEAPTRACK_RESULT⟧
+heaptrack (four recorded cycles with four different designs, `heaptrack/leaks.txt`, `base_leaks.txt`): still held at the end, 12.19 MB in Fission and 8.76 MB in stock FreeCAD. Most of both is the window's current pictures (`QImageData::create`: 9.79 / 7.37 MB: the backing store's composition copies and, in Fission, 36 Home tiles of 70 KB made by Python from a timer). Fission's extra: Qt style-sheet render rules for its widgets (597 vs 263 kB), Python dict tables (273 vs 8 kB), `QObject::connectImpl` (106 kB, of which 169 connections from `Gui.getMainWindow()`: E5-06), shiboken's parent / reference bookkeeping for wrappers (~60 kB: E5-07, E5-09), Coin coordinates (61 kB, the grid: E5-08). Both keep 960 `SoFCShape` and 608 `SoBrepPointSet` nodes made by FreeCAD's sketch and part view providers of the closed designs (72 + 46 kB): a small leak in FreeCAD's core, the same with and without Fission.
 
 ### 3. Memory given back after a design closes
 
 With all designs closed again (`same10_a`, closed 10): glibc holds 122.6 MB of free memory in
 its heap, and the process's RssAnon is 522 MB; `malloc_trim(0)` brings RssAnon down to 476 MB
-(**-46 MB**, every closed state of every run: 38 to 49 MB). The memory was freed, but glibc kept
-it. Four designs opened and closed (`multi4`): RssAnon 479 MB after trim, 635 MB before (-156 MB).
+(**-46 MB**; 34 to 51 MB at the other closed states of this run, 29 to 70 MB across every closed
+state of every run). The memory was freed, but glibc kept it. Four designs opened and closed (`multi4`): RssAnon 479 MB after trim, 635 MB before (-156 MB).
 Android's allocator (Scudo) releases free pages on its own schedule, so the size of this on the
 Quest is not known (a guess: smaller, but a long session's peak stays unless asked).
 
 ### 4. Undo
 
-⟦UNDO_RESULT⟧
+`hook_undo.py` changed pi5_case's first step (Extrude, Length) 25 times, each in its own undo step as a dialog's OK does (`openTransaction`, `recompute`, `commitTransaction`):
+
+| | Fission (`undo25`) | stock FreeCAD (`base_undo25`) |
+|-|-|-|
+| C heap per undo step (steps 3 to 20) | +6,520 kB (6,498 to 6,536) | +6,468 kB (6,447 to 6,499) |
+| after 20 steps (FreeCAD's limit) | +126.2 MB | +138.6 MB |
+| per step after the 20th (the oldest is dropped) | +0.1 MB | +0.1 MB |
+| after undoing all 20 (now in the redo stack) | +137.3 MB | +142.2 MB |
+| after closing the design | all given back | all given back |
+
+Without undo (headless, `py/rebuild_growth.py`) the same change keeps nothing after the first recompute: the 6.5 MB per step is the undo stack holding the old shapes of the 16 rebuilt steps. FreeCAD caps the stack by count only. See E5-02.
 
 ### 5. AI tool calls
 
@@ -183,10 +205,11 @@ closing 10 designs, the only containers still naming a closed design were
 |-|-|-|
 | registries filled once at import (commands, tools, tables) | ~60 | fixed size, fine |
 | per-design state with a `slotDeletedDocument` / `forget()` | ~70 (30 modules have `forget`) | emptied when the design closes |
-| per-design state never emptied on close | `grid_ui._STATE["nodes"]` (a ref'd Coin node), `component_look._STATE`, `marking_menu._filters`, `verify_actions._SNAPSHOTS` / `_LAST` (S01-02), `geometry_facts._KEPT`, `extrude._EMPTY`, `rebuild._LIVE_DOCS`, `undo_fast._quiet` | grow with every design or view (E5-04, E5-06; the AI ones S01-02) |
-| bounded shape caches ("newest last", 4 to 40 entries) | `drafting._RESULTS/_UNPLACED/_VOLUMES/_FACE_AT`, `shape_checks._VALID/_FACE_BOXES`, `fillet_sets._RESULTS`, `fillet_robust._STATE`, `hole_snaps._CACHE`, `hover_ghost._CACHE`, `presspull_core._UNMOVED`, `recognize_mesh._FACES`, `draft_walls._CACHE`, `mesh._HEALTH`, `manufacture._SEGMENTS` (64), `simulation_results._CACHE` | bounded, but each entry can be a whole solid or toolpath, and they outlive the design (S04-05, S05-08, S10-13, S12-08; E5-02 for all of them at once) |
+| per-design state never emptied on close | `grid_ui._STATE["nodes"]` (a ref'd Coin node), `component_look._STATE`, `marking_menu._filters`, `verify_actions._SNAPSHOTS` / `_LAST` (S01-02), `geometry_facts._KEPT`, `extrude._EMPTY`, `rebuild._LIVE_DOCS`, `undo_fast._quiet` | grow with every design or view (E5-08, E5-09; the AI ones S01-02) |
+| bounded shape caches ("newest last", 4 to 40 entries) | `drafting._RESULTS/_UNPLACED/_VOLUMES/_FACE_AT`, `shape_checks._VALID/_FACE_BOXES`, `fillet_sets._RESULTS`, `fillet_robust._STATE`, `hole_snaps._CACHE`, `hover_ghost._CACHE`, `presspull_core._UNMOVED`, `recognize_mesh._FACES`, `draft_walls._CACHE`, `mesh._HEALTH`, `manufacture._SEGMENTS` (64), `simulation_results._CACHE` | bounded, but each entry can be a whole solid or toolpath, and they outlive the design (S04-05, S05-08, S10-13, S12-08; E5-03 for all of them at once) |
 | pictures and textures held in Python | `appearance_textures._PIXELS` (18 patterns x 64 KB, also copied into Coin), `appearance_ui._ICONS` (28 px swatches), `surface_analysis._IMAGES` (16 KB), `__init__._ICON_CACHE` (358 QIcons), `sketch_cursor._cache`, `viewcube_ui._LABEL_PATHS`, `tips_ui.Card._pictures` (S15-04), `data_panel_ui._thumbs` (S04-12) | small and bounded, except the last two |
-| Coin nodes held for the session | `appearance_draw._TEXTURES`, `simulation_glyphs._MODELS` (shared models), `hover_ghost._CACHE` (40, unref'd when dropped) | bounded, fine |
+| a `forget()` that nothing calls | `component_look.forget` (`component_look.py:105`), `hover_ghost.forget` (`hover_ghost.py:257`: up to 40 ref'd ghost nodes built from bodies' shapes), `hole_snaps.forget` (`hole_snaps.py:78`: up to 16 shape indexes); `grep -rn` finds no caller outside tests | kept after the design closes (E5-03) |
+| Coin nodes held for the session | `appearance_draw._TEXTURES` (one 128 x 128 texture per pattern used), `simulation_glyphs._MODELS` (shared glyph models) | bounded, fine |
 
 ### 7. Python's own memory
 
@@ -194,7 +217,7 @@ At start Python's small-object heap (pymalloc) holds 242 MB in Fission and 187 M
 FreeCAD (`sys._debugmallocstats`, 236 and 182 arenas of 1 MiB). Most of it is the 1.78 million
 line strings of FreeCAD source that PySide's import check puts into `linecache` (startup.md
 E1-01, about 170 MB). Quest mode already empties `linecache` once the start has settled
-(`quest_mode.py:466-489`). ⟦QUEST_RESULT⟧
+(`quest_mode.py:468-489`). Measured under Quest mode (`FISSION180_TEST_QUEST_MODE=fake`): after start RSS 442 MB, RssAnon 214 MB, glibc 141 MB, pymalloc 74 MB in 81 arenas, `linecache` 2 files / 24 K characters (desktop: 691 / 438 / 232 / 242 MB, 67.5 M characters), 16 threads.
 
 Python object overhead in big structures, measured in plain Python
 (`py/cam_moves_mem.py`, `manufacture_core` loaded from the repository):
@@ -231,11 +254,55 @@ Python object overhead in big structures, measured in plain Python
 - **Saving**: ~43.5 MB per open design (58.8 -> 15.3 MB measured), ~45-50 MB per extra view.
 - **Risk**: none (a test).
 - **Test**: a GUI scenario under `FISSION180_TEST_QUEST_MODE=fake`: open pi5_case, open a
-  second view (`Std_ViewCreate`), then assert for every `QOpenGLWidget` that `context()` is None
-  (no context was made) and that glibc's bytes in use grew by less than 25 MB from before the
+  second view (`Std_ViewCreate`), then assert for every 3D view's drawing widget (the
+  `QOpenGLWidget` inside each `Gui::View3DInventorViewer`) that `context()` is None (no context
+  was made) and that glibc's bytes in use grew by less than 25 MB from before the
   open (measured 15.3 MB; the desktop's 58.8 MB fails it). Run it in `xr_check.sh` too.
 
-### E5-02 Nothing gives memory back when a design closes or when Android asks: one release path for every cache
+### E5-02 Every undo step keeps the old shapes of every step it rebuilt: 6.5 MB a step here, 126 MB at FreeCAD's 20
+
+- **When**: per change that rebuilds part of the timeline, kept while it is among the last 20
+  undo steps (FreeCAD's `MaxUndoSize`, default 20, `src/Gui/Document.cpp:540`), and the same again
+  in the redo stack after an Undo.
+- **Measured** (`hook_undo.py`, `runs/undo25.json`, `base_undo25.json`): pi5_case's first step
+  (Extrude, Length) changed 25 times, one undo step each (`openTransaction` / `recompute` /
+  `commitTransaction`, as a dialog's OK does): **+6,520 kB of C heap per step** (median of steps 3
+  to 20, range 6,498 to 6,536), +126 MB after 20 steps; from step 21 on +0.1 MB per step (FreeCAD
+  drops its oldest). Stock FreeCAD: 6,468 kB per step, +139 MB at 20: the cost is FreeCAD's, Fission
+  adds nothing. After undoing all 20: still +137 MB (the redo stack holds the newer shapes); closing
+  the design gives it all back. Headless, without undo, the same change kept nothing after the
+  first two recomputes (`py/rebuild_growth.py`: +4,085 and +362 kB, then +34, +6, +6, +1, 0, +5 kB
+  per recompute), so it is the undo stack. `Shape.MemSize` gives 1.3 MB for the 16 rebuilt steps;
+  one rebuild of them allocates 6.56 MB of new shape data that stays while the old shapes are
+  still referenced (`py/elementmap.py`); the element maps' names are 79 KB of text (3,184 entries;
+  the C++ structures around them were not measured).
+- **Why it matters on the Quest**: it scales with the design and with the number of steps a change
+  rebuilds. A design ten times this size, edited near the start of its timeline, holds about
+  1.3 GB in its undo stack (scaled, not measured). FreeCAD only counts steps
+  (`src/App/Document.cpp:497-501`); its memory limit `UndoMemSize` is stored but never used
+  (`setUndoLimit`, `:707-710`; no reader but `getMemSize`, `:1673`).
+- **Fix**: there is no change that keeps 20 full steps for less memory without work in FreeCAD's
+  core, so two parts:
+  1. (Luca's decision: it changes behaviour on big designs) on the Quest, bound the undo stack by
+     memory as well as by count: after each commit, while the steps' memory is above a budget
+     (say 400 MB) and more than 5 steps are kept, drop the oldest. The memory of a step is
+     measured as glibc/Scudo bytes in use before and after its commit (FreeCAD's own
+     `Transaction::getMemSize`, `src/App/Transactions.cpp:108`, counts property sizes, not the
+     shapes' real cost: check before using it). Fusion's own undo limit was not checked.
+  2. (W3, FreeCAD core, no behaviour change) look at what the 6.5 MB per rebuild is (5x what
+     `Shape.MemSize` reports; a guess: pcurves, history, element maps, boolean result data) and whether
+     the copy kept for undo can drop what can be recomputed (triangulation of shapes that are not
+     shown, maps rebuilt on restore). Not measured in detail here.
+- **Saving**: up to ~120 MB for this small design at 20 steps; for big designs hundreds of MB (1.
+  caps it at the budget).
+- **Risk**: 1. changes how far back Undo goes on big designs (that is the trade); Fission's
+  `undo_fast` ledger follows FreeCAD's stack by count (`undo_fast.py:115-133`) and must follow
+  dropped steps too. 2. high (core).
+- **Test**: `hook_undo.py` as a headless/GUI check: 25 changes, bytes in use per step, steps kept;
+  with the budget, the stack never exceeds it and keeps at least 5; `undo_fast` unit tests and the
+  undo scenarios (`undo_*`, `redo_*`) unchanged.
+
+### E5-03 Nothing gives memory back when a design closes or when Android asks: one release path for every cache
 
 - **When**: all session long. Android sends `onTrimMemory` (UI hidden, running low, critical)
   and kills the app with the largest footprint when memory is short; Fission has no handler for
@@ -247,12 +314,12 @@ Python object overhead in big structures, measured in plain Python
   5, S01-02); Draft's caches 56 MB per drag session (S04-05); fillet caches 11.8 MB after close
   (S05-08); tooltip pictures 249 KB each, up to 94 MB (S15-04); AI documentation index 27.1 MB
   (section 5, S02-10, rebuilt in ~0.5 s); Data Panel pictures 36 KB per design listed (S04-12);
-  the grid nodes and the other per-design leftovers (E5-06, E5-08); plus the freed memory glibc
-  keeps (E5-03).
+  the grid nodes and the other per-design leftovers (E5-08, E5-09); plus the freed memory glibc
+  keeps (E5-04).
 - **Fix** (behaviour identical: every one of these is a cache that refills on demand):
   1. `fission180/memory.py` (new): `register(name, clear, scope)` with scope "design" (called with
      the closed design's name) or "session"; `release(reason)` runs them, never letting an
-     exception out (one `[Fission 180]` line each), then `gc.collect()` and E5-03's purge.
+     exception out (one `[Fission 180]` line each), then `gc.collect()` and E5-04's purge.
   2. One App document observer: `slotDeletedDocument` -> `release("design closed", name)` on the
      next event-loop turn (not inside FreeCAD's delete). Each module registers its existing
      `forget(doc_name)` instead of keeping its own observer; the ones with none get one
@@ -274,7 +341,7 @@ Python object overhead in big structures, measured in plain Python
   still answers; on the headset, `adb shell am send-trim-memory <package> RUNNING_CRITICAL`
   with `dumpsys meminfo` before / after.
 
-### E5-03 The memory freed when a design closes stays in the process: 30-50 MB each time here
+### E5-04 The memory freed when a design closes stays in the process: 30-50 MB each time here
 
 - **When**: after every design close (and after any big temporary work: a preview, a mesh, an
   analysis).
@@ -284,7 +351,7 @@ Python object overhead in big structures, measured in plain Python
   had dropped: `same10_a` closed 10 holds 122.6 MB of free space in a 354 MB heap); glibc just
   keeps the pages. Under Quest mode the gap is smaller (`quest_same6`: 9 to 14 MB per closed
   state) because the 3D view's buffers are gone.
-- **Fix**: at the end of E5-02's `release()`, give free memory back: on Linux glibc
+- **Fix**: at the end of E5-03's `release()`, give free memory back: on Linux glibc
   `ctypes.CDLL(None).malloc_trim(0)`; on Android bionic `mallopt(M_PURGE, 0)` (`M_PURGE` = -101,
   `<malloc.h>`; Scudo returns its cached free pages; to check on the device which API level
   first has it, and whether `M_PURGE_ALL` is better). Called after a design closes and on
@@ -294,10 +361,8 @@ Python object overhead in big structures, measured in plain Python
   matters.
 - **Risk**: none for behaviour; a few milliseconds per call (not timed here: time it in the fix's
   test); the next allocations fault pages in again.
-- **Test**: the E5-02 scenario reads `/proc/self/status` RssAnon before the close and after the
+- **Test**: the E5-03 scenario reads `/proc/self/status` RssAnon before the close and after the
   release: the drop must be at least the size of the closed design's measured cost.
-
-⟦UNDO_FINDING⟧
 
 ### E5-05 A CAM toolpath is kept as one Python dict per move: 621 bytes a move, up to 64 toolpaths
 
@@ -318,7 +383,7 @@ Python object overhead in big structures, measured in plain Python
   `__getitem__` / iteration that yields the same dict view for the few readers that want one
   (`manufacture_view.show_paths` `manufacture_view.py:284-306`, `manufacture_sim.Playback`).
   Parse the G-code as a generator (no full list). Cap `_SEGMENTS` by total moves rather than by
-  64 entries, and register it with E5-02.
+  64 entries, and register it with E5-03.
 - **Saving**: ~56 MB per 100,000 moves kept (62.1 -> ~6 MB), and the 52.5 MB parse peak.
 - **Risk**: medium: every reader of `seg["points"]` etc. must see the same values; the view's
   400,000-point cap (`manufacture_view.py:24`) and Simulate's timing must not change.
@@ -327,24 +392,39 @@ Python object overhead in big structures, measured in plain Python
   (show toolpaths, Simulate) with identical counts in `manufacture_view.STATE["counts"]`; a
   memory check: 100,000 moves under 10 MB.
 
-### E5-06 The layout grid of every design ever opened stays in memory
+### E5-06 Every `FreeCADGui.getMainWindow()` keeps 144 bytes, and Fission calls it ~10 times a second while idle
 
-- **When**: per design opened (one grid per design name), kept for the session.
-- **Evidence**: `grid_ui.draw()` stores a ref'd node per design, `_STATE["nodes"][doc.Name] =
-  node` (`grid_ui.py:271-273`), and only `_detach()` (`:151-168`) unrefs it, called when the same
-  design's grid is redrawn (`:196`) or the grid is switched off (`:476-478`). The module's only
-  observer watches sketches being opened (`_GuiWatch.slotInEdit`, `:442-452`): nothing runs
-  when a design closes. Seen at runtime: after 5 different designs opened and closed,
-  `grid_ui._STATE["nodes"]` held 5 `SoSeparator`s keyed `pi5_case_1` ... `pi5_case_5`
-  (`runs/holders_diff.json`, referrer chain); one more `pivy.coin.SoSeparator` per new design
-  name in every different-file run.
-- **Measured**: ⟦GRID_MEASURED⟧
-- **Fix**: a `slotDeletedDocument` (or E5-02's registry) that pops the closed design's node and
-  `unref()`s it (the views it was in are gone: no `removeChild` needed). Same grid on screen.
-- **Saving**: ⟦GRID_SAVING⟧
-- **Risk**: none.
-- **Test**: GUI: open and close three designs with different names; `grid_ui._STATE["nodes"]`
-  is empty; the grid scenarios (`grid_*`) unchanged.
+- **When**: idle, all session long (and more while working).
+- **Evidence**: FreeCAD's `WrapperManager::addQObject` (`src/Gui/PythonWrapper.cpp:401-439`),
+  which `Gui.getMainWindow()` runs every time (`Gui::MainWindowPy::createWrapper`, seen in
+  heaptrack's stacks), connects the main window's `destroyed` signal to the wrapper's helper object
+  again on every call (`:438`) and never disconnects it while the window lives. Fission has 141
+  `Gui.getMainWindow()` calls; counted while idle with pi5_case open (`hook_mainwindow.py`,
+  `runs/mainwindow.json`): **297 calls in 30.1 s (9.9 a second)**, from `shell.py:61` (238 of
+  them over the run), `titlebar_ui.py:67` (154), `doc_tabs.py:23` (110), `home_ui.py:1512` (33),
+  `orbit_ui.py:680` (15). Stock FreeCAD idle: 0 calls.
+- **Measured**: 50,000 calls kept **7,031 kB: 144 bytes per call**, in Fission and in stock
+  FreeCAD alike (`base_mainwindow.json`). heaptrack (`heaptrack/leaks.txt`): 169 connections
+  from `sGetMainWindow` -> `addQObject` -> `QObject::connectImpl` still held after the four
+  recorded cycles.
+- **Cost**: 9.9 calls a second x 144 bytes = 5.1 MB an hour while idle, 41 MB over an 8-hour
+  session, never given back; more while menus, VR panels and timers are busy.
+- **Fix** (both keep behaviour identical):
+  1. Fission: one accessor `fission180.main_window()` that keeps the wrapper it got the first time
+     and returns it while `shiboken6.isValid(wrapper)` (the main window lives for the whole
+     session); the 141 call sites use it (a mechanical change; `shell._main`, `titlebar_ui._main`,
+     `doc_tabs._area`, `home_ui._area` first).
+  2. FreeCAD core (a `FISSION180:` patch, `docs/fission180/core-patches.md`): in `addQObject`, make
+     the `obj -> destroyed -> deleteLater` connection only when the helper object is created (move
+     `:438` inside the `if (PyW_invalidator == nullptr)` branch). That fixes every other caller too.
+- **Saving**: ~5 MB an hour of a session (all of it); a little CPU per call (no new wrapper, no
+  `findChild` over the helper objects).
+- **Risk**: low. 1: a wrapper kept across a main-window re-creation would be stale (FreeCAD never
+  re-creates it; the validity check covers it). 2: the core change must keep one helper per
+  wrapper and still invalidate the wrapper when the window goes.
+- **Test**: GUI: call `Gui.getMainWindow()` 50,000 times and check glibc bytes in use grow by less
+  than 100 kB (with the core patch); count calls for 30 s idle with a design open, expect under 1 a
+  second (with the accessor). All GUI scenarios unchanged.
 
 ### E5-07 The browser leaks one Qt iterator per selection change and per refresh (and they slow Qt down)
 
@@ -354,8 +434,9 @@ Python object overhead in big structures, measured in plain Python
 - **Evidence**: `_items()` (`browser_ui.py:1564-1568`) makes a `QTreeWidgetItemIterator(self)`.
   PySide6 6.8.3 keeps every such iterator alive as a child of the tree it was made on, and `it +=
   1` adds a reference of its own (`py/iter_leak.py`: 100 iterators made and dropped -> 100 still
-  alive; refcount 3 -> 4 after one `__iadd__`). Qt keeps each live iterator registered in the
-  tree's model and updates all of them on every row removal (`QTreeModel::beginRemoveItems`).
+  alive; refcount 3 -> 4 after one `__iadd__`). A live iterator stays registered with the
+  tree's model, which updates every one of them when rows are taken out (the slowdown measured
+  below; whether the browser's `clear()` in `_rebuild` walks them too was not measured).
   Same pattern in `materials_ui.py:322`.
 - **Measured**: in the window (`hook_select.py`, `runs/select_iter.json`): 88 selection changes
   -> +83 live iterators; 10 recomputes -> +15. Per open/close cycle +23 (every run, Quest mode
@@ -374,7 +455,26 @@ Python object overhead in big structures, measured in plain Python
   (`browser_*`, `labels()` order) unchanged; unit test of the walk on a small tree against
   `QTreeWidgetItemIterator`'s order.
 
-### E5-08 Small per-design leftovers: the right-click menu's view list, the Active Component look
+### E5-08 The layout grid of every design ever opened stays in memory
+
+- **When**: per design opened (one grid per design name), kept for the session.
+- **Evidence**: `grid_ui.draw()` stores a ref'd node per design, `_STATE["nodes"][doc.Name] =
+  node` (`grid_ui.py:271-273`), and only `_detach()` (`:151-168`) unrefs it, called when the same
+  design's grid is redrawn (`:196`) or the grid is switched off (`:476-478`). The module's only
+  observer watches sketches being opened (`_GuiWatch.slotInEdit`, `:442-452`): nothing runs
+  when a design closes. Seen at runtime: after 5 different designs opened and closed,
+  `grid_ui._STATE["nodes"]` held 5 `SoSeparator`s keyed `pi5_case_1` ... `pi5_case_5`
+  (`runs/holders_diff.json`, referrer chain); one more `pivy.coin.SoSeparator` per new design
+  name in every different-file run.
+- **Measured**: 697 points and 348 line segments per design (`hook_grid.py`, `grid_on8`: 8 nodes for 8 closed designs); per-cycle growth 1,078 kB with the grid, 1,028 kB with it off (`grid_off8`); about 50 kB per design (one run each: approximate).
+- **Fix**: a `slotDeletedDocument` (or E5-03's registry) that pops the closed design's node and
+  `unref()`s it (the views it was in are gone: no `removeChild` needed). Same grid on screen.
+- **Saving**: ~50 kB per design opened in a session (a node with its coordinates and Coin's caches).
+- **Risk**: none.
+- **Test**: GUI: open and close three designs with different names; `grid_ui._STATE["nodes"]`
+  is empty; the grid scenarios (`grid_*`) unchanged.
+
+### E5-09 Small per-design leftovers: the right-click menu's view list, the Active Component look
 
 - **When**: per design (per 3D view) opened, kept for the session.
 - **Evidence**: `marking_menu._install` appends every 3D view's GL widget to `_filters`
@@ -387,33 +487,31 @@ Python object overhead in big structures, measured in plain Python
 - **Measured**: about 0.1 to 1 KB per design each (a wrapper, a dict; the material nodes when
   present); the 47 weak references per cycle that grow with them.
 - **Fix**: in `_install`, drop widgets `shiboken6.isValid()` says are gone before appending;
-  call `component_look.forget(name)` from E5-02's design-closed release.
-- **Saving**: small (KBs per design); listed so the leak checks of E5-02's test pass clean.
+  call `component_look.forget(name)` from E5-03's design-closed release.
+- **Saving**: small (KBs per design); listed so the leak checks of E5-03's test pass clean.
 - **Risk**: none.
-- **Test**: in E5-02's scenario: after closing three designs, `marking_menu._filters` holds only
+- **Test**: in E5-03's scenario: after closing three designs, `marking_menu._filters` holds only
   live widgets and `component_look._STATE` has no closed design.
-
-⟦HEAPTRACK_FINDING⟧
 
 ## Already reported by other agents (cross-checked here, not repeated)
 
 | finding | memory it keeps | checked here |
 |-|-|-|
-| E1-01 `linecache` holds FreeCAD's source (startup.md) | ~164 MiB | measured again: 67.5 M characters in 67 files at start; Quest mode empties it (`quest_mode.py:466`) ⟦QUEST_LINECACHE⟧ |
+| E1-01 `linecache` holds FreeCAD's source (startup.md) | ~164 MiB | measured again: 67.5 M characters in 67 files at start; Quest mode empties it (`quest_mode.py:468`) (Quest mode: 2 files, 24 K characters after start) |
 | S01-02 AI snapshots keep every body's solid, after close | ~1.8 MB per version of a 306-face part, up to 20 | confirmed in the window: +6.8 to +10.9 MB per reopen with AI calls (section 5) |
 | S02-10 AI documentation index | 29.2 MB | measured 27.1 MB traced after the first `docs_search` |
-| S04-05 Draft's caches | 56 MB per drag session | not re-measured; part of E5-02 |
-| S04-09 the closed Derive dialog keeps copies of its source's bodies | per Derive | not re-measured; part of E5-02 |
+| S04-05 Draft's caches | 56 MB per drag session | not re-measured; part of E5-03 |
+| S04-09 the closed Derive dialog keeps copies of its source's bodies | 1.11 MB per 406-face body | not re-measured; part of E5-03 |
 | S04-12 Data Panel card pictures | 36 KB per design listed, never dropped | code read: `data_panel_ui.py:999`, `:1507-1520` |
-| S05-08 fillet caches after close | 11.8 MB | part of E5-02 |
-| S10-10 a Remove step keeps a deep copy of its body | per step | not re-measured |
-| S10-13 Press Pull / mesh caches after close | ~15 MB (estimate) | part of E5-02 |
-| S12-08 simulation results per study, with a Python copy of every node | per study | not re-measured |
+| S05-08 fillet caches after close | 11.8 MB | part of E5-03 |
+| S10-10 a Remove step keeps a deep copy of its body | 0.94 MB per 486-face body, per step | not re-measured |
+| S10-13 Press Pull / mesh caches after close | ~15 MB (estimate) | part of E5-03 |
+| S12-08 simulation results per study, with a Python copy of every node | +32 MB for 130,000 nodes | not re-measured |
 | S15-04 tooltip pictures | 249 KB each, up to 94 MB | not re-measured |
-| S15-08 Sketch Text keeps every font's outlines | per font | not re-measured |
-| S16-05 / S16-06 VR panel pictures (padded, kept while closed) | per panel | not re-measured |
+| S15-08 Sketch Text keeps every font's outlines | 8.4 MB for 11 fonts | not re-measured |
+| S16-05 / S16-06 VR panel pictures (padded, kept while closed) | ~16 MB of panel textures (-> ~6 MB) | not re-measured |
 | E3-02 pivy field lookups leak 44 bytes each | per frame | seen here too: `pivy/coin.py:3442` +1,390 blocks over 9 cycles |
-| E3-11 the drawn controllers keep three 1024 x 1024 textures each | ~24 MB | not re-measured |
+| E3-11 the drawn controllers keep three 1024 x 1024 textures each | 18 MB CPU (computed) | not re-measured |
 | gl-audit risk 3: gl4es keeps a CPU copy of every buffer | +128 MiB on a test scene | not re-measured; see E5-01's note |
 
 ## Checked and fine
@@ -428,10 +526,10 @@ Python object overhead in big structures, measured in plain Python
   or call `unref` elsewhere (`vr_scene.py`); `sketch_scale_tool.py`'s `ref()` is a method of its own.
 - **The AI activity list** is capped at 200 lines of text (`ai/bridge.py:802-805`); the report
   log `RECENT` at 200 (`__init__.py:114-122`).
-- **undo_fast's ledgers** follow FreeCAD's undo stack (`undo_fast.py:118-127`): at most 20 small
+- **undo_fast's ledgers** follow FreeCAD's undo stack (`undo_fast.py:115-133`): at most 20 small
   dicts per design, dropped with the design (`:337`).
 - **The chat history** grows with a conversation, ~100 KB per default screenshot; `reset()` empties
-  it (`ai/chat_core.py:556-562`).
+  it (`ai/chat_core.py:557-561`).
 - **Fission per open design**: no measurable cost of its own (section 1).
 - **Threads**: 19 at start, 23 once a design was opened, 23 after ten cycles: no thread leak.
 
@@ -441,7 +539,11 @@ Python object overhead in big structures, measured in plain Python
   per-design and per-cycle numbers that come from the desktop 3D view do not transfer (section 1,
   E5-01). A run on the headset with `dumpsys meminfo` per cycle is the check.
 - Large designs: the samples are small (17 to 54 objects). Shape and Coin memory grow with
-  faces; the leaks above do not depend on the design's size, except S01-02.
+  faces; the leaks above do not depend on the design's size, except the AI snapshots (S01-02)
+  and undo (E5-02), which grow with it.
+- How long `malloc_trim` / `mallopt(M_PURGE)` take on a big heap (E5-04), which part of an undo
+  step's 6.5 MB is what (E5-02), Fusion's own undo limit, and Scudo's behaviour after a design
+  closes.
 - CAM, simulation, drawings and sketches were not opened in the cycles (their caches are covered
   by reading the code and by the sweeps).
 
@@ -457,7 +559,12 @@ All in `.fission180-cache/quest-native/E5-memory/`:
 - Hooks: `hook_holders.py` (who holds what grew), `hook_attrib.py` (where one design's memory
   goes), `hook_views.py` (the 3D view's own cost), `hook_undo.py`, `hook_ai.py`, `hook_select.py`
   (iterators per selection change), `hook_grid.py` (the grid nodes, with `E5_GRID=off`),
-  `hook_heaptrack.py` (heaptrack attached after two warm-up cycles).
+  `hook_heaptrack.py` (heaptrack attached after two warm-up cycles; heaptrack 1.5.0 was installed
+  in the sandbox with apt for this; `heaptrack/leaks.txt` and `base_leaks.txt` are
+  `heaptrack_print --print-leaks` of the Fission and stock runs), `hook_mainwindow.py`
+  (`Gui.getMainWindow()` calls per second and bytes per call). Quest mode runs: the same scripts
+  with `FISSION180_TEST_QUEST_MODE=fake` (`quest_same6`, `quest_multi4`).
 - `py/iter_leak.py`, `py/iter_leak2.py` (the iterator leak in plain PySide6 6.8.3, offscreen),
-  `py/cam_moves_mem.py` (CAM moves).
+  `py/cam_moves_mem.py` (CAM moves), `py/elementmap.py` and `py/rebuild_growth.py` (headless
+  `freecadcmd`: shape and element-map sizes, memory per recompute without undo).
 - Raw results: `runs/*.json` and `runs/*.log`.

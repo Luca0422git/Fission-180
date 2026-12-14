@@ -64,6 +64,7 @@ public class FissionActivity extends QtActivity
     private static CountDownLatch s_ready;               // counted down once the files are ready or failed
     private static volatile String s_error = "";        // "" = ready
     private static volatile String s_progress = "not started";
+    private static volatile File s_status;                // install-status.txt, once the folder is known
 
     @Override
     public void onCreate(Bundle savedInstanceState)
@@ -130,6 +131,9 @@ public class FissionActivity extends QtActivity
             s_progress = "FAILED: " + e;
             Log.e(TAG, "[Fission 180] preparing the app's files failed", e);
             setEnv("F180_INSTALL_ERROR", String.valueOf(e));   // UI thread, before Qt's threads exist
+            if (s_status != null) {
+                writeStatus(s_status, "FAILED: preparing the app's files: " + e + "\n" + stackTrace(e));
+            }
         } finally {
             if (!handedToThread) {
                 ready.countDown();
@@ -153,6 +157,7 @@ public class FissionActivity extends QtActivity
         results.mkdirs();
         setEnv("F180_RESULTS_DIR", results.getAbsolutePath());
         final File status = new File(results, STATUS);
+        s_status = status;
 
         // 2. The rest of the environment: every value is known before the unpack.
         final List<String[]> plan = readPlan();
@@ -212,10 +217,8 @@ public class FissionActivity extends QtActivity
                     s_error = "unpacking the app's files failed: " + e;
                     s_progress = "FAILED: " + e;
                     Log.e(TAG, "[Fission 180] unpacking the app's files failed", e);
-                    final StringWriter trace = new StringWriter();
-                    e.printStackTrace(new PrintWriter(trace));
                     writeStatus(status, "FAILED: unpacking the files for build " + buildId + " after "
-                            + (SystemClock.elapsedRealtime() - t0) + " ms: " + e + "\n" + trace);
+                            + (SystemClock.elapsedRealtime() - t0) + " ms: " + e + "\n" + stackTrace(e));
                 } finally {
                     ready.countDown();
                 }
@@ -298,13 +301,14 @@ public class FissionActivity extends QtActivity
         return summary;
     }
 
-    /** Counts unpacked files; logs and records every 10 % (or every 500 files without a total). */
+    /** Counts unpacked files; logs and records at 10 %, 20 %, ... (every 500 files without a total). */
     private static final class Progress
     {
         final long total;
         final File status;
         final String id;
         long files;
+        int tenths;          // reports made
         long nextReport;
 
         Progress(long total, File status, String id)
@@ -312,7 +316,12 @@ public class FissionActivity extends QtActivity
             this.total = total;
             this.status = status;
             this.id = id;
-            this.nextReport = total > 0 ? Math.max(1, total / 10) : 500;
+            this.nextReport = total > 0 ? threshold(1) : 500;
+        }
+
+        private long threshold(int tenth)
+        {
+            return Math.max(1, (total * tenth + 9) / 10);   // the file count at TENTH x 10 %
         }
 
         void fileDone()
@@ -323,8 +332,11 @@ public class FissionActivity extends QtActivity
             }
             final String text;
             if (total > 0) {
-                text = "unpacking: " + (files * 100 / total) + "% (" + files + " of " + total + " files)";
-                nextReport += Math.max(1, total / 10);
+                while (tenths < 10 && files >= threshold(tenths + 1)) {
+                    tenths++;
+                }
+                text = "unpacking: " + (tenths * 10) + "% (" + files + " of " + total + " files)";
+                nextReport = tenths < 10 ? threshold(tenths + 1) : Long.MAX_VALUE;
             } else {
                 text = "unpacking: " + files + " files";
                 nextReport += 500;
@@ -431,6 +443,13 @@ public class FissionActivity extends QtActivity
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    private static String stackTrace(Throwable e)
+    {
+        final StringWriter trace = new StringWriter();
+        e.printStackTrace(new PrintWriter(trace));
+        return trace.toString();
     }
 
     // install-status.txt, replaced whole (written next to it, then renamed); a failure is logged only.

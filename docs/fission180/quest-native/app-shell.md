@@ -10,15 +10,27 @@ two open points are decided here, section 4 and 5).
 - **The app is one file (an APK) that Luca installs on the Quest.** It holds Qt (once), Python 3.11,
   PySide6, numpy, pivy, FreeCAD and Fission. When the Quest starts it, a small piece of Android code
   (`FissionActivity`) unpacks Fission's files into the app's private storage the first time (and
-  after every update, never at other starts), then hands over to Qt, which starts our C++ `main()`.
-- **Step 1, the "Python check" app, is built (34.5 MB) and passes every check that can run here.**
+  after every update, never at other starts). The unpack runs on its own thread, so Android never
+  sees a frozen app; Qt starts meanwhile and our C++ `main()` waits for the files (section 2).
+- **The APK that goes on the headset is the "release" kind (not debuggable)**, signed with the key
+  kept on this machine. Only that kind proves on the headset that every piece of Python's native
+  code is really installed (section 4.3). A "debug" kind stays available for poking at the app's
+  files over USB.
+- **Python can make secure (https) connections on the Quest**: the APK carries a list of trusted
+  certificate authorities (the same one Python's `certifi` package uses), because the Quest's
+  Python would otherwise trust nobody and every AI request would fail (section 5.4).
+- **The check after every build fails when a part the app needs is missing** (numpy for the
+  Python check; FreeCAD's libraries, Coin, OCCT, pivy, VR for Fission), instead of saying
+  "passed" (section 8).
+- **Step 1, the "Python check" app, is built and passes every check that can run here.**
   It is the same shell without FreeCAD: it starts Python exactly the way FreeCAD starts it, opens
-  PySide6 on Qt's application, paints a hidden window and grabs it, uses numpy and pivy, writes a
-  results file and closes. On the PC (Linux) the same files, laid out the same way, ran through the
-  same `main()` and passed all checks (section 9); the APK's own libraries ran on Android's own C
-  library under an emulator (9.1). numpy and pivy are not in today's APK: they are not built yet
-  (deps/python, deps/pivy); a rebuild picks them up by itself. The Quest itself still has to run it
-  (section 10 says what to look at).
+  PySide6 on Qt's application, paints a hidden window and grabs it, proves https is set up, uses
+  numpy and pivy, writes a results file and closes. On the PC (Linux) the same files, laid out the
+  same way, ran through the same `main()` and passed all checks (section 9); the APK's own libraries
+  ran on Android's own C library under an emulator (9.1); the activity's own Java ran on the PC
+  (9.2). The latest APK (section 8) uses deps/python's own Python and has pivy; numpy is not in it
+  yet (its Android build had not finished), so the check marks it INCOMPLETE. The Quest itself still
+  has to run it (section 10 says what to look at).
 - **Step 2, the Fission app, is ready to build** with the same script as soon as W3's FreeCAD for
   Android exists. It needs one small FreeCAD change (section 6.1) and a naming rule for FreeCAD's
   module libraries (6.2); both are written out below.
@@ -30,30 +42,48 @@ two open points are decided here, section 4 and 5).
 
 | Piece | File | What it does |
 |-|-|-|
-| Activity | `android/src/org/fission180/FissionActivity.java` | `extends QtActivity`; unpacks the asset zips listed in `assets/f180/install.txt` into `<files>/f180` when the build's stamp changed, links native Python modules, sets the environment (`F180_HOME`, `F180_USER`, `F180_RESULTS_DIR`, ...); then `super.onCreate` (Qt does the rest) |
+| Activity | `android/src/org/fission180/FissionActivity.java` | `extends QtActivity`; sets the environment (`F180_RESULTS_DIR` first, then `F180_HOME`, `F180_USER`, `F180_BUILD_ID`, `SSL_CERT_FILE`, ...), writes `install-status.txt`; when the build's stamp changed, unpacks the asset zips listed in `assets/f180/install.txt` into `<files>/f180` and links native Python modules **on its own thread**; then `super.onCreate` (Qt does the rest). `waitForFiles()` for `main()` |
 | Manifest | `android/AndroidManifest.xml` | Quest + OpenXR entries (section 3) |
 | Gradle file | `android/build.gradle` | Qt 6.8.3's own template, plus `noCompress 'zip'` |
 | Native entry | `native/main_python_qt.cpp` (step 1), `native/main_fission.cpp` (step 2), `native/f180_android.{h,cpp}` | `libFission180_arm64-v8a.so`, whose `main()` Qt calls on its main thread |
 | Check script | `python/f180_selftest.py` | step 1's checks; results file + logcat |
+| Python start hook | `python/sitecustomize.py` | Python's ssl uses the APK's CA bundle (section 5.4); both flavours |
+| CA bundle | `cacert.sh` | certifi 2025.11.12's `cacert.pem` from PyPI, sha256 pinned (sourced by `build_apk.sh`, `linux_smoke.sh`) |
 | Staging | `stage.py` | gathers libraries, Python and FreeCAD files into the Gradle project (section 4, 5) |
 | Build | `build_apk.sh`, `CMakeLists.txt` | everything below, one command |
 | Checks | `check_apk.sh` | section 8 |
-| PC trials | `linux_smoke.sh`, `qemu_check.sh` + `native/qemu_pyprobe.c`, `emulate_activity.py` | the same layout and `main()` on Linux with the FreeCAD AppImage's Python (section 9); the APK's own libraries on Android's bionic under qemu (9.1); the activity's install step in Python |
+| PC trials | `linux_smoke.sh`, `qemu_check.sh` + `native/qemu_pyprobe.c`, `emulate_activity.py`, `activity_hosttest.sh` + `hosttest/` | the same layout and `main()` on Linux with the FreeCAD AppImage's Python (section 9); the APK's own libraries on Android's bionic under qemu (9.1); the activity's install step in Python; the activity's real Java on the PC's JVM with stand-ins for Android's classes, and its unpack time (9.2) |
 
 ## 2. What happens when the app starts
 
 1. Android starts `FissionActivity` (the manifest's launcher activity, in VR mode because of the
    VR categories).
-2. `FissionActivity.onCreate`, before Qt: reads `assets/f180/install.txt`. Its stamp is the build's
-   id (version + a hash of every zip and library) plus the folder Android installed the libraries
-   in (that folder's name changes with every update). If `<files>/f180/.f180-stamp` differs, it
-   unpacks every listed zip into `<files>/f180.new`, makes the links (`Os.symlink`) and the empty
-   `bin/Fission180`, writes the stamp last, and swaps `f180.new` in. A half-done unpack is never
-   taken for a finished one. Same mechanism as python-for-android's Qt bootstrap, which also unpacks
-   in `onCreate` before `super.onCreate` (`kivy/python-for-android@develop:pythonforandroid/bootstraps/qt/build/src/main/java/org/kivy/android/PythonActivity.java:59-90`).
-   `<files>/user` (settings, designs) is never touched. Every failure is logged
-   (`[Fission 180]`, tag `Fission180`) and passed on in `F180_INSTALL_ERROR`; no exception leaves
-   `onCreate`.
+2. `FissionActivity.onCreate`, before Qt, on Android's UI thread (all of it takes milliseconds):
+   1. the results folder first: `F180_RESULTS_DIR` = the app's external files folder
+      (`/sdcard/Android/data/<package>/files`, which `adb pull` reads; `<files>/results` if Android
+      offers none), so whatever happens next leaves `install-status.txt` there;
+   2. reads `assets/f180/install.txt` and sets the rest of the environment, all known before any
+      unpack: `F180_HOME`, `F180_FILES`, `F180_USER`, `F180_CACHE`, `F180_NATIVE_LIBS`, `F180_APK`,
+      `F180_BUILD_ID` (the stamp's id), and the plan's `env` lines (`F180_FLAVOR`, `SSL_CERT_FILE`).
+      The environment is only ever set here, before Qt's threads exist (`setenv` while another
+      thread reads the environment is not safe in C);
+   3. the stamp is the build's id (version + a hash of every zip and library) plus the folder Android
+      installed the libraries in (that folder's name changes with every update). If
+      `<files>/f180/.f180-stamp` matches, nothing else happens (every start but the first);
+   4. otherwise it writes `install-status.txt` ("unpacking: ... If this stays the last line, the
+      unpack failed or was cut short") and starts the thread `f180-unpack`, which unpacks every
+      listed zip into `<files>/f180.new`, makes the links (`Os.symlink`) and the empty
+      `bin/Fission180`, writes the stamp last, and swaps `f180.new` in. A half-done unpack is never
+      taken for a finished one. Progress goes to logcat and `install-status.txt` at 10 %, 20 %, ...
+      ("preparing Fission: unpacking: 40% (2725 of 6811 files)"; the plan's `zip` lines carry each
+      zip's file count); the end to both ("ready ... unpacked in N ms" or "FAILED: ..." with the
+      stack trace).
+   Why a thread: the unpack used to run inside `onCreate` (as python-for-android's Qt bootstrap
+   does, `kivy/python-for-android@develop:pythonforandroid/bootstraps/qt/build/src/main/java/org/kivy/android/PythonActivity.java:59-90`);
+   the Fission APK's zips hold thousands of files (9.2), and Android reports an app whose UI thread
+   is blocked for seconds as not responding. `<files>/user` (settings, designs) is never touched.
+   Every failure is logged (`[Fission 180]`, tag `Fission180`), written to `install-status.txt`
+   and handed to `main()`; no exception leaves `onCreate` or the thread.
 3. `super.onCreate` = Qt's `QtActivityBase.onCreate`: Qt's loader loads `libc++_shared.so`, the Qt
    libraries and the platform plugin listed in `res/values/libs.xml`, then
    `libFission180_arm64-v8a.so`, and calls its `main()` on the thread `qtMainLoopThread`
@@ -61,11 +91,22 @@ two open points are decided here, section 4 and 5).
    `src/plugins/platforms/android/androidjnimain.cpp:396-466`). The main library's name is Qt's
    rule: `lib<android.app.lib_name>_<abi>.so` (`QtLoader.java:478-481`), hence
    `libFission180_arm64-v8a.so`, not `libFission180.so`.
-4. `main()` (step 1): logcat for stdout/stderr, Python started exactly as FreeCAD starts it
+4. Both `main()`s first call `f180::waitForAppFiles()` (`native/f180_android.cpp`): through JNI
+   (`QJniObject::callStaticObjectMethod`, which finds the app's classes with Qt's class loader) it
+   calls `FissionActivity.waitForFiles()`, which blocks Qt's main thread, never Android's UI thread,
+   until the unpack thread is done, and returns `""` or what went wrong. Nothing on the UI thread
+   waits for Qt's main thread before the `QApplication` exists: `QtNative.startApplication` posts
+   `startQtApplication` to the Qt thread and returns (`qtbase@v6.8.3:src/android/jar/src/org/qtproject/qt/android/QtNative.java:341-356`;
+   its `waitForServiceSetup` only waits when a Qt *service* runs, `androidjnimain.cpp:426-433`).
+   An error ends `main()` (exit code 4; the check app also writes it into its results file).
+   Then (step 1): logcat for stdout/stderr, Python started exactly as FreeCAD starts it
    (section 5.1), the `QApplication`, the check, then the `QApplication` goes and Python is
    finalised (FreeCAD's order). When `main()` returns, Qt finishes the activity and calls `exit()`
    (`androidjnimain.cpp:466-479`).
    `main()` (step 2): logcat, FreeCAD's user folders, then FreeCAD's own `main()` (section 6).
+   What the headset shows meanwhile: Horizon's loading dots (an immersive app shows nothing of its
+   own before its VR session starts; a 2D "preparing" window would not be seen). The state is in
+   logcat, `install-status.txt` and `FissionActivity.progress()` (for a later VR screen).
 
 ## 3. The manifest
 
@@ -139,6 +180,23 @@ allowed only in Qt's own libraries and PySide6's Qt modules (they use the real O
 every other library must reach GL through gl4es' `f180_` names. Plain `egl*` only in Qt, PySide6,
 Fission180XR, gl4es and the OpenXR loader.
 
+### 4.4 Release, not debuggable (the APK for the headset)
+
+Android 14 applies the `lib*.so` rule of 4.1 only to a **non-debuggable** APK:
+`NativeLibrariesIterator` passes the APK's `debuggable` flag on
+(`aosp-mirror/platform_frameworks_base@android14-release:core/jni/com_android_internal_content_NativeLibraryHelper.cpp:283-307`)
+to `ValidLibraryPathLastSlash`, which checks "starts with lib, ends with .so" only
+`if (!debuggable)` (`libs/androidfw/ApkParsing.cpp:64-70`, same tag). So a debuggable APK would
+also get `QtCore.abi3.so` installed and could hide a wrong name that a release APK loses on the
+headset. Hence `build_apk.sh` builds Gradle's **release** build type by default (`androiddeployqt
+--release`: unsigned, not debuggable; `zipalign` + `apksigner` with the kept key), output
+`fission180-<flavour>.apk`; `build_apk.sh <flavour> debug` (or `F180_VARIANT=debug`) builds the
+debuggable one, `fission180-<flavour>-debug.apk`, for `adb shell run-as`. Both carry the same
+signature, so either installs over the other and keeps the app's data. `check_apk.sh` prints which
+variant it checked (aapt2's `application-debuggable`) and fails when it is not the one asked for.
+Neither variant shrinks or obfuscates Java (Qt's template sets no `minifyEnabled`), so
+`FissionActivity.waitForFiles()`, which only native code calls, stays in the APK.
+
 ## 5. Python
 
 ### 5.1 How Python finds itself
@@ -189,6 +247,43 @@ was not installed yet); numpy needs deps/python's build anyway.
 
 Optimisation level 0 everywhere (the PC's behaviour). The compiled files carry their final
 on-headset path, so tracebacks name the real file and line.
+
+### 5.4 CA certificates for Python's ssl (https)
+
+The verified dependency report found that Python's `ssl` on the Quest loads no CA certificates, so
+every https request of Fission (AI providers: `fission180/ai/providers/_common.py:69`
+`ssl.create_default_context()`; updates: urllib's default context) would fail to verify.
+Two reasons, both checked:
+- OpenSSL looks in its build-time folder (`ssl.get_default_verify_paths()`: deps/python's
+  OpenSSL 3.6.0 under `/usr/local/ssl`, Chaquopy's likewise), which does not exist on Android;
+- OpenSSL ignores `SSL_CERT_FILE` on Android: `ossl_safe_getenv` returns nothing when
+  `OPENSSL_issetugid()` is true (`openssl-3.6.0 crypto/getenv.c:91-101`), which on Android is
+  `getauxval(AT_SECURE) != 0` (`crypto/uid.c:39-52`), and Chaquopy's runtime says AT_SECURE "is
+  always the case on Android" (`chaquo/chaquopy@master:product/runtime/src/main/python/java/android/__init__.py:101-115`,
+  where Chaquopy replaces `ssl.SSLContext.set_default_verify_paths` for the same reason).
+
+What the APK does (both flavours):
+- `cacert.sh` fetches certifi **2025.11.12** (the certifi of `pixi.lock`, conda-forge
+  `certifi-2025.11.12-pyhd8ed1ab_0`) as its PyPI wheel, sha256
+  `97de8790030bbd5c2d96b7ec782fc2f7820ef8dba6db909ccf95449f2d062d4b` (PyPI's JSON API, measured
+  the same), and reads only `certifi/cacert.pem` out of it: **143 certificates**, 283,932 bytes.
+- `stage.py --cacert` puts it at `<F180_HOME>/ssl/cacert.pem` (python zip) and adds the plan line
+  `env SSL_CERT_FILE ${F180_HOME}/ssl/cacert.pem`, which the activity sets (for anything that reads
+  the variable itself).
+- `python/sitecustomize.py` (site-packages; Python's `site` imports it at every start, FreeCAD's
+  isolated configuration keeps `site_import = 1`) makes `ssl.SSLContext.set_default_verify_paths`
+  load that file. It does not import `ssl` at start (no cost when nothing uses https): a finder at
+  the front of `sys.meta_path` waits for the first `import ssl`, wraps that one module's loader,
+  sets the default right after `ssl.py` has run, and removes itself. Nothing in it can stop Python
+  from starting; a failure is logged.
+- Measured with the PC's Python 3.11 (the hook alone): `create_default_context()` 143
+  certificates, urllib's default 143, after `importlib.reload(ssl)` 143, `ssl.__loader__.get_source`
+  still works; without the hook the same Python loads this sandbox's 120.
+- `f180_selftest.py`'s required check "python: ssl uses the APK's CA bundle" proves it with no
+  network: the default context and urllib's default hold every certificate of the bundle, verify
+  (`CERT_REQUIRED`, hostname checking on), and a TLS client handshake set up in memory
+  (`MemoryBIO`) produces its ClientHello. It also records the headset facts
+  `process.at_secure` and `ssl.openssl_own_lookup_certificates` (what OpenSSL finds on its own).
 
 ## 6. Step 2: the Fission app
 
@@ -257,10 +352,13 @@ FreeCAD skips `PythonStdOutput::init_type()` and keeps `_global` empty (`src/Bas
 ## 7. Building
 
 ```
-tools/fission180/android/app/build_apk.sh            # auto: fission when W3's install exists
-tools/fission180/android/app/build_apk.sh python-qt  # the milestone
-tools/fission180/android/app/linux_smoke.sh          # the shell's logic on Linux (no Android)
-tools/fission180/android/app/qemu_check.sh [APK]     # the APK's Python on Android's bionic (qemu)
+tools/fission180/android/app/build_apk.sh                  # auto (fission when W3's install exists), release
+tools/fission180/android/app/build_apk.sh python-qt        # the milestone, release
+tools/fission180/android/app/build_apk.sh fission debug    # the debuggable variant (adb shell run-as)
+tools/fission180/android/app/linux_smoke.sh                # the shell's logic on Linux (no Android)
+tools/fission180/android/app/qemu_check.sh [APK]           # the APK's Python on Android's bionic (qemu)
+tools/fission180/android/app/activity_hosttest.sh [ASSETS] # FissionActivity.java on the PC's JVM
+tools/fission180/android/app/activity_hosttest.sh ASSETS --time 3   # its unpack time
 ```
 
 Needs: NDK r26b + SDK (`get_android_sdk.sh`; the script installs platform `android-34`, which
@@ -271,13 +369,18 @@ PySide6 (`deps/qt-pyside`), JDK 17+ (21 here), python3.11 on the build machine (
 androiddeployqt + Gradle run under `flock .fission180-cache/android/build.lock` (plan rule 5);
 `JOBS` (default 2).
 
-Output: `.fission180-cache/android/apk/fission180-<flavour>.apk`, `.check.txt`, `.report.json`;
+Output: `.fission180-cache/android/apk/fission180-<flavour>.apk` (release) or
+`fission180-<flavour>-debug.apk`, each with `.check.txt` and `.report.json`;
 work folder `.fission180-cache/android/app-shell/<flavour>/`. Package names:
 `org.fission180.pyqtcheck` (milestone), `org.fission180.Fission180` (the app, the desktop ID).
 Signing: `.fission180-cache/android/keys/fission180-debug.keystore` (made once, PKCS12, RSA 3072,
-password in `fission180-debug.pass` next to it; never committed). The same key every build, so
-`adb install -r` updates keep the app's data. Debug build type: debuggable, so `adb shell run-as`
-reaches the app's files (W6's quick updates); the native code is our Release build either way.
+password in `fission180-debug.pass` next to it; never committed; the file name says "debug" from
+the first builds, it is our own key and signs both variants). The same key every build, so
+`adb install -r` updates keep the app's data. Variants (4.4): release by default (not
+debuggable: what goes on the headset); debug on request (debuggable, so `adb shell run-as`
+reaches the app's files: W6's quick updates). The native code is our Release build either way.
+`F180_ALLOW_MISSING=1` builds even when a required input is missing; the check then says
+INCOMPLETE (section 8): for trying the shell only, never for an APK that goes to Luca.
 Version: Fission's `VERSION` + `-quest`; version code = UTC `yyDDDHHMM`, so every build installs
 over the last.
 
@@ -338,11 +441,16 @@ and pivy (Coin 4.0.3); Qt's offscreen platform; sandbox (4 shared x86-64 cores, 
 Result: **PASSED**, all required checks, Python finalised cleanly (`main()` exit 0):
 - Python found itself from `argv[0]` alone: prefix, `sys.path` as in 5.1, `encodings` from
   `lib/python311.zip` (636 stdlib files compiled from the AppImage's sources, stored, 12.1 MB);
-- every native module through a renamed library + link (110 links, 113 libraries): `ssl` (OpenSSL
-  3.6.0; its built-in certificate path is the AppImage's build machine's,
-  `/home/runner/work/FreeCAD/.../ssl/cert.pem`, and the 120 certificates came from this sandbox's
-  `SSL_CERT_FILE`: the same will happen on the Quest without such a variable, see 10.7), `sqlite3`, `ctypes`, `lzma`, `bz2`, `decimal`, `zlib`; shiboken6,
-  the 12 PySide6 modules; numpy (`linalg.solve`, random); pivy (`SoDB.init`, a scene);
+- every native module through a renamed library + link (110 links, 113 libraries): `ssl`, `sqlite3`,
+  `ctypes`, `lzma`, `bz2`, `decimal`, `zlib`; shiboken6, the 12 PySide6 modules; numpy
+  (`linalg.solve`, random); pivy (`SoDB.init`, a scene);
+- https (5.4), rerun 2026-12-14 with the CA bundle: "python: ssl uses the APK's CA bundle" **ok**:
+  `OpenSSL 3.6.0 1 Oct 2025; 143 CA certificates from .../files/f180/ssl/cacert.pem (urllib's
+  default too); ClientHello 1516 bytes`, `ssl.default_paths_set_by = sitecustomize`,
+  `SSL_CERT_FILE` set by the activity's plan (`emulate_activity.py`). On this glibc Linux OpenSSL
+  reads the variable itself too (`ssl.openssl_own_lookup_certificates = 143`,
+  `process.at_secure = 0`); its built-in path is the AppImage build machine's
+  (`/home/runner/work/FreeCAD/.../ssl/cert.pem`), as on the Quest a path that does not exist;
 - PySide6 on the `QApplication` made in C++: `setAutoSipEnabled(False)`; a never-shown
   (`WA_DontShowOnScreen`) widget is visible to Qt, paints, and `grab()` returns the right colour
   (qt-on-quest.md 4.3 confirmed on Linux); SVG renders; PNG/SVG/JPEG readers present;
@@ -369,34 +477,91 @@ not in this APK. Android 10's linker warns once about a newer entry in `libc++_s
 ("unused DT entry ... type 0x70000001", ignored). So the renaming and the links work on bionic
 itself, not only on Linux. Not shown there: the app's own linker namespace, Qt's Java side, API 34.
 
+### 9.2 The activity's own Java on the PC (`activity_hosttest.sh`)
+
+`activity_hosttest.sh` compiles the real `FissionActivity.java` with small stand-ins for the
+Android classes it uses (`hosttest/stubs`: `Os`, `Log`, `AssetManager`, `ApplicationInfo`, `Bundle`,
+`SystemClock`, and a `QtActivity` whose `onCreate` does what Qt and our `main()` do: start
+"QtMainThread", which calls `FissionActivity.waitForFiles()` like `f180::waitForAppFiles()`) and
+runs `hosttest/HostTest.java` on a real staged package. The same file also compiles cleanly
+(`javac -Xlint:all`) against the real `android-34/android.jar`, Qt 6.8.3's `Qt6Android.jar` and
+Qt's `bindings/QtActivity.java`. Scenarios, all **passed** on the python-qt package of section 8
+(`noplan` added after the full-tree run, passed on the python-qt package) and on the full-tree
+package below:
+- `fresh`: the zips are held by a closed gate (slow storage, made deterministic): `onCreate`
+  returned and Qt's `onCreate` ran on the UI thread while the unpack thread `f180-unpack` waited;
+  `main()` was still waiting; `F180_RESULTS_DIR` and `install-status.txt` ("unpacking: ...") existed
+  before a single zip byte was read; no stamp yet. Gate open: `main()`'s wait returned `""`, the
+  stamp, `lib/python311.zip`, every link of the plan, `bin/Fission180` and the CA bundle are there,
+  `SSL_CERT_FILE` names it, `install-status.txt` says "ready ... unpacked in N ms", nothing left in
+  `f180.new`/`f180.old`, every environment variable was set on the UI thread, `F180_BUILD_ID` set
+  and `F180_BUILD` not;
+- `again`: no unpack thread, `main()` does not wait (0 ms), "already in place"; a second
+  `onCreate` in the same process prepares nothing again;
+- `noexternal`: no external files folder: results go to `<files>/results`;
+- `broken`: the first zip damaged: `main()` gets "unpacking the app's files failed:
+  java.io.EOFException", `install-status.txt` starts "FAILED" (with the stack trace), no stamp (the
+  next start tries again), `progress()` says FAILED;
+- `noplan`: no `install.txt` in the APK: `onCreate` still returns and Qt still starts, `main()` gets
+  "preparing the app's files failed: java.io.FileNotFoundException ...", `install-status.txt` says
+  FAILED, `F180_INSTALL_ERROR` is set.
+
+**Unpack time** (`--time N`: N first starts on fresh folders, the real Java; sandbox: 4 shared
+x86-64 cores, HotSpot JVM 21, ext4 on a virtual disk, other agents' builds running; the first run
+of each series is a cold JVM, as a first start is):
+
+| Zips | Files | Unpacked | Zips in the APK | ms (runs) |
+|-|-|-|-|-|
+| python-qt, Chaquopy's Python (the APK before this change) | 13 | 11.6 MB | 4.3 MB | 199, 83, 83, 81, 78 |
+| python-qt, deps/python's Python (section 8) | 18 | 15.3 MB | 4.9 MB | 202, 119, 103, 92, 105 |
+| fission dry run (section 6: Mod/Part + Fission + Python, numpy, pivy) | 3,407 | 79.2 MB | 33.1 MB | 991, 714, 822, 671, 704 |
+| **full tree**: Python + numpy + pivy, Fission, and all 30 workbenches of the FreeCAD 1.1.4 AppImage (`Mod`, `Ext`, `share/Gui`, `share/Mod`): the upper bound of the Fission APK | 6,811 | 277.4 MB | 86.3 MB | 2190, 2500 (cold); 1691, 1731, 1902 |
+
+(The full tree was staged with `stage.py --flavor fission --machine X86-64` from the AppImage, like
+the dry run of section 6, into `.fission180-cache/android/app-shell/unpack-measure/`.) In every run
+`onCreate` itself took 1-109 ms on the UI thread (the larger numbers are a cold JVM loading classes).
+
+**What the headset may take (a guess, not measured):** the work is inflating (zlib, native code
+under Java's `Inflater` on both) and creating files. The Quest 3's cores are slower than these
+x86-64 cores and its storage is encrypted per file (Android's file-based encryption), so creating
+6,800 files costs more there. Guess: about 1.5x to 4x this machine, so **about 0.2-0.5 s for the
+Python check and 3-10 s for a Fission APK of the full tree's size** on the first start after an
+install or update (less if W3 ships fewer workbenches; Fission's own zip alone is 3,032 files).
+The headset logs the real number ("files for build ... ready in N ms") and writes it into
+`install-status.txt`; until then the headset shows Horizon's loading dots. Other starts skip it.
+
 ## 10. What only the headset can confirm
 
 Run the milestone (a Claude session on the PC with the Quest on USB can do all of it):
 
 ```
-adb install -r fission180-python-qt.apk
+adb install -r fission180-python-qt.apk                                         # the release variant
 adb shell am start -n org.fission180.pyqtcheck/org.fission180.FissionActivity   # or Library > Unknown sources
 adb logcat -s Fission180                                                        # live
-adb pull /sdcard/Android/data/org.fission180.pyqtcheck/files/results-python-qt.txt
+adb pull /sdcard/Android/data/org.fission180.pyqtcheck/files/                   # results-python-qt.txt, install-status.txt
 ```
 
 The app shows Horizon's loading dots (it opens no VR session), runs the check in a few seconds
 and closes by itself. Facts it records for the next steps:
 
 1. Horizon OS opens an app with both VR categories (qt-on-quest risk 1).
-2. First start: unpack time (logged "files for build ... ready in N ms"); later starts skip it.
+2. First start: unpack time (logged "files for build ... ready in N ms", also in
+   `install-status.txt`; the guess is in 9.2); later starts skip it. Android shows no "app not
+   responding" while it runs (the unpack is off the UI thread).
 3. Android's linker accepts the renamed modules through links inside the app's own linker
-   namespace (on bionic itself already shown, 9.1).
+   namespace (on bionic itself already shown, 9.1), from a **release** APK, i.e. with Android
+   installing only `lib*.so` files (4.4).
 4. Qt's Android platform in an immersive activity: `QApplication`, a never-shown widget painting
    and grabbing, screen size / pixel ratio / DPI (qt-on-quest risk 5: panel texture memory).
 5. EGL: an OpenGL ES 3.2 context through Qt (needed by W4a/W5) and whether FreeCAD's desktop-GL
    request fails (qt-on-quest 5.1, the reason for change 6.2.4).
 6. Fonts found and the time to list them (qt-on-quest 4.4).
-7. `ssl`: where OpenSSL looks for CA certificates (`ssl.get_default_verify_paths()`) and whether
-   Android's folders (`/system/etc/security/cacerts`, `/apex/com.android.conscrypt/cacerts`) exist.
-   A Python built for Linux looks in its build-time folder (`/usr/local/ssl` for deps/python's
-   build), not in Android's (guess until the headset answers); then W6 must point `SSL_CERT_DIR`
-   there for Fission's AI connections.
+7. `ssl`: the required check proves that the default context holds the APK's 143 certificates
+   and starts a TLS handshake (5.4); facts recorded besides: `process.at_secure` (expected 1: the
+   reason OpenSSL ignores `SSL_CERT_FILE`), what OpenSSL finds on its own
+   (`ssl.openssl_own_lookup_certificates`, expected 0), where it looks
+   (`ssl.get_default_verify_paths()`) and whether Android's folders
+   (`/system/etc/security/cacerts`, `/apex/com.android.conscrypt/cacerts`) exist.
 8. Import times and memory on the Quest's CPU (W7).
 9. A clean exit (Python finalised, Qt's `exit()`).
 
@@ -404,7 +569,16 @@ and closes by itself. Facts it records for the next steps:
 
 - Step 2 waits for: W3's FreeCAD install with `BUILD_GUI=ON` (needs Coin + gl4es + GLU from
   deps/coin-gl4es, OCCT), change 6.1, the SONAMEs of 6.2, Fission180XR for Android (W4a), pivy.
-- The milestone was built with Chaquopy's Python and without numpy/pivy (not built yet); rebuild
-  with `build_apk.sh python-qt` once deps/python (numpy) and deps/pivy are installed: nothing else
-  changes.
+- The milestone now uses deps/python's Python and has pivy; numpy is not in it yet (deps/python's
+  numpy step stopped at "extension modules would not link libpython3.11.so" while this was built).
+  Rebuild with `build_apk.sh python-qt` once numpy is in the prefix: nothing else changes, and the
+  check then says "passed" instead of INCOMPLETE.
+- **Qt loads the libraries on the UI thread**: `super.onCreate` (Qt's `loadQtLibraries`) loads
+  `libFission180_arm64-v8a.so` and everything it links on Android's UI thread at every start. For
+  the Fission APK that is FreeCAD's core libraries with OCCT, Coin, Boost, ... (tens of MB of
+  relocations). Not measured yet; if the headset shows a long first frame or "not responding" at a
+  normal start, move FreeCAD's libraries out of the main library's NEEDED list and `dlopen` them
+  from `main()` (Qt's thread). A guess until measured.
+- A VR-visible "preparing Fission" screen: an immersive app shows only Horizon's loading dots
+  before its VR session; `FissionActivity.progress()` is there for whoever draws one.
 - The busy-frame / XR-thread design (qt-on-quest 3.4) and Fission180XR's EGL binding are W4a's.

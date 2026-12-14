@@ -306,6 +306,7 @@ GL_SITES = {
     "vr_view.py:_Context.__init__": "VR's own context: the one that may draw Coin",
     "vr_view.py:_Context.makeCurrent": "VR's own context",
     "vr_view.py:_Context.doneCurrent": "VR's own context",
+    "vr_view.py:_call": "VR's own context, current around every call into the VR module",
     "quest_gl.py:vr_gl_strings": "Quest mode's: VR's own context, for the report's OpenGL line",
 }
 GL_CALLS = ("saveImage", "grabFramebuffer", "makeCurrent", "doneCurrent")

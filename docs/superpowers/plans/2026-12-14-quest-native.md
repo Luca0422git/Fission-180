@@ -87,6 +87,13 @@ drawing to OpenGL ES / Vulkan.
   `share/doc/opencascade/LICENSE_LGPL_21.txt` and `OCCT_LGPL_EXCEPTION.txt`; it does not need OCCT's
   resources. If golden models differ on the Quest, first suspect clang's fused multiply-add on aarch64
   (`-ffp-contract=on` by default): rebuild OCCT with `-ffp-contract=off` (~35 min).
+- **Coin + gl4es + GLU for Android are installed** (deps/coin-gl4es: libgl4es_f180.so, libGLU_f180.so,
+  libCoin.so, include/f180_gl_names.h, lib/cmake/Fission180GL4ES with targets Fission180::gl4es / ::GLU and
+  an initial cache Fission180GL4ES-OpenGL.cmake for FreeCAD's SetupOpenGL). Use the PREFIX's
+  f180_gl_names.h (it has a Qt pre-include block and the GLU renames). Known risk for FreeCAD's Gui compile:
+  that Qt block can define Qt's slots/signals/emit macros before a file's own includes, which clashes with
+  QT_NO_KEYWORDS (FreeCAD sets it): if Gui files fail on keywords, fix the header's Qt block, not FreeCAD.
+  pivy for Android is installed (`_coin.cpython-311.so`: the APK ships it under a lib*.so name).
 - **The 3D view's GL context** is created even for a never-shown window (verifier's correction 3): updates
   off is not enough; quest_mode closes the context's event paths (measured 4 contexts on the Quest path vs 6).
 

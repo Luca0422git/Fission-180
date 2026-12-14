@@ -11,7 +11,10 @@
 #          with Monado's simulated controllers too (Khronos' simple controller: the hands' input);
 #      3b. the VR view in Fission (Fission180Tests/gui/vr_gui.py: the VR button, the left eye).
 #      Each gets a fresh Monado and its own log and result (xr_api.log / .json, vr.log / .json);
-#      the summary says which passed.
+#      the summary says which passed;
+#   4. Quest mode (Fission as it runs on the Quest: VR the only screen, one OpenGL context) with
+#      the pretend headset in Python: tools/fission180/android/quest_mode_check.sh (its logs in
+#      OUT_DIR/quest-mode/fake/). It needs no module build, so it runs even when 2 failed.
 #
 #   tools/fission180/xr_check.sh [--install] [OUT_DIR]
 #
@@ -136,6 +139,14 @@ if [ "${BUILT}" = 1 ]; then
 else
     echo "[Fission 180] xr_check: 3a and 3b skipped (no module)"
     FAILED+=("3a. the module API (not run)" "3b. the VR view (not run)")
+fi
+
+echo "[Fission 180] xr_check: 4. Quest mode with the pretend headset"
+if "${REPO}/tools/fission180/android/quest_mode_check.sh" "${OUT}/quest-mode"; then
+    echo "[Fission 180] xr_check: 4. Quest mode: passed"
+else
+    echo "[Fission 180] xr_check: 4. Quest mode: FAILED (see ${OUT}/quest-mode/fake/quest_mode.log)"
+    FAILED+=("4. Quest mode")
 fi
 
 if [ ${#FAILED[@]} -gt 0 ]; then

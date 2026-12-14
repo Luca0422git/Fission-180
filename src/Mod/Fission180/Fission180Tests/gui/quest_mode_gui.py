@@ -32,6 +32,21 @@ G  VR's text keyboard: a dialog asking for a name opens with its name field read
    (keys pressed at their pixels on the keyboard's panel); Backspace and 3 make it "Body 3"; a
    password field shows dots on the keyboard, never the text; a number field is the number pad's
    (no keyboard); back on the name, Enter takes it (the dialog's OK) and the keyboard goes.
+I  one OpenGL context, VR's (fission180/quest_gl.py): FreeCAD's save thumbnail is off (a saved
+   design has none, and saving made no context); the OpenGL guard is on the design's scene and
+   saw no picture drawn outside VR's context (with the real module: it saw VR's own); Capture
+   Image, the AI's screenshot, Export Everything's picture, Publish Video, a simulation's
+   animation and report pictures, the Neon self-test and self-check say they are off on the
+   Quest; the AI's render takes its software renderer; the report's OpenGL line is read through
+   VR's context; FreeCAD's own off-screen picture of the design (view.saveImage, called raw)
+   makes the guard say so once in the report view, and only once.
+J  pop-ups made off the screen by the hook still reach VR: a menu, a combo box's drop-down list
+   (on its dialog's panel); a tooltip is off the screen too (VR leaves tooltip windows out on the
+   PC as well: vr-only-gaps.md gap 2; a note says so until that is done).
+G  (also) the keyboard and the number pad never overlap while both are shown (the moment the
+   focus moves from a text field to a number field).
+K  (pretend headset) the headset ends the VR session: Quest mode starts VR again, the design in
+   front, the keyboard among its layers.
 H  the source cache was emptied once Fission's start settled.
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
@@ -42,6 +57,8 @@ The result: quest_mode-result.json in FISSION180_SMOKE_OUT (the harness's), scre
 
 import os
 import sys
+import tempfile
+import zipfile
 
 if os.environ.get("FISSION180_XR_PATH"):
     sys.path.insert(0, os.environ["FISSION180_XR_PATH"])
@@ -307,6 +324,144 @@ def e_picture():
                 facts["middle_other"] > 150, facts)
 
 
+# -- I --------------------------------------------------------------------------------------------
+def qg():
+    from fission180 import quest_gl
+
+    return quest_gl
+
+
+def i_one_context():
+    general = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    h.check("I FreeCAD's save thumbnail is off", not general.GetBool("SaveThumbnail", True),
+            qg().status()["thumbnail_was"])
+    status = qg().status()
+    h.check("I the OpenGL guard is on the design's scene", status["scenes"] >= 1, status)
+    h.check("I ... and saw no picture of it drawn outside VR's context", status["renders_outside_vr"] == 0
+            and not status["told_outside"], status)
+    if S["xr"] is None:  # (the real module draws the design: the guard sees VR's own pictures)
+        h.check("I ... and saw VR draw it in VR's own context", status["renders_in_vr"] > 0, status)
+    h.note("guard", "the guard's callback ran %d times (%d GL pictures, %d in VR's context) by frame %d"
+           % (status["calls"], status["renders"], status["renders_in_vr"], frames()))
+    S["save_dir"] = tempfile.mkdtemp(prefix="fission180-quest-")
+    path = os.path.join(S["save_dir"], "QuestBox.FCStd")
+    App.getDocument(S["doc"]).saveAs(path)
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+    h.check("I a saved design has no thumbnail (none drawn)", "GuiDocument.xml" in names
+            and not any(n.startswith("thumbnails/") for n in names), names)
+    _view, gl = _gl()
+    h.check("I ... and saving made no OpenGL context for the 3D view", not _gl_made(gl))
+    h.check("I ... nor drew the design outside VR's context", qg().status()["renders_outside_vr"] == 0,
+            qg().status())
+
+
+i_one_context.ready = lambda: qg().status()["scenes"] >= 1
+i_one_context.ready_what = "the OpenGL guard on the design's scene (Quest mode's 1 s watch)"
+
+
+def _raises(fn, *args):
+    try:
+        fn(*args)
+    except Exception as exc:
+        return exc
+    return None
+
+
+def i_turned_off():
+    from fission180 import capture_ui, export
+    from fission180.ai import bridge, executor
+
+    words = "not available on the Quest"
+    doc = App.getDocument(S["doc"])
+    body = doc.addObject("PartDesign::Body", "QuestBody")  # (Export Everything and the AI's
+    block = body.newObject("PartDesign::AdditiveBox", "QuestBlock")  # software render take bodies)
+    block.Length, block.Width, block.Height = 40.0, 30.0, 20.0
+    doc.recompute()
+    target = os.path.join(S["save_dir"], "capture.png")
+    exc = _raises(capture_ui.save, target, 96, 64)
+    h.check("I Capture Image's picture is refused with a plain sentence", isinstance(exc, IOError)
+            and words in str(exc) and not os.path.exists(target), exc)
+    before = qg().status()["refused"].get("capture", 0)
+    Gui.runCommand("Fission180_CaptureImage")
+    h.check("I ... and its command says so before any dialog", qg().status()["refused"].get("capture", 0)
+            == before + 1 and capture_ui._state.get("dialog") is None, qg().status()["refused"])
+    host = bridge.GuiHost()
+    answer = executor.run("screenshot", {"width": 96, "height": 64}, host)
+    h.check("I the AI's screenshot is refused and told what to use", answer.get("is_error")
+            and "renderer software" in answer.get("text", ""), answer.get("text"))
+    answer = executor.run("render", {"width": 96, "height": 64}, host)
+    h.check("I the AI's render takes its software renderer (no second OpenGL context)",
+            not answer.get("is_error") and "software renderer" in answer.get("text", "")
+            and bool(answer.get("image_png_base64")), answer.get("text"))
+    answer = executor.run("render", {"width": 96, "height": 64, "renderer": "window"}, host)
+    h.check("I ... and the window renderer is refused with the reason", answer.get("is_error")
+            and "renderer software" in answer.get("text", ""), answer.get("text"))
+    asked = []
+    folder = os.path.join(S["save_dir"], "export")
+    written = export.export_everything(doc, folder, [body], asked.append, "QuestBox")
+    h.check("I Export Everything writes its files without the picture", not asked and "png" not in written
+            and "step" in written and os.path.isfile(written["step"]), sorted(written))
+    from fission180 import animation_video
+
+    exc = _raises(animation_video.check, App.getDocument(S["doc"]), {})
+    h.check("I Publish Video is refused with a plain sentence", exc is not None and words in str(exc), exc)
+    from fission180 import simulation_results_panels as sim
+
+    exc = _raises(sim.save_animation, None, os.path.join(S["save_dir"], "a.gif"))
+    h.check("I a simulation's animation is refused with a plain sentence", isinstance(exc, ValueError)
+            and words in str(exc), exc)
+    h.check("I a simulation report has no pictures", sim._pictures(None, S["save_dir"], (96, 64)) == []
+            and sim._setup_picture(None, None, S["save_dir"], (96, 64)) == [])
+    from fission180 import neon_selfcheck, neon_shader
+
+    neon_shader.reset()
+    ok, why = neon_shader.self_test()
+    h.check("I the Neon rim light's self-test is not tried (no context of its own)",
+            not ok and "not tried on the Quest" in why, why)
+    report = neon_selfcheck.run()
+    h.check("I the Neon self-check is not run (it measures the desktop 3D view)",
+            "not run on the Quest" in report, report)
+    reads = qg().status()["vr_reads"]
+    gpu = neon_selfcheck.gpu_string()
+    from fission180 import report_ui
+
+    report_ui._state["gl"] = None
+    line = report_ui.gl_info()
+    h.check("I the graphics are read through VR's own context (the report's OpenGL line too)",
+            qg().status()["vr_reads"] == reads + 2 and line not in ("", "unknown") and gpu == line, (gpu, line))
+    status = qg().status()
+    h.check("I every guard is in (none renamed)", not status["missing"] and len(status["wrapped"]) >= 15,
+            status)
+    h.check("I none of this drew the design outside VR's context", status["renders_outside_vr"] == 0, status)
+
+
+def _guard_lines():
+    return h.report_text().count("drew a design in an OpenGL context that is not VR's")
+
+
+def i_guard():
+    """FreeCAD's own off-screen picture (what Std_ViewScreenShot and TechDraw's 3D view do): the
+    guard sees Coin draw the design in another context and says so once."""
+    view, _gl_widget = _gl()
+    S["guard_lines"] = _guard_lines()
+    for k in range(2):
+        view.saveImage(os.path.join(S["save_dir"], "raw%d.png" % k), 96, 64, "Current")
+
+
+i_guard.done = lambda: _guard_lines() >= 1
+i_guard.done_what = "the guard's line in the report view"
+
+
+def i_guard_once():
+    status = qg().status()
+    h.check("I FreeCAD's own off-screen picture: the guard saw Coin draw outside VR's context",
+            status["told_outside"] and status["renders_outside_vr"] >= 2, status)
+    h.check("I ... and said so once (not for each picture)", _guard_lines() == 1, _guard_lines())
+    _view, gl = _gl()
+    h.check("I ... the 3D view's own context still never made", not _gl_made(gl))
+
+
 # -- F --------------------------------------------------------------------------------------------
 def f_message():
     box = QtWidgets.QMessageBox(Gui.getMainWindow())
@@ -337,6 +492,132 @@ def f_off_screen():
 
 f_off_screen.done = lambda: not S["box"].isVisible() and not _mirrored(S["box"])
 f_off_screen.done_what = "the message box gone from VR"
+
+
+# -- J --------------------------------------------------------------------------------------------
+def _off(widget):
+    handle = widget.windowHandle()
+    return widget.testAttribute(QtCore.Qt.WA_DontShowOnScreen) and (handle is None or not handle.isExposed())
+
+
+def j_menu():
+    main = Gui.getMainWindow()
+    menu = QtWidgets.QMenu(main)
+    menu.addAction("Quest item one")
+    menu.addAction("Quest item two")
+    menu.popup(main.mapToGlobal(QtCore.QPoint(120, 120)))
+    S["menu"] = menu
+
+
+j_menu.done = lambda: S["menu"].isVisible() and _mirrored(S["menu"])
+j_menu.done_what = "the menu shown in VR as a panel"
+
+
+def j_menu_seen():
+    menu = S["menu"]
+    h.check("J a menu (a pop-up) is off the screen", _off(menu))
+    h.check("J ... and VR shows it as a panel", _mirrored(menu))
+    S["freed"] = qm().status()["focus_freed"]
+    menu.close()
+
+
+j_menu_seen.done = lambda: not S["menu"].isVisible() and not _mirrored(S["menu"])
+j_menu_seen.done_what = "the menu gone from VR"
+
+
+def _focus_in(window):
+    focus = QtWidgets.QApplication.focusWidget()
+    return focus is not None and (focus is window or window.isAncestorOf(focus))
+
+
+def j_menu_closed():
+    h.check("J a closed menu keeps no keyboard focus (no window is active on the Quest to take it back)",
+            not _focus_in(S["menu"]), QtWidgets.QApplication.focusWidget())
+
+
+def j_combo():
+    dialog = QtWidgets.QDialog(Gui.getMainWindow())
+    dialog.setWindowTitle("Choose")
+    layout = QtWidgets.QVBoxLayout(dialog)
+    combo = QtWidgets.QComboBox()
+    combo.addItems(["Steel", "Aluminium", "Plastic"])
+    layout.addWidget(combo)
+    dialog.open()
+    S.update(choose=dialog, combo=combo)
+
+
+j_combo.done = lambda: S["choose"].isVisible() and _mirrored(S["choose"])
+j_combo.done_what = "the dialog with a combo box shown in VR"
+
+
+def _drop_down():
+    return S["combo"].view().window()
+
+
+def j_combo_open():
+    S["combo"].showPopup()
+
+
+j_combo_open.done = lambda: _drop_down().isVisible() and _mirrored(_drop_down())
+j_combo_open.done_what = "the combo box's drop-down list shown in VR"
+
+
+def j_combo_seen():
+    from fission180 import vr_windows
+
+    drop = _drop_down()
+    h.check("J a combo box's drop-down list is a pop-up window of its own", drop.isWindow()
+            and drop is not S["choose"] and vr_windows.window_kind(drop) == "popup",
+            drop.metaObject().className())
+    h.check("J ... off the screen", _off(drop))
+    h.check("J ... and VR shows it as a panel", _mirrored(drop))
+    S["combo"].hidePopup()
+
+
+j_combo_seen.done = lambda: not _drop_down().isVisible() and not _mirrored(_drop_down())
+j_combo_seen.done_what = "the drop-down list gone from VR"
+
+
+def j_combo_closed():
+    h.check("J a closed drop-down list keeps no keyboard focus either (VR's number pad looks for the "
+            "field the laser clicked only while no widget has it)", not _focus_in(_drop_down()),
+            QtWidgets.QApplication.focusWidget())
+    h.check("J ... let go by Quest mode", qm().status()["focus_freed"] >= S["freed"] + 1, qm().status())
+    S["choose"].done(0)
+
+
+j_combo_closed.done = lambda: not S["choose"].isVisible() and not _mirrored(S["choose"])
+j_combo_closed.done_what = "the dialog gone from VR"
+
+
+def _tooltip():
+    for widget in QtWidgets.QApplication.topLevelWidgets():
+        if widget.isVisible() and widget.windowType() == QtCore.Qt.ToolTip and widget.metaObject().className() == "QTipLabel":
+            return widget
+    return None
+
+
+def j_tooltip():
+    main = Gui.getMainWindow()
+    QtWidgets.QToolTip.showText(main.mapToGlobal(QtCore.QPoint(60, 60)), "A Quest tooltip", main)
+
+
+j_tooltip.done = lambda: _tooltip() is not None
+j_tooltip.done_what = "Qt's tooltip shown"
+
+
+def j_tooltip_seen():
+    tip = _tooltip()
+    h.check("J a tooltip is off the screen too", _off(tip))
+    shown = _mirrored(tip)
+    # vr_windows leaves Qt.ToolTip windows out, on the PC too (vr-only-gaps.md gap 2, M2b: read-only
+    # panels). Once VR shows them, this note becomes a check that it does.
+    h.note("tooltip", "VR shows tooltip windows: %s (vr-only-gaps.md gap 2)" % shown)
+    QtWidgets.QToolTip.hideText()
+
+
+j_tooltip_seen.done = lambda: _tooltip() is None
+j_tooltip_seen.done_what = "the tooltip gone"
 
 
 # -- G --------------------------------------------------------------------------------------------
@@ -442,11 +723,56 @@ def g_password_hidden():
     h.check("G a password shows dots on the keyboard, never its text",
             line == ("•••", "") and "skx" not in "".join(kb._painted[0]),
             (line, kb._painted[0] if kb._painted else None))
-    S["number"].setFocus()
+    _laser_click(S["number"])  # (the number field clicked with the laser: the number pad's)
 
 
-g_password_hidden.done = lambda: not keyboard().visible()
-g_password_hidden.done_what = "the keyboard goes for a number field (the number pad's)"
+g_password_hidden.done = _pad_visible
+g_password_hidden.done_what = "the number pad comes for the number field clicked"
+
+
+def _laser_click(widget):
+    """A trigger press and release on the widget through its window's panel in VR (what the
+    panels layer calls when the laser points there)."""
+    from fission180 import vr_panels
+
+    window = widget.window()
+    panel = next(p for p in vr_panels.live() if getattr(p, "widget", None) is window)
+    x, y = panel.panel_pixel(widget.mapTo(window, widget.rect().center()))
+    panel._press("left", x, y)
+    panel._release("left", x, y)
+
+
+def _plane_rect(panel):
+    """(x0, y0, x1, y1) of a panel on the left controller, in the panels' plane."""
+    from fission180 import vr_math as m
+    from fission180 import vr_panels
+
+    local = m.pose_mul(m.pose_inverse(vr_panels.hand_frame()), panel.pose)[0]
+    w, h_ = panel.width_m / 2.0, panel.height_m / 2.0
+    return (local[0] - w, local[1] - h_, local[0] + w, local[1] + h_)
+
+
+def _pad_panel():
+    for slot in vv().context().slots:
+        if slot.name == "keypad":
+            return slot.layer.panel
+    return None
+
+
+def g_pad_and_keyboard():
+    from fission180 import vr_keyboard_core as core
+
+    kb, pad = keyboard(), _pad_panel()
+    both = kb.visible() and pad is not None and pad.visible
+    h.note("grace", "keyboard and number pad both shown at this moment: %s" % both)
+    a, b = _plane_rect(kb.panel), _plane_rect(pad)
+    h.check("G the keyboard and the number pad never overlap (both on screen when the focus moves)",
+            not core.overlap(a, b), (a, b))
+    h.check("G ... the keyboard below the pad", a[3] <= b[1] + 1e-9, (a, b))
+
+
+g_pad_and_keyboard.done = lambda: not keyboard().visible()
+g_pad_and_keyboard.done_what = "the keyboard goes for a number field (the number pad's)"
 
 
 def g_enter():
@@ -475,6 +801,43 @@ def g_done():
     h.check("G the keys went as key presses (text and keys)", "text" in kinds and "key" in kinds, kinds[:20])
 
 
+# -- K --------------------------------------------------------------------------------------------
+def k_headset_ends():
+    """(the pretend headset) The headset ends the VR session (on the Quest: the person took it
+    off long enough, or the runtime stopped it): Quest mode starts VR again."""
+    if S["xr"] is None:
+        h.note("restart", "with Monado the session is not ended here (the pretend headset's run checks it)")
+        return
+    S["ends_before"] = qm().status()["vr_ends"]
+    S["starts_before"] = qm().status()["vr_starts"]
+    S["xr"].end = "the pretend headset ended the session (test)"
+
+
+def _back():
+    status = qm().status()
+    return (vv().running() and status["vr_ends"] > S["ends_before"] and status["vr_starts"] > S["starts_before"]
+            and vv().STATE["frames"] >= 5)
+
+
+k_headset_ends.done = lambda: S["xr"] is None or _back()
+k_headset_ends.done_what = "VR started again by Quest mode, 5 frames shown"
+
+
+def k_back():
+    if S["xr"] is None:
+        return
+    status = qm().status()
+    h.check("K the headset ended the session and Quest mode started VR again",
+            status["vr_ends"] == S["ends_before"] + 1 and status["vr_starts"] == S["starts_before"] + 1
+            and vv().running(), status)
+    h.check("K ... said in the report view", "Quest mode: VR ended" in h.report_text())
+    h.check("K ... the design in front shown again", vv().STATE.get("doc") == S["doc"], vv().STATE.get("doc"))
+    names = [slot.name for slot in vv().context().slots]
+    h.check("K ... with the keyboard among its layers", "keyboard" in names, names)
+    xr = S["xr"]
+    h.check("K ... the module's contract kept", not xr.problems and xr.stray_renders == 0, xr.problems)
+
+
 # -- H --------------------------------------------------------------------------------------------
 def h_cache():
     freed = qm().status()["cache_freed"]
@@ -489,6 +852,9 @@ h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
-         e_picture, f_message, f_off_screen, g_dialog, g_keyboard_place, g_backspace, g_password, g_password_typed,
-         g_password_hidden, g_enter, g_press_enter, g_done, h_cache]
+         e_picture, i_one_context, i_turned_off, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
+         j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
+         j_tooltip_seen, g_dialog, g_keyboard_place,
+         g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
+         g_done, k_headset_ends, k_back, h_cache]
 h.run("quest_mode", STEPS, paced_by="state")

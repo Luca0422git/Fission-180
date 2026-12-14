@@ -29,7 +29,16 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   at the pixel under the laser (vr_pointer.py), which needs the view's real size;
 - Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used;
 - when the application is asked to quit, FreeCAD's main window is closed first, its own way (Qt
-  closes only windows that are on a screen: _quit_asked).
+  closes only windows that are on a screen: _quit_asked);
+- a pop-up that closes lets the keyboard focus go (Qt gives it back only to an active window,
+  and none ever is on the Quest: _popup_hidden);
+- one OpenGL context, VR's (quest_gl.py): FreeCAD's save thumbnail (set off in at_init), the
+  Neon self-tests and every off-screen picture of the 3D view (Capture Image, the AI's
+  screenshot, Export Everything's picture, videos, simulation pictures) are off with a plain
+  sentence; the report's OpenGL line is read through VR's context; a guard on each design's
+  scene logs once if Coin ever draws it in another context.
+Each of these is a step of its own (quest_mode_core.run_steps): one that raises is told and the
+rest still run; VR's start is scheduled first and no window goes off the screen unless it was.
 
 Once FreeCAD runs (a moment after Fission's own start):
 - VR starts by itself (FISSION180_TEST_QUEST_MODE=fake: once the test gave vr_view.XR_MODULE
@@ -42,7 +51,8 @@ Once FreeCAD runs (a moment after Fission's own start):
   failures: quest_mode_core.Restarts);
 - VR's text keyboard (vr_keyboard.py) is one of VR's layers;
 - once Fission's start has settled, Python's cache of source lines is emptied (E1-01: PySide's
-  import check fills it; a later traceback reads the file again).
+  import check fills it; a later traceback reads the file again);
+- every second, the OpenGL guard is put on the scene of any design opened since (quest_gl).
 
 Never lets an exception out of a timer or handler: one report line, Fission goes on.
 """
@@ -72,6 +82,9 @@ STATE = {
     "refused": [],  # the ways out refused (why), in order (tests)
     "told": set(),  # VR start problems already reported
     "cache_freed": None,  # (files, characters) emptied from linecache
+    "focus_freed": 0,  # pop-ups hidden with the keyboard focus still in them (_popup_hidden)
+    "gui_steps": None,  # quest_mode_core.run_steps' result at window start
+    "launch_steps": None,  # ... and when VR was launched
     "warned": set(),
 }
 
@@ -111,6 +124,12 @@ def at_init():
         App.ParamGet(SPLASH[0]).SetBool(SPLASH[1], False)
         log("Quest mode: %s. VR is the only screen; the start-up code of FreeCAD's %s is not run"
             % (core.describe(mode()), ", ".join(core.SKIPPED_GUI_ADDONS)))
+        try:
+            from . import quest_gl
+
+            quest_gl.at_init()  # (FreeCAD's save thumbnail off: one OpenGL context, VR's)
+        except Exception as exc:
+            _warn_once("the save thumbnail", exc)
         return True
     except Exception as exc:
         _warn_once("at start", exc)
@@ -134,11 +153,13 @@ class _Hook:
         if cls.cls is None:
             QtCore, _QtWidgets = _qt()
             show, resize, quit_event = QtCore.QEvent.Show, QtCore.QEvent.Resize, QtCore.QEvent.Quit
+            hide, popup = QtCore.QEvent.Hide, QtCore.Qt.Popup
             application = QtCore.QCoreApplication
 
             class WindowHook(QtCore.QObject):
                 """A window shown goes off the screen; an OpenGL widget never makes its OpenGL
-                context (_gl_event); the application asked to quit: FreeCAD's main window closes
+                context (_gl_event); a pop-up hidden does not keep the keyboard focus
+                (_popup_hidden); the application asked to quit: FreeCAD's main window closes
                 first (_quit_asked). Every other event goes on untouched. (An application-wide
                 filter sees each event before the widget's own filters and handlers.)"""
 
@@ -151,6 +172,9 @@ class _Hook:
                                     return _gl_event(obj, kind == show)
                                 if kind == show and obj.isWindow():
                                     _off_screen(obj)
+                        elif kind == hide:
+                            if obj.isWidgetType() and obj.isWindow() and obj.windowType() == popup:
+                                _popup_hidden(obj)
                         elif kind == quit_event and isinstance(obj, application):
                             return _quit_asked()
                     except Exception as exc:
@@ -168,6 +192,26 @@ def _off_screen(widget):
         return False
     widget.setAttribute(QtCore.Qt.WA_DontShowOnScreen, True)
     STATE["off_screen"] += 1
+    return True
+
+
+def _popup_hidden(popup):
+    """A pop-up (a menu, a combo box's list) was hidden. Qt gave it the keyboard focus when it
+    opened (a pop-up counts as active) and, when it closes, gives the focus back only to the
+    active window: on the Quest none is ever active (no window is on a screen), so the focus
+    stayed in the hidden pop-up, and VR's number pad, which looks for the window the laser
+    clicked only while no widget has the focus (vr_keypad.focus_field), never came for a
+    number field after the first drop-down list (seen in quest_mode_gui.py, step G). The focus
+    is let go here instead: no widget has it, as with no active window. True when it was."""
+    _QtCore, QtWidgets = _qt()
+    focus = QtWidgets.QApplication.focusWidget()
+    if focus is None or not (focus is popup or popup.isAncestorOf(focus)):
+        return False
+    other = QtWidgets.QApplication.activePopupWidget()
+    if other is not None and other is not popup:
+        return False  # (a menu above it still open: Qt's own focus handling holds)
+    focus.clearFocus()
+    STATE["focus_freed"] += 1
     return True
 
 
@@ -219,9 +263,48 @@ def _gl_event(widget, shown):
     return parent is None or not parent.inherits("QAbstractScrollArea")
 
 
+def _hide_freecad_gl(main):
+    """FreeCAD's hidden OpenGL widget (MainWindow.cpp: it makes Qt compose the window with
+    OpenGL from the start): never shown here, so it never makes a context."""
+    from PySide6 import QtOpenGLWidgets
+
+    for gl in main.findChildren(QtOpenGLWidgets.QOpenGLWidget):
+        if gl.parentWidget() is not None and gl.parentWidget().isWindow():
+            quiet_view(gl)
+            gl.hide()
+
+
+def _windows_up_off_screen(app):
+    for widget in app.topLevelWidgets():  # (anything already up: the splash on a PC test)
+        if widget.isVisible():
+            _off_screen(widget)
+
+
+def _install_hook(app):
+    hook = _Hook.make()
+    app.installEventFilter(hook)
+    STATE["hook"] = hook
+
+
+def _open_in_fission():
+    from . import start_in
+
+    start_in.apply(True)  # (FreeCAD opens in Fission: there is nothing else on the Quest)
+
+
+def _one_gl_context():
+    from . import quest_gl
+
+    quest_gl.install()
+
+
 def at_gui_init():
     """From InitGui.py (the end of it). On the Quest: the window settings above, and VR's start
-    once FreeCAD runs. True when Quest mode is on."""
+    once FreeCAD runs. Each step on its own (quest_mode_core.run_steps): one that raises is told
+    in the report view and the others still run. VR's start is scheduled first, and no window
+    goes off the screen unless it was (and the hook that closes an off-screen main window at
+    quit is in): a failed step never leaves every window off the screen with no VR. True when
+    Quest mode is on and VR's start is scheduled."""
     try:
         if not active():
             return False
@@ -229,38 +312,34 @@ def at_gui_init():
         import FreeCADGui as Gui
 
         app = QtWidgets.QApplication.instance()
-        app.setAutoSipEnabled(False)  # (Android's phone keyboard: never; VR has its own)
-        QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)
-        hook = _Hook.make()
-        app.installEventFilter(hook)
-        STATE["hook"] = hook
-        main = Gui.getMainWindow()
-        _off_screen(main)
-        # FreeCAD's hidden OpenGL widget (MainWindow.cpp: it makes Qt compose the window with
-        # OpenGL from the start): never shown here, so it never makes a context
-        from PySide6 import QtOpenGLWidgets
-
-        for gl in main.findChildren(QtOpenGLWidgets.QOpenGLWidget):
-            if gl.parentWidget() is not None and gl.parentWidget().isWindow():
-                quiet_view(gl)
-                gl.hide()
-        for widget in app.topLevelWidgets():  # (anything already up: the splash on a PC test)
-            if widget.isVisible():
-                _off_screen(widget)
-        try:
-            from . import start_in
-
-            start_in.apply(True)  # (FreeCAD opens in Fission: there is nothing else on the Quest)
-        except Exception as exc:
-            _warn_once("opening in Fission", exc)
-        app.aboutToQuit.connect(_quitting)
-        # after Fission's own start (InitGui.py scheduled it first)
-        QtCore.QTimer.singleShot(0, _launch)
-        log("Quest mode: windows off the screen, the 3D view does not draw, VR starts by itself")
-        return True
+        if app is None:
+            raise RuntimeError("no QApplication yet")
     except Exception as exc:
         _warn_once("at window start", exc)
         return False
+    launch = "VR's start"
+    hook = "the window hook"
+    steps = [
+        # after Fission's own start (InitGui.py scheduled it before this runs)
+        (launch, lambda: QtCore.QTimer.singleShot(0, _launch)),
+        ("the phone keyboard off", lambda: app.setAutoSipEnabled(False)),  # (VR has its own)
+        ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
+        ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
+        (hook, lambda: _install_hook(app), launch),
+        ("the main window off the screen", lambda: _off_screen(Gui.getMainWindow()), hook),
+        ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),
+        ("the windows already up off the screen", lambda: _windows_up_off_screen(app), hook),
+        ("opening in Fission", _open_in_fission),
+        ("one OpenGL context", _one_gl_context),
+    ]
+    result = core.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
+    STATE["gui_steps"] = result
+    if launch not in result["done"]:
+        return False
+    log("Quest mode: windows off the screen, the 3D view does not draw, VR starts by itself%s"
+        % ("" if not result["failed"] and not result["skipped"]
+           else " (not done: %s)" % ", ".join(result["failed"] + result["skipped"])))
+    return True
 
 
 # -- VR: started by itself, VR-only ---------------------------------------------------------------
@@ -348,47 +427,74 @@ def _guard_exits(vr_view):
         warn("Quest mode: VR's %s could not be guarded (vr_view / view_ui changed?)" % ", ".join(missing))
 
 
-def _prepare_vr():
+def _empty_start():
     vr_view = _vr()
     if hasattr(vr_view, "EMPTY_START"):
         vr_view.EMPTY_START = True  # (VR starts with no design in front: an empty world)
     else:
         warn("Quest mode: vr_view has no EMPTY_START: VR waits for a design to start")
-    try:
-        from . import vr_windows
 
-        if hasattr(vr_windows, "OFF_SCREEN_SHOWN"):
-            vr_windows.OFF_SCREEN_SHOWN = True  # (every window is off the screen: VR shows them all)
-        else:
-            warn("Quest mode: vr_windows has no OFF_SCREEN_SHOWN: VR shows no dialogs")
-    except Exception as exc:
-        _warn_once("VR's windows", exc)
-    layers = getattr(vr_view, "LAYER_MODULES", None)
+
+def _all_windows_in_vr():
+    from . import vr_windows
+
+    if hasattr(vr_windows, "OFF_SCREEN_SHOWN"):
+        vr_windows.OFF_SCREEN_SHOWN = True  # (every window is off the screen: VR shows them all)
+    else:
+        warn("Quest mode: vr_windows has no OFF_SCREEN_SHOWN: VR shows no dialogs")
+
+
+def _keyboard_layer():
+    layers = getattr(_vr(), "LAYER_MODULES", None)
     if isinstance(layers, list) and "vr_keyboard" not in layers:
         at = layers.index("vr_pointer") if "vr_pointer" in layers else len(layers)
         layers.insert(at, "vr_keyboard")  # (after the number pad: its fields come first)
-    _guard_exits(vr_view)
+
+
+def _prepare_steps():
+    """VR made ready for the Quest, step by step (_launch runs them, each on its own)."""
+    return [
+        ("VR with no design in front", _empty_start),
+        ("every window shown in VR", _all_windows_in_vr),
+        ("VR's text keyboard", _keyboard_layer),
+        ("VR's ways out guarded", lambda: _guard_exits(_vr())),
+    ]
+
+
+def _start_watch():
+    QtCore, _QtWidgets = _qt()
+    timer = QtCore.QTimer()
+    timer.setInterval(WATCH_MS)
+    timer.timeout.connect(_watch)
+    timer.start()
+    STATE["watch"] = timer
+
+
+def _guard_scenes():
+    from . import quest_gl
+
+    quest_gl.guard_views()
 
 
 def _launch():
     """Once FreeCAD runs: VR starts, a watch keeps it on, the source cache is emptied when the
-    start has settled. Never raises."""
+    start has settled. Each step on its own (a VR hook that could not be set does not keep VR
+    from starting, nor the watch from running). Never raises."""
     try:
         if STATE["launched"] or STATE["quitting"]:
             return
         STATE["launched"] = True
-        QtCore, _QtWidgets = _qt()
-        _prepare_vr()
         STATE["restarts"] = core.Restarts()
-        try_start()
-        timer = QtCore.QTimer()
-        timer.setInterval(WATCH_MS)
-        timer.timeout.connect(_watch)
-        timer.start()
-        STATE["watch"] = timer
-        _empty_cache_when_settled(0)
     except Exception as exc:
         _warn_once("starting VR", exc)
+        return
+    steps = [(name, fn) for name, fn in _prepare_steps()] + [
+        ("VR started", try_start),
+        ("the watch", _start_watch),
+        ("the OpenGL guard", _guard_scenes),
+        ("the source cache", lambda: _empty_cache_when_settled(0)),
+    ]
+    STATE["launch_steps"] = core.run_steps(steps, lambda name, exc: _warn_once("starting VR: %s" % name, exc))
 
 
 def try_start(now=None):
@@ -429,6 +535,7 @@ def _watch():
     try:
         if STATE["quitting"]:
             return
+        _guard_scenes()  # (a design opened since: the OpenGL guard on its scene too)
         vr_view = _vr()
         restarts = STATE["restarts"]
         now = time.monotonic()
@@ -457,6 +564,12 @@ def _quitting():
             app = QtWidgets.QApplication.instance()
             if app is not None:
                 app.removeEventFilter(hook)
+        try:
+            from . import quest_gl
+
+            quest_gl.remove()
+        except Exception as exc:
+            _warn_once("quitting (the OpenGL guards)", exc)
         vr_view = _vr()
         if vr_view.running():
             vr_view.stop()
@@ -503,4 +616,7 @@ def status():
         "vr_ends": restarts.ends if restarts is not None else 0,
         "cache_freed": STATE["cache_freed"],
         "launched": STATE["launched"],
+        "focus_freed": STATE["focus_freed"],
+        "gui_steps": STATE.get("gui_steps"),
+        "launch_steps": STATE.get("launch_steps"),
     }

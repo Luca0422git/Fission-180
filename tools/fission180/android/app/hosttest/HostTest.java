@@ -12,6 +12,8 @@
 //   broken       a zip that is not a zip: main()'s wait returns the error; install-status.txt FAILED;
 //                no half-unpacked folder taken for a finished one (no stamp)
 //   noexternal   no external files folder (getExternalFilesDir null): results go to files/results
+//   noplan       no install plan in the APK: onCreate still returns and Qt starts; main() gets the
+//                error, install-status.txt says FAILED, F180_INSTALL_ERROR is set
 //   time N       N first starts without a gate (fresh folders): prints the unpack times
 // Prints "[Fission 180] hosttest: PASS <scenario>" or a FAIL line and exits 1.
 import android.content.res.AssetManager;
@@ -201,6 +203,17 @@ public class HostTest
             check(results.getPath().equals(Os.ENV.get("F180_RESULTS_DIR")), "F180_RESULTS_DIR = "
                   + Os.ENV.get("F180_RESULTS_DIR"));
             check(read(status).startsWith("[Fission 180] ready"), "install-status.txt in files/results");
+            break;
+        }
+        case "noplan": {
+            new FissionActivity().onCreate(new Bundle());
+            check("main".equals(QtActivity.superOnCreateThread), "Qt's onCreate still ran");
+            QtActivity.qtMainThread.join(TimeUnit.MINUTES.toMillis(1));
+            final String r = QtActivity.mainWaitResult;
+            check(r != null && r.startsWith("preparing the app's files failed"), "main()'s wait returned: " + r);
+            check(read(status).startsWith("[Fission 180] FAILED: preparing the app's files"),
+                  "install-status.txt: " + read(status).split("\n")[0]);
+            check(Os.ENV.containsKey("F180_INSTALL_ERROR"), "F180_INSTALL_ERROR = " + Os.ENV.get("F180_INSTALL_ERROR"));
             break;
         }
         case "time": {

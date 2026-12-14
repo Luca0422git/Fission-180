@@ -17,6 +17,7 @@
 #   again       second start: nothing unpacked, main() does not wait
 #   noexternal  no external files folder: the results folder falls back to <files>/results
 #   broken      a damaged zip: main() gets the error, install-status.txt says FAILED, no stamp
+#   noplan      no install plan in the APK: Qt still starts, main() gets the error, FAILED status
 #   --time N    N first starts on fresh folders: the unpack time of these zips on this machine
 # What it cannot show: ART instead of HotSpot, the headset's storage, Android's own classes.
 set -euo pipefail
@@ -68,6 +69,8 @@ head -c 4096 /dev/urandom | tr -d 'PK' > "${W}/broken-assets/${first_zip}"
 printf 'PK\003\004 this is not a zip' | cat - "${W}/broken-assets/${first_zip}" > "${W}/broken-assets/${first_zip}.x"
 mv "${W}/broken-assets/${first_zip}.x" "${W}/broken-assets/${first_zip}"
 A="${W}/broken-assets" run "${W}/c" broken || rc=1
+mkdir -p "${W}/empty-assets"
+A="${W}/empty-assets" run "${W}/d" noplan || rc=1
 if [ "${rc}" = 0 ]; then
     f180_log "hosttest: FissionActivity passed every scenario"
 else

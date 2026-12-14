@@ -124,6 +124,23 @@ per core than this sandbox (the same assumption as the other sweeps).
   `book_hardware_joint.py`, `book_hardware_inch.py`, `book_hardware_oring_bearing.py`,
   `Fission180Tests/unit/test_hardware_core.py`; a headless check that `spot()` / `similar()`
   answers are equal before / after on the three plates.
+- **Verification (2026-12-14): confirmed; fix 2 must be changed, as written it breaks.** Code and
+  callers are as stated (`hardware_ui.py:815-832` -> `hardware.py:577` once per place per change;
+  `similar` -> `_hole_place` -> `_stack` over every face for every round face); every cited line
+  checked; numbers match `ops_bench.out` / `spot_prof.out`. Fix 1 holds: a pick is the clicked
+  feature (`hole_common.py:123-140`: a Body pick becomes its Tip), whose shape does not change while
+  Hardware adds holes after it. Fix 2 fails: `obj.Shape` is handed out read-only
+  (`src/Mod/Part/App/PropertyTopoShape.cpp:178-185`, `setConst`) and `transformShape` is not a const
+  method (`src/Mod/Part/App/TopoShape.pyi:452`; check in
+  `src/Tools/bindings/templates/templateClassPyExport.py:611-614`). freecadcmd printed
+  `ReferenceError This object is immutable, you can not set any attribute or call a non const method`
+  (`v06/const_test.out`): every place on a body with a non-identity global placement (a moved
+  body, a body in a moved component) would fail with "The part cannot go there". Use
+  `obj.Shape.transformed(place.toMatrix())` (a const method) or `Part.Shape(obj.Shape)` then
+  `transformShape`: 0.02-0.13 ms and 0.03 ms against 5.4-5.9 ms for today's copy on plate200, same
+  boxes and face centres, still sharing the geometry (`v06/gs_test.out`). The `spot` memo keeps
+  shapes alive for its `isPartner` check: clear it when the dialog closes (else S06-09's retention
+  again).
 
 ### S06-02 Hole and Hardware previews: two volume integrals per hole, two or three timeline builds and a part box, every preview (freeze; per operation)
 
@@ -167,6 +184,16 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Test: `hole.py`, `hole_qa.py`, `hole_qa_more.py`, `hole_qa_part.py`, `book_modifyc_hole_drag.py`
   (the "misses the part" message after dragging off the face), `hole_edges.py`, `hole_sketch.py`,
   the hardware scenarios of S06-01, `Fission180Tests/unit/test_hole_drag_step.py`.
+- **Verification (2026-12-14): confirmed.** `hole.misses` (`hole.py:1650-1659`) runs from
+  `problem()` after every preview recompute (`hole_ui.py:1434-1457`, `:1517-1528`) and again at OK
+  (`:1768`); Hardware's `problem()` (`hardware_ui.py:872-884`) loops over `holes_of`, which lists the
+  first hole then the further ones (`hardware.py:243-248`), the order the chain is built in, so a
+  `shape_checks`-style memo of 8 entries gives N+1 integrals. `hashCode` is stable across reads
+  (`vol_bench.out`). Timeline reads: `apply` -> `sync_label` -> `display_name` (`hole.py:228-251`,
+  `:1580`), `_refresh_fields` -> `_ref_text` (`hole_ui.py:790`, `:1823-1838`), To (`hole.py:1172`).
+  Fix 2's label sync must be decided per target: a face clicked on another body drops the hole and
+  makes a new one (`hole_ui.py:962-972`, `:990`), which is a "first apply" again. Volume memos
+  are safe.
 
 ### S06-03 The hover ghost keeps up to 40 ghost meshes and never lets go of them (ram; per event, kept)
 
@@ -198,6 +225,13 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: low (1, 2). 3 changes the triangle count of some ghosts.
 - Test: `browser_ghost.py`, `browser_sketch_in_hidden_body.py`, `browser_opacity_hover.py`; a check
   that `_CACHE` is empty after closing the design.
+- **Verification (2026-12-14): confirmed.** `_CACHE` keeps up to 40 ref'd Coin nodes
+  (`hover_ghost.py:25-26`, `:187-201`); `forget` (`:257-264`) has no caller anywhere in
+  `src/Mod/Fission180` (grep: only its definition). The nodes hold only Coin data (the key keeps no
+  shape). The first-hover times in the outputs disagree (`mesh_time.out` 2.3-2.65 s; `ghost_bench_plates.out`
+  miss 2.8-4.4 s, fresh-copy tessellation 0.27-3.5 s): seconds either way, noisy. Fixes 1-2 keep the
+  picture; `bodies_gui.py:172-180` already forgets other per-document caches on close and is the
+  natural place for `hover_ghost.forget(doc.Name)`.
 
 ### S06-04 The hover ghost copies the whole hidden body on every hover, also when its ghost is kept (cpu; per event)
 
@@ -223,6 +257,12 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Saving: 7.5-49 ms per hover on these plates -> well under 1 ms.
 - Risk: none (same key, same node).
 - Test: as S06-03.
+- **Verification (2026-12-14): confirmed.** `_placed` copies before the cache compare
+  (`hover_ghost.py:60-78`, `:173-183`), called per row entered (`browser_ui.py:1856-1875`, deduped
+  only for the same row). `countElement` exists (`TopoShape.pyi:1010`). Same key, same node. A
+  pre-existing nit the fix keeps: the key uses `hashCode` without keeping the shape, so after a
+  recompute a new shape at a freed address could match an old key (stale ghost); S06-03's release
+  on close narrows it.
 
 ### S06-05 follow.find measures the lost element again for every candidate (freeze; per operation)
 
@@ -250,6 +290,12 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Test: `modify2_shell.py`, `fixsketch_shell_draft.py`, `limits_shell_draft.py`,
   `regress_presspull_shell.py`, `book_modifyb_draft.py`, `modify2_scale.py`; a headless test
   comparing `find` before / after on the three plates.
+- **Verification (2026-12-14): confirmed.** `follow.py:28-29` evaluates all three lists; `same`
+  calls `_size(a)` twice (`:100-101`); the fuzzy pass reads `_surface` up to 3 times per candidate.
+  `repair` runs `find` only for broken / `?` references (`follow.py:224-279`), so once per lost
+  reference per preview. `follow_proto.out`: same answers on 2 x 24 lookups, totals as stated. The
+  only behaviour difference: today an exception from `_size` / `_center` of a candidate escapes
+  `find` (no guard in `same`); checking the surface name first skips some such candidates.
 
 ### S06-06 Hole: every face / edge look-up scans the whole part, and a new hole walks the history twice (freeze; per operation)
 
@@ -275,6 +321,13 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: low (same answers on the prototyped cases); `face_boxes` keeps only the last 4 shapes: a
   long history walk does not hit it, a repeated click does.
 - Test: `hole.py`, `hole_edges.py`, `hole_qa*.py`, `fixsketch_hole.py`, the hardware scenarios.
+- **Verification (2026-12-14): confirmed.** `make_single` attaches (`hole.py:777` -> `:493`
+  `earliest_face`) then `set_position` walks again (`:782` -> `:668`), finds the same face and does
+  not re-attach. `base_edge_like` builds every vertex list before the length test (`:338-339`); the
+  second `Edges` read (`:345`) only runs when the first loop found nothing. Length-first is safe on
+  degenerate edges: `Length` of a cone apex / drill point / sphere pole edge is 0.0 without error
+  (`v06/degen.out`). `face_boxes` boxes are shared (`shape_checks.py:37-52`): copy before
+  `enlarge`, as the report says.
 
 ### S06-07 Home re-reads every design folder after every open / save even behind the design, and rebuilds every tile per key typed (cpu; per operation, per event)
 
@@ -311,6 +364,14 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Test: `home_screen.py`, `home_tab_panels.py`, `book_shell_new_design.py`,
   `Fission180Tests/unit/test_home_core.py`; a count test: no `os.listdir` of the project folder while
   a design is saved with Home behind it.
+- **Verification (2026-12-14): confirmed; fixes 1-2 change when / how rows are built.**
+  `_refresh_now` refreshes whenever the Home sub-window exists (`home_ui.py:1532-1538`,
+  `:1608-1614`); search -> `show_rows` per key (`:707`) rebuilds every row and tile (`:886-912`).
+  `gui_probe6.json` holds refresh 62.5-73.3 ms, show_rows 53.9-70.4 ms and one picture pass of
+  112.8 ms: the report's lower bounds (47.9 / 45.7 ms, 141 ms) are not in the saved file (an earlier
+  run); same conclusion. Fixes 3-4 keep behaviour; fix 1 also has to treat a Home window visible
+  but not active (sub-window MDI mode) as visible; fix 2 changes row sentences: run the named
+  scenarios.
 
 ### S06-08 Fillet: the edge map is built twice when the command starts with a selection; the part's box once per arrow (freeze; per operation)
 
@@ -330,6 +391,11 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: none (the same `ShapeInfo` of the same shape; it is read-only).
 - Test: `fillet.py`, `fillet_features.py`, `fillet2_sets.py`, `fillet2_variable.py`,
   `fillet_qa*.py`, `fix8_fillet_face_and_edges.py`, `Fission180Tests/unit/test_fillet_core.py`.
+- **Verification (2026-12-14): confirmed.** `start()` builds `ShapeInfo` (`fillet_ui.py:3228`)
+  and `pickable` builds the edge-face map (`blend.py:237-248`); the new panel builds another
+  (`fillet_ui.py:505-506`, constructor also lists Edges and Faces, `blend.py:216-224`) and asks
+  `pickable` again (`:896`). Base is `solid_base(body)` in both. The box is read per arrow
+  (`:1937`). Safe when the panel checks it is the same base feature and shape (`isSame`).
 
 ### S06-09 The Joint / Align snap index keeps up to 16 old shapes alive, also after the design is closed (ram; per operation, kept)
 
@@ -353,6 +419,11 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: low (an index is rebuilt on its next use).
 - Test: `journey_vex.py`, `vex_robot.py`, `book_library2_joint_follows.py`,
   `Fission180Tests/headless/vex_qa_check.py`, `Fission180Tests/unit/test_hole_snaps_core.py`.
+- **Verification (2026-12-14): confirmed (mechanism); the size is an estimate.** `_CACHE` of 16
+  (`hole_snaps.py:32-33`), each index holds `Part.Shape(shape)` sharing the part's geometry
+  (`:47-57`, `:185`); `forget` is called only from `Fission180Tests/gui/scenarios/vex_robot.py:260`
+  and `Fission180Tests/headless/vex_qa_check.py:909` (grep). The MB per shape was not measured
+  cleanly (the report says so). Rebuild on next use keeps answers.
 
 ### S06-10 Flat pattern: every face of the folded part is listed twice per bend corner (cpu; per operation)
 
@@ -371,6 +442,10 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: none (same face, same count).
 - Test: `flatpattern_corners.py`, `flatpattern_flange.py`, `flatpattern_tray.py`,
   `flatpattern_u_channel_dxf.py`, `Fission180Tests/unit/test_flatpattern_core.py`.
+- **Verification (2026-12-14): confirmed, small.** `flatpattern.py:234` and `:318`,
+  `flatpattern_ui.py:290` as stated. `getElement("FaceN")` uses the same element numbering as
+  `Faces`; only an invalid `face` of 0 differs (`Faces[-1]` today, None after). The 0.16 s example
+  is a guess; typical sheet-metal parts have far fewer faces.
 
 ### S06-11 Gear: the tooth outline is rebuilt on every preview, also when only the thickness changed (cpu; per operation)
 
@@ -389,6 +464,12 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: low (the Pad still recomputes; the profile is unchanged).
 - Test: `gear_spur.py`, `gear_types.py`, `gear_refuse.py`, `book_modify_gear.py`,
   `Fission180Tests/unit/test_gear_core.py`.
+- **Verification (2026-12-14): confirmed.** `profile.recompute()` (`gear.py:268`) ->
+  `DocumentObjectPy::recompute` (`src/App/DocumentObjectPyImp.cpp:438-452`) ->
+  `Document::recomputeFeature` (`src/App/Document.cpp:3065-3082`) -> `_recomputeFeature`
+  (`:3008-3021`): no touched check. A recompute error is not raised by `recompute()` (it returns a
+  flag), so skipping it when nothing changed hides nothing; the document recompute after the
+  preview still runs a touched profile and its dependents.
 
 ### S06-12 Insert Mesh keeps an unused full copy of the mesh; Canvas decodes the whole picture to read its size (ram; per operation)
 
@@ -410,6 +491,18 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: none.
 - Test: `insert_mesh.py`, `mesh_edit_reopen.py`, `insert_canvas.py`, `insert_reopen.py`,
   `Fission180Tests/unit/test_insert_core.py`.
+- **Verification (2026-12-14): confirmed for the kept copy and the picture; the `_describe` part
+  saves nothing as written, and one more kept mesh was missed.** `_restore[0]` is read only in
+  `reject` when editing (`insert_ui.py:632-637`, `:843-849`). Missed: `self.source = (path, mesh)`
+  (`insert_ui.py:620-626`) keeps the file's whole mesh for the dialog's life of a new insert, used
+  only at OK by `export_report.mesh_import_facts` (`export_report.py:772-788`: open edges,
+  orientation, pieces, all unchanged by scale / flip / placement, so they can be read from
+  `obj.Mesh`): another 76 bytes per facet. `_describe`: the size still needs the kernel copy, and
+  the 68-72 ms is the topology check (`isSolid`), not the 1 ms copy (`insert_bench.out`).
+  `image_pixels`: on Qt 6.8.3 `QImage(path)` and `QImageReader(path).size()` both give 40 x 20 for
+  a JPEG tagged Rotate90 (`v06/exif_test.out`); but a file with a valid header and a broken body is
+  refused today ("The image could not be read") and would pass the header read: keep a fallback
+  (`QImageReader.canRead()` and a valid size, else decode).
 
 ### S06-13 Two more polls not in E2-05: Measure's labels (20 per second) and the Insert SVG / DXF / Canvas manipulator (4 per second) (battery; idle)
 
@@ -431,6 +524,11 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: medium, as E2-05 (a view swap must still reach them).
 - Test: `inspect_measure.py`, `measure_markers.py`, `regress_look_measure_tabs.py`,
   `insert_svg.py`, `insert_dxf.py`, `insert_canvas.py`, `check_waits.py`.
+- **Verification (2026-12-14): confirmed.** `Overlay.POLL_MS = 50` (`handles3d.py:808`),
+  started by `label` (`:846-871`), used by Measure (`measure_ui.py:202`, `:412`); `_PlaneHandles`
+  250 ms camera timer (`insert_ui.py:385-387`, `:500-501`). `idle.md` E2-05 lists `handles3d.py:255`
+  and `hole_ui.py:70`, not these two. The fix depends on E2-05's camera notice, not built yet: its
+  behaviour equality (view swap, resize) is not proven.
 
 ### S06-14 Hardware builds each part's solid twice per change, and identical parts are rebuilt from scratch (cpu; per operation)
 
@@ -449,6 +547,15 @@ per core than this sandbox (the same assumption as the other sweeps).
 - Risk: low (pure function of the options; copies handed out).
 - Test: `hardware_insert.py`, `book_hardware_*.py`, `Fission180Tests/unit/test_hardware_core.py`,
   the golden models with hardware.
+- **Verification (2026-12-14): confirmed, and the modeled-thread case is more frequent than
+  stated.** `mark_threads` -> `raw_solid` (`hardware.py:104`) and `execute` -> `solid` ->
+  `raw_solid` again (`hardware_shapes.py:323-329`). The step is re-executed by every change of its
+  hidden options property (`_save_meta`, `hardware.py:205-208`; the property has attribute 4,
+  hidden, and a change of such a property leaves the object Touched: `v06/touch_test.out`), and
+  that property also stores the picks and their holes (`hardware.py:671`, `:596`, saved at `:694`). So with Modeled
+  threads every extra hole clicked or Select Similar rebuilds the same threaded solid
+  (3.3-3.5 s on the sandbox, `ops_bench.out`); a memo by checked options removes it. Copies handed
+  out keep `thread.build` from changing the kept solid.
 
 ## Checked and not reported
 
@@ -527,3 +634,42 @@ Opened outside the chunk to establish when code runs or what it costs (not audit
 (`body_of`), `marker_core.py`, `src/App/Document.cpp` (`recomputeFeature`), and the reports
 `docs/fission180/quest-native/efficiency/idle.md`, `startup.md`, `sweep-01.md`, `sweep-03.md`,
 `sweep-10.md`, `.fission180-cache/quest-native/sweep/s15/timeline_bench.out`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above (wave 1 rules: no source file changed, no git). In plain
+words: all 14 problems are real and run as often as the report says. One proposed fix would
+break Hardware in moved components as written (S06-01, part 2), and three fixes need a small
+change or a fallback (S06-07, S06-12, S06-13). Two savings are bigger than the report says: a
+Hardware part with Modeled threads rebuilds its whole threaded solid (3.3-3.5 s here) on every
+extra hole clicked (S06-14), and Insert Mesh keeps a second unused copy of the mesh besides the one
+reported (S06-12).
+
+| id | verdict | fix keeps behaviour? | note |
+|-|-|-|-|
+| S06-01 | confirmed | no, as written | `obj.Shape` is read-only: dropping `copy()` makes `transformShape` raise `ReferenceError` for any body with a non-identity placement; use `transformed()` (0.02-0.13 ms vs 5.4-5.9 ms) |
+| S06-02 | confirmed | yes | label-sync skip must be per hole object (a click on another body makes a new hole) |
+| S06-03 | confirmed | yes | `forget` has no caller; hook it where `bodies_gui.py:172-180` forgets other caches |
+| S06-04 | confirmed | yes | pre-existing: key by `hashCode` without the shape can match a freed address |
+| S06-05 | confirmed | yes | differs only where `same()` raises today |
+| S06-06 | confirmed | yes | `Length` of degenerate edges is 0.0, no error (`v06/degen.out`) |
+| S06-07 | confirmed | no (fixes 1-2) | evidence numbers partly from an earlier run; Home visible but not active (sub-window mode) must still refresh |
+| S06-08 | confirmed | yes | check same base and `isSame` shape before reusing `info` |
+| S06-09 | confirmed (size estimated) | yes | |
+| S06-10 | confirmed, small | yes | |
+| S06-11 | confirmed | yes | |
+| S06-12 | confirmed, plus a missed kept mesh | no (picture part) | `self.source` keeps the file's mesh too; `_describe` fix saves no copy; header-only read no longer refuses a broken picture |
+| S06-13 | confirmed | not proven | depends on E2-05's camera notice (view swap, resize) |
+| S06-14 | confirmed, under-stated | yes | hidden-property change touches the step: every pick change re-executes it |
+
+Coverage: the "Files read" list names exactly the 40 files of chunk 6 in
+`.fission180-cache/quest-native/sweep/chunks.json` (script comparison: none missing, none extra;
+28,600 lines). Every `path:line` cited in the findings was opened and matches the code described.
+
+What ran (sandbox: 4 shared x86_64 cores, FreeCAD 1.1.4 AppImage `freecadcmd`, Qt 6.8.3; scripts
+and outputs in `.fission180-cache/quest-native/sweep/v06/`): `const_test.py` (the read-only
+`obj.Shape`), `gs_test.py` (three ways to place the global shape on plate200: same faces and boxes,
+times 3 runs each), `degen.py` (edge `Length` on cone apex, sphere poles, drill point),
+`touch_test.py` (a hidden property change leaves the object Touched), `exif_test.py` (`QImage` and
+`QImageReader.size()` on a JPEG tagged Rotate90: both 40 x 20). Not re-measured: the report's
+timings (read from its saved outputs, which match except S06-07's lower bounds).
