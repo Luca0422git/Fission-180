@@ -96,7 +96,7 @@ class JoinBendPanel(smp.SmPanel):
             thickness = sb.rule_values(other)[0]
             shape = obj.Shape
         try:
-            sb.edge_frame(shape, short, thickness)
+            self.measured(sb.edge_frame, shape, short, thickness)
         except sb.SheetMetalError:
             return False
         return True

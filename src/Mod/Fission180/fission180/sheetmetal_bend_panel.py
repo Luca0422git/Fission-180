@@ -99,6 +99,7 @@ class SmPanel(pickpanel.PickPanel):
         self.active = self.BOXES[0][0] if self.BOXES else None
         self.value_boxes = ValueBoxes(self)
         self.handles = {}
+        self._measured = {}  # answers of measured(), see there
         if feature is not None:
             self.body = bodies.body_of(feature)
             self.base = getattr(feature, "BaseFeature", None)
@@ -124,6 +125,36 @@ class SmPanel(pickpanel.PickPanel):
 
     def accept_pick(self, box, obj, short):
         return False
+
+    def measured(self, check, shape, sub, thickness):
+        """check(shape, sub, thickness): a sheet metal test of one edge or face of a sheet
+        (edge_frame, thickness_edge, end_frame...), its answer kept while the dialog is open.
+        FreeCAD asks the dialog about the element under the pointer at every move while the
+        dialog refuses it (a refused element never becomes FreeCAD's preselection), and each
+        answer measured the whole sheet again: about 30 ms a move on a 390-face sheet (S11-02).
+        The answer depends on these inputs only, so it is given again for the very same shape
+        (isEqual; the shape is kept with the answer, so its memory cannot be reused by a new
+        one), element and thickness. A refusal (SheetMetalError) is kept and raised again; any
+        other error is not kept."""
+        try:
+            key = (check, sub, thickness, shape.hashCode())
+        except Exception:
+            return check(shape, sub, thickness)
+        kept = self._measured.get(key)
+        if kept is not None and kept[0].isEqual(shape):
+            outcome = kept[1]
+        else:
+            try:
+                outcome = (True, check(shape, sub, thickness))
+            except sb.SheetMetalError as exc:
+                outcome = (False, (type(exc), exc.args))
+            if len(self._measured) >= 512:
+                self._measured.clear()
+            self._measured[key] = (shape, outcome)
+        if not outcome[0]:
+            kind, args = outcome[1]
+            raise kind(*args)
+        return outcome[1]
 
     def ready(self):
         return all(self.picks[b[0]] for b in self.BOXES)
@@ -556,6 +587,7 @@ class SmPanel(pickpanel.PickPanel):
 
     def cleanup(self):
         self._click_through(False)
+        self._measured = {}
         for handle in list(self.handles.values()):
             try:
                 handle.remove()

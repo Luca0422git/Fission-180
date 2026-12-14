@@ -99,7 +99,7 @@ class RoundPanel(smp.SmPanel):
             if short in entry["edges"]:
                 return False
         thickness = sb.rule_values(self.body)[0]
-        return not sr.thickness_edge(self.base.Shape, short, thickness)
+        return not self.measured(sr.thickness_edge, self.base.Shape, short, thickness)
 
     def check(self, options):
         for entry in self.all_sets():
