@@ -84,17 +84,32 @@ def _bold(text):
     return label
 
 
-def _same_edge(a, b, tol=1e-6):
-    if a.Curve.TypeId != b.Curve.TypeId or abs(a.Length - b.Length) > tol * max(1.0, a.Length):
+def _same_edge(a, b, tol=1e-6, known=None):
+    """True when edges a and b are the same line, arc... `known`: a dict that keeps what is
+    read of `a` (its curve type, length, corners and middle) for the next b, when a is
+    compared with every edge of a part (efficiency sweep S09-13)."""
+    known = {} if known is None else known
+    if "type" not in known:
+        known["type"] = a.Curve.TypeId
+    if known["type"] != b.Curve.TypeId:
         return False
-    pa = sorted((v.Point.x, v.Point.y, v.Point.z) for v in a.Vertexes)
+    if "length" not in known:
+        known["length"] = a.Length
+    length = known["length"]
+    if abs(length - b.Length) > tol * max(1.0, length):
+        return False
+    if "corners" not in known:
+        known["corners"] = sorted((v.Point.x, v.Point.y, v.Point.z) for v in a.Vertexes)
+    pa = known["corners"]
     pb = sorted((v.Point.x, v.Point.y, v.Point.z) for v in b.Vertexes)
     if len(pa) != len(pb):
         return False
     for p, q in zip(pa, pb):
         if (App.Vector(*p) - App.Vector(*q)).Length > 1e-5:
             return False
-    return (a.CenterOfMass - b.CenterOfMass).Length < 1e-5
+    if "middle" not in known:
+        known["middle"] = a.CenterOfMass
+    return (known["middle"] - b.CenterOfMass).Length < 1e-5
 
 
 def _local(shape, body):
@@ -140,9 +155,23 @@ class Marks:
         self.content = coin.SoSeparator()
         self.root.addChild(self.content)
         view.getSceneGraph().addChild(self.root)
+        self._drawn = None  # (the faces, the lines' ends) drawn now
 
     def show(self, faces=(), lines=()):
         coin = self.coin
+        faces = list(faces)
+        ends = [((a.x, a.y, a.z), (b.x, b.y, b.z)) for a, b in lines]
+        drawn = self._drawn
+        if (
+            drawn is not None
+            and len(drawn[0]) == len(faces)
+            and all(old is new for old, new in zip(drawn[0], faces))
+            and drawn[1] == ends
+        ):
+            # the very same faces and lines are drawn already: a value dragged in the dialog
+            # asked for them again at every step, and every face was meshed again each time
+            return
+        self._drawn = None
         self.content.removeAllChildren()
         for face in faces:
             try:
@@ -167,7 +196,7 @@ class Marks:
             sep.addChild(coords)
             sep.addChild(mesh)
             self.content.addChild(sep)
-        for start, end in lines:
+        for start, end in ends:
             sep = coin.SoSeparator()
             common.on_top(sep)
             material = coin.SoMaterial()
@@ -176,7 +205,7 @@ class Marks:
             style = coin.SoDrawStyle()
             style.lineWidth = 4
             coords = coin.SoCoordinate3()
-            coords.point.setValues(0, 2, [(start.x, start.y, start.z), (end.x, end.y, end.z)])
+            coords.point.setValues(0, 2, [start, end])
             line = coin.SoLineSet()
             line.numVertices.setValue(2)
             sep.addChild(material)
@@ -184,6 +213,7 @@ class Marks:
             sep.addChild(coords)
             sep.addChild(line)
             self.content.addChild(sep)
+        self._drawn = (faces, ends)  # (held: a face is never mistaken for a new one)
 
     def remove(self):
         try:
@@ -1687,8 +1717,9 @@ class PatternPanel(Panel):
                 edge = obj.Shape.getElement(short)  # same body: same coordinates as the base
             except Exception:
                 return None
+            known = {}  # the picked edge's facts, read once for all candidates
             for i, candidate in enumerate(self.base.Shape.Edges, start=1):
-                if _same_edge(edge, candidate):
+                if _same_edge(edge, candidate, known=known):
                     return (self.base, "Edge%d" % i)
         return None
 

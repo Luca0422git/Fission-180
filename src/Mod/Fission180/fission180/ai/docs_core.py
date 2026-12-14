@@ -35,6 +35,7 @@ import json
 import math
 import os
 import re
+import sys
 
 ENV_DOCS = "FISSION180_AI_DOCS"
 ENV_GOLDEN = "FISSION180_GOLDEN_MODELS"
@@ -259,16 +260,36 @@ def stem(word):
     return word
 
 
+# word as written -> its search words, each one string shared by the whole index: the index
+# held 212,204 word entries as 191,275 separate copies of 11,114 words, about 6.6 MB more
+# (efficiency sweep S02-10). Bounded: past MEMO_MAX words (searches add theirs) new words
+# are worked out each time as before.
+_MEMO = {}
+MEMO_MAX = 50000
+
+
+def _search_words(word):
+    """words() of one word as written (lower case, as _WORD finds it), a tuple."""
+    found = _MEMO.get(word)
+    if found is not None:
+        return found
+    out = []
+    if word not in STOP:
+        out.append(stem(word) if "_" not in word else word)
+        if "_" in word:
+            out.extend(stem(p) for p in word.split("_") if p and p not in STOP)
+    found = tuple(sys.intern(w) for w in out)
+    if len(_MEMO) < MEMO_MAX:
+        _MEMO[word] = found
+    return found
+
+
 def words(text):
     """The search words of a text: lower case, stemmed, stop words dropped; snake_case names
     count as themselves and as their parts (fillet_sets -> fillet_sets, fillet, set)."""
     out = []
     for word in _WORD.findall(text.lower()):
-        if word in STOP:
-            continue
-        out.append(stem(word) if "_" not in word else word)
-        if "_" in word:
-            out.extend(stem(p) for p in word.split("_") if p and p not in STOP)
+        out.extend(_search_words(word))
     return out
 
 

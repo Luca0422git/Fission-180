@@ -733,26 +733,61 @@ def _face_normal_at(face, point):
         return None
 
 
+_SHARP = []  # the last few answers of sharp_concave_edges: [(key, shape, polylines)]
+_SHARP_KEPT = 4
+
+
 def sharp_concave_edges(owner, crease_degrees=1.0):
     """Minimum Radius' Include Sharp Curves: the edges where two faces meet in a sharp inner
     corner (radius 0: no round cutter reaches into it), as polylines in the owner's
     coordinates. An edge is concave when the second face's outward normal points into the
-    first face's side of the edge; faces meeting smoothly (tangent) do not count."""
-    import Part
+    first face's side of the edge; faces meeting smoothly (tangent) do not count.
 
+    The answer for a shape is kept: the analysis and its dialog's count ask for the same
+    shape on every option change (10 s each on a part of 206 faces before the edges were
+    found by hash). The shape is kept with it and compared with isEqual, so a shape freed
+    and replaced can never be taken for the old one."""
     shape = owner.Shape
     if shape.isNull():
         return []
+    try:
+        doc_name = owner.Document.Name
+    except Exception:
+        doc_name = ""
+    key = (doc_name, owner.Name, float(crease_degrees))
+    for kept_key, kept_shape, lines in _SHARP:
+        if kept_key == key and kept_shape.isEqual(shape):
+            return [list(line) for line in lines]
+    lines = _sharp_concave_edges(shape, crease_degrees)
+    _SHARP[:] = [entry for entry in _SHARP if entry[0] != key][-(_SHARP_KEPT - 1) :]
+    _SHARP.append((key, shape, lines))
+    return [list(line) for line in lines]
+
+
+def _sharp_concave_edges(shape, crease_degrees):
+    import Part
+
     faces = list(shape.Faces)
     size = max(shape.BoundBox.DiagonalLength, 1e-6)
     eps = size * 1e-4
     limit = math.cos(math.radians(crease_degrees))
     found = []
+    # Every face's edges listed once by hash code: an edge finds the faces it borders
+    # without being compared with every edge of the part. The same edge in two faces has
+    # the same hash code (isSame confirms it); its faces are taken in face order, as before.
+    by_hash = {}
+    try:
+        for i, face in enumerate(faces):
+            for e in face.Edges:
+                by_hash.setdefault(e.hashCode(), []).append((i, e))
+    except Exception:
+        return found  # (every edge failed the same way before)
     for edge in shape.Edges:
         try:
             if edge.Length < eps:
                 continue
-            owners = [f for f in faces if any(e.isSame(edge) for e in f.Edges)]
+            touching = sorted({i for i, e in by_hash.get(edge.hashCode(), ()) if e.isSame(edge)})
+            owners = [faces[i] for i in touching]
             if len(owners) != 2:
                 continue
             t = 0.5 * (edge.FirstParameter + edge.LastParameter)

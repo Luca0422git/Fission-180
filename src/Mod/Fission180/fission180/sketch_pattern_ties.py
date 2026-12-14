@@ -47,7 +47,11 @@ def _point(sketch, geo, pos):
         return (0.0, 0.0)
     from .sketch_build import geometry
 
-    g = geometry(sketch, geo)
+    return _point_of(geometry(sketch, geo), pos)
+
+
+def _point_of(g, pos):
+    """The point (x, y) of curve `g` at `pos` (1 start, 2 end, else its centre)."""
     if g.TypeId == core.POINT:
         return (g.X, g.Y)
     if pos == 1:
@@ -96,7 +100,14 @@ def moved_ties(sketch, original, copy, offset):
 
 class Spokes:
     """The hidden lines from a circular pattern's centre: one to each tied point of the
-    originals (made when first needed), one to each tied point of each copy."""
+    originals (made when first needed), one to each tied point of each copy.
+
+    The points are read from the sketch's curves as they were when the first spoke was
+    needed (the originals and copies are in the sketch then, and adding a line moves
+    nothing), and the lines are added together by add() once all are known: their indices
+    follow each other in the order they were asked for, as one by one. Each point read the
+    whole sketch again and each line was added on its own: 0.5-1.4 s per Circular Pattern
+    OK (S14-11)."""
 
     def __init__(self, sketch, centre_item, centre):
         self.sketch = sketch
@@ -104,18 +115,40 @@ class Spokes:
         self.centre = centre
         self.of_original = {}
         self.lines = []
+        self.geos = list(sketch.Geometry)
+        self.first = len(self.geos)  # the index the first spoke gets
+        self.ends = []  # where the spokes go, in order
+
+    def _point(self, item):
+        geo, pos = item
+        if geo < 0:
+            return _point(self.sketch, geo, pos)
+        return _point_of(self.geos[geo], pos)
 
     def _line(self, to_item):
+        self.ends.append(self._point(to_item))
+        return self.first + len(self.ends) - 1
+
+    def add(self):
+        """Add the spokes worked out, in one call; their indices (self.lines)."""
         import FreeCAD as App
         import Part
 
-        p = _point(self.sketch, to_item[0], to_item[1])
-        line = Part.LineSegment(
-            App.Vector(self.centre[0], self.centre[1], 0), App.Vector(p[0], p[1], 0)
-        )
-        index = self.sketch.addGeometry(line, True)
-        self.lines.append(index)
-        return index
+        if not self.ends:
+            return self.lines
+        lines = [
+            Part.LineSegment(
+                App.Vector(self.centre[0], self.centre[1], 0), App.Vector(p[0], p[1], 0)
+            )
+            for p in self.ends
+        ]
+        ids = self.sketch.addGeometry(lines, True)
+        ids = list(ids) if isinstance(ids, (list, tuple)) else [ids]
+        wanted = list(range(self.first, self.first + len(lines)))
+        if ids != wanted:
+            raise RuntimeError("the pattern's hidden lines are not where they were expected")
+        self.lines = ids
+        return ids
 
     def _ends(self, spoke, item):
         c = self.centre_item
@@ -125,7 +158,7 @@ class Spokes:
         ]
 
     def at_centre(self, item):
-        p = _point(self.sketch, item[0], item[1])
+        p = self._point(item)
         return math.hypot(p[0] - self.centre[0], p[1] - self.centre[1]) <= AT_CENTRE
 
     def ties(self, original, copy, degrees):
@@ -167,7 +200,7 @@ def build(sketch, picked, moves, mappings, centre_item=None):
                 constraints += spokes.ties(original, copy, move[2])
     tied = sorted(types)
     untied = [g for g in picked if g not in types]
-    lines = spokes.lines if spokes is not None else []
+    lines = spokes.add() if spokes is not None else []
     if tied:
         log(
             "pattern ties: %d curve(s) per copy tied by %d point(s), %d constraint(s), "

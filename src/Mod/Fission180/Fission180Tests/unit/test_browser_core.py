@@ -303,6 +303,64 @@ class HoverTests(unittest.TestCase):
         )
         self.assertIsNone(core.shown_row(tree, "body:Nothing", lambda key: True))
 
+    def test_the_index_answers_as_a_walk_of_the_tree(self):
+        # hover_row / shown_row look rows up in an index made once per tree; they answer as
+        # a walk of the whole tree does (the first row in walk order, path_to's folders),
+        # on a robot-sized tree with every key, chain and closed folder, also with a key
+        # and an object met twice, and a new tree is indexed afresh.
+        import random
+
+        def walked_hover(tree, chain):
+            rows = {}
+            for node in core.walk(tree):
+                if node["object"] and node["kind"] not in ("view", "saved_view", "folder"):
+                    rows.setdefault(node["object"], node["key"])
+            for name in reversed(list(chain)):
+                if name in rows:
+                    return rows[name]
+            return None
+
+        def walked_shown(tree, key, is_open):
+            above = core.path_to(tree, key)
+            if above is None:
+                return None
+            for parent in above:
+                if not is_open(parent):
+                    return parent
+            return key
+
+        objects = []
+        for c in range(30):
+            objects.append(obj("Part%d" % c, "App::Part", label="Part %d" % c))
+            for k in range(3):
+                b = "Body%d_%d" % (c, k)
+                objects.append(obj(b, "PartDesign::Body", component="Part%d" % c))
+                objects.append(obj("Sk" + b, "Sketcher::SketchObject", False, b, component="Part%d" % c))
+                objects.append(obj("Pad" + b, "PartDesign::Pad", True, b, component="Part%d" % c))
+            for r in core.ORIGIN_ROLES:
+                objects.append(obj("%s%d" % (r, c), "App::Plane", False, None, r, label=r, component="Part%d" % c))
+        trees = [core.build("Robot", objects), self.tree(), core.build("Design", HoverTests.OBJECTS)]
+        twice = core.build("Design", HoverTests.OBJECTS)  # a key and an object met twice
+        extra = dict(core.find(twice, "body:Body"), children=[])
+        twice["children"].append(extra)
+        trees.append(twice)
+        rng = random.Random(7)
+        for tree in trees:
+            nodes = list(core.walk(tree))
+            keys = [n["key"] for n in nodes] + ["body:Nothing"]
+            names = [n["object"] for n in nodes if n["object"]] + ["Pad", "Nothing"]
+            for _ in range(3):
+                closed = {k for k in keys if rng.random() < 0.3}
+                is_open = lambda key, closed=closed: key not in closed  # noqa: E731
+                for key in keys:
+                    self.assertEqual(
+                        core.shown_row(tree, key, is_open), walked_shown(tree, key, is_open), key
+                    )
+            for _ in range(200):
+                chain = rng.sample(names, rng.randint(0, 4))
+                self.assertEqual(core.hover_row(tree, chain), walked_hover(tree, chain), chain)
+            self.assertIs(core.RowIndex.of(tree).tree, tree)
+
     def test_opacity_control_on_bodies_and_components(self):
         tree = self.tree()
         self.assertIn("Opacity Control", core.menu_for(core.find(tree, "body:Body")))

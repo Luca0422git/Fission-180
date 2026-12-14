@@ -742,9 +742,15 @@ class TimelinePanel(QtWidgets.QWidget):
         where = "scratch zone" if core.in_scratch(at) else core.time_text(at)
         self.time.setText("%s  /  %s" % (where, core.time_text(length)))
         self.view_state.setText("View: recording" if ui.recording() else "View: off")
-        self.view_state.setStyleSheet("color: #ef6f6c;" if ui.recording() else "color: #e8c460;")
+        # (set only when they differ: this runs every playback frame, and setting a style
+        # sheet, even the same, makes Qt style the label again)
+        style = "color: #ef6f6c;" if ui.recording() else "color: #e8c460;"
+        if self.view_state.styleSheet() != style:
+            self.view_state.setStyleSheet(style)
         self.note.setText(ui.note())
-        self.buttons["play"].setIcon(ui_icon("anim_pause" if ui.playing() else "anim_play"))
+        icon = ui_icon("anim_pause" if ui.playing() else "anim_play")
+        if self.buttons["play"].icon().cacheKey() != icon.cacheKey():
+            self.buttons["play"].setIcon(icon)
         if self.loop.isChecked() != bool(ui.STATE["loop"]):
             self.loop.blockSignals(True)
             self.loop.setChecked(bool(ui.STATE["loop"]))

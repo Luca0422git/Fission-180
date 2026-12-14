@@ -524,10 +524,7 @@ def hover_row(tree, chain):
     under the mouse, outermost first (a component, the body in it, the step whose face it
     is); the innermost one with a row of its own wins (the body over its component). A
     step has no row: browser_ui puts its body's name after it. None when nothing has one."""
-    rows = {}
-    for node in walk(tree):
-        if node["object"] and node["kind"] not in ("view", "saved_view", "folder"):
-            rows.setdefault(node["object"], node["key"])
+    rows = RowIndex.of(tree).rows
     for name in reversed(list(chain)):
         if name in rows:
             return rows[name]
@@ -537,13 +534,52 @@ def hover_row(tree, chain):
 def shown_row(tree, key, is_open):
     """The row that shows `key`: itself, or the outermost closed folder / component above
     it (its row is hidden inside). `is_open(key)` says whether a row is expanded."""
-    above = path_to(tree, key)
+    above = RowIndex.of(tree).path_to(key)
     if above is None:
         return None
     for parent in above:
         if not is_open(parent):
             return parent
     return key
+
+
+class RowIndex:
+    """What hover_row and shown_row look up in a tree, made once per tree instead of on
+    every hover in the 3D view (each walked the whole tree: ~2-3 ms on a robot's 5,000
+    rows, every 30 ms while the mouse or a VR pointer moves). browser_ui never changes a
+    tree once it is built (a change in the design builds a new one), so the index of the
+    last tree asked about is kept and made again only for another tree."""
+
+    _last = None
+
+    def __init__(self, tree):
+        self.tree = tree
+        self.rows = {}  # object name -> key of its first row (walk order), as hover_row
+        self._above = {}  # key -> keys above its first row (walk order), as path_to finds
+        self._add(tree, ())
+
+    def _add(self, node, above):
+        # the order of walk(): a row, then each of its children with what is inside it
+        if node["object"] and node["kind"] not in ("view", "saved_view", "folder"):
+            self.rows.setdefault(node["object"], node["key"])
+        self._above.setdefault(node["key"], above)
+        if node["children"]:
+            inside = above + (node["key"],)  # (one tuple shared by all its children)
+            for child in node["children"]:
+                self._add(child, inside)
+
+    @classmethod
+    def of(cls, tree):
+        index = cls._last
+        if index is None or index.tree is not tree:
+            index = cls._last = cls(tree)
+        return index
+
+    def path_to(self, key):
+        """path_to(tree, key): keys of the folders above the first row with ``key``,
+        outermost first; None when no row has it."""
+        above = self._above.get(key)
+        return None if above is None else list(above)
 
 
 def second_click(key, kind, last_click, selected, on_name, renamable):
@@ -859,3 +895,16 @@ def with_depth(tree, nodes):
         copy["depth"] = len(path) if path else 0
         out.append(copy)
     return out
+
+
+def tree_items(tree):
+    """Every item of a Qt tree widget, a parent before its children, top to bottom: the order
+    Qt's QTreeWidgetItemIterator gives. Walked by hand because PySide keeps each iterator alive
+    as a child of the tree, so one made per walk stayed in memory for the whole session and
+    made removing rows slower and slower (memory E5-07). Duck-typed: anything with
+    topLevelItemCount / topLevelItem and items with childCount / child."""
+    stack = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount() - 1, -1, -1)]
+    while stack:
+        item = stack.pop()
+        yield item
+        stack.extend(item.child(j) for j in range(item.childCount() - 1, -1, -1))

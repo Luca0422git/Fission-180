@@ -39,7 +39,8 @@ def get_design(ctx, args):
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
     info["workspace"] = shown_workspace(ctx.host, doc)  # (None: no window)
-    for body in bodies.solid_bodies(doc):
+    solid = bodies.solid_bodies(doc)  # (listed once: the other bodies below are the rest)
+    for body in solid:
         shape = body.Shape
         counts = geometry_facts.counts(shape)  # (wave 8: the numbers kept per shape)
         row = {
@@ -62,7 +63,8 @@ def get_design(ctx, args):
         except Exception:
             pass
         info["bodies"].append(row)
-    others = [b for b in bodies.list_bodies(doc) if b not in bodies.solid_bodies(doc)]
+    solid_names = {b.Name for b in solid}
+    others = [b for b in bodies.list_bodies(doc) if b.Name not in solid_names]
     if others:
         info["empty_or_surface_bodies"] = [{"id": b.Name, "label": b.Label} for b in others]
     try:

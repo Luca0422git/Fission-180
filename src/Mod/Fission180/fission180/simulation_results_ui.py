@@ -1165,24 +1165,50 @@ class Session:
             self.update_tags()
             self._redraw()
 
+    _rays = None  # (key, display, (pts, tris, index_map, ray parts)) for probe_at
+
+    def _ray_surface(self):
+        """(surface points, triangles left by the clip, their indices among the display's
+        triangles or None, core.ray_parts of them) for probe_at's ray. Kept while the
+        display, its displacement factor and the clip stay the same (the probes' hover casts
+        a ray 25 times a second); forget_rays drops them when the probe dialog closes."""
+        np = view_mod._np()
+        display = self.display
+        clip = None
+        if display.clipped() and self.slice is not None:
+            origin_p, normal = slice_plane(self)
+            clip = (tuple(origin_p), tuple(normal))
+        key = (display.factor, clip)
+        kept = self._rays
+        if kept is not None and kept[1] is display and kept[0] == key:
+            return kept[2]
+        pts = display.surface_points()
+        tris = display.triangles
+        if clip is not None:
+            origin_p, normal = clip
+            keep = (pts[tris].mean(axis=1) - np.asarray(origin_p)) @ np.asarray(normal) >= -1e-6
+            index_map = np.flatnonzero(keep)
+            tris = tris[keep]
+        else:
+            index_map = None
+        found = (pts, tris, index_map, core.ray_parts(pts, tris))
+        self._rays = (key, display, found)
+        return found
+
+    def forget_rays(self):
+        """Drop what probe_at keeps (72 bytes a triangle): the probe dialog closed."""
+        self._rays = None
+
     def probe_at(self, x, y):
         """The surface probe the Coin pixel (x, y) would place (not kept), or None."""
         if self.display is None or self.view is None:
             return None
         np = view_mod._np()
         origin, direction = view_mod.ray_coin(self.view, x, y)
-        pts = self.display.surface_points()
-        tris = self.display.triangles
-        if self.display.clipped() and self.slice is not None:
-            origin_p, normal = slice_plane(self)
-            keep = (pts[tris].mean(axis=1) - np.asarray(origin_p)) @ np.asarray(normal) >= -1e-6
-            index_map = np.flatnonzero(keep)
-            tris = tris[keep]
-        else:
-            index_map = None
+        pts, tris, index_map, parts = self._ray_surface()
         best = None
         if self.slice is None or self.slice.get("style") != "slice":
-            hit = core.ray_hit(origin, direction, pts, tris)
+            hit = core.ray_hit(origin, direction, pts, tris, parts) if parts is not None else None
             if hit is not None:
                 best = ("surface", hit)
         cap = self.display.cap_points

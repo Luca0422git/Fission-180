@@ -32,7 +32,7 @@ import math
 
 import FreeCAD as App
 
-from . import hole_tables
+from . import hole_tables, shape_checks
 from . import thread_tables as tables
 
 TYPE = "PartDesign::Hole"
@@ -1653,7 +1653,8 @@ def misses(hole):
     try:
         if base is None or base.Shape.isNull() or hole.Shape.isNull():
             return False
-        before, after = base.Shape.Volume, hole.Shape.Volume
+        # (each shape's volume once: the part's stays the same while the dialog is open)
+        before, after = shape_checks.volume(base.Shape), shape_checks.volume(hole.Shape)
     except Exception:
         return False
     return before - after <= 1e-9 * max(1.0, abs(before))

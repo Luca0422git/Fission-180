@@ -1111,11 +1111,16 @@ def _merge(pairs):
     if len(pairs) < 2:
         return pairs
     boxes = [solid.BoundBox for solid, _v in pairs]  # (once: a box is measured on each ask)
+    faces = {}  # each piece's faces by hash code, read once (when first needed)
+
+    def faces_of(j):
+        if j not in faces:
+            faces[j] = _faces_by_code(pairs[j][0])
+        return faces[j]
+
     groups = []
     for i, (solid, _v) in enumerate(pairs):
-        joined = [
-            g for g in groups if any(_touch(solid, boxes[i], pairs[j][0], boxes[j]) for j in g)
-        ]
+        joined = [g for g in groups if any(_touch(i, boxes[i], j, boxes[j], faces_of) for j in g)]
         merged = [i]
         for g in joined:
             merged.extend(g)
@@ -1138,13 +1143,30 @@ def _merge(pairs):
     return out
 
 
-def _touch(a, box_a, b, box_b):
+def _faces_by_code(solid):
+    """{hash code: [faces]} of a solid, or None when its faces cannot be read. Two faces that
+    are the same (isSame) have the same hash code."""
+    try:
+        found = {}
+        for face in solid.Faces:
+            found.setdefault(face.hashCode(), []).append(face)
+        return found
+    except Exception:
+        return None
+
+
+def _touch(a, box_a, b, box_b, faces_of):
+    """Pieces a and b share a face. faces_of(piece): _faces_by_code of it (each piece's faces
+    listed once: they were listed again for every face of the other piece)."""
     if not _boxes_near(box_a, box_b, 1e-7):
         return False
+    mine, theirs = faces_of(a), faces_of(b)
+    if not mine or not theirs:
+        return False
     try:
-        for fa in a.Faces:
-            for fb in b.Faces:
-                if fa.isSame(fb):
+        for code, faces in mine.items():
+            for fb in theirs.get(code, ()):
+                if any(fa.isSame(fb) for fa in faces):
                     return True
     except Exception:
         pass
@@ -1699,6 +1721,7 @@ class _FaceRow:
         "full",
         "range",
         "poly",
+        "surface",
     )
 
     def __init__(self, index, face, grid=5, area=None):
@@ -1715,6 +1738,7 @@ class _FaceRow:
         self.grid = grid
         self.poly = False  # (worked out when first asked: polygon())
         surface = face.Surface
+        self.surface = surface  # (kept: _on_full asks for it at every point it tests)
         self.full = False  # a plane / cylinder face that is its whole parameter rectangle
         self.range = None
         try:
@@ -1800,7 +1824,7 @@ def _on_full(row, p, tol):
     """p lies on a face that is its whole parameter rectangle (row.full: a plane or cylinder
     face without holes or trims), measured on its surface instead of with OpenCASCADE's face
     classifier."""
-    surface = row.face.Surface
+    surface = row.surface
     u, v = surface.parameter(p)
     if (surface.value(u, v) - p).Length > tol:
         return False

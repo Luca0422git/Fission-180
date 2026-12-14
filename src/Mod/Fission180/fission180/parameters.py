@@ -509,12 +509,14 @@ def fix_constraint_paths(sketch):
         held = list(sketch.ExpressionEngine)
     except Exception:
         return 0
-    touched = "Touched" in sketch.State
+    held = [(path, expr) for path, expr in held if path.startswith(".Constraints")]
+    if not held:
+        return 0  # nothing to re-bind (most sketches)
+    touched = "Touched" in sketch.State  # (read before the first formula is re-bound)
     for path, expr in held:
-        if path.startswith(".Constraints"):
-            sketch.setExpression(path, None)
-            sketch.setExpression(path[1:], expr)
-            moved += 1
+        sketch.setExpression(path, None)
+        sketch.setExpression(path[1:], expr)
+        moved += 1
     if moved and not touched:
         try:
             sketch.purgeTouched()  # the same formulas on the same dimensions: nothing to rebuild
@@ -526,7 +528,12 @@ def fix_constraint_paths(sketch):
 def fix_document(doc):
     """fix_constraint_paths for every sketch of a design (when it is opened)."""
     moved = 0
-    for obj in doc.Objects:
+    try:
+        # only the sketches are asked, not every object of the design (each activation)
+        found = doc.findObjects("Sketcher::SketchObject")
+    except Exception:
+        found = doc.Objects
+    for obj in found:
         if obj.TypeId == "Sketcher::SketchObject":
             try:
                 moved += fix_constraint_paths(obj)
@@ -668,7 +675,8 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out = read(doc, name, expect, unit=unit)
         out.created = name
         return out
-    params = kinds(doc)
+    every = kinds(doc)  # (worked out once: it lists every parameter)
+    params = dict(every)
     if skip is not None:
         params.pop(skip, None)
     length_unit = unit if unit in core.LENGTH_UNITS else design_unit(doc)
@@ -676,14 +684,14 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     try:
         out = core.read(rest, params, length_unit, expect, True, _resolver(doc), angle_unit)
     except core.ParameterError as mine:
-        if skip is not None and skip in kinds(doc) and skip in _names_in(rest):
+        if skip is not None and skip in every and skip in _names_in(rest):
             raise core.ParameterError("'%s' cannot be worked out from itself." % skip)
         # something FreeCAD's formulas can do that Fission 180's reader does not know
         try:
             expr = core.to_freecad(rest, params)
             compute(doc, expr)
         except Exception:
-            if isinstance(mine, core.UnknownName) and not kinds(doc):
+            if isinstance(mine, core.UnknownName) and not every:
                 raise core.ParameterError(
                     "%s This design has no user parameters yet (MODIFY > Change Parameters, "
                     "or type %s = a value)." % (mine, mine.name)
@@ -890,11 +898,12 @@ def _props_of(obj):
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:
+        have = set(obj.PropertiesList)  # (read once, not once per size)
         return [
             (prop, label)
             for prop, label in known
             # hidden or read-only for this feature's mode: not a size of it now
-            if prop in obj.PropertiesList
+            if prop in have
             and not obj.getEditorMode(prop)
             and not (kind == "Thread" and prop == "Length" and getattr(obj, "FullLength", False))
         ]
@@ -1159,20 +1168,22 @@ def broken_steps(doc, signs=None, typed=None):
     }
 
 
-def broken_problems(doc, signs=None, typed=None):
+def broken_problems(doc, signs=None, typed=None, empty=None):
     """{object name: {problem key: reason}} of the steps that are broken now: every problem
     of a step, so that a step already broken in one way (a sketch's dimension of 0 written
     before) still shows a new problem (review X2: one old problem hid every new one).
     `signs` (from signs_of): a horizontal/vertical sketch dimension whose sign is not the one
     it had has turned inside out (the profile flips), which breaks its sketch too. `typed`
     ({"Parameters.width": -5.0}): a value typed for a length parameter that FreeCAD held
-    at 0 (a length is never negative to it), for the formulas that use it."""
+    at 0 (a length is never negative to it), for the formulas that use it. `empty`
+    (change_checked): what tells whether a solid step is empty, given the step and its shape
+    (by default its volume)."""
     out = {}
     for obj in doc.Objects:
         if obj.TypeId in SKIP_TYPES:
             continue
         try:
-            found = _problems(obj, signs, typed)
+            found = _problems(obj, signs, typed, empty)
         except Exception:
             found = []
         if found:
@@ -1214,7 +1225,7 @@ def _broken(obj, signs=None, typed=None):
     return found[0][1] if found else ""
 
 
-def _problems(obj, signs=None, typed=None):
+def _problems(obj, signs=None, typed=None, empty=None):
     """[(key, reason)] of what is broken in `obj`, the first being what _broken says."""
     from . import sketch_explain_core as explain_core
 
@@ -1283,9 +1294,55 @@ def _problems(obj, signs=None, typed=None):
         return [(("state",), reason or "it could not be computed")]
     if obj.TypeId.startswith("PartDesign::") and obj.TypeId not in NOT_SOLID_STEPS:
         shape = getattr(obj, "Shape", None)
-        if shape is not None and (shape.isNull() or shape.Volume < 1e-6):
+        if empty(obj, shape) if empty is not None else _solid_empty(shape):
             return [(("empty",), "its solid would be empty")]
     return []
+
+
+def _solid_empty(shape):
+    """True when a solid step's shape is empty (none, or no volume)."""
+    return shape is not None and (shape.isNull() or shape.Volume < 1e-6)
+
+
+class _EmptyLater:
+    """change_checked's test for empty solid steps, measured only where it can give a new
+    problem. Measuring a volume integrates the whole body at that step, and the design was
+    measured twice per change (before and after) for every solid step. Now the pass before
+    the change keeps each solid step's shape (`keep`) instead of its volume; the pass after
+    (`new_empty`) finds a step whose shape is the very same one exactly as empty as before
+    (no new problem, nothing measured), and measures the old shape only when the new one is
+    empty. The answers are the ones the two full passes gave."""
+
+    def __init__(self):
+        self.kept = {}  # {step name: its shape before the change}
+
+    def keep(self, obj, shape):
+        self.kept[obj.Name] = shape
+        return False  # (not known yet: never a problem of the "before" list)
+
+    def new_empty(self, obj, shape):
+        """True when the step's solid is empty now and was not before the change."""
+        name = obj.Name
+        if name in self.kept and _same_shape(shape, self.kept[name]):
+            return False  # the same shape: empty now only if it was before
+        if not _solid_empty(shape):
+            return False
+        if name not in self.kept:
+            return True  # before, the step had another problem or was not measured
+        try:
+            return not _solid_empty(self.kept[name])
+        except Exception:
+            return True  # (its volume could not be measured before: no problem then)
+
+
+def _same_shape(a, b):
+    """True when `a` and `b` are the very same shape (geometry, place and orientation)."""
+    if a is None or b is None:
+        return a is None and b is None
+    try:
+        return a.isEqual(b)
+    except Exception:
+        return False
 
 
 # PartDesign objects that are no solid step (a solid step whose solid is empty is broken)
@@ -1459,7 +1516,10 @@ def change_checked(doc, obj, path, apply, what):
     from . import log
     from . import sketch_explain_core as explain_core
 
-    before = broken_problems(doc)
+    # the empty-solid test is done once, after the change, and only where it can matter
+    # (_EmptyLater: the same answers, far fewer volumes measured)
+    empties = _EmptyLater()
+    before = broken_problems(doc, empty=empties.keep)
     signs = signs_of(doc)
     snapshot = _snapshot(obj, path)
     shots = _sketch_shots(doc)
@@ -1483,7 +1543,7 @@ def change_checked(doc, obj, path, apply, what):
         return explain_core.parameter_refusal(what, [problem])
     doc.recompute()
     new = []
-    after = broken_problems(doc, signs, _held_back(obj, path, what))
+    after = broken_problems(doc, signs, _held_back(obj, path, what), empties.new_empty)
     for name, found in after.items():
         fresh = [reason for key, reason in found.items() if key not in before.get(name, {})]
         if fresh:

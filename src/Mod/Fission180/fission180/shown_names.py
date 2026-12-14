@@ -18,7 +18,17 @@ def fit_names(text, width, measure, separator=", "):
         return text
     names = text.split(separator)
     if len(names) > 1:
-        for count in range(len(names) - 1, 0, -1):
+        # The shortened text is the first names plus " + k more", so it can only fit when the
+        # first names alone fit: find the most names that fit alone (halving the range, as
+        # more names are never narrower) and try counts from there down, as before
+        low, high = 0, len(names) - 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            if measure(separator.join(names[:middle])) <= width:
+                low = middle
+            else:
+                high = middle - 1
+        for count in range(low, 0, -1):
             short = "%s + %d more" % (separator.join(names[:count]), len(names) - count)
             if measure(short) <= width:
                 return short

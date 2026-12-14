@@ -212,5 +212,31 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(dp.used_in(self.cart, self.root), [])
 
 
+class KeptPictureTests(unittest.TestCase):
+    """The card pictures the panel keeps: the least recently listed go first (S04-12)."""
+
+    def test_trim_drops_the_oldest(self):
+        import collections
+
+        kept = collections.OrderedDict((name, name.upper()) for name in "abcdef")
+        kept.move_to_end("b")  # listed again: the newest
+        self.assertEqual(dp.trim_oldest(kept, 3), 3)
+        self.assertEqual(list(kept), ["e", "f", "b"])
+        self.assertEqual(kept["b"], "B")
+
+    def test_nothing_dropped_within_the_cap(self):
+        import collections
+
+        kept = collections.OrderedDict((n, n) for n in range(5))
+        self.assertEqual(dp.trim_oldest(kept, 5), 0)
+        self.assertEqual(dp.trim_oldest(kept, 9), 0)
+        self.assertEqual(list(kept), [0, 1, 2, 3, 4])
+        self.assertEqual(dp.trim_oldest(kept, -1), 5)
+        self.assertEqual(list(kept), [])
+
+    def test_cap_holds_the_longest_listing(self):
+        self.assertGreaterEqual(dp.THUMBS_KEPT, dp.SEARCH_LIMIT)
+
+
 if __name__ == "__main__":
     unittest.main()

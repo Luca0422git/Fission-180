@@ -128,10 +128,12 @@ def p1_ok():
 
 
 def p1_check():
-    from fission180 import parameters
+    from fission180 import derive_ui, parameters
 
     d = doc()
     mm = master()
+    # (efficiency S04-09) the closed dialog no longer holds the source's copied bodies
+    h.check("P1 the closed dialog is let go", derive_ui.DerivePanel.last is None)
     h.check("P1 a Derive step", mm is not None)
     if mm is None:
         return

@@ -40,7 +40,10 @@ def is_kind(obj, kind):
 
 
 def of_kind(doc, kind):
-    return [o for o in doc.Objects if is_kind(o, kind)]
+    # Both analyses are made as App::FeaturePython (make_com, make_interference): only those
+    # are looked at, in document order, not every object of the design (this runs after
+    # every recompute once a Center of Mass was shown)
+    return [o for o in doc.findObjects("App::FeaturePython") if is_kind(o, kind)]
 
 
 def bodies(doc):
@@ -106,17 +109,30 @@ def center_of_mass(shapes, densities=None):
     shapes = list(shapes)
     if densities is None or len(densities) != len(shapes) or None in densities:
         densities = [1.0] * len(shapes)
+    return _sum_parts([_parts(shape) for shape in shapes], densities)
+
+
+def _parts(shape):
+    """[(volume, centre)] of the solids of a shape that have a volume, in order."""
+    parts = []
+    for solid in shape.Solids:
+        volume = solid.Volume
+        if volume <= 0:
+            continue
+        parts.append((volume, solid.CenterOfMass))
+    return parts
+
+
+def _sum_parts(parts_of_shapes, densities):
+    """center_of_mass's sum over the solids' (volume, centre), one list per shape."""
     total = 0.0
     weight = 0.0
     moment = V(0, 0, 0)
-    for shape, rho in zip(shapes, densities):
-        for solid in shape.Solids:
-            volume = solid.Volume
-            if volume <= 0:
-                continue
+    for parts, rho in zip(parts_of_shapes, densities):
+        for volume, centre in parts:
             total += volume
             weight += volume * rho
-            moment = moment + solid.CenterOfMass * (volume * rho)
+            moment = moment + centre * (volume * rho)
     if total <= 0 or weight <= 0:
         raise AnalysisError("There is no solid to find the centre of mass of.")
     return moment * (1.0 / weight), total
@@ -221,11 +237,67 @@ GONE = "The bodies it measured are gone. Edit it and pick bodies."
 
 
 def measure_com(obj):
-    """(centre, volume) of what a Center of Mass analysis measures; raises AnalysisError."""
+    """(centre, volume) of what a Center of Mass analysis measures; raises AnalysisError.
+
+    The same as center_of_mass([solid_of(o) ...], [density_of(o) ...]), but a body whose
+    solid is the one measured last time (the same shape under the same placement) gives the
+    volumes and centres worked out then: after a recompute only the bodies that changed are
+    copied and measured again. Same steps in the same order: the same numbers and errors."""
     targets = _targets(obj)
     if not targets and not all_bodies(obj):
         raise AnalysisError(GONE)
-    return center_of_mass([solid_of(o) for o in targets], [density_of(o) for o in targets])
+    proxy = getattr(obj, "Proxy", None)
+    kept = getattr(proxy, "_measured", None) or {}
+    keys = [_measure_key(o) for o in targets]
+    parts = [_kept_parts(kept, key) for key in keys]
+    solids = [solid_of(o) if p is None else None for o, p in zip(targets, parts)]
+    densities = [density_of(o) for o in targets]
+    for i, solid in enumerate(solids):
+        if solid is not None:
+            parts[i] = _parts(solid)
+    try:  # what this measure saw, for the next one (only the bodies measured now)
+        proxy._measured = {
+            key[0]: (key[1], key[2], p) for key, p in zip(keys, parts) if key is not None
+        }
+    except Exception:
+        pass
+    if None in densities:
+        densities = [1.0] * len(targets)
+    return _sum_parts(parts, densities)
+
+
+def _measure_key(obj):
+    """((document, name), shape, placement matrix): what bodies.global_shape reads to place
+    the solid of `obj` (its Shape and its parent's global placement), or None. The shape is
+    kept with the numbers, so its OpenCASCADE shape is never freed and taken for another."""
+    try:
+        shape = obj.Shape
+        if shape.isNull():
+            return None
+        try:
+            parent = obj.getParentGeoFeatureGroup()
+        except Exception:
+            parent = None
+        place = parent.getGlobalPlacement() if parent is not None else None
+        matrix = tuple(place.toMatrix().A) if place is not None else None
+        return (obj.Document.Name, obj.Name), shape, matrix
+    except Exception:
+        return None
+
+
+def _kept_parts(kept, key):
+    """The (volume, centre) list measured last time for this very solid, or None."""
+    if key is None:
+        return None
+    entry = kept.get(key[0])
+    if entry is None:
+        return None
+    shape, matrix, parts = entry
+    try:  # isEqual: the same OpenCASCADE shape, place and orientation
+        same = matrix == key[2] and shape.isEqual(key[1])
+    except Exception:
+        same = False
+    return parts if same else None
 
 
 def follow(doc):
@@ -277,10 +349,12 @@ def interference(named_shapes, include_coincident=False):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
     with include_coincident, that only touch: volume 0, shape = the shared faces)."""
     found = []
+    # Each shape's box once (FreeCAD works a box out again on every read): n boxes, not n^2
+    boxes = [shape.BoundBox for _label, shape in named_shapes]
     for i in range(len(named_shapes)):
         for j in range(i + 1, len(named_shapes)):
             (la, a), (lb, b) = named_shapes[i], named_shapes[j]
-            if not a.BoundBox.intersect(b.BoundBox):
+            if not boxes[i].intersect(boxes[j]):
                 continue
             try:
                 common = a.common(b)

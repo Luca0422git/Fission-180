@@ -804,19 +804,34 @@ def _edges(points, faces, mids):
     return lines, lines[sharp]
 
 
-def ray_hit(origin, direction, vertices, triangles):
-    """The nearest triangle a ray meets: (distance along the ray, triangle index, (w0, w1, w2)
-    barycentric weights) or None. Both sides of a triangle count."""
+def ray_parts(vertices, triangles):
+    """(v0, e1, e2): each triangle's first corner and its two edges from it, what ray_hit works
+    out from the mesh on every call. A caller that casts many rays at the same triangles keeps
+    them (the probes' hover: about 7-11 ms of each update on 80,000 triangles, efficiency sweep
+    S12-09). None when there are no triangles."""
     np = _np()
     vertices = np.asarray(vertices, dtype=float)
     triangles = np.asarray(triangles, dtype=np.int64)
     if len(triangles) == 0:
         return None
-    o = np.asarray(origin, dtype=float)
-    dvec = np.asarray(direction, dtype=float)
     v0 = vertices[triangles[:, 0]]
     e1 = vertices[triangles[:, 1]] - v0
     e2 = vertices[triangles[:, 2]] - v0
+    return v0, e1, e2
+
+
+def ray_hit(origin, direction, vertices, triangles, parts=None):
+    """The nearest triangle a ray meets: (distance along the ray, triangle index, (w0, w1, w2)
+    barycentric weights) or None. Both sides of a triangle count. `parts`: ray_parts(vertices,
+    triangles) made before (then vertices and triangles are not read)."""
+    np = _np()
+    if parts is None:
+        parts = ray_parts(vertices, triangles)
+        if parts is None:
+            return None
+    v0, e1, e2 = parts
+    o = np.asarray(origin, dtype=float)
+    dvec = np.asarray(direction, dtype=float)
     p = np.cross(dvec, e2)
     det = np.einsum("ij,ij->i", e1, p)
     ok = np.abs(det) > 1e-14

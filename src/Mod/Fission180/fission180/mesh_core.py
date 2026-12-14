@@ -235,12 +235,28 @@ def boundary_edges(facets):
     return [directed[k] for k, n in count.items() if n == 1]
 
 
-def boundary_loops(facets):
+def open_and_non_manifold_edges(facets):
+    """(boundary_edges(facets), non_manifold_edges(facets)) from one pass over the edges:
+    the open edges in the same order and winding, the edges with more than two facets in
+    the same order (mesh.analyze walked every edge three times for them)."""
+    count = {}
+    directed = {}
+    for a, b, c in facets:
+        for u, v in ((a, b), (b, c), (c, a)):
+            key = (u, v) if u < v else (v, u)
+            count[key] = count.get(key, 0) + 1
+            directed[key] = (u, v)
+    open_edges = [directed[k] for k, n in count.items() if n == 1]
+    return open_edges, [k for k, n in count.items() if n > 2]
+
+
+def boundary_loops(facets, open_edges=None):
     """The holes: closed loops of open edges (point indices, in the facets' winding). Where
     two loops touch at one point (a bow tie) each loop still closes on itself; a chain that
-    does not close is left out."""
+    does not close is left out. `open_edges`: boundary_edges(facets) when the caller has
+    them already."""
     outgoing = {}
-    for u, v in boundary_edges(facets):
+    for u, v in boundary_edges(facets) if open_edges is None else open_edges:
         outgoing.setdefault(u, []).append(v)
     loops = []
     while outgoing:
@@ -1740,7 +1756,13 @@ def rebuild(points, facets, density, kind="Fast"):
     lo, hi = bounds(points)
     size = max(hi[a] - lo[a] for a in range(3))
     grid = Grid(lo, hi, rebuild_cell(size, density))
-    inside, rays = solid_cells(points, facets, grid, keep_rays=True)
+    # only Accurate and Preserve Sharp Edges read the rays' crossings: Fast and Blocky do not
+    # keep them (a quarter of the peak memory; the same cells)
+    exact = kind in ("Accurate", "Preserve Sharp Edges")
+    if exact:
+        inside, rays = solid_cells(points, facets, grid, keep_rays=True)
+    else:
+        inside, rays = solid_cells(points, facets, grid), None
     if inside.count(1) == 0:
         raise MeshError(
             "No inside could be found: the mesh is a surface with no volume (or far too thin "
@@ -1749,6 +1771,6 @@ def rebuild(points, facets, density, kind="Fast"):
     if kind == "Blocky":
         return blocky_surface(inside, grid)
     crossings, normals = ({}, {})
-    if kind in ("Accurate", "Preserve Sharp Edges"):
+    if exact:
         crossings, normals = exact_crossings(points, facets, grid, inside, rays)
     return dual_surface(inside, grid, crossings, normals, sharp=(kind == "Preserve Sharp Edges"))

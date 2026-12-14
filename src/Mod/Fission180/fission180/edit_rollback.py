@@ -142,22 +142,45 @@ def roll_forward(obj):
     return roll_to(obj)
 
 
-def back_later(doc_name, before, during, interval=150):
+def back_later(doc_name, before, during, interval=1000):
     """Once nothing is edited any more, put the marker back where it was (unless the user
-    moved it meanwhile): the steps after the edited one are rebuilt then."""
+    moved it meanwhile): the steps after the edited one are rebuilt then.
+
+    Whether the edit is over is looked at when it can have ended: FreeCAD's editor closes, a
+    dialog's undo step is closed or dropped, a recompute, undo / redo, a design closed (on
+    the next turn of the event loop), and once a second for an editor that ends another
+    way. It was looked at every 150 ms: 6.7 wake-ups a second for as long as a sketch was
+    edited, minutes on end (S05-14)."""
     from . import timeline_ui
     from .compat import QtCore
 
     timer = QtCore.QTimer()
     timer.setInterval(interval)
     _TIMERS.append(timer)
+    state = {"done": False, "posted": False}
+
+    def poke():
+        if state["done"] or state["posted"]:
+            return
+        state["posted"] = True
+        QtCore.QTimer.singleShot(0, posted)
+
+    def posted():
+        state["posted"] = False
+        check()
+
+    watch = _EditEndWatch(poke)
 
     def stop():
+        state["done"] = True
         timer.stop()
         if timer in _TIMERS:
             _TIMERS.remove(timer)
+        watch.remove()
 
     def check():
+        if state["done"]:
+            return
         try:
             if timeline_ui._command_open():
                 return
@@ -184,3 +207,48 @@ def back_later(doc_name, before, during, interval=150):
 
 
 _TIMERS = []  # running back_later() timers (a timer without a reference would be lost)
+
+
+class _EditEndWatch:
+    """Calls poke() whenever FreeCAD says something that can end an edit (a document
+    observer on FreeCAD and on its window); remove() stops it. Never raises."""
+
+    def __init__(self, poke):
+        self.poke = poke
+        self.added = []
+        try:
+            import FreeCAD as App
+
+            App.addDocumentObserver(self)
+            self.added.append(App)
+            if App.GuiUp:
+                import FreeCADGui as Gui
+
+                Gui.addDocumentObserver(self)
+                self.added.append(Gui)
+        except Exception as exc:
+            warn("timeline: %s" % exc)
+
+    def remove(self):
+        added, self.added = self.added, []
+        for module in added:
+            try:
+                module.removeDocumentObserver(self)
+            except Exception:
+                pass
+
+    def _poke(self, *_args):
+        try:
+            self.poke()
+        except Exception as exc:
+            warn("timeline: %s" % exc)
+
+    # FreeCAD's editor (a sketch, a feature's own dialog) ends
+    slotResetEdit = _poke
+    # a dialog's undo step closes or is dropped; a recompute; undo / redo; a design closed
+    slotCommitTransaction = _poke
+    slotAbortTransaction = _poke
+    slotRecomputedDocument = _poke
+    slotUndoDocument = _poke
+    slotRedoDocument = _poke
+    slotDeletedDocument = _poke

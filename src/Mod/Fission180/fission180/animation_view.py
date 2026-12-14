@@ -43,6 +43,7 @@ class _Shown:
         self.overlay_key = None
         self.callouts = []  # [(action id, text, point)] drawn now (tests)
         self.trails = 0
+        self.homes = (None, {})  # (doc_epoch count, {component name: _key(its Placement)})
 
 
 def view_of(doc):
@@ -160,9 +161,30 @@ def hidden_extras(doc):
     return set(state.extras) if state is not None else set()
 
 
+def _home_key(state, comp):
+    """_key(comp.Placement), kept per component while the design is unchanged: every frame
+    of a playback asked it of every component. doc_epoch's count moves with any change of a
+    Placement (and undo / redo); without that watch it is worked out every time."""
+    try:
+        from . import doc_epoch
+
+        epoch = doc_epoch.value() if doc_epoch.installed() else None
+    except Exception:
+        epoch = None
+    if epoch is None:
+        return _key(comp.Placement)
+    if state.homes[0] != epoch:
+        state.homes = (epoch, {})
+    homes = state.homes[1]
+    home = homes.get(comp.Name)
+    if home is None:
+        home = homes[comp.Name] = _key(comp.Placement)
+    return home
+
+
 def _place(state, comp, vobj, placement):
     key = _key(placement)
-    home = _key(comp.Placement)
+    home = _home_key(state, comp)
     if state.moved.get(comp.Name, home) == key:
         return
     vobj.setTransformation(placement.toMatrix())

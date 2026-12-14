@@ -323,9 +323,19 @@ def _polyline(points, color, width=3.0):
 
 
 # -- where the glyphs go -------------------------------------------------------------------------
-def _element(obj, sub):
+def _element(obj, sub, shapes=None):
+    """The picked element in design coordinates, or None. `shapes`: {(document, object name):
+    its shape in design coordinates} kept by the caller for its loop over the picks, so a
+    moved body is copied once, not once per pick (40 ms a copy of a 366-face plate, S12-06)."""
     try:
-        element = bodies.global_shape(obj, copy=False).getElement(sub.split(".")[-1])
+        if shapes is None:
+            shape = bodies.global_shape(obj, copy=False)
+        else:
+            key = (obj.Document.Name, obj.Name)
+            shape = shapes.get(key)
+            if shape is None:
+                shape = shapes[key] = bodies.global_shape(obj, copy=False)
+        element = shape.getElement(sub.split(".")[-1])
         if element is None or element.isNull():
             return None
         return element
@@ -390,8 +400,9 @@ def _anchors(refs, spacing, most=4):
     from . import simulation
 
     out = []
+    shapes = {}
     for obj, sub in simulation._picks(refs):
-        element = _element(obj, sub)
+        element = _element(obj, sub, shapes)
         if element is None:
             continue
         name = sub.split(".")[-1]
@@ -408,8 +419,9 @@ def _round_axis(refs):
     """(centre, axis, radius) of the first cylindrical face picked, or None."""
     from . import simulation
 
+    shapes = {}
     for obj, sub in simulation._picks(refs):
-        face = _element(obj, sub)
+        face = _element(obj, sub, shapes)
         try:
             surface = face.Surface
             if "Cylinder" not in surface.TypeId:
@@ -429,8 +441,9 @@ def _centroid(refs):
     from . import simulation
 
     points = []
+    shapes = {}
     for obj, sub in simulation._picks(refs):
-        element = _element(obj, sub)
+        element = _element(obj, sub, shapes)
         if element is None:
             continue
         try:
@@ -564,8 +577,9 @@ def _pin_rod(sep, centre, axis, refs):
     from . import simulation
 
     length = 0.0
+    shapes = {}
     for obj, sub in simulation._picks(refs):
-        face = _element(obj, sub)
+        face = _element(obj, sub, shapes)
         if face is None:
             continue
         try:

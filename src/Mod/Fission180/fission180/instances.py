@@ -157,13 +157,70 @@ def follow(doc):
     try:
         for part in [o for o in components.of_type(doc, "App::Part") if is_instance(o)]:
             for feature, _body in copy_features(part):
-                feature.touch()
+                # Only a copy whose inputs changed since it was last built is built again: one
+                # whose inputs are the same would come out the same solid (a Motion Study
+                # frame rebuilt all 289 copies of a robot, 2 s, when 3 had moved).
+                if not _up_to_date(feature):
+                    feature.touch()
                 touched = True
         if touched:
             doc.recompute()
     except Exception as exc:
         warn("instances: %s" % exc)
     return touched
+
+
+def _matrix(place):
+    return tuple(place.toMatrix().A)
+
+
+def _copy_inputs(obj):
+    """Everything InstanceCopy.execute builds the copy of `obj` from, to tell whether its
+    shape is still up to date (follow): the source's shape (kept, compared with isEqual, so
+    a freed shape's reused hash code can never match) and the placements it is moved by.
+    None when execute would keep the last shape (no source, nothing to copy yet)."""
+    source = obj.Source
+    if source is None or not components.alive(source):
+        return None
+    shape = source.Shape
+    if shape.isNull() or not shape.Solids:
+        return None
+    try:  # bodies.global_shape: the source's shape in its parent's global placement
+        parent = source.getParentGeoFeatureGroup()
+    except Exception:
+        parent = None
+    found = [_matrix(parent.getGlobalPlacement()) if parent is not None else None]
+    pattern = obj.Pattern
+    if pattern is not None:
+        moves = list(getattr(pattern, "Moves", []) or [])
+        found.append((pattern.Name, obj.Index, len(moves)))
+        if obj.Index < len(moves):
+            found.append(_matrix(moves[obj.Index]))
+            try:  # a Mirror of components: the plane it mirrors across
+                from . import component_pattern
+
+                plane = component_pattern.mirror_plane(pattern)
+            except Exception:
+                plane = None
+            found.append(None if plane is None else (tuple(plane[0]), tuple(plane[1])))
+            body = copy_body(obj)
+            found.append(_matrix(body.getGlobalPlacement()) if body is not None else None)
+    else:
+        root = obj.Root
+        found.append(_matrix(root.getGlobalPlacement()) if root is not None else None)
+    return shape, tuple(found)
+
+
+def _up_to_date(feature):
+    """True when the copy feature was built from exactly the inputs it has now."""
+    try:
+        built = getattr(feature.Proxy, "_built_from", None)
+        if built is None:
+            return False
+        now = _copy_inputs(feature)
+        return now is not None and now[1] == built[1] and now[0].isEqual(built[0])
+    except Exception:
+        return False
 
 
 def is_nested_holder(part):
@@ -304,6 +361,13 @@ class InstanceCopy:
         self.ensure_properties(obj)
 
     def execute(self, obj):
+        # what this copy is built from, noted once it is built (follow builds a copy again
+        # only when that changed); a copy that keeps its last shape notes nothing
+        self._built_from = None
+        try:
+            inputs = _copy_inputs(obj)
+        except Exception:
+            inputs = None
         source = obj.Source
         if source is None or not components.alive(source):
             return  # the source body was deleted: the copy keeps its last shape
@@ -326,6 +390,7 @@ class InstanceCopy:
                 warn("mirrored copy %s: %s" % (obj.Label, exc))
             body = copy_body(obj)
             obj.Shape = bodies.to_local(shape, body) if body is not None else shape
+            self._built_from = inputs
             return
         root = obj.Root
         if root is not None:
@@ -333,6 +398,7 @@ class InstanceCopy:
             if not place.isIdentity():
                 shape.transformShape(place.inverse().toMatrix(), True)
         obj.Shape = shape
+        self._built_from = inputs
 
     def dumps(self):
         return None

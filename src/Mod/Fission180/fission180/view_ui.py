@@ -901,6 +901,11 @@ def _panel(on):
 
 
 # -- what View listens to --------------------------------------------------------------------------
+# The three kinds of event _Filter acts on, looked up once: it sees every event of the
+# application while View shows
+_KEY_PRESS, _SHOW, _RESIZE = QtCore.QEvent.KeyPress, QtCore.QEvent.Show, QtCore.QEvent.Resize
+
+
 class _Filter(QtCore.QObject):
     """While View shows: Esc leaves; a widget View hid that shows itself is hidden again; the
     buttons stay on top at the corner. (Quitting leaves View only once the close is accepted:
@@ -912,15 +917,15 @@ class _Filter(QtCore.QObject):
             if not STATE["on"]:
                 return False
             kind = event.type()
-            if kind == QtCore.QEvent.KeyPress and event.key() == QtCore.Qt.Key_Escape:
+            if kind == _KEY_PRESS and event.key() == QtCore.Qt.Key_Escape:
                 app = QtWidgets.QApplication.instance()
                 if app.activePopupWidget() is None and app.activeModalWidget() is None:
                     QtCore.QTimer.singleShot(0, _escape)
                     return True
-            elif kind == QtCore.QEvent.Show and obj is not STATE.get("panel"):
+            elif kind == _SHOW and obj is not STATE.get("panel"):
                 if any(obj is w for w in STATE["hidden"]):
                     QtCore.QTimer.singleShot(0, lambda w=obj: _keep_hidden(w))
-            elif kind == QtCore.QEvent.Resize and obj is _main():
+            elif kind == _RESIZE and obj is _main():
                 panel = STATE.get("panel")
                 if panel is not None:
                     QtCore.QTimer.singleShot(0, panel.place)

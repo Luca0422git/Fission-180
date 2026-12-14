@@ -362,6 +362,11 @@ def _objects(doc):
     grounded = _grounded_names(doc)
     marker_hidden = _marker_hidden(doc)
     origins = _origin_index(doc)  # (vex: each Origin looked at once, not per plane)
+    try:
+        from . import sketch_companions  # once, not per object (sweep S03-02)
+    except Exception:
+        sketch_companions = None  # (each row then goes without its sketch, as before)
+    sketch_explain = None  # imported at the first sketch, then kept
     for obj in doc.Objects:
         if obj.Name in used_up:
             continue
@@ -414,8 +419,6 @@ def _objects(doc):
                 except Exception:
                     pass
             try:
-                from . import sketch_companions
-
                 sketch = sketch_companions.owner(obj)
                 if sketch is not None:  # listed under its sketch (Project to Surface, 3D)
                     row["owner_sketch"] = sketch.Name
@@ -434,7 +437,8 @@ def _objects(doc):
             if getattr(obj, "Fission180ComponentKind", "") == "SheetMetal":
                 row["sheet_metal_component"] = True  # Type Sheet Metal (sheetmetal_component)
             if obj.TypeId == "Sketcher::SketchObject":
-                from . import sketch_explain
+                if sketch_explain is None:
+                    from . import sketch_explain
 
                 row["locked"] = sketch_explain.fully_constrained(obj)  # read, not solved
             if obj.TypeId in core.SKETCH_TYPES or obj.TypeId in core.CONSTRUCTION_TYPES:
@@ -1259,6 +1263,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._view_hover = None  # row lit by a hover in the 3D view (its key)
         self._hover_due = False
         self._rows = {}  # key -> item, rebuilt with the tree
+        # (item, object name, kind, key) of every row in tree order, made with the rows:
+        # the selection sync reads these instead of each row's data, which Qt copies out on
+        # every read (3300 rows: 14 ms every half second while idle, sweep S03-02)
+        self._row_list = []
         self._handlers = {}
         self._busy = 0
         self._press = None  # (row key, pos) of a left press on a draggable row
@@ -1521,11 +1529,12 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._building = True
         selected = {i.data(1, ROLE_NODE)["key"] for i in self.selectedItems()}
         try:
+            self._row_list = []  # (before clear(): the old rows' wrappers die with it)
             self.clear()
             self._rows = {}
             self._add(None, tree)
-            for item in self._items():
-                if item.data(1, ROLE_NODE)["key"] in selected:
+            for item, _name, _kind, key in self._row_list:
+                if key in selected:
                     item.setSelected(True)
         finally:
             self._building = False
@@ -1535,6 +1544,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         item = QtWidgets.QTreeWidgetItem(parent if parent is not None else self)
         item.setData(1, ROLE_NODE, _row_data(node))  # (vex: without its children)
         self._rows[node["key"]] = item
+        self._row_list.append((item, node["object"], node["kind"], node["key"]))
         item.setIcon(1, ui_icon(node["icon"]))
         item.setText(1, node["label"])
         if node["active"]:
@@ -1562,10 +1572,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         return item
 
     def _items(self):
-        it = QtWidgets.QTreeWidgetItemIterator(self)
-        while it.value():
-            yield it.value()
-            it += 1
+        return core.tree_items(self)  # (no QTreeWidgetItemIterator: PySide kept every one)
 
     def item_for(self, key):
         for item in self._items():
@@ -1807,11 +1814,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self.blockSignals(True)
         changed = False
         try:
-            for item in self._items():
-                node = item.data(1, ROLE_NODE)
-                want = node["object"] in names and node["kind"] not in ("view", "saved_view")
-                if node["kind"] == "sim_item":
-                    want = node["key"] in keep
+            for item, name, kind, key in self._row_list:
+                want = name in names and kind not in ("view", "saved_view")
+                if kind == "sim_item":
+                    want = key in keep
                 if item.isSelected() != want:
                     item.setSelected(want)
                     changed = True

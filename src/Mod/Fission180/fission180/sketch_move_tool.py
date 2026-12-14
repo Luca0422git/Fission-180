@@ -399,10 +399,18 @@ class ObjectsTool(draw.DrawTool):
         return bool(self.objects)
 
     # -- what can be picked --------------------------------------------------------------------
-    def _helpers(self):
+    def _helpers(self, geometry=None):
+        """The sketch's helper curves (sketch_build.internal_geometry). With `geometry` (the
+        picking lists being searched) kept with it, as _CurveTool.own_curve does: the lists
+        are made again on every change of the sketch, so this is read once, not every move."""
         from .sketch_build import internal_geometry
 
-        return internal_geometry(self.sketch)
+        if geometry is None:
+            return internal_geometry(self.sketch)
+        cached = getattr(self, "_helpers_kept", None)
+        if cached is None or cached[0] is not geometry:
+            cached = self._helpers_kept = (geometry, internal_geometry(self.sketch))
+        return cached[1]
 
     def _type(self, geo):
         try:
@@ -414,7 +422,7 @@ class ObjectsTool(draw.DrawTool):
         """A sketch point or a curve of the sketch under the pointer that can be picked (its
         own, not a helper such as a spline's control circle), or None."""
         tol = draw.pick_pixels() * self._px()
-        helpers = self._helpers()
+        helpers = self._helpers(self.geometry())
         best = None
         for (geo, pos), p in self.geometry().verts:
             if geo < 0 or pos != core.START or geo in helpers or self._type(geo) != GEOM_POINT:
@@ -1396,7 +1404,7 @@ class MovePanel(ToolPanel):
             count = len(tool.objects)
             self.objects.setText("%d selected" % count if count else "Select")
             self.clear_objects.setVisible(bool(count))
-            self.objects.setStyleSheet(_ACTIVE if tool.field == OBJECTS else "")
+            theme.set_style(self.objects, _ACTIVE if tool.field == OBJECTS else "")
             p2p = tool.mode == POINT_TO_POINT
             for row, button, drop, point, field in (
                 (self.from_row, self.from_button, self.clear_from, tool.from_point, FROM),
@@ -1406,7 +1414,7 @@ class MovePanel(ToolPanel):
                 self.form.labelForField(row).setVisible(p2p)
                 button.setText("1 selected" if point is not None else "Select")
                 drop.setVisible(point is not None)
-                button.setStyleSheet(_ACTIVE if tool.field == field else "")
+                theme.set_style(button, _ACTIVE if tool.field == field else "")
             for which, field in self.fields.items():
                 shown = (which == "turn" and tool.mode in (FREE, ROTATE)) or (
                     which != "turn" and tool.mode in (FREE, TRANSLATE)

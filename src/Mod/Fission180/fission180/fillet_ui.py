@@ -428,7 +428,10 @@ class BlendPanel(Panel):
     icon = "fillet"
     last = None  # the most recent panel (tests and diagnostics)
 
-    def __init__(self, doc, feature=None, refs=None):
+    def __init__(self, doc, feature=None, refs=None, info=None):
+        """info: (base feature, blend.ShapeInfo of its shape) start() already made: kept when
+        this dialog builds on that same feature and shape (the edge map of a big part took
+        0.3 s to make again)."""
         super().__init__(doc, self.title if feature is None else "Edit " + self.title)
         type(self).last = BlendPanel.last = self
         self.target = feature
@@ -503,7 +506,7 @@ class BlendPanel(Panel):
         else:
             self.base = solid_base(self.body)
         if self.base is not None and not self.base.Shape.isNull():
-            self.info = blend.ShapeInfo(self.base.Shape)
+            self.info = _same_info(info, self.base) or blend.ShapeInfo(self.base.Shape)
         try:
             # what the later steps are attached to, before this dialog changes anything
             self.keep = blend.References(self.body, feature if feature is not None else self.base)
@@ -1926,6 +1929,7 @@ class BlendPanel(Panel):
             toward = -view.getViewDirection()
             placement = self.body.getGlobalPlacement() if self.body else App.Placement()
             local_toward = placement.Rotation.inverted().multVec(toward)
+            diagonal = None  # the part's size, read once for every arrow
             for row, spot in self._spots(local_toward):
                 spot["row"] = row
                 refs = self.groups[row] if row is not None else self.groups[0]
@@ -1934,7 +1938,9 @@ class BlendPanel(Panel):
                 # edge (it would dwarf a short one) and never shorter than about 1 mm (a tiny
                 # part): at 8 mm it was 16 px on a 400 mm part, and 1.5 mm put it off a 4 mm
                 # part.
-                longest = self.info.shape.BoundBox.DiagonalLength * 0.3
+                if diagonal is None:
+                    diagonal = self.info.shape.BoundBox.DiagonalLength
+                longest = diagonal * 0.3
                 if refs and refs[0].startswith("Edge"):
                     edge = blend.element(self.info.shape, refs[0])
                     if edge is not None and edge.Length > 1e-6:
@@ -3198,6 +3204,21 @@ def _selected_body():
     return None
 
 
+def _same_info(given, base):
+    """The ShapeInfo start() made, when it is of `base` and of the shape `base` has now."""
+    try:
+        if given is None:
+            return None
+        feature, info = given
+        if feature is None or info is None or feature.Name != base.Name:
+            return None
+        if feature.Document is not base.Document or not info.shape.isEqual(base.Shape):
+            return None
+        return info
+    except Exception:
+        return None
+
+
 def start(panel_class):
     """Run Fillet/Chamfer: with edges/faces already selected it starts with them."""
     selection, picked_body = [], None
@@ -3230,7 +3251,7 @@ def start(panel_class):
     refs = picks_from_selection(body, info, base)
     panel = None
     try:
-        panel = panel_class(doc, refs=refs)
+        panel = panel_class(doc, refs=refs, info=(base, info))
         Gui.Control.showDialog(panel)
     except Exception:
         if panel is not None and not panel._closed:

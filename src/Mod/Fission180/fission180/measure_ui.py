@@ -167,6 +167,19 @@ class _Observer:
         self.panel._selection_event(True)
 
 
+def _rows(e):
+    """measure.properties(e), worked out once per pick and kept on it. A pick is measured as
+    it was when picked (its shape is taken then), so its numbers do not change; it was
+    measured again on every refresh: the second pick, each Precision change (only the
+    writing of the numbers changes), a snap point. A free-form body's exact volume and area
+    take 1-1.9 s (S08-07). After an undo the picks are made anew (_revalidate) and so
+    measured again."""
+    rows = getattr(e, "rows", None)
+    if rows is None:
+        rows = e.rows = measure.properties(e)
+    return rows
+
+
 class MeasurePanel:
     """The Measure dialog (a task panel with Close only: nothing to keep or undo)."""
 
@@ -394,7 +407,7 @@ class MeasurePanel:
             for i, e in enumerate(self.entities):
                 top = QtWidgets.QTreeWidgetItem(["Selection %d" % (i + 1), e.label])
                 self.tree.addTopLevelItem(top)
-                for name, value, quantity in measure.properties(e):
+                for name, value, quantity in _rows(e):
                     QtWidgets.QTreeWidgetItem(top, [name, self.text(value, quantity)])
                 if e.kind == "point":
                     self.overlay.marker(e.point, DOT, marker_core.DOT_RADIUS_PX)

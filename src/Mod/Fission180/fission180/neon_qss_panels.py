@@ -570,7 +570,7 @@ FIT_SPACING = (1.5, 0.5, 0.0, 0.0)  # letter-spacing (px) of each level, as in t
 FIT_SMALL = 11  # font size (px) of levels 2 and 3
 FIT_GAP = 6  # px kept between the title's end and the stripes
 PROP_FIT = "fission180Fit"
-_fit = {"filter": None, "views": [], "pending": False}
+_fit = {"filter": None, "views": [], "pending": False}  # views: the task views watched
 
 
 def fit_level(widths, room):
@@ -655,7 +655,9 @@ def fit_titles():
 
     try:
         neon = theme.is_neon()
-        for view in _task_views():
+        views = _task_views()
+        _fit["views"] = list(views) if neon else []
+        for view in views:
             if neon:
                 _watch(view)
             else:
@@ -718,11 +720,29 @@ def _fit_later():
     """Every open dialog's title fitted, once the event loop is back (see _make_filter)."""
     _fit["pending"] = False
     try:
-        for view in _task_views():
+        views = _watched_views()
+        if views is None:
+            views = _task_views()  # (a watched view is gone: looked for again)
+        for view in views:
             for header in _headers(view):
                 _fit_alive(header)
     except Exception as exc:
         warn("Neon Lights: dialog titles: %s" % exc)
+
+
+def _watched_views():
+    """The task views fit_titles() watches (the only ones whose changes call _fit_later),
+    without a walk of every widget of the main window; None when there is none or one of
+    them is gone."""
+    views = list(_fit["views"])
+    if not views:
+        return None
+    try:
+        for view in views:
+            view.objectName()  # (RuntimeError once Qt has deleted it)
+    except RuntimeError:
+        return None
+    return views
 
 
 def _fit_alive(header):

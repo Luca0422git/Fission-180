@@ -432,6 +432,7 @@ class TransformPanel(AnimPanel):
     title = "Transform Components"
     icon = "anim_transform"
     picks_components = True
+    _kept = None  # what centre() and the preview worked out, for one storyboard and picks
 
     def __init__(self, doc):
         super().__init__(doc, "Transform Components")
@@ -495,22 +496,42 @@ class TransformPanel(AnimPanel):
     def moved(self):
         return self.move_vector().Length > 1e-9 or abs(self.rotation().Angle) > 1e-9
 
+    def _kept_for(self, source):
+        """What is kept for the storyboard `source` (ui.board's, kept until the storyboards
+        or the design change), the playhead and the picks as they are now: a new empty dict
+        when any of them changed. A drag step asked for the same middle of the picks and the
+        same design placements about three times (efficiency sweep S02-08); nothing of the
+        design changes while the dialog is open (Undo cancels it)."""
+        picks = tuple(self.picks)
+        kept = self._kept
+        if (
+            kept is None
+            or kept["board"] is not source
+            or kept["at"] != self.at
+            or len(kept["picks"]) != len(picks)
+            or any(a is not b for a, b in zip(kept["picks"], picks))
+        ):
+            kept = {"board": source, "at": self.at, "picks": picks}
+            self._kept = kept
+        return kept
+
     def centre(self):
         """Where the manipulator stands before any move: the pivot, else the middle of the
         picked components as the storyboard has them at the playhead."""
         if self.pivot is not None:
             return V(self.pivot)
         board = self.board()
-        local = animation.placements_of(self.doc, board, self.at)
-        points = [animation.global_centre(self.doc, c, local) for c in self.picks]
-        points = [p for p in points if p is not None]
-        if not points:
-            return V()
-        return sum(points, V()) * (1.0 / len(points))
+        kept = self._kept_for(board)
+        if "centre" not in kept:
+            local = animation.placements_of(self.doc, board, self.at)
+            points = [animation.global_centre(self.doc, c, local) for c in self.picks]
+            points = [p for p in points if p is not None]
+            kept["centre"] = sum(points, V()) * (1.0 / len(points)) if points else V()
+        return V(kept["centre"])
 
-    def apply_to(self, board):
-        """Record the dialog's transform on a storyboard (the preview's copy, or the real
-        one). Returns the actions made."""
+    def apply_to(self, board, source=None):
+        """Record the dialog's transform on a storyboard (the preview's copy of `source`, or
+        the real one). Returns the actions made."""
         made = []
         if not self.picks:
             return made
@@ -518,7 +539,12 @@ class TransformPanel(AnimPanel):
         axis, angle = V(turn.Axis), turn.Angle * 180.0 / 3.141592653589793
         move = self.move_vector()
         pivot = self.centre()
-        world = animation.global_of(self.doc, animation.placements_of(self.doc, board, self.at))
+        kept = self._kept_for(source) if source is not None else {}
+        world = kept.get("world")
+        if world is None:
+            world = animation.global_of(self.doc, animation.placements_of(self.doc, board, self.at))
+            if source is not None:
+                kept["world"] = world  # the preview's copy places them as `source` does
         for comp in self.moving():
             m = animation.to_parent_frame(comp, move, world=world)
             a = animation.to_parent_frame(comp, axis, world=world)
@@ -541,8 +567,9 @@ class TransformPanel(AnimPanel):
         return [c for c in self.picks if not any(a in self.picks for a in components.ancestors(c))]
 
     def preview_board(self):
-        temp = copy.deepcopy(self.board())
-        self.apply_to(temp)
+        source = self.board()
+        temp = copy.deepcopy(source)
+        self.apply_to(temp, source)
         return temp
 
     def values_changed(self):
@@ -553,6 +580,7 @@ class TransformPanel(AnimPanel):
 
     # -- picks and the manipulator ------------------------------------------------------------
     def picks_changed(self):
+        self._kept = None
         self.pick_label.setText(self.picks_text())
         self._make_triad()
         self.changed()
@@ -565,6 +593,7 @@ class TransformPanel(AnimPanel):
     def point_clicked(self, comp, point):
         if not self.setting_pivot:
             return False
+        self._kept = None
         self.pivot = V(point)
         self.pivot_button.setChecked(False)
         self._make_triad()
@@ -702,6 +731,7 @@ def open_transform(doc):
 class ExplodePanel(AnimPanel):
     title = "Auto Explode"
     icon = "anim_explode_one"
+    _kept_boxes = None  # (what they were measured for, the storyboard, explode_boxes)
 
     def __init__(self, doc, levels):
         self.levels = levels
@@ -747,9 +777,24 @@ class ExplodePanel(AnimPanel):
             self.doc, board, self.at, self.roots, self.levels, self.scale_value()
         )
 
+    def _boxes(self, source, temp):
+        """explode_boxes for the preview of `source` (the dialog's storyboard; `temp` is the
+        preview's copy of it), kept while the storyboard, the playhead, the picks and the
+        levels stay the same: a slider step only changes the scale, and measuring every
+        body's box again was about 90 % of each step (efficiency sweep S02-07). The design
+        does not change while the dialog is open (Undo cancels it)."""
+        key = (self.at, tuple(id(c) for c in self.roots), self.levels)
+        kept = self._kept_boxes
+        if kept is not None and kept[0] == key and kept[1] is source:
+            return kept[2]
+        boxes = animation.explode_boxes(self.doc, temp, self.at, self.roots, self.levels)
+        self._kept_boxes = (key, source, boxes)
+        return boxes
+
     def preview_board(self):
-        temp = copy.deepcopy(self.board())
-        plan = self.plan(temp)
+        source = self.board()
+        temp = copy.deepcopy(source)
+        plan = animation.plan_from(self._boxes(source, temp), self.scale_value())
         self.count.setText(
             "%d component%s move." % (len(plan), "" if len(plan) == 1 else "s")
             if plan
@@ -1297,6 +1342,25 @@ SIZES = [
 SAVE_PICKER = [None]
 
 
+class _Lengths:
+    """Storyboard lengths for one change of the dialog, from one copy of the storyboards:
+    animation.duration copies all of them for each storyboard asked (with N storyboards
+    about 3N copies per field change, efficiency sweep S02-17). The copy is made at the
+    first length asked, where animation.duration made its first."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.data = None
+
+    def duration(self, name):
+        if self.data is None:
+            self.data = animation.load(self.doc)
+        board = core.find(self.data, name)
+        if board is None:
+            return animation.duration(self.doc, name)  # its own error, word for word
+        return core.duration(board)
+
+
 class PublishPanel(AnimPanel):
     title = "Publish Video"
     icon = "anim_publish"
@@ -1434,16 +1498,16 @@ class PublishPanel(AnimPanel):
                 chosen += "." + extension
             self.path.setText(chosen)
 
-    def names(self):
+    def names(self, lengths=None):
         if self.scope.currentData() == "all":
-            return [
-                n for n in animation.storyboards(self.doc) if animation.duration(self.doc, n) > 0
-            ]
+            if lengths is None:
+                lengths = _Lengths(self.doc)
+            return [n for n in animation.storyboards(self.doc) if lengths.duration(n) > 0]
         return [self.name]
 
-    def settings(self):
+    def settings(self, lengths=None):
         return {
-            "names": self.names(),
+            "names": self.names(lengths),
             "width": int(self.width.value()),
             "height": int(self.height.value()),
             "fps": int(self.fps.currentData()),
@@ -1453,15 +1517,17 @@ class PublishPanel(AnimPanel):
 
     def _changed(self):
         try:
-            s = self.settings()
+            lengths = _Lengths(self.doc)
+            s = self.settings(lengths)
+            boards = animation.storyboards(self.doc)
             total = 0.0
             for name in s["names"]:
-                if name in animation.storyboards(self.doc):
-                    total += animation.duration(self.doc, name)
+                if name in boards:
+                    total += lengths.duration(name)
             frames = sum(
-                len(core.frame_times(animation.duration(self.doc, n), s["fps"]))
+                len(core.frame_times(lengths.duration(n), s["fps"]))
                 for n in s["names"]
-                if n in animation.storyboards(self.doc)
+                if n in boards
             )
             self.info.setText(
                 "%s, %d frames, %d x %d. %s"

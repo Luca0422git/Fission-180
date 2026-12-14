@@ -106,6 +106,9 @@ class Triad(BoxCarrier):
         # not change within one): every part of every handle asked it again, 24 times a poll
         self._mmpp = None
         self._caching = False
+        # the handles' points on the screen, kept while the view and the triad are the same
+        # (handle_at: every mouse move projected 36 points)
+        self._kept_screen = None
         # on top of the part, like Fusion's manipulators (handle_look), drawn in pixels
         self.root = handle_look.top_root(coin)
         self.place = coin.SoTranslation()
@@ -303,6 +306,35 @@ class Triad(BoxCarrier):
         x, y = self.view.getPointOnViewport(point)
         return float(x), float(y)
 
+    def _screen_handles(self, size):
+        """Per axis (arrow tail, arrow tip, arc points, ball) on the screen. Projected again
+        only when the camera (any of its fields: Coin gives the node a new id), the view's
+        size, the centre or the triad's size changed since the last time."""
+        try:
+            key = (
+                self.view.getCameraNode().getNodeId(),
+                tuple(self.view.getSize()),
+                (self.center.x, self.center.y, self.center.z),
+                size,
+            )
+        except Exception:
+            key = None
+        kept = self._kept_screen
+        if key is not None and kept is not None and kept[0] == key:
+            return kept[1]
+        core = handle_look.core
+        handles = []
+        for i in range(3):
+            a = self._screen(self.center + AXES[i] * (core.TRIAD_GAP * size))
+            b = self._screen(self.center + AXES[i] * size)
+            if not self.turns:
+                handles.append((a, b, None, None))
+                continue
+            points = [self._screen(self.center + p) for p in self.arc_points(i, 8)]
+            handles.append((a, b, points, self._screen(self.ball_point(i))))
+        self._kept_screen = (key, handles) if key is not None else None
+        return handles
+
     def handle_at(self, position):
         """("move"|"turn", axis index) of the handle under the mouse, or None."""
         px, py = float(position[0]), float(position[1])
@@ -313,20 +345,17 @@ class Triad(BoxCarrier):
         stretch = handle_look.reach_px(self.view, self.center, 1.0)
         arrow_reach = core.grab_px("arrow", at_least=self.GRAB_PIXELS) * stretch
         disc_reach = core.grab_px("disc", at_least=self.GRAB_PIXELS + 3) * stretch
-        for i in range(3):
-            a = self._screen(self.center + AXES[i] * (core.TRIAD_GAP * size))
-            b = self._screen(self.center + AXES[i] * size)
+        for i, (a, b, points, ball) in enumerate(self._screen_handles(size)):
             d = _segment_distance((px, py), a, b)
             if d <= arrow_reach and (best is None or d < best[0]):
                 best = (d, ("move", i))
             if not self.turns:
                 continue
-            points = [self._screen(self.center + p) for p in self.arc_points(i, 8)]
             for p, q in zip(points, points[1:]):
                 d = _segment_distance((px, py), p, q)
                 if d <= self.GRAB_PIXELS * stretch and (best is None or d < best[0]):
                     best = (d, ("turn", i))
-            bx, by = self._screen(self.ball_point(i))
+            bx, by = ball
             d = math.hypot(px - bx, py - by)
             if d <= disc_reach and (best is None or d < best[0]):
                 best = (d, ("turn", i))

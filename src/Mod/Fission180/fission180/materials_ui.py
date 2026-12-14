@@ -18,6 +18,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import appearance, bodies, commands, log, material, ui_icon, ui_icon_path, warn
+from .browser_core import tree_items
 from .compat import QtCore, QtGui, QtWidgets
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
@@ -319,9 +320,7 @@ class _Tab(QtWidgets.QWidget):
 
     def items(self, key=None, under=None):
         found = []
-        it = QtWidgets.QTreeWidgetItemIterator(self.tree)
-        while it.value():
-            item = it.value()
+        for item in tree_items(self.tree):  # (no QTreeWidgetItemIterator: PySide kept every one)
             if item.data(0, QtCore.Qt.UserRole) and (
                 key is None or item.data(0, QtCore.Qt.UserRole) == key
             ):
@@ -330,7 +329,6 @@ class _Tab(QtWidgets.QWidget):
                     top = top.parent()
                 if under is None or top.text(0) == under:
                     found.append(item)
-            it += 1
         return found
 
     def select(self, key, under=None):

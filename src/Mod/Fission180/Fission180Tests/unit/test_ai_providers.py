@@ -603,5 +603,23 @@ class Redaction(unittest.TestCase):
         self.assertEqual(_common.redact("a task-list stays", None), "a task-list stays")
 
 
+class TlsContext(unittest.TestCase):
+    """Every HTTPS request shares one TLS context, made on first use (making one reads the
+    system's certificates again, about 5 ms)."""
+
+    def _contexts(self, opener):
+        import urllib.request
+
+        return [h._context for h in opener.handlers if isinstance(h, urllib.request.HTTPSHandler)]
+
+    def test_one_context_for_every_request(self):
+        first = self._contexts(_common._opener("https://api.example.com/v1/models"))
+        second = self._contexts(_common._opener("http://127.0.0.1:1234/v1/models"))
+        self.assertEqual(len(first), 1)
+        self.assertEqual(len(second), 1)
+        self.assertIs(first[0], second[0])
+        self.assertTrue(first[0].check_hostname)
+
+
 if __name__ == "__main__":
     unittest.main()

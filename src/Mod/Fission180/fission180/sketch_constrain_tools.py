@@ -539,7 +539,7 @@ class PickConstraint(draw.DrawTool):
         geo, pos = item
         if pos != 0:
             return POINT
-        return draw._type_of(self.sketch, geo)
+        return self.type_of(geo)  # from the snapping lists: no sketch copy (S13-01)
 
     def fits(self, picks, item):
         return True
@@ -658,7 +658,7 @@ class PickConstraint(draw.DrawTool):
     def _shape(self, item):
         if item[1] != 0:
             return []
-        return draw.curve_points(self.sketch, item[0])
+        return self.curve_points(item[0])  # kept until the sketch changes (S13-05)
 
     def _point(self, item):
         geo = self.geometry()
@@ -1487,7 +1487,7 @@ class Fix(PickConstraint):
         item = PickConstraint.item_at(self, snap)
         if item is not None and item[1] != 0 and item[0] >= 0:
             # a sketch point of its own (CREATE > Point) is fixed whole, like a curve
-            if draw._type_of(self.sketch, item[0]) == "Part::GeomPoint":
+            if self.type_of(item[0]) == "Part::GeomPoint":
                 return (item[0], 0)
         return item
 

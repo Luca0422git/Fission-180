@@ -943,7 +943,25 @@ def hold(reason, on):
             cube.setVisible(want)
         except RuntimeError:
             pass
+    _poll()
     _tick()
+
+
+def _poll():
+    """The 25-a-second timer runs only while it has work: Fission's interface on and no reason
+    holding the cubes (while they are held it only kept them hidden; hold() and enable() look
+    once themselves when that changes)."""
+    timer = _state["timer"]
+    if timer is None:
+        return
+    try:
+        if _state["on"] and not _state["held"]:
+            if not timer.isActive():
+                timer.start()
+        else:
+            timer.stop()
+    except RuntimeError:  # the main window that owns it is gone (the program ends)
+        pass
 
 
 def enable():
@@ -955,7 +973,10 @@ def enable():
         timer.setInterval(POLL_MS)
         timer.timeout.connect(_tick)
         _state["timer"] = timer
-    _state["timer"].start()
+    if _state["held"]:  # the VIEW workspace holds the cubes: the timer waits for its release
+        _state["timer"].stop()
+    else:
+        _state["timer"].start()
     _tick()
 
 

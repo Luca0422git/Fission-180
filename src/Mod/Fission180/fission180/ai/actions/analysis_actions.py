@@ -190,7 +190,25 @@ class Sample:
         self.point, self.normal, self.k, self.area = point, normal, k, area
 
 
-def _grid(face, curvature=False, n=GRID, fallback=True):
+class _Area:
+    """A face's area, read the first time it is needed and kept: OpenCASCADE works it out
+    anew on every read, and the 4 to 5 reads per face were half of a draft analysis (2 s of
+    a 3,006-face part, S01-05). Read where it was first read before, so a face that never
+    needed it still does not."""
+
+    __slots__ = ("face", "value")
+
+    def __init__(self, face):
+        self.face = face
+        self.value = None
+
+    def __call__(self):
+        if self.value is None:
+            self.value = self.face.Area
+        return self.value
+
+
+def _grid(face, curvature=False, n=GRID, fallback=True, area=None):
     """Samples of a face on an n x n grid of its parameters (the points inside the face:
     a plate's top face keeps the ones beside its holes), evaluated as the analysis dialogs
     evaluate each display point (face.normalAt, face.curvatureAt signed by the face's
@@ -223,7 +241,7 @@ def _grid(face, curvature=False, n=GRID, fallback=True):
                 continue
     if not found:
         return _mesh_samples(face, curvature) if fallback else []
-    share = face.Area / float(len(found))
+    share = (face.Area if area is None else area()) / float(len(found))
     return [Sample(p, nv, k, share) for p, nv, k in found]
 
 
@@ -311,11 +329,12 @@ def _draft(ctx, args, owners):
         areas = {k: 0.0 for k in counts}
         rows = []
         for name, face in _faces(owner, names):
+            area = _Area(face)
             # a flat face has one normal: one sample (its grid would say the same 36 times)
             if _is_flat(face):  # (its middle may be in a hole: then a 3 x 3 grid)
-                samples = _grid(face, n=1, fallback=False) or _grid(face, n=3)
+                samples = _grid(face, n=1, fallback=False, area=area) or _grid(face, n=3, area=area)
             else:
-                samples = _grid(face)
+                samples = _grid(face, area=area)
             if not samples:
                 continue
             share = {k: 0.0 for k in counts}  # (of the face's area)
@@ -326,7 +345,7 @@ def _draft(ctx, args, owners):
                 angles.append(angle)
                 share[CLASS_WORDS[core.draft_class(angle, start, stop)]] += s.area / whole
             for k in counts:
-                areas[k] += face.Area * share[k]
+                areas[k] += area() * share[k]
             main = max(share, key=lambda k: share[k])
             worst = (
                 "under_min"
@@ -339,7 +358,7 @@ def _draft(ctx, args, owners):
                     {
                         "face": name,
                         "type": _face_type(face),
-                        "area_mm2": _r(face.Area, 3),
+                        "area_mm2": _r(area(), 3),
                         "draft_deg": [_r(min(angles), 3), _r(max(angles), 3)],
                         "flag": worst,
                         "share_under_min": _r(share["under_min"], 3),
@@ -631,27 +650,28 @@ def _accessibility(ctx, args, owners):
         for name, face in listed:
             # (the dialog colours every display point; for the shares an n x n grid per
             # face, all faces in one batch: the rays are the costly part)
-            samples = _grid(face, curvature=True, n=n)
+            area = _Area(face)
+            samples = _grid(face, curvature=True, n=n, area=area)
             if not samples:
                 continue
-            faces.append((name, face, samples, len(points)))
+            faces.append((name, face, samples, len(points), area))
             # each point a little off its face, past the chords the obstacles' triangles
             # cut across a curved face (a countersink blocked its own points: 23 % instead
             # of 31 % reached on the 1,500-face plate)
             points += [_off(s, size) for s in samples]
             normals += [s.normal for s in samples]
         reach_all = _reach(core, points, normals, dirs, triangles, size) if points else []
-        for name, face, samples, first in faces:
+        for name, face, samples, first, area in faces:
             reach = reach_all[first : first + len(samples)]
             whole = sum(s.area for s in samples) or 1.0
             share = sum(s.area for s, ok in zip(samples, reach) if ok) / whole
-            body_total += face.Area
-            body_reached += face.Area * share
+            body_total += area()
+            body_reached += area() * share
             rows.append(
                 {
                     "face": name,
                     "type": _face_type(face),
-                    "area_mm2": _r(face.Area, 3),
+                    "area_mm2": _r(area(), 3),
                     "reached_share": _r(share, 3),
                 }
             )
@@ -865,16 +885,16 @@ def _isocurve(ctx, args, owners):
     flagged = {}
     for owner, names in owners:
         shape = owner.Shape
+        size = []  # the part's size, read once (the first time), not per face and direction
         rows = []
         for name, face in _faces(owner, names):
             entry = {"face": name, "type": _face_type(face)}
             for direction in ("U", "V"):
                 curves = sa.iso_edges(face, direction, count)
-                lines = _curve_rows(
-                    [("%s %s%d" % (name, direction, i + 1), e) for i, e in enumerate(curves)],
-                    30,
-                    shape.BoundBox.DiagonalLength,
-                )
+                named = [("%s %s%d" % (name, direction, i + 1), e) for i, e in enumerate(curves)]
+                if not size:
+                    size.append(shape.BoundBox.DiagonalLength)
+                lines = _curve_rows(named, 30, size[0])
                 peak = max((r["max_curvature_per_mm"] for r in lines), default=0.0)
                 entry[direction] = {
                     "lines": len(lines),

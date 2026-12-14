@@ -221,6 +221,23 @@ def file_digest(path, chunk=1 << 20):
     return sha.hexdigest()
 
 
+# The last digest worked out for each source file, by its time and size: a source saved again
+# stays "newer" (its stamp is not refreshed), so every check would read the whole file again.
+# A file with a new time or size is read again (compare_stamp already trusts time and size).
+_DIGESTS = {}
+
+
+def file_digest_cached(path, mtime, size):
+    """file_digest(path) for the file as it is at (mtime, size); one entry kept per path."""
+    key = (float(mtime), int(size))
+    kept = _DIGESTS.get(path)
+    if kept is not None and kept[0] == key:
+        return kept[1]
+    digest = file_digest(path)
+    _DIGESTS[path] = (key, digest)
+    return digest
+
+
 def file_stamp(path):
     st = os.stat(path)
     return stamp(st.st_mtime, st.st_size, file_digest(path))

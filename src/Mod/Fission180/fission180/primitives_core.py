@@ -67,8 +67,13 @@ def nearest_snap(x, y, snaps, reach):
     a few hundredths of a millimetre around the gear's centre: the second gear of the
     book's Gear Train, clicked on the origin, landed on one of those, 0.026 mm off (the
     report: "the rotation pivot was ~0.003 mm off the origin"; wave 7, replay-f)."""
+    # A snap point farther than the reach along x or along y cannot be within the reach:
+    # skipped before its distance is worked out (up to 4,000 points per mouse move: 1.5 ->
+    # 0.8 ms, the same answers; S10-14).
     best = None
     for sx, sy in snaps:
+        if abs(x - sx) > reach or abs(y - sy) > reach:
+            continue
         gap = math.hypot(x - sx, y - sy)
         if gap <= reach and (best is None or gap < best[0]):
             best = (gap, (sx, sy))
@@ -77,6 +82,8 @@ def nearest_snap(x, y, snaps, reach):
     nearest = best[1]
     same = SAME_SPOT * reach
     for sx, sy in snaps:
+        if abs(x - sx) > reach or abs(y - sy) > reach:
+            continue
         beside = math.hypot(sx - nearest[0], sy - nearest[1]) <= same
         if beside and math.hypot(x - sx, y - sy) <= reach:
             return (sx, sy)

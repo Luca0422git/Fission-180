@@ -108,12 +108,20 @@ def _wants_outline(obj):
         return False
 
 
+_ROOT_TYPE = []  # the type once found (it never changes): not looked up for every body
+
+
 def _object_root_type():
     """The type of every view provider's RootNode (and of a group's children holder):
     FreeCAD's SoFCSelectionRoot (src/Gui/ViewProvider.cpp, ViewProviderGeoFeatureGroupExtension)."""
+    if _ROOT_TYPE:
+        return _ROOT_TYPE[0]
     coin = _coin()
     kind = coin.SoType.fromName(coin.SbName("SoFCSelectionRoot"))
-    return None if kind.isBad() else kind
+    if kind.isBad():
+        return None
+    _ROOT_TYPE.append(kind)
+    return kind
 
 
 def _through_other(path, kind):
@@ -221,9 +229,11 @@ def _apply_outline(group, colour):
         group.insertChild(_overall_bind(EDGE_BIND), at)
         group.insertChild(material, at)
     rgb = _rgb(colour)
-    material.diffuseColor.setValue(*rgb)
-    material.emissiveColor.setValue(*rgb)
-    material.setOverride(True)
+    # only what changed is written: each write makes Coin throw away the body's drawing
+    # cache, and this runs for every body after every recompute
+    _set_colour(material.diffuseColor, rgb)
+    _set_colour(material.emissiveColor, rgb)
+    material.setOverride(True)  # (no change, no write: Coin only sets a flag)
 
 
 def _glow_lines(lines):
@@ -319,11 +329,14 @@ def _apply_hologram(group, style):
         glass.shininess.setIgnored(True)
         group.insertChild(_overall_bind(HOLO_BIND), 0)
         group.insertChild(glass, 0)
-    glass.diffuseColor.setValue(*_rgb(style["colours"]["glass"]))
-    glass.ambientColor.setValue(*_rgb(style["colours"]["glass"]))
-    glass.specularColor.setValue(*_rgb(style["colours"]["glow"]))
-    glass.emissiveColor.setValue(*_rgb(style["colours"]["glass_glow"]))
-    glass.transparency.setValue(core.HOLOGRAM_TRANSPARENCY)
+    # (only what changed is written, as for the outline)
+    _set_colour(glass.diffuseColor, _rgb(style["colours"]["glass"]))
+    _set_colour(glass.ambientColor, _rgb(style["colours"]["glass"]))
+    _set_colour(glass.specularColor, _rgb(style["colours"]["glow"]))
+    _set_colour(glass.emissiveColor, _rgb(style["colours"]["glass_glow"]))
+    transparency = core.HOLOGRAM_TRANSPARENCY
+    if glass.transparency.getNum() != 1 or abs(glass.transparency[0] - transparency) > 1e-4:
+        glass.transparency.setValue(transparency)
     glass.setOverride(True)
     index, rim = _find_child(group, RIM_NODE)
     if style["rim"]:
@@ -527,6 +540,10 @@ class _Observer:
         try:
             if not _state["on"] or _state["normal"]:
                 return
+            from . import neon_scene
+
+            if not neon_scene.thumbnail_saved():
+                return  # no preview picture in the file: the neon look stays (S08-11)
             _state["saving"].add(doc.Name)
             _after_failed_save(doc.Name)
             _to_normal([doc], doc)

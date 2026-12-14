@@ -123,16 +123,24 @@ class SketchMirror(draw.DrawTool):
         return bool(self.objects) and self.mirror_line is not None
 
     # -- what can be picked ---------------------------------------------------------------
-    def _helpers(self):
+    def _helpers(self, geometry=None):
+        """The sketch's helper curves (sketch_build.internal_geometry). With `geometry` (the
+        picking lists being searched) kept with it, as _CurveTool.own_curve does: the lists
+        are made again on every change of the sketch, so this is read once, not every move."""
         from .sketch_build import internal_geometry
 
-        return internal_geometry(self.sketch)
+        if geometry is None:
+            return internal_geometry(self.sketch)
+        cached = getattr(self, "_helpers_kept", None)
+        if cached is None or cached[0] is not geometry:
+            cached = self._helpers_kept = (geometry, internal_geometry(self.sketch))
+        return cached[1]
 
     def _object_at(self, raw):
         """A curve of the sketch under the pointer that can be mirrored (its own, not a
         helper such as a spline's control circle), or None."""
         tol = draw.pick_pixels() * self._px()
-        helpers = self._helpers()
+        helpers = self._helpers(self.geometry())
         best = None
         for geo, curve in self.geometry().hits:
             if geo < 0 or geo in helpers:
@@ -601,8 +609,8 @@ class MirrorPanel(theme.OwnBackground, QtWidgets.QFrame):
             self.clear_objects.setVisible(bool(count))
             self.line.setText("1 selected" if tool.mirror_line is not None else "Select")
             self.clear_line.setVisible(tool.mirror_line is not None)
-            self.objects.setStyleSheet(_ACTIVE if tool.field == OBJECTS else "")
-            self.line.setStyleSheet(_ACTIVE if tool.field == LINE else "")
+            theme.set_style(self.objects, _ACTIVE if tool.field == OBJECTS else "")
+            theme.set_style(self.line, _ACTIVE if tool.field == LINE else "")
             self.ok.setEnabled(tool.ready())
             text = ""
             if count and tool.mirror_line is None and tool.field == OBJECTS:

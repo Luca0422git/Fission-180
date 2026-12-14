@@ -1301,7 +1301,7 @@ def segments(op):
     found = _SEGMENTS.get(key)
     if found is not None and found[0] == stamp:
         return found[1]
-    made = core.moves(core.parse_gcode(text), feed_scale=60.0)
+    made = core.moves(core.iter_gcode(text), feed_scale=60.0)  # (parsed as it is read)
     if len(_SEGMENTS) > 64:
         _SEGMENTS.clear()
     _SEGMENTS[key] = (stamp, made)
@@ -1574,7 +1574,7 @@ class Run:
                     planned["heights"]["retract"],
                 )
                 stats = core.path_stats(
-                    core.moves(core.parse_gcode(gcode), feed_scale=60.0), RAPID_RATE
+                    core.moves(core.iter_gcode(gcode), feed_scale=60.0), RAPID_RATE
                 )
                 stats["heights"] = planned["heights"]
                 _store(op, self._keys[name], gcode, None, planned["warnings"], stats)

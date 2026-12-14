@@ -15,7 +15,8 @@ TOL = 1e-6
 
 def _same_surface(a, b):
     """True if two faces lie on the same plane / cylinder / cone / sphere (a face trimmed
-    by a step is still the old face; one the step made has a surface of its own)."""
+    by a step is still the old face; one the step made has a surface of its own). The rule
+    made_by() follows (with _same(), the same tests on values read once)."""
     try:
         sa, sb = a.Surface, b.Surface
     except Exception:
@@ -56,6 +57,120 @@ def _same_surface(a, b):
     )
 
 
+_ROUND = ("Part::GeomCylinder", "Part::GeomCone", "Part::GeomSphere")
+
+
+class _Face:
+    """What _same_surface() reads of a face, read once (each read made a new surface object,
+    normal or vertex list, for every pair of faces compared). kind None: the surface cannot
+    be read (never the same surface); bad: a plane's normal or a round surface's values
+    cannot be read (never the same surface, as _same_surface's try gives). The box and area
+    of other surfaces are read when first compared, and raise as _same_surface does."""
+
+    __slots__ = ("face", "kind", "bad", "n", "p", "r", "c", "axis", "_box", "_area")
+
+    def __init__(self, face):
+        self.face = face
+        self.kind = None
+        self.bad = False
+        self.n = self.p = self.r = self.c = self.axis = self._box = self._area = None
+        try:
+            surface = face.Surface
+            self.kind = surface.TypeId
+        except Exception:
+            self.kind = None
+            return
+        try:
+            if self.kind == "Part::GeomPlane":
+                self.n = face.normalAt(0, 0)
+                try:
+                    self.p = face.Vertexes[0].Point
+                except Exception:
+                    self.p = None  # (compared only after the normals: never the same then)
+            elif self.kind in _ROUND:
+                self.r = getattr(surface, "Radius", 0)
+                self.c = surface.Center
+                if self.kind != "Part::GeomSphere":
+                    self.axis = surface.Axis
+        except Exception:
+            self.bad = True
+
+    def box(self):
+        if self._box is None:
+            self._box = self.face.BoundBox
+        return self._box
+
+    def area(self):
+        if self._area is None:
+            self._area = self.face.Area
+        return self._area
+
+    def place(self):
+        """A rounded key of where a plane / round surface lies (None for other surfaces): faces
+        on the same surface nearly always share it, so they are compared first."""
+        if self.bad or self.kind not in ("Part::GeomPlane",) + _ROUND:
+            return None
+        try:
+            if self.kind == "Part::GeomSphere":
+                return (self.kind, round(self.r, 4)) + _rounded(self.c, 3)
+            direction = self.n if self.kind == "Part::GeomPlane" else self.axis
+            sign = next((1.0 if v > 0 else -1.0 for v in direction if abs(v) > 1e-9), 1.0)
+            turned = tuple(round(v * sign, 4) for v in direction)
+            if self.kind == "Part::GeomPlane":
+                offset = None if self.p is None else round(direction.dot(self.p) * sign, 3)
+                return (self.kind, turned, offset)
+            foot = self.c - direction * self.c.dot(direction)
+            return (self.kind, round(self.r, 4), turned) + _rounded(foot, 3)
+        except Exception:
+            return None
+
+
+def _rounded(v, digits):
+    return (round(v.x, digits), round(v.y, digits), round(v.z, digits))
+
+
+def _same(a, b):
+    """_same_surface(a.face, b.face) with the values read once: the same tests in the same
+    order, on the same numbers."""
+    if a.kind is None or b.kind is None or a.kind != b.kind:
+        return False
+    kind = a.kind
+    if kind == "Part::GeomPlane":
+        if a.bad or b.bad:
+            return False
+        na, nb = a.n, b.n
+        if abs(abs(na.dot(nb)) - 1.0) > 1e-7:
+            return False
+        if a.p is None or b.p is None:
+            return False
+        return abs((a.p - b.p).dot(na)) < 1e-6
+    if kind in _ROUND:
+        if a.bad or b.bad:
+            return False
+        if abs(a.r - b.r) > TOL:
+            return False
+        if (a.c - b.c).Length > 1e-6 and kind == "Part::GeomSphere":
+            return False
+        if kind != "Part::GeomSphere":
+            axis = a.axis
+            if abs(abs(axis.dot(b.axis)) - 1.0) > 1e-7:
+                return False
+            off = b.c - a.c
+            return (off - axis * off.dot(axis)).Length < 1e-6
+        return True
+    # Other surfaces: the same face, by place and size.
+    ba, bb = a.box(), b.box()
+    return (
+        abs(ba.XMin - bb.XMin) < 1e-6
+        and abs(ba.XMax - bb.XMax) < 1e-6
+        and abs(ba.YMin - bb.YMin) < 1e-6
+        and abs(ba.YMax - bb.YMax) < 1e-6
+        and abs(ba.ZMin - bb.ZMin) < 1e-6
+        and abs(ba.ZMax - bb.ZMax) < 1e-6
+        and abs(a.area() - b.area()) < 1e-4
+    )
+
+
 def made_by(obj):
     """The faces a solid step made (on its own result), or [] if none can be told."""
     try:
@@ -66,9 +181,27 @@ def made_by(obj):
         base_faces = [] if base is None or base.Shape.isNull() else base.Shape.Faces
     except Exception:
         return []
+    # A face is the step's own when no face of its base lies on the same surface. The base's
+    # faces are read once and grouped by surface kind (another kind is never the same
+    # surface), planes and round ones also by where they lie: a face is compared with the
+    # faces at its place first, then (when none of them is it) with every face of its kind
+    # in the base's order, as before. The answer does not depend on the order of the tests.
+    by_kind, by_place = {}, {}
+    for old in base_faces:
+        info = _Face(old)
+        if info.kind is None:
+            continue
+        by_kind.setdefault(info.kind, []).append(info)
+        key = info.place()
+        if key is not None:
+            by_place.setdefault(key, []).append(info)
     found = []
     for face in shape.Faces:
-        if not any(_same_surface(face, old) for old in base_faces):
+        mine = _Face(face)
+        key = mine.place()
+        if key is not None and any(_same(mine, old) for old in by_place.get(key, ())):
+            continue
+        if not any(_same(mine, old) for old in by_kind.get(mine.kind, ())):
             found.append(face)
     return found
 
@@ -173,7 +306,10 @@ class HoverLook:
         points, index = [], []
         for face in faces:
             try:
-                verts, tris = face.tessellate(0.1)
+                # A copy of the face is meshed: meshing the design's own face left the fine mesh
+                # stored on the design's shape until the view meshed it again (tens of MB on a
+                # detailed part). The same triangles; the copy shares the face's geometry.
+                verts, tris = face.copy(False).tessellate(0.1)
             except Exception:
                 continue
             start = len(points)

@@ -20,6 +20,7 @@ The logic without Qt is data_panel_core.py; saving, versions, Move / Copy and In
 versions_ui.py's.
 """
 
+import collections
 import os
 import time
 
@@ -996,7 +997,9 @@ class DataPanel(QtWidgets.QWidget):
         self.conflicts = {}  # file name -> its original's name (sync apps' copies here)
         self.dragging = False
         self.details_closed = None  # the design whose details were closed (stay closed)
-        self._thumbs = {}  # (path, size) -> (mtime, QIcon or QPixmap)
+        # (path, size) -> (mtime, QIcon or QPixmap), the most recently listed last; only the
+        # newest are kept (36 KB each: browsing 1,000 designs kept 36 MB for the session)
+        self._thumbs = collections.OrderedDict()
         self._counts = {}  # path -> version count of the last listing
         self._listing = None  # what the folder held at the last refresh (for the poll)
         self._slow = set()  # folders too slow to look at every few seconds (a far NAS)
@@ -1437,6 +1440,9 @@ class DataPanel(QtWidgets.QWidget):
                 item.setData(ROLE_SHORT, short)
                 item.setToolTip(dp.tooltip(design, n))
                 self.list.addItem(item)
+            # (pictures of designs no longer listed: never fewer than this listing's own, so a
+            # refresh never reads again a picture it just read)
+            dp.trim_oldest(self._thumbs, max(dp.THUMBS_KEPT, len(designs)))
             for path in selected:
                 item = self.item_for(path)
                 if item is not None:
@@ -1505,18 +1511,21 @@ class DataPanel(QtWidgets.QWidget):
 
     # -- pictures
     def _thumbnail(self, path):
-        cached = self._thumbs.get((path, THUMB))
+        key = (path, THUMB)
+        cached = self._thumbs.get(key)
         try:
             mtime = os.path.getmtime(path)
         except OSError:
             mtime = 0
         if cached is not None and cached[0] == mtime:
+            self._thumbs.move_to_end(key)  # (listed again: the newest)
             return cached[1]
         icon = ui_icon("document")
         pixmap = self._pixmap(path, THUMB)
         if pixmap is not None:
             icon = QtGui.QIcon(pixmap)
-        self._thumbs[(path, THUMB)] = (mtime, icon)
+        self._thumbs[key] = (mtime, icon)
+        self._thumbs.move_to_end(key)
         return icon
 
     @staticmethod

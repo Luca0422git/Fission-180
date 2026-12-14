@@ -46,7 +46,7 @@ class LineChain:
         self.active = True
         self.chain_start = None
         self.current = None
-        self.seen = len(sketch.Geometry)
+        self.seen = sketch.GeometryCount
         if self.session.infer is not None:
             # L again halfway through a line: the old start must not pull the new one
             self.session.infer.reset()
@@ -70,7 +70,7 @@ class LineChain:
         except Exception as exc:
             warn("line: %s" % exc)
         try:
-            self.seen = len(self.session.sketch.Geometry)
+            self.seen = self.session.sketch.GeometryCount
             if self.session.infer is not None:
                 self.session.infer.reset()  # the chain's record goes with it
             Gui.runCommand(COMMAND)
@@ -125,7 +125,7 @@ class LineChain:
             return
         try:
             sketch = self.session.sketch
-            count = len(sketch.Geometry)
+            count = sketch.GeometryCount  # (the count alone: no copy of every curve)
             if count < self.seen:  # undone
                 self.seen = count
                 self.chain_start = None
@@ -141,10 +141,11 @@ class LineChain:
             if not self._tool_running():
                 self.stop()
                 return
-            lines = [i for i in new if sketch.Geometry[i].TypeId == "Part::GeomLineSegment"]
+            geometry = sketch.Geometry  # (read once: each read copies every curve)
+            lines = [i for i in new if geometry[i].TypeId == "Part::GeomLineSegment"]
             if len(lines) != 1 or len(new) != 1:
                 return  # not a single line from the tool (a pattern, a paste...)
-            line = sketch.Geometry[lines[0]]
+            line = geometry[lines[0]]
             if self.chain_start is None:
                 self.chain_start = App.Vector(line.StartPoint)
             end = App.Vector(line.EndPoint)

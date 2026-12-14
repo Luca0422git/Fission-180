@@ -322,6 +322,29 @@ def _open_for_state(global_pos, view_widget=None):
     return open_at(global_pos)
 
 
+def _type_number(kind):
+    return int(getattr(kind, "value", kind))
+
+
+def _type_numbers(*names):
+    """Qt's event types of these names as plain numbers (None each when they cannot be read
+    as numbers: a test's stand-in for Qt, where the module must still load)."""
+    try:
+        return tuple(_type_number(getattr(QtCore.QEvent, name)) for name in names)
+    except Exception:
+        return (None,) * len(names)
+
+
+# The three kinds of event the filter acts on, as plain numbers made once: a 3D view hands its
+# filters every event (each mouse move, paint and timer; every frame in VR), and the test that
+# lets almost all of them through untouched should not build Qt's enum members each time
+# (S08-20).
+_PRESS, _RELEASE, _CONTEXT_MENU = _type_numbers(
+    "MouseButtonPress", "MouseButtonRelease", "ContextMenu"
+)
+_WANTED = frozenset((_PRESS, _RELEASE, _CONTEXT_MENU))
+
+
 class _RightClickFilter(QtCore.QObject):
     """Turns a short right click on the 3D view into the marking menu."""
 
@@ -331,17 +354,19 @@ class _RightClickFilter(QtCore.QObject):
 
     def eventFilter(self, obj, event):
         try:
-            kind = event.type()
-            if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.RightButton:
+            kind = _type_number(event.type())
+            if kind not in _WANTED:
+                return False
+            if kind == _PRESS and event.button() == QtCore.Qt.RightButton:
                 self.pressed_at = event.globalPosition().toPoint()
                 return True
-            if kind == QtCore.QEvent.MouseButtonRelease and event.button() == QtCore.Qt.RightButton:
+            if kind == _RELEASE and event.button() == QtCore.Qt.RightButton:
                 start, self.pressed_at = self.pressed_at, None
                 pos = event.globalPosition().toPoint()
                 if start is not None and (pos - start).manhattanLength() <= CLICK_SLOP:
                     _open_for_state(pos, obj)
                 return True
-            if kind == QtCore.QEvent.ContextMenu:
+            if kind == _CONTEXT_MENU:
                 return True  # FreeCAD's own context menu is replaced
         except Exception as exc:
             warn("marking menu: %s" % exc)
@@ -376,6 +401,16 @@ def enable():
         _watch["area"] = area
 
 
+def _alive(widget):
+    """False only for a widget Qt has deleted (when it cannot be told: kept, as before)."""
+    try:
+        import shiboken6
+
+        return bool(shiboken6.isValid(widget))
+    except Exception:
+        return True
+
+
 def _install():
     if _watch["filter"] is None:
         return
@@ -383,6 +418,9 @@ def _install():
         widgets = _view_widgets()
     except RuntimeError:
         return
+    # the views of closed designs: Qt has deleted them, only their Python wrappers were left
+    # here, one more for every design opened (E5-09)
+    _filters[:] = [w for w in _filters if _alive(w)]
     for widget in widgets:
         try:
             if widget not in _filters:

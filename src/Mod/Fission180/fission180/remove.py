@@ -58,7 +58,11 @@ class RemoveFeature:
         if base is None or base.Shape.isNull():
             obj.Shape = Part.Shape()
             return
-        obj.Shape = base.Shape.copy()
+        # the body's solid as it is, shared and not copied (as FreeCAD's PartDesign steps
+        # hand their base on): a deep copy cost ~1.5 MB and ~40 ms per Remove step of a
+        # 486-face part on every recompute (efficiency sweep S10-10); the element names keep
+        # the same form either way
+        obj.Shape = base.Shape
 
     def dumps(self):
         return None

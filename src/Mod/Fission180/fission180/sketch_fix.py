@@ -13,25 +13,32 @@ constraint becomes "point on the circle", which is what the trim meant.
 CLOSED_CURVES = ("Part::GeomCircle", "Part::GeomEllipse")
 
 
-def _closed(sketch, geo_id):
-    if geo_id < 0 or geo_id >= len(sketch.Geometry):
+def _closed(geometry, geo_id):
+    """`geometry`: the sketch's curves (sketch.Geometry)."""
+    if geo_id < 0 or geo_id >= len(geometry):
         return False
-    geometry = sketch.Geometry[geo_id]
-    if geometry.TypeId in CLOSED_CURVES:
+    curve = geometry[geo_id]
+    if curve.TypeId in CLOSED_CURVES:
         return True
-    return geometry.TypeId == "Part::GeomBSplineCurve" and geometry.isPeriodic()
+    return curve.TypeId == "Part::GeomBSplineCurve" and curve.isPeriodic()
 
 
 def bad_coincidences(sketch):
     """[(constraint index, point geo, point pos, curve geo)] for every Coincident that
     uses the start/end point of a full circle, ellipse or periodic spline."""
     found = []
+    # sketch.Geometry copies every curve of the sketch each time it is read: it is read
+    # once, at the first Coincident, instead of twice for every Coincident (this runs after
+    # every change in an open sketch: ~25 ms -> 0.25 ms with 100 Coincidents, S13-02)
+    geometry = None
     for index, c in enumerate(sketch.Constraints):
         if c.Type != "Coincident":
             continue
-        if c.SecondPos in (1, 2) and _closed(sketch, c.Second):
+        if geometry is None:
+            geometry = sketch.Geometry
+        if c.SecondPos in (1, 2) and _closed(geometry, c.Second):
             found.append((index, c.First, c.FirstPos, c.Second))
-        elif c.FirstPos in (1, 2) and _closed(sketch, c.First):
+        elif c.FirstPos in (1, 2) and _closed(geometry, c.First):
             found.append((index, c.Second, c.SecondPos, c.First))
     return found
 

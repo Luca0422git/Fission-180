@@ -1086,6 +1086,8 @@ def study_setup(ctx, args):
 def _contacts_at(study, tolerance):
     """Automatic Contacts' Generate with another tolerance: the pairs of the study's bodies
     closer than `tolerance` mm (the same measure as the dialog's), with their gap."""
+    import FreeCAD as App
+
     from ... import bodies
 
     shapes = []
@@ -1094,12 +1096,16 @@ def _contacts_at(study, tolerance):
             shapes.append((body, bodies.global_shape(body, copy=False)))
         except Exception:
             continue
+    # Each body's box once (reading BoundBox measures the shape again), not once per pair;
+    # `a` enlarges a copy of its own.
+    boxes = [sa.BoundBox for _a, sa in shapes]
     rows = []
     for i, (a, sa) in enumerate(shapes):
-        box = sa.BoundBox
+        box = App.BoundBox(boxes[i])
         box.enlarge(tolerance + 1e-6)
-        for b, sb in shapes[i + 1 :]:
-            if not box.intersect(sb.BoundBox):
+        for j in range(i + 1, len(shapes)):
+            b, sb = shapes[j]
+            if not box.intersect(boxes[j]):
                 continue
             try:
                 gap = sa.distToShape(sb)[0]

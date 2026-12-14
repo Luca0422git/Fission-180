@@ -927,30 +927,45 @@ def _make_overlay(mw):
 def _make_filter():
     from .compat import QtCore
 
+    def number(kind):
+        return int(getattr(kind, "value", kind))
+
+    # the kinds of event it follows, as plain numbers made once: it sees every event of the
+    # main window, the panels and the 3D views, and lets almost all of them through at the
+    # first test, without building Qt's enum members each time (S08-20)
+    E = QtCore.QEvent
+    resize, child_added, layout = number(E.Resize), number(E.ChildAdded), number(E.LayoutRequest)
+    window_state = frozenset((number(E.ActivationChange), number(E.WindowStateChange)))
+    z_order = number(E.ZOrderChange)
+    view_change = frozenset(number(k) for k in (E.Resize, E.Move, E.Show, E.Hide))
+    wanted = frozenset((resize, child_added, layout, z_order)) | window_state | view_change
+
     class Follow(QtCore.QObject):
         def eventFilter(self, obj, event):
             try:
+                kind = event.type()
+                kind = int(getattr(kind, "value", kind))
+                if kind not in wanted:
+                    return False  # none of the branches below acts on it
                 overlay = _state["overlay"]
                 if overlay is None:
                     return False
-                kind = event.type()
                 if obj is _state.get("window"):
-                    if kind == QtCore.QEvent.Resize:
+                    if kind == resize:
                         overlay.setGeometry(obj.rect())
                         _views_changed()
-                    elif kind == QtCore.QEvent.ChildAdded:
+                    elif kind == child_added:
                         child = event.child()
                         if child is not None and child.isWidgetType():
                             _raise_soon()
-                    elif kind in (QtCore.QEvent.ActivationChange, QtCore.QEvent.WindowStateChange):
+                    elif kind in window_state:
                         _pause_or_go()
-                    elif kind == QtCore.QEvent.LayoutRequest:
+                    elif kind == layout:
                         _check_views_soon()
-                elif kind == QtCore.QEvent.ZOrderChange:
+                elif kind == z_order:
                     # one of FreeCAD's overlay panels raised itself: back on top, once
                     _raise_soon()
-                elif kind in (QtCore.QEvent.Resize, QtCore.QEvent.Move, QtCore.QEvent.Show,
-                              QtCore.QEvent.Hide):
+                elif kind in view_change:
                     _check_views_soon()  # a 3D view moved, changed size, came or went
             except Exception as exc:
                 _fail("window", exc)

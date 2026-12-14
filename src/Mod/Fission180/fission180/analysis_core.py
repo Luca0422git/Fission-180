@@ -339,10 +339,19 @@ def _extent(points):
     return max(1e-9, length(sub(hi, lo)))
 
 
-def _reachable_numpy(np, points, normals, directions, triangles, lift, chunk=256):
+# Point-triangle pairs tested at once by _reachable_numpy: each batch makes a few
+# (points, triangles, 3) arrays, so the batch of points shrinks as the triangles grow (about
+# 45 MB at most, whatever the part; 256 points at once took 664 MB on a 20,000-triangle body).
+# Each point is tested on its own, so the batch size never changes the answer.
+REACH_PAIRS = 300000
+
+
+def _reachable_numpy(np, points, normals, directions, triangles, lift, chunk=None):
     P = np.asarray(points, dtype=float)
     N = np.asarray(normals, dtype=float)
     T = np.asarray(triangles, dtype=float)  # (t, 3, 3)
+    if chunk is None:
+        chunk = max(1, min(256, REACH_PAIRS // max(1, len(T))))
     A = T[:, 0, :]
     E1 = T[:, 1, :] - A
     E2 = T[:, 2, :] - A
@@ -380,7 +389,10 @@ def _reachable_numpy(np, points, normals, directions, triangles, lift, chunk=256
 
 
 def zebra_parameters(points, normals, view, right, up, centre, radius, vertical=False):
-    """zebra_parameter for many points at once (numpy when there is one)."""
+    """zebra_parameter for many points at once (numpy when there is one). `points` and
+    `normals` may be lists of (x, y, z) or float64 numpy arrays of shape (n, 3): arrays are
+    used as they are (not copied, not changed), so a caller that keeps them saves converting
+    the whole mesh at every camera move."""
     try:
         import numpy as np
     except ImportError:
@@ -407,7 +419,7 @@ def zebra_parameters(points, normals, view, right, up, centre, radius, vertical=
     ratio = rel.dot(axis) / np.where(size > EPS, size, 1.0)
     out = 0.5 + np.arcsin(np.clip(ratio, -1.0, 1.0)) / math.pi
     out[size <= EPS] = 0.5
-    return [float(v) for v in out]
+    return out.tolist()  # the same Python floats as float(v) for each, made in one go
 
 
 # -- Minimum Radius --------------------------------------------------------------------------

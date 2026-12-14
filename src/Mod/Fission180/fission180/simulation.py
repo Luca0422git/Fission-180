@@ -374,9 +374,23 @@ def _element_kind(sub):
     return "bodies"
 
 
-def _surface_of(obj, sub):
+def _global_once(obj, shapes):
+    """bodies.global_shape(obj, copy=False), kept in `shapes` for the caller's loop over its
+    picks: a moved body (or one in a moved component) is copied once, not once per pick
+    (40 ms a copy of a 366-face plate, sweep S12-06)."""
+    key = (obj.Document.Name, obj.Name)
+    shape = shapes.get(key)
+    if shape is None:
+        shape = shapes[key] = bodies.global_shape(obj, copy=False)
+    return shape
+
+
+def _surface_of(obj, sub, shapes=None):
     try:
-        element = bodies.global_shape(obj, copy=False).getElement(sub.split(".")[-1])
+        shape = (
+            bodies.global_shape(obj, copy=False) if shapes is None else _global_once(obj, shapes)
+        )
+        element = shape.getElement(sub.split(".")[-1])
         return element.Surface.TypeId.split("::")[-1].lower().replace("geom", "")
     except Exception:
         return None
@@ -385,18 +399,20 @@ def _surface_of(obj, sub):
 def describe_picks(refs):
     """[(element kind, surface)] of picks, as simulation_core.check wants them."""
     out = []
+    shapes = {}
     for obj, sub in _picks(refs):
         kind = _element_kind(sub)
-        out.append((kind, _surface_of(obj, sub) if kind == "faces" else None))
+        out.append((kind, _surface_of(obj, sub, shapes) if kind == "faces" else None))
     return out
 
 
 def round_axis(refs):
     """The axis (x, y, z) of the first round (cylindrical) face of the picks, in design
     coordinates, or None."""
+    shapes = {}
     for obj, sub in _picks(refs):
         try:
-            face = bodies.global_shape(obj, copy=False).getElement(sub.split(".")[-1])
+            face = _global_once(obj, shapes).getElement(sub.split(".")[-1])
             surface = face.Surface
             if "Cylinder" in surface.TypeId or "Cone" in surface.TypeId:
                 return (surface.Axis.x, surface.Axis.y, surface.Axis.z)
@@ -949,8 +965,13 @@ def _geometry_key(found, tol):
                     b.Name,
                     shape.hashCode(),
                     # (cheap checks besides the hash, which a new shape at a freed one's
-                    # memory could repeat)
-                    (len(shape.Faces), len(shape.Edges), len(shape.Vertexes)),
+                    # memory could repeat; counted, not listed: the lists made every face,
+                    # edge and vertex a Python object, 35 ms on a 366-face plate, sweep S12-07)
+                    (
+                        shape.countElement("Face"),
+                        shape.countElement("Edge"),
+                        shape.countElement("Vertex"),
+                    ),
                     tuple(
                         round(v, 6)
                         for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
@@ -980,11 +1001,14 @@ def _touch_kind(cut, sa, sb):
         except Exception:
             return None  # (when in doubt: a face, as before)
     try:
+        others = None  # sb's faces and their boxes, read once (not once per face of sa: S12-12)
         for fa in sa.Faces:
             box = fa.BoundBox
             box.enlarge(1e-6)
-            for fb in sb.Faces:
-                if not box.intersect(fb.BoundBox):
+            if others is None:
+                others = [(fb, fb.BoundBox) for fb in sb.Faces]
+            for fb, fb_box in others:
+                if not box.intersect(fb_box):
                     continue
                 common = fa.common(fb)
                 if common.Area > 1e-6 * min(fa.Area, fb.Area):
@@ -1159,10 +1183,11 @@ def _held_rows(item):
     opts = core.options("constraint", kind, data["options"])
     axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     out = []
+    shapes = {}  # (one copy per moved body, not one per pick: S12-06)
     for obj, names, _moved in resolve_picks(item):
         body = obj if bodies.is_body(obj) else (bodies.body_of(obj) or obj)
         try:
-            shape = bodies.global_shape(obj, copy=False)
+            shape = _global_once(obj, shapes)
         except Exception:
             continue
         for name in names:
@@ -1321,9 +1346,10 @@ def precheck(study):
     slight = []
     if len(found) > 1:
         try:
-            touching = contacts(study)
-            summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlaps(study)]
-            slight = slight_contacts(study)
+            # (one read for the three: contacts / overlaps / slight_contacts each read it all)
+            touching, overlapping, slight_found = _contact_data(study)
+            summary["overlaps"] = [(a.Label, b.Label, v) for a, b, v in overlapping]
+            slight = slight_found
         except Exception as exc:
             warn("simulation pre-check: %s" % exc)
             touching = []
@@ -2291,11 +2317,20 @@ def _rigid_rows(study, model, mesh, held_nodes):
             i = parent[i]
         return i
 
+    # each solid's faces read once, grouped by hashCode (the same face, isSame, has the same
+    # hashCode; isSame still decides): not every face list again for every face (S12-12)
+    faces = [s.Faces for s in solids]
+    by_hash = []
+    for face_list in faces:
+        buckets = {}
+        for face in face_list:
+            buckets.setdefault(face.hashCode(), []).append(face)
+        by_hash.append(buckets)
     for i in range(len(solids)):
         for j in range(i + 1, len(solids)):
             if find(i) == find(j):
                 continue
-            if any(fa.isSame(fb) for fa in solids[i].Faces for fb in solids[j].Faces):
+            if any(fa.isSame(fb) for fa in faces[i] for fb in by_hash[j].get(fa.hashCode(), ())):
                 parent[find(j)] = find(i)
     groups = {}
     for i in range(len(solids)):

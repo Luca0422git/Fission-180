@@ -77,6 +77,7 @@ class LipPanel(Panel):
         self.value_boxes = ValueBoxes(self, default="lip_height")
         self.observer = None
         self.overlay = None
+        self._kept_shape = None  # (source, its parent's placement, its shape, the copy)
         self._quiet = False
         if feature is not None:
             try:
@@ -322,6 +323,7 @@ class LipPanel(Panel):
         if self.overlay is not None:
             self.overlay.remove()
             self.overlay = None
+        self._kept_shape = None
 
     def _selection_changed(self):
         if self._closed:
@@ -405,10 +407,33 @@ class LipPanel(Panel):
         if self.source is None or not self.names:
             return []
         try:
-            shape = bodies.global_shape(self.source)
+            shape = self._source_shape()
             return [shape.getElement(n) for n in self.names]
         except Exception:
             return []
+
+    def _source_shape(self):
+        """bodies.global_shape(self.source), made again only when the source's shape or its
+        parent's placement changed: the picked edges are drawn after every preview, and
+        each time a whole copy of the body was made for them (~37 ms on a 906-face part)."""
+        source = self.source
+        held = source.Shape
+        try:
+            parent = source.getParentGeoFeatureGroup()
+        except Exception:
+            parent = None
+        place = parent.getGlobalPlacement().toMatrix().A if parent is not None else None
+        kept = self._kept_shape
+        if (
+            kept is not None
+            and kept[0] is source
+            and kept[1] == place
+            and kept[2].isEqual(held)  # (the kept one cannot be freed and its address reused)
+        ):
+            return kept[3]
+        shape = bodies.global_shape(source)
+        self._kept_shape = (source, place, held, shape)
+        return shape
 
     def _refresh_picks(self):
         n = len(self.names)

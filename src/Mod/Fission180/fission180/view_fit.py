@@ -129,12 +129,11 @@ def _outer_placement(obj):
         return None
 
 
-def content_box(doc):
-    """The box of what the design shows (bodies, sketches, meshes, pictures... without the
-    origin planes and axes), invalid when it shows nothing."""
-    total = App.BoundBox()
+def _content_boxes(doc):
+    """The box of each thing the design shows (bodies, sketches, meshes, pictures... without
+    the origin planes and axes), one object at a time, in the design's order."""
     if doc is None:
-        return total
+        return
     for obj in doc.Objects:
         try:
             if obj.TypeId in ORIGIN_TYPES or obj.TypeId == "App::Part":
@@ -147,10 +146,35 @@ def content_box(doc):
                     continue  # a step of a body: the body's own shape has it
             if not _shows(obj):
                 continue
-            _add(total, object_box(obj))
+            box = object_box(obj)
+        except Exception:
+            continue
+        yield box
+
+
+def content_box(doc):
+    """The box of what the design shows (bodies, sketches, meshes, pictures... without the
+    origin planes and axes), invalid when it shows nothing."""
+    total = App.BoundBox()
+    for box in _content_boxes(doc):
+        try:
+            _add(total, box)
         except Exception:
             continue
     return total
+
+
+def has_content(doc):
+    """Whether the design shows anything: content_box(doc).isValid(), but it stops at the
+    first shown object with a box instead of measuring them all (the boxes' union is valid
+    exactly when one of them is)."""
+    for box in _content_boxes(doc):
+        try:
+            if box is not None and box.isValid():
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def _empty_box(placement=None, flat=False):
@@ -250,7 +274,7 @@ def fit(view=None):
     if sketch is not None:
         return fit_box(sketch_box(sketch), view)
     doc = App.ActiveDocument
-    if content_box(doc).isValid():
+    if has_content(doc):
         view.fitAll()  # FreeCAD's own: what is drawn (the layout grid is left out)
         return True
     return fit_box(_empty_box(), view, slack=1.0)

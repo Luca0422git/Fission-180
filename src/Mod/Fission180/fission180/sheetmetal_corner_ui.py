@@ -107,7 +107,7 @@ class CornerPanel(smp.SmPanel):
             return False
         thickness = sb.rule_values(self.body)[0]
         try:
-            sc.end_frame(self.base.Shape, short, thickness)
+            self.measured(sc.end_frame, self.base.Shape, short, thickness)
         except sb.SheetMetalError:
             return False
         other = "submissive" if box == "dominant" else "dominant"

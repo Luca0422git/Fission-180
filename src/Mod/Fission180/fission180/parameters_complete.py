@@ -149,7 +149,11 @@ def _names():
         from . import parameters
 
         doc = App.ActiveDocument
-        return list(parameters.user_names(doc)) if doc is not None else []
+        if doc is None:
+            return []
+        # the names only (user_names also works out every parameter's kind and the design's
+        # unit, which the list does not show): the same names, at every keystroke
+        return list(parameters._in_group(doc, (parameters.GROUP, parameters.DERIVED_GROUP)))
     except Exception:
         return []
 

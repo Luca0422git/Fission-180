@@ -280,6 +280,34 @@ gets `runs-on` from repository variable FISSION180_SELF_HOSTED ("true": [self-ho
 ubuntu-22.04) once the runner shows Idle. Waiting for Master Control's server report; the registration token
 goes from GitHub to the server only.
 
+**2026-12-14 03:41 UTC: 0.1.0-beta.4.3.2.1 published** (patch release run 49203036121 from `Release`'s workflow,
+develop 5eb1c5c897, tests run 49179952628 green on it; Luca: "Yes, publish the non-VR beta as well"). In it:
+Extrude no longer freezes on a detailed body (Luca's turntable platter: extrude_bodies' contact checks
+counted and budgeted, box-first samples; details in the experimental-vr MEMORY entry of vr.3.1) and opening
+a saved design with a section drawing no longer marks it as changed (drawing_core.same_color: FreeCAD keeps
+colours at 0-255 a channel). Verified: an installed 4.3.2 (core 9c7dea3e90) is offered the quick update
+(18.6 MB); an installed vr.3.1 stays on its line (current). The same fixes shipped in vr.3.1 (experimental-vr).
+
+**2026-12-12: Luca's home server builds Linux, with a working compile cache.** Runner "grid-server"
+(Docker on Luca's Ryzen 5 3600, 8 threads, 18 GB; set up by his Master Control session, Amadeus's rule: only
+workflow_dispatch / fission180-v* tag jobs, never pull_request; docs/fission180/self-hosted-runner.md).
+fission180-build.yml: input linux_runner (auto | home-server | github; auto = repository variable
+FISSION180_SELF_HOSTED == "true"), skip_scenarios (build-machine tests only, never on experimental-vr).
+Server fixes found by real runs: patchelf (pixi global install), clear the previous pixi (the home folder
+persists), compiler_check = content (the conda compiler is copied fresh each build: 0 hits with mtime).
+Result: compile 43 min cold, **6 min warm (98.4 % hits)**; Linux job ~32 min vs ~2.5 h on GitHub.
+Not yet on experimental-vr: the compiler_check / skip_scenarios commit (72eb54fdea) — port it after Luca's
+VR release taps (a push there starts a new tests run the patch release waits for). The develop check job
+now installs numpy (ported). Open: Luca may set FISSION180_SELF_HOSTED=true so tag builds use the server.
+
+**2026-12-11: the Linux compile cache (Luca: "fixing the linux cache would be huge").** The October
+compile cache was Windows only, so every Linux build compiled all ~2,300 C++ files (2 h 33 min; Windows
+53 min with its cache) and the GUI scenarios waited for it. fission180-build.yml now has the same steps for
+Linux (~/ccache 4G, base_dir $HOME, hash_dir false; restore before, save right after compiling; stats).
+Unproven until two builds ran on a branch (the first fills, the second gains; check "Compile cache
+statistics (Linux)": cacheable calls > 0). Also on experimental-vr, where the full VR port was built today
+(its MEMORY has the entry).
+
 **2026-12-10: update lines, 0.1.0-beta.4.3.2 on develop (Luca: "id perfer to be able to switch to
 experimental vr and download the big updates through fission").** The VR view itself lives on branch
 `experimental-vr` (its MEMORY entry is there; it merges develop). Spec

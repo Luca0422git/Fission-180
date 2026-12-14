@@ -540,13 +540,16 @@ def _tick():
             QtCore.QTimer.singleShot(0, sync)
             return
         study = active_study(doc)
-        key = (doc_epoch.key(), study.Name if study is not None else None)
+        epoch = doc_epoch.key()
+        key = (epoch, study.Name if study is not None else None)
         simulation_glyphs.follow_zoom()
         if key != STATE["glyph_key"]:
             STATE["glyph_key"] = key
             simulation_glyphs.refresh(doc, study)
         if not STATE.get("light_slow"):
-            refresh_light()
+            # the design, its study and the change counter just read (the glyphs change no
+            # design): not read a second time every half second
+            refresh_light((doc, study, epoch))
     except Exception as exc:
         warn("simulation workspace: %s" % exc)
 
@@ -565,14 +568,20 @@ def precheck_state(study):
     return score.light(checks), checks
 
 
-def refresh_light():
-    """The Pre-check button's icon and tooltip show the active study's state."""
+def refresh_light(known=None):
+    """The Pre-check button's icon and tooltip show the active study's state. `known`:
+    (design, its active study, doc_epoch.key()) the caller has just read (the tick)."""
     try:
         from . import doc_epoch, simulation_setup_core as score
 
-        doc = _doc()
-        study = active_study(doc) if STATE["on"] else None
-        key = (doc_epoch.key(), study.Name if study is not None else None, STATE["on"])
+        if known is not None:
+            doc, study, epoch = known
+            study = study if STATE["on"] else None
+        else:
+            doc = _doc()
+            study = active_study(doc) if STATE["on"] else None
+            epoch = doc_epoch.key()
+        key = (epoch, study.Name if study is not None else None, STATE["on"])
         if key == STATE["light_key"]:
             return
         STATE["light_key"] = key

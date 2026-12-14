@@ -49,6 +49,17 @@ class Mesh:
         self.triangles = []
         self.lines = []  # point counts per polyline
         self._arrays = None
+        self._moves = {}  # (_offset_move) rows -> core.offset_move(rows), while building
+
+    def _offset_move(self, rows):
+        """core.offset_move(rows), worked out once per set of rows while the picture is built
+        (a pure function; most points of a face share their rows: 2,306 different sets for
+        the 40,356 points of a Shell of an 80-hole plate)."""
+        key = tuple((tuple(n), r) for n, r in rows)
+        found = self._moves.get(key)
+        if found is None:
+            found = self._moves[key] = core.offset_move(rows)
+        return found
 
     # -- building -------------------------------------------------------------------------------
     def add_point(self, p, a, b=(0.0, 0.0, 0.0), group=0):
@@ -172,9 +183,15 @@ class Faces:
         self._edge_faces = {}
         self._vertex_faces = {}
         self._polylines = {}
+        self._keys = {}  # id(shape) -> (shape, key): key() of each face object, once
 
     def key(self, shape):
-        return (shape.hashCode(), str(shape.Orientation))
+        # asked for every point of a build: kept per face object, with the object itself so
+        # that an id taken again by another object never matches
+        kept = self._keys.get(id(shape))
+        if kept is None or kept[0] is not shape:
+            kept = self._keys[id(shape)] = (shape, (shape.hashCode(), str(shape.Orientation)))
+        return kept[1]
 
     def index(self, face):
         for i, f in enumerate(self.shape.Faces):
@@ -240,10 +257,17 @@ class Faces:
         return self._polylines[k]
 
     def boundary(self, face):
-        """[(edge, polyline, box, [vertex (point, faces)])] of a face."""
+        """[(edge, polyline, box, [vertex (point, faces)])] of a face. The box is the edge's
+        (grown) bounding box as (xmin, ymin, zmin, xmax, ymax, zmax), tested in Python by
+        on() for every point (a call into FreeCAD per point and edge took most of a Shell's
+        time); None for a box that is not valid (on() then fails as BoundBox.isInside did)."""
         out = []
         for edge in face.Edges:
             pts, box = self.polyline(edge)
+            if box.isValid():
+                box = (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+            else:
+                box = None
             ends = [(_tuple(v.Point), v) for v in edge.Vertexes]
             out.append((edge, pts, box, ends))
         return out
@@ -251,11 +275,9 @@ class Faces:
     def on(self, p, face, bounds):
         """The faces point p (on `face`) lies on: itself, the faces across the edges it lies
         on, and every face of a vertex it sits at."""
-        import FreeCAD as App
-
         found = [face]
         reach = self.deflection * 1.5 + self.tol * 10.0
-        vec = None
+        x, y, z = p
 
         def take(faces):
             for f in faces:
@@ -263,9 +285,10 @@ class Faces:
                     found.append(f)
 
         for edge, pts, box, ends in bounds:
-            if vec is None:
-                vec = App.Vector(*p)
-            if not box.isInside(vec):
+            if box is None:
+                raise FloatingPointError("Invalid bounding box")  # (BoundBox.isInside's)
+            # inside the box, its sides included (BoundBox.isInside)
+            if not (box[0] <= x <= box[3] and box[1] <= y <= box[4] and box[2] <= z <= box[5]):
                 continue
             at_vertex = False
             for q, vertex in ends:
@@ -298,11 +321,14 @@ class OffsetPicture(Mesh):
         self.moved = [shape.getElement(n) for n in names]
         if not self.moved:
             raise ValueError("no faces")
+        # (a face that isSame one of them has the same hashCode: the set answers most asks)
+        self._moved_hashes = {f.hashCode() for f in self.moved}
         self._build()
+        self._moves, self.info._keys = {}, {}  # (only for the build)
         self.compile()
 
     def _is_moved(self, face):
-        return any(face.isSame(f) for f in self.moved)
+        return face.hashCode() in self._moved_hashes and any(face.isSame(f) for f in self.moved)
 
     def _move_of(self, p, faces):
         rows = []
@@ -310,10 +336,10 @@ class OffsetPicture(Mesh):
             n = self.info.normal(f, p)
             if n is not None:
                 rows.append((n, 1.0 if self._is_moved(f) else 0.0))
-        return core.offset_move(rows)
+        return self._offset_move(rows)
 
     def _build(self):
-        done = []
+        done = {}  # hashCode -> the edges done with it (isSame only among those)
         for face in self.moved:
             bounds = self.info.boundary(face)
             pts, tris = face.tessellate(self.deflection)
@@ -323,9 +349,10 @@ class OffsetPicture(Mesh):
                 self.add_point(p, self._move_of(p, self.info.on(p, face, bounds)), group=self.MOVE)
             self.triangles += [(a + base, b + base, c + base) for a, b, c in tris]
             for edge, line, _box, _ends in bounds:
-                if any(edge.isSame(e) for e in done) or len(line) < 2:
+                same = done.setdefault(edge.hashCode(), [])
+                if any(edge.isSame(e) for e in same) or len(line) < 2:
                     continue
-                done.append(edge)
+                same.append(edge)
                 moves = [self._move_of(p, self.info.on(p, face, bounds)) for p in line]
                 self.add_line([(p, w, (0.0, 0.0, 0.0), self.MOVE) for p, w in zip(line, moves)])
                 others = [f for f in self.info.faces_of_edge(edge) if not f.isSame(face)]
@@ -404,6 +431,8 @@ class ShellPicture(Mesh):
         self.info = Faces(shape, self.deflection, self.tol)
         self.direction = direction
         self.opened = [shape.getElement(n.lstrip("?")) for n in names]
+        # (a face that isSame an opened one has the same hashCode: the set answers most asks)
+        self._opened_hashes = {f.hashCode() for f in self.opened}
         self.kept = [f for f in shape.Faces if not any(f.isSame(o) for o in self.opened)]
         self.walls = []
         if direction in ("inside", "both"):
@@ -413,10 +442,11 @@ class ShellPicture(Mesh):
         if not self.walls:
             raise ValueError("no wall")
         self._build()
+        self._moves, self.info._keys = {}, {}  # (only for the build)
         self.compile()
 
     def _is_opened(self, face):
-        return any(face.isSame(f) for f in self.opened)
+        return face.hashCode() in self._opened_hashes and any(face.isSame(f) for f in self.opened)
 
     def _move_of(self, p, faces):
         rows = []
@@ -424,10 +454,10 @@ class ShellPicture(Mesh):
             n = self.info.normal(f, p)
             if n is not None:
                 rows.append((n, 0.0 if self._is_opened(f) else 1.0))
-        return core.offset_move(rows)
+        return self._offset_move(rows)
 
     def _build(self):
-        done = []
+        done = {}  # hashCode -> the edges done with it (isSame only among those)
         for face in self.kept:
             bounds = self.info.boundary(face)
             pts, tris = face.tessellate(self.deflection)
@@ -438,9 +468,10 @@ class ShellPicture(Mesh):
                     self.add_point(_tuple(q), w, group=wall)
                 self.triangles += [(a + base, b + base, c + base) for a, b, c in tris]
             for edge, line, _box, _ends in bounds:
-                if any(edge.isSame(e) for e in done) or len(line) < 2:
+                same = done.setdefault(edge.hashCode(), [])
+                if any(edge.isSame(e) for e in same) or len(line) < 2:
                     continue
-                done.append(edge)
+                same.append(edge)
                 lmoves = [self._move_of(p, self.info.on(p, face, bounds)) for p in line]
                 for wall in self.walls:
                     self.add_line([(p, w, (0.0, 0.0, 0.0), wall) for p, w in zip(line, lmoves)])

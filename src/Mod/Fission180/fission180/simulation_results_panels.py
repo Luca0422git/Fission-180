@@ -133,6 +133,10 @@ class _Hover:
             self.timer.stop()
         except RuntimeError:
             pass
+        try:
+            self.session.forget_rays()  # what the hover's rays kept (the dialog closes)
+        except Exception:
+            pass
         watch, self.watch = self.watch, None
         if watch is not None:
             try:

@@ -74,7 +74,7 @@ class HemPanel(smp.SmPanel):
             return False
         thickness = sb.rule_values(self.body)[0]
         try:
-            sb.edge_frame(self.base.Shape, short, thickness)
+            self.measured(sb.edge_frame, self.base.Shape, short, thickness)
         except sb.SheetMetalError:
             return False
         return True

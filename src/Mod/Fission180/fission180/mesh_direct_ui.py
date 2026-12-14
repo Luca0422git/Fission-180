@@ -272,6 +272,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.keys = None
         self.move_handle = None
         self._work = None  # (stamp, EditState, neighbours, FreeCAD mesh) of the step's mesh
+        self._hold_work = False  # True while one paint move is handled: work() is not re-read
         self._move_on = False
         self._move_picks = None  # the moved faces' centres before the move being set up
         self._base_centre = self._base_normal = None  # where the arrow starts, the normal
@@ -466,6 +467,9 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         (every edit so far, and a move being dragged)."""
         if self.step is None:
             return None
+        if getattr(self, "_hold_work", False) and self._work is not None:
+            # (one paint move: read once; a change the panel makes drops _work, read again)
+            return self._work[1:]
         try:
             fc = self.step.Mesh
             stamp = (fc.CountFacets, fc.CountPoints, round(fc.Area, 9), round(fc.BoundBox.ZMax, 9))
@@ -478,12 +482,13 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             self._work = (stamp, state, core.facet_neighbours(state.facets), shown)
         return self._work[1:]
 
-    def _facet_under(self, gl, pos):
+    def _facet_under(self, gl, pos, work=None):
         """The face of the body under widget pixel `pos` (the nearest along the mouse ray),
-        or None."""
+        or None. `work`: work() when the caller read it already."""
         from .profile_pick import mouse_ray
 
-        work = self.work()
+        if work is None:
+            work = self.work()
         view = _view_for(gl)
         if work is None or view is None:
             return None
@@ -538,17 +543,25 @@ class DirectEditPanel(mesh_ui.MeshPanel):
     def paint_at(self, gl, pos, remove):
         """Paint selection: the faces within the Brush Size around the face under the mouse
         join the pick (Ctrl: leave it). True when the mouse is over the body."""
-        seed = self._facet_under(gl, pos)
-        if seed is None:
-            return False
-        state, near, _shown = self.work()
-        radius = max(float(self.brush.value()), 0.0)
-        found = core.facets_near(state.points, state.facets, seed, radius, near)
-        if not self.back_faces.isChecked():
-            look, eye = self._camera(_view_for(gl))
-            found = ec.facing(state.points, state.facets, found, look, eye) or [seed]
-        self._take(found, remove, quiet=True)
-        return True
+        # The mesh as it is is read once for the whole move (each read sums the area of every
+        # facet, and this ran 3 or 4 times a move); a change the panel makes on the way (a
+        # Move applied) drops it and it is read again, as before.
+        work = self.work()
+        self._hold_work = True
+        try:
+            seed = self._facet_under(gl, pos, work)
+            if seed is None:
+                return False
+            state, near, _shown = self.work()
+            radius = max(float(self.brush.value()), 0.0)
+            found = core.facets_near(state.points, state.facets, seed, radius, near)
+            if not self.back_faces.isChecked():
+                look, eye = self._camera(_view_for(gl))
+                found = ec.facing(state.points, state.facets, found, look, eye) or [seed]
+            self._take(found, remove, quiet=True)
+            return True
+        finally:
+            self._hold_work = False
 
     def painted(self):
         """A paint stroke ended: the dialog says what is picked."""

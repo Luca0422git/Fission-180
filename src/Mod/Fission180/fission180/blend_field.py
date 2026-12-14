@@ -20,7 +20,7 @@ import re
 import FreeCAD as App
 
 from . import warn
-from .compat import QtCore, QtWidgets
+from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, plain_value
 
 _NUMBER = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
@@ -254,6 +254,11 @@ class ValueField:
             warn("%s value: %s" % (self.key, exc))
 
 
+# The only events SaveFinishes looks at, looked up once: its filter sees every event of the
+# application while a blend dialog is open
+_KEYS = (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress)
+
+
 class SaveFinishes:
     """Ctrl+S / Ctrl+N / Ctrl+O while a blend dialog is open: the dialog is finished first
     (OK if the blend can be made, else Cancel), then the command runs. remove() at the end."""
@@ -277,10 +282,8 @@ class SaveFinishes:
 
     def _filter(self, event):
         try:
-            from .compat import QtGui
-
             kind = event.type()
-            if kind not in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
+            if kind not in _KEYS:
                 return False
             if self.panel is None or not isinstance(event, QtGui.QKeyEvent):
                 return False

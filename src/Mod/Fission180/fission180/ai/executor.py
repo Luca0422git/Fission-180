@@ -197,26 +197,50 @@ def _doc_name(label):
 
 
 # -- the state tools need ---------------------------------------------------------------------
-def state(host):
-    doc = App.ActiveDocument
-    out = {"gui": bool(host.gui), "design": doc is not None, "solid": False, "drawing": False}
-    out["reference"] = False  # (beta 3, at-tools: a rebuild going on: rebuild_tools)
-    if doc is None:
-        return out
-    try:
-        from .. import bodies
+class _State(dict):
+    """What catalog.availability reads ("gui", "design", "solid", "drawing", "reference"):
+    "gui" and "design" at once, the others each worked out when first asked. Each of those
+    read the whole design, on every AI call, and most tools need only "design" (a design of
+    6,000 objects: tens of ms a call, sweep S02-09)."""
 
-        out["solid"] = bool(bodies.solid_bodies(doc))
-    except Exception:
-        out["solid"] = any(
-            o.TypeId == "PartDesign::Body" and not o.Shape.isNull() and o.Shape.Solids
-            for o in doc.Objects
-        )
-    out["drawing"] = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
-    out["reference"] = any(
-        getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects
-    )
-    return out
+    def __init__(self, host, doc):
+        super().__init__(gui=bool(host.gui), design=doc is not None)
+        self._doc = doc
+
+    def __missing__(self, key):
+        doc = self._doc
+        if key not in ("solid", "drawing", "reference"):
+            raise KeyError(key)
+        if doc is None:
+            value = False
+        elif key == "solid":
+            try:
+                from .. import bodies
+
+                value = bool(bodies.solid_bodies(doc))
+            except Exception:
+                value = any(
+                    o.TypeId == "PartDesign::Body" and not o.Shape.isNull() and o.Shape.Solids
+                    for o in doc.Objects
+                )
+        elif key == "drawing":
+            value = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
+        else:  # (beta 3, at-tools: a rebuild going on: rebuild_tools)
+            value = any(
+                getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects
+            )
+        self[key] = value
+        return value
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
+def state(host):
+    return _State(host, App.ActiveDocument)
 
 
 # -- one call -------------------------------------------------------------------------------
@@ -504,7 +528,8 @@ class Context:
 
     def new_id(self, base):
         doc = self.need_doc()
-        taken = {o.Name for o in doc.Objects} | {o.Label for o in doc.Objects}
+        objects = doc.Objects  # (read once: a new list of every object each time)
+        taken = {o.Name for o in objects} | {o.Label for o in objects}
         builder = _BUILDERS.get(doc.Name)
         if builder is not None:
             taken |= set(builder.objects)
@@ -594,12 +619,13 @@ class Context:
             if made.Label not in (made.Name, step_id):
                 named = " Its id is %r (shown as %r)." % (made.Name, made.Label)
         log(self.title)
-        broke = broke_text(doc, before)
+        tl = _timeline(doc)  # (one read of the timeline for both questions: S02-09)
+        broke = broke_text(doc, before, tl)
         unchanged = ""
         if (
             shapes_before is not None
             and not broke
-            and _marker_at_end(doc)
+            and _marker_at_end(doc, tl)
             and shape_signature(doc) == shapes_before
         ):
             unchanged = NOTHING_CHANGED
@@ -658,9 +684,12 @@ class Context:
         (no step broke and the history marker is at the end, so the bodies show the
         result). For a call with a size value: a shell as thick as the part gives back a
         solid of the same volume with other faces, which is no shell either."""
-        if shapes_before is None or not _marker_at_end(doc):
+        if shapes_before is None:
             return False
-        if broke_text(doc, before):
+        tl = _timeline(doc)  # (one read for both questions; this is before the commit and the
+        if not _marker_at_end(doc, tl):  # recompute after it, so not shared with build's)
+            return False
+        if broke_text(doc, before, tl):
             return False
         return _volumes(shape_signature(doc)) == _volumes(shapes_before)
 
@@ -1006,13 +1035,25 @@ NOTHING_CHANGED = (
 )
 
 
-def _marker_at_end(doc):
-    """True unless the timeline's history marker is rolled back (then a new feature goes in
-    at the marker and the bodies show it only once the marker is at the end again)."""
+def _timeline(doc):
+    """timeline_ops.timeline(doc), or None when it cannot be read (each user then reads it
+    again itself, as before)."""
     try:
         from .. import timeline_ops
 
-        return bool(timeline_ops.timeline(doc).at_end)
+        return timeline_ops.timeline(doc)
+    except Exception:
+        return None
+
+
+def _marker_at_end(doc, tl=None):
+    """True unless the timeline's history marker is rolled back (then a new feature goes in
+    at the marker and the bodies show it only once the marker is at the end again). tl: the
+    timeline just read (the design unchanged since)."""
+    try:
+        from .. import timeline_ops
+
+        return bool((tl if tl is not None else timeline_ops.timeline(doc)).at_end)
     except Exception:
         return True
 
@@ -1046,18 +1087,21 @@ def shape_signature(doc):
     return out
 
 
-def _broken(doc):
+def _broken(doc, tl=None):
     try:
         from .. import timeline_ops
 
-        return {i.name: i.message for i in timeline_ops.timeline(doc).items if i.status == "error"}
+        if tl is None:
+            tl = timeline_ops.timeline(doc)
+        return {i.name: i.message for i in tl.items if i.status == "error"}
     except Exception:
         return {}
 
 
-def broke_text(doc, before):
-    """ " These steps now fail: ..." for steps that broke with this change."""
-    now = _broken(doc)
+def broke_text(doc, before, tl=None):
+    """ " These steps now fail: ..." for steps that broke with this change. tl: the timeline
+    just read (the design unchanged since)."""
+    now = _broken(doc, tl)
     new = {k: v for k, v in now.items() if k not in (before or {})}
     if not new:
         return ""

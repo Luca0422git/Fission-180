@@ -225,6 +225,20 @@ versions. Back to the normal Fission 180 any time: Updates from > Fission 180, t
   true size); A or X puts it back at true size in front of you. Press VR again, Esc, or leave the
   View workspace to stop. How to try it and what to report: `docs/fission180/vr-view.md`.
 
+## 0.1.0-beta.4.3.2.1
+
+### Fixed
+
+- **Extrude no longer freezes on a detailed body.** Extruding the top face of a body with
+  hundreds of faces (a turntable platter with angle marks and engraved letters) froze Fission 180
+  for minutes before anything happened. The checks that decide whether the extrusion joins the
+  body or starts a new one tested thousands of points one by one. They now skip every point
+  whose answer is already clear, and each check has a limit, so Extrude can no longer hang there.
+  On that platter the checks take 3 seconds instead of several minutes.
+- **Opening a saved design with a section drawing no longer marks it as changed.** Fission 180
+  compared the section's hatch colour too finely: the colour read back from the file looked
+  different, was set again, and closing then asked to save a design nobody had changed.
+
 ## 0.1.0-beta.4.3.2
 
 ### Added

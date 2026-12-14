@@ -88,6 +88,7 @@ def clear():
     """Take everything away (leaving the workspace, another design in front)."""
     root, view = STATE["root"], STATE["view"]
     STATE.update(root=None, view=None, doc=None, parts={}, counts={}, key=None)
+    _SIM.clear()
     if root is None or view is None:
         return
     try:
@@ -119,6 +120,8 @@ def _set_part(doc, name, node):
 def drop(name):
     root = STATE["root"]
     old = STATE["parts"].pop(name, None)
+    if name == "simulation":
+        _SIM.clear()
     for key in PART_COUNTS.get(name, (name,)):
         STATE["counts"].pop(key, None)
     if root is not None and old is not None:
@@ -356,12 +359,19 @@ def show_marks(doc, frame, polylines, color=(1.0, 0.45, 0.1)):
 
 
 # -- Simulate ---------------------------------------------------------------------------------
-def show_simulation(doc, frame, stock, tool, position):
-    """The simulated stock (a manufacture_sim.Stock) as a surface and the tool at `position`."""
-    coin = _coin()
-    if _ensure_root(doc) is None:
-        return False
-    _place(frame.placement)
+# Simulate's nodes, kept from one tick to the next while the grid keeps its size and the stock
+# its box: a tick writes the heights and moves the tool (every point made as a Python tuple and
+# every node made again took 2.4-6 ms of each 60 ms tick; the box lines and the tool keep their
+# render caches now). {"key", "sep", "coords", "tool_key", "tool", "move"}
+_SIM = {}
+
+
+def _sim_grid(stock):
+    """(rows, cols, points) of the simulated stock as drawn: at most SIM_GRID points a side,
+    the points [[x, y, z], ...] row by row (worked out with numpy: the same numbers as one by
+    one, x0 + ix * sx * cell)."""
+    import numpy as np
+
     heights = stock.heights
     ny, nx = heights.shape
     sy = max(1, int(-(-ny // SIM_GRID)))
@@ -369,49 +379,83 @@ def show_simulation(doc, frame, stock, tool, position):
     grid = heights[::sy, ::sx]
     rows, cols = grid.shape
     x0, y0 = stock.box[0] + 0.5 * stock.cell, stock.box[1] + 0.5 * stock.cell
-    points = []
-    values = grid.tolist()
-    for iy in range(rows):
-        y = y0 + iy * sy * stock.cell
-        row = values[iy]
-        for ix in range(cols):
-            points.append((x0 + ix * sx * stock.cell, y, row[ix]))
-    sep = coin.SoSeparator()
-    look = coin.SoMaterial()
-    look.diffuseColor.setValue(0.80, 0.68, 0.45)
-    sep.addChild(look)
-    hints = coin.SoShapeHints()
-    hints.vertexOrdering = coin.SoShapeHints.COUNTERCLOCKWISE
-    hints.shapeType = coin.SoShapeHints.UNKNOWN_SHAPE_TYPE
-    hints.creaseAngle = 0.6
-    sep.addChild(hints)
-    coords = coin.SoCoordinate3()
-    coords.point.setValues(0, len(points), points)
-    sep.addChild(coords)
-    mesh = coin.SoQuadMesh()
-    mesh.verticesPerRow = cols
-    mesh.verticesPerColumn = rows
-    sep.addChild(mesh)
-    sep.addChild(_lines(_box_edges(stock.box), (0.45, 0.38, 0.25), 1.0))
+    xyz = np.empty((rows, cols, 3), dtype=float)
+    xyz[:, :, 0] = x0 + np.arange(cols) * sx * stock.cell
+    xyz[:, :, 1] = (y0 + np.arange(rows) * sy * stock.cell)[:, None]
+    xyz[:, :, 2] = grid
+    return rows, cols, xyz.reshape(-1, 3).tolist()
+
+
+def _sim_tool(coin, length, radius):
+    """The tool: a cylinder standing on its tip; (its separator, its SoTranslation)."""
+    tool_sep = coin.SoSeparator()
+    colour = coin.SoMaterial()
+    colour.diffuseColor.setValue(0.85, 0.85, 0.88)
+    tool_sep.addChild(colour)
+    move = coin.SoTranslation()
+    tool_sep.addChild(move)
+    turn = coin.SoRotation()
+    turn.rotation.setValue(coin.SbRotation(coin.SbVec3f(0, 1, 0), coin.SbVec3f(0, 0, 1)))
+    tool_sep.addChild(turn)
+    cylinder = coin.SoCylinder()
+    cylinder.radius = radius
+    cylinder.height = length
+    tool_sep.addChild(cylinder)
+    return tool_sep, move
+
+
+def show_simulation(doc, frame, stock, tool, position):
+    """The simulated stock (a manufacture_sim.Stock) as a surface and the tool at `position`."""
+    coin = _coin()
+    if _ensure_root(doc) is None:
+        return False
+    _place(frame.placement)
+    rows, cols, points = _sim_grid(stock)
+    tool_key = None
     if tool is not None and position is not None:
         radius = float(tool["diameter"]) / 2.0
         length = max(float(tool.get("flute_length") or 10.0), 2.0 * radius) * 1.6
-        tool_sep = coin.SoSeparator()
-        colour = coin.SoMaterial()
-        colour.diffuseColor.setValue(0.85, 0.85, 0.88)
-        tool_sep.addChild(colour)
-        move = coin.SoTranslation()
-        move.translation.setValue(position[0], position[1], position[2] + length / 2.0)
-        tool_sep.addChild(move)
-        turn = coin.SoRotation()
-        turn.rotation.setValue(coin.SbRotation(coin.SbVec3f(0, 1, 0), coin.SbVec3f(0, 0, 1)))
-        tool_sep.addChild(turn)
-        cylinder = coin.SoCylinder()
-        cylinder.radius = radius
-        cylinder.height = length
-        tool_sep.addChild(cylinder)
-        sep.addChild(tool_sep)
-    _set_part(doc, "simulation", sep)
+        tool_key = (length, radius)
+    key = (rows, cols, tuple(float(c) for c in stock.box))
+    sep = _SIM.get("sep")
+    fresh = sep is None or _SIM.get("key") != key or STATE["parts"].get("simulation") is not sep
+    if fresh:
+        sep = coin.SoSeparator()
+        look = coin.SoMaterial()
+        look.diffuseColor.setValue(0.80, 0.68, 0.45)
+        sep.addChild(look)
+        hints = coin.SoShapeHints()
+        hints.vertexOrdering = coin.SoShapeHints.COUNTERCLOCKWISE
+        hints.shapeType = coin.SoShapeHints.UNKNOWN_SHAPE_TYPE
+        hints.creaseAngle = 0.6
+        sep.addChild(hints)
+        coords = coin.SoCoordinate3()
+        sep.addChild(coords)
+        mesh = coin.SoQuadMesh()
+        mesh.verticesPerRow = cols
+        mesh.verticesPerColumn = rows
+        sep.addChild(mesh)
+        sep.addChild(_lines(_box_edges(stock.box), (0.45, 0.38, 0.25), 1.0))
+        _SIM.clear()
+        _SIM.update(key=key, sep=sep, coords=coords, tool_key=None, tool=None, move=None)
+    _SIM["coords"].point.setValues(0, len(points), points)
+    if _SIM["tool"] is not None and _SIM["tool_key"] != tool_key:
+        sep.removeChild(_SIM["tool"])  # another tool, or none now
+        _SIM.update(tool_key=None, tool=None, move=None)
+    if tool_key is not None:
+        length, radius = tool_key
+        if _SIM["tool"] is None:
+            tool_sep, move = _sim_tool(coin, length, radius)
+            sep.addChild(tool_sep)
+            _SIM.update(tool_key=tool_key, tool=tool_sep, move=move)
+        _SIM["move"].translation.setValue(position[0], position[1], position[2] + length / 2.0)
+    if fresh:
+        _set_part(doc, "simulation", sep)
+    else:
+        root = STATE["root"]
+        if root.findChild(sep) != root.getNumChildren() - 1:
+            root.removeChild(sep)  # drawn last, as a part set again is
+            root.addChild(sep)
     STATE["counts"]["simulation"] = len(points)
     STATE["counts"]["tool_at"] = [round(c, 4) for c in position] if position is not None else None
     return True

@@ -50,3 +50,26 @@ def face_boxes(shape):
     _FACE_BOXES.append((key, shape, boxes))
     del _FACE_BOXES[:-_KEEP_FACES]
     return boxes
+
+
+_VOLUMES = []  # [(key, shape, volume)], newest last
+_KEEP_VOLUMES = 8
+
+
+def volume(shape):
+    """shape.Volume, remembered for the last few shapes. The Hole dialog asks after every
+    preview whether the hole misses the part: the part's volume and the result's, 28 ms each
+    on a plate of 200 faces, 0.45 s on one of 3000, though the part does not change while the
+    dialog is open; Hardware asked twice for each of its holes (sweep S06-02). Confirmed with
+    isEqual (orientation too: a reversed solid's volume is negative)."""
+    try:
+        key = _key(shape)
+    except Exception:
+        return shape.Volume
+    for k, kept, found in _VOLUMES:
+        if k == key and kept.isEqual(shape):
+            return found
+    found = shape.Volume
+    _VOLUMES.append((key, shape, found))
+    del _VOLUMES[:-_KEEP_VOLUMES]
+    return found

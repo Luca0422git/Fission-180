@@ -46,6 +46,7 @@ STATE = {
     "camera_doc": None,
     "camera_moving": None,
     "key": None,  # what the timeline and the view showed last (to follow undo / redo)
+    "key_gate": None,  # (doc_epoch.Gate) the design change count "key" was read at
     "board": None,  # (key, the storyboard shown) kept until the storyboards change
     "note": "",  # the line under the timeline (what was dropped, what just happened)
 }
@@ -117,7 +118,7 @@ def board(doc=None):
     if doc is None:
         return None
     name = current(doc)
-    key = (_data_key(doc)[:3], name)
+    key = (_board_key(doc), name)  # (_data_key(doc)[:3], without the per-component part)
     kept = STATE.get("board")
     if kept is not None and kept[0] == key:
         return kept[1]
@@ -293,12 +294,22 @@ def _refresh_browser():
         warn("animation browser: %s" % exc)
 
 
-def _data_key(doc):
+def _board_key(doc):
+    """_data_key(doc)[:3]: the storyboards' text and which components there are (what
+    board() depends on), without each component's place, visibility and label: board()
+    runs three times per playback frame, and that part was most of the time."""
+    return _data_key(doc, with_design=False)
+
+
+def _data_key(doc, with_design=True):
     if doc is None:
         return None
     obj = animation.store(doc)
     text = getattr(obj, animation.PROP, "") if obj is not None else ""
     parts = animation.movables(doc)
+    board = (doc.Name, hash(text), tuple(p.Name for p in parts))
+    if not with_design:
+        return board
     # (what the storyboards say, which components there are, and where and whether the
     # design shows them: an undo of a design step changes those under the workspace)
     design = tuple(
@@ -310,7 +321,41 @@ def _data_key(doc):
         )
         for part in parts
     )
-    return (doc.Name, hash(text), tuple(p.Name for p in parts), design)
+    return board + (design,)
+
+
+def _epoch(doc):
+    """(document, doc_epoch's counter): it moves with every change _data_key reads (the
+    storyboards' text, components made or deleted, their Placement, Visibility and Label,
+    undo / redo); None without the watch (then every tick reads the key, as before)."""
+    try:
+        from . import doc_epoch
+
+        if doc is None or not doc_epoch.installed():
+            return None
+        return (doc.Name, doc_epoch.value())
+    except Exception:
+        return None
+
+
+def _key_gate():
+    gate = STATE.get("key_gate")
+    if gate is None:
+        from . import doc_epoch
+
+        gate = STATE["key_gate"] = doc_epoch.Gate()  # (read again at least every 5 s)
+    return gate
+
+
+def _gate_done(epoch):
+    """STATE["key"] was read at `epoch` (None: no watch, the next tick reads it again)."""
+    try:
+        if epoch is None:
+            _key_gate().forget()
+        else:
+            _key_gate().done(epoch)
+    except Exception as exc:
+        warn("animation workspace: %s" % exc)
 
 
 def refresh(camera=False):
@@ -328,7 +373,9 @@ def refresh(camera=False):
             )
         elif STATE["note"].endswith("for good)."):
             STATE["note"] = ""
+    epoch = _epoch(doc)  # (before the key: a change while it is read is not missed)
     STATE["key"] = _data_key(doc)
+    _gate_done(epoch)
     refresh_view(camera=camera, force=True)
     _timeline_update()
     _refresh_browser()
@@ -413,6 +460,11 @@ def space_plays(focus=None, modal=None, popup=None):
         return False
 
 
+# The only events _SpaceFilter looks at, looked up once: the filter sees every event of the
+# application while the workspace shows
+_SPACE_KEYS = (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride)
+
+
 class _SpaceFilter(QtCore.QObject):
     """Takes the Space key for the workspace before FreeCAD's own Space (Toggle Visibility)
     or a button that happens to have the keyboard gets it."""
@@ -420,7 +472,7 @@ class _SpaceFilter(QtCore.QObject):
     def eventFilter(self, obj, event):
         try:
             kind = event.type()
-            if kind not in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
+            if kind not in _SPACE_KEYS:
                 return False
             if event.key() != QtCore.Qt.Key_Space:
                 return False
@@ -881,10 +933,15 @@ def _tick():
         if getattr(doc, "Recomputing", False):
             return
         _keep_design_timeline_away()
-        key = _data_key(doc)
-        if key != STATE["key"]:
-            refresh()
-            return
+        # The design key (every component's place, visibility and label) is read only when
+        # the design changed since it was last read (doc_epoch), and at least every 5 s
+        epoch = _epoch(doc)
+        if epoch is None or _key_gate().ready(epoch):
+            key = _data_key(doc)
+            if key != STATE["key"]:
+                refresh()
+                return
+            _gate_done(epoch)
         if not playing():
             _watch_camera(doc)
     except Exception as exc:

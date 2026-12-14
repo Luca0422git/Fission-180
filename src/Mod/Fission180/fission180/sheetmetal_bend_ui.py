@@ -21,6 +21,13 @@ POSITION_ITEMS = [
 ]
 
 
+def _stationary_face(shape, short, thickness):
+    """True when the face `short` of the sheet can stay put in a Bend: a flat top or bottom
+    face (the sheet behind it, `thickness` away)."""
+    face = shape.getElement(short)
+    return sb.is_plane(face) and sb.face_thickness(shape, face, thickness)
+
+
 class BendPanel(smp.SmPanel):
     title = "Bend"
     icon = "sm_bend"
@@ -152,8 +159,7 @@ class BendPanel(smp.SmPanel):
             if obj is not self.base or not short.startswith("Face"):
                 return False
             thickness = sb.rule_values(self.body)[0]
-            face = self.base.Shape.getElement(short)
-            return sb.is_plane(face) and sb.face_thickness(self.base.Shape, face, thickness)
+            return self.measured(_stationary_face, self.base.Shape, short, thickness)
         if box == "lines":
             if obj.TypeId != "Sketcher::SketchObject" or not short.startswith("Edge"):
                 return False

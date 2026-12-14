@@ -29,14 +29,21 @@ import json
 import FreeCAD as App
 
 from . import animation_core as core
-from . import bodies, components, log, warn
+from . import bodies, components, doc_epoch, log, warn
 
 STORE_TYPE = "Animation"
 PROP = "Fission180Animation"
 AnimationError = core.AnimationError
 V = App.Vector
 
-_CACHE = {}  # document name -> (stored text, raw data)
+_CACHE = {}  # document name -> (stored text, raw data, doc_epoch count when read or None)
+# What a playback frame asks again and again (the store 6 times, the components 4 times a
+# frame: 7 ms of each 33 ms frame on a robot of 300 components), kept while nothing in any
+# design changed: document name -> (doc_epoch count, the answer). Only while doc_epoch
+# watches the documents (its count moves on every object made, changed or deleted, undo,
+# redo); without the watch every call reads the design, as before.
+_STORES = {}
+_MOVABLES = {}
 # The names of the undo steps the workspace made in this session: Undo in the workspace
 # stops at a step that is not one of these (it is the design's: animation_ui).
 STEPS = set()
@@ -70,17 +77,30 @@ class StoreProxy:
         return None
 
 
+def _epoch():
+    """doc_epoch's count when its watch is installed, else None (then nothing is kept)."""
+    return doc_epoch.value() if doc_epoch.installed() else None
+
+
 def store(doc, create=False):
     """The object holding the design's storyboards (None when there is none yet)."""
     if doc is None:
         return None
+    epoch = _epoch()
+    kept = _STORES.get(doc.Name) if epoch is not None else None
+    if kept is not None and kept[0] == epoch and (kept[1] is not None or not create):
+        return kept[1]
     # (FreeCAD's own filter by type: a design of thousands of objects is asked this on
     # every tick of the workspace)
+    found = None
     for obj in components.of_type(doc, "App::FeaturePython"):
         if bodies.kind(obj) == STORE_TYPE:
-            return obj
-    if not create:
-        return None
+            found = obj
+            break
+    if epoch is not None:
+        _STORES[doc.Name] = (epoch, found)
+    if found is not None or not create:
+        return found
     obj = doc.addObject("App::FeaturePython", "Animation")
     StoreProxy(obj)
     bodies.mark(obj, STORE_TYPE)
@@ -104,7 +124,14 @@ def is_store(obj):
 def movables(doc):
     """The components an animation can move: every component of the design, in the order
     they were made. (Bodies of the top level are not animated, as in Fusion.)"""
-    return [c for c in components.list_components(doc) if components.alive(c)]
+    epoch = _epoch() if doc is not None else None
+    kept = _MOVABLES.get(doc.Name) if epoch is not None else None
+    if kept is not None and kept[0] == epoch:
+        return list(kept[1])  # (a list of its own: callers may change theirs)
+    found = [c for c in components.list_components(doc) if components.alive(c)]
+    if epoch is not None:
+        _MOVABLES[doc.Name] = (epoch, tuple(found))
+    return found
 
 
 def movable_names(doc):
@@ -182,17 +209,21 @@ def need_components(doc):
 
 # -- reading ---------------------------------------------------------------------------------
 def _raw(doc):
+    epoch = _epoch()
+    cached = _CACHE.get(doc.Name)
+    if cached is not None and epoch is not None and cached[2] == epoch:
+        return cached[1]  # nothing changed since it was read: not even the text is read
     obj = store(doc)
     text = getattr(obj, PROP, "") if obj is not None else ""
-    cached = _CACHE.get(doc.Name)
     if cached is not None and cached[0] == text:
+        _CACHE[doc.Name] = (text, cached[1], epoch)
         return cached[1]
     try:
         data = core.normalise(json.loads(text)) if text else core.empty()
     except Exception as exc:
         warn("the design's storyboards could not be read: %s" % exc)
         data = core.empty()
-    _CACHE[doc.Name] = (text, data)
+    _CACHE[doc.Name] = (text, data, epoch)
     return data
 
 
@@ -228,6 +259,8 @@ def dropped(doc, name=None):
 
 def forget(doc_name):
     _CACHE.pop(doc_name, None)
+    _STORES.pop(doc_name, None)
+    _MOVABLES.pop(doc_name, None)
 
 
 def storyboards(doc):
@@ -592,14 +625,29 @@ def explode_groups(doc, selected=None, levels="one"):
 def explode_plan(doc, board, t, selected=None, levels="one", scale=1.0):
     """[(component name, (dx, dy, dz))] in the order of a Sequential Explosion: what an Auto
     Explode at time t of a storyboard does. Moves are in each component's parent frame."""
+    return plan_from(explode_boxes(doc, board, t, selected, levels), scale)
+
+
+def explode_boxes(doc, board, t, selected=None, levels="one"):
+    """[(names of the members, {name: box})] of each group an Auto Explode at time t of a
+    storyboard moves: the half of explode_plan that measures the bodies, which does not
+    depend on the scale (Auto Explode's slider measures them once: efficiency sweep S02-07).
+    Read it, never change it."""
     local = placements_of(doc, board, t)
-    plan = []
+    found = []
     for parent, members in explode_groups(doc, selected, levels):
         boxes = sibling_boxes(doc, parent, local)
         if len(boxes) < 2:
             continue  # a single part has nothing to move away from
+        found.append(({m.Name for m in members}, boxes))
+    return found
+
+
+def plan_from(groups_boxes, scale=1.0):
+    """explode_plan from explode_boxes' groups at an explosion scale (no design read)."""
+    plan = []
+    for names, boxes in groups_boxes:
         moves = core.explode_moves(boxes, scale)
-        names = {m.Name for m in members}
         for name in core.explode_order(boxes, moves):
             if name in names and core.v_len(moves[name]) > 1e-9:
                 plan.append((name, moves[name]))
@@ -839,18 +887,28 @@ def trail_lines(doc, board, t=None, steps=12):
     """[[App.Vector, ...]] in design coordinates: for every component with Trail Line
     Visibility on, the path its middle takes during each of its transform actions (up to
     time t; None: all of them)."""
-    names = [n for n in board.get("trails", []) if component(doc, n) is not None]
-    if not names:
+    comps = {}  # name -> component, in the trails' order (each looked up once)
+    for name in board.get("trails", []):
+        comp = component(doc, name)
+        if comp is not None:
+            comps[name] = comp
+    if not comps:
         return []
     lines = []
     centres = {}
-    for name in names:
-        comp = component(doc, name)
+    for name, comp in comps.items():
         inner = local_box(doc, comp)
         if inner is not None:
             centres[name] = V(*core.box_centre(inner))
     for name, centre in centres.items():
-        comp = component(doc, name)
+        comp = comps[name]
+        # Only the components this one lies in move it: each point works out their
+        # placements alone (a point used to place every component of the design: 1.4 s
+        # for 20 trails on a robot of 300 components, every frame of a playback with
+        # View actions). Same numbers as global_of(doc, placements_of(doc, board, at)).
+        chain = list(reversed([comp] + components.ancestors(comp)))  # outermost first
+        moved = {c.Name for c in chain if components.alive(c)}  # what placements_of places
+        acts = [a for a in core.ordered(board, "transform") if a["target"] in moved]
         for act in core.ordered(board, "transform", name):
             start, end = float(act["start"]), float(act["end"])
             if t is not None and start >= t:
@@ -860,11 +918,41 @@ def trail_lines(doc, board, t=None, steps=12):
             points = []
             for i in range(count + 1):
                 at = start + (stop - start) * i / float(count)
-                world = global_of(doc, placements_of(doc, board, at))
-                points.append(world[comp.Name].multVec(centre))
+                place = _chain_placement(board, chain, moved, acts, at)
+                points.append(place.multVec(centre))
             if (points[0] - points[-1]).Length > 1e-6 or count > 1:
                 lines.append(points)
     return lines
+
+
+def _chain_placement(board, chain, moved, acts, t):
+    """The design placement of chain[-1] at time t, its chain of components given outermost
+    first: what global_of(doc, placements_of(doc, board, t)) gives it, with the same
+    arithmetic in the same order, worked out for the chain only. `moved`: the names of the
+    chain's components placements_of places (the living ones); `acts`: the storyboard's
+    transform actions of those, in core.ordered's order."""
+    t = float(t)
+    # core.offsets_at, limited to the chain's components (each one's actions in the same order)
+    starts = board["start"]["poses"]
+    offsets = {name: core.pose_from(starts[name]) for name in moved if name in starts}
+    for act in acts:
+        f = core.fraction(act, t)
+        if f <= 0.0:
+            continue
+        name = act["target"]
+        offsets[name] = core.pose_mul(core.transform_pose(act, f), offsets.get(name, core.IDENTITY))
+    place = None
+    for comp in chain:
+        own = comp.Placement  # (global_of's own placement of a component placements_of skips)
+        if comp.Name in moved:  # placements_of's own placement
+            offset = offsets.get(comp.Name)
+            if offset is None or core.pose_is_identity(offset, 1e-12):
+                own = App.Placement(comp.Placement)
+            else:
+                own = _placement(core.pose_mul(offset, _pose(comp.Placement)))
+        # global_of: the outermost as it is, then each one inside it multiplied on
+        place = App.Placement(own) if place is None else place.multiply(own)
+    return place
 
 
 # -- facts for tests and the AI tools --------------------------------------------------------

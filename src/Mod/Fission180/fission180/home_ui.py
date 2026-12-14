@@ -523,9 +523,20 @@ class HomeView(QtWidgets.QWidget):
         self.poll = QtCore.QTimer(self)
         self.poll.setInterval(50)
         self.poll.timeout.connect(self._answers)
+        # The recovery banner follows the recovery folder: the system says when a copy comes or
+        # goes there (every change of the list is one; a sidecar is written by a rename), and
+        # the banner is read again then. The folder was listed and every sidecar read every 3 s,
+        # also behind a design tab; that poll is left only for when the folder cannot be watched.
+        self.banner_watch = QtCore.QFileSystemWatcher(self)
+        self.banner_watch.directoryChanged.connect(self._recovery_changed)
+        self.banner_soon = QtCore.QTimer(self)
+        self.banner_soon.setSingleShot(True)
+        self.banner_soon.setInterval(250)  # (a copy and its sidecar: one look)
+        self.banner_soon.timeout.connect(self.update_banner)
         self.banner_timer = QtCore.QTimer(self)
         self.banner_timer.setInterval(3000)
         self.banner_timer.timeout.connect(self.update_banner)
+        self.watching = False  # the recovery folder (or the folder it will be made in) is watched
         self.refresh()
         self.update_banner()
         _no_tab_focus(self)
@@ -749,7 +760,6 @@ class HomeView(QtWidgets.QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         try:
-            self.banner_timer.start()
             self.update_banner()
         except Exception as exc:
             warn("home: %s" % exc)
@@ -760,6 +770,36 @@ class HomeView(QtWidgets.QWidget):
             self.banner_timer.stop()
         except Exception:
             pass
+
+    def _recovery_changed(self, _path=None):
+        try:
+            self.banner_soon.start()
+        except Exception as exc:
+            warn("home: %s" % exc)
+
+    def _watch_recovery(self):
+        """Watch the recovery folder; while it does not exist (Qt cannot watch a missing
+        folder), the nearest folder it will be made in. True when one is watched."""
+        try:
+            from . import versions_ui
+
+            recovery = versions_ui.recovery()
+            folder = getattr(recovery, "folder", None) if recovery is not None else None
+            target = os.path.abspath(folder) if folder else ""
+            while target and not os.path.isdir(target):
+                parent = os.path.dirname(target)
+                target = "" if parent == target else parent
+            if not target:
+                return False
+            watched = list(self.banner_watch.directories())
+            if watched == [target]:
+                return True
+            if watched:
+                self.banner_watch.removePaths(watched)
+            return bool(self.banner_watch.addPath(target))
+        except Exception as exc:
+            warn("home: watching the recovery folder: %s" % exc)
+            return False
 
     def refresh(self):
         """Look again at the recent list and every place's folders, then show the rows
@@ -1049,6 +1089,12 @@ class HomeView(QtWidgets.QWidget):
     def update_banner(self):
         """The recovery banner: shown while another session's recovery copies are kept."""
         try:
+            # (before the read: a copy made meanwhile is seen at once)
+            self.watching = self._watch_recovery()
+            if self.watching:
+                self.banner_timer.stop()
+            elif self.isVisible() and not self.banner_timer.isActive():
+                self.banner_timer.start()  # (not watched: looked at every 3 s, as before)
             entries = _leftovers()
             if entries:
                 self.banner_text.setText(

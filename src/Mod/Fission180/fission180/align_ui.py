@@ -14,7 +14,7 @@ align.py, maths: align_core.py.
 
 import FreeCAD as App
 
-from . import align, align_core, bodies, modify_common as mc, ui_icon_path, warn
+from . import align, align_core, bodies, doc_epoch, modify_common as mc, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtWidgets
 
@@ -80,7 +80,13 @@ def _snap_hover_class():
             return _Ref(obj, short, App.Vector(info["x"], info["y"], info["z"]))
 
         def _key(self, ref):
-            # where the part is now is part of the key: the preview moves it
+            # where the part is now is part of the key: the preview moves it. Any change of
+            # the design moves doc_epoch's counter (the preview's recompute too), so the
+            # counter stands for it without measuring the whole body's box on every hover
+            # update (S02-12; up to 33 a second; the dots are looked up again also when a
+            # change keeps the box's centre). Without the counter: the box, as before.
+            if doc_epoch.installed():
+                return (ref.obj.Name, ref.element, doc_epoch.value())
             return (ref.obj.Name, ref.element, tuple(ref.obj.Shape.BoundBox.Center))
 
         def _candidates(self, ref):

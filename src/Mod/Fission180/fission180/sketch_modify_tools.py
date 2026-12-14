@@ -88,6 +88,28 @@ class _CurveTool(draw.DrawTool):
                 best = (index, d)
         return best[0] if best else None
 
+    def cuts(self, geo):
+        """build.intersections(sketch, geo): where the other curves cross curve `geo`, kept
+        per curve while the sketch is unchanged (each move over the same curve intersected
+        it with every curve again). Kept with the geometry snapshot, as own_curve's helpers,
+        and emptied when the sketch changes or an undo / redo comes."""
+        geometry = self.geometry()
+        kept = getattr(self, "_cuts", None)
+        if kept is None or kept[0] is not geometry:
+            kept = self._cuts = (geometry, {})
+        found = kept[1].get(geo)
+        if found is None:
+            found = kept[1][geo] = build.intersections(self.sketch, geo)
+        return found
+
+    def changed(self):
+        self._cuts = None
+        super().changed()
+
+    def undone(self):
+        self._cuts = None
+        super().undone()
+
     def _edit(self, name, work):
         """Run `work()` in one undo step; dropped when it changed nothing (returns
         False) or failed."""
@@ -151,7 +173,7 @@ class Trim(_CurveTool):
             self.preview.show()
             return
         try:
-            found = build.piece(self.sketch, geo, snap.raw)
+            found = build.piece(self.sketch, geo, snap.raw, self.cuts(geo))
         except Exception:
             found = None
         if found is None:
@@ -365,7 +387,7 @@ class Break(_CurveTool):
             self.preview.show()
             return
         try:
-            found = build.piece(self.sketch, geo, snap.raw)
+            found = build.piece(self.sketch, geo, snap.raw, self.cuts(geo))
         except Exception:
             found = None
         if found is None:

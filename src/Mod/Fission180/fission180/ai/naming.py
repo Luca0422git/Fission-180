@@ -40,12 +40,35 @@ def _kind(obj):
     return ""
 
 
+def _of_type(doc, type_id):
+    """The objects of `type_id` or a type derived from it (FreeCAD's own filter); none while
+    FreeCAD has not loaded that type (no object can have it then, and findObjects would load
+    its module just to answer)."""
+    import FreeCAD as App
+
+    if App.Base.TypeId.fromName(type_id).isBad():
+        return []
+    return doc.findObjects(type_id)
+
+
+def _named_kinds(doc):
+    """The bodies and sketches of a design (what _kind tells), from FreeCAD's own type filter:
+    reading every object's type twice per AI call took tens of ms on a design of 6,000
+    objects (sweep S02-09). findObjects also gives types derived from a body: _kind takes
+    only PartDesign::Body itself."""
+    try:
+        found = [o for o in _of_type(doc, "PartDesign::Body") if o.TypeId == "PartDesign::Body"]
+        return found + _of_type(doc, "Sketcher::SketchObject")
+    except Exception:
+        return [o for o in doc.Objects if _kind(o)]  # (no such filter here: every object read)
+
+
 def snapshot(doc):
     """{object name} of the bodies and sketches of a design (None without a design)."""
     if doc is None:
         return None
     try:
-        return {o.Name for o in doc.Objects if _kind(o)}
+        return {o.Name for o in _named_kinds(doc)}
     except Exception:
         return None
 
@@ -90,7 +113,7 @@ def made_since(doc, before):
     if doc is None or before is None:
         return []
     try:
-        return sorted((o for o in doc.Objects if _kind(o) and o.Name not in before), key=lambda o: o.ID)
+        return sorted((o for o in _named_kinds(doc) if o.Name not in before), key=lambda o: o.ID)
     except Exception:
         return []
 

@@ -27,6 +27,7 @@ for a closed profile).
 """
 
 import math
+from array import array
 
 import FreeCAD as App
 import Part
@@ -389,22 +390,53 @@ def _beyond(target, start, direction, size):
     return square.extrude(normal * size)
 
 
-def farthest(shapes, start, direction):
+def _points(shape):
+    """The shape's corners, then the points of a 0.05 mm mesh of it: [x, y, z, x, ...] (doubles,
+    compact: a body of 36,000 points is 0.9 MB, not megabytes of Vectors)."""
+    points = array("d")
+    for v in shape.Vertexes:
+        p = v.Point
+        points.extend((p.x, p.y, p.z))
+    try:
+        # on a copy of the topology: a body's own shape may be passed as it is
+        # (bodies.global_shape(copy=False)) and its faces must not keep this mesh
+        for p in shape.copy(False).tessellate(0.05)[0]:
+            points.extend((p.x, p.y, p.z))
+    except Exception:
+        pass
+    return points
+
+
+# The points of the last two bodies a join through All measured (the `reach` of side()): the
+# body before the step does not change between the step's own previews, and meshing it took
+# 2.2 s each time on a 144-hole plate (sweep S05-06). The same shape (isSame: the same
+# geometry where it was) gives the same points. Kept with a shape of its own (Part.Shape: the
+# same geometry, a wrapper nobody else moves), which also keeps its identity from being reused.
+_REACH_POINTS = []
+
+
+def _reach_points(shape):
+    for kept, points in _REACH_POINTS:
+        if kept.isSame(shape):
+            return points
+    points = _points(shape)
+    _REACH_POINTS.insert(0, (Part.Shape(shape), points))
+    del _REACH_POINTS[2:]
+    return points
+
+
+def farthest(shapes, start, direction, keep=False):
     """How far along `direction` (from `start`) the shapes reach: where a join through All
-    ends (the part's last point that way, like PartDesign's "up to last")."""
+    ends (the part's last point that way, like PartDesign's "up to last"). `keep`: the
+    shapes are the body's (side()'s reach), whose points are kept for the next preview."""
     best = 0.0
     for shape in shapes:
         if shape is None or shape.isNull():
             continue
-        points = [v.Point for v in shape.Vertexes]
-        try:
-            # on a copy of the topology: a body's own shape may be passed as it is
-            # (bodies.global_shape(copy=False)) and its faces must not keep this mesh
-            points += list(shape.copy(False).tessellate(0.05)[0])
-        except Exception:
-            pass
-        for point in points:
-            best = max(best, (App.Vector(point) - start).dot(direction))
+        points = _reach_points(shape) if keep else _points(shape)
+        for i in range(0, len(points), 3):
+            point = App.Vector(points[i], points[i + 1], points[i + 2])
+            best = max(best, (point - start).dot(direction))
     return best
 
 
@@ -552,7 +584,7 @@ def side(faces, direction, method, length, taper, target=None, reach=(), extend=
             raise PrismError("The distance must not be zero.")
         run = length
     elif method == "UpToLast":
-        run = farthest(reach, start, direction)
+        run = farthest(reach, start, direction, keep=True)
         if run < TOL:
             raise PrismError(
                 "The part does not go on past the profile this way, so All reaches nothing. "

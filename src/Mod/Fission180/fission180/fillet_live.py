@@ -183,15 +183,13 @@ class _Edge:
         """The band ends on a flat face at each end of the edge (the side face a round stops
         on, when it is not square to the edge: the end of a spline wall's top edge): the
         points past that face are slid back onto it."""
-        import Part
-
         for point, away, rows in self.ends():
             try:
                 vertex = min(
                     edge.Vertexes,
                     key=lambda v: (v.Point - __import__("FreeCAD").Vector(*point)).Length,
                 )
-                around = info.shape.ancestorsOfType(vertex, Part.Face)
+                around = info.faces_at(vertex)  # (kept with the shape: asked once per vertex)
             except Exception:
                 continue
             for face in around:

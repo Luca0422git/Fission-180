@@ -166,15 +166,22 @@ class _Gate:
             return False
 
 
-def _depth_under_mouse(view, position):
-    """Distance along the mouse ray to the part (or anything FreeCAD can pick) under the
-    mouse, or None."""
-    from .profile_pick import mouse_ray
-
+def _pick_under_mouse(view, position):
+    """FreeCAD's pick at the mouse (view.getObjectInfo), or None."""
     try:
-        info = view.getObjectInfo(tuple(position))
+        return view.getObjectInfo(tuple(position))
     except Exception:
         return None
+
+
+def _depth_under_mouse(view, position, info=False):
+    """Distance along the mouse ray to the part (or anything FreeCAD can pick) under the
+    mouse, or None. `info`: a pick already made at this position (_pick_under_mouse), so
+    the scene is not picked twice."""
+    from .profile_pick import mouse_ray
+
+    if info is False:
+        info = _pick_under_mouse(view, position)
     if not info or not info.get("Object"):
         return None
     try:
@@ -185,12 +192,11 @@ def _depth_under_mouse(view, position):
     return (hit - point).dot(direction)
 
 
-def _part_under_mouse(view, position):
-    """True when a face, edge or corner of a solid is under the mouse."""
-    try:
-        info = view.getObjectInfo(tuple(position))
-    except Exception:
-        return False
+def _part_under_mouse(view, position, info=False):
+    """True when a face, edge or corner of a solid is under the mouse. `info`: a pick
+    already made at this position (_pick_under_mouse)."""
+    if info is False:
+        info = _pick_under_mouse(view, position)
     if not info or not info.get("Object"):
         return False
     component = str(info.get("Component", "")).split(".")[-1]
@@ -228,9 +234,11 @@ def _origin_planes_class():
             # front of it or lies in one of its faces: the squares are drawn over the part
             # (the arrows' layer), and Fusion picks the face that was clicked (Luca
             # 2026-10-20). Squares are picked beside the part.
-            if _part_under_mouse(self.view, position):
+            # One pick serves both questions (nothing changes in the scene between them).
+            info = _pick_under_mouse(self.view, position)
+            if _part_under_mouse(self.view, position, info):
                 return None
-            depth = _depth_under_mouse(self.view, position)
+            depth = _depth_under_mouse(self.view, position, info)
             tol = 1e-4 * max(1.0, abs(best[1]))
             if depth is not None and depth <= best[1] + tol:
                 return None  # a construction plane in front takes it

@@ -456,6 +456,13 @@ def run(doc, found, title="Delete", heal=True):
     heal: Fusion's SOLID Delete (the faces around grow to close the gap); False is the
     SURFACE tab's Delete (the faces go, the hole stays: surfmod, surface-4). Faces of a
     surface body are never healed: there is no solid to close."""
+    try:
+        return _run(doc, found, title, heal)
+    finally:
+        del _CHECKED[:]  # the steps are built: no checked heal waits for its step any more
+
+
+def _run(doc, found, title, heal):
     from . import timeline_ops
 
     if is_empty(found):
@@ -588,7 +595,7 @@ class DeleteFaceFeature:
                 raise DeleteError(
                     "The face %s no longer exists (an earlier step changed the model)." % name
                 )
-        obj.Shape = heal(base.Shape, faces, refine=bool(obj.Refine))
+        obj.Shape = _heal_for_step(base.Shape, faces, refine=bool(obj.Refine))
 
     def dumps(self):
         return None
@@ -624,10 +631,56 @@ def _neighbours_turn(shape, faces):
     return False
 
 
+# A Delete Face is checked before its step is added (delete_faces, Edit Delete Face: heal
+# refuses with the reason), then the step's build heals the very same shape and faces again:
+# 0.4 s at 106 faces, 2 s at 231 faces, twice (S04-01). The check's solid is kept here for
+# that build: given back only for the same question (the same shape and faces, isEqual: the
+# same solid, place and orientation, kept with the entry so their memory cannot be reused
+# by others; the same Refine), and let go once used. At most _MOST_CHECKED are kept, and
+# delete.run lets go of any left when it ends.
+_CHECKED = []  # [(key, shape, faces, healed)], newest last
+_MOST_CHECKED = 8
+
+
+def _heal_key(shape, faces, refine):
+    return (shape.hashCode(), tuple(f.hashCode() for f in faces), bool(refine))
+
+
 def heal(shape, faces, refine=True):
     """The solid without `faces`, the faces around them grown to close it (Fusion's Delete
     on faces heals the solid). Refused with the reason and what to try when OpenCASCADE's
-    defeaturing cannot close the gap (it fails, or gives the solid back unchanged)."""
+    defeaturing cannot close the gap (it fails, or gives the solid back unchanged).
+    The solid is kept for the step that the check is made for (see _CHECKED)."""
+    healed = _heal(shape, faces, refine)
+    try:
+        faces = list(faces)
+        _CHECKED.append((_heal_key(shape, faces, refine), shape, faces, healed))
+        del _CHECKED[:-_MOST_CHECKED]
+    except Exception:
+        pass  # not kept: the step heals again
+    return healed
+
+
+def _heal_for_step(shape, faces, refine):
+    """heal for a step's build: the solid its check made when it was the same question,
+    else healed now (and not kept: nothing else asks for it)."""
+    try:
+        key = _heal_key(shape, faces, refine)
+        for i, (k, kept, kept_faces, healed) in enumerate(_CHECKED):
+            if (
+                k == key
+                and kept.isEqual(shape)
+                and len(kept_faces) == len(faces)
+                and all(a.isEqual(b) for a, b in zip(kept_faces, faces))
+            ):
+                del _CHECKED[i]
+                return healed
+    except Exception:
+        pass
+    return _heal(shape, faces, refine)
+
+
+def _heal(shape, faces, refine=True):
     from . import direct_core
 
     kinds = [type(f.Surface).__name__ for f in faces]

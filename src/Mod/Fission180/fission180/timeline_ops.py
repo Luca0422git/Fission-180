@@ -910,6 +910,13 @@ def snapshot(doc, deps=True):
     only needed to reorder; the timeline's 0.4 s refresh leaves it out."""
     from . import components
 
+    # (the modules each step asks, imported once per read: 276 imports a read before; a
+    # failed import of extrude_bodies leaves the followers' problems out, as it did)
+    try:
+        from . import extrude_bodies
+    except Exception:
+        extrude_bodies = None
+    explain = []  # sketch_explain, imported at the first sketch (as before)
     features = []
     for obj, body in steps(doc):
         off = is_suppressed(obj)
@@ -919,7 +926,7 @@ def snapshot(doc, deps=True):
         kind, reason = ("", "") if (off or component) else problem(obj)
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
-            kind, reason = _follower_problem(obj)
+            kind, reason = _follower_problem(obj, extrude_bodies)
         container = components.container_of(body if body is not None else obj)
         features.append(
             {
@@ -943,7 +950,7 @@ def snapshot(doc, deps=True):
                 # Outside the bodies, these roll back with the marker (timeline_core.build).
                 "rolls": rolls_back(obj),
                 # Fusion's padlock on a fully constrained sketch (read, not solved)
-                "locked": _locked(obj),
+                "locked": _locked(obj, explain),
             }
         )
     tips = {}
@@ -953,11 +960,16 @@ def snapshot(doc, deps=True):
     return features, tips
 
 
-def _locked(obj):
+def _locked(obj, explain=None):
+    """explain: a list holding sketch_explain once a call imported it (snapshot's, per read)."""
     if obj.TypeId != "Sketcher::SketchObject":
         return False
+    if explain:
+        return explain[0].fully_constrained(obj)
     from . import sketch_explain
 
+    if explain is not None:
+        explain.append(sketch_explain)
     return sketch_explain.fully_constrained(obj)
 
 
@@ -985,10 +997,16 @@ def followers(doc, names):
     return found
 
 
-def _follower_problem(obj):
-    try:
-        from . import extrude_bodies
+_IMPORT = object()  # _follower_problem: import extrude_bodies itself
 
+
+def _follower_problem(obj, extrude_bodies=_IMPORT):
+    """extrude_bodies: the module when the caller imported it (None: its import failed)."""
+    try:
+        if extrude_bodies is _IMPORT:
+            from . import extrude_bodies
+        if extrude_bodies is None:
+            return "", ""
         if extrude_bodies.lead_kind(obj):  # an extrude, revolve, sweep or loft
             return extrude_bodies.follower_problem(obj)
     except Exception:
@@ -2317,9 +2335,10 @@ def _names_on(base, elements, slack=0.0, one_each=False):
 
     shape = base.Shape
     slack = max(float(slack), _thread_slack(base))
+    twins = _Twins(shape)
     names = []
     for element in elements:
-        twin = _twin_name(shape, element)
+        twin = twins.name(element)
         found = [twin] if twin else blend.find_same(shape, element)
         if not found and slack > 0.0:
             found = blend.find_same(shape, element, slack + 1e-4)
@@ -2334,22 +2353,44 @@ def _names_on(base, elements, slack=0.0, one_each=False):
 
 def _twin_name(shape, element, tol=1e-6):
     """Name ("Edge7") of the edge/face of ``shape`` at the same place as ``element``."""
-    if element.ShapeType == "Edge":
-        candidates, prefix = shape.Edges, "Edge"
-    elif element.ShapeType == "Face":
-        candidates, prefix = shape.Faces, "Face"
-    else:
+    return _Twins(shape, tol).name(element)
+
+
+class _Twins:
+    """_twin_name for many elements of one shape: its edge / face list read once and each
+    candidate's box the first time it is needed, kept for the next elements (both were read
+    again for every element: 0.55-0.73 s for 20 edges of a plate of 1,092 edges, 0.05 s
+    now). The same tests in the same order: the same first match."""
+
+    def __init__(self, shape, tol=1e-6):
+        self.shape = shape
+        self.tol = tol
+        self._kinds = {}  # "Edge" / "Face" -> (candidates, their boxes or None)
+
+    def name(self, element):
+        if element.ShapeType == "Edge":
+            prefix = "Edge"
+        elif element.ShapeType == "Face":
+            prefix = "Face"
+        else:
+            return None
+        kept = self._kinds.get(prefix)
+        if kept is None:
+            candidates = self.shape.Edges if prefix == "Edge" else self.shape.Faces
+            kept = self._kinds[prefix] = (candidates, [None] * len(candidates))
+        candidates, boxes = kept
+        box = element.BoundBox
+        for i, c in enumerate(candidates):
+            if boxes[i] is None:
+                boxes[i] = c.BoundBox
+            if not _same_place(c, element, box, prefix, self.tol, boxes[i]):
+                continue
+            return "%s%d" % (prefix, i + 1)
         return None
-    box = element.BoundBox
-    for i, c in enumerate(candidates):
-        if not _same_place(c, element, box, prefix, tol):
-            continue
-        return "%s%d" % (prefix, i + 1)
-    return None
 
 
-def _same_place(c, element, box, prefix, tol):
-    b = c.BoundBox
+def _same_place(c, element, box, prefix, tol, b=None):
+    b = c.BoundBox if b is None else b
     if (
         abs(b.XMin - box.XMin) > tol
         or abs(b.XMax - box.XMax) > tol
@@ -2482,7 +2523,8 @@ def repair_references(doc):
                 continue  # nothing changed under it (a too-big radius is not ours to fix)
             # The same edges/faces still there, by place and size? (When an edit
             # really changed them, none is found and FreeCAD's naming decides.)
-            names = [_twin_name(shape, e) for e in elements]
+            twins = _Twins(shape)
+            names = [twins.name(e) for e in elements]
         except Exception:
             continue
         if None in names or (linked is base and list(names) == list(subs) and not broken):
@@ -2614,9 +2656,15 @@ def suppress_many(doc, names, on):
 STEP_LABEL = "Fission180StepLabel"
 
 
+_NO_LABEL = object()
+
+
 def _step_label(obj):
-    if STEP_LABEL in obj.PropertiesList:
-        return getattr(obj, STEP_LABEL, "") or obj.Name
+    # (getattr, not PropertiesList: a list of every property name for each step of every
+    # timeline read; a missing property raises AttributeError, so the default is the same test)
+    label = getattr(obj, STEP_LABEL, _NO_LABEL)
+    if label is not _NO_LABEL:
+        return label or obj.Name
     return obj.Label
 
 

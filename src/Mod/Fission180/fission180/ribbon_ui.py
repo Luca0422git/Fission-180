@@ -460,7 +460,7 @@ class GroupWidget(QtWidgets.QWidget):
         self.label.setText(group["title"] + " ▾")
         self.label.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
         self.label.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
-        self.menu = None
+        self._menu = None  # built the first time it is wanted (the property menu)
         self.label.clicked.connect(self.open_menu)
         outer.addWidget(self.label)
         self.refresh()
@@ -468,9 +468,18 @@ class GroupWidget(QtWidgets.QWidget):
     def context(self):
         return (self.tab_id, self.group["id"], tuple(self.group["big"]))
 
+    @property
+    def menu(self):
+        """The group's full drop-down menu, built the first time it is opened or asked for:
+        the 125 menus of the 13 tabs took about 0.16 s and 7.5 MB at start, and most are
+        never opened in a session (the same menu as when it was built at start)."""
+        if self._menu is None:
+            self._menu = build_menu(self, self.group["items"], self.available, self.context())
+        return self._menu
+
     def refresh(self):
-        """(Re)build the large icons (the group's own, then the pinned ones) and the menu (its
-        keys may have changed)."""
+        """(Re)build the large icons (the group's own, then the pinned ones); a menu already
+        built is dropped and built again when next wanted (its keys may have changed)."""
         for button in self.buttons:
             self.row.removeWidget(button)
             button.deleteLater()
@@ -479,8 +488,7 @@ class GroupWidget(QtWidgets.QWidget):
             button = self._big_button(entry, self.available)
             button.setProperty("pinned", pinned)
             self.row.addWidget(button)
-        old = self.menu
-        self.menu = build_menu(self, self.group["items"], self.available, self.context())
+        old, self._menu = self._menu, None
         if old is not None:
             old.deleteLater()
 
@@ -539,7 +547,10 @@ class GroupWidget(QtWidgets.QWidget):
     def open_menu(self):
         self.label.setProperty("open", "true")
         self.label.style().polish(self.label)
-        self.menu.exec_(self.label.mapToGlobal(QtCore.QPoint(0, self.label.height())))
+        try:  # (the menu is built here the first time: a failure stays in the log)
+            self.menu.exec_(self.label.mapToGlobal(QtCore.QPoint(0, self.label.height())))
+        except Exception as exc:
+            warn("ribbon menu %s: %s" % (self.group.get("title"), exc))
         self.label.setProperty("open", "false")
         self.label.style().polish(self.label)
 
@@ -1288,6 +1299,37 @@ class RibbonWidget(QtWidgets.QWidget):
         self._out_of_date_ticks += 1
         if self._out_of_date_ticks % 3 == 0:  # every 2 s: it reads files' dates
             self.refresh_out_of_date()
+
+    # The 700 ms ticks run only while the ribbon shows (it is hidden while FreeCAD's own
+    # interface is on, and in VR): hidden, they woke the app 1.4 times a second to update a
+    # title and tabs nobody saw and to read linked files' dates. Shown again, it catches up
+    # at once. (A window only minimized keeps its ticks: Qt still counts it as shown.)
+    def showEvent(self, event):
+        super().showEvent(event)
+        try:
+            if not self._timer.isActive():
+                self._timer.start()
+                QtCore.QTimer.singleShot(0, self._catch_up)
+        except Exception as exc:
+            warn("ribbon ticks: %s" % exc)
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        try:
+            if not self.isVisible():
+                self._timer.stop()
+        except Exception as exc:
+            warn("ribbon ticks: %s" % exc)
+
+    def _catch_up(self):
+        """What the ticks missed while the ribbon was hidden: tabs, title, Out-of-Date."""
+        try:
+            self._refresh_title()
+            self.refresh_out_of_date()
+        except RuntimeError:
+            pass  # (the ribbon was deleted meanwhile)
+        except Exception as exc:
+            warn("ribbon ticks: %s" % exc)
 
     def refresh_out_of_date(self):
         """Show the Out-of-Date button while the active design has something newer."""

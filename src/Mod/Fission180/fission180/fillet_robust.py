@@ -76,6 +76,7 @@ _STATE = {
     "tables": [],
     "clean": [],
     "why": "",
+    "passed": [],
 }
 _KEEP_TWINS = 3
 _KEEP_FAILS = 400
@@ -83,6 +84,7 @@ _KEEP_MEMO = 6
 _KEEP_SUSPECTS = 12
 _KEEP_TABLES = 4
 _KEEP_CLEAN = 6
+_KEEP_PASSED = 4
 
 
 class Refused(blend.BlendError):
@@ -119,6 +121,7 @@ def used():
 def reset():
     _STATE["used"] = None
     _STATE["blockers"] = []
+    _STATE["passed"] = []
 
 
 def blockers():
@@ -136,9 +139,22 @@ def sound(result, base):
             return False
         if not all(shell.isClosed() for solid in result.Solids for shell in solid.Shells):
             return False
-        return bool(result.isValid())
+        valid = bool(result.isValid())
     except Exception:
         return False
+    if valid:
+        # remembered (the object itself, so it cannot be mistaken for another) until the
+        # next blend starts (reset): passed() spares the caller checking it again
+        _STATE["passed"].insert(0, result)
+        del _STATE["passed"][_KEEP_PASSED:]
+    return valid
+
+
+def passed(result):
+    """True when `result` is the very solid sound() found valid during this blend (since the
+    last reset): checking it again (isValid, a quarter of a second on a part of 150 faces,
+    seconds on bigger ones) would give the same answer."""
+    return any(kept is result for kept in _STATE["passed"])
 
 
 def _shape_key(shape):

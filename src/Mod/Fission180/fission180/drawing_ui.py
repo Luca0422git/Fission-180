@@ -420,9 +420,20 @@ def _relabel_sheets(doc_name, page_name):
 
 
 LATE_REFRESH_MS = 1500  # TechDraw draws a view's lines in a thread: look again after this
+# doc name -> the number of the latest first look (refresh_drawings with again): the later
+# looks of an earlier one (the second and third pass, the depth looks) are left out once a
+# newer one has its own coming (a dragged view recomputes the design ten times a second)
+_GENERATION = {}
 
 
-def refresh_drawings(doc_name, again=True):
+def _current(doc_name, gen):
+    """A later look of first look `gen` is still wanted (None: not one of those)."""
+    return gen is None or _GENERATION.get(doc_name) == gen
+
+
+def refresh_drawings(doc_name, again=True, gen=None):
+    if not _current(doc_name, gen):
+        return  # (a newer recompute's looks come after this one)
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None or getattr(doc, "Restoring", False):
         return
@@ -430,10 +441,11 @@ def refresh_drawings(doc_name, again=True):
         # a big view's lines can come later than this first look: annotations, marks
         # and extensions that follow edges look once more (it changes only what moved):
         # as soon as TechDraw has drawn the views, and once more after a fixed time
-        _later(_refresh_when_drawn, doc_name, ms=100)
-        _later(refresh_drawings, doc_name, False, ms=LATE_REFRESH_MS)
+        gen = _GENERATION[doc_name] = _GENERATION.get(doc_name, 0) + 1
+        _later(_refresh_when_drawn, doc_name, 0, gen, ms=100)
+        _later(refresh_drawings, doc_name, False, gen, ms=LATE_REFRESH_MS)
     else:
-        _later(_watch_depth, doc_name, 0, ms=DEPTH_WATCH_MS[0])
+        _later(_watch_depth, doc_name, 0, gen, ms=DEPTH_WATCH_MS[0])
     for page in drawing.all_pages(doc):
         try:
             drawing.refresh(page)
@@ -492,27 +504,31 @@ def recompute_stale(doc_name, tries=0):
             log("drawing looks: %s" % exc)
 
 
-def _refresh_when_drawn(doc_name, tries=0):
+def _refresh_when_drawn(doc_name, tries=0, gen=None):
     """The second look of refresh_drawings, taken when TechDraw has finished drawing the
     views (it draws in a thread): a centre mark then follows its hole at once, however
     long the view took (it waited a fixed 1.5 s, too short for a big view and a visible
-    lag on a small one)."""
+    lag on a small one). Stops waiting once a newer first look has its own waiting."""
+    if not _current(doc_name, gen):
+        return
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None:
         return
     if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
-        _later(_refresh_when_drawn, doc_name, tries + 1, ms=100)
+        _later(_refresh_when_drawn, doc_name, tries + 1, gen, ms=100)
         return
-    refresh_drawings(doc_name, False)
+    refresh_drawings(doc_name, False, gen)
 
 
 DEPTH_WATCH_MS = (3000, 6000, 12000)  # a big section's lines can come later still
 
 
-def _watch_depth(doc_name, step=0):
+def _watch_depth(doc_name, step=0, gen=None):
     """A straight section switches off its deeper lines (Slice / Distance) and a cut
     hole's seam line once TechDraw has drawn it, however long that takes (a quick look:
-    nothing happens when they are done)."""
+    nothing happens when they are done). The looks of a newer first look take over."""
+    if not _current(doc_name, gen):
+        return
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None or getattr(doc, "Restoring", False):
         return
@@ -526,7 +542,9 @@ def _watch_depth(doc_name, step=0):
     except Exception as exc:
         warn("section depth: %s" % exc)
     if found and step + 1 < len(DEPTH_WATCH_MS):
-        _later(_watch_depth, doc_name, step + 1, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step])
+        _later(
+            _watch_depth, doc_name, step + 1, gen, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step]
+        )
 
 
 def apply_view_looks(page):
@@ -923,6 +941,29 @@ def _vertexes_of(view):
     return found
 
 
+def _out_of_reach(edge, x, y, reach):
+    """True when no point of `edge` can be within `reach` of the view point (x, y, 0): the
+    point lies outside the edge's box grown by `reach` and a margin. A box holds its edge
+    (the margin covers rounding and an edge drawn from a polygon), so such an edge would be
+    farther than `reach` anyway. False when the box cannot be read (the caller measures).
+    Measuring the distance to every edge of a view took 0.1 to 0.3 s per click."""
+    try:
+        box = edge.BoundBox
+        if not box.isValid():
+            return False
+        pad = reach + 1e-6 + 0.01 * box.DiagonalLength
+        return (
+            x < box.XMin - pad
+            or x > box.XMax + pad
+            or y < box.YMin - pad
+            or y > box.YMax + pad
+            or box.ZMin - pad > 0.0
+            or box.ZMax + pad < 0.0
+        )
+    except Exception:
+        return False
+
+
 def pick_at(page, point, tolerance, want_vertex=True, kinds=None, curve=None):
     """(view, element name, local point) of the edge or vertex nearest a page point, or
     (view, None, local point) on a view's empty area, or (None, None, None). `curve`
@@ -936,19 +977,24 @@ def pick_at(page, point, tolerance, want_vertex=True, kinds=None, curve=None):
     s = drawing.scale_of(view) or 1.0
     tol = tolerance / s
     probe = Part.Vertex(App.Vector(local[0], local[1], 0))
+    edges = None  # the view's edges, listed once per click
     if want_vertex:
         best = None
         for name, p in _vertexes_of(view):
             d = math.hypot(p.x - local[0], p.y - local[1])
             if d <= tol * 0.6 and (best is None or d < best[0]):
                 best = (d, name, p)
-        if best is not None and not _seam_only(view, best[2]):
-            return view, best[1], local
+        if best is not None:
+            edges = _edges_of(view)
+            if not _seam_only(view, best[2], edges):
+                return view, best[1], local
     best = None
     hidden_shown = bool(getattr(view, "HardHidden", False))
     visible = _visible_signatures(view) if not hidden_shown else None
     near = []
-    for name, edge in _edges_of(view):
+    for name, edge in edges if edges is not None else _edges_of(view):
+        if _out_of_reach(edge, local[0], local[1], tol):
+            continue  # (farther than tol: measuring it would only say so)
         try:
             d = edge.distToShape(probe)[0]
         except Exception:
@@ -957,8 +1003,9 @@ def pick_at(page, point, tolerance, want_vertex=True, kinds=None, curve=None):
             continue
         if curve is not None and not _is_curve(edge, curve):
             continue
-        near.append((round(d, 4), name, visible is None or _signature(edge, s) in visible))
-        if visible is not None and _signature(edge, s) not in visible:
+        shown = visible is None or _signature(edge, s) in visible
+        near.append((round(d, 4), name, shown))
+        if not shown:
             continue
         # An edge of the part before a line Fission 180 drew on it: a centre mark's line
         # runs through its circle's 3, 6, 9 and 12 o'clock points, and a click there took
@@ -972,16 +1019,19 @@ def pick_at(page, point, tolerance, want_vertex=True, kinds=None, curve=None):
     return view, (best[1] if best else None), local
 
 
-def _seam_only(view, point):
+def _seam_only(view, point, edges=None):
     """True for a view point that is nothing but the seam of a full circle: where a round
     edge starts and ends, with no other edge ending there. TechDraw makes it a vertex, but
     to a person it is just a place on the circle: a click on a disc's 3 o'clock point took
-    that point and asked for "the second point" instead of giving the diameter."""
+    that point and asked for "the second point" instead of giving the diameter. `edges`:
+    the view's edges (_edges_of) when the caller listed them already."""
     import Part
 
     probe = Part.Vertex(App.Vector(point.x, point.y, 0))
     touching = []
-    for name, edge in _edges_of(view):
+    for name, edge in edges if edges is not None else _edges_of(view):
+        if _out_of_reach(edge, point.x, point.y, 1e-6):
+            continue  # (cannot touch the point)
         try:
             if edge.distToShape(probe)[0] < 1e-6 and not _is_cosmetic(view, name):
                 touching.append(edge)  # (a centre mark's line crossing there is no corner)
@@ -1132,6 +1182,7 @@ class DrawingPanel(taskui.Panel):
         self.page = page
         self.gv = page_widget()
         self.overlay = []
+        self._swept = False  # the whole sheet searched for preview items once (clear_overlay)
         self._scene_ref = None
         self.hint = QtWidgets.QLabel("")
         self.hint.setWordWrap(True)
@@ -1220,17 +1271,30 @@ class DrawingPanel(taskui.Panel):
             )
         )
 
-    def clear_overlay(self):
-        self.overlay = []
+    def clear_overlay(self, everything=False):
+        """The preview items off the sheet. Every mouse move of a tool comes here: the items
+        this panel drew are removed from its own list; the whole sheet (every item TechDraw
+        drew) is searched for preview items only the first time and with `everything` (at
+        cleanup), so left-overs of an earlier panel still go."""
+        drawn, self.overlay = self.overlay, []
         scene = self._scene()
         if scene is None:
             return
-        try:
-            for item in scene.items():
-                if item.data(OVERLAY_KEY) == OVERLAY_KEY:
+        if everything or not getattr(self, "_swept", False):
+            self._swept = True
+            try:
+                for item in scene.items():
+                    if item.data(OVERLAY_KEY) == OVERLAY_KEY:
+                        scene.removeItem(item)
+            except RuntimeError:
+                pass
+            return
+        for item in drawn:
+            try:
+                if item.scene() is not None:
                     scene.removeItem(item)
-        except RuntimeError:
-            pass
+            except RuntimeError:
+                pass  # (TechDraw deleted it with the sheet's items)
 
     def tolerance(self):
         return PICK_PIXELS * mm_per_pixel(self.gv, self.page) if self.gv is not None else 2.0
@@ -1283,7 +1347,7 @@ class DrawingPanel(taskui.Panel):
                 pass
 
     def cleanup(self):
-        self.clear_overlay()
+        self.clear_overlay(everything=True)
         if STATE["input"] is not None and STATE["input"].handler is self:
             STATE["input"].handler = None
         super().cleanup()

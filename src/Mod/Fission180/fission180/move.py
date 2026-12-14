@@ -533,15 +533,19 @@ def seam_circle(shape, vertex):
     """The full circle or ellipse that OpenCASCADE starts at `vertex`, when nothing but
     seam lines also meet there: Fusion has no such point (a round edge has no corner), so a
     click on it means the round edge. None for a real corner."""
+    # Only the edges that meet at the vertex, from the shape's own map of what touches what,
+    # in the order of shape.Edges (so the first circle found is the same one); listing every
+    # edge and every face's edges per pick took most of a second on a 2,000-face body
+    import Part
+
     found = None
-    for edge in shape.Edges:
-        if not any(v.isSame(vertex) for v in edge.Vertexes):
-            continue
+    edges = shape.ancestorsOfType(vertex, Part.Edge)
+    for edge in sorted(edges, key=lambda e: shape.findSubShape(e)[1]):
         if edge.isClosed():
             if found is None and hasattr(edge.Curve, "Center"):
                 found = edge
             continue
-        faces = [f for f in shape.Faces if any(e.isSame(edge) for e in f.Edges)]
+        faces = shape.ancestorsOfType(edge, Part.Face)
         if not any(edge.isSeam(f) for f in faces):
             return None  # a real edge ends here: a real corner
     return found

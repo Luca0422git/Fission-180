@@ -151,13 +151,13 @@ def entries():
         warn("AI panel: apps: %s" % exc)
     try:
         from . import secrets_store
-        from .ai import chat_ui, providers
+        from .ai import chat_prefs, providers  # (not the chat itself: S02-15)
 
-        prefs = App.ParamGet(chat_ui.PREFS)
+        prefs = App.ParamGet(chat_prefs.PREFS)
         for name in providers.ORDER:
             entry = providers.get(name)
             if entry["needs_key"]:
-                if not secrets_store.read(chat_ui.key_name(name), chat_ui.secrets_folder()):
+                if not secrets_store.read(chat_prefs.key_name(name), chat_prefs.secrets_folder()):
                     continue
                 status = "Chat here, your key"
             else:

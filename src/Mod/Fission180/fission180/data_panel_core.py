@@ -28,6 +28,9 @@ SORTS = (
 )
 DEFAULT_SORT = "name"
 SEARCH_LIMIT = 200  # results a search lists at most (a NAS folder can hold thousands)
+# Card pictures the panel keeps (36 KB each, about 14 MB): twice the longest search; a design
+# not listed for long reads its picture from its file again
+THUMBS_KEPT = 400
 
 
 # -- sorting -------------------------------------------------------------------------------------
@@ -392,3 +395,13 @@ def version_row(info, now=None):
     if info.milestone:
         text += "  ⚑"
     return text
+
+
+def trim_oldest(kept, keep):
+    """Drop the oldest entries of an OrderedDict (the least recently used first) until it
+    holds at most `keep`. Returns how many went."""
+    gone = 0
+    while len(kept) > max(0, keep):
+        kept.popitem(last=False)
+        gone += 1
+    return gone

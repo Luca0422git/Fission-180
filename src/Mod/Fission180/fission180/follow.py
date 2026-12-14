@@ -26,7 +26,14 @@ def _kind(element):
 
 
 def _elements(shape, kind):
-    return {"Face": shape.Faces, "Edge": shape.Edges, "Vertex": shape.Vertexes}.get(kind, [])
+    # (only the list asked for: listing all three took ~6 times as long on a big part)
+    if kind == "Face":
+        return shape.Faces
+    if kind == "Edge":
+        return shape.Edges
+    if kind == "Vertex":
+        return shape.Vertexes
+    return []
 
 
 def _prefix(kind):
@@ -71,16 +78,20 @@ def _surface(element):
 
 def _direction(element):
     """Outward normal of a flat face, direction of a straight edge, else None."""
+    return _direction_of(element, _kind(element), _surface(element))
+
+
+def _direction_of(element, kind, surface):
+    """_direction() of an element whose kind and surface name are known already."""
     try:
-        kind = _kind(element)
-        if kind == "Face" and _surface(element) == "Plane":
+        if kind == "Face" and surface == "Plane":
             u0, u1, v0, v1 = element.ParameterRange
             n = element.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
             return n.normalize() if n.Length > 0 else None
-        if kind == "Face" and _surface(element) in ("Cylinder", "Cone"):
+        if kind == "Face" and surface in ("Cylinder", "Cone"):
             a = element.Surface.Axis
             return a.normalize() if a.Length > 0 else None
-        if kind == "Edge" and _surface(element) == "Line":
+        if kind == "Edge" and surface == "Line":
             d = element.Vertexes[-1].Point - element.Vertexes[0].Point
             return d.normalize() if d.Length > 0 else None
     except Exception:
@@ -110,21 +121,43 @@ def find(shape, element, fuzzy=True):
     place, else (fuzzy) the same kind facing the same way nearest to it. None if none."""
     kind = _kind(element)
     candidates = _elements(shape, kind)
+    # same(element, other) for each candidate, with the lost element's own values (each an
+    # integral or a surface look-up) worked out once, and each candidate's surface name kept
+    # for the second pass. The surface name is compared before the size: both must match,
+    # so the same candidate is found.
+    size = surface = center = None
+    surfaces = [None] * len(candidates)
     for i, other in enumerate(candidates, start=1):
-        if same(element, other):
+        try:
+            if element.isSame(other):
+                return "%s%d" % (_prefix(kind), i)
+        except Exception:
+            pass
+        if size is None:
+            size, surface = _size(element), _surface(element)
+        surfaces[i - 1] = _surface(other)
+        if surfaces[i - 1] != surface:
+            continue
+        scale = max(1.0, abs(size))
+        if abs(size - _size(other)) > TOL * scale * 10:
+            continue
+        if center is None:
+            center = _center(element)
+        if (center - _center(other)).Length < TOL * max(1.0, scale**0.5) * 10:
             return "%s%d" % (_prefix(kind), i)
     if not fuzzy:
         return None
-    surface = _surface(element)
-    direction = _direction(element)
-    size = _size(element)
-    center = _center(element)
+    if size is None:
+        size, surface = _size(element), _surface(element)
+    direction = _direction_of(element, kind, surface)
+    if center is None:
+        center = _center(element)
     best = None
     for i, other in enumerate(candidates, start=1):
-        if _surface(other) != surface:
+        if surfaces[i - 1] != surface:
             continue
         if direction is not None:
-            other_dir = _direction(other)
+            other_dir = _direction_of(other, kind, surface)
             if other_dir is None:
                 continue
             dot = direction.dot(other_dir)

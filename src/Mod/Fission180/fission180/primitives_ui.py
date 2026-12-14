@@ -1523,7 +1523,13 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
     def _mark(self):
         """Half the size of the + drawn at the mouse while placing (a few pixels)."""
         try:
-            frame = primitives.global_frame(self.ref, self.options)
+            # While placing, the plane's frame was worked out when placing began (the same
+            # call); working it out again on every mouse move ran an attachment solve each time.
+            placer = getattr(self, "placer", None)
+            if placer is not None:
+                frame = placer.frame
+            else:
+                frame = primitives.global_frame(self.ref, self.options)
             return 6.0 * view_scale(Gui.ActiveDocument.ActiveView, frame.Base)
         except Exception:
             return 1.0

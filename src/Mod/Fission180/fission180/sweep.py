@@ -784,7 +784,11 @@ class SweepFeature:
 
     def execute(self, obj):
         base = obj.BaseFeature
-        has_base = base is not None and not base.Shape.isNull() and bool(base.Shape.Solids)
+        has_base = (
+            base is not None
+            and not base.Shape.isNull()
+            and base.Shape.countElement("Solid") > 0  # counted, no list of solids made
+        )
         operation = obj.Operation
         if not has_base and operation != "Join":
             raise SweepError(

@@ -199,31 +199,39 @@ def gather():
     return parts
 
 
-def build(parts, what, expected, include_crash):
-    """The report for what the person typed (report_core.make, redacted)."""
+def build(parts, what, expected, include_crash, kept=None):
+    """The report for what the person typed (report_core.make, redacted).
+    kept: a dict the dialog keeps for its whole life: the computer's parts, read and
+    redacted once for each state of the crash-log box (they do not change while the dialog
+    is open; reading the crash log and redacting the log at every key was the cost, S10-17),
+    so a key only redacts what was typed."""
     home, user = identity()
-    crash_name, crash_text = "", ""
-    if include_crash and parts.get("crash"):
-        sid, path = parts["crash"]
-        try:
-            from . import crashlog
+    key = (bool(include_crash and parts.get("crash")), home, user)
+    machine = kept.get(key) if kept is not None else None
+    if machine is None:
+        crash_name, crash_text = "", ""
+        if include_crash and parts.get("crash"):
+            sid, path = parts["crash"]
+            try:
+                from . import crashlog
 
-            crash_text = crashlog.tail(path) or crashlog.core.EMPTY_LOG_TEXT
-            crash_name = os.path.basename(path)
-        except Exception:
-            crash_text = ""
-    return core.make(
-        what,
-        expected,
-        parts["version"],
-        parts["system"],
-        parts["diagnostics"],
-        parts["recent"],
-        crash_name,
-        crash_text,
-        home,
-        user,
-    )
+                crash_text = crashlog.tail(path) or crashlog.core.EMPTY_LOG_TEXT
+                crash_name = os.path.basename(path)
+            except Exception:
+                crash_text = ""
+        machine = core.machine_parts(
+            parts["version"],
+            parts["system"],
+            parts["diagnostics"],
+            parts["recent"],
+            crash_name,
+            crash_text,
+            home,
+            user,
+        )
+        if kept is not None:
+            kept[key] = machine
+    return core.make_with(what, expected, machine, home, user)
 
 
 # -- the dialog ---------------------------------------------------------------------------------
@@ -253,6 +261,7 @@ class ReportDialog(QtWidgets.QDialog):
         self.setWindowTitle("Report a Problem")
         self.resize(760, 680)
         self.parts = gather()
+        self.kept = {}  # the computer's parts of the report, redacted once (build)
         self.report = None
         column = QtWidgets.QVBoxLayout(self)
         intro = QtWidgets.QLabel(
@@ -335,6 +344,7 @@ class ReportDialog(QtWidgets.QDialog):
                 self.what.toPlainText(),
                 self.expected.toPlainText(),
                 self.crash_box.isChecked(),
+                self.kept,
             )
             self.preview.setPlainText(self.report["text"])
             ready = bool(self.what.toPlainText().strip())

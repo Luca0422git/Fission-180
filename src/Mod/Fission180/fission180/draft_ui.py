@@ -1513,6 +1513,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self._remove_handles()
         self._hide_planes()
         self.value_boxes.discard()
+        try:
+            drafting.forget()  # (the shapes the previews kept: the step is already built)
+        except Exception as exc:
+            warn("draft: %s" % exc)
         super().cleanup()
 
 

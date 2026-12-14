@@ -440,7 +440,18 @@ def editing_sketch():
 
 
 class _GuiWatch:
-    """A sketch that opens gets the Grid Settings."""
+    """A sketch that opens gets the Grid Settings; a design that closes gives back its
+    layout grid."""
+
+    def slotDeletedDocument(self, gui_doc):
+        # The closed design's grid node was kept (ref'd) for the session: let it go. Its views
+        # are being closed with it, so nothing needs taking out of their scenes.
+        try:
+            node = _STATE["nodes"].pop(gui_doc.Document.Name, None)
+            if node is not None:
+                node.unref()
+        except Exception as exc:
+            warn("layout grid: %s" % exc)
 
     def slotInEdit(self, vp):
         try:

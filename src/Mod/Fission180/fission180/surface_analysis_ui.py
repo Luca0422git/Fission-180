@@ -492,6 +492,54 @@ def uncover_document(name):
         _restore(key)
 
 
+# The analyses drawn in colours per point, and what their colours come from besides the
+# mesh (ViewProviderSurfaceAnalysis._colors and the sa.*_colors it calls): the analysis'
+# options below, its pull direction, the component's rotation and, for a curvature map, the
+# body's size. Kept colours are used again only while all of these are the same (S14-01).
+COLORED = (sa.DRAFT, sa.CURVATURE_MAP, sa.MIN_RADIUS, sa.ACCESSIBILITY)
+COLOR_OPTIONS = (
+    "DraftStart",
+    "DraftStop",
+    "ToleranceZone",
+    "MapType",
+    "MapDisplay",
+    "MapScale",
+    "LimitRadius",
+    "MinimumRadius",
+    "ToolRadius",
+    "AccessMode",
+)
+
+
+def _color_inputs(obj, kind, owner, frame):
+    """Everything _colors reads but the mesh, as plain values."""
+    vector = obj.PullVector if "PullVector" in obj.PropertiesList else None
+    pull = None if vector is None else (vector.x, vector.y, vector.z)
+    size = owner.Shape.BoundBox.DiagonalLength if kind == sa.CURVATURE_MAP else None
+    options = []
+    for name in COLOR_OPTIONS:
+        value = getattr(obj, name, None)
+        options.append(getattr(value, "Value", value))  # a length or angle: its number
+    return (kind, pull, tuple(frame.Rotation.Q), size, tuple(options))
+
+
+def _same_part(a, b):
+    """Two drawn bodies of a coloured analysis are drawn alike: the same body and faces, the
+    very same mesh and colours (kept objects), the same place, model colour, opacity and
+    sharp edges."""
+    return (
+        a[0] == b[0]
+        and a[1] == b[1]
+        and a[2] is b[2]
+        and a[3] == b[3]
+        and a[4] == b[4]
+        and a[5] == b[5]
+        and a[6] is b[6]
+        and (a[7] is None) == (b[7] is None)
+        and (a[7] is None or (a[7][0] is b[7][0] and a[7][1] is None and b[7][1] is None))
+    )
+
+
 class ViewProviderSurfaceAnalysis:
     """Draws one surface analysis. Saved documents store
     "fission180.surface_analysis_ui.ViewProviderSurfaceAnalysis": keep the name stable."""
@@ -511,6 +559,7 @@ class ViewProviderSurfaceAnalysis:
         self.root.addChild(self.content)
         vobj.addDisplayMode(self.root, "Analysis")
         self.cache = {}
+        self.drawn = None  # what the coloured picture in `content` was drawn from (_redraw_colored)
         self.stripes = []  # [(owner name, Mesh, rotation, texcoord node)] of a zebra
         ensure_watch()
         try:
@@ -589,10 +638,25 @@ class ViewProviderSurfaceAnalysis:
         content = getattr(self, "content", None)
         if content is None:
             return
+        drawn, self.drawn = getattr(self, "drawn", None), None
+        try:
+            colored = (
+                obj.Fission180Type in COLORED
+                and obj.ViewObject is not None
+                and obj.ViewObject.Visibility
+                and not obj.Problem
+            )
+        except Exception:
+            colored = False  # the path below meets the same problem, as before
+        if colored:
+            self._redraw_colored(obj, content, drawn)
+            return
         content.removeAllChildren()
         self.stripes = []
         self.curves = []
         self.sharp_edges = []
+        # the zebra's arrays (_arrays) of the meshes still striped are carried over below
+        arrays, self.arrays = getattr(self, "arrays", None) or {}, {}
         try:
             if obj.ViewObject is None or not obj.ViewObject.Visibility:
                 return
@@ -628,6 +692,8 @@ class ViewProviderSurfaceAnalysis:
             if kind == sa.ZEBRA:
                 node = self._zebra(coin, group, m, base, opacity)
                 self.stripes.append((owner.Name, m, frame.Rotation, node))
+                if id(m) in arrays and arrays[id(m)][0] is m:
+                    self.arrays[id(m)] = arrays[id(m)]
             elif kind == sa.ENVIRONMENT:
                 self._environment(coin, group, m, base, obj, opacity)
             else:
@@ -635,13 +701,96 @@ class ViewProviderSurfaceAnalysis:
                 colors = [core.mix(base, c, opacity) for c in colors]
                 colored_into(coin, group, m, colors)
                 if kind == sa.MIN_RADIUS and getattr(obj, "IncludeSharpCurves", False):
-                    self._sharp(coin, group, owner)
+                    self._sharp(coin, group, *self._sharp_lines(owner))
             content.addChild(group)
         if kind == sa.ZEBRA:
             self.restripe(obj, view)
 
-    def _sharp(self, coin, group, owner):
-        """Include Sharp Curves: the sharp inner edges (radius 0) drawn red over the body."""
+    # -- the coloured analyses (Draft, Curvature Map, Minimum Radius, Accessibility) ----------
+    # A coloured analysis was drawn again from scratch after every recompute anywhere in the
+    # design: its colours worked out again (an Accessibility test on a 10-face plate took
+    # 18.5 s) and its Coin nodes rebuilt (the GPU gets the whole mesh again). Now its colours
+    # are kept while everything they come from is the same, and when the whole picture is the
+    # one already drawn its nodes are left as they are (S14-01).
+    def _redraw_colored(self, obj, content, drawn):
+        parts = []
+        sharp = False
+        try:
+            kind = obj.Fission180Type
+            entries = sa.targets(obj)
+            if entries:
+                need_curvature = kind in (sa.CURVATURE_MAP, sa.MIN_RADIUS)
+                quality = bool(getattr(obj, "HighQuality", False))
+                opacity = core.clamp(int(getattr(obj, "Opacity", 100)), 0, 100) / 100.0
+                sharp = kind == sa.MIN_RADIUS and bool(getattr(obj, "IncludeSharpCurves", False))
+                for owner, names in entries:
+                    m = self._mesh(owner, names, quality, need_curvature)
+                    if not m.triangles:
+                        continue
+                    frame = sa.parent_placement(owner)
+                    base = model_color(owner)
+                    raw = self._raw_colors(obj, kind, owner, names, m, frame)
+                    lines = self._sharp_lines(owner) if sharp else None
+                    parts.append((owner, names, m, frame, base, opacity, raw, lines))
+        except Exception:
+            # as before: what was worked out until then is drawn, and the error goes on
+            self._build_colored(content, parts, sharp)
+            raise
+        plan = [
+            (
+                owner.Name,
+                tuple(names),
+                m,
+                tuple(frame.Base) + tuple(frame.Rotation.Q),
+                base,
+                opacity,
+                raw,
+                lines,
+            )
+            for owner, names, m, frame, base, opacity, raw, lines in parts
+        ]
+        if (
+            plan
+            and drawn is not None
+            and len(drawn) == len(plan)
+            and all(_same_part(a, b) for a, b in zip(plan, drawn))
+        ):
+            self.drawn = drawn  # the very picture already drawn: its nodes stay as they are
+            return
+        self._build_colored(content, parts, sharp)
+        self.drawn = plan if all(p[7] is None or p[7][1] is None for p in plan) else None
+
+    def _build_colored(self, content, parts, sharp):
+        content.removeAllChildren()
+        self.stripes = []
+        self.curves = []
+        self.sharp_edges = []
+        if not parts:
+            return
+        from pivy import coin
+
+        for owner, _names, m, frame, base, opacity, raw, lines in parts:
+            group = group_for(coin, owner, frame)
+            colors = [core.mix(base, c, opacity) for c in raw]
+            colored_into(coin, group, m, colors)
+            if sharp:
+                self._sharp(coin, group, *lines)
+            content.addChild(group)
+
+    def _raw_colors(self, obj, kind, owner, names, m, frame):
+        """_colors, kept per body while the mesh is the same one (a new mesh when the body or
+        its display changes) and every other thing _colors reads is the same."""
+        key = ("colors", owner.Name, tuple(names))
+        inputs = _color_inputs(obj, kind, owner, frame)
+        found = self.cache.get(key)
+        if found is None or found[0] is not m or found[1] != inputs:
+            found = (m, inputs, self._colors(obj, kind, owner, m, frame))
+            self.cache[key] = found
+        return found[2]
+
+    def _sharp_lines(self, owner):
+        """(the sharp inner edges of `owner` as polylines, kept while its shape is the same;
+        the error that stopped finding them, or None)."""
         try:
             key = ("sharp", owner.Name)
             stamp = sa.stamp(owner)
@@ -649,9 +798,14 @@ class ViewProviderSurfaceAnalysis:
             if found is None or found[0] != stamp:
                 found = (stamp, sa.sharp_concave_edges(owner))
                 self.cache[key] = found
-            lines = found[1]
+            return found[1], None
         except Exception as exc:
-            warn("Minimum Radius: %s" % exc)
+            return [], exc
+
+    def _sharp(self, coin, group, lines, error=None):
+        """Include Sharp Curves: the sharp inner edges (radius 0) drawn red over the body."""
+        if error is not None:
+            warn("Minimum Radius: %s" % error)
             lines = []
         self.sharp_edges = lines  # what is drawn (the scenarios count it)
         if not lines:
@@ -765,7 +919,7 @@ class ViewProviderSurfaceAnalysis:
             if owner is None:
                 continue
             frame = sa.parent_placement(owner)
-            b = sa.global_box(owner, frame)
+            b = self._global_box(owner, frame)
             box = b if box is None else box.united(b)
         if box is None:
             return
@@ -777,9 +931,10 @@ class ViewProviderSurfaceAnalysis:
             owner = obj.Document.getObject(name)
             frame = sa.parent_placement(owner) if owner is not None else App.Placement()
             local_centre = frame.inverse().multVec(centre_g)
+            points_array, normals_array = self._arrays(m)
             values = core.zebra_parameters(
-                m.points,
-                m.normals,
+                points_array,
+                normals_array,
                 _rel(rotation, _vec(d)),
                 _rel(rotation, _vec(r)),
                 _rel(rotation, _vec(u)),
@@ -789,6 +944,49 @@ class ViewProviderSurfaceAnalysis:
             )
             points = [(v * repeats, 0.5) for v in values]
             node.point.setValues(0, len(points), points)
+
+    # The zebra stripes are worked out again on every camera move while they follow the camera
+    # (_Tracker, every 90 ms): the mesh's points and normals are handed over as numpy arrays
+    # made once per mesh, not converted from the lists every time (~170 ms of a ~420 ms tick on
+    # a 216,638-point mesh), and a body in a moved component is not copied each time to measure
+    # its box (S14-16). The same numbers as before.
+    def _arrays(self, m):
+        """(points, normals) of Mesh `m` as numpy arrays, made once per mesh and kept while it
+        is striped (the lists when there is no numpy: zebra_parameters works on them then)."""
+        kept = getattr(self, "arrays", None)
+        if kept is None:
+            kept = self.arrays = {}
+        found = kept.get(id(m))
+        if found is not None and found[0] is m:
+            return found[1], found[2]
+        try:
+            import numpy as np
+        except ImportError:
+            return m.points, m.normals
+        found = (
+            m,
+            np.asarray(m.points, dtype=float).reshape(-1, 3),
+            np.asarray(m.normals, dtype=float).reshape(-1, 3),
+        )
+        if any(entry[1] is m for entry in self.stripes):
+            kept[id(m)] = found
+        return found[1], found[2]
+
+    def _global_box(self, owner, frame):
+        """sa.global_box, kept while the body's shape and its component's placement stay the
+        same (for a body in a moved component it copies the whole shape)."""
+        if frame.isIdentity():
+            return sa.global_box(owner, frame)
+        try:
+            key = ("box", owner.Name)
+            sign = (sa.stamp(owner), tuple(frame.Base), tuple(frame.Rotation.Q))
+        except Exception:
+            return sa.global_box(owner, frame)
+        found = self.cache.get(key)
+        if found is None or found[0] != sign:
+            found = (sign, sa.global_box(owner, frame))
+            self.cache[key] = found
+        return found[1]
 
     def _curves(self, coin, group, curves, isocurves):
         light = coin.SoLightModel()

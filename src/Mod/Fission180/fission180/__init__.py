@@ -147,3 +147,34 @@ def warn(msg):
         console.PrintWarning("[Fission 180] %s\n" % msg)
     else:
         print("[Fission 180] WARNING: %s" % msg)
+
+
+# FreeCAD's main window, its Python wrapper kept (E5-06). FreeCADGui.getMainWindow() makes the
+# wrapper's bookkeeping again on every call, and FreeCAD 1.1.4 keeps 144 bytes of it each time
+# (a Qt connection it never takes back; a FreeCAD change kept for the next full build stops it);
+# timers ask for the main window about 10 times a second. The kept wrapper is given while it is valid and
+# FreeCADGui.getMainWindow is the same function (a test that puts a fake there gets its fake).
+_MAIN_WINDOW = {"source": None, "window": None}
+
+
+def main_window():
+    """FreeCADGui.getMainWindow(), asked once and kept."""
+    import FreeCADGui
+
+    source = FreeCADGui.getMainWindow
+    window = _MAIN_WINDOW["window"]
+    if window is not None and _MAIN_WINDOW["source"] is source and _alive(window):
+        return window
+    window = source()
+    _MAIN_WINDOW["source"], _MAIN_WINDOW["window"] = source, window
+    return window
+
+
+def _alive(widget):
+    """True while the Qt object behind a wrapper exists (False for anything else)."""
+    try:
+        import shiboken6
+
+        return bool(shiboken6.isValid(widget))
+    except Exception:
+        return False

@@ -460,6 +460,18 @@ def _tab_changed(*_args):
 def _hook_class():
     from PySide import QtCore
 
+    def number(kind):
+        return int(getattr(kind, "value", kind))
+
+    # the kinds of event it follows, as plain numbers made once (it sees every event of the
+    # main window: no enum members built per event, S08-20)
+    E = QtCore.QEvent
+    resize = number(E.Resize)
+    follow = frozenset(
+        number(k)
+        for k in (E.Show, E.Hide, E.WindowActivate, E.WindowDeactivate, E.WindowStateChange)
+    )
+
     class _Follow(QtCore.QObject):
         """Show/hide/resize of a Home page and the main window's activation: every backdrop
         starts or stops its timer (event driven: no polling while stopped)."""
@@ -467,18 +479,13 @@ def _hook_class():
         def eventFilter(self, obj, event):  # noqa: N802
             try:
                 kind = event.type()
-                if kind == QtCore.QEvent.Resize:
+                kind = int(getattr(kind, "value", kind))
+                if kind == resize:
                     backdrop = _state["backdrops"].get(id(obj))
                     if backdrop is not None and backdrop.page is obj:
                         backdrop.setGeometry(obj.rect())
                         backdrop.lower()
-                elif kind in (
-                    QtCore.QEvent.Show,
-                    QtCore.QEvent.Hide,
-                    QtCore.QEvent.WindowActivate,
-                    QtCore.QEvent.WindowDeactivate,
-                    QtCore.QEvent.WindowStateChange,
-                ):
+                elif kind in follow:
                     QtCore.QTimer.singleShot(0, follow_all)
             except Exception as exc:
                 warn("Neon Lights: Home background: %s" % exc)

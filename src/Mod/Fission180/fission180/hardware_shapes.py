@@ -13,6 +13,7 @@ on. Screws have the head's bearing face at z = 0 (a countersunk head: its top), 
 pins, bearings, inserts and magnets go down from z = 0, everything else up from it.
 """
 
+import json
 import math
 
 import FreeCAD as App
@@ -223,10 +224,37 @@ def _key(o, dm):
     return _one(_box(straight, b, 0.0, h).fuse(ends))
 
 
+# The last parts built, by their checked options: a part is a pure function of them, and it was
+# built twice per Hardware change (the cosmetic thread's face, then the step's solid) and again
+# for every hole picked (the step re-runs): 16-21 ms a socket head screw, 3.3-3.5 s one with
+# Modeled threads (sweep S06-14). Callers get copies (they move and cut them); the kept ones
+# are never handed out.
+_BUILT = {}
+_BUILT_MOST = 8
+
+
+def _kept(kind, o, build):
+    try:
+        key = (kind, json.dumps(o, sort_keys=True))
+    except Exception:
+        return build()  # (options that cannot be written down: built every time, as before)
+    shape = _BUILT.get(key)
+    if shape is None:
+        shape = build()
+        if len(_BUILT) >= _BUILT_MOST:
+            _BUILT.pop(next(iter(_BUILT)))  # (the oldest)
+        _BUILT[key] = shape
+    return shape.copy()
+
+
 def raw_solid(options):
     """The part in its own frame before the seat, the offset and Flip, with cosmetic
     threads (plain cylinders)."""
     o = core.check(options)
+    return _kept("raw", o, lambda: _raw_solid(o))
+
+
+def _raw_solid(o):
     dm = core.dims(o["standard"], o["size"], o["variant"])
     kind = o["kind"]
     if kind == "screw":
@@ -323,7 +351,6 @@ def threaded(shape, options):
 def solid(options):
     """The part in its own frame, threads modeled when asked."""
     o = core.check(options)
-    shape = raw_solid(o)
     if o["modeled"]:
-        shape = threaded(shape, o)
-    return shape
+        return _kept("modeled", o, lambda: threaded(raw_solid(o), o))
+    return raw_solid(o)

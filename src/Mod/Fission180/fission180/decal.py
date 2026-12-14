@@ -447,16 +447,38 @@ def face_record(face, point, shape=None):
     return rec
 
 
+_MASSES = []  # [(shape key, shape, (volume, middle) or None)], newest last
+
+
 def _mass(shape):
+    """(volume, middle) of the body's solids, or None. Kept for the last few shapes: every
+    rebuild of a decal weighs its body, which is the same shape while only the decal changes
+    (each step of its dialog). The kept shape cannot be reused meanwhile, so the same hash
+    code and isSame are the same shape (at the same place)."""
+    try:
+        key = (shape.hashCode(), shape.ShapeType)
+        for k, kept, mass in _MASSES:
+            if k == key and kept.isSame(shape):
+                return mass if mass is None else (mass[0], App.Vector(mass[1]))
+    except Exception:
+        return None
+    mass = _weigh(shape)
+    _MASSES.append((key, shape, mass))
+    del _MASSES[:-4]
+    return mass if mass is None else (mass[0], App.Vector(mass[1]))
+
+
+def _weigh(shape):
     """(volume, middle) of the body's solids, or None."""
     try:
         solids = list(shape.Solids)
-        total = sum(s.Volume for s in solids)
+        volumes = [s.Volume for s in solids]  # (each solid's volume integrated once)
+        total = sum(volumes)
         if not solids or total <= 1e-12:
             return None
         middle = App.Vector()
-        for s in solids:
-            middle = middle + s.CenterOfMass * (s.Volume / total)
+        for s, volume in zip(solids, volumes):
+            middle = middle + s.CenterOfMass * (volume / total)
         return total, middle
     except Exception:
         return None

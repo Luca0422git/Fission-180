@@ -431,13 +431,10 @@ def _matrix(t):
     return App.Matrix(a, b, 0, e, c, d, 0, f, 0, 0, 1, 0, 0, 0, 0, 1)
 
 
-def _overlap(a, b):
-    ba, bb = a.BoundBox, b.BoundBox
+def _overlap(ba, bb):
+    """Whether two faces' boxes, (XMin, XMax, YMin, YMax), touch (within TOL)."""
     return not (
-        ba.XMax < bb.XMin - TOL
-        or bb.XMax < ba.XMin - TOL
-        or ba.YMax < bb.YMin - TOL
-        or bb.YMax < ba.YMin - TOL
+        ba[1] < bb[0] - TOL or bb[1] < ba[0] - TOL or ba[3] < bb[2] - TOL or bb[3] < ba[2] - TOL
     )
 
 
@@ -446,9 +443,24 @@ def _merge_overlaps(faces):
     made up) become one face: overlapping profiles would make a broken extrusion."""
     if len(faces) < 2:
         return faces
+    # Each face's box worked out once (FreeCAD works it out again on every read; every face
+    # is compared with every face grouped so far). Keyed by id: `faces` keeps them all alive.
+    boxes = {}
+
+    def box(face):
+        found = boxes.get(id(face))
+        if found is None:
+            bb = face.BoundBox
+            found = boxes[id(face)] = (bb.XMin, bb.XMax, bb.YMin, bb.YMax)
+        return found
+
     groups = []  # lists of faces that touch
     for face in faces:
-        hits = [g for g in groups if any(_overlap(face, o) and _area_overlap(face, o) for o in g)]
+        hits = [
+            g
+            for g in groups
+            if any(_overlap(box(face), box(o)) and _area_overlap(face, o) for o in g)
+        ]
         if not hits:
             groups.append([face])
             continue
@@ -730,13 +742,32 @@ def geo_index(sketch, geo_id):
     if not geo_id:
         return None
     try:
-        count = len(sketch.Geometry)
+        count = sketch.GeometryCount  # (counted: len(sketch.Geometry) copied every curve)
         for i in range(count):
             if sketch.getGeometryId(i) == geo_id:
                 return i
     except Exception:
         pass
     return None
+
+
+def geo_indices(sketch, ids):
+    """[geo_index(sketch, id) for id in ids] in one pass over the sketch's curves: the first
+    curve with each id, None for an id that is gone (or past a curve whose id cannot be
+    read, where geo_index stops too)."""
+    want = {gid for gid in ids if gid}
+    where = {}
+    if want:
+        try:
+            for i in range(sketch.GeometryCount):
+                gid = sketch.getGeometryId(i)
+                if gid in want and gid not in where:
+                    where[gid] = i
+                    if len(where) == len(want):
+                        break
+        except Exception:
+            pass
+    return [where.get(gid) if gid else None for gid in ids]
 
 
 def geo_id(sketch, index):
@@ -759,12 +790,13 @@ def read_frame(sketch, ids):
     None when one of them is gone."""
     if not ids or len(ids) != 4:
         return None
+    indices = geo_indices(sketch, ids)
+    if any(index is None for index in indices):
+        return None
+    geos = sketch.Geometry  # (read once: each read copies every curve of the sketch)
     lines = []
-    for gid in ids:
-        index = geo_index(sketch, gid)
-        if index is None:
-            return None
-        geo = sketch.Geometry[index]
+    for index in indices:
+        geo = geos[index]
         if not hasattr(geo, "StartPoint") or geo.TypeId != "Part::GeomLineSegment":
             return None
         lines.append(geo)
@@ -821,7 +853,7 @@ def set_frame(sketch, ids, corner, angle, width, height):
     """Put the frame lines at a new place / angle / size (the dialog's Angle, a drag of
     the rotation handle). The sketch's solver keeps any dimension the user added: the
     frame then stays where those put it. Returns True if the lines took the new place."""
-    indices = [geo_index(sketch, gid) for gid in ids or []]
+    indices = geo_indices(sketch, ids or [])
     if len(indices) != 4 or any(i is None for i in indices):
         return False
     corners = [App.Vector(x, y, 0) for x, y in core.frame_corners(corner, angle, width, height)]
@@ -854,7 +886,7 @@ def set_frame(sketch, ids, corner, angle, width, height):
 
 def move_frame(sketch, ids, dx, dy):
     """Move the frame lines by (dx, dy) with the sketch's solver (a drag of the text)."""
-    indices = [geo_index(sketch, gid) for gid in ids or []]
+    indices = geo_indices(sketch, ids or [])
     if len(indices) != 4 or any(i is None for i in indices):
         return False
     sketch.moveGeometries([(i, 0) for i in indices], App.Vector(dx, dy, 0), True)
@@ -862,9 +894,7 @@ def move_frame(sketch, ids, dx, dy):
 
 
 def remove_frame(sketch, ids):
-    indices = sorted(
-        (i for i in (geo_index(sketch, gid) for gid in ids or []) if i is not None), reverse=True
-    )
+    indices = sorted((i for i in geo_indices(sketch, ids or []) if i is not None), reverse=True)
     if indices:
         sketch.delGeometries(indices)
         _solve(sketch)

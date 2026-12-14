@@ -254,6 +254,24 @@ def migrate_document(doc):
     return count
 
 
+_SEARCH_BLOCK = 1 << 20  # (bytes) read the XML a megabyte at a time, not whole
+
+
+def _mentions(stream, word, block=_SEARCH_BLOCK):
+    """Whether the stream holds the word. Reads it block by block (a 13 MB Document.xml
+    no longer sits whole in memory) and keeps the last len(word) - 1 bytes of each block in
+    front of the next one, so a word cut in two by a block's end is still found."""
+    tail = b""
+    while True:
+        data = stream.read(block)
+        if not data:
+            return False
+        data = tail + data
+        if word in data:
+            return True
+        tail = data[-(len(word) - 1):] if len(word) > 1 else b""
+
+
 def saved_by_sciforge(path):
     """Whether the design file mentions the old name at all (a quick look at its XML), so the
     designs Fission 180 saved are not searched property by property."""
@@ -261,8 +279,9 @@ def saved_by_sciforge(path):
         with zipfile.ZipFile(path) as archive:
             for member in ("Document.xml", "GuiDocument.xml"):
                 try:
-                    if OLD.encode() in archive.read(member):
-                        return True
+                    with archive.open(member) as stream:
+                        if _mentions(stream, OLD.encode()):
+                            return True
                 except KeyError:
                     pass
     except Exception:
@@ -507,11 +526,12 @@ def repoint_ai_apps():
     """An AI app set up for SciForge (its MCP server entry "sciforge") is set up for
     Fission 180 instead (the same as Add an AI; the app's file is backed up first)."""
     try:
-        from . import ai_ui
-        from .ai import installers
+        from .ai import installers  # (alone: ai_ui brings the whole AI stack with it)
 
         for path in (installers.claude_desktop_config_path(), installers.gemini_settings_path()):
             if path and installers.is_configured(path, server_name=OLD_LOW):
+                from . import ai_ui  # (only for an app still set up for SciForge)
+
                 command, args = ai_ui.server_command()
                 installers.remove_from_json_config(path, server_name=OLD_LOW)
                 installers.add_to_json_config(path, command, args)

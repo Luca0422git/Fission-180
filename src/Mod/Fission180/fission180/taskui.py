@@ -1913,7 +1913,8 @@ class Panel:
                     continue
                 shape = getattr(obj, "Shape", None)
                 if shape is not None and not shape.isNull():
-                    if len(shape.Faces) >= self.HEAVY_FACES:
+                    # counted without listing every face (the same count, much quicker)
+                    if shape.countSubElements("Face") >= self.HEAVY_FACES:
                         heavy = True
                         break
         except Exception:

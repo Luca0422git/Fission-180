@@ -666,14 +666,33 @@ _FORWARDED = None  # the event types passed on (set once QtCore is there)
 
 
 def _right_overlay():
+    """FreeCAD's right overlay (the Tasks panel over the 3D view). Found once and kept: the
+    150 ms check asked for it every tick, and each look walks the whole main window; it is
+    looked for again only once Qt has deleted the one kept (or none was found yet)."""
+    kept = _state.get("right_overlay")
+    if kept is not None and _alive(kept):
+        return kept
+    found = None
     try:
         main = _main()
         for widget in main.findChildren(QtWidgets.QTabWidget, "OverlayRight"):
             if widget.metaObject().className() == "Gui::OverlayTabWidget":
-                return widget
+                found = widget
+                break
     except RuntimeError:
         pass
-    return None
+    _state["right_overlay"] = found
+    return found
+
+
+def _alive(widget):
+    """The Qt widget behind this Python wrapper still exists."""
+    try:
+        import shiboken6
+
+        return shiboken6.isValid(widget)
+    except Exception:
+        return False
 
 
 def _panel_shows_something(overlay):

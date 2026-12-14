@@ -22,6 +22,7 @@ Leave). Every handler catches its own errors.
 
 import time
 import weakref
+from collections import OrderedDict
 
 from . import tips, warn
 from .compat import QtCore, QtGui, QtWidgets
@@ -33,6 +34,10 @@ STILL_PX = 4  # a pointer that moves less than this is still (the expanded one's
 DEFAULT_DELAY_MS = 1000
 WIDTH = tips.PICTURE_SIZE[0]  # the expanded tooltip's text is as wide as its picture
 SMALL_WIDTH = 300
+# Decoded tip pictures kept, the last ones shown (each 320 x 200 takes 250 KB decoded; all
+# 378 would take 94 MB): an older one is read again from its file, well within the wait
+# before the expanded tooltip shows
+PICTURES_KEPT = 8
 
 
 # -- preferences -------------------------------------------------------------------------------
@@ -80,7 +85,7 @@ class Card(QtWidgets.QFrame):
         self.setFocusPolicy(QtCore.Qt.NoFocus)
         self.mode = ""  # "" (hidden), "small", "expanded"
         self.info = None
-        self._pictures = {}  # path -> QPixmap (loaded on first show, kept)
+        self._pictures = OrderedDict()  # path -> QPixmap, the PICTURES_KEPT last shown
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(10, 8, 10, 9)
         layout.setSpacing(5)
@@ -152,6 +157,10 @@ class Card(QtWidgets.QFrame):
             if pixmap.isNull():
                 return None
             self._pictures[path] = pixmap
+            while len(self._pictures) > PICTURES_KEPT:
+                self._pictures.popitem(last=False)  # the one shown longest ago
+        else:
+            self._pictures.move_to_end(path)
         return pixmap
 
     def fill(self, info, expanded):
@@ -247,8 +256,16 @@ def neon_card_style(card=None):
         "QLabel#Fission180TipStepsTitle { font-weight: bold; color: %s; text-transform: uppercase;"
         " letter-spacing: 1px; }"
         "QLabel#Fission180TipHints { color: %s; }"
-        % (ground, border(frames, "tooltip"), p["text"], p["secondary_hot"], p["secondary"],
-           p["text_dim"], p["secondary"], p["text_dim"])
+        % (
+            ground,
+            border(frames, "tooltip"),
+            p["text"],
+            p["secondary_hot"],
+            p["secondary"],
+            p["text_dim"],
+            p["secondary"],
+            p["text_dim"],
+        )
     )
 
 

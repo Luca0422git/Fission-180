@@ -23,7 +23,7 @@ OPEN_MS = 120
 SCAN_MS = 200
 GLITCH_MS = 120
 START_HEIGHT = 0.85
-_state = {"filter": None, "animations": {}, "translucent": [], "solid": [], "boxes": []}
+_state = {"filter": None, "animations": {}, "solid": [], "boxes": []}
 _POPUP_NAMES = ("Fission180Tip", "Fission180ParameterNames")
 
 
@@ -100,11 +100,11 @@ def see_through(widget):
         return True
     if not widget.testAttribute(QtCore.Qt.WA_WState_Created):
         widget.setAttribute(QtCore.Qt.WA_TranslucentBackground, True)
-        _state["translucent"].append(widget)
-        return True
+        return True  # (not listed: nothing undoes it, see disable())
     if widget.property(SOLID) is not True:
         widget.setProperty(SOLID, True)
-        _state["solid"].append(widget)
+        # (pop-ups made per opening, a marking menu's, die: the list keeps only live ones)
+        _state["solid"] = [w for w in _state["solid"] if _alive(w)] + [widget]
         style = widget.style()
         style.unpolish(widget)
         style.polish(widget)
@@ -521,7 +521,6 @@ def disable():
     _state["solid"] = []
     # Pop-ups made see-through stay so (Qt takes the attribute only before a window is
     # made); Dark and Light paint their whole ground, so it shows nothing there.
-    _state["translucent"] = []
 
 
 def refresh():

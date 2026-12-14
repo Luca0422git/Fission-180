@@ -10,7 +10,7 @@ there (which activates its window); a tab's x selects it and closes the active w
 FreeCAD's own x does. Code that moves FreeCAD's tabs (drawing sheets) keeps working.
 """
 
-from . import log, warn
+from . import log, main_window, warn
 from .compat import QtCore, QtWidgets
 
 _state = {"hidden": None, "filter": None}
@@ -18,9 +18,7 @@ _state = {"hidden": None, "filter": None}
 
 def _area():
     try:
-        import FreeCADGui as Gui
-
-        return Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+        return main_window().findChild(QtWidgets.QMdiArea)
     except Exception:
         return None
 

@@ -188,16 +188,23 @@ def _same_surface(a, b, tol=1e-6):
 
 def _surface_info(face):
     """What _same_info compares, read once (face.Surface makes a new object every time:
-    comparing every face of a filleted part with every other one cost 60 ms a preview)."""
+    comparing every face of a filleted part with every other one cost 60 ms a preview).
+    Directions and points are kept as plain (x, y, z) numbers: _same_info does the very sums
+    FreeCAD's Vector does (x*x' + y*y' + z*z', in that order) without making a new Vector for
+    every pair of faces it compares (S10-11)."""
     sa = face.Surface
     kind = type(sa).__name__
     if kind == "Plane":
-        return (kind, sa.Axis, sa.Position, 0.0)
+        return (kind, _xyz(sa.Axis), _xyz(sa.Position), 0.0)
     if kind == "Cylinder":
-        return (kind, sa.Axis, sa.Center, sa.Radius)
+        return (kind, _xyz(sa.Axis), _xyz(sa.Center), sa.Radius)
     if kind == "Sphere":
-        return (kind, None, sa.Center, sa.Radius)
+        return (kind, None, _xyz(sa.Center), sa.Radius)
     return (kind, None, None, 0.0)
+
+
+def _xyz(vector):
+    return (vector.x, vector.y, vector.z)
 
 
 def _same_info(ia, ib, tol=1e-6):
@@ -205,19 +212,26 @@ def _same_info(ia, ib, tol=1e-6):
     if kind != ib[0]:
         return False
     if kind == "Plane":
-        na, nb = ia[1], ib[1]
-        if abs(abs(na.dot(nb)) - 1.0) > tol:
+        (ax, ay, az), (bx, by, bz) = ia[1], ib[1]
+        if abs(abs(ax * bx + ay * by + az * bz) - 1.0) > tol:
             return False
-        return abs((ib[2] - ia[2]).dot(na)) < 1e-5
+        (px, py, pz), (qx, qy, qz) = ia[2], ib[2]
+        return abs((qx - px) * ax + (qy - py) * ay + (qz - pz) * az) < 1e-5
     if kind == "Cylinder":
         if abs(ia[3] - ib[3]) > 1e-5:
             return False
-        if abs(abs(ia[1].dot(ib[1])) - 1.0) > tol:
+        (ax, ay, az), (bx, by, bz) = ia[1], ib[1]
+        if abs(abs(ax * bx + ay * by + az * bz) - 1.0) > tol:
             return False
-        offset = ib[2] - ia[2]
-        return (offset - ia[1] * offset.dot(ia[1])).Length < 1e-5
+        (px, py, pz), (qx, qy, qz) = ia[2], ib[2]
+        ox, oy, oz = qx - px, qy - py, qz - pz
+        along = ox * ax + oy * ay + oz * az
+        rx, ry, rz = ox - ax * along, oy - ay * along, oz - az * along
+        return math.sqrt(rx * rx + ry * ry + rz * rz) < 1e-5
     if kind == "Sphere":
-        return abs(ia[3] - ib[3]) < 1e-5 and (ib[2] - ia[2]).Length < 1e-5
+        (px, py, pz), (qx, qy, qz) = ia[2], ib[2]
+        dx, dy, dz = qx - px, qy - py, qz - pz
+        return abs(ia[3] - ib[3]) < 1e-5 and math.sqrt(dx * dx + dy * dy + dz * dz) < 1e-5
     return False
 
 
@@ -257,10 +271,15 @@ def step_faces(base, moved, slabs, result):
                 continue  # the slab's bottom (the face itself) or its top (the moved face)
             sides.append(side)
     side_info = [_surface_info(side) for side in sides]
+    # The unmoved faces by surface kind: a face is only ever on the same surface as one of
+    # its own kind, so the others are not compared at all (S10-11)
+    unmoved_by_kind = {}
+    for u in unmoved_info:
+        unmoved_by_kind.setdefault(u[0], []).append(u)
     steps = []
     for candidate in result.Faces:
         info = _surface_info(candidate)
-        if any(_same_info(info, u) for u in unmoved_info):
+        if any(_same_info(info, u) for u in unmoved_by_kind.get(info[0], ())):
             continue
         point = _inner_point(candidate)
         for side, si in zip(sides, side_info):
@@ -337,13 +356,53 @@ def check_result(base, result, distance):
 
 def same_face(a, b, tol=1e-6):
     """Geometric identity check that survives re-computation (same surface, size, position)."""
-    if a.isSame(b):
+    return _same_face(_Facts(a), _Facts(b), tol)
+
+
+_UNREAD = object()
+
+
+class _Facts:
+    """What same_face and _same_surface read about one face, each read at most once. A pick
+    compares one face with every face of the part: it is read once instead of once per face
+    (S10-12). Each value is read only when first asked for, as same_face always did."""
+
+    __slots__ = ("face", "_kind", "_area", "_center", "_info")
+
+    def __init__(self, face):
+        self.face = face
+        self._kind = self._area = self._center = self._info = _UNREAD
+
+    def kind(self):
+        if self._kind is _UNREAD:
+            self._kind = type(self.face.Surface)
+        return self._kind
+
+    def area(self):
+        if self._area is _UNREAD:
+            self._area = self.face.Area
+        return self._area
+
+    def center(self):
+        if self._center is _UNREAD:
+            self._center = self.face.CenterOfMass
+        return self._center
+
+    def info(self):
+        if self._info is _UNREAD:
+            self._info = _surface_info(self.face)
+        return self._info
+
+
+def _same_face(fa, fb, tol=1e-6):
+    """same_face on two faces' _Facts."""
+    if fa.face.isSame(fb.face):
         return True
-    if type(a.Surface) is not type(b.Surface):
+    if fa.kind() is not fb.kind():
         return False
-    if abs(a.Area - b.Area) > tol * max(1.0, a.Area):
+    if abs(fa.area() - fb.area()) > tol * max(1.0, fa.area()):
         return False
-    return (a.CenterOfMass - b.CenterOfMass).Length < 1e-5
+    return (fa.center() - fb.center()).Length < 1e-5
 
 
 def face_names(shape, faces):
@@ -376,6 +435,7 @@ def owning_fillet(body, face, fission180=False):
     A face was made by a fillet if it exists in the fillet's result but not in
     the fillet's input (BaseFeature)."""
     kinds = ("FilletSets", "ChamferSets") if fission180 else ()
+    known = _Facts(face)  # the clicked face, read once for every step it is compared in
     for feature in reversed(body.Group):
         if feature.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer") and (
             getattr(feature, "Fission180Type", "") not in kinds
@@ -384,8 +444,8 @@ def owning_fillet(body, face, fission180=False):
         base = feature.BaseFeature
         if base is None or feature.Shape.isNull():
             continue
-        made_here = any(same_face(face, f) for f in feature.Shape.Faces) and not any(
-            same_face(face, f) for f in base.Shape.Faces
+        made_here = any(_same_face(known, _Facts(f)) for f in feature.Shape.Faces) and not any(
+            _same_face(known, _Facts(f)) for f in base.Shape.Faces
         )
         if made_here:
             return feature
@@ -436,12 +496,13 @@ def match_pick(base, picked, point, selected=(), distance=0.0):
     """Which face of `base` a click on `picked` (a face of the preview) means: the base face
     on the same surface under the click point, else on the same surface, else a selected
     face whose moved copy was clicked. Returns "FaceN" or None."""
+    known = _Facts(picked)  # the clicked face, read once for every face it is compared with
     for i, face in enumerate(base.Faces, start=1):
-        if same_face(face, picked):
+        if _same_face(_Facts(face), known):
             return "Face%d" % i  # the very same face: the part before any change
     candidates = []
     for i, face in enumerate(base.Faces, start=1):
-        if _same_surface(face, picked):
+        if _same_info(_surface_info(face), known.info()):
             candidates.append(("Face%d" % i, face))
     if point is not None:
         for name, face in candidates:
@@ -454,7 +515,7 @@ def match_pick(base, picked, point, selected=(), distance=0.0):
             moved = moved_surface(base.getElement(name), distance)
         except Exception:
             moved = None
-        if moved is not None and _same_surface(moved, picked):
+        if moved is not None and _same_info(_surface_info(moved), known.info()):
             return name
     return None
 
@@ -469,17 +530,32 @@ def tangent_chain(shape, names):
     Fusion's Tangent Chain: picking one face of a filleted run picks the whole run."""
     faces = shape.Faces
     index = {"Face%d" % i: face for i, face in enumerate(faces, start=1)}
+    # Each face's edges are listed once, and every edge is filed under its hashCode()
+    # (the same for two edges that isSame), so finding the faces that share an edge is one
+    # look-up instead of comparing every edge of every face (S10-04). The faces and edges are
+    # still tried in the same order as before, so the chain comes out the same.
+    edges_of = {name: face.Edges for name, face in index.items()}
+    by_hash = {}
+    for other_name, edges in edges_of.items():
+        for e in edges:
+            by_hash.setdefault(e.hashCode(), []).append((other_name, e))
     found = list(names)
     queue = list(names)
     while queue:
         name = queue.pop(0)
         face = index[name]
+        # The edges of `face` that each other face shares, in face.Edges order
+        shared = {}
+        for edge in edges_of[name]:
+            for other_name, e in by_hash.get(edge.hashCode(), ()):
+                if other_name != name and edge.isSame(e):
+                    mine = shared.setdefault(other_name, [])
+                    if not mine or mine[-1] is not edge:
+                        mine.append(edge)
         for other_name, other in index.items():
-            if other_name in found:
+            if other_name in found or other_name not in shared:
                 continue
-            for edge in face.Edges:
-                if not any(edge.isSame(e) for e in other.Edges):
-                    continue
+            for edge in shared[other_name]:
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
                 try:
                     a = _normal_near(face, mid)

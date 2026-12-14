@@ -51,13 +51,12 @@ FCBRepAlgoAPI_BooleanOperation::FCBRepAlgoAPI_BooleanOperation(
 )
     : BRepAlgoAPI_BooleanOperation(theS1, theS2, theOperation)
 {
-    if (!BRepCheck_Analyzer(theS1).IsValid()) {
-        Base::Console().warning("Base shape is not valid for boolean operation");
-    }
-
-    if (!BRepCheck_Analyzer(theS2).IsValid()) {
-        Base::Console().warning("Tool shape is not valid for boolean operation");
-    }
+    // FISSION180: the inputs are checked only if the operation fails (Build), not here
+    // (docs/fission180/core-patches.md #25): checking a detailed part took 0.15 to 2 s per
+    // cut or slice, only to print a warning (efficiency E6-10)
+    myCheckS1 = theS1;
+    myCheckS2 = theS2;
+    myCheckInputs = true;
 
     setAutoFuzzy();
     SetRunParallel(Standard_True);
@@ -103,6 +102,10 @@ void FCBRepAlgoAPI_BooleanOperation::Build()
 
 void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progressRange)
 {
+    // FISSION180: only the outermost Build of a two-shape operation looks at its inputs (the
+    // compound cases below call Build again for their parts); see warnInvalidInputs
+    const bool checkInputs = myCheckInputs;
+    myCheckInputs = false;
     if (progressRange.UserBreak()) {
         Standard_ConstructionError::Raise("User aborted");
     }
@@ -131,6 +134,23 @@ void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progress
     }
     if (progressRange.UserBreak()) {
         Standard_ConstructionError::Raise("User aborted");
+    }
+    if (checkInputs && (!IsDone() || myShape.IsNull())) {
+        warnInvalidInputs();
+    }
+}
+
+// FISSION180: the two-shape constructor's warnings about invalid inputs, given when the
+// operation failed (docs/fission180/core-patches.md #25); a cut that succeeded no longer
+// validates both whole shapes just to warn
+void FCBRepAlgoAPI_BooleanOperation::warnInvalidInputs()
+{
+    if (!BRepCheck_Analyzer(myCheckS1).IsValid()) {
+        Base::Console().warning("Base shape is not valid for boolean operation");
+    }
+
+    if (!BRepCheck_Analyzer(myCheckS2).IsValid()) {
+        Base::Console().warning("Tool shape is not valid for boolean operation");
     }
 }
 

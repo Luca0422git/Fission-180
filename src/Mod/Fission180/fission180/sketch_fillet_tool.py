@@ -748,20 +748,20 @@ class SketchFillet(draw.DrawTool):
             warn("Fillet: %s" % exc)
 
     def _show_now(self):
-        sketch = self.sketch
+        # the curves' polylines are kept until the sketch changes (S13-05)
         r = self.held()
         picked, arcs, touches, marks, remove = [], [], [], [], []
         for picks, refs in self.corners:
-            picked += [draw.curve_points(sketch, g) for g in picks]
+            picked += [self.curve_points(g) for g in picks]
             made = self._arc(picks, refs, r) if r else None
             if made is not None:
                 arcs.append(made[0])
                 touches += made[1]
         if self.pending is not None:
-            picked.append(draw.curve_points(sketch, self.pending[0]))
+            picked.append(self.curve_points(self.pending[0]))
         hover = self.hover if self._grab is None else None
         if hover is not None and hover[0] == "corner":
-            lines = [draw.curve_points(sketch, g) for g in hover[1]]
+            lines = [self.curve_points(g) for g in hover[1]]
             if self._index(hover[1]) is not None:
                 remove += lines  # a click drops it
             else:
@@ -771,7 +771,7 @@ class SketchFillet(draw.DrawTool):
                 if made is not None:
                     marks.append(made[0])
         elif hover is not None and hover[0] == "curve":
-            line = draw.curve_points(sketch, hover[1])
+            line = self.curve_points(hover[1])
             if self.pending is not None and self.pending[0] == hover[1]:
                 remove.append(line)
             else:

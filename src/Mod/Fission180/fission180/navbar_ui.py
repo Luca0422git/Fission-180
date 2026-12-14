@@ -11,6 +11,14 @@ from .ribbon_ui import build_menu, resolve, run
 
 _bar = None
 HOLOGRAM = "Fission180Hologram"
+# the two kinds of event of the 3D views' area the bar follows, as plain numbers made once (its
+# filter sees every event of the area; no enum members built per event, S08-20)
+try:
+    _PLACE_ON = frozenset(
+        int(getattr(kind, "value", kind)) for kind in (QtCore.QEvent.Resize, QtCore.QEvent.Show)
+    )
+except Exception:  # (a test's stand-in for Qt: the module must still load)
+    _PLACE_ON = frozenset()
 
 
 class NavBar(QtWidgets.QWidget):
@@ -122,7 +130,8 @@ class NavBar(QtWidgets.QWidget):
         self.raise_()
 
     def eventFilter(self, obj, event):
-        if obj is self._area and event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.Show):
+        kind = event.type()
+        if obj is self._area and int(getattr(kind, "value", kind)) in _PLACE_ON:
             QtCore.QTimer.singleShot(0, self.place)
         return False
 

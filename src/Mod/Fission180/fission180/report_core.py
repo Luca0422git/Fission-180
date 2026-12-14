@@ -149,14 +149,20 @@ def make(
 ):
     """The report: {"text": everything (Save, Copy, the preview), "fields": the form's
     parts, "title": ...}. Everything is redacted here, so no caller can forget to."""
+    found = machine_parts(version, system, diagnostics, recent, crash_name, crash_text, home, user)
+    return make_with(what, expected, found, home, user)
 
-    def own(text):  # typed by the person: paths and keys go, their words stay
-        return redact(text.strip(), home, user, bare_user=False)
+
+def machine_parts(
+    version, system, diagnostics, recent, crash_name="", crash_text="", home="", user=""
+):
+    """The parts of a report that come from the computer, redacted: {"version", "system",
+    "diagnostics"}. They do not change while the person types, so Report a Problem works
+    them out once instead of at every key (S10-17); make_with() adds the typed words."""
 
     def machine(text):
         return redact(text.strip("\n"), home, user)
 
-    what_t, expected_t = own(what or ""), own(expected or "")
     version_t, system_t = machine(version or ""), machine(system or "")
     detail = [machine(diagnostics or "").rstrip()]
     recent_t = machine("\n".join(recent or [])).rstrip()
@@ -166,6 +172,18 @@ def make(
         detail.append("Crash log %s (last lines):" % (crash_name or ""))
         detail.append(machine(crash_text).rstrip())
     diagnostics_t = "\n\n".join(detail).strip()
+    return {"version": version_t, "system": system_t, "diagnostics": diagnostics_t}
+
+
+def make_with(what, expected, machine, home="", user=""):
+    """make() with the computer's parts already redacted (machine_parts())."""
+
+    def own(text):  # typed by the person: paths and keys go, their words stay
+        return redact(text.strip(), home, user, bare_user=False)
+
+    what_t, expected_t = own(what or ""), own(expected or "")
+    version_t, system_t = machine["version"], machine["system"]
+    diagnostics_t = machine["diagnostics"]
     parts = [
         "Fission 180 problem report",
         "=" * 23,

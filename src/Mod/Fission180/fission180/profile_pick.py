@@ -58,7 +58,12 @@ def mouse_ray(view, position):
 
 def ray_plane(view, position, base, normal):
     """(hit point, distance along the ray) where the mouse ray meets a plane, or None."""
-    point, direction = mouse_ray(view, position)
+    return _ray_meets(mouse_ray(view, position), base, normal)
+
+
+def _ray_meets(ray, base, normal):
+    """ray_plane for a mouse ray (point, direction) already found: the same sums."""
+    point, direction = ray
     denom = direction.dot(normal)
     if abs(denom) < 1e-9:
         return None
@@ -217,6 +222,12 @@ class ProfilePicker:
         self.ghost_root = None  # the regions once more, seen through the part (through)
         self.ghosts = []  # their materials, one for each of self.regions (None: not drawn)
         self.regions = []  # (sketch, sub, face, material)
+        self.region_nodes = []  # (coordinates, triangles) Coin nodes of each region's shading
+        # Each region's plane (point, normal) and area, read once on first use: a region
+        # never changes while the picker lives, and reading face.Surface, CenterOfMass and
+        # Area for every region on every mouse move cost 1.3 ms a move for 31 areas (S10-03)
+        self._planes = {}  # id(face) -> (CenterOfMass, normal)
+        self._areas = {}  # id(face) -> Area
         self.curves = []  # (sketch, sub, [global points along the curve]) for on_curve
         self.selected = set()  # {(sketch name, sub)}
         self.dimmed = False  # picked profiles faded (a red cut preview is shown over them)
@@ -268,7 +279,7 @@ class ProfilePicker:
             own = extrude.face_areas(sketch) | extrude.sliver_areas(sketch)
             found = [(sub, face) for sub, face in found if sub not in own]
             for sub, face in found:
-                self.regions.append((sketch, sub, face, self._add_face(face, self.root)))
+                self.regions.append((sketch, sub, face, self._add_region(face)))
                 self._add_ghost(face)
             if on_curve is not None and _visible(sketch):
                 self._offer_curves(sketch)
@@ -278,7 +289,7 @@ class ProfilePicker:
                 self._let_clicks_through(sketch)
             texts = text_areas(sketch)  # a text is one more profile (its sub is "")
             for obj, area in texts:
-                self.regions.append((obj, "", area, self._add_face(area, self.root)))
+                self.regions.append((obj, "", area, self._add_region(area)))
                 self._add_ghost(area)
                 if clicks_through:
                     self._let_clicks_through(obj)
@@ -405,6 +416,17 @@ class ProfilePicker:
                 self._line(self.hover_root, points, FILL, 4)
 
     def _add_face(self, face, parent, color=FILL, transparency=IDLE_TRANSPARENCY):
+        return self._add_shading(face, parent, color, transparency)[0]
+
+    def _add_region(self, face):
+        """A region's shading; its Coin nodes are kept (self.region_nodes) for the
+        see-through copy (_add_ghost)."""
+        material, coords, faces = self._add_shading(face, self.root, FILL, IDLE_TRANSPARENCY)
+        self.region_nodes.append((coords, faces))
+        return material
+
+    def _add_shading(self, face, parent, color, transparency):
+        """(material, coordinates, triangles): `face` shaded under `parent`."""
         coin = self.coin
         points, triangles = face.tessellate(0.2)
         sep = coin.SoSeparator()
@@ -415,37 +437,31 @@ class ProfilePicker:
         coords = coin.SoCoordinate3()
         coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
         faces = coin.SoIndexedFaceSet()
-        index = []
-        for a, b, c in triangles:
-            index += [a, b, c, -1]
+        index = [i for a, b, c in triangles for i in (a, b, c, -1)]
         faces.coordIndex.setValues(0, len(index), index)
         sep.addChild(material)
         sep.addChild(coords)
         sep.addChild(faces)
         parent.addChild(sep)
-        return material
+        return material, coords, faces
 
     def _add_ghost(self, face):
         """The region once more in the see-through layer (through=True); called once for
-        each region, right after it was added to self.regions."""
+        each region, right after it was added to self.regions. It draws the region's own
+        coordinate and triangle nodes again under its own material (a Coin node can sit
+        under several parents): the face is not tessellated a second time and its triangles
+        are not stored twice (S10-08)."""
         self.ghosts.append(None)
         if self.ghost_root is None:
             return
         try:
             coin = self.coin
-            points, triangles = face.tessellate(0.2)
+            coords, faces = self.region_nodes[len(self.ghosts) - 1]
             sep = coin.SoSeparator()
             material = coin.SoMaterial()
             material.diffuseColor.setValue(*FILL)
             material.emissiveColor.setValue(FILL[0] * 0.4, FILL[1] * 0.4, FILL[2] * 0.4)
             material.transparency.setValue(GHOST_TRANSPARENCY)
-            coords = coin.SoCoordinate3()
-            coords.point.setValues(0, len(points), [(p.x, p.y, p.z) for p in points])
-            faces = coin.SoIndexedFaceSet()
-            index = []
-            for a, b, c in triangles:
-                index += [a, b, c, -1]
-            faces.coordIndex.setValues(0, len(index), index)
             sep.addChild(material)
             sep.addChild(coords)
             sep.addChild(faces)
@@ -474,17 +490,38 @@ class ProfilePicker:
             self._paint(region, region is self.hovered)
 
     # -- what is under the mouse ------------------------------------------------------
+    def _plane_of(self, face):
+        """(point, normal) of a region's plane, as ray_hit_t reads them; read once."""
+        plane = self._planes.get(id(face))
+        if plane is None:
+            normal = face.Surface.Axis if hasattr(face.Surface, "Axis") else face.normalAt(0, 0)
+            plane = self._planes[id(face)] = (face.CenterOfMass, normal)
+        return plane
+
+    def _area_of(self, face):
+        area = self._areas.get(id(face))
+        if area is None:
+            area = self._areas[id(face)] = face.Area
+        return area
+
     def _region_hit(self, position):
         """((sketch, sub, face, material), point) of the region exactly under the mouse;
-        the smallest wins (a hole inside a plate). None when there is none."""
+        the smallest wins (a hole inside a plate). None when there is none. The mouse ray
+        is found once for all regions."""
         best = None
+        ray = None
         for region in self.regions:
             face = region[2]
-            hit = ray_hit_t(self.view, position, face)
+            base, normal = self._plane_of(face)
+            if ray is None:
+                ray = mouse_ray(self.view, position)
+            hit = _ray_meets(ray, base, normal)
             if hit is None:
                 continue
             point, _t = hit
-            if inside(face, point) and (best is None or face.Area < best[0][2].Area):
+            if inside(face, point) and (
+                best is None or self._area_of(face) < self._area_of(best[0][2])
+            ):
                 best = (region, point)
         return best
 
@@ -505,7 +542,9 @@ class ProfilePicker:
                 (-reach, -reach),
             ):
                 hit = self._region_hit((x + dx, y + dy))
-                if hit is not None and (best is None or hit[0][2].Area < best[0][2].Area):
+                if hit is not None and (
+                    best is None or self._area_of(hit[0][2]) < self._area_of(best[0][2])
+                ):
                     best = hit
             if best is not None:
                 return best
@@ -704,7 +743,10 @@ class ProfilePicker:
                 pass  # the sketch was deleted with its scene
         self.unpickable = []
         self.regions = []
+        self.region_nodes = []
         self.ghosts = []
+        self._planes = {}
+        self._areas = {}
 
 
 def _visible(sketch):

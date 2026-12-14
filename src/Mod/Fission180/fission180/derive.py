@@ -384,7 +384,11 @@ def is_derive(obj):
 
 
 def masters(doc):
-    return [o for o in doc.Objects if is_derive(o)] if doc is not None else []
+    # every Derive is an App::FeaturePython (make_master): only those are asked, not every
+    # object of the design (the same list, in the same document order)
+    if doc is None:
+        return []
+    return [o for o in doc.findObjects("App::FeaturePython") if is_derive(o)]
 
 
 def derived_from(obj):
@@ -473,7 +477,10 @@ def state(master, refresh=True):
     except OSError:
         return core.MISSING
     result, fresh = core.compare_stamp(
-        master.SourceStamp, st.st_mtime, st.st_size, lambda: core.file_digest(path)
+        master.SourceStamp,
+        st.st_mtime,
+        st.st_size,
+        lambda: core.file_digest_cached(path, st.st_mtime, st.st_size),
     )
     if fresh and refresh:
         try:

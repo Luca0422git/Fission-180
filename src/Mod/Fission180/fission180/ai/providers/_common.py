@@ -63,10 +63,22 @@ def is_local(url):
     return host.lower() in _LOCAL_HOSTS
 
 
+# One TLS context for every request, made on first use: making one reads the system's
+# certificates again (about 5 ms each time). It is never changed after it is made, and Python
+# lets several threads share it. First use comes after the Quest app has set SSL_CERT_FILE.
+_TLS_CONTEXT = []
+
+
+def _tls_context():
+    if not _TLS_CONTEXT:
+        _TLS_CONTEXT.append(ssl.create_default_context())
+    return _TLS_CONTEXT[0]
+
+
 def _opener(url):
     # Never send localhost through a proxy (Windows often has a system proxy set, and a
     # proxy cannot reach Ollama / LM Studio on this computer).
-    handlers = [urllib.request.HTTPSHandler(context=ssl.create_default_context())]
+    handlers = [urllib.request.HTTPSHandler(context=_tls_context())]
     if is_local(url):
         handlers.append(urllib.request.ProxyHandler({}))
     return urllib.request.build_opener(*handlers)
