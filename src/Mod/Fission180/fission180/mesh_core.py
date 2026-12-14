@@ -1740,7 +1740,13 @@ def rebuild(points, facets, density, kind="Fast"):
     lo, hi = bounds(points)
     size = max(hi[a] - lo[a] for a in range(3))
     grid = Grid(lo, hi, rebuild_cell(size, density))
-    inside, rays = solid_cells(points, facets, grid, keep_rays=True)
+    # only Accurate and Preserve Sharp Edges read the rays' crossings: Fast and Blocky do not
+    # keep them (a quarter of the peak memory; the same cells)
+    exact = kind in ("Accurate", "Preserve Sharp Edges")
+    if exact:
+        inside, rays = solid_cells(points, facets, grid, keep_rays=True)
+    else:
+        inside, rays = solid_cells(points, facets, grid), None
     if inside.count(1) == 0:
         raise MeshError(
             "No inside could be found: the mesh is a surface with no volume (or far too thin "
@@ -1749,6 +1755,6 @@ def rebuild(points, facets, density, kind="Fast"):
     if kind == "Blocky":
         return blocky_surface(inside, grid)
     crossings, normals = ({}, {})
-    if kind in ("Accurate", "Preserve Sharp Edges"):
+    if exact:
         crossings, normals = exact_crossings(points, facets, grid, inside, rays)
     return dual_surface(inside, grid, crossings, normals, sharp=(kind == "Preserve Sharp Edges"))
