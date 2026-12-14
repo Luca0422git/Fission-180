@@ -1830,12 +1830,17 @@ def _stamp(mesh, groups):
 def replayed(obj, source, edits):
     """(state after `edits`, faces lost, edits skipped) on the body `source` as the step
     before leaves it. The state after the last replay is kept, so a new edit (or a move
-    being dragged) plays only what is new."""
+    being dragged) plays only what is new. The state handed back may be the kept one:
+    copy it before changing it (_direct_edit does)."""
     groups = _source_groups(obj)
     stamp = _stamp(source, groups)
     texts = tuple(edit_core.encode(e) for e in edits)
     cache = _cache(obj)
     kept = cache.get("direct")
+    if kept is not None and kept[0] == stamp and texts == kept[1]:
+        # nothing new to play (a move being dragged is the pending edit): the kept state
+        # itself, not two copies of every point and face (27 ms at 204k faces)
+        return kept[2], kept[3], list(kept[4])
     if kept is not None and kept[0] == stamp and texts[: len(kept[1])] == kept[1]:
         state, lost, skipped = kept[2].copy(), kept[3], list(kept[4])
         rest = edits[len(kept[1]) :]
