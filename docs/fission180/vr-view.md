@@ -75,12 +75,22 @@ It works in all three looks (Dark, Light, Neon Lights).
 
 - Point at the design: faces light up as under the mouse. **Trigger** = left mouse button: click
   to select, click to place sketch points, hold and drag (Extrude's arrow, the Move tool's
-  arrows, sketch geometry). **A** = right mouse button (the right-click menu, also on the panels;
-  B does nothing). Pulling the trigger jerks the controller a little: a click stays a click when
+  arrows, sketch geometry). **A** = right mouse button (the right-click menu, also on the panels).
+  Pulling the trigger jerks the controller a little: a click stays a click when
   the laser turns up to 2 degrees in its first 0.4 seconds (one click picks a face, also in
   Extrude); a drag starts once it turns or moves further, or after that.
 - In the **View workspace** the laser only looks: nothing lights up and the trigger selects
   nothing, whether you click or drag (the grips still move and zoom the world).
+- **Double-click**: two quick trigger clicks on the same spot (within the desktop's double-click
+  time; your hand may turn up to 1 degree between them) are a double-click, as with the mouse:
+  change a sketch dimension, select a curve's whole chain, end a line chain, edit a sketch text.
+- **B** = **Esc**: stops a constraint tool that waits for more picks, cancels a half-placed shape
+  or the tool's dialog, closes a value box, the right-click menu or Select Other, wherever the
+  laser points. In the View workspace B does nothing (Esc there would end VR).
+- **Shift**: hold the **left trigger** (with no X, Y or ≡ panel open) while you click with the
+  right trigger: the clicks add to the selection (three edges, then Fillet; two sketch lines,
+  then Equal). The status display on the right controller shows **+** in front of the scale
+  meanwhile. With a panel open the left trigger still backs out of it.
 - The laser has **weight** too: it swings slightly behind where the controller points and settles
   on it, so it holds steady for picking points (lighter than the workspace; **Smoothing** sets
   both). What it lights up and what the trigger picks is always the laser as you see it. Whether
@@ -88,7 +98,8 @@ It works in all three looks (Dark, Light, Neon Lights).
   stops, while the laser is still catching up, and it is a click (the 2 degrees above are your
   hand's).
 - These work as with the mouse on the desktop, whatever the desktop window shows: lines
-  drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc);
+  drawn with trigger clicks join end to end (press and drag on the last end for a tangent arc,
+  double-click it to end the chain);
   hold the trigger still on the design for about a second for **Select Other**; hold it on empty
   space and sweep for a selection box (drawn in the headset too: blue for a window, dashed green
   for a crossing box, as on the desktop, on the plane through the laser's dot). A tool's arrows (Extrude, Move, Revolve's disc) and
@@ -99,13 +110,15 @@ It works in all three looks (Dark, Light, Neon Lights).
 - A sketch's **dimensions show their values**, at a size of their own in the headset (a
   desktop pixel of the text is 0.08 degrees, like the handles: a value about 1 cm high at
   arm's length, whatever the zoom), the right way round from either side of the sketch. Point
-  the laser at a value to light the dimension up; click it as with the mouse.
+  the laser at a value to light the dimension up; click it as with the mouse, double-click it to
+  open its value box (B closes it again).
 - While you hold the trigger or A in the 3D scene, the real mouse is ignored there: a hand
   resting on the mouse cannot interrupt a drag in VR.
 - Moving a single part: the **Move tool** (from the Y palette), then drag its arrows.
 
 **The palette (left controller)**: one panel at a time; the **left trigger** backs out: with a
 group of the Y palette fanned out it folds the group back first, the next pull closes the panel.
+With no panel open, the left trigger held is Shift (above).
 
 - **Y**: the toolbar as half circles around the controller (every tab the same size): the active
   tab's pinned tools, the groups (CREATE, MODIFY ...) around them. Pick with the laser and
@@ -285,6 +298,10 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   capture throttling; a minimized window every `POLL_S`); the typing note while one of its text
   fields has the keyboard. The ≡ menu's AI row (`vr_menus_core.Menu(ai=...)`) runs
   `ai_panel_ui.toggle`, as UTILITIES > AI does.
+  `vr_menus`, `vr_panels`, `vr_keypad`, `vr_keys`, `vr_pointer` in that order, render), the
+  `Context` every layer gets. A layer that raises is switched off with one line in the report view.
+  `ctx.shift`: the left trigger held as Shift (`vr_app_core.shift_held`, worked out before the
+  panel buttons, so the pull that backs out of a panel is never Shift).
 - `vr_room.py`: the scene (head light, skybox, floor grid, the world with the 3D view's own scene
   graph, ruler, the scale on the right controller, controllers, laser, finger tips);
   `vr_skybox.py`: the skyboxes (pictures: `docs/fission180/vr-feedback/skybox-*.png`, made by
@@ -356,6 +373,16 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   of the pointer camera (`vr_pointer_core.Camera.ray`) crosses the plane through the laser's dot
   square to the laser (`on_plane`), in the design's mm, drawn in the room. Colours: `vr_look`'s
   `refusal`, `panel_text`, `accent`, `box_window`, `box_crossing`.
+  Two trigger presses within Qt's double-click interval and distance (or the hand turned less than
+  `DOUBLE_CLICK_DEG`, 1 degree) send the second as `MouseButtonDblClick` (`vr_pointer_core.double_click`,
+  timed by the VR frame's clock). The events carry `pointer.modifiers()`: the keyboard's, plus
+  Shift while `pointer.vr_shift()`.
+- `vr_keys.py`: B (`vr_input.ESCAPE`) is Esc, delivered as the keyboard's would be
+  (`vr_app_core.escape_route`: an open pop-up, a modal dialog, the value box that has the keyboard
+  in Fission's window, else the 3D view; ShortcutOverride first, then the window's Esc shortcut
+  such as `preview.EscapeCancels`, else the key itself, also when Fission is not the desktop's
+  active window); nothing in the View workspace. It hands `ctx.shift` to `pointer.set_vr_shift`;
+  `vr_room` shows "+ " on the status display meanwhile.
 - The command `Fission180_VR` (`commands.py`, UTILITIES > UTILITY); `view_ui.py`: View's VR button.
 - Tests: the unit tests (`Fission180Tests/unit/test_vr_*.py`); the GUI scenario `vr_app` (the
   whole app with a pretend headset, `Fission180Tests/gui/fake_xr.py`, and pretend controllers,

@@ -19,6 +19,7 @@ What is in it (room space: metres, +Y up, OpenXR's):
 - the scale label: a small status display on the right controller (Luca, 2026-12-12: the
   floating one "gets in the way ... anchor that to the right controller"), static to it, facing
   up and back: "1:1" in Fission blue ONLY at exactly true size, else the scale ("2.4x") in amber;
+  "+ " in front while the left trigger is held as Shift (ctx.shift, vr_keys: the clicks add);
 - the controllers drawn where they are (our own Quest-style model, vr_controller: the trigger,
   the grip, the stick and the buttons move and light up with the hand's input), the laser
   from the right controller (ending where ctx.laser.distance says, with a 2.4 mm dot; dimmed
@@ -664,7 +665,8 @@ class Room:
         if self.placed and self.scene is not None:
             look = self._look or {}
             text, colour = core.scale_label(self.world.scale, look.get("accent", core.TRUE_COLOUR),
-                                            look.get("warn", core.SCALED_COLOUR))
+                                            look.get("warn", core.SCALED_COLOUR),
+                                            adding=bool(getattr(ctx, "shift", False)))  # (Shift held: "+")
             self.label.set_text(text, colour)  # (on the right controller: it moves with it)
             _show(coin, self.label_switch, True)
         self.apply_world()

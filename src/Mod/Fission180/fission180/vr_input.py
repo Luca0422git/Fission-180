@@ -18,7 +18,10 @@ Buttons (Hand.down / pressed / released / held / held_before take these names):
                          2 cm and open again over 3.5 cm.
 
 The right controller's A ("primary", RIGHT_CLICK) is the right mouse button, in the 3D view and on
-the panels (Luca, 2026-12-13: "I propose the A button to be the right click"); B is free.
+the panels (Luca, 2026-12-13: "I propose the A button to be the right click"); its B ("secondary",
+ESCAPE) is the Esc key (vr_keys). The LEFT controller's trigger (SHIFT) held while no left-hand
+panel is open is the Shift key for the right trigger's clicks (vr_app_core.shift_held); with a
+panel open it backs out of it (vr_app_core.next_panel).
 
 Touch (Hand.touched, the Quest controllers' capacitive sensors: a thumb or finger resting on a
 control without pressing it): "trigger", "stick", "primary", "secondary", "thumbrest", from the
@@ -39,6 +42,8 @@ from . import vr_math as m
 
 BUTTONS = ("trigger", "squeeze", "primary", "secondary", "menu", "stick", "pinch")
 RIGHT_CLICK = "primary"  # the right controller's A: the right mouse button (vr_pointer, vr_panels)
+ESCAPE = "secondary"  # the right controller's B: the Esc key (vr_keys)
+SHIFT = "trigger"  # the LEFT controller's trigger held, no left-hand panel open: Shift (vr_app_core)
 PRESS, LET_GO = 0.55, 0.35  # trigger / grip dead band
 PINCH_CLOSE, PINCH_OPEN = 0.020, 0.035  # metres between thumb tip and index tip
 MAX_DT = 0.1  # seconds: a long pause (the headset off) never makes one huge step

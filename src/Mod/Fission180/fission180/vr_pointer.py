@@ -21,7 +21,7 @@ pointer.buttons() includes the held VR buttons until they are let go.
 Layer is the VR app's layer (contract C4, name "pointer"): when no panel has the laser it turns
 the laser into the design's millimetres (ctx.world), moves the Pointer, ends the drawn laser
 where it hits, sends the right trigger as the left button and A as the right button (Luca,
-2026-12-13: "I propose the A button to be the right click"; B does nothing here), and lets
+2026-12-13: "I propose the A button to be the right click"; B is Esc: vr_keys), and lets
 the right stick zoom the VR world about where the laser hits (the desktop's camera is never
 zoomed from VR). A press while a pop-up window is open (a menu, the marking menu) only closes it,
 as a real mouse click outside a menu does: the 3D view gets neither the press nor its release.
@@ -33,8 +33,11 @@ unless the press grabbed a drag handle (handle_grabbed): that is a drag from the
 slow, precise one moves the handle at once. Click or drag is judged by the HAND's own aim (the
 right aim pose: Pointer.hand_ray, vr_pointer_core.press_holds), never by the drawn laser, which
 has weight and may still be catching up with a hand that stopped dead and pressed: that press is
-a click. The press itself lands where the drawn laser is. It never lets an exception out: one
-log line, VR goes on.
+a click. The press itself lands where the drawn laser is. Two trigger clicks close together in
+place and time are a double-click, sent as a real mouse's (Qt: press, release, double-click,
+release; vr_pointer_core.double_click, timed by the VR frame's clock). The events carry
+pointer.modifiers(): Shift while the left trigger is held as Shift (vr_keys). It never lets an
+exception out: one log line, VR goes on.
 """
 
 import collections
@@ -313,6 +316,9 @@ class Pointer:
         # it the VR frame's time (Layer.update), as everything else it times; tests a clock of
         # their own (no waiting in real time)
         self.clock = time.monotonic
+        # (time, widget pixel, hand origin, hand direction) of the last left press, the first click
+        # of a double-click to be (vr_pointer_core.double_click); None after a double-click
+        self.last_click = None
 
     # -- what the view is like now ---------------------------------------------------------
     def widget(self):
@@ -423,20 +429,49 @@ class Pointer:
         gl = self.widget()
         if gl is None or self.camera is None or name in self.held:
             return
+        kind = "press"
         if not self.held:
             self.frozen = (self.camera, self.pixel)  # a click lands where it was pressed (the drawn laser)
             aim = self.hand if self.hand is not None else (self.ray[:2] if self.ray is not None else None)
             self.pressed = (self.clock(), aim[0], aim[1], False) if aim is not None else None
+            if name == "left":
+                kind = self._click_kind(aim)
         self.held.append(name)
         shared.set_held(self._qt_held())
         self.guard.hold(gl)  # from the press on, the real mouse stays out of the view
         camera, pixel = self.frozen or (self.camera, self.pixel)
-        self._send(gl, camera, pixel, self._mouse_event("press", name))
+        self._send(gl, camera, pixel, self._mouse_event(kind, name))
         pressed = self.pressed
         if pressed is not None and not pressed[3] and handle_grabbed():
             # the press took a drag handle: a slow, precise drag moves it at once (it is not a
             # trigger pull's jerk to forgive: vr_pointer_core.click_still)
             self.pressed = pressed[:3] + (True,)
+
+    def _click_kind(self, aim):
+        """"dblclick" when this left press is the second click of a double-click (Qt's interval and
+        distance, vr_pointer_core.double_click), else "press" (remembered as a first click)."""
+        now = self.clock()
+        origin, direction = aim if aim is not None else (None, None)
+        pick_mm = self.ray[2] if self.ray is not None else 0.0
+        interval_s, distance_px = self._double_click_limits()
+        if core.double_click(self.last_click, now, self.pixel, origin, direction, pick_mm, interval_s, distance_px):
+            self.last_click = None  # (a third click is a click again, as with a mouse)
+            return "dblclick"
+        self.last_click = (now, self.pixel, origin, direction)
+        return "press"
+
+    def _double_click_limits(self):
+        """(seconds, widget pixels): Qt's double-click interval and distance (the system's), or
+        vr_pointer_core's defaults when Qt cannot say."""
+        try:
+            from .compat import QtGui, QtWidgets
+
+            if QtWidgets.QApplication.instance() is not None:
+                hints = QtGui.QGuiApplication.styleHints()
+                return (hints.mouseDoubleClickInterval() / 1000.0, int(hints.mouseDoubleClickDistance()))
+        except Exception:
+            pass
+        return (core.DOUBLE_CLICK_S, core.DOUBLE_CLICK_PX)
 
     def wheel(self, steps):
         """Mouse wheel steps where the laser is (+: away from you, as a wheel turned forward)."""
@@ -483,12 +518,12 @@ class Pointer:
 
     def _mouse_event(self, kind, name=None, steps=0):
         """A function (local QPointF, global QPointF) -> the Qt event to send."""
-        from .compat import QtCore, QtGui, QtWidgets
+        from .compat import QtCore, QtGui
 
         held = QtCore.Qt.NoButton
         for other in self.held:
             held = held | _qt_button(other)
-        modifiers = QtWidgets.QApplication.keyboardModifiers()
+        modifiers = shared.modifiers()  # (the keyboard's, and VR's left trigger held as Shift)
 
         def make(local, global_pos):
             if kind == "move":
@@ -498,6 +533,10 @@ class Pointer:
             if kind == "press":
                 return QtGui.QMouseEvent(
                     QtCore.QEvent.MouseButtonPress, local, global_pos, _qt_button(name), held, modifiers
+                )
+            if kind == "dblclick":  # (the second press of a double-click, as Qt sends a mouse's)
+                return QtGui.QMouseEvent(
+                    QtCore.QEvent.MouseButtonDblClick, local, global_pos, _qt_button(name), held, modifiers
                 )
             if kind == "release":
                 return QtGui.QMouseEvent(

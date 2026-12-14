@@ -35,11 +35,16 @@ S5 A sketch dimension shows its value (Luca, 2026-12-13, picture vr22-13: "the m
    vr_scene_core.DEG_PER_PX); seen from behind (the design turned round), it reads the same way
    (not mirrored: FreeCAD decides which way round to draw it from the design's and the camera's
    directions, and VR's camera is in the room); the laser on the value lights the dimension up
-   (it can be clicked); the desktop's scene is as it was between pictures. The sketch closed and
-   deleted.
+   (it can be clicked); two quick trigger clicks there (a double-click; the audit of 2026-12-14:
+   VR sent no double-click) open its value box; B (Esc) closes it, the value as it was; with
+   Sketch > Equal waiting for its curves, B ends the tool; the desktop's scene is as it was
+   between pictures. The sketch closed and deleted.
 S6 A is the right mouse button (Luca, 2026-12-13: "I propose the A button to be the right click"):
    the laser on the box's top face, A pressed and let go opens the right-click (marking) menu; B
-   opens nothing.
+   (Esc) opens nothing.
+S7 The left trigger held (no left-hand panel open) is Shift (the audit, item 7): the status display
+   says "+ 1:1"; a right trigger click on the box's top face, then one on its front face: both
+   selected (a plain click replaces the selection); let go: "1:1" again.
 """
 
 import os
@@ -942,6 +947,89 @@ def s5_aimed():
 s5_aimed.while_busy = True  # (the laser is still on the sketch until this step takes it away)
 
 
+def dimension_box():
+    """The open sketch's in-place dimension value box (sketch_mode.DimensionEditor), or None."""
+    from fission180 import sketch_mode
+
+    session = sketch_mode.current()
+    return session.editor if session is not None else None
+
+
+def s5_double_aim():
+    W["dim_value"] = App.ActiveDocument.getObject(W["dim_sketch"]).Constraints[-1].Value
+    place(W["dim_at"], dist=0.25, tilt=90.0, turn=0.0, laser=True)
+
+
+s5_double_aim.done = dimension_lit
+s5_double_aim.done_what = "the dimension lit with the laser on its value"
+s5_double_aim.while_busy = True
+
+
+def s5_double():
+    """Two quick trigger clicks on the value: a double-click (2 frames each: also at xr_check's
+    ~15 pictures a second, well within Qt's double-click time)."""
+    a.hands().then(2, right={"trigger": 1.0}).then(2, right={"trigger": 0.0}) \
+        .then(2, right={"trigger": 1.0}).then(3, right={"trigger": 0.0})
+
+
+s5_double.done = lambda: a.hands().done() and dimension_box() is not None
+s5_double.done_what = "the dimension's value box open after a double trigger click on its value"
+s5_double.while_busy = True
+
+
+def press_b():
+    a.hands().then(2, right={"secondary": True}).then(3, right={"secondary": False})
+
+
+def s5_b_box():
+    h.check("S5 a double trigger click on the value opens its value box", dimension_box() is not None)
+    press_b()
+
+
+s5_b_box.done = lambda: a.hands().done() and dimension_box() is None
+s5_b_box.done_what = "B (Esc) closed the dimension's value box"
+s5_b_box.while_busy = True
+
+
+def equal_waiting():
+    from fission180 import sketch_constrain_tools, sketch_mode
+
+    session = sketch_mode.current()
+    tool = session.tool if session is not None else None
+    return isinstance(tool, sketch_constrain_tools.Equal) and bool(tool.active)
+
+
+def s5_equal():
+    value = App.ActiveDocument.getObject(W["dim_sketch"]).Constraints[-1].Value
+    h.check("S5 ... the dimension keeps its value (Esc keeps the measured one)",
+            abs(value - W["dim_value"]) < 1e-9, (value, W["dim_value"]))
+    Gui.Selection.clearSelection()
+    Gui.runCommand("Fission180_SketchEqual")
+
+
+s5_equal.done = equal_waiting
+s5_equal.done_what = "Sketch > Equal waiting for its curves"
+s5_equal.while_busy = True
+
+
+def s5_b_tool():
+    press_b()
+
+
+s5_b_tool.done = lambda: a.hands().done() and not equal_waiting()
+s5_b_tool.done_what = "B (Esc) ended Sketch > Equal"
+s5_b_tool.while_busy = True
+
+
+def s5_b_checked():
+    h.check("S5 B ends a constraint tool waiting for its curves", not equal_waiting())
+    h.check("S5 ... and the sketch stays open", h.in_sketch() is not None)
+    a.hands().state[1]["active"] = False
+
+
+s5_b_checked.while_busy = True  # (the laser is still on the sketch until this step takes it away)
+
+
 def desktop_picture(path):
     """The desktop's 3D view of the sketch from above, kept beside the eye's pictures (what VR
     should show)."""
@@ -1052,8 +1140,93 @@ s6_b.done_what = "B pressed and let go on the design"
 
 
 def s6_b_checked():
-    h.check("S6 B on the design opens nothing (A is the right click now)", popup() is None, popup())
+    h.check("S6 B (Esc) on the design opens nothing (A is the right click now)", popup() is None, popup())
     look_at_top(laser=False)
+
+
+FRONT = (200.0, 0.0, 50.0)  # the middle of the box's front face
+
+
+def face_lit(axis, at):
+    """A flat face at `at` along axis (0 x, 1 y, 2 z) preselected under the laser."""
+    sel = Gui.Selection.getPreselection()
+    if sel is None or not sel.ObjectName:
+        return False
+    return flat_face((sel.Object, sel.SubElementNames[0]), axis, at)
+
+
+def flat_face(obj_sub, axis, at):
+    try:
+        face = obj_sub[0].getSubObject(obj_sub[1])
+        box = face.BoundBox
+        span = ((box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax))[axis]
+        return face.ShapeType == "Face" and abs(span[0] - at) < 1e-6 and abs(span[1] - at) < 1e-6
+    except Exception:
+        return False
+
+
+def selected_faces():
+    return [(o.Object, sub) for o in Gui.Selection.getSelectionEx("", 0) for sub in o.SubElementNames]
+
+
+def top_and_front_selected():
+    faces = selected_faces()
+    return len(faces) == 2 and any(flat_face(f, 2, 100.0) for f in faces) and any(flat_face(f, 1, 0.0) for f in faces)
+
+
+def s7_aim():
+    """The audit of 2026-12-14, item 7: no Shift in VR, so no multi-select outside a tool."""
+    Gui.Selection.clearSelection()
+    look_at_top()
+
+
+s7_aim.done = top_lit
+s7_aim.done_what = "the box's top face preselected under the laser"
+
+
+def s7_top():
+    """The left trigger pulled with no panel open and held; the right trigger clicks the top."""
+    h.check("S7 no left-hand panel open", a.ctx().open_panel.name is None, a.ctx().open_panel)
+    a.hands().then(3, left={"at": a.LEFT, "trigger": 1.0}) \
+        .then(2, right={"trigger": 1.0}).then(3, right={"trigger": 0.0})
+
+
+s7_top.done = lambda: a.hands().done() and any(flat_face(f, 2, 100.0) for f in selected_faces())
+s7_top.done_what = "the top face selected with the left trigger held"
+
+
+def s7_front():
+    h.check("S7 the left trigger held is Shift", a.ctx().shift)
+    h.check("S7 ... the status display says so", a.ctx().room.label_text() == "+ 1:1", a.ctx().room.label_text())
+    place(FRONT, dist=0.3, tilt=0.0, turn=0.0, laser=True)
+
+
+s7_front.done = lambda: face_lit(1, 0.0)
+s7_front.done_what = "the box's front face preselected under the laser"
+
+
+def s7_click_front():
+    a.hands().then(2, right={"trigger": 1.0}).then(3, right={"trigger": 0.0})
+
+
+s7_click_front.done = lambda: a.hands().done() and any(flat_face(f, 1, 0.0) for f in selected_faces())
+s7_click_front.done_what = "the front face selected with the left trigger held"
+
+
+def s7_let_go():
+    h.check("S7 the left trigger held + two right trigger clicks select both faces", top_and_front_selected(),
+            [(o.Name, sub) for o, sub in selected_faces()])
+    a.hands().then(3, left={"trigger": 0.0})
+
+
+s7_let_go.done = lambda: a.hands().done()
+s7_let_go.done_what = "the left trigger let go"
+
+
+def s7_checked():
+    h.check("S7 let go: no Shift", not a.ctx().shift)
+    h.check("S7 ... the status display says 1:1 again", a.ctx().room.label_text() == "1:1", a.ctx().room.label_text())
+    Gui.Selection.clearSelection()
 
 
 def s_done():
@@ -1070,7 +1243,9 @@ STEPS = (
     + [s4_sketch, s4_finish, s4_extrude] + picture_steps("vr-sketch-lines", look_at_sketch) + [s4_seen, s4_clean]
     + [s5_sketch, s5_paint] + picture_steps("vr-dimension-front", look_at_dimension)
     + picture_steps("vr-dimension-back", lambda: look_at_dimension(back=True))
-    + [s5_seen, s5_aim, s5_aimed, s5_untouched, s5_clean]
+    + [s5_seen, s5_aim, s5_aimed, s5_double_aim, s5_double, s5_b_box, s5_equal, s5_b_tool, s5_b_checked]
+    + [s5_untouched, s5_clean]
     + [s6_aim, s6_a, s6_menu, s6_b, s6_b_checked]
+    + [s7_aim, s7_top, s7_front, s7_click_front, s7_let_go, s7_checked]
     + [s_done]
 )

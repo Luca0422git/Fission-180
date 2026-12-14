@@ -296,8 +296,8 @@ def b_running():
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
-    h.check("B the six VR modules run, in order (what VR says last: it draws at the laser's end)",
-            names == ["menus", "panels", "ai", "keypad", "pointer", "feedback"], names)
+    h.check("B the seven VR modules run, in order (what VR says last: it draws at the laser's end)",
+            names == ["menus", "panels", "ai", "keypad", "keys", "pointer", "feedback"], names)
     h.check("B ... none switched off", all(slot.on for slot in c.slots), names)
     h.check("B keying is off by default: a plain dark void", c.keying is False and c.background == vr_settings_core.VOID_RGB,
             (c.keying, c.background))

@@ -24,6 +24,12 @@ class ScaleLabel(unittest.TestCase):
             self.assertNotIn(text, ("1x", "1.0x", "1.00x"), scale)
             self.assertEqual(core.scale_label(scale)[1], core.SCALED_COLOUR, scale)
 
+    def test_shift_held_shows_a_plus(self):
+        # the left trigger held as Shift (the audit of 2026-12-14, item 7): the clicks add
+        self.assertEqual(core.scale_label(1.0, adding=True), ("+ 1:1", core.TRUE_COLOUR))
+        self.assertEqual(core.scale_label(2.0, adding=True), ("+ 2x", core.SCALED_COLOUR))
+        self.assertEqual(core.scale_label(2.0, adding=False), ("2x", core.SCALED_COLOUR))
+
     def test_words_for_other_scales(self):
         self.assertEqual(core.scale_text(2.4), "2.4x")
         self.assertEqual(core.scale_text(2.0), "2x")

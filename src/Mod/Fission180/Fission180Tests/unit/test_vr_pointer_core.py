@@ -256,6 +256,49 @@ class PressHolds(unittest.TestCase):
         self.assertFalse(self.holds(self.start, self.hand, 0.1, start=False))
 
 
+class DoubleClick(unittest.TestCase):
+    """The audit of 2026-12-14, item 2: a double-click on the design (change a sketch dimension,
+    select a curve's chain, end a line chain, edit a sketch text) did nothing in VR. The second of
+    two trigger presses is a double-click as Qt counts one with a mouse: within Qt's double-click
+    interval of the first press, and within its double-click distance (widget pixels, each way). A
+    laser in a hand is shakier than a mouse on a desk: a press whose hand turned less than
+    DOUBLE_CLICK_DEG (1 degree) and moved less than CLICK_PICKS pick reaches since the first counts
+    too. Times are the VR frame's (the tests drive them)."""
+
+    AHEAD = (0.0, 1.0, 0.0)
+
+    def first(self, t=10.0, pixel=(400, 300), aim=AHEAD):
+        return (t, pixel, (0.0, -200.0, 0.0), aim)
+
+    def second(self, first, t, pixel=(400, 300), aim=AHEAD, origin=(0.0, -200.0, 0.0)):
+        return core.double_click(first, t, pixel, origin, aim, 6.0, 0.4, 5)
+
+    def test_soon_and_on_the_same_spot(self):
+        self.assertTrue(self.second(self.first(), 10.2))
+        self.assertTrue(self.second(self.first(), 10.2, pixel=(405, 295)), "within the distance each way")
+
+    def test_too_late_is_two_clicks(self):
+        self.assertFalse(self.second(self.first(), 10.4), "Qt: less than the interval")
+        self.assertFalse(self.second(self.first(), 11.0))
+
+    def test_elsewhere_is_two_clicks(self):
+        self.assertFalse(self.second(self.first(), 10.2, pixel=(430, 300), aim=yawed(5.0)))
+
+    def test_a_shaky_hand_still_double_clicks(self):
+        # the drawn laser landed 12 pixels away, but the hand turned less than a degree
+        self.assertTrue(self.second(self.first(), 10.2, pixel=(412, 300), aim=yawed(0.8)))
+        self.assertFalse(self.second(self.first(), 10.2, pixel=(412, 300), aim=yawed(1.5)),
+                         "two quick clicks on neighbouring edges stay two clicks")
+        self.assertFalse(self.second(self.first(), 10.2, pixel=(412, 300), origin=(10.0, -200.0, 0.0)))
+
+    def test_no_first_click(self):
+        self.assertFalse(self.second(None, 10.2))
+        self.assertFalse(self.second(self.first(t=10.3), 10.2), "a clock that went back")
+
+    def test_qts_defaults_when_qt_cannot_say(self):
+        self.assertEqual((core.DOUBLE_CLICK_S, core.DOUBLE_CLICK_PX), (0.4, 5))
+
+
 class Up(unittest.TestCase):
     def test_carried_along(self):
         up = core.carry_up((0.0, 0.0, 1.0), m.normalized((0.0, 1.0, 0.2)))
