@@ -39,7 +39,7 @@ S5 A sketch dimension shows its value (Luca, 2026-12-13, picture vr22-13: "the m
    deleted.
 S6 A is the right mouse button (Luca, 2026-12-13: "I propose the A button to be the right click"):
    the laser on the box's top face, A pressed and let go opens the right-click (marking) menu; B
-   opens nothing.
+   opens nothing: its tap is the Esc key (Luca, 2026-12-14; vr_buttons), one Esc.
 """
 
 import os
@@ -1044,6 +1044,7 @@ s6_menu.done_what = "the menu closed"
 
 
 def s6_b():
+    W["taps"] = _buttons().taps if _buttons() is not None else None
     a.hands().then(3, right={"secondary": True}).then(6, right={"secondary": False})
 
 
@@ -1051,8 +1052,18 @@ s6_b.done = lambda: a.hands().done()
 s6_b.done_what = "B pressed and let go on the design"
 
 
+def _buttons():
+    for slot in a.ctx().slots:
+        if slot.name == "buttons":
+            return slot.layer
+    return None
+
+
 def s6_b_checked():
     h.check("S6 B on the design opens nothing (A is the right click now)", popup() is None, popup())
+    buttons = _buttons()
+    h.check("S6 ... its tap is one Esc", buttons is not None and W.get("taps") is not None
+            and buttons.taps == W["taps"] + 1, (W.get("taps"), buttons and buttons.taps))
     look_at_top(laser=False)
 
 

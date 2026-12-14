@@ -250,5 +250,83 @@ class Poses(unittest.TestCase):
             self.assertEqual(r.aim, m.pose_from7(aim))
 
 
+
+# -- B: a tap is Esc, held while clicking it is Shift ---------------------------------------------
+class TapOrHold(unittest.TestCase):
+    """The right controller's B (Luca, 2026-12-14): a TAP (pressed and let go within the tap time,
+    no click in between) is Esc; HELD while the trigger or A clicks, the click carries Shift and
+    letting B go sends no Esc. A driven clock: the frames' own times, no waiting."""
+
+    def run_frames(self, steps, tap_s=0.4):
+        """steps: (time, right-hand buttons) a frame; answers the frames' times where a tap ended
+        and the Shift each frame said."""
+        tap, prev, taps, shifts, before = vi.Tap(), None, [], [], False
+        for time, buttons in steps:
+            prev = vi.read(vi.frame_dict(time, right=vi.hand_dict(grip=GRIP, aim=GRIP, **buttons)), prev)
+            right = prev.hands[1]
+            if tap.update(right, tap_s):
+                taps.append(time)
+            before = vi.shift(right, before, right.down("trigger") or right.down(vi.RIGHT_CLICK))
+            shifts.append(before)
+        return taps, shifts
+
+    def test_b_is_secondary(self):
+        self.assertEqual(vi.ESC_SHIFT, "secondary")
+        self.assertNotEqual(vi.ESC_SHIFT, vi.RIGHT_CLICK)
+
+    def test_a_quick_press_is_a_tap(self):
+        taps, _shifts = self.run_frames([(0.0, {}), (0.1, {"secondary": True}), (0.2, {"secondary": True}),
+                                         (0.3, {}), (0.4, {})])
+        self.assertEqual(taps, [0.3], "one Esc, when B is let go")
+
+    def test_held_longer_than_the_tap_time_is_no_tap(self):
+        taps, _shifts = self.run_frames([(0.0, {}), (0.1, {"secondary": True}), (0.6, {"secondary": True}),
+                                         (0.7, {})])
+        self.assertEqual(taps, [])
+
+    def test_the_tap_time_is_given(self):
+        steps = [(0.0, {}), (0.1, {"secondary": True}), (0.5, {})]  # held 0.4 s
+        self.assertEqual(self.run_frames(steps, tap_s=0.5)[0], [0.5])
+        self.assertEqual(self.run_frames(steps, tap_s=0.3)[0], [])
+
+    def test_a_click_while_held_is_shift_not_esc(self):
+        steps = [(0.0, {}), (0.05, {"secondary": True}), (0.1, {"secondary": True, "trigger": 1.0}),
+                 (0.15, {"secondary": True}), (0.2, {})]
+        taps, shifts = self.run_frames(steps)
+        self.assertEqual(taps, [], "B held for a Shift-click never sends Esc")
+        self.assertEqual(shifts, [False, True, True, True, False])
+
+    def test_a_right_click_while_held_also_uses_it(self):
+        steps = [(0.0, {}), (0.05, {"secondary": True}), (0.1, {"secondary": True, "primary": True}), (0.2, {})]
+        self.assertEqual(self.run_frames(steps)[0], [])
+
+    def test_the_next_tap_starts_afresh(self):
+        steps = [(0.0, {}), (0.05, {"secondary": True}), (0.1, {"secondary": True, "trigger": 1.0}), (0.2, {}),
+                 (1.0, {"secondary": True}), (1.1, {})]
+        self.assertEqual(self.run_frames(steps)[0], [1.1], "a click in the last hold is forgotten")
+
+    def test_a_trigger_already_held_is_no_click(self):
+        steps = [(0.0, {"trigger": 1.0}), (0.05, {"trigger": 1.0, "secondary": True}), (0.1, {"trigger": 1.0})]
+        self.assertEqual(self.run_frames(steps)[0], [0.1], "only a press while B is down counts")
+
+    def test_shift_stays_for_the_click_that_began_with_it(self):
+        steps = [(0.0, {}), (0.05, {"secondary": True}), (0.1, {"secondary": True, "trigger": 1.0}),
+                 (0.15, {"trigger": 1.0}), (0.2, {})]
+        _taps, shifts = self.run_frames(steps)
+        self.assertEqual(shifts, [False, True, True, True, False],
+                         "B let go before the trigger: the release still carries Shift")
+
+    def test_no_shift_without_b(self):
+        _taps, shifts = self.run_frames([(0.0, {}), (0.1, {"trigger": 1.0}), (0.2, {})])
+        self.assertEqual(shifts, [False, False, False])
+        self.assertFalse(vi.shift(None))
+
+    def test_no_hand(self):
+        tap = vi.Tap()
+        self.assertFalse(tap.update(None))
+
+    def test_tap_time_without_qt(self):
+        self.assertGreater(vi.tap_s(), 0.0)
+
 if __name__ == "__main__":
     unittest.main()

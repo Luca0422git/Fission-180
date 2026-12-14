@@ -61,8 +61,9 @@ from .compat import QtCore, QtWidgets
 # headset (Fission180Tests/gui/fake_xr.py) runs the whole VR app without one.
 XR_MODULE = None
 # The VR modules that do their part each frame, in this order (each has layer(ctx) -> an
-# object with name, update(ctx) and close()).
-LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
+# object with name, update(ctx) and close()). vr_buttons last: B's tap is Esc for whatever the
+# frame left open (a field typed into, a menu, the 3D view).
+LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer", "vr_buttons"]
 # Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
 EXTRA_LAYERS = []
 # QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): VR is the only screen on the

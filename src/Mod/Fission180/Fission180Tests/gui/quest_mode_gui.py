@@ -187,7 +187,7 @@ def c_running():
             and ctx.view is None, vr.STATE.get("doc"))
     names = [slot.name for slot in ctx.slots]
     h.check("C VR's text keyboard is one of its layers (after the number pad)",
-            names == ["menus", "panels", "keypad", "keyboard", "pointer"], names)
+            names == ["menus", "panels", "keypad", "keyboard", "pointer", "buttons"], names)
     h.check("C ... none switched off", all(slot.on for slot in ctx.slots), names)
     guarded = qm().status()["guarded"]
     h.check("C every way out of VR is guarded", sorted(guarded) == ["close", "escape", "tell", "toggle"], guarded)

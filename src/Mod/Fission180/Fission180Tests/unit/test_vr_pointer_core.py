@@ -211,6 +211,76 @@ def yawed(degrees):
     return m.normalized((math.tan(math.radians(degrees)), 1.0, 0.0))
 
 
+class DoubleClicks(unittest.TestCase):
+    """A second press of the same button within Qt's double-click time and DOUBLE_PX of the
+    first (as the first press's camera sees the laser) is a double click: Qt makes those only
+    out of a real mouse's presses (editing a placed sketch dimension needs one). The clock is
+    driven (the VR frame's time), nothing waits."""
+
+    def setUp(self):
+        # 0.6 mm a pixel where the laser hits (VirtualMouse's camera)
+        self.cam = core.camera_for("orthographic", (0, -200, 0), (0, 1, 0), 3.0, 5.0, 200.0, WIDE, WIDE.centre())
+        self.first = (self.cam, WIDE.centre())
+
+    def near(self, x_mm):
+        """near(): the second press's laser x_mm to the right of the first's."""
+        return lambda first: core.within_slop(first[0], WIDE, first[1], (x_mm, -200.0, 0.0), (0, 1, 0), 200.0,
+                                              core.DOUBLE_PX)
+
+    def test_two_quick_presses_at_one_spot(self):
+        d = core.DoubleClick()
+        self.assertFalse(d.press(10.0, "left", 0.4, self.first, self.near(0.0)))
+        self.assertTrue(d.press(10.25, "left", 0.4, self.first, self.near(0.0)))
+
+    def test_too_slow_is_two_clicks(self):
+        d = core.DoubleClick()
+        d.press(10.0, "left", 0.4, self.first)
+        self.assertFalse(d.press(10.4, "left", 0.4, self.first), "the double-click time is a strict limit (Qt)")
+        self.assertTrue(d.press(10.6, "left", 0.4, self.first), "the slow second press is the first of the next")
+
+    def test_the_interval_is_qts(self):
+        d = core.DoubleClick()
+        d.press(0.0, "left", 0.7, self.first)
+        self.assertTrue(d.press(0.6, "left", 0.7, self.first))
+
+    def test_a_few_pixels_only(self):
+        # DOUBLE_PX (6) pixels is 3.6 mm here: 3 mm is the same spot, 6 mm (10 pixels) is not
+        d = core.DoubleClick()
+        d.press(0.0, "left", 0.4, self.first)
+        self.assertTrue(d.press(0.2, "left", 0.4, self.first, self.near(3.0)))
+        d = core.DoubleClick()
+        d.press(0.0, "left", 0.4, self.first)
+        self.assertFalse(d.press(0.2, "left", 0.4, self.first, self.near(6.0)))
+
+    def test_another_button_is_no_double_click(self):
+        d = core.DoubleClick()
+        d.press(0.0, "right", 0.4, self.first)
+        self.assertFalse(d.press(0.1, "left", 0.4, self.first))
+        self.assertTrue(d.press(0.2, "left", 0.4, self.first))
+
+    def test_a_third_quick_press_is_a_single_click(self):
+        d = core.DoubleClick()
+        self.assertEqual([d.press(t, "left", 0.4, self.first) for t in (0.0, 0.1, 0.2, 0.3)],
+                         [False, True, False, True])
+
+    def test_reset_when_the_laser_leaves(self):
+        d = core.DoubleClick()
+        d.press(0.0, "left", 0.4, self.first)
+        d.reset()
+        self.assertFalse(d.press(0.1, "left", 0.4, self.first))
+
+    def test_a_clock_that_went_back_is_no_double_click(self):
+        d = core.DoubleClick()
+        d.press(5.0, "left", 0.4, self.first)
+        self.assertFalse(d.press(1.0, "left", 0.4, self.first))
+
+    def test_slop_is_a_parameter(self):
+        # 3 mm is 5 pixels: outside a held click's SLOP_PX (4), inside DOUBLE_PX (6)
+        args = (self.cam, WIDE, WIDE.centre(), (3.0, -200.0, 0.0), (0, 1, 0), 200.0)
+        self.assertFalse(core.within_slop(*args))
+        self.assertTrue(core.within_slop(*args, slop_px=core.DOUBLE_PX))
+
+
 class PressHolds(unittest.TestCase):
     """A press stays where it was pressed (a click, not yet a drag) judged by the HAND's own aim
     since the press, never by the drawn laser: the drawn laser has weight (vr_math.
