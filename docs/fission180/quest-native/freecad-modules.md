@@ -246,7 +246,8 @@ Build rules that matter for a trimmed Quest build:
    flatmesh. *(Verification: wave 2 has since patched this rule, for Android only, at
    `InitializeFreeCADBuildOptions.cmake:206-219`, core-patches.md #23; the line numbers above are
    from before that patch. The `REQUIRES_MODS` rules of rule 2 do not switch modules on: they
-   stop the configure with `SEND_ERROR`, `CheckInterModuleDependencies.cmake:11-14`.)*
+   make the configure fail with `SEND_ERROR` and switch the dependent module off,
+   `CheckInterModuleDependencies.cmake:11-13`.)*
 4. `libE57Format` is built unless an external one is used (`src/3rdParty/CMakeLists.txt:8-10`);
    only Points uses it.
 5. **ICU is a hard dependency of FreeCAD's core**: `libFreeCADBase.so` links `libicuuc` and
@@ -262,7 +263,8 @@ Build rules that matter for a trimmed Quest build:
 
 Fission's own CMake (`src/Mod/Fission180/CMakeLists.txt`) only copies Python and assets;
 Fission180XR (`src/Mod/Fission180XR/CMakeLists.txt:13-58`) links the OpenXR loader, OpenGL,
-Coin and Python (its Android binding is W4's).
+Coin and Python (its Android binding is W4's). *(Verification: that file gained an Android
+branch at 05:52, after this report; the desktop links are now at `:87-99`.)*
 
 ## 6. Proposed tiers and the size each adds
 
@@ -272,15 +274,19 @@ not counted).
 
 | Tier | What it holds | Adds |
 |-|-|-|
-| **Core** | FreeCAD Base/App/Gui + Coin + Qt + the libraries they link (221.2 MB), Python 3.11 standard library without tests/idle/tkinter (34.9), FreeCAD Ext + `share/Gui` (1.6), PySide6 with 11 Qt bindings (the 6 Fission uses, see 2.2, and 5 more kept to be safe) + shiboken6 (27.9; the whole PySide6 folder is 43), Qt plugins (10.2), Fission's program without tests/docs (25.3; 17.7 MB of it is Python source) | **321.1 MB** |
+| **Core** | FreeCAD Base/App/Gui + Coin + Qt + the libraries they link (221.2 MB), Python 3.11 standard library without tests/idle/tkinter (34.9), FreeCAD Ext + `share/Gui` (1.6), PySide6 with 11 Qt bindings (the 6 Fission uses, see 2.2, and 5 more kept to be safe) + shiboken6 (27.9; the whole PySide6 folder is 44.8 without `__pycache__`, *verification: was "43"*), Qt plugins (10.2), Fission's program without tests/docs (25.3; 17.7 MB of it is Python source) | **321.1 MB** |
 | **1: model in VR** | Part + PartGui and OpenCASCADE (98.9), Sketcher (14.0), PartDesign (8.2), Materials (0.7), Show (0.1), pivy (17.0; only `_coin.so` + `coin.py` are needed: 14.4), numpy (72.1, of which OpenBLAS 41.4), Fission180XR (not in the AppImage) | **+211.0 MB** (core + 1 = 532 MB) |
 | **2: everyday workspaces** | Mesh (8.2), MeshPart without SMESH/VTK (1.7, needs rule 3's patch), Import (2.9), Spreadsheet (3.8), Assembly + OndselSolver (8.7), Measure (1.8), TechDraw (17.6), Draft (29.0, of which `Draft_rc.py` 26.0), Surface (1.2, optional) | **+75.0 MB** (607 MB) |
 | **3: left out at first** | SMESH + netgen + VTK (81.5), FEM + `ccx` + gmsh (103.1), CAM + opencamlib (13.8), PIL (2.2), matplotlib (17.9); video as MP4 (needs an `ffmpeg` program, `animation_video.py:11`; AVI needs nothing extra) | **+218.4 MB** (825 MB) |
-| Never | BIM + ifcopenshell (154.6), ReverseEngineering + Points + Inspection with PCL (130.9), AddonManager, Start, Help, Tux, Web, Test, Robot, OpenSCAD, Idf, Plot (24.9), and the rest of the AppImage (other conda packages such as scipy, pandas, sympy, VTK's Python, GTK, PostgreSQL, Tcl; tests; `__pycache__`) | 310.5 + 2,071.6 MB |
+| Never | BIM + ifcopenshell (154.6), ReverseEngineering + Points + Inspection with PCL (130.9), AddonManager, Start, Help, Tux, Web, Test, Robot, OpenSCAD, Idf, Plot (24.9), and the rest of the AppImage (other conda packages such as scipy, pandas, sympy, VTK's Python, GTK, PostgreSQL, Tcl; tests; `__pycache__`) | 310.5 + 2,096.5 MB (*verification: was 2,071.6; recomputed as the AppImage files no tier counts, 24,614 files; the old figure subtracted Fission's 25.3 MB, which is not in the AppImage*) |
 
 What tier 1 gives on the Quest: create and edit sketches, every solid and sheet metal / plastic
 feature, fillets, holes, patterns, move/align, surfaces made with Part, appearance and
-materials, parameters, timeline, AI tools, VR. Tier 2 adds: the MESH workspace (except
+materials, parameters, timeline, AI tools (*verification:* except the AI tools that mesh a body
+through MeshPart, e.g. `ai/actions/verify_actions.py:795`, `ai/actions/analysis_actions.py:528`,
+and the AI drawing tools, which need tier 2; plastic advice also meshes but falls back to the
+unmeshed shape, `plastic_advice.py:358-367`),
+VR. Tier 2 adds: the MESH workspace (except
 "Remesh with gmsh", a FreeCAD command in the ribbon that needs the gmsh program), STL/3MF/OBJ
 and STEP/IGES/DXF/DWG/SVG import and export (DWG also needs an external converter,
 `exchange.py:406-415`), drawings, joints.
@@ -292,13 +298,15 @@ whether each can go is a **guess** until W2/W3 build them:
 
 - OpenBLAS 41.4 MB under numpy: an Android numpy could use a smaller BLAS or none.
 - libstdc++ 21.3 MB: Android uses `libc++_shared.so` (plan section 2).
-- ICU data 30.7 MB: needed (section 5 rule 5), but ICU's data can be trimmed.
+- ICU data 30.7 MB: needed (section 5 rule 5), but ICU's data can be trimmed. *(Verification:
+  superseded: core patch #23 now builds the Android version without ICU at all.)*
 - FreeImage and image codecs 11.2 MB (only via OCCT's TKService/TKV3d): an OCCT built without
   FreeImage drops them.
 - X11, xcb, GLX, glib, D-Bus and the xcb Qt plugins: replaced by Qt's Android platform plugin.
 - OCCT data exchange libraries (STEP/IGES/glTF/STL, 14.9 MB) are linked by Part itself, so they
   stay even in tier 1.
-- Python bytecode: Fission's `__pycache__` in the sandbox is 25.2 MB on top of 17.7 MB of source;
+- Python bytecode: Fission's `__pycache__` in the sandbox is 25.2 MB of Python 3.11 `.pyc` on top
+  of 17.7 MB of source (the sandbox also holds 20.3 MB of Python 3.13 `.pyc`, not shipped);
   shipping one of the two, not both, is W3's choice.
 
 ## 8. Risks and what wave 2 should do

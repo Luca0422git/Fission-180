@@ -12,7 +12,8 @@ Run by tools/fission180/android/quest_mode_check.sh, two ways:
 
 What is checked:
 A  at start: Quest mode is on; FreeCAD's BIM and Draft workbenches did not run their start-up
-   code (not registered, their 38 MB / 26 MB icon modules never imported); OpenBLAS starts one
+   code (not registered, their 38 MB / 26 MB icon modules never imported), nor Tux (it imports
+   BIM's icons); OpenBLAS starts one
    thread; FreeCAD's splash screen is off; Fission is the workbench FreeCAD opened in.
 B  windows: the main window is WA_DontShowOnScreen, laid out (visible to Qt) but never on the
    screen; Qt's on-screen keyboard is off; Qt's own file dialogs.
@@ -30,6 +31,9 @@ G  VR's text keyboard: a dialog asking for a name opens with its name field read
    password field shows dots on the keyboard, never the text; a number field is the number pad's
    (no keyboard); back on the name, Enter takes it (the dialog's OK) and the keyboard goes.
 H  the source cache was emptied once Fission's start settled.
+At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
+first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
+that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
 
 The result: quest_mode-result.json in FISSION180_SMOKE_OUT (the harness's), screenshots there.
 """
@@ -95,7 +99,10 @@ def a_at_start():
     h.check("A ... so neither workbench is registered", "BIMWorkbench" not in workbenches
             and "DraftWorkbench" not in workbenches, sorted(workbenches))
     h.check("A ... and their icon modules (38 MB and 26 MB of Python) were never imported",
-            "Arch_rc" not in sys.modules and "Draft_rc" not in sys.modules)
+            "Arch_rc" not in sys.modules and "Draft_rc" not in sys.modules,
+            [m for m in ("Arch_rc", "Draft_rc") if m in sys.modules])
+    h.check("A Tux's start-up (it imports BIM's icons) is not run either", "Tux" in disabled
+            and "NavigationIndicatorGui" not in sys.modules)
     h.check("A OpenBLAS starts one thread", os.environ.get("OPENBLAS_NUM_THREADS") == "1",
             os.environ.get("OPENBLAS_NUM_THREADS"))
     general = App.ParamGet("User parameter:BaseApp/Preferences/General")
@@ -204,8 +211,25 @@ e_design.done_what = "VR shows the new design"
 
 
 def _gl():
+    """(the design's 3D view, its drawing widget: a QOpenGLWidget, which PySide gives as a plain
+    QWidget, FreeCAD's subclass being unknown to it)."""
     view = Gui.getDocument(S["doc"]).ActiveView
     return view, view.graphicsView().viewport()
+
+
+def _gl_made(widget):
+    """QOpenGLWidget::isValid(): True once the widget made its OpenGL context. Read through the
+    C++ function (Linux): PySide's wrapper of FreeCAD's widget is a plain QWidget and hides it.
+    On a normal desktop run it says True for the 3D view (checked by hand, 2026-12-14)."""
+    import ctypes
+
+    import shiboken6
+
+    with open("/proc/self/maps", "r", encoding="utf-8") as maps:
+        path = next(line.split()[-1] for line in maps if "libQt6OpenGLWidgets.so" in line)
+    is_valid = ctypes.CDLL(path)._ZNK13QOpenGLWidget7isValidEv
+    is_valid.restype, is_valid.argtypes = ctypes.c_bool, [ctypes.c_void_p]
+    return bool(is_valid(shiboken6.getCppPointer(widget)[0]))
 
 
 def e_quiet_view():
@@ -216,7 +240,7 @@ def e_quiet_view():
     h.check("E ... counted by Quest mode", qm().status()["quiet_views"] >= 1, qm().status())
     h.check("E ... and its real size (VR's laser drives it at a pixel)", gl.width() > 100 and gl.height() > 100,
             gl.size())
-    S["gl_valid"] = gl.isValid()
+    S["gl_valid"] = _gl_made(gl)
     h.note("gl", "the 3D view's OpenGL widget made its context: %s" % S["gl_valid"])
     S["counter"] = PaintCounter()
     gl.installEventFilter(S["counter"])
@@ -238,7 +262,7 @@ def e_no_paint():
     _view, gl = _gl()
     h.check("E no paint event reached the desktop 3D view while VR showed frames", S["paints"] == 0, S["paints"])
     h.check("E ... and its OpenGL context was never made (only VR's own context runs Coin)",
-            not gl.isValid(), (S.get("gl_valid"), gl.isValid()))
+            not S.get("gl_valid") and not _gl_made(gl), (S.get("gl_valid"), _gl_made(gl)))
 
 
 # -- F --------------------------------------------------------------------------------------------

@@ -21,9 +21,9 @@ things worth fixing for the headset, biggest first:
    pointer passes over. Asking once per face and looking in the likely place first gives
    exactly the same faces in 0.1 s (S15-01).
 2. **Every open command dialog with a drag arrow costs about 5 % of a processor core while you
-   only look at it.** Each arrow checks itself 33 times a second, and each check asks Coin for
-   the same values 11 to 16 times over (each question costs 30 to 90 microseconds through the
-   Python bridge). Reading them once per check halves it, with the arrow, its box and its
+   only look at it.** Each arrow checks itself 33 times a second, and each check asks Coin 16
+   times for two values that cannot change within the check (the arrow's distance 11 times, the
+   view's scale 5 times; each question costs 30 to 90 microseconds through the Python bridge). Reading them once per check halves it, with the arrow, its box and its
    highlight exactly as before; skipping checks when nothing moved would save almost all of it
    (S15-02). In VR this runs on the same thread that has to deliver the headset's frames.
 3. **Designs with tapped holes get slower after every change.** The dashed "cosmetic" thread
@@ -216,9 +216,9 @@ times slower per core than this sandbox; nothing here ran on a headset.
   (0.1-0.5 s each, sandbox); 4-11 ms and a scene-graph change per refresh where nothing changed.
 - Risk: low. The key must include every input of `cosmetic_threads` / `cosmetic_spots` (listed
   above); a missed one would show an old thread until the next change of the hole.
-- Test: `hole_thread.py`, `hole_thread_inside.py`, `modeling2_holes.py`,
-  `book_library2_thread_look.py`, `book_hardware_holes.py` (they read
-  `CosmeticThreads.count()`), plus a new check: the node object is the same after a recompute
+- Test: `hole_thread.py`, `hole_tapped.py`, `hole_qa_thread.py`, `modeling2_holes.py`,
+  `book_library2_thread_look.py` (they read `CosmeticThreads`), `hole_thread_inside.py`,
+  `book_hardware_holes.py`, plus a new check: the node object is the same after a recompute
   of an unrelated step, and a tapped through-all hole's refresh costs < 5 ms after its first.
 
 ### S15-04 The tooltip card keeps every picture it ever showed (RAM; per hover, kept for the session)
@@ -235,7 +235,7 @@ times slower per core than this sandbox; nothing here ran on a headset.
   tooltip waits anyway.
 - Saving: up to ~92 MB (378 -> 8 pictures kept), about 2 MB kept at most.
 - Risk: none (the same pixmap from the same file).
-- Test: `tips_hover.py`, `tips_sketch_drawing_hover.py` (they read `show_seconds`); a GUI check
+- Test: `tips_hover.py` (it reads `show_seconds`), `tips_sketch_drawing_hover.py`; a GUI check
   that `len(card._pictures) <= 8` after 30 expanded tooltips.
 
 ### S15-05 The timeline's read asks FreeCAD about 22 things per step, many of them more than once (CPU; idle and while anything changes)
@@ -465,9 +465,10 @@ times slower per core than this sandbox; nothing here ran on a headset.
   shading's own redraw already called `areas.refresh` for the same change, this is a duplicate;
   skipping it when the layer had and has no text would save that work, but it also stops
   clearing the area hover at that moment. Verify both before changing.
-- Thread and Unfold dialogs' selection gates (`thread_ui.py:308-321`, `unfold_panel.py:136-145`)
+- Thread and sheet-metal flat dialogs' selection gates (`hole_common.py:208-232` calls
+  `allow` for what lights up under the mouse; `thread_ui.py:308-321`, `unfold_panel.py:152-167`)
   read the part's `Shape` (and `Shape.Solids`) per preselection while open: per hover event,
-  small on the parts tried.
+  not measured.
 
 ## Notes for other workstreams
 

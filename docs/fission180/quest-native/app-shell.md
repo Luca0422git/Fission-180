@@ -142,11 +142,13 @@ Fission180XR, gl4es and the OpenXR loader.
 ### 5.1 How Python finds itself
 
 FreeCAD starts Python with `PyConfig_InitIsolatedConfig` (`src/Base/Interpreter.cpp:617-619`),
-which ignores `PYTHONHOME` and `PYTHONPATH` (isolated configuration: environment not used). So the
+which ignores `PYTHONHOME` and `PYTHONPATH`: it sets `use_environment = 0`
+(`python/cpython@v3.11.14:Python/initconfig.c:805-818`); FreeCAD then sets `isolated = 0` but
+leaves `use_environment` alone. So the
 environment cannot steer it; the **layout** does. CPython 3.11's path calculation
-(`python/cpython@v3.11.14:Modules/getpath.py`) takes the executable from `argv[0]` (`:263-265`),
-then searches upwards from its folder for `lib/python311.zip` (`:569-579`) and for
-`lib/python3.11/lib-dynload` (`:597-599`), and builds `sys.path` from them (`:640-690`).
+(`python/cpython@v3.11.14:Modules/getpath.py`) takes the executable from `argv[0]` (`:266-268`),
+then searches upwards from its folder for `lib/python311.zip` (`:568-579`) and for
+`lib/python3.11/lib-dynload` (`:598-606`), and builds `sys.path` from them (`:640-735`).
 So both `main()`s pass `argv[0] = <F180_HOME>/bin/Fission180` (an empty file) and the app lays out:
 
 ```
@@ -214,7 +216,7 @@ does not install".
 ### 6.1 Requested FreeCAD change (W3, `FISSION180:` + core-patches entry)
 
 FreeCAD finds its home folder (where `Mod/`, `lib/`, `Ext/` are) from `/proc/self/exe` on Linux
-unless Python is already running (`src/App/ApplicationDirectories.cpp:703-752`). On Android
+unless Python is already running (`src/App/ApplicationDirectories.cpp:703-752`: `Py_IsInitialized()` at `:710`, `readlink("/proc/self/exe")` at `:737`). On Android
 `/proc/self/exe` is the system's `app_process64` (every app is forked from Android's zygote), so
 FreeCAD would look in `/system/`. Proposed, inside the existing Linux branch:
 
@@ -233,8 +235,8 @@ FreeCAD would look in `/system/`. Proposed, inside the existing Linux branch:
 (the branch FreeCAD already uses when it is imported from a running Python: `realpath(argv[0])`,
 home = its folder's parent). Without it the Fission app starts with no modules.
 Not changeable from the app side: pre-starting Python ourselves would take that branch, but then
-FreeCAD skips `PythonStdOutput::init_type()` and keeps `_global` empty, and its shutdown calls
-`PyEval_RestoreThread(nullptr)`, a fatal error (`src/Base/Interpreter.cpp:651-660, 681-689`).
+FreeCAD skips `PythonStdOutput::init_type()` and keeps `_global` empty (`src/Base/Interpreter.cpp:653-658`), and its shutdown calls
+`PyEval_RestoreThread(this->_global)` with it, a fatal error in CPython (`:681-689`).
 
 ### 6.2 What W3's build must deliver for the APK
 
