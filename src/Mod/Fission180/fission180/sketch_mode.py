@@ -3801,18 +3801,29 @@ def _bools(text):
 
 
 # -- circumscribed polygon ------------------------------------------------------------------
+_TOOL_PANEL = {"widget": None}  # FreeCAD's tool panel (TaskSketcherTool) found last
+
+
 def polygon_tool_active():
     """True while FreeCAD's polygon tool is running (its "Sides" field is shown)."""
     try:
-        for widget in Gui.getMainWindow().findChildren(QtWidgets.QWidget):
-            if widget.metaObject().className() != "SketcherGui::TaskSketcherTool":
-                continue
-            if not widget.isVisible():
-                return False
-            for label in widget.findChildren(QtWidgets.QLabel):
-                if label.isVisible() and label.text().strip().startswith("Sides"):
-                    return True
+        # The tool panel is kept once found and looked for again only when Qt has deleted
+        # it: going through every widget of the main window 33 times a second cost more than
+        # all the rest of the circumscribed polygon's preview.
+        widget = _TOOL_PANEL["widget"]
+        if widget is None or not _is_valid(widget):
+            widget = None
+            for candidate in Gui.getMainWindow().findChildren(QtWidgets.QWidget):
+                if candidate.metaObject().className() == "SketcherGui::TaskSketcherTool":
+                    widget = candidate
+                    break
+            _TOOL_PANEL["widget"] = widget
+        if widget is None or not widget.isVisible():
             return False
+        for label in widget.findChildren(QtWidgets.QLabel):
+            if label.isVisible() and label.text().strip().startswith("Sides"):
+                return True
+        return False
     except Exception:
         pass
     return False
@@ -3906,6 +3917,7 @@ class PolygonPreview:
         self.active = False
         self.node = None
         self.saved = None
+        self.written = None  # the corners last written to our Coin nodes
         self._timer = QtCore.QTimer()
         self._timer.setInterval(self.POLL_MS)
         self._timer.timeout.connect(self._poll)
@@ -3965,13 +3977,20 @@ class PolygonPreview:
             self.node.addChild(self.coords)
             self.node.addChild(self.lines)
             parent.addChild(self.node)
+            self.written = None
         if self.saved is None:
             self.saved = style.style.getValue()
-        self.draw_style.lineWidth = style.lineWidth.getValue()
+        # (each poll writes only what changed: writing a Coin value, even the same one, makes
+        # the view draw again, 33 times a second with the pointer still)
+        width = style.lineWidth.getValue()
+        if self.draw_style.lineWidth.getValue() != width:
+            self.draw_style.lineWidth = width
         points = [tuple(v.getValue()) for v in coords.point.getValues(0)]
         if len(points) < 6:
-            self.coords.point.setNum(0)
-            self.lines.numVertices.setNum(0)
+            if self.written != []:
+                self.coords.point.setNum(0)
+                self.lines.numVertices.setNum(0)
+                self.written = []
             if style.style.getValue() != self.saved:
                 style.style = self.saved
             return
@@ -3991,8 +4010,10 @@ class PolygonPreview:
                 (cx + grow * (cos_t * x - sin_t * y), cy + grow * (sin_t * x + cos_t * y), z)
             )
         out.append(out[0])
-        self.coords.point.setValues(0, len(out), out)
-        self.lines.numVertices.setValue(len(out))
+        if out != self.written:
+            self.coords.point.setValues(0, len(out), out)
+            self.lines.numVertices.setValue(len(out))
+            self.written = out
 
     def stop(self):
         self._timer.stop()
@@ -4013,6 +4034,7 @@ class PolygonPreview:
                 pass
         self.node = None
         self.saved = None
+        self.written = None
 
     def remove(self):
         self.stop()
