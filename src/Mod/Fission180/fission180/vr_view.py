@@ -70,7 +70,10 @@ EXTRA_LAYERS = []
 # also adds vr_keyboard to LAYER_MODULES and guards toggle, Context.close_vr and _tell there.
 EMPTY_START = False
 
-IDLE_MS = 20  # while the headset shows no frames yet (no picture wanted): look again in 20 ms
+# While the headset shows no frames (no picture wanted: the session is not running yet, or the
+# headset sleeps): look again in 100 ms. 10 wake-ups a second instead of 50 (it was 20 ms); the
+# first frame after the headset wakes up comes at most this much later.
+IDLE_MS = 100
 FOLLOW_EVERY_S = 0.5  # how often VR looks which design is in front (it shows that one)
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 
