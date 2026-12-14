@@ -72,12 +72,41 @@ def index_for(shape):
     _CACHE.append(idx)
     while len(_CACHE) > _LIMIT:
         _CACHE.pop(0)
+    _watch_closes()
     return idx
 
 
 def forget():
     """Drop every index (tests; a document closed)."""
     del _CACHE[:]
+
+
+class _CloseWatch:
+    """Each index holds its part's shape (and so the 3D view's mesh of it): when a design
+    closes, the indexes are dropped, so its parts do not stay in memory. An index still needed
+    is made again on its next use (the same snaps)."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            forget()
+        except Exception:
+            pass
+
+
+_WATCH = {"observer": None}
+
+
+def _watch_closes():
+    """Start watching for closed designs (once). Never raises."""
+    if _WATCH["observer"] is not None:
+        return
+    _WATCH["observer"] = _CloseWatch()
+    try:
+        App.addDocumentObserver(_WATCH["observer"])
+    except Exception as exc:
+        from . import log
+
+        log("Joint snaps: closed designs are not watched (%s)" % exc)
 
 
 def snaps(shape, element):
