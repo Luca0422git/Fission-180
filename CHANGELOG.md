@@ -8,6 +8,49 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.3.2.vr.3.2
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3.1: Home and the AI panel in
+VR, typing in VR, double-click, Esc and Shift on the controllers, the reasons behind a refused
+click, and the View tab's freezes fixed.
+
+### Added
+
+- **Home in VR.** While the Home tab is in front, VR shows the Home page as a big screen in front
+  of you (placed once, it never follows your head): New design, Open, search, and two trigger
+  pulls on a design's tile open it; A on a tile opens its menu. When a design opens, the screen
+  goes and the design shows. VR can now also start on Home.
+- **The AI panel in VR.** ≡ > AI panel (or UTILITIES > AI) shows the AI panel beside your left
+  controller, live: what the AI does appears in its Activity list within a second. Its X, or the
+  same entry, closes it. A chat message is typed on the real keyboard (a note says so).
+- **Typing in VR.** The number pad now opens for a sketch dimension's value (and a sketch
+  fillet's radius) and for Change Parameters' cells. Every text box (renaming, SKETCH > Text,
+  parameter names, search) gets the pad's new **ABC page**, a small keyboard with Shift and Space;
+  ABC / 123 switch pages, so a formula like width/2 can be typed.
+- **Double-click, Esc and Shift on the controllers.** Two quick trigger pulls on the design are a
+  double-click (change a dimension, select a whole chain of lines, end a line chain). **B is Esc**
+  (ends a tool, closes a value box or a menu; in the View workspace B does nothing). **Holding the
+  left trigger is Shift** when no left-hand panel is open: clicks add to the selection, and the
+  right controller's display shows "+".
+- **VR tells you why.** What Fission says next to the mouse on the desktop (why a tool did not
+  start, why a step cannot move there, the sketch tool's prompt) now shows as a short line under
+  the laser's dot, refusals in orange; it fades after a few seconds. While Fission saves a
+  version or recomputes for a long time, VR shows "Saving a version of ..." / "Working ..."
+  instead of a silently frozen picture. A selection box dragged with the laser is drawn in VR.
+- **The navigation bar in VR.** ≡ > Navigation bar: display, grid, snaps: the desktop's
+  navigation bar as a page (Snap to Grid, Incremental Move, Set Increments, Grid Settings, the
+  visual styles, show or hide sketches and planes), greyed and ticked as on the desktop.
+
+### Fixed
+
+- **Clicking a face in the View tab no longer freezes Fission** (3 to 5 seconds on a big
+  design), and in View nothing is selected or highlighted by a click any more: a slightly moving
+  click became a selection box that searched every face, edge and corner of the design.
+- **On Windows, the View tab's own menu shows again** ("clicking the View button does nothing"):
+  the full screen window hid every menu and tooltip behind it; it now gets the thin border that
+  lets them show.
+- **A lit A, B, X, Y or menu button keeps its letter readable** (it was covered by the glow).
+
 ## 0.1.0-beta.4.3.2.vr.3.1
 
 **Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3: Extrude no longer freezes on
