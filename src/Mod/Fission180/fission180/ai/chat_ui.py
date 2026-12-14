@@ -66,6 +66,7 @@ class ChatPanel(QtWidgets.QWidget):
         self.events = queue.Queue()  # (kind, data) from the worker
         self.calls = queue.Queue()  # tool calls waiting for Fission 180's thread
         self.worker = None
+        self._models_thread = None
         self._live = None  # the AI's paragraph being written: {"text", "start", "dirty"}
         self._turn_shown = False  # this step's words are on screen already (streamed)
         column = QtWidgets.QVBoxLayout(self)
@@ -140,10 +141,11 @@ class ChatPanel(QtWidgets.QWidget):
         self.new_button.clicked.connect(self.new_chat)
         row.addWidget(self.new_button)
         column.addLayout(row)
+        # Empties the queues every 50 ms, but only while a worker thread runs or they hold
+        # something: send() and list_models() start it, _drain stops it when all is done
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(50)
         self.timer.timeout.connect(self._drain)
-        self.timer.start()
         self._restore()
         self.provider.currentIndexChanged.connect(self._provider_changed)
         self._provider_changed()
@@ -330,6 +332,7 @@ class ChatPanel(QtWidgets.QWidget):
                 target=self._work, args=(chat, text), name="Fission180AIChat", daemon=True
             )
             self.worker.start()
+            self._wake()
             return True
         except Exception as exc:
             warn("AI chat: %s" % exc)
@@ -354,6 +357,19 @@ class ChatPanel(QtWidgets.QWidget):
                 "image_png_base64": None,
             }
         return job["result"]
+
+    def _wake(self):
+        """A worker thread was started: the timer takes what it hands over."""
+        if not self.timer.isActive():
+            self.timer.start()
+
+    def _idle(self):
+        """No worker thread can hand anything over any more and nothing waits. (The threads
+        are looked at first: one that has ended puts nothing in the queues after that.)"""
+        for thread in (self.worker, self._models_thread):
+            if thread is not None and thread.is_alive():
+                return False
+        return self.events.empty() and self.calls.empty()
 
     def _drain(self):
         """Fission 180's thread: run waiting tool calls, show the worker's events."""
@@ -382,6 +398,8 @@ class ChatPanel(QtWidgets.QWidget):
                     data = {"text": "" if data is None else str(data)}
                 self._event(kind, data)
             self._render_live()
+            if self._idle():
+                self.timer.stop()
         except RuntimeError:
             pass  # (the panel was closed)
         except Exception as exc:
@@ -451,6 +469,7 @@ class ChatPanel(QtWidgets.QWidget):
 
         self._models_thread = threading.Thread(target=fetch, daemon=True)
         self._models_thread.start()
+        self._wake()
 
     def _models(self, found):
         self.models_button.setEnabled(True)
