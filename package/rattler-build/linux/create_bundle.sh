@@ -43,6 +43,26 @@ cp AppDir/org.fission180.Fission180.png AppDir/.DirIcon
 find . -path "*/__pycache__/*" -delete
 find . -name "*.pyc" -type f -delete
 
+# FISSION180: ship Python's bytecode, compiled here (docs/fission180/core-patches.md #22,
+# efficiency E1-02). A mounted AppImage is read-only, so without it every start compiled the
+# ~770 modules it imports again: +3.3 to 5.3 s and +34 MiB at every start. Timestamp .pyc
+# (Python's default): the AppImage keeps the files' times, so they stay valid, and a .py
+# replaced later (a quick update) is compiled again, never run stale. What a start imports:
+# the standard library, FreeCAD's and Fission 180's modules, and from site-packages the
+# packages start-up imports (numpy, pivy, PySide6, shiboken6, defusedxml, freecad). A file
+# that cannot be compiled is left as source (its module compiles when imported, as before).
+python_lib=$("${conda_env}/bin/python" -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
+"${conda_env}/bin/python" -m compileall -q -j 0 -x '/(site-packages|tests?|idle_test)/' \
+    "${python_lib}" || echo "Some standard library files were left as source."
+for package in numpy pivy PySide6 shiboken6 defusedxml freecad; do
+    if [ -d "${python_lib}/site-packages/${package}" ]; then
+        "${conda_env}/bin/python" -m compileall -q -j 0 -x '/tests?/' \
+            "${python_lib}/site-packages/${package}" || echo "Some ${package} files were left as source."
+    fi
+done
+"${conda_env}/bin/python" -m compileall -q -j 0 "${conda_env}/Mod" "${conda_env}/Ext" \
+    || echo "Some FreeCAD / Fission 180 module files were left as source."
+
 # reduce size
 rm -rf ${conda_env}/conda-meta/
 rm -rf ${conda_env}/doc/global/
