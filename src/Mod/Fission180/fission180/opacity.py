@@ -197,9 +197,21 @@ def _shapes_in(component):
 
 
 def _meshes(doc):
+    """The design's mesh bodies, in its order. Asked from FreeCAD's own filter, not a Python
+    pass over every object after each recompute, undo and redo (a VEX robot: 6,000 objects,
+    S09-15); not asked at all while FreeCAD's Mesh module is not loaded (no mesh body can
+    exist then, and asking for its type would load it)."""
+    import sys
+
     from . import mesh
 
-    return [o for o in doc.Objects if mesh.is_mesh(o)]
+    if "Mesh" not in sys.modules:
+        return []
+    try:
+        found = doc.findObjects("Mesh::Feature")  # Mesh::FeaturePython too (derived)
+    except Exception:
+        found = doc.Objects
+    return [o for o in found if mesh.is_mesh(o)]
 
 
 def apply(doc):
