@@ -28,7 +28,8 @@
 #          model: every file compiled with -include f180_gl_names.h -idirafter <prefix>/include/gl4es,
 #          linked to libgl4es_f180.so: docs/fission180/quest-native/gl4es-proof.md section 4), and name
 #          the module with the target Python's EXT_SUFFIX.
-#   - Two fixes of pivy itself, written to be sent upstream as they are (no FISSION180 markers; each
+#   - Two fixes of pivy itself, kept in our tree only (Luca, 2026-12-14: nothing is offered to outside
+#     projects; they carry no FISSION180 markers; each
 #     file starts with its description; docs/fission180/quest-native/efficiency/vr-frame.md E3-02):
 #       pivy-typemaps-leak.patch: every Python str turned into an SbName or SbString (getField("x"),
 #          node.field, setName, SoType.fromName, ...) leaked a bytes object (44 B per
@@ -98,7 +99,7 @@ PIVY_TREE="399dab8650ea0ade96b07ea76a08159998ba9466"
 # conda-forge's recipe pins for https://github.com/coin3d/pivy/archive/refs/tags/0.6.9.tar.gz:
 PIVY_TAR_SHA256="3a2003eb08e9dcb23f288d2440d3eee3ee557bf8815335a79eb64617cd705d42"
 PIVY_TGZ_SHA256="c207f5ed73089b2281356da4a504c38faaab90900b95639c80772d9d25ba0bbc"
-# Applied in this order by step "source" (patch -p1): ours, then the two fixes meant for upstream pivy.
+# Applied in this order by step "source" (patch -p1): ours, then our two fixes of pivy itself.
 PATCHES=(android.patch pivy-typemaps-leak.patch pivy-cast-type-cache.patch)
 COIN_VERSION="4.0.9"
 PY_MM="3.11"
