@@ -13,6 +13,8 @@
        tracking (optional),
        OpenXR permissions and the queries for the runtime broker (Khronos loader AAR 1.1.49's
        manifest), internet (AI, NAS).
+     - The app's icon (its Library tile): res/mipmap-*/ic_launcher.png, Fission's own mark, made by
+       tools/fission180/make_app_icons.py (check_apk.sh checks it is in the APK).
      - No %%INSERT_PERMISSIONS / %%INSERT_FEATURES: everything is declared here, so androiddeployqt
        adds no second glEsVersion. No minSdk/targetSdk here: Gradle sets them (34 / 34). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -47,6 +49,7 @@
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:label="@LABEL@"
+        android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
         android:allowBackup="false"
         android:allowNativeHeapPointerTagging="false">

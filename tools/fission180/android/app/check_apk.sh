@@ -14,6 +14,7 @@
 # - aapt2: package, SDK levels (min 34, target 34), arm64-v8a only, the manifest's Quest/OpenXR
 #   entries (both VR categories, vr_only, head tracking, passthrough, ES 3.2, OpenXR permissions
 #   and queries, focus aware, supported devices, extractNativeLibs=true), Qt's library lists
+# - the app's icon: the manifest names one and the APK holds ic_launcher.png in all five densities
 # - every file in lib/arm64-v8a is lib*.so (Android installs nothing else), AArch64, and every
 #   library it needs is in the APK or one of Android's public NDK libraries (API 34); no
 #   build-machine paths; one Qt, one libc++_shared.so
@@ -134,9 +135,28 @@ if bundled:
 if not any(x.endswith(";Qt6Core_arm64-v8a") for x in qt_libs):
     bad("qt_libs does not list Qt6Core")
 
-# --- libraries ---------------------------------------------------------------------------------------
+# --- the app's icon (its Library tile): Fission's own mark in every density --------------------------
 z = zipfile.ZipFile(apk)
 names = z.namelist()
+# aapt2: "application-icon-160:'res/mipmap-mdpi-v4/ic_launcher.png'" per density, and
+# "application: label='...' icon='res/...'" (icon='' when the manifest names none).
+icons = dict(re.findall(r"^application-icon-(\d+):'([^']*)'", badging, re.M))
+app_icon = re.search(r"^application: .*?icon='([^']*)'", badging, re.M)
+icon_lines = []
+for dpi, density in (("160", "mdpi"), ("240", "hdpi"), ("320", "xhdpi"), ("480", "xxhdpi"), ("640", "xxxhdpi")):
+    path = icons.get(dpi, "")
+    ok = (path.endswith("/ic_launcher.png") and ("mipmap-%s" % density) in path and path in names
+          and z.read(path)[:8] == b"\x89PNG\r\n\x1a\n")
+    icon_lines.append(("ok      " if ok else "MISSING ") + "%s (%s dpi): %s" % (density, dpi, path or "-"))
+    if not ok:
+        bad("app icon: no ic_launcher.png for %s (%s dpi) in the APK (android/res/mipmap-%s, "
+            "tools/fission180/make_app_icons.py)" % (density, dpi, density))
+if not app_icon or not app_icon.group(1):
+    bad("app icon: the manifest's <application> names no android:icon (@mipmap/ic_launcher)")
+show("app icon (android:icon=@mipmap/ic_launcher)",
+     ["application icon: %s" % (app_icon.group(1) if app_icon and app_icon.group(1) else "NONE")] + icon_lines)
+
+# --- libraries ---------------------------------------------------------------------------------------
 libs = sorted(n for n in names if n.startswith("lib/"))
 os.makedirs(os.path.join(tmp, "lib"), exist_ok=True)
 own = set()
