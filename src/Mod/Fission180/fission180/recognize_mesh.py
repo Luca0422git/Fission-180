@@ -41,6 +41,15 @@ def describe_mesh(mesh, options=None, faceted=None):
     """recognize.describe()'s dict for a mesh (Mesh.Mesh, or an object with a .Mesh).
     faceted: the solid already made from these triangles (insert.solid_from_mesh, a rebuild's
     reference), in the mesh's coordinates: not made again (beta 3 QA: minutes on a big mesh)."""
+    try:
+        return _describe_mesh(mesh, options, faceted)
+    finally:
+        # the faceted solid and its faces strips() kept for this reading (up to thousands of
+        # faces): not kept once the answer is made
+        _FACES.clear()
+
+
+def _describe_mesh(mesh, options, faceted):
     options = dict(options or {})
     mesh = getattr(mesh, "Mesh", mesh)
     if mesh is None or getattr(mesh, "CountFacets", 0) == 0:

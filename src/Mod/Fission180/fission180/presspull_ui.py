@@ -1254,6 +1254,12 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             self._remove_cut_preview()
         except Exception as exc:
             warn("cut preview: %s" % exc)
+        try:
+            # the faces the drag's previews shared (the part's shape and its faces): not kept
+            # once the dialog is gone
+            core._UNMOVED.clear()
+        except Exception as exc:
+            warn("Press Pull: %s" % exc)
         super().cleanup()
 
 
