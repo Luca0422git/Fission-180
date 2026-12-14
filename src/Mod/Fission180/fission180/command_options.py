@@ -31,6 +31,7 @@ def save_overrides(data):
     path = os.path.join(folder, "shortcuts.json")
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(data, handle, indent=2, sort_keys=True)
+    shortcuts.forget_overrides()
     rebind()
 
 

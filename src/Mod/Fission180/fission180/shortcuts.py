@@ -13,8 +13,10 @@ restore() deletes the shortcuts and gives the parked keys back.
 Per-machine overrides: <user data>/Fission180/shortcuts.json, {"Command_Name": "Key"}.
 """
 
+import copy
 import json
 import os
+import stat
 
 from . import config, log, warn
 
@@ -50,14 +52,36 @@ def _kept():
     return FreeCAD.ParamGet(PARKED)
 
 
+# shortcuts.json as last read, with the file's stamp (time, size, file number): building the
+# ribbon asks for the keys of every entry, 1,200 times, and each time the file was opened and
+# read again (E1-12). It is read again when the stamp changes, or after forget_overrides()
+# (Change Keyboard Shortcut writes the file).
+_READ = {"stamp": None, "data": None}
+
+
+def forget_overrides():
+    """Read shortcuts.json again at the next look (it was just written)."""
+    _READ["stamp"] = _READ["data"] = None
+
+
 def _overrides():
     try:
         import FreeCAD
 
         path = os.path.join(FreeCAD.getUserAppDataDir(), "Fission180", "shortcuts.json")
-        if os.path.isfile(path):
+        try:
+            info = os.stat(path)
+        except (OSError, ValueError):
+            return {}  # (no file: as os.path.isfile says)
+        if not stat.S_ISREG(info.st_mode):
+            return {}
+        stamp = (path, info.st_mtime_ns, info.st_ctime_ns, info.st_size, info.st_ino)
+        if _READ["stamp"] != stamp:
+            forget_overrides()
             with open(path, "r", encoding="utf-8") as handle:
-                return json.load(handle)
+                data = json.load(handle)
+            _READ["stamp"], _READ["data"] = stamp, data
+        return copy.copy(_READ["data"])  # (a copy: the caller may change it)
     except Exception as exc:
         warn("could not read shortcuts.json: %s" % exc)
     return {}
