@@ -255,6 +255,31 @@ class Constraints(unittest.TestCase):
         items = [("Distance", 2, 0, U, 0, U, 0, "Part::GeomArcOfCircle")]
         self.assertEqual(core.copied_constraints(items, self.MAP), ([], []))
 
+    def test_constraints_among_the_picked_copy_the_same(self):
+        # picked once for all copies (efficiency S14-11): every copy gets what it got from
+        # the whole list, in the same order, moved or turned
+        import random
+
+        items = self.items() + [
+            ("Symmetric", 0, 1, 1, 2, 2, 3, self.LINE),
+            ("Symmetric", 0, 1, 3, 2, 2, 3, self.LINE),
+            ("Coincident", U, 0, U, 0, U, 0, self.LINE),  # names no curve
+            ("PointOnObject", 0, 1, -2, 0, U, 0, self.LINE),  # on the Y axis
+        ]
+        rng = random.Random(11)
+        for _ in range(300):
+            first, second, third = (rng.choice([0, 1, 2, 3, -1, -2, U]) for _k in range(3))
+            kind = rng.choice(["Coincident", "Equal", "Radius", "Distance", "Angle", "Tangent"])
+            items.append((kind, first, rng.randint(0, 3), second, 0, third, 0, self.LINE))
+        picked = core.among(items, set(self.MAP))
+        self.assertLess(len(picked), len(items))
+        self.assertEqual(picked, [i for i in items if i in picked])  # (the same order)
+        for turns in (False, True):
+            self.assertEqual(
+                core.copied_constraints(picked, self.MAP, turns=turns),
+                core.copied_constraints(items, self.MAP, turns=turns),
+            )
+
 
 class Vectors(unittest.TestCase):
     def test_unit_and_perpendicular(self):

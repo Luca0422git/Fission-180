@@ -361,6 +361,19 @@ def _args(kind, first, first_pos, second, second_pos, third, third_pos):
     return None
 
 
+def among(constraints, curves):
+    """The constraints (copied_constraints' items) naming curves, all of them in `curves`:
+    the only ones copied_constraints can copy or tie for a mapping of those curves. Picked
+    once for all the copies of a pattern, instead of every copy looking through the whole
+    sketch (1,000 constraints x 2,500 copies: 1.35 s, S14-11). The same order."""
+    out = []
+    for item in constraints:
+        refs = [g for g in (item[1], item[3], item[5]) if g != GEO_UNDEF]
+        if refs and all(g in curves for g in refs):
+            out.append(item)
+    return out
+
+
 def copied_constraints(constraints, mapping, turns=False):
     """(copied, ties) for one copy. constraints: [(type, first, first_pos, second, second_pos,
     third, third_pos, curve_type_of_first)] of the sketch; mapping {original: copy} of the

@@ -841,6 +841,7 @@ class _PatternTool(draw.DrawTool):
         )
         loose = set(untied)
         shape = []
+        items = core.among(items, set(picked))  # (every mapping's curves are the picked ones)
         for mapping in mappings:
             copied, sized = core.copied_constraints(items, mapping, turns=turns)
             by_copy = {v: k for k, v in mapping.items()}
