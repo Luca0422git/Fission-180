@@ -185,6 +185,24 @@ does (`harness.task_button`).
 - **Test**: GUI scenario: enter and leave a sketch 5 times; the count of `QMenu` widgets and of all
   widgets is the same after the 2nd and the 5th cycle (`qt_probe.py ph_sketchcycle`,
   `ph_workbench`); FreeCAD's menus still work from the application menu (open it, run Help > About).
+- **Verification (2026-12-14): CONFIRMED; fix (a) safe with the test above.** Code read again:
+  `src/Gui/MenuManager.cpp:224` `menuBar->clear()`, `:226` `actions = menuBar->actions()` (empty, so
+  `findAction` never finds a menu to reuse), `:240` `menuBar->addMenu(...)` creates a new menu each
+  time; nothing deletes the old ones (`:264-267` only hides the actions still listed). Sketch edit does
+  switch workbench (FreeCAD's `EditingWorkbench` property, `src/Mod/Sketcher/Gui/ViewProviderSketch.cpp:609-613`,
+  default `SketcherWorkbench`). The raw data agree with the numbers: `E1.json workbench` 1491 -> 1549
+  -> 1607 -> 1665 -> 1723 widgets, orphans 29 -> 45 -> 61 -> 77 -> 93, malloc +1.18 MB per round trip;
+  `workbench_orphans_deleted` 93 menus, 325 widgets, 6,458,240 bytes; `D1.json sketchcycle` 1561 ->
+  1793 widgets and 398.22 -> 404.55 MB over 4 cycles (+58 widgets, +1.58 MB each). Fix (a) runs at the
+  right moment: FreeCAD activates the workbench (menus built, `Workbench::activated` ->
+  `MenuManager::setup`, `src/Gui/Workbench.cpp:468-471`) before `MainWindow::activateWorkbench`
+  emits `workbenchActivated` (`src/Gui/Application.cpp:1845-1847`). The only Fission reader of
+  FreeCAD's menus (`ribbon_ui.py:933-940`, the application menu, and `report_ui.add_help_entry`,
+  `report_ui.py:451-469`) reads `menuBar().actions()` afresh each time it opens and keeps no pointer.
+  Not re-run here (data and code agree). Extra note: the D1 sketch cycle also grew **+678 Python
+  objects per cycle** against +20 for the plain workbench switch (E1): about 0.4 MB of each sketch
+  cycle's 1.58 MB is something else than these menus (not traced; see "Missed" in the verification
+  section).
 
 ### E8-03 On the Quest the browser and the timeline work for a panel nobody sees
 
@@ -259,6 +277,26 @@ does (`harness.task_button`).
 - **Test**: unit test of the guard (a fake widget records calls). GUI: Move/Copy scenario
   (`sketch_move` scenarios) green; a counting test: 50 `MovePanel.refresh()` with nothing changed send
   0 `StyleChange` events (`qt_probe.py ph_sketchmove`).
+- **Verification (2026-12-14): CONFIRMED; fix safe.** Re-measured on its own (plain PySide6 6.8.3,
+  offscreen, Fission's `theme._QSS` with every colour filled in: 8,222 characters, 80 rules;
+  `E8-qt-ui-verify/micro/same_qss.py`, 2 runs x 5 x 200 calls): `setStyleSheet(same text)` on a shown
+  button **61-102 us** (medians 74-75), and exactly 1 `StyleChange` + 2 `PaletteChange` per call; the
+  compare-first guard 0.3-1.2 us (median 0.4) with no event; the same text on a dialog of 61 widgets
+  7.1-9.2 ms (7,438 `StyleChange` for 20 calls). The real window's 230-331 us is about 3x this bare
+  case (deeper parents, more widgets); the mechanism and the event counts agree. `setStyleSheet("")`
+  on a widget with no own sheet is already cheap (0.2-1.9 us: Qt returns early), so in
+  `MovePanel.refresh` (`sketch_move_tool.py:1399, 1409`) only the field marked `_ACTIVE` costs; the
+  refresh runs once per drag event (`drag_grab` ends in `_changed()`, `sketch_move_tool.py:927`).
+  CAM Simulate: `show_now` sets `self.collisions` style on every 60 ms tick
+  (`manufacture_simulate_ui.py:25, 156-162, 217, 232`), but the same tick also rebuilds the
+  simulation scene (`manufacture_view.show_simulation`, `:188-192`), so the style sheet is a small part
+  of that tick. Behaviour: no Fission code re-sets the same text to force a re-polish (grep
+  `setStyleSheet(...styleSheet())`: none); the three places that set a property next to a style sheet
+  (`neon_qss_panels.py:510, 522`, `parameters_complete.py:296`) store data, not selector inputs, and
+  the property-driven selectors (`sketch_draw.py:524-525`, `neon_qss_panels.py:252-255`) are re-polished
+  with `unpolish/polish` (`sketch_draw.py:645-648, 846-849`, `neon_qss_panels.py:619-621`). The hook
+  must compare with the translated text (what `styleSheet()` returns), as written. Saving on the
+  Quest: modest (a few % of one core during a Move/Copy drag), real.
 
 ### E8-05 A click on a browser eye, a rename or an activation re-reads the whole design
 
@@ -278,6 +316,23 @@ does (`harness.task_button`).
   clicked rows must cover them (walk `core.walk(node)` as `_set_visible` already does).
 - **Test**: browser GUI scenarios (eye, rename, activate, components) green; a count test: one eye
   click runs 0 `BrowserWidget.tree` calls and repaints only the rows concerned.
+- **Verification (2026-12-14): UNCERTAIN: the cost is real, the fix as written does not remove it.**
+  The code path is as described (`browser_ui.py:1949-1966` -> `:2287-2289` -> `refresh(force=True)`
+  `:1494-1515`, full `tree()` read `:1457-1475`, `_rebuild` `:1517-1532`), and B1 has the cost
+  (browser `refresh` 26-53 ms per change, `_rebuild` 2.9-5.7 ms). But an eye click changes the
+  object's `Visibility`, which moves `doc_epoch` ("FreeCAD's own Visibility follows the view's, and the
+  App watch sees it", `doc_epoch.py:83-85`; B1 `doc hide` rows: `epoch_delta` 1). So with the click
+  updating rows in place and "the next poll's normal (gated) read catching anything else", that poll
+  (at most 500 ms later, `browser_ui.py:1282-1284`) finds the gate ready, reads the whole design
+  anyway, and, because `core.signature` contains each node's `visible` (`browser_core.py:480-493`)
+  while `self._sig` is the old one, rebuilds every row too. The work only moves by up to half a
+  second; the hitch stays. To save it, the in-place update must also bring `self._tree` / `self._sig`
+  up to date and record the new key (`self._gate.done(doc_epoch.key())`), which takes over the
+  correctness duty of the read for that change (component eyes, `body_visibility`'s sketch rules,
+  origin rows); the 5 s safety read (`doc_epoch.py:23`) would repair any mismatch, visibly, later.
+  Saving as written: none; with that harder fix up to the measured 28-47 ms per click. Risk of the
+  harder fix: medium-high. Rename / Activate: the same reasoning (a label or the active body moves
+  the key too: `doc_epoch.py:10-12`).
 
 ### E8-06 On the Quest, window parts that VR never shows still paint into memory
 
@@ -322,6 +377,21 @@ does (`harness.task_button`).
   `_build_row` puts them; compare the resulting widget order with a full rebuild in a test.
 - **Test**: timeline GUI scenarios green; a test that the row's widget order after an incremental
   update equals a full rebuild's, and that adding a step at the end paints fewer than 10 step buttons.
+- **Verification (2026-12-14): UNCERTAIN: the saving holds only when every step fits in the panel.**
+  Code as described (`timeline_ui.py:906-925, 935-945, 947-1021, 1065-1099`). Tested what the fix
+  changes on its own (`E8-qt-ui-verify/micro/timeline_relayout.py`, plain PySide6 6.8.3: a
+  `QScrollArea` holding a row of 80 fixed-size step buttons + stretch, like the timeline; counts of
+  step-button paints): with the whole row visible (panel 2,400 px), adding 2 steps at the end
+  repainted **82** buttons with the take-all-and-re-add rebuild and **2** with `insertWidget`; with a
+  row longer than the panel (1,200 px, the case where many steps make it matter) both ways repainted
+  **55** (every visible button: the row's inner widget grows, and Qt repaints it whole), and removing
+  2 steps also 55 / 55. `WA_StaticContents` on the row's inner widget made removal 0 / 0 but adding
+  still 55 / 53. In Fission, `_marker_into_view` then scrolls to the marker after a new step
+  (`timeline_ui.py:1012-1021`), which repaints the visible buttons again. The 80-step B1 design is at
+  the boundary (80 steps in an 1,800 px timeline: 91 paints for an add, 45 for an undo). So: ~4-5 ms
+  saved per add only for short designs whose steps all fit; little or nothing for long ones, where the
+  cost is paid. Wave 2 should measure on a long timeline before taking this; the incremental-order
+  test the report asks for stays needed.
 
 ### E8-08 A blinking text cursor in a dialog shown in VR re-copies the whole dialog twice a second
 

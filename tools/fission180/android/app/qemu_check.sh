@@ -138,13 +138,16 @@ export FREECAD_USER_HOME="${F180_USER}/freecad" FREECAD_USER_DATA="${F180_USER}/
 mkdir -p "${FREECAD_USER_HOME}" "${FREECAD_USER_TEMP}"
 f180_log "qemu: the APK's FreeCAD + Fission on Android 10's bionic, one load group (log ${W}/fission.log)"
 set +e
-(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/fission-results.json" \
+# (Android 10 keeps ICU, which libandroid.so needs (the OpenXR loader and Qt's plugin need libandroid), in
+#  its runtime APEX: on the device the linker's namespace config adds that folder; here the path does)
+SYSLIBS="/apex/com.android.runtime/lib64"
+(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" TMPDIR="${W}/tmp" F180_QEMU_RESULTS="${W}/fission-results.json" \
     F180_QEMU_FONT="${FONT}" COIN_FONT_PATH="${W}/fonts" COIN_DEBUG_FONTSUPPORT=1 \
     timeout 3600 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" group "${W}/first.txt" \
     "${W}/nativelibs/libfission180_app.so" "${F180_HOME}/bin/Fission180" "${W}/f180_fission_qemu.py" \
     "${W}/bindings.txt") > "${W}/fission.log" 2>&1
 FC_RC=$?
-(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs" timeout 900 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" control \
+(cd "${W}" && LD_LIBRARY_PATH="${W}/nativelibs:${SYSLIBS}" timeout 900 qemu-aarch64 -L "${ROOT}" "${W}/qemu_fcprobe" control \
     "${W}/bindings.txt" libFreeCADApp.so libpym.lib.Materials.so) > "${W}/control.log" 2>&1
 set -e
 grep -v -e "^BIND " -e "unused DT entry" "${W}/fission.log" | grep -E "Fission 180|Error|rror:|Traceback|FAIL" \

@@ -91,6 +91,7 @@ int main(int argc, char** argv)
         while (first && fscanf(first, "%511s", lib) == 1) {
             void* h = dlopen(lib, RTLD_NOW);   /* each its own group, as Qt's Java loader */
             printf("[Fission 180] fcprobe: before main(): dlopen %s: %s\n", lib, h ? "ok" : dlerror());
+            fflush(stdout);
             if (!h) {
                 return 9;
             }
