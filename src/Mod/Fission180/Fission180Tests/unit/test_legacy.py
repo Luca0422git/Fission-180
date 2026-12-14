@@ -264,6 +264,68 @@ class Designs(unittest.TestCase):
         self.assertTrue(legacy.saved_by_sciforge(path))
 
 
+class AiApps(unittest.TestCase):
+    """repoint_ai_apps(): an AI app set up for SciForge is set up for Fission 180. It looks
+    at the apps' files with installers alone; ai_ui (and the whole AI stack behind it) is
+    imported only for an app that still names SciForge."""
+
+    def setUp(self):
+        from fission180.ai import installers
+
+        self.installers = installers
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.claude = os.path.join(self.root, "claude.json")
+        self.gemini = os.path.join(self.root, "gemini.json")
+        saved = (installers.claude_desktop_config_path, installers.gemini_settings_path)
+        installers.claude_desktop_config_path = lambda: self.claude
+        installers.gemini_settings_path = lambda: self.gemini
+
+        def restore():
+            installers.claude_desktop_config_path, installers.gemini_settings_path = saved
+
+        self.addCleanup(restore)
+        self.warned = []
+        saved_warn = legacy._warn
+        legacy._warn = self.warned.append
+        self.addCleanup(setattr, legacy, "_warn", saved_warn)
+        self.had_ai_ui = sys.modules.get("fission180.ai_ui")
+        self.addCleanup(self._put_back_ai_ui)
+
+    def _put_back_ai_ui(self):
+        sys.modules.pop("fission180.ai_ui", None)
+        if self.had_ai_ui is not None:
+            sys.modules["fission180.ai_ui"] = self.had_ai_ui
+
+    def _write(self, path, servers):
+        with open(path, "w", encoding="utf-8") as stream:
+            json.dump({"mcpServers": servers}, stream)
+
+    def test_nothing_set_up_for_sciforge_leaves_ai_ui_alone(self):
+        sys.modules.pop("fission180.ai_ui", None)
+        self._write(self.claude, {"fission180": {"command": "x", "args": []}})
+        legacy.repoint_ai_apps()  # (no Gemini file at all)
+        self.assertNotIn("fission180.ai_ui", sys.modules)
+        self.assertEqual(self.warned, [])
+        with open(self.claude, encoding="utf-8") as stream:
+            self.assertEqual(json.load(stream)["mcpServers"], {"fission180": {"command": "x", "args": []}})
+
+    def test_an_app_set_up_for_sciforge_starts_fission180(self):
+        import types
+
+        stand_in = types.ModuleType("fission180.ai_ui")
+        stand_in.server_command = lambda: ("python3", ["fission180_mcp.py"])
+        sys.modules["fission180.ai_ui"] = stand_in
+        self._write(self.gemini, {"sciforge": {"command": "old", "args": []}, "other": {}})
+        legacy.repoint_ai_apps()
+        self.assertEqual(self.warned, [])
+        with open(self.gemini, encoding="utf-8") as stream:
+            servers = json.load(stream)["mcpServers"]
+        self.assertNotIn("sciforge", servers)
+        self.assertEqual(servers["fission180"], {"command": "python3", "args": ["fission180_mcp.py"]})
+        self.assertIn("other", servers)
+
+
 class UserFiles(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()

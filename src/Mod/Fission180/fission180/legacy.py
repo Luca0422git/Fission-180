@@ -526,11 +526,12 @@ def repoint_ai_apps():
     """An AI app set up for SciForge (its MCP server entry "sciforge") is set up for
     Fission 180 instead (the same as Add an AI; the app's file is backed up first)."""
     try:
-        from . import ai_ui
-        from .ai import installers
+        from .ai import installers  # (alone: ai_ui brings the whole AI stack with it)
 
         for path in (installers.claude_desktop_config_path(), installers.gemini_settings_path()):
             if path and installers.is_configured(path, server_name=OLD_LOW):
+                from . import ai_ui  # (only for an app still set up for SciForge)
+
                 command, args = ai_ui.server_command()
                 installers.remove_from_json_config(path, server_name=OLD_LOW)
                 installers.add_to_json_config(path, command, args)
