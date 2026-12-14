@@ -108,7 +108,8 @@ class Typing:
 
 
 def ctx_with(**layers):
-    return types.SimpleNamespace(slots=[types.SimpleNamespace(name=name, layer=layer) for name, layer in layers.items()])
+    slots = [types.SimpleNamespace(name=name, layer=layer) for name, layer in layers.items()]
+    return types.SimpleNamespace(slots=slots)
 
 
 class TypedField(unittest.TestCase):

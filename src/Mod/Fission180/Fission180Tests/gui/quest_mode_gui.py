@@ -1155,23 +1155,27 @@ def _drag_probe(base):
     item = QtWidgets.QListWidgetItem("Steel")
     item.setData(QtCore.Qt.UserRole, "steel")
     view.addItem(item)
+    view.show()  # (QListView takes no move while hidden; in Quest mode it is off the screen anyway)
     view.doItemsLayout()
     return view, item
 
 
 def _press_move_release(view, item):
-    """The laser's events on a row (what vr_panels sends): press, a move past Qt's drag distance
-    along the row, release there."""
+    """The laser's events on a row (what vr_panels sends): press, moves along the row past Qt's
+    drag distance (Qt enters its drag state at the first move and starts the drag at a later one
+    past the distance), release there."""
     from PySide import QtGui
 
     start = view.visualItemRect(item).center()
-    far = start + QtCore.QPoint(QtWidgets.QApplication.startDragDistance() + 20, 0)
-    target = view.viewport()
-    for kind, at, buttons in ((QtCore.QEvent.MouseButtonPress, start, QtCore.Qt.LeftButton),
-                              (QtCore.QEvent.MouseMove, far, QtCore.Qt.LeftButton),
-                              (QtCore.QEvent.MouseButtonRelease, far, QtCore.Qt.NoButton)):
-        event = QtGui.QMouseEvent(kind, QtCore.QPointF(at), QtCore.QPointF(target.mapToGlobal(at)),
-                                  QtCore.Qt.LeftButton, buttons, QtCore.Qt.NoModifier)
+    step = QtCore.QPoint(QtWidgets.QApplication.startDragDistance() // 2 + 2, 0)
+    moves = [(QtCore.QEvent.MouseMove, start + step * i, QtCore.Qt.LeftButton) for i in (1, 2, 3, 4)]
+    far = start + step * 4
+    for kind, at, buttons in ([(QtCore.QEvent.MouseButtonPress, start, QtCore.Qt.LeftButton)] + moves
+                              + [(QtCore.QEvent.MouseButtonRelease, far, QtCore.Qt.NoButton)]):
+        target = view.viewport()
+        button = QtCore.Qt.NoButton if kind == QtCore.QEvent.MouseMove else QtCore.Qt.LeftButton
+        event = QtGui.QMouseEvent(kind, QtCore.QPointF(at), QtCore.QPointF(target.mapToGlobal(at)), button,
+                                  buttons, QtCore.Qt.NoModifier)
         QtWidgets.QApplication.sendEvent(target, event)
 
 
@@ -1184,6 +1188,7 @@ def g2_drags():
         _press_move_release(view, item)
         h.check("G2 %s's list: a laser press and move starts no Qt drag" % name, view.drags == 0, view.drags)
         h.check("G2 ... the press and release on its row still click it", view.clicks == 1, view.clicks)
+        view.close()
         view.deleteLater()
     # (the probe sees a drag: with drags on, as on the desktop, the same press and move start one)
     view, item = _drag_probe(appearance_ui._SwatchList)
@@ -1194,6 +1199,7 @@ def g2_drags():
         pointer.drags_work = saved
     h.check("G2 (control: with drags on, as on the desktop, the same press and move start a drag)",
             view.drags == 1 and view.clicks == 0, (view.drags, view.clicks))
+    view.close()
     view.deleteLater()
 
 
@@ -1326,6 +1332,7 @@ STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_desig
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
-         g_done, g2_dialog, g2_click, g2_formula_key, g2_formula, g2_esc, g2_esc_checked, g2_drags, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
+         g_done, g2_dialog, g2_click, g2_formula_key, g2_formula, g2_esc, g2_esc_checked, g2_drags,
+         k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
          m_no_paint, m_ribbon_menu, m_ribbon_menu_seen]
 h.run("quest_mode", STEPS, paced_by="state")

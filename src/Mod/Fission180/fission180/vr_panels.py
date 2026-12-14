@@ -21,9 +21,9 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
   moves, the right trigger (left button), A (right button: vr_input.RIGHT_CLICK) and the right
   thumbstick (wheel), with a small buzz on a press; while B is held the mirrored widgets' mouse
   events carry Shift (Luca, 2026-12-14: B held while clicking is Shift; vr_input.shift). A press
-  that starts on a panel is released there (review focus 1). It also shows the X panel and every pop-up window as panels
-  (vr_windows.py), and while VR runs FreeCAD's file dialogs are Qt's own (the native Windows one
-  cannot be shown in VR).
+  that starts on a panel is released there (review focus 1). It also shows the X panel and every
+  pop-up window as panels (vr_windows.py), and while VR runs FreeCAD's file dialogs are Qt's own
+  (the native Windows one cannot be shown in VR).
 
 Every handler catches everything and logs once ("[Fission 180] VR panels: ...").
 """
