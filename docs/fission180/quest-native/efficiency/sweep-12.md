@@ -98,6 +98,22 @@ objects.
 - Tests: `simres_out_of_date.py`, `sim_setup_browser.py`, `sim_setup_components.py`,
   `simres_reopen.py`, `sim_qa_speed.py`; unit `test_simulation_core.py`; new: a counter of
   `_shape_key` computations across two browser reads with no change must be 0 the second time.
+- **Verification (2026-12-14): CONFIRMED; fix needs one change.** Both calls are real:
+  `simulation_browser.py:91` -> `mesh_summary` (`simulation.py:3855-3863`, only once a mesh was
+  made) and `:126` -> `out_of_date` (`simulation.py:4085-4087`, only once solved) each run
+  `_shape_key` (3879-3924) per body. The browser poll (`browser_ui.py:1477-1491`) re-reads after
+  the Gate's 5 s (`doc_epoch.py:23`), pausing at most `POLL_PAUSE` 4 x the last read
+  (`browser_ui.py:460`), so a 0.3 s read still comes every ~5 s. Re-measured (sandbox,
+  freecadcmd, same 366-face plate, 5 runs, medians): Volume 36.8 ms, Area 53.8 ms,
+  CenterOfMass 54.8 ms, the three `len(...)` 35.1 ms; `countElement` x3 0.68 ms. Edge case in
+  the fix as written: `hashCode()` is the TShape address plus Location
+  (`src/Mod/Part/App/ShapeMapHasher.h:41-47`); a new body shape built at a freed one's address
+  with the same counts, box and placement (the docstring's own "hole moved along a plate") would
+  return the old key and show the study as up to date. The code already admits this for
+  `_geometry_key` (`simulation.py:951-952`). My trial (200 freed/new shape pairs) did not
+  reproduce it, but the fix should keep one entry per (document, body) that holds the shape
+  object itself (its TShape then cannot be freed and reused) and test `isSame` plus the global
+  placement: same values, no stale hit possible, at most one old shape kept per body.
 
 ### S12-02 Two document observers both complete a sketch's areas after every sketch compute (cpu, per operation, every user)
 
@@ -123,6 +139,13 @@ objects.
 - Risk: none if the Filler is installed first (it is); the memo variant also covers any order.
 - Tests: `sketch_areas.py`, `sketch_areas_face.py`, `sketch_areas_more.py`,
   `book_extrude_areas.py`; unit `test_sketch_area_id_freecad.py`; golden models.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** `Filler` is added first
+  (`sketch_area_fill.py:102-104`), then `sketch_area_id.install` (108 -> `sketch_area_id.py:719-723`);
+  these are the only `install` paths (`extrude.py:157`, `timeline_ops.py:333`); areas are on for
+  every new sketch (`sketch_mode.py:141`). FreeCAD calls observers in connection order, so the
+  Follower's `complete` (`sketch_area_id.py:644`) always runs after the Filler's and adds nothing.
+  Re-ran `s12/fill.py`: the second `complete()` 27.7 ms median (25.4-57.9), a sketch FreeCAD
+  filled itself 16.4 ms (15.3-17.4): the saving holds.
 
 ### S12-03 With a finished sketch on a face visible, every mouse move tests every area of it with OpenCASCADE (cpu/battery, per event, every user)
 
@@ -153,6 +176,16 @@ objects.
   itself is cached under.
 - Tests: `sketch_areas_face.py`, `sketch_areas.py`, `sketch_areas_more.py`,
   `book_extrude_areas.py`, the Press Pull scenarios that click face areas.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** Line 234 skips the throttle whenever the
+  last pass saw any visible sketch with own face areas (`face_areas` is set from
+  `over is not None`, 270), then every sketch is walked (248-278). Re-ran `s12/inside.py`: 30
+  areas, `isInside` on all 2.09 ms vs box first 0.11 ms (same hit); the `Faces` list 0.68 ms.
+  A FreeCAD `BoundBox` holds the whole face (`TopoShape.cpp:1126-1148`, OCC adds the
+  triangulation's deflection before the box is read), so the enlarged-box test only drops faces
+  that cannot contain the point. Recommended: keep the `InternalShape` object in the cache entry
+  (the existing stamp, `extrude.py:237`, is a pair of TShape hashes). Moving the filter to the
+  views: the module explains why that failed before (`sketch_area_pick.py:339-342`); the single
+  dispatcher is the safer variant.
 
 ### S12-04 The results animation rebuilds every drawn point from scratch on every frame (cpu, per frame)
 
@@ -182,6 +215,15 @@ objects.
   tolerances.
 - Tests: `simres_deformation.py`, `simres_cantilever.py`, `simres_inspect.py`,
   `simres_compare.py`; unit `test_simulation_results_core.py`.
+- **Verification (2026-12-14): CONFIRMED; fix needs two changes.** `_animate`
+  (`simulation_results_ui.py:1529-1551`) calls `set_factor` (view 381-384) and `update_tags` every
+  step. Re-ran `s12/anim.py`: current 27.2 ms, proposed 0.8 ms, `setValues` 49 ms; float32 output
+  identical on this data. (1) RAM not counted: `_base` and `_disp` are 2 x 220,000 x 3 float64 =
+  10.6 MB per display, and displays are kept (S12-08): build them when Animate starts and drop
+  them when it stops. (2) Keying the reaction places by the results stamp changes behaviour: today
+  the tags follow the constraint faces if the design is edited while results show
+  (`simulation_results.py:410-440` reads the current shapes); key them by
+  (`data.stamp`, `doc_epoch.value()`) or keep them only for the length of one animation.
 
 ### S12-05 Every Slice Plane slider step (and every legend or option change) redraws the whole result, not just what changed (cpu/gpu, per event)
 
@@ -214,6 +256,17 @@ objects.
   these nodes.
 - Tests: `simres_probes_slice.py`, `simres_inspect.py`, `simres_linear.py`,
   `simres_deformation.py`, `simres_report.py` (pictures).
+- **Verification (2026-12-14): CONFIRMED cost; the `_positions` change as written breaks two
+  callers.** `set_slice` -> full `apply()` (`simulation_results_ui.py:1229-1231`, 838-877).
+  Re-ran `s12/anim.py`: positions through lists 9.0 ms vs array 0.1 ms (identical), `set_factor`
+  27 ms + `setValues` 49 ms. But `_positions` also feeds the slice cap
+  (`simulation_results_ui.py:1271` -> view 472 `core.texture_coordinate`, which maps `None` to the
+  grey row and NaN to `(nan, 0.25)`, `simulation_results_core.py:317-321`) and the vector arrows'
+  colours (1288-1289, `map_colour(nan)` instead of `NO_VALUE`, core 278-286). Keep `_positions`
+  as it is for those and add an array variant for the `set_positions` callers
+  (`simulation_results_ui.py:847, 2138`; `simulation_results_panels.py:2837`). The
+  skip-when-equal parts are safe: only `ResultDisplay` writes those fields (view 356, 371, 384).
+  `Legend.fill`: check that it also restores the combos' current entries before skipping a refill.
 
 ### S12-06 One full copy of a body per pick when its component (or the body) is moved: glyphs, live preview, pre-check, reaction tags (freeze, per operation)
 
@@ -239,6 +292,14 @@ objects.
   The shapes are only read.
 - Tests: `sim_setup_components.py`, `sim_setup_glyphs.py`, `sim_qa_picks.py`,
   `sim_setup_kinds.py`, `journey_sim_bracket.py`, `simres_inspect.py` (reaction tags).
+- **Verification (2026-12-14): CONFIRMED; fix safe (per-call memo).** Re-measured (sandbox, a
+  Part::Feature holding the 366-face plate in an App::Part): `global_shape(copy=False)` 41.5 ms
+  moved, 0.03 ms not moved. Also copies when the body's own Placement is not identity
+  (`bodies.py:360`). Per pick: `resolve_picks` returns one row per pick
+  (`simulation.py:725-757`), so `_held_rows` (1162-1165) copies per pick; glyphs 328 via
+  394/412/433/568, Pin 479/482/489; `simulation.py:379, 399`. The per-call memo is the pattern
+  already used at `simulation.py:585-586` and 1590-1591. Prefer it over a module cache, which
+  would keep full transformed copies in RAM and carry the hash-reuse caveat of S12-01.
 
 ### S12-07 The contacts' geometry key builds every face, edge and vertex as Python objects, three times per pre-check (cpu, per operation)
 
@@ -261,6 +322,11 @@ objects.
   contact data to the three readers).
 - Tests: `sim_setup_two.py`, `sim_setup_odd.py`, `sim_qa_engine.py`; unit
   `test_simulation_core.py`; the simulation benchmarks (`run_tests.sh --only sim`).
+- **Verification (2026-12-14): CONFIRMED; fix safe.** `precheck` calls `contacts`,
+  `overlaps`, `slight_contacts` (`simulation.py:1324-1326`), each computing `_geometry_key`
+  (1005) before the cache lookup. Re-measured on the plate: the three `len(...)` 35.1 ms,
+  `countElement` 0.68 ms, same numbers (`countSubShapes`: `TopExp::MapShapes`,
+  `TopoShape.cpp:365-377`; `.Faces` through the ancestry cache, `TopoShapeExpansion.cpp:1133-1152`).
 
 ### S12-08 Results stay in memory per study for the whole session, with an unused copy of every node as a Python object (ram, per operation)
 
@@ -294,6 +360,17 @@ objects.
 - Tests: `simres_workspace.py`, `simres_reopen.py`, `simres_probes_slice.py`,
   `simres_compare.py`, `sim_qa_results_close.py`; a new check that `ResultData.results.points`
   is None and the index arrays are int32.
+- **Verification (2026-12-14): CONFIRMED; part (2) of the fix as written costs more than it
+  saves.** `Results.points` / `node_ids` are read only at `simulation_results.py:45-49`
+  (`Results.values` reads `self.result`, `simulation.py:3939-3961`; `simulation.py:2595` makes its
+  own `Results`), so (1) is safe. `SESSIONS` holds one Session per document
+  (`simulation_results_ui.py:142-148, 245-247`), `_CACHE` one ResultData per study. (2): every core
+  function turns index arrays into int64 on entry (`simulation_results_core.py:652, 812, 853,
+  1005, 1152, 1168, 1205`), so int32 storage would make a fresh int64 copy on every call (a slice
+  cut per slider step or animation frame: ~20 MB at 80,000 elements) unless those casts go too;
+  the face / edge key arithmetic (671-673, 785-786) multiplies by an `np.int64` and stays 64-bit.
+  (3) is the trade-off the report states (slower re-entry). Note `forget` is called only from
+  `_DocWatch.slotDeletedDocument` (`simulation_results_ui.py:423`; see S12-13).
 
 ### S12-09 Surface / Point Probes hover: a ray against every surface triangle, 25 times a second (cpu, per event)
 
@@ -312,6 +389,11 @@ objects.
   candidates of every cell the ray crosses are tested with the same formula and the smallest
   t, then the lowest index, wins.
 - Tests: `simres_probes_slice.py`, `simres_inspect.py`.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** Re-ran `s12/ray.py`: `ray_hit` 23.2 ms,
+  with v0/e1/e2 kept 12.0 ms, same hit (another agent's load this run). `display.triangles` is set
+  only when the display is made (`simulation_results_view.py:100-101`), so (display, factor, clip
+  spec) is a complete key. RAM: v0, e1, e2 take 72 bytes per triangle (23 MB at 320,000
+  triangles): keep them only while a probe dialog is open.
 
 ### S12-10 Sketch-area notes: the fingerprint of all areas is recomputed once per profile, and a before-change observer runs on every property change forever (cpu, per operation)
 
@@ -334,6 +416,14 @@ objects.
   document is adopted and added again from `slotCreatedDocument`.
 - Tests: unit `test_sketch_area_id_core.py`, `test_sketch_area_id_freecad.py`; golden models
   (the drone parameter case); `book_extrude_areas.py`.
+- **Verification (2026-12-14): CONFIRMED; the cheap-key part needs one change.** `notes_for`
+  calls `signatures` per area entry (`sketch_area_id.py:383-389`), which computes `_fingerprint`
+  first (233). Re-ran `s12/fill.py`: `_fingerprint` (22 areas) 3.5 ms, cache hit 3.6 ms;
+  `slotBeforeChangeObject` on an adopted document 1.6 microseconds. A memo per sketch inside
+  `notes_for` is safe. The cheap key (`InternalShape.hashCode()`, face count, facade ids) can
+  repeat after a dimension change (same ids, same count) if the new compound lands at the freed
+  one's address; the cache keeps the faces (253) but not the compound, so its address can be
+  reused. Keep the `InternalShape` object in the entry and compare with `isSame`.
 
 ### S12-11 Names on a selection button are fitted in quadratic time (cpu, per event)
 
@@ -349,6 +439,11 @@ objects.
   bound (the shortened text is the prefix plus " + k more"), so the scan starts there.
 - Tests: unit tests of `shown_names` (add cases with 1, 2, 50, 500 names against the old
   function), `book_shell_dialogs.py`, `sketch2_palette.py`.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** Re-ran `s12/fit.py` (offscreen
+  PySide6): current 1.24 / 20.4 / 124 ms for 50 / 200 / 500 names, bounded 0.13 / 0.39 / 1.00 ms,
+  same text. Called from `taskui.py:1549` (`set_names`) and 1591 (`_refit`, run by `resizeEvent`
+  1608-1613 and `showEvent` 1615-1620). Same output as long as a longer prefix is never narrower
+  (appending glyphs; true for real fonts).
 
 ### S12-12 Face-against-face loops rebuild the other body's face list for every face (freeze, per operation)
 
@@ -364,6 +459,13 @@ objects.
   hash; isSame confirms), same answer. Both grow with the square of the face count.
 - Fix: hoist the lists and boxes out of the loops; hash buckets for `isSame`.
 - Tests: `sim_setup_two.py`, `sim_qa_engine.py`, the simulation benchmarks.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** The generator at `simulation.py:2298`
+  evaluates `solids[j].Faces` again for each `fa`; `_touch_kind` (983-993) the same for
+  `sb.Faces`. Checked the bucket's premise where it matters: in a `generalFuse` of two touching
+  boxes the shared face is `isSame` across the two solids with orientations Forward / Reversed
+  and equal `hashCode()` (OCC's hash is TShape + Location, no orientation). Frequency is low:
+  `_touch_kind` only for pairs whose section does not close, cached per geometry; `_rigid_rows`
+  only with Remove rigid body modes on (off, `simulation_core.py:84`).
 
 ### S12-13 The results module starts a timer, a permanent document observer and the whole simulation code at start-up, for everyone (startup/battery, startup + per event)
 
@@ -389,6 +491,18 @@ objects.
   `shown_again = True` when it is attached, which is what a missed creation would have done).
 - Tests: `simres_workspace.py`, `sim_setup_workspace.py`, `sim_qa_close.py`,
   `sim_qa_results_close.py`, the GUI smoke test (start-up).
+- **Verification (2026-12-14): CONFIRMED cost; removing the observer as written leaks
+  results.** Top-level imports at `simulation_results_ui.py:20-23` (`simulation_results_panels`
+  also imports `simulation` at top but is loaded lazily, 673). My headless measurement (3 runs):
+  importing `simulation`, `simulation_results_core`, `simulation_results` 139-162 ms and 2.54 MB
+  traced when the standard library modules they pull in (`subprocess`, `hashlib`, `tempfile`,
+  `shutil`...) are not loaded yet; the report's 15-20 ms is the case where they are. Edge case:
+  `_DocWatch.slotDeletedDocument` is the only caller of `results_data.forget`
+  (`simulation_results_ui.py:423`), and ResultData is also cached with no Session by the AI tools
+  (`ai/actions/simulate_actions.py:564-568` -> `simulation_results.data`). Removing the watch when
+  no Session or Compare is left would keep those arrays (and dead study objects) after the design
+  closes. Keep a document-closed hook while `_CACHE` is not empty (or install the watch from
+  `simulation_results.data()`).
 
 ### S12-14 Silhouette Split's live preview computes the outline and the split twice, on copies (cpu, per operation)
 
@@ -405,6 +519,15 @@ objects.
   `base.Shape.hashCode()`, face count, direction, operation) and `execute` reuses them when the
   key matches; `copy=False` where only read.
 - Tests: `modify_silhouette.py`, golden models with Silhouette Split.
+- **Verification (2026-12-14): CONFIRMED (code; not re-measured); the hand-off must be one-shot.**
+  `build` -> `preview_pieces` -> `compute` (`silhouette.py:265, 278`); then `bodies_panel.py:267`
+  `preview.recompute` -> `execute` -> `compute` again (214-215). The proposed key misses the
+  base's component placement (`global_shape` adds it, `bodies.py:356-364`) and would need the
+  direction as a vector, not a link: consume the stored pieces on the next `execute` only (one
+  shot), and the key then only guards against a mismatch. `copy=False` is safe here: the only
+  OCC operations are `reflectLines` and FreeCAD's `generalFuse` / `slice`, which are
+  non-destructive (`TopoShapeExpansion.cpp:4200`, `TopoShape.cpp:2018`); every result is a new
+  shape and `execute` stores a copy (`bodies.to_local`).
 
 ### S12-15 Trim / Break / Extend hover intersects the curve under the pointer with every curve, on every mouse move (cpu, per event)
 
@@ -422,6 +545,12 @@ objects.
   same curve.
 - Tests: `sketch_modify.py`, `sketch_tools_modify.py`, `sketch_trim_after_spline.py`,
   `sketch_modify_panels.py`.
+- **Verification (2026-12-14): CONFIRMED (code; not re-measured); fix needs a guard.**
+  `piece` -> `intersections` -> `curves` (`sketch_build.py:423-446, 398-420, 372-389`), on every
+  move (`sketch_modify_tools.py:148-161`). `doc_epoch.value()` only moves while its observer is
+  installed (`doc_epoch.py:104-111, 143-144`; installed by `browser_ui.py:1403`,
+  `timeline_ui.py:745`); without it the cache would never be refreshed after a trim. Cache only
+  when `doc_epoch.installed()`.
 
 ### S12-16 3D Sketch: the manipulator is rewritten on every mouse move, and tied points copy all geometry to find one (cpu, per event)
 
@@ -439,6 +568,12 @@ objects.
   unchanged; `geo_index` over `GeometryCount`, and `resolved_points` builds {id: index} once;
   `ref_of` only for the vertex that wins.
 - Tests: `sketch2_3d.py`; unit `test_sketch3d_core.py`.
+- **Verification (2026-12-14): CONFIRMED (small); fix safe.** `Manipulator.show`
+  (`sketch3d_ui.py:526-543`) runs from `moved` (733-742) via `_show_manipulator` (629-633).
+  `geo_index` evaluates `len(sketch.Geometry)` once per call, i.e. once per tied point
+  (`sketch3d.py:36-44`, via `resolve` in `resolved_points` 147-155). `GeometryCount` exists
+  (`SketchObject.pyi:40`). Saving per move is well under a millisecond; worth doing with the
+  rest, not alone.
 
 ### S12-17 Idle polling in SIMULATION and on RESULTS (battery, idle)
 
@@ -460,6 +595,12 @@ objects.
   `_DocWatch` with a slow fallback.
 - Tests: `sim_setup_workspace.py`, `sim_setup_canvas.py`, `simres_workspace.py`,
   `simres_compare.py`.
+- **Verification (2026-12-14): CONFIRMED (small); fix safe.** `_tick` calls `active_study`
+  (542) and `refresh_light` calls it again (574); `doc_epoch.key()` at 543, 575 and in
+  `_model_centre` (`simulation_glyphs.py:136`). Reusing them within one tick is safe whatever
+  changes the active study (nothing runs between the two calls). The results-tick sensor idea
+  must keep the slow fallback: a display-mode change reaches only the Gui side
+  (`simulation_results_ui.py:390-395`).
 
 ### S12-18 Auto project follow-up after every recompute builds lists before its memo check; Project rebuilds the part's edge list per edge (cpu, per operation)
 
@@ -475,6 +616,12 @@ objects.
   names and the previous step's shape hash); hoist `shape.Edges` out of the loop (or match by
   `hashCode` buckets as in S12-12).
 - Tests: the Auto project / fixsketch golden models, `sketch_tools_extrude.py`.
+- **Verification (2026-12-14): UNCERTAIN (code confirmed, saving not shown).** `_followable` and
+  `_step_before` do run before the `_state` memo (`sketch_auto_project.py:342-350`), and
+  `missing_edges` rebuilds `shape.Edges` for every edge of the face (142-146). But the proposed
+  cheap memo still needs the step before the sketch (its shape hash), which is most of
+  `_step_before`'s work, and nothing was measured. The `missing_edges` hoist (or `hashCode`
+  buckets, safe as checked in S12-12) is safe and runs once per Project click.
 
 ## Checked and not reported (no saving worth a change, or runs rarely)
 
@@ -555,3 +702,60 @@ Read for context (outside the chunk): `bodies.py:263-375, 611-639`, `bodies_pane
 `src/Mod/Part/App/TopoShape.pyi:1010`, `src/Mod/Fem/App/FemMeshProperty.cpp:94-99`,
 `src/Mod/Fem/App/FemMesh.cpp:98-150`, `src/App/DocumentObserverPython.cpp:58-99`,
 `src/Gui/View3DInventorViewer.cpp:595-625`, `src/Mod/Sketcher/App/SketchObject.pyi:40`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above (a second agent, wave 1; no source file changed).
+
+**In plain words.** Every cost in this report is real: the code does what it says, as often as it
+says, and the numbers held up when I ran the measurements again. Two findings are small (S12-16,
+S12-17) and one is not proven to be worth the work (S12-18). The important part for wave 2 is that
+seven of the proposed fixes need a change before they are safe, because as written they would
+either change what you see in a rare case or quietly keep memory the fix was meant to free:
+
+- S12-01 and S12-10 remember results by FreeCAD's shape "hash", which is a memory address: a new
+  shape can land where an old one was freed. The cache must hold the shape itself.
+- S12-04: the animation shortcut needs about 10 MB more memory (only while animating), and the
+  reaction tags must still follow design edits.
+- S12-05: the faster colour positions must not replace the function the slice cap and arrows use.
+- S12-08: smaller index arrays only help if the result functions stop converting them back.
+- S12-13: the results' document watcher is also what frees results when a design closes.
+- S12-14 and S12-15: a hand-off and a cache that need a "use once" rule and a guard.
+
+**How.** Read every cited line (the line numbers all match the current tree); followed callers and
+timers; re-ran the report's scripts `s12/fill.py`, `s12/inside.py`, `s12/anim.py`, `s12/ray.py`,
+`s12/fit.py` and my own checks (scratch: shared-face hash across a general fuse, 200 freed/new
+shape hash pairs, `global_shape` copy cost, `countElement`, the simulation imports). Sandbox:
+4 shared x86_64 cores (load average 6-7 during the runs), FreeCAD 1.1.4 AppImage `freecadcmd`,
+NumPy 1.26.4, offscreen PySide6, no GPU; medians of 3-20 runs. Times moved by 10-40 % against
+the report's (other agents' builds); the ratios held.
+
+| Finding | Verdict | Fix as written | Re-measured / note |
+|---|---|---|---|
+| S12-01 | confirmed | needs change (hold the shape in the memo) | Volume 36.8, Area 53.8, CoM 54.8, len x3 35.1 ms; key 0.68 ms |
+| S12-02 | confirmed | safe | second `complete()` 27.7 ms |
+| S12-03 | confirmed | safe | 2.09 ms -> 0.11 ms, Faces list 0.68 ms |
+| S12-04 | confirmed | needs change (RAM, reaction key) | 27.2 ms -> 0.8 ms per frame |
+| S12-05 | confirmed | needs change (keep `_positions` for cap / arrows) | positions 9.0 -> 0.1 ms |
+| S12-06 | confirmed | safe (per-call memo) | 41.5 ms moved, 0.03 ms not |
+| S12-07 | confirmed | safe | 35.1 ms -> 0.68 ms |
+| S12-08 | confirmed | needs change (int32 only with the core casts) | code-checked |
+| S12-09 | confirmed | safe (RAM while a probe dialog is open) | 23.2 ms -> 12.0 ms |
+| S12-10 | confirmed | needs change (hold InternalShape) | fingerprint 3.5 ms |
+| S12-11 | confirmed | safe | 124 ms -> 1.0 ms at 500 names |
+| S12-12 | confirmed | safe | shared face: equal hash across orientations |
+| S12-13 | confirmed | needs change (keep the close hook for `_CACHE`) | import 139-162 ms cold, 2.54 MB |
+| S12-14 | confirmed | needs change (one-shot hand-off) | not re-measured |
+| S12-15 | confirmed | needs guard (`doc_epoch.installed()`) | not re-measured |
+| S12-16 | confirmed (small) | safe | code-checked |
+| S12-17 | confirmed (small) | safe | code-checked |
+| S12-18 | uncertain | safe, saving unknown | not measured by either agent |
+
+**Coverage.** The report's "Files read" list is exactly the 32 files of chunk 12 in
+`.fission180-cache/quest-native/sweep/chunks.json`. Seven were read in part ("structure", as the
+list says: `simulation_core`, `simulation_dialogs`, `simulation_panels`,
+`simulation_results_core`, `simulation_results_panels`, `simulation_setup_core`,
+`simulation_solve_dialog`). I scanned all 32 for timers, observers, event filters and event
+callbacks: none besides those reported or listed under "Checked and not reported" runs while
+idle (`simulation_ui._Watch` has only document-level slots, `simulation_ui.py:470-484`; the
+150 ms timers run only during a solve).
