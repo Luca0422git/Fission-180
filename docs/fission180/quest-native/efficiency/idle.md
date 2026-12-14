@@ -205,6 +205,21 @@ Home (llvmpipe and Qt's pooled threads).
 - **Test**: the existing panel scenarios (clicks through an empty panel reach the 3D view; clicks
   on a dialog's empty part go on to the view; FreeCAD's task watchers) plus a count test: no
   `findChildren` on the main window while idle (wrap it in the test).
+- **Verification (2026-12-14): CONFIRMED (cost); the event-driven fix as worded would miss
+  changes.** Code as cited (`shell.py:663`, `:668-697`, `:797-815`, `:818-831`); F1b shows
+  6.53-6.67 fires/s and 10.0-10.5 ms/s in place in every state, and the verifier's VR-on run
+  (V1, below) the same 6.67/s, 10.8-11.9 ms/s. What the proposed events do not see: FreeCAD
+  shows and hides the task-watcher boxes on the content widgets themselves
+  (`src/Gui/TaskView/TaskView.cpp:731-772`, `it2->show()` / `it2->hide()`, also 100 ms after a
+  document is activated, `:493`). Those are grandchildren of the TaskView (inside its scroll
+  area), so no ChildAdded / Show / Hide / LayoutRequest reaches the overlay or the TaskView, and
+  `_panel_shows_something` also depends on `height() > 2` (a box collapsing). A first step that
+  keeps behaviour exactly: keep the overlay and the TaskView once found (find again only when
+  `shiboken6.isValid` fails). That removes the walk of the main window's widget tree
+  (`QApplication.allWidgets()` 1,285-1,326 in F1b and V1), the biggest part of each call, and
+  keeps the 150 ms check. Go event-driven only with filters on the
+  watcher content widgets as well (installed from ChildAdded of the TaskView's scroll-area
+  widget), and test it with a selection that shows a watcher box (no dialog open).
 
 ### E2-03 Neon Lights' animated Home page: a quarter of a core while Home is in front
 
@@ -231,6 +246,15 @@ Home (llvmpipe and Qt's pooled threads).
 - **Test**: N1-style scenario in Neon: Home in front, no input; after the pause time the
   backdrop's `frames` counter (`neon_home.py:117`, already kept for tests) stops growing; any
   key or move resumes it; `look_compare` of Home unchanged while running.
+- **Verification (2026-12-14): CONFIRMED on the desktop; REFUTED as a Quest saving (~0 there).**
+  The N1 numbers reproduce from `out/N1.json` (`summarize.py N1`: 249.4 ms/s, llvmpipe 158.5,
+  main 89.1, 261.4 paints/s, `neon_home.py:157` 11.91 fires/s). But the animation already stops
+  whenever the window is not the active one (`neon_home.py:135-136`, "the window is not active"),
+  and on the Quest no window is ever active: quest_mode puts every top-level window off the
+  screen (WA_DontShowOnScreen) and documents that none ever becomes active
+  (`quest_mode.py:198-205`). So on the headset the backdrop does not run and there is no
+  per-repaint texture upload to save. This is a desktop (and PC VR) cost; rank it with those.
+  The fixes and their risks stand as written for the desktop.
 
 ### E2-04 The browser and the timeline re-read the whole design every 5 s, and poll twice a second when nothing changed
 
@@ -259,6 +283,19 @@ Home (llvmpipe and Qt's pooled threads).
 - **Test**: unit tests of `doc_epoch.Gate` without SAFETY; scenario: change a property through a
   path that has no document signal (each one found) and check the browser / timeline follow;
   count test: no `BrowserWidget.refresh` while idle 60 test-driven event-loop passes.
+- **Verification (2026-12-14): CONFIRMED, with three corrections.** Code as cited
+  (`doc_epoch.py:23`, `:46-55`; `browser_ui.py:1477-1494`; `timeline_ui.py:801-814`); bench
+  numbers reproduce from `out/F1b.json` / `out/F2.json`. (1) The "35 ms stall" is two stalls:
+  the browser (500 ms timer) and the timeline (400 ms timer) each keep their own `Gate`, so their
+  5 s re-reads land on different ticks: ~23.5 ms and ~11.2 ms (x86, 440 objects), each longer
+  than a 90 Hz frame (11.1 ms), about 2 + 1 frames lost per 5 s. (2) "Move the re-read to window
+  activation" does not exist on the Quest (no window is ever active there, `quest_mode.py:198-205`),
+  so on the headset the audit route is the only one. (3) The audit must include view-provider
+  changes: the Gui observer deliberately has no `slotChangedObject` (`doc_epoch.py:83-86`), so a
+  view-provider-only property shown in a panel is caught today only by SAFETY. Dropping the
+  per-tick `_sync_selection()` looks safe: the observer syncs 30 ms after each selection change
+  (`browser_ui.py:1414`) and every refresh syncs after its rebuild (`:1511`), but that needs the
+  test, since `_sync_selection` returns early while `_building` / `_syncing` (`:1787`).
 
 ### E2-05 Camera polls everywhere (ViewCube 25/s, grid 4/s, squares, glyphs, handles) where one camera-change notice would do
 
@@ -287,6 +324,22 @@ Home (llvmpipe and Qt's pooled threads).
 - **Test**: scenarios that orbit, zoom (wheel and Fit All animation), switch perspective /
   orthographic and check the cube, grid and handle sizes follow; count test: no Python call from
   these modules over 60 idle event-loop passes.
+- **Verification (2026-12-14): CONFIRMED (cost); the fix as worded drops duties these polls also
+  do.** Timers and intervals as cited (`viewcube_ui.py:50`, `:949-958`; `grid_ui.py:326-336`;
+  `sketch_ui.py:177`; `POLL_MS = 30` at `taskui.py:1295`, `primitives_ui.py:256`,
+  `extrude_ui.py:159`, `move_ui.py:74`, `hole_ui.py:70`, `revolve_ui.py:168`, `handles3d.py:255`;
+  `sketch_right_angles.py:37`), same rates in V1 with VR presenting (ViewCube 25.0/s, grid
+  4.0/s). Not camera work, so not covered by a camera notice: (a) the ViewCube tick also gives a
+  newly active view its cube and shows / hides it (`viewcube_ui.py:915-921`); (b) the grid's
+  signature includes the ReferenceNumbers setting and sketch editing (`grid_ui.py:355-362`);
+  (c) a handle's 30 ms `_poll` (`taskui.py:1470-1501`) also ends a drag whose release FreeCAD never
+  passed on (`drag_guard.guard_coin_dragger`, documented "for Coin draggers polled by a timer",
+  `drag_guard.py:114-124`), reports dragged values, clears the hover light, and follows the VR
+  laser's hover (`pointer.recent`). With `poll_on_move` only, a release outside the window leaves
+  the drag active and the hover lit until the next move over the view. The camera notice is
+  right for the zoom-follow part; keep a handle poll (or hook Leave, the app's mouse release
+  and the value box) for the rest. On the Quest the ViewCube is a desktop overlay of a view that
+  is never seen; see "Missed" below.
 
 ### E2-06 Any dialog with a handle makes the 3D view redraw non-stop (Coin bug x `handle_look.on_top`)
 
@@ -343,6 +396,28 @@ Home (llvmpipe and Qt's pooled threads).
   `Paint` events on the 3D view's `QOpenGLWidget` over a fixed number of event-loop passes driven
   by the test (no clock): must be 0 (today: one per pass). Unit test (pivy, headless):
   `handle_look.on_top(coin).isNotifyEnabled()` is False. `xr_check.sh` for the VR on-top pass.
+- **Verification (2026-12-14): CONFIRMED, reproduced independently; the risk is not "low/none"
+  as written: add one line to keep caching as it is today.** Reproduced outside FreeCAD with the
+  AppImage's Coin 4.0.3 + pivy and a Qt-made GL context
+  (`.fission180-cache/quest-native/E2-idle-verify/depthbuffer_notify_qt.py`, log `.log`): a scene
+  holding `handle_look.on_top()`'s node (all four fields ignored) notifies its root once per
+  render, 5 of 5; with `range` not ignored 0 of 5; all ignored plus `enableNotify(False)` 0 of 5.
+  The Coin built for the Quest still has the typo
+  (`.fission180-cache/android/src/coin-gl4es/coin/src/nodes/SoDepthBuffer.cpp:212-214`, Coin
+  4.0.9). `on_top()` is only called from `top_root()` (`handle_look.py:193`; 18 modules use
+  `top_root`, count confirmed). The risk the finding misses: today that notification also
+  invalidates, every frame, the render cache of the handle's root (`So3DAnnotation` /
+  `SoAnnotation` are separators with `renderCaching` AUTO; FreeCAD's `So3DAnnotation` draws its
+  children through `SoSeparator::GLRenderBelowPath` in the delayed pass,
+  `src/Gui/Inventor/So3DAnnotation.cpp:151-159`). With notification off, Coin may start caching
+  that root after a few unchanged frames (Coin `src/caches/SoGLCacheList.cpp:479-520`), while
+  `vr_scene` changes the node's fields with notification off (`vr_scene.py:644-651`) and so never
+  invalidates such a cache: on PC VR a cache built in a desktop frame could be replayed in a VR
+  frame (handles no longer on top in VR) if its element checks pass. Keep today's behaviour
+  exactly by also setting `root.renderCaching = SoSeparator.OFF` in `top_root()` (FreeCAD does the
+  same for its own annotation, `src/Gui/EditableDatumLabel.cpp:79`), and run `xr_check.sh` on
+  PC VR. With that line the fix is safe. Quest value: small as the finding says, not checked on
+  a headset (VR draws every frame anyway; there the notification costs the walk up and lost caches).
 
 ### E2-07 FreeCAD's Python console checks for output 10 times a second, forever (FreeCAD core)
 
@@ -360,6 +435,16 @@ Home (llvmpipe and Qt's pooled threads).
   (the timer runs exactly then).
 - **Test**: a console test running a loop that prints for 1 s: output shows before it ends;
   count test: no timer fires from `PythonConsole` while idle.
+- **Verification (2026-12-14): CONFIRMED; on the Quest the wake-up saving is ~0.** Code as cited
+  (`PythonConsole.cpp:490-492`, `:714-721`; `isOccupied()` is `d->trace.isActive()`, `:290-293`,
+  true only inside `runCode`, `:305-312`). A console command runs on the GUI thread, so the timer
+  only ever fires inside it through nested event processing; starting it in `runSource` before
+  `push()` and stopping it after keeps that exactly. Measured again in V1/V2 (VR presenting):
+  10.00 fires/s. But while VR presents, the main thread already wakes at least once per headset
+  frame (the VR timer is a 0 ms timer whose `wait()` blocks until the frame, `vr_view.py:753-757`),
+  so these 10 fires join wake-ups that happen anyway: on the headset it saves ~0.6 ms/s of CPU
+  (x86) and nothing in sleep time while VR runs. "Do not create the console on the Quest" is a
+  product decision (W5 lists every window as reachable in VR).
 
 ### E2-08 Python app-wide event filters: every event of the program runs Fission's Python
 
@@ -392,6 +477,21 @@ Home (llvmpipe and Qt's pooled threads).
   the filter: `view_hooks.install` on view creation and activation).
 - **Test**: the sketch-area click-through scenarios; filters phase repeated: per-event overhead
   under 0.3 us for event types the filters ignore.
+- **Verification (2026-12-14): CONFIRMED (cost); one of the proposed fixes would break behaviour,
+  and the other needs the filter order kept.** Code as cited (`sketch_area_pick.py:338-367`,
+  `:395-403`; `preview.py:546-551`, `:566-570` imports and builds a tuple per event); filters
+  phase reproduces from `out/F1b.json` (Timer 3.68 us with, 0.63 without, 3.25 again). With VR
+  presenting (V1) the filter runs for every VR frame's timer event too: 144.75 entries/s, 1.47
+  ms/s in place. (1) "Install `preview.KeyFilter` on the main window and the dialog only" would
+  break Ctrl+Z / Ctrl+S cancelling the preview: an event filter on a widget sees only that
+  widget's own events, and ShortcutOverride / KeyPress go to the focus widget (the 3D view, a
+  browser row, a field). Keep it app-wide with the int frozenset first test. (2) Moving
+  `_MouseFilter` onto the views changes when it runs: an application filter runs before every
+  widget's filters; on the widget, Qt calls the filter installed last first, and a filter that
+  returns True (orbit, selection, touch, marking menu, `taskui` filters on the same widgets) would
+  stop it from running at all. `update()` must run "before any widget sees" the press
+  (`sketch_area_pick.py:339-342`), so it must be (re)installed last on each view, or keep it
+  app-wide behind a frozenset test of the five mouse types. Also see "Missed": its Wheel branch.
 
 ### E2-09 The ribbon's 700 ms tick: document tabs, title and an Out-of-Date scan of every object every 2.1 s
 
@@ -414,6 +514,21 @@ Home (llvmpipe and Qt's pooled threads).
 - **Risk**: low-medium (Out-of-Date must still appear: the existing versions scenarios).
 - **Test**: versions / insert scenarios (Out-of-Date appears after the inserted design is saved
   elsewhere); count test: no `out_of_date` call while idle.
+- **Verification (2026-12-14): CONFIRMED (cost, larger than measured with links); the NAS part
+  of the fix is wrong.** Code as cited (`ribbon_ui.py:670-673`, `:1270-1290`, `:1292-1309`;
+  `versions_ui.py:3103-3161`); same 1.43 fires/s in V1. Not measured here: for every inserted
+  design and every Derive source, each 2.1 s scan does an `os.stat` of that file
+  (`versions_ui.py:3072-3084` `_saved_date`, `derive.state(refresh=True)` `derive.py:463-472`);
+  the measured designs had none, so the file cost is 0 in the report's numbers. On a NAS that is
+  one network round trip per linked file every 2.1 s. The fix's claim that a
+  `QFileSystemWatcher` "also covers files changed by another computer on a mounted NAS" does not
+  hold: on Linux and Android it is inotify, which reports only changes made through the local
+  kernel, not those made by another computer on a network share; and on the Quest the NAS is
+  reached through a user-space SMB client, not a mount (`quest-native/platform-code.md:226`,
+  `:405`), which no watcher can watch. "When the window is activated" never happens on the Quest.
+  As written, Out-of-Date would no longer appear for an inserted design saved again from the PC.
+  Keep a poll for network paths (slower, with back-off, and on document activation / VR panel
+  shown); the watcher only for local folders.
 
 ### E2-10 Home's recovery banner lists the recovery folder every 3 s, even behind a design
 
@@ -435,6 +550,15 @@ Home (llvmpipe and Qt's pooled threads).
 - **Risk**: low.
 - **Test**: the recovery scenarios (the banner appears after a crash-left copy, disappears after
   recovering); count test: no `list_recovery` call while idle.
+- **Verification (2026-12-14): CONFIRMED; fix fine with two details.** Code as cited
+  (`home_ui.py:526-528`, `:749-762`, `:1049-1066`, `:1493-1497`; `versions.py:947-969`); F1b audit
+  shows `os.listdir` and the sidecar `open` 19 times per 60 s window (0.32/s), V1 (VR presenting)
+  the same 0.33/s. Every change of the leftover list is a file added, removed or renamed in the
+  recovery folder (`leftovers()` = every copy of another session, `versions_ui.py:1728-1729`), so
+  `directoryChanged` covers it, with two details for the fix: the folder often does not exist
+  yet (strace shows the `openat` failing), and Qt cannot watch a missing path (watch the parent,
+  or create the folder); and a sidecar rewritten in place (not via rename) fires no
+  `directoryChanged`. Small saving on the Quest (0.33 calls/s).
 
 ### E2-11 AI apps and the AI panel: two 50 ms pumps and a 0.5 s server poll, forever once on
 
@@ -455,6 +579,12 @@ Home (llvmpipe and Qt's pooled threads).
 - **Risk**: low-medium (the bridge's concurrency: `ai_bridge*` and `ai_chat*` scenarios).
 - **Test**: AI bridge / chat scenarios; count test: with AI allowed, no timer fires from
   `ai/bridge.py` / `ai/chat_ui.py` while idle.
+- **Verification (2026-12-14): CONFIRMED.** Code as cited (`ai/bridge.py:358-378`: 50 ms timer
+  and `serve_forever` with Python's default 0.5 s poll; `ai/chat_ui.py:143-146` started in the
+  constructor, the only `timer` call in the file). On the Quest while VR presents the 40 fires/s
+  join frame wake-ups that happen anyway (see E2-07), so the real saving there is the Python
+  work: 20 x 6 + 20 x 12 = 360 Python calls/s (A1 counts), not the wake-ups. The fix keeps
+  behaviour if the queued call carries the same job objects `_pump` takes today.
 
 ### E2-12 Workspace and sketch ticks
 
@@ -473,6 +603,14 @@ Home (llvmpipe and Qt's pooled threads).
 - **Saving**: 2-10 wake-ups/s and 1-5 ms/s per state.
 - **Risk**: medium (each workspace's scenarios).
 - **Test**: the workspace and sketch scenarios; idle count tests per state.
+- **Verification (2026-12-14): CONFIRMED (counts); part of the fix needs a FreeCAD patch.** Timers
+  as cited (`simulation_ui.py:505-512`, `manufacture_ui.py:403-410`, `animation_ui.py:850-857`,
+  `sketch_check.py:29`, `:119-122`, `sketch_palette.py:123-126`); F1b counts reproduce
+  (`summarize.py F1b`: 2.00/s 309 calls, 3.33/s 134 calls, 6.67/s 135 calls). The "sketcher's
+  tool-change signal" exists only in C++ (`ViewProviderSketch::signalToolChanged`, a boost
+  signal, `src/Mod/Sketcher/Gui/ViewProviderSketch.h:723`, `:864`); Python cannot connect to it,
+  so that part needs a FreeCAD patch (FISSION180 + core-patches.md) exposing it, or stays a
+  (slower) tick. `sketch_check`'s 100 ms tick also moves the Finish button with the point and sets its words (`sketch_check.py:194-224`).
 
 ### E2-13 Small always-on timers that could be events
 
@@ -489,6 +627,13 @@ Home (llvmpipe and Qt's pooled threads).
 - **Saving**: 2.3 wake-ups/s (more with the data panel made); under 0.1 ms/s.
 - **Risk**: low.
 - **Test**: base-feature, simulation results and data panel scenarios; idle count tests.
+- **Verification (2026-12-14): CONFIRMED.** Code as cited (`direct_ui.py:495-532`,
+  `simulation_results_ui.py:2636-2646`, `:352-360`, `data_panel_ui.py:43`, `:1125-1128`,
+  `:1491-1500`); F1b and V1 counts match (2.00/s, 0.30-0.33/s). For the bar's event version: the
+  tick also re-creates the bar when its parent changes and calls `raise_()` every 500 ms
+  (`direct_ui.py:511-521`), and `direct.session(doc)` follows the active document and undo, so
+  the events must include document activation and undo/redo (doc_epoch), not only Fission's own
+  start/end commands.
 
 ### E2-14 Data panel: the shown folder is listed and every file stat-ed every 4 s (NAS on the Quest)
 
@@ -505,6 +650,13 @@ Home (llvmpipe and Qt's pooled threads).
 - **Risk**: low-medium (Fusion's data panel refreshes by itself: keep that for changes made
   elsewhere; the watcher covers local ones at once).
 - **Test**: data panel scenarios (a file added in the folder by another program appears).
+- **Verification (2026-12-14): CONFIRMED (code); saving not measured.** Code as cited
+  (`data_panel_ui.py:1462-1476` scandir + `stat()` per file, `:1486-1504`; the code's own comment
+  names "another computer on the NAS" as the reason). The fix correctly keeps a poll for network
+  folders (a watcher would not see another computer's changes, see E2-09). On the Quest
+  `os.scandir` cannot reach the NAS at all (user-space SMB client, `platform-code.md:226`), so
+  what this poll costs there depends on W6's data-panel port; "visible" includes a panel shown in
+  VR whether or not it is looked at (windows are off screen but shown, `quest_mode.py` docstring).
 
 ### E2-15 VR on the Quest: a 20 ms poll while the headset shows nothing, and a new thread every second
 
@@ -523,6 +675,17 @@ Home (llvmpipe and Qt's pooled threads).
 - **Risk**: low (resume latency up to the new poll interval; freeze-dump timing).
 - **Test**: `xr_check.sh` / the fake-XR scenarios (`Fission180Tests/gui/fake_xr.py`): session
   idle -> poll interval grows; resume -> frames again; a forced hang still writes the crash log.
+- **Verification (2026-12-14): CONFIRMED, now measured in a running Fission; two corrections.**
+  Thread per re-arm reproduced (`E2-idle-verify/fh_threads.py`, AppImage Python 3.11.14, `strace
+  -f`: 0 / 1 / 10 re-arms -> 0 / 1 / 10 threads created) and seen in Fission with VR presenting
+  (V1, strace of the whole process: `clone3` 1.0/s, plus ~8 syscalls/s from the short-lived
+  threads). (1) `IDLE_MS = 20` is 50 fires/s, not ~40. (2) "Block in the event wait the runtime
+  offers": OpenXR has no blocking event wait (`xrPollEvent` only), so the fix is the longer poll
+  (or a wait on Android's own looper). Whether this loop runs at all with the headset off the
+  head depends on how the app shell keeps Qt running in the background (plan 2b,
+  `android.app.background_running`), so the 50/s saving is uncertain until W4 decides that.
+  Re-arming less often changes the dump time from "30 s after the stall" to "30 s plus up to one
+  re-arm period"; a single watchdog thread checking a frame counter keeps it exact.
 
 ## Every timer that fires while idle
 

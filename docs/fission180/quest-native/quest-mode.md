@@ -47,9 +47,11 @@ rows 5, 6, 8).
   plainly that they are not available on the Quest; the AI's render tool uses its own software
   renderer there, so the AI still sees the design. A guard writes one line in the report view if
   anything ever draws the design in another context.
-- **Start-up cannot leave you with a blank headset** (section 12). Quest mode's start-up steps
-  now run one by one: if one goes wrong it is reported and the others still happen. VR's start is
-  arranged first, and windows only leave the screen once it is.
+- **A start-up step that goes wrong no longer stops VR from starting** (section 12). Quest
+  mode's start-up steps now run one by one: if one goes wrong it is reported and the others still
+  happen. VR's start is arranged first, and windows only leave the screen once it is. (If VR
+  itself cannot start, for instance a build without the VR module, the headset still shows
+  nothing: open point 9.)
 - **Fixed: the number pad never came after a drop-down list** (section 13, found by the new
   check). On the Quest, a closed menu or drop-down list kept the keyboard focus, and the number
   pad then ignored the number fields you clicked. Quest mode now lets that focus go.

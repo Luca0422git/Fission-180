@@ -611,11 +611,12 @@ finish_numpy() {
     f180_log "python: numpy: trimming the staged install"
     # Build tools and test material that cannot run (or are never imported) on the headset.
     find "${np}" -type d -name tests -prune -exec rm -rf {} +
-    # The C test-helper modules are imported only by numpy's tests (conftest.py) and the
-    # deprecated numpy.core.umath_tests shim; _simd is the SIMD test module.
+    # These C test-helper modules are imported only by numpy's tests (conftest.py) and the
+    # deprecated numpy.core.umath_tests shim; _simd is the SIMD test module. _multiarray_tests
+    # stays: numpy/core/_add_newdocs.py imports it while "import numpy" runs (found by the qemu run).
     rm -rf "${np}/f2py" "${np}/distutils" "${np}/_pyinstaller" "${np}/random/_examples" \
         "${np}/core/_simd"*.so "${np}/conftest.py" "${np}/core/umath_tests.py"
-    for f in _multiarray_tests _operand_flag_tests _struct_ufunc_tests _umath_tests _rational_tests; do
+    for f in _operand_flag_tests _struct_ufunc_tests _umath_tests _rational_tests; do
         rm -f "${np}/core/${f}".cpython-311.so
     done
     find "${np}" -name '*.pyi' -delete
@@ -743,8 +744,10 @@ def dyn(path):
     cache[path] = (needed, defined, undefined)
     return cache[path]
 
+extra = [d for d in os.environ.get("F180_EXTRA_LIBDIRS", "").split(":") if d]
+
 def locate(name, origin):
-    for d in (os.path.dirname(origin), prefix_lib, ndk_api_lib, ndk_lib):
+    for d in [os.path.dirname(origin), prefix_lib] + extra + [ndk_api_lib, ndk_lib]:
         p = os.path.join(d, name)
         if os.path.isfile(p):
             return p
@@ -821,10 +824,18 @@ check_install() {
         || { f180_log "python: libcrypto SONAME is not libcrypto_3.so"; bad=1; }
     grep -q 'SONAME.*\[libssl_3\.so\]' <<<"$("${F180_READELF}" -d "${F180_PREFIX}/lib/libssl_3.so")" \
         || { f180_log "python: libssl SONAME is not libssl_3.so"; bad=1; }
-    # No build-machine path inside the libraries.
+    # No build-machine path inside the libraries. One known exception, reported: Cython gives the
+    # code objects of numpy/random/bit_generator.pyx (compiled with binding=True) the .pyx file's
+    # absolute path as co_filename (what a traceback prints); it is never opened (conda-forge's
+    # numpy carries its build path the same way).
+    local hits
     for f in "${elves[@]}"; do
-        if grep -a -q -e "${F180_REPO}" -e "${ANDROID_NDK_HOME}" "${f}"; then
-            f180_log "python: build-machine path inside ${f}"; bad=1
+        hits="$(strings -a "${f}" | grep -F -e "${F180_REPO}" -e "${ANDROID_NDK_HOME}" || true)"
+        [ -n "${hits}" ] || continue
+        if grep -qv "^${BUILD_ROOT}/numpy-src/numpy/.*\.pyx$" <<<"${hits}"; then
+            f180_log "python: build-machine path inside ${f}: ${hits}"; bad=1
+        else
+            f180_log "python: note: $(basename "${f}") names its Cython source as ${hits} (traceback file name only)"
         fi
     done
     # Every OpenSSL function Qt 6.8.3's TLS plugin resolves by name exists (qt-openssl-symbols.txt).
@@ -843,24 +854,38 @@ check_install() {
     "${HOSTPY}" -I "${BUILD_ROOT}/elfcheck.py" "${F180_READELF}" "${F180_PREFIX}/lib" \
         "${NDK_LIBDIR}/${F180_API}" "${NDK_LIBDIR}" "${elves[@]}"
 
-    # ABI against Qt's PySide6 / shiboken6 6.8.3 Android wheels (unpacked by deps/qt-pyside).
-    local pyside_sos
-    pyside_sos="$(find "${SITE}/PySide6" "${SITE}/shiboken6" -maxdepth 1 -name '*.so' 2>/dev/null || true)"
-    if [ -n "${pyside_sos}" ]; then
-        local exported needed_syms missing_abi
+    # ABI against Qt's PySide6 / shiboken6 6.8.3 Android wheels (unpacked by deps/qt-pyside), for
+    # the modules whose Qt libraries are installed: (a) every Python C-API symbol they import
+    # (an undefined Py*/_Py* symbol not defined by shiboken6/pyside6 themselves) is exported by
+    # this libpython; (b) the full closure check (their Qt, shiboken6, pyside6 and this
+    # libpython, Android API 34 stubs: PySide6's libraries target API 34).
+    local qtlib="${F180_ANDROID}/qt/6.8.3/android_arm64_v8a/lib" pyside_sos=() n ok
+    if [ -d "${SITE}/PySide6" ] && [ -d "${qtlib}" ]; then
+        for f in "${SITE}"/shiboken6/*.so "${SITE}"/PySide6/*.so; do
+            ok=1
+            for n in $("${F180_READELF}" -d "${f}" | awk '/NEEDED/ {gsub(/[\[\]]/, "", $NF); print $NF}' | grep '^libQt6'); do
+                [ -f "${qtlib}/${n}" ] || ok=0
+            done
+            [ "${ok}" = 1 ] && pyside_sos+=("${f}")
+        done
+        local exported provided needed_syms missing_abi
         exported="$("${F180_READELF}" -W --dyn-syms "${F180_PREFIX}/lib/libpython${PY_MM}.so" \
             | awk '$7 != "UND" && ($5 == "GLOBAL" || $5 == "WEAK") && $6 == "DEFAULT" {sub(/@.*/, "", $8); print $8}' | sort -u)"
-        needed_syms="$(for f in ${pyside_sos}; do "${F180_READELF}" -W --dyn-syms "${f}" | awk '$7 == "UND" {sub(/@.*/, "", $8); print $8}'; done \
-            | grep -E '^_?Py' | sort -u)"
+        provided="$(for f in "${SITE}"/shiboken6/libshiboken6*.so "${SITE}"/PySide6/libpyside6*.so; do
+            "${F180_READELF}" -W --dyn-syms "${f}" | awk '$7 != "UND" {sub(/@.*/, "", $8); print $8}'; done | sort -u)"
+        needed_syms="$(for f in "${pyside_sos[@]}"; do "${F180_READELF}" -W --dyn-syms "${f}" | awk '$7 == "UND" {sub(/@.*/, "", $8); print $8}'; done \
+            | grep -E '^_?Py' | sort -u | comm -23 - <(echo "${provided}"))"
         missing_abi="$(comm -23 <(echo "${needed_syms}") <(echo "${exported}"))"
         if [ -n "${missing_abi}" ]; then
-            f180_log "python: libpython lacks symbols PySide6/shiboken6 import: ${missing_abi}"; return 1
+            f180_log "python: libpython lacks Python C-API symbols PySide6/shiboken6 import: $(echo ${missing_abi})"; return 1
         fi
+        F180_EXTRA_LIBDIRS="${SITE}/shiboken6:${SITE}/PySide6:${qtlib}" "${HOSTPY}" -I "${BUILD_ROOT}/elfcheck.py" \
+            "${F180_READELF}" "${F180_PREFIX}/lib" "${NDK_LIBDIR}/34" "${NDK_LIBDIR}" "${pyside_sos[@]}"
         local pyneed
-        pyneed="$(for f in ${pyside_sos}; do "${F180_READELF}" -d "${f}" | grep -o 'libpython[^]]*'; done | sort -u | tr '\n' ' ')"
-        f180_log "python: PySide6/shiboken6: $(wc -l <<<"${pyside_sos}") modules need [${pyneed% }] and import $(wc -l <<<"${needed_syms}") Python C-API symbols: all exported by this libpython${PY_MM}.so"
+        pyneed="$(for f in "${pyside_sos[@]}"; do "${F180_READELF}" -d "${f}" | grep -o 'libpython[^]]*'; done | sort -u | tr '\n' ' ')"
+        f180_log "python: PySide6/shiboken6: ${#pyside_sos[@]} modules (those whose Qt libraries are installed) need [${pyneed% }] and import $(wc -l <<<"${needed_syms}") Python C-API symbols: all exported by this libpython${PY_MM}.so"
     else
-        f180_log "python: PySide6 not unpacked in ${SITE}: ABI check against it skipped (run deps/qt-pyside/build.sh)"
+        f180_log "python: PySide6 or Qt not unpacked: ABI check against them skipped (run deps/qt-pyside/build.sh)"
     fi
 
     link_tests
@@ -1171,12 +1196,18 @@ module_report() {
     f180_log "python: extension modules built ($(find "${dyn}" -name '*.so' | wc -l) in lib-dynload):"
     find "${dyn}" -name '*.so' -printf '%f\n' | sed 's/\.cpython-311\.so$//' | sort | tr '\n' ' ' | fold -s -w 96 | sed 's/^/    /'
     echo
-    local missing
-    missing="$(sed -n '/necessary bits to build these optional modules were not found/,/^$/p' \
-        "${BUILD_ROOT}/cpython-cross/f180-make.log" 2>/dev/null | sed 1d | tr -s ' \n' ' ')"
-    [ -z "${missing// /}" ] || f180_log "python: setup.py found nothing to build for: ${missing}"
-    grep -E '^(Failed to build|The following modules .*removed)' -A3 "${BUILD_ROOT}/cpython-cross/f180-make.log" 2>/dev/null \
-        | sed 's/^/    /' || true
+    # From the install log: in a cross build CPython 3.11's "sharedmods" (setup.py) does not wait
+    # for libpython3.11.so, so with -j2 its first pass in f180-make.log can report link failures
+    # ("unable to find library -lpython3.11"); "make install" runs setup.py again once libpython
+    # exists, and that pass is the one that counts.
+    local log="${BUILD_ROOT}/cpython-cross/f180-install.log" missing
+    missing="$(sed -n '/necessary bits to build these optional modules were not found/,/^$/p' "${log}" 2>/dev/null \
+        | sed 1d | grep -v '^To find' | tr -s ' \n' ' ')"
+    [ -z "${missing// /}" ] || f180_log "python: not built (nothing to build them with, as intended): ${missing}"
+    if grep -qE '^(Failed to build|The following modules .*removed)' "${log}" 2>/dev/null; then
+        grep -E '^(Failed to build|The following modules .*removed)' -A4 "${log}" | sed 's/^/    /'
+        f180_log "python: setup.py failed to build modules (see ${log})"; return 1
+    fi
 }
 
 report_sizes() {
