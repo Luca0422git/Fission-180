@@ -395,9 +395,15 @@ def insert_svg(ctx, args):
 
     sketch, ids = ctx.change(work)
     xs, ys = [], []
+    # Read the sketch's curves once: every sketch.Geometry read copies all of them, and
+    # nothing changes the sketch in this loop (if the read fails, the size is 0 x 0 as before)
+    try:
+        geos = sketch.Geometry
+    except Exception:
+        geos = []
     for index in ids:
         try:
-            bb = sketch.Geometry[index].toShape().BoundBox
+            bb = geos[index].toShape().BoundBox
             xs += [bb.XMin, bb.XMax]
             ys += [bb.YMin, bb.YMax]
         except Exception:
