@@ -625,14 +625,29 @@ def explode_groups(doc, selected=None, levels="one"):
 def explode_plan(doc, board, t, selected=None, levels="one", scale=1.0):
     """[(component name, (dx, dy, dz))] in the order of a Sequential Explosion: what an Auto
     Explode at time t of a storyboard does. Moves are in each component's parent frame."""
+    return plan_from(explode_boxes(doc, board, t, selected, levels), scale)
+
+
+def explode_boxes(doc, board, t, selected=None, levels="one"):
+    """[(names of the members, {name: box})] of each group an Auto Explode at time t of a
+    storyboard moves: the half of explode_plan that measures the bodies, which does not
+    depend on the scale (Auto Explode's slider measures them once: efficiency sweep S02-07).
+    Read it, never change it."""
     local = placements_of(doc, board, t)
-    plan = []
+    found = []
     for parent, members in explode_groups(doc, selected, levels):
         boxes = sibling_boxes(doc, parent, local)
         if len(boxes) < 2:
             continue  # a single part has nothing to move away from
+        found.append(({m.Name for m in members}, boxes))
+    return found
+
+
+def plan_from(groups_boxes, scale=1.0):
+    """explode_plan from explode_boxes' groups at an explosion scale (no design read)."""
+    plan = []
+    for names, boxes in groups_boxes:
         moves = core.explode_moves(boxes, scale)
-        names = {m.Name for m in members}
         for name in core.explode_order(boxes, moves):
             if name in names and core.v_len(moves[name]) > 1e-9:
                 plan.append((name, moves[name]))

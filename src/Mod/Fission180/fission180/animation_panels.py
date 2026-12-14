@@ -701,6 +701,7 @@ def open_transform(doc):
 class ExplodePanel(AnimPanel):
     title = "Auto Explode"
     icon = "anim_explode_one"
+    _kept_boxes = None  # (what they were measured for, the storyboard, explode_boxes)
 
     def __init__(self, doc, levels):
         self.levels = levels
@@ -746,9 +747,24 @@ class ExplodePanel(AnimPanel):
             self.doc, board, self.at, self.roots, self.levels, self.scale_value()
         )
 
+    def _boxes(self, source, temp):
+        """explode_boxes for the preview of `source` (the dialog's storyboard; `temp` is the
+        preview's copy of it), kept while the storyboard, the playhead, the picks and the
+        levels stay the same: a slider step only changes the scale, and measuring every
+        body's box again was about 90 % of each step (efficiency sweep S02-07). The design
+        does not change while the dialog is open (Undo cancels it)."""
+        key = (self.at, tuple(id(c) for c in self.roots), self.levels)
+        kept = self._kept_boxes
+        if kept is not None and kept[0] == key and kept[1] is source:
+            return kept[2]
+        boxes = animation.explode_boxes(self.doc, temp, self.at, self.roots, self.levels)
+        self._kept_boxes = (key, source, boxes)
+        return boxes
+
     def preview_board(self):
-        temp = copy.deepcopy(self.board())
-        plan = self.plan(temp)
+        source = self.board()
+        temp = copy.deepcopy(source)
+        plan = animation.plan_from(self._boxes(source, temp), self.scale_value())
         self.count.setText(
             "%d component%s move." % (len(plan), "" if len(plan) == 1 else "s")
             if plan
