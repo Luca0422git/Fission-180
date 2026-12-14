@@ -164,7 +164,7 @@ is_installed() {
     [ -f "${STAMP}" ] && [ "$(cat "${STAMP}")" = "$(stamp_text)" ] || return 1
     for tk in "${TOOLKITS[@]}"; do [ -f "${F180_PREFIX}/lib/lib${tk}.so" ] || return 1; done
     [ -f "${OCC_CMAKE}/OpenCASCADEConfig.cmake" ] \
-        && grep -q "define OCC_VERSION_COMPLETE \"${OCCT_VERSION}\"" "${OCC_INC}/Standard_Version.hxx" 2>/dev/null
+        && grep -Eq "define OCC_VERSION_COMPLETE[[:space:]]+\"${OCCT_VERSION}\"" "${OCC_INC}/Standard_Version.hxx" 2>/dev/null
 }
 
 # ---------------------------------------------------------------------------------------------
