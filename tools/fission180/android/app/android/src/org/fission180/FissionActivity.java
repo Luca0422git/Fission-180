@@ -83,6 +83,12 @@ public class FissionActivity extends QtActivity
     static final String NATIVE_PROGRESS = "native-progress.txt";
     /** In F180_RESULTS_DIR: Quest mode's milestones (fission180/quest_mode.py _progress). */
     static final String PYTHON_PROGRESS = "start-progress.txt";
+    /** In F180_RESULTS_DIR: flat mode's "flat: window up (why)" once Fission's window is on the screen
+     *  (fission180/flat_mode.py STATE_FILE): the start screen then steps aside by itself, even when
+     *  Python's showStatus("") never arrives. */
+    static final String DISPLAY_STATE = "display-state.txt";
+    /** In F180_RESULTS_DIR: every "[Fission 180]" line of this start (fission180/__init__.py _to_files). */
+    static final String FISSION_LOG = "fission-log.txt";
     private static final long TICK_MS = 1000;   // the start screen's refresh
 
     // One preparation per process: Qt restarts the whole process when the activity is created again
@@ -283,9 +289,27 @@ public class FissionActivity extends QtActivity
             if (s_headset || s_pythonSpoke) {
                 return;
             }
+            if (flatWindowUp()) {
+                // Fission's own window is on the screen (flat mode): the start screen goes, as if
+                // Python had hidden it (its refresh stops: Python counts as having spoken)
+                Log.i(TAG, "[Fission 180] flat mode's window is up: the start screen steps aside");
+                setStatus("", true);
+                return;
+            }
             setStatus(startText(), false);
         } catch (Throwable e) {
             Log.e(TAG, "[Fission 180] the start screen could not be updated", e);
+        }
+    }
+
+    /** True when flat mode wrote "flat: window up" in this start (the file is deleted at each start). */
+    static boolean flatWindowUp()
+    {
+        try {
+            final String line = lastLine(DISPLAY_STATE);
+            return line != null && line.startsWith("flat: window up");
+        } catch (Throwable e) {
+            return false;
         }
     }
 
@@ -307,11 +331,15 @@ public class FissionActivity extends QtActivity
         if (!fission.isEmpty()) {
             b.append("Fission's last step: ").append(fission).append('\n');
         }
+        final String said = lastLine(FISSION_LOG);   // (fission180's own log lines: __init__._to_files)
+        if (!said.isEmpty()) {
+            b.append("Fission's last message: ").append(said).append('\n');
+        }
         b.append("Steps: app files, FreeCAD's libraries (group 1), Python, FreeCAD's modules (group 2), "
                  + "Fission, Quest mode, then VR. On a slow phone one step can take several minutes; "
                  + "the last step changes each time a step starts or ends.\n\n");
         b.append("This device is not a VR headset: Fission 180 opens its own window when the "
-                 + "start is done (flat mode).\n\n"
+                 + "start is done (flat mode). A long press here hides this screen.\n\n"
                  + "Logs: adb logcat -b all (Fission 180's lines have the tag Fission180)\n"
                  + "Files: adb pull ").append(s_resultsDir).append('\n');
         return b.toString();
@@ -402,6 +430,22 @@ public class FissionActivity extends QtActivity
                 m_statusView = new ScrollView(this);
                 m_statusView.setBackgroundColor(0xFF101418);
                 m_statusView.addView(m_statusTextView);
+                // a long press hides the screen for this start (Fission's window may be up behind it)
+                final View.OnLongClickListener hide = new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v)
+                    {
+                        try {
+                            Log.i(TAG, "[Fission 180] the start screen was hidden by a long press");
+                            setStatus("", true);
+                        } catch (Throwable e) {
+                            Log.e(TAG, "[Fission 180] hiding the start screen failed", e);
+                        }
+                        return true;
+                    }
+                };
+                m_statusView.setOnLongClickListener(hide);
+                m_statusTextView.setOnLongClickListener(hide);
             }
             if (m_statusView.getParent() == null) {
                 final ViewGroup content = findViewById(android.R.id.content);
@@ -505,6 +549,7 @@ public class FissionActivity extends QtActivity
         setEnv("F180_RESULTS_DIR", results.getAbsolutePath());
         s_resultsDir = results.getAbsolutePath();
         new File(results, NATIVE_PROGRESS).delete();   // an earlier start's milestones (main() appends)
+        new File(results, DISPLAY_STATE).delete();     // an earlier start's "flat: window up"
         final File status = new File(results, STATUS);
         s_status = status;
         describeDevice();

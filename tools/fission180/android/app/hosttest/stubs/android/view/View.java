@@ -39,6 +39,22 @@ public class View
         padding = new int[] {left, top, right, bottom};
     }
 
+    /** Android's long-press callback; the host test may call longClick() to press. */
+    public interface OnLongClickListener
+    {
+        boolean onLongClick(View v);
+    }
+
+    public OnLongClickListener longClick;
+
+    public void setOnLongClickListener(OnLongClickListener listener) { touched(); longClick = listener; }
+
+    public boolean longClick()
+    {
+        touched();
+        return longClick != null && longClick.onLongClick(this);
+    }
+
     public void bringToFront()
     {
         touched();

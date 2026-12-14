@@ -131,6 +131,12 @@ def _headset(which):
     from . import quest_mode_core as qcore
 
     if which == qcore.ANDROID:
+        # (first what the app's activity asked Android itself: F180_VR_HEADSET, "1" on a VR headset,
+        #  "0" on a phone or tablet, from PackageManager's android.hardware.vr.headtracking; then the
+        #  maker's name. On Luca's Moto G the start went to VR without it: 2026-12-14)
+        said = str(os.environ.get("F180_VR_HEADSET", "") or "").strip()
+        if said in ("0", "1"):
+            return said == "1"
         try:
             return core.headset_maker(_android_prop("ro.product.manufacturer"), _android_prop("ro.product.brand"))
         except Exception as exc:
