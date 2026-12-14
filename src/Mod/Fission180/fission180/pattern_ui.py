@@ -140,9 +140,23 @@ class Marks:
         self.content = coin.SoSeparator()
         self.root.addChild(self.content)
         view.getSceneGraph().addChild(self.root)
+        self._drawn = None  # (the faces, the lines' ends) drawn now
 
     def show(self, faces=(), lines=()):
         coin = self.coin
+        faces = list(faces)
+        ends = [((a.x, a.y, a.z), (b.x, b.y, b.z)) for a, b in lines]
+        drawn = self._drawn
+        if (
+            drawn is not None
+            and len(drawn[0]) == len(faces)
+            and all(old is new for old, new in zip(drawn[0], faces))
+            and drawn[1] == ends
+        ):
+            # the very same faces and lines are drawn already: a value dragged in the dialog
+            # asked for them again at every step, and every face was meshed again each time
+            return
+        self._drawn = None
         self.content.removeAllChildren()
         for face in faces:
             try:
@@ -167,7 +181,7 @@ class Marks:
             sep.addChild(coords)
             sep.addChild(mesh)
             self.content.addChild(sep)
-        for start, end in lines:
+        for start, end in ends:
             sep = coin.SoSeparator()
             common.on_top(sep)
             material = coin.SoMaterial()
@@ -176,7 +190,7 @@ class Marks:
             style = coin.SoDrawStyle()
             style.lineWidth = 4
             coords = coin.SoCoordinate3()
-            coords.point.setValues(0, 2, [(start.x, start.y, start.z), (end.x, end.y, end.z)])
+            coords.point.setValues(0, 2, [start, end])
             line = coin.SoLineSet()
             line.numVertices.setValue(2)
             sep.addChild(material)
@@ -184,6 +198,7 @@ class Marks:
             sep.addChild(coords)
             sep.addChild(line)
             self.content.addChild(sep)
+        self._drawn = (faces, ends)  # (held: a face is never mistaken for a new one)
 
     def remove(self):
         try:
