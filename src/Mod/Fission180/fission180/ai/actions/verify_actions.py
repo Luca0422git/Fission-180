@@ -11,6 +11,7 @@ executor keeps one taken just before the latest change ("last_change"); diff_des
 the design with either, or with the solid as it was after a step."""
 
 import base64
+import copy
 import time
 
 from .. import bridge_core, geometry_facts, progress
@@ -114,8 +115,9 @@ def _valid(shape):
     return geometry_facts.is_valid(shape)
 
 
-def body_row(body, full=True):
-    """What inspect_design tells about one body."""
+def body_row(body, full=True, numbers=None):
+    """What inspect_design tells about one body. numbers: a dict that gets {body name: what
+    _numbers measured} (a snapshot keeps those instead of the solid: record())."""
     from ... import bodies
 
     row = {"id": body.Name, "label": body.Label}
@@ -125,7 +127,11 @@ def body_row(body, full=True):
         pass
     shape, place = _placed(body)
     progress.step("measuring %s" % body.Label)
-    if not _numbers(shape, row, place) or not full:
+    known = set(row)
+    has_shape = _numbers(shape, row, place)
+    if numbers is not None:
+        numbers[body.Name] = copy.deepcopy({k: v for k, v in row.items() if k not in known})
+    if not has_shape or not full:
         return row
     progress.step("checking that %s is a valid solid (OpenCASCADE)" % body.Label)
     row["valid"] = _valid(shape)
@@ -329,9 +335,12 @@ def _assembly(doc, info):
 
 
 # -- snapshots --------------------------------------------------------------------------------
-def record(doc):
+def record(doc, numbers=None):
     """A small record of the design for diff_design (cheap: the bodies' solids are kept and
-    measured only when compared, see measured())."""
+    measured only when compared, see measured()). numbers: {body name: _numbers of its solid}
+    measured just now (inspect_design's body_row, on the same solids): those bodies keep the
+    numbers, not their solid (a kept solid kept that version of the part, and the triangles
+    the 3D view hung on it, for the rest of the session: sweep S01-02)."""
     from ... import bodies, timeline_ops
     from .timeline_actions import _values_of
 
@@ -346,7 +355,12 @@ def record(doc):
     for body in bodies.list_bodies(doc):
         # the numbers are worked out when a diff needs them (measured): the executor takes
         # a record before every change, and measuring a part of 800 faces took 0.4 s
-        out["bodies"][body.Name] = {"id": body.Name, "label": body.Label, "_shape": _placed(body)}
+        row = {"id": body.Name, "label": body.Label}
+        if numbers is not None and body.Name in numbers:
+            row.update(copy.deepcopy(numbers[body.Name]))  # (what measured() would give)
+        else:
+            row["_shape"] = _placed(body)
+        out["bodies"][body.Name] = row
     try:
         values = _values_of(doc)
         for item in timeline_ops.timeline(doc).items:
@@ -400,13 +414,14 @@ def measured(rec):
     return rec
 
 
-def keep_snapshot(doc):
+def keep_snapshot(doc, numbers=None):
     _COUNTER["n"] += 1
     ident = "S%d" % _COUNTER["n"]
     store = _snapshots(doc)
-    store[ident] = record(doc)
+    store[ident] = record(doc, numbers)
     while len(store) > MAX_SNAPSHOTS:
         store.pop(next(iter(store)))
+    _watch_closing()
     return ident
 
 
@@ -422,11 +437,43 @@ def after_change(doc_name, rec):
     """The change went through: rec becomes what last_change compares with."""
     if rec is not None and doc_name:
         _LAST[doc_name] = rec
+        _watch_closing()
 
 
 def forget(doc_name):
     _SNAPSHOTS.pop(doc_name, None)
     _LAST.pop(doc_name, None)
+
+
+class _ClosedWatch:
+    """A design closed in any way (in the window too, not only with close_design) drops its
+    snapshots and the executor's step builder at once: they kept old versions of every
+    body's solid for the rest of the session (sweep S01-02). Never raises."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            from .. import executor
+
+            executor.forget(doc.Name, closed=True)
+        except Exception:
+            pass
+
+
+_WATCH = {"observer": None}
+
+
+def _watch_closing():
+    """Install _ClosedWatch once (FreeCAD's document observer). Never raises."""
+    if _WATCH["observer"] is not None:
+        return
+    try:
+        import FreeCAD as App
+
+        observer = _ClosedWatch()
+        App.addDocumentObserver(observer)
+        _WATCH["observer"] = observer
+    except Exception:
+        pass
 
 
 # -- inspect_design ---------------------------------------------------------------------------
@@ -452,7 +499,8 @@ def inspect_design(ctx, args):
         "units": "mm, mm2, mm3, g, degrees",
         "active_body": active.Name if active is not None else None,
     }
-    rows = [body_row(b) for b in _chosen(ctx, args, doc)]
+    numbers = {}  # (each body's numbers for the snapshot: it keeps no solid of them)
+    rows = [body_row(b, numbers=numbers) for b in _chosen(ctx, args, doc)]
     info["bodies"] = rows
     steps, marker = _steps(doc, detail)
     info["timeline"] = steps
@@ -479,7 +527,7 @@ def inspect_design(ctx, args):
         "total_volume_mm3": _r(sum(b.get("volume_mm3", 0.0) for b in rows if b.get("solid"))),
     }
     if args.get("snapshot", True):
-        info["snapshot"] = keep_snapshot(doc)
+        info["snapshot"] = keep_snapshot(doc, numbers)
     words = "%s: %d bod%s, %d step%s" % (
         doc.Label,
         len(rows),
