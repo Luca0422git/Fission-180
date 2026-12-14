@@ -33,7 +33,7 @@ class SameAnswers(unittest.TestCase):
     def test_every_check_ran(self):
         done = re.search(r"same answers check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 20, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 800, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"same answers check BAD (.*)", self.output), [])
