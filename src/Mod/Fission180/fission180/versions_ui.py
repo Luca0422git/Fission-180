@@ -27,7 +27,9 @@ Behaviour copied from Fusion (sources in docs/fission180/parity/versions.md):
 The logic that needs no Qt or FreeCAD (stores, recovery files, summaries) is versions.py.
 """
 
+import contextlib
 import os
+import sys
 import time
 
 import FreeCAD as App
@@ -819,6 +821,20 @@ def _renames_refused(folder):
     return key in _direct
 
 
+def _busy_in_vr(text):
+    """While VR runs (experimental-vr): `text` in the headset during a save that holds up VR's
+    frames for seconds on a big design (vr_view.busy_note; Luca, 2026-12-14: closing a design
+    in VR "freezes the whole program"). Nothing otherwise: vr_view is only looked up, never
+    imported here (it is loaded once VR was used)."""
+    try:
+        vr_view = sys.modules.get(__package__ + ".vr_view")
+        if vr_view is not None and vr_view.running():
+            return vr_view.busy_note(text)
+    except Exception as exc:
+        warn("the note in VR: %s" % exc)
+    return contextlib.nullcontext()
+
+
 def _freecad_save(save, path):
     """FreeCAD's save; in a folder where renames are refused, with FreeCAD's
     "BackupPolicy" off for it: FreeCAD then writes the design file itself, with no
@@ -962,17 +978,20 @@ def save_version_now(doc, description=""):
     try:
         before = _mtime(path)
         started = time.time()
-        try:
-            _freecad_save(doc.save, path)
-            failed = None
-        except Exception as exc:
-            failed = exc
-        if failed is not None or not os.path.isfile(path) or _mtime(path) < before:
-            # (finished here; the version is recorded below: the listeners skip it while it
-            # is in _record_now)
-            if not _finish_interrupted(doc, path, started):
-                commands.tell("The design could not be saved to %s." % path)
-                return False
+        # (VR: the headset says why it stands still; the save and a refused rename's retries
+        # hold up its frames)
+        with _busy_in_vr("Saving a version of %s..." % doc.Label):
+            try:
+                _freecad_save(doc.save, path)
+                failed = None
+            except Exception as exc:
+                failed = exc
+            if failed is not None or not os.path.isfile(path) or _mtime(path) < before:
+                # (finished here; the version is recorded below: the listeners skip it while it
+                # is in _record_now)
+                if not _finish_interrupted(doc, path, started):
+                    commands.tell("The design could not be saved to %s." % path)
+                    return False
         set_modified(doc, False)
     except Exception as exc:
         warn("save failed: %s" % exc)

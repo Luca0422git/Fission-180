@@ -103,7 +103,10 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   left trigger, a trigger or stick click beside the menu, or pointing the laser away closes it.
 - **X**: the browser and the timeline beside the controller (click them with the laser).
 - **≡, a short press** (holding it stays Virtual Desktop's own menu): documents (switch, close,
-  Home), Home / File / New / Open / Save / Undo / Redo (**File** shows the desktop's File menu:
+  Home: closing a design with changes first saves its automatic version; on a big design that
+  takes seconds and the headset holds still meanwhile, with an amber note "Saving a version of
+  ..." in front of you; then VR shows the design now in front, or nothing), Home / File / New /
+  Open / Save / Undo / Redo (**File** shows the desktop's File menu:
   Save As, Export, Insert ...; Back or the left trigger return), the workspaces, the toolbar
   tabs (they change what Y shows), and VR's own settings: **Reset to true size**, **Hologram**, the draw styles
   (**Wireframe** ...), **Close VR**, and **Green screen · Skybox · Smoothing**: the colour Virtual

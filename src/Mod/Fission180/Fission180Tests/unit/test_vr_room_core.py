@@ -4,6 +4,7 @@ unless the world is at exactly true size), the floor grid, the drawn controller'
 ruler beside the design, the status display on the right controller, the laser's dot, the floor
 grid only in View. Runs without FreeCAD."""
 
+import math
 import os
 import sys
 import unittest
@@ -144,6 +145,44 @@ class FrontBand(unittest.TestCase):
         high = core.UI_DEPTH[1]
         for z in (0.05, 0.3, 1.0, 50.0):
             self.assertGreater(self.depth(z), high)
+
+
+
+class BusyNote(unittest.TestCase):
+    """The note shown while Fission is busy (Luca, 2026-12-14: closing a design "freezes the whole
+    program": the headset held the last picture while the design was saved)."""
+
+    def check_faces_head(self, head):
+        at, turn = core.note_pose(head)
+        eye = head[0]
+        to_eye = m.sub(eye, at)
+        flat = m.normalized((to_eye[0], 0.0, to_eye[2]))
+        self.assertAlmostEqual(m.length((to_eye[0], 0.0, to_eye[2])), core.NOTE_DISTANCE, places=9)
+        self.assertAlmostEqual(at[1], eye[1] - core.NOTE_DROP, places=9)
+        facing = m.qrot(turn, (0.0, 0.0, 1.0))  # the text's front
+        self.assertAlmostEqual(m.dot(facing, flat), 1.0, places=9)
+        up = m.qrot(turn, (0.0, 1.0, 0.0))
+        self.assertAlmostEqual(up[1], 1.0, places=9)  # level: never tilted or rolled
+        return at
+
+    def test_in_front_of_where_you_look(self):
+        at = self.check_faces_head(((0.0, 1.6, 0.0), (0.0, 0.0, 0.0, 1.0)))  # looking along -Z
+        self.assertAlmostEqual(at[2], -core.NOTE_DISTANCE, places=9)
+        turned = m.axis_angle((0.0, 1.0, 0.0), math.radians(90))  # looking along -X
+        at = self.check_faces_head(((1.0, 1.7, 2.0), turned))
+        self.assertAlmostEqual(at[0], 1.0 - core.NOTE_DISTANCE, places=9)
+
+    def test_head_tilted_or_rolled(self):
+        tilted = m.qmul(m.axis_angle((0.0, 1.0, 0.0), 0.7), m.axis_angle((1.0, 0.0, 0.0), -0.5))
+        self.check_faces_head(((0.2, 1.5, -0.3), tilted))
+        rolled = m.qmul(tilted, m.axis_angle((0.0, 0.0, 1.0), 0.4))
+        self.check_faces_head(((0.2, 1.5, -0.3), rolled))
+
+    def test_looking_straight_down(self):
+        down = m.axis_angle((1.0, 0.0, 0.0), -math.pi / 2.0)
+        at, turn = core.note_pose(((0.0, 1.6, 0.0), down))
+        self.assertAlmostEqual(at[2], -core.NOTE_DISTANCE, places=6)
+        self.assertTrue(all(math.isfinite(v) for v in at + turn))
 
 
 if __name__ == "__main__":

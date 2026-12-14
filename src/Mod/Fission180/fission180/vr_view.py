@@ -14,6 +14,12 @@ shows the design in front: another design brought to the front (the ≡ menu's d
 Open, or the desktop) is shown instead, at true size in front of you; with no design in front
 (Home, the design closed) the world is empty until one is. It ends with the command or the
 button again, Esc in the View workspace, Close VR in its ≡ menu, or the headset leaving the app.
+The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR lets
+go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before its
+view providers go, not after), and shows the design now in front, or nothing. Work that holds up
+the frames for seconds (FreeCAD saving the automatic version of a big design on close) first
+shows a note in the headset (busy_note: "Saving a version of Turntable..."), so the picture the
+headset keeps showing meanwhile says what is going on.
 Bare hands (hand tracking) only move and zoom the world: the laser, the panels and the clicks
 are the controllers' (Luca, 2026-12-11: "the full control of Fission will need controllers").
 
@@ -48,6 +54,7 @@ laser every layer uses: what it lights and what a trigger press picks is what yo
 Never lets an exception out of a command, timer or event handler.
 """
 
+import contextlib
 import time
 
 import FreeCADGui as Gui
@@ -69,6 +76,7 @@ EXTRA_LAYERS = []
 IDLE_MS = 20  # while the headset shows no frames yet (no picture wanted): look again in 20 ms
 FOLLOW_EVERY_S = 0.5  # how often VR looks which design is in front (it shows that one)
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
+NOTE_FRAMES = 2  # pictures drawn with the busy note before the busy work holds up the frames
 
 STATE = {
     "timer": None,
@@ -78,6 +86,9 @@ STATE = {
     "gl": None,  # VR's own OpenGL context (_Context), made current around every call
     "ctx": None,  # the Context of the running session
     "watch": None,  # the document observer
+    "gui_watch": None,  # the GUI document observer (a design's GUI about to be deleted)
+    "note": None,  # what the busy note says while it is up (busy_note)
+    "note_frames": 0,  # pictures drawn with the busy note in this session (tests)
     "watched": None,  # when the freeze watch was armed last (crashlog.watch; None: not armed)
     "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
     # frame runs frames in it); while one is, stop() waits for the frame's end
@@ -595,6 +606,76 @@ def _counted_call(name):
     return result
 
 
+# -- the busy note ----------------------------------------------------------------------------------
+@contextlib.contextmanager
+def busy_note(text):
+    """Around work that holds up VR's frames for a while (FreeCAD saving a big design: the
+    automatic version on close, versions_ui.save_version_now): `text` is shown in the headset in
+    front of you, drawn in NOTE_FRAMES pictures BEFORE the work starts (the headset keeps showing
+    the last picture while Fission is busy: now it says why), and taken down after. Nothing
+    happens when VR is off. Never raises (the work runs whatever VR does)."""
+    shown = False
+    try:
+        shown = _show_note(text)
+    except Exception as exc:
+        warn("VR: the busy note: %s" % exc)
+    try:
+        yield shown
+    finally:
+        if shown:
+            try:
+                STATE["note"] = None
+                ctx = STATE.get("ctx")
+                if ctx is not None:
+                    ctx.room.hide_note()
+            except Exception as exc:
+                warn("VR: the busy note: %s" % exc)
+
+
+def _show_note(text):
+    ctx = STATE.get("ctx")
+    if not running() or ctx is None or ctx.closing:
+        return False
+    head = ctx.frame.head if ctx.frame is not None else None
+    if not ctx.room.show_note(str(text), head):
+        return False
+    STATE["note"] = str(text)
+    for _ in range(NOTE_FRAMES):
+        if not _picture_frame(ctx):
+            break
+    return True
+
+
+def _picture_frame(ctx):
+    """One frame with only its picture: wait(), the busy note put where the head looks now,
+    render(). No layer runs and no input is read (nothing can be clicked from it while Fission is
+    busy); it may run inside another frame (a frame inside a frame, as a modal dialog's). True
+    when a picture was shown."""
+    if STATE.get("xr") is None or STATE.get("ctx") is not ctx:
+        return False
+
+    def work(frame):
+        STATE["in_frame"] += 1
+        try:
+            head = m.pose_from7((frame or {}).get("head"))
+            if head is not None and STATE.get("note") is not None:
+                ctx.room.show_note(STATE["note"], head)
+        finally:
+            STATE["in_frame"] = max(STATE["in_frame"] - 1, 0)
+
+    def failed(exc):
+        ctx.once("note frame", "VR: the busy note's picture: %s" % exc)
+
+    alive, begun, message = vr_app_core.frame_step(_counted_call, work, failed)
+    if begun:
+        STATE["frames"] += 1
+        STATE["note_frames"] += 1
+    if not alive:
+        log("VR ended: %s" % (message or "the headset left"))
+        ctx.closing = True  # (the next frame ends VR)
+    return begun and alive
+
+
 # -- starting and stopping -------------------------------------------------------------------------
 def _changed():
     callback = STATE.get("on_change")
@@ -667,21 +748,40 @@ def _follow_view(ctx, force=False):
         return
     STATE["followed"] = now
     view = active_view()
-    if _scene_key(view) != _scene_key(ctx.view):
+    gone = ctx.view is not None and _scene_key(ctx.view) is None  # (its window was deleted)
+    if gone or _scene_key(view) != _scene_key(ctx.view):
         show_view(ctx, view)
 
 
+def _let_go(name):
+    """The design `name` is being closed: if VR shows it, VR lets go of its view and scene now
+    and shows nothing until the next frame looks which design is in front (VR keeps running: the
+    ≡ menu can open or switch to one)."""
+    ctx = STATE.get("ctx")
+    if running() and ctx is not None and name is not None and name == STATE.get("doc"):
+        log("VR: the design shown was closed")
+        show_view(ctx, None)
+        STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
+
+
+class _GuiWatch:
+    """A design's GUI is about to be deleted (FreeCAD's GUI document observer): called BEFORE
+    FreeCAD deletes its view providers and 3D views. VR lets go of it here, so it never draws or
+    picks through what is being taken apart (the App observer below comes after all that)."""
+
+    def slotDeletedDocument(self, gdoc):
+        try:
+            _let_go(gdoc.Document.Name)
+        except Exception as exc:
+            warn("VR: %s" % exc)
+
+
 class _Watch:
-    """The design VR shows is closed: VR shows nothing until another design is in front (it
-    keeps running: the ≡ menu can open or switch to one)."""
+    """The design VR shows is closed (the App document; a backstop of _GuiWatch)."""
 
     def slotDeletedDocument(self, doc):
         try:
-            ctx = STATE.get("ctx")
-            if running() and ctx is not None and doc.Name == STATE.get("doc"):
-                log("VR: the design shown was closed")
-                show_view(ctx, None)
-                STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
+            _let_go(doc.Name)
         except Exception as exc:
             warn("VR: %s" % exc)
 
@@ -737,6 +837,7 @@ def start(view=None):
         room.floor = ctx.info.get("floor", "headset")
         ctx.apply_settings()
         STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
+                     note=None, note_frames=0,
                      followed=time.monotonic(), last_status=time.monotonic(), rate=vr_app_core.FrameRate())
         _load_layers(ctx)
         try:
@@ -744,6 +845,8 @@ def start(view=None):
 
             STATE["watch"] = _Watch()
             App.addDocumentObserver(STATE["watch"])
+            STATE["gui_watch"] = _GuiWatch()
+            Gui.addDocumentObserver(STATE["gui_watch"])
         except Exception as exc:
             warn("VR: %s" % exc)
         timer = QtCore.QTimer()
@@ -781,6 +884,12 @@ def stop():
             App.removeDocumentObserver(watch)
         except Exception:
             pass
+    gui_watch, STATE["gui_watch"] = STATE.get("gui_watch"), None
+    if gui_watch is not None:
+        try:
+            Gui.removeDocumentObserver(gui_watch)
+        except Exception:
+            pass
     if ctx is not None:
         for slot in ctx.slots:
             if not slot.on:  # (closed already when it was switched off)
@@ -797,7 +906,7 @@ def stop():
         except Exception as exc:
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
-    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
+    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0, note=None)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
     vr_input.FIT = (0.0, 0.0, 0.0)  # (where the controllers sit: set again from the runtime at the next start)
     if STATE.get("watched") is not None:  # (no freeze watch without VR)

@@ -52,6 +52,12 @@ J  VR survives entering and leaving the View workspace; View's VR button is tick
    grid shows only in View.
 S  What the design shows in the headset (vr_scene_steps.py): Extrude's arrow and Create Sketch's
    plane squares are seen, the laser grabs the arrow as it is drawn...
+Q  The design shown closed from the ≡ menu while VR runs (Luca, 2026-12-14, his turntable: "Closing
+   out of design freezes the whole program"): a saved design with a change, so Fission saves its
+   automatic version first. While it saves (the frames stop for seconds on a big design), the
+   headset shows "Saving a version of <design>..." (drawn before the save, taken down after;
+   (pictures) the eye sees the amber note, not there just before); VR lets go of the design before
+   FreeCAD deletes its view providers and 3D view; VR runs on and shows the design in front.
 K  The VR command stops VR; the 3D view still draws.
 L  View's VR button starts it; Esc in View ends VR (and View).
 M  Close VR (from inside VR) ends it after the frame.
@@ -1443,6 +1449,183 @@ o_checked.done = frames_since(5)
 o_checked.done_what = "5 more frames"
 
 
+# -- Q: the design shown closed while VR runs (Luca, 2026-12-14: "Closing out of design freezes the
+# whole program": his turntable, 684 objects; closing it saves its automatic version first) -------
+def _key(node_or_view):
+    """A scene graph's address (of a 3D view: its scene graph's)."""
+    node = node_or_view.getSceneGraph() if hasattr(node_or_view, "getSceneGraph") else node_or_view
+    return int(node.this)
+
+
+class _DeleteWatch:
+    """A GUI document observer added after VR's (VR's is added when it starts): what VR still held
+    of the design when FreeCAD began deleting it (its view providers and 3D views go next)."""
+
+    def __init__(self, name, scene):
+        self.name, self.scene, self.seen = name, scene, None
+
+    def slotDeletedDocument(self, gdoc):
+        try:
+            if gdoc.Document.Name != self.name:
+                return
+            c = ctx()
+            world = c.room.world_node
+            view = None
+            try:
+                view = _key(c.view) if c.view is not None else None
+            except Exception as exc:
+                view = "dead view: %s" % exc
+            self.seen = {
+                "held": any(_key(world.getChild(i)) == self.scene for i in range(world.getNumChildren())),
+                "view": view,
+                "doc": vv().STATE.get("doc"),
+            }
+        except Exception as exc:
+            self.seen = {"error": str(exc)}
+
+
+def _amber(path):
+    """Pixels of the busy note's amber in an eye picture (PPM)."""
+    w, hgt, px = read_ppm(path)
+    count = 0
+    for i in range(0, w * hgt * 3, 3):
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        if r > 110 and 0.45 * r < g < 0.85 * r and b < 0.35 * r:
+            count += 1
+    return count
+
+
+def _tab_index(label):
+    """The document tab of `label` in the ≡ menu's list (the top bar's tabs, as vr_menus has them)."""
+    from fission180 import doc_tabs, vr_menus
+
+    ribbon = vr_menus._ribbon()
+    tabs = getattr(ribbon, "doc_tabs", None) if ribbon is not None else None
+    if tabs is not None:
+        tabs.sync()
+    else:
+        tabs = doc_tabs.mdi_tabs()
+    texts = [tabs.tabText(i) for i in range(tabs.count())]
+    found = [i for i, t in enumerate(texts) if t.replace("*", "").strip().startswith(label)]
+    return (found[0] if len(found) == 1 else None), texts
+
+
+def q_open():
+    """A saved design with a change not saved yet, brought to the front."""
+    import tempfile
+
+    S["q_folder"] = tempfile.mkdtemp(prefix="fission180-vr-close-")
+    doc = App.newDocument("VrClose")
+    box = doc.addObject("Part::Box", "Box")
+    box.Length, box.Width, box.Height = 60.0, 40.0, 20.0
+    doc.recompute()
+    S["q_path"] = os.path.join(S["q_folder"], "VrClose.FCStd")
+    doc.saveAs(S["q_path"])
+    box.Length = 80.0
+    doc.recompute()
+    S["q_doc"], S["q_label"] = doc.Name, doc.Label
+    S["q_view"] = Gui.getDocument(doc.Name).ActiveView
+    S["q_scene"] = _key(S["q_view"])
+
+
+q_open.done = lambda: ctx() is not None and ctx().view is not None and _key(ctx().view) == S["q_scene"]
+q_open.done_what = "VR showing the changed design"
+
+
+def q_shown():
+    h.check("Q a saved design with a change in front: VR shows it", _under_world(S["q_view"]))
+    h.check("Q ... it has a change (closing it saves an automatic version first)",
+            Gui.getDocument(S["q_doc"]).Modified)
+    S["q_saved_at"] = os.path.getmtime(S["q_path"])
+    if S["pictures"]:
+        vv().snapshot(os.path.join(h.OUT_DIR, "vr-q-junk.ppm"))  # (keeps the next picture)
+    mark()
+
+
+q_shown.done = frames_since(5)
+q_shown.done_what = "5 frames showing it"
+
+
+def q_close():
+    """Its x in the ≡ menu, as Luca closed his turntable: FreeCAD's own close; Fission saves the
+    automatic version first (in the window's thread: no VR frame until it is saved), then
+    FreeCAD deletes the design."""
+    from fission180 import versions_ui
+
+    h.new_errors()
+    seen = S["q_seen"] = {}
+    original = S["q_restore"] = versions_ui._freecad_save
+    S["q_note_frames"] = vv().STATE.get("note_frames", 0)
+
+    def save(save_fn, path):  # FreeCAD's save of the version: what the headset shows meanwhile
+        seen["note"] = getattr(ctx().room, "note_text", lambda: None)()
+        seen["note_frames"] = vv().STATE.get("note_frames", 0) - S["q_note_frames"]
+        seen["every frame shown"] = vv().STATE["renders"] == frames()
+        return original(save_fn, path)
+
+    versions_ui._freecad_save = save
+    S["q_watch"] = _DeleteWatch(S["q_doc"], S["q_scene"])
+    Gui.addDocumentObserver(S["q_watch"])
+    if S["pictures"]:
+        S["q_before"] = eye_picture("vr-q-before")  # (the scene just before, no note; keeps the next)
+    index, texts = _tab_index(S["q_label"])
+    h.check("Q its tab is in the ≡ menu's document list", index is not None, texts)
+    if index is not None:
+        from fission180 import vr_menus
+
+        vr_menus._close_document(index)
+    mark()
+
+
+q_close.done = lambda: S["q_doc"] not in App.listDocuments() and frames_since(10)()
+q_close.done_what = "the design closed, 10 more VR frames"
+q_close.timeout_s = 120
+
+
+def q_closed():
+    from fission180 import versions_ui
+
+    versions_ui._freecad_save = S.pop("q_restore")
+    Gui.removeDocumentObserver(S["q_watch"])
+    seen, label = S["q_seen"], S["q_label"]
+    h.check("Q the design closed", S["q_doc"] not in App.listDocuments(), list(App.listDocuments()))
+    h.check("Q ... its change saved first (the automatic version)",
+            bool(seen) and os.path.getmtime(S["q_path"]) > S["q_saved_at"], seen)
+    h.check("Q while it saved, the headset showed 'Saving a version of %s...'" % label,
+            seen.get("note") == "Saving a version of %s..." % label, seen)
+    h.check("Q ... drawn before the save began (every frame begun shown)",
+            seen.get("note_frames", 0) >= 1 and seen.get("every frame shown") is True, seen)
+    h.check("Q ... and taken down after", getattr(ctx().room, "note_text", lambda: None)() is None
+            and vv().STATE.get("note") is None)
+    watch = S["q_watch"].seen
+    h.check("Q VR let go of the design before FreeCAD deleted it (its view providers, its 3D view)",
+            watch is not None and watch.get("held") is False and watch.get("view") != S["q_scene"]
+            and watch.get("doc") != S["q_doc"], watch)
+    if S["pictures"] and S.get("q_before") is not None:
+        before = _amber(os.path.join(h.OUT_DIR, "vr-q-before.ppm"))
+        facts = eye_picture("vr-q-note")  # (the first picture drawn after the close began)
+        if facts is not None:
+            note = _amber(os.path.join(h.OUT_DIR, "vr-q-note.ppm"))
+            h.check("Q (picture) the eye sees the amber note while the version is saved, not just before",
+                    note > 150 and before < 20, (note, before))
+    said = h.new_errors()
+    h.check("Q no warning", not said, said)
+    mark()
+
+
+q_closed.done = lambda: frames_since(10)() and ctx().view is not None and vv().active_view() is not None \
+    and _key(ctx().view) == _key(vv().active_view())
+q_closed.done_what = "VR showing the design now in front"
+
+
+def q_after():
+    import shutil
+
+    h.check("Q VR runs on after the design shown closed", vv().running())
+    h.check("Q ... and shows the design now in front", _under_world(vv().active_view()))
+    shutil.rmtree(S.pop("q_folder"), ignore_errors=True)
+
+
 # -- K --------------------------------------------------------------------------------------------
 def k_stop():
     Gui.runCommand("Fission180_VR")
@@ -1714,7 +1897,7 @@ STEPS = [
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,
     h_x_again, h_trigger, h_checked, h_fan, h_fold, h_fold_checked, h_back_closed, h3_palette, h3_fan, h3_a_on_tool,
     h3_pin, h3_pinned, h3_unpin, h3_unpinned, h3_closed, i_layer, j_view, j_in_view, j_left, j_grid_gone, o_second, o_back, o_home, o_checked,
-    k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
+    q_open, q_shown, q_close, q_closed, q_after, k_stop, k_checked, l_view, l_button, l_escape, l_checked, n_again, n_nested, n_checked, m_again, m_close,
     m_end,
 ]  # fmt: skip
 
@@ -1722,7 +1905,7 @@ STEPS = [
 def steps(xr=None, pictures=False):
     """The steps; xr: a pretend module (fake_xr.FakeXR) or None for the real one; pictures:
     look at the left eye's pictures (the real module only). What the design shows in the
-    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O."""
+    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O, before Q."""
     from Fission180Tests.gui import vr_scene_steps
 
     S["xr"] = xr

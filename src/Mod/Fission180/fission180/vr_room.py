@@ -22,7 +22,10 @@ What is in it (room space: metres, +Y up, OpenXR's):
 - the controllers drawn where they are (our own Quest-style model, vr_controller: the trigger,
   the grip, the stick and the buttons move and light up with the hand's input), the laser
   from the right controller (ending where ctx.laser.distance says, with a 2.4 mm dot; dimmed
-  while a grip holds the world), small dots on a tracked hand's thumb and index finger tips.
+  while a grip holds the world), small dots on a tracked hand's thumb and index finger tips;
+- the busy note (show_note / hide_note, vr_view.busy_note): an amber card in front of where you
+  look ("Saving a version of Turntable..."), up only while Fission is busy and VR's frames stand
+  still (Luca, 2026-12-14: closing his turntable "freezes the whole program").
 
 The world follows the grips with the smoothing's weight (vr_math.WorldGrab, ctx.smoothing: Strong
 by default): it lags behind and settles exactly where the hands put it. The drawn controllers are
@@ -39,7 +42,7 @@ held by a controller: children are in that controller's grip space, metres), Roo
 (children are in the design's millimetres), text_image / texture_from_image / TextQuad (text
 painted with QPainter and shown on a flat quad).
 
-The pure parts (label words, grid, ring, ruler, the status display's place) are in
+The pure parts (label words, grid, ring, ruler, the status display's and the note's place) are in
 vr_room_core.py, unit tested.
 """
 
@@ -408,6 +411,15 @@ class Room:
         self.overlay = coin.SoSeparator()
         in_front(coin, self.overlay)  # (panels, the number pad, dialogs: in front of the design)
         self.root.addChild(self.overlay)
+
+        # the busy note (vr_view.busy_note): shown only while Fission is busy, in front of you
+        note = coin.SoSeparator()
+        self.note_transform = coin.SoTransform()
+        note.addChild(self.note_transform)
+        self.note = TextQuad(core.NOTE_HEIGHT, backing=core.NOTE_BACKING)
+        note.addChild(self.note.node)
+        self.note_switch = _switch(coin, note, on=False)
+        self.overlay.addChild(self.note_switch)
         self.apply_world()
 
     # -- the design's size and the world's place ------------------------------------------------
@@ -668,6 +680,26 @@ class Room:
             self.label.set_text(text, colour)  # (on the right controller: it moves with it)
             _show(coin, self.label_switch, True)
         self.apply_world()
+
+    def show_note(self, text, head):
+        """The busy note says `text`, in front of where `head` looks (vr_room_core.note_pose).
+        False (nothing shown) without a head pose."""
+        if head is None:
+            return False
+        _set_pose(self.note_transform, core.note_pose(head))
+        backing = vr_look.safe(core.NOTE_BACKING)  # (clear of a green-screen colour)
+        if backing != self.note.backing:
+            self.note.backing, self.note.text = backing, None  # (painted again)
+        self.note.set_text(text, vr_look.safe(core.NOTE_COLOUR))
+        _show(self.coin, self.note_switch, True)
+        return True
+
+    def hide_note(self):
+        _show(self.coin, self.note_switch, False)
+
+    def note_text(self):
+        """What the busy note says while it is shown (None: not shown)."""
+        return self.note.text if self.note_switch.whichChild.getValue() != self.coin.SO_SWITCH_NONE else None
 
     def label_text(self):
         """What the scale label says now (tests)."""
