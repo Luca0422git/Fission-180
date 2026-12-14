@@ -4,6 +4,29 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-14 (later): FULL NATIVE QUEST PORT STARTED (Luca: "I don't care what it takes. Go full native ... fast,
+efficient ... saving RAM, CPU, GPU ... swarm the hell out of it ... make no mistakes").** Program plan (the brief
+every agent reads): `docs/superpowers/plans/2026-12-14-quest-native.md` (target, known facts, W1-W8, rules).
+New environment "Fission-180" (Luca approved): allows dl.google.com + download.qt.io. NDK r26b + SDK:
+`tools/fission180/android/get_android_sdk.sh` -> `.fission180-cache/android/sdk`; dependency scripts share
+`tools/fission180/android/deps/common.sh` (arm64-v8a, API 29, c++_shared, prefix, build lock, pinned fetch).
+Wave 1 running: W1 graphics proof (fork: Coin 4.0.9 + gl4es 806c8089 on Linux GLES vs desktop GL, then the
+spike APK; `tools/fission180/quest_spike/`, report `docs/fission180/quest-native/gl4es-proof.md`); workflows
+quest-port-research (modules, dependencies, gl-audit, qt-on-quest, vr-only-gaps, platform-code ->
+`docs/fission180/quest-native/`), fission-efficiency-measure (startup, idle, vr-frame, render, memory,
+geometry, qt-ui -> `.../quest-native/efficiency/`), fission-efficiency-sweep x2 (16 chunks of the program
+code, list in `.fission180-cache/quest-native/sweep/chunks.json`), android-deps-build (freetype -> occt,
+xerces-c, boost, fmt-yaml-eigen, python 3.11 + numpy, qt + pyside6). Every result has a verifier.
+gl4es findings that shape everything: a foreign texture attached through gl4es becomes a NEW empty one
+(attach OpenXR images with the real GLES call); gl4es built normally also exports EGL (use NOEGL +
+set_getprocaddress + initialize_gl4es); on Android the system libGLESv2 is global, so GL names looked up at
+run time (Coin's cc_glglue_getprocaddress) or bound late can land on the system's functions: FreeCAD's many
+GL-calling libraries need a linking model that cannot pick them (W1 settles it: mangled gl4es names?).
+Another session ("VR model viewing with Quest 3") pushed a VR gap audit the same day
+(`docs/fission180/vr-feedback/2026-12-14-vr-gap-audit.md`, top 10, several being fixed there): W5 builds on it;
+agree who does what before wave 2 touches vr_*.py.
+[ ] wave 1 results collected and committed [ ] wave 2 planned (efficiency fixes on develop for shared code)
+
 **2026-12-14: study, Fission 180 natively on the Quest (Luca's question, nothing built):**
 `docs/fission180/quest-native-study.md`. The Quest is Android on ARM with OpenGL ES / Vulkan only (Meta: ES
 legacy, Vulkan recommended). Coin3D and FreeCAD need desktop OpenGL 2.0 with the old functions (78 glBegin in
