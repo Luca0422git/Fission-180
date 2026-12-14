@@ -337,6 +337,15 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
   both versions). ~4 ms per frame on the robot, more on designs with more parts.
 - Risk: none.
 - Test: `joints_drive.py`, `joints2_drag.py`, `book_joints_study.py`, `drag_rest.py`.
+- **Verification (2026-12-14): CONFIRMED, fix safe with one guard.** `apply_placements`
+  (`joints.py:3801-3813`) runs `is_part` before `same_place`; callers per frame / step checked
+  (`joints_ui.py:712`, `joints_drag.py:270`, `joints_motion_ui.py:937`, `joints.py:3116`). The
+  reorder writes exactly the same placements (`b2b_apply.out`). Edge the report missed: `is_part`
+  swallows every exception (`:183-205`), so today a stored name that now names an object without
+  a `Placement` (a captured Position replayed after deletes, `joints_ui.py:3328`,
+  `joints.py:3947`) is skipped silently; reading `obj.Placement` first would raise out of
+  `apply_placements`. Read it with `getattr(obj, "Placement", None)` (skip on None) or inside a
+  `try`. The module-level import must stay cycle-safe (a cached module reference).
 
 ### S07-07 The Loft dialog builds the same loft 3 to 4 times per change (freeze; per dialog change)
 
@@ -366,6 +375,24 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
 - Test: `book_extrude_loft.py`, `gaps_loft_ends.py`, plus a headless check that
   `tool_shape` gives the same solid (volume, faces) with and without the memo after editing a
   profile sketch.
+- **Verification (2026-12-14): CONFIRMED (cost), fix NOT safe as written.** Calls checked:
+  `_changed` -> `_auto_operation` -> `loft.auto_operation` -> `tool_shape` (`loft_ui.py:911-941`,
+  `loft.py:580-592`), `_apply` -> `_test_bodies` (`loft_ui.py:448-453`,
+  `bodies_row_ui.py:109-116` calls `tool_fn()` every time), `loft.build` (`loft.py:910`),
+  `LoftFeature.execute` (`loft.py:694`), `_misses` (`loft_ui.py:1007`): 2 to 5 builds per change.
+  Option keys read are exactly `closed`, `guide`, `merge` and start/end `_condition`, `_weight`,
+  `_angle` (`loft.py:89-106`, `loft_ends.py:61-86`, `:766-774`). The defect: `hashCode()` is an
+  address-based hash (`ShapeMapHasher` = `std::hash<TopoDS_Shape>`: TShape pointer + Location,
+  truncated to `int`, `TopoShapePyImp.cpp:1679`), and the proposed memo keeps only the result, not
+  the input shapes. A profile sketch recomputed twice with no `tool_shape` call in between (the
+  loft rolled back on the timeline while the sketch is edited, then rolled forward; a FreeCAD
+  `Part::Loft` edited outside the dialog) frees its first shape, and the allocator may give the
+  third shape the same address (possible, not observed here); a shape with an identity placement
+  hashes as its TShape pointer alone (OCCT 7.8.1 `TopLoc_Location.lxx:77-83` returns 0 for an
+  empty location, `TopoDS_Shape.hxx:314-321`), so the key matches and the old loft comes back. Required amendment: keep the input
+  `TopoShape`s (the ones read for the key) in the memo entry, which pins their TShapes so an equal
+  hash means the same shape (or compare `isSame` against them). Drop the entry when the dialog
+  closes (it pins one loft solid plus its inputs).
 
 ### S07-08 The joints watch searches every object for joint origins after every recompute (CPU; per recompute, every design)
 
@@ -387,6 +414,15 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
 - Test: `joints2_modes.py`, `joints_asbuilt_group.py` (joint origins), plus a headless check
   that both versions list the same objects on a design with joint origins in a body and in a
   component.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** One `joint_origins` scan per watch run either
+  way (`joints_ui.py:3054`, `:3072`; the `b4_watch` "x2 per run" is the bench calling it twice).
+  `bodies.mark(obj, "JointOrigin")` appears only in `create_joint_origin` (`joints.py:4165`;
+  grep of `src/Mod/Fission180` for `JointOrigin`), on `PartDesign::CoordinateSystem` or
+  `App::LocalCoordinateSystem` only. `findObjects` matches derived types
+  (`src/App/Document.cpp:3694-3727`, `isDerivedFrom`), `App::Origin` derives from
+  `App::LocalCoordinateSystem` (`src/App/Origin.h:35`, hence the skip) and
+  `PartDesign::CoordinateSystem` from `Part::Datum` (`src/Mod/PartDesign/App/DatumCS.h:33`, hence
+  the second call). No fixture holds a joint origin of another type.
 
 ### S07-09 MANUFACTURE re-reads the whole design 3 times a second while nothing happens (battery; idle)
 
@@ -407,6 +443,17 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
 - Saving: ~5 ms per tick on a 6,000-object design -> a few microseconds.
 - Risk: low (relies on `doc_epoch`, which the timeline and browser already trust).
 - Test: `book_cam_setup.py`, `book_cam_operations.py`, `ai_workspace_manufacture.py`.
+- **Verification (2026-12-14): CONFIRMED, fix safe with one guard; saving smaller than worded.**
+  `_tick` -> `refresh_view` computes `active_setup` (`manufacture.setups`, a full `doc.Objects`
+  pass, `manufacture.py:189-192`) and `shown_ops` before the key (`manufacture_ui.py:317-339`).
+  Guard: `doc_epoch.value()` only moves once `doc_epoch.install()` ran (the browser and timeline
+  start it: `browser_ui.py:1403`, `timeline_ui.py:745`); with it not installed (a VR-only shell
+  that never starts them?) the pre-key would never change and a deleted setup would stay drawn,
+  where today's key still sees the setup name change. Skip early only when
+  `doc_epoch.installed()`, as `manufacture.py:499` / `:1206` already do. Saving: the timer still
+  wakes 3.3 times a second (only the work per tick shrinks), and ~5 ms per tick is for a
+  6,000-object design; a typical CAM design of a few hundred objects saves well under 1 ms per
+  tick (scaled from the measured getattr pass, guess).
 
 ### S07-10 Opening a design reads its whole Document.xml into memory to look for one word (RAM; per design open)
 
@@ -424,6 +471,12 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
 - Risk: none.
 - Test: `Fission180Tests/unit/test_legacy.py`, `test_legacy_freecad.py` (designs saved by
   SciForge are still renamed), plus a unit test with the word across a block boundary.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** `saved_by_sciforge` reads each member whole
+  (`legacy.py:257-268`), once per opened design (`_Observer.slotActivateDocument` ->
+  `finish_openings`, `:273-310`). Streaming keeps the same answer; the only difference is a
+  damaged member whose CRC error zipfile raises at the end: today False, streamed True if the word
+  comes before the damage (FreeCAD could not open such a file anyway). Transient RAM only (freed
+  right after the check).
 
 ### S07-11 A Tangent / Curvature loft end on a face measures every face and edge of the part (freeze; per loft build)
 
@@ -446,6 +499,22 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
 - Saving: 26-180 ms per build (x3-4 per dialog change).
 - Risk: low to medium (see above); keep the old path as the fallback.
 - Test: `gaps_loft_ends.py`, `test_loft_ends_core.py`, plus a check on a STEP-imported part.
+- **Verification (2026-12-14): cost CONFIRMED, fix REFUTED as written (saves nothing in the real
+  path).** In production `picked = section.face` comes from `extrude.local_faces` /
+  `_to_global` (`loft.py:167`, `extrude.py:366-385`) while `shape = curves.to_global(obj.Shape,
+  obj)` is always a `.copy()` (`curves.py:52-58`): a deep copy with new TShapes, so no edge of the
+  picked face is in `shape` (that is why `_same_face` / `_shares` compare area, length and centre).
+  `shape.ancestorsOfType(edge, Part.Face)` then raises `OCCError` (`NCollection_IndexedDataMap::
+  FindFromKey`) for every edge: measured with a real `loft.Section` on an 80-hole plate as a root
+  `Part::Feature` and as a PartDesign body (`verify/v2_faceguide_real_section.out`). Uncaught, the
+  loft fails; caught, the fallback runs every time. The bench (`b9_faceguide.py`) took `picked`
+  from the same shape, which production never does. A working variant, measured on the same two
+  objects: `inner = shape.getElement(sub)` (the picked face inside the same global copy), then
+  `shape.ancestorsOfType(e, Part.Face)` minus `inner` for `e in inner.Edges`: 6.1-7.2 ms instead
+  of 34.9-48.4 ms (three runs), same neighbour faces (area and centre) and same edge order. It
+  needs today's scan as the fallback for a `sub` with a path (a body face picked through its
+  component) or a non-manifold part, and the pairs' edges must stay those of `section.face`
+  (or be shown equal), since `at()` / `_one()` use them.
 
 ## Looked at, nothing worth changing (or covered elsewhere)
 
@@ -549,3 +618,37 @@ Opened outside the chunk to establish when code runs or what it costs (not audit
 `Fission180Tests/fixtures/vex/vex_robot.py`,
 `docs/fission180/quest-native/efficiency/startup.md`, `sweep-01.md`, `sweep-03.md`,
 `sweep-05.md`, `sweep-10.md`.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above: the code at each `path:line` was read, its callers and
+triggers were followed, the equivalence argument of each fix was tested for an edge case that
+breaks it, and three things were measured again (sandbox, 4 shared x86_64 cores, FreeCAD 1.1.4
+AppImage headless; scripts and outputs in `.fission180-cache/quest-native/sweep/s07/verify/`).
+No source file was changed.
+
+In plain words for Luca: 10 of the 11 slow spots are real and their fixes are right, three of
+them with a small extra safety step the wave-2 change must include. The worst one (Motion Study
+recomputing every copy each frame) was measured again: 1.6 s per frame today, 28-31 ms with the
+fix, and every copy came out exactly the same. One fix (the Loft memo, S07-07) could in rare
+cases hand back an old loft after a sketch edit, unless it also keeps the sketch shapes it
+compared; one fix (S07-11, Tangent loft end) does not work at all as written, because the face
+it starts from is a copy, but a variant of it does (measured 6-7 ms instead of 35-48 ms).
+
+| id | verdict | fix as written | note |
+|-|-|-|-|
+| S07-01 | confirmed | safe | re-measured: 3 copies touched, 28 / 31 ms vs 1,642 / 1,665 ms, all 289 shapes equal (`v3_follow_selective.out`); bench's "execute 0 times" is an artifact |
+| S07-02 | confirmed | safe | containment argument holds; numbers not re-run |
+| S07-03 | confirmed | safe | keep the shape itself (not only its hash) in the memo; drop entries of unvisited joints |
+| S07-04 | confirmed | safe | `isInside` inclusive; `isSame` implies equal `hashCode`; degenerate edges have valid boxes (`v1_degenerate_boxes.out`) |
+| S07-05 | confirmed | safe | |
+| S07-06 | confirmed | safe with a guard | read `Placement` with `getattr` / `try`: `is_part` used to swallow the exception for a name that now has no `Placement` |
+| S07-07 | confirmed | not safe as written | address-based `hashCode` without holding the inputs: keep the input shapes in the memo entry |
+| S07-08 | confirmed | safe | |
+| S07-09 | confirmed | safe with a guard | skip early only when `doc_epoch.installed()`; wake-ups stay 3.3/s; the 5 ms is for 6,000 objects |
+| S07-10 | confirmed | safe | |
+| S07-11 | confirmed (cost) | refuted | `ancestorsOfType` raises on `section.face`'s edges (a copy); variant via `shape.getElement(sub)` measured 6.1-7.2 ms vs 34.9-48.4 ms, same faces (`v2_faceguide_real_section.out`) |
+
+Coverage: the report's "Files read" lists 32 files (15 read closely, 17 for structure), exactly
+the 32 files of chunk 7 in `.fission180-cache/quest-native/sweep/chunks.json`; files opened outside
+the chunk are listed separately and were not audited, as it says.

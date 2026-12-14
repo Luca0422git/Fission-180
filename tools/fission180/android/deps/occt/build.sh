@@ -52,6 +52,8 @@
 # Usage: tools/fission180/android/deps/occt/build.sh           build if not installed, then check
 #        tools/fission180/android/deps/occt/build.sh --check   only check what is installed
 #        FORCE=1 rebuilds; JOBS=n compile jobs (default 3; the compile holds the shared build lock).
+#        F180_QEMU_TEST=1 also RUNS OCCT on Android's own C library (with the build or --check): see
+#        qemu_numbers below (needs qemu-aarch64 and the Android 10 runtime deps/python unpacks).
 # "Installed" means: build/occt/installed.stamp matches this script's version, commits, toolkit
 # list, patches and configuration, and every toolkit library, the headers and the CMake config exist.
 
@@ -426,6 +428,72 @@ EOF
     grep -q 'NEEDED.*\[libTKBO\.so\]' <<<"$("${readelf}" -d "${t}/cmake/build/occtlink")" \
         || { f180_log "occt: CMake test does not need libTKBO.so"; return 1; }
     f180_log "occt: link tests passed (NDK clang++; CMake through FreeCAD's FindOCC.cmake)"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Optional (F180_QEMU_TEST=1): RUN the Quest build. occt_numbers.cpp (booleans, fillet, chamfer,
+# shell, loft, B-spline fit, sweep, revolve, section, meshing) is compiled with the NDK against the
+# installed headers and libraries and run under qemu-aarch64 on Android 10's bionic (linker64, libc,
+# libm, liblog: the runtime deps/python/build.sh unpacks from Google's arm64 emulator image with
+# F180_QEMU_TEST=1; read here, never written). Its numbers are compared with occt_numbers.desktop
+# (the same program against the desktop's conda-forge OCCT): integers must be equal, the rest within
+# 1e-9 relative (golden models allow 1e-6 mm: Fission180Tests/golden/checks.py:53). Measured
+# 2026-12-14: 22 of 51 numbers bit-identical, largest difference 3.5e-14 relative (clang fuses
+# multiply-adds on aarch64 and bionic's libm is not glibc's; neither moves a result near 1e-9).
+qemu_numbers() {
+    local root="${F180_BUILD}/python/qemu-root" t="${BUILD_ROOT}/numtest" libs=() tk out
+    if ! command -v qemu-aarch64 >/dev/null || [ ! -f "${root}/.ready" ]; then
+        f180_log "occt: qemu run skipped (needs qemu-aarch64 and ${root}: F180_QEMU_TEST=1 deps/python/build.sh)"
+        return 0
+    fi
+    rm -rf "${t}"; mkdir -p "${t}/lib"
+    cp "${F180_LLVM}/sysroot/usr/lib/${F180_TRIPLE}/libc++_shared.so" "${t}/lib/"
+    for tk in TKernel TKMath TKG2d TKG3d TKGeomBase TKGeomAlgo TKBRep TKTopAlgo TKPrim TKBO TKBool \
+              TKFillet TKOffset TKShHealing TKMesh; do
+        libs+=("-l${tk}")
+    done
+    "${CXX_ANDROID}" -std=c++17 -O2 -I"${OCC_INC}" "${HERE}/occt_numbers.cpp" -nostdlib++ \
+        -L"${F180_PREFIX}/lib" -Wl,-rpath-link,"${F180_PREFIX}/lib" "${libs[@]}" -lc++_shared \
+        -Wl,--no-undefined -o "${t}/occt_numbers"
+    f180_log "occt: running ${t}/occt_numbers under qemu-aarch64 on Android 10's bionic"
+    # The loader's warnings about libc++_shared.so's AArch64 tag (unknown to Android 10) go to
+    # stdout too: only the result lines are kept.
+    out="$(LD_LIBRARY_PATH="${F180_PREFIX}/lib:${t}/lib" timeout 900 qemu-aarch64 -L "${root}" \
+            "${t}/occt_numbers" 2>"${t}/stderr.txt")" \
+        || { tail -20 "${t}/stderr.txt"; f180_log "occt: the Quest build did not run"; return 1; }
+    grep -E '^[a-z+]+ +(volume|poles|length|triangles) ' <<<"${out}" > "${t}/quest.txt" || true
+    python3 -I - "${HERE}/occt_numbers.desktop" "${t}/quest.txt" <<'EOF'
+import sys
+def rows(path):
+    return [l.split() for l in open(path) if l.strip() and not l.startswith("#")]
+want, got = rows(sys.argv[1]), rows(sys.argv[2])
+bad, same, n, worst = 0, 0, 0, (0.0, "")
+if len(want) != len(got):
+    print(f"[Fission 180] occt: {len(got)} result lines, expected {len(want)}"); sys.exit(1)
+for w, g in zip(want, got):
+    if len(w) != len(g) or w[0] != g[0]:
+        print(f"[Fission 180] occt: line differs: {' '.join(g)}"); bad = 1; continue
+    for i, (a, b) in enumerate(zip(w, g)):
+        try:
+            x, y = float(a), float(b)
+        except ValueError:                      # a word ("volume"): must be the same word
+            if a != b:
+                print(f"[Fission 180] occt: {w[0]} field {i}: {b}, expected {a}"); bad = 1
+            continue
+        n += 1
+        if a == b:
+            same += 1
+            continue
+        r = abs(x - y) / max(abs(x), 1.0)
+        if r > worst[0]:
+            worst = (r, f"{w[0]} field {i}")
+        integers = a.lstrip("-").isdigit() and b.lstrip("-").isdigit()   # counts: exact
+        if integers or r > 1e-9:
+            print(f"[Fission 180] occt: {w[0]} field {i}: {b}, desktop {a}"); bad = 1
+print(f"[Fission 180] occt: Quest vs desktop: {n} numbers, {same} bit-identical, "
+      f"largest relative difference {worst[0]:.1e} {worst[1]}")
+sys.exit(bad)
+EOF
 }
 
 report_sizes() {

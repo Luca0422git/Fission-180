@@ -522,7 +522,8 @@ EOF
     if grep -q -e "${HOSTPY_PREFIX}/include" -e "/usr/include/python" "${b}/build.ninja"; then
         f180_log "python: numpy: build-machine Python headers in build.ninja"; return 1
     fi
-    grep -q -- "-lpython${PY_MM}" "${b}/build.ninja" \
+    # (meson writes the library found through python-3.11.pc as its full path)
+    grep -q "/lib/libpython${PY_MM}\.so" "${b}/build.ninja" \
         || { f180_log "python: numpy: extension modules would not link libpython${PY_MM}.so"; return 1; }
     f180_log "python: numpy ${NUMPY_VER}: compile (-j${F180_JOBS})"
     logged "${x}/compile.log" ninja -C "${b}" -j"${F180_JOBS}"
