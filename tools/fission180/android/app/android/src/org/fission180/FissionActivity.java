@@ -18,6 +18,7 @@ import android.content.res.AssetManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.system.Os;
+import android.system.OsConstants;
 import android.util.Log;
 
 import org.qtproject.qt.android.bindings.QtActivity;
@@ -215,7 +216,7 @@ public class FissionActivity extends QtActivity
 
     private static void deleteTree(File f)
     {
-        if (f == null || !f.exists() && !isSymlink(f)) {
+        if (f == null || (!f.exists() && !isSymlink(f))) {
             return;
         }
         if (f.isDirectory() && !isSymlink(f)) {
@@ -232,8 +233,7 @@ public class FissionActivity extends QtActivity
     private static boolean isSymlink(File f)
     {
         try {
-            return android.system.Os.lstat(f.getAbsolutePath()).st_mode
-                    == (android.system.Os.lstat(f.getAbsolutePath()).st_mode & ~0170000 | 0120000);
+            return OsConstants.S_ISLNK(Os.lstat(f.getAbsolutePath()).st_mode);
         } catch (Exception e) {
             return false;
         }

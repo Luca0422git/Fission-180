@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fission 180 on the Quest (W4b, app shell): the app's native entry, libFission180_arm64-v8a.so.
+# Configured by build_apk.sh with Qt 6.8.3 for Android's qt-cmake (Qt's toolchain chained to the
+# NDK's). Qt's loader (QtLoader.java) loads lib<android.app.lib_name>_<abi>.so and calls its main()
+# on Qt's main thread, so the target is a Qt "executable" named Fission180.
+#
+#   F180_FLAVOR=python-qt  main() starts Python as FreeCAD does and runs python/f180_selftest.py
+#   F180_FLAVOR=fission    main() runs FreeCAD's own main() (src/Main/MainGui.cpp, compiled by
+#                          build_apk.sh with FreeCAD's own flags, its main renamed) = FreeCAD + Fission
+cmake_minimum_required(VERSION 3.22)
+project(Fission180Quest LANGUAGES C CXX)
+
+set(F180_FLAVOR "python-qt" CACHE STRING "python-qt (milestone check) or fission")
+set(F180_PYTHON_INCLUDE "" CACHE PATH "Python 3.11 headers for Android (include/python3.11)")
+set(F180_PYTHON_LIBDIR "" CACHE PATH "folder holding libpython3.11.so for Android")
+set(F180_PACKAGE_DIR "" CACHE PATH "staged Android package sources (build_apk.sh)")
+set(F180_VERSION_NAME "0" CACHE STRING "versionName")
+set(F180_VERSION_CODE "1" CACHE STRING "versionCode")
+# fission flavour only
+set(F180_FREECAD_MAIN_OBJECT "" CACHE FILEPATH "MainGui.cpp compiled with FreeCAD's flags, main renamed")
+set(F180_FREECAD_LIBDIR "" CACHE PATH "FreeCAD's installed lib/ (libFreeCADBase/App/Gui.so)")
+
+if(NOT F180_PYTHON_INCLUDE OR NOT EXISTS "${F180_PYTHON_INCLUDE}/Python.h")
+    message(FATAL_ERROR "[Fission 180] F180_PYTHON_INCLUDE must hold Python.h (got '${F180_PYTHON_INCLUDE}')")
+endif()
+
+# The Qt modules FreeCAD's Gui and Fission's PySide6 use (dependencies.md 1.6, qt-on-quest.md 7.2).
+# Linked here so androiddeployqt deploys them and their plugins (image formats, SVG icon engine)
+# from the one Qt kit; nothing else in the APK may bring a second copy.
+set(F180_QT_MODULES Core Gui Widgets OpenGL OpenGLWidgets Svg SvgWidgets Network Xml Concurrent
+                    PrintSupport UiTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS ${F180_QT_MODULES})
+
+set(sources native/f180_android.cpp native/f180_android.h)
+if(F180_FLAVOR STREQUAL "python-qt")
+    list(APPEND sources native/main_python_qt.cpp)
+elseif(F180_FLAVOR STREQUAL "fission")
+    if(NOT EXISTS "${F180_FREECAD_MAIN_OBJECT}")
+        message(FATAL_ERROR "[Fission 180] F180_FREECAD_MAIN_OBJECT not found: '${F180_FREECAD_MAIN_OBJECT}'")
+    endif()
+    list(APPEND sources native/main_fission.cpp "${F180_FREECAD_MAIN_OBJECT}")
+    set_source_files_properties("${F180_FREECAD_MAIN_OBJECT}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+else()
+    message(FATAL_ERROR "[Fission 180] unknown F180_FLAVOR '${F180_FLAVOR}'")
+endif()
+
+qt_add_executable(Fission180 ${sources})
+set_target_properties(Fission180 PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_include_directories(Fission180 PRIVATE "${F180_PYTHON_INCLUDE}")
+# libpython3.11.so by name (-L dir -lpython3.11): the library records NEEDED libpython3.11.so,
+# never a build-machine path (dependencies.md 6.1: Chaquopy's library has no SONAME).
+target_link_directories(Fission180 PRIVATE "${F180_PYTHON_LIBDIR}")
+target_link_libraries(Fission180 PRIVATE python3.11 log)
+foreach(m IN LISTS F180_QT_MODULES)
+    target_link_libraries(Fission180 PRIVATE Qt6::${m})
+endforeach()
+# Keep a NEEDED entry for every Qt module above even if this file does not call it (androiddeployqt
+# follows the main library's NEEDED list to decide which Qt libraries and plugins go in).
+target_link_options(Fission180 PRIVATE "LINKER:--no-as-needed")
+if(F180_FLAVOR STREQUAL "fission")
+    target_link_directories(Fission180 PRIVATE "${F180_FREECAD_LIBDIR}")
+    target_link_libraries(Fission180 PRIVATE FreeCADGui FreeCADApp FreeCADBase)
+endif()
+
+set_target_properties(Fission180 PROPERTIES
+    QT_ANDROID_PACKAGE_SOURCE_DIR "${F180_PACKAGE_DIR}"
+    QT_ANDROID_MIN_SDK_VERSION 34
+    QT_ANDROID_TARGET_SDK_VERSION 34
+    QT_ANDROID_VERSION_NAME "${F180_VERSION_NAME}"
+    QT_ANDROID_VERSION_CODE "${F180_VERSION_CODE}"
+    QT_ANDROID_SDK_BUILD_TOOLS_REVISION 34.0.0)

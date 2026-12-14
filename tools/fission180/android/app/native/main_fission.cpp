@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Fission 180 on the Quest (W4b, app shell): main() of the Fission APK.
+//
+// It runs FreeCAD's own main() from src/Main/MainGui.cpp, unchanged: build_apk.sh compiles that
+// file with the exact flags FreeCAD's build uses for it (from W3's build tree) and renames its
+// `main` to `fission180_freecad_main` (llvm-objcopy --redefine-sym). So the Quest starts FreeCAD +
+// Fission through the same code as the PC: branding, App::Application::init (Python, modules),
+// Gui::Application::initApplication, Gui::Application::runApplication, App::Application::destruct.
+//
+// What this wrapper adds, for Android only:
+//  - stdout / stderr to logcat (FreeCAD's console observer and Python write there);
+//  - argv[0] = <F180_HOME>/bin/Fission180 (an empty file FissionActivity creates). FreeCAD derives
+//    its home folder from argv[0] (bin/.. = <F180_HOME>: Mod/, lib/, Ext/, share/) and Python
+//    finds its standard library from the same path (CPython 3.11 Modules/getpath.py: it looks up
+//    from the executable's folder for lib/python311.zip and lib/python3.11/lib-dynload). FreeCAD
+//    starts Python with PyConfig_InitIsolatedConfig (src/Base/Interpreter.cpp), which ignores
+//    PYTHONHOME / PYTHONPATH, so the layout, not the environment, is what makes Python work.
+//    One FreeCAD change is needed for the home folder: on Linux FreeCAD reads /proc/self/exe,
+//    which on Android is the system's app_process64 (app-shell.md section 6, patch request);
+//  - FreeCAD's user folders inside the app's private storage (FREECAD_USER_HOME/_DATA/_TEMP,
+//    read by src/App/ApplicationDirectories.cpp getCustomPaths), kept across app updates;
+//  - the built-in Python module _f180android (logcat from Python).
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "f180_android.h"
+
+extern "C" int fission180_freecad_main(int argc, char** argv);
+
+int main(int argc, char** argv)
+{
+    f180::redirectStdio();
+    const std::string home = f180::env("F180_HOME");
+    const std::string user = f180::env("F180_USER");
+    f180::log("Fission: start (home %s, build %s)", home.c_str(), f180::env("F180_BUILD").c_str());
+    const std::string installError = f180::env("F180_INSTALL_ERROR");
+    if (!installError.empty()) {
+        f180::logError("the activity could not prepare the app's files: %s", installError.c_str());
+    }
+    const std::string argv0 = home + "/bin/Fission180";
+    for (const char* needed : {"/bin/Fission180", "/lib/python311.zip", "/lib/python3.11/lib-dynload",
+                               "/Mod/Fission180"}) {
+        if (home.empty() || !f180::exists(home + needed)) {
+            f180::logError("missing %s%s: the app's files are incomplete", home.c_str(), needed);
+            return 2;
+        }
+    }
+
+    // FreeCAD's user folders (settings, macros, recovery files, temp) in private storage.
+    if (!user.empty() && !getenv("FREECAD_USER_HOME")) {
+        const std::string data = user + "/freecad";
+        const std::string temp = f180::env("F180_CACHE", (user + "/temp").c_str()) + "/freecad";
+        if (f180::makeDirs(data) && f180::makeDirs(temp)) {
+            setenv("FREECAD_USER_HOME", data.c_str(), 1);
+            setenv("FREECAD_USER_DATA", data.c_str(), 1);
+            setenv("FREECAD_USER_TEMP", temp.c_str(), 1);
+        }
+    }
+
+    f180::registerPythonModule();
+
+    // argv for FreeCAD: our argv[0], then whatever Qt passed after its own (the main library's
+    // path; the manifest's android.app.arguments follow it).
+    std::vector<std::string> storage;
+    storage.push_back(argv0);
+    for (int i = 1; i < argc; ++i) {
+        storage.emplace_back(argv[i]);
+    }
+    std::vector<char*> args;
+    for (std::string& s : storage) {
+        args.push_back(s.data());
+    }
+    args.push_back(nullptr);
+
+    const int rc = fission180_freecad_main(static_cast<int>(storage.size()), args.data());
+    f180::log("Fission: FreeCAD's main() returned %d", rc);
+    return rc;
+}

@@ -103,8 +103,8 @@ OpenCASCADE on the XR2 Gen 2 are taken as 2 to 3 times slower than this sandbox 
   `draft_colors` 290 ms, the mix 118 ms, the index list 99 ms, the Coin field fill 86 ms. So with
   an Accessibility analysis shown, every recompute anywhere (editing another body, an undo)
   freezes the app about 18.5 s here, 40-55 s on the Quest (guess); a Draft analysis about 0.6 s.
-  Dragging the Opacity slider re-runs the whole accessibility test at every step, although only
-  the mix changes.
+  Each Opacity change the dialog lets through (its slider is paced, not every pixel) re-runs the
+  whole accessibility test, although only the mix changes.
 - **Saving**: all of it when neither the analysed body nor the analysis' settings changed (the
   usual case: you work elsewhere); on an Opacity change only the mix (~0.1 s instead of ~18.6 s).
 - **Fix (same picture)**: in `ViewProviderSurfaceAnalysis` keep per owner the colours under a key
