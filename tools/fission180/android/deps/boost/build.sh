@@ -519,29 +519,36 @@ report_sizes() {
 }
 
 # ---------------------------------------------------------------------------------------------
-if [ "${1:-}" = "__locked" ]; then
-    build_locked
-    exit 0
-fi
-[ -z "${1:-}" ] || { f180_log "boost: unknown argument ${1} (FORCE=1 rebuilds)"; exit 2; }
+# All in one function, read whole before it runs (editing this file meanwhile cannot change a run).
+main() {
+    if [ "${1:-}" = "__locked" ]; then
+        # Under the build lock: compile, and change the shared prefix (FreeCAD builds hold the
+        # same lock while they read it).
+        build_locked
+        post_install
+        return 0
+    fi
+    [ -z "${1:-}" ] || { f180_log "boost: unknown argument ${1} (FORCE=1 rebuilds)"; return 2; }
 
-if [ "${FORCE:-0}" != "1" ] && is_installed; then
-    f180_log "boost ${BOOST_VERSION}: already installed in ${F180_PREFIX} (FORCE=1 rebuilds)"
-    exit 0
-fi
+    if [ "${FORCE:-0}" != "1" ] && is_installed; then
+        f180_log "boost ${BOOST_VERSION}: already installed in ${F180_PREFIX} (FORCE=1 rebuilds)"
+        return 0
+    fi
 
-f180_log "boost ${BOOST_VERSION}: building ${BOOST_LIBS[*]} for ${F180_ABI}, API ${F180_API}"
-rm -f "${STAMP}"
-mkdir -p "${SRC_ROOT}" "${BUILD_ROOT}"
-if [ ! -f "${SRC_DIR}/boost/version.hpp" ] || [ "${FORCE:-0}" = "1" ]; then
-    prepare_sources
-else
-    f180_fetch "${BOOST_URL}" "${TARBALL}" "${BOOST_SHA256}"
-fi
-f180_locked bash "${HERE}/build.sh" __locked
-post_install
-check_install
-link_tests
-report_sizes
-stamp_text > "${STAMP}"
-f180_log "boost ${BOOST_VERSION}: done"
+    f180_log "boost ${BOOST_VERSION}: building ${BOOST_LIBS[*]} for ${F180_ABI}, API ${F180_API}"
+    rm -f "${STAMP}"
+    mkdir -p "${SRC_ROOT}" "${BUILD_ROOT}"
+    if [ ! -f "${SRC_DIR}/boost/version.hpp" ] || [ "${FORCE:-0}" = "1" ]; then
+        prepare_sources
+    else
+        f180_fetch "${BOOST_URL}" "${TARBALL}" "${BOOST_SHA256}"
+    fi
+    f180_locked bash "${HERE}/build.sh" __locked
+    check_install
+    link_tests
+    report_sizes
+    stamp_text > "${STAMP}"
+    f180_log "boost ${BOOST_VERSION}: done"
+}
+
+main "$@"; exit $?

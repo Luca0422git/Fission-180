@@ -146,7 +146,7 @@ Home (llvmpipe and Qt's pooled threads).
 ### E2-01 Coin's realTime clock ticks 25 times a second and FreeCAD's sensor manager spins waiting for it (FreeCAD core)
 
 - **When**: always (startup to quit), every state, also in stock FreeCAD.
-- **Evidence**: one C++ `QTimer` (one object per run, e.g. `obj559c2940b610` in F1b)
+- **Evidence**: one C++ `QTimer` (one object per run, e.g. `obj@559c2940b610` in F1b)
   fires at 39 ms (25/s), 1 ms (~10/s), 2 ms (~3/s) and 0 ms (139-414/s at idle, the busier the
   main thread the fewer): Quarter's `SensorManager::timerqueuetimer`. gdb (`gdb/timer.gdb`): the only
   timer sensor that triggers is `SoDBP::updateRealTimeFieldCB` (40 of 40). FreeCAD sets it to
