@@ -13,9 +13,12 @@ _bar = None
 HOLOGRAM = "Fission180Hologram"
 # the two kinds of event of the 3D views' area the bar follows, as plain numbers made once (its
 # filter sees every event of the area; no enum members built per event, S08-20)
-_PLACE_ON = frozenset(
-    int(getattr(kind, "value", kind)) for kind in (QtCore.QEvent.Resize, QtCore.QEvent.Show)
-)
+try:
+    _PLACE_ON = frozenset(
+        int(getattr(kind, "value", kind)) for kind in (QtCore.QEvent.Resize, QtCore.QEvent.Show)
+    )
+except Exception:  # (a test's stand-in for Qt: the module must still load)
+    _PLACE_ON = frozenset()
 
 
 class NavBar(QtWidgets.QWidget):

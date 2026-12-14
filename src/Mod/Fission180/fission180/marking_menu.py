@@ -326,13 +326,22 @@ def _type_number(kind):
     return int(getattr(kind, "value", kind))
 
 
+def _type_numbers(*names):
+    """Qt's event types of these names as plain numbers (None each when they cannot be read
+    as numbers: a test's stand-in for Qt, where the module must still load)."""
+    try:
+        return tuple(_type_number(getattr(QtCore.QEvent, name)) for name in names)
+    except Exception:
+        return (None,) * len(names)
+
+
 # The three kinds of event the filter acts on, as plain numbers made once: a 3D view hands its
 # filters every event (each mouse move, paint and timer; every frame in VR), and the test that
 # lets almost all of them through untouched should not build Qt's enum members each time
 # (S08-20).
-_PRESS = _type_number(QtCore.QEvent.MouseButtonPress)
-_RELEASE = _type_number(QtCore.QEvent.MouseButtonRelease)
-_CONTEXT_MENU = _type_number(QtCore.QEvent.ContextMenu)
+_PRESS, _RELEASE, _CONTEXT_MENU = _type_numbers(
+    "MouseButtonPress", "MouseButtonRelease", "ContextMenu"
+)
 _WANTED = frozenset((_PRESS, _RELEASE, _CONTEXT_MENU))
 
 
