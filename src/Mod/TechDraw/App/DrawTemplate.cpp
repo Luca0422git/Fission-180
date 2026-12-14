@@ -24,6 +24,11 @@
 # include <sstream>
 # include <QCollator>
 # include <QDateTime>
+#ifdef __ANDROID__
+// FISSION180: std::setlocale is declared in <clocale>; the desktop standard libraries bring it in
+// through other headers, the NDK's libc++ does not (core-patches.md #23).
+# include <clocale>
+#endif
 
 
 #include <Base/Console.h>
