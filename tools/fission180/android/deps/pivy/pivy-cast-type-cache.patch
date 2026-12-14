@@ -19,8 +19,8 @@ before. SWIG modules loaded later share and extend the type table, so the rememb
 answers are dropped whenever the number of SWIG modules changes; the map is also cleared
 when it reaches 4096 names, to bound its memory. Callers hold the GIL, as before.
 
-Against pivy 0.6.9 with [PATCH 1/2] applied (tag 0.6.9, commit
-85dffc6a735c73159af3fc490ee74836f023e1b4). Applies with patch -p1 or git apply.
+Against pivy 0.6.9 (tag 0.6.9, commit 85dffc6a735c73159af3fc490ee74836f023e1b4), with or
+without [PATCH 1/2] (they touch different lines). Applies with patch -p1.
 ---
 --- a/interfaces/pivy_common_typemaps.i
 +++ b/interfaces/pivy_common_typemaps.i

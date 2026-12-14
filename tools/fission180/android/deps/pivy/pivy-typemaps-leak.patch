@@ -33,7 +33,7 @@ t.getField(SbName("translation")) leaked the SbName, and the object passed repor
 thisown == False afterwards. Convert without disowning (flag 0).
 
 Against pivy 0.6.9 (tag 0.6.9, commit 85dffc6a735c73159af3fc490ee74836f023e1b4).
-Applies with patch -p1 or git apply.
+Applies with patch -p1.
 ---
 --- a/interfaces/pivy_common_typemaps.i
 +++ b/interfaces/pivy_common_typemaps.i
