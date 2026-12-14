@@ -47,11 +47,14 @@ Once FreeCAD runs (a moment after Fission's own start):
   its pretend headset and called try_start), with no design in front too (an empty world until
   one is opened from the ≡ menu), showing every window as a panel although each is off the
   screen (vr_windows' OFF_SCREEN_SHOWN). It is VR-only: the VR command, View's VR button, Esc in
-  View and Close VR do not end it (one report line says why); a problem starting it goes to the
-  report view, never into a box nobody can see. When VR ends without Fission quitting (the
-  headset left), it is started again (at once after a long session, later after repeated
-  failures: quest_mode_core.Restarts);
+  View and Close VR do not end it (one report line and VR's message line say why); a problem
+  starting it goes to the report view, never into a box nobody can see. When VR ends without
+  Fission quitting (the headset left), it is started again (at once after a long session, later
+  after repeated failures: quest_mode_core.Restarts);
 - VR's text keyboard (vr_keyboard.py) is one of VR's layers;
+- VR's message line (vr_messages.py, on the PC's VR too) also shows the text of Qt's tooltips
+  (SCAN_TOOLTIPS): with no mouse on the Quest every tooltip is one Fission showed on purpose (a
+  refusal); a refused way out of VR is said there too, not only in the report view;
 - the parts of the main window VR never shows (the ribbon bar, the status bar, the navigation
   bar, the resize grips: quest_mode_core.UNSEEN_PARTS) get their updates off, so Qt no longer
   paints them into memory on every change for nobody (efficiency/qt-ui.md E8-06); looked for
@@ -429,7 +432,14 @@ def _vr():
 def _refused(why):
     STATE["refused"].append(why)
     del STATE["refused"][:-50]
-    log(core.exit_refused(why))
+    text = core.exit_refused(why)
+    log(text)
+    try:  # (and in VR's message line: the report view is not seen in the headset)
+        from . import vr_messages
+
+        vr_messages.say(text, "refusal")
+    except Exception as exc:
+        _warn_once("VR's message line", exc)
 
 
 def _guard_exits(vr_view):
@@ -521,6 +531,15 @@ def _all_windows_in_vr():
         warn("Quest mode: vr_windows has no OFF_SCREEN_SHOWN: VR shows no dialogs")
 
 
+def _tooltips_in_vr():
+    from . import vr_messages
+
+    if hasattr(vr_messages, "SCAN_TOOLTIPS"):
+        vr_messages.SCAN_TOOLTIPS = True  # (no mouse on the Quest: every tooltip was shown on purpose)
+    else:
+        warn("Quest mode: vr_messages has no SCAN_TOOLTIPS: tooltips are not shown in VR")
+
+
 def _keyboard_layer():
     layers = getattr(_vr(), "LAYER_MODULES", None)
     if isinstance(layers, list) and "vr_keyboard" not in layers:
@@ -534,6 +553,7 @@ def _prepare_steps():
         ("VR with no design in front", _empty_start),
         ("every window shown in VR", _all_windows_in_vr),
         ("VR's text keyboard", _keyboard_layer),
+        ("tooltips in VR's message line", _tooltips_in_vr),
         ("VR's ways out guarded", lambda: _guard_exits(_vr())),
     ]
 

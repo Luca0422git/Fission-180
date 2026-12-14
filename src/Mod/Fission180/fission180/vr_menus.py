@@ -42,7 +42,10 @@ would expand another half circle with all tools in the dropdown."
   with the laser + trigger; the left stick left / right nudges the one the laser last touched by
   1), Keying on / off, presets, a warning when the look uses a colour near the key
   (vr_look.key_conflicts); the skybox; smoothing. They are vr_settings' (core.Settings), and VR
-  reads them again at once (ctx.apply_settings, else ctx.set_background).
+  reads them again at once (ctx.apply_settings, else ctx.set_background). Last, Messages: a page
+  with what VR's message line said (refusals, problems) and Fission's own report lines, newest
+  first (vr_messages.history; the right stick scrolls it; Back or the left trigger go back): in
+  the headset the report view is never seen.
 
 Both stay where they are on the left controller (vr_menus_core.PALETTE_FRAME): they never turn
 to face the head (Luca: "I don't want it to follow my gaze").
@@ -1097,8 +1100,10 @@ class MenuUI:
         self.shown = False
         self.panel = None
         self.panel_size = None
-        self.model = None  # vr_menus_core.Menu (FileMenu on the File page, VrMenu on the VR page)
-        self.page = "main"  # or "file": the desktop's File menu; or "vr": the VR page
+        self.model = None  # vr_menus_core.Menu (FileMenu on the File page, VrMenu on the VR page,
+        # MessagesMenu on the Messages page)
+        self.page = "main"  # or "file": the desktop's File menu; "vr": the VR page; "messages"
+        self.messages_scroll = 0  # the Messages page's first line shown
         self.file_entries = None  # the File page's _Command per entry (None: a separator)
         self.data = None  # what the model was made from
         self.icons = []  # the document tabs' icons
@@ -1135,6 +1140,8 @@ class MenuUI:
             return self._read_file(), []
         if self.page == "vr":
             return self._read_vr(ctx), []
+        if self.page == "messages":
+            return self._read_messages(), []
         from . import doc_tabs, ribbon_ui
 
         ribbon = _ribbon()
@@ -1204,6 +1211,13 @@ class MenuUI:
         self._report(st)
         return data
 
+    def _read_messages(self):
+        """The Messages page: what VR's message line said and Fission's report lines, newest
+        first (vr_messages.history)."""
+        from . import vr_messages
+
+        return ("messages", tuple(vr_messages.history()))
+
     def _read_file(self):
         """The File page: the desktop's File menu (what the quick-access Menu button's File holds,
         ribbon_ui._fill_file_menu), each entry resolved and greyed as it is there."""
@@ -1236,13 +1250,15 @@ class MenuUI:
         self.data = None
         if page == "file":
             self.file_entries = None  # (resolved afresh each time it opens)
+        if page == "messages":
+            self.messages_scroll = 0  # (the newest first)
         self.read_at = 0.0
         self.dirty = True
 
     def back(self):
-        """The left trigger (it backs out): on the File or the VR page, back to the ≡ menu, which
-        stays open (True); on the main page False (the menu closes)."""
-        if not self.shown or self.page not in ("file", "vr"):
+        """The left trigger (it backs out): on the File, the VR or the Messages page, back to the
+        ≡ menu, which stays open (True); on the main page False (the menu closes)."""
+        if not self.shown or self.page not in ("file", "vr", "messages"):
             return False
         self._turn("main")
         _buzz(self.owner.ctx, 0.3)
@@ -1258,6 +1274,12 @@ class MenuUI:
         if self.page == "file":
             self.data, self.icons = data, icons
             self.model = core.FileMenu(data[1])
+            self.dirty = True
+            return True
+        if self.page == "messages":
+            self.data, self.icons = data, icons
+            self.model = core.MessagesMenu(data[1], scroll=self.messages_scroll)
+            self.messages_scroll = self.model.scroll
             self.dirty = True
             return True
         if self.page == "vr":
@@ -1458,7 +1480,11 @@ class MenuUI:
     def _wheel(self, steps):
         if self.model is None or not self.model.scroll_limit:
             return
-        self.scroll = min(max(self.scroll - int(steps), 0), self.model.scroll_limit)
+        if self.page == "messages":  # (the stick pushed away: towards the newest, at the top)
+            self.messages_scroll = min(max(self.messages_scroll - int(steps) * core.SCROLL_LINES, 0),
+                                       self.model.scroll_limit)
+        else:
+            self.scroll = min(max(self.scroll - int(steps), 0), self.model.scroll_limit)
         self._remodel(self.owner.ctx, force=True)
 
     # -- what a button does --
@@ -1489,6 +1515,8 @@ class MenuUI:
             self._turn("file")
         elif kind == "vr_page":
             self._turn("vr")
+        elif kind == "messages_page":
+            self._turn("messages")
         elif kind == "back":
             self._turn("main")
         elif kind == "file":
@@ -1559,10 +1587,12 @@ class MenuUI:
                                  QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
             for button in self.model.buttons:
                 _menu_button(painter, s, button, c, button.action == self.hover, self._icon_for(button))
-            if self.model.scroll_limit:
+            if self.model.scroll_limit and isinstance(self.model, core.Menu):
                 _scroll_marks(painter, s, self.model, c)
             if isinstance(self.model, core.VrMenu):
                 _vr_page_extras(painter, s, self.model, c)
+            if isinstance(self.model, core.MessagesMenu):
+                _messages_page_extras(painter, s, self.model, c)
         finally:
             painter.restore()
 
@@ -1596,6 +1626,8 @@ class MenuUI:
         out["menu_page"] = self.page
         if self.page == "file":
             out["file_enabled"] = {b.label: b.enabled for b in self.model.buttons if b.kind == "file"}
+        if isinstance(self.model, core.MessagesMenu):
+            out["messages"] = [(stamp, text, kind) for _rect, stamp, text, kind in self.model.lines]
         if isinstance(self.model, core.VrMenu):
             model = self.model
             checked = lambda kind: next((b.action[1] for b in model.buttons  # noqa: E731
@@ -1683,7 +1715,7 @@ def _menu_button(painter, s, button, c, hovered, icon):
             text = button.label
         metrics = QtGui.QFontMetricsF(painter.font())
         text = metrics.elidedText(text, QtCore.Qt.ElideRight, text_rect.width())
-        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page") else QtCore.Qt.AlignHCenter
+        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page", "link") else QtCore.Qt.AlignHCenter
         painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
     painter.restore()
 
@@ -1735,6 +1767,38 @@ def _vr_page_extras(painter, s, model, c):
     rect = QtCore.QRectF(x * s + 4, y * s, w * s - 8, h * s)
     text = QtGui.QFontMetricsF(painter.font()).elidedText(text, QtCore.Qt.ElideRight, rect.width())
     painter.drawText(rect, QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, text)
+    painter.restore()
+
+
+def _messages_page_extras(painter, s, model, c):
+    """The Messages page's lines: the time in the dim colour, the text in the text colour,
+    refusals and problems in the warning colour (as in VR's message line); ▲ / ▼ when the stick
+    can scroll."""
+    from . import vr_messages_core
+
+    painter.save()
+    painter.setFont(_font(core.SMALL_TEXT_PX))
+    metrics = QtGui.QFontMetricsF(painter.font())
+    warning = _own("#ffb000")
+    left = QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter
+    for (x, y, w, h), stamp, text, kind in model.lines:
+        if stamp:
+            painter.setPen(c["text_dim"])
+            painter.drawText(QtCore.QRectF(x * s + 4, y * s, core.STAMP_M * s, h * s), left, stamp)
+        if vr_messages_core.is_warning(kind):
+            painter.setPen(warning)
+        else:
+            painter.setPen(c["text_dim"] if kind == "empty" else c["text"])
+        rect = QtCore.QRectF((x + core.STAMP_M) * s + 4, y * s, (w - core.STAMP_M) * s - 22, h * s)
+        painter.drawText(rect, left, metrics.elidedText(text, QtCore.Qt.ElideRight, rect.width()))
+    if model.scroll_limit and model.lines:
+        painter.setPen(c["text_dim"])
+        x = (model.width - core.PAD) * s - 16
+        top, bottom = model.lines[0][0][1] * s, (model.lines[-1][0][1] + core.MESSAGE_LINE_M) * s
+        if model.scroll > 0:
+            painter.drawText(QtCore.QPointF(x, top + 12), "▲")
+        if model.scroll < model.scroll_limit:
+            painter.drawText(QtCore.QPointF(x, bottom - 2), "▼")
     painter.restore()
 
 

@@ -57,6 +57,13 @@ rows 5, 6, 8).
   pad then ignored the number fields you clicked. Quest mode now lets that focus go.
 - **The keyboard and the number pad no longer overlap** (section 14): for half a second when you
   go from a text field to a number field both are shown; the keyboard now sits below the pad.
+- **A message line in VR** (section 16, finish round). When a tool cannot start ("Line cannot
+  start here"), when a step of the design fails, or when Quest mode refuses a way out of VR, a short
+  line under the scale label on your right controller says why, in orange, with a small buzz; it
+  fades after a few seconds. While a sketch tool runs it says what the tool wants next ("Midpoint
+  Line: click the middle"); with something selected it shows the read-out (area, length,
+  distance). The ≡ menu's new Messages page lists the last messages and Fission's report lines.
+  This works in VR on the PC too (the desktop's own tip is still shown there).
 - **Window parts VR never shows no longer paint** (section 15, efficiency E8-06). Qt kept painting
   the ribbon, the navigation bar, the window's edges and the 3D view's frame into memory although
   the headset never shows them: 23 small pictures on every change of a design, about 50 on every
@@ -136,7 +143,8 @@ dialog's panel). A tooltip (`QToolTip.showText`, Qt's `QTipLabel`) is off the sc
 as well (`vr_windows.py:280`; `vr-only-gaps.md` gap 2, plan M2b: read-only panels). The GUI test
 records that as a note ("VR shows tooltip windows: False") until M2b is done. On the Quest this
 matters more than on a PC: `commands.tell`, Fission's "why nothing happened" message, is a
-tooltip, so it is seen only in the report view until then.
+tooltip. Since the finish round its text, and every tooltip's text on the Quest, goes to VR's
+message line instead (section 16); the GUI test checks that (J).
 
 ### 4.2 The desktop 3D view: what was chosen, and why
 
@@ -262,6 +270,7 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `fission180/vr_view.py` | 4 comment/flag lines after `EXTRA_LAYERS`; 1 changed condition in `start()` | `EMPTY_START = False` (`# QUEST HOOK`) |
 | `fission180/vr_windows.py` | 3 lines after `SKIP_PROPERTY`; the skip line in `shown_windows()` split in two | `OFF_SCREEN_SHOWN = False` (`# QUEST HOOK`) |
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
+| `fission180/vr_messages.py` | `SCAN_TOOLTIPS = False` (`# QUEST HOOK`, section 16) | Quest mode sets it (`_tooltips_in_vr`, a step of `_launch`); `_refused` also calls `vr_messages.say` |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
 
 No FreeCAD file was changed. The follow-ups (sections 11-14) added no hook to any `vr_*.py`
@@ -304,8 +313,7 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
    screen), so the first click on a window every 10 s waits 0.3 s. From reading the code; not
    measured on a headset. Suggestion: in Quest mode skip the hold.
 2. **≡ > Close VR** is refused on the Quest; the VR session may want to hide or rename it there
-   (`vr_menus_core.py:686`). A refusal shows only in the report view until VR has a message line
-   (VR gap audit item 3).
+   (`vr_menus_core.py:686`). The refusal now shows in VR's message line too (section 16).
 3. **W4:** keep the XR session through STOPPING (row 2) so the restart of section 6 is only a
    safety net; end Fission through `QCoreApplication::quit()` (section 5); set `QT_SCALE_FACTOR`
    / `QT_FONT_DPI` if the Quest's density makes panels too large (risk 5 of `qt-on-quest.md`).
@@ -319,9 +327,9 @@ Sandbox: 4 shared x86_64 cores (load 7-9 from other agents' builds), Mesa llvmpi
    have no focus window to go to. VR's keyboard does not need it (it sends to the field directly).
 7. `titlebar_ui`'s frameless window flag (startup E1-11) is pointless on the Quest; skipping it
    needs a hook in that file (not done).
-8. **Tooltips in VR** (section 4.1; `vr-only-gaps.md` gap 2, M2b): for the VR session. Until then
-   `commands.tell` messages show only in the report view on the Quest (Capture Image's refusal
-   uses a message box instead, so it is seen).
+8. **Tooltips in VR** (section 4.1; `vr-only-gaps.md` gap 2): `commands.tell` and the text of
+   every tooltip on the Quest go to VR's message line (section 16). Still open: hover tooltips on
+   panels (Qt starts none from the laser: M2b's `QHelpEvent` when the laser rests).
 9. **No VR at all** (section 12): if this build has no VR module, or VR never starts, the windows
    stay off the screen (VR is retried every 30 s at most). Putting them back on the screen would
    only help if the Quest showed a 2D window for an immersive app at all: for W4 to decide.
@@ -494,3 +502,70 @@ and the L check (every 3D view's frame quiet) in `quest_mode_gui.py`: without th
 Left as it is (VR shows it): the task panel's overlay still repaints on workspace switches (27
 paints each); switching it off between dialogs is riskier (E8-06's verification). On a PC nothing
 of this runs (every entry point is Quest mode's).
+
+## 16. VR's message line and the ≡ Messages page (finish round)
+
+The finish audit's blocker "a VR message line" and its "selection read-out and a Messages page"
+(`.fission180-cache/quest-native/finish-audit/audit.json`, plan blockers[2], should_fix). In the
+headset nobody sees the desktop's tips, the report view, or the little widgets FreeCAD and Fission
+put over the 3D view; for a beginner a refused tool looked broken.
+
+**What it does (plain words).** A short line hangs under the scale label on the right controller
+(in its plane, turned the same way, towards the wrist: the laser starts at the front, so the line
+never covers what it points at; the laser goes through it). It shows:
+
+| Shown | From | How |
+|-|-|-|
+| Why nothing happened, in the warning colour, with a short dull buzz on the right controller | `commands.tell` (527 calls) | wrapped while VR runs (`vr_messages._wrap_tell`, as `_guard_exits` wraps VR's ways out); the wrapper runs the original first, so the desktop's tip and report line are as before; put back when VR ends |
+| A tooltip's text (the timeline's refused moves, the grid and data-panel checks), warning colour | `QToolTip.isVisible()` / `text()`, read every 0.1 s of frame time | **Quest only** (`vr_messages.SCAN_TOOLTIPS`, set by Quest mode): no mouse there, so every tooltip was shown on purpose. On a PC the desk's own mouse can raise hover tips unrelated to VR, and Fission's own refusals reach the line through `commands.tell` anyway |
+| A refused way out of VR (Quest), warning colour | `quest_mode._refused` calls `vr_messages.say` | the same text as the report line |
+| A step that failed in a recompute, warning colour: "Pad failed: <why>. 2 more steps failed too." | a document observer while VR runs; 300 ms after a design's last recompute its objects in `Invalid` / `Error` state are compared with the last look, the new ones told; the reason is `timeline_ops.problem`'s plain words | the designs open when VR starts are looked at then, silently |
+| Fission's own WARNING lines, warning colour | `fission180.RECENT`, read each look | |
+| The sketch tool's prompt ("Midpoint Line: click the middle"), steady (no fade) while the tool runs; its refusals (orange beside the pointer on the desktop) as messages | `sketch_draw.current_tool().hint`: its `prompt`, and its text while its `warning` property is set | the Hint is a child of the 3D view, never drawn in VR |
+| The selection read-out (area, length, distance...), steady, when no message and no tool prompt | `properties_readout_ui.text()`, every 0.25 s | |
+
+Timing (`vr_messages_core.Line`, times from VR's frame clock, which the pretend headset drives):
+a message shows 2.5 s + 0.06 s per character, refusals and problems at least 4 s, never more than
+8 s, and fades in its last 0.6 s. The next one waits its turn; each shows at least 1.5 s before a
+waiting one takes its place (no fade then). A burst keeps the newest three waiting (notes dropped
+before refusals). The same text again starts it again (a tool clicked twice), keeping the more
+serious kind. A message is cut into lines of 42 characters, three at most (an ellipsis after).
+Letters are about 8 mm tall (the ≡ menu's are 9 mm), on the scale label's backing colour; the
+look's text colour, or its warning colour (vr_look: kept clear of a green-screen colour).
+
+**The ≡ Messages page.** The ≡ menu's last button, "Messages ›", turns the menu to a page (as File
+and the VR page do; Back or the left trigger go back) with the last 100 messages, newest first: the
+time, then the text (refusals and problems in the warning colour), each message up to three lines
+of 68 characters, 14 lines at once, the right stick scrolls three lines a step. It lists Fission's
+report lines (`fission180.RECENT`, already kept for Diagnostics, VR's frames-per-second line left
+out) and what the line showed that the report has not (a tooltip's text, a failed step); the same
+text twice in a row is listed once, with the more serious kind (a told refusal is a refusal, not
+its plain report line).
+
+**On the PC (desktop and PC VR).** The desktop is unchanged: nothing runs unless VR runs, and the
+wrapped `commands.tell` still shows its tip. In VR on the PC the line is on too (chosen: in the
+headset the desktop's tip is not seen either, so a refused tool looked broken there as well), except
+the tooltip reading (above). The PC VR scenario checks both (B2).
+
+Files: `fission180/vr_messages.py` (the layer, its sources, the picture), `fission180/vr_messages_core.py`
+(pure: queue, timing, wrap, place, history), `vr_view.LAYER_MODULES` (+ `vr_messages`, the last
+layer: it claims no laser), `vr_menus.py` / `vr_menus_core.py` (`MessagesMenu`, the button),
+`quest_mode.py` (`_tooltips_in_vr`, `_refused`). No FreeCAD file changed.
+
+Not done: hover tooltips on panels (the laser never makes Qt start one: `vr-only-gaps.md` gap 2's
+M2b), Fusion's green check over the 3D view (the marking menu's OK and the pad's Enter end a
+chain), the selection box drawn in the room.
+
+Tests (2026-12-14, sandbox, logs in `.fission180-cache/quest-native/finish/messages/`):
+
+| What | Command | Result here |
+|-|-|-|
+| the line's queue and timing (a clock the test drives), wrapping, place, the page's list, the report read | `python3 -m unittest Fission180Tests.unit.test_vr_messages_core` | 35 pass |
+| the ≡ menu's button and the Messages page's layout, scrolling | `Fission180Tests.unit.test_vr_menus_core` (`MessagesPage`) | pass |
+| Quest mode, pretend headset | `tools/fission180/android/quest_mode_check.sh` (new: C, D, J and section N) | 121 checks pass: a tool picked that cannot start (Line with no sketch, run as the Y palette runs it) is drawn in the line on the right controller as a refusal, with a buzz; the Pad made 0 mm long: "Pad failed: Cannot create a pad with a total length of zero."; Midpoint Line's prompt is the line's steady text and leaves with the tool; a selected face's read-out ("Area 2400 mm^2 Loop Length 200 mm"); the ≡ Messages page lists them newest first, the stick scrolls it, Back goes back; the tooltip of J and the four refused ways out of D reach the line |
+| PC VR (pretend headset) | `run_tests.sh --scenario vr_app,vr_menus,vr_panels,vr_pointer` | all pass: vr_app 230 (new B2: `commands.tell` in the line, a desktop tooltip not), vr_menus 253, vr_panels 124, vr_pointer 41 |
+| VR with the real module and Monado | `tools/fission180/xr_check.sh OUT` (`nproc` 2) | passed 1, 2, 3a, 3b (249 checks, B2 too) and 4 |
+| PC desktop unchanged | `run_tests.sh --only gui-base` | all passed (smoke, journey, restart, quit) |
+| the whole unit suite | `run_tests.sh --only unit` | 5,127 tests, OK |
+| no fixed waits | `tools/fission180/check_waits.py` | 0 / 0 |
+

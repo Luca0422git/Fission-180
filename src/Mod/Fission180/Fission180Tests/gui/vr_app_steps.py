@@ -16,6 +16,10 @@ B  The VR command starts VR: frames run, each frame begun is shown (render() aft
    status display, nothing floating), the floor grid is hidden outside View, the laser's dot is
    2.4 mm, keying is off (a plain dark void), no skybox; (pictures) the left eye sees the
    design in the middle, and a panel behind the design over it.
+B2 VR's message line (vr_messages) on the PC too: Fission's "why nothing happened" (commands.tell)
+   shows on the right controller, under the scale label, in the warning colour, with a short buzz,
+   and commands.tell itself still runs (the desktop's tip as before); a tooltip shown on the
+   desktop (the desk's own mouse) is not put in the line on the PC (only on the Quest).
 C  A green-screen colour (Luca, 2026-12-12: "sliders ... red, green, and blue ... to match the
    values"): remembered, keying on, sent to the module; VR's own colours (laser, grid,
    controllers, label) keep clear of a key colour near them; Off: the dark void again;
@@ -281,7 +285,8 @@ def b_running():
     h.check("B the floor grid is on the floor, under you", close(c.room.floor_at.translation.getValue().getValue(),
                                                                  floor, 1e-5))
     names = [slot.name for slot in c.slots]
-    h.check("B the four VR modules run, in order", names == ["menus", "panels", "keypad", "pointer"], names)
+    h.check("B the five VR modules run, in order (the message line last)",
+            names == ["menus", "panels", "keypad", "pointer", "messages"], names)
     h.check("B ... none switched off", all(slot.on for slot in c.slots), names)
     h.check("B keying is off by default: a plain dark void", c.keying is False and c.background == vr_settings_core.VOID_RGB,
             (c.keying, c.background))
@@ -364,6 +369,67 @@ def b_panel_seen():
         h.check("B a panel behind the design is drawn over it", counts["design"] < 30 and counts["magenta"] > 500,
                 counts)
     S.pop("panel").destroy()
+
+
+# -- B2 -------------------------------------------------------------------------------------------
+TOLD = "Shell needs a solid: make one first (Create Sketch, then Extrude)."
+TIP = "A tip of the desktop's own mouse"
+
+
+def vm():
+    from fission180 import vr_messages
+
+    return vr_messages
+
+
+def _drawn(text):
+    return next((kind for t, kind in reversed(vm().drawn()) if t == text), None)
+
+
+def b2_told():
+    from fission180 import commands
+
+    S["buzzes_before"] = len(ctx().buzzes)
+    commands.tell(TOLD)
+
+
+b2_told.done = lambda: _drawn(TOLD) is not None
+b2_told.done_what = "the told message drawn in VR's message line"
+
+
+def b2_told_seen():
+    from PySide import QtWidgets
+
+    from fission180 import vr_room_core
+
+    h.check("B2 commands.tell's message shows in VR's message line (in VR on the PC too), as a refusal",
+            _drawn(TOLD) == "refusal", vm().drawn()[-3:])
+    layer = next(slot.layer for slot in ctx().slots if slot.name == "messages")
+    drawn = layer.drawn
+    h.check("B2 ... on the right controller, under the scale label",
+            drawn is not None and drawn.parent is ctx().room.right and drawn.pose is not None
+            and drawn.pose[0][2] > vr_room_core.STATUS_AT[2], drawn.pose if drawn is not None else None)
+    buzzes = ctx().buzzes[S["buzzes_before"]:]
+    h.check("B2 ... with a short buzz on the right controller", any(b[0] == 1 for b in buzzes), buzzes)
+    # (the desktop's own tip: commands.tell still runs as before, its report line says so; whether
+    # the tip is still up depends on events VR's laser sends, a tip hides on any Leave)
+    h.check("B2 ... and commands.tell itself still ran (its report line: the desktop's tip as before)",
+            TOLD in h.report_text())
+    QtWidgets.QToolTip.hideText()
+    QtWidgets.QToolTip.showText(Gui.getMainWindow().mapToGlobal(QtCore.QPoint(80, 80)), TIP, Gui.getMainWindow())
+    mark()
+
+
+b2_told_seen.done = frames_since(40)
+b2_told_seen.done_what = "40 more frames with a desktop tooltip shown"
+
+
+def b2_tip():
+    from PySide import QtWidgets
+
+    h.check("B2 a desktop tooltip is not put in VR's message line on the PC (the desk's own mouse)",
+            _drawn(TIP) is None and all(text != TIP for _s, _k, text in vm().history()), vm().drawn()[-3:])
+    QtWidgets.QToolTip.hideText()
 
 
 # -- C --------------------------------------------------------------------------------------------
@@ -1708,7 +1774,7 @@ def t_checked():
 
 
 STEPS = [
-    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, c_green, c_near_key, c_clear_of_key, c_black, c_black_clear,
+    a_design, a_ready, b_start, b_running, b_picture, b_panel_over, b_panel_seen, b2_told, b2_told_seen, b2_tip, c_green, c_near_key, c_clear_of_key, c_black, c_black_clear,
     c_off, c_back, s_settings, s_falls, s_done, t_light, t_neon, t_dark, t_checked, d_grab, d_move, d_let_go, d_checked,
     s_smooth, s_following, s_settled, s_trigger, s_hide, s_hidden, s_show, s_shown, s_seen,
     e_apart, e_back, e_let_go, p_hands, p_pinch, p_controllers, p_checked, f_reset, f_checked, g_menu_tap, g_menu_hold, g_menu_again, h_x, h_y, h_y_again,

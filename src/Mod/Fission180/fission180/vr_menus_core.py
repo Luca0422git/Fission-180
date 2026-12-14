@@ -43,9 +43,11 @@ tool lit where it is now).
 
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
 access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3), the workspaces, the toolbar
-tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, and the
-VR page). File turns the menu to its File page (FileMenu): the desktop's File menu
-(ribbon_config.FILE_MENU), two to a row, with Back. The VR page (VrMenu): the green-screen colour
+tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, the
+VR page and the Messages page). File turns the menu to its File page (FileMenu): the desktop's File
+menu (ribbon_config.FILE_MENU), two to a row, with Back. Messages turns it to the Messages page
+(MessagesMenu): what VR's message line said and Fission's own report lines, newest first, with
+Back. The VR page (VrMenu): the green-screen colour
 as three sliders R, G, B (0-255, Virtual Desktop's own numbers), Keying on / off, presets, a
 warning when the look uses a colour near the key; the skybox; smoothing. It reads and changes
 vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
@@ -616,7 +618,8 @@ class Button:
     """A place on the ≡ menu that does something when clicked. rect: (x, y, w, h) in metres from
     the menu's top-left corner; action: a tuple (vr_menus runs it); kind: "doc", "close", "quick",
     "choice", "toggle", "action", "swatch" (a colour preset), "slider" (dragged with the laser),
-    "page" (opens the VR page), "file" (an entry of the File page); checked: shown as the current
+    "page" (opens the VR page), "link" (opens the Messages page), "file" (an entry of the File
+    page); checked: shown as the current
     choice (a slider: the one the stick nudges); enabled: False shows it greyed (it does nothing);
     value: a slider's number (0-255), a swatch's colour (r, g, b) 0-255 (the VR page's button: the
     key colour, None with keying off)."""
@@ -692,6 +695,8 @@ class Menu:
             self._add((PAD + col * (cell + GAP), y + row * (ROW_M + GAP), cell, ROW_M), action, label, kind, checked)
         y += ((len(views) + COLUMNS - 1) // COLUMNS) * (ROW_M + GAP)
         self._add((PAD, y, inner, ROW_M), ("vr_page",), VR_PAGE_LABEL, "page", value=clean_rgb(key))
+        y += ROW_M + GAP
+        self._add((PAD, y, inner, ROW_M), ("messages_page",), MESSAGES_LABEL, "link")
         y += ROW_M + PAD
         self.height = y
 
@@ -765,6 +770,74 @@ class FileMenu:
         if col:
             y += ROW_M + GAP
         self.height = y - GAP + PAD
+
+    def hit(self, x, y):
+        for button in self.buttons:
+            if button.contains(x, y):
+                return button
+        return None
+
+    def find(self, action):
+        for button in self.buttons:
+            if button.action == action:
+                return button
+        return None
+
+
+# -- the ≡ menu's Messages page: what VR's message line said, and Fission's report ----------------
+
+MESSAGES_LABEL = "Messages  ›"
+MESSAGES_W = FILE_W  # (the File page's width: about 68 characters a line)
+MESSAGE_ROWS = 14  # lines shown at once (the right stick over the page scrolls the others)
+MESSAGE_LINE_M = 0.014  # a line of the list (SMALL_TEXT_PX, with room between lines)
+STAMP_M = 0.052  # the time column ("12:34:56")
+MESSAGE_LINES = 3  # lines one message takes at most
+SCROLL_LINES = 3  # lines the stick scrolls a step
+EMPTY_MESSAGES = "Nothing yet: refusals, tool prompts and problems are listed here."
+
+
+def message_chars(width_m=MESSAGES_W):
+    """Characters a line of the Messages page holds beside its time column (an average letter a
+    little over half the text's height)."""
+    text_px = (width_m - 2 * PAD - STAMP_M) * PX_PER_M
+    return max(int(text_px / (SMALL_TEXT_PX * 0.56)), 10)
+
+
+class MessagesMenu:
+    """The ≡ menu's Messages page: Back at the top (the left trigger goes back too), then the last
+    messages (vr_messages.history(): (time, kind, text), newest first), each cut into lines of the
+    page's width (at most MESSAGE_LINES), its time beside its first line. MESSAGE_ROWS lines at
+    once, from the scroll-th (the right stick scrolls); the page is always as tall. lines: (rect,
+    time, text, kind) of the lines shown (kind "empty": the note when there is nothing). The same
+    reading as Menu (width, height, buttons, headers, scroll, scroll_limit, hit, find)."""
+
+    def __init__(self, entries, scroll=0):
+        from . import vr_messages_core  # (here: it imports vr_room_core, which imports this module)
+
+        self.width = MESSAGES_W
+        self.buttons = []
+        self.headers = []
+        self.lines = []
+        self.doc_rows = 0
+        inner = MESSAGES_W - 2 * PAD
+        y = PAD
+        back = (MENU_W - 2 * PAD - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
+        self.buttons.append(Button((PAD, y, back, ROW_M), ("back",), "‹ Back", "action"))
+        self.headers.append(((PAD + back + GAP, y, inner - back - GAP, ROW_M), "MESSAGES"))
+        y += ROW_M + PAD
+        rows = []
+        chars = message_chars()
+        for stamp, kind, text in entries:
+            for k, line in enumerate(vr_messages_core.wrap(text, chars, MESSAGE_LINES)):
+                rows.append((stamp if k == 0 else "", line, kind))
+        if not rows:
+            rows = [("", line, "empty") for line in vr_messages_core.wrap(EMPTY_MESSAGES, chars, MESSAGE_LINES)]
+        self.total = len(rows)
+        self.scroll_limit = max(0, len(rows) - MESSAGE_ROWS)
+        self.scroll = min(max(int(scroll), 0), self.scroll_limit)
+        for k, (stamp, text, kind) in enumerate(rows[self.scroll:self.scroll + MESSAGE_ROWS]):
+            self.lines.append(((PAD, y + k * MESSAGE_LINE_M, inner, MESSAGE_LINE_M), stamp, text, kind))
+        self.height = y + MESSAGE_ROWS * MESSAGE_LINE_M + PAD
 
     def hit(self, x, y):
         for button in self.buttons:
