@@ -151,8 +151,8 @@ def warn(msg):
 
 # FreeCAD's main window, its Python wrapper kept (E5-06). FreeCADGui.getMainWindow() makes the
 # wrapper's bookkeeping again on every call, and FreeCAD 1.1.4 keeps 144 bytes of it each time
-# (a Qt connection it never takes back: core patch 22 stops that in a full build); timers ask
-# for the main window about 10 times a second. The kept wrapper is given while it is valid and
+# (a Qt connection it never takes back; a FreeCAD change kept for the next full build stops it);
+# timers ask for the main window about 10 times a second. The kept wrapper is given while it is valid and
 # FreeCADGui.getMainWindow is the same function (a test that puts a fake there gets its fake).
 _MAIN_WINDOW = {"source": None, "window": None}
 

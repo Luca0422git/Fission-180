@@ -52,7 +52,7 @@ FCBRepAlgoAPI_BooleanOperation::FCBRepAlgoAPI_BooleanOperation(
     : BRepAlgoAPI_BooleanOperation(theS1, theS2, theOperation)
 {
     // FISSION180: the inputs are checked only if the operation fails (Build), not here
-    // (docs/fission180/core-patches.md #23): checking a detailed part took 0.15 to 2 s per
+    // (docs/fission180/core-patches.md #25): checking a detailed part took 0.15 to 2 s per
     // cut or slice, only to print a warning (efficiency E6-10)
     myCheckS1 = theS1;
     myCheckS2 = theS2;
@@ -141,7 +141,7 @@ void FCBRepAlgoAPI_BooleanOperation::Build(const Message_ProgressRange& progress
 }
 
 // FISSION180: the two-shape constructor's warnings about invalid inputs, given when the
-// operation failed (docs/fission180/core-patches.md #23); a cut that succeeded no longer
+// operation failed (docs/fission180/core-patches.md #25); a cut that succeeded no longer
 // validates both whole shapes just to warn
 void FCBRepAlgoAPI_BooleanOperation::warnInvalidInputs()
 {

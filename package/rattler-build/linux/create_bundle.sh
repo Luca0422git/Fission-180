@@ -43,7 +43,7 @@ cp AppDir/org.fission180.Fission180.png AppDir/.DirIcon
 find . -path "*/__pycache__/*" -delete
 find . -name "*.pyc" -type f -delete
 
-# FISSION180: ship Python's bytecode, compiled here (docs/fission180/core-patches.md #22,
+# FISSION180: ship Python's bytecode, compiled here (docs/fission180/core-patches.md #24,
 # efficiency E1-02). A mounted AppImage is read-only, so without it every start compiled the
 # ~770 modules it imports again: +3.3 to 5.3 s and +34 MiB at every start. Timestamp .pyc
 # (Python's default): the AppImage keeps the files' times, so they stay valid, and a .py

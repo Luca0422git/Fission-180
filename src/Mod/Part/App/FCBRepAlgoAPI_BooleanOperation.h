@@ -72,7 +72,7 @@ protected:  //! @name Constructors
 
 private:
     // FISSION180: the two-shape constructor's inputs, checked only when the operation fails
-    // (docs/fission180/core-patches.md #23)
+    // (docs/fission180/core-patches.md #25)
     Standard_EXPORT void warnInvalidInputs();
     TopoDS_Shape myCheckS1;
     TopoDS_Shape myCheckS2;
