@@ -47,6 +47,15 @@ I  Wireframe draws the box as wires (FreeCAD's draw style); As is puts it back. 
 I2 Quick access has File (Home, File, New, Open, Save, Undo, Redo): it opens the File page, every
    entry of the desktop's File menu in its order, greyed as there; Back and the left trigger go
    back to the ≡ menu; New Design runs what the desktop's File > New Design runs.
+I3 The navigation bar (the VR audit's item 8: it floats over the desktop's 3D view, so VR never
+   shows it): the ≡ menu's row opens its View page, every entry of the desktop's bar
+   (ribbon_config.NAV_BAR), greyed and ticked as the desktop's bar and its drop-downs show them.
+   Snap to Grid there runs what the bar runs, the desktop bar's Snap to Grid changes the same
+   way and the page's tick follows (then back). Set Increments opens the desktop's dialog (its
+   boxes take VR's number pad). Display Settings > Visual Style > Wireframe (pages
+   of their own) draws the box as wires, ticked on the page and in the desktop's bar; the left
+   trigger goes one page up; the style as it was again; Back and the left trigger go back up to
+   the ≡ menu, which stays open.
 J  The VR section opens the VR page: R, G, B sliders dragged with the laser change the green-screen
    colour (vr_settings, then VR reads its settings again), the left stick nudges the slider the
    laser is on by 1, the presets, Keying off and on, a skybox, a smoothing; the look using a
@@ -1128,6 +1137,266 @@ i_file_check.done = lambda: set(App.listDocuments()) == s["docs_before"]
 i_file_check.done_what = "the new design closed"
 
 
+def _view():
+    return state().get("view") or {}
+
+
+def _nav_path(*names):
+    """The place in ribbon_config.NAV_BAR (indices, separators counted) of a sub-menu or an entry."""
+    from fission180 import ribbon_config as cfg
+
+    entries, path = cfg.NAV_BAR, ()
+    for name in names:
+        i = [k for k, e in enumerate(entries) if e is not None and e["label"] == name][0]
+        path += (i,)
+        entries = entries[i].get("submenu") or []
+    return path
+
+
+def _nav_entry(*names):
+    from fission180 import ribbon_config as cfg
+
+    entries, entry = cfg.NAV_BAR, None
+    for i in _nav_path(*names):
+        entry = entries[i]
+        entries = entry.get("submenu") or []
+    return entry
+
+
+def _nav_labels(entries=None, names=()):
+    """Every entry of the bar (not separators or sub-menus) as its labels' path."""
+    from fission180 import ribbon_config as cfg
+
+    out = []
+    for entry in cfg.NAV_BAR if entries is None else entries:
+        if entry is None:
+            continue
+        if "submenu" in entry:
+            out += _nav_labels(entry["submenu"], names + (entry["label"],))
+        else:
+            out.append(names + (entry["label"],))
+    return out
+
+
+def _desktop_nav():
+    """What the desktop's navigation bar shows now: {labels' path: (enabled, checked)} for every
+    entry: its buttons, and its drop-downs as they are when they open (each menu's aboutToShow
+    reads them again); checked None for an entry without a tick."""
+    from fission180 import navbar_ui, ribbon_config as cfg
+
+    bar = navbar_ui.bar()
+    out = {}
+    if bar is None:
+        return out
+    row = bar.layout()
+    buttons = [row.itemAt(i).widget() for i in range(row.count())]
+    buttons = [b for b in buttons if b is not None and b.objectName() != navbar_ui.HOLOGRAM]
+
+    def walk(menu, names):
+        menu.aboutToShow.emit()
+        subs = getattr(menu, "_sf_submenus", [])
+        for action in menu.actions():
+            if action.isSeparator():
+                continue
+            sub = [m for m in subs if m.menuAction() is action or m.menuAction() == action]
+            if sub:
+                walk(sub[0], names + (sub[0].title(),))
+                continue
+            label = action.text().split("\t")[0]
+            out[names + (label,)] = (action.isEnabled(), action.isChecked() if action.isCheckable() else None)
+
+    for button, entry in zip(buttons, cfg.NAV_BAR):
+        if "submenu" in entry:
+            walk(button.menu(), (entry["label"],))
+        else:
+            out[(entry["label"],)] = (button.isEnabled(), None)
+    return out
+
+
+def _view_tick(*names):
+    return (_view().get("entries") or {}).get(tuple(names), (None, None))[1]
+
+
+def _snap():
+    from fission180 import grid_ui
+
+    return grid_ui.snap_on()
+
+
+def _style():
+    from fission180 import display_ui
+
+    return display_ui.get("VisualStyle")
+
+
+def _ran(label, *names):
+    """Whether the runs since runs_before are exactly what the desktop's bar runs for the entry."""
+    from fission180 import registry, ribbon_ui
+
+    resolved = ribbon_ui.resolve(_nav_entry(*names)["command"], registry.available_commands())
+    runs = s["runs"][s["runs_before"]:]
+    return runs == [(resolved, label)], (runs, resolved)
+
+
+def i_view():
+    """The VR audit's item 8: the desktop's navigation bar floats over its 3D view, so VR never
+    shows it; the ≡ menu's View page has it, from the same list (ribbon_config.NAV_BAR)."""
+    tick()
+    h.check("I3 the ≡ menu has the navigation bar's row", layer().menu.model.find(("view_page",)) is not None)
+    laser_click(layer().menu.spot(("view_page",)))
+    tick()
+    h.check("I3 it opens the View page", state().get("menu_page") == "view", state().get("menu_page"))
+    entries = _view().get("entries") or {}
+    want = _nav_labels()
+    h.check("I3 every entry of the desktop's navigation bar", sorted(entries) == sorted(want),
+            sorted(set(entries) ^ set(want)))
+    desktop = _desktop_nav()
+    differ = dict((k, (entries.get(k), desktop.get(k))) for k in set(entries) | set(desktop)
+                  if entries.get(k) != desktop.get(k))
+    h.check("I3 greyed and ticked as the desktop's bar and its drop-downs", desktop and not differ, differ)
+    panel = fake_panels.find(vm().MENU)
+    h.check("I3 shown and painted without errors", panel is not None and panel.visible and not panel.paint_errors,
+            panel and panel.paint_errors)
+    h.shot("i3-view")
+    picture(vm().MENU, "i3-view")
+    s["snap"] = _snap()
+    h.check("I3 Snap to Grid shows its state", _view_tick("Grid and Snaps", "Snap to Grid") == s["snap"],
+            (_view_tick("Grid and Snaps", "Snap to Grid"), s["snap"]))
+    s["runs_before"] = len(s["runs"])
+    laser_click(layer().menu.spot(("nav", _nav_path("Grid and Snaps", "Snap to Grid"))))
+
+
+i_view.done = lambda: _snap() != s["snap"]
+i_view.done_what = "Snap to Grid switched from the View page"
+
+
+def i_view_snap():
+    tick()
+    ok, detail = _ran("Snap to Grid", "Grid and Snaps", "Snap to Grid")
+    h.check("I3 Snap to Grid ran what the desktop's bar runs", ok, detail)
+    h.check("I3 the View page stays open", state().get("menu_page") == "view", state().get("menu_page"))
+    h.check("I3 its tick follows", _view_tick("Grid and Snaps", "Snap to Grid") is (not s["snap"]),
+            _view_tick("Grid and Snaps", "Snap to Grid"))
+    desk = _desktop_nav().get(("Grid and Snaps", "Snap to Grid"))
+    h.check("I3 the desktop bar's Snap to Grid changed the same way", desk == (True, not s["snap"]), desk)
+    laser_click(layer().menu.spot(("nav", _nav_path("Grid and Snaps", "Snap to Grid"))))
+
+
+i_view_snap.done = lambda: _snap() == s["snap"]
+i_view_snap.done_what = "Snap to Grid back as it was"
+
+
+def _increments():
+    """The desktop's Set Increments dialog when it is shown, else None."""
+    from fission180 import grid_ui
+
+    dialog = grid_ui._DIALOG.get("widget")
+    try:
+        return dialog if isinstance(dialog, grid_ui.IncrementsDialog) and dialog.isVisible() else None
+    except RuntimeError:
+        return None
+
+
+def i_view_dialog():
+    tick()
+    h.check("I3 ...and its tick back", _view_tick("Grid and Snaps", "Snap to Grid") == s["snap"])
+    s["runs_before"] = len(s["runs"])
+    laser_click(layer().menu.spot(("nav", _nav_path("Grid and Snaps", "Set Increments"))))
+
+
+i_view_dialog.done = lambda: _increments() is not None
+i_view_dialog.done_what = "the desktop's Set Increments dialog shown"
+
+
+def i_view_dialog_check():
+    from fission180 import vr_keypad
+
+    dialog = _increments()
+    ok, detail = _ran("Set Increments", "Grid and Snaps", "Set Increments")
+    h.check("I3 Set Increments ran what the desktop's bar runs (its dialog)", ok, detail)
+    h.check("I3 ...whose number boxes take VR's number pad",
+            dialog is not None and all(vr_keypad.value_field(f.widget) is not None
+                                       for f in (dialog.linear, dialog.angular)))
+    tick()
+    h.check("I3 the View page stays open", state().get("menu_page") == "view", state().get("menu_page"))
+    if dialog is not None:
+        dialog.reject()
+
+
+i_view_dialog_check.done = lambda: _increments() is None
+i_view_dialog_check.done_what = "the Set Increments dialog closed"
+
+
+def i_view_style():
+    tick()
+    laser_click(layer().menu.spot(("nav_open", _nav_path("Display Settings"))))
+    tick()
+    h.check("I3 Display Settings opens as a page", _view().get("path") == _nav_path("Display Settings"),
+            _view().get("path"))
+    laser_click(layer().menu.spot(("nav_open", _nav_path("Display Settings", "Visual Style"))))
+    tick()
+    h.check("I3 Visual Style opens as a page", _view().get("path") == _nav_path("Display Settings", "Visual Style"),
+            _view().get("path"))
+    styles = [label for a, label, _c in state()["menu"] if a[0] == "nav"]
+    want = [e["label"] for e in _nav_entry("Display Settings", "Visual Style")["submenu"] if e is not None]
+    h.check("I3 ...with the desktop's visual styles", styles == want, styles)
+    s["style"] = _style()
+    s["child"] = _switch_child()
+    s["runs_before"] = len(s["runs"])
+    laser_click(layer().menu.spot(("nav", _nav_path("Display Settings", "Visual Style", "Wireframe"))))
+
+
+i_view_style.done = lambda: _style() == "Wireframe" and _switch_child() != s["child"]
+i_view_style.done_what = "the box drawn as wires by Visual Style > Wireframe"
+
+
+def i_view_style_check():
+    tick()
+    entries = _view().get("entries") or {}
+    ticked = [k[-1] for k, v in sorted(entries.items()) if k[:-1] == ("Display Settings", "Visual Style") and v[1]]
+    h.check("I3 Wireframe ticked on the page, only it", ticked == ["Wireframe"], ticked)
+    lit = [label for _a, label, checked in state()["menu"] if checked]
+    h.check("I3 ...and lit", lit == ["Wireframe"], lit)
+    desk = _desktop_nav().get(("Display Settings", "Visual Style", "Wireframe"))
+    h.check("I3 the desktop bar's Visual Style ticks Wireframe too", desk == (True, True), desk)
+    ok, detail = _ran("Wireframe", "Display Settings", "Visual Style", "Wireframe")
+    h.check("I3 Wireframe ran what the desktop's bar runs", ok, detail)
+    panel = fake_panels.find(vm().MENU)
+    h.check("I3 painted without errors", panel is not None and not panel.paint_errors, panel and panel.paint_errors)
+    h.shot("i3-visual-style")
+    picture(vm().MENU, "i3-visual-style")
+    s["wire"] = _switch_child()
+    tick(trigger=1.0)
+    h.check("I3 the left trigger goes one page up, the menu stays open",
+            _view().get("path") == _nav_path("Display Settings") and ctx().open_panel.name == "menu",
+            (_view().get("path"), ctx().open_panel.name))
+    tick()
+    laser_click(layer().menu.spot(("nav_open", _nav_path("Display Settings", "Visual Style"))))
+    tick()
+    laser_click(layer().menu.spot(("nav", _nav_path("Display Settings", "Visual Style", s["style"]))))
+
+
+i_view_style_check.done = lambda: _style() == s["style"] and _switch_child() != s["wire"]
+i_view_style_check.done_what = "the visual style as it was"
+
+
+def i_view_back():
+    tick()
+    laser_click(layer().menu.spot(("back",)))
+    tick()
+    h.check("I3 Back: one page up", _view().get("path") == _nav_path("Display Settings"), _view().get("path"))
+    tick(trigger=1.0)
+    tick()
+    h.check("I3 the left trigger: the View page's top",
+            state().get("menu_page") == "view" and _view().get("path") == (),
+            (state().get("menu_page"), _view().get("path")))
+    tick(trigger=1.0)
+    tick()
+    h.check("I3 ...and again: the ≡ menu, which stays open",
+            state().get("menu_page") == "main" and ctx().open_panel.name == "menu",
+            (state().get("menu_page"), ctx().open_panel.name))
+
+
 def vr_state():
     return state().get("vr") or {}
 
@@ -1296,6 +1565,13 @@ h.run(
         i_hologram_back,
         i_file,
         i_file_check,
+        i_view,
+        i_view_snap,
+        i_view_dialog,
+        i_view_dialog_check,
+        i_view_style,
+        i_view_style_check,
+        i_view_back,
         j_vr_page,
         j_vr_section,
         k_close,
