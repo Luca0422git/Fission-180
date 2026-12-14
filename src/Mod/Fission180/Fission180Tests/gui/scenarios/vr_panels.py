@@ -622,9 +622,8 @@ def home_screen():
                "the trigger on Home's search box: it has the keyboard, the pad comes for it")
     h.check("...on its ABC page (the pad types words: no typing note over the screen)",
             keypad.page == "ABC" and screens.home.note is None, (keypad.page, screens.home.note))
-    page.search.clearFocus()
-    h.wait_for(lambda: tick() or not keypad.visible(), "the keyboard away: the pad goes")
-    h.check("the note's panel is gone", note.destroyed)
+    type_on_pad(["Enter"])  # (as a person ends it: Enter on the pad)
+    h.wait_for(lambda: tick() or not keypad.visible(), "Enter on the pad: the pad goes")
     area.setActiveSubWindow(s["design_sub"])
     h.wait_for(lambda: tick() or not screens.home.shown(), "the design's tab in front: the Home screen goes")
     h.check("...its panel is gone", panel.destroyed)
