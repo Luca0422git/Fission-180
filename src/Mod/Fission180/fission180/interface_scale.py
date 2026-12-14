@@ -15,8 +15,12 @@ PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "InterfaceSize"
 DEFAULT = "100"
 # (value, label) for the Preferences window
+# (50 and 60: a phone, whose own scaling is made for fingers: Luca's Moto G, 2026-12-14, "the ui
+#  is actually too big")
 CHOICES = [
-    ("75", "75 % (smallest)"),
+    ("50", "50 % (smallest: a phone)"),
+    ("60", "60 %"),
+    ("75", "75 %"),
     ("85", "85 %"),
     ("100", "100 % (the system's size)"),
     ("115", "115 %"),

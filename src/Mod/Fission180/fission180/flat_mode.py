@@ -83,6 +83,7 @@ STATE = {
     "full_screen": 0,  # times made full screen
     "status_screen": None,  # what hide_status_screen found
     "quitting": False,
+    "app_state": None,  # Qt's application state, as a number (_app_state)
     "gl4es": None,  # Android: gl4es (libgl4es_f180.so), started on the flat screen's context
     "gl4es_needed": False,  # Android: Coin draws only once gl4es started
     "gl4es_said": "",
@@ -217,6 +218,7 @@ def at_gui_init():
         ("opening in Fission", _open_in_fission),
         ("one OpenGL context", _one_gl_context),
         ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
+        ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),
         ("the screen once FreeCAD runs", lambda: QtCore.QTimer.singleShot(0, _start)),
     ]
     result = qcore.run_steps(steps, lambda name, exc: _warn_once("at window start: %s" % name, exc))
@@ -224,6 +226,25 @@ def at_gui_init():
     log("Flat mode: the window is on the screen, one OpenGL context (the flat screen's)%s"
         % ("" if not result["failed"] else " (not done: %s)" % ", ".join(result["failed"])))
     return True
+
+
+def _app_state(state):
+    """Qt's application state changed (Android: the activity resumed, paused, stopped). Logged;
+    once Fission is not in front any more the recovery copies and FreeCAD's settings are written
+    at once, as in Quest mode (quest_mode.save_work): Android may end a phone app in the
+    background with no warning (a 4 GB phone does, soon), and Qt stops its timers while Fission
+    is paused (the copies' 5-minute timer too). 2026-12-14: the interface size chosen on Luca's
+    phone was gone after closing and reopening Fission. Never raises."""
+    try:
+        from . import quest_mode, quest_mode_core as qcore
+
+        before, STATE["app_state"] = STATE["app_state"], qcore.app_state_value(state)
+        name = qcore.app_state_name(state)
+        log("Flat mode: Fission is %s now (Qt's application state)" % name)
+        if qcore.save_on_state(before, state):
+            quest_mode.save_work("Fission is %s" % name, who="Flat mode")
+    except Exception as exc:
+        _warn_once("the application state", exc)
 
 
 def _open_in_fission():
@@ -993,8 +1014,28 @@ def _start():
         ("the touch controls", lambda: _touch(main)),
         ("the status screen hidden", hide_status_screen),
         ("memory written down", lambda: _memory("window up")),
+        ("the screen's size written down", _say_size),
     ]
     STATE["start_steps"] = qcore.run_steps(steps, lambda name, exc: _warn_once("starting: %s" % name, exc))
+
+
+def _say_size():
+    """One log line: the screen in pixels, the system's pixel ratio and the interface size this run
+    uses (Preferences > General > Interface size, fission180/interface_scale.py), so a phone's log
+    shows whether a chosen size reached Qt."""
+    from .compat import QtWidgets
+    import FreeCAD as App
+
+    from . import interface_scale
+
+    screen = QtWidgets.QApplication.primaryScreen()
+    ratio = screen.devicePixelRatio()
+    size = screen.size()
+    chosen = App.ParamGet(interface_scale.PARAMS).GetString(interface_scale.KEY, interface_scale.DEFAULT)
+    log("Flat mode: the screen is %d x %d pixels, %d x %d for Qt (pixel ratio %.3g); interface size %s %%, "
+        "Qt's scale factor %s"
+        % (round(size.width() * ratio), round(size.height() * ratio), size.width(), size.height(), ratio,
+           chosen, os.environ.get("QT_SCALE_FACTOR") or "none (1)"))
 
 
 # -- Android's Back key -------------------------------------------------------------------------------

@@ -1455,6 +1455,23 @@ Quick updates come from green "Fission 180 tests" runs on `develop`.
 
 ---
 
+## 2026-12-14 (late): FIRST PHONE RUN WORKS; settings lost on a phone (fixed, not in an APK yet)
+
+- Luca's Moto G 2025 ran the flat APK (c6 or c7, not said which): window up, 3D drawn, a sketch
+  extruded into Body1. His verdict: "kinda mega cooked... if we run through all the tests we could
+  get it in proper working order". Next: agree the test plan with him before building anything.
+- UI far too big (phone pixel ratio ~1.75: only ~410 Qt pixels tall). Choosing a smaller interface
+  size did nothing after a restart. Root cause: Fission's Preferences changed the setting only in
+  memory; FreeCAD writes user.cfg only at a clean exit, and a phone ends apps without one; flat
+  mode (unlike Quest mode) never saved on leaving the front. Proven in qemu: with the setting
+  saved, Init.py sets QT_SCALE_FACTOR=0.75 and libc's getenv sees it before Qt starts.
+- Fix (experimental-vr): preferences_ui.save writes user.cfg at once (as FreeCAD's own window,
+  respects SaveUserParameter; also a PC fix, goes to develop with the batch); flat_mode._app_state
+  saves settings + recovery copies when Fission leaves the front (quest_mode.save_work(who=));
+  50 % and 60 % sizes; a log line with the screen's pixels, pixel ratio and the size in use.
+  Tests: unit/test_settings_kept_on_phone.py; flat_mode_check 52/0, quest_mode_check passed,
+  unit 5,421 OK, check_waits 0.
+
 ## Where things live
 
 | What | Where |

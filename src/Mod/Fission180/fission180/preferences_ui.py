@@ -266,6 +266,7 @@ def save(values, remove=()):
     before = {k: value(k) for k in values}
     restart = []
     applies = []
+    wrote = False
     for key in remove:
         opt = core.option(key)
         if opt["store"] is None or not opt["available"]:
@@ -274,6 +275,7 @@ def save(values, remove=()):
         if not _has(_group(path), kind, name):
             continue
         write(key, None)
+        wrote = True
         if opt["restart"]:
             restart.append(key)
         if opt["apply"] and opt["apply"] not in applies:
@@ -285,6 +287,7 @@ def save(values, remove=()):
         if val == before.get(key):
             continue
         write(key, val)
+        wrote = True
         if opt["restart"]:
             restart.append(key)
         if opt["apply"] and opt["apply"] not in applies:
@@ -293,7 +296,24 @@ def save(values, remove=()):
         _apply(kind)
     if applies or restart:
         log("preferences saved (%s)" % ", ".join(applies + restart))
+    if wrote:
+        _write_settings_file()
     return restart
+
+
+def _write_settings_file():
+    """FreeCAD's settings file (user.cfg) written now, as FreeCAD's own Preferences window does on
+    OK / Apply (unless Preferences > General's "Save user parameter" is off): FreeCAD writes it
+    otherwise only when it closes cleanly, and a phone ends an app in the background without that
+    (2026-12-14: the interface size chosen on Luca's phone was gone at the next start). Never
+    raises."""
+    try:
+        general = _group("User parameter:BaseApp/Preferences/General")
+        if not general.GetBool("SaveUserParameter", True):
+            return
+        App.saveParameter()
+    except Exception as exc:
+        warn("preferences: the settings file was not written: %s" % exc)
 
 
 def _slicers_text():

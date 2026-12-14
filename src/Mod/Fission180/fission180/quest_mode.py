@@ -1002,12 +1002,12 @@ def _app_state(state):
         _warn_once("the application state", exc)
 
 
-def save_work(why, even_busy=False):
+def save_work(why, even_busy=False, who="Quest mode"):
     """Every changed design's recovery copy (versions_ui's Recovery: a design with no change
     since its last copy is not written again; even_busy: also while a command runs) and
     FreeCAD's settings (user.cfg: FreeCAD writes it only at a clean exit) written now, each part
-    on its own; one report line says what was done. save_all's answer (None: no copy could be
-    written). Never raises."""
+    on its own; one report line says what was done (`who`: the mode that asks, flat mode on a
+    phone too). save_all's answer (None: no copy could be written). Never raises."""
     written, settings = None, False
     try:
         from . import versions_ui
@@ -1016,16 +1016,16 @@ def save_work(why, even_busy=False):
         if recovery is not None:
             written = recovery.save_all(forced=False, even_busy=even_busy)
     except Exception as exc:
-        warn("Quest mode: %s: the recovery copies: %s" % (why, exc))
+        warn("%s: %s: the recovery copies: %s" % (who, why, exc))
     try:
         import FreeCAD as App
 
         App.saveParameter()
         settings = True
     except Exception as exc:
-        warn("Quest mode: %s: FreeCAD's settings: %s" % (why, exc))
-    log("Quest mode: %s: %s; FreeCAD's settings %s"
-        % (why, core.copies_words(written), "saved" if settings else "not saved"))
+        warn("%s: %s: FreeCAD's settings: %s" % (who, why, exc))
+    log("%s: %s: %s; FreeCAD's settings %s"
+        % (who, why, core.copies_words(written), "saved" if settings else "not saved"))
     STATE["saves"].append((why, written, settings))
     del STATE["saves"][:-20]
     return written

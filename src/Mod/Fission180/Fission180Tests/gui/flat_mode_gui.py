@@ -10,6 +10,9 @@ A  flat mode was chosen at window start, for the pretend phone's reason; Quest m
    its window steps (no window off the screen, VR's start never scheduled).
 B  the main window is on the screen (not WA_DontShowOnScreen, exposed), full screen; Qt's
    on-screen keyboard is on (Android's keyboard opens for a text box); Qt's own file dialogs.
+   The screen's size and the interface size are in the log. Settings reach the settings file
+   at once (a phone ends an app without a clean exit): when Fission leaves the front (Qt's
+   application state) and when Preferences keeps a change.
 C  a design (a box): the flat screen sits in its 3D view, has an OpenGL context and draws it
    (its picture is not blank: the box's colours are in it); the 3D view's own OpenGL widget made
    no context; a pick at the view's middle still finds the box (touches go to the view).
@@ -26,6 +29,8 @@ At the end the harness quits (Qt closes the on-screen main window FreeCAD's own 
 
 The result: flat_mode-result.json in FISSION180_SMOKE_OUT (the harness's), screenshots there.
 """
+
+import os  # noqa: E402
 
 import FreeCAD as App  # noqa: E402
 import FreeCADGui as Gui  # noqa: E402
@@ -136,6 +141,34 @@ def b_window():
     text = open(path, encoding="utf-8").read() if os.path.isfile(path) else None
     h.check("B the results folder says flat with the window up (display-state.txt)",
             text is not None and text.startswith("flat: window up"), text)
+
+
+def _settings_file():
+    path = App.ConfigGet("UserParameter")
+    return open(path, encoding="utf-8").read() if path and os.path.isfile(path) else ""
+
+
+def b_settings_kept():
+    h.check("B the screen's size and the interface size were written down",
+            "Flat mode: the screen is" in h.report_text() and "interface size" in h.report_text())
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Fission180")
+    group.SetString("FlatSaveProbe", "left-the-front")
+    saves = len(qm().STATE["saves"])
+    fm()._app_state(QtCore.Qt.ApplicationState.ApplicationInactive)
+    h.check("B leaving the front saves (the recovery copies and FreeCAD's settings)",
+            len(qm().STATE["saves"]) == saves + 1 and qm().STATE["saves"][-1][2] is True, qm().STATE["saves"][-1:])
+    h.check("B ... the settings file has what was set before",
+            "left-the-front" in _settings_file(), App.ConfigGet("UserParameter"))
+    fm()._app_state(QtCore.Qt.ApplicationState.ApplicationActive)
+    h.check("B ... back in front: nothing more saved", len(qm().STATE["saves"]) == saves + 1,
+            qm().STATE["saves"][-2:])
+    group.RemString("FlatSaveProbe")
+    from fission180 import preferences_ui
+
+    preferences_ui.save({"interface_size": "60"})
+    h.check("B Preferences' OK writes the settings file at once (the interface size)",
+            '<FCText Name="InterfaceSize">60</FCText>' in _settings_file())
+    preferences_ui.save({"interface_size": "100"})
 
 
 # -- C --------------------------------------------------------------------------------------------
@@ -395,7 +428,7 @@ def h_idle():
     h.check("H nothing changes, nothing is drawn (no picture loop through the Coin sensor)", grown <= 1, grown)
 
 
-STEPS = [a_chosen, b_window, c_design, c_fit, c_drawn, d_one_context, d_second, d_second_seen, d_back_to_first,
+STEPS = [a_chosen, b_window, b_settings_kept, c_design, c_fit, c_drawn, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
          h_idle_start, h_idle]
 h.run("flat_mode", STEPS, paced_by="state")
