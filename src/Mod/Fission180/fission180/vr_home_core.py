@@ -10,6 +10,7 @@ look at for a while (your designs, New design), not a question to answer: in VR 
 a live picture of the desktop's own Home page put in the room in front of you once, when it
 appears, and left there (Luca: "I don't want it to follow my gaze"). The grips move the design's
 world, never a screen; when Home goes and comes back it is placed again where you look then.
+The design behind Home keeps its world meanwhile: back on it, it is where it was (BeforeHome).
 
 - straight ahead, HOME_DISTANCE from the eyes, its middle a little under them, upright (its top
   edge level), facing the eyes;
@@ -105,6 +106,38 @@ def follow_due(now, followed, every, home, home_before):
     if followed is None or home != home_before or now < followed:
         return True
     return now - followed >= every
+
+
+class BeforeHome:
+    """The design VR showed when Home came to the front, kept with where its world was (the review
+    of round 4: visiting Home reset the design's world, its zoom and where the grips had put it).
+    The same design in front again after Home (the same document and the same 3D view) gets that
+    world back; another design, or none, is put in front of you afresh, as before. vr_view keeps
+    one; `world` is whatever it keeps (vr_room.Room.keep())."""
+
+    def __init__(self):
+        self._kept = None  # (document name, its 3D view's scene key, world)
+
+    def leave(self, doc, scene, world):
+        """Home came in front of design `doc` (its 3D view's scene key `scene`), its world `world`."""
+        self._kept = (doc, scene, world) if doc is not None and scene is not None else None
+
+    def back(self, doc, scene):
+        """A design in front again: the world kept for it when it is the one shown before Home,
+        else None (it is put in front afresh). Either way forgotten (once)."""
+        kept, self._kept = self._kept, None
+        if kept is None or doc is None or scene is None or (kept[0], kept[1]) != (doc, scene):
+            return None
+        return kept[2]
+
+    def forget(self, doc):
+        """Design `doc` was closed: nothing is kept for it any more."""
+        if self._kept is not None and doc is not None and self._kept[0] == doc:
+            self._kept = None
+
+    def kept_for(self):
+        """The document a world is kept for, or None (tests)."""
+        return self._kept[0] if self._kept is not None else None
 
 
 def typing_note(focus_inside, kind):

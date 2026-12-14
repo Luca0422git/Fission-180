@@ -17,9 +17,11 @@ Q2 The screen's picture IS the desktop's Home page (its digest is that of the pa
    follows (live); the keyboard away: the note goes.
 Q3 Two trigger pulls on the design's tile in Recent (a double-click, as on the desktop) open it:
    the screen goes, VR shows the design at true size, centred on its middle.
-Q4 ≡ > Home (quick access): the Home page in front again (placed afresh), the design open behind
-   it, the world empty. A on the design's tile: its right-click menu (Open, Pin...) shows as a
-   panel on the Home screen, where it opened.
+Q4 The world zoomed and moved with the grips; ≡ > Home (quick access): the Home page in front
+   again (placed afresh), the design open behind it, the world empty. The design's tab in the ≡
+   menu: VR shows the design with its world as it was, not put in front afresh (the review of
+   round 4: visiting Home reset it). ≡ > Home again; A on the design's tile: its right-click menu
+   (Open, Pin...) shows as a panel on the Home screen, where it opened.
 Q5 The trigger on New design: a new design, the screen goes, VR shows the new design. Y > Create
    Sketch (the palette's inner arc): the origin's plane squares; the laser on the XY square and
    the trigger: a sketch on the XY plane opens (Luca: "I can't create a new sketch").
@@ -333,11 +335,25 @@ def q_opened():
     h.check("Q3 ... at true size, centred on its middle", c.world.scale == 1.0
             and _close(c.world.centre_mm, (200.0, 100.0, 50.0), 1.0), (c.world.scale, c.world.centre_mm))
     Q["doc"] = doc.Name if doc is not None else None
+    # both grips pulled apart and moved (twice the size, the world elsewhere), let go
+    a.hands().then(3, left={"at": (-0.15, -0.3, -0.4), "squeeze": 1.0}, right={"at": (0.15, -0.3, -0.4), "squeeze": 1.0}) \
+        .then(3, left={"at": (-0.3, -0.25, -0.45)}, right={"at": (0.3, -0.25, -0.45)}) \
+        .then(3, left={"squeeze": 0.0}, right={"squeeze": 0.0})
+
+
+q_opened.done = lambda: a.hands().done() and a.ctx().room.grab.settled()
+q_opened.done_what = "the world zoomed and moved with the grips, let go, settled"
+
+
+def q_zoomed():
+    c = a.ctx()
+    Q["world"] = c.world.state()
+    h.check("Q4 (the world zoomed: twice the size)", abs(c.world.scale - 2.0) < 1e-6, c.world.scale)
     a.press("menu", 4)
 
 
-q_opened.done = lambda: a.hands().done() and menu_open()
-q_opened.done_what = "≡ open"
+q_zoomed.done = lambda: a.hands().done() and menu_open()
+q_zoomed.done_what = "≡ open"
 
 
 # -- Q4: ≡ > Home, a tile's right-click menu --------------------------------------------------------
@@ -356,11 +372,36 @@ def q_home_again():
     h.check("Q4 ... and the world empty (Home is in front, as on the desktop)", world_empty())
     h.check("Q4 ... placed afresh where you look", home_screen().placements == Q["placed_before"] + 1,
             (home_screen().placements, Q["placed_before"]))
+    labels = [(b.action[1], b.label) for b in menu().model.buttons if b.action[0] == "doc"]
+    mine = [i for i, label in labels if label.startswith(NAME)]
+    h.check("Q4 the ≡ menu lists the design's tab", bool(mine), labels)
+    if mine:
+        laser_click(menu().spot(("doc", mine[0])))
+
+
+q_home_again.done = lambda: a.hands().done() and not home_active() and shows(App.getDocument(Q["doc"]))
+q_home_again.done_what = "the design's tab in the ≡ menu: VR on the design again"
+
+
+def q_world_kept():
+    """The review of round 4: visiting Home reset the design's world (VR showed it again at true
+    size in front of you: the zoom and where the grips had put it were lost)."""
+    state = a.ctx().world.state()
+    h.check("Q4 back on the same design after Home: its world as it was (zoomed and moved), not put "
+            "in front afresh", state == Q["world"], (state, Q["world"]))
+    laser_click(menu().spot(("quick", "Home")))
+
+
+q_world_kept.done = lambda: a.hands().done() and home_active() and home_panel() is not None and same_picture()
+q_world_kept.done_what = "≡ > Home again: the Home screen"
+
+
+def q_home_closed():
     a.press("menu", 4)  # (≡ closed)
 
 
-q_home_again.done = lambda: a.hands().done() and a.ctx().open_panel.name is None and page().loading() == 0
-q_home_again.done_what = "≡ closed"
+q_home_closed.done = lambda: a.hands().done() and a.ctx().open_panel.name is None and page().loading() == 0
+q_home_closed.done_what = "≡ closed"
 
 
 def _home_menu():
@@ -575,8 +616,8 @@ def q_done():
     a.ctx().reset_world()
 
 
-STEPS = [q_save, q_menu, q_close, q_home_shown, q_grip, q_search, q_typed, q_typed_shown, q_tile, q_opened, q_menu_home,
-         q_home_again, q_tile_menu, q_tile_menu_shown, q_new, q_new_shown, q_create_sketch, q_plane, q_sketched,
+STEPS = [q_save, q_menu, q_close, q_home_shown, q_grip, q_search, q_typed, q_typed_shown, q_tile, q_opened, q_zoomed,
+         q_menu_home, q_home_again, q_world_kept, q_home_closed, q_tile_menu, q_tile_menu_shown, q_new, q_new_shown, q_create_sketch, q_plane, q_sketched,
          q_back, q_x, q_row, q_row_edit, q_row_edited, q_done]
 
 
