@@ -61,6 +61,11 @@ public:
     Standard_EXPORT virtual void Build(const Message_ProgressRange& progressRange);
 #endif
 
+    // FISSION180: a two-shape operation's warnings about invalid inputs, given at most once and
+    // only when it failed: Build calls it when the operation failed or threw, a caller that
+    // rejects the result as invalid calls it too (docs/fission180/core-patches.md #25)
+    Standard_EXPORT void warnInvalidInputs();
+
 protected:  //! @name Constructors
     //! Constructor to perform Boolean operation on only two arguments.
     //! Obsolete
@@ -73,10 +78,10 @@ protected:  //! @name Constructors
 private:
     // FISSION180: the two-shape constructor's inputs, checked only when the operation fails
     // (docs/fission180/core-patches.md #25)
-    Standard_EXPORT void warnInvalidInputs();
     TopoDS_Shape myCheckS1;
     TopoDS_Shape myCheckS2;
     bool myCheckInputs = false;
+    bool myHasCheckInputs = false;
 
     Standard_EXPORT void RecursiveAddTools(const TopoDS_Shape& theTool);
     Standard_EXPORT void RecursiveCutFusedTools(
