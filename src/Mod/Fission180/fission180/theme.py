@@ -314,33 +314,51 @@ def keep_opaque(widget):
     """Keep `widget` (and what is in it) opaque: FreeCAD's overlay applies its see-through
     settings again whenever it changes (hover, transparency, layout); each time it also
     re-parents the widgets (setWindowFlags), which is when this undoes them again."""
-    from PySide import QtCore
-
-    class Watch(QtCore.QObject):
-        def eventFilter(self, obj, event):
-            try:
-                kind = event.type()
-                if kind == QtCore.QEvent.ChildAdded:
-                    child = event.child()
-                    if child is not None and child.isWidgetType():
-                        child.installEventFilter(self)
-                if kind in (
-                    QtCore.QEvent.ParentChange,
-                    QtCore.QEvent.Show,
-                    QtCore.QEvent.ChildAdded,
-                ):
-                    QtCore.QTimer.singleShot(0, lambda: _make_opaque(widget))
-            except RuntimeError:
-                pass
-            return False
-
     from PySide import QtWidgets
 
-    watch = Watch(widget)
+    watch = _watch_class()(widget)
     for each in [widget] + widget.findChildren(QtWidgets.QWidget):
         each.installEventFilter(watch)
     _make_opaque(widget)
     return watch
+
+
+_WATCH = []  # keep_opaque's event filter class, made on first use (Qt loads late here)
+
+
+def _watch_class():
+    """The class of keep_opaque's event filter. Made once, with its widget as an attribute:
+    a class made inside keep_opaque (it used to be) kept every such panel's Python side
+    alive for the rest of the session, as PySide never frees a reference loop that goes
+    through a Qt class made in a function (E8-01)."""
+    if not _WATCH:
+        from PySide import QtCore
+
+        class Watch(QtCore.QObject):
+            def __init__(self, widget):
+                super().__init__(widget)
+                self.widget = widget
+
+            def eventFilter(self, obj, event):
+                try:
+                    kind = event.type()
+                    if kind == QtCore.QEvent.ChildAdded:
+                        child = event.child()
+                        if child is not None and child.isWidgetType():
+                            child.installEventFilter(self)
+                    if kind in (
+                        QtCore.QEvent.ParentChange,
+                        QtCore.QEvent.Show,
+                        QtCore.QEvent.ChildAdded,
+                    ):
+                        widget = self.widget
+                        QtCore.QTimer.singleShot(0, lambda: _make_opaque(widget))
+                except RuntimeError:
+                    pass
+                return False
+
+        _WATCH.append(Watch)
+    return _WATCH[0]
 
 
 class OwnBackground:

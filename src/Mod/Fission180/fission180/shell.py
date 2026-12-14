@@ -685,13 +685,27 @@ def _panel_shows_something(overlay):
     return False
 
 
+def _task_views(widget):
+    """FreeCAD's task views inside `widget` (the overlay), in the order findChildren gives
+    them, found by walking the widgets around them only: overlay.findChildren(QWidget) also
+    went through every widget of the open dialog, and PySide makes each widget findChildren
+    returns a child of the overlay's Python side, which is kept for the session, so the
+    Python side of every dialog's widgets stayed in memory after the dialog closed (E8-01's
+    second holder). A task view holds no task view."""
+    found = []
+    for child in widget.children():
+        if child.isWidgetType() and child.metaObject().className() == "Gui::TaskView::TaskView":
+            found.append(child)
+        else:
+            found.extend(_task_views(child))
+    return found
+
+
 def _empty_parts(overlay):
     """The panel's own background widgets: the task panel holding the boxes and the scroll
     area's viewport (an event that lands on one of them landed on no dialog)."""
     found = []
-    for view in overlay.findChildren(QtWidgets.QWidget):
-        if view.metaObject().className() != "Gui::TaskView::TaskView":
-            continue
+    for view in _task_views(overlay):
         for area in view.findChildren(QtWidgets.QScrollArea):
             found.append(area.viewport())
             if area.widget() is not None:

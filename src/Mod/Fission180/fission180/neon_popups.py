@@ -360,7 +360,7 @@ class _Glitch:
     cyan/red lines, re-drawn a few times, then gone."""
 
     def __init__(self, box):
-        from .compat import QtCore, QtGui, QtWidgets
+        from .compat import QtCore, QtGui
 
         from . import neon_frames, theme
 
@@ -372,13 +372,7 @@ class _Glitch:
             QtGui.QColor(p.get("primary_hot") or "#ffffff"),
         )
         self.strength = 0.4 + 0.6 * _glitch_strength()
-        owner = self
-
-        class Overlay(QtWidgets.QWidget):
-            def paintEvent(self, event):
-                owner.paint(self)
-
-        self.overlay = Overlay(box)
+        self.overlay = _overlay_class()(self, box)
         self.overlay.setObjectName("Fission180NeonGlitch")
         self.overlay.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, True)
         self.overlay.setAttribute(QtCore.Qt.WA_NoSystemBackground, True)
@@ -441,6 +435,28 @@ class _Glitch:
             self.overlay.deleteLater()
         self.overlay = None
         _state["animations"].pop(("glitch", id(self.box)), None)
+
+
+_OVERLAY = []  # _Glitch's overlay class, made on first use (Qt loads late here)
+
+
+def _overlay_class():
+    """The class of the widget a _Glitch paints on. Made once, with its _Glitch as an
+    attribute: a class made inside _Glitch.__init__ (it used to be) is a reference loop
+    PySide never frees (E8-01)."""
+    if not _OVERLAY:
+        from .compat import QtWidgets
+
+        class Overlay(QtWidgets.QWidget):
+            def __init__(self, owner, parent):
+                super().__init__(parent)
+                self.owner = owner
+
+            def paintEvent(self, event):
+                self.owner.paint(self)
+
+        _OVERLAY.append(Overlay)
+    return _OVERLAY[0]
 
 
 def _glitch(box):
