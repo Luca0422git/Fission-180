@@ -999,7 +999,9 @@ qemu_test() {
         -days 2 -keyout "${t}/key.pem" -out "${t}/cert.pem" >/dev/null 2>&1
     cat > "${t}/quest_python_test.py" <<'EOF'
 """Fission 180: runs on the Quest build of CPython (bionic under qemu). Prints one line per check."""
-import os, sys, time
+import sys
+STARTUP_MODULES = len(sys.modules)          # what the interpreter itself imported before this script
+import os, time
 results = []
 def check(name, fn, optional=False):
     t0 = time.perf_counter()
@@ -1016,7 +1018,8 @@ def interpreter():
     import sysconfig
     assert sys.version_info[:3] == (3, 11, 14)
     return (f"{sys.version.split()[0]} {sys.platform} api={sys.getandroidapilevel()} "
-            f"soabi={sysconfig.get_config_var('SOABI')} home={sys.prefix}")
+            f"soabi={sysconfig.get_config_var('SOABI')} home={sys.prefix}, "
+            f"{STARTUP_MODULES} modules loaded at start-up")
 def stdlib_imports():
     names = ("_ssl ssl hashlib hmac ctypes zlib bz2 lzma sqlite3 decimal _decimal json _json select "
              "socket struct mmap array math cmath datetime unicodedata pyexpat xml.etree.ElementTree "
@@ -1073,12 +1076,16 @@ def tls_loopback():
     assert msg == b"ping"
     return f"{ssl.OPENSSL_VERSION}, {cl.version()} {cl.cipher()[0]}"
 def https_via_proxy():
+    # A public file on a host the sandbox proxy serves (hosts in NO_PROXY would need DNS, which
+    # this qemu setup does not have). The proxy re-signs TLS: SSL_CERT_FILE names its CA bundle.
     import urllib.request, ssl
     if not os.environ.get("HTTPS_PROXY"):
         return "skipped (no HTTPS_PROXY)"
-    with urllib.request.urlopen("https://pypi.org/simple/numpy/", timeout=60) as r:
+    url = "https://raw.githubusercontent.com/python/cpython/v3.11.14/README.rst"
+    with urllib.request.urlopen(url, timeout=60) as r:
         body = r.read(200)
-        return f"HTTP {r.status}, {len(body)} bytes read, verified with {ssl.get_default_verify_paths().cafile or os.environ.get('SSL_CERT_FILE')}"
+        assert body.startswith(b"This is Python version 3.11.14"), body[:40]
+        return f"HTTP {r.status} from {url.split('/')[2]}, certificate verified by OpenSSL 3.6.0 against SSL_CERT_FILE"
 def ctypes_ffi():
     import ctypes
     libc = ctypes.CDLL("libc.so")

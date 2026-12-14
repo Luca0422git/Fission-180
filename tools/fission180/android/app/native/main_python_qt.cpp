@@ -92,9 +92,17 @@ int main(int argc, char** argv)
     const std::string home = f180::env("F180_HOME");
     const std::string resultsDir = f180::env("F180_RESULTS_DIR", home.c_str());
     f180::log("python-qt check: start (home %s, results %s)", home.c_str(), resultsDir.c_str());
-    const std::string installError = f180::env("F180_INSTALL_ERROR");
+    // The activity unpacks the files on its own thread on the first start after an install or
+    // update; wait for it here (Qt's main thread), never on Android's UI thread.
+    std::string installError = f180::waitForAppFiles();
+    if (installError.empty()) {
+        installError = f180::env("F180_INSTALL_ERROR");
+    }
     if (!installError.empty()) {
-        f180::logError("the activity could not prepare the app's files: %s", installError.c_str());
+        const std::string reason = "the activity could not prepare the app's files: " + installError;
+        f180::logError("%s", reason.c_str());
+        writeEarlyFailure(resultsDir, reason + " (install-status.txt next to this file has the details)");
+        return 4;
     }
     if (home.empty() || !f180::exists(home + "/lib/python311.zip")) {
         const std::string reason = "no Python standard library under F180_HOME='" + home + "'";

@@ -9,6 +9,8 @@
 //
 // What this wrapper adds, for Android only:
 //  - stdout / stderr to logcat (FreeCAD's console observer and Python write there);
+//  - waiting for FissionActivity's unpack thread on the first start after an install or update
+//    (f180::waitForAppFiles: Qt's main thread waits, Android's UI thread stays free);
 //  - argv[0] = <F180_HOME>/bin/Fission180 (an empty file FissionActivity creates). FreeCAD derives
 //    its home folder from argv[0] (bin/.. = <F180_HOME>: Mod/, lib/, Ext/, share/) and Python
 //    finds its standard library from the same path (CPython 3.11 Modules/getpath.py: it looks up
@@ -36,10 +38,17 @@ int main(int argc, char** argv)
     f180::redirectStdio();
     const std::string home = f180::env("F180_HOME");
     const std::string user = f180::env("F180_USER");
-    f180::log("Fission: start (home %s, build %s)", home.c_str(), f180::env("F180_BUILD").c_str());
-    const std::string installError = f180::env("F180_INSTALL_ERROR");
+    f180::log("Fission: start (home %s, build %s)", home.c_str(), f180::env("F180_BUILD_ID").c_str());
+    // The activity unpacks the files on its own thread on the first start after an install or
+    // update (thousands of files); wait for it here (Qt's main thread), never on Android's UI thread.
+    std::string installError = f180::waitForAppFiles();
+    if (installError.empty()) {
+        installError = f180::env("F180_INSTALL_ERROR");
+    }
     if (!installError.empty()) {
-        f180::logError("the activity could not prepare the app's files: %s", installError.c_str());
+        f180::logError("the activity could not prepare the app's files: %s (details: %s/install-status.txt)",
+                       installError.c_str(), f180::env("F180_RESULTS_DIR").c_str());
+        return 4;
     }
     const std::string argv0 = home + "/bin/Fission180";
     for (const char* needed : {"/bin/Fission180", "/lib/python311.zip", "/lib/python3.11/lib-dynload",

@@ -116,6 +116,21 @@ findings give counts (calls, wake-ups) and say so.
   `extrudeface_sides.py`, `extrude_feel.py`, `extrude_feel_box.py`, `extrude_feel_cut.py`,
   `book_extrude_picking.py`; unit `test_extrude_to_face_core.py`; timing with
   `.fission180-cache/quest-native/sweep/s05/bench2.py`.
+- **Verification: CONFIRMED (the cost); the fix needs two changes before it is safe.** The call
+  chain is as written (`extrude_ui.py:2068-2084`, `:1820-1847`, `:1874-1910`, `:1683-1716`,
+  `:1586-1601`, `:1737-1744`; `profile_pick.py:848-859`; `extrude_to_face.py:117-137`;
+  `extrude.py:379-385`; `taskui.py:1295`, `:1383-1386`, `:1479-1483`), and a live drag does not
+  rebuild the preview (`extrude_ui.py:2240`), so a memo would hit. The 15-30 ms (A) is the worst
+  case, a hit on the preview's new face; on a preview face that is also a base face the search
+  stops at the match. (1) A key of `hashCode()` alone is not safe: FreeCAD's hash is the
+  TShape's address plus its Location (`src/Mod/Part/App/TopoShapePyImp.cpp:1679`), and a memo
+  that lives through a preview rebuild can meet a new shape at a freed address with the same
+  hash (`fillet_sets.py:827-830` says so for its own cache). Hold the shapes, confirm with
+  `isSame`, and bound the memo (each rebuild after a rest adds keys; holding them all keeps old
+  preview solids alive). (2) The optional `Part.Shape(base.Shape)` + Placement is not exactly the
+  same: that shape shares the view's triangulation, and FreeCAD's `BoundBox` uses it with the
+  gap removed (`src/Mod/Part/App/TopoShape.cpp:1126-1133`), so `base_face_at`'s box test can
+  differ from the deep copy's on curved faces. Keep `copy()` there (built once per base) or prove it.
 
 ### S05-02 Fillet sets: the finished solid is validated twice, and Refine re-validates on every execute (freeze; per fillet preview and recompute)
 
@@ -149,6 +164,17 @@ findings give counts (calls, wake-ups) and say so.
   `fillet2_full_round.py`, `fillet2_chain.py`, `fillet2_edit_later.py`, `limits_fillet.py`,
   `book_modify_fillet_limit_note.py`; golden `fillet2_two_sets.json`, `fillet2_tangent_chain_off.json`,
   `live_fillet2_chord_90_120.json`; unit `test_fillet_robust.py`; timing with bench6.
+- **Verification: CONFIRMED; fix (a) is exact, (b) saves less often than said.** Every result
+  `kernel()` can return was passed by `sound()`: the one run (`fillet_sets.py:159-161`), `first()`'s
+  memo (stores only results of `_first` / `_retry`, `fillet_robust.py:869-897`, `:932-947`), and
+  every route (`_through_thread :457`, `_refined :504`, `_in_turn :624`, `:648`, `_group :681`,
+  `_loosened :787`; `_by_groups` returns the last `_group` result). The one exception, `broken`
+  (`fillet_sets.py:173`), has more solids and `_compute` rejects it before `isValid`
+  (`:918`). So chamfer, Rule and plain-fillet results reach `:920` as the very object `sound()`
+  checked; `_local` and Full Round results are new and keep their check. (b) is exact too
+  (`removeSplitter` of the same object), but the first execute after the dialog's trial is a
+  cache hit that still has to refine once: only an execute that repeats an already-refined blend
+  saves the 264 ms (A).
 
 ### S05-03 Export, 3D Print and Save As Mesh mesh every ticked body on open, on every change, and again on Export (freeze; per dialog change and per export)
 
@@ -176,6 +202,19 @@ findings give counts (calls, wake-ups) and say so.
 - Test: GUI `export_formats.py`, `export_print.py`, `export_everything.py`, `mesh_print.py`,
   `exchange2_export.py`, `export_report.py`; golden `export_checks.py` (files compared byte for byte
   before / after).
+- **Verification: CONFIRMED (the cost); the proposed key does not work.** The count path and its
+  triggers are as written (`export_ui.py:227-236` single-shot 150 ms, `:238-257`; `export.py:251-279`,
+  `:411`); the writers copy what they are given (`union.addMesh`, `feature.Mesh =`, `_scaled`,
+  `export.py:297-334`; `usd_parts` only reads `Topology`), so sharing a mesh is safe. But
+  `bodies.global_shape(body, copy=False)` still bakes a new copy whenever the body's Placement or
+  its component's placement is not the identity (`bodies.py:342-366`, `baked` = `shape.copy()`):
+  for any moved body the key's hash is new at every call, so the memo never hits and each key
+  costs a deep copy. For an unmoved body the key's TShape is not held: a body recomputed while
+  the (non-modal) dialog is open can reuse a freed address and export a stale mesh. Key on the
+  body's own `obj.Shape` (held, `isSame`) plus the parent's global placement plus surface and
+  normal. Keep one mesh per body (the current settings), since each kept mesh is RAM for the
+  dialog's life (a 196,000-facet mesh is roughly 10-15 MB in MeshCore: estimate, not measured).
+  A USDZ body with several looks is tessellated per face (`export.py` `usd_parts`) and cannot use the memo.
 
 ### S05-04 Extrude's "Bodies to Cut" highlight re-meshes every listed body, twice per change (freeze, gpu; per change while the row is active)
 
@@ -200,6 +239,15 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low.
 - Test: GUI `extrude_bodies_highlight.py`, `extrude_multibody.py`, `extrude_multibody_edit.py`,
   `extrude_separate_bodies.py`, `fix9_hidden_body_sketch_extrude.py`.
+- **Verification: CONFIRMED (the cost); same key problem as S05-03.** `_highlight_bodies`
+  (`extrude_ui.py:2961-2989`) rebuilds every node through `BodyHighlight.show` (`cut_preview.py:164-178`,
+  `clear()` first) with no change check; it runs from `_update_bodies_row` (`:929`, `:1168`,
+  `:2542`), i.e. twice per change, and on every drag step if an arrow is dragged while the row is
+  active. `before_shape(..., copy=False)` goes through `bodies.global_shape`, which bakes a fresh
+  copy for a placed body (`bodies.py:362`), so that key never repeats for moved bodies; for the
+  rest the shape must be held and checked with `isSame` (address reuse). Key on the step's own
+  `Shape` (held) plus its parent's global placement. Rebuilding only changed nodes changes the
+  order of the see-through nodes in the scene; check the pictures in the named scenarios.
 
 ### S05-05 Fillet sets: a whole-part edge list per claimed edge, an OpenCASCADE ancestor map per item (freeze; per fillet compute)
 
@@ -226,6 +274,15 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low (order and de-duplication of the faces must match: unit test against
   `ancestorsOfType` for every edge of parts A and B).
 - Test: the S05-02 tests; unit `test_fillet_robust.py` plus the map-equivalence test.
+- **Verification: CONFIRMED for the edge list; the map half saves less than said.** `work.Edges`
+  per claim (`fillet_sets.py:574`, `:585`, `:587`) and per call in `_relocate` / `_edge_on`
+  (`:483-489`, `:320-340`) is as written, and taking the list once is exact (`work` does not change
+  in the loop). The map: built in Python (`shape.Faces`, `face.Edges`, `hashCode`) it costs
+  26.6 ms on A and 202 ms on B (measured by the verifier, median of 3,
+  `.fission180-cache/quest-native/sweep/s05/verify/emap.py`), the price of about 125 / 107
+  `ancestorsOfType(edge)` calls. It pays only across several computes on one shape (a search for
+  the largest size: yes; one compute of 8-20 items: no). `_edges_at` asks for vertex -> edges
+  (`fillet_robust.py:529`), not edge -> faces, so it needs its own map.
 
 ### S05-06 A thin or tapered "Join through All" extrude meshes the whole body at 0.05 mm on every rebuild (freeze; per recompute of such a step)
 
@@ -245,6 +302,14 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low.
 - Test: GUI `gaps_thin_extrude.py`, `gaps_extrude_taper_to.py`, `book_extrude_taper.py`,
   `limits_extrude.py`; golden extrude models with thin / tapered joins through All.
+- **Verification: CONFIRMED.** `reach=[base.Shape]` (`extrude.py:1409-1410`), Join + All =
+  UpToLast (`:1885-1888`), `farthest` (`extrude_prism.py:392-408`, called at `:555`). Three
+  cautions for the fix: `farthest` is also called on new tool pieces in a To Object side
+  (`extrude_prism.py:515`, `:530`), which with a two-entry cache push the base out on a
+  two-sided extrude: cache only the `reach` call. Keep the points compact (36,296 `Vector`s are
+  megabytes of Python objects; as a float array about 0.9 MB). A numpy max can differ in the last
+  bits from the Python loop (summation order): keep the loop over cached tuples, or show the
+  golden models unchanged.
 
 ### S05-07 Mesh import report: every facet copied into Python lists to count open edges (ram, freeze; per mesh import)
 
@@ -266,6 +331,13 @@ findings give counts (calls, wake-ups) and say so.
   unwelded meshes before relying on it.
 - Test: GUI `insert_mesh.py`, `ai_mesh_relic.py`, `ai_mesh_repair.py`; unit
   `test_export_report_core.py`, `test_export_report_counts.py` plus the equivalence test.
+- **Verification: CONFIRMED; the shortcut is exact by FreeCAD's own code.** `isSolid` is "no
+  border edge" (`src/Mod/Mesh/App/Core/Evaluation.cpp:294-305`, edges from `MeshKernel::GetEdges`,
+  `Core/MeshKernel.cpp:1266-1287`), and `RebuildNeighbours` (`Core/Evaluation.cpp:974-1044`) links
+  facets only across point-index edges with exactly two facets: an edge with one facet, three or
+  more, or a repeated point stays a border. So `isSolid()` True already means `open_edges` gives
+  (0, 0); `hasNonManifolds()` (`Mesh.cpp:1516-1520`) is a second guard. The unit test is still
+  needed (neighbour data after mesh edits).
 
 ### S05-08 The fillet caches keep old solids alive after the design is closed (ram; after fillet work)
 
@@ -285,6 +357,17 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low (a second open design loses its entries: at most one recompute more).
 - Test: the S05-02 tests; unit `test_fillet_robust.py`; a headless check that the lists are empty
   after `App.closeDocument`.
+- **Verification: CONFIRMED (the memory is held), but the fix as written changes behaviour.**
+  The lists are module globals, bounded (4, 6, 3, 4, 6, 3 entries) and nothing clears them (grep
+  of `src/Mod/Fission180`). But `slotDeletedDocument` also fires for Fission 180's own throw-away
+  documents: `fillet_sets._scratch` (`fillet_sets.py:72-98`) opens and closes one inside
+  `kernel_once` for every multi-size run, and `App::Application::closeDocument` signals every
+  close (`src/App/Application.cpp`, `signalDeleteDocument`). Emptied there, in the middle of a
+  compute, the lists lose `memo` and `tables` (an Edges list rebuilt: 53 ms on B) and `suspects` /
+  `fails`, which decide the order and skipping of groups (`fillet_robust.py:704-737`, `:925-931`):
+  a size search could take another route, so another solid or refusal text. Skip temporary
+  documents (`doc.Temporary`, as `ai/actions/document_actions.py:134` does) or clear on an idle
+  timer. The saving is modest and temporary (the next fillet work pushes the entries out anyway).
 
 ### S05-09 Drawing clicks measure the distance to every edge of the view, and list the edges twice (freeze; per click)
 
@@ -305,6 +388,13 @@ findings give counts (calls, wake-ups) and say so.
 - Test: GUI `drawing_dimensions.py`, `drawing_annotations.py`, `book_drawings_balloons.py`,
   `book_drawings_tools.py`, `drawing2_ordinate.py`; unit `test_drawing_core.py`,
   `test_drawing_dims_core.py`.
+- **Verification: CONFIRMED.** `pick_at` (`drawing_ui.py:926-972`) runs `distToShape` on every edge
+  of the view; callers at `:2456`, `:2498`, `:2557`, `:2911` and also `drawing_tools_ui.py:254`.
+  The box test is exact when the box contains the edge: FreeCAD's `BoundBox` drops the gap
+  (`src/Mod/Part/App/TopoShape.cpp:1133`) and uses an edge's polygon when it has one; TechDraw's
+  view edges come from its hidden-line geometry without one, so enlarge by the tolerance plus a
+  small margin. `_seam_only` runs only when a vertex is within 0.6 x tolerance (`:942-947`), not
+  on every click.
 
 ### S05-10 Drawing tools walk every item of the sheet on every mouse move (cpu; per mouse move)
 
@@ -326,6 +416,10 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low (the items are created through the panel's one scene wrapper, `:1163-1172`).
 - Test: GUI `drawing_section.py`, `drawing2_sections.py`, `drawing_detail.py`,
   `book_drawings_tools.py`, `book_drawings_partslist.py`, `drawing_annotations.py`.
+- **Verification: CONFIRMED (small).** All overlay items are tagged in one place, `_keep`
+  (`drawing_ui.py:1174-1178`), and every listed `on_move` calls `clear_overlay`. The saving
+  depends on how many items a TechDraw sheet has, which nobody measured (bench4 used plain
+  lines). Removing tracked items needs a try per item: TechDraw can delete scene items under them.
 
 ### S05-11 Every recompute of a design with a drawing starts 3 refresh passes, 2 depth chains and a poll, never coalesced (battery, cpu; per recompute)
 
@@ -350,6 +444,15 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low-medium (timing-sensitive scenarios).
 - Test: GUI `drawing2_update.py`, `drawing_update.py`, `drawing2_sections.py`, `drawing2_breakout.py`,
   `book_drawings_views.py`, `drawing_reopen.py`; `check_waits.py`.
+- **Verification: CONFIRMED, with smaller numbers.** `_later` is a plain `singleShot` with no
+  de-duplication (`drawing_ui.py:43-50`). Without section views a `_watch_depth` chain stops after
+  its first look (`:528` goes on only when `found`), so a recompute costs 5 wake-ups (+30 ms,
+  +100 ms, +1,500 ms, two depth looks at +3 s) plus the 100 ms polls, 9 with section views; N
+  pollers run side by side while TechDraw draws. The +30 ms pass of each recompute is what keeps
+  marks and title blocks following during a drag; dropping it would change what shows, so a
+  coalescing fix keeps it. Then 60 recomputes give about N + 2 passes, not 3. Revised saving: the
+  second and third passes and the depth chains of all but the last recompute (about 2(N-1) passes
+  and 3(N-1) to 7(N-1) wake-ups).
 
 ### S05-12 The Extrude taper disc polls 33 times a second while the dialog is open (battery; idle with the dialog open)
 
@@ -370,6 +473,16 @@ findings give counts (calls, wake-ups) and say so.
   field).
 - Test: GUI `book_extrude_taper.py`, `gaps_extrude_taper_to.py`, `extrude_feel.py`,
   `extrude_feel_keys.py`, `limits_extrude.py`; `check_waits.py`.
+- **Verification: CONFIRMED (33 polls a second); the fix saves no wake-ups and is unsafe in VR.**
+  The timer is as written (`extrude_ui.py:159`, `:229-234`, `:355-396`). `PixelScale.update` sets
+  Coin fields only on change (`handle_look.py:246-252`), so idle ticks cause no redraw. (1) The
+  fix skips work inside the tick but the timer still fires 33 times a second; the saving it
+  names (wake-ups) needs the timer slowed or stopped while the disc is neither hovered nor held,
+  which changes how a lost release is noticed (`drag_guard`); per-tick CPU was not measured. (2)
+  In VR `_look` sees the VR pointer's camera and pixel size (`extrude_ui.py:389`,
+  `pointer.py:117-128`, `handle_look.py:50-59`): a key of the desktop camera and mouse misses
+  head and laser motion, and the grab shapes would keep a stale size. The key must include
+  `pointer.recent(view)` and `pointer.pixel_mm`, or the shortcut stays off while VR is on.
 
 ### S05-13 Live fillet picture: the whole part is re-mapped for each end of each picked edge (cpu; per pick or option change)
 
@@ -386,6 +499,13 @@ findings give counts (calls, wake-ups) and say so.
 - Behaviour risk: low.
 - Test: GUI `fillet_live.py`, `fillet_qa*.py`; unit `test_fillet_live_core.py`; golden
   `live_fillet2_chord_90_120.json`.
+- **Verification: CONFIRMED, saving smaller.** `_end_faces` calls `ancestorsOfType` for both ends
+  of every edge (`fillet_live.py:168`, `:194`), once per picture (`fillet_ui.py:2488-2510`). But a
+  vertex -> faces map built in Python costs 18 ms on A and 138 ms on B (measured by the verifier,
+  median of 3, `.fission180-cache/quest-native/sweep/s05/verify/vmap.py`), about 40 calls' worth:
+  the first picture of a 20-edge pick on B gains nothing, later pictures of the same `ShapeInfo`
+  save 2 x edges x 3.4 ms. Keeping each vertex's answer in `ShapeInfo` (no whole-part map) is
+  never slower and saves the repeats.
 
 ### S05-14 Editing a rolled-forward step polls every 150 ms until the edit ends (battery; while editing)
 
@@ -401,6 +521,11 @@ findings give counts (calls, wake-ups) and say so.
 - Saving: ~6 wake-ups a second while editing.
 - Behaviour risk: low-medium.
 - Test: GUI `gaps_edit_rollback.py`, `book_modify_edit_feature.py`, `fillet2_edit_later.py`.
+- **Verification: CONFIRMED (small).** `edit_rollback.py:145-183`, started from
+  `taskui.py:176-180`; each tick is cheap (`timeline_ui.py:104-123`). `doc_epoch.py:87-96` already
+  watches the GUI's `slotResetEdit`. A Finish Base Feature ends with no reset-edit signal
+  (`timeline_ui.py:117-123`), so with the 1 s fallback the marker comes back up to 1 s later
+  instead of 150 ms: the scenarios must wait for the condition, not a time.
 
 ## Looked at, nothing worth changing (or covered elsewhere)
 
@@ -476,3 +601,47 @@ schedule), `handle_look.py` (PixelScale, `mm_per_px`, `hovered`), `profile_pick.
 `bodies.py` (`shown_name`), `live_shapes.py` (`live_show`), `value_limits.py` (`make_key`),
 `timeline_ui.py` (`_command_open`), `commands.py` (`_feature_commands`), `fillet_ui.py` (when
 fillet sets are used).
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above against the code (each finding's own "Verification"
+line has the evidence). No source file was changed. The verifier's own measurements ran in the
+same sandbox (FreeCAD 1.1.4 AppImage `freecadcmd`, 4 shared x86_64 cores; median of 3):
+`.fission180-cache/quest-native/sweep/s05/verify/` (`vmap.py`, `emap.py`, `results.txt`).
+
+**For Luca, in plain words:** all 14 problems are real; the costs hold up. But five of the
+suggested repairs would go wrong if done as written, so wave 2 must follow the corrections here:
+
+- Remembering a shape by its "hash code" only is not safe: when FreeCAD frees a shape, a new one
+  can land at the same memory address and get the same code. The repairs must keep the shape and
+  compare it (`isSame`), as `fillet_sets.py:827-830` already does (S05-01, S05-03, S05-04).
+- For a body that was moved (or sits in a moved component) the proposed key changes at every
+  call, so the Export and Bodies-to-Cut memos would never hit (S05-03, S05-04).
+- Clearing the fillet caches when "a document closes" would also fire while a fillet is being
+  computed, because Fission opens and closes its own hidden scratch documents then (S05-08).
+- The Extrude taper disc repair would freeze the disc's size in VR (it ignores the headset's
+  view) and would not cut the 33 wake-ups a second it promises (S05-12).
+- Two whole-part maps cost more to build in Python than they save on a first use (S05-05,
+  S05-13: 138-202 ms on the 1,000-hole plate, measured); per-element memory is the cheap version.
+
+| id | verdict | fix safe as written | what changes |
+|-|-|-|-|
+| S05-01 | confirmed | no | hold shapes + `isSame`, bound the memo; keep `copy()` for the box test |
+| S05-02 | confirmed | yes | (b) only saves on a repeat execute of an already-refined blend |
+| S05-03 | confirmed | no | key on held `obj.Shape` + parent placement; one mesh per body (RAM) |
+| S05-04 | confirmed | no | same key fix as S05-03 |
+| S05-05 | confirmed | yes | Edges-list part exact; map pays only over several computes; `_edges_at` needs vertex -> edges |
+| S05-06 | confirmed | yes | cache only the `reach` call; compact points; no numpy max unless goldens agree |
+| S05-07 | confirmed | yes | FreeCAD's `isSolid` implies (0, 0) (code read); still add the unit test |
+| S05-08 | confirmed | no | skip temporary documents or clear on idle; saving modest |
+| S05-09 | confirmed | yes | box test with a small extra margin; `drawing_tools_ui.py:254` also calls `pick_at` |
+| S05-10 | confirmed | yes | saving depends on unmeasured TechDraw item counts |
+| S05-11 | confirmed | yes (if the +30 ms pass stays) | 5 wake-ups per recompute without section views; ~N + 2 passes, not 3 |
+| S05-12 | confirmed | no | key must include the VR pointer; wake-ups need the timer itself slowed |
+| S05-13 | confirmed | yes | first picture gains nothing on B; per-vertex memo instead of a map |
+| S05-14 | confirmed | yes | 1 s fallback makes Finish Base Feature's marker return up to 1 s later |
+
+**Coverage:** the report's "Files read" names all 39 files of chunk 5
+(`.fission180-cache/quest-native/sweep/chunks.json`, checked by a script: none missing). Whether
+the "skimmed" files hide per-event work was not re-read file by file; the per-event entry points
+of this chunk (drawing, extrude, fillet, export dialogs, timers and observers) were.

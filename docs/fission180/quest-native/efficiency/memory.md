@@ -206,7 +206,194 @@ Python object overhead in big structures, measured in plain Python
 
 ## Findings, ranked by expected saving on the Quest
 
-⟦FINDINGS⟧
+### E5-01 Each desktop 3D view costs ~45-50 MB of its own: on the Quest no design may ever get one (keep Quest mode's guard, and test it)
+
+- **When**: per design opened, and per extra view of a design (Window > New 3D view, Std_ViewCreate);
+  held while it is open.
+- **Measured** (`hook_views.py`, `runs/views.json`, `base_views.json`): a new **empty** design
+  costs +51.2 MB malloc (+27.5 MB RssAnon) and gives back 50.2 MB when closed; a second and a
+  third 3D view of the open pi5_case (same geometry, nothing else new) cost **+44.8 and +50.9 MB**
+  each in Fission, +37.2 and +44.8 MB in stock FreeCAD. pi5_case's own geometry is 1.68 MB of
+  shapes and 8,592 triangles (section 1). Under Quest mode
+  (`FISSION180_TEST_QUEST_MODE=fake`, `runs/quest_same6.json`, 6 cycles) the same design costs
+  **15.3 MB** (15.2 to 15.3) instead of 58.8 MB, and stays at 15.3 MB on every reopen: Quest mode's
+  `quiet_view` / `_gl_event` (`quest_mode.py:174-181`, `:205-...`) keep the view's OpenGL context
+  from ever being made. Four designs together under Quest mode (`runs/quest_multi4.json`):
+  +84.5 MB instead of +241.5 MB.
+- **What the 45 MB is**: the view's OpenGL context and its buffers, which Mesa llvmpipe keeps in
+  main memory here. On the Quest a context made by gl4es would hold its own copies (gl-audit
+  risk 3: a CPU copy of every buffer) and break gl4es' one-context rule (plan section 2b). Not
+  measured on the device.
+- **Fix**: none needed in the code today; Quest mode already does it. What is missing is a test
+  that keeps it so: any later change that lets a design's view make a context (a new kind of view,
+  a split view, a drawing page, a picture-in-picture) silently costs ~45 MB per design on the
+  Quest and breaks gl4es.
+- **Saving**: ~43.5 MB per open design (58.8 -> 15.3 MB measured), ~45-50 MB per extra view.
+- **Risk**: none (a test).
+- **Test**: a GUI scenario under `FISSION180_TEST_QUEST_MODE=fake`: open pi5_case, open a
+  second view (`Std_ViewCreate`), then assert for every `QOpenGLWidget` that `context()` is None
+  (no context was made) and that glibc's bytes in use grew by less than 25 MB from before the
+  open (measured 15.3 MB; the desktop's 58.8 MB fails it). Run it in `xr_check.sh` too.
+
+### E5-02 Nothing gives memory back when a design closes or when Android asks: one release path for every cache
+
+- **When**: all session long. Android sends `onTrimMemory` (UI hidden, running low, critical)
+  and kills the app with the largest footprint when memory is short; Fission has no handler for
+  it (`grep -rn "onTrimMemory\|onLowMemory\|applicationStateChanged\|malloc_trim"` in
+  `src/Mod/Fission180` and `tools/fission180/android`: only `derive_ui.py:896`, which re-checks
+  Derive sources on activation). And ~40 module-level caches (section 6) are emptied only when
+  full or never; 30 modules have a `forget()`, each wired (or not) on its own.
+- **Measured / reported**: after AI tool calls, +6.8 to +10.9 MB kept per design reopen (section
+  5, S01-02); Draft's caches 56 MB per drag session (S04-05); fillet caches 11.8 MB after close
+  (S05-08); tooltip pictures 249 KB each, up to 94 MB (S15-04); AI documentation index 27.1 MB
+  (section 5, S02-10, rebuilt in ~0.5 s); Data Panel pictures 36 KB per design listed (S04-12);
+  the grid nodes and the other per-design leftovers (E5-06, E5-08); plus the freed memory glibc
+  keeps (E5-03).
+- **Fix** (behaviour identical: every one of these is a cache that refills on demand):
+  1. `fission180/memory.py` (new): `register(name, clear, scope)` with scope "design" (called with
+     the closed design's name) or "session"; `release(reason)` runs them, never letting an
+     exception out (one `[Fission 180]` line each), then `gc.collect()` and E5-03's purge.
+  2. One App document observer: `slotDeletedDocument` -> `release("design closed", name)` on the
+     next event-loop turn (not inside FreeCAD's delete). Each module registers its existing
+     `forget(doc_name)` instead of keeping its own observer; the ones with none get one
+     (`grid_ui`, `component_look`, `verify_actions`/`geometry_facts` via `executor.forget(name,
+     closed=True)`, `drafting`, `fillet_sets`/`fillet_robust`, `presspull_core`,
+     `recognize_mesh`, `hole_snaps`, `shape_checks`).
+  3. On the Quest, the app shell (W4) forwards `Activity.onTrimMemory(level)` to the Qt thread,
+     which calls `release("trim", level)`: at `TRIM_MEMORY_UI_HIDDEN` and above, also the session
+     caches (the AI documentation index, tooltip and Data Panel pictures, `linecache`,
+     `QPixmapCache.clear()`, every bounded shape cache). On the desktop, nothing calls this.
+- **Saving**: whatever the session filled: tens of MB in a normal session, a few hundred MB in
+  the worst cases above; most of all, it keeps Fission from being the app Android kills.
+- **Risk**: low. The first use after a release recomputes what the cache held (a slower first
+  preview or docs search). Keep `release` off the VR frame path.
+- **Test**: unit test of `memory.py` (registration, a failing clear does not stop the others);
+  a GUI scenario that fills caches (an expanded tooltip, a `docs_search`, a fillet preview),
+  closes the design and checks every registered design-scope cache holds nothing for it, then
+  calls `release("trim")` and checks the session caches are empty and the next docs search
+  still answers; on the headset, `adb shell am send-trim-memory <package> RUNNING_CRITICAL`
+  with `dumpsys meminfo` before / after.
+
+### E5-03 The memory freed when a design closes stays in the process: 30-50 MB each time here
+
+- **When**: after every design close (and after any big temporary work: a preview, a mesh, an
+  analysis).
+- **Measured**: in every closed state of every cycle run, `malloc_trim(0)` lowered RssAnon by
+  29 to 70 MB (`same10_a`: 34 to 51 MB; 10 cycle runs, every closed state); after four designs
+  closed, by 156 MB (`multi4`: 635 -> 479 MB). The memory was already freed (glibc's bytes in use
+  had dropped: `same10_a` closed 10 holds 122.6 MB of free space in a 354 MB heap); glibc just
+  keeps the pages. Under Quest mode the gap is smaller (`quest_same6`: 9 to 14 MB per closed
+  state) because the 3D view's buffers are gone.
+- **Fix**: at the end of E5-02's `release()`, give free memory back: on Linux glibc
+  `ctypes.CDLL(None).malloc_trim(0)`; on Android bionic `mallopt(M_PURGE, 0)` (`M_PURGE` = -101,
+  `<malloc.h>`; Scudo returns its cached free pages; to check on the device which API level
+  first has it, and whether `M_PURGE_ALL` is better). Called after a design closes and on
+  `onTrimMemory`, never per frame.
+- **Saving**: 30-50 MB returned to the system after each close here (glibc); on the Quest a guess:
+  less (Scudo releases on its own schedule), but the peak of a long session is given back when it
+  matters.
+- **Risk**: none for behaviour; a few milliseconds per call (not timed here: time it in the fix's
+  test); the next allocations fault pages in again.
+- **Test**: the E5-02 scenario reads `/proc/self/status` RssAnon before the close and after the
+  release: the drop must be at least the size of the closed design's measured cost.
+
+⟦UNDO_FINDING⟧
+
+### E5-05 A CAM toolpath is kept as one Python dict per move: 621 bytes a move, up to 64 toolpaths
+
+- **When**: per operation shown or simulated in MANUFACTURE (`manufacture_ui.py:355`
+  `cam.segments(op)` for the view, `manufacture.py:1820` for Simulate), then kept: `_SEGMENTS`
+  holds up to 64 toolpaths for the session (`manufacture.py:1294-1311`, emptied only past 64).
+- **Evidence**: `manufacture_core.moves()` (`manufacture_core.py:1767-1798`) makes, per move, a
+  dict of six keys with a list of 3-float tuples; `parse_gcode()` (`:1706-1728`) first makes a
+  tuple and a dict per G-code line. Simulate then adds a 6-tuple per straight piece
+  (`manufacture_sim.py:157-188`, `self.steps`).
+- **Measured** (`py/cam_moves_mem.py`, 100,000 straight cuts, tracemalloc): kept **62.1 MB**
+  (621 bytes per move); the same points as one `array('d')`: 4.8 MB; `parse_gcode`'s transient
+  list 52.5 MB on top while reading. A 3D surface or adaptive toolpath has 10^5 to 10^6 moves
+  (a guess from typical CAM output; not measured here): 62 to 620 MB per toolpath kept.
+- **Fix** (same numbers everywhere): keep a toolpath as a small class with parallel compact
+  arrays: points in one `array('d')` (x, y, z), per move an offset into it, a kind code
+  (`array('b')`), feed, length and dwell (`array('d')`), line (`array('i')`), plus a
+  `__getitem__` / iteration that yields the same dict view for the few readers that want one
+  (`manufacture_view.show_paths` `manufacture_view.py:284-306`, `manufacture_sim.Playback`).
+  Parse the G-code as a generator (no full list). Cap `_SEGMENTS` by total moves rather than by
+  64 entries, and register it with E5-02.
+- **Saving**: ~56 MB per 100,000 moves kept (62.1 -> ~6 MB), and the 52.5 MB parse peak.
+- **Risk**: medium: every reader of `seg["points"]` etc. must see the same values; the view's
+  400,000-point cap (`manufacture_view.py:24`) and Simulate's timing must not change.
+- **Test**: unit tests of `manufacture_core.moves` (old dicts vs the compact view on the same
+  G-code, every field equal, arcs and drilling cycles included); the MANUFACTURE GUI scenarios
+  (show toolpaths, Simulate) with identical counts in `manufacture_view.STATE["counts"]`; a
+  memory check: 100,000 moves under 10 MB.
+
+### E5-06 The layout grid of every design ever opened stays in memory
+
+- **When**: per design opened (one grid per design name), kept for the session.
+- **Evidence**: `grid_ui.draw()` stores a ref'd node per design, `_STATE["nodes"][doc.Name] =
+  node` (`grid_ui.py:271-273`), and only `_detach()` (`:151-168`) unrefs it, called when the same
+  design's grid is redrawn (`:196`) or the grid is switched off (`:476-478`). The module's only
+  observer watches sketches being opened (`_GuiWatch.slotInEdit`, `:442-452`): nothing runs
+  when a design closes. Seen at runtime: after 5 different designs opened and closed,
+  `grid_ui._STATE["nodes"]` held 5 `SoSeparator`s keyed `pi5_case_1` ... `pi5_case_5`
+  (`runs/holders_diff.json`, referrer chain); one more `pivy.coin.SoSeparator` per new design
+  name in every different-file run.
+- **Measured**: ⟦GRID_MEASURED⟧
+- **Fix**: a `slotDeletedDocument` (or E5-02's registry) that pops the closed design's node and
+  `unref()`s it (the views it was in are gone: no `removeChild` needed). Same grid on screen.
+- **Saving**: ⟦GRID_SAVING⟧
+- **Risk**: none.
+- **Test**: GUI: open and close three designs with different names; `grid_ui._STATE["nodes"]`
+  is empty; the grid scenarios (`grid_*`) unchanged.
+
+### E5-07 The browser leaks one Qt iterator per selection change and per refresh (and they slow Qt down)
+
+- **When**: every selection change (`_sync_selection`, `browser_ui.py:1786-1820`), every browser
+  rebuild (`_rebuild`, `:1517-1532`), every rename / Find / eye click that looks a row up
+  (`item_for`, `:1570-1574`; `labels`, `row`). In VR, every pick.
+- **Evidence**: `_items()` (`browser_ui.py:1564-1568`) makes a `QTreeWidgetItemIterator(self)`.
+  PySide6 6.8.3 keeps every such iterator alive as a child of the tree it was made on, and `it +=
+  1` adds a reference of its own (`py/iter_leak.py`: 100 iterators made and dropped -> 100 still
+  alive; refcount 3 -> 4 after one `__iadd__`). Qt keeps each live iterator registered in the
+  tree's model and updates all of them on every row removal (`QTreeModel::beginRemoveItems`).
+  Same pattern in `materials_ui.py:322`.
+- **Measured**: in the window (`hook_select.py`, `runs/select_iter.json`): 88 selection changes
+  -> +83 live iterators; 10 recomputes -> +15. Per open/close cycle +23 (every run, Quest mode
+  included). Per leaked iterator (`py/iter_leak2.py`, plain PySide6 6.8.3): **406-422 bytes** of
+  C heap plus its Python wrapper; and taking out and putting back 200 rows went from 0.3 ms
+  (no leaked iterator) to 2.9 ms (1,000), 27 ms (11,000) and 140 ms (61,000).
+- **Fix** (same rows, same order): walk the tree without an iterator, pre-order as
+  `QTreeWidgetItemIterator` does: a stack of `topLevelItem(i)`, then each item's `child(j)` in
+  order. Or keep the iterator and `shiboken6.delete(it)` in a `finally` of the generator (also
+  when a caller stops early). The same in `materials_ui.py:322`.
+- **Saving**: ~0.5 KB per selection change and refresh, for the whole session; a VR session with
+  thousands of picks keeps MBs and makes every later browser row removal slower.
+- **Risk**: low: the order must stay pre-order (tests compare `labels()`).
+- **Test**: GUI: select 50 objects one after another and refresh 10 times; the number of live
+  `QTreeWidgetItemIterator` objects (`gc.get_objects()`) does not grow; the browser scenarios
+  (`browser_*`, `labels()` order) unchanged; unit test of the walk on a small tree against
+  `QTreeWidgetItemIterator`'s order.
+
+### E5-08 Small per-design leftovers: the right-click menu's view list, the Active Component look
+
+- **When**: per design (per 3D view) opened, kept for the session.
+- **Evidence**: `marking_menu._install` appends every 3D view's GL widget to `_filters`
+  (`marking_menu.py:386-390`) and only `disable()` empties it (`:408-414`): +1 per design in every
+  run (0 -> 10 in `same10_a`, `diff10_a`), each a PySide wrapper of a widget Qt has deleted.
+  `component_look.update` does `_STATE.setdefault(doc.Name, {})` (`component_look.py:71`); its
+  `forget()` (`:104-105`) has no caller (`grep -rn "component_look.forget"`: none): +1 entry per
+  design name, holding the override `SoMaterial` nodes when a component was active at close.
+  Under Quest mode two `QOpenGLWidget` wrappers per cycle stay (`quest_same6` types).
+- **Measured**: about 0.1 to 1 KB per design each (a wrapper, a dict; the material nodes when
+  present); the 47 weak references per cycle that grow with them.
+- **Fix**: in `_install`, drop widgets `shiboken6.isValid()` says are gone before appending;
+  call `component_look.forget(name)` from E5-02's design-closed release.
+- **Saving**: small (KBs per design); listed so the leak checks of E5-02's test pass clean.
+- **Risk**: none.
+- **Test**: in E5-02's scenario: after closing three designs, `marking_menu._filters` holds only
+  live widgets and `component_look._STATE` has no closed design.
+
+⟦HEAPTRACK_FINDING⟧
 
 ## Already reported by other agents (cross-checked here, not repeated)
 

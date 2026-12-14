@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Fission 180 on the Quest (W4b, app shell): builds the app's APK and checks it.
 #
-#   tools/fission180/android/app/build_apk.sh [python-qt|fission|auto]     (default auto)
+#   tools/fission180/android/app/build_apk.sh [python-qt|fission|auto] [release|debug]
+#                                                  (default: auto release; or F180_VARIANT=debug)
 #
 #   python-qt  milestone: the app shell with Python 3.11, PySide6, numpy (and pivy when built);
 #              main() runs python/f180_selftest.py, writes results-python-qt.{json,txt} into the
@@ -11,31 +12,49 @@
 #              Fission. Needs W3's FreeCAD build tree and install (BUILD_GUI=ON).
 #   auto       fission when W3's install holds FreeCADGui, python-qt otherwise.
 #
+#   release    (default) NOT debuggable: what goes on the headset. Only a non-debuggable APK proves
+#              that Android installs every native module: for a debuggable one Android 14 also
+#              installs files not named lib*.so (frameworks/base android14-release
+#              libs/androidfw/ApkParsing.cpp:64-70, used by core/jni/
+#              com_android_internal_content_NativeLibraryHelper.cpp:283-307), which would hide a
+#              wrong name. Output fission180-<flavour>.apk.
+#   debug      debuggable (adb shell run-as reaches the app's files; W6's quick updates). Output
+#              fission180-<flavour>-debug.apk. Both are signed with the same kept key, so either
+#              installs over the other ("adb install -r") and keeps the app's data.
+#
 # Steps (docs/fission180/quest-native/app-shell.md has the why of each):
 #   1. inputs: Qt 6.8.3 for Android + host Qt, SDK platform android-34 (installed if missing),
 #      build-tools 34.0.0, PySide6/shiboken6 6.8.3 (deps/qt-pyside), Python 3.11 for Android
 #      (deps/python's install in the prefix; until it exists, Chaquopy's 3.11.14-0 build, pinned),
-#      numpy and pivy from the prefix's site-packages when there, the OpenXR loader (fission)
+#      numpy and pivy from the prefix's site-packages when there, the OpenXR loader (fission),
+#      certifi's CA bundle (cacert.sh, pinned)
 #   2. stage.py: libraries -> libs/arm64-v8a, Python and FreeCAD files -> asset zips + install plan
 #   3. (fission) MainGui.cpp compiled with FreeCAD's own flags, its main renamed
 #   4. libFission180_arm64-v8a.so with Qt's CMake for Android
-#   5. androiddeployqt + Gradle: the APK (one copy of Qt and libc++_shared.so, from the Qt kit)
-#   6. zipalign + apksigner with the debug key in .fission180-cache/android/keys/ (made once, kept,
-#      never committed: the same key every build, so "adb install -r" updates keep the app's data)
-#   7. check_apk.sh: aapt2 badging, every library aarch64 with its NEEDED inside the APK or Android's
-#      public libraries, the GL-symbol gate, the install plan, apksigner verify, sizes
-# Output: .fission180-cache/android/apk/fission180-<flavor>.apk (+ .check.txt, .report.json)
+#   5. androiddeployqt + Gradle: the APK (one copy of Qt and libc++_shared.so, from the Qt kit),
+#      Gradle's release or debug build type
+#   6. zipalign + apksigner with the kept key in .fission180-cache/android/keys/ (made once, kept,
+#      never committed: the same key every build and both variants, so "adb install -r" updates
+#      keep the app's data)
+#   7. check_apk.sh: the variant, aapt2 badging, every library aarch64 with its NEEDED inside the APK
+#      or Android's public libraries, the GL-symbol gate, the install plan, the flavour's required
+#      parts, the CA bundle, apksigner verify, sizes
+# Output: .fission180-cache/android/apk/fission180-<flavor>[-debug].apk (+ .check.txt, .report.json)
 #
-# Environment: JOBS (default 2), F180_ALLOW_MISSING=1 (build even if a required input is missing:
-# the check then fails on the device instead of here; for trying the shell only).
+# Environment: JOBS (default 2), F180_VARIANT (release|debug), F180_ALLOW_MISSING=1 (build even if
+# a required input is missing; check_apk.sh then warns loudly instead of failing: for trying the
+# shell only, never for an APK that goes to Luca).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../deps/common.sh
 source "${HERE}/../deps/common.sh"
+# shellcheck source=cacert.sh
+source "${HERE}/cacert.sh"
 export LC_ALL=C.UTF-8
 
 FLAVOR="${1:-auto}"
+VARIANT="${2:-${F180_VARIANT:-release}}"
 QT_A="${F180_ANDROID}/qt/6.8.3/android_arm64_v8a"
 QT_H="${F180_ANDROID}/qt/6.8.3/gcc_64"
 SITE="${F180_PREFIX}/lib/python3.11/site-packages"
@@ -47,7 +66,9 @@ READELF="${F180_LLVM}/bin/llvm-readelf"
 HOST_PY="${F180_HOST_PYTHON:-$(command -v python3.11 || true)}"
 OUT_DIR="${F180_ANDROID}/apk"
 KEYS="${F180_ANDROID}/keys"
+# The kept key (its file name says "debug" from the first builds; it signs both variants).
 KEYSTORE="${KEYS}/fission180-debug.keystore"
+KEYPASS="${KEYS}/fission180-debug.pass"
 DL="${F180_SRC}/app-shell"
 
 # Pins. Chaquopy's CPython 3.11.14-0 for Android (Maven Central com.chaquo.python:target; sha1 from
@@ -76,9 +97,14 @@ case "${FLAVOR}" in
     fission)   PACKAGE_NAME="org.fission180.Fission180"; LABEL="Fission 180" ;;
     *) die "unknown flavour ${FLAVOR} (python-qt, fission, auto)" ;;
 esac
+case "${VARIANT}" in
+    release) APK_SUFFIX="" ;;
+    debug)   APK_SUFFIX="-debug" ;;
+    *) die "unknown variant ${VARIANT} (release, debug)" ;;
+esac
 WORK="${F180_ANDROID}/app-shell/${FLAVOR}"
 mkdir -p "${WORK}" "${OUT_DIR}" "${DL}"
-f180_log "build_apk: flavour ${FLAVOR} (package ${PACKAGE_NAME}), work folder ${WORK}"
+f180_log "build_apk: flavour ${FLAVOR} (package ${PACKAGE_NAME}), variant ${VARIANT}, work folder ${WORK}"
 
 [ -f "${QT_A}/lib/cmake/Qt6/qt.toolchain.cmake" ] || die "no Qt 6.8.3 for Android (deps/qt-pyside/build.sh)"
 [ -x "${QT_H}/bin/androiddeployqt" ] || die "no host Qt 6.8.3 (deps/qt-pyside/build.sh)"
@@ -138,6 +164,9 @@ if [ "${FLAVOR}" = "fission" ]; then
     EXTRA_LIBDIRS+=(--lib-dir "${FC_INSTALL}/lib" --lib-dir "${DL}/openxr")
 fi
 
+# CA certificates for Python's ssl (none on the Quest otherwise): certifi's bundle, pinned.
+CACERT="$(f180_cacert "${DL}/certifi" "${HOST_PY}")" || die "could not fetch certifi's CA bundle (cacert.sh)"
+
 # Version: Fission's own (src/Mod/Fission180/VERSION); the code grows with time (yyDDDHHMM, UTC)
 # so each build installs over the previous one.
 VERSION_NAME="$(tr -d '[:space:]' < "${F180_REPO}/src/Mod/Fission180/VERSION")-quest"
@@ -151,7 +180,7 @@ for f in "${F180_LLVM}/sysroot/usr/lib/${F180_TRIPLE}/34/"*.so; do ANDROID_PUBLI
 # 2. Stage
 STAGE_ARGS=(--flavor "${FLAVOR}" --stage "${WORK}/stage" --package "${WORK}/package" --app-dir "${HERE}"
             --readelf "${READELF}" --prefix "${F180_PREFIX}" --python-lib "${PY_LIB}"
-            --python-libdir "${PY_LIBDIR}" "${PY_ARGS[@]}" --site "${SITE}"
+            --python-libdir "${PY_LIBDIR}" "${PY_ARGS[@]}" --site "${SITE}" --cacert "${CACERT}"
             --package-name "${PACKAGE_NAME}" --label "${LABEL}" --version-name "${VERSION_NAME}"
             "${EXTRA_LIBDIRS[@]}" --android-public "${ANDROID_PUBLIC[@]}")
 [ "${FLAVOR}" = "fission" ] && STAGE_ARGS+=(--freecad-install "${FC_INSTALL}")
@@ -226,10 +255,13 @@ SETTINGS="${WORK}/build/android-Fission180-deployment-settings.json"
 [ -f "${SETTINGS}" ] || die "no ${SETTINGS}"
 
 # ---------------------------------------------------------------------------------------------
-# 5. androiddeployqt + Gradle (debug build type: debuggable, so `adb shell run-as` can reach the
-#    app's files; the native code is our Release build either way). Gradle's 8.10 wrapper and the
+# 5. androiddeployqt + Gradle: --release = Gradle's release build type (not debuggable), unsigned
+#    (step 6 signs it); otherwise the debug build type (debuggable, so `adb shell run-as` reaches the
+#    app's files). The native code is our Release build either way. Gradle's 8.10 wrapper and the
 #    Android Gradle plugin come from Qt's template; Maven Central sometimes answers 429: retried.
-f180_log "build_apk: androiddeployqt + Gradle (log ${WORK}/deploy.log)"
+f180_log "build_apk: androiddeployqt + Gradle, ${VARIANT} (log ${WORK}/deploy.log)"
+DEPLOY_ARGS=()
+[ "${VARIANT}" = "release" ] && DEPLOY_ARGS+=(--release)
 # A fresh Gradle project each time (no leftovers from an earlier build), holding the main library
 # where androiddeployqt looks for it (Qt's CMake copies it there only when it relinks).
 rm -rf "${WORK}/build/android-build"
@@ -238,7 +270,7 @@ cp "${WORK}/build/libFission180_${F180_ABI}.so" "${WORK}/build/android-build/lib
 ok=0
 for attempt in 1 2 3 4; do
     if f180_locked "${QT_H}/bin/androiddeployqt" --input "${SETTINGS}" --output "${WORK}/build/android-build" \
-            --android-platform "${PLATFORM}" --verbose > "${WORK}/deploy.log" 2>&1; then
+            --android-platform "${PLATFORM}" "${DEPLOY_ARGS[@]}" --verbose > "${WORK}/deploy.log" 2>&1; then
         ok=1; break
     fi
     if grep -q "429" "${WORK}/deploy.log"; then
@@ -249,34 +281,36 @@ for attempt in 1 2 3 4; do
     fi
 done
 [ "${ok}" = 1 ] || { { grep -n -A6 "What went wrong\|error:" "${WORK}/deploy.log" || tail -20 "${WORK}/deploy.log"; } | head -40; die "androiddeployqt / Gradle failed"; }
-UNSIGNED="$(ls -t "${WORK}"/build/android-build/build/outputs/apk/debug/*.apk | head -1)"
+UNSIGNED="$(ls -t "${WORK}"/build/android-build/build/outputs/apk/"${VARIANT}"/*.apk 2>/dev/null | head -1)"
+[ -n "${UNSIGNED}" ] || die "Gradle made no ${VARIANT} APK (${WORK}/deploy.log)"
 
 # ---------------------------------------------------------------------------------------------
-# 6. Sign with the kept debug key.
+# 6. Sign with the kept key (both variants).
 mkdir -p "${KEYS}" && chmod 700 "${KEYS}"
 if [ ! -f "${KEYSTORE}" ]; then
-    f180_log "build_apk: making the debug key ${KEYSTORE} (kept: every build is signed with it)"
-    head -c 24 /dev/urandom | base64 | tr -d '/+=' > "${KEYS}/fission180-debug.pass"
-    chmod 600 "${KEYS}/fission180-debug.pass"
+    f180_log "build_apk: making the app's key ${KEYSTORE} (kept: every build is signed with it)"
+    head -c 24 /dev/urandom | base64 | tr -d '/+=' > "${KEYPASS}"
+    chmod 600 "${KEYPASS}"
     keytool -genkeypair -keystore "${KEYSTORE}" -storetype PKCS12 -alias fission180 -keyalg RSA \
         -keysize 3072 -validity 10000 -dname "CN=Fission 180 debug, O=Fission 180" \
-        -storepass "$(cat "${KEYS}/fission180-debug.pass")" > /dev/null 2>&1
+        -storepass "$(cat "${KEYPASS}")" > /dev/null 2>&1
     chmod 600 "${KEYSTORE}"
 fi
-APK="${OUT_DIR}/fission180-${FLAVOR}.apk"
+APK="${OUT_DIR}/fission180-${FLAVOR}${APK_SUFFIX}.apk"
 "${BUILD_TOOLS}/zipalign" -p -f 4 "${UNSIGNED}" "${WORK}/aligned.apk"
 "${BUILD_TOOLS}/apksigner" sign --ks "${KEYSTORE}" --ks-key-alias fission180 \
-    --ks-pass "file:${KEYS}/fission180-debug.pass" --out "${APK}" "${WORK}/aligned.apk"
+    --ks-pass "file:${KEYPASS}" --out "${APK}" "${WORK}/aligned.apk"
 rm -f "${APK}.idsig"
-cp "${WORK}/stage/report.json" "${OUT_DIR}/fission180-${FLAVOR}.report.json"
+cp "${WORK}/stage/report.json" "${OUT_DIR}/fission180-${FLAVOR}${APK_SUFFIX}.report.json"
 
 # ---------------------------------------------------------------------------------------------
 # 7. Checks
 f180_log "build_apk: checking ${APK}"
-if "${HERE}/check_apk.sh" "${APK}" "${FLAVOR}" | tee "${OUT_DIR}/fission180-${FLAVOR}.check.txt"; then
-    f180_log "build_apk: ${APK} built and checked"
+CHECK_TXT="${OUT_DIR}/fission180-${FLAVOR}${APK_SUFFIX}.check.txt"
+if "${HERE}/check_apk.sh" "${APK}" "${FLAVOR}" "${VARIANT}" | tee "${CHECK_TXT}"; then
+    f180_log "build_apk: ${APK} built and checked (${VARIANT})"
 else
-    die "the checks failed (${OUT_DIR}/fission180-${FLAVOR}.check.txt)"
+    die "the checks failed (${CHECK_TXT})"
 fi
 }
 

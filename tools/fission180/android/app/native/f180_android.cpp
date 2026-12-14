@@ -6,6 +6,7 @@
 #include "f180_android.h"
 
 #include <cerrno>
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +18,8 @@
 
 #ifdef __ANDROID__
 # include <android/log.h>
+# include <QJniObject>
+# include <QString>
 #endif
 
 namespace f180
@@ -131,6 +134,28 @@ std::string env(const char* name, const char* fallback)
 {
     const char* value = getenv(name);
     return (value && *value) ? std::string(value) : std::string(fallback);
+}
+
+std::string waitForAppFiles()
+{
+#ifdef __ANDROID__
+    // QJniObject finds the app's own classes through Qt's class loader (this thread is attached
+    // to Java as "QtMainThread" by Qt); a Java exception is caught and cleared by QJniObject.
+    const auto start = std::chrono::steady_clock::now();
+    const QJniObject answer = QJniObject::callStaticObjectMethod(
+        "org/fission180/FissionActivity", "waitForFiles", "()Ljava/lang/String;");
+    const long long waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now() - start).count();
+    if (!answer.isValid()) {
+        logError("could not ask FissionActivity whether the app's files are ready (JNI)");
+        return "could not ask FissionActivity whether the app's files are ready (JNI)";
+    }
+    const std::string error = answer.toString().toStdString();
+    log("app files: %s after waiting %lld ms", error.empty() ? "ready" : "NOT ready", waited);
+    return error;
+#else
+    return {};
+#endif
 }
 
 bool makeDirs(const std::string& path)

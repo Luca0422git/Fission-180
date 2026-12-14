@@ -112,17 +112,63 @@ def main():
         assert ctypes.CDLL(None).getpid() == os.getpid()
         return "zlib sqlite3 ctypes lzma bz2 decimal unicodedata ok"
 
-    @check("python: ssl (Fission's AI connections)", required=False)
+    @check("python: ssl uses the APK's CA bundle (Fission's AI connections)")
     def _():
+        # No network needed: the default context must hold every certificate of the bundle the APK
+        # ships (SSL_CERT_FILE, sitecustomize.py), for create_default_context() (Fission's AI
+        # providers) and urllib's default; then a TLS client handshake is set up in memory and must
+        # produce its first message (ClientHello) with that context.
         import ssl
+        cafile = os.environ.get("SSL_CERT_FILE", "")
+        fact("ssl.cert_file", cafile)
+        if not os.path.isfile(cafile):
+            raise RuntimeError("SSL_CERT_FILE %r is not a file" % cafile)
+        with open(cafile, "rb") as f:
+            in_bundle = f.read().count(b"-----BEGIN CERTIFICATE-----")
         ctx = ssl.create_default_context()
+        loaded = len(ctx.get_ca_certs())
+        urllib_default = len(ssl._create_default_https_context().get_ca_certs())
+        incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+        tls = ctx.wrap_bio(incoming, outgoing, server_hostname="example.org")
+        try:
+            tls.do_handshake()
+        except ssl.SSLWantReadError:
+            pass  # the ClientHello is out; the answer would come from the network
+        hello = outgoing.pending
+        # Headset facts: where OpenSSL looks on its own, and whether it reads SSL_CERT_FILE here
+        # (it does not when AT_SECURE is set: sitecustomize.py).
         paths = ssl.get_default_verify_paths()
-        found = {"cafile": paths.cafile, "capath": paths.capath,
-                 "openssl_cafile": paths.openssl_cafile, "openssl_capath": paths.openssl_capath}
-        fact("ssl.verify_paths", found)  # where OpenSSL looks for CA certificates on this device
+        fact("ssl.verify_paths", {"cafile": paths.cafile, "capath": paths.capath,
+                                  "openssl_cafile": paths.openssl_cafile, "openssl_capath": paths.openssl_capath})
         fact("ssl.android_cacerts", [d for d in ("/system/etc/security/cacerts",
                                                  "/apex/com.android.conscrypt/cacerts") if os.path.isdir(d)])
-        return "%s; %d CA certificates loaded from a file" % (ssl.OPENSSL_VERSION, len(ctx.get_ca_certs()))
+        fact("ssl.default_paths_set_by", getattr(ssl.SSLContext.set_default_verify_paths, "__module__", "ssl"))
+        try:
+            raw = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ssl._ssl._SSLContext.set_default_verify_paths(raw)  # OpenSSL's own lookup, unpatched
+            fact("ssl.openssl_own_lookup_certificates", len(raw.get_ca_certs()))
+        except Exception as exc:  # noqa: BLE001 - a fact, not the check
+            fact("ssl.openssl_own_lookup_certificates", "%s: %s" % (type(exc).__name__, exc))
+        try:
+            import ctypes
+            getauxval = ctypes.CDLL(None).getauxval
+            getauxval.restype = ctypes.c_ulong
+            getauxval.argtypes = [ctypes.c_ulong]
+            fact("process.at_secure", int(getauxval(23)))  # AT_SECURE
+        except Exception as exc:  # noqa: BLE001
+            fact("process.at_secure", "%s: %s" % (type(exc).__name__, exc))
+        if in_bundle < 100 or loaded != in_bundle:
+            raise RuntimeError("create_default_context() loaded %d CA certificates, the bundle has %d"
+                               % (loaded, in_bundle))
+        if urllib_default != in_bundle:
+            raise RuntimeError("urllib's default context loaded %d, the bundle has %d" % (urllib_default, in_bundle))
+        if ctx.verify_mode != ssl.CERT_REQUIRED or not ctx.check_hostname:
+            raise RuntimeError("the default context does not verify (%s, check_hostname %s)"
+                               % (ctx.verify_mode, ctx.check_hostname))
+        if hello <= 0:
+            raise RuntimeError("no TLS ClientHello was produced")
+        return "%s; %d CA certificates from %s (urllib's default too); ClientHello %d bytes" % (
+            ssl.OPENSSL_VERSION, loaded, cafile, hello)
 
     @check("pyside: shiboken6")
     def _():

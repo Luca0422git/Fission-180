@@ -8,7 +8,8 @@ PACKAGE_DIR, the folder androiddeployqt copies over Qt's own template
   AndroidManifest.xml, build.gradle, src/org/fission180/FissionActivity.java
   libs/arm64-v8a/*.so      every native library except Qt's (androiddeployqt adds Qt's, from the one
                            Qt kit, together with libc++_shared.so)
-  assets/f180/install.txt  FissionActivity's plan: zips to unpack, links to make, the build's stamp
+  assets/f180/install.txt  FissionActivity's plan: zips to unpack (with their file counts, for the
+                           progress it logs), links to make, environment, the build's stamp
   assets/f180/*.zip        the files Python and FreeCAD read, laid out as <F180_HOME>/...
 
 and STAGE_DIR/report.json (what went in, what is missing).
@@ -17,8 +18,11 @@ The layout under F180_HOME (= <app files>/f180) is FreeCAD's own install layout 
   bin/Fission180                      empty; argv[0] (FreeCAD's home = bin/..; Python's landmark)
   lib/python311.zip                   the standard library, compiled, stored (no zlib needed)
   lib/python3.11/lib-dynload/*.so     links to the installed native libraries
-  lib/python3.11/site-packages/       PySide6, shiboken6, numpy, pivy (compiled, no sources)
+  lib/python3.11/site-packages/       PySide6, shiboken6, numpy, pivy (compiled, no sources),
+                                      sitecustomize (Python's ssl uses the CA bundle below)
+  ssl/cacert.pem                      CA certificates (certifi's bundle; SSL_CERT_FILE points here)
   lib/, Mod/, Ext/, share/ ...        FreeCAD's install (fission flavour), Mod/Fission180 in its own zip
+  share/doc/opencascade/              OCCT's licence and LGPL exception (when OCCT is in the APK)
 
 Native files: Android installs only lib*.so files from the APK (and only those are on the app's
 library path), so every ELF goes to libs/arm64-v8a. A library others link by name keeps its name
@@ -106,6 +110,7 @@ class Stage:
         self.links = {}      # path under F180_HOME -> APK lib name
         self.groups = {}     # path under F180_HOME -> asset zip name
         self.touch = []
+        self.env = []        # (name, value) the activity sets (value may use ${F180_HOME} etc.)
         self.report = {"flavor": a.flavor, "notes": [], "missing": [], "python_modules": 0,
                        "compiled": {"sourceless": 0, "cached": 0}, "packages": {}}
         self.runtime_home = "/data/user/0/%s/files/f180" % a.package_name
@@ -335,6 +340,24 @@ class Stage:
                         self.put_file(site_rel + "/" + info + "/METADATA", meta, "python")
             self.report["packages"][pkg] = version
             self.note("%s %s: %d files" % (pkg, version, n))
+        # Python's ssl: Android has no CA file where OpenSSL looks, and OpenSSL ignores SSL_CERT_FILE
+        # there (AT_SECURE): ship certifi's bundle; sitecustomize makes ssl's default use it
+        # (python/sitecustomize.py has the why), SSL_CERT_FILE names it for everything else.
+        if a.cacert and os.path.isfile(a.cacert):
+            data = open(a.cacert, "rb").read()
+            n = data.count(b"-----BEGIN CERTIFICATE-----")
+            if n < 100:
+                raise SystemExit("[Fission 180] stage: %s holds only %d certificates" % (a.cacert, n))
+            self.put_bytes("ssl/cacert.pem", data, "python")
+            self.env.append(("SSL_CERT_FILE", "${F180_HOME}/ssl/cacert.pem"))
+            self.report["cacert"] = {"certificates": n, "bytes": len(data), "source": os.path.basename(a.cacert)}
+            self.note("CA bundle: %d certificates (ssl/cacert.pem)" % n)
+        else:
+            self.report["missing"].append({"what": "CA bundle", "why": "--cacert not given or not a file: "
+                                           "Python's ssl would find no CA certificates on the Quest"})
+            self.note("CA bundle: missing (REQUIRED)")
+        self.compile_sourceless(os.path.join(a.app_dir, "python", "sitecustomize.py"),
+                                site_rel + "/sitecustomize.py", "python")
         # The milestone's check script.
         if a.flavor == "python-qt":
             self.compile_sourceless(os.path.join(a.app_dir, "python", "f180_selftest.py"),
@@ -409,6 +432,16 @@ class Stage:
             if m["what"] in renamed:
                 m["why"] += ("; it is the Python module %s: give it a lib*.so SONAME in the build" % m["what"])
         self.report["qt_from_androiddeployqt"] = sorted(qt)
+        # OCCT's LGPL 2.1 + exception must travel with its libraries (plan section 2b).
+        if any(n.startswith("libTK") for n in self.libs):
+            doc = os.path.join(self.a.prefix, "share", "doc", "opencascade")
+            for f in ("LICENSE_LGPL_21.txt", "OCCT_LGPL_EXCEPTION.txt"):
+                if os.path.isfile(os.path.join(doc, f)):
+                    self.put_file("share/doc/opencascade/" + f, os.path.join(doc, f),
+                                  "freecad" if self.a.flavor == "fission" else "python")
+                else:
+                    self.report["missing"].append({"what": "OCCT " + f, "why": "OCCT is in the APK, its "
+                                                   "licence file is not in %s" % doc})
         for m in self.report["missing"]:
             log("MISSING: %s (%s)" % (m["what"], m["why"]))
 
@@ -448,12 +481,15 @@ class Stage:
         lines = ["# Fission 180: FissionActivity's install plan (written by stage.py). Tab-separated.",
                  "stamp\t" + stamp]
         for group, out, n in zips:
-            lines.append("zip\tf180/%s.zip\t." % group)
+            unpacked = sum(os.path.getsize(os.path.join(self.home, rel)) for rel in by_group[group])
+            lines.append("zip\tf180/%s.zip\t.\t%d\t%d" % (group, n, unpacked))
         for rel in sorted(self.links):
             lines.append("link\t%s\t%s" % (rel, self.links[rel]))
         for rel in self.touch:
             lines.append("touch\t" + rel)
         lines.append("env\tF180_FLAVOR\t" + a.flavor)
+        for name, value in self.env:
+            lines.append("env\t%s\t%s" % (name, value))
         with open(os.path.join(self.package, "assets", "f180", "install.txt"), "w") as f:
             f.write("\n".join(lines) + "\n")
         # Manifest, Gradle file, Java: from the app's android/ folder.
@@ -498,6 +534,7 @@ def main():
     p.add_argument("--stdlib-dir", default="")
     p.add_argument("--dynload", required=True)
     p.add_argument("--site", required=True)
+    p.add_argument("--cacert", default="", help="CA bundle (certifi's cacert.pem) -> <F180_HOME>/ssl/cacert.pem")
     p.add_argument("--freecad-install", default="")
     p.add_argument("--lib-dir", action="append", default=[], help="more folders to find NEEDED libraries")
     p.add_argument("--android-public", nargs="*", default=[])

@@ -6,6 +6,8 @@
 // - redirectStdio(): file descriptors 1 and 2 go nowhere in an Android app; this sends every line
 //   written to them (Python's own error output, Py_FatalError, FreeCAD's console) to logcat.
 // - env(): the environment FissionActivity.java sets before Qt calls main().
+// - waitForAppFiles(): the activity unpacks the app's files on its own thread (never Android's UI
+//   thread); main() calls this first and gets "" once they are ready, or what went wrong.
 // - registerPythonModule(): a tiny built-in module "_f180android" (log(), log_error()) so Python
 //   code can write to logcat; call it before Python starts.
 #pragma once
@@ -24,6 +26,12 @@ void redirectStdio();
 
 // Value of an environment variable, or fallback when it is unset or empty.
 std::string env(const char* name, const char* fallback = "");
+
+// Waits until FissionActivity's unpack thread is done (JNI: FissionActivity.waitForFiles(), on this,
+// Qt's main thread; Android's UI thread stays free). Returns "" when the app's files are ready,
+// otherwise the reason they are not (also when the activity could not be asked). Off Android
+// (the Linux smoke test) it returns "" at once.
+std::string waitForAppFiles();
 
 // mkdir -p; true if the folder exists afterwards.
 bool makeDirs(const std::string& path);

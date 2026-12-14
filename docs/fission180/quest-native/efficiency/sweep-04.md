@@ -122,6 +122,19 @@ times slower per core than this sandbox; nothing here ran on a headset.
   `direct_step_box.py`, `direct_base_feature.py`, `journey_surface.py`), plus a headless check:
   `heal(s, f)` twice returns the same object, and its face count and volume equal a fresh
   `heal` with the memo cleared; a timing line in `m_heal.py` style for the saving.
+- **Verification (2026-12-14): CONFIRMED; fix safe, with two changes.** A real `delete.run`
+  headless (`.fission180-cache/quest-native/sweep/v04/v_delete.py`, `.out`), `heal` wrapped
+  to record its inputs: exactly 2 calls per Delete Face, both on a plain solid (adopted into a
+  body first) and on a body's Tip; both calls get the same shape `hashCode()`, Placement, face
+  `hashCode()`s and `refine=True`; `isSame` holds for the shape and every face; the step ends
+  Up-to-date with the check's volume. One heal took 85-113 ms (31 faces) and 572-831 ms
+  (106 faces) here, so the memo would hit and the saving stands. Edit Delete Face: every pick
+  runs `apply` (the check, `delete_ui.py:167-172`) and then `preview.recompute`
+  (`bodies_panel.py:252-270`), confirmed. Changes to the fix: (1) `run` checks every body's
+  faces first and recomputes once at the end (`delete.py:470-484`), so a one-entry memo saves
+  only the last body of a multi-body delete: keep one entry per checked shape for the
+  command; (2) drop an entry when it is used (the execute is its only reader), so no solid
+  stays pinned after the command.
 
 ### S04-02 The red cut picture and the blue "Bodies to Cut" picture are meshed 5 times finer than the part (freeze, GPU, RAM; per operation) - changes the look, needs Luca's OK
 
@@ -160,6 +173,21 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Test: `extrude_cut_xray.py`, `extrude_cut_drag_live.py`, `extrude_presspull_*.py`,
   `bodies_split.py`, `extrudeface_*.py` (they find the nodes by name and read the shape's box),
   plus a screenshot comparison by Luca.
+- **Verification (2026-12-14): CONFIRMED as a cost; the fix changes the look (as the report
+  says), so it is not a no-change fix.** `cut_preview.py:60-61` as quoted; the angular limit
+  is `defaultAngularDeflection` (`TopoShape.cpp:223-231`) used by `getFaces`
+  (`:3651-3667`); the view's own meshing reads `MeshDeviation` / `MeshAngularDeflection`
+  (`ViewProviderExt.cpp:941-942`) and meshes at `Part::Tools::getDeflection` and that angle
+  (`:1079-1109`, `Tools.cpp:890-897`). The callers hand in fresh shapes or copies
+  (`presspull_ui.py:1024` `tool.copy()`; `extrude_bodies.before_shape` defaults to
+  `copy=True`, `extrude_bodies.py:494`). The triangle counts are in `s04/m_cutprev2.out`.
+  One correction: "Bounding boxes are unchanged" is not true for round shapes. Both meshes
+  are stored on the shape, and FreeCAD's `BoundBox` then comes from the mesh nodes with the
+  gap removed (`TopoShape.cpp:1132-1133`). Measured in `v04/v_cutbox.py` (`.out`): an r5
+  cylinder tool's XMax is 4.9987 today and 4.9914 with the proposed mesh; a torus's ZMax is
+  9.9969 and 9.9271. `split_preview.py` compares the red tool's box at `TOL = 1e-4`
+  (`:33`, `:110-125`). Its tools are flat, so it probably passes, but it must be run. The
+  fix also needs `MeshPart` in the Android build.
 
 ### S04-03 Display Settings re-reads every object and forces a 3D frame after every change (CPU, GPU; per event)
 
@@ -203,6 +231,21 @@ times slower per core than this sandbox; nothing here ran on a headset.
   for every change that touches nodes.
 - Test: `navbar_display.py` (styles, object visibility, ground), `neon_scene.py`, the surface
   analysis scenarios (cover / uncover), `check_waits.py`; the g_gui.py numbers again.
+- **Verification (2026-12-14): CONFIRMED; do (a) and (b), and leave (c) out until a GUI run
+  proves it.** The code is as described: the observer is at `display_ui.py:677-711`, added
+  once by `enable` (`:727-729`); `schedule` / `_run` is at `:194-217`; `draw` at `:265-279`;
+  the loop at `:550-580`. `hide` needs a switched-off kind and `_STATE["on"]` (`:557`). (a)
+  gives the same result: with `_STATE["hidden"]` empty every pass computes `hide = False`, and
+  only held keys (none for this design) or deleted objects are acted on (`:575-580`). (b)
+  gives the same list: `Document::findObjects` keeps document order and uses `isDerivedFrom`
+  (`src/App/Document.cpp:3694-3727`). An `App::` type never imports a module
+  (`src/Base/Type.cpp:113-116`), and analyses are only made as `App::FeaturePython`
+  (`surface_analysis.py:318`). (c) cannot be proven the same headless. Today `draw` asks for
+  a frame 60 ms after every recompute, whatever changed. The reason given for that call
+  (`surface_analysis_ui.py:98-99`: changes "did not always reach the screen until the next
+  mouse move") may also cover changes `draw` did not make. (a) and (b) save about 22 of the
+  27 ms at 2,000 objects (`s04/g_gui.out`: `apply_visibility` 18.0-20.0 ms, `cover`
+  5.4-5.6 ms, most of it the analyses scan, `s04/m_scans.out`). The forced frame stays.
 
 ### S04-04 A decal weighs its whole body three times on every rebuild (freeze; per operation)
 
@@ -229,6 +272,14 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Test: `misc_decal.py`, `fixdecal_body_move.py`, `fixdecal_face_change.py`,
   `fixdecal_components.py`, `fixdecal_joints.py`, `fixdecal_reopen.py`;
   `Fission180Tests/unit/test_misc_cores.py`; the FaceRecord JSON compared before / after.
+- **Verification (2026-12-14): CONFIRMED; the fix is safe.** The call chain is as quoted
+  (`decal.py:807-820` -> `:634-647` -> `:427-447` -> `:450-462`). Volume is read twice per
+  solid (in the `sum`, then in the loop) and CenterOfMass once. `body_shape` returns
+  `body.Shape` itself (`decal.py:143-150`). Two reads of an unchanged document shape give the
+  same `hashCode()` (seen in `v04/v_delete.out`), so the memo hits on every dialog step.
+  `isSame` compares the Location too, so a moved body misses the memo, which is right because
+  its centre changed. The profile in `s04/m_decal2.out` shows `build` 215 ms, of which
+  `_mass` takes 144 ms.
 
 ### S04-05 Draft's caches keep intermediate solids for the rest of the session (RAM; per operation, kept)
 
@@ -253,6 +304,15 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none for results; the next Draft dialog builds what it needs (a new part would anyway).
 - Test: `draft_live.py`, `draft_live_fixes.py`, `draft_curved.py`, `perf_draft.py`,
   `book_modifyb_draft.py`; RSS before / after closing the dialog in `m_draftcache.py` style.
+- **Verification (2026-12-14): CONFIRMED; the fix is safe.** The code is as quoted
+  (`drafting.py:962-998`, cleared only past 256 at `:996-997`; `draft_walls.py:98-121`). A
+  grep for `_FACE_AT`, `_CACHE`, `_RESULTS`, `_UNPLACED` and `_VOLUMES` finds no user outside
+  these two modules, and `DraftPanel.cleanup` (`draft_ui.py:1508-1516`) clears none of them.
+  The 56 MB freed in `m_draftcache.py` also counts `_RESULTS` (`:50`), which the fix clears
+  too. Clearing is safe because each entry is removed together with the shape it pins, so no
+  stale key can outlive its shape. The step is already computed by the live preview before
+  `finish_ok` calls `cleanup` (`draft_ui.py:1488-1489`, `pickpanel.py:572-577`). A later
+  recompute only loses speed, never changes a result.
 
 ### S04-06 Section views copy and weigh every part they show 9 times after each change of the design (CPU; per operation)
 
@@ -278,6 +338,26 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none.
 - Test: `drawing2_sections.py`, `drawing2_update.py`, `drawing2_reopen.py`,
   `drawing2_breakout.py`, `book_drawings_views.py`, `drawing_pdf_layers.py`.
+- **Verification (2026-12-14): CONFIRMED as a cost. The fix as written is NOT the same, and
+  (b) misses a case.** The 9 runs are right. `refresh_drawings` runs `refresh(page)` at once
+  (1). `_refresh_when_drawn` runs it again (2) and starts a `_watch_depth` chain at 3, 6 and
+  12 s (3-5). The 1.5 s pass runs it (6) and starts another chain (7-9)
+  (`drawing_ui.py:425-445`, `:495-506`, `:509-529`). `drawing.refresh` calls `refresh_depth`
+  for every view (`drawing.py:2492-2501`). Problems with the fix:
+  (a) A shape that is not copied keeps the 3D view's mesh, and FreeCAD's `BoundBox` then
+  comes from the mesh nodes (`TopoShape.cpp:1132-1133`, the gap is set to 0). The copy has
+  no mesh, so it gives the exact box. Measured in `v04/v_bbox.py` (`.out`): a torus is 54.1196
+  wide exact and 50.0000 with a mesh; a sphere is 20.0000 and 19.9878. So the fingerprint
+  strings change, and they flip when a source gets or loses its mesh (shown or hidden),
+  which sets off a full `hidden_lines` run. (a) also saves nothing when the source or its
+  component has a Placement, because `global_shape` copies then anyway (`bodies.py:357-361`).
+  (b) `global_shape` also applies the parent component's global Placement
+  (`bodies.py:353-363`). A key made only of each source's own (`hashCode`, Placement) would
+  keep an old fingerprint after a component is moved, and the section's lines would not
+  update.
+  The same saving, done safely: keep the copies and key the fingerprint memo by each source's
+  (`src.Shape.hashCode()`, `src.Shape.Placement`, parent global Placement), with kept shapes
+  checked by `isSame`. Compare the signature first, and build `_whole` only when it changed.
 
 ### S04-07 drawing.all_pages scans every object of a design on every rebuild of every design (CPU; per operation)
 
@@ -294,6 +374,19 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none (exact TypeId kept, same sort).
 - Test: `drawing_new.py`, `drawing2_sheets.py` (further sheets are pages too),
   `Fission180Tests/unit/test_drawing_book.py`, the drawing scenarios.
+- **Verification (2026-12-14): CONFIRMED as a cost. The fix as written costs 12 MB of RAM in
+  every session without drawings.** The scan and its caller are as quoted
+  (`drawing.py:136-146`, `drawing_ui.py:362-367`). But `doc.findObjects(Type)` resolves the
+  type with `loadModule=true` (`src/App/DocumentPyImp.cpp:819-820`), which imports the
+  type's module (`src/Base/Type.cpp:108-129`). Fission 180 loads TechDraw only when a drawing
+  is made (`drawing.py:567`, `drawing_ui.py:174-183`). Checked in a real GUI start
+  (`v04/g_techdraw_loaded.py`, `.out`): the Fission 180 workbench, a new design and a
+  recompute leave TechDraw unloaded. Headless (`v04/v_findobjects.py`, `.out`): the first
+  `findObjects("TechDraw::DrawPage")` loaded TechDraw and Measure, and RSS grew by 12.1 MB.
+  The 12.16 ms maximum in `s04/m_scans.out` is that first load. Safe version: return `[]`
+  when `App.Base.TypeId.fromName(PAGE).isBad()`, else use the `findObjects` version. Checked
+  in `v04/v_typeguard.py` (`.out`): that test does not load TechDraw, and it is False once
+  TechDraw is loaded, which opening a design with a drawing does.
 
 ### S04-08 Derive scans every object on every undo, redo, save and app activation, and re-hashes an out-of-date source each time (CPU; per event)
 
@@ -318,6 +411,16 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none.
 - Test: `misc_derive.py` (out-of-date note after the source is saved, Update Derive, undo);
   a headless check that `state()` answers NEWER / UP_TO_DATE as before with the memo.
+- **Verification (2026-12-14): CONFIRMED; the fix is safe.** The triggers are as quoted
+  (`derive_ui.py:814-852`, `:871-896`). `slotStartSaveDocument` also calls `masters` on
+  every save (`:826-831`). Masters are only made as `App::FeaturePython`
+  (`derive.py:407`). An `App::` type never imports a module (`src/Base/Type.cpp:113-116`),
+  and the list keeps document order (`src/App/Document.cpp:3710-3726`). The file hash:
+  `compare_stamp` hashes the file whenever the time or size differ, and keeps no new stamp
+  while the file stays NEWER (`derive_core.py:232-246`), so every check hashes it again.
+  Keying the hash memo by (path, mtime, size) relies on what `compare_stamp` already relies
+  on. A rewrite with the same time and size is already read as UP_TO_DATE without hashing.
+  Keep at most one entry per path.
 
 ### S04-09 The closed Derive dialog keeps copies of every body of its source design (RAM; per operation, kept)
 
@@ -334,6 +437,14 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: none.
 - Test: `misc_derive.py`; `Fission180Tests/gui/misc_steps.py` (reads the open dialog, not
   `last`).
+- **Verification (2026-12-14): CONFIRMED; the fix is safe.** `derive_ui.py:122` (the class
+  attribute) and `:129` set it. Nothing in `src/Mod/Fission180`, tests included, reads
+  `DerivePanel.last`. The generic `panel()` helpers (`shell_draft_steps.py:164-170`,
+  `smmore_steps.py:145-149`) are never given `DerivePanel`. Clearing in `cleanup` is safe:
+  the OK path uses `self.data` in `_accept_*` before `taskui.Panel.accept` calls `cleanup`
+  (`derive_ui.py:440-453`, `taskui.py:2034-2043`), and `_refresh()` afterwards does not read
+  the panel (`derive_ui.py:572-583`). The size per body (1.11 MB per 406-face copy) is
+  `s04/m_misc.out`'s. The 50-body total is a guess, as the report says.
 
 ### S04-10 Decal: its face is found again with whole-shape scans, and its normals are computed per triangle corner (freeze; per operation)
 
@@ -370,6 +481,26 @@ times slower per core than this sandbox; nothing here ran on a headset.
   triangulation deflection and tolerances).
 - Test: `fixdecal_face_change.py`, `fixdecal_face_gone.py`, `fixdecal_body_move.py`,
   `misc_decal.py`, `test_misc_cores.py`; the mesh lists compared as in `m_decal.py`.
+- **Verification (2026-12-14): CONFIRMED as a cost. Fixes (b), (c) and (d) are safe; (a)
+  rests on a wrong reason and needs a larger margin.** The code is as described: Area is read
+  in `_congruent` and in `_rigid` (`decal.py:473-510`), a new Vertex per face (`:292`), and
+  `ancestorsOfType` maps the whole shape on every call
+  (`src/Mod/Part/App/TopoShapePyImp.cpp:945-947`). (a) FreeCAD does NOT enlarge boxes by the
+  deflection. `getBoundBox` sets the gap to 0 after `BRepBndLib::Add`
+  (`TopoShape.cpp:1132-1133`). On a shape that carries the 3D view's mesh, which every body
+  in the GUI does, a face's box can lie inside the face. Measured (`v04/v_facebox.py`,
+  `.out`): a round face's box stopped at ZMax 29.9589 while the face reaches 30.0000. Whole
+  shapes: `v04/v_bbox.out`. `drafting._face_at` is safe because it falls back to a full
+  `distToShape` scan (`drafting.py:983-990`). `find_face` has no fallback. Today the margin
+  `max(tol, slack)` is usually larger than that shrink, because `slack` is half the decal's
+  smaller side (`decal.py:316-321`), but nothing guarantees it: a tiny decal or a coarse
+  MeshDeviation preference would skip the right face. Add the mesh deflection to the margin,
+  e.g. the box's (X+Y+Z)/300 times the larger of 0.2 and the Part MeshDeviation preference.
+  (c) Build the map in `shape.Faces` order, with no repeats by `isSame`, as
+  `ancestorsOfType` returns them (`TopoShapePyImp.cpp:948-958`), so `found` keeps its order.
+  In passing: `mesh` runs `f.tessellate(size/1000)` on the body's own faces
+  (`decal.py:776-783`). That replaces the 3D view's mesh on those faces of the document
+  shape with a finer one (RAM). This was not measured; it is for wave 2 to check.
 
 ### S04-11 A decal's picture is rebuilt three times per rebuild (CPU; per operation)
 
@@ -392,6 +523,14 @@ times slower per core than this sandbox; nothing here ran on a headset.
 - Risk: low.
 - Test: `misc_decal.py` (`drawn()` counts after OK, opacity), `fixdecal_reopen.py`,
   `fixdecal_components.py` (copies drawn), undo / redo of a decal step.
+- **Verification (2026-12-14): CONFIRMED; the fix is safe (low risk, small saving).**
+  `updateData` (`decal_ui.py:196-200`) and `_update` (`:156-183`) are as quoted. The
+  properties are written only by `_set_mesh`, all four in a row with `MeshTriangles` last
+  (`decal.py:822-831`, grep). `_set_mesh` writes nothing when it has nothing to change
+  (`:826-827`). `Recomputing` is set only by `Document::recompute`
+  (`src/App/Document.cpp:2663`). A single `obj.recompute()` goes through `_recomputeFeature`
+  and does not set it (`:3065-3082`). The counts (3 per recompute, 4 for Opacity) are in
+  `s04/g_gui.out`.
 
 ### S04-12 The Data Panel keeps every card picture it ever showed (RAM; per event, kept)
 
