@@ -46,8 +46,9 @@ Once FreeCAD runs (a moment after Fission's own start):
 - VR starts by itself (FISSION180_TEST_QUEST_MODE=fake: once the test gave vr_view.XR_MODULE
   its pretend headset and called try_start), with no design in front too (an empty world until
   one is opened from the ≡ menu), showing every window as a panel although each is off the
-  screen (vr_windows' OFF_SCREEN_SHOWN). It is VR-only: the VR command, View's VR button, Esc in
-  View and Close VR do not end it (one report line and VR's message line say why); a problem
+  screen (vr_windows' OFF_SCREEN_SHOWN). It is VR-only: the VR command, View's VR button and Esc in
+  View do not end it (one report line and VR's message line say why; ≡ Close VR is Quit Fission
+  180 there and quits Fission); a problem
   starting it goes to the report view, never into a box nobody can see. When VR ends without
   Fission quitting (the headset left), it is started again (at once after a long session, later
   after repeated failures: quest_mode_core.Restarts);

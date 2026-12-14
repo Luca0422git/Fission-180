@@ -157,7 +157,7 @@ a VR message line (for example under the scale display on the right controller),
 stays readable after the tooltip fades.
 
 **Status (finish round, 2026-12-14):** M5 is done: VR's message line under the scale label on the
-right controller (`vr_messages.py`, `vr_messages_core.py`; `quest-mode.md` section 16) shows
+right controller (`vr_messages.py`, `vr_messages_core.py`; `quest-mode.md` section 17) shows
 `commands.tell` (wrapped while VR runs), the text of Qt's tooltip on the Quest (the timeline's
 refusals, the grid and data-panel checks), the sketch tool's prompt and refusals (gap 3's Hint),
 the selection read-out, failed steps and Fission's warnings; the ≡ menu's Messages page lists them.
