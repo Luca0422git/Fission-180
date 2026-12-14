@@ -148,6 +148,7 @@ class MaterialPanel(BodyPanel):
         self.key = None
         self.pending = []
         self.touched = []
+        self._volumes = {}  # body name -> (its shape, that shape's volume): _volume
         super().__init__(doc, "Physical Material")
         self.pending = []
         for obj, _s, _p in bodies_gui.selection_entries():
@@ -242,7 +243,7 @@ class MaterialPanel(BodyPanel):
         rows = material.search(text)
         self.library.clear()
         for row in rows:
-            rho = material.density_of(row["key"])
+            rho = material.density_of(row["key"], row)  # (the row: no new scan of the list)
             label = row["label"]
             if rho is not None:
                 label += "   %.3g g/cm³" % (rho * 1e6)
@@ -276,11 +277,26 @@ class MaterialPanel(BodyPanel):
     def _show_masses(self):
         rows = []
         for body in bodies.solid_bodies(self.doc, visible_only=True):
-            kg = material.mass(body)
-            label, _rho = material.effective(body)
+            label, rho = material.effective(body)
+            # material.mass(body), with the body's volume kept (_volume)
+            kg = None
+            if rho is not None and bodies.has_solid(body):
+                kg = self._volume(body) * rho
             if kg is not None:
                 rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg), label))
         self.masses.setText("\n".join(rows))
+
+    def _volume(self, body):
+        """body.Shape.Volume, worked out once while the dialog is open: giving a material
+        never changes a shape, and adding up the volume of every body again on every click
+        took 0.8 s on a robot of 298 bodies. A shape that changed is measured again."""
+        shape = body.Shape
+        kept = self._volumes.get(body.Name)
+        if kept is not None and kept[0].isEqual(shape):
+            return kept[1]
+        volume = shape.Volume
+        self._volumes[body.Name] = (shape, volume)
+        return volume
 
     def item_for(self, label):
         """The library row of the material called `label`, among the ones listed now."""

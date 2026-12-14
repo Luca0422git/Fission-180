@@ -520,9 +520,10 @@ def value_of(key, prop, unit):
     return None if number != number else number  # (nan: the card leaves it open)
 
 
-def density_of(key):
-    """kg/mm^3 of a library entry, or None."""
-    row = entry(key)
+def density_of(key, row=None):
+    """kg/mm^3 of a library entry, or None. `row`: entry(key) when the caller has it already
+    (a list of rows: no new scan of the user's materials for each one)."""
+    row = entry(key) if row is None else row
     if row is not None and row.get("own"):
         return own_value(row, "Density") * 1e-6
     mat = material_of(row) if row else None
