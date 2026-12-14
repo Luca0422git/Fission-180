@@ -94,6 +94,14 @@ drawing to OpenGL ES / Vulkan.
   that Qt block can define Qt's slots/signals/emit macros before a file's own includes, which clashes with
   QT_NO_KEYWORDS (FreeCAD sets it): if Gui files fail on keywords, fix the header's Qt block, not FreeCAD.
   pivy for Android is installed (`_coin.cpython-311.so`: the APK ships it under a lib*.so name).
+- **C++ type identity across libraries (measured, Xerces verifier):** Android's libc++ compares type_info by
+  ADDRESS; a library loaded as its own dlopen root (every Python import of a FreeCAD extension module) keeps
+  its own copy of header-only typeinfo, so dynamic_cast / catch across libraries can silently fail (10/13 vs
+  13/13 on bionic under qemu). Load all FreeCAD/Fission native libraries as ONE load group at start (a bundle
+  library that NEEDs them all, before Python imports them).
+- **Two FreeType copies:** Qt's libQt6Gui bundles FreeType and exports FT_* (@@Qt_6); Coin, OCCT TKService and
+  FreeCAD Part use ours. Give our libfreetype a symbol version and relink its users so they can only bind to
+  ours (or at least load ours before Qt in the single group).
 - **The Fission APK must include the VR module and the OpenXR loader.** FreeCAD's Android build
   (tools/fission180/android/freecad/build.sh) passes BUILD_FISSION180_XR=OFF and the prefix has no OpenXR loader:
   build Fission180XR for Android as src/Mod/Fission180XR/tests/android_check.sh does (prefix gl4es via

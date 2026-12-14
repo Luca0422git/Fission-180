@@ -5,7 +5,10 @@ Run by tools/fission180/android/deps/pivy/build.sh (qemu step). Prints one line 
 "N/M checks passed". Exercises what FreeCAD and Fission do with pivy.coin: build scene graphs and set
 fields, read and write Open Inventor text, bounding boxes, ray picks (VR's laser), Python callbacks
 called from C++ (sensors, SoCallback), Sb* maths, and C++ <-> pivy hand-over of nodes through SWIG's
-runtime (FreeCAD's Base::Interpreter().createSWIGPointerObj / convertSWIGPointerObj).
+runtime (FreeCAD's Base::Interpreter().createSWIGPointerObj / convertSWIGPointerObj), and the two
+pivy fixes build.sh applies (pivy-typemaps-leak.patch: a str turned into an SbName / SbString leaks
+nothing; pivy-cast-type-cache.patch: a returned node or field costs about as much as a cached type
+query, not a scan of every SWIG type; docs/fission180/quest-native/efficiency/vr-frame.md E3-02).
 No GL context: nothing here draws (drawing is W1's gl4es proof and the headset's job).
 """
 
@@ -229,11 +232,107 @@ def swig_interop():
             f"SoNode both work; capsule {capsule}, {ntypes} SWIG types shared")
 
 
+def str_names_leak_nothing():
+    # pivy-typemaps-leak.patch. Unpatched pivy 0.6.9 keeps one bytes object per str turned into an
+    # SbName / SbString (1 Python block, 33 + len(name) bytes, per call) and disowns an SbName object
+    # passed in (its C++ object is never freed). Counted, not timed.
+    import gc
+    t = coin.SoTransform()
+    t.ref()
+    sa = coin.SoSearchAction()
+    mfn = coin.SoMFName()
+    mfs = coin.SoMFString()
+    cases = [
+        ("getField(str)", lambda: t.getField("translation")),
+        ("field as attribute", lambda: t.translation),
+        ("setName(str)", lambda: t.setName("f180_name")),
+        ("SoSearchAction.setName(str)", lambda: sa.setName("f180_name")),
+        ("SoMFString.set1Value(str)", lambda: mfs.set1Value(0, "f180_text")),
+        ("SoMFName.setValues([str, int])", lambda: mfn.setValues(0, 2, ["f180_name", 77])),
+    ]
+    n = 4000
+    per = {}
+    for name, fn in cases:
+        for _ in range(100):
+            fn()
+        gc.collect()
+        b0 = sys.getallocatedblocks()
+        for _ in range(n):
+            fn()
+        gc.collect()
+        per[name] = (sys.getallocatedblocks() - b0) / n
+    leaking = {k: round(v, 3) for k, v in per.items() if v > 0.01}
+    assert not leaking, f"Python blocks kept per call: {leaking}"
+    nm = coin.SbName("translation")
+    assert type(t.getField(nm)) is coin.SoSFVec3f
+    assert nm.thisown, "an SbName passed in was disowned (its C++ object is never freed)"
+    t.unref()
+    worst = max(per.values())
+    return (f"{len(cases)} kinds of call x {n}: at most {worst:.4f} Python blocks kept per call "
+            f"(unpatched: 1); an SbName passed in stays owned by Python")
+
+
+def autocast_types_and_cost():
+    # pivy-cast-type-cache.patch: the same Python types as before, without a scan of every SWIG type
+    # per returned node or field. Cost compared with coin.cast(field, "SoSFVec3f") (a query SWIG
+    # itself caches) in the same process and thread CPU time: unpatched ~60 times that, patched ~2-3.
+    t = coin.SoTransform()
+    t.ref()
+    sep = coin.SoSeparator()
+    sep.ref()
+    sep.addChild(t)
+    f = t.getField("translation")
+    assert type(f) is coin.SoSFVec3f and type(t.translation) is coin.SoSFVec3f
+    assert type(t.getField("rotation")) is coin.SoSFRotation
+    assert type(sep.getChild(0)) is coin.SoTransform
+    assert type(coin.cast(f, "SFVec3f")) is coin.SoSFVec3f and type(coin.cast(f, "SoSFVec3f")) is coin.SoSFVec3f
+    assert type(coin.cast(t, "Transform")) is coin.SoTransform and type(coin.cast(t, "SoNode")) is coin.SoNode
+    t.setName("f180_autocast")
+    assert type(coin.SoNode.getByName("f180_autocast")) is coin.SoTransform
+    sa = coin.SoSearchAction()
+    sa.setName("f180_autocast")
+    sa.apply(sep)
+    path = sa.getPath()
+    assert type(path) is coin.SoPath and type(path.getTail()) is coin.SoTransform
+    assert type(path.getHead()) is coin.SoSeparator
+    calc = coin.SoCalculator()
+    calc.ref()
+    calc.setName("f180_calc")
+    assert type(coin.SoEngine.getByName("f180_calc")) is coin.SoCalculator
+    assert type(calc.getField("a")) is coin.SoMFFloat
+    calc.unref()
+
+    def cpu_us(fn, n=1000):
+        for _ in range(50):
+            fn()
+        best = None
+        for _ in range(5):
+            a = time.thread_time()
+            for _ in range(n):
+                fn()
+            el = time.thread_time() - a
+            best = el if best is None else min(best, el)
+        return best / n * 1e6
+
+    ref_us = cpu_us(lambda: coin.cast(f, "SoSFVec3f"))
+    get_us = cpu_us(lambda: t.getField("translation"))
+    child_us = cpu_us(lambda: sep.getChild(0))
+    ratio = max(get_us, child_us) / ref_us
+    sep.unref()
+    t.unref()
+    assert ratio < 8, f"getField {get_us:.1f} us, getChild {child_us:.1f} us = {ratio:.0f} x a cached cast ({ref_us:.1f} us)"
+    return (f"nodes, fields, paths, engines autocast to the same types; getField(str) {get_us:.1f} us, "
+            f"getChild {child_us:.1f} us, cached cast {ref_us:.1f} us (thread CPU under qemu: {ratio:.1f} x, "
+            f"unpatched ~60 x)")
+
+
 for name, fn in [("import pivy.coin", import_pivy), ("scene graph and fields", scene_and_fields),
                  ("bounding box", bounding_box), ("read Inventor text", read_iv),
                  ("write Inventor text", write_iv), ("ray pick", ray_pick),
                  ("Python callbacks from C++", python_callbacks), ("Sb maths", sb_maths),
-                 ("SWIG hand-over (FreeCAD's way)", swig_interop)]:
+                 ("SWIG hand-over (FreeCAD's way)", swig_interop),
+                 ("str names leak nothing", str_names_leak_nothing),
+                 ("autocast: same types, no type-table scan", autocast_types_and_cost)]:
     if coin is None and name != "import pivy.coin":
         results.append(False)
         print(f"[Fission 180] FAIL {name}: pivy.coin did not import")

@@ -28,6 +28,18 @@
 #          model: every file compiled with -include f180_gl_names.h -idirafter <prefix>/include/gl4es,
 #          linked to libgl4es_f180.so: docs/fission180/quest-native/gl4es-proof.md section 4), and name
 #          the module with the target Python's EXT_SUFFIX.
+#   - Two fixes of pivy itself, written to be sent upstream as they are (no FISSION180 markers; each
+#     file starts with its description; docs/fission180/quest-native/efficiency/vr-frame.md E3-02):
+#       pivy-typemaps-leak.patch: every Python str turned into an SbName or SbString (getField("x"),
+#          node.field, setName, SoType.fromName, ...) leaked a bytes object (44 B per
+#          getField("translation"); 181 MB to 1.57 GB an hour in VR); also the name lists of
+#          SoMFName/SoMFString.setValues and str pixels of SoSFImage(3).setValue; and an SbName /
+#          SbString / SbTime object passed in was disowned (its C++ object never freed).
+#       pivy-cast-type-cache.patch: every node, field, path or engine a pivy call returned cost a scan
+#          of all 1,423 SWIG types (~25-30 us), because cast_internal() first asks for Coin's type
+#          name without "So", which SWIG never caches as missing; the answers are now remembered
+#          (same order of queries, so the same Python types).
+#     Applied after android.patch, in that order; step "build" checks the generated wrapper.
 #   - SWIG 4.3.1 on the build machine: conda-forge's swig-4.3.1-h32e72b7_1 + pcre2-10.45-hc749103_0,
 #     exactly the packages pixi.lock gives FreeCAD (same pins and folder as
 #     tools/fission180/android/freecad/build.sh's "host" step, so FreeCAD's swigpyrun.h and pivy come
@@ -53,7 +65,9 @@
 # Step "qemu": runs quest_pivy_test.py on the Quest build of Python under qemu-aarch64 with Android
 # 10's bionic (the root deps/python's F180_QEMU_TEST=1 prepared): scene graphs, fields, Inventor
 # read/write, bounding box, ray pick, Python callbacks from C++, and the C++ <-> pivy hand-over FreeCAD
-# uses (swig_interop_check.cpp, built against SWIG 4.3.1's swigpyrun.h as FreeCAD's Base is).
+# uses (swig_interop_check.cpp, built against SWIG 4.3.1's swigpyrun.h as FreeCAD's Base is), and the
+# two pivy fixes (str names keep no Python block per call; returned nodes/fields autocast to the same
+# types at the cost of a cached type query, not a type-table scan).
 # Not the Quest (no GPU, no Horizon OS), but the same C library and loader rules.
 #
 # Usage: tools/fission180/android/deps/pivy/build.sh [STEP...]
