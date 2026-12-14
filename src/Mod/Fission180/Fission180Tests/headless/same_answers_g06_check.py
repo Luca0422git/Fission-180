@@ -644,9 +644,7 @@ def check_decal_mass():
                 check("mass kept %d" % i, _mass_key(got) == _mass_key(_old_mass(shape)))
                 got[1].x += 1000.0  # a caller changing the middle changes nothing kept
             check("mass not weighed again", weighed[0] == 0, weighed[0])
-            check(
-                "mass kept unchanged", _mass_key(decal._mass(two)) == _mass_key(_old_mass(two))
-            )
+            check("mass kept unchanged", _mass_key(decal._mass(two)) == _mass_key(_old_mass(two)))
             # The body moved (same geometry, another place): weighed again
             body.Placement = App.Placement(V(0, 0, 7), App.Rotation())
             doc.recompute()
@@ -660,6 +658,94 @@ def check_decal_mass():
         close(doc)
 
 
+# --- follow.find: the lost element measured once ---------------------------------------------
+
+
+def _old_find(shape, element, fuzzy=True):
+    from fission180 import follow as F
+
+    kind = F._kind(element)
+    candidates = {"Face": shape.Faces, "Edge": shape.Edges, "Vertex": shape.Vertexes}.get(kind, [])
+    for i, other in enumerate(candidates, start=1):
+        if F.same(element, other):
+            return "%s%d" % (kind, i)
+    if not fuzzy:
+        return None
+    surface = F._surface(element)
+    direction = F._direction(element)
+    size = F._size(element)
+    center = F._center(element)
+    best = None
+    for i, other in enumerate(candidates, start=1):
+        if F._surface(other) != surface:
+            continue
+        if direction is not None:
+            other_dir = F._direction(other)
+            if other_dir is None:
+                continue
+            dot = direction.dot(other_dir)
+            if kind == "Face" and surface == "Plane":
+                if dot < 1.0 - 1e-6:
+                    continue
+            elif abs(dot) < 1.0 - 1e-6:
+                continue
+        if size > 0:
+            ratio = F._size(other) / size
+            if ratio < 0.2 or ratio > 5.0:
+                continue
+        distance = (F._center(other) - center).Length
+        if best is None or distance < best[0] - 1e-9:
+            best = (distance, i)
+    return "%s%d" % (kind, best[1]) if best is not None else None
+
+
+def check_follow_find():
+    import random
+
+    import Part
+
+    from fission180 import follow
+
+    # A plate with pockets, round holes and fillets; and the same plate drilled again, moved
+    # and scaled non-uniformly (B-spline faces that are flat)
+    plate = Part.makeBox(120, 80, 12)
+    cuts = [
+        Part.makeBox(10, 8, 8, V(8 + i * 18, 8 + j * 20, 5)) for i in range(6) for j in range(3)
+    ]
+    cuts += [Part.makeCylinder(2.5, 20, V(10 + i * 25, 72, -2)) for i in range(4)]
+    plate = plate.cut(Part.makeCompound(cuts)).removeSplitter()
+    plate = plate.makeFillet(1.0, [e for e in plate.Edges if abs(e.Length - 12.0) < 1e-6][:4])
+    thicker = Part.makeBox(120, 80, 13).cut(Part.makeCompound(cuts)).removeSplitter()
+    stretched = plate.transformGeometry(App.Matrix(1.2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.9, 0))
+    random.seed(7)
+    picks = []
+    for kind, items in (("Face", plate.Faces), ("Edge", plate.Edges), ("Vertex", plate.Vertexes)):
+        picks += [items[i].copy() for i in random.sample(range(len(items)), min(8, len(items)))]
+    moved = []
+    for element in picks:
+        m = element.copy()
+        m.translate(V(0.013, 0.0, 0.0))
+        moved.append(m)
+        far = element.copy()
+        far.translate(V(3.0, -2.0, 1.0))
+        moved.append(far)
+    for target_name, target in (("plate", plate), ("thicker", thicker), ("stretched", stretched)):
+        for n, element in enumerate(picks + moved):
+            for fuzzy in (True, False):
+                old = _old_find(target, element, fuzzy)
+                new = follow.find(target, element, fuzzy)
+                check(
+                    "find %s %d %s" % (target_name, n, fuzzy),
+                    new == old,
+                    "%r != %r" % (new, old),
+                )
+    # A kind find() does not look for, and an empty shape
+    check("find a solid", follow.find(plate, plate.Solids[0]) is None)
+    check(
+        "find in nothing", follow.find(Part.Shape(), picks[0]) == _old_find(Part.Shape(), picks[0])
+    )
+
+
 CHECKS = [
     check_broken_after,
     check_contacts_at,
@@ -667,6 +753,7 @@ CHECKS = [
     check_body_pattern_copies,
     check_scale,
     check_decal_mass,
+    check_follow_find,
 ]
 
 
