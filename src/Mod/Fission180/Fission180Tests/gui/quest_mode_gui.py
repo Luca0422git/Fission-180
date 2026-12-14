@@ -110,6 +110,20 @@ N  the Quest's shell (fission180/quest_shell.py): with no design in front a star
    DWG and its "Open the folder afterwards" is unticked and out of sight; 3D Print saves a file
    only (no slicer rows, no folder box) and OK saves it; opening a folder (an export's, Show in
    Folder, Open File Location) says where it is instead. The browser lists no drawings.
+P  the browser and the timeline rest while VR's X panel is closed (efficiency/qt-ui.md E8-03, its
+   safe way): 5 changes of the design (undo steps, recomputes) and a command's refresh read the
+   design for neither (their rows / steps marked stale); a component activated meanwhile still
+   dims the rest of the design (component_look); an Undo still recomputes the design (the
+   timeline's undo watcher stays); the X panel opened: both read the design once and show it as
+   it is (the new component's row, the timeline's steps), VR mirrors them; closed: both rest.
+Q  the ViewCube is held off (VR never shows it): its 25-a-second timer does not run, no cube shows.
+R  Python's long-lived objects were set aside from its garbage collector (gc.freeze) once the
+   start settled and after a design opened: a full collection looks at a fraction of them (its
+   time is a note).
+S  memory stays flat over S_FRAMES idle VR frames with a design in front (glibc's bytes in use
+   grew by under S_BYTES_PER_FRAME a frame: FreeCAD 1.1.4 keeps 144 bytes for every
+   Gui.getMainWindow() or view.graphicsView() call, which VR made ~3.2 times a frame; VR now
+   keeps those wrappers: efficiency/memory.md E5-06).
 QJ the Quest journey (Fission180Tests/gui/quest_journey_steps.py, run last, in a design of its own): a
    whole modeling session driven only the way a person in the headset can: ≡ New; Y > Create
    Sketch and the laser on the XY square; a 2-point rectangle drawn with two laser clicks; Sketch
@@ -133,6 +147,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import zipfile
 
 if os.environ.get("FISSION180_XR_PATH"):
@@ -1955,6 +1970,233 @@ def l_no_context():
     h.check("L VR still on", vv().running())
 
 
+# -- P --------------------------------------------------------------------------------------------
+class _CountedOps:
+    """timeline_ui's timeline_ops (its own name for it swapped), the timeline's reads of the
+    design counted."""
+
+    def __init__(self, ops):
+        self._ops, self.reads = ops, 0
+
+    def __getattr__(self, name):
+        return getattr(self._ops, name)
+
+    def timeline(self, *args, **kwargs):
+        self.reads += 1
+        return self._ops.timeline(*args, **kwargs)
+
+
+def _x_panels():
+    from fission180 import browser_ui, timeline_ui
+
+    return browser_ui.widget(), timeline_ui.widget()
+
+
+def _reads():
+    """(the browser's, the timeline's) reads of the design since p_closed."""
+    from fission180 import timeline_ui
+
+    return S["browser_reads"][0], getattr(timeline_ui.ops, "reads", None)
+
+
+def _pads():
+    return App.getDocument(S["pads"])
+
+
+def p_closed():
+    """VR's X panel closed: the design changed 5 times (each an undo step and a recompute)."""
+    from fission180 import browser_ui, timeline_ui
+
+    tree = S["browser_tree"] = browser_ui.BrowserWidget.tree
+    S["browser_reads"] = [0]
+
+    def counted(self):
+        S["browser_reads"][0] += 1
+        return tree(self)
+
+    browser_ui.BrowserWidget.tree = counted
+    S["timeline_ops"] = timeline_ui.ops
+    timeline_ui.ops = _CountedOps(timeline_ui.ops)
+    doc = _pads()
+    for i in range(5):
+        doc.openTransaction("Quest rest %d" % i)
+        doc.getObject("Pad").Length = 16.0 + i
+        doc.commitTransaction()
+        doc.recompute()
+
+
+def _polled():
+    """Both panels' polls have looked at the design as it is now (their gates hold its key)."""
+    from fission180 import doc_epoch
+
+    key = doc_epoch.key()
+    return key is not None and all(w._gate.key == key for w in _x_panels())
+
+
+p_closed.done = _polled
+p_closed.done_what = "the browser's and the timeline's polls to look at the changed design"
+
+
+def p_rested():
+    from fission180 import components, vr_windows
+
+    browser, timeline = _x_panels()
+    h.check("P VR's X panel is closed: the browser and the timeline rest (Quest mode asked for it)",
+            vr_windows.open_panel_name(vv().context()) is None and vr_windows.REST_WHILE_X_CLOSED
+            and browser._resting and timeline._resting, (browser._resting, timeline._resting))
+    h.check("P 5 changes of the design with it closed: neither read the design", _reads() == (0, 0), _reads())
+    h.check("P ... both marked stale instead", bool(browser._stale) and bool(timeline._stale),
+            (browser._stale, timeline._stale))
+    browser.refresh(force=True)  # (as a command does after its change)
+    timeline.refresh(force=True)
+    h.check("P ... a command's refresh is no read either while they rest", _reads() == (0, 0)
+            and browser._stale == "force" and timeline._stale == "force", (_reads(), browser._stale))
+    doc = _pads()
+    comp = components.new_component(doc, "Quest Comp")
+    doc.recompute()
+    components.set_active(comp, doc)  # (Fusion's Active Component Visibility: the rest is dimmed)
+
+
+p_rested.done = lambda: "Body" in __import__("fission180.component_look").component_look.ghosted(_pads())
+p_rested.done_what = "the body outside the activated component dimmed"
+
+
+def p_dimmed():
+    from fission180 import component_look, components
+
+    browser, _timeline = _x_panels()
+    dimmed = component_look.ghosted(_pads())
+    h.check("P a component activated with it closed: the rest of the design is dimmed (component_look)",
+            dimmed == {"Body"}, dimmed)
+    h.check("P ... still without a read", _reads() == (0, 0), _reads())
+    h.check("P ... and the browser's rows were not read (the new component's row is not there yet)",
+            browser.row("Quest Comp") is None)
+    components.set_active(None, _pads())
+
+
+p_dimmed.done = lambda: not __import__("fission180.component_look").component_look.ghosted(_pads())
+p_dimmed.done_what = "the design's root active again, nothing dimmed"
+
+
+def p_undo():
+    """An undo with the X panel closed: Fission recomputes after it (the timeline's undo watcher)."""
+    doc = _pads()
+    pad = doc.getObject("Pad")
+    S["undo_length"] = pad.Length.Value
+    doc.openTransaction("Quest undo")
+    pad.Length = 30.0
+    doc.commitTransaction()
+    doc.recompute()
+    doc.undo()
+
+
+def _undone():
+    pad = _pads().getObject("Pad")
+    return abs(pad.Length.Value - S["undo_length"]) < 1e-9 and "Touched" not in pad.State
+
+
+p_undo.done = _undone
+p_undo.done_what = "the Pad back to its length, recomputed (not touched)"
+
+
+def p_undone():
+    pad = _pads().getObject("Pad")
+    h.check("P Undo with it closed: the design recomputed after it (the timeline's undo watcher stays)",
+            abs(pad.Shape.Volume - 60.0 * 40.0 * S["undo_length"]) < 1e-6, (pad.Shape.Volume, S["undo_length"]))
+    vv().context().open_panel.open("x")
+
+
+p_undone.done = lambda: _panel_of(_x_panels()[0]) is not None and _panel_of(_x_panels()[0])._digest is not None
+p_undone.done_what = "the X panel open, the browser mirrored in VR"
+
+
+def p_opened():
+    browser, timeline = _x_panels()
+    reads = _reads()
+    h.check("P the X panel opened: both woke", not browser._resting and not timeline._resting
+            and not browser._stale and not timeline._stale)
+    h.check("P ... and read the design as it opened", reads[0] >= 1 and reads[1] >= 1, reads)
+    h.check("P ... the browser shows the changed design (the new component's row)",
+            browser.row("Quest Comp") is not None, browser.labels())
+    want = [item.name for item in S["timeline_ops"].timeline(_pads(), deps=False).items]
+    have = [item.name for item in timeline.items()]
+    h.check("P ... the timeline its steps as they are", have == want, (have, want))
+    h.check("P ... VR shows both", _panel_of(browser) is not None
+            and (_panel_of(timeline) is not None or not timeline.isVisible()))
+    vv().context().open_panel.close()
+
+
+p_opened.done = lambda: all(w._resting for w in _x_panels())
+p_opened.done_what = "the X panel closed, the browser and the timeline resting again"
+
+
+def p_closed_again():
+    from fission180 import browser_ui, timeline_ui
+
+    browser_ui.BrowserWidget.tree = S.pop("browser_tree")
+    timeline_ui.ops = S.pop("timeline_ops")
+    h.check("P closed again: both rest again", all(w._resting for w in _x_panels()))
+
+
+# -- Q --------------------------------------------------------------------------------------------
+def q_viewcube():
+    from fission180 import viewcube_ui
+
+    timer = viewcube_ui._state.get("timer")
+    h.check("Q the ViewCube is held off (VR never shows it)", "quest" in viewcube_ui._state["held"],
+            sorted(viewcube_ui._state["held"]))
+    h.check("Q ... its 25-a-second timer does not run", timer is None or not timer.isActive())
+    cubes = Gui.getMainWindow().findChildren(QtWidgets.QWidget, "Fission180ViewCube")
+    h.check("Q ... and no cube shows", not any(cube.isVisible() for cube in cubes), len(cubes))
+
+
+# -- R --------------------------------------------------------------------------------------------
+def r_set_aside():
+    frozen = qm().status()["frozen"]
+    h.check("R Python's long-lived objects were set aside from its garbage collector, once the start "
+            "settled and after a design opened", frozen is not None and frozen["times"] >= 2
+            and gc.get_freeze_count() > 50000, frozen)
+    looked_at = len(gc.get_objects())  # (those not set aside)
+    h.check("R ... so a full collection looks at a fraction of them", looked_at < gc.get_freeze_count() / 4,
+            (looked_at, gc.get_freeze_count()))
+    started = time.perf_counter()
+    gc.collect()
+    h.note("gc", "a full collection: %.1f ms, %d objects looked at, %d set aside"
+           % ((time.perf_counter() - started) * 1000.0, looked_at, gc.get_freeze_count()))
+
+
+# -- S --------------------------------------------------------------------------------------------
+S_FRAMES = 2000
+# (measured here, 2026-12-14: 13.7 bytes a frame with VR's wrappers kept, 462 before: FreeCAD
+# 1.1.4 keeps 144 bytes for each Gui.getMainWindow() / view.graphicsView() call)
+S_BYTES_PER_FRAME = 100
+
+
+def s_idle():
+    gc.collect()
+    S["s_malloc"] = _malloc_in_use()
+    mark()
+
+
+s_idle.done = frames_since(S_FRAMES)
+s_idle.done_what = "%d idle VR frames" % S_FRAMES
+s_idle.timeout_s = 300
+
+
+def s_flat():
+    shown = frames() - S["mark"]
+    gc.collect()
+    after = _malloc_in_use()
+    if S.get("s_malloc") is None or after is None:
+        h.note("memory", "glibc's bytes in use cannot be read here: S not checked")
+        return
+    per_frame = (after - S["s_malloc"]) / float(max(shown, 1))
+    h.note("memory", "%d idle VR frames: %.1f bytes a frame more in use" % (shown, per_frame))
+    h.check("S memory stays flat over %d idle VR frames (under %d bytes a frame)" % (S_FRAMES, S_BYTES_PER_FRAME),
+            per_frame < S_BYTES_PER_FRAME, "%.1f bytes a frame" % per_frame)
+    h.check("S VR still on", vv().running())
+
+
 # -- N --------------------------------------------------------------------------------------------
 def n_refused():
     """A tool picked in VR that cannot start here: Line with no sketch open, run as the Y palette
@@ -2206,7 +2448,9 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
          g_done, g2_dialog, g2_click, g2_formula_key, g2_formula, g2_esc, g2_esc_checked, g2_drags,
          k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
-         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, n_refused, n_refused_seen, n_failure, n_failure_seen,
+         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, p_closed, p_rested, p_dimmed, p_undo, p_undone, p_opened,
+         p_closed_again, q_viewcube, r_set_aside, s_idle, s_flat, n_refused, n_refused_seen, n_failure,
+         n_failure_seen,
          n_sketch, n_tool, n_tool_seen, n_readout, n_readout_seen, n_menu, n_messages, n_messages_seen, n_back,
          n_closed, n_menu_open, n_menu_main, n_file_page, n_recent_prepare,
          n_recent_page, n_recent_opened, n_palette, n_palette_seen, n_updates, n_updates_said, n_export_open,

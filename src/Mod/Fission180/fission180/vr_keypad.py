@@ -112,13 +112,24 @@ def value_field(widget):
     return field
 
 
+_VIEWER = {"view": None, "viewer": None}  # the last view asked about and its viewer (view_widgets)
+
+
 def view_widgets(view):
     """(the 3D view's drawing widget, the widget a real keyboard sends its keys to) of a FreeCAD
-    3D view, or (None, None)."""
+    3D view, or (None, None). The viewer is asked for once per view and kept while it exists
+    (efficiency/memory.md E5-06): FreeCAD's view.graphicsView() makes its wrapper's bookkeeping
+    again on every call, and FreeCAD 1.1.4 keeps 144 bytes of it each time; the pad asks about
+    twice a frame. Its drawing widget is read from the kept viewer each time (Qt's own call,
+    nothing kept)."""
     try:
-        viewer = view.graphicsView()
+        viewer = _VIEWER["viewer"]
+        if view is None or _VIEWER["view"] is not view or not vp.alive(viewer):
+            viewer = view.graphicsView()
+            _VIEWER["view"], _VIEWER["viewer"] = view, viewer
         return viewer.viewport(), viewer
     except Exception:
+        _VIEWER["view"] = _VIEWER["viewer"] = None
         return None, None
 
 
