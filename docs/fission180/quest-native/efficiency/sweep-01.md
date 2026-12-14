@@ -290,6 +290,22 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Risk: low (the box filter must use the same 1e-3).
 - Test: sketch_delete / sketch_modify in `Fission180Tests/headless/runner.py`; a unit-level check
   that old and new `_curve_near` pick the same curve on random sketches.
+- **Verification: CONFIRMED for sketch_delete, `_curve_near` and `_fillet`; the `_chamfer` part
+  is WRONG and its fix would change behaviour. Do not apply the fix to `_chamfer`.**
+  `sketch_actions.py:725-730` re-read the lists per index (confirmed; `v01/sk.py`: `len(Geometry)`
+  2.31 ms at 2,000 curves). `_fillet` (`:1136-1140`) collects every corner before building
+  (`:1143`), and `sketch_fillet_tool.middle` (`sketch_fillet_tool.py:213-222`) only reads its
+  argument, so one `Geometry` list for all corners is safe. `_chamfer` is different: it reads
+  `Geometry` once per point (inside `_curves_at`, `:1163`), not three times, and it **builds each
+  chamfer inside the loop** (`tools.SketchChamfer.build`, `:1184`), which adds a line and trims
+  the two curves before the next point is looked up. A list read once before the loop would find
+  the next corner on stale geometry. The report's parenthesis (":1137-1140") is true only of
+  `_fillet`. `_curve_near`: the box test is a correct pre-filter (a curve within 1e-3 of the point
+  has its box, enlarged by 1e-3, around the point, as long as the box contains the curve; for a
+  fresh `toShape()` edge FreeCAD's box comes from the exact geometry or the B-spline poles).
+  Use a margin a little larger than 1e-3 (for example 2e-3), not exactly 1e-3: the filter only
+  has to keep a superset, and an exact 1e-3 margin can drop a curve at d = 1e-3 through rounding.
+  The 1e-3 acceptance test and the strict `<` tie rule stay as they are.
 
 ### S01-07 Face and edge lists built only to be counted or tested for emptiness (CPU; per AI call)
 
@@ -310,6 +326,13 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
   it).
 - Test: `Fission180Tests/headless/rebuild_e2e.py` (start_rebuild / compare texts identical),
   render with renderer software, diff_design since a step (runner.py).
+- **Verification: CONFIRMED, fix safe.** Every site exists as quoted: `rebuild_actions.py:130`,
+  `:337` (only when `careful`, a facet-copying mesh rebuild), `:384`;
+  `analysis_actions.py:703`/`:706`; `verify_actions.py:853` (also reads `body.Shape` twice),
+  `:1284`, `:1292-1293`. Equality of the counts is shown under S01-03 (same indexed map; null
+  shape gives `[]` and 0). Note: `:706` needs the list itself, so only the emptiness test at
+  `:703` changes there. The `Solids` repeats cost ~0.02 ms (`faces_bench.out`), so that part
+  saves nothing measurable. Small, per-call savings (50-140 ms on big parts), not a freeze.
 
 ### S01-08 The AI's tool search re-splits all 222 tool descriptions on every search (CPU; per AI call)
 
@@ -328,6 +351,13 @@ Gen 2 are expected 2 to 3 times slower per core than this sandbox; nothing here 
 - Risk: none.
 - Test: `Fission180Tests/unit/test_ai_approach_core.py`, `test_ai_catalog.py`,
   `Fission180Tests/headless/approach_tools.py`.
+- **Verification: CONFIRMED, fix safe.** `find_tools` (`approach_core.py:297-332`) calls
+  `_words` on every GOALS phrase and every tool's texts per call; callers
+  `catalog/__init__.py:394` and `approach_core.py:889` (from `:1690`). `GOALS` is a module-level
+  tuple, so caching its word sets cannot go stale. Re-ran `find_proto.py` (system python3):
+  identical on 294 queries, `find_tools` 6.19-11.56 ms, cached 0.12-0.23 ms. The sums are
+  formed in the same order, so the float scores (and the ranking ties) are identical. Small
+  saving (~7 ms per search).
 
 ### S01-09 The AI catalogue and executor are imported at start-up with AI control off (start-up, RAM) - same issue as S02-15
 

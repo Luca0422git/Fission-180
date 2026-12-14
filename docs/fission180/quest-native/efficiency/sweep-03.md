@@ -123,6 +123,20 @@ looked up once, or keeping our own node references.
   a new GUI check: give a textured look, undo it, redo it, delete and undo-delete the step:
   `appearance_draw.drawn(step)` matches before/after the change; count `_flat_root` calls
   during a preview drag (0 with no patterns).
+- **Verification (2026-12-14): CONFIRMED; fix safe.** Code read: `appearance.py:1002-1013`
+  sends every hidden or pattern-less PartDesign step to `appearance_draw.update(step, [], "")`,
+  which walks the step's scene (`appearance_draw.py:283-286`, `:359-364`, `:34-46`) whenever no
+  stamp is kept. Trigger chain checked: `bodies_gui.py:129-136` -> `:184-199` -> `:294-316`
+  (watch installed at `combine_ui.py:338-341`); a preview step recomputes through
+  `preview.recompute` (`preview.py:88-97`, `bodies_panel.py:267`, `:334`), so it fires per
+  preview step. Why `_DRAWN` is complete: the only node named `Fission180LookTexture` is made by
+  `_holder` (`appearance_draw.py:220-222`) and added only at `:339`; it is removed only at `:269`,
+  `:305`, `:335`; `forget` has one caller chain, `appearance_ui.py:1104-1106`
+  (`slotDeletedDocument`: the view providers go with the document). An undone step deletion
+  brings back its old view provider with its node; its key was never discarded, so it is still
+  checked. `countElement` exists (`src/Mod/Part/App/TopoShapePyImp.cpp:2086`). `g_looks3.py`
+  read (it short-circuits `_has_node` exactly as fix a would on never-drawn steps); not re-run
+  (GUI). Wave 2: discard a key only right after a real `removeChild`.
 
 ### S03-02 The browser works while nothing happens: a full row walk every 500 ms and a full design read every 5 s (battery/CPU; idle)
 
@@ -174,6 +188,24 @@ looked up once, or keeping our own node references.
 - Test: unit `test_browser_core.py`, `test_browser_multi.py`, `test_doc_epoch.py`; GUI
   `browser_multi_select.py`, `browser_second_click.py`, `browser_opacity_hover.py`,
   `selection_other.py`, `perf_big_model.py`; count `item.data` calls per idle minute (0 after a).
+- **Verification (2026-12-14): (a) CONFIRMED, fix safe; (b) a decision, as the report says;
+  (c) OVERSTATED.** (a) `_poll` calls `_sync_selection` on every tick the gate stays shut
+  (`browser_ui.py:1484-1487`), and it reads `item.data(1, ROLE_NODE)` per row (`:1811`). Rows
+  are only made by `_add` from `_rebuild`: the file's only `QTreeWidgetItem(` and `clear()` are
+  `:1535` and `:1524`, the only `setData(1, ROLE_NODE` in Fission is `:1536`. Re-ran
+  `m_itemdata.py` (AppImage Python, offscreen): 3,300 rows **14.28 ms** (13.06-18.87) today,
+  0.44 ms (0.39-0.56) from a list. Wave 2: reset the list *before* `self.clear()` (wrappers of
+  deleted items raise RuntimeError); `_rebuild`'s own re-selection loop (`:1527-1529`) can use
+  it too. (b) `Gate.ready` opens every 5 s (`doc_epoch.py:50-53`); with `POLL_PAUSE` = 4
+  (`browser_ui.py:460`) a 1 s read repeats about every 5.5 s; the 17-20 % rests on the code's own
+  1 s figure (`:456-459`), not measured. (c) Only one of the three imports runs per object
+  (`:417`, `sketch_companions`); `:406` runs per flat pattern and `:437` per sketch. Counted
+  (`v03/v_imports.py`, the same 520-object design as `m_browser_read.py`): 883 import-hook calls
+  per read (matches the report's 4,415 / 5), of which the three in-loop imports are **280**
+  (200 + 80 + 0); **520** come from FreeCAD's C++ `obj.ViewObject` getter, which runs
+  `PyImport_ImportModule("FreeCADGui")` on every access (`src/App/DocumentObjectPyImp.cpp:255-270`;
+  `browser_ui.py:377`, `:544`), and 80 from `_empty_body` / `_is_surface_body` (`:316`, `:325`).
+  Hoisting the three saves about a third of the hook calls, roughly 2 % of a read, not 7 %.
 
 ### S03-03 Faces with their own look are matched with a distance query per face per look (freeze; per design open, per operation)
 
@@ -200,6 +232,16 @@ looked up once, or keeping our own node references.
 - Test: GUI `book_looks_faces.py`, `book_looks_map.py` (face looks survive later steps and
   Move); a unit-style FreeCAD check comparing `face_looks` old and new on the holed plate, a
   cylinder, a fillet and a moved body.
+- **Verification (2026-12-14): CONFIRMED; fix safe with one guard.** `face_looks`
+  (`appearance.py:686-698`) calls `_matches` (`:669-683`) for every face x entry and keeps the
+  *last* match (no break), so a pre-filter that only skips sure non-matches keeps the answer;
+  triggers `:871-882` and `appearance_ui.py:1146-1162` checked. Re-ran `m_face_looks2.py`
+  (freecadcmd, load ~4.5): **870.6 ms** (695.6-975.6) today, **29.3 ms** (25.9-38.1) with the box,
+  same faces matched. Guards for wave 2: (1) a box that is made but void (`not box.isValid()`)
+  must also fall back to `_matches` (a void box's `isInside` is False and would drop a real
+  match); (2) enlarge by a margin above the 1e-5 threshold (e.g. 1e-4): `distToShape` has its
+  own numerical tolerance and the margin costs nothing. The script only compares which faces got
+  *a* look (all five entries share one look); the wave-2 test should use distinct looks.
 
 ### S03-04 Animation playback computes the whole design key three times per frame and keeps a third of it (CPU; per frame, idle in the workspace)
 
@@ -244,6 +286,17 @@ looked up once, or keeping our own node references.
   `book_animation_storyboards.py`, `book_animation_switching.py`, `book_animation_transform.py`,
   `replay_animation.py` (undo in the workspace, a component deleted / undone during playback,
   hidden components, View actions).
+- **Verification (2026-12-14): CONFIRMED; fix safe.** Code read: `board()` keys on
+  `_data_key(doc)[:3]` (`animation_ui.py:120`); three keys per frame via `duration` (`:466`,
+  `:148-150`), `set_playhead` -> `refresh_view` (`:144`, `:269`) and `TimelinePanel.refresh`
+  (`animation_timeline_ui.py:734`); `_tick` builds it every 150 ms (`animation_ui.py:884-886`);
+  `_place` re-keys the home Placement (`animation_view.py:163-165`); the style sheet is set every
+  frame (`animation_timeline_ui.py:745`). Playback writes no document property
+  (`animation_view.py:163-221`). `doc_epoch` watches App `slotChangedObject` (`doc_epoch.py:63-82`),
+  so Placement, Label, the store text and App Visibility (FreeCAD copies the view's) move the
+  counter; `doc_epoch.installed()` exists (`:143-144`). Not re-run. Wave 2: read
+  `(doc.Name, doc_epoch.value())` *before* computing the key in `refresh()`, as `browser_ui.refresh`
+  does with `key()` (`browser_ui.py:1500`), so a change during the read is not missed.
 
 ### S03-05 Each hover in the 3D view re-scans the whole browser tree to find the row to light (CPU; per event, all the time in VR)
 
@@ -266,6 +319,12 @@ looked up once, or keeping our own node references.
 - Behaviour risk: none (same first match, same outermost closed folder).
 - Test: unit `test_browser_core.py` (old vs indexed on the same trees); GUI
   `browser_opacity_hover.py`, `browser_ghost.py`, `hover_after_drag.py`.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** `hover_row` rebuilds its map per call
+  (`browser_core.py:522-534`), `shown_row` -> `path_to` walks again (`:537-546`, `:565-574`);
+  `_sync_hover` reads `self._tree` (`browser_ui.py:1915-1918`), assigned only together with
+  `_rebuild` (`:1509-1510`): build the maps there. Re-ran `m_hover_row.py`: **2.07 ms**
+  (1.98-2.51) per hover on 5,108 rows (lighter load than the report's 3.36 ms), 0.0006 ms
+  indexed, same answer.
 
 ### S03-06 With Component Color Swatch on, every browser repaint lists all components twice per visible component row (CPU; per event)
 
@@ -291,6 +350,12 @@ looked up once, or keeping our own node references.
   installed).
 - Test: GUI `book_library2_color_swatch.py`, `inspect_analysis_components.py` (cycle, undo of a
   cycle, a component added / deleted with the swatch on).
+- **Verification (2026-12-14): CONFIRMED; fix safe.** `row_color` lists the components
+  (`component_colors_ui.py:326`), `component_color` lists them again (`:57`) and both scan the
+  list (`:332` `obj not in parts`, `:59` `parts.index`); `step_colors` the same (`:383`, `:392`);
+  painter hook `browser_ui.py:1064-1065`. Re-ran `m_rowcolor.py` (throw-away HOME: the script
+  writes a preference): **36.4 ms** (27.5-46.7) for 30 rows with the swatch on, 0.17 ms off. The
+  cache must test `doc_epoch.installed()` (`value()` stays 0 without the watch).
 
 ### S03-07 Coil tests 121 points against the whole part, twice per change (freeze; per event in the Coil dialog)
 
@@ -314,6 +379,16 @@ looked up once, or keeping our own node references.
 - Test: GUI `primitives_coil.py`, `primitives_qa_coil.py`, `primitives_qa_more.py`,
   `replay_07_geocache.py`; unit `test_primitives_core.py`; a FreeCAD check of old vs new
   `auto_operation` on a box, a bolt (thread), the holed plate and a coil beside the part.
+- **Verification (2026-12-14): CONFIRMED; fix safe; saving partly overstated.** 121 points
+  (`coil.py:131` with `range(count + 1)` at `:108`), one `base.isInside` each (`:134-139`); the
+  second call only for Join (`:328-329` -> `:154-166`); dialog path `primitives_ui.py:1577-1600`
+  -> `coil_ui.py:68-69`. The early exit is right (cut needs `inside > n/2`; join is fixed once
+  `inside >= 1` and `inside + remaining <= n/2`; a point whose test raises counts as outside, as
+  today). Corrections: the early exit saves **at most** about 60 of 121 calls (a cut is known
+  after 61 inside points at the earliest), not "at least half"; the box saves calls only for
+  helix points outside the part's box (a coil beside an L-shaped part, inside its box, gains
+  nothing). Theoretical only (PartDesign solids are valid): an inside-out solid classifies far
+  points IN today, the box would make them OUT. Not re-run.
 
 ### S03-08 Publish Video writes and reads back a compressed PNG for every frame (CPU; per operation)
 
@@ -332,6 +407,18 @@ looked up once, or keeping our own node references.
   pixels, not their bytes).
 - Test: GUI `book_animation_publish.py` (AVI, PNG frames); a check that frame N's pixels are equal
   before and after the change.
+- **Verification (2026-12-14): CONFIRMED for AVI / JPEG frames; fix NOT safe as written for
+  PNG frames.** `animation_video.py:246-250` checked. FreeCAD picks the writer from the extension
+  (`src/Gui/SoFCOffscreenRenderer.cpp:147-158`; BMP is a Qt format). But the shot is not
+  guaranteed opaque: "Current" renders through `SoQtOffscreenRenderer` into an RGBA framebuffer
+  (`src/Gui/View3DInventorViewer.cpp:1812-1879`, `SoFCOffscreenRenderer.cpp:675`, `:738-768`),
+  where translucent bodies, and the animation's own fade (`animation_view.py:189-199` puts a
+  transparency material on a component), leave alpha below 255. Tested (`v03/v_alpha.py`,
+  PySide6): a pixel (200, 100, 50, alpha 128) gives the same RGB after
+  `convertToFormat(RGB888)` through PNG or BMP (AVI / JPEG output unchanged), but comes back
+  alpha 255 from BMP, so PNG-frames output (`animation_video.py:257-260`) would turn partly
+  transparent pixels opaque. Safe version: `shot.bmp` only when the output is AVI or JPEG frames;
+  keep the PNG shot for PNG frames. Saving unchanged for AVI / JPEG.
 
 ### S03-09 Combine's hover copies each body's whole solid on every mouse move over the preview (CPU; per event)
 
@@ -350,6 +437,19 @@ looked up once, or keeping our own node references.
 - Saving: ~44 % of each `_touches` on the 262-face part; most of it on big parts.
 - Behaviour risk: none (read-only use).
 - Test: GUI `body_pick_hover_combine.py`, `bodies_combine.py`, `book_modify_combine_undo.py`.
+- **Verification (2026-12-14): CONFIRMED cost; fix NOT safe as written.** `_touches`
+  (`combine_ui.py:297-309`) quick-rejects with `shape.BoundBox` enlarged by 1e-3. With
+  `copy=False`, `global_shape` hands back the solid as FreeCAD gives it (`bodies.py:357-358`),
+  which shares the 3D view's triangulation, and FreeCAD's `BoundBox` of a meshed shape is the
+  mesh's box, smaller than the solid on curved faces; a copy carries no mesh, so today's box is
+  the exact one. Tested (`v03/v_meshbox.py`): R50 cylinder meshed at 1.0: shared box reaches
+  x = 49.9874, copy box 50; a point on the real surface at x = 50 is rejected by the shared box
+  while `isInside(p, 1e-3, True)` is True, so `_touches` would answer False where it answers True
+  today (pointer at the outer edge of a round tool). Safe version: `copy=False` **and**
+  `shape.optimalBoundingBox(False, True)` (exact geometry plus tolerances, never smaller than the
+  solid) instead of `shape.BoundBox`. Measured (`v03/v_optbox.py`, 262 faces, meshed): today's
+  copy + box **13.6 ms** (8.9-19.7), exact box on the shared shape **0.52 ms** (0.50-0.59).
+  Wave 2 should still compare old and new `_touches` on meshed shapes.
 
 ### S03-10 Two application-wide event filters run Python with an import or enum lookups for every Qt event (CPU/battery; per event)
 
@@ -372,6 +472,10 @@ looked up once, or keeping our own node references.
 - Behaviour risk: none.
 - Test: GUI `fillet.py`, `fillet2_chamfer.py` (Ctrl+S with the dialog open),
   `book_animation_playback.py` (Space plays / pauses, not in text boxes).
+- **Verification (2026-12-14): CONFIRMED; fix safe; small.** `blend_field.py:278-283` (an
+  import and two enum lookups per event; filter on the whole application, `:267-276`);
+  `animation_ui.py:420-423`. `QtGui` can come in at module level next to `blend_field.py:23`. The
+  per-event Python call into `eventFilter` itself stays; only its body shrinks. Not re-run.
 
 ### S03-11 The look editor redraws its colour wheel pixel by pixel for each brightness value, and re-syncs every look per slider step (CPU; per event)
 
@@ -389,6 +493,12 @@ looked up once, or keeping our own node references.
 - Saving: ~18 ms per brightness step, plus S03-01's saving per slider step.
 - Behaviour risk: none (pixel-identical, checked).
 - Test: GUI `book_library2_new_appearance.py`, `book_looks_library.py` (editor), `looks_steps.py`.
+- **Verification (2026-12-14): CONFIRMED; fix safe.** `_disc` caches by `round(value, 2)`
+  (`appearance_edit_ui.py:57-59`), so each of the slider's 101 positions rebuilds the disc pixel
+  by pixel (`:64-74`); each step also pushes (`:404-406`) -> `appearance.sync`
+  (`appearance_ui.py:877-884`). Hue and saturation precomputed are the same floats: identical
+  pixels. Optional extra: values below 0.25 draw the same disc (`max(0.25, value)`, `:72`);
+  keying the cache on that value skips 25 rebuilds. Not re-run.
 
 ### S03-12 Sweep's path ball polls 33 times a second while nothing moves (battery; idle in Sweep / Loft dialogs)
 
@@ -407,6 +517,18 @@ looked up once, or keeping our own node references.
 - Behaviour risk: low-medium (as S10-07: the key must cover what `follow_box` shows).
 - Test: GUI `sketch_sweep.py`, `modeling2_sweep_formula.py`, `gaps_sweep_guide_surface.py`,
   `check_waits.py`.
+- **Verification (2026-12-14): CONFIRMED (the poll runs); saving not measured; fix NOT safe
+  as written.** 30 ms timer always on (`curve_pick.py:266`, `:300-303`), `_poll` `:424-445`.
+  Break: `follow_box` stamps `_polled_at` and registers the handle in `_LIVE_HANDLES` on every
+  poll (`taskui.py:937-947`); `live_handles()` drops a handle silent for `LIVE_S` = 0.5 s
+  (`taskui.py:848-857`), and `selection_ui._handle_under` uses that list (`selection_ui.py:751-781`)
+  so that a press on a handle starts its drag, not a selection box. Skipping `follow_box` while
+  idle would make a press on a resting ball start a box. The skip must keep that stamp. The fix
+  also keeps the 33 wake-ups a second (only the work inside shrinks), so "fewer wake-ups" is not
+  delivered; slowing the timer below 0.5 s is ruled out by the same liveness rule. `_paint`,
+  `_draw` (`curve_pick.py:342-356`) and `pixels.update` with `SoShapeScale`
+  (`handle_look.py:246-248`) already return early, so the idle work is mostly `follow_box`'s box
+  placement (guess, not measured).
 
 ### S03-13 The Construct dialog's origin squares pick the scene twice at the same pixel per mouse move (CPU; per event)
 
@@ -421,6 +543,10 @@ looked up once, or keeping our own node references.
 - Saving: one scene pick per mouse move (~0.3 ms here, more on big designs).
 - Behaviour risk: none.
 - Test: GUI `origin_squares_small.py`, `construct_live.py`, `book_extrude2_planes.py`.
+- **Verification (2026-12-14): CONFIRMED; fix safe; small.** `front_plane_at` calls
+  `_part_under_mouse` then `_depth_under_mouse` (`construct_ui.py:231-233`), each
+  `view.getObjectInfo(tuple(position))` (`:191`, `:175`) with nothing changed between them, and
+  only while a square is under the mouse (`:209-220`). One pick serves both. Not re-run.
 
 ## Checked and not reported (no clear saving, or the fix would change behaviour)
 
@@ -489,3 +615,61 @@ For context only (other chunks, not audited here): `doc_epoch.py`, `primitives_u
 `preview.py` (`recompute`), `vr_view.py` (`available`), `src/Gui/MainWindow.cpp`
 (`updateActions`), `docs/fission180/quest-native/efficiency/sweep-02.md` and `sweep-10.md` (to
 avoid duplicates).
+
+## Verification (2026-12-14)
+
+Adversarial check of this report (wave 1, W7). No source file was changed; scratch scripts and
+their outputs are in `.fission180-cache/quest-native/sweep/v03/`. Measurements ran in the same
+sandbox (4 shared x86_64 cores, load average 4.4-5.6 during the runs, no GPU), FreeCAD 1.1.4
+AppImage (`freecadcmd`; the AppImage's Python with PySide6 offscreen).
+
+**For Luca, in plain words.** All 13 problems are real: the code does what the report says, as
+often as it says. Ten of the proposed repairs are safe as written (S03-03 needs one extra check,
+noted under it). Three would have changed what you see in rare cases, and each now says how to
+do it safely:
+- **Publish Video (S03-08):** the faster in-between file drops see-through pixels. Fine for
+  AVI and JPEG output; for PNG frames keep today's way.
+- **Combine hover (S03-09):** skipping the copy makes the quick "is the pointer near this
+  body?" test use the 3D view's slightly-too-small mesh box, so the very edge of a round tool
+  could be missed. With an exact box instead it is safe, and even faster (0.5 ms instead of
+  14 ms).
+- **Sweep's path ball (S03-12):** skipping its idle work would also skip the "I am still here"
+  signal that lets a click on the ball start a drag; the repair must keep that signal.
+
+One saving is smaller than written: hoisting the browser's imports saves about 2 % of a
+browser read, not 7 % (S03-02 c).
+
+**Coverage.** Chunk 3 of `chunks.json` lists 54 files; the report's "Files read" lists the same
+54 (compared by script: none missing, none extra).
+
+**Verdicts.**
+
+| Finding | Verdict | Fix as written | Re-measured here |
+|---|---|---|---|
+| S03-01 looks walk after every recompute | confirmed | safe | (GUI script read, not re-run) |
+| S03-02 browser idle work | confirmed (a), decision (b), overstated (c) | a, c safe; b needs Luca | a: 14.28 ms -> 0.44 ms; c: 280 of 883 import calls |
+| S03-03 face looks by distance | confirmed | safe with an `isValid()` guard | 870.6 ms -> 29.3 ms |
+| S03-04 animation key per frame | confirmed | safe | (code read) |
+| S03-05 hover re-scans the tree | confirmed | safe | 2.07 ms -> 0.0006 ms |
+| S03-06 colour swatch per repaint | confirmed | safe | 36.4 ms (27.5-46.7), off 0.17 ms |
+| S03-07 coil isInside x121 | confirmed, saving partly overstated | safe | (code read) |
+| S03-08 video PNG round trip | confirmed | not safe for PNG frames; safe for AVI / JPEG | alpha test |
+| S03-09 Combine hover copy | confirmed | not safe as written; safe with an exact box | 13.6 ms -> 0.52 ms |
+| S03-10 event filters | confirmed | safe | (code read) |
+| S03-11 colour wheel | confirmed | safe | (code read) |
+| S03-12 path ball poll | confirmed, saving not measured | not safe as written (handle liveness) | (code read) |
+| S03-13 double pick | confirmed | safe | (code read) |
+
+**For the coordinator (cross-cutting, found while checking S03-02 c).** FreeCAD's
+`obj.ViewObject` getter runs `PyImport_ImportModule("FreeCADGui")` on every access
+(`src/App/DocumentObjectPyImp.cpp:255-270`), and with PySide6 loaded every import goes through
+shiboken's `__feature_import__` hook (`v03/v_imports.py` printed the hook as
+`<built-in function __feature_import__>`). In one browser read of 520 objects that was 520 of
+the 883 import-hook calls. Any loop that reads `obj.ViewObject` per object per tick pays this;
+reading it once per object and keeping the reference helps everywhere.
+
+**Scripts written for this check** (`.fission180-cache/quest-native/sweep/v03/`):
+`v_imports.py` (import calls per browser read), `v_alpha.py` (PNG vs BMP shot with alpha),
+`v_meshbox.py` (mesh box vs exact box under `copy=False`), `v_optbox.py` (cost of the exact
+box), `apply_verdicts.py` (wrote these notes). Re-run from the report's own scripts:
+`m_itemdata.py`, `m_face_looks2.py`, `m_hover_row.py`, `m_rowcolor.py`.
