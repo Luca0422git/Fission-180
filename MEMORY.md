@@ -1457,8 +1457,9 @@ Quick updates come from green "Fission 180 tests" runs on `develop`.
 
 ## 2026-12-14 (late): FIRST PHONE RUN WORKS; settings lost on a phone (fixed, not in an APK yet)
 
-- Luca's Moto G 2025 ran the flat APK (c6 or c7, not said which): window up, 3D drawn, a sketch
-  extruded into Body1. His verdict: "kinda mega cooked... if we run through all the tests we could
+- Luca's Moto G 2025 ran the flat APK c6 (a $40 phone): window up, 3D drawn, a sketch
+  extruded into Body1. c6 lacks c7's load-group path fix (Sketcher/Part modules loaded outside
+  group 2 when Python names the app folder /data/data/...): some "cooked" tools may be that. His verdict: "kinda mega cooked... if we run through all the tests we could
   get it in proper working order". Next: agree the test plan with him before building anything.
 - UI far too big (phone pixel ratio ~1.75: only ~410 Qt pixels tall). Choosing a smaller interface
   size did nothing after a restart. Root cause: Fission's Preferences changed the setting only in
