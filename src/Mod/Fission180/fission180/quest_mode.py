@@ -26,7 +26,9 @@ At window start (InitGui.py, at_gui_init, before FreeCAD shows its main window):
   return at once, the repaint manager skips it, so FreeCAD's QuarterWidget.paintEvent, the only
   place it draws, never runs), and the Show and Resize events in which Qt would make its context
   never reach it (_gl_event). Not a 0 x 0 size: VR's laser drives the 3D view with mouse events
-  at the pixel under the laser (vr_pointer.py), which needs the view's real size;
+  at the pixel under the laser (vr_pointer.py), which needs the view's real size. The frame each
+  3D view sits in (its QMdiSubWindow: the view, its stack, its viewer) gets its updates off too
+  (quiet_view_frame): VR draws the design itself and never shows that frame;
 - Fission is the workbench FreeCAD opens in (start_in), Qt's own file dialogs are used;
 - when the application is asked to quit, FreeCAD's main window is closed first, its own way (Qt
   closes only windows that are on a screen: _quit_asked);
@@ -50,6 +52,11 @@ Once FreeCAD runs (a moment after Fission's own start):
   headset left), it is started again (at once after a long session, later after repeated
   failures: quest_mode_core.Restarts);
 - VR's text keyboard (vr_keyboard.py) is one of VR's layers;
+- the parts of the main window VR never shows (the ribbon bar, the status bar, the navigation
+  bar, the resize grips: quest_mode_core.UNSEEN_PARTS) get their updates off, so Qt no longer
+  paints them into memory on every change for nobody (efficiency/qt-ui.md E8-06); looked for
+  again once the start has settled. What VR shows keeps painting: the browser, the timeline,
+  the task panel, and the ribbon's drop-down menus, windows of their own (quiet_unseen_parts);
 - once Fission's start has settled, Python's cache of source lines is emptied (E1-01: PySide's
   import check fills it; a later traceback reads the file again);
 - every second, the OpenGL guard is put on the scene of any design opened since (quest_gl).
@@ -74,6 +81,8 @@ STATE = {
     "hook": None,  # the application-wide event filter (_WindowHook)
     "off_screen": 0,  # windows made WA_DontShowOnScreen
     "quiet_views": 0,  # OpenGL widgets with their updates switched off
+    "quiet_parts": 0,  # widgets VR never shows with their updates switched off (E8-06)
+    "unseen_found": (),  # the kinds of quest_mode_core.UNSEEN_PARTS found so far
     "restarts": None,  # quest_mode_core.Restarts
     "watch": None,  # the WATCH_MS timer
     "launched": False,
@@ -225,6 +234,72 @@ def quiet_view(widget):
     return True
 
 
+def quiet_view_frame(widget):
+    """The frame a 3D view's drawing widget sits in (quest_mode_core.view_frame: its
+    QMdiSubWindow, with the view, its stack and its viewer inside) gets its updates off too: VR
+    draws the design itself and never shows this frame, yet Qt repainted it on every change of
+    the design (efficiency/qt-ui.md E8-06's verification: 4 widgets of about 1.2 million pixels
+    each), and the navigation bar, a resize grip and the empty task panel over it with it. Mouse
+    events still reach the view (VR's laser). A view in a window of its own is left alone (VR
+    may show a window). True when it was switched off now; never raises (a Show event of the
+    drawing widget must still be kept from it: _gl_event)."""
+    try:
+        frame = core.view_frame(widget)
+        if frame is None or not frame.updatesEnabled():
+            return False
+        frame.setUpdatesEnabled(False)
+        STATE["quiet_parts"] += 1
+        return True
+    except Exception as exc:
+        _warn_once("the 3D view's frame", exc)
+        return False
+
+
+def _unseen_parts(main):
+    """{kind: [widgets]} of the parts of the main window VR never shows (quest_mode_core.
+    UNSEEN_PARTS) that exist now, each looked for among its parent's own children only (no
+    search through the whole window): the ribbon's tool bar, FreeCAD's status bar (hidden in
+    Fission, as in Fusion), the navigation bar on the 3D views' area, the resize grips."""
+    QtCore, QtWidgets = _qt()
+    own = QtCore.Qt.FindDirectChildrenOnly
+    area = main.centralWidget()  # (FreeCAD's 3D views' area: the navigation bar sits on it)
+    return {
+        "the ribbon bar": main.findChildren(QtWidgets.QToolBar, core.RIBBON_BAR, own),
+        # (no name: an empty one finds only widgets with an empty name, and FreeCAD's is named)
+        "the status bar": main.findChildren(QtWidgets.QStatusBar, options=own),
+        "the navigation bar": area.findChildren(QtWidgets.QWidget, core.NAV_BAR, own) if area is not None else [],
+        "the resize grips": main.findChildren(QtWidgets.QWidget, core.RESIZE_GRIP, own),
+    }
+
+
+def quiet_unseen_parts():
+    """The parts of the main window VR never shows get their updates off (see the module's
+    text): on the Quest Qt painted them into memory for nobody, the navigation bar and its
+    buttons and a resize grip on every change of the design, the ribbon and the grips 43-51
+    times on each ribbon tab switch, with the navigation bar 72-74 times on each workspace switch
+    (84-90 with the 3D view's frame: quiet_view_frame; efficiency/qt-ui.md E8-06). A child made later
+    in one of them (a ribbon tab built again) has its updates off too; a drop-down menu made
+    later is a window of its own and keeps them on (qwidget.cpp setParent). VR shows none of
+    them: the browser, the timeline and the task panel are not among them. The number of parts
+    switched off now (0: already off, or none there yet)."""
+    import FreeCADGui as Gui
+
+    main = Gui.getMainWindow()
+    if main is None:
+        return 0
+    count = 0
+    found = set(STATE["unseen_found"])
+    for kind, widgets in _unseen_parts(main).items():
+        for widget in widgets:
+            found.add(kind)
+            if widget.updatesEnabled():
+                widget.setUpdatesEnabled(False)
+                count += 1
+    STATE["unseen_found"] = tuple(kind for kind in core.UNSEEN_PARTS if kind in found)
+    STATE["quiet_parts"] += count
+    return count
+
+
 def _quit_asked():
     """The application is asked to quit (FreeCAD's Exit, the test's end; on Android the
     launcher's, if it quits this way). Qt then closes only the windows that are on a screen
@@ -255,9 +330,11 @@ def _gl_event(widget, shown):
     So its updates go off (no paint event ever) and its Show never reaches it; nor does its
     Resize, unless it is a scroll area's viewport (FreeCAD's 3D view): the scroll area takes that
     one itself (QAbstractScrollArea::viewportEvent: Coin's viewport size, which VR's laser needs)
-    and never passes it to QOpenGLWidget::resizeEvent. True: the event is not delivered."""
+    and never passes it to QOpenGLWidget::resizeEvent. True: the event is not delivered. On its
+    Show (once a view is made), the frame it sits in is switched off too (quiet_view_frame)."""
     quiet_view(widget)
     if shown:
+        quiet_view_frame(widget)
         return True
     parent = widget.parentWidget()
     return parent is None or not parent.inherits("QAbstractScrollArea")
@@ -492,6 +569,7 @@ def _launch():
         ("VR started", try_start),
         ("the watch", _start_watch),
         ("the OpenGL guard", _guard_scenes),
+        ("the parts VR never shows quiet", quiet_unseen_parts),
         ("the source cache", lambda: _empty_cache_when_settled(0)),
     ]
     STATE["launch_steps"] = core.run_steps(steps, lambda name, exc: _warn_once("starting VR: %s" % name, exc))
@@ -591,6 +669,8 @@ def empty_source_cache():
 
 
 def _empty_cache_when_settled(polls):
+    """Once Fission's start has settled: the parts VR never shows looked for once more (any the
+    start made after VR's start: quiet_unseen_parts), then the source cache emptied."""
     try:
         from . import shell
 
@@ -598,6 +678,10 @@ def _empty_cache_when_settled(polls):
             QtCore, _QtWidgets = _qt()
             QtCore.QTimer.singleShot(SETTLE_POLL_MS, lambda: _empty_cache_when_settled(polls + 1))
             return
+        try:
+            quiet_unseen_parts()
+        except Exception as exc:
+            _warn_once("the parts VR never shows", exc)
         empty_source_cache()
     except Exception as exc:
         _warn_once("emptying the source cache", exc)
@@ -610,6 +694,8 @@ def status():
         "mode": mode(),
         "off_screen": STATE["off_screen"],
         "quiet_views": STATE["quiet_views"],
+        "quiet_parts": STATE["quiet_parts"],
+        "unseen_found": list(STATE["unseen_found"]),
         "guarded": list(STATE["guarded"]),
         "refused": list(STATE["refused"]),
         "vr_starts": restarts.starts if restarts is not None else 0,

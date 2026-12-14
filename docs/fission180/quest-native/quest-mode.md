@@ -57,6 +57,12 @@ rows 5, 6, 8).
   pad then ignored the number fields you clicked. Quest mode now lets that focus go.
 - **The keyboard and the number pad no longer overlap** (section 14): for half a second when you
   go from a text field to a number field both are shown; the keyboard now sits below the pad.
+- **Window parts VR never shows no longer paint** (section 15, efficiency E8-06). Qt kept painting
+  the ribbon, the navigation bar, the window's edges and the 3D view's frame into memory although
+  the headset never shows them: 23 small pictures on every change of a design, about 50 on every
+  ribbon tab switch, 90 on every workspace switch. On the Quest they are now switched off: a
+  design change paints nothing at all there. What VR shows (the browser, the timeline, command
+  dialogs, menus, including the ribbon's drop-down menus) still paints.
 
 ---
 
@@ -449,3 +455,42 @@ no overlap on either page, for ring radii 9 to 40 cm (40: the pad at true size),
 moment ("keyboard and number pad both shown: True"), their rectangles in the hand's plane, read from
 the live panels' poses, do not overlap and the keyboard is below the pad.
 
+## 15. Parts of the window VR never shows: no painting (efficiency E8-06, wave 2)
+
+On the Quest every window is painted into memory (section 4.1), also the parts of the main window
+VR never shows. VR shows the browser and the timeline (X panel), the task panel while a command
+dialog is open, and every window of its own (dialogs, menus, drop-down lists); it reads the ribbon
+only as data (entries, tabs, document tabs: `vr_menus`) and draws the design itself. So Quest mode
+switches the updates off (`setUpdatesEnabled(False)`: Qt sends those widgets no paint event) on:
+
+- the ribbon's tool bar (`QToolBar#Fission180RibbonBar`), FreeCAD's status bar (hidden in Fission),
+  the navigation bar (`#Fission180NavBar`, on the 3D views' area) and the eight resize grips
+  (`#Fission180ResizeGrip`): `quest_mode.quiet_unseen_parts`, a step of `_launch` (all four exist by
+  then) and once more when the start has settled. Each is looked for among its parent's own children
+  only (the status bar without a name: in FreeCAD's PySide an empty name finds only unnamed widgets);
+- each 3D view's frame (its `QMdiSubWindow`: the view, its stack, its viewer): `quiet_view_frame`,
+  from `_gl_event` when the view's drawing widget is first shown (a second view, Viewports' extra
+  views too). A view in a window of its own is left alone (`quest_mode_core.view_frame` stops at the
+  first window). Mouse events still reach the view (VR's laser).
+
+Qt passes "updates off" to every child that is not a window, also to children made later (a ribbon
+tab built again); never to a window (`qwidget.cpp` `setUpdatesEnabled_helper`, `setParent`, Qt
+6.8.3). So the ribbon's drop-down menus, built the first time they open, keep painting and VR's
+picture of them is full (measured: 22 colours in a 191 × 672 menu). Nothing VR shows sits inside a
+quieted part: the browser and the timeline are docks of the main window, the task panel is in
+FreeCAD's right overlay, also a child of the main window.
+
+Measured in Quest mode with the pretend headset (8 bodies, X panel closed; probe and data in
+`.fission180-cache/quest-native/fixes/g16-vr/`, runs `B1` before, `A1` after): per change of a
+Pad's length **23 paint events -> 0** (the navigation bar and its 8 buttons, a grip, the 3D view's
+4 frame widgets, and the empty task panel's 9 layers, which repainted only because the frame under
+them did); per ribbon tab switch **46-53 -> 1-2**; per workspace switch **126-157 -> 35-73** (left:
+the timeline, the browser and the task panel's layers, which VR may show). A Part Box changed on its
+own repaints none of these (measured), so GUI test M changes a Pad. Tests: `UnseenPartsTest`,
+`ViewFrameTest` (`test_quest_mode_steps.py`), `ViewFrameTest` (`test_quest_mode_core.py`); GUI test M
+and the L check (every 3D view's frame quiet) in `quest_mode_gui.py`: without the fix they fail
+(paints reach the frame and the navigation bar), with it all 102 checks pass.
+
+Left as it is (VR shows it): the task panel's overlay still repaints on workspace switches (27
+paints each); switching it off between dialogs is riskier (E8-06's verification). On a PC nothing
+of this runs (every entry point is Quest mode's).
