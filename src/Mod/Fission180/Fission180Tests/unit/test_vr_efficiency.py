@@ -11,7 +11,9 @@ efficiency/): the same scene as before, for less work.
   (E3-07);
 - a printed button's lit texture is painted the first time a button shows it (E3-11);
 - the matrix skybox's dome leaves out what its strips hide (E4-03);
-- a panel's picture is padded by one transparent texel, not to a power of two (E4-06).
+- a panel's picture is padded by one transparent texel, not to a power of two (E4-06);
+- the laser asks FreeCAD for the 3D view's viewer once and keeps it while it exists (E5-06:
+  FreeCAD 1.1.4 keeps 144 bytes per view.graphicsView() call).
 
 Runs without FreeCAD: Coin is a pretend one (FakeNode) that counts look-ups and sets."""
 
@@ -565,6 +567,87 @@ class PanelTexture(unittest.TestCase):
     def test_far_smaller_than_the_powers_of_two(self):
         fan = vr_panels_core.texture_side(560) * vr_panels_core.texture_side(1120)
         self.assertLess(fan, 0.31 * 1024 * 2048)
+
+
+# -- E5-06: the laser's 3D view widget, its wrapper kept -------------------------------------------
+QT_ALIVE = vr_pointer._qt_alive  # (the real check, before a test puts a stand-in there)
+
+
+class Widget:
+    def __init__(self, name):
+        self.name, self.alive = name, True
+
+
+class Viewer(Widget):
+    def __init__(self):
+        super().__init__("viewer")
+        self.gl = Widget("gl")
+
+    def viewport(self):
+        return self.gl
+
+
+class ViewWithViewer:
+    """A FreeCAD 3D view: graphicsView() gives its viewer (FreeCAD 1.1.4 keeps 144 bytes per call)."""
+
+    def __init__(self):
+        self.viewer = Viewer()
+        self.asked = 0
+
+    def graphicsView(self):
+        self.asked += 1
+        return self.viewer
+
+
+class ViewerKept(unittest.TestCase):
+    """vr_pointer.Pointer.widget(): the view's viewer asked for once and kept while it exists
+    (shiboken's isValid: a stand-in here), its drawing widget read from it each time."""
+
+    def setUp(self):
+        patcher = mock.patch.object(vr_pointer, "_qt_alive", lambda obj: bool(getattr(obj, "alive", False)))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.view = ViewWithViewer()
+        self.pointer = vr_pointer.Pointer(self.view)
+
+    def test_asked_once_while_the_viewer_lives(self):
+        for _ in range(50):
+            self.assertIs(self.pointer.widget(), self.view.viewer.gl)
+        self.assertEqual(self.view.asked, 1)
+
+    def test_a_new_drawing_widget_is_seen_at_once(self):
+        self.pointer.widget()
+        self.view.viewer.gl = Widget("another gl")  # (Qt's viewport replaced: read each time)
+        self.assertIs(self.pointer.widget(), self.view.viewer.gl)
+        self.assertEqual(self.view.asked, 1)
+
+    def test_a_deleted_viewer_is_asked_for_anew(self):
+        self.pointer.widget()
+        self.view.viewer.alive = False
+        self.view.viewer = Viewer()
+        self.assertIs(self.pointer.widget(), self.view.viewer.gl)
+        self.assertEqual(self.view.asked, 2)
+
+    def test_a_view_that_is_gone_gives_none_and_keeps_nothing(self):
+        self.pointer.widget()
+        self.view.viewer.alive = False
+
+        def gone():
+            raise RuntimeError("the view was closed")
+
+        self.view.graphicsView = gone
+        self.assertIsNone(self.pointer.widget())
+        self.assertIsNone(self.pointer._viewer)
+
+    def test_not_a_qt_object_is_asked_for_each_time_as_before(self):
+        with mock.patch.object(vr_pointer, "_qt_alive", lambda obj: False):
+            for _ in range(3):
+                self.pointer.widget()
+        self.assertEqual(self.view.asked, 3)
+
+    def test_the_real_check_says_no_without_shiboken(self):
+        with mock.patch.dict(sys.modules, {"shiboken6": None}):  # (no shiboken: the import fails)
+            self.assertFalse(QT_ALIVE(self.view.viewer))
 
 
 if __name__ == "__main__":

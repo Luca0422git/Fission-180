@@ -24,6 +24,7 @@ Quest mode (quest_mode.py) adds this layer to VR's layers; on a PC it is not loa
 keyboard). Never lets an exception out: one log line, VR goes on.
 """
 
+from . import main_window
 from . import vr_keyboard_core as core
 from . import vr_look
 from . import vr_panels as vp
@@ -119,10 +120,10 @@ def field_state(field):
 
 
 def _main_window():
+    """FreeCAD's main window, its wrapper kept (fission180.main_window: Gui.getMainWindow()
+    keeps 144 bytes in FreeCAD 1.1.4 each time it is called; asked every frame here, E5-06)."""
     try:
-        import FreeCADGui as Gui
-
-        return Gui.getMainWindow()
+        return main_window()
     except Exception:
         return None
 

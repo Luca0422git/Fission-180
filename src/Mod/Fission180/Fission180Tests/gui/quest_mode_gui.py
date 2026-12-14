@@ -62,6 +62,10 @@ M  the parts of the main window VR never shows have their updates off (efficienc
    nor the ViewCube, while the browser still repaints. A ribbon drop-down menu (built the first
    time it opens, after the ribbon went quiet) is a window of its own that still paints: VR
    shows it and its picture is not blank.
+Q  memory stays flat over Q_FRAMES idle VR frames with a design in front (glibc's bytes in use
+   grew by under Q_BYTES_PER_FRAME a frame: FreeCAD 1.1.4 keeps 144 bytes for every
+   Gui.getMainWindow() or view.graphicsView() call, which VR made ~3.2 times a frame; VR now
+   keeps those wrappers: efficiency/memory.md E5-06).
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -1158,11 +1162,43 @@ def l_no_context():
     h.check("L VR still on", vv().running())
 
 
+# -- Q --------------------------------------------------------------------------------------------
+Q_FRAMES = 2000
+# (measured here, 2026-12-14: 13.7 bytes a frame with VR's wrappers kept, 462 before: FreeCAD
+# 1.1.4 keeps 144 bytes for each Gui.getMainWindow() / view.graphicsView() call)
+Q_BYTES_PER_FRAME = 100
+
+
+def q_idle():
+    gc.collect()
+    S["q_malloc"] = _malloc_in_use()
+    mark()
+
+
+q_idle.done = frames_since(Q_FRAMES)
+q_idle.done_what = "%d idle VR frames" % Q_FRAMES
+q_idle.timeout_s = 300
+
+
+def q_flat():
+    shown = frames() - S["mark"]
+    gc.collect()
+    after = _malloc_in_use()
+    if S.get("q_malloc") is None or after is None:
+        h.note("memory", "glibc's bytes in use cannot be read here: Q not checked")
+        return
+    per_frame = (after - S["q_malloc"]) / float(max(shown, 1))
+    h.note("memory", "%d idle VR frames: %.1f bytes a frame more in use" % (shown, per_frame))
+    h.check("Q memory stays flat over %d idle VR frames (under %d bytes a frame)" % (Q_FRAMES, Q_BYTES_PER_FRAME),
+            per_frame < Q_BYTES_PER_FRAME, "%.1f bytes a frame" % per_frame)
+    h.check("Q VR still on", vv().running())
+
+
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
          e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
          g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
-         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen]
+         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, q_idle, q_flat]
 h.run("quest_mode", STEPS, paced_by="state")

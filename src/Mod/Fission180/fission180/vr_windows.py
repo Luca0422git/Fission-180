@@ -21,6 +21,7 @@
 
 import FreeCADGui as Gui
 
+from . import main_window
 from . import vr_math as m
 from . import vr_panels as vp
 from . import vr_panels_core as core
@@ -253,8 +254,11 @@ def _key(widget):
 
 
 def _main_window():
+    """FreeCAD's main window, its wrapper kept (fission180.main_window: Gui.getMainWindow()
+    keeps 144 bytes in FreeCAD 1.1.4 each time it is called; asked ~14 times a second here,
+    E5-06)."""
     try:
-        return Gui.getMainWindow()
+        return main_window()
     except Exception:
         return None
 

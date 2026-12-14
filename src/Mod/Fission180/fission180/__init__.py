@@ -6,8 +6,9 @@ module level except inside the logging helpers.
 """
 
 import os
+import sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT =os.path.dirname(os.path.abspath(__file__))
 
 # Fission 180's version lives in one file, VERSION next to this package (the C++ build, the
 # installer and the release scripts read the same file). The literal is the fallback if the
@@ -158,8 +159,11 @@ _MAIN_WINDOW = {"source": None, "window": None}
 
 
 def main_window():
-    """FreeCADGui.getMainWindow(), asked once and kept."""
-    import FreeCADGui
+    """FreeCADGui.getMainWindow(), asked once and kept. (VR asks every frame: no import
+    statement here, each one passes PySide's import hook, a Python call.)"""
+    FreeCADGui = sys.modules.get("FreeCADGui")
+    if FreeCADGui is None:
+        import FreeCADGui
 
     source = FreeCADGui.getMainWindow
     window = _MAIN_WINDOW["window"]
@@ -173,7 +177,9 @@ def main_window():
 def _alive(widget):
     """True while the Qt object behind a wrapper exists (False for anything else)."""
     try:
-        import shiboken6
+        shiboken6 = sys.modules.get("shiboken6")
+        if shiboken6 is None:
+            import shiboken6
 
         return bool(shiboken6.isValid(widget))
     except Exception:

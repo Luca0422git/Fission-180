@@ -41,6 +41,7 @@ import collections
 import contextlib
 import functools
 import math
+import sys
 import time
 
 from . import pointer as shared
@@ -326,6 +327,19 @@ def _guard_filter(guard):
     return _filter_class()(guard)
 
 
+def _qt_alive(obj):
+    """True while the Qt object behind a wrapper exists (False without Qt: the unit tests'
+    stand-ins are then asked for again each time, as before)."""
+    try:
+        shiboken6 = sys.modules.get("shiboken6")
+        if shiboken6 is None:
+            import shiboken6
+
+        return bool(shiboken6.isValid(obj))
+    except Exception:
+        return False
+
+
 def handle_grabbed():
     """True when the press just sent grabbed a drag handle: one of Fission's own that follows
     the mouse through the view's callbacks (a drag under way: handles3d.dragging(); Move's
@@ -360,6 +374,8 @@ def handle_grabbed():
 class Pointer:
     """One FreeCAD 3D view's mouse, driven by a laser in the design's millimetres."""
 
+    _viewer = None  # the view's viewer, kept by widget()
+
     def __init__(self, view):
         self.view = view
         self.camera = None  # the pointer camera (vr_pointer_core.Camera) of the last event
@@ -388,10 +404,18 @@ class Pointer:
 
     # -- what the view is like now ---------------------------------------------------------
     def widget(self):
-        """The view's drawing widget (the one that gets the mouse), or None."""
+        """The view's drawing widget (the one that gets the mouse), or None. The view's viewer
+        is asked for once and kept while it exists (efficiency/memory.md E5-06: FreeCAD's
+        view.graphicsView() makes its wrapper's bookkeeping again on every call, and FreeCAD
+        1.1.4 keeps 144 bytes of it each time; this runs on every laser move over the view).
+        The drawing widget is read from it each time (Qt's own call, nothing kept)."""
         try:
-            return self.view.graphicsView().viewport()
+            viewer = self._viewer
+            if viewer is None or not _qt_alive(viewer):
+                viewer = self._viewer = self.view.graphicsView()
+            return viewer.viewport()
         except Exception:
+            self._viewer = None
             return None
 
     def viewport(self, widget=None):
