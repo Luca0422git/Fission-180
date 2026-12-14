@@ -895,3 +895,16 @@ def with_depth(tree, nodes):
         copy["depth"] = len(path) if path else 0
         out.append(copy)
     return out
+
+
+def tree_items(tree):
+    """Every item of a Qt tree widget, a parent before its children, top to bottom: the order
+    Qt's QTreeWidgetItemIterator gives. Walked by hand because PySide keeps each iterator alive
+    as a child of the tree, so one made per walk stayed in memory for the whole session and
+    made removing rows slower and slower (memory E5-07). Duck-typed: anything with
+    topLevelItemCount / topLevelItem and items with childCount / child."""
+    stack = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount() - 1, -1, -1)]
+    while stack:
+        item = stack.pop()
+        yield item
+        stack.extend(item.child(j) for j in range(item.childCount() - 1, -1, -1))
