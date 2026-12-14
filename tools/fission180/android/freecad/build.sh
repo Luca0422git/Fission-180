@@ -193,7 +193,10 @@ EOF
 cmake_args() {
     local gui="OFF"
     [ "${F180_GUI}" = "1" ] && gui="ON"
-    local flags="-ffile-prefix-map=${SRC_DIR}/=src/ -ffile-prefix-map=${BUILD_DIR}/=build/"
+    # -gline-tables-only replaces the NDK's default -g: file and line for a crash report from the
+    # headset (the build tree keeps unstripped libraries), without full debug info, which would
+    # make FreeCAD's objects several GB and its links slow and memory-hungry on this machine.
+    local flags="-gline-tables-only -ffile-prefix-map=${SRC_DIR}/=src/ -ffile-prefix-map=${BUILD_DIR}/=build/"
     ARGS=(
         -S "${SRC_DIR}" -B "${BUILD_DIR}" -G Ninja
         # Qt's own toolchain file, chained to the NDK's (as Qt for Android's CMake expects).
@@ -213,9 +216,13 @@ cmake_args() {
         -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG"
         -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections ${flags}"
         -DCMAKE_CXX_FLAGS="-ffunction-sections -fdata-sections ${flags}"
-        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--gc-sections"
-        -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--gc-sections"
-        -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections"
+        # --as-needed: a library records only the libraries it really calls into (FreeCAD links
+        # ${Boost_LIBRARIES} and others everywhere; deps/boost measured that nothing calls
+        # Boost regex / date_time / thread), so fewer libraries load at start. Safe with
+        # --no-undefined (FreeCAD's and the NDK's default): every symbol still has to resolve.
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed"
+        -DCMAKE_MODULE_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed"
+        -DCMAKE_EXE_LINKER_FLAGS="-Wl,--gc-sections -Wl,--as-needed"
         # No RUNPATH: on the headset the libraries are found by name (the app's library folder).
         -DCMAKE_SKIP_RPATH=ON
         -DFREECAD_USE_CCACHE=OFF
@@ -232,6 +239,8 @@ cmake_args() {
         -DFREECAD_USE_FREETYPE=ON
         -DOCCT_CMAKE_FALLBACK=OFF
         -DFREECAD_USE_PCL=OFF
+        # Only Points (off) uses libE57Format; "external" just skips building the bundled copy.
+        -DFREECAD_USE_EXTERNAL_E57FORMAT=ON
         -DFREECAD_USE_3DCONNEXION_LEGACY=OFF
         -DFREECAD_QT_VERSION=6
         -DENABLE_DEVELOPER_TESTS=OFF
@@ -250,6 +259,11 @@ cmake_args() {
         -DBUILD_JTREADER=OFF -DBUILD_DRAWING=OFF -DBUILD_MATERIAL_EXTERNAL=OFF -DBUILD_VR=OFF
         -DBUILD_DESIGNER_PLUGIN=OFF
     )
+    if [ "${gui}" = "OFF" ]; then
+        ARGS+=(-DCMAKE_PROJECT_INCLUDE="${HERE}/nogui-linguist.cmake")
+    else
+        ARGS+=(-DCMAKE_PROJECT_INCLUDE=)
+    fi
     if [ "${gui}" = "ON" ]; then
         local gl="-include ${F180_PREFIX}/include/f180_gl_names.h -idirafter ${F180_PREFIX}/include/gl4es"
         ARGS+=(
