@@ -44,6 +44,15 @@ versionCode `263481018`, versionName `0.1.0-beta.4.3.2.vr.3.1-quest`, minSdk 34 
 `c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8` (the kept key, the same as the
 milestone APK). Built 2026-12-14 10:19 UTC.
 
+**Rebuilt the same day with the efficiency fix wave** (experimental-vr `d6d2e0de94`: develop's 171 efficiency
+commits merged, and E6-10, a two-shape boolean checks its inputs only when it fails, core-patches #25):
+170,477,931 bytes, sha256 `4262957bd990eea1a7254adae59253c5e0bb66ded3f211bb505b4dcffb70243d`, versionCode
+`263481544`, the same key, so it installs over the first one and keeps its data (`adb install -r`).
+check_apk.sh passed, qemu_check.sh 46 of 46 with the same numbers as the PC's FreeCAD. E6-10 was also run
+there (15 boolean and slice cases: the same shapes as PC FreeCAD 1.1.4 and the first build; the "not
+valid for boolean operation" warning still comes when an operation with an invalid input fails). The
+sizes below are the first build's (the rebuild is 0.16 MB larger).
+
 Sizes, MB (in the APK, compressed / on the headset, installed or unpacked); measured from the APK's
 entries (`zipfile`):
 

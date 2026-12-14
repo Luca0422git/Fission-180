@@ -4,18 +4,32 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
-**2026-12-14 ~16:30 UTC: efficiency fix wave merged locally, being audited before the push.** 12 groups fixed and
-verified (keep/drop per commit). Dropped by verifiers (real reasons): E2-14 (Windows folder lock), S09-03/S09-11 (bug),
-S03-03 (slower), S14-07 / E6-05 / S07-02 (box-first prefilters: FreeCAD's BoundBox has gap 0 and after meshing can
-be up to 0.035 mm smaller than the geometry, so "boxes don't touch" is not proof), S10-01 (Gear dialog TypeError),
-S14-08 (slower). Held for a C++ round with a full build: E5-06 (core patch, wrapper bookkeeping) and E2-07 (core
-patch). Next round: g13 (1 E8 fix) + E8-01 taskui.py, E8-04 sketch_move_tool.py, E8-06 quest_mode.py.
-VR group (10 commits) is on experimental-vr (pushed; xr_check 4/4, 77 VR unit tests). The 168 develop commits are on
-local branch eff-merge in worktree /home/user/merge-develop (group 6's test files renamed same_answers_g06_check.py
-/ test_same_answers_g06_freecad.py: g08 had the same names; group 1's test-format commit applied without the
-dropped S14-07 test). Unit 4,336 OK + golden 653 pass / 2 known xfail on the first 72; a bounding-box audit agent
-reviews every kept commit for the BoundBox-gap hazard and reverts unsafe ones, then reruns unit + golden; then push
-eff-merge to develop (fast-forward of origin/develop) and merge develop into experimental-vr.
+**2026-12-14 (afternoon): efficiency fix wave on develop and experimental-vr; the APK rebuilt with it.**
+develop fc75dd3070 (fast-forward, 171 commits: groups g01-g11, verified; a bounding-box audit reverted S03-07,
+S06-06, S09-02) then 656e1a22dc + a0b144801c (local, pushed after develop's tests run 49319437992 ends: do not
+push develop while it runs). experimental-vr: merge 60e80a75be (unit 5,028 OK, check_waits clean, xr_check 4/4,
+Quest mode 87/87) and d6d2e0de94 (develop's two commits). Dropped by verifiers (real reasons): E2-14 (Windows
+folder lock), S09-03/S09-11 (bug), S03-03 (slower), S14-07 / E6-05 / S07-02 (box-first prefilters: FreeCAD's
+BoundBox has gap 0 and after meshing can be up to 0.035 mm smaller than the geometry, so "boxes don't touch" is
+not proof), S10-01 (Gear dialog TypeError), S14-08 (slower). Held for a C++ round with a full build: E5-06
+(fix/eff-g05 c96923a302, wrapper bookkeeping; needs a core-patches row: next free number is #26) and E2-07.
+**Core-patch numbers:** #22-#23 are experimental-vr's (OpenXR SDK, Android build), develop's bytecode and boolean
+rows are #24-#25 on both branches; take the next free number across both.
+**E6-10 (C++, two-shape booleans check their inputs only on failure) is verified:** compiled in the Android
+build and run under qemu (scratchpad check e610_booleans.py, 15 cases: Part Cut/Common/Fuse features,
+Shape.slice, a tapered extrusion with a hole, invalid inputs) against PC FreeCAD 1.1.4 and the build without
+it: same shapes. It had lost one warning (a Part Cut whose result the feature rejects as invalid); fixed in
+a0b144801c (warnInvalidInputs public, once; on failure, throw, or rejected result) and rechecked.
+**APK rebuilt** with all of it: 170,477,931 bytes, sha256 4262957bd990eea1a7254adae59253c5e0bb66ded3f211bb505b4dcffb70243d,
+versionCode 263481544 (check_apk passed, qemu 46/46; sent to Luca; installs over the first). Rebuild steps:
+`tools/fission180/android/freecad/build.sh configure`, then `core modules gui install check`, then
+`tools/fission180/android/app/build_apk.sh fission` and `qemu_check.sh`.
+Round 3 running (workflow, worktrees /home/user/fix-g14, -g15, -g16-vr): E8-01 (PySide classes defined per call
+that close over their owner are never collected: dialogs leak ~0.5 MB each), E8-02 fix (a) (shell.py deletes
+the menus FreeCAD leaves under the hidden menu bar at each workbench switch), E8-04 (theme hook skips a style
+sheet equal to the current one), E8-06 + vr_pointer's filter (experimental-vr: Quest mode stops painting parts
+VR never shows). After it: merge kept commits, tests, rebuild the APK. The 64 confirmed-but-not-fix-safe
+findings need redesign (later).
 
 **2026-12-14 ~10:40 UTC: THE FISSION APK FOR THE QUEST IS FINISHED AND CHECKED (not yet run on a headset).**
 `.fission180-cache/android/apk/fission180-fission.apk` (never committed): 170,318,187 bytes, sha256
