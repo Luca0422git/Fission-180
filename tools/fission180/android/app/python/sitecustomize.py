@@ -165,7 +165,11 @@ def _install_group():
         return
     from importlib import machinery
 
-    home = os.environ.get("F180_HOME") or sys.prefix
+    # (real paths on both sides: the activity names the app's folder /data/user/0/<package>/...,
+    #  FreeCAD finds its modules under /data/data/<package>/... (the same folder on Android): with
+    #  plain text the first FreeCAD module went unnoticed and loaded on its own, before the group,
+    #  on Luca's phone: "library Part.so not found: needed by ...Sketcher.so", 2026-12-14)
+    home = os.path.realpath(os.environ.get("F180_HOME") or sys.prefix)
     roots = (os.path.join(home, "lib") + os.sep, os.path.join(home, "Mod") + os.sep,
              os.path.join(home, "lib", "python3.11", "site-packages", "pivy") + os.sep)
     stdlib = os.path.join(home, "lib", "python3.11") + os.sep
@@ -175,6 +179,10 @@ def _install_group():
     def create_module(self, spec):
         if not _GROUP["done"]:
             origin = getattr(spec, "origin", None) or ""
+            try:  # (the folder only: the module file itself is a link into Android's lib folder)
+                origin = os.path.join(os.path.realpath(os.path.dirname(origin)), os.path.basename(origin)) if origin else ""
+            except Exception:  # noqa: BLE001 - the plain text then
+                pass
             if origin.startswith(roots) and (not origin.startswith(stdlib) or origin.startswith(pivy)):
                 _GROUP["done"] = True
                 _load_group(name)
