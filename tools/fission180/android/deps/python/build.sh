@@ -9,17 +9,17 @@
 # without a Python for the headset, and it must be the one Qt's PySide6 Android wheels expect.
 #
 # HOW, and why this way (evidence in the report this script prints and in the coordinator notes):
-#   - Built from source with the NDK (r26b, API 29), not taken prebuilt (Chaquopy, BeeWare,
-#     python-for-android), because:
+#   - Built from source with the NDK (r26b, API 29), not taken prebuilt (Chaquopy's MIT-licensed
+#     com.chaquo.python:target:3.11.14-0 on Maven Central, BeeWare, python-for-android), because:
 #       * Qt's PySide6/shiboken6 6.8.3 cp311 android_aarch64 wheels list "libpython3.11.so" in
 #         DT_NEEDED and import only stable-ABI symbols (abi3; checked below against this build).
-#         Qt makes them against a plain CPython 3.11 cross build (pyside-setup v6.8.3,
-#         tools/cross_compile_android/templates/cross_compile.tmpl.sh: ./configure --host
-#         --enable-shared, make INSTSONAME=libpython3.11.so). This script does the same, plus
-#         the libraries Qt's minimal build leaves out (OpenSSL, libffi, xz, bzip2, SQLite).
-#       * every C/C++ library in the APK must share NDK r26b's libc++_shared.so (numpy has C++);
-#         Chaquopy's numpy needs its own libc++ package, p4a's recipes pin other NDKs.
-#       * we choose the flags: -O2, sections + --gc-sections, stripped, unused modules off.
+#         Qt's tool for building them (pyside-setup v6.8.3 tools/cross_compile_android,
+#         templates/cross_compile.tmpl.sh) cross-builds a plain CPython 3.11: ./configure --host
+#         --enable-shared, make INSTSONAME=libpython3.11.so. This script does the same, plus the
+#         libraries that minimal build leaves out (OpenSSL, libffi, xz, bzip2, SQLite).
+#       * every library in the APK is then built by the same NDK r26b (the one Qt and PySide6
+#         use: one libc++_shared.so) for API 29, with our flags: -O2, sections + --gc-sections,
+#         stripped, unused modules off; OpenSSL named so Qt loads the same copy (below).
 #   - Sources: CPython, SQLite and bzip2 come from git (python.org, sqlite.org and sourceware.org
 #     are not reachable from the build machine), pinned by commit: CPython tag v3.11.14, SQLite's
 #     official GitHub mirror at tag version-3.51.1 (check-in 281fc0e9..., the SQLITE_SOURCE_ID of
@@ -43,11 +43,21 @@
 #     Stdlib folders removed: test suites, idlelib, tkinter, turtledemo/turtle.py (need Tk),
 #     ensurepip (no pip on the headset), lib2to3 (migration tool), venv (no venvs inside an APK).
 #   - numpy without BLAS/LAPACK (its bundled lapack_lite): Fission's numpy is element-wise work
-#     plus stacked 3x3 det/solve/eigvalsh (simulation*.py); OpenBLAS would add ~10-30 MB and a
-#     thread pool. No f2py, numpy.distutils, tests, type stubs, _simd test kernels.
+#     plus stacked 3x3 det/solve/eigvalsh (simulation*.py); OpenBLAS would add a large library
+#     and its own worker threads for no gain at that size (not measured here). No f2py,
+#     numpy.distutils, tests, type stubs, _simd and the C test-helper modules (except
+#     _multiarray_tests: "import numpy" imports it).
 #   - .pyc: one level (no -O/-OO copies), "unchecked-hash" (import never stats the .py; the
 #     mtime-based check would also fail after the files are copied out of an APK).
 #   - every shared library stripped; unstripped copies in build/python/unstripped.
+#   - libpython linked with -Wl,-Bsymbolic-functions and compiled -fno-semantic-interposition (what
+#     CPython itself adds for optimised builds): calls inside libpython bind at link time.
+#
+# Checks (after every build; see check_install): architecture, NEEDED, RUNPATH, SONAMEs, every
+# undefined symbol resolved against Android API-29 stubs, PySide6/shiboken6 6.8.3 ABI against
+# this libpython, OpenSSL exports what Qt's TLS plugin resolves (qt-openssl-symbols.txt), link
+# tests. F180_QEMU_TEST=1 also runs the interpreter, numpy, TLS, ctypes and PySide6's QtCore on
+# Android 10's real bionic under qemu-aarch64.
 #
 # Usage: tools/fission180/android/deps/python/build.sh
 #   FORCE=1      rebuild everything (each step is otherwise skipped when its stamp matches)

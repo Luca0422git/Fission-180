@@ -178,6 +178,35 @@ Home (llvmpipe and Qt's pooled threads).
 - **Test**: GUI test counting this timer's fires over a test-driven number of event-loop passes
   (0 when nothing is scheduled); a pivy unit test that an `SoTimerSensor` still fires (Coin's
   timers still work); stock FreeCAD's own tests; golden models and scenarios unchanged.
+- **Verification (2026-12-14): CONFIRMED on the desktop; REFUTED as the Quest's biggest saving
+  (with VR presenting it saves no wake-ups and no measurable CPU); fix part (2) is not
+  behaviour-identical as written.** Code as cited (`SensorManager.cpp:71`, `:110-123`; the
+  `timerEpsilon` of 1/5000 s, `:69`, `:116-117`, also re-arms a 0 ms timer); Coin 4.0.9 truncates
+  the same way (`.fission180-cache/android/src/coin-gl4es/coin/src/base/SbTime.cpp:332-335`);
+  the F1b A/B reproduces from `out/F1b.json` (every fire of the Quarter timer `obj@559c2940b610`
+  gone, 30.6-31.7 -> 20.0 ms/s, 76 -> 39 wake-ups/s). On the Quest, VR presents all the time
+  (quest_mode). The verifier measured that state (runs V1, V2 below: real FreeCAD + Fission, the
+  tests' pretend headset paced at 72 Hz like `xrWaitFrame`, nothing drawn): the spin does not
+  happen (the Quarter timer fires only at 39 ms, 17.9-18.0/s; no 0 / 1 / 2 ms fires), and an
+  ABAB of realTime on/off (V2, six 30 s windows) gave on 96.0 / 110.8 / 102.9 ms/s, off 95.7 /
+  102.0 / 106.7 ms/s (spread within a window up to 17 ms/s), wake-ups 72.6-75.2 on, 72.9-73.0 off:
+  no difference above the noise, and none in wake-ups (every timer's fire falls inside a frame
+  wake-up: 73/s = 72 frames + 1). So on the headset E2-01 is worth only the 18 timer events/s
+  and their app-filter calls (E2-08), not 11.7 ms/s and 37 wake-ups/s; it matters for the
+  desktop and for the Quest's headset-off state (E2-15). Part (1) (round up + `PreciseTimer`)
+  is safe. Part (2) is not identical: `realTime` is read by Coin features FreeCAD can load.
+  `SoTrackballDragger` takes its clock from realTime's value (Coin
+  `src/draggers/SoTrackballDragger.cpp:169-179`; FreeCAD's Mesh workbench uses one,
+  `src/Mod/Mesh/Gui/ViewProviderTransformDemolding.cpp:58`), and VRML `TimeSensor` /
+  `TouchSensor` / `ProximitySensor` / `VisibilitySensor`, `SoElapsedTime`, `SoTimeCounter`,
+  `SoOneShot`, `SoRotor` connect to it (Coin `src/vrml97/TimeSensor.cpp:292`, `src/engines/`,
+  `src/nodes/SoRotor.cpp`); FreeCAD opens such scenes (`App::VRMLObject`,
+  `src/App/Application.cpp:2105`; Inventor / VRML import). "0 listeners" was checked with
+  `getForwardConnections`, which counts field connections, not sensors attached to the field.
+  Do part (1) everywhere; do part (2) only with a defined switch-on (after any VRML / Inventor
+  scene is loaded, and while a trackball dragger exists) and the trackball's clock kept fresh.
+  Switching it off for the Quest alone is not obviously safe either: MeshGui ships in the Quest
+  build (`quest-native/freecad-modules.md:77`), and with VR presenting the gain is ~0 anyway.
 
 ### E2-02 The Tasks-panel check searches the whole window every 150 ms
 
@@ -610,7 +639,8 @@ Home (llvmpipe and Qt's pooled threads).
   tool-change signal" exists only in C++ (`ViewProviderSketch::signalToolChanged`, a boost
   signal, `src/Mod/Sketcher/Gui/ViewProviderSketch.h:723`, `:864`); Python cannot connect to it,
   so that part needs a FreeCAD patch (FISSION180 + core-patches.md) exposing it, or stays a
-  (slower) tick. `sketch_check`'s 100 ms tick also moves the Finish button with the point and sets its words (`sketch_check.py:194-224`).
+  (slower) tick. `sketch_check`'s 100 ms tick also moves the Finish button with the point and
+  sets its words (`sketch_check.py:194-224`).
 
 ### E2-13 Small always-on timers that could be events
 
@@ -769,3 +799,102 @@ view only when it draws, `neon_effects.py:13-27`); its optional rolling band (of
   X11 reader 0.3/s, the AI bridge thread 2/s when on).
 - Coin delay sensors: none scheduled at idle outside E2-06 (gdb, stock and Fission).
 - The update check, NAS reachability, hourly notes, Neon glitch timer: rare by design.
+
+## Verification (2026-12-14)
+
+Adversarial check of every finding above (verifier, area E2-idle). No source file was changed.
+Scripts, logs and results: `.fission180-cache/quest-native/E2-idle-verify/`.
+
+### In plain words (for Luca)
+
+The report is accurate about what it measured: every timer, rate and cost I re-checked matches,
+and the Coin typo behind E2-06 reproduces on its own outside Fission. But it measured Fission
+with VR **off**, and on the Quest VR is **always on**. I measured that state too (real FreeCAD +
+Fission, the tests' pretend headset paced at 72 frames a second, nothing drawn). There the
+picture changes:
+
+- The processor is woken once per headset frame anyway (73 wake-ups a second = 72 frames + 1),
+  so "wake-ups saved" by any of these fixes is worth nothing while VR runs. Only the CPU work
+  saved counts.
+- The report's number one (E2-01, Coin's clock) saves nothing measurable with VR on: its
+  busy-wait does not happen when the frame loop runs. It is still the biggest fix for the PC.
+- Neon's animated Home (E2-03) never runs on the Quest (no window is ever "active" there), so it
+  saves nothing on the headset.
+- The biggest idle cost on the Quest is VR's own per-frame Python: 383 Python calls per frame
+  (a few of them the pretend headset's own), 27,500 a second, about two thirds of the main thread's 96-111 ms of CPU per second, against
+  ~19 ms/s (upper bound) for all of the desktop polls in this report together. That belongs to
+  the VR-frame report (E3), but it is what "idle" means on the headset.
+- Four fixes as written would change behaviour: E2-01 part 2 (things that use Coin's clock would
+  stop), E2-02 (the panel would miss boxes FreeCAD shows on selection), E2-08's "key filter on the
+  main window only" (Ctrl+Z in a preview would stop cancelling), E2-09's "a file watcher sees
+  NAS changes" (it does not; Out-of-Date would not appear). E2-05 and E2-06 need one more piece
+  each. The corrected versions are under each finding.
+
+### Verdicts
+
+| Finding | Verdict | Quest value (VR presenting) | Fix as written |
+|-|-|-|-|
+| E2-01 Coin realTime + spin | confirmed (desktop) | ~0: no spin, no wake-ups, CPU within noise (ABAB) | part 1 safe; part 2 not identical |
+| E2-02 Tasks-panel check | confirmed | 6.6/s, 10.2-11.9 ms/s in place: the largest desktop poll under VR | incomplete (misses watcher boxes) |
+| E2-03 Neon Home animation | confirmed (desktop) | 0: never runs on the Quest | fine for desktop |
+| E2-04 browser/timeline SAFETY | confirmed | two stalls (23.5 + 11.2 ms at 440 objects) per 5 s; 2 ms/s in place | needs the audit; no window activation on the Quest |
+| E2-05 camera polls | confirmed | ViewCube + grid 4.5-5.1 ms/s in place | drops drag-guard / hover / cube-assignment duties |
+| E2-06 Coin SoDepthBuffer typo | confirmed (reproduced) | small, not checked on a headset | add `renderCaching = OFF` on the root |
+| E2-07 Python console flush | confirmed | ~0.6 ms/s; 0 wake-ups | safe |
+| E2-08 app-wide filters | confirmed | per event incl. each frame's timer event: 145/s, 1.4 ms/s | "main window only" breaks Ctrl+Z; keep filter order |
+| E2-09 ribbon tick / Out-of-Date | confirmed | 0.6 ms/s; plus one stat per linked file per 2.1 s (unmeasured) | NAS watcher claim wrong |
+| E2-10 recovery banner | confirmed | 0.33 listings/s | fine (watch parent if missing) |
+| E2-11 AI pumps | confirmed | 360 Python calls/s when on; 0 wake-ups | fine |
+| E2-12 workspace / sketch ticks | confirmed | 1-5 ms/s per state | tool-change signal needs a FreeCAD patch |
+| E2-13 small timers | confirmed | <0.1 ms/s | fine (bar also needs doc switch / undo) |
+| E2-14 data panel poll | confirmed (code) | unmeasured; depends on W6's SMB port | fine |
+| E2-15 VR idle poll + thread/s | confirmed (measured: clone3 1.0/s) | 50 fires/s headset-off (if Qt runs then); 1 thread/s | no blocking OpenXR event wait exists |
+
+### How it was checked
+
+- Code: every cited `path:line` opened; callers followed (`top_root` only caller of `on_top`,
+  18 modules; `view_hooks.install` callers; `doc_epoch` observers; `TaskView::updateWatcher`).
+- The report's raw results re-read with its own `summarize.py` (F1b, N1, F2): numbers match.
+- E2-06 independently: `depthbuffer_notify_qt.py` (AppImage Python 3.11.14, Coin 4.0.3, pivy,
+  a Qt GL context under Xvfb/llvmpipe): renders of a scene holding `on_top()`'s node notify the
+  root 5 of 5; 0 of 5 with `range` not ignored or with `enableNotify(False)`.
+- E2-15: `fh_threads.py` under `strace -f`: 0 / 1 / 10 re-arms -> 0 / 1 / 10 threads.
+- VR presenting (the Quest's idle): `run_probe_vr.sh` + `idle_probe_vr.py` (a copy of E2-idle's
+  probe with phases `vr-fake`, `x-rt-off*`, `x-rt-on*`). `vr-fake` gives `vr_view` the tests'
+  `FakeXR` whose `wait()` blocks until the next 1/72 s boundary (as `xrWaitFrame`), `render()`
+  draws nothing. V1: design-part, vr-fake, realTime off, all timers off (A 30 s in 3 slices, B
+  strace 10 s, C 30 s); V1's fake also slept 0 s per frame (a second wake-up per frame: 144.9/s),
+  removed in V2. V2: design-part, vr-fake, then realTime off / on / off / on / off (A 30 s each).
+  Results (main thread, ms of CPU per second, 3 slices): no VR 36.6 (36.1-37.2), 73 wake-ups/s,
+  Quarter timer 204 fires/s at 0 ms; VR on 96.0 (93.5-98.1), 73.0 wake-ups/s, Quarter timer 18/s
+  at 39 ms only; realTime off 95.7 / 102.0 / 106.7, on 110.8 / 102.9 (drift up over the run).
+  Python: `vr_view._tick` 383 calls per frame; desktop polls in place (profiler on, an upper
+  bound) shell 10.2, ViewCube 2.4, grid 2.1, browser 1.4, sketch_area_pick filter 1.4, timeline
+  0.6, ribbon 0.6 ms/s. Same sandbox caveats as the report (4 shared cores, llvmpipe; times
+  noisy, counts exact).
+
+### Missed (important costs in this area the report does not name)
+
+1. Idle on the Quest is "VR presenting", not measured by the report: 96-111 ms/s main thread with
+   nothing drawn, 383 Python calls per frame (V1/V2). Every desktop poll's wake-up coincides with
+   a frame wake-up there; rank the fixes by CPU, not wake-ups (table above).
+2. quest_mode's own application-wide Python filter (`quest_mode.py:146-185`, installed
+   `:284-285`) runs for every event on the Quest, each VR frame's timer event included; its first
+   test compares PySide enum objects (not an int frozenset). Not in the report's filter table.
+3. quest_gl's guard node: an `SoCallback` added to every design's scene (`quest_gl.py:466-486`)
+   whose Python callback `_seen` (`:432-446`, imports `PySide6.QtGui` and asks for the current GL
+   context on each render) runs for every action that traverses the scene (Coin
+   `src/nodes/SoCallback.cpp:163-233`: render, pick, bounding box, search, ...): at least once per
+   eye per frame plus every laser pick. Plus quest_mode's 1 s watch walking every document's views
+   (`quest_mode.py:533-538`). Not measured (needs Quest mode); count it in E3.
+4. `sketch_area_pick`'s Wheel branch has no `_is_view` test (`sketch_area_pick.py:362-364`;
+   `_POINTER_EVENTS` has no Wheel, `:370-375`): a wheel over any widget (browser, lists, a VR
+   panel scrolled with the thumbstick, if delivered as wheel events) schedules a full
+   `update()` of every sketch.
+5. The ViewCube (25 fires/s, 2.4 ms/s in place under VR) keeps running on the Quest, where the 3D
+   view it sits on never paints; no VR or Quest module refers to it (grep `viewcube` in
+   `vr_*.py`, `quest_*.py`: 0). If the main window's VR panel does not show it (unverified),
+   quest_mode can switch it off (`viewcube_ui.disable()`) with no visible change.
+6. With VR presenting, strace shows ~4 `getpid` calls per frame (302/s, V1) that do not come
+   from Fission's Python (no per-frame `getpid` in `fission180/`); probably the GL context's
+   make-current path. Small; for E3 to check on Android.
