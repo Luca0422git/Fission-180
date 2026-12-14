@@ -346,6 +346,6 @@ TYPED_NAME_KINDS = ("save_file", "text_input")
 
 
 def needs_typed_name(kind):
-    """Typing names is not done in VR (spec 8b): Save As (a file dialog that saves) and a
-    question that asks for a text get the note "Type the name on the keyboard"."""
+    """Save As (a file dialog that saves) and a question that asks for a text get the note "Type
+    the name on the pad" (its ABC page, vr_keypad; spec 8b had names on the real keyboard)."""
     return kind in TYPED_NAME_KINDS

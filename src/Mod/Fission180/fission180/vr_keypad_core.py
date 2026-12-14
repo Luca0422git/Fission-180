@@ -13,7 +13,7 @@ extrude into a body"), "=" became Enter, and Next goes to the next value (Tab on
     [ 4     5     6     −      ]
     [ 1     2     3     +      ]
     [ 0     .    unit  Next    ]
-    [          Enter           ]
+    [ ABC  |      Enter        ]
 
 Its keys type into the desktop's own field with real key presses, so the field does what it
 always does with them (25, 1 in, 10+5 ...). This file says which key is where, what a key types
@@ -21,8 +21,8 @@ always does with them (25, 1 in, 10+5 ...). This file says which key is where, w
 Fission180Tests/unit/test_vr_keypad_core.py.
 
 - The first key after the pad opens replaces what the field holds (as a calculator does): a
-  digit, the point, "−" (a negative number) or "(" (a formula). "+", "×", "÷" or "unit" first add
-  to it instead ("× 2" doubles the value).
+  digit, the point, "−" (a negative number), "(" (a formula), a letter (a name). "+", "×", "÷" or
+  "unit" first add to it instead ("× 2" doubles the value).
 - Every later key first puts the field's caret back after what the pad typed: FreeCAD's sketch
   box selects its whole number again after each key while Fission is not the desktop's active
   window, and the next key then replaced it (Luca: "I can only say up to 9 millimeters"). A
@@ -30,6 +30,20 @@ Fission180Tests/unit/test_vr_keypad_core.py.
   gets it typed again first.
 - "unit" types mm; pressed again at once it becomes cm, m, in, ft, then mm again.
 - Enter takes the value; Next is Tab: the next value (a rectangle's width after its height).
+
+Its ABC page (Luca's swarm, 2026-12-14: the VR audit's "you can't type words"): a compact QWERTY
+in the same place, for names (renaming in the browser, a parameter's name), SKETCH > Text, a
+search, and a parameter's name in a formula (width / 2: the letters here, the rest on the
+number page; switching pages keeps what was typed). A field that takes text opens the pad on it:
+
+    [ the field's text                                ]
+    [ q   w   e   r   t   y   u   i   o   p           ]
+    [   a   s   d   f   g   h   j   k   l             ]
+    [ ⇧    z   x   c   v   b   n   m    ⌫             ]
+    [ 123   _   -   [    Space    ]   [  Enter  ]     ]
+
+⇧ makes the next letter a capital; pressed again at once it locks capitals; a third time lets
+go. Keyboard holds the page and Shift around Typing (what the keys type).
 """
 
 import math
@@ -40,19 +54,35 @@ from . import vr_math as m
 BACKSPACE = "⌫"  # ⌫
 ENTER = "Enter"
 NEXT = "Next"
+SHIFT = "⇧"  # ⇧
+SPACE = "Space"
+NUMBERS = "123"  # the pages (and the key on the ABC page that goes to the numbers)
+LETTERS = "ABC"
+ABC = LETTERS  # the key on the number page that goes to the letters
+NUMBERS_KEY = NUMBERS
 OPS = ("+", "−", "×", "÷")  # + − × ÷
+# A row: its keys from the left, each a label (one key wide) or (label, keys wide); a None label
+# is room left free (the ABC page's middle row sits half a key in, as on a real keyboard).
 ROWS = (
     ("(", ")", BACKSPACE, "÷"),
     ("7", "8", "9", "×"),
     ("4", "5", "6", "−"),
     ("1", "2", "3", "+"),
     ("0", ".", "unit", NEXT),
-    (ENTER,),
+    ((ABC, 1), (ENTER, 3)),
 )
-TYPED = {"−": "-", "×": "*", "÷": "/"}
+LETTER_ROWS = (
+    tuple("qwertyuiop"),
+    ((None, 0.5),) + tuple("asdfghjkl") + ((None, 0.5),),
+    ((SHIFT, 1.5),) + tuple("zxcvbnm") + ((BACKSPACE, 1.5),),
+    ((NUMBERS_KEY, 1.5), "_", "-", (SPACE, 4), (ENTER, 2.5)),
+)
+PAGES = {NUMBERS: (ROWS, 4), LETTERS: (LETTER_ROWS, 10)}  # page: (rows, keys across)
+TYPED = {"−": "-", "×": "*", "÷": "/", SPACE: " "}
 UNITS = ("mm", "cm", "m", "in", "ft")
 CHARS = "0123456789.()"
-REPLACING_FIRST = set(CHARS) | {"−"}  # a first key that replaces the field's value
+TEXT_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_- \n")  # (the ABC page's)
+ADDING_FIRST = {"+", "×", "÷"}  # a first key that adds to the field's value; any other replaces it
 # what may start typing into a value box over the 3D view (Extrude's, a sketch tool's): the rest
 # would be the 3D view's own keys there
 VIEW_FIRST_KEYS = set("0123456789.") | {"−", ENTER, NEXT}
@@ -63,7 +93,6 @@ KEY_M = 0.03
 GAP_M = 0.004
 MARGIN_M = 0.005
 DISPLAY_M = 0.022  # the line that shows the field's text
-COLUMNS = 4
 
 # -- where it goes: in the hole of the Y palette's ring, on the left controller --------------------
 RING_INNER_FALLBACK = 0.09  # the ring's inner radius before vr_menus_core says it (RING_INNER_M)
@@ -73,26 +102,28 @@ PAD_LIFT = 0.006  # in front of the palette's picture (the laser meets the pad f
 NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
 
-def layout():
-    """(width, height, [(label, (x, y, w, h))]) in metres (at true size) from the pad's top-left
-    corner."""
-    width = 2 * MARGIN_M + COLUMNS * KEY_M + (COLUMNS - 1) * GAP_M
+def layout(page=NUMBERS):
+    """(width, height, [(label, (x, y, w, h))]) of a page in metres (at true size) from the pad's
+    top-left corner."""
+    rows, columns = PAGES.get(page, PAGES[NUMBERS])
+    width = 2 * MARGIN_M + columns * KEY_M + (columns - 1) * GAP_M
     keys = []
     y = MARGIN_M + DISPLAY_M + GAP_M
-    for row in ROWS:
-        if len(row) == 1:
-            keys.append((row[0], (MARGIN_M, y, width - 2 * MARGIN_M, KEY_M)))
-        else:
-            for column, label in enumerate(row):
-                keys.append((label, (MARGIN_M + column * (KEY_M + GAP_M), y, KEY_M, KEY_M)))
+    for row in rows:
+        at = 0.0  # keys from the left edge
+        for entry in row:
+            label, span = entry if isinstance(entry, tuple) else (entry, 1)
+            if label is not None:
+                keys.append((label, (MARGIN_M + at * (KEY_M + GAP_M), y, span * KEY_M + (span - 1) * GAP_M, KEY_M)))
+            at += span
         y += KEY_M + GAP_M
     height = y - GAP_M + MARGIN_M
     return width, height, keys
 
 
-def display_rect():
+def display_rect(page=NUMBERS):
     """(x, y, w, h) in metres of the line that shows the field's text."""
-    width, _h, _k = layout()
+    width, _h, _k = layout(page)
     return (MARGIN_M, MARGIN_M, width - 2 * MARGIN_M, DISPLAY_M)
 
 
@@ -180,11 +211,11 @@ class Typing:
                 return [("select_all",), ("backspace", 1)]
             return self._erase(1)
         char = TYPED.get(label, label)
-        if label not in OPS and not (len(label) == 1 and label in CHARS):
+        if label not in OPS and not (len(char) == 1 and (char in CHARS or char in TEXT_CHARS)):
             return []
         if self.fresh:
             self.fresh = False
-            if label in REPLACING_FIRST:
+            if label not in ADDING_FIRST:
                 self.text = char
                 return [("select_all",), ("type", char)]
             self.text = current  # (+ × ÷ first: on the value the field holds)
@@ -209,22 +240,88 @@ class Typing:
         return actions
 
 
+PAGE_KEYS = (ABC, NUMBERS_KEY, SHIFT)  # keys that change the pad, not the field
+
+
+class Keyboard:
+    """The whole pad: its page (NUMBERS or LETTERS), Shift (0 off, 1 the next letter, 2 locked)
+    and Typing. press(label, current, multiline) -> Typing's actions; a page or Shift key
+    changes the pad and types nothing. Only the keys of the page shown are keys. multiline:
+    the field holds lines (SKETCH > Text): Enter types a new line and the typing goes on."""
+
+    def __init__(self):
+        self.typing = Typing()
+        self.page = NUMBERS
+        self.shift = 0
+
+    def start(self, page):
+        """A new field: its page, Shift off, the next key replaces its value."""
+        self.page = page if page in PAGES else NUMBERS
+        self.shift = 0
+        self.typing.reset()
+
+    def labels(self, page=None):
+        rows, _columns = PAGES[page or self.page]
+        return {entry[0] if isinstance(entry, tuple) else entry for row in rows for entry in row} - {None}
+
+    def shown(self, label):
+        """The label as the key shows it now (a capital while Shift is on)."""
+        if self.shift and len(label) == 1 and label.isalpha():
+            return label.upper()
+        return label
+
+    def press(self, label, current="", multiline=False):
+        if label not in self.labels():
+            return []
+        if label == ABC:
+            self.page = LETTERS
+            return []
+        if label == NUMBERS_KEY:
+            self.page = NUMBERS
+            return []
+        if label == SHIFT:
+            self.shift = (self.shift + 1) % 3
+            return []
+        if label == ENTER and multiline:
+            label = "\n"
+        elif len(label) == 1 and label.isalpha() and self.shift:
+            label = label.upper()
+            if self.shift == 1:
+                self.shift = 0
+        return self.typing.press(label, current)
+
+
+def view_allows(label, typing):
+    """On the 3D view (a value box beside the shape: Extrude's, a sketch tool's) the keys go to
+    the view, which takes a letter or a space as its own shortcut until a value is being typed
+    (sketch_draw.Boxes): those wait until the pad typed something. A page key is always fine."""
+    if label in PAGE_KEYS:
+        return True
+    char = TYPED.get(label, label)
+    if len(char) == 1 and (char.isalpha() or char in " _"):
+        return bool(typing.text)
+    if typing.fresh:
+        return label in VIEW_FIRST_KEYS
+    return True
+
+
 # A unit a field shows after its number ("12 mm", "12mm", "45 °", "3 in", "2 mm^2", "5 mm/s"):
 # letters (no digits, but a power), or a degree, inch or foot sign; spaces before it.
 UNIT_TAIL = re.compile(r"\s*(?:[^\W\d_]+(?:/[^\W\d_]+)?(?:\^-?\d+|[\u00b2\u00b3])?|\u00b0|\"|')\Z")
 
 
-def caret_after(current, typed):
+def caret_after(current, typed, unit=True):
     """Where the pad's next key goes in the field's text `current` (what it shows now): right
     after `typed` (what the pad typed so far) when the field shows exactly that, or that and a
     unit after it (a spin box's "12 mm" after 1 2); None when it shows anything else (the app
     wrote its own text: "13.27 mm" is not the pad's "1", nor is "12.00 mm" its "12"). The pad
-    then types its text again first (vr_keypad._restore)."""
+    then types its text again first (vr_keypad._restore). unit False (a name): no unit after
+    it either (letters after "Ar" are the app's own: a completion to "Arial")."""
     current = current or ""
     if not typed or not current.startswith(typed):
         return None
     rest = current[len(typed):]
-    if not rest or UNIT_TAIL.match(rest):
+    if not rest or (unit and UNIT_TAIL.match(rest)):
         return len(typed)
     return None
 
@@ -239,6 +336,8 @@ _KEY_NAMES = {
     "*": "Key_Asterisk",
     "/": "Key_Slash",
     " ": "Key_Space",
+    "_": "Key_Underscore",
+    "\n": "Key_Return",
 }
 
 

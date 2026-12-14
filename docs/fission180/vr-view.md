@@ -135,16 +135,26 @@ group of the Y palette fanned out it folds the group back first, the next pull c
   of your left controller**, tilted for reading and fixed to the controller (it moves with your
   hand, never with your head); several sit side by side, the newest nearest the controller; a
   tall dialog is shown smaller. A drop-down list stays on its dialog. Click them with the laser.
-  Windows that need a typed name say "Type the name on the keyboard". A trigger press on the
+  Windows that need a typed name say "Type the name on the pad". A trigger press on the
   design while a menu is open (the right-click menu, a list) only closes the menu, as a mouse
   click beside a menu does.
 - A **number pad** shows up for any value box (Extrude's distance, a line's length, a
-  rectangle's sides ...) on your left controller, between the controller and the tool ring:
-  type with the laser; **+ − × ÷ ( )** are always there, **−** first types a negative number
+  rectangle's sides, **Sketch Dimension**'s value and a sketch fillet's radius, a **Change
+  Parameters** expression ...) on your left controller, between the controller and the tool
+  ring: type with the laser; **+ − × ÷ ( )** are always there, **−** first types a negative number
   (Extrude into the body), **unit** cycles mm / cm / m / in / ft, **Next** goes to the next value
   (Tab: a rectangle's second side), **Enter** applies. The value boxes the desktop shows beside
-  the shape (a sketch tool's, Extrude's next to its arrow) are not drawn in the headset: their
-  value is the line at the top of the number pad.
+  the shape (a sketch tool's, Extrude's next to its arrow, Sketch Dimension's) are not drawn in
+  the headset: their value is the line at the top of the number pad.
+- **Typing words**: a box that takes text (renaming in the browser, a parameter's name, the S
+  search, SKETCH > Text, a dialog's name box) opens the pad on its **ABC page**, a small QWERTY
+  keyboard in the same place. **⇧** makes the next letter a capital (press it twice to lock
+  capitals, once more to let go), **Space**, **⌫**, **Enter** (in SKETCH > Text's box: a new
+  line). **ABC** on the number page and **123** on the ABC page switch pages and keep what you
+  typed, so a formula such as `width/2` is: ABC, w i d t h, 123, ÷ 2, Enter. The letter keys are
+  smaller than the number keys (about 12 mm against 23 mm) so the keyboard fits inside the tool
+  ring. On a value box beside the shape (a sketch tool's) a letter goes in only once a value is
+  being typed (before that the sketch takes letters as its shortcuts).
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
 ending the app from Virtual Desktop's menu.
@@ -166,7 +176,6 @@ hand tracking) and, now and then, the frames per second and the scale.
 - **No OpenXR see-through with Virtual Desktop**: use its green screen on the void colour.
 - Undo while drawing lines: the Line tool goes on from the last line's end only when the
   desktop window shows that end; otherwise click where the next line starts.
-- Typing names (Save As, renaming) is on the real keyboard.
 - ≡ > VR's draw styles (**As is**, **Shaded**, **Wireframe** ...) and the navigation bar page's
   **Visual Style** both set how the 3D view is drawn: the last one you pick wins, but each
   keeps its own tick, so they can disagree (VR's are FreeCAD's draw styles; Visual Style is

@@ -23,6 +23,16 @@ boxes), so the laser on it never falls through. What it typed ends with it (revi
 1 2 typed, something else clicked, back on the field, 5 made 125): once it has gone, or the
 trigger went down anywhere but on the pad, the next key replaces the value, as the first does.
 A key goes only to its field's widget, never to whatever else has the keyboard.
+
+The VR audit (2026-12-14: "you can't type a sketch dimension", "you can't type words", "Change
+Parameters can't be edited"): the pad serves every field that takes typing, not only numbers.
+A number field (a spin box, a number-only field, the value boxes beside the shape, Sketch
+Dimension's box, a formula box such as Change Parameters' Expression cells) opens it on its
+number page; any other line edit (a name: renaming in the browser, a parameter's name, the S
+search, a dialog's name box) and Fission's own text boxes (SKETCH > Text) on its ABC page, a
+compact QWERTY in the same place (vr_keypad_core.Keyboard). ABC / 123 switch pages without
+losing what was typed (width / 2 in a value box). A field can ask for a page with the property
+PAGE_PROPERTY ("123" or "ABC").
 """
 
 from . import vr_keypad_core as core
@@ -75,34 +85,76 @@ def _colour(name):
 # tool's (sketch_draw.Boxes). Neither takes the keyboard by itself: on the desktop, numbers typed
 # on the 3D view go to them (taskui.TypeOverView, the sketch's own key filter).
 VIEW_BOX_NAMES = ("Fission180ArrowValue", "Fission180SketchValue")
+# Number boxes that take the keyboard (the pad types into them as into any field): Sketch
+# Dimension's value box over the 3D view (sketch_mode.DimensionEditor, also a sketch fillet's
+# radius), which VR does not draw either: its value is on the pad's top line.
+NUMBER_BOX_NAMES = ("Fission180DimensionValue",)
+PAGE_PROPERTY = "fission180_pad"  # a field's own choice of page: "123" or "ABC"
+TEXT_BOXES = (QtWidgets.QPlainTextEdit, QtWidgets.QTextEdit)  # (Fission's own: SKETCH > Text)
 
 
 def _numeric(edit):
     return isinstance(edit.validator(), (QtGui.QIntValidator, QtGui.QDoubleValidator))
 
 
+def _own_text_box(widget):
+    """A text box of several lines the pad types into: Fission's own (SKETCH > Text's), or one
+    that asks for a page. FreeCAD's (the Python console, a macro editor) are not shown in VR."""
+    try:
+        return widget.objectName().startswith("Fission180") or widget.property(PAGE_PROPERTY) in core.PAGES
+    except Exception:
+        return False
+
+
 def value_field(widget):
-    """The value field this widget is (or the spin box whose line edit it is), else None: a spin
-    box (FreeCAD's QuantitySpinBox: every dialog's Distance, Angle...), Fission's value boxes, a
-    line edit that takes numbers only. Any other line edit (a name, a search) is not (review M5):
-    names are typed on the keyboard (spec 8b)."""
+    """The field the pad types into that this widget is (or the spin box whose line edit it is),
+    else None: a spin box (FreeCAD's QuantitySpinBox: every dialog's Distance, Angle...), any
+    line edit (a number, a formula, a name, a search: page_for says which page), Fission's own
+    text boxes. Greyed, hidden or read-only ones are not."""
     if widget is None or not vp.alive(widget):
         return None
     if isinstance(widget, QtWidgets.QAbstractSpinBox):
         field = widget
     elif isinstance(widget, QtWidgets.QLineEdit):
         parent = widget.parentWidget()
-        if isinstance(parent, QtWidgets.QAbstractSpinBox):
-            field = parent
-        elif widget.objectName() in VIEW_BOX_NAMES or _numeric(widget):
-            field = widget
-        else:
-            return None
+        field = parent if isinstance(parent, QtWidgets.QAbstractSpinBox) else widget
+    elif isinstance(widget, TEXT_BOXES) and _own_text_box(widget):
+        field = widget
     else:
         return None
     if not field.isEnabled() or not field.isVisible() or field.isReadOnly():
         return None
     return field
+
+
+def page_for(field):
+    """The page the pad opens on for this field: the one it asks for (PAGE_PROPERTY); the
+    number page for a spin box, a number-only field, a value box (beside the shape, Sketch
+    Dimension's, a formula box: parameters_complete.is_value_box) and FreeCAD's expression
+    field; the ABC page for any other text."""
+    try:
+        asked = field.property(PAGE_PROPERTY)
+        if asked in core.PAGES:
+            return asked
+        if isinstance(field, QtWidgets.QAbstractSpinBox):
+            return core.NUMBERS
+        if isinstance(field, QtWidgets.QLineEdit):
+            if field.objectName() in VIEW_BOX_NAMES + NUMBER_BOX_NAMES or _numeric(field):
+                return core.NUMBERS
+            if "Expression" in field.metaObject().className():  # (FreeCAD's fx field)
+                return core.NUMBERS
+            from . import parameters_complete
+
+            if parameters_complete.is_value_box(field):
+                return core.NUMBERS
+        return core.LETTERS
+    except Exception as exc:
+        vp._warn_once("number pad page", exc)
+        return core.NUMBERS
+
+
+def _multiline(field):
+    return isinstance(field, TEXT_BOXES)
 
 
 def view_widgets(view):
@@ -164,6 +216,8 @@ def focus_field(view=None):
 
 def field_text(field):
     try:
+        if _multiline(field):
+            return field.toPlainText()
         return field.text()
     except Exception:
         return ""
@@ -174,8 +228,9 @@ def _key_code(char):
 
 
 def editor_of(field):
-    """The line edit that holds a field's text (the field itself, or a spin box's), or None."""
-    if isinstance(field, QtWidgets.QLineEdit):
+    """The editor that holds a field's text (the field itself, or a spin box's line edit), or
+    None."""
+    if isinstance(field, (QtWidgets.QLineEdit,) + TEXT_BOXES):
         return field
     try:
         for edit in field.findChildren(QtWidgets.QLineEdit):
@@ -184,6 +239,16 @@ def editor_of(field):
     except RuntimeError:
         pass
     return None
+
+
+def _caret_to(edit, at):
+    """The caret at `at` in the editor's text, nothing selected."""
+    if _multiline(edit):
+        cursor = edit.textCursor()
+        cursor.setPosition(max(0, min(at, len(edit.toPlainText()))))
+        edit.setTextCursor(cursor)
+    else:
+        edit.setCursorPosition(at)
 
 
 def _restore(field, target, typed):
@@ -199,15 +264,17 @@ def _restore(field, target, typed):
     if not typed:
         edit.selectAll()
         return
-    at = core.caret_after(edit.text(), typed)
+    # (a unit after the number only in a number field: in a name, letters after what the pad
+    # typed are the app's own, a completion)
+    at = core.caret_after(field_text(edit), typed, unit=page_for(field) == core.NUMBERS)
     if at is not None:
-        edit.setCursorPosition(at)
+        _caret_to(edit, at)
         return
     edit.selectAll()
     receiver = target if vp.alive(target) else field
     for index, char in enumerate(typed):
         if index:
-            edit.setCursorPosition(min(index, len(edit.text())))
+            _caret_to(edit, min(index, len(field_text(edit))))
         for kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
             QtWidgets.QApplication.sendEvent(receiver, QtGui.QKeyEvent(kind, _key_code(char), QtCore.Qt.NoModifier,
                                                                         char))
@@ -222,7 +289,7 @@ def _select_all(field):
 def _end(field):
     edit = editor_of(field) if vp.alive(field) else None
     if edit is not None:
-        edit.end(False)
+        _caret_to(edit, len(field_text(edit)))
 
 
 def _sketch_keys(field):
@@ -251,8 +318,9 @@ class Layer:
     name = "keypad"
 
     def __init__(self, ctx=None):
-        self.typing = core.Typing()
-        self.panel = None
+        self.keys = core.Keyboard()  # its page, Shift and what the keys type (keys.typing)
+        self.pages = {}  # page: (its panel, its scale, its keys): one panel a page, made when needed
+        self.panel = None  # the panel of the page shown
         self.scale = 1.0  # the pad's size against the true-size layout
         self.field = None  # the value field the pad types into now (None: between fields)
         self.target = None  # the widget the key presses go to (the focus widget, or the 3D view)
@@ -269,7 +337,20 @@ class Layer:
         self._press_mark = None  # the last VR press seen (vr_panels.STATE["last_press"])
         self._painted = None
         self._keys = core.layout()[2]
+        self._parent = None  # (the left controller's node: where the pages' panels go)
         self._closed = False
+
+    @property
+    def typing(self):
+        return self.keys.typing
+
+    @property
+    def page(self):
+        """The page shown: vr_keypad_core.NUMBERS ("123") or LETTERS ("ABC")."""
+        return self.keys.page
+
+    def _mine(self, panel):
+        return panel is not None and any(panel is made[0] for made in self.pages.values())
 
     # -- each frame -------------------------------------------------------------------------------
     def update(self, ctx):
@@ -301,7 +382,7 @@ class Layer:
         press = vp.STATE.get("last_press")
         if press is not self._press_mark:
             self._press_mark = press
-            if press is not None and (self.panel is None or press.get("panel") is not self.panel):
+            if press is not None and not self._mine(press.get("panel")):
                 # the trigger went down elsewhere: the pad lets go, and what it typed is done
                 # (the next key replaces the value, as the first one does)
                 self.sticky = False
@@ -325,7 +406,7 @@ class Layer:
         if field is not self.held:
             self.held = field
             self.done = None
-            self.typing.reset()
+            self.keys.start(page_for(field) if mode == "field" else core.NUMBERS)
             if mode == "field":
                 _sketch_keys(field)
         if self.done is field:
@@ -337,33 +418,52 @@ class Layer:
                 self._hide()
                 return
             self.done = None
-            self.typing.reset()
+            self.keys.start(page_for(field) if mode == "field" else core.NUMBERS)
         self.field, self.target, self.mode = field, target, mode
         self.sticky = mode == "field"
         self.until = now + GRACE_S
-        if self.panel is None or self.panel.destroyed:
-            self._make(ctx)
-        self.panel.set_pose(core.pad_pose(vp.hand_frame(), self.panel.width_m))
-        self.panel.visible = True
+        self._parent = ctx.room.left
+        self._show_page()
         self._paint()
 
-    def _make(self, ctx):
-        """The pad's panel on the left controller, as big as fits in the ring's hole."""
+    def _show_page(self):
+        """The panel of the page the pad is on, shown in its place (the other page's hidden)."""
+        page = self.keys.page
+        made = self.pages.get(page)
+        if made is None or made[0].destroyed:
+            if self._parent is None:
+                return
+            made = self.pages[page] = self._make(page, self._parent)
+        panel, scale, keys = made
+        if panel is not self.panel:
+            for other, _scale, _keys in self.pages.values():
+                if other is not panel and not other.destroyed:
+                    other.visible = False
+            self.panel, self.scale, self._keys = panel, scale, keys
+            self.lit = None
+            self._painted = None
+        panel.set_pose(core.pad_pose(vp.hand_frame(), panel.width_m))
+        panel.visible = True
+
+    def _make(self, page, parent):
+        """A page's panel on the left controller, as big as fits in the ring's hole: (panel,
+        scale, keys)."""
         from . import vr_menus_core
 
-        width, height, self._keys = core.layout()
-        self.scale = core.fit_scale(core.ring_inner(vr_menus_core), width, height)
-        self.panel = vp.Panel("number pad", width * self.scale, height * self.scale, ctx.room.left,
-                              px_per_m=PX_PER_M / self.scale)
-        self.panel.on_hover = self._hover
-        self.panel.on_leave = self._leave
-        self.panel.on_press = self._press
-        self.panel.on_release = self._release
-        self._painted = None
+        width, height, keys = core.layout(page)
+        scale = core.fit_scale(core.ring_inner(vr_menus_core), width, height)
+        name = "number pad" if page == core.NUMBERS else "letter pad"
+        panel = vp.Panel(name, width * scale, height * scale, parent, px_per_m=PX_PER_M / scale)
+        panel.on_hover = self._hover
+        panel.on_leave = self._leave
+        panel.on_press = self._press
+        panel.on_release = self._release
+        return panel, scale, keys
 
     def _hide(self):
-        if self.panel is not None and not self.panel.destroyed:
-            self.panel.visible = False
+        for panel, _scale, _keys in self.pages.values():
+            if not panel.destroyed:
+                panel.visible = False
         self.lit = self.down = None
 
     def visible(self):
@@ -371,8 +471,10 @@ class Layer:
 
     # -- the picture ------------------------------------------------------------------------------
     def _paint(self):
+        if self.panel is None or self.panel.destroyed:
+            return
         text = field_text(self.field) if self.field is not None else ""
-        look = (text, self.lit, self.down)
+        look = (self.panel, text, self.lit, self.down, self.keys.shift)
         if look == self._painted:
             return
         self._painted = look
@@ -380,25 +482,27 @@ class Layer:
 
     def _draw(self, painter, w, h, text):
         s = PX_PER_M
+        page = self.keys.page
         painter.setPen(QtCore.Qt.NoPen)
         painter.setBrush(_colour("pad"))
         painter.drawRoundedRect(QtCore.QRectF(0, 0, w, h), 0.008 * s, 0.008 * s)
-        dx, dy, dw, dh = (v * s for v in core.display_rect())
+        dx, dy, dw, dh = (v * s for v in core.display_rect(page))
         painter.setBrush(_colour("display"))
         painter.drawRoundedRect(QtCore.QRectF(dx, dy, dw, dh), 6, 6)
         font = painter.font()
         font.setPixelSize(int(dh * 0.6))
         painter.setFont(font)
         painter.setPen(_colour("display_text"))
-        shown = painter.fontMetrics().elidedText(text, QtCore.Qt.ElideLeft, int(dw - 16))
+        line = text.replace("\n", " \u21b5 ")  # (a text of several lines on one line: ↵ between)
+        shown = painter.fontMetrics().elidedText(line, QtCore.Qt.ElideLeft, int(dw - 16))
         painter.drawText(QtCore.QRectF(dx + 8, dy, dw - 16, dh), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignRight, shown)
         for label, (x, y, kw, kh) in self._keys:
             rect = QtCore.QRectF(x * s, y * s, kw * s, kh * s)
-            if label == core.ENTER:
-                colour = "equals"
+            if label == core.ENTER or (label == core.SHIFT and self.keys.shift):
+                colour = "equals"  # (Shift lit while it is on)
             elif label in core.OPS:
                 colour = "op"
-            elif label in "0123456789." and len(label) == 1:
+            elif len(label) == 1 and (label in "0123456789._-" or label.isalpha()) or label == core.SPACE:
                 colour = "digit"
             else:
                 colour = "other"
@@ -416,7 +520,11 @@ class Layer:
             key_font.setBold(label in (core.ENTER, core.NEXT))
             painter.setFont(key_font)
             painter.setPen(_colour("text"))
-            painter.drawText(rect, QtCore.Qt.AlignCenter, label)
+            painter.drawText(rect, QtCore.Qt.AlignCenter, self.keys.shown(label))
+            if label == core.SHIFT and self.keys.shift == 2:  # capitals locked: a bar under ⇧
+                bar = QtCore.QRectF(rect.center().x() - kh * s * 0.18, rect.bottom() - kh * s * 0.2,
+                                    kh * s * 0.36, kh * s * 0.06)
+                painter.fillRect(bar, _colour("text"))
 
     # -- the laser on the pad ----------------------------------------------------------------------
     def _key_at(self, x, y):
@@ -441,13 +549,18 @@ class Layer:
             if label is None:
                 return
             self.down = label
-            if self.field is None or not vp.alive(self.field) or (
-                    self.mode == "view" and self.typing.fresh and label not in core.VIEW_FIRST_KEYS):
-                # (no field this moment; or on the 3D view a unit, a bracket, ⌫ first: the
-                # view would take them as its own keys)
+            if label in core.PAGE_KEYS:  # (ABC, 123, ⇧: the pad changes, nothing is typed)
+                self.keys.press(label)
+                self._show_page()
                 self._paint()
                 return
-            actions = self.typing.press(label, field_text(self.field))
+            if self.field is None or not vp.alive(self.field) or (
+                    self.mode == "view" and not core.view_allows(label, self.typing)):
+                # (no field this moment; or on the 3D view a unit, a bracket, ⌫ first, a letter
+                # before a value is being typed: the view would take them as its own keys)
+                self._paint()
+                return
+            actions = self.keys.press(label, field_text(self.field), multiline=_multiline(self.field))
             if self.mode == "view":
                 # the view's box selects its value itself at the first key, and puts what is
                 # typed where it goes; Ctrl+A and End are the 3D view's own keys there
@@ -509,10 +622,11 @@ class Layer:
     def close(self):
         self._closed = True
         try:
-            if self.panel is not None:
-                self.panel.destroy()
+            for panel, _scale, _keys in self.pages.values():
+                panel.destroy()
         except Exception as exc:
             vp._warn_once("closing the number pad", exc)
+        self.pages = {}
         self.panel = None
         self.field = self.target = self.held = None
 

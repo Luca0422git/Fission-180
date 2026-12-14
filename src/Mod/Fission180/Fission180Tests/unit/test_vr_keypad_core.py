@@ -96,7 +96,7 @@ class Keys(unittest.TestCase):
         self.assertIn(core.ENTER, rects)
         self.assertIn(core.NEXT, rects)
         self.assertGreater(rects[core.ENTER][2], 3 * core.KEY_M)  # a wide Enter bar
-        self.assertEqual(core.ROWS[-1], (core.ENTER,))
+        self.assertEqual(core.ROWS[-1], ((core.ABC, 1), (core.ENTER, 3)))  # the ABC key beside it
 
     def test_every_key_once(self):
         _w, _h, keys = core.layout()
@@ -262,10 +262,162 @@ class CaretBack(unittest.TestCase):
         for shown in ("12 mm", "12mm", "12 °", "12°", '12"', "12 in", "12 mm^2", "12 mm²", "12 µm", "12 mm/s"):
             self.assertEqual(core.caret_after(shown, "12"), 2, shown)
 
+    def test_a_name_has_no_unit_after_it(self):
+        """In a name field, letters after what the pad typed are the app's (a completion)."""
+        self.assertIsNone(core.caret_after("Arial", "Ar", unit=False))
+        self.assertEqual(core.caret_after("Ar", "Ar", unit=False), 2)
+        self.assertEqual(core.caret_after("a\nb", "a\nb", unit=False), 3)
+
     def test_anything_else_is_the_apps_own_text(self):
         for shown, pad in (("13.27 mm", "1"), ("12.00 mm", "12"), ("125", "12"), ("1e3", "1"), ("12 + 3", "12"),
                            ("", "1"), ("7", "1"), ("12 mm 3", "12")):
             self.assertIsNone(core.caret_after(shown, pad), (shown, pad))
+
+
+def typed_on(keys, text="10 mm", page=None, multiline=False):
+    """What the field shows after these keys pressed on the whole pad (its pages, Shift)."""
+    field = Field(text)
+    pad = core.Keyboard()
+    pad.start(page or core.NUMBERS)
+    for key in keys:
+        field.apply(pad.press(key, field.text, multiline=multiline))
+    return field.text, field.enters
+
+
+class LetterPage(unittest.TestCase):
+    """Luca's swarm (2026-12-14): the audit's items 5 and 6, "you can't type words": an ABC page
+    on the pad (a compact QWERTY in the same place) for names, the text of SKETCH > Text, a
+    search, and a parameter's name in a formula (width/2)."""
+
+    def labels(self, page):
+        return [label for label, _rect in core.layout(page)[2]]
+
+    def test_qwerty_rows(self):
+        rows = ["".join(label for label in self.labels(core.LETTERS) if len(label) == 1 and label.isalpha()
+                        and core.layout(core.LETTERS)[2][self.labels(core.LETTERS).index(label)][1][1] == y)
+                for y in sorted({rect[1] for _l, rect in core.layout(core.LETTERS)[2]})]
+        self.assertEqual([r for r in rows if r][:3], ["qwertyuiop", "asdfghjkl", "zxcvbnm"])
+
+    def test_every_letter_once_and_the_keys_text_needs(self):
+        labels = self.labels(core.LETTERS)
+        self.assertEqual(len(labels), len(set(labels)))
+        for letter in "abcdefghijklmnopqrstuvwxyz":
+            self.assertIn(letter, labels)
+        for key in (core.SHIFT, core.SPACE, core.BACKSPACE, core.ENTER, core.NUMBERS_KEY, "_", "-"):
+            self.assertIn(key, labels)
+
+    def test_keys_do_not_overlap_and_stay_on_the_pad(self):
+        width, height, keys = core.layout(core.LETTERS)
+        for i, (_a, (ax, ay, aw, ah)) in enumerate(keys):
+            self.assertTrue(0.0 <= ax and ax + aw <= width + 1e-9 and 0.0 <= ay and ay + ah <= height + 1e-9)
+            for _b, (bx, by, bw, bh) in keys[i + 1:]:
+                self.assertTrue(ax + aw <= bx or bx + bw <= ax or ay + ah <= by or by + bh <= ay)
+
+    def test_a_wide_space_and_enter(self):
+        rects = dict(core.layout(core.LETTERS)[2])
+        self.assertGreater(rects[core.SPACE][2], 3 * core.KEY_M)
+        self.assertGreater(rects[core.ENTER][2], rects["q"][2])
+
+    def test_number_page_has_the_abc_key(self):
+        self.assertIn(core.ABC, self.labels(core.NUMBERS))
+        self.assertNotIn(core.ABC, self.labels(core.LETTERS))
+        self.assertEqual(core.layout(), core.layout(core.NUMBERS))
+
+    def test_fits_the_ring_with_keys_big_enough_to_hit(self):
+        """In the same hole of the Y palette's ring as the number pad (vr_menus_core.RING_INNER_M),
+        its letters at least 10 mm wide (the number keys are about 23 mm)."""
+        from fission180 import vr_menus_core
+
+        radius = core.ring_inner(vr_menus_core)
+        width, height, keys = core.layout(core.LETTERS)
+        scale = core.fit_scale(radius, width, height)
+        far = math.hypot(core.PAD_GAP + scale * width, scale * height / 2.0)
+        self.assertLessEqual(far, radius - core.PAD_EDGE + 1e-9)
+        self.assertGreaterEqual(dict(keys)["q"][2] * scale, 0.010)
+
+    def test_display_on_every_page(self):
+        for page in core.PAGES:
+            x, y, w, h = core.display_rect(page)
+            width, _h, keys = core.layout(page)
+            self.assertAlmostEqual(x + w + core.MARGIN_M, width)
+            self.assertTrue(all(rect[1] >= y + h for _l, rect in keys))
+
+
+class PadKeys(unittest.TestCase):
+    """The whole pad: its two pages and Shift around Typing."""
+
+    def test_a_name(self):
+        self.assertEqual(typed_on(["b", "o", "l", "t", core.ENTER], "Body", core.LETTERS), ("bolt", 1))
+
+    def test_shift_once_is_one_capital(self):
+        keys = [core.SHIFT, "b", "r", "a", "c", "k", "e", "t"]
+        self.assertEqual(typed_on(keys, "Body", core.LETTERS), ("Bracket", 0))
+
+    def test_shift_twice_locks_capitals_a_third_time_lets_go(self):
+        keys = [core.SHIFT, core.SHIFT, "m", "x", core.SHIFT, "a"]
+        self.assertEqual(typed_on(keys, "", core.LETTERS), ("MXa", 0))
+
+    def test_shift_shows_capitals(self):
+        pad = core.Keyboard()
+        pad.start(core.LETTERS)
+        self.assertEqual(pad.shown("q"), "q")
+        pad.press(core.SHIFT)
+        self.assertEqual(pad.shown("q"), "Q")
+        self.assertEqual(pad.shown(core.ENTER), core.ENTER)
+        self.assertEqual(pad.shift, 1)
+
+    def test_space_underscore_and_hyphen(self):
+        keys = ["m", "3", core.SPACE, "b", "_", "x", "-", "y"]
+        self.assertEqual(typed_on(keys, "", core.LETTERS)[0], "m b_x-y")  # (3 is on the other page)
+
+    def test_a_formula_across_both_pages(self):
+        """width/2: the name on the ABC page, the rest on the number page; switching pages
+        keeps what was typed (the first key replaced the value)."""
+        keys = [core.ABC, "w", "i", "d", "t", "h", core.NUMBERS_KEY, "÷", "2", core.ENTER]
+        self.assertEqual(typed_on(keys, "12 mm"), ("width/2", 1))
+
+    def test_switching_pages_types_nothing(self):
+        pad = core.Keyboard()
+        pad.start(core.NUMBERS)
+        self.assertEqual(pad.press(core.ABC, "12"), [])
+        self.assertEqual(pad.page, core.LETTERS)
+        self.assertEqual(pad.press(core.NUMBERS_KEY, "12"), [])
+        self.assertEqual(pad.page, core.NUMBERS)
+        self.assertTrue(pad.typing.fresh)  # (the next key still replaces the value)
+
+    def test_start_opens_a_page_afresh(self):
+        pad = core.Keyboard()
+        pad.start(core.LETTERS)
+        pad.press(core.SHIFT)
+        pad.press("a", "x")
+        pad.start(core.NUMBERS)
+        self.assertEqual((pad.page, pad.shift, pad.typing.fresh), (core.NUMBERS, 0, True))
+
+    def test_letters_on_the_number_page_are_not_keys(self):
+        pad = core.Keyboard()
+        pad.start(core.NUMBERS)
+        self.assertEqual(pad.press("q", "1"), [])
+
+    def test_enter_in_a_text_of_several_lines_is_a_new_line(self):
+        """SKETCH > Text's box holds lines: Enter starts the next one (as on the desktop), and
+        the typing goes on (the next letter does not replace the text)."""
+        keys = ["a", core.ENTER, "b"]
+        self.assertEqual(typed_on(keys, "Text", core.LETTERS, multiline=True), ("a\nb", 0))
+
+    def test_view_keys(self):
+        """On the 3D view (a sketch tool's box) a letter is the tool's shortcut until something
+        was typed (the tool takes letters into its box once a value is being typed)."""
+        pad = core.Keyboard()
+        pad.start(core.NUMBERS)
+        self.assertFalse(core.view_allows("w", pad.typing))
+        self.assertFalse(core.view_allows(core.SPACE, pad.typing))
+        self.assertTrue(core.view_allows("2", pad.typing))
+        self.assertTrue(core.view_allows(core.ABC, pad.typing))  # (a page: nothing typed)
+        pad.press("2", "10 mm")
+        self.assertTrue(core.view_allows("w", pad.typing))
+        pad.press(core.BACKSPACE, "2")
+        self.assertFalse(core.view_allows("w", pad.typing))  # (emptied again)
+        self.assertTrue(core.view_allows("(", pad.typing))
 
 
 class KeyCodes(unittest.TestCase):
@@ -276,6 +428,10 @@ class KeyCodes(unittest.TestCase):
         self.assertEqual(core.key_name("-"), "Key_Minus")
         self.assertEqual(core.key_name("m"), "Key_M")
         self.assertEqual(core.key_name("("), "Key_ParenLeft")
+        self.assertEqual(core.key_name("M"), "Key_M")
+        self.assertEqual(core.key_name("_"), "Key_Underscore")
+        self.assertEqual(core.key_name(" "), "Key_Space")
+        self.assertEqual(core.key_name("\n"), "Key_Return")
 
 
 _S = math.sqrt(0.5)
