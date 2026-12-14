@@ -2,10 +2,24 @@
 // Fission 180 VR view: the platform headers OpenXR's OpenGL binding needs, in the order it
 // needs them. Windows: WGL (the HDC and HGLRC of Fission's 3D view). Linux: GLX (Xlib), only
 // when the build found GL/glx.h (FISSION180_XR_XLIB); otherwise VR is reported as unavailable.
+// Android (the Quest): OpenGL ES through EGL, with gl4es in between (xr_android.h).
 
 #pragma once
 
-#if defined(_WIN32)
+#if defined(__ANDROID__)
+// The Quest. Every desktop OpenGL call in this module is gl4es' own: the build force-includes
+// f180_gl_names.h (glEnable is f180_glEnable, which only libgl4es_f180.so has) and finds gl4es'
+// GL/gl.h after the NDK's headers (-idirafter). The few calls that must reach the real OpenGL ES
+// (attaching OpenXR's pictures, sRGB, reading a picture back) go through xr_android.h.
+#include <jni.h>
+#include <EGL/egl.h>
+#include <GL/gl.h>
+#include <gl4esinit.h>  // (gl4es_GetProcAddress: run-time lookups by name go to gl4es only)
+#define XR_USE_PLATFORM_ANDROID
+#define XR_USE_GRAPHICS_API_OPENGL_ES
+#define FISSION180_XR_SUPPORTED 1
+#define F180_APIENTRY
+#elif defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

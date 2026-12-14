@@ -7,10 +7,17 @@
 //            moment the pictures will be shown;
 //   (Python changes its room: the design, menus, the laser, from what wait() read)
 //   render() both eyes drawn by Coin from Python's room, then xrEndFrame.
+//
+// Android (the Quest, Meta's OpenXR runtime): the same, with what only Android needs inside
+// "#if defined(__ANDROID__)" (the desktop code is unchanged): Khronos' Android loader, OpenGL ES
+// through EGL in VR's own context, gl4es in between, OpenXR's pictures attached with the real
+// OpenGL ES call, real see-through (XR_FB_passthrough), Meta's newer controllers' profiles.
+// xr_android.h says why; docs/fission180/quest-native/fission180xr-android.md has the details.
 
 #include "xr_platform.h"  // first: windows.h / GLX before OpenXR's platform header
 
 #include "xr_view.h"
+#include "xr_android.h"  // (Android only; empty elsewhere)
 
 #include <Inventor/SbViewportRegion.h>
 #include <Inventor/actions/SoGLRenderAction.h>
@@ -111,6 +118,9 @@ struct GLFunctions
             return nullptr;
         }
         return p;
+#elif defined(__ANDROID__)
+        // (gl4es' own functions: a lookup by name never reaches Android's OpenGL ES)
+        return gl4es_GetProcAddress(name);
 #else
         return reinterpret_cast<void*>(glXGetProcAddressARB(reinterpret_cast<const GLubyte*>(name)));
 #endif
@@ -157,7 +167,11 @@ struct EyeTarget
 {
     XrSwapchain swapchain = XR_NULL_HANDLE;
     int32_t width = 0, height = 0;
+#if defined(__ANDROID__)
+    std::vector<XrSwapchainImageOpenGLESKHR> images;
+#else
     std::vector<XrSwapchainImageOpenGLKHR> images;
+#endif
     GLuint framebuffer = 0;
     GLuint depth = 0;
 };
@@ -202,6 +216,10 @@ private:
     bool drawEyes(XrCompositionLayerProjectionView projected[2]);
     void renderEye(int eye, const XrView& view, uint32_t imageIndex);
     bool endFrame(const XrCompositionLayerProjectionView* projected, std::string& message);
+#if defined(__ANDROID__)
+    void createPassthrough();
+    bool showRoom(bool show);
+#endif
 
     XrInstance _instance = XR_NULL_HANDLE;
     XrSystemId _system = XR_NULL_SYSTEM_ID;
@@ -244,6 +262,26 @@ private:
     PFN_xrCreateHandTrackerEXT _createHandTracker = nullptr;
     PFN_xrDestroyHandTrackerEXT _destroyHandTracker = nullptr;
     PFN_xrLocateHandJointsEXT _locateHandJoints = nullptr;
+#if defined(__ANDROID__)
+    // the Quest: Meta's newer controllers' own profiles, the room through the headset's cameras
+    // (XR_FB_passthrough: a layer under the pictures, running only while Python's background
+    // alpha is under 1)
+    bool _touchProExt = false;    // XR_FB_touch_controller_pro (Quest Pro's controllers)
+    bool _touchPlusExt = false;   // XR_META_touch_controller_plus (Quest 3 / 3S controllers)
+    bool _passthroughExt = false;
+    bool _seeThrough = false;     // the real room can show where the background's alpha is under 1
+    XrPassthroughFB _passthrough = XR_NULL_HANDLE;
+    XrPassthroughLayerFB _passthroughLayer = XR_NULL_HANDLE;
+    bool _passthroughShown = false;
+    PFN_xrCreatePassthroughFB _createPassthrough = nullptr;
+    PFN_xrDestroyPassthroughFB _destroyPassthrough = nullptr;
+    PFN_xrPassthroughStartFB _passthroughStart = nullptr;
+    PFN_xrPassthroughPauseFB _passthroughPause = nullptr;
+    PFN_xrCreatePassthroughLayerFB _createPassthroughLayer = nullptr;
+    PFN_xrDestroyPassthroughLayerFB _destroyPassthroughLayer = nullptr;
+    PFN_xrPassthroughLayerResumeFB _passthroughLayerResume = nullptr;
+    PFN_xrPassthroughLayerPauseFB _passthroughLayerPause = nullptr;
+#endif
 
     // the frame between wait() and render()
     bool _frameBegun = false;
@@ -269,20 +307,41 @@ private:
 
 bool Session::createInstance(std::string& message)
 {
+#if defined(__ANDROID__)
+    if (!Android::startLoader(message)) {
+        return false;
+    }
+#endif
     uint32_t count = 0;
     XrResult r = xrEnumerateInstanceExtensionProperties(nullptr, 0, &count, nullptr);
     if (XR_FAILED(r)) {
+#if defined(__ANDROID__)
+        message = "the headset's VR runtime did not answer (" + resultText(XR_NULL_HANDLE, r) + ")";
+#else
         message = "no VR runtime found (" + resultText(XR_NULL_HANDLE, r)
             + "). Start Virtual Desktop's streamer (with VDXR as the OpenXR runtime), SteamVR or Meta's PC app first.";
+#endif
         return false;
     }
     std::vector<XrExtensionProperties> extensions(count, {XR_TYPE_EXTENSION_PROPERTIES});
     xrEnumerateInstanceExtensionProperties(nullptr, count, &count, extensions.data());
     bool opengl = false;
+#if defined(__ANDROID__)
+    bool androidInstance = false;
+#endif
     for (const auto& e : extensions) {
+#if defined(__ANDROID__)
+        auto is = [&](const char* name) { return std::strcmp(e.extensionName, name) == 0; };
+        opengl = opengl || is(XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME);
+        androidInstance = androidInstance || is(XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME);
+        _passthroughExt = _passthroughExt || is(XR_FB_PASSTHROUGH_EXTENSION_NAME);
+        _touchProExt = _touchProExt || is(XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME);
+        _touchPlusExt = _touchPlusExt || is(XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME);
+#else
         if (std::strcmp(e.extensionName, XR_KHR_OPENGL_ENABLE_EXTENSION_NAME) == 0) {
             opengl = true;
         }
+#endif
         if (std::strcmp(e.extensionName, XR_EXT_HAND_TRACKING_EXTENSION_NAME) == 0) {
             _handTrackingExt = true;
         }
@@ -290,11 +349,31 @@ bool Session::createInstance(std::string& message)
             _localFloorExt = true;
         }
     }
+#if defined(__ANDROID__)
+    if (!opengl) {
+        message = "the headset's VR runtime cannot take OpenGL ES pictures (no XR_KHR_opengl_es_enable)";
+        return false;
+    }
+    if (!androidInstance) {
+        message = "the headset's VR runtime cannot start an Android app (no XR_KHR_android_create_instance)";
+        return false;
+    }
+    std::vector<const char*> enable = {XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME,
+                                       XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME};
+    for (auto [on, name] : {std::pair<bool, const char*> {_passthroughExt, XR_FB_PASSTHROUGH_EXTENSION_NAME},
+                            {_touchProExt, XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME},
+                            {_touchPlusExt, XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME}}) {
+        if (on) {
+            enable.push_back(name);
+        }
+    }
+#else
     if (!opengl) {
         message = "the active VR runtime cannot take OpenGL pictures (no XR_KHR_opengl_enable)";
         return false;
     }
     std::vector<const char*> enable = {XR_KHR_OPENGL_ENABLE_EXTENSION_NAME};
+#endif
     if (_handTrackingExt) {
         enable.push_back(XR_EXT_HAND_TRACKING_EXTENSION_NAME);
     }
@@ -308,6 +387,13 @@ bool Session::createInstance(std::string& message)
     info.applicationInfo.apiVersion = XR_API_VERSION_1_0;
     info.enabledExtensionCount = uint32_t(enable.size());
     info.enabledExtensionNames = enable.data();
+#if defined(__ANDROID__)
+    // (the activity Qt runs in: Meta's runtime ties the VR session to it)
+    XrInstanceCreateInfoAndroidKHR androidInfo {XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
+    androidInfo.applicationVM = Android::javaVm();
+    androidInfo.applicationActivity = Android::activity();
+    info.next = &androidInfo;
+#endif
     r = xrCreateInstance(&info, &_instance);
     if (XR_FAILED(r)) {
         _instance = XR_NULL_HANDLE;
@@ -324,8 +410,13 @@ bool Session::createInstance(std::string& message)
     systemInfo.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
     r = xrGetSystem(_instance, &systemInfo, &_system);
     if (XR_FAILED(r)) {
+#if defined(__ANDROID__)
+        message = "the headset's VR runtime (" + (_runtime.empty() ? std::string("?") : _runtime)
+            + ") offers no headset (" + resultText(_instance, r) + ")";
+#else
         message = "no headset connected to " + (_runtime.empty() ? std::string("the VR runtime") : _runtime)
             + " (" + resultText(_instance, r) + "). Put the headset on and connect it (Virtual Desktop: connect from the headset) first.";
+#endif
         return false;
     }
     if (_handTrackingExt) {
@@ -341,6 +432,28 @@ bool Session::createInstance(std::string& message)
 
 bool Session::createSession(std::string& message)
 {
+#if defined(__ANDROID__)
+    PFN_xrGetOpenGLESGraphicsRequirementsKHR getRequirements = nullptr;
+    XrResult r = xrGetInstanceProcAddr(_instance, "xrGetOpenGLESGraphicsRequirementsKHR",
+                                       reinterpret_cast<PFN_xrVoidFunction*>(&getRequirements));
+    if (XR_FAILED(r) || getRequirements == nullptr) {
+        return fail("xrGetOpenGLESGraphicsRequirementsKHR", r, message);
+    }
+    XrGraphicsRequirementsOpenGLESKHR requirements {XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR};
+    r = getRequirements(_instance, _system, &requirements);  // (the spec wants it asked before the session)
+    if (XR_FAILED(r)) {
+        return fail("reading the runtime's OpenGL ES needs", r, message);
+    }
+    // VR's own OpenGL ES 3 context (xr_android.h: made once, current now).
+    XrGraphicsBindingOpenGLESAndroidKHR binding {XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
+    binding.display = Android::display();
+    binding.config = Android::config();
+    binding.context = Android::context();
+    if (binding.context == EGL_NO_CONTEXT || eglGetCurrentContext() != binding.context) {
+        message = "VR's OpenGL ES context is not current";
+        return false;
+    }
+#else
     PFN_xrGetOpenGLGraphicsRequirementsKHR getRequirements = nullptr;
     XrResult r = xrGetInstanceProcAddr(_instance, "xrGetOpenGLGraphicsRequirementsKHR",
                                        reinterpret_cast<PFN_xrVoidFunction*>(&getRequirements));
@@ -389,6 +502,7 @@ bool Session::createSession(std::string& message)
         XFree(configs);
     }
 #endif
+#endif  // __ANDROID__
     XrSessionCreateInfo info {XR_TYPE_SESSION_CREATE_INFO};
     info.next = &binding;
     info.systemId = _system;
@@ -474,7 +588,16 @@ bool Session::createSwapchains(double resolutionScale, std::string& message)
     }
     // sRGB: Coin writes the same values it writes to the screen, and the screen is sRGB.
     _format = formats[0];
+#if defined(__ANDROID__)
+    // (OpenGL ES always encodes into an sRGB picture: sRGB only when GL_EXT_sRGB_write_control can
+    //  switch that off, else plain RGBA8; otherwise Coin's colours would come out washed out)
+    const std::vector<int64_t> wanted = Android::srgbWriteControl()
+        ? std::vector<int64_t> {int64_t(GL_SRGB8_ALPHA8), int64_t(GL_RGBA8)}
+        : std::vector<int64_t> {int64_t(GL_RGBA8)};
+    for (int64_t preferred : wanted) {
+#else
     for (int64_t preferred : {int64_t(GL_SRGB8_ALPHA8), int64_t(GL_RGBA8)}) {
+#endif
         bool found = false;
         for (int64_t f : formats) {
             if (f == preferred) {
@@ -509,7 +632,11 @@ bool Session::createSwapchains(double resolutionScale, std::string& message)
         }
         uint32_t images = 0;
         xrEnumerateSwapchainImages(t.swapchain, 0, &images, nullptr);
+#if defined(__ANDROID__)
+        t.images.assign(images, {XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR});
+#else
         t.images.assign(images, {XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR});
+#endif
         xrEnumerateSwapchainImages(t.swapchain, images, &images,
                                    reinterpret_cast<XrSwapchainImageBaseHeader*>(t.images.data()));
         _gl.genFramebuffers(1, &t.framebuffer);
@@ -517,6 +644,16 @@ bool Session::createSwapchains(double resolutionScale, std::string& message)
         _gl.bindRenderbuffer(GL_RENDERBUFFER, t.depth);
         _gl.renderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, t.width, t.height);
         _gl.bindRenderbuffer(GL_RENDERBUFFER, 0);
+#if defined(__ANDROID__)
+        // (the depth / stencil buffer attached once, through gl4es, which tracks this framebuffer
+        //  (gl4es attaches it as depth and as stencil: OpenGL ES 2 has no combined attachment);
+        //  OpenXR's colour picture is attached at every frame with the real call: renderEye)
+        GLint previous = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
+        _gl.bindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+        _gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+        _gl.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+#endif
     }
     return true;
 }
@@ -577,6 +714,34 @@ bool Session::createActions(std::string& message)
         xrStringToPath(_instance, text, &p);
         return p;
     };
+#if defined(__ANDROID__)
+    auto suggestOne = [&](const char* profile, const std::vector<XrActionSuggestedBinding>& bindings) {
+        XrInteractionProfileSuggestedBinding info {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+        info.interactionProfile = path(profile);
+        info.countSuggestedBindings = uint32_t(bindings.size());
+        info.suggestedBindings = bindings.data();
+        XrResult result = xrSuggestInteractionProfileBindings(_instance, &info);
+        if (XR_FAILED(result)) {  // (said in the start message; the other profile may still work)
+            _bindingProblems += std::string(_bindingProblems.empty() ? "" : ", ") + profile + " ("
+                + resultText(_instance, result) + ")";
+        }
+    };
+    // The Quest: Meta's newer controllers also get the Touch bindings under their own profiles
+    // (each profile's paths are a superset of the Touch profile's, OpenXR spec: XR_FB_touch_controller_pro,
+    // XR_META_touch_controller_plus), so the runtime reports them as what they are. Without
+    // these, Meta's runtime maps them onto the Touch profile, which also works.
+    auto suggest = [&](const char* profile, const std::vector<XrActionSuggestedBinding>& bindings) {
+        suggestOne(profile, bindings);
+        if (std::strcmp(profile, "/interaction_profiles/oculus/touch_controller") == 0) {
+            if (_touchProExt) {
+                suggestOne("/interaction_profiles/facebook/touch_controller_pro", bindings);
+            }
+            if (_touchPlusExt) {
+                suggestOne("/interaction_profiles/meta/touch_controller_plus", bindings);
+            }
+        }
+    };
+#else
     auto suggest = [&](const char* profile, const std::vector<XrActionSuggestedBinding>& bindings) {
         XrInteractionProfileSuggestedBinding info {XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
         info.interactionProfile = path(profile);
@@ -588,6 +753,7 @@ bool Session::createActions(std::string& message)
                 + resultText(_instance, result) + ")";
         }
     };
+#endif
     // Quest's touch controllers: everything. The menu button (three lines) is on the left controller only
     // (the right one's is the system's).
     suggest("/interaction_profiles/oculus/touch_controller",
@@ -677,6 +843,95 @@ void Session::createHandTrackers()
     }
 }
 
+#if defined(__ANDROID__)
+// The Quest: the real room through the headset's cameras (XR_FB_passthrough), a layer under the
+// pictures. Meta's runtime offers only an opaque blend for its own apps: see-through is this
+// layer. Made paused: the cameras run (power, GPU time) only while Python's background alpha is
+// under 1 (showRoom, at the end of each frame). Without it (no extension, refused, or no opaque
+// blend to put it under), the PC way stays: the runtime's own alpha blend when it offers one.
+void Session::createPassthrough()
+{
+    if (!_passthroughExt) {
+        return;
+    }
+    uint32_t count = 0;
+    xrEnumerateEnvironmentBlendModes(_instance, _system, XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, 0, &count, nullptr);
+    std::vector<XrEnvironmentBlendMode> modes(count);
+    xrEnumerateEnvironmentBlendModes(_instance, _system, XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO, count, &count, modes.data());
+    if (std::find(modes.begin(), modes.end(), XR_ENVIRONMENT_BLEND_MODE_OPAQUE) == modes.end()) {
+        return;
+    }
+    auto find = [&](const char* name, auto& fn) {
+        fn = nullptr;
+        xrGetInstanceProcAddr(_instance, name, reinterpret_cast<PFN_xrVoidFunction*>(&fn));
+        return fn != nullptr;
+    };
+    bool found = find("xrCreatePassthroughFB", _createPassthrough) && find("xrDestroyPassthroughFB", _destroyPassthrough)
+        && find("xrPassthroughStartFB", _passthroughStart) && find("xrPassthroughPauseFB", _passthroughPause)
+        && find("xrCreatePassthroughLayerFB", _createPassthroughLayer)
+        && find("xrDestroyPassthroughLayerFB", _destroyPassthroughLayer)
+        && find("xrPassthroughLayerResumeFB", _passthroughLayerResume)
+        && find("xrPassthroughLayerPauseFB", _passthroughLayerPause);
+    if (!found) {
+        return;
+    }
+    XrPassthroughCreateInfoFB info {XR_TYPE_PASSTHROUGH_CREATE_INFO_FB};  // (flags 0: made paused)
+    XrResult r = _createPassthrough(_session, &info, &_passthrough);
+    if (XR_FAILED(r)) {
+        _passthrough = XR_NULL_HANDLE;
+        Android::log("passthrough refused: %s (is com.oculus.feature.PASSTHROUGH in the manifest?)",
+                     resultText(_instance, r).c_str());
+        return;
+    }
+    XrPassthroughLayerCreateInfoFB layer {XR_TYPE_PASSTHROUGH_LAYER_CREATE_INFO_FB};  // (flags 0: paused)
+    layer.passthrough = _passthrough;
+    layer.purpose = XR_PASSTHROUGH_LAYER_PURPOSE_RECONSTRUCTION_FB;
+    r = _createPassthroughLayer(_session, &layer, &_passthroughLayer);
+    if (XR_FAILED(r)) {
+        Android::log("passthrough layer refused: %s", resultText(_instance, r).c_str());
+        _destroyPassthrough(_passthrough);
+        _passthrough = XR_NULL_HANDLE;
+        _passthroughLayer = XR_NULL_HANDLE;
+        return;
+    }
+    _blend = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;  // (the layer shows the room; the runtime blends nothing itself)
+    _seeThrough = true;
+}
+
+// The passthrough layer running (show) or paused. True when it runs now. A start the runtime
+// refuses is not tried again in this session (said once in the log).
+bool Session::showRoom(bool show)
+{
+    if (_passthrough == XR_NULL_HANDLE || _passthroughLayer == XR_NULL_HANDLE) {
+        return false;
+    }
+    if (show && !_passthroughShown) {
+        XrResult r = _passthroughStart(_passthrough);
+        if (XR_SUCCEEDED(r)) {
+            r = _passthroughLayerResume(_passthroughLayer);
+            if (XR_FAILED(r)) {
+                _passthroughPause(_passthrough);
+            }
+        }
+        if (XR_FAILED(r)) {
+            Android::log("passthrough would not start: %s", resultText(_instance, r).c_str());
+            _destroyPassthroughLayer(_passthroughLayer);
+            _destroyPassthrough(_passthrough);
+            _passthroughLayer = XR_NULL_HANDLE;
+            _passthrough = XR_NULL_HANDLE;
+            return false;
+        }
+        _passthroughShown = true;
+    }
+    else if (!show && _passthroughShown) {
+        _passthroughLayerPause(_passthroughLayer);
+        _passthroughPause(_passthrough);
+        _passthroughShown = false;
+    }
+    return _passthroughShown;
+}
+#endif
+
 // What each eye draws: its own camera (moved to the eye before each picture), then Python's
 // room (everything else: lights, floor, the design, menus, in room metres).
 void Session::buildEyeRoot(SoNode* room)
@@ -709,17 +964,36 @@ bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionS
         return false;
     }
     createHandTrackers();
+#if defined(__ANDROID__)
+    createPassthrough();
+    _seeThrough = _seeThrough || _blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND;
+#endif
     buildEyeRoot(room);
     std::ostringstream s;
+#if defined(__ANDROID__)
+    s << "VR session started on " << (_runtime.empty() ? std::string("the VR runtime") : _runtime) << ": "
+      << _eyes[0].width << "x" << _eyes[0].height << " per eye, "
+      << (_passthrough != XR_NULL_HANDLE ? "see-through (passthrough) possible"
+              : _seeThrough               ? "see-through (the runtime's alpha blend) possible"
+                                          : "no see-through")
+      << ", hand tracking " << (_handTrackingExt ? "available" : "not offered (controllers only)")
+      << ", floor from " << (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "a guess (the headset gives none)" : "the headset")
+      << ", picture format " << (_format == int64_t(GL_SRGB8_ALPHA8) ? "sRGB (encoding off)" : "RGBA8") << "; "
+      << Android::glInfo();
+#else
     s << "VR session started on " << (_runtime.empty() ? std::string("the VR runtime") : _runtime) << ": "
       << _eyes[0].width << "x" << _eyes[0].height << " per eye, "
       << (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND ? "see-through (passthrough) possible" : "no see-through")
       << ", hand tracking " << (_handTrackingExt ? "available" : "not offered (controllers only)")
       << ", floor from " << (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "a guess (the headset gives none)" : "the headset");
+#endif
     if (!_bindingProblems.empty()) {
         s << "; controller bindings refused: " << _bindingProblems;
     }
     message = s.str();
+#if defined(__ANDROID__)
+    Android::log("%s", message.c_str());
+#endif
     return true;
 }
 
@@ -745,8 +1019,16 @@ void Session::handleEvents(std::string& message)
             else if (_state == XR_SESSION_STATE_STOPPING) {
                 xrEndSession(_session);
                 _sessionRunning = false;
+#if defined(__ANDROID__)
+                // (the Quest: Fission was paused (the headset taken off, Meta's menu). The session
+                //  goes on: READY begins it again, and wait() gives no frames meanwhile. Only
+                //  EXITING and LOSS_PENDING end VR.)
+                showRoom(false);
+                Android::log("VR paused by the headset");
+#else
                 over = true;
                 message = "the headset ended the VR view";
+#endif
             }
             else if (_state == XR_SESSION_STATE_EXITING || _state == XR_SESSION_STATE_LOSS_PENDING) {
                 _sessionRunning = false;
@@ -963,10 +1245,26 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
     GLint previous = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
     _gl.bindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+#if defined(__ANDROID__)
+    // OpenXR's picture attached with the REAL OpenGL ES call, on gl4es' framebuffer (through gl4es it
+    // would be swapped for an empty texture of its own); the depth buffer is attached since
+    // createSwapchains. Then sRGB encoding off: Coin's colours are already display colours.
+    Android::RealGles& gles = Android::real();
+    gles.framebufferTexture2D(Android::kFramebuffer, Android::kColorAttachment0, Android::kTexture2D,
+                              t.images[imageIndex].image, 0);
+    if (_format == int64_t(GL_SRGB8_ALPHA8)) {
+        gles.disable(Android::kFramebufferSrgb);
+    }
+#else
     _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.images[imageIndex].image, 0);
     _gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+#endif
     try {
+#if defined(__ANDROID__)
+        if (gles.checkFramebufferStatus(Android::kFramebuffer) == Android::kFramebufferComplete) {
+#else
         if (_gl.checkFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+#endif
             glViewport(0, 0, t.width, t.height);
             glDisable(GL_SCISSOR_TEST);
             // Near things hide far ones. Coin's viewers switch this on before they draw; VR's own
@@ -976,7 +1274,11 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
             glDepthFunc(GL_LEQUAL);
             glDepthMask(GL_TRUE);
             glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+#if defined(__ANDROID__)
+            if (_seeThrough) {  // (the passthrough layer, or the runtime's own alpha blend)
+#else
             if (_blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND) {
+#endif
                 // See-through runtime: alpha 0 shows the real room. The runtime expects colours
                 // already multiplied by their alpha.
                 float a = background[3];
@@ -1003,18 +1305,41 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
                 _shotW = t.width;
                 _shotH = t.height;
                 _shot.assign(size_t(t.width) * size_t(t.height) * 4, 0);
+#if defined(__ANDROID__)
+                // (read with the real OpenGL ES: gl4es does not know this framebuffer's picture;
+                //  the pack alignment put back as it was, gl4es keeps its own idea of it)
+                Android::GLintR alignment = 4;
+                gles.getIntegerv(Android::kPackAlignment, &alignment);
+                gles.pixelStorei(Android::kPackAlignment, 1);
+                gles.readPixels(0, 0, t.width, t.height, Android::kRgba, Android::kUnsignedByte, _shot.data());
+                gles.pixelStorei(Android::kPackAlignment, alignment);
+#else
                 glPixelStorei(GL_PACK_ALIGNMENT, 1);
                 glReadPixels(0, 0, t.width, t.height, GL_RGBA, GL_UNSIGNED_BYTE, _shot.data());
+#endif
                 _wantSnapshot = false;
             }
+#if defined(__ANDROID__)
+            // (the Quest's tile GPU need not write the depth and stencil values back to memory:
+            //  nothing reads them after this eye)
+            gles.invalidateDepthStencil();
+#endif
         }
     }
     catch (...) {
+#if defined(__ANDROID__)
+        gles.framebufferTexture2D(Android::kFramebuffer, Android::kColorAttachment0, Android::kTexture2D, 0, 0);
+#else
         _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+#endif
         _gl.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
         throw;
     }
+#if defined(__ANDROID__)
+    gles.framebufferTexture2D(Android::kFramebuffer, Android::kColorAttachment0, Android::kTexture2D, 0, 0);
+#else
     _gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+#endif
     _gl.bindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
 }
 

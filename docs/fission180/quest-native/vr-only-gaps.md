@@ -151,7 +151,7 @@ it. Probe: a label on a main window "is a separate top-level window: False", so
 
 | Overlay | Where | Seen when |
 |-|-|-|
-| Sketch tool prompt / refusal (`Hint`, a `QLabel` child of the GL widget) | `sketch_draw.py:893-930`; set at `sketch_draw.py:1206`, `:1216`, `sketch_constrain_tools.py:637` from each tool's `prompt()` (53 `.prompt(` / `.refuse(` calls in 13 files) | Every sketch drawing / constraint tool |
+| Sketch tool prompt / refusal (`Hint`, a `QLabel` child of the GL widget) | `sketch_draw.py:893-930`; set at `sketch_draw.py:1206`, `:1216`, `sketch_constrain_tools.py:637` from each sketch tool's `prompt()` (`grep "\.prompt(\|\.refuse("`: 53 lines in 13 files, 9 of them sketch tools; not every hit feeds the hint) | Every sketch drawing / constraint tool |
 | Selection box (`RubberBand`, child of the GL widget) | `selection_ui.py:809-818` | Every box / lasso selection (VR has the gesture: `vr-view.md`, "hold it on empty space and sweep") |
 | Simulation legend, result tags, animation bar, pane note | `simulation_results_view.py:686-700`, `:1025-1040`, `:1289-1292`, `:1338-1350` (parent `overlay_parent(gl)`, `:584-591`) | Every simulation result |
 | ViewCube widget, navigation bar | `viewcube_ui.py:260-261`; `navbar_ui.py:19` | Always (they mean little in VR) |
@@ -218,7 +218,7 @@ grips like the world). The same rule covers FreeCAD's other tab views.
 | Kind | Examples (path:line) | Blocking in VR? |
 |-|-|-|
 | Design / version names | Save: `versions_ui.py:330` (a free default name is filled in, `:388-394`); version description `versions_ui.py:644` (default text); Close description `:2828` | No (the defaults work); renaming later is blocked |
-| Renames | browser right-click Rename `browser_ui.py:2481` → `inline_edit.py:18`; sheets `drawing_sheets_ui.py:181`; Data Panel Rename `data_panel_ui.py:1925` | Blocked |
+| Renames | browser right-click Rename `browser_ui.py:2481` → `InlineEditor` (`browser_ui.py:2249`, `inline_edit.py:18`); sheets `drawing_sheets_ui.py:181`; Data Panel Rename `data_panel_ui.py:1925` | Blocked |
 | Searches / filters | Home `home_ui.py:702`, Data Panel `data_panel_ui.py:1072`, Command Search `search_ui.py:105`, Hardware `hardware_ui.py:158`, materials `materials_ui.py:100`, appearance `appearance_ui.py:309`, parameters `parameters_ui.py:284`, scripts `scripts_ui.py:363`, CAM tools `manufacture_tools_ui.py:348`, shortcuts `preferences_ui.py:459` | Mostly not (lists can be scrolled); Hardware and Command Search are search-first |
 | Content | sketch Text `text_ui.py:1011` (Emboss uses these texts, `emboss_ui.py:4`); drawing notes `drawing_ui.py:2716`, leaders `drawing_annot_ui.py:932`, title block `drawing_ui.py:3015`; simulation report fields `simulation_results_panels.py:2466-2503`; Report a Problem `report_ui.py:268` (required) | Blocked |
 | Parameters and expressions | Parameters name / expression / comment `parameters_ui.py:173-185`; FreeCAD's formula pop-up (`=` or the fx icon) is a `Qt::Popup` with a text line (`src/Gui/Dialogs/DlgExpressionInput.cpp:108-110`, `src/Gui/SpinBox.cpp:190-223`): mirrored, but needs letters; named dimensions (gap 4) | Blocked for anything with a name |
@@ -329,8 +329,8 @@ panel, and replace "Open on GitHub" with Save report.
 ### Gap 11: start-up, recovery, crash and quit windows
 
 - Fission's "Recover unsaved work?" is a top-level `QDialog` opened without blocking
-  (`versions_ui.py:1743-1786`, opened at `:1863` via `_show`, which calls `dialog.open()`,
-  `versions_ui.py:306-307`). It is mirrored if VR already runs.
+  (`versions_ui.py:1743-1786`, opened at `:1863` via `_show`, `versions_ui.py:287`, which calls
+  `dialog.open()` at `:306-307`). It is mirrored if VR already runs.
 - FreeCAD's splash (`MainWindow.cpp:2052-2069`) is skipped by VR (`vr_windows.py:277`) and has
   nothing to click. The Neon boot animation is a child widget of the main window
   (`neon_boot.py:1-10`): not seen in VR, and harmless.
