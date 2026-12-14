@@ -76,6 +76,14 @@ drawing to OpenGL ES / Vulkan.
 - **Sketch in VR** (gl-audit.md risk 4): SoDatumLabel textures rebuilt per frame per eye; icons via
   glDrawPixels; markers via glBitmap: cache.
 - **Python ssl**: ship a CA bundle (above).
+- **Native Python modules in the APK** (qt-on-quest.md, verifier's correction 5): Android installs from
+  `lib/arm64-v8a/` only files named `lib*.so` for a non-debuggable APK; anything else (e.g. `QtCore.abi3.so`,
+  `Part.so`) silently vanishes on the headset. Ship every extension module under a `lib*.so` name and link or
+  load it under its Python name at start; test with a NON-debuggable release APK.
+- **Qt keeps running in the background** with the manifest switch `android.app.background_running`
+  (verifier's correction 1): consider it before building the separate XR thread for headset-off handling.
+- **The 3D view's GL context** is created even for a never-shown window (verifier's correction 3): updates
+  off is not enough; quest_mode closes the context's event paths (measured 4 contexts on the Quest path vs 6).
 
 ## 3. Workstreams
 

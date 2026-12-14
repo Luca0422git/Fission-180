@@ -541,5 +541,5 @@ Missing from the report (things the brief asked about; one line each):
 - "Update now" runs an installer program (`update_ui.py:758-766`, `subprocess.Popen`): on the Quest
   updates are APKs (W6); the report covers only the update line on Home.
 - FreeCAD's notification list and status bar: Fission hides the status bar (`shell.py:600-607`) and
-  keeps notification balloons closed (`sketch_mode.py:125-131`), so FreeCAD's warnings reach only
+  keeps notification balloons closed (`sketch_mode.py:123-136`, `MaxOpenNotifications` 0), so FreeCAD's warnings reach only
   the Report view (gap 7); not said.
