@@ -377,6 +377,11 @@ class SaveDialog(QtWidgets.QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        # Enter in the name is Save. setDefault above ran before the button box was in the
+        # dialog, so Qt made the first push button it met the default when the dialog showed:
+        # New Folder (Enter made a folder instead of saving; the Quest journey test found it).
+        self.new_folder.setAutoDefault(False)
+        self.save.setDefault(True)
         # Defaults: the design's own folder when it has one, else the project folder (This
         # computer on Home: Luca, 2026-10-19, saves went to the last folder used and Home
         # did not show them); a name that is free in that folder.
