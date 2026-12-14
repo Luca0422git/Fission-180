@@ -610,9 +610,7 @@ class TlsContext(unittest.TestCase):
     def _contexts(self, opener):
         import urllib.request
 
-        return [
-            h._context for h in opener.handlers if isinstance(h, urllib.request.HTTPSHandler)
-        ]
+        return [h._context for h in opener.handlers if isinstance(h, urllib.request.HTTPSHandler)]
 
     def test_one_context_for_every_request(self):
         first = self._contexts(_common._opener("https://api.example.com/v1/models"))
