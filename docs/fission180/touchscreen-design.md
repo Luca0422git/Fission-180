@@ -75,3 +75,32 @@ how a synthesized click reaches FreeCAD: a mouse event sent to the viewer, as
 FreeCAD's OverlayManager::interceptEvent does), how a drag handle is recognized under the
 finger, and the tests: unit tests of the pure classifier and a GUI scenario driving each
 gesture with simulated touch events (QTest touch sequences). Luca checks it on the real screen.
+
+## Phones and tablets (flat mode, 2026-12-14)
+
+The Android app opens "flat" on a phone or tablet (no VR): the normal Fission window, used with
+fingers. Flat mode calls `touch_input.install(main_window)` (`fission180/touch_input.py`, the
+pure part `touch_input_core.py`); a PC and the Quest never call it, so nothing above changes
+there. On top of the table above:
+
+| Touch | Does |
+|---|---|
+| One finger dragged, starting on a drag handle (Extrude's arrow, a ball, the angle disc) | drags the handle, like the mouse |
+| One finger dragged anywhere else | orbits, also while a command's panel is open (in a sketch one finger stays the mouse) |
+| Double tap on empty space | fits the design in the view (on the model it is a double click) |
+| A finger drag in a panel or list (browser, timeline, a command's panel, Change Parameters, drop-downs) | scrolls it (Qt's QScroller); a tap there still clicks |
+
+- The limits are in millimetres of the screen, read from its dots per inch: a drag starts after
+  1.6 mm (on a phone's sharp screen 8 pixels is half a millimetre, and every tap would orbit),
+  a double tap's second tap may land 6 mm away, a pinch starts after 4 mm. Never below the PC's
+  pixel limits.
+- FreeCAD's pick radius becomes 2 mm, so a finger can hit an edge or a point; the value before
+  is kept and given back by `touch_input.remove()`.
+- While a finger drags a handle Fission counts the left button as held (the handles end a drag
+  when the button is up, and the mouse events Fission sends for a finger never change Qt's own
+  button state).
+- Tests: `Fission180Tests/unit/test_touch_input_core.py` (the limits, a driven clock, every
+  gesture with a phone's limits) and the GUI scenario `flat_touch` (real FreeCAD pretending to be
+  a 420 dpi touch screen: a tap selects a face, a drag orbits and keeps the selection, two
+  fingers pan, a spread zooms, a long press opens the marking menu, a double tap fits, a drag on
+  Extrude's arrow changes the distance, a list scrolls under a finger and a tap there clicks).

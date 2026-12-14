@@ -38,6 +38,19 @@ ON, OFF = "on", "off"
 DEFAULT_MODE = ON
 CHOICES = [(ON, "On"), (OFF, "Off")]
 
+# The limits above as a Tracker reads them; a Tracker made with others (touch_input_core: a
+# phone or tablet in flat mode, in millimetres of its screen) uses those instead.
+LIMITS = {
+    "drag_px": DRAG_PX,
+    "long_press_s": LONG_PRESS_S,
+    "two_tap_s": TWO_TAP_S,
+    "double_tap_s": DOUBLE_TAP_S,
+    "double_tap_px": DRAG_PX,  # (how close the second tap of a double tap lands)
+    "pinch": PINCH,
+    "pinch_px": PINCH_PX,
+    "jitter_px": JITTER_PX,
+}
+
 
 def mode_of(text):
     """The stored choice, or the default for anything else."""
@@ -57,8 +70,10 @@ def _pair(points):
 class Tracker:
     """One touch gesture at a time (begin ... end); remembers the last tap for a double tap."""
 
-    def __init__(self, mouse_like=False):
+    def __init__(self, mouse_like=False, limits=None):
         self.mouse_like = mouse_like
+        self.limits = dict(LIMITS)
+        self.limits.update(limits or {})
         self.state = IDLE
         self.last_tap = None  # (time, x, y)
         self._reset()
@@ -100,7 +115,7 @@ class Tracker:
         return out
 
     def tick(self, t):
-        if self.state == ONE and t - self.t0 >= LONG_PRESS_S:
+        if self.state == ONE and t - self.t0 >= self.limits["long_press_s"]:
             self.state = SPENT
             return [("right_click", self.start[0], self.start[1])]
         return []
@@ -130,7 +145,7 @@ class Tracker:
             if out or self.finger not in points:
                 return out
             pos = points[self.finger]
-            if _dist(pos, self.start) <= DRAG_PX:
+            if _dist(pos, self.start) <= self.limits["drag_px"]:
                 return []
             self.state = DRAG
             self.last = pos
@@ -162,7 +177,7 @@ class Tracker:
             return self._two_move(t, points)
         if self.state == LIFTING:
             for pos in points.values():
-                if self.mid0 is not None and _dist(pos, self.mid0) > self.d0 + DRAG_PX:
+                if self.mid0 is not None and _dist(pos, self.mid0) > self.d0 + self.limits["drag_px"]:
                     self.tap_ok = False
             return []
         return []  # SPENT: nothing until every finger is up
@@ -183,21 +198,23 @@ class Tracker:
             self.mid, self.d = mid, d
             return []
         out = []
-        if not self.panning and _dist(mid, self.mid0) > DRAG_PX:
+        if not self.panning and _dist(mid, self.mid0) > self.limits["drag_px"]:
             self.panning, self.tap_ok = True, False
             self.mid = self.mid0  # (the move so far counts)
         if self.panning:
             dx, dy = mid[0] - self.mid[0], mid[1] - self.mid[1]
             if dx or dy:
                 out.append(("pan", dx, dy))
-        if not self.pinching and self.d0 > 0 and abs(d - self.d0) > max(PINCH * self.d0, PINCH_PX):
+        lim = self.limits
+        enough = max(lim["pinch"] * self.d0, lim["pinch_px"])
+        if not self.pinching and self.d0 > 0 and abs(d - self.d0) > enough:
             self.pinching, self.tap_ok = True, False
             self.d = self.d0  # (the distance the zoom stands at: the change so far counts)
         if self.pinching and self.d > 0 and d > 0:
-            if d > self.d + JITTER_PX:
-                target = d - JITTER_PX
-            elif d < self.d - JITTER_PX:
-                target = d + JITTER_PX
+            if d > self.d + lim["jitter_px"]:
+                target = d - lim["jitter_px"]
+            elif d < self.d - lim["jitter_px"]:
+                target = d + lim["jitter_px"]
             else:
                 target = self.d
             if target != self.d:
@@ -211,7 +228,9 @@ class Tracker:
         if self.state == ONE:
             x, y = self.start
             last = self.last_tap
-            if last is not None and t - last[0] <= DOUBLE_TAP_S and _dist((x, y), last[1:]) <= DRAG_PX:
+            lim = self.limits
+            soon = last is not None and t - last[0] <= lim["double_tap_s"]
+            if soon and _dist((x, y), last[1:]) <= lim["double_tap_px"]:
                 out.append(("double_click", x, y))
                 self.last_tap = None
             else:
@@ -219,7 +238,7 @@ class Tracker:
                 self.last_tap = (t, x, y)
         elif self.state == DRAG and self.mouse:
             out.append(("release", self.last[0], self.last[1]))
-        elif self.state in (TWO, LIFTING) and self.tap_ok and t - self.two_t0 <= TWO_TAP_S:
+        elif self.state in (TWO, LIFTING) and self.tap_ok and t - self.two_t0 <= self.limits["two_tap_s"]:
             out.append(("right_click", self.mid0[0], self.mid0[1]))
         self.state = IDLE
         self._reset()

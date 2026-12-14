@@ -106,7 +106,7 @@ class _Filter(QtCore.QObject):
             device = event.device()
             if device is not None and device.type() != QtGui.QInputDevice.DeviceType.TouchScreen:
                 return False  # (a touchpad's raw touches: touchpad_ui's)
-            now = time.monotonic()
+            now = self.now()
             if kind == E.TouchBegin and _on_a_child(obj, event):
                 return False  # (not accepted: no more of this touch comes here)
             if kind == E.TouchBegin:
@@ -115,11 +115,11 @@ class _Filter(QtCore.QObject):
                 except Exception as exc:
                     warn("touchscreen: letting go of the last touch: %s" % exc)  # (its view closed)
                 self.widget = obj
-                self.tracker.mouse_like = _mouse_like()
+                down = _down(event)
+                self.tracker.mouse_like = self.mouse_like_at(obj, down)
                 if not self.told:
                     self.told = True
                     log("touchscreen: fingers in the 3D view")
-                down = _down(event)
                 self._hover(down)
                 self._do(self.tracker.begin(now, down))
                 _tick_on()
@@ -139,9 +139,19 @@ class _Filter(QtCore.QObject):
 
     def tick(self):
         try:
-            self._do(self.tracker.tick(time.monotonic()))
+            self._do(self.tracker.tick(self.now()))
         except Exception as exc:
             warn("touchscreen: %s" % exc)
+
+    # -- what a subclass may change (touch_input.py: a phone or tablet in flat mode) ------
+    def now(self):
+        """The clock the gestures are timed by (seconds)."""
+        return time.monotonic()
+
+    def mouse_like_at(self, widget, down):
+        """Whether one finger works like the mouse in this touch (`down`: the fingers that
+        just landed, {id: (x, y)} in the drawing area's pixels)."""
+        return _mouse_like()
 
     # -- doing what the fingers mean -----------------------------------------------------
     def _do(self, actions):
