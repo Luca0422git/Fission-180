@@ -420,9 +420,20 @@ def _relabel_sheets(doc_name, page_name):
 
 
 LATE_REFRESH_MS = 1500  # TechDraw draws a view's lines in a thread: look again after this
+# doc name -> the number of the latest first look (refresh_drawings with again): the later
+# looks of an earlier one (the second and third pass, the depth looks) are left out once a
+# newer one has its own coming (a dragged view recomputes the design ten times a second)
+_GENERATION = {}
 
 
-def refresh_drawings(doc_name, again=True):
+def _current(doc_name, gen):
+    """A later look of first look `gen` is still wanted (None: not one of those)."""
+    return gen is None or _GENERATION.get(doc_name) == gen
+
+
+def refresh_drawings(doc_name, again=True, gen=None):
+    if not _current(doc_name, gen):
+        return  # (a newer recompute's looks come after this one)
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None or getattr(doc, "Restoring", False):
         return
@@ -430,10 +441,11 @@ def refresh_drawings(doc_name, again=True):
         # a big view's lines can come later than this first look: annotations, marks
         # and extensions that follow edges look once more (it changes only what moved):
         # as soon as TechDraw has drawn the views, and once more after a fixed time
-        _later(_refresh_when_drawn, doc_name, ms=100)
-        _later(refresh_drawings, doc_name, False, ms=LATE_REFRESH_MS)
+        gen = _GENERATION[doc_name] = _GENERATION.get(doc_name, 0) + 1
+        _later(_refresh_when_drawn, doc_name, 0, gen, ms=100)
+        _later(refresh_drawings, doc_name, False, gen, ms=LATE_REFRESH_MS)
     else:
-        _later(_watch_depth, doc_name, 0, ms=DEPTH_WATCH_MS[0])
+        _later(_watch_depth, doc_name, 0, gen, ms=DEPTH_WATCH_MS[0])
     for page in drawing.all_pages(doc):
         try:
             drawing.refresh(page)
@@ -492,27 +504,31 @@ def recompute_stale(doc_name, tries=0):
             log("drawing looks: %s" % exc)
 
 
-def _refresh_when_drawn(doc_name, tries=0):
+def _refresh_when_drawn(doc_name, tries=0, gen=None):
     """The second look of refresh_drawings, taken when TechDraw has finished drawing the
     views (it draws in a thread): a centre mark then follows its hole at once, however
     long the view took (it waited a fixed 1.5 s, too short for a big view and a visible
-    lag on a small one)."""
+    lag on a small one). Stops waiting once a newer first look has its own waiting."""
+    if not _current(doc_name, gen):
+        return
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None:
         return
     if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
-        _later(_refresh_when_drawn, doc_name, tries + 1, ms=100)
+        _later(_refresh_when_drawn, doc_name, tries + 1, gen, ms=100)
         return
-    refresh_drawings(doc_name, False)
+    refresh_drawings(doc_name, False, gen)
 
 
 DEPTH_WATCH_MS = (3000, 6000, 12000)  # a big section's lines can come later still
 
 
-def _watch_depth(doc_name, step=0):
+def _watch_depth(doc_name, step=0, gen=None):
     """A straight section switches off its deeper lines (Slice / Distance) and a cut
     hole's seam line once TechDraw has drawn it, however long that takes (a quick look:
-    nothing happens when they are done)."""
+    nothing happens when they are done). The looks of a newer first look take over."""
+    if not _current(doc_name, gen):
+        return
     doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
     if doc is None or getattr(doc, "Restoring", False):
         return
@@ -526,7 +542,9 @@ def _watch_depth(doc_name, step=0):
     except Exception as exc:
         warn("section depth: %s" % exc)
     if found and step + 1 < len(DEPTH_WATCH_MS):
-        _later(_watch_depth, doc_name, step + 1, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step])
+        _later(
+            _watch_depth, doc_name, step + 1, gen, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step]
+        )
 
 
 def apply_view_looks(page):
