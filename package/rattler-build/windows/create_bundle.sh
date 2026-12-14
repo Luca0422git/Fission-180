@@ -69,6 +69,10 @@ echo -e "################"
 
 pixi list -e default > ${copy_dir}/packages.txt
 sed -i '1s/.*/\nLIST OF PACKAGES:/' ${copy_dir}/packages.txt
+# FISSION180: pixi list reads pixi.lock, which names conda-forge's pivy; the environment has Fission
+# 180's build of it (tools/fission180/pivy/build_pc_pivy.sh): its line says so (core-patches.md #27).
+python -I ../../../tools/fission180/pivy/pivy_into_env.py package-list --env ../.pixi/envs/default \
+    --file ${copy_dir}/packages.txt || echo "packages.txt: its pivy line was left as pixi list wrote it."
 
 mv ${copy_dir} ${version_name}
 
