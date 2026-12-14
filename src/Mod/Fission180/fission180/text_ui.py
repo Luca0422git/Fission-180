@@ -369,8 +369,8 @@ class TextLayer(QtCore.QObject):
             self._timer.start()
 
     def _refresh_now(self):
-        if self.closed:
-            return
+        if self.closed or self.session.closed:
+            return  # (the sketch ended: its design closed, the sketch is deleted)
         try:
             placement = self.sketch.getGlobalPlacement()
             self.transform.translation.setValue(*placement.Base)
