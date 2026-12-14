@@ -144,11 +144,15 @@ names = z.namelist()
 icons = dict(re.findall(r"^application-icon-(\d+):'([^']*)'", badging, re.M))
 app_icon = re.search(r"^application: .*?icon='([^']*)'", badging, re.M)
 icon_lines = []
+# (a release build shortens resource paths, e.g. res/9w.png: the path aapt2 names is checked as a PNG
+#  of the density's launcher size, 48 dp = 48 px at 160 dpi, not by its name)
 for dpi, density in (("160", "mdpi"), ("240", "hdpi"), ("320", "xhdpi"), ("480", "xxhdpi"), ("640", "xxxhdpi")):
     path = icons.get(dpi, "")
-    ok = (path.endswith("/ic_launcher.png") and ("mipmap-%s" % density) in path and path in names
-          and z.read(path)[:8] == b"\x89PNG\r\n\x1a\n")
-    icon_lines.append(("ok      " if ok else "MISSING ") + "%s (%s dpi): %s" % (density, dpi, path or "-"))
+    data = z.read(path) if path in names else b""
+    size = int.from_bytes(data[16:20], "big") if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR" else 0
+    ok = size == 48 * int(dpi) // 160
+    icon_lines.append(("ok      " if ok else "MISSING ") + "%s (%s dpi): %s%s" % (
+        density, dpi, path or "-", " (%d px)" % size if size else ""))
     if not ok:
         bad("app icon: no ic_launcher.png for %s (%s dpi) in the APK (android/res/mipmap-%s, "
             "tools/fission180/make_app_icons.py)" % (density, dpi, density))
