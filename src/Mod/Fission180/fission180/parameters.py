@@ -1159,20 +1159,22 @@ def broken_steps(doc, signs=None, typed=None):
     }
 
 
-def broken_problems(doc, signs=None, typed=None):
+def broken_problems(doc, signs=None, typed=None, empty=None):
     """{object name: {problem key: reason}} of the steps that are broken now: every problem
     of a step, so that a step already broken in one way (a sketch's dimension of 0 written
     before) still shows a new problem (review X2: one old problem hid every new one).
     `signs` (from signs_of): a horizontal/vertical sketch dimension whose sign is not the one
     it had has turned inside out (the profile flips), which breaks its sketch too. `typed`
     ({"Parameters.width": -5.0}): a value typed for a length parameter that FreeCAD held
-    at 0 (a length is never negative to it), for the formulas that use it."""
+    at 0 (a length is never negative to it), for the formulas that use it. `empty`
+    (change_checked): what tells whether a solid step is empty, given the step and its shape
+    (by default its volume)."""
     out = {}
     for obj in doc.Objects:
         if obj.TypeId in SKIP_TYPES:
             continue
         try:
-            found = _problems(obj, signs, typed)
+            found = _problems(obj, signs, typed, empty)
         except Exception:
             found = []
         if found:
@@ -1214,7 +1216,7 @@ def _broken(obj, signs=None, typed=None):
     return found[0][1] if found else ""
 
 
-def _problems(obj, signs=None, typed=None):
+def _problems(obj, signs=None, typed=None, empty=None):
     """[(key, reason)] of what is broken in `obj`, the first being what _broken says."""
     from . import sketch_explain_core as explain_core
 
@@ -1283,9 +1285,55 @@ def _problems(obj, signs=None, typed=None):
         return [(("state",), reason or "it could not be computed")]
     if obj.TypeId.startswith("PartDesign::") and obj.TypeId not in NOT_SOLID_STEPS:
         shape = getattr(obj, "Shape", None)
-        if shape is not None and (shape.isNull() or shape.Volume < 1e-6):
+        if empty(obj, shape) if empty is not None else _solid_empty(shape):
             return [(("empty",), "its solid would be empty")]
     return []
+
+
+def _solid_empty(shape):
+    """True when a solid step's shape is empty (none, or no volume)."""
+    return shape is not None and (shape.isNull() or shape.Volume < 1e-6)
+
+
+class _EmptyLater:
+    """change_checked's test for empty solid steps, measured only where it can give a new
+    problem. Measuring a volume integrates the whole body at that step, and the design was
+    measured twice per change (before and after) for every solid step. Now the pass before
+    the change keeps each solid step's shape (`keep`) instead of its volume; the pass after
+    (`new_empty`) finds a step whose shape is the very same one exactly as empty as before
+    (no new problem, nothing measured), and measures the old shape only when the new one is
+    empty. The answers are the ones the two full passes gave."""
+
+    def __init__(self):
+        self.kept = {}  # {step name: its shape before the change}
+
+    def keep(self, obj, shape):
+        self.kept[obj.Name] = shape
+        return False  # (not known yet: never a problem of the "before" list)
+
+    def new_empty(self, obj, shape):
+        """True when the step's solid is empty now and was not before the change."""
+        name = obj.Name
+        if name in self.kept and _same_shape(shape, self.kept[name]):
+            return False  # the same shape: empty now only if it was before
+        if not _solid_empty(shape):
+            return False
+        if name not in self.kept:
+            return True  # before, the step had another problem or was not measured
+        try:
+            return not _solid_empty(self.kept[name])
+        except Exception:
+            return True  # (its volume could not be measured before: no problem then)
+
+
+def _same_shape(a, b):
+    """True when `a` and `b` are the very same shape (geometry, place and orientation)."""
+    if a is None or b is None:
+        return a is None and b is None
+    try:
+        return a.isEqual(b)
+    except Exception:
+        return False
 
 
 # PartDesign objects that are no solid step (a solid step whose solid is empty is broken)
@@ -1459,7 +1507,10 @@ def change_checked(doc, obj, path, apply, what):
     from . import log
     from . import sketch_explain_core as explain_core
 
-    before = broken_problems(doc)
+    # the empty-solid test is done once, after the change, and only where it can matter
+    # (_EmptyLater: the same answers, far fewer volumes measured)
+    empties = _EmptyLater()
+    before = broken_problems(doc, empty=empties.keep)
     signs = signs_of(doc)
     snapshot = _snapshot(obj, path)
     shots = _sketch_shots(doc)
@@ -1483,7 +1534,7 @@ def change_checked(doc, obj, path, apply, what):
         return explain_core.parameter_refusal(what, [problem])
     doc.recompute()
     new = []
-    after = broken_problems(doc, signs, _held_back(obj, path, what))
+    after = broken_problems(doc, signs, _held_back(obj, path, what), empties.new_empty)
     for name, found in after.items():
         fresh = [reason for key, reason in found.items() if key not in before.get(name, {})]
         if fresh:
