@@ -431,13 +431,10 @@ def _matrix(t):
     return App.Matrix(a, b, 0, e, c, d, 0, f, 0, 0, 1, 0, 0, 0, 0, 1)
 
 
-def _overlap(a, b):
-    ba, bb = a.BoundBox, b.BoundBox
+def _overlap(ba, bb):
+    """Whether two faces' boxes, (XMin, XMax, YMin, YMax), touch (within TOL)."""
     return not (
-        ba.XMax < bb.XMin - TOL
-        or bb.XMax < ba.XMin - TOL
-        or ba.YMax < bb.YMin - TOL
-        or bb.YMax < ba.YMin - TOL
+        ba[1] < bb[0] - TOL or bb[1] < ba[0] - TOL or ba[3] < bb[2] - TOL or bb[3] < ba[2] - TOL
     )
 
 
@@ -446,9 +443,24 @@ def _merge_overlaps(faces):
     made up) become one face: overlapping profiles would make a broken extrusion."""
     if len(faces) < 2:
         return faces
+    # Each face's box worked out once (FreeCAD works it out again on every read; every face
+    # is compared with every face grouped so far). Keyed by id: `faces` keeps them all alive.
+    boxes = {}
+
+    def box(face):
+        found = boxes.get(id(face))
+        if found is None:
+            bb = face.BoundBox
+            found = boxes[id(face)] = (bb.XMin, bb.XMax, bb.YMin, bb.YMax)
+        return found
+
     groups = []  # lists of faces that touch
     for face in faces:
-        hits = [g for g in groups if any(_overlap(face, o) and _area_overlap(face, o) for o in g)]
+        hits = [
+            g
+            for g in groups
+            if any(_overlap(box(face), box(o)) and _area_overlap(face, o) for o in g)
+        ]
         if not hits:
             groups.append([face])
             continue
