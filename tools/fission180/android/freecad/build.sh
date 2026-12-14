@@ -466,7 +466,9 @@ for p in sorted(built):
         with tempfile.NamedTemporaryFile() as tmp:
             subprocess.run([strip, "--strip-unneeded", "-o", tmp.name, p], check=True)
             data = open(tmp.name, "rb").read()
-    for host in (repo.encode(), cache.encode(), b"/home/", b"/usr/lib/x86_64"):
+    # (Not "/home/" alone: FreeCAD's SVG icons, compiled into the libraries as Qt resources, carry
+    # Inkscape's "export-filename=/home/<someone>/..." notes from their authors' machines.)
+    for host in (repo.encode(), cache.encode(), b"/usr/lib/x86_64", b"/usr/include"):
         if host in data:
             problems.append(f"{rel}: contains the build-machine path {host.decode()}")
             break

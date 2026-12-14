@@ -275,7 +275,8 @@ def str_names_leak_nothing():
 def autocast_types_and_cost():
     # pivy-cast-type-cache.patch: the same Python types as before, without a scan of every SWIG type
     # per returned node or field. Cost compared with coin.cast(field, "SoSFVec3f") (a query SWIG
-    # itself caches) in the same process and thread CPU time: unpatched ~60 times that, patched ~2-3.
+    # itself caches) in the same process and thread CPU time: unpatched 31-63 times that (measured here
+    # and under qemu), patched 2.6-5.6 (getField, getChild); the limit sits between, at 12.
     t = coin.SoTransform()
     t.ref()
     sep = coin.SoSeparator()
@@ -320,10 +321,10 @@ def autocast_types_and_cost():
     ratio = max(get_us, child_us) / ref_us
     sep.unref()
     t.unref()
-    assert ratio < 8, f"getField {get_us:.1f} us, getChild {child_us:.1f} us = {ratio:.0f} x a cached cast ({ref_us:.1f} us)"
+    assert ratio < 12, f"getField {get_us:.1f} us, getChild {child_us:.1f} us = {ratio:.0f} x a cached cast ({ref_us:.1f} us)"
     return (f"nodes, fields, paths, engines autocast to the same types; getField(str) {get_us:.1f} us, "
             f"getChild {child_us:.1f} us, cached cast {ref_us:.1f} us (thread CPU under qemu: {ratio:.1f} x, "
-            f"unpatched ~60 x)")
+            f"unpatched 31-63 x)")
 
 
 for name, fn in [("import pivy.coin", import_pivy), ("scene graph and fields", scene_and_fields),
