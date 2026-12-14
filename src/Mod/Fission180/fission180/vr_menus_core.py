@@ -43,7 +43,8 @@ tool lit where it is now).
 
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
 access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3), the workspaces, the toolbar
-tabs, and VR's own section (reset to true size, close VR, Hologram and the draw styles, and the
+tabs, the AI panel (one row: it opens and closes the desktop's AI panel, which VR then shows:
+vr_ai), and VR's own section (reset to true size, close VR, Hologram and the draw styles, and the
 VR page). File turns the menu to its File page (FileMenu): the desktop's File menu
 (ribbon_config.FILE_MENU), two to a row, with Back. The row "Navigation bar: display, grid,
 snaps" turns it to its View page (ViewMenu): the desktop's navigation bar (ribbon_config.NAV_BAR:
@@ -114,6 +115,9 @@ MENU_TOP = 0.10  # the menu's top edge above the controller
 # quick access: labels of ribbon_config.QUICK_ACCESS, and File (the desktop's quick-access Menu
 # button holds it; here it opens the File page)
 QUICK = ("Home", "File", "New", "Open", "Save", "Undo", "Redo")
+# the AI panel's row (Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI
+# working in real time in VR"): ticked while the desktop's AI panel shows (VR shows it too, vr_ai)
+AI_LABEL = "AI panel: Chat · Activity"
 FILE = "File"
 FILE_W = 0.40  # the File page: two to a row, room for "Project and Recovery Settings"
 FILE_COLUMNS = 2
@@ -654,10 +658,11 @@ class Menu:
     the one in front; workspaces / tabs: [(id, label)], current_workspace / current_tab: ids;
     hologram: on; style: a DRAW_STYLES name; key: the green-screen colour (r, g, b) 0-255, None
     with keying off (the VR page's button shows it); doc_rows: room for this many documents
-    (doc_rows_for by default; scroll: the first one shown)."""
+    (doc_rows_for by default; scroll: the first one shown); ai: the AI panel shows (its row,
+    AI, between the toolbar tabs and VR's section, is ticked)."""
 
     def __init__(self, docs, current_doc, workspaces, current_workspace, tabs, current_tab, hologram=False,
-                 style="as_is", key=None, doc_rows=None, scroll=0):
+                 style="as_is", key=None, doc_rows=None, scroll=0, ai=False):
         docs = list(docs)
         self.doc_rows = doc_rows_for(len(docs)) if doc_rows is None else max(1, int(doc_rows))
         self.scroll_limit = max(0, len(docs) - self.doc_rows)
@@ -686,6 +691,11 @@ class Menu:
         y = self._grid(y, "TOOLBAR", [(("tab", t), title, "choice", t == current_tab) for t, title in tabs])
         # the View page: the desktop's navigation bar (ViewMenu)
         self._add((PAD, y, inner, ROW_M), ("view_page",), VIEW_LABEL, "sub")
+        y += ROW_M + PAD
+        # the AI panel (opened and closed by the same row, as UTILITIES > AI does)
+        self.headers.append(((PAD, y, inner, HEAD_M), "AI"))
+        y += HEAD_M
+        self._add((PAD, y, inner, ROW_M), ("ai_panel",), AI_LABEL, "toggle", bool(ai))
         y += ROW_M + PAD
         # VR's own section
         self.headers.append(((PAD, y, inner, HEAD_M), "VR"))

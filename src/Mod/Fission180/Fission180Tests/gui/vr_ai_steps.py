@@ -1,0 +1,400 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The AI panel in VR (fission180/vr_ai.py; Luca, 2026-12-14: "Another thing missing is the AI
+tab. I'd like to be able to open the AI tab and see the AI working in real time in VR"): steps
+vr_app_steps runs while VR shows the 400 x 200 x 100 mm design, in the GUI scenario vr_app (a
+pretend headset) and in xr_check.sh's stage 3b (the real module, Monado's simulated headset).
+The laser is aimed by the pretend right controller (vr_app_steps._aimed_at), so the clicks go
+through the real panels layer.
+
+AI1 ≡ opens the menu; the laser + trigger on its AI entry open the desktop's AI panel, and VR
+    shows it: a live picture of the AI dock (its title bar with the X, AI control, Your AIs, the
+    Chat and Activity tabs) on the LEFT controller, on its left side where the dialogs go, at
+    most AI_MAX_H tall; the ≡ entry is ticked.
+AI2 The laser + trigger on its Activity tab: the desktop's panel turns to Activity (clicks go
+    through) and the picture follows. The laser taken away and nothing changing: no new picture
+    is taken (one only when the widget repainted).
+AI3 An AI call (the chat's own path: ai.bridge.call): its line comes on top of the desktop's
+    Activity list, and the VR picture changes within a second of the headset's time.
+AI4 Forty more calls: the list scrolls; the right stick pushed down on it scrolls it down (a
+    mouse wheel).
+AI5 The laser + trigger on the Chat tab, then on the message box: it has the keyboard and VR
+    shows "Type your message on the keyboard" above the panel. The Activity tab again: the note
+    goes.
+AI6 The laser + trigger on the panel's X: the desktop's AI panel closes and VR's goes.
+AI7 The ≡ entry opens it again, and the same entry closes it (desktop and VR).
+AI8 UTILITIES > AI from the Y palette (the ribbon's own command, as the palette runs it): VR shows
+    the panel; UTILITIES > AI again closes it. The ribbon back on SOLID, every panel closed.
+"""
+
+from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import vr_app_steps as a
+
+S = {}
+FILL = 40  # AI calls that make the Activity list scroll
+
+
+def _ai():
+    """VR's AI layer (vr_ai), or None."""
+    found = [slot.layer for slot in a.ctx().slots if slot.name == "ai" and slot.on]
+    return found[0] if found else None
+
+
+def _panel():
+    layer = _ai()
+    return layer.panel if layer is not None else None
+
+
+def _page():
+    from fission180 import ai_panel_ui
+
+    return ai_panel_ui.panel()
+
+
+def _dock():
+    from fission180 import ai_panel_ui
+
+    return ai_panel_ui.dock()
+
+
+def _shown():
+    from fission180 import ai_panel_ui
+
+    return ai_panel_ui.is_shown()
+
+
+def _digest():
+    panel = _panel()
+    return panel._digest if panel is not None else None
+
+
+def _menu_ticked():
+    """The ≡ menu's AI entry ticked (None: the menu does not show it)."""
+    for action, _label, checked in a._palette().get("menu", []):
+        if action == ("ai_panel",):
+            return checked
+    return None
+
+
+def _spot_of(widget, point=None):
+    """(panel, x_px, y_px) of a point of a widget on the AI panel's picture (its middle)."""
+    panel = _panel()
+    point = point if point is not None else widget.rect().center()
+    x, y = panel.panel_pixel(widget.mapTo(panel.widget, point))
+    return panel, x, y
+
+
+def _click(spot, what):
+    """The right laser on spot, the trigger pressed and let go there, then the laser taken away."""
+    aimed = a._aimed_at(spot) if spot is not None and spot[0] is not None else None
+    if not h.check("AI the laser can be aimed at %s" % what, aimed is not None, spot):
+        return
+    a.hands().then(3, right=aimed).then(3, right={"trigger": 1.0}).then(3, right={"trigger": 0.0})
+
+
+def _away():
+    a.hands().then(3, right={"active": False})
+
+
+def _tab(index):
+    bar = _page().tabs.tabBar()
+    return _spot_of(bar, bar.tabRect(index).center())
+
+
+def _call():
+    """One AI call, as the chat makes it (no "Allow this AI app?" question): a quick one that
+    only reads the design."""
+    from fission180.ai import bridge
+
+    return bridge.call("get_design", {}, from_chat=True)
+
+
+def _ribbon_tab():
+    """The desktop ribbon's active tab (what the Y palette shows)."""
+    from fission180 import vr_menus
+
+    ribbon = vr_menus._ribbon()
+    return ribbon.current_tab() if ribbon is not None else None
+
+
+def _in_plane(panel, x):
+    """A point of a panel on the left controller (x metres right of its middle) in the left
+    hand's plane: x to the controller's right."""
+    from fission180 import vr_math as vm
+    from fission180 import vr_panels
+
+    frame = vr_panels.hand_frame()
+    return vm.pose_apply(vm.pose_inverse(frame), vm.pose_apply(panel.pose, (x, 0.0, 0.0)))
+
+
+# -- AI1 ------------------------------------------------------------------------------------------
+def ai_menu():
+    from fission180 import ai_panel_ui
+
+    if ai_panel_ui.is_shown():  # (a test before left it open)
+        ai_panel_ui.toggle()
+    h.check("AI VR has its AI layer", _ai() is not None, [slot.name for slot in a.ctx().slots])
+    a.hands().then(2, left=dict(at=a.LEFT))
+    a.press("menu", 4)
+
+
+ai_menu.done = lambda: a.hands().done() and a.ctx().open_panel == "menu" and _menu_ticked() is False
+ai_menu.done_what = "≡ opened the menu (its AI entry not ticked)"
+
+
+def ai_open():
+    h.check("AI nothing of the AI panel in VR while the desktop's is closed", _panel() is None and not _shown(),
+            (_panel(), _shown()))
+    _click(a._menus().menu.spot(("ai_panel",)), "the ≡ menu's AI entry")
+
+
+ai_open.done = lambda: a.hands().done() and _shown() and _digest() is not None and _menu_ticked() is True
+ai_open.done_what = "the AI panel shown on the desktop and in VR, the ≡ entry ticked"
+
+
+def ai_shown():
+    from fission180 import vr_ai_core, vr_panels_core
+
+    panel, dock = _panel(), _dock()
+    h.check("AI1 the ≡ menu's AI entry opens the desktop's AI panel", _shown())
+    h.check("AI1 VR shows a live picture of the AI dock (title bar and X, AI control, Your AIs, Chat, Activity)",
+            panel is not None and panel.widget is dock, (panel, dock))
+    h.check("AI1 ... anchored to the left controller", panel.parent == a.ctx().room.left)
+    right_edge = _in_plane(panel, panel.width_m / 2.0)[0]
+    h.check("AI1 ... on its left side, where the dialogs go", right_edge <= -vr_panels_core.LEFT_GAP + 1e-6,
+            right_edge)
+    h.check("AI1 ... at most AI_MAX_H tall", panel.height_m <= vr_ai_core.AI_MAX_H + 1e-6,
+            "%.3f x %.3f m, %d px a metre" % (panel.width_m, panel.height_m, panel.px_per_m))
+    h.shot("ai-panel-desktop")
+    h.check("AI1 ... the whole dock", panel.region_size() == (dock.width(), dock.height()),
+            (panel.region_size(), dock.size()))
+    _click(_tab(1), "the Activity tab")
+    S["digest"] = _digest()
+
+
+ai_shown.done = lambda: a.hands().done() and _page().tabs.currentWidget() is _page().activity \
+    and _digest() != S.get("digest")
+ai_shown.done_what = "the Activity tab chosen with the laser, and the VR picture following"
+
+
+def ai_still():
+    h.check("AI2 the laser + trigger on the Activity tab turned the desktop's panel to it",
+            _page().tabs.currentWidget() is _page().activity)
+    _away()
+
+
+ai_still.done = lambda: a.hands().done()
+ai_still.done_what = "the laser taken away"
+
+
+def ai_idle():
+    from fission180 import vr_panels
+
+    S["grabs"] = vr_panels.STATE["grabs"]
+    a.mark()
+
+
+ai_idle.ready = lambda: _panel() is not None and not _panel()._dirty
+ai_idle.done = a.frames_since(40)
+ai_idle.done_what = "40 frames with nothing changing"
+
+
+def _can_grab_at_once():
+    """The AI panel's next repaint is grabbed at the next frame (its last picture is older than
+    its own wait between pictures, which a slow grab makes longer: vr_panels.MirrorPanel)."""
+    panel = _panel()
+    if panel is None or panel._dirty:
+        return False
+    now = a.ctx().frame.time
+    return panel._grabbed_at is None or now - panel._grabbed_at >= panel._every
+
+
+def ai_live():
+    from fission180 import vr_panels
+
+    taken = vr_panels.STATE["grabs"] - S["grabs"]
+    h.check("AI2 nothing changing: no new picture (one only when the widget repainted)", taken == 0, taken)
+    S["t0"] = a.ctx().frame.time
+    S["lines"] = _page().activity.list.count()
+    answer = _call()
+    h.check("AI3 an AI call (as the chat makes it) answers", not answer.get("is_error"), answer.get("text", "")[:200])
+
+
+ai_live.ready = _can_grab_at_once
+ai_live.done = lambda: _page().activity.list.count() > S["lines"] and (_ai().changed_at or -1.0) > S["t0"]
+ai_live.done_what = "the AI call's line on the desktop's Activity list and a new VR picture"
+
+
+def ai_fill():
+    top = _page().activity.list.item(0).text()
+    h.check("AI3 the AI's line comes on top of the desktop's Activity list", "get_design" in top, top)
+    late = _ai().changed_at - S["t0"]
+    h.check("AI3 ... and the VR picture changes within a second (the headset's time)", 0.0 < late <= 1.0, late)
+    for _ in range(FILL):
+        _call()
+    S["bar"] = _page().activity.list.verticalScrollBar()
+
+
+ai_fill.done = lambda: S["bar"].maximum() > 0  # (the list lays its rows out a moment later)
+ai_fill.done_what = "the Activity list long enough to scroll"
+
+
+def ai_scroll():
+    bar = S["bar"]
+    bar.setValue(0)
+    h.check("AI4 forty more calls: the Activity list scrolls, shown from its top", bar.value() == 0, bar.value())
+    aimed = a._aimed_at(_spot_of(_page().activity.list))
+    if h.check("AI the laser can be aimed at the Activity list", aimed is not None):
+        a.hands().then(3, right=aimed).then(6, right={"stick": (0.0, -1.0)}).then(3, right={"stick": (0.0, 0.0)})
+
+
+ai_scroll.done = lambda: a.hands().done() and S["bar"].value() > 0
+ai_scroll.done_what = "the right stick scrolling the Activity list down"
+
+
+def ai_chat():
+    h.check("AI4 the right stick pushed down on the list scrolls it down (a mouse wheel)", S["bar"].value() > 0,
+            S["bar"].value())
+    a.hands().then(3, right={"stick": (0.0, 0.0)})
+    _click(_tab(0), "the Chat tab")
+
+
+ai_chat.done = lambda: a.hands().done() and _page().tabs.currentWidget() is _page().chat
+ai_chat.done_what = "the Chat tab chosen with the laser"
+
+
+def ai_type():
+    _click(_spot_of(_page().chat.input), "the chat's message box")
+
+
+ai_type.done = lambda: a.hands().done() and _ai().note_text is not None
+ai_type.done_what = "the typing note shown"
+
+
+def ai_typed():
+    from fission180 import vr_ai_core
+    from fission180 import vr_math as vm
+
+    layer, panel, page = _ai(), _panel(), _page()
+    focus = page.chat.input.window().focusWidget()
+    h.check("AI5 the laser + trigger on the message box give it the keyboard",
+            focus is page.chat.input or page.chat.input.isAncestorOf(focus), focus)
+    h.check("AI5 VR says: Type your message on the keyboard", layer.note_text == "Type your message on the keyboard",
+            layer.note_text)
+    note = layer.note
+    shown = note is not None and note.visible and note.parent == panel.parent
+    h.check("AI5 ... a note on the left controller", shown, note)
+    if shown:
+        middle = vm.pose_apply(vm.pose_inverse(panel.pose), note.pose[0])
+        h.check("AI5 ... just above the panel", abs(middle[0]) < 1e-6
+                and middle[1] > panel.height_m / 2.0 + vr_ai_core.NOTE_SIZE[1] / 2.0 - 1e-6, middle)
+    _click(_tab(1), "the Activity tab")
+
+
+ai_typed.done = lambda: a.hands().done() and _page().tabs.currentWidget() is _page().activity \
+    and _ai().note_text is None
+ai_typed.done_what = "the Activity tab again and the note gone"
+
+
+# -- AI6: the panel's X -----------------------------------------------------------------------------
+def ai_x():
+    h.check("AI5 the message box hidden behind another tab: the note goes",
+            _ai().note is None or not _ai().note.visible, _ai().note)
+    close = _dock().titleBarWidget().close_button
+    _click(_spot_of(close), "the AI panel's X")
+
+
+ai_x.done = lambda: a.hands().done() and not _shown() and _panel() is None
+ai_x.done_what = "the AI panel closed by its X"
+
+
+def ai_again():
+    h.check("AI6 the panel's X closes the desktop's AI panel", not _shown())
+    h.check("AI6 ... and VR's", _panel() is None and (_ai().note is None), (_panel(), _ai().note))
+    _click(a._menus().menu.spot(("ai_panel",)), "the ≡ menu's AI entry")
+
+
+ai_again.done = lambda: a.hands().done() and _shown() and _panel() is not None
+ai_again.done_what = "the ≡ entry opening the AI panel again"
+
+
+def ai_entry_closes():
+    h.check("AI7 the ≡ entry opens it again", _shown() and _panel() is not None)
+    _click(a._menus().menu.spot(("ai_panel",)), "the ≡ menu's AI entry")
+
+
+ai_entry_closes.done = lambda: a.hands().done() and not _shown() and _panel() is None and _menu_ticked() is False
+ai_entry_closes.done_what = "the same ≡ entry closing it"
+
+
+# -- AI8: UTILITIES > AI from the Y palette --------------------------------------------------------
+def ai_utilities():
+    h.check("AI7 the same ≡ entry closes it, on the desktop and in VR", not _shown() and _panel() is None)
+    S["tab"] = _ribbon_tab() or "solid"
+    _click(a._menus().menu.spot(("tab", "utilities")), "the ≡ menu's UTILITIES")
+
+
+ai_utilities.done = lambda: a.hands().done() and _ribbon_tab() == "utilities"
+ai_utilities.done_what = "the ribbon on UTILITIES"
+
+
+def ai_palette():
+    _away()
+    a.press("secondary")  # Y
+
+
+ai_palette.done = lambda: a.hands().done() and a.ctx().open_panel == "y" and "AI" in (a._palette().get("tools") or [])
+ai_palette.done_what = "Y opened the palette with UTILITIES' AI"
+
+
+def ai_run():
+    tools = a._palette().get("tools") or []
+    _click(a._menus().palette.spot(("tool", tools.index("AI"))), "UTILITIES > AI on the palette")
+
+
+ai_run.done = lambda: a.hands().done() and _shown() and _panel() is not None and _digest() is not None
+ai_run.done_what = "UTILITIES > AI run from the palette, the panel in VR"
+
+
+def ai_run_again():
+    h.check("AI8 UTILITIES > AI from the Y palette: VR shows the AI panel", _shown() and _panel() is not None)
+    _away()
+    a.press("secondary")
+
+
+ai_run_again.done = lambda: a.hands().done() and a.ctx().open_panel == "y"
+ai_run_again.done_what = "Y opened the palette again"
+
+
+def ai_run_closes():
+    tools = a._palette().get("tools") or []
+    _click(a._menus().palette.spot(("tool", tools.index("AI"))), "UTILITIES > AI on the palette")
+
+
+ai_run_closes.done = lambda: a.hands().done() and not _shown() and _panel() is None
+ai_run_closes.done_what = "UTILITIES > AI again closing it"
+
+
+def ai_back():
+    h.check("AI8 UTILITIES > AI again closes it (desktop and VR)", not _shown() and _panel() is None)
+    from fission180 import vr_menus
+
+    vr_menus._choose_tab(S.get("tab") or "solid")
+    _away()
+
+
+ai_back.done = lambda: a.hands().done() and _ribbon_tab() == S.get("tab")
+ai_back.done_what = "the ribbon back on its tab"
+
+
+def ai_done():
+    a.ctx().open_panel.close()
+
+
+ai_done.done = lambda: not a.ctx().open_panel
+ai_done.done_what = "every left-hand panel closed"
+
+
+STEPS = [
+    ai_menu, ai_open, ai_shown, ai_still, ai_idle, ai_live, ai_fill, ai_scroll, ai_chat, ai_type, ai_typed, ai_x,
+    ai_again, ai_entry_closes, ai_utilities, ai_palette, ai_run, ai_run_again, ai_run_closes, ai_back, ai_done,
+]

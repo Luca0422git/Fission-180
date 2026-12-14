@@ -42,8 +42,9 @@ would expand another half circle with all tools in the dropdown."
   ribbon_config.NAV_BAR: each entry runs what the bar's button or drop-down runs, greyed and
   ticked as there, and the page stays open, so a tick changes in front of you; its sub-menus are
   sections or pages, Back or the left trigger go one page up; Grid Settings and Set Increments
-  open the desktop's dialogs, which VR shows on the left of the controller), and VR's own
-  section: Reset to true size, Close VR, Hologram (View's button: view_ui),
+  open the desktop's dialogs, which VR shows on the left of the controller),
+  the AI panel (one row, ticked while it shows: it opens and closes the desktop's AI panel as
+  UTILITIES > AI does, and VR shows it on the left controller: vr_ai.py), and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
   FreeCAD's draw styles, and the VR page: the green-screen colour as R, G, B sliders (dragged
   with the laser + trigger; the left stick left / right nudges the one the laser last touched by
   1), Keying on / off, presets, a warning when the look uses a colour near the key
@@ -1187,7 +1188,7 @@ class MenuUI:
         key = settings.rgb() if settings.keying() else None
         self._report(settings)
         data = (tuple(docs), current, tuple(ribbon_ui.WORKSPACES), workspace, tuple(tabs), tab, hologram,
-                self.style, key)
+                self.style, key, bool(_safely("the AI panel", _ai_shown)))
         return data, icons
 
     def _settings(self, ctx):
@@ -1343,13 +1344,13 @@ class MenuUI:
             return True
         before = self.data
         self.data, self.icons = data, icons
-        docs, current, workspaces, workspace, tabs, tab, hologram, style, key = data
+        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, ai = data
         self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
         if before is None or before[1] != current or before[0] != docs:
             if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
                 self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
         self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
-                               key=key, doc_rows=self.doc_rows, scroll=self.scroll)
+                               key=key, doc_rows=self.doc_rows, scroll=self.scroll, ai=ai)
         self.scroll = self.model.scroll
         self.dirty = True
         return True
@@ -1604,6 +1605,10 @@ class MenuUI:
         elif kind == "style":
             self.style = action[1]
             _later("draw style", _draw_style, action[1])
+        elif kind == "ai_panel":
+            from . import vr_ai
+
+            _later("the AI panel", vr_ai.toggle)  # (what UTILITIES > AI does; VR shows it: vr_ai)
         elif kind in ("keying", "preset", "skybox", "smoothing", "controller_size", "controller_fit"):
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
@@ -1933,6 +1938,13 @@ def _nav_shown(entries, names=()):
         else:
             out[names + (entry[1],)] = (entry[2], entry[3])
     return out
+
+
+def _ai_shown():
+    """The desktop's AI panel shows (the ≡ menu's AI row is ticked)."""
+    from . import ai_panel_ui
+
+    return ai_panel_ui.is_shown()
 
 
 def _quick_entry(label):

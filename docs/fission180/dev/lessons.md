@@ -125,6 +125,9 @@ test there only checks that the border is asked for.
   dialog closed), `vr_keypad` finds the field with the keyboard through the main window of that
   view: a step that relies on it must set `ctx.view` first (2026-12-14: the pad seemed not to
   come for a rename field; only the test lacked the view).
+- A Qt list (QListWidget, any item view) lays out rows added from code a moment later: right
+  after 40 `addItem`s its scroll bar's range is still 0 (2026-12-14, the VR AI panel's Activity
+  list). A check that the list scrolls waits for it in a `done` (`bar.maximum() > 0`).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 

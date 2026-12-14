@@ -552,6 +552,24 @@ class MenuModel(unittest.TestCase):
         self.assertLessEqual(y(("reset",)), y(("style", "wireframe")))
         self.assertLess(y(("style", "wireframe")), y(("vr_page",)))
 
+    def test_the_ai_panel(self):
+        """Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI working in
+        real time in VR": a row of its own (AI) between the toolbar tabs and VR's section, ticked
+        while the AI panel shows; the same entry closes it."""
+        mm = menu()
+        button = mm.find(("ai_panel",))
+        self.assertIsNotNone(button)
+        self.assertEqual(button.kind, "toggle")
+        self.assertEqual(button.label, core.AI_LABEL)
+        self.assertFalse(button.checked)
+        self.assertTrue(menu(ai=True).find(("ai_panel",)).checked)
+        y = lambda action: mm.find(action).rect[1]  # noqa: E731
+        self.assertLess(y(("tab", "utilities")), y(("ai_panel",)))
+        self.assertLess(y(("ai_panel",)), y(("reset",)))
+        self.assertIn("AI", [text for _rect, text in mm.headers])
+        x, _y, w, _h = button.rect
+        self.assertTrue(near((x, w), (core.PAD, core.MENU_W - 2 * core.PAD)))  # the whole row
+
     def test_hit_gives_the_button(self):
         mm = menu()
         for b in mm.buttons:
