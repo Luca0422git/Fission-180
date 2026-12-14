@@ -1,0 +1,210 @@
+Subject: [PATCH 1/2] typemaps: do not leak the text of str arguments (SbName, SbString, name lists, images)
+
+The SbName &, SbName and SbString & "in" typemaps turn a Python str into C text with
+PyBytes_AsString(PyUnicode_AsEncodedString(...)) and never release the bytes object
+PyUnicode_AsEncodedString() returns. Every str passed where Coin takes an SbName or an
+SbString leaks one bytes object of 33 bytes plus the length of the text: every
+node.getField("name"), every field read as an attribute (node.translation goes through
+getField), setName("..."), SoType.fromName("..."), SoSearchAction.setName("..."), ...
+With pivy 0.6.9 and Python 3.11, t.getField("translation") leaks 44 bytes per call
+(tracemalloc and RSS agree); a program that reads 50 fields a frame at 90 frames a second
+loses 0.7 GB an hour.
+
+The same pattern leaks in the "const char * strings[]" typemap (SoMFName.setValues and
+SoMFString.setValues: one bytes object per str item, plus the str() made for any other
+item) and in SoSFImage.setValue / SoSFImage3.setValue when the pixels are given as a str.
+
+Fix:
+- SbName &, SbName, SbString &: PyUnicode_AsUTF8(), which returns text the str object
+  itself keeps (nothing to release; for an ASCII str no copy is made at all).
+- const char * strings[]: the objects the char pointers point into (the items, or the
+  str() of an item) are kept in a list until the call has returned (freearg). This also
+  keeps them alive when the sequence makes its items on the fly.
+- SoSFImage / SoSFImage3.setValue: release the bytes made from a str after setValue(),
+  which has copied the pixels.
+- A str that cannot be encoded in UTF-8 (a lone surrogate, "\udc80") now raises
+  UnicodeEncodeError; before, PyUnicode_AsEncodedString() failed and its NULL went to
+  PyBytes_AsString(), which crashed the process.
+
+Also in these typemaps: an SbName, SbString or SbTime object passed as the argument was
+converted with flag 1 (SWIG_POINTER_DISOWN) although the typemap only copies its value
+(*$1 = *tmp). The Python object then no longer owned its C++ object and nothing freed it:
+t.getField(SbName("translation")) leaked the SbName, and the object passed reported
+thisown == False afterwards. Convert without disowning (flag 0).
+
+Measured (pivy 0.6.9 built with and without this patch, SWIG 4.3.1, Coin 4.0.2, Python 3.11,
+x86_64 Linux; 20,000 calls each): t.getField("translation") 44.2 -> 0.0 bytes per call
+(tracemalloc; RSS 48.5 -> 0.3), setName("abc") 36 -> 0, SoType.fromName("SoTransform")
+44 -> 0, SoMFName.setValues(0, 3, ["a", "b", 7]) 50 -> 0, SoSFImage.setValue(size, 1, "abcd")
+37 -> 0, t.getField(SbName("translation")) 11.4 -> 0 bytes of RSS per call. pivy's
+tests/coin_tests.py: 94 tests pass with and without it.
+
+Against pivy 0.6.9 (tag 0.6.9, commit 85dffc6a735c73159af3fc490ee74836f023e1b4).
+Applies with patch -p1.
+---
+--- a/interfaces/pivy_common_typemaps.i
++++ b/interfaces/pivy_common_typemaps.i
+@@ -312,16 +312,19 @@
+     $1 = new SbName(PyBytes_AsString($input));
+   }
+   else if  (PyUnicode_Check($input)){
+-    $1 = new SbName(PyBytes_AsString(PyUnicode_AsEncodedString($input, "utf-8", "Error ~")));
++    /* borrowed: the UTF-8 text is kept by the str object, nothing to release */
++    const char * utf8 = PyUnicode_AsUTF8($input);
++    if (!utf8) { SWIG_fail; }
++    $1 = new SbName(utf8);
+   }
+ #endif
+    else {
+     SbName * tmp = NULL;
+     $1 = new SbName;
+ #ifdef PY_2
+-    SWIG_ConvertPtr($input, (void**)&tmp, SWIGTYPE_p_SbName, 1);
++    SWIG_ConvertPtr($input, (void**)&tmp, SWIGTYPE_p_SbName, 0);
+ #else
+-    SWIG_ConvertPtr($input, (void**)&tmp,  $descriptor(SbName *), 1);
++    SWIG_ConvertPtr($input, (void**)&tmp,  $descriptor(SbName *), 0);
+ #endif
+     *$1 = *tmp;
+   }
+@@ -359,15 +362,18 @@
+     $1 = SbName(PyBytes_AsString($input));
+   }
+   else if  (PyUnicode_Check($input)){
+-    $1 = SbName(PyBytes_AsString(PyUnicode_AsEncodedString($input, "utf-8", "Error ~")));
++    /* borrowed: the UTF-8 text is kept by the str object, nothing to release */
++    const char * utf8 = PyUnicode_AsUTF8($input);
++    if (!utf8) { SWIG_fail; }
++    $1 = SbName(utf8);
+   }
+ #endif
+   else {
+     SbName * namePtr;
+ #ifdef PY_2
+-    SWIG_ConvertPtr($input, (void**)&namePtr, SWIGTYPE_p_SbName, 1);
++    SWIG_ConvertPtr($input, (void**)&namePtr, SWIGTYPE_p_SbName, 0);
+ #else
+-    SWIG_ConvertPtr($input, (void**)&namePtr, $descriptor(SbName *), 1);
++    SWIG_ConvertPtr($input, (void**)&namePtr, $descriptor(SbName *), 0);
+ #endif
+     $1 = *namePtr;
+   }
+@@ -401,16 +407,19 @@
+     $1 = new SbString(PyBytes_AsString($input));
+   }
+   else if  (PyUnicode_Check($input)){
+-     $1 = new SbString(PyBytes_AsString(PyUnicode_AsEncodedString($input, "utf-8", "Error ~")));
++    /* borrowed: the UTF-8 text is kept by the str object, nothing to release */
++    const char * utf8 = PyUnicode_AsUTF8($input);
++    if (!utf8) { SWIG_fail; }
++    $1 = new SbString(utf8);
+   }
+ #endif
+   else {
+     SbString * tmp = NULL;
+     $1 = new SbString;
+ #ifdef PY_2
+-    SWIG_ConvertPtr($input, (void**)&tmp, SWIGTYPE_p_SbString, 1);
++    SWIG_ConvertPtr($input, (void**)&tmp, SWIGTYPE_p_SbString, 0);
+ #else
+-    SWIG_ConvertPtr($input, (void**)&tmp, $descriptor(SbString *), 1);
++    SWIG_ConvertPtr($input, (void**)&tmp, $descriptor(SbString *), 0);
+ #endif
+     *$1 = *tmp;
+   }
+@@ -440,9 +449,9 @@
+     SbTime * tmp = NULL;
+     $1 = new SbTime;
+ #ifdef PY_2
+-    SWIG_ConvertPtr($input, (void**)&tmp, SWIGTYPE_p_SbTime, 1);
++    SWIG_ConvertPtr($input, (void**)&tmp, SWIGTYPE_p_SbTime, 0);
+ #else
+-    SWIG_ConvertPtr($input, (void**)&tmp, $descriptor(SbTime *), 1);
++    SWIG_ConvertPtr($input, (void**)&tmp, $descriptor(SbTime *), 0);
+ #endif
+     *$1 = *tmp;
+   }
+--- a/Inventor/fields/SoMFName.i
++++ b/Inventor/fields/SoMFName.i
+@@ -1,29 +1,41 @@
+-%typemap(in) const char * strings[] {
++%typemap(in) const char * strings[] (PyObject * keep = NULL) {
+   int len;  
+   if (PySequence_Check($input)) {
+     len = PySequence_Length($input);
+     if (len > 0) {
+       $1 = (char **)malloc(len * sizeof(char *));
++#ifndef PY_2
++      /* the objects whose text $1 points into, kept until the call has returned */
++      if (!(keep = PyList_New(0))) { SWIG_fail; }
++#endif
+       for (int i = 0; i < len; i++) {
+ #ifdef PY_2
+         PyObject * item = PyObject_Str(PySequence_GetItem($input,i));
+         $1[i] = PyString_AsString(item);
+ #else
+         PyObject * item = PySequence_GetItem($input,i);
+-        if (PyBytes_Check(item))
++        if (item && !PyBytes_Check(item) && !PyUnicode_Check(item))
+         {
+-          $1[i] = PyBytes_AsString(item);
++          PyObject * text = PyObject_Str(item);
++          Py_DECREF(item);
++          item = text;
+         }
+-        else if  (PyUnicode_Check(item))
++        if (!item) { SWIG_fail; }
++        if (PyList_Append(keep, item) < 0) { Py_DECREF(item); SWIG_fail; }
++        if (PyBytes_Check(item))
+         {
+-          $1[i] = PyBytes_AsString(PyUnicode_AsEncodedString(item, "utf-8", "Error ~"));
++          $1[i] = PyBytes_AsString(item);
+         }
+         else
+         {
+-          $1[i] = PyBytes_AsString(PyUnicode_AsEncodedString(PyObject_Str(item), "utf-8", "Error ~"));
++          /* borrowed: the UTF-8 text is kept by the str object, held by keep */
++          $1[i] = (char *)PyUnicode_AsUTF8(item);
+         }
+ #endif
+         Py_DECREF(item);
++#ifndef PY_2
++        if (!$1[i]) { SWIG_fail; }
++#endif
+       }
+     } else { $1 = NULL; }
+   } else {
+@@ -35,6 +47,7 @@
+ /* free the list */
+ %typemap(freearg) const char * strings[] {
+   if ($1) { free($1); }
++  Py_XDECREF(keep$argnum);
+ }
+ 
+ %typemap(typecheck,precedence=SWIG_TYPECHECK_POINTER) const char * strings[] {
+--- a/Inventor/fields/SoSFImage.i
++++ b/Inventor/fields/SoSFImage.i
+@@ -27,6 +27,10 @@
+     PyBytes_AsStringAndSize(b_pixels, (char **)&image, &len);
+ #endif
+     self->setValue(size, nc, image);
++#ifndef PY_2
++    /* setValue() copied the pixels: release the bytes made from a str */
++    if (b_pixels != pixels) { Py_XDECREF(b_pixels); }
++#endif
+   }
+ 
+   void setValue(const SoSFImage * other) { *self = *other; }
+--- a/Inventor/fields/SoSFImage3.i
++++ b/Inventor/fields/SoSFImage3.i
+@@ -27,6 +27,10 @@
+     PyBytes_AsStringAndSize(b_pixels, (char **)&image, &len);
+ #endif
+     self->setValue(size, nc, image);
++#ifndef PY_2
++    /* setValue() copied the pixels: release the bytes made from a str */
++    if (b_pixels != pixels) { Py_XDECREF(b_pixels); }
++#endif
+   }
+   void setValue(const SoSFImage3 * other) { *self = *other; }
+ }

@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fission 180: pivy 0.6.9 (Coin's Python bindings, "from pivy import coin") with Fission 180's two
+# pivy fixes, for the PC builds (Windows, Linux). Built and put into the program by
+# build_pc_pivy.sh (its first lines say how and why); docs/fission180/README.md, "pivy".
+#
+# conda-forge's own pivy recipe (github.com/conda-forge/pivy-feedstock: its rattler-build form, as
+# in pivy 0.6.11's package, info/recipe/recipe.yaml) at the version and source the PC builds get from
+# conda-forge today (pixi.lock: pivy-0.6.9-py311qt6*_2): the same GitHub tarball, the same sha256,
+# the same CMake call (build.sh / build.bat), the compilers of conda-forge's current pivy builds
+# (variants.yaml: gcc 14 on Linux, clang 22 with Visual Studio 2022 on Windows). Added: the two fixes (pivy-typemaps-leak.patch, pivy-cast-type-cache.patch, the
+# same files the Quest build applies), a check of the generated wrapper (check_wrapper.py) and a test
+# that runs pivy's own tests and the fixes' check (check_pivy.py).
+# Coin, Python, Qt and SoQt are pinned by build_pc_pivy.sh to the exact builds of the FreeCAD
+# environment the result goes into; SWIG to the same range as FreeCAD's own recipe.
+schema_version: 1
+
+context:
+  name: pivy
+  version: "0.6.9"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/coin3d/${{ name }}/archive/refs/tags/${{ version }}.tar.gz
+  # the sha256 conda-forge's pivy 0.6.9 recipe pins (tag 0.6.9, commit 85dffc6a)
+  sha256: c207f5ed73089b2281356da4a504c38faaab90900b95639c80772d9d25ba0bbc
+  patches:
+    # conda-forge's (pivy 0.6.10 and later): the install folder as a CMake path, for Windows
+    - windows_cmake_install_path_fix.patch
+    # Fission 180's two fixes, kept in our tree only (Luca, 2026-12-14: nothing is offered to outside
+    # projects; each file starts with its
+    # description); byte for byte the files tools/fission180/android/deps/pivy/ applies for the Quest
+    - pivy-typemaps-leak.patch
+    - pivy-cast-type-cache.patch
+
+build:
+  number: 2
+  # conda-forge's build string with "_fission180" at the end: pivy-0.6.9-py311qt6h<hash>_2_fission180
+  string: py${{ python | version_to_buildstring }}qt6h${{ hash }}_${{ build_number }}_fission180
+  script:
+    env:
+      USE_QT6: "1"
+
+requirements:
+  build:
+    - ${{ stdlib("c") }}
+    - ${{ compiler("cxx") }}
+    - if: win
+      then: msinttypes
+    - cmake
+    - ninja
+    - swig
+  host:
+    - python
+    - coin3d
+    - qt6-main
+    - soqt6
+    - if: linux
+      then: libgl-devel
+  run:
+    # exactly the builds it was made with: it is made for one FreeCAD environment
+    - ${{ pin_compatible("python", exact=true) }}
+    - ${{ pin_compatible("coin3d", exact=true) }}
+    - ${{ pin_compatible("qt6-main", exact=true) }}
+    - ${{ pin_compatible("soqt6", exact=true) }}
+
+tests:
+  - python:
+      imports:
+        - pivy.coin
+        - pivy.gui.soqt
+      pip_check: false
+  # pivy's own tests (94), then the two fixes (no memory kept by a field looked up by name, the
+  # look-up about as fast as a cast to a known type)
+  - script:
+      - python tests/coin_tests.py
+      - python check_pivy.py
+    files:
+      source:
+        - tests/
+      recipe:
+        - check_pivy.py
+
+about:
+  license: ISC
+  license_file: LICENSE
+  summary: python bindings to coin3d, with Fission 180's two fixes (pivy-typemaps-leak.patch, pivy-cast-type-cache.patch)
+  homepage: https://github.com/FreeCAD/pivy
+  repository: https://github.com/FreeCAD/pivy

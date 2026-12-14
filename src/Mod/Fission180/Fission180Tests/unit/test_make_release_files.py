@@ -406,6 +406,10 @@ class CoreId(unittest.TestCase):
             self.assertEqual(core().stdout.strip(), pkg)
             cmake = commit("CMakeLists.txt", "x\n")
             self.assertEqual(core().stdout.strip(), cmake)
+            pivy = commit("tools/fission180/pivy/recipe.yaml", "x\n")
+            self.assertEqual(core().stdout.strip(), pivy, "the full build compiles pivy from tools/fission180/pivy")
+            commit("tools/fission180/run_tests.sh", "x\n")
+            self.assertEqual(core().stdout.strip(), pivy, "other tools do not change the core")
             # a shallow clone cannot know: it must say so instead of printing a wrong id
             shallow = os.path.join(tmp, "shallow")
             subprocess.run(["git", "clone", "-q", "--depth", "1", "file://" + tmp, shallow], check=True, capture_output=True)
