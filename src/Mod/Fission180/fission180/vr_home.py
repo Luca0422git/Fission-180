@@ -19,8 +19,8 @@ to the front (opened, made, its tab chosen) the screen goes and VR shows the des
 
 Its picture is grabbed only when the page repainted, at most vr_home_core.GRAB_EVERY apart (less
 often when a grab is slow) and one panel per VR frame (the panels layer takes turns). A text box
-of it with the keyboard (Home's search) gets the note "Type on the pad (its ABC page)" over the screen (the pad's ABC page
-serves text boxes: vr_keypad).
+of it with the keyboard (Home's search) that the pad does not serve gets the note "Type it on the keyboard" over the screen (the
+pad's ABC page serves the others: vr_keypad).
 
 Run by the panels layer (vr_windows.Windows) every frame; nothing here lets an exception out.
 """
@@ -29,7 +29,7 @@ from . import vr_panels as vp
 from . import vr_home_core as core
 from .compat import QtWidgets
 
-NOTE_TEXT = "Type on the pad (its ABC page)"
+NOTE_TEXT = "Type it on the keyboard"
 HOME = "home"
 
 
