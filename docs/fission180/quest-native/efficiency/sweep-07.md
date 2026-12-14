@@ -112,6 +112,18 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
   after the study), `book_joints_study.py`, `joints2_motion.py`; a headless check on
   `vex.FCStd`: after `study_pose` + `follow`, every copy feature's `Shape` equals (isSame /
   same vertexes) what touching all of them gives, and the count of touched copies is 3.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** Code path checked (`joints_motion_ui.py:936-939`,
+  `:1024-1031`; `instances.py:150-163` touches every copy; `:306-335`). Re-measured headless on
+  `vex.FCStd` (`.fission180-cache/quest-native/sweep/s07/verify/v3_follow_selective.out`): touching
+  only the copies whose key (source name + `Shape.hashCode()` + global placement, root global
+  placement, pattern move / copy body) changed after a drive: 3 copies, 28 / 31 ms, 3
+  `InstanceCopy.execute` calls; touch-all right after: 1,642 / 1,665 ms, 289 calls; all 289 copy
+  shapes equal (volume, local and global box). Note: `b3_follow.out`'s "execute called 0 times" is a
+  bench artifact (FreeCAD caches the proxy's `execute` at load, so the class patch never ran); a
+  profile shows 289 executes per touch-all. Edge reasoning: a copy whose source body recomputes is
+  recomputed by FreeCAD itself (its `Source` link), so a reused `hashCode` cannot leave it stale;
+  more robust still is to record the key inside `InstanceCopy.execute` (the inputs it really used)
+  instead of after `follow`'s recompute. Keep "drop on dialog close".
 
 ### S07-02 Contact checks copy every part's whole solid before the box test (freeze; per drag step / animation frame with contact on)
 
@@ -155,6 +167,16 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
   `joints2_slider.py` (contact cases), `book_joints_motion.py`; a headless check that
   `blocked` / `free_pairs` give the same pair on the robot with All Contact for a set of
   drive values, before / after.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** `overlapping` builds both `part_shape`s
+  (deep copies through `bodies.global_shape` -> `baked`, `bodies.py:332-365`) before the box test
+  (`joints.py:3645-3666`); `drive_until_contact` runs `free_pairs` over all pairs on every call
+  (`joints.py:3101-3107`) and the animator calls it every tick with contact on
+  (`joints_ui.py:729-731`); the drag does 1 + 13 `blocked` (`joints_drag.py:373-390`,
+  `motion_core.py:261-274`). Containment argument holds: the exact path can only answer True when
+  `distToShape <= tol` / common volume > 0, which needs the true solids within `tol`, and the outer
+  box (body box moved by its parent's global placement, 8 corners) contains the true solid (OCCT
+  enlarges triangulation boxes by deflection + tolerance). Measurements not re-run (taken from
+  `b5_contact.out`, `b5b_boxes.out`).
 
 ### S07-03 After every recompute every joint re-measures both of its faces (CPU / freeze; per recompute of a design with joints)
 
@@ -191,6 +213,16 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
   `replay_10_fire_piston.py` (references found again after edits), plus a headless check that
   calling `repair_references` twice returns the same and that an edited body (fillet) is
   still repaired the same way.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** `Watch.slotRecomputedDocument` ->
+  `_later` (one `singleShot(0)` per document) -> `_run` -> `repair_references` whenever the design
+  has an assembly and nothing is dragged (`joints_ui.py:3030-3100`). `repair_side`
+  (`joints.py:1231-1334`) reads only the snap record, the reference subs, the owner (from
+  `ref[0]` + path) and `geometry(obj)` (`:348-362`: the Tip's stored shape, so reading it twice
+  gives `isSame` shapes until the body recomputes); `_fits`, `find_element`, `likeness`,
+  `_remember_snap` / `_snap_of_record` are functions of shape and record. Holding the shape in the
+  memo (not only its `hashCode`) is what makes the key safe against a reused address. Small RAM
+  note: an entry for a skipped joint (the open dialog's) or a rolled-back one pins its old B-rep
+  until it is checked again; drop entries of joints not visited in a run.
 
 ### S07-04 Shell / Press Pull live picture: seconds of freeze right after the pick (freeze; per operation)
 
@@ -230,6 +262,16 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
   `live_shapes.py`, `modify2_shell.py`, `regress_presspull_shell.py`,
   `extrude_presspull_presspull.py`; add a check that the picture arrays are equal before / after
   on a holed plate.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** Per-point `on()` / `_move_of` / edge dedupe
+  as described (`live_shapes.py:251-271`, `:306-321`, `:418-441`); built from `live_soon`'s
+  `singleShot(0)` (`:925-933`). Checked the equivalence arguments: `BoundBox.isInside(Vector)` is
+  inclusive (`src/Base/BoundBox.h:446-458`, via `BoundBoxPyImp.cpp:489-506`); `hashCode()` is
+  `ShapeMapHasher` (TShape + Location, `src/Mod/Part/App/ShapeMapHasher.h:41-47`,
+  `TopoShapePyImp.cpp:1679`), so `isSame` implies equal `hashCode` and (c) / (d) only prefilter;
+  `offset_move` (`live_core.py:109-134`) is pure and returns tuples. Degenerate edges (sphere
+  poles, cone apex) have valid boxes (`verify/v1_degenerate_boxes.out`), so the tuple test never
+  hides an `isInside` exception that today would abort the picture. Timings not re-run
+  (`b7*.out`).
 
 ### S07-05 The ASSEMBLE commands look at every object to decide whether to be greyed (freeze; per menu open, 2 Hz in VR)
 
@@ -261,6 +303,12 @@ the XR2 Gen 2 are expected 2 to 3 times slower per core than this sandbox.
 - Test: `Fission180Tests/gui/scenarios/vr_menus.py`, `book_shell_ribbon.py`, `joints_basic.py`
   (greyed / enabled states), plus a unit-style headless check of the `IsActive` values on an
   empty design, a one-part and a two-part design.
+- **Verification (2026-12-14): CONFIRMED, fix safe.** `IsActive` at `joints_ui.py:3167-3168`,
+  `:3204-3205`, `joints_motion_ui.py:1085-1087` call `len(joints.parts(doc))` / `bool(...)`
+  (`joints.py:208-209` runs `is_part` on every object). The VR palette re-asks its tools and the
+  fanned group every `REFRESH_S = 0.5` s (`vr_menus.py:69`, `:511-521`, `:556-565`, `:284-293` ->
+  `ribbon_ui.is_active`, `ribbon_ui.py:122-127` -> `cmd.isActive()`). Same booleans with an
+  early exit. Quest stall size is a guess, as the report says.
 
 ### S07-06 Every animation / drag / Motion Study frame re-checks all parts (CPU; per frame)
 
