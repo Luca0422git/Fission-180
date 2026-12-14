@@ -281,6 +281,10 @@ private:
     PFN_xrDestroyPassthroughLayerFB _destroyPassthroughLayer = nullptr;
     PFN_xrPassthroughLayerResumeFB _passthroughLayerResume = nullptr;
     PFN_xrPassthroughLayerPauseFB _passthroughLayerPause = nullptr;
+    // the picture format (xr_format.h): GLES' sRGB encoding switched off at each eye only for
+    // GL_SRGB8_ALPHA8 with GL_EXT_sRGB_write_control
+    bool _srgbEncodingOff = false;
+    const char* _formatName = "none";
 #endif
 
     // the frame between wait() and render()
@@ -589,15 +593,30 @@ bool Session::createSwapchains(double resolutionScale, std::string& message)
     // sRGB: Coin writes the same values it writes to the screen, and the screen is sRGB.
     _format = formats[0];
 #if defined(__ANDROID__)
-    // (OpenGL ES always encodes into an sRGB picture: sRGB only when GL_EXT_sRGB_write_control can
-    //  switch that off, else plain RGBA8; otherwise Coin's colours would come out washed out)
-    const std::vector<int64_t> wanted = Android::srgbWriteControl()
-        ? std::vector<int64_t> {int64_t(GL_SRGB8_ALPHA8), int64_t(GL_RGBA8)}
-        : std::vector<int64_t> {int64_t(GL_RGBA8)};
-    for (int64_t preferred : wanted) {
+    {
+        // (OpenGL ES always encodes into an sRGB picture: chosen deliberately, xr_format.h says how;
+        //  never the runtime's first format by default, which can be sRGB with no way to switch
+        //  the encoding off, or a depth format)
+        const GlesFormatChoice choice = chooseGlesFormat(formats, Android::srgbWriteControl());
+        std::string offered;
+        for (int64_t f : formats) {
+            char hex[24];
+            std::snprintf(hex, sizeof(hex), "%s0x%llx", offered.empty() ? "" : " ", static_cast<long long>(f));
+            offered += hex;
+        }
+        Android::log("eye picture format: %s (0x%llx); the runtime offers %s; GL_EXT_sRGB_write_control %s",
+                     choice.name, static_cast<long long>(choice.format), offered.c_str(),
+                     Android::srgbWriteControl() ? "yes" : "no");
+        if (choice.format == 0) {
+            message = "the VR runtime offers no picture format Fission can draw into (offered: " + offered + ")";
+            return false;
+        }
+        _format = choice.format;
+        _srgbEncodingOff = choice.srgbEncodingOff;
+        _formatName = choice.name;
+    }
 #else
     for (int64_t preferred : {int64_t(GL_SRGB8_ALPHA8), int64_t(GL_RGBA8)}) {
-#endif
         bool found = false;
         for (int64_t f : formats) {
             if (f == preferred) {
@@ -609,6 +628,7 @@ bool Session::createSwapchains(double resolutionScale, std::string& message)
             break;
         }
     }
+#endif
     // Smaller eye pictures draw faster (a slow PC): 0.5 .. 1.0 of the size the runtime
     // recommends; anything else (or not a number) is brought back into that range.
     double scale = std::isnan(resolutionScale) ? 1.0 : std::min(1.0, std::max(0.5, resolutionScale));
@@ -978,7 +998,7 @@ bool Session::create(SoNode* room, unsigned int cacheContext, double resolutionS
                                           : "no see-through")
       << ", hand tracking " << (_handTrackingExt ? "available" : "not offered (controllers only)")
       << ", floor from " << (_worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "a guess (the headset gives none)" : "the headset")
-      << ", picture format " << (_format == int64_t(GL_SRGB8_ALPHA8) ? "sRGB (encoding off)" : "RGBA8") << "; "
+      << ", picture format " << _formatName << "; "
       << Android::glInfo();
 #else
     s << "VR session started on " << (_runtime.empty() ? std::string("the VR runtime") : _runtime) << ": "
@@ -1248,11 +1268,13 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
 #if defined(__ANDROID__)
     // OpenXR's picture attached with the REAL OpenGL ES call, on gl4es' framebuffer (through gl4es it
     // would be swapped for an empty texture of its own); the depth buffer is attached since
-    // createSwapchains. Then sRGB encoding off: Coin's colours are already display colours.
+    // createSwapchains. Then sRGB encoding off: Coin's colours are already display colours (only
+    // when createSwapchains chose sRGB with GL_EXT_sRGB_write_control: without the extension this
+    // enum is GL_INVALID_ENUM).
     Android::RealGles& gles = Android::real();
     gles.framebufferTexture2D(Android::kFramebuffer, Android::kColorAttachment0, Android::kTexture2D,
                               t.images[imageIndex].image, 0);
-    if (_format == int64_t(GL_SRGB8_ALPHA8)) {
+    if (_srgbEncodingOff) {
         gles.disable(Android::kFramebufferSrgb);
     }
 #else
@@ -1301,11 +1323,21 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
             _render->setViewportRegion(SbViewportRegion(t.width, t.height));
             _render->apply(_eyeRoot);
 #if defined(__ANDROID__)
-            // gl4es holds immediate-mode geometry (glBegin / glEnd) and glBitmap drawing in a batch
-            // it sends at its next flush: sent now, into this eye's picture, before the picture is
-            // read or handed back with the real calls below (measured on Linux: without this the
-            // last batch never reaches the picture).
-            glFlush();
+            // The end of the eye, in this order. The Quest's GPU (a tile GPU) keeps the picture,
+            // depth and stencil on the chip and writes every attachment still valid to memory when
+            // the render pass ends, which a real glFlush (gl4es' glFlush makes one), a read-back
+            // or detaching the picture all do. Depth and stencil are needed by every draw until the
+            // last one and by nothing after it, so:
+            //  1. gl4es sends what it still holds (the last glBegin / glEnd batch, glBitmap text
+            //     and markers: measured on Linux, without this they never reach the picture) with
+            //     NO real flush (sendHeldDrawing). Those draws still test against the depth buffer:
+            //     invalidated before them, they would be tested against undefined values.
+            //  2. depth and stencil invalidated (real call; the colour picture is kept): when the
+            //     render pass ends, only the picture is written to memory.
+            //  3. (tests only) the picture read back; 4. gl4es' glFlush (below): nothing is left in
+            //     gl4es, and the real flush sends the eye to the GPU.
+            Android::sendHeldDrawing();
+            gles.invalidateDepthStencil();
 #endif
 
             if (eye == 0 && _wantSnapshot) {
@@ -1327,9 +1359,7 @@ void Session::renderEye(int eye, const XrView& view, uint32_t imageIndex)
                 _wantSnapshot = false;
             }
 #if defined(__ANDROID__)
-            // (the Quest's tile GPU need not write the depth and stencil values back to memory:
-            //  nothing reads them after this eye)
-            gles.invalidateDepthStencil();
+            glFlush();  // (4. above: gl4es', after the invalidation)
 #endif
         }
     }

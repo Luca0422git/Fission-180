@@ -29,6 +29,8 @@
 
 #include <EGL/egl.h>
 
+#include "xr_format.h"  // (the picture format, chosen from what the runtime offers)
+
 #include <string>
 
 namespace Fission180XR
@@ -84,7 +86,9 @@ struct RealGles
     bool load(std::string& message);
     bool hasExtension(const char* name) const;
     // The bound framebuffer's depth and stencil values are not needed any more: a tile GPU (the
-    // Quest's Adreno) then never writes them back to memory. A hint; it changes no picture.
+    // Quest's Adreno) then never writes them back to memory, provided nothing ended the render
+    // pass before (a flush, a read-back, a detach: renderEye says the order). A hint; it changes
+    // no picture.
     void invalidateDepthStencil() const;
     // Also gl4es' "get proc address": every OpenGL ES function gl4es itself calls comes from here.
     static void* lookup(const char* name);
@@ -127,6 +131,10 @@ private:
     EGLSurface _draw = EGL_NO_SURFACE;
     EGLSurface _read = EGL_NO_SURFACE;
 };
+
+// gl4es sends what it still holds back (the last glBegin / glEnd batch, glBitmap text and markers)
+// to the real OpenGL ES, WITHOUT a real glFlush (gl4es' own glFlush sends it and then flushes).
+void sendHeldDrawing();
 
 // One line to Android's log (logcat tag Fission180), prefixed "[Fission 180]".
 void log(const char* format, ...);

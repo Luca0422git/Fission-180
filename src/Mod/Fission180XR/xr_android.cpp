@@ -169,6 +169,18 @@ bool RealGles::load(std::string& message)
     return ok;
 }
 
+// gl4es' "before swapping buffers" hook (exported by gl4es built with NOEGL, not in gl4esinit.h):
+// it draws gl4es' pending glBegin / glEnd list and its glBitmap batch, and calls no real glFlush
+// (gl4es/src/gl/gl4es.c, gl4es_pre_swap). Its only other work is gl4es' own main framebuffer,
+// which exists only when gl4es makes the EGL surfaces itself (glx/glx.c, not built for Android:
+// gl4es/src/CMakeLists.txt): here nothing.
+extern "C" void gl4es_pre_swap(void);
+
+void sendHeldDrawing()
+{
+    gl4es_pre_swap();
+}
+
 void RealGles::invalidateDepthStencil() const
 {
     if (invalidateFramebuffer != nullptr) {

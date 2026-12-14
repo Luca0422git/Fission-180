@@ -234,8 +234,9 @@ PYTHONHOME/PYTHONPATH" is therefore done by the layout; `main()` sets no Python 
 `lib-dynload/`): the same Python W3 links FreeCAD against and numpy is built for. Until then it
 uses Chaquopy's CPython 3.11.14-0 (Maven Central, sha256 pinned in the script; `libpython3.11.so`
 is linked by name, `-L dir -lpython3.11`, so its missing SONAME does no harm: the library records
-`NEEDED libpython3.11.so`, measured). The milestone APK built today used Chaquopy's (deps/python
-was not installed yet); numpy needs deps/python's build anyway.
+`NEEDED libpython3.11.so`, measured). The first milestone APK used Chaquopy's (deps/python was
+not installed yet); the release APK of section 8 uses deps/python's (CPython 3.11.14, OpenSSL
+3.6.0); numpy needs deps/python's build anyway.
 
 ### 5.3 Compiled code (startup.md E1-02)
 
@@ -453,7 +454,7 @@ deps/pivy; numpy not there: deps/python's numpy step failed while this was built
   `83d49aa5e62523630ea50b3e74fdfe8fe1449784b9fafdebd536e292884d333d`; check reports variant
   **debug**, INCOMPLETE for numpy only, same signer certificate.
 - On Android's bionic under qemu (9.1) this APK: exit 0, deps/python's Python found itself from the
-  layout, all 17 standard native modules, shiboken6, all 12 PySide6 modules and `pivy.coin`
+  layout, the probe's 17 standard library modules (`zlib` ... `_struct`, `ssl`), shiboken6, all 12 PySide6 modules and `pivy.coin`
   (558 ms under qemu) imported through the renamed libraries; `ssl: 143 CA certificates loaded, the
   bundle ... has 143 | set by sitecustomize`; numpy "not available here"; Python finalised cleanly.
 - **Not in this APK**: numpy (deps/python's numpy build stopped at
@@ -462,7 +463,13 @@ deps/pivy; numpy not there: deps/python's numpy step failed while this was built
 
 ## 9. The same shell on Linux (`linux_smoke.sh`)
 
-Same `stage.py`, same plan, `FissionActivity`'s install steps in Python, `main_python_qt.cpp`
+Same `stage.py`, same plan, `FissionActivity`'s install steps in Python (`emulate_activity.py`:
+results folder and `install-status.txt` first, as the activity; it prints the activity's
+environment as shell exports, which `linux_smoke.sh` and `qemu_check.sh` source after
+`deps/common.sh`. The build id is exported as `F180_BUILD_ID`, in the activity too: the old name
+`F180_BUILD` replaced common.sh's build folder variable in those scripts. `emulate_activity.py` now
+refuses any name `deps/common.sh` assigns, tried with a plan line `env F180_BUILD ...`: "F180_BUILD
+would replace deps/common.sh's variable(s) of the same name", exit 1), `main_python_qt.cpp`
 compiled for Linux, with the FreeCAD 1.1.4 AppImage's Python 3.11.14, PySide6 6.8.3, numpy 1.26.4
 and pivy (Coin 4.0.3); Qt's offscreen platform; sandbox (4 shared x86-64 cores, no GPU).
 
@@ -496,12 +503,14 @@ folder), runs the activity's install step (`emulate_activity.py`, the Java steps
 starts the APK's Python with FreeCAD's configuration and `argv[0] = <F180_HOME>/bin/Fission180`
 (`native/qemu_pyprobe.c`) under `qemu-aarch64` on Android 10's real `linker64` and bionic (the
 arm64 emulator image deps/python prepares: `.fission180-cache/android/build/python/qemu-root`).
-Result on the milestone APK: **exit 0**. `sys.prefix` = `<F180_HOME>`, the same `sys.path` as 5.1,
+Result on the first milestone APK (Chaquopy's Python): **exit 0**. `sys.prefix` = `<F180_HOME>`, the same `sys.path` as 5.1,
 `encodings` from `lib/python311.zip`; through the renamed libraries and links: `zlib`, `_ssl`,
 `ssl`, `_sqlite3`, `_ctypes`, `_lzma`, `_bz2`, `_decimal`, `_hashlib`, `_json`, `unicodedata`,
 `_socket`, `select`, `pyexpat`, `_datetime`, `math`, `_struct`, `shiboken6` and all 12 PySide6
 modules (`QtCore` 247 ms, `QtGui` 170 ms under qemu); Python finalised cleanly. numpy and pivy:
-not in this APK. Android 10's linker warns once about a newer entry in `libc++_shared.so`
+not in that APK. The release APK of section 8 (deps/python's Python, pivy) passed the same way,
+plus `pivy.coin` and the CA bundle check (143 of 143 certificates, set by `sitecustomize`); the
+probe now also requires numpy and pivy whenever the APK carries them. Android 10's linker warns once about a newer entry in `libc++_shared.so`
 ("unused DT entry ... type 0x70000001", ignored). So the renaming and the links work on bionic
 itself, not only on Linux. Not shown there: the app's own linker namespace, Qt's Java side, API 34.
 
