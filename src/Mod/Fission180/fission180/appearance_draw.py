@@ -28,6 +28,11 @@ LATER = None  # set by appearance_ui: LATER(key, fn) runs fn shortly after the l
 # was worked out: while a big part is dragged the first grows, the second does not
 COUNTS = {"later": 0, "laid": 0}
 _STAMPS = {}  # (document, step) -> what the step's pattern was last built from
+# (document, step) of every step a pattern was ever put on in this session (until its design
+# closes): only update() puts one there, so a step not in it has none, and asking a step with
+# no look whether it has one needs no walk through its Coin nodes (after every recompute that
+# walk ran for every step of every body with a look: 0.5 s for 40 bodies)
+_DRAWN = set()
 _TEXTURES = {}  # pattern name -> its Coin texture node (shared by every step that shows it)
 
 
@@ -281,7 +286,7 @@ def update(step, groups, stamp, now=False):
     something is drawn."""
     key = (step.Document.Name, step.Name)
     if not groups:
-        if key in _STAMPS or _has_node(step):
+        if key in _STAMPS or (key in _DRAWN and _has_node(step)):
             clear(step)
         return False
     vobj = step.ViewObject
@@ -337,6 +342,7 @@ def update(step, groups, stamp, now=False):
         _STAMPS.pop(key, None)
         return False
     flat.addChild(holder)
+    _DRAWN.add(key)
     _STAMPS[key] = stamp
     return True
 
@@ -390,6 +396,8 @@ def drawn(step):
 def forget(doc_name):
     for key in [k for k in _STAMPS if k[0] == doc_name]:
         _STAMPS.pop(key, None)
+    for key in [k for k in _DRAWN if k[0] == doc_name]:
+        _DRAWN.discard(key)
 
 
 def _groups(step):
