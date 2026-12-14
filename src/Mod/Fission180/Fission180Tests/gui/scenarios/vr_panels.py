@@ -12,7 +12,7 @@ and a click on a browser row selects it, one on its arrow opens it; a QMessageBo
 shown while VR runs become panels and a click on them answers / chooses; a trigger press in the 3D
 scene while a menu is open closes the menu and goes no further; a text question gets
 the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
-comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5
+comes for a focused number field and a Fission value box (a name field gets its ABC page), and 1 2 . 5
 Enter types 12.5 and Enter; it comes for Extrude's arrow box (2 5 Enter is 25 mm) and a sketch
 tool's length box (3 0 Enter draws a 30 mm line), the keys going the way typing on the 3D view
 goes; closing VR mid-press leaves no button held and puts the file dialog setting back; and a VR
@@ -35,8 +35,16 @@ window: FreeCAD's box selected its number again after each key). What the pad ty
 comes back (review, 2026-12-12): 1 2 typed without Enter, then a button pressed (the field
 changed meanwhile or not), a label pressed, or the field away until the pad went: back on the
 field, 5 is 5, not 125; and with the widget its keys go to gone, a key goes nowhere, not into the
-name field that has the keyboard. Pictures of the pad and a dialog in place:
-vr_panels-left-hand.png, vr_panels-sketch-pad.png in the test output folder."""
+name field that has the keyboard.
+
+The VR audit (2026-12-14, items 1, 5, 6: "you can't type a sketch dimension", "you can't type
+words", "Change Parameters can't be edited"): renaming the body in the browser opens the pad on
+its ABC page (a QWERTY inside the ring, keys of 10 mm or more), ⇧ b r a c k e t Enter names it
+Bracket; Change Parameters' Expression cell gets the number page, 5 0 Enter sets width to 50 mm,
+and ABC w i d t h 123 ÷ 2 Enter makes half = width/2 (25 mm); Sketch Dimension on a 40 mm line:
+the pad comes for its value box, 2 5 Enter makes the line 25 mm. Pictures of the pad and a
+dialog in place: vr_panels-left-hand.png, vr_panels-sketch-pad.png, vr_panels-abc-page.png in
+the test output folder."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
@@ -1089,16 +1097,21 @@ def keypad_line():
     popups = s["panels"].windows.popups
     h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the value dialog becomes a panel")
     panel = popups.panel_for(dialog)
-    h.check("no number pad before a value field has the keyboard", not s["keypad"].visible())
+    h.check("no number pad before a field has the keyboard",
+            not s["keypad"].visible() or s["keypad"].field is name, s["keypad"].field)
     click(aim_widget(panel, name))
     h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is name, "the name field has the keyboard")
-    tick()
-    tick()
-    h.check("no number pad for a name field (review M5)", not s["keypad"].visible())
+    # (review M5 had names typed on the real keyboard; the VR audit, 2026-12-14: "you can't type
+    # words": a field that takes text opens the pad on its ABC page)
+    h.wait_for(lambda: tick() or (s["keypad"].visible() and s["keypad"].field is name),
+               "the pad comes for a name field too")
+    h.check("...on its ABC page (letters)", s["keypad"].page == "ABC", s["keypad"].page)
     click(aim_widget(panel, edit))
     h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is edit,
                "a click in VR gives the line edit the keyboard")
-    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for the focused line edit")
+    h.wait_for(lambda: tick() or (s["keypad"].visible() and s["keypad"].field is edit),
+               "the number pad comes for the focused line edit")
+    h.check("...on its number page", s["keypad"].page == "123", s["keypad"].page)
     pad = s["keypad"].panel
     inside, detail = pad_in_ring(pad)
     h.check("the pad sits on the left controller, inside the Y palette's ring (Luca)", inside, detail)
@@ -1244,6 +1257,132 @@ def keypad_value_box():
     tick()
 
 
+def keypad_rename():
+    """The VR audit (2026-12-14), item 5: "you can't type words". Renaming the body in the
+    browser (its name field, inline_edit) opens the pad on its ABC page: a QWERTY in the same
+    place on the left controller, inside the Y palette's ring; ⇧ b r a c k e t Enter names it
+    Bracket (⇧: one capital). Picture: vr_panels-abc-page.png."""
+    from fission180 import browser_ui, vr_keypad_core
+
+    tree = browser_ui.widget()
+    body = s["body"]
+    keypad = s["keypad"]
+    # (VR's context always has the 3D view: with no Fission window the desktop's active one, the
+    # pad finds the field that has the main window's keyboard through it)
+    s["ctx"].view = Gui.ActiveDocument.ActiveView
+    item = tree.row(body.Label)
+    h.check("the body's row is in the browser", item is not None, tree.labels())
+    if item is None:
+        return
+    tree.rename(item)
+    h.wait_for(lambda: getattr(tree, "_renaming", None) is not None, "the body's name field opens")
+    field = tree._renaming.field
+    h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is field), "the pad comes for the name field")
+    h.check("...on its ABC page", keypad.page == "ABC", keypad.page)
+    labels = [label for label, _rect in keypad._keys]
+    h.check("a QWERTY page with Shift, Space, ⌫, Enter and the way back to the numbers",
+            all(k in labels for k in list("qwertyuiopasdfghjklzxcvbnm") + ["⇧", "Space", "⌫", "Enter", "123"]),
+            labels)
+    inside, detail = pad_in_ring(keypad.panel)
+    h.check("the ABC page sits where the number pad does: inside the Y palette's ring", inside, detail)
+    key_m = vr_keypad_core.KEY_M * keypad.scale
+    h.check("its keys are at least 10 mm (%.1f mm)" % (key_m * 1000), key_m >= 0.010, key_m)
+    picture("abc-page", (0.08, 0.0, 0.0))
+    type_on_pad(["⇧", "b", "r", "a", "c", "k", "e", "t"])
+    h.wait_for(lambda: tick() or field.text() == "Bracket", "⇧ b r a c k e t on the pad: the field reads Bracket")
+    type_on_pad(["Enter"])
+    h.wait_for(lambda: tick() or body.Label == "Bracket", "Enter on the pad: the body is called Bracket")
+    h.wait_for(lambda: tick() or not keypad.visible(), "the name field closed: the pad goes")
+
+
+def keypad_parameters():
+    """The VR audit, item 6: Change Parameters' cells are plain line edits the pad left alone.
+    Clicked in VR (and opened, as the second click of a double-click does): the pad comes on its
+    number page for an Expression cell, 5 0 Enter makes the user parameter width 50 mm; and a
+    formula across both pages: ABC w i d t h 123 ÷ 2 Enter makes half width/2 (25 mm)."""
+    from fission180 import parameters, parameters_ui
+
+    doc = App.ActiveDocument
+    parameters.add_user(doc, "width", "mm", "40", favorite=False)
+    parameters.add_user(doc, "half", "mm", "1", favorite=False)
+    dialog = s["params_dialog"] = parameters_ui.ParametersDialog(doc)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the Parameters dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+    table = dialog.user
+    keypad = s["keypad"]
+
+    def value(name):
+        rows = [r for r in parameters.user_rows(doc) if r["name"] == name]
+        return rows[0]["value"] if rows else None
+
+    def edit_cell(name):
+        rows = [r for r in range(table.rowCount()) if table.item(r, 0).data(QtCore.Qt.UserRole) == name]
+        item = table.item(rows[0], 2)
+        click(aim_widget(panel, table.viewport(), table.visualItemRect(item).center()))
+        table.editItem(item)
+
+        def editor():
+            focus = QtWidgets.QApplication.focusWidget()
+            return focus if isinstance(focus, QtWidgets.QLineEdit) and table.isAncestorOf(focus) else None
+
+        h.wait_for(lambda: tick() or editor() is not None, "%s: the Expression cell's editor is open" % name)
+        cell = editor()
+        h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is cell), "%s: the pad comes for the cell" % name)
+        h.check("%s: ...on its number page (an expression)" % name, keypad.page == "123", keypad.page)
+        return cell
+
+    edit_cell("width")
+    type_on_pad(["5", "0", "Enter"])
+    h.wait_for(lambda: tick() or abs((value("width") or 0) - 50.0) < 1e-6, "5 0 Enter on the pad: width is 50 mm")
+    h.wait_for(lambda: tick() or not keypad.visible(), "the cell closed: the pad goes")
+    cell = edit_cell("half")
+    type_on_pad(["ABC", "w", "i", "d", "t", "h", "123", "÷", "2"])
+    h.wait_for(lambda: tick() or cell.text() == "width/2", "ABC w i d t h 123 ÷ 2: the cell reads width/2")
+    type_on_pad(["Enter"])
+    h.wait_for(lambda: tick() or abs((value("half") or 0) - 25.0) < 1e-6, "Enter: half = width/2 is 25 mm")
+    dialog.accept()
+    h.wait_for(lambda: tick() or not keypad.visible(), "the dialog closed: the pad goes")
+
+
+def sketch_dimension_pad():
+    """The VR audit, item 1 (BLOCKING): Sketch Dimension's value box (sketch_mode.DimensionEditor,
+    over the 3D view: not drawn in VR) never got the pad. A 40 mm line, D on it, the dimension
+    placed: the pad comes for its box (number page, the value on its top line), 2 5 Enter makes
+    the line 25 mm long."""
+    import Part
+    from Fission180Tests.gui import sketch_input as si
+    from Fission180Tests.gui import sketch_tools_steps as st
+
+    ctx = s["ctx"]
+    ctx.view = Gui.ActiveDocument.ActiveView
+    st.s["sk"] = sk = h.in_sketch()
+    keypad = s["keypad"]
+    V = App.Vector
+    index = sk.addGeometry(Part.LineSegment(V(-60, -30, 0), V(-20, -30, 0)))
+    App.ActiveDocument.recompute()
+    h.fit(iso=False)
+    si.menu_item("CREATE", "Sketch Dimension")
+    h.wait_for(lambda: st.tool_title() == "Sketch Dimension", "Sketch Dimension runs")
+    st.click(V(-30, -30, 0))
+    st.click(V(-30, -42, 0))
+    h.wait_for(lambda: st.session().editor is not None, "the dimension is placed: its value box opens")
+    editor = st.session().editor
+    h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is editor.edit),
+               "the number pad comes for the dimension's value box")
+    h.check("...typing into the box (it has the keyboard)", keypad.mode == "field", keypad.mode)
+    h.check("...on its number page", keypad.page == "123", keypad.page)
+    type_on_pad(["2", "5"])
+    h.wait_for(lambda: tick() or editor.edit.text() == "25", "2 5 on the pad: the box reads 25")
+    type_on_pad(["Enter"])
+    h.wait_for(lambda: tick() or abs(sk.Geometry[index].length() - 25.0) < 1e-6,
+               "Enter on the pad: the line is 25 mm long")
+    st.esc()
+    h.wait_for(lambda: tick() or st.tool() is None, "Esc ends Sketch Dimension")
+    h.wait_for(lambda: tick() or not keypad.visible(), "no box shown: the pad goes")
+
+
 def close_vr():
     """Review focus 5: VR closed mid-press."""
     from fission180 import vr_panels
@@ -1270,7 +1409,7 @@ def close_vr():
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
     for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
-                 "combo_dialog", "other", "fresh_dialog"):
+                 "combo_dialog", "other", "fresh_dialog", "params_dialog"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
             widget.close()
@@ -1281,8 +1420,8 @@ h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
      x_panel_expand, x_panel_closes, message_box, dialogs_side_by_side, combo_list, menu_popup,
-     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box, extrude_pad, extrude_negative,
-     sketch_pad_start, sketch_pad_plane, sketch_pad_line, rectangle("active", False), rectangle("away", True),
-     close_vr],
+     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box, keypad_rename,
+     keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane, sketch_pad_line,
+     rectangle("active", False), rectangle("away", True), sketch_dimension_pad, close_vr],
     paced_by="state",
 )

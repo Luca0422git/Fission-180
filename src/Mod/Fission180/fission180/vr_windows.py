@@ -15,8 +15,8 @@
   left controller, static to it, side by side (the newest nearest the controller), tilted for
   reading as the palette is; a tall one is shown at most DIALOG_MAX_H tall. A menu or list
   that opened over another panel (the browser's right-click menu, a drop-down of a dialog) sits
-  on that panel where it is on the desktop. Typing names is not done in VR: Save As and
-  questions asking for a text get the note "Type the name on the keyboard".
+  on that panel where it is on the desktop. Names are typed on the pad's ABC page (vr_keypad):
+  Save As and questions asking for a text get the note "Type the name on the pad".
 """
 
 import FreeCADGui as Gui
@@ -30,7 +30,7 @@ DIALOG_PX_PER_M = 1800.0  # a 450 px dialog is 25 cm wide
 SCAN_EVERY = 0.1  # seconds between looks for new windows
 ANCHOR_REACH = 24  # pixels: a pop-up this close to a mirrored window belongs to it
 SKIP_PROPERTY = "fission180_vr_skip"  # a window with this property set is never shown in VR
-NOTE_TEXT = "Type the name on the keyboard"
+NOTE_TEXT = "Type the name on the pad"  # (its ABC page: vr_keypad)
 NOTE_SIZE = (0.26, 0.032)
 
 
@@ -59,7 +59,7 @@ def _look(role, alpha, fallback):
 
 
 def _note(panel_parent):
-    """A small panel that says the window needs typing on the real keyboard."""
+    """A small panel that says the window needs a typed name (on the pad's ABC page)."""
     note = vp.Panel("note", NOTE_SIZE[0], NOTE_SIZE[1], panel_parent, px_per_m=2000)
 
     def draw(painter, w, h):

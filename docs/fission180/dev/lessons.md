@@ -110,6 +110,11 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
   every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
   sketch, and the one that takes it away, need `while_busy`.
+- The `vr_panels` scenario's pretend VR context has **no 3D view until a step sets
+  `ctx.view`**; real VR always has one. With no Fission window active (as under xvfb once a
+  dialog closed), `vr_keypad` finds the field with the keyboard through the main window of that
+  view: a step that relies on it must set `ctx.view` first (2026-12-14: the pad seemed not to
+  come for a rename field; only the test lacked the view).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 
