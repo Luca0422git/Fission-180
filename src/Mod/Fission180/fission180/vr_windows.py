@@ -17,10 +17,14 @@
   that opened over another panel (the browser's right-click menu, a drop-down of a dialog) sits
   on that panel where it is on the desktop. Names are typed on the pad's ABC page (vr_keypad):
   Save As and questions asking for a text get the note "Type the name on the pad".
+- The Home page (vr_home): while the Home tab is in front, a screen straight ahead in the room
+  (Luca, 2026-12-14: "There's no home screen"). A menu that opens over it (a tile's right-click
+  menu) sits on it where it opened.
 """
 
 import FreeCADGui as Gui
 
+from . import vr_home
 from . import vr_math as m
 from . import vr_panels as vp
 from . import vr_panels_core as core
@@ -58,8 +62,9 @@ def _look(role, alpha, fallback):
         return QtGui.QColor(fallback[0], fallback[1], fallback[2], alpha)
 
 
-def _note(panel_parent):
-    """A small panel that says the window needs a typed name (on the pad's ABC page)."""
+def _note(panel_parent, text=NOTE_TEXT):
+    """A small panel that says the window needs typing (`text`: by default, on the pad's ABC
+    page)."""
     note = vp.Panel("note", NOTE_SIZE[0], NOTE_SIZE[1], panel_parent, px_per_m=2000)
 
     def draw(painter, w, h):
@@ -71,7 +76,7 @@ def _note(panel_parent):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_look("warn_text", 255, (30, 30, 30)))
-        painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, NOTE_TEXT)
+        painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, text)
 
     note.paint(draw)
     return note
@@ -270,15 +275,18 @@ def window_kind(widget):
     return "window"
 
 
-def shown_windows():
+def shown_windows(skip=()):
     """Every visible top-level window VR shows (not the main window, tooltips, splash screens,
-    nor a window that asked not to be: the property fission180_vr_skip)."""
+    nor a window that asked not to be: the property fission180_vr_skip; nor one in skip, shown
+    another way: a screen)."""
     main = _main_window()
     skip_types = (QtCore.Qt.ToolTip, QtCore.Qt.SplashScreen, QtCore.Qt.Desktop)
     found = []
     for widget in QtWidgets.QApplication.topLevelWidgets():
         try:
             if widget is main or not widget.isVisible() or not widget.isWindow():
+                continue
+            if any(widget is other for other in skip):
                 continue
             if widget.windowType() in skip_types or widget.width() < 8 or widget.height() < 8:
                 continue
@@ -370,7 +378,7 @@ class Popups:
         item = self.shown.get(_key(widget)) if vp.alive(widget) else None
         return item.panel if item is not None else None
 
-    def update(self, ctx, now, anchors=()):
+    def update(self, ctx, now, anchors=(), skip=()):
         for key, item in list(self.shown.items()):
             gone = not vp.alive(item.widget) or not item.widget.isVisible() or item.panel.destroyed
             if not gone and item.kind == "task":
@@ -382,7 +390,7 @@ class Popups:
             self._follow()
             return
         self._scan_at = now
-        wanted = [(w, window_kind(w)) for w in shown_windows()]
+        wanted = [(w, window_kind(w)) for w in shown_windows(skip)]
         view = task_view(now)
         if view is not None:
             wanted.insert(0, (view, "task"))
@@ -451,10 +459,11 @@ class Popups:
 
 
 class Windows:
-    """The X panel and the pop-ups, run by the panels layer each frame."""
+    """The X panel, the Home screen and the pop-ups, run by the panels layer each frame."""
 
     def __init__(self):
         self.x = XPanel()
+        self.screens = vr_home.Screens()
         self.popups = Popups()
 
     def update(self, ctx, now):
@@ -463,12 +472,17 @@ class Windows:
         except Exception as exc:
             vp._warn_once("the X panel", exc)
         try:
-            self.popups.update(ctx, now, anchors=self.x.panels() + self.popups.panels())
+            self.screens.update(ctx, now)
+        except Exception as exc:
+            vp._warn_once("the screens", exc)
+        try:
+            self.popups.update(ctx, now, anchors=self.x.panels() + self.screens.panels() + self.popups.panels(),
+                               skip=self.screens.widgets())
         except Exception as exc:
             vp._warn_once("pop-ups", exc)
 
     def close(self):
-        for part in (self.x, self.popups):
+        for part in (self.x, self.screens, self.popups):
             try:
                 part.close()
             except Exception as exc:

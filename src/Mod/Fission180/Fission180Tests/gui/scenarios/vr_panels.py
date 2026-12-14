@@ -19,6 +19,13 @@ goes; closing VR mid-press leaves no button held and puts the file dialog settin
 session that crashed (this run's starting settings: Fission180Tests/fixtures/vr_panels.user.cfg)
 gets that setting back when Fission starts, not only at the next VR start.
 
+Home and double-clicks (Luca, 2026-12-14: "There's no home screen ... I can't create a new sketch or
+select a current one"): two trigger pulls on a list row are a double-click by the VR frame's clock,
+also when the laser jerked onto the next row (it lands on the first); the Home tab in front: the
+Home page is a screen 1 m straight ahead, in the room, facing the eyes, readable, its picture the
+desktop's, still when the head turns; its search box clicked: the typing note (vr_home.NOTE_TEXT)
+over it; the design's tab in front: it goes.
+
 Round 2 (Luca's first modelling test, 2026-12-12: "I want all the dialog boxes and options to be
 anchored to the left controller ... I don't want it to follow my gaze"; the number pad "in between
 the controller and the selection wheel"; the sketch pad "entirely broken"): every dialog, message,
@@ -522,6 +529,107 @@ def x_panel_closes():
     tick()
     h.check("open_panel None: the X panel goes", not x.is_open() and all(p.destroyed for p in panels))
     h.check("the browser stays on the desktop", browser_ui.widget().isVisible())
+
+
+def double_click_list():
+    """VR, 2026-12-14 (Home's tiles and the browser's sketches open with a double-click: Luca, "I
+    can't create a new sketch or select a current one"): two trigger pulls on a list's row are a
+    double-click, timed by the VR frame's clock (the test drives it), also when the second pull
+    jerked the laser onto the next row (it lands on the first one's spot); two pulls further apart
+    than the double-click time (by the frame's clock) are two clicks; a jerk past DOUBLE_SLOP_M
+    is another click."""
+    from fission180 import vr_panels, vr_panels_core
+
+    ctx = s["ctx"]
+    window = s["list_window"] = QtWidgets.QWidget()
+    window.setProperty("fission180_vr_skip", True)  # (mirrored by hand here)
+    window.setWindowTitle("VR rows")
+    layout = QtWidgets.QVBoxLayout(window)
+    rows = s["rows"] = QtWidgets.QListWidget()
+    rows.addItems(["Row %d" % i for i in range(6)])
+    layout.addWidget(rows)
+    doubled = s["doubled"] = []
+    rows.itemDoubleClicked.connect(lambda item: doubled.append(item.text()))
+    window.resize(260, 220)
+    window.show()
+    h.wait_for(lambda: window.isVisible() and rows.visualItemRect(rows.item(2)).height() > 4, "the test list is shown")
+    mirror = s["list_mirror"] = vr_panels.MirrorPanel("rows", window, 0.13, ctx.room.left, px_per_m=2000)
+    mirror.set_pose(((0.05, 0.12, -0.05), NO_TURN))
+    view = rows.viewport()
+    first = rows.visualItemRect(rows.item(1)).center()
+    step = rows.visualItemRect(rows.item(2)).center().y() - first.y()
+    slop = vr_panels_core.double_slop(mirror.region_size()[0], mirror.width_m)
+    h.check("the next row is within DOUBLE_SLOP_M (a jerk onto it)", step < slop, (step, slop))
+    on_first = aim_widget(mirror, view, first)
+    jerked = aim_widget(mirror, view, first + QtCore.QPoint(3, step))
+    click(on_first)
+    click(jerked)
+    h.wait_for(lambda: tick() or doubled, "two quick trigger pulls: a double-click")
+    h.check("a double-click on the row pulled first, though the laser jerked onto the next",
+            doubled == ["Row 1"], doubled)
+    click(on_first)
+    tick(dt=0.5)  # (the frame's clock: half a second later)
+    click(on_first)
+    tick()
+    tick()
+    h.check("two pulls further apart than the double-click time are two clicks", doubled == ["Row 1"], doubled)
+    far = aim_widget(mirror, view, first + QtCore.QPoint(0, int(slop) + 4))
+    tick(dt=0.5)
+    click(on_first)
+    click(far)
+    tick()
+    tick()
+    h.check("a second pull further than DOUBLE_SLOP_M away is another click", doubled == ["Row 1"], doubled)
+    mirror.destroy()
+    window.hide()
+    tick(None)
+
+
+def home_screen():
+    """The Home page in VR (vr_home; Luca, 2026-12-14: "There's no home screen"): while the Home
+    tab is in front, a screen straight ahead of the head (1 m, a little lower), in the room, facing
+    the eyes, readable; its picture is the desktop's Home page; it never moves with the head; the
+    trigger on Home's search box gives it the keyboard and the typing note shows
+    over the screen; the design's tab in front again: the screen goes."""
+    from fission180 import home_ui, vr_home, vr_home_core as core
+    from fission180 import vr_math as vm
+
+    ctx = s["ctx"]
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    s["design_sub"] = area.activeSubWindow()
+    screens = s["panels"].windows.screens
+    h.check("no Home screen while the design is in front", not screens.home.shown())
+    home_ui.show()
+    h.wait_for(lambda: tick() or screens.home.shown(), "the Home tab in front: the Home screen in VR")
+    panel = screens.home.panel
+    page = home_ui.view()
+    h.check("the Home screen shows the desktop's Home page", panel.widget is page)
+    h.check("...in the room (not on a controller)", panel.parent == ctx.room.overlay)
+    h.check("...straight ahead, %.1f m away, a little under the eyes" % core.HOME_DISTANCE,
+            all(abs(a - b) < 1e-6 for a, b in zip(panel.pose[0], (0.0, HEAD[1] - core.HOME_DROP, -core.HOME_DISTANCE))),
+            panel.pose[0])
+    normal = vm.qrot(panel.pose[1], (0.0, 0.0, 1.0))
+    h.check("...facing the eyes", vm.dot(normal, vm.normalized(vm.sub(HEAD[:3], panel.pose[0]))) > 0.999, normal)
+    h.check("...readable (at least %d pixels a metre), at most %.1f m wide" % (core.HOME_PX_PER_M, core.HOME_MAX_W),
+            panel.px_per_m >= core.HOME_PX_PER_M - 1e-6 and panel.width_m <= core.HOME_MAX_W + 1e-6,
+            (panel.px_per_m, panel.width_m))
+    h.wait_for(lambda: tick() or (panel.digest is not None and panel.digest == panel.desktop_digest()),
+               "the Home screen's picture is the desktop's Home page")
+    stays_put([panel], "the Home screen")
+    click(aim_widget(panel, page.search))
+    h.wait_for(lambda: tick() or (page.search.hasFocus() and screens.home.note is not None),
+               "the trigger on Home's search box: it has the keyboard, the note over the screen")
+    note = screens.home.note
+    h.check("the note says %r" % vr_home.NOTE_TEXT, note is not None and note.visible and note.parent == panel.parent)
+    h.check("...above the screen", note is not None and note.pose[0][1] > panel.pose[0][1] + panel.height_m / 2.0,
+            note and note.pose)
+    page.search.clearFocus()
+    h.wait_for(lambda: tick() or screens.home.note is None, "the keyboard away: the note goes")
+    h.check("the note's panel is gone", note.destroyed)
+    area.setActiveSubWindow(s["design_sub"])
+    h.wait_for(lambda: tick() or not screens.home.shown(), "the design's tab in front: the Home screen goes")
+    h.check("...its panel is gone", panel.destroyed)
+    tick()
 
 
 def message_box():
@@ -1404,12 +1512,13 @@ def close_vr():
     h.check("...and Qt's", QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs) == s["qt_attribute"])
     h.check("nothing kept for a later start", not App.ParamGet(vr_panels.KEEP_PARAMS).GetBool("DialogKept", False))
     windows = s["panels"].windows
-    h.check("the X panel and the pop-ups are gone", not windows.popups.shown and not windows.x.is_open())
+    h.check("the X panel, the screens and the pop-ups are gone", not windows.popups.shown and not windows.x.is_open()
+            and not windows.screens.panels())
     h.check("the buttons were never re-parented", s["buttons"].parentWidget() is None)
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
     for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
-                 "combo_dialog", "other", "fresh_dialog", "params_dialog"):
+                 "combo_dialog", "other", "fresh_dialog", "params_dialog", "list_window"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
             widget.close()
@@ -1419,9 +1528,9 @@ def close_vr():
 h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
-     x_panel_expand, x_panel_closes, message_box, dialogs_side_by_side, combo_list, menu_popup,
-     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box, keypad_rename,
-     keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane, sketch_pad_line,
-     rectangle("active", False), rectangle("away", True), sketch_dimension_pad, close_vr],
+     x_panel_expand, x_panel_closes, double_click_list, home_screen, message_box, dialogs_side_by_side, combo_list,
+     menu_popup, menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box,
+     keypad_rename, keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane,
+     sketch_pad_line, rectangle("active", False), rectangle("away", True), sketch_dimension_pad, close_vr],
     paced_by="state",
 )

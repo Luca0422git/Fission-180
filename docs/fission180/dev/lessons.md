@@ -128,6 +128,10 @@ test there only checks that the border is asked for.
 - A Qt list (QListWidget, any item view) lays out rows added from code a moment later: right
   after 40 `addItem`s its scroll bar's range is still 0 (2026-12-14, the VR AI panel's Activity
   list). A check that the list scrolls waits for it in a `done` (`bar.maximum() > 0`).
+- A check that a mirrored VR panel shows the desktop's picture (`MirrorPanel.digest ==
+  desktop_digest()`) holds only at a moment: a text box with the keyboard blinks its caret every
+  half second. Keep what the wait saw when it succeeded (2026-12-14, vr_home_steps Q2), do not
+  look again in the next step.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 

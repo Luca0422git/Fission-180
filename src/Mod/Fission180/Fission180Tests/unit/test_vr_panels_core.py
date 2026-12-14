@@ -186,6 +186,29 @@ class DoubleClick(unittest.TestCase):
         self.assertFalse(c.press(1.6, "a", "left", 40, 10, 0.4))
         self.assertFalse(c.press(1.7, "b", "left", 40, 10, 0.4))
 
+    def test_a_trigger_pull_jerks_the_laser(self):
+        """VR, 2026-12-14 (Home's tiles, the browser's sketches open with a double-click): a
+        trigger pulled with the whole hand moves the laser a little; within DOUBLE_SLOP_M on the
+        panel two pulls are still a double click, delivered where the first one was."""
+        c = core.Clicks()
+        slop = core.double_slop(1800, 1.3)  # (a 1800 px page shown 1.3 m wide)
+        self.assertTrue(near(slop, core.DOUBLE_SLOP_M * 1800 / 1.3))
+        self.assertGreater(slop, core.Clicks.SLOP)
+        self.assertFalse(c.press(1.0, "a", "left", 100, 100, 0.4, slop))
+        self.assertEqual(c.at, (100, 100))
+        self.assertTrue(c.press(1.2, "a", "left", 100 + slop * 0.7, 100 - slop * 0.5, 0.4, slop))
+        self.assertEqual(c.at, (100, 100))  # (the second press lands on the first one's spot)
+        self.assertFalse(c.press(2.0, "a", "left", 100, 100, 0.4, slop))
+        self.assertFalse(c.press(2.1, "a", "left", 100 + slop * 1.5, 100, 0.4, slop))
+        self.assertEqual(c.at, (100 + slop * 1.5, 100))
+
+    def test_the_slop_is_never_less_than_six_pixels(self):
+        c = core.Clicks()
+        c.press(1.0, "a", "left", 10, 10, 0.4, 1.0)
+        self.assertTrue(c.press(1.1, "a", "left", 15, 10, 0.4, 1.0))
+        self.assertGreater(core.double_slop(10, 1.0), 0.0)
+        self.assertEqual(core.double_slop(0, 0.0), core.Clicks.SLOP)
+
 
 _S = math.sqrt(0.5)
 # the Y palette's plane on the left controller (vr_menus_core.DEFAULT_FRAME)
