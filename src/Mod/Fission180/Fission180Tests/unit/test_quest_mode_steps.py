@@ -210,6 +210,7 @@ class LaunchTest(StepsTestBase):
         self.vr = FakeVr(self.calls)
         self.patch("_vr", lambda: self.vr)
         self.patch("_all_windows_in_vr", lambda: self.calls.append("windows in VR"))
+        self.patch("_tooltips_in_vr", lambda: self.calls.append("tooltips in VR"))
         self.patch("_guard_exits", lambda vr_view: self.calls.append("exits guarded"))
         self.patch("try_start", lambda now=None: self.calls.append("try_start") or False)
         self.patch("_start_watch", lambda: self.calls.append("watch"))
@@ -220,8 +221,8 @@ class LaunchTest(StepsTestBase):
 
     def test_every_step_runs(self):
         quest_mode._launch()
-        for done in ("windows in VR", "exits guarded", "try_start", "watch", "guard scenes", "quiet parts",
-                     "cache", "quit in menu"):
+        for done in ("windows in VR", "tooltips in VR", "exits guarded", "try_start", "watch", "guard scenes",
+                     "quiet parts", "cache", "quit in menu"):
             self.assertIn(done, self.calls)
         self.assertTrue(self.vr.EMPTY_START)
         self.assertIn("vr_keyboard", self.vr.LAYER_MODULES)

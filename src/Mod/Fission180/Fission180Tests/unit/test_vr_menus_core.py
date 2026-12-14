@@ -540,6 +540,7 @@ class MenuModel(unittest.TestCase):
         for name, _label, _index in core.DRAW_STYLES:
             self.assertIn(("style", name), actions)
         self.assertIn(("vr_page",), actions)
+        self.assertIn(("messages_page",), actions)
         self.assertFalse([a for a in actions if a[0] == "background"])
 
     def test_rows_in_order(self):
@@ -551,6 +552,7 @@ class MenuModel(unittest.TestCase):
         self.assertLess(y(("tab", "utilities")), y(("reset",)))
         self.assertLessEqual(y(("reset",)), y(("style", "wireframe")))
         self.assertLess(y(("style", "wireframe")), y(("vr_page",)))
+        self.assertLess(y(("vr_page",)), y(("messages_page",)))  # (Messages last)
 
     def test_close_vr_is_quit_on_the_quest(self):
         # (QUEST HOOK: quest_mode sets QUIT_LABEL; None on a PC: the menu as it always was)
@@ -744,6 +746,79 @@ class FileMenuModel(unittest.TestCase):
         b = core.menu_pose(core.PALETTE_FRAME, mm.width, mm.height)
         corner = lambda pose, w, h: m.add(pose[0], m.qrot(pose[1], (-w / 2, h / 2, 0.0)))  # noqa: E731
         self.assertTrue(all(near(p, q) for p, q in zip(corner(a, fm.width, fm.height), corner(b, mm.width, mm.height))))
+
+
+# -- the ≡ menu's Messages page: what VR's message line said, and Fission's report ---------------------
+
+MESSAGES = [("12:00:03", "refusal", "Line cannot start here (it needs something selected or another kind of "
+                                    "design)."),
+            ("12:00:02", "info", "Midpoint Line: click the middle"),
+            ("12:00:01", "error", "Fillet1 failed: The edges could not be rounded.")]
+
+
+class MessagesPage(unittest.TestCase):
+    """Messages (Luca's finish audit: in the headset the report view is never seen): the ≡ menu's
+    last button opens a page with the last messages, newest first, Back at its top."""
+
+    def test_the_menus_button(self):
+        button = menu().find(("messages_page",))
+        self.assertEqual(button.label, core.MESSAGES_LABEL)
+        self.assertEqual(button.kind, "link")
+
+    def test_newest_first_time_beside_the_first_line(self):
+        page = core.MessagesMenu(MESSAGES)
+        texts = [text for _rect, _stamp, text, _kind in page.lines]
+        stamps = [stamp for _rect, stamp, _text, _kind in page.lines]
+        self.assertEqual(stamps[0], "12:00:03")
+        self.assertTrue(texts[0].startswith("Line cannot start here"))
+        joined = " ".join(texts)
+        self.assertIn("Midpoint Line: click the middle", joined)
+        self.assertLess(joined.index("Line cannot"), joined.index("Midpoint"))
+        self.assertLess(joined.index("Midpoint"), joined.index("Fillet1"))
+        kinds = [kind for _rect, _stamp, _text, kind in page.lines]
+        self.assertEqual(kinds[0], "refusal")
+        self.assertEqual(kinds[-1], "error")
+        self.assertEqual(sorted(s for s in stamps if s), ["12:00:01", "12:00:02", "12:00:03"])
+
+    def test_lines_fit_the_page(self):
+        long = [("12:00:00", "info", " ".join(["word"] * 80))]
+        page = core.MessagesMenu(long)
+        chars = core.message_chars()
+        self.assertGreaterEqual(chars, 60)
+        self.assertEqual(len(page.lines), core.MESSAGE_LINES)  # (a message takes at most three lines)
+        for (x, y, w, h), _stamp, text, _kind in page.lines:
+            self.assertLessEqual(len(text), chars)
+            self.assertLessEqual(x + w, page.width + 1e-9)
+            self.assertLessEqual(y + h, page.height + 1e-9)
+            # readable: the text fits beside the time column (an average letter a little over half
+            # the text's height)
+            self.assertLessEqual(len(text) * 0.55 * core.SMALL_TEXT_PX,
+                                 (w - core.STAMP_M) * core.PX_PER_M - 22 + 1e-9)
+
+    def test_scrolls_with_the_stick_and_never_changes_size(self):
+        many = [("12:00:%02d" % (i % 60), "info", "message %d" % i) for i in range(40)]
+        page = core.MessagesMenu(many)
+        self.assertEqual(len(page.lines), core.MESSAGE_ROWS)
+        self.assertEqual(page.scroll_limit, 40 - core.MESSAGE_ROWS)
+        later = core.MessagesMenu(many, scroll=5)
+        self.assertEqual(later.lines[0][2], "message 5")
+        self.assertEqual(later.height, page.height)
+        self.assertEqual(core.MessagesMenu(many, scroll=999).scroll, page.scroll_limit)
+        self.assertEqual(core.MessagesMenu([]).height, page.height)  # (as tall empty: no new panel)
+
+    def test_empty(self):
+        page = core.MessagesMenu([])
+        self.assertEqual([kind for _r, _s, _t, kind in page.lines], ["empty"])
+        self.assertEqual(page.lines[0][2], core.EMPTY_MESSAGES)
+
+    def test_back_at_the_top_and_hit(self):
+        page = core.MessagesMenu(MESSAGES)
+        back = page.find(("back",))
+        self.assertIsNotNone(back)
+        self.assertIs(page.hit(*centre(back)), back)
+        self.assertTrue(all(back.rect[1] + back.rect[3] <= rect[1] + 1e-9 for rect, _s, _t, _k in page.lines))
+        self.assertTrue(any(text == "MESSAGES" for _rect, text in page.headers))
+        self.assertLess(page.height, 0.6)  # fits in front of you at arm's length
 
 
 # -- the ≡ menu's VR page: the green screen, the skybox, smoothing ------------------------------------

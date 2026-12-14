@@ -18,10 +18,10 @@ A  at start: Quest mode is on; FreeCAD's BIM and Draft workbenches did not run t
 B  windows: the main window is WA_DontShowOnScreen, laid out (visible to Qt) but never on the
    screen; Qt's on-screen keyboard is off; Qt's own file dialogs.
 C  VR started by itself, with no design in front (an empty world); frames run; VR's text keyboard
-   is one of its layers; every way out of VR is guarded.
+   and its message line are among its layers; every way out of VR is guarded.
 D  the VR command, View's VR button and Esc in View do not end VR (VR keeps showing frames), each
-   refusal said once; the ≡ menu's Close VR reads "Quit Fission 180" (it quits Fission:
-   quest_exit_gui.py checks that, run by the same runner).
+   refusal said once, in the report view and in VR's message line; the ≡ menu's Close VR reads
+   "Quit Fission 180" (it quits Fission: quest_exit_gui.py checks that, run by the same runner).
 E  a design opened: VR shows it; the desktop 3D view's drawing widget has updates off and keeps
    its real size (VR's laser needs it: a pick at the view's middle finds the box); a change to
    the design and the desktop's redraw request send it no paint event while VR shows frames; it
@@ -42,8 +42,9 @@ I  one OpenGL context, VR's (fission180/quest_gl.py): FreeCAD's save thumbnail i
    VR's context; FreeCAD's own off-screen picture of the design (view.saveImage, called raw)
    makes the guard say so once in the report view, and only once.
 J  pop-ups made off the screen by the hook still reach VR: a menu, a combo box's drop-down list
-   (on its dialog's panel); a tooltip is off the screen too (VR leaves tooltip windows out on the
-   PC as well: vr-only-gaps.md gap 2; a note says so until that is done).
+   (on its dialog's panel); a tooltip is off the screen too (VR leaves tooltip windows out, on the
+   PC as well), and its text shows in VR's message line (vr_messages: on the Quest every tooltip
+   was shown on purpose), in the warning colour.
 G  (also) the keyboard and the number pad never overlap while both are shown (the moment the
    focus moves from a text field to a number field).
 K  (pretend headset) the headset ends the VR session: Quest mode starts VR again, the design in
@@ -63,6 +64,13 @@ M  the parts of the main window VR never shows have their updates off (efficienc
    nor the ViewCube, while the browser still repaints. A ribbon drop-down menu (built the first
    time it opens, after the ribbon went quiet) is a window of its own that still paints: VR
    shows it and its picture is not blank.
+N  VR's message line (fission180/vr_messages.py) on the right controller: a tool picked in VR that
+   cannot start here (Line with no sketch open, run as the Y palette runs it) says why there, in
+   the warning colour, with a short buzz on the right controller; a step that fails in a recompute
+   (the Pad 0 mm long) says so there; a sketch tool's prompt (Midpoint Line in the design's sketch)
+   is the line's text while the tool runs; with the sketch closed and a face selected, the
+   selection read-out is. The ≡ menu's Messages page lists them, newest first (the refusal, the
+   failed step, the tool's prompt); the stick scrolls it; Back goes back to the ≡ menu.
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -187,8 +195,8 @@ def c_running():
     h.check("C VR started with no design in front (an empty world)", vr.STATE.get("view") is None
             and ctx.view is None, vr.STATE.get("doc"))
     names = [slot.name for slot in ctx.slots]
-    h.check("C VR's text keyboard is one of its layers (after the number pad)",
-            names == ["menus", "panels", "keypad", "keyboard", "pointer"], names)
+    h.check("C VR's text keyboard is one of its layers (after the number pad), the message line the last",
+            names == ["menus", "panels", "keypad", "keyboard", "pointer", "messages"], names)
     h.check("C ... none switched off", all(slot.on for slot in ctx.slots), names)
     guarded = qm().status()["guarded"]
     h.check("C every way out of VR is guarded", sorted(guarded) == ["close", "escape", "tell", "toggle"], guarded)
@@ -217,7 +225,7 @@ d_ways_out.done_what = "30 more frames after the three ways out"
 
 
 def d_still_on():
-    from fission180 import vr_menus_core
+    from fission180 import quest_mode_core, vr_menus_core
 
     refused = qm().status()["refused"][S["refused_before"]:]
     h.check("D VR is still on", vv().running() and not vv().context().closing)
@@ -225,6 +233,11 @@ def d_still_on():
             refused == ["toggle", "toggle", "escape"], refused)
     h.check("D the ≡ menu's Close VR reads Quit Fission 180 (it quits: quest_exit_gui.py)",
             vr_menus_core.QUIT_LABEL == "Quit Fission 180", vr_menus_core.QUIT_LABEL)
+    said = [quest_mode_core.exit_refused(why) for why in ("toggle", "escape")]
+    listed = [(kind, text) for _stamp, kind, text in vm().history()]
+    h.check("D ... each said in VR's message line too (the report view is not seen in the headset)",
+            all(("refusal", text) in listed for text in said) and all(_line_has(text) for text in said),
+            [text for text in said if ("refusal", text) not in listed or not _line_has(text)])
 
 
 # -- E --------------------------------------------------------------------------------------------
@@ -827,6 +840,34 @@ j_combo_closed.done = lambda: not S["choose"].isVisible() and not _mirrored(S["c
 j_combo_closed.done_what = "the dialog gone from VR"
 
 
+def vm():
+    from fission180 import vr_messages
+
+    return vr_messages
+
+
+def _messages_layer():
+    ctx = vv().context()
+    for slot in (ctx.slots if ctx is not None else []):
+        if slot.name == "messages":
+            return slot.layer
+    return None
+
+
+def _line_has(text):
+    """VR's message line drew `text`, shows it, or has it waiting its turn."""
+    layer = _messages_layer()
+    if layer is None:
+        return False
+    return (any(t == text for t, _kind in vm().drawn()) or (vm().showing() or ("", ""))[0] == text
+            or any(e.text == text for e in layer.line.queue))
+
+
+def _drawn(text):
+    """VR's message line drew `text` (as a message): its kind, else None."""
+    return next((kind for t, kind in reversed(vm().drawn()) if t == text), None)
+
+
 def _tooltip():
     for widget in QtWidgets.QApplication.topLevelWidgets():
         if widget.isVisible() and widget.windowType() == QtCore.Qt.ToolTip and widget.metaObject().className() == "QTipLabel":
@@ -839,17 +880,18 @@ def j_tooltip():
     QtWidgets.QToolTip.showText(main.mapToGlobal(QtCore.QPoint(60, 60)), "A Quest tooltip", main)
 
 
-j_tooltip.done = lambda: _tooltip() is not None
-j_tooltip.done_what = "Qt's tooltip shown"
+j_tooltip.done = lambda: _tooltip() is not None and _drawn("A Quest tooltip") is not None
+j_tooltip.done_what = "Qt's tooltip shown, its text drawn in VR's message line"
 
 
 def j_tooltip_seen():
     tip = _tooltip()
     h.check("J a tooltip is off the screen too", _off(tip))
-    shown = _mirrored(tip)
-    # vr_windows leaves Qt.ToolTip windows out, on the PC too (vr-only-gaps.md gap 2, M2b: read-only
-    # panels). Once VR shows them, this note becomes a check that it does.
-    h.note("tooltip", "VR shows tooltip windows: %s (vr-only-gaps.md gap 2)" % shown)
+    # vr_windows leaves Qt.ToolTip windows out, on the PC too (vr-only-gaps.md gap 2): their text goes
+    # to VR's message line instead (on the Quest only: there every tooltip was shown on purpose)
+    h.note("tooltip", "VR shows tooltip windows as panels: %s (their text: VR's message line)" % _mirrored(tip))
+    h.check("J ... its text shows in VR's message line, in the warning colour",
+            _drawn("A Quest tooltip") == "refusal", vm().drawn()[-3:])
     QtWidgets.QToolTip.hideText()
 
 
@@ -1162,11 +1204,255 @@ def l_no_context():
     h.check("L VR still on", vv().running())
 
 
+# -- N --------------------------------------------------------------------------------------------
+def n_refused():
+    """A tool picked in VR that cannot start here: Line with no sketch open, run as the Y palette
+    runs a tool (ribbon_ui.run, what the ribbon's button runs)."""
+    from fission180 import ribbon_ui
+
+    ctx = vv().context()
+    S["buzzes_before"] = len(ctx.buzzes)
+    ribbon_ui.run(("Sketcher_CreateLine", None), "Line")
+
+
+def _refusal_drawn():
+    return next((t for t, kind in reversed(vm().drawn()) if "cannot start here" in t), None)
+
+
+n_refused.done = lambda: _refusal_drawn() is not None
+n_refused.done_what = "the refusal drawn in VR's message line"
+
+
+def n_refused_seen():
+    text = _refusal_drawn()
+    S["refusal"] = text
+    h.check("N a tool that cannot start says why in VR's message line, in the warning colour",
+            _drawn(text) == "refusal", text)
+    layer = _messages_layer()
+    ctx = vv().context()
+    h.check("N ... on the right controller (the line's picture hangs under its scale label)",
+            layer.drawn is not None and layer.drawn.parent is ctx.room.right and layer.drawn.size[0] > 0.02,
+            layer.drawn.size if layer.drawn is not None else None)
+    buzzes = ctx.buzzes[S["buzzes_before"]:]
+    h.check("N ... with a short buzz on the right controller (look at the line)",
+            any(hand == 1 for hand, _seconds, _strength in buzzes), buzzes)
+    h.check("N ... the desktop's tip told it too (commands.tell still ran: its report line)",
+            text in h.report_text(), text)
+
+
+def n_failure():
+    """A step that fails in a recompute: the Pad made 0 mm long."""
+    doc = App.getDocument(S["pads"])
+    doc.getObject("Pad").Length = 0.0
+    doc.recompute()
+
+
+def _failure_drawn():
+    return next((t for t, kind in reversed(vm().drawn()) if t.startswith("Pad failed")), None)
+
+
+n_failure.done = lambda: _failure_drawn() is not None
+n_failure.done_what = "the failed Pad said in VR's message line"
+
+
+def n_failure_seen():
+    text = _failure_drawn()
+    S["failure"] = text  # (no note of it: the harness takes a report line saying "failed" for an error)
+    h.check("N a step that fails in a recompute says so in VR's message line, in the warning colour",
+            _drawn(text) == "error", text)
+    doc = App.getDocument(S["pads"])
+    doc.getObject("Pad").Length = 15.0
+    doc.recompute()
+
+
+n_failure_seen.done = lambda: "Invalid" not in App.getDocument(S["pads"]).getObject("Pad").State
+n_failure_seen.done_what = "the Pad built again"
+
+
+def n_sketch():
+    """The design's sketch opened for editing (as a double-click on it does)."""
+    doc = App.getDocument(S["pads"])
+    Gui.getDocument(doc.Name).setEdit(doc.getObject("Sketch").Name)
+
+
+def _session():
+    from fission180 import sketch_mode
+
+    return sketch_mode.current()
+
+
+n_sketch.done = lambda: _session() is not None
+n_sketch.done_what = "Fission's sketch mode on in the sketch"
+
+
+def n_tool():
+    Gui.runCommand("Fission180_SketchMidpointLine")
+
+
+def _tool():
+    from fission180 import sketch_draw
+
+    return sketch_draw.current_tool()
+
+
+def _prompt():
+    tool = _tool()
+    hint = getattr(tool, "hint", None) if tool is not None else None
+    return getattr(hint, "prompt", "") if hint is not None else ""
+
+
+n_tool.done = lambda: bool(_prompt()) and vm().showing() == (_prompt(), "prompt")
+n_tool.done_what = "the Midpoint Line tool's prompt shown in VR's message line"
+
+
+def n_tool_seen():
+    prompt = _prompt()
+    S["prompt"] = prompt
+    h.check("N a sketch tool's prompt (beside the pointer on the desktop) is VR's message line's text",
+            vm().showing() == (prompt, "prompt") and "Midpoint" in prompt, (vm().showing(), prompt))
+    layer = _messages_layer()
+    h.check("N ... drawn, not fading (it lasts as long as the tool runs)",
+            layer.drawn is not None and layer.drawn.shown and layer.drawn.alpha == 1.0,
+            (layer.drawn.shown, layer.drawn.alpha) if layer.drawn is not None else None)
+    from fission180 import sketch_mode
+
+    sketch_mode.finish_sketch()
+
+
+n_tool_seen.done = lambda: _session() is None and Gui.ActiveDocument.getInEdit() is None
+n_tool_seen.done_what = "the sketch finished"
+
+
+def n_readout():
+    """A face of the Pad selected: the selection read-out says its area."""
+    h.check("N the tool's prompt left VR's message line with the tool", (vm().showing() or ("", ""))[1] != "prompt",
+            vm().showing())
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(App.getDocument(S["pads"]).getObject("Pad"), "Face6")
+
+
+def _readout():
+    from fission180 import properties_readout_ui, vr_messages_core
+
+    return vr_messages_core.clean(properties_readout_ui.text())
+
+
+n_readout.done = lambda: bool(_readout()) and vm().showing() == (_readout(), "readout")
+n_readout.done_what = "the selection read-out shown in VR's message line"
+
+
+def n_readout_seen():
+    h.note("readout", _readout())
+    h.check("N the selection read-out is VR's message line's text (no message to show)",
+            vm().showing() == (_readout(), "readout"), (vm().showing(), _readout()))
+    Gui.Selection.clearSelection()
+
+
+n_readout_seen.done = lambda: (vm().showing() or ("", ""))[1] != "readout"
+n_readout_seen.done_what = "the read-out gone from the line with the selection"
+
+
+def _menu_ui():
+    for slot in vv().context().slots:
+        if slot.name == "menus":
+            return slot.layer.menu
+    return None
+
+
+def n_menu():
+    vv().context().open_panel.open("menu")
+
+
+n_menu.done = lambda: _menu_ui() is not None and _menu_ui().shown and _menu_ui().model is not None
+n_menu.done_what = "the ≡ menu open"
+
+
+def _laser_click_menu(action):
+    """The laser + trigger on a button of the ≡ menu (what the panels layer calls)."""
+    panel, x, y = _menu_ui().spot(action)
+    panel.on_press("left", x, y)
+    panel.on_release("left", x, y)
+
+
+def n_messages():
+    _laser_click_menu(("messages_page",))
+
+
+def _page():
+    from fission180 import vr_menus_core
+
+    menu = _menu_ui()
+    return menu.model if menu is not None and isinstance(menu.model, vr_menus_core.MessagesMenu) else None
+
+
+n_messages.done = lambda: _page() is not None and _menu_ui().panel is not None and _menu_ui().panel.visible
+n_messages.done_what = "the ≡ menu's Messages page shown"
+
+
+def n_messages_seen():
+    from fission180 import vr_messages_core
+
+    page, menu = _page(), _menu_ui()
+    entries = list(menu.data[1])  # (what the page was made from: vr_messages.history(), newest first)
+    texts = [text for _stamp, _kind, text in entries]
+    kinds = dict((text, kind) for _stamp, kind, text in entries)
+    h.check("N ≡ Messages lists the refused tool, as a refusal", kinds.get(S.get("refusal")) == "refusal",
+            S.get("refusal"))
+    h.check("N ... the failed step, as a problem", kinds.get(S.get("failure")) == "error", S.get("failure"))
+    h.check("N ... the sketch tool's prompt (Fission's report line of it)",
+            any(S.get("prompt") and S["prompt"] in text for text in texts), S.get("prompt"))
+    order = [texts.index(S[key]) if S.get(key) in texts else -1 for key in ("refusal", "failure")]
+    h.check("N ... newest first", -1 not in order and order[1] < order[0], order)
+    first = vr_messages_core.wrap(texts[0], vr_menus_core().message_chars(), 3)[0] if texts else None
+    h.check("N ... its newest message at the top, with its time",
+            bool(page.lines) and page.lines[0][2] == first and page.lines[0][1] == entries[0][0],
+            (page.lines[:1], first))
+    out = {}
+    menu.state(out)
+    h.check("N ... (the menu's state says so)", out.get("menu_page") == "messages" and bool(out.get("messages")),
+            out.get("menu_page"))
+    S["scroll_limit"] = page.scroll_limit
+    if page.scroll_limit:
+        menu.panel.on_wheel(-1)  # (the right stick pulled back over the page: further down the list)
+
+
+n_messages_seen.done = lambda: not S["scroll_limit"] or (_page() is not None and _page().scroll > 0)
+n_messages_seen.done_what = "the Messages page scrolled by the stick"
+
+
+def n_back():
+    if S["scroll_limit"]:
+        h.check("N the stick scrolls the Messages page",
+                _page().scroll == min(vr_menus_core().SCROLL_LINES, S["scroll_limit"]), _page().scroll)
+    _laser_click_menu(("back",))
+
+
+n_back.done = lambda: _menu_ui().page == "main" and _page() is None
+n_back.done_what = "back on the ≡ menu's main page"
+
+
+def n_closed():
+    h.check("N Back goes back to the ≡ menu (it stays open)", _menu_ui().shown)
+    vv().context().open_panel.close()
+
+
+n_closed.done = lambda: not _menu_ui().shown
+n_closed.done_what = "the ≡ menu closed"
+
+
+def vr_menus_core():
+    from fission180 import vr_menus_core as core
+
+    return core
+
+
 STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_design, e_quiet_view, e_no_paint,
          e_picture, i_one_context, i_turned_off, i_capture_box, i_guard, i_guard_once, f_message, f_off_screen, j_menu,
          j_menu_seen, j_menu_closed, j_combo, j_combo_open, j_combo_seen, j_combo_closed, j_tooltip,
          j_tooltip_seen, g_dialog, g_keyboard_place,
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
          g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
-         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen]
+         m_no_paint, m_ribbon_menu, m_ribbon_menu_seen, n_refused, n_refused_seen, n_failure, n_failure_seen,
+         n_sketch, n_tool, n_tool_seen, n_readout, n_readout_seen, n_menu, n_messages, n_messages_seen, n_back,
+         n_closed]
 h.run("quest_mode", STEPS, paced_by="state")

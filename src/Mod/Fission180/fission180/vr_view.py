@@ -28,9 +28,9 @@ How it works, once per frame of the headset (a Qt timer, _tick):
    (ctx.open_panel), the left trigger backs out: the panel's owner steps back inside it first
    (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes;
 4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_keypad,
-   vr_pointer) does its part with ctx (the Context below). A module that is not there is
-   skipped; one that raises is switched off for the rest of the session (one line in the
-   report view) and VR keeps running;
+   vr_pointer, vr_messages: the message line on the right controller) does its part with ctx
+   (the Context below). A module that is not there is skipped; one that raises is switched off
+   for the rest of the session (one line in the report view) and VR keeps running;
 5. the laser and the scale label are drawn, and Fission180XR.render() shows both eyes. A frame
    wait() began is ALWAYS ended with render(), whatever Python raised in between.
 
@@ -62,7 +62,7 @@ from .compat import QtCore, QtWidgets
 XR_MODULE = None
 # The VR modules that do their part each frame, in this order (each has layer(ctx) -> an
 # object with name, update(ctx) and close()).
-LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer"]
+LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer", "vr_messages"]
 # Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
 EXTRA_LAYERS = []
 # QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): VR is the only screen on the
