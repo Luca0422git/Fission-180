@@ -62,6 +62,16 @@ M  the parts of the main window VR never shows have their updates off (efficienc
    nor the ViewCube, while the browser still repaints. A ribbon drop-down menu (built the first
    time it opens, after the ribbon went quiet) is a window of its own that still paints: VR
    shows it and its picture is not blank.
+QJ the Quest journey (Fission180Tests/gui/quest_journey_steps.py, run last, in a design of its own): a
+   whole modeling session driven only the way a person in the headset can: ≡ New; Y > Create
+   Sketch and the laser on the XY square; a 2-point rectangle drawn with two laser clicks; Sketch
+   Dimension, 60 typed on the VR keyboard into its box, Enter; Finish Sketch; Extrude, 10 Enter on
+   the number pad; Fillet on an edge the laser picks, 2 Enter; Change Parameters (the palette's
+   MODIFY fanned out by the laser): the extrude's cell double-clicked, 15 typed, OK; ≡ Save
+   through Fission's dialog, the name typed; ≡ > File > Export, STEP, its name typed; ≡ x closes
+   the design and ≡ Open opens it again through Qt's file dialog (a double-click into the folder,
+   the file name typed): the same features, sizes and volume, and the STEP file holds the solid.
+   Steps waiting for a fix made elsewhere are listed in its WAITING_FOR (a note says so).
 At the end the harness quits: Quest mode closes the off-screen main window FreeCAD's own way
 first (Qt's quit does not close off-screen windows), so FreeCAD ends cleanly; the runner checks
 that FreeCAD's exit code is 0 and that Fission's crash marker is gone.
@@ -85,6 +95,7 @@ import FreeCADGui as Gui  # noqa: E402
 from PySide import QtCore, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
+from Fission180Tests.gui import quest_journey_steps  # noqa: E402
 
 S = {"paints": 0, "xr": None}
 
@@ -1165,4 +1176,5 @@ STEPS = [a_at_start, b_windows, c_vr, c_running, d_ways_out, d_still_on, e_desig
          g_backspace, g_password, g_password_typed, g_password_hidden, g_pad_and_keyboard, g_enter, g_press_enter,
          g_done, k_headset_ends, k_back, h_cache, l_open, l_second_view, l_no_context, m_design, m_unseen_quiet,
          m_no_paint, m_ribbon_menu, m_ribbon_menu_seen]
+STEPS += quest_journey_steps.STEPS  # (last: the Quest journey, in a design of its own)
 h.run("quest_mode", STEPS, paced_by="state")
