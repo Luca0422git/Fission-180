@@ -142,6 +142,11 @@ test there only checks that the border is asked for.
   one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+- **An exception inside a Python `eventFilter` crashes FreeCAD** (SIGSEGV in shiboken's
+  `storePythonOverrideErrorOrPrint`, the scenario "did not end cleanly" after a few dozen
+  checks). A test's event filter catches everything. PySide6's flags are not ints:
+  `int(event.modifiers())` raises; test with `bool(event.modifiers() & QtCore.Qt.ShiftModifier)`
+  (2026-12-14).
 
 ## A freeze or a slow command
 

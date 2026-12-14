@@ -32,7 +32,8 @@ number page; any other line edit (a name: renaming in the browser, a parameter's
 search, a dialog's name box) and Fission's own text boxes (SKETCH > Text) on its ABC page, a
 compact QWERTY in the same place (vr_keypad_core.Keyboard). ABC / 123 switch pages without
 losing what was typed (width / 2 in a value box). A field can ask for a page with the property
-PAGE_PROPERTY ("123" or "ABC").
+PAGE_PROPERTY ("123" or "ABC"). The pad's top line shows what the desktop shows: a password box
+(the AI chat's API key) its dots, never the key (shown_text).
 """
 
 from . import vr_keypad_core as core
@@ -219,6 +220,21 @@ def field_text(field):
         if _multiline(field):
             return field.toPlainText()
         return field.text()
+    except Exception:
+        return ""
+
+
+def shown_text(field):
+    """What the pad's top line shows of its field: what the desktop shows. A password box (the AI
+    chat's API key box, Fission180ChatKey; any line edit whose echo mode is not Normal) shows its
+    dots (displayText), never its text: the headset, and Virtual Desktop's stream of it, would
+    show the key (review, round 4). field_text stays what the keys work on. Never raises
+    (nothing shown then)."""
+    try:
+        edit = editor_of(field)
+        if isinstance(edit, QtWidgets.QLineEdit) and edit.echoMode() != QtWidgets.QLineEdit.Normal:
+            return edit.displayText()
+        return field_text(field)
     except Exception:
         return ""
 
@@ -473,7 +489,7 @@ class Layer:
     def _paint(self):
         if self.panel is None or self.panel.destroyed:
             return
-        text = field_text(self.field) if self.field is not None else ""
+        text = shown_text(self.field) if self.field is not None else ""  # (a password: its dots)
         look = (self.panel, text, self.lit, self.down, self.keys.shift)
         if look == self._painted:
             return

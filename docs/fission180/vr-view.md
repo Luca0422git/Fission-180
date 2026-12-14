@@ -63,8 +63,7 @@ It works in all three looks (Dark, Light, Neon Lights).
   time and about 1.5 cm of each other on the screen; the second one counts where the first
   one was); **A** on a tile opens its menu (Open, Pin, Show in Folder...) on the screen. The
   right thumbstick scrolls it. Once a design is opened or made, the screen goes and the design
-  shows. Typing (the search box) is done on the real keyboard: the screen says "Type on the
-  keyboard" while the box has it.
+  shows. The search box opens the pad's **ABC page** (Typing words, below).
 - **Start a sketch**: on a design (a new one from Home's New design too), **Y > Create Sketch**,
   then point the laser at one of the three plane squares and pull the trigger. **Open an
   existing sketch**: **X**, then two quick trigger pulls on the sketch's row in the browser
@@ -163,8 +162,8 @@ With no panel open, the left trigger held is Shift (above).
   (beyond any dialog open now): its title bar with the X, AI control, Your AIs, and the **Chat**
   and **Activity** tabs, live, so you see the AI working (a new Activity line or chat message
   shows within a second). Click it with the laser and trigger, scroll a list with the right
-  stick. Type your message on the real keyboard: while the chat's message box has the keyboard,
-  a note above the panel says "Type your message on the keyboard". Its **X**, the same ≡ row or
+  stick. Click the chat's message box (or the key or address box) and the pad comes on its
+  **ABC page** to type it (Typing words, below). Its **X**, the same ≡ row or
   UTILITIES > AI again close it, in VR and on the desktop. An AI call while it is closed opens it
   on Activity, as on the desktop.
 - The palette and the menus stay put on the left controller: they turn with it, never towards
@@ -212,7 +211,8 @@ With no panel open, the left trigger held is Shift (above).
   typed, so a formula such as `width/2` is: ABC, w i d t h, 123, ÷ 2, Enter. The letter keys are
   smaller than the number keys (about 12 mm against 23 mm) so the keyboard fits inside the tool
   ring. On a value box beside the shape (a sketch tool's) a letter goes in only once a value is
-  being typed (before that the sketch takes letters as its shortcuts).
+  being typed (before that the sketch takes letters as its shortcuts). A password box (the AI
+  chat's API key) shows its dots on the pad's top line, as on the desktop, never the key.
 
 **Stop**: ≡ > Close VR, the VR command or View's VR button again, Esc in the View workspace, or
 ending the app from Virtual Desktop's menu.
@@ -240,10 +240,10 @@ hand tracking) and, now and then, the frames per second and the scale.
   **Visual Style** both set how the 3D view is drawn: the last one you pick wins, but each
   keeps its own tick, so they can disagree (VR's are FreeCAD's draw styles; Visual Style is
   Fission's, the desktop bar's, with hidden edges).
-- Typing names (Save As, renaming) and AI chat messages is on the real keyboard.
 - A drop-down list opened on the AI panel (the chat's AI choice) sits with the dialogs beside
   the controller, not on the AI panel.
-- Typing names (Save As, renaming) is on the real keyboard.
+- Shift (the left trigger) does not select a range of rows in a list such as the X panel's
+  browser: a pull there selects that one row.
 - The message line shows the prompts of Fission's own sketch tools (circles, rectangles, arcs,
   slots, fillet, offset ...); the Line tool is FreeCAD's own under the hood and its words are not
   shown. The working note comes before Fission's saves, Compute All and the feature dialogs'
@@ -295,8 +295,9 @@ builds the scene and does everything else, so most fixes ship as quick updates.
 - `vr_ai.py` (the rules in `vr_ai_core.py`): the AI panel in VR: while the desktop's AI dock shows
   (`ai_panel_ui`), a `vr_panels.MirrorPanel` of it on the left controller, beyond the dialogs
   (`vr_panels_core.left_stack`); a new picture only when the dock repainted (the panels layer's
-  capture throttling; a minimized window every `POLL_S`); the typing note while one of its text
-  fields has the keyboard. The ≡ menu's AI row (`vr_menus_core.Menu(ai=...)`) runs
+  capture throttling; a minimized window every `POLL_S`). Its boxes (the chat's message box, the
+  key and address boxes) get the pad (`vr_keypad.value_field`) and no note; the note "Type it on
+  the keyboard" is left for a text box of it the pad does not serve. The ≡ menu's AI row (`vr_menus_core.Menu(ai=...)`) runs
   `ai_panel_ui.toggle`, as UTILITIES > AI does.
   `vr_menus`, `vr_panels`, `vr_keypad`, `vr_keys`, `vr_pointer` in that order, render), the
   `Context` every layer gets. A layer that raises is switched off with one line in the report view.
@@ -355,7 +356,10 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   as a screen placed once in the room while the Home tab is in front (`vr_view.active_view` is
   None then: the world is empty; `_follow_view` looks at once when Home comes or goes). A mirror
   panel's double-click is timed by the VR frame's clock and forgives the jerk of a trigger pull
-  (`vr_panels_core.DOUBLE_SLOP_M`, the second press on the first one's spot).
+  (`vr_panels_core.DOUBLE_SLOP_M`, the second press on the first one's spot). Its mouse events
+  carry `pointer.modifiers()`, as the 3D view's do. Qt's own Shift range in a list or tree also
+  reads the app's keyboard state (`QAbstractItemView::currentChanged` resets the range's start
+  from `QGuiApplication::keyboardModifiers()`), which only real input sets: no range there.
 - `vr_feedback.py` (the rules and maths in `vr_feedback_core.py`): what the desktop says next to the
   mouse, said in VR (the VR gap audit's items 3, 9, 10). Hooked at the source, never by reading
   windows: `commands.tell` calls `said(text)` (a refusal), `sketch_draw.Hint` calls
