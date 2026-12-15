@@ -4,8 +4,25 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
-**2026-12-15: QUEST CONTROLLERS (stray polygons, then no housings, APK c9) = a gl4es bug; fixed on
-`fix/quest-controllers` (not pushed).** Cause: gl4es' `append_calllist` (src/gl/list.c) copies a called display
+**2026-12-15: BOTH RELEASE RUNS FAILED ON `sketch_modify_panels`; fixed (develop 9cee1d49ba, experimental-vr
+a9c2f8c8a6).** The phone lesson "sketch panels' OK / Cancel above the Tasks panel's scroll area"
+(`sketch_panel_buttons.float_buttons`) lifted the buttons out of the panel; Trim / Extend / Break's DonePanel still
+searched itself for its Cancel to hide it, found none, and showed a Cancel (a real bug, never released), and the
+scenario could not find Done. Both now use `sketch_panel_buttons.find`. Lesson in lessons.md ("Changing files").
+[ ] 0.1.0-beta.4.4.0: tests on develop 9cee1d49ba, then Release + tag (Luca's green light, 2026-12-15).
+[ ] 0.1.0-beta.4.3.2.vr.4: tests on experimental-vr, then dispatch "Fission 180 build", then "Fission 180 VR release".
+Also on experimental-vr now: the controller fix (below) and `fix/phone-workspaces` (ca04be15a4): on a phone or
+tablet Simulation and Manufacture are not offered (no FEM / CAM in the APK): `quest_shell_core.PHONE` (`LeaveOut`,
+the Quest's lists are `QUEST` now), `quest_shell.install_phone()` from flat mode, `LEAVE_OUT` hooks in ribbon_ui,
+search_ui, preferences_ui, export_ui (None on the PC and the Quest), a greyed "Simulation and Manufacture are on the
+PC" line in the workspace menu; flat_mode_check section I (19 checks). Still offered on the phone: the AI's
+simulation / manufacture tools (they fail without FEM / CAM), Publish Video (says it cannot on a phone).
+Waiting to merge after the VR build starts (for APK c10): `feat/quest-passthrough` (≡ > "Passthrough: see your
+room", on by default where the headset offers it; XR_FB_passthrough layer; the black-key trick on "alpha" runtimes
+dropped, Virtual Desktop's keying unchanged), the Save window's Enter, the Android symbol glyphs.
+
+**2026-12-15: QUEST CONTROLLERS (stray polygons, then no housings, APK c9) = a gl4es bug; fixed
+(`fix/quest-controllers`, on experimental-vr since a9c2f8c8a6).** Cause: gl4es' `append_calllist` (src/gl/list.c) copies a called display
 list into the caller with its real vertex / index buffers (list2VBO) and mode_inits; freeing the caller deleted
 them (and freed mode_inits twice) while the called list still drew from them. Coin's nested render caches do
 exactly that (the controller's separator list calls each part's list; it is freed whenever a part changes): the
@@ -13,8 +30,9 @@ body, which never changes, drew from a deleted buffer (nothing) or from a recycl
 vertices: huge polygons). Reproduced on Linux with the spike's Coin-on-gl4es (controllers exported to .iv, VR's
 loop with a trigger pull: polygons before, 3,119 of 43,405 pixels after; patched = desktop exactly). Fix:
 `quest_spike/patches/gl4es-calllist-vbo.patch` (fetch_sources.sh applies it, deps/coin-gl4es/build.sh requires
-it); check `tools/fission180/android/gl4es_lists_check.py` = xr_check step 7. [ ] Rebuild: deps/coin-gl4es
-(libgl4es_f180.so), then the APK; the Linux gl4es (quest_spike/build_linux.sh) before xr_check, or step 7 fails.
+it); check `tools/fission180/android/gl4es_lists_check.py` = xr_check step 7. [x] Rebuilt (2026-12-15): deps/coin-gl4es
+(libgl4es_f180.so; Coin's headers unchanged, old timestamps put back, so FreeCAD only relinked) and the Linux gl4es
+(step 7 passes). [ ] The APK (c10).
 [ ] Luca: the controllers on the Quest with the next APK. Likely the same bug elsewhere where gl4es draws (any
 nested Coin cache with geometry: the phone's 3D view too): unverified.
 
