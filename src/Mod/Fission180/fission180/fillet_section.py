@@ -754,84 +754,121 @@ def _beyond(shape, pieces, reaches):
     return found
 
 
-def _stands(pieces, solid, keep):
-    """True when the outline (solid, keep) leaves the blends where they stand: just off
-    the middle of every picked edge, in the corner, is on the part's side of it."""
+def _spots(pieces):
+    """Points just off the middle of every picked edge, in the corner, inside the blend (the
+    air an inside corner's fill takes, the material an outside edge's round takes away)."""
+    found = []
     for piece in pieces:
         n1, n2 = piece.frame["normals"]
-        # into the blend: the air an inside corner's fill takes, the material an outside
-        # edge's round takes away
         into = _unit(n1 + n2) if not piece.frame["convex"] else _unit((n1 + n2) * -1.0)
         if into is None:
-            return False
+            return None
         spot = piece.frame["point"] + into * min(0.25 * max(piece.a, piece.b), 0.5)
-        for fraction in (-0.4, 0.0, 0.4):
-            if _inside(solid, piece._moved(spot, fraction)) is not keep:
-                return False
-    return True
+        found.extend(piece._moved(spot, fraction) for fraction in (-0.4, 0.0, 0.4))
+    return found
 
 
-def _past_outline(shape, pieces, tool, reach):
-    """True when some of `tool` (the fill of inside corners) lies past an outside edge of a
-    face its blends stand on, beyond the face there (_trim would cut it)."""
-    for _face, _rim, other in _beyond(shape, pieces, lambda _p, _f, rim: _reaches(tool, rim)):
-        made = _outline(other, reach)
-        if made is None:
-            continue
-        solid, keep = made
-        try:
-            outside = tool.cut(solid) if keep else tool.common(solid)
-            if not outside.isNull() and outside.Volume > 1e-9:
-                return True
-        except Exception:
-            continue
-    return False
-
-
-def _trim(shape, pieces, tool, reach):
-    """`tool` (the fill of inside corners) cut back to the part's outline where it runs past
-    an outside edge of a face its blends stand on (the rim of a ledge): kept on the part's
-    side of the face beyond that edge, extended (_outline), so that it ends flush with it.
-    The faces that end the edges (at their end points) have cut the fill already. None when
-    such a face is of a kind that cannot be extended, or its outline would cut the fill
-    along the picked edges themselves."""
-    for _face, _rim, other in _beyond(shape, pieces, lambda _p, _f, rim: _reaches(tool, rim)):
-        made = _outline(other, reach)
-        if made is None:
-            return None
-        solid, keep = made
-        try:
-            outside = tool.cut(solid) if keep else tool.common(solid)
-            if outside.isNull() or outside.Volume <= 1e-9:
-                continue  # all of the fill is on the part's side already
-        except Exception:
-            return None
-        if not _stands(pieces, solid, keep):
-            return None  # the outline would cut the blend where it stands
-        try:
-            tool = tool.common(solid) if keep else tool.cut(solid)
-        except Exception:
-            return None
-        if tool.isNull() or not tool.Solids:
-            return None
-    return tool
-
-
-def _box_around(pieces, grow):
-    """A box around the picked edges, `grow` mm larger on every side."""
+def _box_of(box, grow):
+    """A box solid over the bounding box `box`, `grow` mm larger on every side."""
     import FreeCAD as App
     import Part
 
-    box = None
-    for piece in pieces:
-        one = piece.edge.BoundBox
-        box = one if box is None else box.united(one)
     return Part.makeBox(
         box.XLength + 2.0 * grow,
         box.YLength + 2.0 * grow,
         box.ZLength + 2.0 * grow,
         App.Vector(box.XMin - grow, box.YMin - grow, box.ZMin - grow),
     )
+
+
+def _box_around(pieces, grow):
+    """A box around the picked edges, `grow` mm larger on every side."""
+    box = None
+    for piece in pieces:
+        one = piece.edge.BoundBox
+        box = one if box is None else box.united(one)
+    return _box_of(box, grow)
+
+
+def _past(shape, face, other, box, reach, depth):
+    """The space past the rim of `face` (a flat face a blend stands on) where `other` is the
+    face beyond the rim, within the solid `box`: outside the part's side of `other`, extended
+    (_outline: the whole cylinder the ledge's wall lies on), and not over `face` itself (the
+    column standing on it, from `depth` under it) nor in the part. What hangs there hangs in
+    the air past the part's outline. Only that: the plane of a pocket's wall that is slanted
+    seen from above, extended, crosses the spoke the bevel stands on (the Tensegrity Tower's
+    arm, 20 mm), and nothing over the spoke is past it. None when it cannot be worked out
+    (a curved face, a face beyond that cannot be extended); an empty list when it is empty."""
+    if face.Surface.__class__.__name__ != "Plane" or not face.Vertexes:
+        return None
+    made = _outline(other, reach)
+    normal = _normal_at(face, face.Vertexes[0].Point)
+    if made is None or normal is None:
+        return None
+    solid, keep = made
+    try:
+        column = face.copy()
+        column.translate(normal * -depth)
+        column = column.extrude(normal * (reach + depth))
+        region = box.cut(solid) if keep else box.common(solid)
+        region = region.cut(column).cut(shape)
+    except Exception:
+        return None
+    if region.isNull() or not region.Solids or region.Volume <= 1e-12:
+        return []
+    return region
+
+
+def _past_outline(shape, pieces, tool, reach):
+    """True when some of `tool` (the fill of inside corners) lies past an outside edge of a
+    face its blends stand on, outside the face beyond (_past: _trim would cut it)."""
+    box = _box_of(tool.BoundBox, 1.0)
+    depth = _depth(pieces)
+    for face, _rim, other in _beyond(shape, pieces, lambda _p, _f, rim: _reaches(tool, rim)):
+        region = _past(shape, face, other, box, reach, depth)
+        if not region:
+            continue
+        try:
+            if tool.common(region).Volume > 1e-9:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _depth(pieces):
+    """How far under the face a blend stands on its column reaches (_past): more than the
+    hair the corner of a fill is pushed into the part by (build, overhang)."""
+    size = max(max(p.a, p.b) for p in pieces)
+    return 2.0 * max(0.01, min(0.05, 0.01 * size)) + 1e-3
+
+
+def _trim(shape, pieces, tool, reach):
+    """`tool` (the fill of inside corners) cut back to the part's outline where it runs past
+    an outside edge of a face its blends stand on (the rim of a ledge): what lies past the
+    rim, outside the face beyond it, extended (_past), is cut off, so that it ends flush with
+    that face. None when that cannot be worked out, or it would cut the fill along the picked
+    edges themselves."""
+    box = _box_of(tool.BoundBox, 1.0)
+    depth = _depth(pieces)
+    spots = _spots(pieces)
+    if spots is None:
+        return None
+    for face, _rim, other in _beyond(shape, pieces, lambda _p, _f, rim: _reaches(tool, rim)):
+        region = _past(shape, face, other, box, reach, depth)
+        if region is None:
+            return None
+        if not region:
+            continue
+        if any(_inside(region, spot) for spot in spots):
+            return None  # it would cut the blend where it stands
+        try:
+            tool = tool.cut(region)
+        except Exception:
+            return None
+        if tool.isNull() or not tool.Solids:
+            return None
+    return tool
 
 
 def _slab(point, normal, thickness, size):
@@ -915,31 +952,34 @@ def extension(kind, shape, items):
     grow = 4.0 * extent + 2.0
     reach = 4.0 * (shape.BoundBox.DiagonalLength + extent) + 10.0
     near, wider_near = _box_around(inside, grow), _box_around(inside, grow + 1.0)
+    spots = _spots(pieces)
+    if spots is None:
+        return None
     added, away = [], []
     for face, _rim, other in found:
-        if face.Surface.__class__.__name__ != "Plane":
+        # what the blend built on the wider part leaves past the rim goes again (the plate
+        # with it): _past, the column on the face itself kept
+        far = _past(shape, face, other, wider_near, reach, 1e-3)
+        if far is None:
             return None
-        made = _outline(other, reach)
-        if made is None:
-            return None
-        solid, keep = made
-        if not _stands(pieces, solid, keep):
-            return None
-        normal = _normal_at(face, face.Vertexes[0].Point) if face.Vertexes else None
-        if normal is None:
-            return None
+        if not far:
+            continue
+        if any(_inside(far, spot) for spot in spots):
+            return None  # it would cut the blend where it stands
+        solid, keep = _outline(other, reach)
+        normal = _normal_at(face, face.Vertexes[0].Point)
         try:
             plate = _slab(face.Vertexes[0].Point, normal, max(1.0, extent), reach).common(near)
             plate = plate.cut(solid) if keep else plate.common(solid)
-            plate = plate.cut(shape)
-            far = wider_near.cut(solid) if keep else wider_near.common(solid)
-            far = far.cut(shape)
+            plate = plate.cut(shape).common(far)
         except Exception:
             return None
-        if plate.isNull() or not plate.Solids or far.isNull() or not far.Solids:
-            return None
+        if plate.isNull() or not plate.Solids:
+            continue
         added.append(plate)
         away.append(far)
+    if not added:
+        return None
     try:
         wider = shape
         for plate in added:
