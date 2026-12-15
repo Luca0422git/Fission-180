@@ -125,14 +125,40 @@ an inner offset wider than the curves allow stops at the largest that fits (sect
 fixes). In a sketch the limit is where the fillet or chamfer reaches the far end of a curve.
 It is worked out exactly (not rounded to the box's precision, which left a sliver: a 30 mm
 equal chamfer on a 17.1132 mm side was held at 17.11 and left a line of 0.003 mm), and a
-value within the box's precision of it (0.01 mm) counts as that largest one too. The curve
-the fillet or chamfer uses up is not cut to nothing: it stays whole as a construction line
-(or arc) with every constraint and dimension it had, and the chamfer line or fillet arc
-ends at its far end, joined to whatever met it there (the fillet arc tangent to it). The
-note says "30 mm does not fit: limited to 17.11 mm" (typed) or "Largest that fits here:
+value within the box's precision of it (0.01 mm) counts as that largest one too. The chamfer
+line or fillet arc ends at the used-up curve's far end, joined to whatever met it there.
+The note says "30 mm does not fit: limited to 17.11 mm" (typed) or "Largest that fits here:
 17.11 mm" (pointer). A sketch that was fully constrained stays so; the chamfer's dimension
 on the used-up side is a reference (the side fixes it). Scenarios `modeling2_sketch` (2),
-`sketch2_fillet` (B).
+`sketch2_fillet` (B). Since 2026-12-15 a used-up level or upright line goes, as in Fusion
+(no construction line is left: section "Luca's sketch of 2026-12-15"); until then it
+stayed whole as a construction line, and it still does when it is neither level nor
+upright, or carries a parallel, perpendicular, equal or angle constraint (saying that
+without it needs the line), and for a used-up arc.
+
+## Luca's sketch of 2026-12-15: twin lines, construction legs, the fillet clamp
+
+Source: Luca's sketch "Sketch" (design Untitled), read live with get_sketch: lines 0 and 4
+one line twice ((50,0)-(100,0)), construction lines 7/11, 8/12, 9/14, 10/13 in identical
+pairs, normal/construction pairs 25/28 and 26/27; fillets asked for R2 at the top
+(y 220-224) came out R1.980075 with 0.02-0.04 mm stub lines (29, 31, 32, 34, 39), ends at
+y = 219.999849 against 220.0 and an Angle of -179.995665 degrees on line 30 where
+Horizontal was meant. Fusion's fillet leaves no construction lines, only the arc and a
+virtual corner point. Headless `sketch_twins_check` (unit `test_sketch_twins_freecad`, 114
+checks on shapes like his), unit `test_sketch_used_up`, `test_sketch_mirror_core.Twins`,
+`test_sketch_fillet_core.SeveralCorners`; scenario `modeling2_sketch` (2) updated.
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| A sketch fillet leaves the arc tangent to the trimmed curves (and a virtual corner point), no construction lines | A fillet (or chamfer) that used a line up (the largest radius, or two fillets meeting on a side) left the line whole as a construction "leg" from the meeting point to the old corner | `sketch_used_up.dissolve`: a used-up level or upright line goes; its ends are taken over by what stays there (the arc's end, the next curve's end, the corner point), which stay level / upright to each other; an arc tangent to its end keeps its centre square to that direction; two arcs meeting on a used-up side are tangent to each other; its length dimension measures between those points (name and formula kept). Anything already said is left out (no redundant constraint). A line it cannot speak for (slanted, parallel, equal, an angle) stays as before |
+| Two fillets on one side: their arcs meet in one point when the side is used up (no stub) | `largest_shared` kept 1 % of a shared side back: R2 on a 4 mm side became R1.98 (R1.980075 on his drifted one) and left 0.02-0.04 mm stubs; the near-degenerate stubs let the solver drift ends by 1e-4 mm | Exact: a radius that fits (to rounding, `sketch_fillet_core.EXACT`) is kept exactly as asked; past it, the exact limit, a round number when it is one (`exact_limit`: 2, not 1.99999999998); the used-up side goes. The panel's note says "Largest that fits here: 2.00 mm" |
+| Mirror makes copies of the objects about the mirror line | A curve already symmetric about the line (the bottom (50,0)-(100,0) about x = 75), or one whose counterpart was there already, got a copy on top of it: a twin (a normal copy on a construction counterpart: a normal/construction pair) | `SketchMirror._landed` (`sketch_mirror_core.twin_of`, within a micron): no copy of such a curve; it is tied to its counterpart (Symmetric, checked), one that is its own image keeps its ends symmetric (a point, a circle's centre: on the line); a construction counterpart under a normal copy becomes normal |
+| A rectangle drawn on an existing edge shares it (**Guess**: no second line in the profile) | FreeCAD's rectangle and the 3-Point Rectangle drew their side as a second line over the edge (with Coincident ties at both ends: redundant) | `sketch_used_up.absorb` after FreeCAD's 2-Point / Center Rectangle (`sketch_infer._absorb_twins`, glued to its undo step) and the 3-Point Rectangle (`DrawTool.absorbs_twins`): a side the edge holds whole goes, the corners sit on the edge (on its ends where they meet them), level / parallel / perpendicular move to the edge, a length to the corners. Never a normal side onto a construction line |
+| Parallel to a level line is level | Offset of a fixed (Block) original turned Parallel into an Angle measured off the original (a hair off level: -179.9957 degrees) | `sketch_offset_build._absolute`: Horizontal / Vertical for a level / upright original |
+
+Not changed here: Trim with an overlapping twin (another fix), a copy that only partly
+overlaps an existing line (a line across the mirror line off-centre: still copied), the
+AI's rectangles (`add_to_sketch`), lines drawn with the Line tool over an existing line.
 
 ## Luca's fourth round (patch 0.1.0-beta.3.3.4, `develop`, 2026-11-06)
 
@@ -205,7 +231,7 @@ arc; a line being drawn with its length and angle boxes).
 |---|---|---|
 | In a value box while drawing, the arrow keys move the typing cursor (Luca) | Fission 180's own tools' boxes (Fillet, Chamfer, 3-Point Rectangle, slots, circles, polygon...) never take the keyboard and had no cursor: Left / Right went on to FreeCAD's 3D view, which pans with the arrow keys. FreeCAD's own fields (Line, Rectangle) and the dimension box were right | A caret is drawn in the box being typed into (`sketch_draw.ValueBox`); Left / Right / Home / End move it, Backspace / Delete take out the character before / after it, typing goes in at the caret; Up / Down are kept off the view while typing. An arrow in a box that shows the pointer's value starts editing that value. Scenario `sketch_value_box_keys` (also checks FreeCAD's Line and Rectangle fields and the dimension box) |
 | Any tool replaces the one running (Luca: Rectangle, then Offset, stays Rectangle) | Offset, Mirror, the patterns, Move/Copy, Scale and the constraints ended only Fission 180's own tools; FreeCAD's Rectangle went on taking the clicks | `SketchSession.give_way()`: the running tool ends first, Fission 180's or FreeCAD's, keeping what is selected. Scenario `sketch_tool_switch` |
-| Sketch Fillet: several corners in one go, one radius (Luca: "does not let me select multiple edges") | One corner (or two curves) per fillet | After the first corner, clicks on more corners add them; Enter (or a click away from the corners) makes them all in one undo step "Fillet": the first gets the Radius dimension, the others are **Equal** to it (**Guess**: Fusion's constraint between fillets made together is not documented). With several corners the pointer no longer sizes the radius (it travels from corner to corner): it holds at the last fillet's radius (else a fifth of the shortest side) until a value is typed. Two corners on one line leave a piece of it between their fillets: a radius past that stops at the largest that fits (`sketch_fillet_core.largest_shared`, 1 % of the line kept). Corner points selected before Fillet are all taken. Enter with nothing typed makes the fillet(s) at the radius shown (it ended the tool before) |
+| Sketch Fillet: several corners in one go, one radius (Luca: "does not let me select multiple edges") | One corner (or two curves) per fillet | After the first corner, clicks on more corners add them; Enter (or a click away from the corners) makes them all in one undo step "Fillet": the first gets the Radius dimension, the others are **Equal** to it (**Guess**: Fusion's constraint between fillets made together is not documented). With several corners the pointer no longer sizes the radius (it travels from corner to corner): it holds at the last fillet's radius (else a fifth of the shortest side) until a value is typed. Two corners on one line may use it up between them, never more: a radius past that stops at the largest that fits (`sketch_fillet_core.largest_shared`, exact since 2026-12-15: the two arcs then meet in one point and the line goes; it kept 1 % of the line until then, which left stubs). Corner points selected before Fillet are all taken. Enter with nothing typed makes the fillet(s) at the radius shown (it ended the tool before) |
 | A corner under the pointer shows: a dot on it and the fillet's arc (Luca's screenshot) | A small cyan square at the corner and one of its two curves lit | Both curves of the corner light up, the arc it would get shows (the last radius made, else the guess) and the snap dot sits on the corner. Scenario `sketch_fillet_corners` |
 | A dot where the point snaps (Luca: "there should be a dot at the end of the snap point") | Glyphs only (end square, middle triangle...), none when FreeCAD snapped onto a curve | A white dot with a dark rim, a few screen pixels wide, where the point lands: on an end, middle, centre, quadrant or crossing (with the glyph), on a curve (FreeCAD's own snap onto it: Fission 180 shows where), on a line or curve the inferred direction meets; in FreeCAD's tools (`sketch_infer.Overlay`) and Fission 180's (`DrawTool.show_dot`). Tools that pick curves (Trim, Extend, Break, the pick-two constraints, Project to Surface) show none; Fillet and Chamfer only on a corner. Exact look of Fusion's dot: **Guess** from the screenshot. Scenario `sketch_snap_dot` (screen pixels) |
 | A line drawn at 90 degrees from the line it starts on, onto a curve, keeps the 90 degrees (Luca) | On a curve the point was left to FreeCAD: the line ended where the pointer touched the curve, a degree or two off, without Perpendicular | The direction the line would snap to in free space (perpendicular to the line it starts on, level, upright, 45 degrees) is kept up to the curve under the pointer: the end goes where that direction meets it (exactly on an arc's circle), with the Perpendicular / Horizontal / Vertical / 45 degree constraint and the end kept on the curve (`sketch_infer_core.direction_meets_curve`). The ending-on-a-line-at-90-degrees rule stays (the nearer of the two wins). Unit tests `DirectionOntoACurve`, scenario `sketch_line_perpendicular_to_curve` |
