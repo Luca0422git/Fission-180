@@ -323,6 +323,20 @@ def _show(dialog, key):
     return dialog
 
 
+def _enter_button(button):
+    """Make `button` its dialog's Enter button (its default), whatever order the platform puts
+    the dialog's buttons in. Call it once its button box is in the dialog's layout: Qt records a
+    dialog's own default (QDialogPrivate::setMainDefault) only when setDefault(True) finds the
+    dialog, and a second setDefault(True) does nothing (QPushButton::setDefault returns when the
+    flag is unchanged). Without it the dialog picks its default when it shows: the first
+    auto-default button in the tab order, which is Cancel on Android (the phone, the Quest),
+    macOS and GNOME, whose layouts put Cancel (and Don't Save, Delete) before Save: Enter in
+    the Save window closed it without saving (Luca on the Quest, 2026-12-15; scenario
+    save_enter plays each layout)."""
+    button.setDefault(False)
+    button.setDefault(True)
+
+
 # -- the Save dialog (Name, Location) ----
 class SaveDialog(QtWidgets.QDialog):
     """Fusion's Save dialog for a design that has no file yet (and Save As): Name, Location
@@ -383,16 +397,15 @@ class SaveDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox()
         self.save = buttons.addButton("Save", QtWidgets.QDialogButtonBox.AcceptRole)
         self.save.setObjectName("Fission180SaveButton")
-        self.save.setDefault(True)
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        # Enter in the name is Save. setDefault above ran before the button box was in the
-        # dialog, so Qt made the first push button it met the default when the dialog showed:
-        # New Folder (Enter made a folder instead of saving; the Quest journey test found it).
+        # Enter (in the name, the location, the folder list) is Save, never New Folder (it made a
+        # folder: the Quest journey test found it) nor Cancel (on Android, macOS and GNOME it
+        # closed the window without saving: _enter_button).
         self.new_folder.setAutoDefault(False)
-        self.save.setDefault(True)
+        _enter_button(self.save)
         # Defaults: the design's own folder when it has one, else the project folder (This
         # computer on Home: Luca, 2026-10-19, saves went to the last folder used and Home
         # did not show them); a name that is free in that folder.
@@ -676,11 +689,11 @@ class VersionDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox()
         self.save = buttons.addButton("Save", QtWidgets.QDialogButtonBox.AcceptRole)
         self.save.setObjectName("Fission180VersionSave")
-        self.save.setDefault(True)
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        _enter_button(self.save)  # (Enter on Milestone too, whatever the platform's button order)
         self.description.setFocus()
 
     def text(self):
@@ -1814,7 +1827,6 @@ class RecoverDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox()
         self.recover = buttons.addButton("Recover", QtWidgets.QDialogButtonBox.AcceptRole)
         self.recover.setObjectName("Fission180RecoverOpen")
-        self.recover.setDefault(True)
         self.delete = buttons.addButton("Delete", QtWidgets.QDialogButtonBox.DestructiveRole)
         self.delete.setObjectName("Fission180RecoverDelete")
         self.delete.setToolTip("Throw the ticked recovery copies away")
@@ -1825,6 +1837,7 @@ class RecoverDialog(QtWidgets.QDialog):
         buttons.rejected.connect(self.reject)
         self.delete.clicked.connect(self._delete)
         layout.addWidget(buttons)
+        _enter_button(self.recover)  # (macOS and GNOME put Delete first: it was the Enter button)
 
     def ticked(self):
         keys = []
@@ -1960,16 +1973,14 @@ class MoveCopyDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox()
         self.ok = buttons.addButton(verb, QtWidgets.QDialogButtonBox.AcceptRole)
         self.ok.setObjectName("Fission180MoveCopyOk")
-        self.ok.setDefault(True)
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        # Enter is Move / Copy, as in the Save dialog: setDefault above ran before the button box
-        # was in the dialog, so Qt made the first push button it met the default when the dialog
-        # showed: New Folder (Enter in the folder list asked for a new folder's name instead).
+        # Enter is Move / Copy, as in the Save dialog: never New Folder (Enter in the folder list
+        # asked for a new folder's name) nor Cancel (Android, macOS, GNOME: _enter_button).
         self.new_folder.setAutoDefault(False)
-        self.ok.setDefault(True)
+        _enter_button(self.ok)
         self._fill(current)
 
     def _fill(self, select=None):
@@ -2941,7 +2952,6 @@ class CloseDialog(QtWidgets.QDialog):
                 "Save" if self.kind == "saved" else "Save...", QtWidgets.QDialogButtonBox.AcceptRole
             )
             self.save.setObjectName("Fission180CloseSave")
-            self.save.setDefault(True)
             self.save.clicked.connect(lambda: self._pick("save"))
         discard = buttons.addButton("Don't Save", QtWidgets.QDialogButtonBox.DestructiveRole)
         discard.setObjectName("Fission180CloseDiscard")
@@ -2950,6 +2960,9 @@ class CloseDialog(QtWidgets.QDialog):
         cancel.setObjectName("Fission180CloseCancel")
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        if self.save is not None:
+            # (macOS and GNOME put Don't Save first: it was the Enter button; _enter_button)
+            _enter_button(self.save)
         if self.description is not None:
             self.description.setFocus()
 
