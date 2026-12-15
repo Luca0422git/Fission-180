@@ -4,6 +4,14 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: THE PHONE APK IS DONE. Luca on candidate 9: "c9 works, arrows and planes show up now. I think we
+have a fully functional version of Fission on our hands."** The finished APK is c9 (sha256 7786e46c..., built from
+a74bd20d67, .fission180-cache/android/apk/fission180-fission-c9.apk; same signing key c8a9a1ef...). The /goal "a
+finished APK" is met for the phone. Still open (Luca's calls): the Quest 3 headset test of the same APK; the develop
+batch (every fix that also helps the PC, incl. today's: settings written at once, marking menu on screen, sketch-close
+warnings, browser width after Data Panel, sketch panels' OK/Cancel, Keyboard Shortcuts names, one File menu, file
+dialog columns) and the release he wants after the APK; 16 KB-page relink; the C++ round (E5-06, E8-02, E2-07).
+
 **2026-12-15 (night): candidate 9 SENT (sha256 7786e46c..., from a74bd20d67).** c8 + the on-top layer (arrows, angle
 discs, Create Sketch's planes: 198cde4086), the radial menus as masked children of the main window in flat mode
 (685c69f26e: Android has no window masks; Luca: "the opaque box"), fix/phone-pass-ui-2 (Keyboard Shortcuts names,
