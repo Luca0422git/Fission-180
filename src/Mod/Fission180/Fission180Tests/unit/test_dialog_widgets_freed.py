@@ -270,6 +270,23 @@ class DialogWidgetsFreed(unittest.TestCase):
         self.assertEqual(view.calls, [])  # its dialog is not walked here
         self.assertEqual(shell._task_views(Widget("Gui::OverlayTabWidget")), [])
 
+    def test_a_child_whose_python_side_is_no_qobject_is_skipped(self):
+        # PySide handed back the Python side of a deleted QWidgetItem for a child at its old
+        # address (2026-12-15, sketch_move_dialog): no isWidgetType, no children
+        from fission180 import shell
+
+        class StaleItem:
+            def widget(self):
+                return None
+
+        view = _task_view("a")
+        overlay = Widget("Gui::OverlayTabWidget", StaleItem(), Widget("QStackedWidget", view))
+        self.assertEqual(shell._task_views(overlay), [view])
+        self.assertEqual(
+            [repr(w) for w in shell._empty_parts(overlay)],
+            ["viewport a", "inner viewport a", "inner box a"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
