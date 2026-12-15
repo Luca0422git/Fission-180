@@ -84,8 +84,11 @@ class Void(unittest.TestCase):
         self.assertLess(max(core.VOID_RGB), 24, "dark")
         self.assertNotEqual(core.VOID_RGB, (0, 0, 0), "not black: no colour meant to be keyed out")
 
-    def test_see_through_only_for_a_black_key_on_a_see_through_runtime(self):
-        self.assertEqual(core.void(True, (0, 0, 0), "alpha"), ((0, 0, 0), 0.0))
+    def test_see_through_only_while_passthrough_shows(self):
+        # passthrough has its own switch (2026-12-15): the void is see-through only then
+        self.assertEqual(core.void(False, (0, 255, 0), "alpha", passthrough=True), (core.VOID_RGB, 0.0))
+        # a black key is a colour like any other now: opaque, also on a runtime that blends
+        self.assertEqual(core.void(True, (0, 0, 0), "alpha"), ((0, 0, 0), 1.0))
         self.assertEqual(core.void(True, (0, 0, 0), "opaque")[1], 1.0)
         self.assertEqual(core.void(True, (0, 255, 0), "alpha")[1], 1.0)
         self.assertEqual(core.void(False, (0, 0, 0), "alpha")[1], 1.0)
@@ -94,6 +97,45 @@ class Void(unittest.TestCase):
     def test_rgb01(self):
         self.assertEqual(core.rgb01((0, 255, 0)), (0.0, 1.0, 0.0))
         self.assertEqual(core.rgb01((0, 0, 0)), (0.0, 0.0, 0.0))
+
+
+class Passthrough(unittest.TestCase):
+    """Luca, 2026-12-15 (Fission on the Quest itself): "make sure that pass-through on the Quest is
+    working ... being able to see your surroundings while also modeling". Offered only where the
+    headset can show the real room; on by default there; keying wins over it."""
+
+    def test_on_by_default(self):
+        self.assertIs(core.DEFAULT_PASSTHROUGH, True)
+
+    def test_available_from_what_the_module_says(self):
+        self.assertTrue(core.passthrough_available({"passthrough": True, "blend": "alpha"}))
+        self.assertFalse(core.passthrough_available({"passthrough": False, "blend": "opaque"}))
+        # the module's own word wins over the blend (the Quest after its cameras were refused)
+        self.assertFalse(core.passthrough_available({"passthrough": False, "blend": "alpha"}))
+        # a module from before the key: a runtime that blends with the real world
+        self.assertTrue(core.passthrough_available({"blend": "alpha"}))
+        self.assertFalse(core.passthrough_available({"blend": "opaque"}))
+        self.assertFalse(core.passthrough_available({"blend": "additive"}))
+
+    def test_not_available_without_a_session(self):
+        for info in ({}, None, "junk", 3):
+            self.assertFalse(core.passthrough_available(info), info)
+
+    def test_shown_only_where_available_chosen_and_not_keyed(self):
+        self.assertTrue(core.passthrough_shown(True, True, False))
+        self.assertFalse(core.passthrough_shown(False, True, False), "the headset cannot show the room")
+        self.assertFalse(core.passthrough_shown(True, False, False), "switched off")
+        self.assertFalse(core.passthrough_shown(True, True, True), "a green-screen colour keyed out wins")
+
+    def test_the_void_follows(self):
+        shown = core.passthrough_shown(True, True, False)
+        self.assertEqual(core.void(False, (0, 255, 0), "alpha", shown)[1], 0.0)
+        keyed = core.passthrough_shown(True, True, True)
+        self.assertEqual(core.void(True, (0, 255, 0), "alpha", keyed), ((0, 255, 0), 1.0))
+
+    def test_plain_words_when_lost(self):
+        self.assertIn("Passthrough", core.PASSTHROUGH_LOST)
+        self.assertLess(len(core.PASSTHROUGH_LOST), 80, "one line on the right controller")
 
 
 class Migration(unittest.TestCase):
@@ -132,6 +174,10 @@ class Skyboxes(unittest.TestCase):
         self.assertIsNone(core.skybox_shown("vaporwave", True), "a green-screen colour in use")
         self.assertIsNone(core.skybox_shown("off", False))
         self.assertIsNone(core.skybox_shown("nonsense", False))
+
+    def test_hidden_while_passthrough(self):
+        self.assertIsNone(core.skybox_shown("matrix", False, True), "the real room shows")
+        self.assertEqual(core.skybox_shown("matrix", False, False), "matrix")
 
 
 class Smoothing(unittest.TestCase):

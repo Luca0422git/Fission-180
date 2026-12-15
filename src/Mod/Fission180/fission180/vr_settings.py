@@ -6,7 +6,12 @@
   amounts of red, green, and blue ... if we're able to match the values, then we would have a
   perfect green screen"). Keying off (the default): a plain dark void, no colour to key. Green
   (0, 255, 0) until one is chosen;
-- VRSkybox: something to look at in the void (SKYBOXES; off by default), hidden while keying;
+- VRPassthrough (on / off): the headset's cameras show the real room behind the design, where the
+  headset can do it (the Quest running Fission itself: vr_settings_core.passthrough_available);
+  on by default. Keying and passthrough exclude each other: set_keying(True) switches
+  passthrough off, set_passthrough(True) switches keying off;
+- VRSkybox: something to look at in the void (SKYBOXES; off by default), hidden while keying or
+  passthrough is on;
 - VRSmoothingLevel: the weight of the workspace and of the laser (SMOOTHING_LEVELS: off, normal,
   strong; Strong by default: vr_settings_core.smoothing_weights). In 0.1.0-beta.4.3.2.vr.2.2,
   VRSmoothing held a level of the old smoothing of the controllers' poses (a One Euro filter),
@@ -19,10 +24,10 @@
 Before round 2, VRBackground held a preset's name ("black", "green" ...): the first time the new
 settings are read it is migrated (vr_settings_core.migrate) and removed.
 
-The VR app applies them with ctx.apply_settings() (after any change made here) or
-ctx.set_background(rgb) (a green-screen colour: remembered, keying on). The rules (names,
-colours, limits) are in vr_settings_core.py, unit tested. Never raises: a broken parameter file
-gives the defaults.
+The VR app applies them with ctx.apply_settings() (after any change made here),
+ctx.set_background(rgb) (a green-screen colour: remembered, keying on) or ctx.set_passthrough(on).
+The rules (names, colours, limits) are in vr_settings_core.py, unit tested. Never raises: a broken
+parameter file gives the defaults.
 """
 
 from . import log, warn
@@ -31,6 +36,7 @@ from . import vr_settings_core as core
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY_COLOUR_KEY = "VRKeyColour"
 KEYING_KEY = "VRKeying"
+PASSTHROUGH_KEY = "VRPassthrough"
 SKYBOX_KEY = "VRSkybox"
 SMOOTHING_KEY = "VRSmoothingLevel"
 OLD_SMOOTHING_KEY = "VRSmoothing"  # (vr.2.2: a level of the old smoothing of the poses; removed)
@@ -105,13 +111,41 @@ def keying():
 
 
 def set_keying(on):
+    """Keying on or off; on switches passthrough off (the two exclude each other)."""
     on = bool(on)
     try:
         params = _params()
         _migrated(params)
         params.SetBool(KEYING_KEY, on)
+        if on:
+            params.SetBool(PASSTHROUGH_KEY, False)
     except Exception as exc:
         warn("VR: the keying setting: %s" % exc)
+    return on
+
+
+# -- passthrough -----------------------------------------------------------------------------------------
+def passthrough():
+    """True: the real room shows behind the design where the headset can show it (on by
+    default; vr_settings_core.passthrough_shown says whether it shows now)."""
+    try:
+        return bool(_params().GetBool(PASSTHROUGH_KEY, core.DEFAULT_PASSTHROUGH))
+    except Exception as exc:
+        warn("VR: the passthrough setting: %s" % exc)
+        return core.DEFAULT_PASSTHROUGH
+
+
+def set_passthrough(on):
+    """Passthrough on or off; on switches keying off (the two exclude each other)."""
+    on = bool(on)
+    try:
+        params = _params()
+        params.SetBool(PASSTHROUGH_KEY, on)
+        if on:
+            _migrated(params)
+            params.SetBool(KEYING_KEY, False)
+    except Exception as exc:
+        warn("VR: the passthrough setting: %s" % exc)
     return on
 
 
@@ -123,7 +157,8 @@ def void_rgb():
 
 # -- the skybox and the smoothing ----------------------------------------------------------------------
 def skybox():
-    """The skybox chosen (a key of SKYBOXES; "off" by default). Not drawn while keying is on."""
+    """The skybox chosen (a key of SKYBOXES; "off" by default). Not drawn while keying or
+    passthrough is on."""
     try:
         return core.clean_skybox(_params().GetString(SKYBOX_KEY, core.DEFAULT_SKYBOX))
     except Exception as exc:

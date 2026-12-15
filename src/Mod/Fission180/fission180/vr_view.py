@@ -91,6 +91,9 @@ EMPTY_START = False
 # first frame after the headset wakes up comes at most this much later.
 IDLE_MS = 100
 FOLLOW_EVERY_S = vr_home_core.FOLLOW_EVERY_S  # how often VR looks which design is in front
+# How often VR asks the headset whether it can (still) show the real room (info()["passthrough"]:
+# the Quest may refuse its cameras or lose them): every this many frames, half a second at 72 Hz.
+PASSTHROUGH_CHECK_FRAMES = 36
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 
 STATE = {
@@ -359,11 +362,18 @@ class Context:
                  right trigger's clicks (vr_app_core.shift_held; passed on: pointer.set_vr_shift)
     settings     the vr_settings module (background_rgb(), keying(), skybox(), smoothing(),
                  SKYBOXES, SMOOTHING_LEVELS, BACKGROUNDS (colour presets), resolution_scale() ...)
-    info         Fission180XR.info() (runtime, eye size, blend, hand tracking, floor)
+    info         Fission180XR.info() (runtime, eye size, blend, passthrough, hand tracking, floor;
+                 its passthrough followed while VR runs: follow_headset)
     keying       True while the void shows the green-screen colour (for Virtual Desktop to key out)
+    passthrough  True while the real room shows behind the design (the headset's cameras: the
+                 void is see-through, the skybox and the floor grid are not drawn)
+    passthrough_available   the headset can show the real room (the ≡ menu offers Passthrough
+                 only then)
     background   what the void shows now: (r, g, b) 0..255 (the green-screen colour while
-                 keying, else vr_settings_core.VOID_RGB, a plain dark void)
-    skybox       the skybox chosen (vr_settings.SKYBOXES' key; not drawn while keying)
+                 keying, else vr_settings_core.VOID_RGB, a plain dark void; see-through while
+                 passthrough)
+    skybox       the skybox chosen (vr_settings.SKYBOXES' key; not drawn while keying or
+                 passthrough)
     smoothing    the smoothing: "off", "normal" or "strong": the weight of the world and of the
                  laser (vr_settings_core.smoothing_weights); the controllers are never smoothed
     haptic(hand, seconds, amplitude)   a buzz (0 left, 1 right); True when it went out
@@ -372,6 +382,7 @@ class Context:
     set_background(rgb)   a green-screen colour, (r, g, b) 0..255 (or a preset's key, "#rrggbb";
                  three floats all 0..1 are read as 0..1): remembered, keying on, shown at once.
                  None (or "off"): keying off, the plain dark void (the colour is kept)
+    set_passthrough(on)   passthrough on (keying off) or off: remembered, shown at once
     apply_settings()   re-reads every VR setting (vr_settings) and applies it now: the void, VR's
                  own colours kept clear of the key colour (vr_look), the skybox, the smoothing.
                  Call it after changing a setting with vr_settings' set_... functions
@@ -388,6 +399,7 @@ class Context:
         self.settings = vr_settings
         self.info = {}
         self.keying = False
+        self.passthrough = False
         self.background = vr_settings_core.VOID_RGB
         self.skybox = vr_settings_core.DEFAULT_SKYBOX
         self.smoothing = vr_settings_core.DEFAULT_SMOOTHING
@@ -396,6 +408,11 @@ class Context:
         self.buzzes = []  # the last buzzes asked for: (hand, seconds, amplitude) (tests)
         self._xr = xr
         self._told = set()
+        self._headset_check = PASSTHROUGH_CHECK_FRAMES
+
+    @property
+    def passthrough_available(self):
+        return vr_settings_core.passthrough_available(self.info)
 
     @property
     def layers(self):
@@ -445,11 +462,52 @@ class Context:
             self.once("background", "VR: the green-screen colour: %s" % exc)
         self.apply_settings()
 
+    def set_passthrough(self, on):
+        try:
+            vr_settings.set_passthrough(bool(on))
+        except Exception as exc:
+            self.once("passthrough", "VR: the passthrough setting: %s" % exc)
+        self.apply_settings()
+
+    def follow_headset(self):
+        """Every PASSTHROUGH_CHECK_FRAMES frames (after a frame was shown): whether the headset can
+        (still) show the real room (info()["passthrough"]: the Quest's runtime may refuse its
+        cameras, or lose them). A change is applied at once; passthrough lost while it showed is
+        said on VR's message line (warning colour) and logged in the report view. Never raises."""
+        try:
+            self._headset_check -= 1
+            if self._headset_check > 0:
+                return
+            self._headset_check = PASSTHROUGH_CHECK_FRAMES
+            info = dict(_call("info") or {})
+            if not info:
+                return
+            before = vr_settings_core.passthrough_available(self.info)
+            self.info = dict(self.info or {}, **info)
+            now = vr_settings_core.passthrough_available(self.info)
+            if now == before:
+                return
+            shown = self.passthrough
+            self.apply_settings()
+            if shown and not now:
+                # (a log line, not a warning: vr_messages also shows the report's warnings on its
+                #  line, and says it once here, in the warning colour)
+                log("VR: %s" % vr_settings_core.PASSTHROUGH_LOST)
+                from . import vr_messages, vr_messages_core
+
+                vr_messages.say(vr_settings_core.PASSTHROUGH_LOST, vr_messages_core.WARNING)
+            else:
+                log("VR: the headset %s show the real room now" % ("can" if now else "cannot"))
+        except Exception as exc:
+            self.once("follow headset", "VR: what the headset offers: %s" % exc)
+
     def apply_settings(self):
         try:
             self.keying = bool(vr_settings.keying())
             key = vr_settings.background_rgb()
-            rgb, alpha = vr_settings_core.void(self.keying, key, (self.info or {}).get("blend"))
+            self.passthrough = vr_settings_core.passthrough_shown(self.passthrough_available, vr_settings.passthrough(),
+                                                                  self.keying)
+            rgb, alpha = vr_settings_core.void(self.keying, key, (self.info or {}).get("blend"), self.passthrough)
             self.background = tuple(rgb)
             vr_look.set_key(key if self.keying else None)  # (VR's own colours keep clear of it)
             r, g, b = vr_settings_core.rgb01(rgb)
@@ -459,7 +517,7 @@ class Context:
         try:
             self.skybox = vr_settings.skybox()
             self.smoothing = vr_settings.smoothing()
-            self.room.apply_settings(self.keying, self.skybox)
+            self.room.apply_settings(self.keying, self.skybox, self.passthrough)
         except Exception as exc:
             self.once("settings", "VR: the skybox and smoothing settings: %s" % exc)
         try:  # where the drawn controllers sit (the runtime's own fix + the VR page's nudges)
@@ -660,6 +718,7 @@ def _tick():
         if begun:
             STATE["frames"] += 1
             _status(ctx)
+            ctx.follow_headset()
         elif alive and timer.interval() != IDLE_MS:  # no frame yet (the headset wakes up)
             timer.setInterval(IDLE_MS)
     except Exception as exc:

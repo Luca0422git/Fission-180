@@ -54,10 +54,13 @@ can stand under the workspaces and at the end of a page. The row "Navigation bar
 snaps" turns it to its View page (ViewMenu): the desktop's navigation bar (ribbon_config.NAV_BAR:
 orbit, zoom, Display Settings with the visual styles, Grid and Snaps, Viewports), which floats
 over the desktop's 3D view and so is never in VR; sub-menus are sections, or pages of their own
-when they would not fit. The VR page (VrMenu): the green-screen colour
+when they would not fit. Where the headset can show the real room (the Quest running Fission
+itself), VR's section starts with Passthrough on / off (PASSTHROUGH_LABEL). The VR page (VrMenu):
+Passthrough there too (YOUR ROOM), the green-screen colour
 as three sliders R, G, B (0-255, Virtual Desktop's own numbers), Keying on / off, presets, a
 warning when the look uses a colour near the key; the skybox; smoothing. It reads and changes
-vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
+vr_settings through Settings (the round-2 plan's contracts, with fallbacks). Keying and passthrough
+exclude each other (turning one on turns the other off).
 Sizes are in metres; with 1600 pixels per metre (the panels' resolution) its text is at least
 14 pixels tall, about 9 mm: readable at arm's length.
 
@@ -672,10 +675,12 @@ class Menu:
     with keying off (the VR page's button shows it); doc_rows: room for this many documents
     (doc_rows_for by default; scroll: the first one shown); quick: the quick-access row's labels
     (QUICK; the Quest's has RECENT); note: one dim line under the workspaces ("" none); ai: the AI
-    panel shows (its row, AI, between the toolbar tabs and VR's section, is ticked)."""
+    panel shows (its row, AI, between the toolbar tabs and VR's section, is ticked); passthrough:
+    None where the headset cannot show the real room (no row), else whether it shows (VR's
+    section's first row, ticked)."""
 
     def __init__(self, docs, current_doc, workspaces, current_workspace, tabs, current_tab, hologram=False,
-                 style="as_is", key=None, doc_rows=None, scroll=0, quick=QUICK, note="", ai=False):
+                 style="as_is", key=None, doc_rows=None, scroll=0, quick=QUICK, note="", ai=False, passthrough=None):
         docs = list(docs)
         quick = tuple(quick) or QUICK
         self.doc_rows = doc_rows_for(len(docs)) if doc_rows is None else max(1, int(doc_rows))
@@ -724,6 +729,9 @@ class Menu:
         self.headers.append(((PAD, y, inner, HEAD_M), "VR"))
         y += HEAD_M
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
+        if passthrough is not None:  # (only where the headset can show the real room)
+            self._add((PAD, y, inner, ROW_M), ("passthrough",), PASSTHROUGH_LABEL, "toggle", bool(passthrough))
+            y += ROW_M + GAP
         quit_label = QUIT_LABEL  # (QUEST HOOK: None on a PC)
         if quit_label:
             self._add((PAD, y, inner, ROW_M), ("reset",), "Reset to true size", "action")
@@ -1089,6 +1097,11 @@ NOTE_M = 0.018  # the line under the sliders: the warning, or what the numbers a
 
 NOTE_MATCH = "Set Virtual Desktop's green screen to these numbers"
 NOTE_OFF = "Keying off: a plain dark void"
+NOTE_PASSTHROUGH_ON = "Keying off: passthrough shows your room"
+
+# Passthrough (where the headset can show the real room: the Quest running Fission itself): the ≡
+# menu's row and the VR page's switch (plain words for a beginner)
+PASSTHROUGH_LABEL = "Passthrough: see your room"
 
 # the left stick left / right nudges the highlighted slider by 1; held, again and again
 NUDGE_AT = 0.6
@@ -1177,6 +1190,8 @@ def slider_value(button, x):
 class VrMenu:
     """The ≡ menu's VR page (Back, or the left trigger, goes back to the ≡ menu):
 
+    YOUR ROOM (only where the headset can show it: passthrough not None): Passthrough on / off
+    (the whole width: PASSTHROUGH_LABEL, as on the ≡ menu).
     GREEN SCREEN: Keying (on / off: off is a plain dark void), the presets; R, G and B as sliders
     with their numbers (Virtual Desktop's own 0-255, so the two can be matched) and the colour
     beside them; a note line: the warning when the look uses a colour near the key, else what
@@ -1187,11 +1202,12 @@ class VrMenu:
     smoothing: the current names; warning: warning_text(...); focus: the slider (0, 1, 2) the
     stick nudges, or None. The same reading as Menu (width, height, buttons, headers, scroll_limit,
     hit, find); numbers: [(rect, text)] of the sliders' numbers, labels: [(rect, text)] of their
-    letters, swatch: its rect, note: (rect, text, is_warning)."""
+    letters, swatch: its rect, note: (rect, text, is_warning); passthrough: None (not offered) or
+    whether it shows."""
 
     def __init__(self, rgb, keying=True, skybox="off", smoothing=vr_settings_core.DEFAULT_SMOOTHING, skyboxes=SKYBOXES,
                  smoothings=SMOOTHINGS, warning="", focus=None, controller_size=DEFAULT_CONTROLLER_SIZE,
-                 controller_fit=(0.0, 0.0)):
+                 controller_fit=(0.0, 0.0), passthrough=None):
         self.width = MENU_W
         self.buttons = []
         self.headers = []
@@ -1201,12 +1217,20 @@ class VrMenu:
         self.scroll = self.scroll_limit = 0
         self.rgb = clean_rgb(rgb) or DEFAULT_KEY
         self.keying = bool(keying)
+        self.passthrough = None if passthrough is None else bool(passthrough)
         inner = MENU_W - 2 * PAD
         cell = (inner - (COLUMNS - 1) * GAP) / COLUMNS
         y = PAD
         self.buttons.append(Button((PAD, y, cell, ROW_M), ("back",), "‹ Back", "action"))
         self.headers.append(((PAD + cell + GAP, y, inner - cell - GAP, ROW_M), "VR"))
         y += ROW_M + PAD
+        # the real room (only where the headset can show it)
+        if self.passthrough is not None:
+            self.headers.append(((PAD, y, inner, HEAD_M), "YOUR ROOM"))
+            y += HEAD_M
+            self.buttons.append(Button((PAD, y, inner, ROW_M), ("passthrough",), PASSTHROUGH_LABEL, "toggle",
+                                       self.passthrough))
+            y += ROW_M + PAD
         # the green screen
         self.headers.append(((PAD, y, inner, HEAD_M), "GREEN SCREEN"))
         y += HEAD_M
@@ -1232,7 +1256,8 @@ class VrMenu:
         if warning and self.keying:
             self.note = ((PAD, y, inner, NOTE_M), warning, True)
         else:
-            self.note = ((PAD, y, inner, NOTE_M), NOTE_MATCH if self.keying else NOTE_OFF, False)
+            off = NOTE_PASSTHROUGH_ON if self.passthrough else NOTE_OFF
+            self.note = ((PAD, y, inner, NOTE_M), NOTE_MATCH if self.keying else off, False)
         y += NOTE_M + PAD
         y = self._grid(y, "SKYBOX", [(("skybox", name), label, name == skybox) for name, label in skyboxes])
         y = self._grid(y, "SMOOTHING", [(("smoothing", name), label, name == smoothing) for name, label in smoothings])
@@ -1396,7 +1421,29 @@ class Settings:
         return self._read("keying", "set_keying", True, lambda v: bool(v) if v is not _MISSING else None)
 
     def set_keying(self, on):
-        self._write("set_keying", bool(on))
+        """Keying on or off; on turns passthrough off (they exclude each other)."""
+        on = bool(on)
+        self._write("set_keying", on)
+        if on and self.passthrough():
+            self._write("set_passthrough", False)
+
+    def passthrough(self):
+        return self._read("passthrough", "set_passthrough", vr_settings_core.DEFAULT_PASSTHROUGH,
+                          lambda v: bool(v) if v is not _MISSING and v is not None else None)
+
+    def set_passthrough(self, on):
+        """Passthrough on or off; on turns keying off (they exclude each other)."""
+        on = bool(on)
+        self._write("set_passthrough", on)
+        if on and self.keying():
+            self._write("set_keying", False)
+
+    def passthrough_offer(self, available):
+        """What the ≡ menu shows for passthrough: None where the headset cannot show the real room
+        (not offered), else whether it shows (chosen, and no green-screen colour keyed out)."""
+        if not available:
+            return None
+        return vr_settings_core.passthrough_shown(True, self.passthrough(), self.keying())
 
     def skyboxes(self):
         return choices(getattr(self.module, "SKYBOXES", None) if self.module is not None else None, SKYBOXES)

@@ -9,8 +9,16 @@
   that colour for Virtual Desktop to key out. Keying off (the default): a plain dark void, no
   colour meant to be keyed out. BACKGROUNDS are presets of the colour (the five of round 1).
 - Before round 2 the setting VRBackground held a preset's name; migrate() says what it becomes.
+- Passthrough (Luca, 2026-12-15, on Fission running on the Quest itself: "being able to see your
+  surroundings while also modeling, yeah, that's kind of important"): the headset's cameras show
+  the real room where nothing of Fission is drawn. Offered only where the headset can do it
+  (passthrough_available: the module's info()); on by default there. While it shows, the void is
+  see-through (alpha 0) and Fission's own room (the skybox, the floor grid) is not drawn; the
+  design, panels, controllers, laser and keyboard are drawn as always. Keying and passthrough
+  exclude each other: turning one on turns the other off (vr_settings); a green-screen colour
+  keyed out wins over a passthrough left on (passthrough_shown).
 - The skybox: something to look at in the void (off / gradient / vaporwave / matrix / geometric
-  city); hidden whenever keying is on.
+  city); hidden whenever keying or passthrough is on.
 - Smoothing: off / normal / strong, the WEIGHT of the workspace and of the laser (Luca,
   2026-12-13: "Instead of the controllers being smoothed, the workspace should lag behind the
   movement of the controller. Same thing with the pointer. The pointer should have weight to it
@@ -37,6 +45,11 @@ _BY_KEY = {key: colour for key, _label, colour in BACKGROUNDS}
 
 DEFAULT_KEY_RGB = (0, 255, 0)  # the green-screen colour offered first
 DEFAULT_KEYING = False
+# Passthrough on where the headset offers it, until someone switches it off (seeing the room is
+# why Fission runs on the Quest itself).
+DEFAULT_PASSTHROUGH = True
+# VR's message line when the headset stops showing the room while passthrough was on
+PASSTHROUGH_LOST = "Passthrough stopped: the headset cannot show your room right now"
 # Keying off: a plain dark void. Not black: black is what Virtual Desktop keys out unless told
 # otherwise, and nothing in it is meant to be keyed out.
 VOID_RGB = (10, 12, 16)
@@ -150,15 +163,38 @@ def clean_rgb(value, fallback=DEFAULT_KEY_RGB):
     return tuple(int(min(max(math.floor(n + 0.5), 0), 255)) for n in numbers)
 
 
-def void(keying, key_rgb, blend):
-    """What the void shows: ((r, g, b) 0..255, alpha). Keying on: the green-screen colour;
-    off: the plain dark void. Alpha 0 (see-through) only for a black key on a runtime that
-    blends with the real room ("alpha" blend); opaque runtimes such as Virtual Desktop ignore
-    it."""
+def void(keying, key_rgb, blend=None, passthrough=False):
+    """What the void shows: ((r, g, b) 0..255, alpha). passthrough (passthrough_shown: the real
+    room shows now): the plain dark void's colour with alpha 0, see-through (the module shows the
+    room there, and draws the colour only if the headset loses its cameras). Else keying on: the
+    green-screen colour; off: the plain dark void; both opaque. (blend: the runtime's, kept for
+    older callers; before passthrough had its own switch, a black key was see-through on an
+    "alpha" runtime: passthrough is now the one way to see the room.)"""
+    if passthrough:
+        return VOID_RGB, 0.0
     if not keying:
         return VOID_RGB, 1.0
-    colour = clean_rgb(key_rgb)
-    return colour, (0.0 if colour == (0, 0, 0) and blend == "alpha" else 1.0)
+    return clean_rgb(key_rgb), 1.0
+
+
+def passthrough_available(info):
+    """The headset can show the real room now: Fission180XR.info()["passthrough"]; a module from
+    before that key: its "alpha" blend (a runtime that blends with the real world). None or {}
+    (VR not running): False."""
+    try:
+        if not info:
+            return False
+        if "passthrough" in info:
+            return bool(info["passthrough"])
+        return info.get("blend") == "alpha"
+    except Exception:
+        return False
+
+
+def passthrough_shown(available, chosen, keying):
+    """The real room shows behind the design: the headset can (available), passthrough is chosen,
+    and no green-screen colour is keyed out (keying wins: it was chosen after, or on purpose)."""
+    return bool(available) and bool(chosen) and not bool(keying)
 
 
 def migrate(old):
@@ -178,11 +214,11 @@ def clean_skybox(value):
     return key if key in dict(SKYBOXES) else DEFAULT_SKYBOX
 
 
-def skybox_shown(skybox, keying):
-    """The skybox drawn now, or None: none while a green-screen colour is keyed out (it would
-    hide the real room)."""
+def skybox_shown(skybox, keying, passthrough=False):
+    """The skybox drawn now, or None: none while a green-screen colour is keyed out or the real
+    room shows (passthrough): it would hide the real room."""
     key = clean_skybox(skybox)
-    if keying or key == "off":
+    if keying or passthrough or key == "off":
         return None
     return key
 

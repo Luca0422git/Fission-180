@@ -59,8 +59,12 @@ I3 The navigation bar (the VR audit's item 8: it floats over the desktop's 3D vi
 J  The VR section opens the VR page: R, G, B sliders dragged with the laser change the green-screen
    colour (vr_settings, then VR reads its settings again), the left stick nudges the slider the
    laser is on by 1, the presets, Keying off and on, a skybox, a smoothing; the look using a
-   colour near the key shows the warning. The left trigger goes back to the ≡ menu. Reset to
-   true size resets the world; Close VR closes VR.
+   colour near the key shows the warning. The left trigger goes back to the ≡ menu. Passthrough
+   (Luca, 2026-12-15: "there is no pass-through option"): no row while the headset cannot show
+   the real room; where it can (ctx.passthrough_available), VR's section starts with
+   "Passthrough: see your room" and the VR page has Passthrough above GREEN SCREEN; turning it
+   on turns keying off, Keying on turns it off. Reset to true size resets the world; Close VR
+   closes VR.
 K  The layer closed: its panels are gone; no error anywhere.
 """
 
@@ -170,6 +174,8 @@ class Room:
 
 
 class Ctx:
+    passthrough_available = False  # (vr_view.Context: the headset can show the real room)
+
     def __init__(self):
         self.frame = None
         self.room = Room()
@@ -1509,6 +1515,67 @@ def j_vr_page():
             page and page.value)
 
 
+def j_passthrough():
+    menu = layer().menu
+    tick()
+    h.check("J no Passthrough where the headset cannot show the real room", menu.model.find(("passthrough",)) is None,
+            [b.action for b in menu.model.buttons][-6:])
+    ctx().passthrough_available = True
+    tick()
+    row = menu.model.find(("passthrough",))
+    h.check("J where it can: VR's section starts with Passthrough, in plain words",
+            row is not None and row.label == "Passthrough: see your room" and row.kind == "toggle", row and row.label)
+    h.check("J ... above Reset to true size", row is not None and row.rect[1] < menu.model.find(("reset",)).rect[1])
+    h.check("J ... not ticked while a green-screen colour is keyed out", row is not None and not row.checked,
+            (ctx().settings.on, row and row.checked))
+    s["applied"] = len([c for c in ctx().calls if c[0] == "apply_settings"])
+    laser_click(menu.spot(("passthrough",)))
+    tick()
+    row = menu.model.find(("passthrough",))
+    h.check("J the row turns passthrough on (ticked) and keying off", row is not None and row.checked
+            and ctx().settings.on is False, (row and row.checked, ctx().settings.on))
+    h.check("J ... and VR reads its settings again", len([c for c in ctx().calls if c[0] == "apply_settings"])
+            > s["applied"], ctx().calls[-2:])
+    picture(vm().MENU, "j-passthrough-menu")
+    # the VR page: Passthrough above GREEN SCREEN; keying and passthrough exclude each other
+    laser_click(menu.spot(("vr_page",)))
+    tick()
+    st = vr_state()
+    h.check("J the VR page has Passthrough, ticked", st.get("passthrough") is True, st.get("passthrough"))
+    h.check("J ... above Keying", menu.model.find(("passthrough",)).rect[1] < menu.model.find(("keying",)).rect[1])
+    h.check("J ... the green screen's note says the room shows", st.get("note") == core().NOTE_PASSTHROUGH_ON,
+            st.get("note"))
+    panel = fake_panels.find(vm().MENU)
+    h.check("J ... painted without errors", panel is not None and not panel.paint_errors,
+            panel and panel.paint_errors)
+    h.shot("j-passthrough-page")
+    picture(vm().MENU, "j-passthrough-page")
+    laser_click(menu.spot(("keying",)))
+    tick()
+    st = vr_state()
+    h.check("J Keying on turns passthrough off", ctx().settings.on is True and st.get("passthrough") is False,
+            (ctx().settings.on, st.get("passthrough")))
+    laser_click(menu.spot(("passthrough",)))
+    tick()
+    st = vr_state()
+    h.check("J Passthrough on turns keying off", ctx().settings.on is False and st.get("passthrough") is True,
+            (ctx().settings.on, st.get("passthrough")))
+    tick(trigger=1.0)
+    h.check("J the left trigger backs out to the ≡ menu", state().get("menu_page") == "main",
+            state().get("menu_page"))
+    tick()
+    ctx().passthrough_available = False  # (the headset lost its cameras)
+    tick()
+    h.check("J the row goes when the headset cannot show the room any more",
+            menu.model.find(("passthrough",)) is None)
+    laser_click(menu.spot(("vr_page",)))
+    tick()
+    h.check("J ... and on the VR page", menu.model.find(("passthrough",)) is None and vr_state().get("passthrough") is None,
+            vr_state().get("passthrough"))
+    tick(trigger=1.0)
+    tick()
+
+
 def j_vr_section():
     tick()
     laser_click(layer().menu.spot(("reset",)))
@@ -1573,6 +1640,7 @@ h.run(
         i_view_style_check,
         i_view_back,
         j_vr_page,
+        j_passthrough,
         j_vr_section,
         k_close,
     ],

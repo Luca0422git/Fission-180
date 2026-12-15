@@ -27,6 +27,9 @@ C  A green-screen colour (Luca, 2026-12-12: "sliders ... red, green, and blue ..
 S  The settings round trip (vr_settings: colour, keying, skybox, smoothing; ctx.apply_settings),
    the old VRBackground names migrated; every skybox switches on and off, none while keying;
    the matrix falls; the skybox follows the head; (pictures) the vaporwave sky is seen.
+PT Passthrough (vr_passthrough_steps.py): offered only where the headset can show the real room;
+   there on by default, the void see-through, no skybox or floor grid; the ≡ row switches it;
+   keying and passthrough exclude each other; the cameras lost: said, opaque again.
 D  The right grip held and moved: the world moves with the hand, exactly; let go: it stays.
 S  Smoothing is weight (Luca, 2026-12-13: "the workspace should lag behind the movement of the
    controller. Same thing with the pointer"), Strong by default (a level chosen for the old
@@ -2522,15 +2525,18 @@ STEPS = [
 
 def steps(xr=None, pictures=False):
     """The steps; xr: a pretend module (fake_xr.FakeXR) or None for the real one; pictures:
-    look at the left eye's pictures (the real module only). What the design shows in the
-    headset (handles, highlights, sketches: vr_scene_steps.py) runs after O, then the AI panel in
-    VR (vr_ai_steps.py), then the Home page in VR (vr_home_steps.py), then R."""
-    from Fission180Tests.gui import vr_ai_steps, vr_home_steps, vr_scene_steps
+    look at the left eye's pictures (the real module only). Passthrough (vr_passthrough_steps.py)
+    runs after T (the looks). What the design shows in the headset (handles, highlights,
+    sketches: vr_scene_steps.py) runs after O, then the AI panel in VR (vr_ai_steps.py), then the
+    Home page in VR (vr_home_steps.py), then R."""
+    from Fission180Tests.gui import vr_ai_steps, vr_home_steps, vr_passthrough_steps, vr_scene_steps
 
     S["xr"] = xr
     S["pictures"] = bool(pictures) and xr is None
     at = STEPS.index(o_checked) + 1
     steps = STEPS[:at] + list(vr_scene_steps.STEPS) + list(vr_ai_steps.STEPS) + list(vr_home_steps.STEPS) + STEPS[at:]
+    at = steps.index(t_checked) + 1  # (passthrough after the settings and the looks: vr_passthrough_steps)
+    steps[at:at] = list(vr_passthrough_steps.STEPS)
     at = steps.index(m_again)  # (M starts VR with the Home tab in front: vr_home_steps Q7)
     steps[at:at + 1] = [vr_home_steps.q_start_home, m_again, vr_home_steps.q_started_home,
                         vr_home_steps.q_started_checked]

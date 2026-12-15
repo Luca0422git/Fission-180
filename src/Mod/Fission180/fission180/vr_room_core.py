@@ -128,9 +128,10 @@ def ruler_shown(in_view):
     return not in_view
 
 
-def grid_shown(on_floor, in_view):
-    """The floor grid is drawn once it is on the floor, and only in the View workspace."""
-    return bool(on_floor) and bool(in_view)
+def grid_shown(on_floor, in_view, passthrough=False):
+    """The floor grid is drawn once it is on the floor, and only in the View workspace; never
+    while passthrough shows the real room (its real floor is there)."""
+    return bool(on_floor) and bool(in_view) and not passthrough
 
 
 def head_light(head_orientation):
