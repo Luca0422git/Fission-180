@@ -7,10 +7,12 @@ A  Redundant: an arc and a line joined end to end by a Tangent, then a Point on 
    same end on the arc (constraint 3, which the Tangent already says), then the join of the
    line's other end (constraint 4, needed). The timeline's message for the sketch names
    constraint 3 in words and by number, never 4. Opened: the Sketch Palette says "Redundant
-   constraints"; a click on that note shows the same in words beside the pointer and
-   highlights constraint 3 in the sketch.
+   constraint #3" (get_sketch's number, from 0: Luca, 2026-12-15, FreeCAD's own line said 101
+   where get_sketch said 100); a click on that note shows the same in words beside the
+   pointer and highlights constraint 3 in the sketch.
 B  Conflicting: a line with a 10 mm and, later, a 20 mm horizontal distance (constraints 2 and
-   4). The timeline's message names both; the palette's note, clicked, highlights both.
+   4). The timeline's message names both; the palette's note says "Conflicting constraints
+   #2, #4" and, clicked, highlights both.
 """
 
 import FreeCAD as App
@@ -99,8 +101,8 @@ def a_open():
     Gui.ActiveDocument.setEdit(s["a"].Name)
 
 
-a_open.done = lambda: note_text() == "Redundant constraints"
-a_open.done_what = 'the Sketch Palette to say "Redundant constraints"'
+a_open.done = lambda: note_text() == "Redundant constraint #3"
+a_open.done_what = 'the Sketch Palette to say "Redundant constraint #3" (numbered as get_sketch)'
 
 
 def a_click():
@@ -159,8 +161,8 @@ def b_open():
     Gui.ActiveDocument.setEdit(s["b"].Name)
 
 
-b_open.done = lambda: note_text() == "Conflicting constraints"
-b_open.done_what = 'the Sketch Palette to say "Conflicting constraints"'
+b_open.done = lambda: note_text() == "Conflicting constraints #2, #4"
+b_open.done_what = 'the Sketch Palette to say "Conflicting constraints #2, #4" (as get_sketch)'
 
 
 def b_click():

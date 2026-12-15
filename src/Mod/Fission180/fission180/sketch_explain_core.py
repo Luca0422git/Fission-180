@@ -440,12 +440,29 @@ def is_fully_constrained(curves, flagged, dof, conflicting, malformed, redundant
     return bool(flagged)
 
 
+def constraint_numbers(indices, limit=3):
+    """"#100", "#3, #7", "#1, #2, #5 +4": constraints by their place in the sketch's list,
+    counted from 0 (the AI's get_sketch numbers them so, and the timeline's messages)."""
+    indices = sorted(indices)
+    text = ", ".join("#%d" % i for i in indices[:limit])
+    more = len(indices) - limit
+    return text + (" +%d" % more if more > 0 else "")
+
+
 def freedom_note(dof, locked, conflicting=False, redundant=False):
-    """The Sketch Palette's note: "Fully constrained", "2 left to define"."""
-    if conflicting:
-        return "Conflicting constraints"
-    if redundant:
-        return "Redundant constraints"
+    """The Sketch Palette's note: "Fully constrained", "2 left to define", "Redundant
+    constraint #100". conflicting / redundant: True, or the constraints' indexes (from 0,
+    as get_sketch gives them: Luca, 2026-12-15, FreeCAD's own "Redundant constraints: (101)"
+    counts from 1 and get_sketch said 100)."""
+    for found, word in ((conflicting, "Conflicting"), (redundant, "Redundant")):
+        if not found:
+            continue
+        if found is True:
+            return "%s constraints" % word
+        found = list(found)
+        return "%s constraint%s %s" % (
+            word, "" if len(found) == 1 else "s", constraint_numbers(found)
+        )
     if locked:
         return "Fully constrained"
     if dof is None or dof <= 0:

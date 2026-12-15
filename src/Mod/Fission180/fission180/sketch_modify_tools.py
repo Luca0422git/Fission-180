@@ -24,6 +24,7 @@ from . import log, warn
 from . import sketch_build as build
 from . import sketch_draw as draw
 from . import sketch_infer_core as icore
+from . import sketch_trim_core as tcore
 
 
 class _CurveTool(draw.DrawTool):
@@ -72,7 +73,8 @@ class _CurveTool(draw.DrawTool):
     def own_curve(self, snap):
         """The sketch's own curve under the pointer (not the axes or projected edges:
         those cannot be changed; not a helper of another curve, such as a spline's control
-        circles: build.internal_geometry), or None."""
+        circles: build.internal_geometry), or None. Of two curves on top of each other, the
+        drawn one rather than the construction one."""
         geo = self.geometry()
         tol = draw.pick_pixels() * self._px()
         cached = getattr(self, "_helpers", None)  # (kept with the geometry: every move)
@@ -84,8 +86,13 @@ class _CurveTool(draw.DrawTool):
             if index < 0 or index in helpers or not icore.near_curve(snap.raw, curve, tol):
                 continue
             d = icore.curve_distance(snap.raw, curve)
-            if best is None or d < best[1]:
-                best = (index, d)
+            if best is not None and d > best[1] + 1e-9:
+                continue
+            drawn = not self.sketch.getConstruction(index)
+            # two curves on top of each other (a construction line along an edge): the drawn
+            # one, which is the one seen
+            if best is None or d < best[1] - 1e-9 or (drawn and not best[2]):
+                best = (index, d, drawn)
         return best[0] if best else None
 
     def cuts(self, geo):
@@ -430,6 +437,16 @@ class Break(_CurveTool):
 # and each end left there is joined to the curve that crosses it (Coincident on that curve's
 # end when it ends there, else PointOnObject). And every Trim is checked: if any other curve
 # moved by more than EXACT, nothing is changed (TrimRefused).
+#
+# Luca, 2026-12-15: two identical lines lay on one edge (a twin). Trim tied the cut line's new
+# end to its twin (a redundant constraint: "Redundant constraints"), FreeCAD's split deleted and
+# re-added its Horizontal, and the twin stayed whole, so the trim looked like it did nothing.
+# Now (sketch_trim_core): a curve lying along the trimmed one (build.overlaps) never cuts it
+# and is never what a new end is tied to; the clicked piece goes from every drawn curve lying
+# there (from every construction curve when a construction curve was clicked); a curve cut
+# back at one end stays the same curve, keeping its constraints where they are (_cut_back);
+# each tie of a new end is kept only when the solver accepts it (_join); and a trim that would
+# leave a new redundant or conflicting constraint changes nothing (TrimRefused).
 EXACT = 1e-6  # mm
 SPLIT_TYPES = ("Part::GeomLineSegment", "Part::GeomArcOfCircle", "Part::GeomCircle")
 START, END = 1, 2
@@ -521,53 +538,268 @@ def _on(g, p, tol):
         return False
 
 
+def twins(sketch, geo, point, tol=EXACT):
+    """The other lines / arcs / circles lying along curve `geo` where `point` is
+    (build.overlaps: an identical twin, a collinear line sharing that stretch), of the same
+    kind (drawn or construction). The clicked piece goes from them too, so the edge the user
+    sees is trimmed (Luca, 2026-12-15: the twin stayed whole and the trim looked like it did
+    nothing). A construction line along a drawn edge is no twin: it stays."""
+    import FreeCAD as App
+
+    g = sketch.Geometry[geo]
+    if g.TypeId not in SPLIT_TYPES:
+        return []
+    try:
+        at = g.value(g.parameter(App.Vector(point[0], point[1], 0)))
+    except Exception:
+        return []
+    helpers = build.internal_geometry(sketch)
+    construction = sketch.getConstruction(geo)
+    out = []
+    for i, h in enumerate(sketch.Geometry):
+        if i == geo or i in helpers or h.TypeId not in SPLIT_TYPES:
+            continue
+        if sketch.getConstruction(i) != construction or not build.overlaps(g, h, tol):
+            continue
+        if _on(h, at, tol) and all((at - q).Length > tol for _pos, q in _ends(h)):
+            out.append(i)
+    return out
+
+
 def cut_at(sketch, geo, carrier, t):
-    """Where the cut at parameter t of curve `geo` is, exactly, and how the end left there
-    joins the curve that crosses it: (point, (other, other_pos) or None). When the crossing
-    curve ends there (a spline ending on a line), the cut is at that end itself and the join
-    is Coincident (other_pos START or END); else PointOnObject on it (other_pos 0)."""
+    """Where the cut at parameter t of curve `geo` is, exactly, and what the end left there
+    can be tied to: (point, joins), the joins best first: Coincident on the end of a curve
+    ending there ((other, START or END)), then PointOnObject on a curve through there
+    ((other, 0)). When a crossing curve ends there (a spline ending on a line), the cut is at
+    that end itself. A curve lying along `geo` (a twin: build.overlaps) is never a join: it
+    is the same edge, and a tie to it says nothing new (a redundant constraint)."""
     p = carrier.value(t)
-    on_curve = None
+    point = None
+    ends, ons = [], []
     for other, g in build.curves(sketch):
-        if other == geo:
+        if other == geo or build.overlaps(carrier, g):
             continue
         for pos, q in _ends(g):
             if (q - p).Length < 1e-6 and _on(carrier, q, 1e-6):
-                return q, (other, pos)
-        if on_curve is None and _on(g, p, 1e-6):
-            on_curve = (other, 0)
-    return p, on_curve
+                if point is None:
+                    point = q
+                ends.append((other, pos))
+        if _on(g, p, 1e-6):
+            ons.append((other, 0))
+    return (p if point is None else point), ends + ons
 
 
-def _join(sketch, geo, pos, join):
-    """The end (geo, pos) left by a cut, joined to the curve that crosses there."""
+def _flagged(sketch, partly=True):
+    """The constraints FreeCAD's last solve flags (numbered from 1): redundant, conflicting,
+    broken and (partly) partially redundant."""
+    out = set(sketch.RedundantConstraints) | set(sketch.ConflictingConstraints)
+    out |= set(getattr(sketch, "MalformedConstraints", ()) or ())
+    if partly:
+        out |= set(getattr(sketch, "PartiallyRedundantConstraints", ()) or ())
+    return out
+
+
+def _health(sketch):
+    """(solve code, flagged constraints) after a solve (sketch_trim_core.join_fits)."""
+    code = sketch.solve()
+    return code, _flagged(sketch)
+
+
+def _join(sketch, geo, pos, joins):
+    """Tie the end (geo, pos) left by a cut to the first of `joins` (cut_at) the solver
+    accepts (sketch_trim_core.join_fits): a tie that would be redundant or conflicting is
+    taken back and the next one tried. Returns the join made, or None: nothing fits and the
+    end stays free (never a redundant tie: Luca, 2026-12-15)."""
     import Sketcher
 
-    if join is None:
-        return
-    other, other_pos = join
-    cons = list(sketch.Constraints)
-    if other_pos:
-        for c in cons:
-            if c.Type == "Coincident" and (
-                (c.First, int(c.FirstPos), c.Second, int(c.SecondPos)) in (
-                    (geo, pos, other, other_pos), (other, other_pos, geo, pos))
-            ):
-                return  # joined already
-        # the other curve's end lying on this piece: the Coincident says it (no redundancy)
-        stale = [
-            k for k, c in enumerate(cons)
-            if c.Type == "PointOnObject" and c.First == other and int(c.FirstPos) == other_pos
-            and c.Second == geo
-        ]
-        for k in sorted(stale, reverse=True):
-            sketch.delConstraint(k)
-        sketch.addConstraint(Sketcher.Constraint("Coincident", geo, pos, other, other_pos))
+    if not joins:
+        return None
+    before = _health(sketch)
+    for other, other_pos in joins:
+        cons = list(sketch.Constraints)
+        stale = []
+        if other_pos:
+            for c in cons:
+                if c.Type == "Coincident" and (
+                    (c.First, int(c.FirstPos), c.Second, int(c.SecondPos)) in (
+                        (geo, pos, other, other_pos), (other, other_pos, geo, pos))
+                ):
+                    return other, other_pos  # joined already
+            # the other curve's end lying on this piece: the Coincident says it (no redundancy)
+            stale = [
+                k for k, c in enumerate(cons)
+                if c.Type == "PointOnObject" and c.First == other
+                and int(c.FirstPos) == other_pos and c.Second == geo
+            ]
+            new = Sketcher.Constraint("Coincident", geo, pos, other, other_pos)
+        else:
+            for c in cons:
+                if (
+                    c.Type == "PointOnObject" and c.First == geo and int(c.FirstPos) == pos
+                    and c.Second == other
+                ):
+                    return other, 0
+            new = Sketcher.Constraint("PointOnObject", geo, pos, other)
+        removed = [cons[k] for k in stale]
+        if stale:
+            sketch.delConstraints(sorted(stale), False, True)
+        index = sketch.addConstraint([new])[0]
+        if tcore.join_fits(index, before, _health(sketch)):
+            return other, other_pos
+        sketch.delConstraint(index, True)
+        if removed:
+            sketch.addConstraint(removed)
+    sketch.solve()
+    log("Trim: the new end of curve %d is left free: no tie to the curves there fits" % geo)
+    return None
+
+
+def _along(g, p):
+    """How far point `p` lies along line or arc `g` from its start, in mm (beyond an end:
+    below 0 or past the length; on an arc's circle outside the arc: at the nearer end)."""
+    import math
+
+    if g.TypeId == "Part::GeomLineSegment":
+        d = g.EndPoint - g.StartPoint
+        return (p - g.StartPoint).dot(d) / d.Length
+    turn = 2.0 * math.pi
+    sweep = g.LastParameter - g.FirstParameter
+    a = math.atan2(p.y - g.Center.y, p.x - g.Center.x)
+    s = math.atan2(g.StartPoint.y - g.Center.y, g.StartPoint.x - g.Center.x)
+    rel = (a - s) % turn if g.Axis.z >= 0 else (s - a) % turn
+    if rel > sweep:
+        rel = sweep if rel - sweep < turn - rel else 0.0
+    return rel * g.Radius
+
+
+def _tuple(c):
+    return (
+        c.Type, c.First, int(c.FirstPos), c.Second, int(c.SecondPos), c.Third, int(c.ThirdPos)
+    )
+
+
+def _expression(sketch, index, name):
+    """The expression a constraint's value follows (a parameter), or None."""
+    try:
+        for path, expression in sketch.ExpressionEngine:
+            bare = path.lstrip(".")
+            if bare == "Constraints[%d]" % index or (name and bare == "Constraints.%s" % name):
+                return expression
+    except Exception:
+        pass
+    return None
+
+
+def _readd(sketch, old, spec, expression):
+    """Constraint `spec` (a tuple) in place of `old` (deleted): its value, name, driving
+    state and expression go with it."""
+    import Sketcher
+
+    kind, first, fpos, second, spos = spec[:5]
+    if kind == "PointOnObject":
+        con = Sketcher.Constraint(kind, first, fpos, second)
+    elif second == tcore.GEO_UNDEF:
+        con = Sketcher.Constraint(kind, first, fpos, old.Value)
+    elif spos == tcore.NONE:
+        con = Sketcher.Constraint(kind, first, fpos, second, old.Value)  # point to curve
     else:
-        for c in cons:
-            if c.Type == "PointOnObject" and c.First == geo and int(c.FirstPos) == pos and c.Second == other:
-                return
-        sketch.addConstraint(Sketcher.Constraint("PointOnObject", geo, pos, other))
+        con = Sketcher.Constraint(kind, first, fpos, second, spos, old.Value)
+    index = sketch.addConstraint([con])[0]
+    if old.Name:
+        sketch.renameConstraint(index, old.Name)
+    if not old.Driving:
+        sketch.setDriving(index, False)
+    if not old.IsActive:
+        sketch.setActive(index, False)
+    if expression:
+        path = ".Constraints.%s" % old.Name if old.Name else "Constraints[%d]" % index
+        try:
+            sketch.setExpression(path, expression)
+        except Exception as exc:
+            warn(
+                "Trim: the dimension %s no longer follows %s (%s)"
+                % (old.Name or index, expression, exc)
+            )
+
+
+def _cut_back(sketch, geo, pos, point):
+    """Cut line or arc `geo` back so that its end `pos` comes to `point`; the rest stays the
+    same curve (geometry id, construction flag) and keeps every constraint that still holds,
+    where it is in the list (sketch_trim_core.cut_back_plan says which). FreeCAD's split
+    deleted them all and added them again at the end (Luca, 2026-12-15: the trimmed line's
+    Horizontal came back as the last constraint). The end's coincidences move to the point
+    that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
+    joined."""
+    from . import sketch_geometry
+
+    g = sketch.Geometry[geo]
+    cut = _along(g, point)
+    new = g.copy()
+    t = g.parameter(point)
+    if pos == END:
+        new.setParameterRange(g.FirstParameter, t)
+    else:
+        new.setParameterRange(t, g.LastParameter)
+    cons = list(sketch.Constraints)
+    specs = [_tuple(c) for c in cons]
+    partner = None  # FreeCAD's delConstraintOnPoint: the first point coincident with the end
+    for c in specs:
+        if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
+            partner = (c[3], c[4])
+            break
+        if c[0] == "Coincident" and (c[3], c[4]) == (geo, pos):
+            partner = (c[1], c[2])
+            break
+
+    def on_removed(_index, ref):
+        try:
+            along = _along(g, sketch.getPoint(ref[0], ref[1]))
+        except Exception:
+            return False
+        return along > cut + EXACT if pos == END else along < cut - EXACT
+
+    kind = "line" if g.TypeId == "Part::GeomLineSegment" else "arc"
+    plan = tcore.cut_back_plan(specs, geo, pos, kind, partner, on_removed)
+    replaced = [
+        (cons[i], plan[i], _expression(sketch, i, cons[i].Name)) for i in sorted(plan)
+        if plan[i] is not None
+    ]
+    if plan:
+        sketch.delConstraints(sorted(plan), False, True)
+    if partner is not None:
+        _coincidences_to_partner(sketch, geo, pos)
+    sketch_geometry.set_geometry(sketch, {geo: new})
+    for old, spec, expression in replaced:
+        _readd(sketch, old, spec, expression)
+
+
+def _coincidences_to_partner(sketch, geo, pos):
+    """FreeCAD's delConstraintOnPoint: the coincidences of the end (geo, pos) move to the
+    first point coincident with it, in place. It also drops any distance dimension of the
+    whole curve; the ones cut_back_plan kept (to another curve: still true) come back."""
+    cons = list(sketch.Constraints)
+    keep = [
+        (_tuple(c), c, _expression(sketch, i, c.Name)) for i, c in enumerate(cons)
+        if c.Type != "Coincident"
+    ]
+    try:
+        sketch.delConstraintOnPoint(geo, pos)
+    except Exception:
+        return  # (nothing on that point)
+    left = [_tuple(c) for c in sketch.Constraints]
+    for spec, old, expression in keep:
+        if spec in left:
+            left.remove(spec)
+            continue
+        index = sketch.addConstraint([old])[0]
+        if expression:
+            path = ".Constraints.%s" % old.Name if old.Name else "Constraints[%d]" % index
+            try:
+                sketch.setExpression(path, expression)
+            except Exception as exc:
+                warn("Trim: %s no longer follows %s (%s)" % (old.Name or index, expression, exc))
+        log("Trim: %s %s kept (FreeCAD's delConstraintOnPoint had dropped it)"
+            % (old.Type, old.Name or "#%d" % index))
 
 
 def _index_of(sketch, tag):
@@ -578,29 +810,33 @@ def _index_of(sketch, tag):
 
 
 def _trim_exact(sketch, geo, g, found):
-    """Remove the piece found = (t0, t1, closed) of line / arc / circle `geo` with FreeCAD's
-    split at its exact ends; join what is left to the curves crossing there."""
+    """Remove the piece found = (t0, t1, closed) of line / arc / circle `geo` at its exact
+    ends: an end piece by cutting the curve back (_cut_back), a middle piece by FreeCAD's
+    split at the far end and cutting back to the near one, a piece of a circle by two splits;
+    then tie what is left to the curves crossing there (_join)."""
     t0, t1, closed = found
     p0, j0 = cut_at(sketch, geo, g, t0)
     p1, j1 = cut_at(sketch, geo, g, t1)
 
-    def tag_of_join(join):
-        if join is None or join[0] < 0:
-            return join
-        return ("tag", sketch.Geometry[join[0]].Tag, join[1])
+    def tags_of(joins):  # (indices move when curves are split or deleted)
+        return [
+            (("tag", sketch.Geometry[other].Tag, pos) if other >= 0 else (other, pos))
+            for other, pos in joins
+        ]
 
-    j0, j1 = tag_of_join(j0), tag_of_join(j1)
+    j0, j1 = tags_of(j0), tags_of(j1)
 
-    head = tail = None  # (tag, pos) of the ends left at p0 / p1
+    head = tail = None  # (index, pos) of the ends left at p0 / p1
     if closed:
         # a full circle: split at p0 makes one arc from p0 round to p0; split at p1 then
         # gives [p0, p1] (the piece, at `geo`) and [p1, p0] (kept)
         sketch.split(geo, p0)
         sketch.split(geo, p1)
-        rest = sketch.GeometryCount - 1
-        piece = geo
-        tail = (sketch.Geometry[rest].Tag, START)
-        head = (sketch.Geometry[rest].Tag, END)
+        rest = sketch.Geometry[sketch.GeometryCount - 1].Tag
+        sketch.delGeometries([geo])
+        at = _index_of(sketch, rest)
+        if at is not None:
+            head, tail = (at, END), (at, START)
     else:
         first, last = g.FirstParameter, g.LastParameter
         c0 = t0 > first + 1e-9
@@ -608,40 +844,31 @@ def _trim_exact(sketch, geo, g, found):
         if not c0 and not c1:
             sketch.delGeometries([geo])
             return
-        if c1:
+        if c0 and c1:
             sketch.split(geo, p1)  # geo = [first, p1], the new last curve = [p1, last]
-            tail = (sketch.Geometry[sketch.GeometryCount - 1].Tag, START)
-        if c0:
-            sketch.split(geo, p0)  # geo = [first, p0], the new last curve = [p0, ...]
-            piece = sketch.GeometryCount - 1
-            head = (sketch.Geometry[geo].Tag, END)
+            tail = (sketch.GeometryCount - 1, START)
+            _cut_back(sketch, geo, END, p0)
+            head = (geo, END)
+        elif c0:
+            _cut_back(sketch, geo, END, p0)
+            head = (geo, END)
         else:
-            piece = geo
-    sketch.delGeometries([piece])
+            _cut_back(sketch, geo, START, p1)
+            tail = (geo, START)
 
     def resolve(join):
-        if join is None or join[0] != "tag":
+        if join[0] != "tag":
             return join
         at = _index_of(sketch, join[1])
         return None if at is None else (at, join[2])
 
-    for end, join in ((head, j0), (tail, j1)):
-        if end is None:
-            continue
-        at = _index_of(sketch, end[0])
-        if at is not None:
-            _join(sketch, at, end[1], resolve(join))
+    for end, joins in ((head, j0), (tail, j1)):
+        if end is not None:
+            _join(sketch, end[0], end[1], [j for j in map(resolve, joins) if j is not None])
 
 
-def trim_piece(sketch, geo, point):
-    """Trim the piece of curve `geo` at `point` as the preview shows it (sketch_build.piece:
-    between the nearest real curves on each side; a spline's control circles and other
-    helpers never cut: sketch_build.internal_geometry). Lines, arcs and circles are cut
-    exactly (_trim_exact); other curves by FreeCAD's trim, then what of the curve is left
-    inside the piece goes too. Raises TrimRefused when another curve would move: the
-    caller aborts its undo step, so nothing is changed."""
+def _trim_one(sketch, geo, point):
     g = sketch.Geometry[geo]
-    before = snapshot(sketch, skip={geo})
     piece = None
     try:
         piece = build.piece(sketch, geo, point)
@@ -651,6 +878,25 @@ def trim_piece(sketch, geo, point):
         _trim_exact(sketch, geo, g, piece)
     else:
         _trim_freecad(sketch, geo, g, point, piece)
+
+
+def trim_piece(sketch, geo, point):
+    """Trim the piece of curve `geo` at `point` as the preview shows it (sketch_build.piece:
+    between the nearest real curves on each side; a spline's control circles and other
+    helpers never cut: sketch_build.internal_geometry; nor does a curve lying along it). The
+    piece goes from every curve of the same kind lying there too (twins), so the edge the
+    user sees is trimmed. Lines, arcs and circles are cut exactly (_trim_exact); other curves
+    by FreeCAD's trim, then what of the curve is left inside the piece goes too. Raises
+    TrimRefused when another curve would move, or a redundant or conflicting constraint
+    would be left: the caller aborts its undo step, so nothing is changed."""
+    group = [geo] + twins(sketch, geo, point)
+    tags = [sketch.Geometry[i].Tag for i in group]
+    before = snapshot(sketch, skip=set(group))
+    flagged = len(_flagged(sketch, partly=False))  # (as the last solve left the sketch)
+    for tag in tags:
+        at = _index_of(sketch, tag)
+        if at is not None:
+            _trim_one(sketch, at, point)
     sketch.solve()
     moved = moved_curves(sketch, before)
     if moved:
@@ -658,6 +904,13 @@ def trim_piece(sketch, geo, point):
             "this piece cannot be removed without moving %d other curve(s); nothing was changed"
             % moved
         )
+    if len(_flagged(sketch, partly=False)) > flagged:
+        raise TrimRefused(
+            "removing this piece would leave a redundant or conflicting constraint; nothing "
+            "was changed"
+        )
+    if len(tags) > 1:
+        log("Trim: the piece went from %d curves lying along each other" % len(tags))
 
 
 def _trim_freecad(sketch, geo, g, point, piece):
