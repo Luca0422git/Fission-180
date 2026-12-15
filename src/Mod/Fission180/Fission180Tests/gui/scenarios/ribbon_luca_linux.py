@@ -17,7 +17,8 @@ D  A real right-click (press and release) on Shell in the MODIFY menu: its optio
    (Pin to Toolbar), Shell does not run; Pin to Toolbar brings its icon back.
 E  Preferences > General: Interface size 75 %, Apply: the window says it shows after a restart,
    and 75 is kept (Init.py gives Qt 0.75 at the next start). Luca, 2026-11-06: "GUI scale. in
-   the settings ... smaller GUI, bigger build area".
+   the settings ... smaller GUI, bigger build area". The sizes are checked by value (smallest
+   first, as interface_scale.CHOICES has them), not by their labels: 50 % and 60 % came later.
 """
 
 import FreeCAD as App
@@ -308,9 +309,23 @@ def e_choose_75():
     combo = d.widgets.get("interface_size") if d is not None else None
     if not h.check("Preferences has Interface size", combo is not None):
         return
+    from fission180 import interface_scale
+
     items = [combo.itemText(k) for k in range(combo.count())]
-    h.check("its sizes run from 75 % to 150 %", items and items[0].startswith("75") and items[-1].startswith("150"), items)
-    di.choose(combo, "75 % (smallest)")
+    values = [str(combo.itemData(k)) for k in range(combo.count())]
+    try:
+        sizes = [float(v) for v in values]
+    except ValueError:
+        sizes = []
+    smallest = min((v for v, _label in interface_scale.CHOICES), key=float)
+    h.check(
+        "its sizes run from the smallest (%s %%) to 150 %%, in order" % smallest,
+        bool(sizes) and sizes == sorted(sizes) and values[0] == smallest and values[-1] == "150",
+        (values, items),
+    )
+    if not h.check("75 % is one of them", "75" in values, values):
+        return
+    di.choose(combo, items[values.index("75")])
     apply_button = m.find_child(d, "Fission180PreferencesApply")
     if h.check("Apply", apply_button is not None):
         w.click(apply_button)
