@@ -41,6 +41,13 @@ VERIFY_TRIES = 6  # tidy candidates tried toward the safe side before giving up 
 # 0.02 mm refused, 0.05 to 0.49 mm built; wave 7, fix-8). The search ended with "no limit",
 # the 1 mm typed stayed in the box with no note, and OK refused it again.
 SCAN_TRIES = 4
+# The search builds a model of the step (fillet_ui: the blend on the part before it); the step
+# itself can still refuse the size it found (a kernel that rounds the other way, another route
+# than the one the model took). The dialog then does not refuse a size it showed as fitting
+# (Luca's screenshot, 2026-12-15: 4.03 mm in the box, OK refused): it holds the value these
+# many steps of the box's precision below the limit, one after the other, each built for
+# real, and keeps the largest that builds (step_down_values, Limiter.lower).
+STEP_DOWN = (1, 2, 3, 4, 5, 10, 20, 50)
 SEARCHING_VALUE = "Finding the largest value that fits…"
 SEARCHING_ANGLE = "Finding the largest angle that fits…"
 NOTE_STYLE = "color: #8cc4ff;"  # the note is information, not an error (theme.py swaps it)
@@ -414,6 +421,23 @@ def search_steps(
     return lo, False
 
 
+def step_down_values(limit, step, toward, steps=STEP_DOWN):
+    """The values tried, in this order, when the step itself does not build at `limit` (a limit
+    the search found): `steps` steps of the box's precision from it toward `toward` (the safe
+    side: the value the search started from), on that precision, never at or past `toward`.
+    4.03 toward 0.1: 4.02, 4.01, 4.0, 3.99, 3.98, 3.93, 3.83, 3.53; -9.99 toward -0.01: -9.98...
+    An untidy limit's tidy value on the safe side comes first."""
+    if step <= 0 or abs(limit - toward) <= 1e-12:
+        return []
+    sign = 1.0 if toward > limit else -1.0
+    digits = _digits(step) + 2
+    start = tidy(limit, step, toward)
+    out = [] if abs(start - limit) <= 1e-12 else [start]
+    for k in steps:
+        out.append(round(start + sign * k * step, digits))
+    return [v for v in out if (toward - v) * sign > 1e-12 and (v - limit) * sign > 1e-12]
+
+
 # -- the cache ------------------------------------------------------------------------------------
 def frozen(value):
     """`value` as something a dict key can hold: lists, dicts, vectors and floats made
@@ -562,6 +586,9 @@ class Limiter:
         self.searches = 0  # bisections run (tests: never on every drag step)
         self.search_clock = time.perf_counter  # tests give a fake clock
         self.rough = set()  # the keys whose limit a search's time guard cut short: "about"
+        # key -> (the limit the search found, the safe side, the value held now, values
+        # tried): a limit the step itself did not build, stepped down (lower())
+        self.lowered = {}
 
     def step(self, unit=None):
         return step_for(self.unit if unit is None else unit)
@@ -699,6 +726,25 @@ class Limiter:
         if limit is None or (value - wall) * sign > 1e-12:
             return True, limit
         return False, None
+
+    def lower(self, key, failed, toward, unit=None):
+        """The step itself does not build at `failed`, the limit found for these inputs (the
+        value is held there): the next value of step_down_values() below the limit the search
+        found becomes the limit (a value past it is held there, as before). The dialog holds
+        the value there and builds it for real; while that fails too it calls this again.
+        Returns the new limit, or None once every value tried failed (the refusal stays)."""
+        gone = self.lowered.get(key)
+        if gone is None or abs(gone[2] - failed) > 1e-9:
+            gone = (failed, toward, failed, 0)
+        found, toward, _now, used = gone
+        values = step_down_values(found, self.step(unit), toward)
+        if used >= len(values):
+            return None
+        value = values[used]
+        self.lowered[key] = (found, toward, value, used + 1)
+        side = "hi" if found > toward else "lo"
+        self.cache.store(key, slot_of(side, found), value, found)
+        return value
 
     def limited(self, key, value, limit, typed, unit=None):
         """Set the note for `value` held at `limit` (found just now)."""
@@ -974,10 +1020,12 @@ class ShowWhenLeft:
     def __init__(self):
         self.pending = {}  # value name -> (the number typed, the limit it was held at)
         self.watched = set()
+        self.fields = {}  # value name -> its field
 
     def hold(self, key, field, typed, held):
         """Show `held` in `field` once it is left (if it then still holds `typed`)."""
         self.pending[key] = (float(typed), float(held))
+        self.fields[key] = field
         if key in self.watched:
             return
         try:
@@ -995,6 +1043,19 @@ class ShowWhenLeft:
                 field.set_value(item[1])
         except Exception:
             pass  # the box went with its dialog
+
+    def show_now(self):
+        """OK (or Enter) while a number held at its limit is still being typed: every box
+        shows the value used now, not the number typed (Luca's screenshot, 2026-12-15: what
+        OK makes is what the box shows)."""
+        for key, (typed, held) in list(self.pending.items()):
+            self.pending.pop(key, None)
+            field = self.fields.get(key)
+            try:
+                if field is not None and abs(float(field.value()) - typed) < 1e-9:
+                    field.set_value(held)
+            except Exception:
+                pass  # the box went with its dialog
 
 
 def show_held(shower, key, field, typed, held):
@@ -1022,7 +1083,13 @@ class LimitedValues:
 
     and calls limit_edit() for every new value (it returns the value to use), limit_good()
     when a preview worked, limit_refused(reason) when it was refused (True: the value was
-    held at its limit, preview again) and limit_hint(error) for the error of a formula."""
+    held at its limit, preview again) and limit_hint(error) for the error of a formula.
+
+    A dialog with LIMIT_STEPS_DOWN set does not refuse a value held at its limit when its own
+    build fails there (limit_works is a model of that build): limit_refuse() holds it a step
+    below instead ("again"), as often as STEP_DOWN allows (limit_step_down)."""
+
+    LIMIT_STEPS_DOWN = False
 
     def limit_init(self):
         self.limits = Limiter()
@@ -1036,6 +1103,7 @@ class LimitedValues:
         # value name -> (key, a value that works, one that does not): what a search learnt
         # before it was cut off (the value went back below what it had found to fail)
         self._limit_partial = {}
+        self._limit_numbers_typed = {}  # value name -> the number typed last (for its note)
 
     def limit_unit(self, what):
         return "mm"
@@ -1066,6 +1134,8 @@ class LimitedValues:
         self._limit_edit = (what, source)
         self._limit_pending = True
         self._limit_stale(what, value)
+        if source == "typed":
+            self._limit_numbers_typed[what] = value
         if source == "formula":
             self.limits.note = ""
             return value
@@ -1272,6 +1342,8 @@ class LimitedValues:
         per turn of the event loop (the preview waits: limit_waits(); it runs again when the
         search ends), None when the refusal stays. While OK runs (limit_accept) the search
         runs to its end at once, with a wait cursor."""
+        if self.LIMIT_STEPS_DOWN and self.limit_step_down(reason):
+            return "again"
         if getattr(self, "_limit_accepting", False):
             with _WaitCursor():
                 return "again" if self.limit_refused(reason) else None
@@ -1306,6 +1378,41 @@ class LimitedValues:
 
     def limit_accepted(self):
         self._limit_accepting = False
+        # a number held at its limit while it was being typed: the box shows the value OK used
+        # (or the one the dialog stays open with), not the number typed
+        shower = getattr(self, "limit_shower", None)
+        if shower is not None:
+            shower.show_now()
+
+    def limit_step_down(self, reason):
+        """The dialog's own build refused the value held at the limit the search found for
+        these inputs (the search builds a model of it): the value is held a step below that
+        limit instead (Limiter.lower), with the note, and True is returned (build again). False
+        when the refusal is about another value, is no limit, or every step tried failed."""
+        if self._limit_edit is None or not is_limit_error(reason):
+            return False
+        what, source = self._limit_edit
+        if source == "formula":
+            return False
+        try:
+            key = self.limit_key(what)
+            unit = self.limit_unit(what)
+            # (a number still being typed stands for the value it is held at)
+            value = float(self.limits.cache.clamp(key, float(self.limit_value(what)))[0])
+            on = self.limits.cache.on_limit(key, value)
+            if on is None:
+                return False
+            lower = self.limits.lower(key, on[0], self.limit_start(what, on[0]), unit)
+            if lower is None:
+                return False
+            typed = self._limit_numbers_typed.get(what) if source == "typed" else None
+            shown = typed if typed is not None and (typed - lower) * (on[0] - lower) > 0 else value
+            self._limit_pending = False
+            self.limits.limited(key, shown, lower, typed is not None, unit)
+            self.limit_set(what, lower)
+            return True
+        except Exception:
+            return False
 
     def _limit_paused(self):
         """True while a handle is being dragged (the mouse moved with a button held within

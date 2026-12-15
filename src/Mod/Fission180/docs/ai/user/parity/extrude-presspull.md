@@ -253,6 +253,15 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   box's precision (0.01 mm, 0.1 deg) and built once more to be sure; it is kept for the
   inputs it was found for (the part, the picks, the other values), so a drag never runs a
   search on every mouse move;
+- Press Pull: the limit is checked on the step OK makes (a fillet / chamfer: FreeCAD's step,
+  built in one kernel run; faces: the push itself); if that step still refuses it, the value
+  is held a little below (1 to 5 steps of the box's precision, then 10, 20, 50; each built
+  for real) and the note names the largest that builds: OK never refuses a value the dialog
+  showed as fitting (Luca's screenshot, 2026-12-15: 4.03 mm shown, OK refused);
+- Press Pull: OK (or Enter) makes the value the box shows, also while a number is still
+  being typed in the box or in the box next to the arrow; a refusal is only ever shown for
+  the value in the box (it said "Radius 4.39 mm is too big here" under a box that held 4.03
+  mm);
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 

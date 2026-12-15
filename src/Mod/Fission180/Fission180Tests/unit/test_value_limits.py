@@ -908,5 +908,208 @@ class SlowComputer(unittest.TestCase):
         )
 
 
+class StepDown(unittest.TestCase):
+    """Luca's screenshot (2026-12-15): the dialog showed 4.03 mm as the largest radius that
+    fits, OK refused it. The search builds a model of the step; when the step itself refuses
+    the limit found, the value is held a step below it, built again, and so on (a few times),
+    instead of refusing a value the dialog showed as fitting."""
+
+    def test_values_below_a_limit(self):
+        self.assertEqual(
+            vl.step_down_values(4.03, 0.01, 0.1),
+            [4.02, 4.01, 4.0, 3.99, 3.98, 3.93, 3.83, 3.53],
+        )
+
+    def test_never_at_or_past_the_safe_side(self):
+        self.assertEqual(vl.step_down_values(0.14, 0.01, 0.1), [0.13, 0.12, 0.11])
+        self.assertEqual(vl.step_down_values(0.1, 0.01, 0.1), [])
+
+    def test_a_push_into_the_part(self):
+        # a limit below (Press Pull's -9.99 mm): toward zero
+        self.assertEqual(vl.step_down_values(-9.99, 0.01, -0.01)[:3], [-9.98, -9.97, -9.96])
+
+    def test_an_untidy_limit_starts_at_its_tidy_value(self):
+        self.assertEqual(vl.step_down_values(4.0345, 0.01, 0.1)[:3], [4.03, 4.02, 4.01])
+
+    def test_angle_steps(self):
+        self.assertEqual(vl.step_down_values(71.5, 0.1, 1.0)[:2], [71.4, 71.3])
+
+    def test_lower_holds_below_and_runs_out(self):
+        limiter = vl.Limiter()
+        key = vl.make_key("fillet", "Edge7")
+        self.assertEqual(limiter.find(key, Counter(4.0389), 4.39, 0.1), 4.03)
+        self.assertEqual(limiter.lower(key, 4.03, 0.1), 4.02)
+        # a value past it is held at the new limit, without a build
+        self.assertEqual(limiter.clamp(key, 4.39), 4.02)
+        self.assertEqual(limiter.cache.on_limit(key, 4.02), (4.02, "hi"))
+        # refused there too: the next one, from the limit the search found
+        self.assertEqual(limiter.lower(key, 4.02, 0.1), 4.01)
+        self.assertEqual(limiter.lower(key, 4.01, 0.1), 4.0)
+        tried = [4.0]
+        while True:
+            lower = limiter.lower(key, tried[-1], 0.1)
+            if lower is None:
+                break
+            tried.append(lower)
+        self.assertEqual(tried, [4.0, 3.99, 3.98, 3.93, 3.83, 3.53])
+        self.assertEqual(limiter.searches, 1)  # no search again for any of it
+
+    def test_a_new_limit_found_starts_over(self):
+        limiter = vl.Limiter()
+        key = vl.make_key("fillet", "Edge7")
+        limiter.find(key, Counter(4.0389), 4.39, 0.1)
+        self.assertEqual(limiter.lower(key, 4.03, 0.1), 4.02)
+        # (another limit refused: its own steps, not the next of the old one's)
+        self.assertEqual(limiter.lower(key, 6.5, 0.1), 6.49)
+
+
+class StepPanel(FakePanel):
+    """A dialog whose own build fits up to `real` while its model (limit_works) fits up to
+    `edge`: the search finds the model's limit, the build refuses it (Luca's 4.03 mm)."""
+
+    LIMIT_STEPS_DOWN = True
+
+    def __init__(self, edge=4.0389, real=4.0099):
+        super().__init__(edge)
+        self.real = real
+        self.real_builds = 0
+
+    def build(self):
+        """The dialog's preview as Press Pull's runs it (_recompute_exact): build, and while
+        the value held at the limit is refused by the build, the value a step below."""
+        held = None
+        for _ in range(len(vl.STEP_DOWN) + 2):
+            self.real_builds += 1
+            if self.value <= self.real:
+                self.limit_good()
+                return "ok"
+            reason = "A %g mm wall is too thick for this part." % self.value
+            self._limit_accepting = True  # OK: the search runs at once
+            try:
+                held = self.limit_refuse(reason)
+            finally:
+                self._limit_accepting = False
+            if held != "again":
+                break
+        return "refused"
+
+
+class StepDownFlow(unittest.TestCase):
+    def test_typed_past_the_limit_then_ok(self):
+        p = StepPanel()
+        p.value = p.limit_edit("wall", 1.0, "typed")
+        self.assertEqual(p.build(), "ok")
+        p.value = p.limit_edit("wall", 4.39, "typed")
+        self.assertEqual(p.build(), "ok")
+        self.assertEqual(p.value, 4.0)  # the model said 4.03; the build makes 4.00
+        self.assertEqual(p.limits.note, "4.39 mm does not fit: limited to 4.00 mm")
+        self.assertEqual(p.limits.searches, 1)
+
+    def test_dragged_says_largest(self):
+        p = StepPanel()
+        p.value = p.limit_edit("wall", 1.0, "dragged")
+        p.build()
+        p.value = p.limit_edit("wall", 9.0, "dragged")
+        self.assertEqual(p.build(), "ok")
+        self.assertEqual(p.limits.note, "Largest that fits here: 4.00 mm")
+        # dragged on: held at what builds, no build at all
+        builds = p.real_builds
+        self.assertEqual(p.limit_edit("wall", 12.0, "dragged"), 4.0)
+        self.assertEqual(p.real_builds, builds)
+
+    def test_a_build_far_from_the_model_is_still_refused(self):
+        p = StepPanel(real=2.0)
+        p.value = p.limit_edit("wall", 1.0, "typed")
+        p.build()
+        p.value = p.limit_edit("wall", 4.39, "typed")
+        self.assertEqual(p.build(), "refused")  # no endless stepping: the error stays
+
+    def test_off_by_default(self):
+        p = StepPanel()
+        p.LIMIT_STEPS_DOWN = False
+        p.value = p.limit_edit("wall", 1.0, "typed")
+        p.build()
+        p.value = p.limit_edit("wall", 4.39, "typed")
+        self.assertEqual(p.build(), "refused")
+
+    def test_a_formula_is_not_stepped(self):
+        p = StepPanel()
+        p.value = p.limit_edit("wall", 1.0, "typed")
+        p.build()
+        p.value = p.limit_edit("wall", 4.39, "typed")
+        p.build()
+        p.limit_edit("wall", 4.0, "formula")
+        self.assertFalse(p.limit_step_down("A 4 mm wall is too thick for this part."))
+
+
+class NoClash(unittest.TestCase):
+    def test_limit_init_names_are_no_dialog_methods(self):
+        """An attribute limit_init() sets must not hide a method of a dialog that mixes
+        LimitedValues in (an attribute _limit_typed made Draft's own method of that name a
+        dict: "'dict' object is not callable", every angle typed refused)."""
+        import ast
+        import glob
+
+        here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        source = open(os.path.join(here, "fission180", "value_limits.py")).read()
+        names = set()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.FunctionDef) and node.name == "limit_init":
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Store):
+                        names.add(sub.attr)
+        self.assertIn("limit_shower", names)
+        classes = []
+        for path in glob.glob(os.path.join(here, "fission180", "**", "*.py"), recursive=True):
+            tree = ast.parse(open(path).read())
+            classes += [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+
+        def base_names(cls):
+            return {getattr(b, "attr", getattr(b, "id", "")) for b in cls.bases}
+
+        limited, grew = {"LimitedValues"}, True
+        while grew:  # the dialogs that mix it in, and their subclasses
+            known = len(limited)
+            limited |= {c.name for c in classes if base_names(c) & limited}
+            grew = len(limited) > known
+        clashes = [
+            "%s.%s" % (cls.name, item.name)
+            for cls in classes
+            if cls.name != "LimitedValues" and base_names(cls) & limited
+            for item in cls.body
+            if isinstance(item, ast.FunctionDef) and item.name in names
+        ]
+        self.assertGreater(len(limited), 5)
+        self.assertEqual(clashes, [])
+
+
+class ShowNow(unittest.TestCase):
+    def test_ok_while_typing_shows_the_value_used(self):
+        field = FakeField(4.39)
+        field._typed = "4.39"  # still being typed when OK is pressed
+        shower = vl.ShowWhenLeft()
+        vl.show_held(shower, "radius", field, 4.39, 4.03)
+        self.assertEqual(field.value(), 4.39)
+        shower.show_now()
+        self.assertEqual(field.value(), 4.03)
+        self.assertEqual(shower.pending, {})
+
+    def test_something_else_typed_meanwhile_stays(self):
+        field = FakeField(4.39)
+        shower = vl.ShowWhenLeft()
+        shower.hold("radius", field, 4.39, 4.03)
+        field._value = 2.0
+        shower.show_now()
+        self.assertEqual(field.value(), 2.0)
+
+    def test_limit_accepted_shows_it(self):
+        p = FakePanel()
+        field = FakeField(5.0)
+        p.limit_shower.hold("wall", field, 5.0, 3.47)
+        p.limit_accept()
+        p.limit_accepted()
+        self.assertEqual(field.value(), 3.47)
+
+
 if __name__ == "__main__":
     unittest.main()

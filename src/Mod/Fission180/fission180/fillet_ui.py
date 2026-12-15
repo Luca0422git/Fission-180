@@ -108,6 +108,45 @@ def quiet_errors():
                 pass
 
 
+def check_blend(kind, info, base, spec, groups, refs2, features, features2, route_only):
+    """Build the blend the dialog's step will hold, without touching the document; BlendError
+    says why it does not work. Returns True when only Fission 180's own step (fillet_sets) can
+    hold it, False when FreeCAD's own Fillet / Chamfer can (`route_only`: the step is
+    FreeCAD's unless only another route than the kernel's one run builds the size).
+
+    The search for the largest size that fits, the preview's trial and OK all ask this, so
+    the size found is a size the step builds (Luca's screenshot, 2026-12-15: 4.03 mm shown,
+    OK refused). The trial of FreeCAD's step (blend.check_build) rounds the picked edges;
+    the kernel's one run rounds their tangent chain with them, but another route
+    (fillet_robust: the round swept along an edge...) builds what it is given: the picked
+    edge alone. Fission 180's step, which then holds the size, gives the kernel the picked
+    edges with their tangent chain (fillet_sets._claims): that is checked too."""
+    from . import fillet_robust
+
+    spec = copy.deepcopy(spec)
+    flat, counts = core.join_refs(groups)
+    for row, count in zip(spec.get("sets", []), counts):
+        row["count"] = count
+    with fillet_robust.source(base):
+        if not route_only:
+            fillet_sets.compute(info.shape, spec, flat, refs2, features, features2)
+            return True
+        native = next((i for i, group in enumerate(groups) if group), 0)
+        # a Distance and Angle chamfer is built in a throw-away document (trial() cannot
+        # build it); FreeCAD's own step kept the last good shape when it failed
+        blend.check_build(kind, info, groups[native], spec["sets"][native])
+        if not fillet_robust.used():
+            return False
+        # only another route built it: Fission 180's step holds it, with the picked edges'
+        # tangent chain (a size the sweep along one edge built failed there). The same edges
+        # (no chain beyond them: a thread's end, a closed circle) are the same build: not
+        # built twice (a trial on a threaded part takes a second or two)
+        names = blend.blended_edges(info, groups[native])
+        if any(m not in names for n in names for m in info.chain(n)):
+            fillet_sets.compute(info.shape, spec, flat, refs2, features, features2)
+        return True
+
+
 def solid_base(body):
     """The feature a new fillet builds on: the body's current end, if it is a solid."""
     if body is None:
@@ -459,6 +498,15 @@ class BlendPanel(Panel):
         self._edit_pending = False
         self._limiting = False
         self._good_values = {}
+        self._typed_sizes = {}  # (row, value name) -> the number typed last (its note)
+        # the sizes (_sizes_key) the error shown was about: an error is never shown for
+        # other sizes than the boxes hold (Luca's screenshot, 2026-12-15: "Radius 4.39 mm is
+        # too big here" under a box that held 4.03 mm)
+        self._error_for = None
+        self._built_for = None  # the sizes the step was built with last (its own words)
+        # the sizes at which FreeCAD's own step failed although the check passed: Fission
+        # 180's step holds them (it builds what was checked)
+        self._plain_fails = set()
         # the size now is built only by another route than the kernel's one run
         # (fillet_robust), and the own step this dialog made only for that (_uses_step)
         self._robust = False
@@ -1525,6 +1573,7 @@ class BlendPanel(Panel):
         if formula:
             self.limits.note = ""  # a formula is never held at the limit
         else:
+            self._typed_sizes[(row, what)] = value
             value = self._hold(row, what, value, typed=True)
         self._set_value(row, what, value)
         self._place_arrows(row, what)
@@ -1631,23 +1680,40 @@ class BlendPanel(Panel):
         return self._limit_key(row, what)
 
     def _limit_works(self, row, what):
-        """works(value): the blend builds with `what` set to value (nothing in the document)."""
+        """works(value): the blend builds with `what` set to value (nothing in the document),
+        checked exactly as the preview's trial and OK check it (check_blend: the same picks
+        with their tangent chain, the same step, the same part as the source of a thread)."""
         spec = copy.deepcopy(self.spec)
-        uses_step = not self._route_only()  # (as _trial builds it)
-        flat = self._flat() if uses_step else None
-        native = self._native_row()
-        info, groups = self.info, [list(g) for g in self.groups]
+        route_only = self._route_only()  # (as _trial builds it)
+        kind, info, base = self.kind, self.info, self.base
+        groups = [list(g) for g in self.groups]
         refs2, features, features2 = list(self.refs2), list(self.features), list(self.features2)
 
         def works(value):
             self._put(spec, row, what, value)
-            if uses_step:
-                fillet_sets.compute(info.shape, spec, flat, refs2, features, features2)
-            else:
-                blend.check_build(self.kind, info, groups[native], spec["sets"][native])
+            check_blend(kind, info, base, spec, groups, refs2, features, features2, route_only)
             return True
 
         return works
+
+    def _sizes_key(self):
+        """The picks and every size and option now (an error, or a built step, is about
+        these)."""
+        spec = copy.deepcopy(self.spec)
+        for one in spec.get("sets", []):
+            one.pop("count", None)
+        return value_limits.make_key(
+            spec,
+            self.groups,
+            self.refs2,
+            [getattr(f, "Name", "") for f in self.features],
+            [getattr(f, "Name", "") for f in self.features2],
+        )
+
+    def _set_error(self, text):
+        """The dialog's error, for the sizes now (show_status never shows it for others)."""
+        self.error = text or None
+        self._error_for = self._sizes_key() if text else None
 
     def _hold(self, row, what, value, typed):
         """`value` held at the largest (or smallest) size known to fit for these picks; the
@@ -1716,17 +1782,55 @@ class BlendPanel(Panel):
             if limit is None:
                 return False
             self._limit_hold(row, what, source, key, value, limit)
-            self._preview()
-            return True
         except Exception as exc:
             warn("%s size limit: %s" % (self.title, exc))
             return False
         finally:
             self._limiting = False
+        # The size held at the limit is built now; what happens there is about that size.
+        # (This ran inside the try above: a failure building it was taken for a failure of
+        # the search, and the refusal of the size before, "Radius 4.39 mm is too big here",
+        # stayed under a box that showed 4.03 mm: Luca's screenshot, 2026-12-15.)
+        self._preview()
+        return True
+
+    def _step_down(self, reason):
+        """The size held at the largest that fits is refused by the step itself (the search
+        builds a model of the step; a kernel can still refuse the size it found): the size is
+        held a step below that limit instead, with the note, and built again (Luca's
+        screenshot, 2026-12-15: OK refused a size the dialog showed as fitting). Called again
+        while that is refused too, as often as value_limits.STEP_DOWN allows; then the
+        refusal stays. True when the size was held lower and built."""
+        if self._limiting or self._edit is None or self.info is None:
+            return False
+        row, what, source = self._edit
+        if source == "formula" or not value_limits.is_limit_error(reason):
+            return False
+        if row is not None and row >= len(self.spec["sets"]):
+            return False
+        try:
+            value = self._value(row, what)
+            key = self._limit_key(row, what)
+            on = self.limits.cache.on_limit(key, value)
+            if on is None:
+                return False
+            toward = MIN_DRAG if what != "angle" else 1.0
+            lower = self.limits.lower(key, on[0], toward, self._unit(what))
+            if lower is None:
+                return False
+            typed = self._typed_sizes.get((row, what)) if source == "typed" else None
+            shown = typed if typed is not None and typed > lower else value
+            self._limit_hold(row, what, source, key, shown, lower)
+        except Exception as exc:
+            warn("%s size limit: %s" % (self.title, exc))
+            return False
+        self._preview()
+        return True
 
     def _limit_hold(self, row, what, source, key, value, limit):
         """`value` (refused) held at `limit`: the note, the size, its box, the arrows."""
         self._edit_pending = False
+        self._set_error(None)  # the refusal was about the size before
         self.limits.limited(key, value, limit, source == "typed", self._unit(what))
         self._set_value(row, what, limit)
         field = self._field_for(what)
@@ -2087,7 +2191,7 @@ class BlendPanel(Panel):
         try:
             self._preview()
         except Exception as exc:
-            self.error = str(exc)
+            self._set_error(str(exc))
             self.show_status()
         finally:
             self._hide_live()  # the exact solid (or the reason it fails) replaces it
@@ -2123,32 +2227,29 @@ class BlendPanel(Panel):
         )
 
     def _trial(self):
-        """Build the blend without touching the document; BlendError says why it fails."""
-        from . import fillet_robust
-
-        with fillet_robust.source(self.base):
-            if not self._route_only():
-                fillet_sets.compute(
-                    self.info.shape,
-                    self.spec,
-                    self._flat(),
-                    self.refs2,
-                    self.features,
-                    self.features2,
-                )
-            else:
-                # check_build: a Distance and Angle chamfer is built in a throw-away
-                # document (trial() cannot build it); FreeCAD's own step kept the last good
-                # shape when it failed, and the dialog showed no reason
-                row = self._native_row()
-                blend.check_build(self.kind, self.info, self.groups[row], self.spec["sets"][row])
-                # built by another route than the kernel's one run (fillet_robust): FreeCAD's
-                # own step cannot hold it, Fission 180's can. Decided again for every size
-                # (fix-1, wave 7): this was set once and never cleared, made for a modeled
-                # thread (where every size needs it); since modify-b's routes also build the
-                # size at the exact limit (fillet_section), a search past the limit turned a
-                # plain fillet into Fission 180's step for good, also once 2 mm was typed.
-                self._robust = bool(fillet_robust.used())
+        """Build the blend without touching the document; BlendError says why it fails.
+        The same check as the search for the largest size that fits (check_blend)."""
+        route_only = self._route_only()
+        robust = check_blend(
+            self.kind,
+            self.info,
+            self.base,
+            self.spec,
+            self.groups,
+            self.refs2,
+            self.features,
+            self.features2,
+            route_only,
+        )
+        if route_only:
+            # built by another route than the kernel's one run (fillet_robust), or a size
+            # FreeCAD's own step failed at although the kernel built it: FreeCAD's step
+            # cannot hold it, Fission 180's can. Decided again for every size (fix-1, wave
+            # 7): this was set once and never cleared, made for a modeled thread (where
+            # every size needs it); since modify-b's routes also build the size at the exact
+            # limit (fillet_section), a search past the limit turned a plain fillet into
+            # Fission 180's step for good, also once 2 mm was typed.
+            self._robust = bool(robust) or self._sizes_key() in self._plain_fails
 
     def _preview(self):
         if self._limit_searching() and not self._closed:
@@ -2218,8 +2319,10 @@ class BlendPanel(Panel):
                     blend.apply(self.target, options)
             # later steps (marker rolled back, or an earlier fillet edited) stay on their edges
             blend.recompute_keeping(self.doc, self.keep)
+            self._built_for = self._sizes_key()
             if optimistic and not self._target_ok():
                 self._back_to_good()
+                self._built_for = None  # (back to the sizes of the last preview that worked)
                 was_plain = not self._uses_step()
                 try:
                     self._trial()
@@ -2229,11 +2332,28 @@ class BlendPanel(Panel):
                 if reason is not None:
                     self._failed(reason)
                     return
-                if was_plain and self._uses_step():
-                    # only Fission 180's own step builds this size: once more, with it
+                if was_plain and not self._uses_step():
+                    # the kernel built it, FreeCAD's own step did not: it went back to the
+                    # last size that worked (the size shown was not the size built, and OK
+                    # made the old one). Fission 180's step builds what was checked.
+                    self._plain_fails.add(self._sizes_key())
+                    self._robust = True
+                self._good, self._good_last = None, False
+                self._preview()  # only Fission 180's own step builds this size: with it
+                return
+            if not optimistic and not self._step_built():
+                if not self._uses_step():
+                    # checked (the kernel built it) but FreeCAD's own step failed at this
+                    # size: Fission 180's step holds it, it builds what was checked
+                    self._plain_fails.add(self._sizes_key())
+                    self._robust = True
                     self._good, self._good_last = None, False
                     self._preview()
                     return
+                # Fission 180's step refused what the check built: a refusal like any
+                # other (held a step lower when it is the limit: _step_down)
+                self._failed(self._step_failure())
+                return
             self._remember_good()
         if self._edit is not None:
             row, what, _source = self._edit
@@ -2251,12 +2371,47 @@ class BlendPanel(Panel):
 
     def _failed(self, reason):
         self._hide_live()  # no picture of a size that does not fit
+        before = self._sizes_key()
+        if self._step_down(reason):
+            return  # the limit itself refused by the step: held a step below, and built
         if self._limit_refused(reason):
             return  # held at the largest size that fits, and previewed with it
+        if self._sizes_key() != before:
+            # the sizes changed while the refusal was looked at (held at the limit): it was
+            # about the sizes before, never said under the ones now; those are built instead
+            self._set_error(None)
+            self.schedule()
+            return
         self._good_last = False
-        self.error = reason
+        self._set_error(reason)
         self.show_status()
         self._hint.start()
+
+    def _step_built(self):
+        """The step built a sound solid at the sizes now (FreeCAD's keeps an invalid one,
+        Fission 180's turns red and passes the part through)."""
+        target = self.target
+        try:
+            state = list(target.State)
+            if "Invalid" in state or "Error" in state:
+                return False
+            shape = target.Shape
+            if shape.isNull() or not shape.Solids:
+                return False
+            if len(shape.Solids) > max(1, len(self.info.shape.Solids)):
+                return False
+            return shape_checks.is_valid(shape)
+        except Exception:
+            return False
+
+    def _step_failure(self):
+        """Why the step did not build, in plain words (its own words name its size)."""
+        from . import preview
+
+        text = preview.failure(self.target)
+        if text:
+            return blend.friendly(text)
+        return "The result is not a valid solid. Try a smaller size."
 
     def _optimistic(self):
         """The last preview worked and FreeCAD's own step holds it: change it directly."""
@@ -2397,6 +2552,8 @@ class BlendPanel(Panel):
                 return
             if not value_limits.is_limit_error(self.error) or self._limit_searching():
                 return
+            if self._error_for is not None and self._error_for != self._sizes_key():
+                return  # about sizes the boxes no longer hold (show_status drops it)
             if self._edit is not None and self._edit[0] == self._row_key():
                 row, what = self._edit[0], self._edit[1]
             else:
@@ -2419,7 +2576,7 @@ class BlendPanel(Panel):
                 unit=self._unit(what),
                 keep=self.info.shape,
             )
-            if limit is not None and self.error:
+            if limit is not None and self.error and self._error_for == self._sizes_key():
                 self._say(
                     "⚠ %s\n%s" % (self.error, value_limits.hint(limit, "hi", self._unit(what)))
                 )
@@ -2430,6 +2587,13 @@ class BlendPanel(Panel):
         if self.formula_error:
             self._say("⚠ " + self.formula_error)
             return
+        now = self._sizes_key()
+        if self.error and self._error_for is not None and self._error_for != now:
+            # a refusal of sizes the boxes no longer hold (held at the limit since): never
+            # said under the sizes now ("Radius 4.39 mm is too big here" under a box that
+            # held 4.03 mm, and OK refused: Luca's screenshot, 2026-12-15); those are built
+            self._set_error(None)
+            self._rebuild_soon()
         if self.error:
             self._say("⚠ " + self.error)
             return
@@ -2438,11 +2602,20 @@ class BlendPanel(Panel):
             self._say("")
             return
         state = list(getattr(obj, "State", []))
-        if "Invalid" in state or "Error" in state:
-            self._say("⚠ " + blend.friendly(obj.getStatusString()))
-            return
-        if obj.Shape.isNull() or not shape_checks.is_valid(obj.Shape):
-            self._say("⚠ The result is not a valid solid. Try a smaller size.")
+        failed = "Invalid" in state or "Error" in state
+        if failed or obj.Shape.isNull() or not shape_checks.is_valid(obj.Shape):
+            if self._limit_searching():
+                self._say("")  # the size is about to be held at the limit: the note says so
+                return
+            if self._built_for is not None and self._built_for != now:
+                # the step's own words are about the sizes it was built with, not these
+                self._say("")
+                self._rebuild_soon()
+                return
+            if failed:
+                self._say("⚠ " + blend.friendly(obj.getStatusString()))
+            else:
+                self._say("⚠ The result is not a valid solid. Try a smaller size.")
             return
         broken = [
             o.Label
@@ -2453,6 +2626,11 @@ class BlendPanel(Panel):
             self._say("⚠ Later steps no longer work: %s" % ", ".join(broken))
             return
         self._say("")
+
+    def _rebuild_soon(self):
+        """The sizes now are built soon (a search running builds them when it ends)."""
+        if not self._closed and not self._limit_searching():
+            self.schedule()
 
     def feature(self):
         return self.target
@@ -2617,6 +2795,9 @@ class BlendPanel(Panel):
     # -- OK / Cancel ------------------------------------------------------------------------
     def accept(self):
         try:
+            # a size typed in the box next to an arrow and not taken yet (OK clicked, or
+            # Enter over the view, while typing there): taken first, as its Enter would
+            self.value_boxes.take_typed()
             for field in list(self.fields.values()):
                 if hasattr(field, "settle"):
                     field.settle()  # typed, not settled yet: OK takes it (blend_field)
@@ -2641,8 +2822,17 @@ class BlendPanel(Panel):
                         self._limit_job.finish()
                     self._timer.stop()
                 self._preview()
+                for _ in range(3):
+                    # a rebuild asked for meanwhile (sizes held at the limit after a
+                    # refusal of the ones before): OK makes the sizes the boxes hold
+                    stale = self._built_for is not None and self._built_for != self._sizes_key()
+                    if not self._timer.isActive() and (self.error or not stale):
+                        break
+                    self._timer.stop()
+                    self._preview()
             finally:
                 self._accepting_limit = False
+            self._show_sizes()
             obj = self.target
             if self.error or obj is None:
                 self.show_status()
@@ -2670,6 +2860,25 @@ class BlendPanel(Panel):
             self._accepted = False
             self._say("⚠ %s" % exc)
             return self._ok_refused()
+
+    def _show_sizes(self):
+        """The box of the size edited last shows the size used (a number typed past the
+        largest that fits is held there; the box kept the number until it was left): what
+        OK makes, or what the dialog stays open with, is what the box shows."""
+        try:
+            if self._edit is None:
+                return
+            row, what, source = self._edit
+            if source == "formula" or row != self._row_key():
+                return
+            field = self._field_for(what)
+            if field is None or field.formula or field.raw is not None:
+                return
+            value = self._value(row, what)
+            if abs(float(field.value()) - value) > 1e-9:
+                field.set_value(value)
+        except Exception as exc:
+            warn("%s size box: %s" % (self.title, exc))
 
     def _ok_refused(self):
         """OK did not make the step: the dialog stays open and says why, in the dialog and
