@@ -33,7 +33,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, theme, ui_icon, versions as core, warn
+from . import commands, dialog_enter, log, theme, ui_icon, versions as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 # Tests put a function() -> path here instead of the Data Panel's Upload file dialog.
@@ -314,16 +314,10 @@ def _show(dialog, key):
 
 def _enter_button(button):
     """Make `button` its dialog's Enter button (its default), whatever order the platform puts
-    the dialog's buttons in. Call it once its button box is in the dialog's layout: Qt records a
-    dialog's own default (QDialogPrivate::setMainDefault) only when setDefault(True) finds the
-    dialog, and a second setDefault(True) does nothing (QPushButton::setDefault returns when the
-    flag is unchanged). Without it the dialog picks its default when it shows: the first
-    auto-default button in the tab order, which is Cancel on Android (the phone, the Quest),
-    macOS and GNOME, whose layouts put Cancel (and Don't Save, Delete) before Save: Enter in
-    the Save window closed it without saving (Luca on the Quest, 2026-12-15; scenario
-    save_enter plays each layout)."""
-    button.setDefault(False)
-    button.setDefault(True)
+    the dialog's buttons in: dialog_enter.enter_button (the why is there). Call it once its
+    button box is in the dialog's layout. Without it Enter in the Save window closed it without
+    saving on Android, macOS and GNOME (Luca on the Quest, 2026-12-15; scenario save_enter)."""
+    return dialog_enter.enter_button(button)
 
 
 # -- the Save dialog (Name, Location) ----
@@ -2929,6 +2923,11 @@ class CloseDialog(QtWidgets.QDialog):
         if self.save is not None:
             # (macOS and GNOME put Don't Save first: it was the Enter button; _enter_button)
             _enter_button(self.save)
+        else:
+            # an older version has no Save here: Enter is Cancel, never Don't Save (Qt picked
+            # Don't Save, the first button, in every platform's order: Enter threw the changes
+            # away; scenario dialog_enter)
+            _enter_button(cancel)
         if self.description is not None:
             self.description.setFocus()
 

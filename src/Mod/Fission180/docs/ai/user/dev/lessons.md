@@ -200,10 +200,17 @@ test there only checks that the border is asked for.
   `setDefault(True)` before the box is in the dialog is not recorded, and a second call does
   nothing (Qt returns when the flag is unchanged); the dialog then picks its first auto-default
   button in the tab order when it shows: Save in Windows' and KDE's order (the sandbox's, CI's),
-  Cancel in macOS's, GNOME's and Android's. Use `versions_ui._enter_button`, and check a dialog's
-  Enter in every order with `Fission180Tests/gui/versions_input.use_button_layout` (scenario
-  `save_enter`). Other dialogs still set it early (locations_ui, preferences_ui, report_ui, the
-  simulation and manufacture dialogs, rebuild_ui, command_options): not checked yet.
+  Cancel in macOS's, GNOME's and Android's. Use `dialog_enter.enter_button` (it warns when the
+  button is not in its dialog yet), and check a dialog's Enter in every order with
+  `Fission180Tests/gui/versions_input.use_button_layout` (scenarios `save_enter`, `dialog_enter`).
+  Fission's dialogs were checked the same day (about 30 played in every order, the rest read): a
+  plain button made the default and then put straight into the dialog's layout is recorded (Qt
+  records it when the button's own parent changes); one inside a button box or another holder
+  widget is not. Found that way: Enter in Connect a cloud or NAS pressed Browse... on every
+  platform (the first button in the tab order), and closing a changed older version Enter
+  pressed Don't Save (no Save there, so Qt picked the first button): it is Cancel now. A dialog
+  that names no Enter button gets Qt's pick: a button box's first Accept button, else the first
+  button in the tab order.
 
 ## Helpers (subagents)
 

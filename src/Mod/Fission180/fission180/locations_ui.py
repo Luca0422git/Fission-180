@@ -25,7 +25,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, locations_core as core, log, versions, warn
+from . import commands, dialog_enter, locations_core as core, log, versions, warn
 from .compat import QtCore, QtWidgets
 
 BROWSE_PICKER = None  # tests: a function returning the folder Browse... picks
@@ -421,11 +421,13 @@ class ConnectDialog(QtWidgets.QDialog):
         buttons = QtWidgets.QDialogButtonBox()
         self.connect_button = buttons.addButton("Connect", QtWidgets.QDialogButtonBox.AcceptRole)
         self.connect_button.setObjectName("Fission180ConnectOK")
-        self.connect_button.setDefault(True)
         buttons.addButton(QtWidgets.QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
+        # Enter is Connect, now that it is in the dialog (dialog_enter): made the default
+        # before, Qt never recorded it and Enter pressed Browse... on every platform
+        dialog_enter.enter_button(self.connect_button)
         self.kind.currentIndexChanged.connect(self._kind_changed)
         first = self.offers[0]["kind"] if self.offers else "nas"
         self.kind.setCurrentIndex(max(0, self.kind.findData(first)))
