@@ -82,13 +82,15 @@ def _refused(what, tell_once=True):
     time itself)."""
     STATE["refused"][what] = STATE["refused"].get(what, 0) + 1
     text = core.no_pictures(what)
+    logged = text
     if ALLOWED_CONTEXT is not None:  # (flat mode: a phone or tablet's words)
         from . import flat_mode_core
 
-        text = flat_mode_core.flat_words(text)
+        logged = flat_mode_core.flat_words(text)  # (the log keeps the technical reason)
+        text = flat_mode_core.flat_sentence(what, text)  # (plain words where a person reads it)
     if tell_once and what not in STATE["told"]:
         STATE["told"].add(what)
-        log("Quest mode: %s" % text)
+        log("Quest mode: %s" % logged)
     return text
 
 
