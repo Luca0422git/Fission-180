@@ -4,6 +4,17 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: APK c10 SENT TO LUCA (sha256 dd89b0e1b2e39d69fc80c0d35aaca351bd7d1d4ce3125f2d82f09634a3e791a5, from
+branch `c10` 6193023c99 = experimental-vr 6579a747f7 + feat/quest-passthrough + fix/android-glyphs).** In it: the
+gl4es display-list fix (the Quest controllers), Passthrough (≡ menu, on by default), Enter saves in the Save window,
+Fission's symbol fonts on Android (⌫ ▾ ✕ ...), the phone's workspaces (no Simulation / Manufacture). Built:
+deps/coin-gl4es (FORCE=1; Coin headers unchanged, timestamps put back: FreeCAD relinked, 294 steps), freecad/build.sh
+gui install, app/build_apk.sh fission release. Checked: check_apk passed; qemu Android 14 and 10 passed (58 ok each);
+xr_check all 8 steps passed (fonts: 17 of 63 boxes before, 0 after). [ ] Luca on the Quest: controllers whole (no
+stray polygons, housings there), the room around the design, Enter in Save, ⌫ on the keyboard; on the phone: the
+workspace menu (Design, Animation, Drawing, View), the symbols. [ ] After the VR build is dispatched: merge `c10`
+into experimental-vr and push.
+
 **2026-12-15: BOTH RELEASE RUNS FAILED ON `sketch_modify_panels`; fixed (develop 9cee1d49ba, experimental-vr
 a9c2f8c8a6).** The phone lesson "sketch panels' OK / Cancel above the Tasks panel's scroll area"
 (`sketch_panel_buttons.float_buttons`) lifted the buttons out of the panel; Trim / Extend / Break's DonePanel still
