@@ -30,7 +30,10 @@ QJ6  Y > Extrude, the laser on the rectangle's area, 1 0 Enter on the number pad
 QJ7  Y > Fillet, the laser on a vertical edge, 2 Enter on the number pad, OK: the edge rounded.
 QJ8  Y > MODIFY (fanned out by the laser) > Change Parameters: the Extrude distance's cell
      double-clicked with the laser, 15 typed, Enter, OK: the solid is 15 tall.
-QJ9  ≡ Save: Fission's Save dialog, its name typed on the keyboard, Enter: the design saved.
+QJ9  ≡ Save: Fission's Save dialog, its name typed on the keyboard, Enter: the design saved. The
+     journey lays dialog buttons out as the Quest's Qt does (Android's order: Cancel before Save,
+     versions_input.use_button_layout; this PC's is Windows'): there Enter in the Save dialog was its
+     Cancel, it closed without saving (Luca, 2026-12-15; versions_ui._enter_button).
 QJ10 ≡ > File > Export: Export's dialog, STEP, its name typed on the keyboard, Export: the STEP
      file written.
 QJ11 ≡ x closes the design; ≡ Open: Qt's file dialog, a double-click into the folder, the file
@@ -54,6 +57,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import versions_input as vi
 from Fission180Tests.gui import vr_drive
 
 V = App.Vector
@@ -311,6 +315,8 @@ def qj_setup():
     # 'Open the folder afterwards' (Export) would start the system's file browser: recorded
     J["open_folder_was"] = export_ui.OPEN_FOLDER
     export_ui.OPEN_FOLDER = J["opened_folder"].append
+    # Dialog buttons in the Quest's order (Android's: Cancel before Save), as its Qt lays them out
+    vi.use_button_layout(vi.ANDROID)
     hands()
     mark()
 
@@ -854,7 +860,13 @@ qj9_save.done_what = "Fission's Save dialog in VR, the keyboard on its name"
 def qj9_type():
     from fission180 import vr_keyboard_core as core
 
-    box = save_dialog().name
+    dialog = save_dialog()
+    J["save_buttons"] = (vi.button_order(dialog), vi.enter_buttons(dialog))
+    h.check("QJ9 the Save dialog's buttons are in the Quest's order (Android's: Cancel, Save)",
+            J["save_buttons"][0] == ["Cancel", "Save"], J["save_buttons"])
+    h.check("QJ9 Save is the Save dialog's Enter button (it was Cancel on the Quest)",
+            J["save_buttons"][1] == ["Save"], J["save_buttons"])
+    box = dialog.name
     clear = [core.BACKSPACE] * len(box.text()) if box.selectedText() != box.text() else []
     press_keys(keyboard(), clear)
     type_word(NAME)
@@ -864,16 +876,17 @@ def qj9_type():
         J["save_typed"], keyboard().sent[-4:], keyboard().field))
 
 
-qj9_type.done = lambda: (save_dialog() is None and doc() is not None and bool(doc().FileName)
-                         and os.path.isfile(doc().FileName)) or (save_dialog() is not None
-                                                                and bool(save_dialog().message.text()))
-qj9_type.done_what = "the design saved under the typed name"
+qj9_type.done = lambda: save_dialog() is None or bool(save_dialog().message.text())
+qj9_type.done_what = "the Save dialog closed (saved, or not), or saying why not"
 
 
 def qj9_check():
     dialog = save_dialog()
-    if not h.check("QJ9 Enter on the VR keyboard saved (the Save dialog took the name)", dialog is None,
-                   (J.get("save_typed"), dialog.message.text() if dialog is not None else None)):
+    saved = dialog is None and doc() is not None and bool(doc().FileName) and os.path.isfile(doc().FileName)
+    if not h.check("QJ9 Enter on the VR keyboard saved (the Save dialog took the name; on the Quest it closed "
+                   "without saving)", saved,
+                   (J.get("save_typed"), J.get("save_buttons"), dialog.message.text() if dialog is not None else None,
+                    doc().FileName if doc() is not None else None)):
         return
     path = doc().FileName
     h.check("QJ9 ≡ Save saved the design under the name typed in VR",
@@ -1091,6 +1104,7 @@ def qj_end():
     from fission180 import export_ui, vr_input
 
     export_ui.OPEN_FOLDER = J.get("open_folder_was")
+    vi.use_button_layout(None)
     if J.get("hands") is not None:
         J["hands"].clear()
         vr_input.TEST = None

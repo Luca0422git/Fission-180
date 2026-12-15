@@ -28,18 +28,25 @@ F  Android's Back key: closes an open dialog (Esc), is never left to Android (ac
 G  VR is never started: the VR command (with a pretend headset given to vr_view) is refused,
    Quest mode's own start refuses too, VR is off at the end.
 H  with nothing changing, the flat screen draws nothing (no picture loop).
+I  Save on the phone: the Save window's buttons in Android's order (Cancel before Save: played
+   here, versions_input.use_button_layout; Qt on the phone lays them out so); Save is its Enter
+   button; a name typed and the Enter key in it (what Android's keyboard sends: Qt's Key_Return):
+   the design is saved under that name (it was Cancel: the window closed without saving, Luca on
+   the Quest, 2026-12-15).
 At the end the harness quits (Qt closes the on-screen main window FreeCAD's own way).
 
 The result: flat_mode-result.json in FISSION180_SMOKE_OUT (the harness's), screenshots there.
 """
 
 import os  # noqa: E402
+import tempfile  # noqa: E402
 
 import FreeCAD as App  # noqa: E402
 import FreeCADGui as Gui  # noqa: E402
 from PySide import QtCore, QtGui, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
+from Fission180Tests.gui import versions_input as vi  # noqa: E402
 
 S = {}
 
@@ -500,7 +507,50 @@ def h_idle():
     h.check("H nothing changes, nothing is drawn (no picture loop through the Coin sensor)", grown <= 1, grown)
 
 
+# -- I --------------------------------------------------------------------------------------------
+def i_save():
+    from fission180 import versions_ui
+
+    S["project"] = tempfile.mkdtemp(prefix="fission180-flat-save-")
+    versions_ui.set_project_folder(S["project"])
+    vi.use_button_layout(vi.ANDROID)
+    document = App.newDocument("PhoneSave")
+    S["save_doc"] = document.Name
+    document.addObject("Part::Box", "Box")
+    document.recompute()
+    Gui.runCommand("Fission180_Save")
+
+
+i_save.done = lambda: vi.save_dialog() is not None
+i_save.done_what = "the Save window of a new design"
+
+
+def i_enter():
+    d = vi.save_dialog()
+    S["save_buttons"] = (vi.button_order(d), vi.enter_buttons(d))
+    h.check("I the Save window's buttons in Android's order (Cancel, Save)", S["save_buttons"][0] == ["Cancel", "Save"],
+            S["save_buttons"])
+    h.check("I ... Save is its Enter button", S["save_buttons"][1] == ["Save"], S["save_buttons"])
+    field = vi.child(d, "Fission180SaveName")
+    vi.type_into(field, "phonesave")
+    vi.enter(field)
+
+
+i_enter.done = lambda: vi.save_dialog() is None or bool(vi.save_dialog().message.text())
+i_enter.done_what = "the Save window closed (or saying why not)"
+
+
+def i_saved():
+    path = os.path.join(S["project"], "phonesave.FCStd")
+    document = App.getDocument(S["save_doc"]) if S["save_doc"] in App.listDocuments() else None
+    h.check("I Enter in the name saved the design under that name (as the Save button)",
+            vi.save_dialog() is None and document is not None and os.path.isfile(path)
+            and os.path.normcase(document.FileName) == os.path.normcase(path),
+            (S["save_buttons"], document.FileName if document is not None else None, os.listdir(S["project"])))
+    vi.use_button_layout(None)
+
+
 STEPS = [a_chosen, b_window, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, c_on_top, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
-         h_idle_start, h_idle]
+         h_idle_start, h_idle, i_save, i_enter, i_saved]
 h.run("flat_mode", STEPS, paced_by="state")
