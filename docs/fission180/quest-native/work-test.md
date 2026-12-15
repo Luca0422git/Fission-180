@@ -84,6 +84,24 @@ window. It installs over an earlier Fission 180 APK and keeps its data (same sig
 7. `adb pull /sdcard/Android/data/org.fission180.Fission180/files fission-results`, then stop the
    recorder (Ctrl+C) and send Claude `fission-first-run.txt` and the `fission-results` folder.
 
+**Passthrough (seeing your room)** (needs an APK built after `feat/quest-passthrough`; nothing in the
+sandbox can show it, only the headset)
+
+1. Start Fission 180. VR should open with **your real room around the design** (the headset's
+   cameras), not a dark void, and no blue floor grid.
+2. ≡ (left controller): VR's section starts with **Passthrough: see your room**, ticked. Click it:
+   the room goes (a dark void, or your skybox). Click it again: the room comes back.
+3. ≡ > **Green screen · Skybox · Smoothing**: **YOUR ROOM > Passthrough** is at the top. Turn
+   **Keying** on: Passthrough turns off (the void shows the key colour). Turn **Passthrough** on:
+   Keying turns off.
+4. Take the headset off for a minute and put it back on: the room is still there.
+5. Quit and start Fission again: Passthrough is still as you left it.
+
+Tell Claude: did the room show at the start; any black flicker or black areas where the room should
+be; do panels in front of the design look right. If the room never shows, ≡ > **Messages** may say
+"Passthrough stopped ..."; with adb: `adb logcat -d -s Fission180 | grep -i passthrough` (lines such
+as "passthrough on: the headset's cameras show the room" or "passthrough refused: ...").
+
 ## If something goes wrong
 
 - The app closes at once or the window never appears on the phone: create a file `display.txt`
