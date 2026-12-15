@@ -7,7 +7,8 @@ the title alone. So the scenario first checks that, then makes this FreeCAD look
 Fission 180 program (its application name and Config "Application", as src/Main sets them)
 with the title FreeCAD wrote at start ("Fission 180 1.1.4"), and checks:
 
-A  On FreeCAD's own window nothing changes (FreeCAD 1.1.4 keeps its version).
+A  On FreeCAD's own window nothing changes (FreeCAD 1.1.4 keeps its version). When the
+   scenarios run on the compiled Fission 180 (the full build), A checks its own title instead.
 B  In the Fission 180 program the title becomes "Fission 180" at once, and the setting
    General/ShowVersionInTitle is off.
 C  A new design: FreeCAD writes the title itself (C++), now "<design> - Fission 180", with no
@@ -34,6 +35,10 @@ def a_freecad_keeps_its_title():
     s["app_name"] = QtWidgets.QApplication.applicationName()
     s["config"] = App.ConfigGet("Application")
     before = main().windowTitle()
+    if window_title.is_own_program(s["config"], App.ConfigGet("ExeName")):
+        # The full build's scenarios run on the compiled Fission 180, not FreeCAD: A is FreeCAD's case.
+        h.check("A: the compiled Fission 180 keeps its own title", window_title.apply() is True, before)
+        return
     done = window_title.apply()
     h.check("A: nothing done on FreeCAD's own window", done is False, (s["config"], before))
     h.check("A: FreeCAD's title unchanged", main().windowTitle() == before, main().windowTitle())
