@@ -179,10 +179,22 @@ def b_on_screen():
     main = Gui.getMainWindow()
     area = main.frameGeometry()
     menu = marking_menu.open_at(QtCore.QPoint(area.center().x(), area.bottom() - 10))
-    rect = menu.frameGeometry()
+    rect = marking_menu.screen_rect(menu)
     h.check("B a right click at the window's bottom: the whole menu is on the screen (moved up)",
             area.contains(rect), (rect, area))
-    menu.close()
+    # (Android draws a window of its own opaque, mask or not: Luca's phone, a blue-grey rectangle)
+    h.check("B ... it is drawn inside the main window, cut to its ring (not a window of its own)",
+            not menu.isWindow() and not menu.mask().isEmpty(), (menu.isWindow(), menu.mask().boundingRect()))
+    from PySide6 import QtTest
+
+    outside = QtCore.QPoint(area.left() + 40, area.top() + area.height() // 2)  # (the browser)
+    target = QtWidgets.QApplication.widgetAt(outside) or main
+    QtTest.QTest.mousePress(target, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, target.mapFromGlobal(outside))
+    h.check("B ... a click outside it closes it, as a popup's", marking_menu.open_overlay() is None)
+    marking_menu.open_at(QtCore.QPoint(area.center().x(), area.center().y()))
+    shown = marking_menu.open_overlay() is not None
+    fm().back_pressed()
+    h.check("B ... Android's Back closes it", shown and marking_menu.open_overlay() is None, shown)
     sheet = home_notices_ui.CheatSheet(main, "# Cheat sheet")
     screen = main.screen().availableGeometry()
     h.check("B the cheat sheet is no taller or wider than the screen",

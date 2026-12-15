@@ -1149,13 +1149,24 @@ def _send_escape():
         QtWidgets.QApplication.sendEvent(target, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
 
 
+def _overlay_menu():
+    """The right-click menu shown inside the main window (a child, not a popup: marking_menu's
+    overlay), or None."""
+    try:
+        from . import marking_menu
+
+        return marking_menu.open_overlay()
+    except Exception:
+        return None
+
+
 def back_pressed(now=None):
     """Android's Back key (flat_mode_core.BackKey): the action taken. Never raises."""
     try:
         from .compat import QtWidgets
         import FreeCADGui as Gui
 
-        popup = QtWidgets.QApplication.activePopupWidget()
+        popup = QtWidgets.QApplication.activePopupWidget() or _overlay_menu()
         dialog = _open_dialog() if popup is None else None
         busy = _busy() if popup is None and dialog is None else False
         now = STATE["clock"]() if now is None else now
