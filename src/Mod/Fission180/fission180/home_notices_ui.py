@@ -211,6 +211,18 @@ def open_url(url):
     return QtGui.QDesktopServices.openUrl(QtCore.QUrl(url))
 
 
+def _size_on(parent, width, height):
+    """(width, height) no larger than the screen the window opens on, its title bar and edges
+    included: on a phone's 686-pixel-high screen 700 put the Close button off the screen
+    (2026-12-14; dialog_fit would only fix it once the window has the keyboard)."""
+    try:
+        screen = parent.screen() if parent is not None else QtGui.QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        return max(320, min(width, area.width() - 40)), max(240, min(height, area.height() - 40))
+    except Exception:
+        return width, height
+
+
 class CheatSheet(QtWidgets.QDialog):
     """The cheat sheet shown in a window of its own, so it opens without a browser, a Markdown
     program or an internet connection."""
@@ -219,7 +231,7 @@ class CheatSheet(QtWidgets.QDialog):
         super().__init__(parent)
         self.setObjectName("Fission180CheatSheet")
         self.setWindowTitle("Fission 180 cheat sheet")
-        self.resize(820, 700)
+        self.resize(*_size_on(parent, 820, 700))
         column = QtWidgets.QVBoxLayout(self)
         self.browser = QtWidgets.QTextBrowser()
         self.browser.setObjectName("Fission180CheatSheetText")

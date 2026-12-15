@@ -18,7 +18,7 @@ DEFAULT = "100"
 # (50 and 60: a phone, whose own scaling is made for fingers: Luca's Moto G, 2026-12-14, "the ui
 #  is actually too big"; on a PC, more room on a small or very sharp screen)
 CHOICES = [
-    ("50", "50 % (smallest: a phone)"),
+    ("50", "50 % (smallest)"),
     ("60", "60 %"),
     ("75", "75 %"),
     ("85", "85 %"),
