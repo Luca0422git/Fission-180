@@ -21,7 +21,8 @@ C2 FreeCAD's on-top layer (So3DAnnotation: drag arrows, angle discs, Create Sket
 D  one OpenGL context draws Coin: every picture of the design was drawn in the flat screen's
    context (quest_gl's guard), and no other OpenGL widget made a context. A second design: the
    screen moves into its view (same context), draws it; back to the first: the same.
-E  the off-screen renderers stay off as on the Quest: FreeCAD's save thumbnail, Capture Image.
+E  the off-screen renderers stay off as on the Quest: FreeCAD's save thumbnail, Capture Image (its
+   message in plain words: what cannot be done on a phone and what to do instead, no "OpenGL").
 F  Android's Back key: closes an open dialog (Esc), is never left to Android (accepted); with
    nothing open the first press says how to quit and does not quit.
 G  VR is never started: the VR command (with a pretend headset given to vr_view) is refused,
@@ -416,6 +417,8 @@ def e_off_screen_renderers():
     h.check("E Capture Image takes no picture of the 3D view", refused is True, refused)
     h.check("E ... and says so in a phone's words (not the Quest's)", "phone or tablet" in words
             and "Quest" not in words, words)
+    h.check("E ... plainly: no graphics words, and what to do instead (a screenshot)",
+            "OpenGL" not in words and "context" not in words and "screenshot" in words, words)
     h.check("E the guards are in", "capture_ui:save" in quest_gl.status()["wrapped"], quest_gl.status()["wrapped"])
 
 

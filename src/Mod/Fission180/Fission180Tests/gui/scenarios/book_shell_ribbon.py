@@ -15,7 +15,8 @@ Two bodies: a 20 x 20 x 10 box painted pink, a 10 mm cube, half see-through blue
      180's Preferences. On General: Default modeling orientation (Z up), and User Language
      lists English only.
   E  The application menu (the three lines): its Edit menu's Preferences is Fission 180's,
-     FreeCAD's own Preferences are not in it.
+     FreeCAD's own Preferences are not in it. It has one File menu, Fission 180's (FreeCAD's
+     own File menu was listed too: "File" twice, a phone-size test pass).
   F  FreeCAD's own crash recovery is off while Fission 180 is on (Fission 180's "Recover
      unsaved work?" is the one dialog after a crash), and its autosave too.
   G  In a sketch, MODIFY > Change Parameters opens the Parameters dialog.
@@ -247,6 +248,9 @@ def e_app_menu():
 
     def read(menu):
         found["top"] = [h.entry_text(a) for a in h.entries(menu)]
+        found["files"] = [
+            a.menu().objectName() for a in h.entries(menu) if a.menu() is not None and h.entry_text(a) == "File"
+        ]
         for action in menu.actions():
             sub = action.menu()
             if sub is not None and h.entry_text(action) == "Edit":
@@ -265,6 +269,11 @@ def e_app_menu():
         "E FreeCAD Tools is still there for FreeCAD's own windows",
         "FreeCAD Tools" in (found.get("top") or []),
         found.get("top"),
+    )
+    h.check(
+        "E one File menu, Fission 180's (not FreeCAD's too)",
+        found.get("files") == ["Fission180FileMenu"],
+        (found.get("files"), found.get("top")),
     )
 
 

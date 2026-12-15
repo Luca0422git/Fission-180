@@ -157,6 +157,30 @@ class WordsTest(unittest.TestCase):
             self.assertNotIn("Quest", text, what)
             self.assertNotIn("VR", text, what)
 
+    def test_what_a_person_reads_is_plain(self):
+        """Capture Image's message on a phone said "one OpenGL context draws the design: the 3D
+        view's" (a phone-size test pass): a person reads what cannot be done here and what to do
+        instead, without the graphics words; the log and the AI keep the reason."""
+        from fission180 import quest_mode_core
+
+        error_words = ("error", "exception", "traceback", "failed", "invalid")  # (test_quest_mode_core)
+        for what in core.FLAT_PLAIN:
+            self.assertIn(what, quest_mode_core.NO_PICTURES)
+            text = core.flat_sentence(what, quest_mode_core.no_pictures(what))
+            self.assertEqual(text, core.FLAT_PLAIN[what])
+            self.assertIn("phone or tablet", text, what)
+            self.assertIn("computer", text, what)  # (what to do instead)
+            for word in ("OpenGL", "context", "Quest", "VR", "Coin", "render", "%s"):
+                self.assertNotIn(word, text, what)
+            self.assertFalse(any(word in text.lower() for word in error_words), (what, text))
+        capture = core.flat_sentence("capture", quest_mode_core.no_pictures("capture"))
+        self.assertTrue(capture.startswith("Capture Image does not work on a phone or tablet"), capture)
+        self.assertIn("screenshot", capture)
+        # the rest (the AI's screenshot, the report's lines) keep the reason, in a phone's words
+        ai = core.flat_sentence("ai_screenshot", quest_mode_core.no_pictures("ai_screenshot"))
+        self.assertEqual(ai, core.flat_words(quest_mode_core.no_pictures("ai_screenshot")))
+        self.assertIn("renderer software", ai)
+
 
 if __name__ == "__main__":
     unittest.main()

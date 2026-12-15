@@ -6,6 +6,12 @@ The book parity report met a dialog whose OK and Cancel were at x = 2319 on a 19
 This is the guard for the dialogs that are windows of their own (Fission 180's and FreeCAD's):
 when one gets the keyboard for the first time since it was shown, it is made to fit the
 main window's screen (never larger than it) and moved back inside it.
+
+Qt's own file dialog (Open, Save; on Linux, and on a phone or tablet where flat mode always uses
+it) gets its columns fitted at that moment too: Qt sizes Size, Type and Date Modified once, from
+sample words ("128.88 GB", "mp3Folder", "10/29/81 02:02PM"), whatever the dialog's width, so a
+longer type or date was cut ("Zip...ive", "15 Dec...:20:16"; a phone-size test pass). They now
+take the width of what they show, and Name the rest (file_columns).
 """
 
 import FreeCADGui as Gui
@@ -56,6 +62,25 @@ def fit(widget):
     return True
 
 
+def file_columns(dialog):
+    """Qt's own file dialog: Size, Type and Date Modified as wide as what they show (kept so as
+    folders change), Name the rest of the width. True when changed; a native dialog (Windows,
+    macOS: no widgets of Qt's) and any other dialog are left alone."""
+    if not isinstance(dialog, QtWidgets.QFileDialog):
+        return False
+    tree = dialog.findChild(QtWidgets.QTreeView, "treeView")  # (Qt's name, qfiledialog.ui)
+    if tree is None:
+        return False
+    header = tree.header()
+    if header.count() < 2:
+        return False
+    header.setStretchLastSection(False)
+    header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+    for column in range(1, header.count()):
+        header.setSectionResizeMode(column, QtWidgets.QHeaderView.ResizeToContents)
+    return True
+
+
 def _check():
     try:
         seen = _state["seen"]
@@ -68,6 +93,10 @@ def _check():
             if key in seen:
                 continue  # looked at when it came up: where a person drags it then is theirs
             fit(widget)
+            try:
+                file_columns(widget)
+            except Exception as exc:
+                warn("file dialog columns: %s" % exc)
         _state["seen"] = alive
     except Exception as exc:
         warn("dialog fit: %s" % exc)

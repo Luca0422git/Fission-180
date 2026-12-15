@@ -14,7 +14,9 @@ D  MODIFY menu, three dots on Fillet, Change Keyboard Shortcut...: the dialog sh
    Shift+F. The dialog's Reset gives F back.
 E  CREATE menu, Extrude's dialog: F pressed: it names Fillet, OK reads Override; Override:
    F opens Extrude, Fillet has no key (its menu row shows none), E does nothing.
-F  Preferences > Keyboard Shortcuts lists Extrude with F; Reset All Shortcuts (Yes): E is
+F  Preferences > Keyboard Shortcuts lists Extrude with F, every command's name whole (the name
+   column takes the room, the key column what its keys need: a phone-size test pass found the
+   names cut to "2-Point ..." beside a mostly empty Key column); Reset All Shortcuts (Yes): E is
    Extrude's again and F Fillet's.
 G  The pins and keys survive a rebuild of the ribbon (they are read from the settings).
 """
@@ -476,12 +478,29 @@ def f_preferences():
     QtWidgets.QApplication.processEvents()
 
 
+def _columns_fit(page):
+    """(names cut, keys cut, widths) of the Keyboard Shortcuts list as laid out on the screen."""
+    table = page.table
+    fm = table.fontMetrics()
+    margin = 8  # (the cell's own margins)
+    name_width, key_width = table.columnWidth(0), table.columnWidth(1)
+    names = [row[0] for row in page.rows if fm.horizontalAdvance(row[0]) + margin > name_width]
+    keys = [row[1] for row in page.rows if fm.horizontalAdvance(row[1]) + margin > key_width]
+    return names, keys, (name_width, key_width, table.viewport().width())
+
+
 def f_reset():
     from fission180 import preferences_ui
 
     dlg = preferences_ui.PreferencesDialog.last
     page = dlg.keyboard if dlg is not None else None
     if page is not None:
+        names, keys, widths = _columns_fit(page)
+        h.check("every command's name is shown whole", page.isVisible() and not names,
+                (widths, len(names), names[:5]))
+        h.check("... and every key", not keys, (widths, keys[:5]))
+        h.check("... the names have the room (the key column is the narrower)", widths[1] < widths[0],
+                widths)
         row = page.row_of("Extrude")
         h.check("the list shows E again", page.table.item(row, 1).text() == "E")
         dlg.reject()

@@ -202,8 +202,8 @@ def told():
 def app_menu_item(path):
     """Click the Menu button at the top left, then the entries of `path` ("File", "Capture
     Image") with the mouse, opening the submenus on the way (h.choose_from: each entry lit
-    under the pointer, each submenu waited for; the first "File" is Fission 180's, FreeCAD's
-    comes after it). Returns a dict whose "clicked" is True once the last entry was clicked."""
+    under the pointer, each submenu waited for; "File" is Fission 180's: FreeCAD's own File menu
+    is not listed). Returns a dict whose "clicked" is True once the last entry was clicked."""
     done = {"clicked": False}
     button = w.quick_access("Menu")
     if not h.check("the Menu button", button is not None):

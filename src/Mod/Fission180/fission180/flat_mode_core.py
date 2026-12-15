@@ -16,6 +16,8 @@ nothing here imports FreeCAD or Qt.
 - screen_kind(): a phone or a tablet, from the window's size in Qt's device-independent pixels.
 - render_choice(): how the flat screen draws on Android, "direct" (default) or the "fbo" fallback
   (F180_FLAT_RENDER, or a one-word file flat-render.txt next to display.txt); FboSize.
+- flat_words() / flat_sentence(): what Quest mode says about a picture it does not take, in a
+  phone's words; FLAT_PLAIN: the plain sentences a person reads (Capture Image...).
 """
 
 FLAT = "flat"
@@ -302,3 +304,27 @@ def flat_words(text):
     for quest, flat in FLAT_WORDS_FOR:
         text = text.replace(quest, flat)
     return text
+
+
+# What a PERSON reads on a phone or tablet when something that draws the design into a file is
+# turned off: what cannot be done here and what to do instead, in plain words. (flat_words keeps
+# the reason, "one OpenGL context draws the design": right for the log and the AI, not for a
+# beginner; a phone-size test pass found it in Capture Image's message.)
+_SCREEN_ONLY = "here the 3D view can only draw on the screen"
+FLAT_PLAIN = {
+    "capture": ("Capture Image does not work on a phone or tablet: %s, not into a picture file. To "
+                "keep a picture of your design, take a screenshot (on most phones and tablets: hold "
+                "the power and volume-down buttons together), or open the design on a computer and "
+                "use Capture Image there." % _SCREEN_ONLY),
+    "video": ("Publishing a video does not work on a phone or tablet: %s, not into a video file. To "
+              "make the video, open the design on a computer and publish it there." % _SCREEN_ONLY),
+    "sim_animation": ("Saving a simulation's animation does not work on a phone or tablet: %s, not "
+                      "into an animation file. To save it, open the design on a computer and save "
+                      "the animation there." % _SCREEN_ONLY),
+}
+
+
+def flat_sentence(what, text):
+    """The words for `what` turned off on a phone or tablet: FLAT_PLAIN's plain sentence when a
+    person reads it, else Quest mode's `text` in a phone's words (flat_words)."""
+    return FLAT_PLAIN.get(what) or flat_words(text)
