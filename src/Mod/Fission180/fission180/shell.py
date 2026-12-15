@@ -898,6 +898,10 @@ class _OverlayTitleWatcher(QtCore.QObject):
 
     def eventFilter(self, obj, event):
         try:
+            # (PySide can hand back a deleted layout item's Python object as the event:
+            #  "'QWidgetItem' object has no attribute 'type'", sketch_close_design once)
+            if not isinstance(event, QtCore.QEvent):
+                return False
             if event.type() in (QtCore.QEvent.ChildAdded, QtCore.QEvent.ChildPolished):
                 child = event.child()
                 if (
