@@ -4,6 +4,21 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: 0.1.0-beta.4.4.0 tested and `Release` moved; the tag is Luca's (this session's tag push: HTTP 403
+again).** Fission 180 tests green on develop 3c801802b0 (run 49468852710; the run before, on 9cee1d49ba, had the
+known Windows CalculiX 0xC0000005 crash on simqa directions/fine, all 3 solves). Two fixes went in before it:
+9cee1d49ba (Trim / Extend / Break showed a Cancel once the sketch panels' buttons floated above the Tasks panel's
+scroll area; `sketch_modify_panels` failed on both release runs) and 3c801802b0 (Enter in the Save windows pressed
+Cancel on macOS / GNOME / Android: `setDefault` before the button box was in the dialog; scenario `save_enter`).
+`Release` fast-forwarded to 3c801802b0. [ ] Luca pushes `fission180-v0.1.0-beta.4.4.0` on
+3c801802b0cfa62f71cfbc90a072fa6d8c13ee33 (Git Bash, or a Codespace on Release): the 4-hour build publishes.
+**0.1.0-beta.4.4.1 (patch, Fission's own files only), on develop after 4.4.0's build starts:** d15591b53a Enter in
+Connect a cloud or NAS connects (it pressed Browse...), closing a changed older version: Enter = Cancel (it was Don't
+Save); `fission180/dialog_enter.enter_button`; scenario `dialog_enter` (83 checks, 5 button orders); 28bef926fe the
+overlay title watcher skips a non-QEvent (sketch_close_design's flaky warning). [ ] Release it when Luca says.
+Open (Luca to decide): Enter in Tool Library opens New Tool, in Material Browser adds to Favorites, in Scripts and
+Add-Ins opens "+"'s file picker, in Sheet Metal Rules presses New (and in its rule editor nothing).
+
 **2026-12-15: 0.1.0-beta.4.4.0 prepared (full release; NOT published: it waits for Fission 180 tests to
 be green on its develop commit, then the full build).** Luca: "just go ahead and start releasing them". Local
 branch `eff-merge` (/home/user/merge-develop) = develop a0b144801c + the round-3 batch (E8-01 dialogs freed,
