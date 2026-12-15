@@ -232,5 +232,16 @@ def last_crash_log():
         return None
 
 
+def report_log():
+    """(session id, path) of the log a problem report quotes (crashlog_core.report_log): the
+    session that did not end cleanly, else the newest log with something in it; or None."""
+    try:
+        own = _state["session"]["id"] if _state["session"] else ""
+        unclean = [s.get("id") for s in _state["crashed"] if s.get("id")]
+        return core.report_log(folder(), unclean=unclean, exclude=(own,))
+    except Exception:
+        return None
+
+
 def tail(path, lines=core.TAIL_LINES):
     return core.tail(path, lines)

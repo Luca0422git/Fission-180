@@ -295,3 +295,29 @@ def tail(path, lines=TAIL_LINES, max_bytes=400000):
         return "\n".join(rows[-lines:])
     except Exception:
         return ""
+
+
+# What a report says for a session that ended badly and wrote nothing (Luca's report of
+# 2026-12-13: a session that froze and was closed, quoted as an unrelated older log).
+EMPTY_LOG_TEXT = (
+    "(the crash log is empty: Fission 180 wrote nothing when it stopped. A real crash writes its "
+    "trace here, so it most likely froze and was closed, or was stopped from outside: the PC "
+    "sleeping or shutting down, Task Manager.)"
+)
+
+
+def report_log(folder, unclean=(), exclude=()):
+    """The log a problem report quotes: the newest session that did not end cleanly (`unclean`:
+    their ids), whatever its log holds (empty means something too: EMPTY_LOG_TEXT); none of
+    those, or its log gone: the newest log with something in it (last_crash_log). (session id,
+    path), or None."""
+    try:
+        for sid in sorted(unclean, reverse=True):
+            if sid in exclude:
+                continue
+            path = os.path.join(folder, log_name(sid))
+            if os.path.isfile(path):
+                return sid, path
+    except Exception:
+        pass
+    return last_crash_log(folder, exclude=exclude)

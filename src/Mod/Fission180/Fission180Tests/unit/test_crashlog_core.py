@@ -191,6 +191,31 @@ class CrashLogCore(unittest.TestCase):
             cc.last_crash_log(self.folder, exclude=(running["id"],)), (new["id"], new["log"])
         )
 
+    def test_a_report_quotes_the_session_that_ended_badly_even_when_its_log_is_empty(self):
+        # Luca's report of 2026-12-13: VR's session ended badly with nothing in its log (a freeze
+        # closed by force writes nothing), and the report quoted an unrelated log from a month
+        # before instead. The session that ended badly is the one to quote: its log as it is.
+        old = self.start(1_800_000_000, pid=1)
+        bad = self.start(1_800_000_500, pid=2)
+        running = self.start(1_800_001_000, pid=3)
+        self.write(old["log"], "an old uncaught Python error\n")
+        self.assertEqual(cc.report_log(self.folder, unclean=(bad["id"],), exclude=(running["id"],)),
+                         (bad["id"], bad["log"]))
+        # several ended badly: the newest
+        self.assertEqual(cc.report_log(self.folder, unclean=(old["id"], bad["id"]), exclude=(running["id"],)),
+                         (bad["id"], bad["log"]))
+        # none ended badly (Report a Problem from the Help menu): the newest log with something in it
+        self.assertEqual(cc.report_log(self.folder, unclean=(), exclude=(running["id"],)), (old["id"], old["log"]))
+        # its log already deleted: the newest log with something in it
+        os.remove(bad["log"])
+        self.assertEqual(cc.report_log(self.folder, unclean=(bad["id"],), exclude=(running["id"],)),
+                         (old["id"], old["log"]))
+
+    def test_an_empty_log_says_what_that_means(self):
+        text = cc.EMPTY_LOG_TEXT
+        self.assertIn("nothing", text)
+        self.assertIn("froze", text)
+
     # -- reading it
     def test_the_tail_is_the_last_lines(self):
         path = os.path.join(self.tmp, "log.txt")
