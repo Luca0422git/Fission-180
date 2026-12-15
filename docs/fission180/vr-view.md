@@ -168,6 +168,16 @@ With no panel open, the left trigger held is Shift (above).
   tenth), **Normal** (half that) or **Off** (no lag at all; the controllers are never smoothed). A
   level chosen in 0.1.0-beta.4.3.2.vr.2.2 (when Smoothing smoothed the controllers) is not kept:
   Strong until you choose again. Back or the left trigger return.
+- **Passthrough** (Fission running on the Quest itself, the APK): your **real room around the
+  design**, through the headset's cameras. It is on by default; switch it with **≡ > Passthrough:
+  see your room** (the first row of VR's section) or on the VR page (**YOUR ROOM > Passthrough**,
+  above the green screen). While it is on, the skybox and the floor grid are not drawn (your real
+  room and floor are there); the design, the panels, the controllers, the laser and the keyboard
+  are drawn as always. Passthrough and **Keying** exclude each other: turning one on turns the
+  other off. It is remembered for next time. It is offered only where the headset can do it: on the
+  PC through Virtual Desktop it is not (use Virtual Desktop's own passthrough with the green
+  screen); if the headset stops showing the room, VR's message line says "Passthrough stopped ..."
+  and the void is dark again. Test steps for the headset: `quest-native/work-test.md` (Quest 3).
 - **AI panel**: ≡ > **AI panel: Chat · Activity** (or UTILITIES > AI from Y) opens the desktop's
   AI panel, and VR shows it on the **left side of your left controller**, where the dialogs go
   (beyond any dialog open now): its title bar with the X, AI control, Your AIs, and the **Chat**
@@ -246,6 +256,14 @@ hand tracking) and, now and then, the frames per second and the scale.
 ## Known limits of this version
 
 - **No OpenXR see-through with Virtual Desktop**: use its green screen on the void colour.
+- Passthrough (the Quest's APK): **see-through things let a little more of the room through than
+  they should** (a panel's backing, Hologram bodies, Neon's glow), and where one lies over the
+  design a faint trace of the room can show through the design behind it (about 15 % behind a
+  backing 82 % opaque). Coin blends the pictures' transparency (alpha) with the same rule as their
+  colours, so a see-through thing over nothing leaves alpha a x a instead of a (0.72 for a 0.85
+  backing) and over something solid 1 - a + a x a instead of 1. Solid things are exact. A
+  separate rule for alpha (glBlendFuncSeparate) would fix it; it needs a change in Coin or gl4es
+  (not done).
 - Undo while drawing lines: the Line tool goes on from the last line's end only when the
   desktop window shows that end; otherwise click where the next line starts.
 - ≡ > VR's draw styles (**As is**, **Shaded**, **Wireframe** ...) and the navigation bar page's
@@ -334,8 +352,8 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   `vr_skybox.py`: the skyboxes (pictures: `docs/fission180/vr-feedback/skybox-*.png`, made by
   `tools/fission180/vr_skybox_pictures.py`); `vr_math.py`, `vr_input.py`, `vr_app_core.py`,
   `vr_room_core.py`, `vr_settings_core.py`, `vr_skybox_core.py`: the pure parts, unit tested;
-  `vr_settings.py`: the green-screen colour and keying, the skybox, the smoothing and the
-  resolution scale in FreeCAD's parameters; `vr_look.py`: VR's colours in the look, kept clear
+  `vr_settings.py`: the green-screen colour and keying, passthrough, the skybox, the smoothing and
+  the resolution scale in FreeCAD's parameters; `vr_look.py`: VR's colours in the look, kept clear
   of the green-screen colour. Smoothing is weight on what follows the hands, never on the
   controllers' poses (`vr_input` gives the headset's own, moved by `vr_input.FIT`: the runtime's
   own fix plus the VR page's Controller position, `vr_settings_core.controller_fit_m`): the world follows the grab

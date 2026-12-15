@@ -238,6 +238,9 @@ private:
     bool endFrame(const XrCompositionLayerProjectionView* projected, std::string& message);
 #if defined(__ANDROID__)
     void createPassthrough();
+    void destroyPassthrough();
+    void dropPassthrough(const char* why);
+    void passthroughChanged(XrPassthroughStateChangedFlagsFB flags);
     bool showRoom(bool show);
 #endif
 
@@ -248,6 +251,7 @@ private:
     XrSpace _head = XR_NULL_HANDLE;
     XrReferenceSpaceType _worldType = XR_REFERENCE_SPACE_TYPE_LOCAL;
     XrEnvironmentBlendMode _blend = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
+    XrEnvironmentBlendMode _runtimeBlend = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;  // (createSession's choice)
     XrSessionState _state = XR_SESSION_STATE_UNKNOWN;
     bool _sessionRunning = false;
     std::string _runtime;
@@ -547,6 +551,7 @@ bool Session::createSession(std::string& message)
             _blend = mode;
         }
     }
+    _runtimeBlend = _blend;  // (what stays if the Quest's passthrough layer is refused or lost)
     return true;
 }
 
@@ -939,7 +944,8 @@ void Session::createPassthrough()
 }
 
 // The passthrough layer running (show) or paused. True when it runs now. A start the runtime
-// refuses is not tried again in this session (said once in the log).
+// refuses drops passthrough for the rest of this session (dropPassthrough: said once in the log;
+// info().passthrough then says false and Python stops offering it).
 bool Session::showRoom(bool show)
 {
     if (_passthrough == XR_NULL_HANDLE || _passthroughLayer == XR_NULL_HANDLE) {
@@ -954,21 +960,72 @@ bool Session::showRoom(bool show)
             }
         }
         if (XR_FAILED(r)) {
-            Android::log("passthrough would not start: %s", resultText(_instance, r).c_str());
-            _destroyPassthroughLayer(_passthroughLayer);
-            _destroyPassthrough(_passthrough);
-            _passthroughLayer = XR_NULL_HANDLE;
-            _passthrough = XR_NULL_HANDLE;
+            dropPassthrough(("it would not start: " + resultText(_instance, r)).c_str());
             return false;
         }
         _passthroughShown = true;
+        Android::log("passthrough on: the headset's cameras show the room behind the design");
     }
     else if (!show && _passthroughShown) {
         _passthroughLayerPause(_passthroughLayer);
         _passthroughPause(_passthrough);
         _passthroughShown = false;
+        Android::log("passthrough paused (the cameras are off)");
     }
     return _passthroughShown;
+}
+
+// The passthrough layer and feature freed (nothing else changes).
+void Session::destroyPassthrough()
+{
+    if (_passthroughLayer != XR_NULL_HANDLE && _destroyPassthroughLayer != nullptr) {
+        _destroyPassthroughLayer(_passthroughLayer);
+    }
+    _passthroughLayer = XR_NULL_HANDLE;
+    if (_passthrough != XR_NULL_HANDLE && _destroyPassthrough != nullptr) {
+        _destroyPassthrough(_passthrough);
+    }
+    _passthrough = XR_NULL_HANDLE;
+    _passthroughShown = false;
+}
+
+// Passthrough given up for the rest of this session (why: one log line): the layer freed, the
+// pictures opaque again, or the runtime's own alpha blend when it offers one (createSession's
+// choice). info().passthrough then says whether the room can still show.
+void Session::dropPassthrough(const char* why)
+{
+    destroyPassthrough();
+    _blend = _runtimeBlend;
+    _seeThrough = _blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND;
+    Android::log("passthrough off for this VR session: %s%s", why,
+                 _seeThrough ? " (the runtime's own alpha blend stays)" : "");
+}
+
+// XR_FB_passthrough's state events (the headset's own passthrough service): an error it cannot
+// recover from drops passthrough for the session; "reinit required" makes it again (paused: the
+// next frame that wants the room starts it); a passing error and its end are only logged (the
+// runtime shows no room meanwhile, then the room again by itself).
+void Session::passthroughChanged(XrPassthroughStateChangedFlagsFB flags)
+{
+    if ((flags & XR_PASSTHROUGH_STATE_CHANGED_NON_RECOVERABLE_ERROR_BIT_FB) != 0) {
+        dropPassthrough("the headset reported a passthrough error it cannot recover from");
+        return;
+    }
+    if ((flags & XR_PASSTHROUGH_STATE_CHANGED_REINIT_REQUIRED_BIT_FB) != 0) {
+        Android::log("passthrough: the headset asked for it to be made again");
+        destroyPassthrough();
+        createPassthrough();
+        if (_passthrough == XR_NULL_HANDLE) {
+            dropPassthrough("it could not be made again");
+        }
+        return;
+    }
+    if ((flags & XR_PASSTHROUGH_STATE_CHANGED_RECOVERABLE_ERROR_BIT_FB) != 0) {
+        Android::log("passthrough: a passing error of the headset (no room shown until it recovers)");
+    }
+    if ((flags & XR_PASSTHROUGH_STATE_CHANGED_RESTORED_ERROR_BIT_FB) != 0) {
+        Android::log("passthrough: the headset recovered (the room shows again)");
+    }
 }
 #endif
 
@@ -1153,6 +1210,9 @@ void Session::handleEvents(std::string& message)
         else if (event.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
             auto* pending = reinterpret_cast<XrEventDataReferenceSpaceChangePending*>(&event);
             Android::log("VR recentred (reference space %d)", int(pending->referenceSpaceType));
+        }
+        else if (event.type == XR_TYPE_EVENT_DATA_PASSTHROUGH_STATE_CHANGED_FB) {
+            passthroughChanged(reinterpret_cast<XrEventDataPassthroughStateChangedFB*>(&event)->flags);
         }
         else if (event.type == XR_TYPE_EVENT_DATA_EVENTS_LOST) {
             auto* lost = reinterpret_cast<XrEventDataEventsLost*>(&event);
@@ -1617,13 +1677,16 @@ void Session::info(SessionInfo& out) const
     out.eyeWidth = _eyes[0].width;
     out.eyeHeight = _eyes[0].height;
 #if defined(__ANDROID__)
-    // ("alpha" with the passthrough layer too: Python then gives the void alpha 0 for a black
-    //  key (vr_settings_core.void) and the real room shows there)
+    // ("alpha" with the passthrough layer too, as before info()["passthrough"] existed: while
+    //  Python's Passthrough shows, the void's alpha is 0 (vr_settings_core.void) and the real room
+    //  shows there)
     out.blend = _seeThrough ? "alpha" : _blend == XR_ENVIRONMENT_BLEND_MODE_ADDITIVE ? "additive" : "opaque";
+    out.passthrough = _seeThrough;  // (the passthrough layer, or the runtime's own alpha blend)
 #else
     out.blend = _blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND ? "alpha"
         : _blend == XR_ENVIRONMENT_BLEND_MODE_ADDITIVE           ? "additive"
                                                                  : "opaque";
+    out.passthrough = _blend == XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND;
 #endif
     out.handTracking = _handTrackingExt;
     out.floor = _worldType == XR_REFERENCE_SPACE_TYPE_LOCAL ? "guess" : "headset";
@@ -1660,15 +1723,7 @@ void Session::destroy()
         _aimSpaces[hand] = XR_NULL_HANDLE;
     }
 #if defined(__ANDROID__)
-    if (_passthroughLayer != XR_NULL_HANDLE && _destroyPassthroughLayer != nullptr) {
-        _destroyPassthroughLayer(_passthroughLayer);
-    }
-    _passthroughLayer = XR_NULL_HANDLE;
-    if (_passthrough != XR_NULL_HANDLE && _destroyPassthrough != nullptr) {
-        _destroyPassthrough(_passthrough);
-    }
-    _passthrough = XR_NULL_HANDLE;
-    _passthroughShown = false;
+    destroyPassthrough();
 #endif
     if (_head != XR_NULL_HANDLE) {
         xrDestroySpace(_head);
@@ -1716,6 +1771,11 @@ std::string Session::status() const
     if (!_sessionRunning) {
         s << "; waiting for the headset";
     }
+#if defined(__ANDROID__)
+    if (_passthroughShown) {
+        s << "; passthrough on";
+    }
+#endif
     return s.str();
 }
 

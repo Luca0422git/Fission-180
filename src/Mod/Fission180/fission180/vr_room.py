@@ -31,6 +31,8 @@ never smoothed (exactly at the hands); the laser's weight is ctx.laser's (vr_vie
 
 While keying is on (vr_settings.keying(): the void shows a green-screen colour), VR's own colours
 here are kept clear of it (vr_look.set_key, set by ctx.apply_settings) and the skybox is hidden.
+While passthrough shows the real room (ctx.passthrough: the headset's cameras behind the design),
+the skybox and the floor grid are not drawn: the real room and its floor are there instead.
 
 VR's own things (the overlay, the controllers and what they hold, the laser, finger tips) are
 drawn in front of the design (vr_room_core.UI_DEPTH: what you see is what the laser takes).
@@ -369,6 +371,7 @@ class Room:
         self._applied = None
         self._view_ui = None
         self.keying = False  # a green-screen colour is keyed out (apply_settings)
+        self.passthrough = False  # the real room shows behind the design (apply_settings)
         self.skybox_choice = vr_settings_core.DEFAULT_SKYBOX
         self.root = coin.SoSeparator()
 
@@ -627,11 +630,13 @@ class Room:
         except Exception as exc:
             warn("VR room: the look's colours: %s" % exc)
 
-    # -- the settings: keying, the skybox ------------------------------------------------------------
-    def apply_settings(self, keying, skybox):
+    # -- the settings: keying, passthrough, the skybox ----------------------------------------------
+    def apply_settings(self, keying, skybox, passthrough=False):
         """ctx.apply_settings: keying on or off (VR's colours then follow vr_look's key colour at
-        the next frame), the skybox chosen (none while keying), the drawn controllers' size."""
+        the next frame), passthrough shown or not (the skybox and the floor grid hidden while it
+        is), the skybox chosen (none while keying or passthrough), the drawn controllers' size."""
         self.keying = bool(keying)
+        self.passthrough = bool(passthrough)
         self.skybox_choice = vr_settings_core.clean_skybox(skybox)
         self._look_count = 0  # (the colours again at the next frame)
         self._show_skybox()
@@ -650,7 +655,7 @@ class Room:
                 controller.set_size(size)
 
     def _show_skybox(self):
-        kind = vr_settings_core.skybox_shown(self.skybox_choice, self.keying)
+        kind = vr_settings_core.skybox_shown(self.skybox_choice, self.keying, self.passthrough)
         if kind is None:
             self.skybox.show(None)
             return
@@ -663,9 +668,9 @@ class Room:
         self.skybox.show(kind, look, vr_look.current())  # (built again only when the look changed)
 
     def _grid(self):
-        """The floor grid only in the View workspace (and once it is on the floor); the ruler only
-        outside it (Luca, 2026-12-13: "In view mode, it should only be the bodies that are
-        viewable")."""
+        """The floor grid only in the View workspace (and once it is on the floor), never over the
+        real room (passthrough); the ruler only outside it (Luca, 2026-12-13: "In view mode, it
+        should only be the bodies that are viewable")."""
         in_view = False
         try:
             if self._view_ui is None:
@@ -675,7 +680,7 @@ class Room:
             in_view = bool(self._view_ui.active())
         except Exception:
             in_view = False
-        _show(self.coin, self._floor_shown, core.grid_shown(self._floor_placed, in_view))
+        _show(self.coin, self._floor_shown, core.grid_shown(self._floor_placed, in_view, self.passthrough))
         _show(self.coin, self._ruler_shown, core.ruler_shown(in_view))
 
     def update(self, ctx):

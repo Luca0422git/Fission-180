@@ -44,8 +44,10 @@ would expand another half circle with all tools in the dropdown."
   sections or pages, Back or the left trigger go one page up; Grid Settings and Set Increments
   open the desktop's dialogs, which VR shows on the left of the controller),
   the AI panel (one row, ticked while it shows: it opens and closes the desktop's AI panel as
-  UTILITIES > AI does, and VR shows it on the left controller: vr_ai.py), and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
-  FreeCAD's draw styles, and the VR page: the green-screen colour as R, G, B sliders (dragged
+  UTILITIES > AI does, and VR shows it on the left controller: vr_ai.py), and VR's own section:
+  Passthrough (only where the headset can show the real room: ctx.passthrough_available; on turns
+  keying off), Reset to true size, Close VR, Hologram (View's button: view_ui),
+  FreeCAD's draw styles, and the VR page: Passthrough again (YOUR ROOM), the green-screen colour as R, G, B sliders (dragged
   with the laser + trigger; the left stick left / right nudges the one the laser last touched by
   1), Keying on / off, presets, a warning when the look uses a colour near the key
   (vr_look.key_conflicts); the skybox; smoothing. They are vr_settings' (core.Settings), and VR
@@ -1233,9 +1235,10 @@ class MenuUI:
             _warn_once("hologram", exc)
         settings = self._settings(ctx)
         key = settings.rgb() if settings.keying() else None
+        passthrough = settings.passthrough_offer(_passthrough_available(ctx))
         self._report(settings)
         data = (tuple(docs), current, workspaces, workspace, tuple(tabs), tab, hologram, self.style, key, tuple(QUICK),
-                note, bool(_safely("the AI panel", _ai_shown)))
+                note, bool(_safely("the AI panel", _ai_shown)), passthrough)
         return data, icons
 
     def _settings(self, ctx):
@@ -1253,13 +1256,15 @@ class MenuUI:
             _warn_once("VR settings", settings.errors.pop(0))
 
     def _read_vr(self, ctx):
-        """The VR page: the green screen, the skybox, smoothing (vr_settings), and the warning
-        when the look uses a colour near the key."""
+        """The VR page: passthrough (where the headset can show the real room), the green screen,
+        the skybox, smoothing (vr_settings), and the warning when the look uses a colour near the
+        key."""
         st = self._settings(ctx)
         rgb, keying = st.rgb(), st.keying()
         warning = core.warning_text(_key_conflicts(rgb)) if keying else ""
         data = ("vr", rgb, keying, st.skybox(), st.smoothing(), tuple(st.skyboxes()), tuple(st.smoothings()),
-                warning, self.focus, st.controller_size(), st.controller_fit())
+                warning, self.focus, st.controller_size(), st.controller_fit(),
+                st.passthrough_offer(_passthrough_available(ctx)))
         self._report(st)
         return data
 
@@ -1427,20 +1432,21 @@ class MenuUI:
             return True
         if self.page == "vr":
             self.data, self.icons = data, icons
-            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit = data
-            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit)
+            _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit, passthrough = data
+            self.model = core.VrMenu(rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit,
+                                     passthrough=passthrough)
             self.dirty = True
             return True
         before = self.data
         self.data, self.icons = data, icons
-        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, quick, note, ai = data
+        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, quick, note, ai, passthrough = data
         self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
         if before is None or before[1] != current or before[0] != docs:
             if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
                 self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
         self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
                                key=key, doc_rows=self.doc_rows, scroll=self.scroll, quick=quick, note=note,
-                               ai=ai)
+                               ai=ai, passthrough=passthrough)
         self.scroll = self.model.scroll
         self.dirty = True
         return True
@@ -1717,7 +1723,7 @@ class MenuUI:
             from . import vr_ai
 
             _later("the AI panel", vr_ai.toggle)  # (what UTILITIES > AI does; VR shows it: vr_ai)
-        elif kind in ("keying", "preset", "skybox", "smoothing", "controller_size", "controller_fit"):
+        elif kind in ("keying", "passthrough", "preset", "skybox", "smoothing", "controller_size", "controller_fit"):
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
         self.dirty = True
@@ -1738,6 +1744,8 @@ class MenuUI:
                     settings.set_keying(True)
         elif kind == "keying":
             settings.set_keying(not settings.keying())
+        elif kind == "passthrough":  # (on turns keying off: Settings.set_passthrough)
+            settings.set_passthrough(not settings.passthrough_offer(_passthrough_available(ctx)))
         elif kind == "skybox":
             settings.set_skybox(action[1])
         elif kind == "smoothing":
@@ -1840,6 +1848,7 @@ class MenuUI:
             out["vr"] = {
                 "rgb": model.rgb,
                 "keying": model.keying,
+                "passthrough": model.passthrough,
                 "numbers": [text for _rect, text in model.numbers],
                 "note": model.note[1],
                 "warning": model.note[2],
@@ -2008,6 +2017,16 @@ def _messages_page_extras(painter, s, model, c):
         if model.scroll < model.scroll_limit:
             painter.drawText(QtCore.QPointF(x, bottom - 2), "▼")
     painter.restore()
+
+
+def _passthrough_available(ctx):
+    """The headset can show the real room (vr_view.Context.passthrough_available; a VR app without
+    it: no). Never raises."""
+    try:
+        return bool(getattr(ctx, "passthrough_available", False))
+    except Exception as exc:
+        _warn_once("passthrough", exc)
+        return False
 
 
 def _key_conflicts(rgb):

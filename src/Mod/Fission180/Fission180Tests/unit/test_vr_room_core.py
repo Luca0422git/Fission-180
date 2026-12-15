@@ -130,6 +130,8 @@ class GridOnlyInView(unittest.TestCase):
         self.assertTrue(core.grid_shown(True, True))
         self.assertFalse(core.grid_shown(True, False))
         self.assertFalse(core.grid_shown(False, True))  # (not on the floor yet)
+        self.assertFalse(core.grid_shown(True, True, True))  # (passthrough: the real floor is there)
+        self.assertTrue(core.grid_shown(True, True, False))
 
 
 class FrontBand(unittest.TestCase):

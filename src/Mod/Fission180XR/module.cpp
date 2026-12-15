@@ -11,9 +11,12 @@
 //   start(root_address, cache_context, resolution_scale=1.0) -> (ok, message)
 //   wait() -> (running, message, frame)       frame: a dict, or None (no frame begun)
 //   render() -> (running, message)            after every wait() that gave a frame
-//   set_background(r, g, b, a=1.0)           the colour behind everything (0 .. 1)
+//   set_background(r, g, b, a=1.0)           the colour behind everything (0 .. 1); while
+//                                             info()["passthrough"], an alpha under 1 shows the
+//                                             real room there (the Quest's cameras run only then)
 //   haptic(hand, seconds, amplitude) -> bool  a buzz (hand 0 left, 1 right)
-//   info() -> dict                            runtime, eye size, blend, hand tracking, floor
+//   info() -> dict                            runtime, eye size, blend, passthrough (the real room
+//                                             can show: bool), hand tracking, floor
 //   stop()
 //   status() -> str
 //   exit_asked() -> bool                      the last session ended because the runtime asked the
@@ -310,6 +313,7 @@ PyObject* xr_info(PyObject*, PyObject*)
     bool ok = put(d, "runtime", text(info.runtime))
         && put(d, "eye", Py_BuildValue("(ii)", info.eyeWidth, info.eyeHeight))
         && put(d, "blend", PyUnicode_FromString(info.blend.c_str()))
+        && put(d, "passthrough", boolean(info.passthrough))
         && put(d, "hand_tracking", boolean(info.handTracking))
         && put(d, "floor", PyUnicode_FromString(info.floor.c_str()));
     if (!ok) {
@@ -388,10 +392,11 @@ PyMethodDef methods[] = {
      "frame is None when no frame was begun, else render() must follow"},
     {"render", xr_render, METH_NOARGS, "render() -> (running, message): draws both eyes and ends the frame"},
     {"set_background", keywords(xr_set_background), METH_VARARGS | METH_KEYWORDS,
-     "set_background(r, g, b, a=1.0): the colour behind everything (0 .. 1)"},
+     "set_background(r, g, b, a=1.0): the colour behind everything (0 .. 1); alpha under 1 shows the "
+     "real room there while info()['passthrough']"},
     {"haptic", keywords(xr_haptic), METH_VARARGS | METH_KEYWORDS,
      "haptic(hand, seconds, amplitude) -> bool: a buzz on a controller (0 left, 1 right)"},
-    {"info", xr_info, METH_NOARGS, "info() -> dict: runtime, eye, blend, hand_tracking, floor ({} when not running)"},
+    {"info", xr_info, METH_NOARGS, "info() -> dict: runtime, eye, blend, passthrough, hand_tracking, floor ({} when not running)"},
     {"stop", xr_stop, METH_NOARGS, "stop(): end the VR session"},
     {"status", xr_status, METH_NOARGS, "status() -> str: runtime, eye size, frames shown, late frames"},
     {"exit_asked", xr_exit_asked, METH_NOARGS,

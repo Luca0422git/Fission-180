@@ -219,20 +219,37 @@ gl4es sources cited below: `.fission180-cache/android/src/coin-gl4es/gl4es/` (th
 ### 2.6 Real see-through (passthrough)
 
 Meta's runtime offers its own apps only an opaque blend; see-through is the `XR_FB_passthrough` layer
-under the pictures. The module (`xr_view.cpp:872-953`, `:1420`):
-- makes the passthrough feature and a reconstruction layer **paused** at session start (cameras off);
+under the pictures. The module (`xr_view.cpp`: `createPassthrough`, `showRoom`, `dropPassthrough`,
+`passthroughChanged`, `endFrame`):
+- enables `XR_FB_passthrough` when the runtime lists it, and makes the passthrough feature and a
+  reconstruction layer (`XR_PASSTHROUGH_LAYER_PURPOSE_RECONSTRUCTION_FB`) **paused** at session start
+  (cameras off);
 - at each frame with pictures, when Python's background alpha is under 1: starts / resumes them,
-  submits the passthrough layer first, then the pictures with `BLEND_TEXTURE_SOURCE_ALPHA`; the clear
-  colour is premultiplied as on the PC (alpha 0 = the room); when alpha is 1 again, pauses them;
-- reports `info()["blend"] == "alpha"` when see-through is possible (`:1524`), so Python's existing rule
-  (`vr_settings_core.void`, `vr_settings_core.py:153-161`: alpha 0 for a black key on an "alpha" runtime)
-  works unchanged: **on the Quest the black background key shows the real room**;
-- falls back to the PC way (the runtime's own `ALPHA_BLEND`, if it offers it) when passthrough is
-  missing or refused; a start the runtime refuses is logged once and not retried.
+  submits the passthrough layer first, then the pictures with `BLEND_TEXTURE_SOURCE_ALPHA`
+  (premultiplied: no `UNPREMULTIPLIED_ALPHA` bit), the eyes cleared to (0, 0, 0, 0) where nothing is
+  drawn; when alpha is 1 again, pauses them (log lines "passthrough on: ..." / "passthrough paused");
+- reports it to Python: `info()["passthrough"]` (True while the room can show; `info()["blend"]` is
+  "alpha" then too, as before);
+- gives passthrough up for the rest of the session when the runtime refuses to start it, or sends
+  `XR_TYPE_EVENT_DATA_PASSTHROUGH_STATE_CHANGED_FB` with `NON_RECOVERABLE_ERROR` (one log line
+  "passthrough off for this VR session: ..."): the pictures are opaque again (or the runtime's own
+  `ALPHA_BLEND`, if it offers one) and `info()["passthrough"]` says False; `REINIT_REQUIRED` makes the
+  feature and layer again; a recoverable error and its end are only logged;
+- prefers the layer over the runtime's `ALPHA_BLEND` when both exist: the layer lets the cameras be
+  paused whenever the room is not wanted (battery, GPU time).
 
-The PC behaviour is unchanged (Virtual Desktop keys out the colour; `ALPHA_BLEND` runtimes as before).
-**For every key colour to be see-through on the Quest** (not only black), Python's `void()` would need
-one more rule; that is Python (W5), not this module (decision for the coordinator).
+Python (2026-12-15, Luca: "the keying option is there, but there is no pass-through option"):
+**Passthrough** is its own switch (`vr_settings.passthrough()`, on by default; the ≡ menu's first VR row
+and the VR page's YOUR ROOM, only while `info()["passthrough"]`); while it shows, the void's alpha is 0
+(`vr_settings_core.void`) and the skybox and floor grid are hidden. Keying and passthrough exclude each
+other. Before, the only way was a black green-screen key (`void`'s old rule), which is gone.
+`vr_view.Context.follow_headset` reads `info()` every 36 frames, so a passthrough the headset gave up
+is noticed (VR's message line says so). Coin writes alpha with the colour's blend factors, so
+see-through things let somewhat more of the room through than exact "over" compositing would
+(`docs/fission180/vr-view.md`, known limits).
+
+The PC behaviour is unchanged (Virtual Desktop keys out the colour; `ALPHA_BLEND` runtimes report
+`info()["passthrough"]` True and get the same switch).
 
 ### 2.7 Controllers and hands
 
@@ -343,8 +360,9 @@ is linked on Android too, so NEEDED says `libpython3.11.so`.
   (RGBA8, RGB10_A2, sRGB with the encoding on): compare the colours with the PC's, since the runtime reads
   those as linear (OpenXR specification) and they may come out lighter; whether Meta's runtime does so
   for RGBA8 was not checked here.
-- Passthrough: the black background key shows the room; the cameras stop when it is switched off;
-  needs `com.oculus.feature.PASSTHROUGH` in the manifest (else logged "passthrough refused").
+- Passthrough: the room shows at the start (on by default), ≡ > Passthrough switches it, the cameras
+  stop when it is off (logcat "passthrough paused"); needs `com.oculus.feature.PASSTHROUGH` in the
+  manifest (it is there: else logged "passthrough refused"). Steps: `work-test.md`, Quest 3.
 - Touch Plus / Pro profiles accepted (else listed in the start message) and every button / touch read.
 - Hand tracking joints (needs the manifest entries below).
 - Headset off and on again: VR pauses and comes back without a restart. Note: Qt stops running timers

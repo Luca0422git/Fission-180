@@ -79,6 +79,11 @@ struct SessionInfo
     std::string runtime;
     int eyeWidth = 0, eyeHeight = 0;
     std::string blend;  // "opaque", "alpha" or "additive"
+    // Passthrough: the real room can show behind the pictures now, wherever the background's
+    // alpha is under 1 (the Quest: Meta's XR_FB_passthrough layer; elsewhere: a runtime that
+    // blends with the real world). False when the runtime has neither, or the headset refused or
+    // lost it during this session (it is then not offered again until the next start).
+    bool passthrough = false;
     bool handTracking = false;
     std::string floor;  // "headset" (the room's y = 0 is the real floor) or "guess"
 };
@@ -108,8 +113,9 @@ public:
     // Without a begun frame it does nothing and returns true. The GL context must be current.
     bool render(std::string& message);
 
-    // The colour behind everything (0 .. 1). alpha only counts with a see-through runtime.
-    // Kept until changed, also across stop() and start().
+    // The colour behind everything (0 .. 1). alpha only counts while info().passthrough: under 1,
+    // the real room shows there (on the Quest the headset's cameras run only then; alpha 1 pauses
+    // them). Kept until changed, also across stop() and start().
     void setBackground(double r, double g, double b, double a);
 
     // A buzz on a controller (hand 0 left, 1 right). False when it could not be sent.

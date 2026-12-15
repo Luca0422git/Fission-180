@@ -587,6 +587,32 @@ class MenuModel(unittest.TestCase):
                                     or oy + oh <= y + 1e-9, (b.action, o.action))
         self.assertEqual(menu().find(("close_vr",)).rect, close.rect)  # (a PC again: unchanged)
 
+    def test_passthrough_only_where_the_headset_can_show_the_room(self):
+        """Luca, 2026-12-15 (Fission on the Quest itself): "the keying option is there, but there
+        is no pass-through option". None: the headset cannot show the real room (no row)."""
+        pc = menu()
+        self.assertIsNone(pc.find(("passthrough",)))
+        for shown in (False, True):
+            quest = menu(passthrough=shown)
+            row = quest.find(("passthrough",))
+            self.assertIsNotNone(row)
+            self.assertEqual((row.kind, row.label, row.checked), ("toggle", core.PASSTHROUGH_LABEL, shown))
+            inner = core.MENU_W - 2 * core.PAD
+            self.assertAlmostEqual(row.rect[2], inner)  # (the whole width: its label fits)
+            # VR's section's first row: under the AI panel's, above Reset to true size
+            self.assertLess(quest.find(("ai_panel",)).rect[1], row.rect[1])
+            self.assertLess(row.rect[1], quest.find(("reset",)).rect[1])
+            self.assertAlmostEqual(quest.height, pc.height + core.ROW_M + core.GAP)
+            self.assertEqual(len(quest.buttons), len(pc.buttons) + 1)
+            for b in quest.buttons:  # (none on another)
+                x, y, w, h = b.rect
+                self.assertLessEqual(y + h, quest.height + 1e-9)
+                for o in quest.buttons:
+                    if o is not b:
+                        ox, oy, ow, oh = o.rect
+                        self.assertTrue(x + w <= ox + 1e-9 or ox + ow <= x + 1e-9 or y + h <= oy + 1e-9
+                                        or oy + oh <= y + 1e-9, (b.action, o.action))
+
     def test_the_ai_panel(self):
         """Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI working in
         real time in VR": a row of its own (AI) between the toolbar tabs and VR's section, ticked
@@ -1101,6 +1127,24 @@ class VrPage(unittest.TestCase):
             self.assertIn(("smoothing", name), actions)
         self.assertTrue(any(text == "VR" for _rect, text in page.headers))
 
+    def test_passthrough_beside_keying_only_where_offered(self):
+        page = vr_page()
+        self.assertIsNone(page.find(("passthrough",)))
+        self.assertFalse(any(text == "YOUR ROOM" for _rect, text in page.headers))
+        on = vr_page(keying=False, passthrough=True)
+        switch = on.find(("passthrough",))
+        self.assertEqual((switch.kind, switch.label, switch.checked), ("toggle", core.PASSTHROUGH_LABEL, True))
+        self.assertAlmostEqual(switch.rect[2], core.MENU_W - 2 * core.PAD)  # (the whole width: its label fits)
+        self.assertTrue(any(text == "YOUR ROOM" for _rect, text in on.headers))
+        self.assertEqual(on.note[1], core.NOTE_PASSTHROUGH_ON)  # (keying off: the room, not a dark void)
+        self.assertLess(switch.rect[1], on.find(("keying",)).rect[1])  # (above GREEN SCREEN)
+        self.assertAlmostEqual(on.find(("keying",)).rect[0], switch.rect[0])  # (in the same column as Keying)
+        self.assertGreater(on.height, page.height)
+        off = vr_page(keying=True, passthrough=False)
+        self.assertFalse(off.find(("passthrough",)).checked)
+        self.assertEqual(off.note[1], core.NOTE_MATCH)
+        self.assertEqual(vr_page(keying=False, passthrough=False).note[1], core.NOTE_OFF)
+
     def test_controller_size_choices(self):
         # Luca (2026-12-13): the controllers are "a tad bit small" (vr_settings_core.CONTROLLER_SIZES)
         page = vr_page(controller_size=1.2)
@@ -1315,6 +1359,20 @@ class NewSettings:
         self.smooth = level
 
 
+class PassthroughSettings(NewSettings):
+    """vr_settings with passthrough (2026-12-15): off here, to see it change."""
+
+    def __init__(self):
+        super().__init__()
+        self.passthrough_on = False
+
+    def passthrough(self):
+        return self.passthrough_on
+
+    def set_passthrough(self, on):
+        self.passthrough_on = bool(on)
+
+
 class OldSettings:
     """vr_settings before round 2: five named colours, 0..1."""
 
@@ -1361,6 +1419,33 @@ class SettingsAdapter(unittest.TestCase):
         self.assertEqual([n for n, _l in st.skyboxes()], list(NewSettings.SKYBOXES))
         self.assertEqual([n for n, _l in st.smoothings()], ["off", "normal", "strong"])
 
+    def test_passthrough_and_keying_exclude_each_other(self):
+        module = NewSettings()  # (keying on; no passthrough of its own: kept here, on by default)
+        st = core.Settings(module)
+        self.assertTrue(st.passthrough())
+        self.assertIsNone(st.passthrough_offer(False), "not offered where the headset cannot")
+        self.assertIs(st.passthrough_offer(True), False, "keying wins")
+        st.set_passthrough(True)
+        self.assertFalse(module.on, "passthrough on turns keying off")
+        self.assertIs(st.passthrough_offer(True), True)
+        st.set_keying(True)
+        self.assertTrue(module.on)
+        self.assertFalse(st.passthrough(), "keying on turns passthrough off")
+        self.assertIs(st.passthrough_offer(True), False)
+        st.set_keying(False)
+        self.assertFalse(st.passthrough(), "keying off leaves passthrough as it is")
+
+    def test_passthrough_kept_by_vr_settings(self):
+        module = PassthroughSettings()
+        st = core.Settings(module)
+        self.assertFalse(st.passthrough())
+        st.set_passthrough(True)
+        self.assertEqual((module.passthrough_on, module.on), (True, False))
+        self.assertIs(st.passthrough_offer(True), True)
+        st.set_passthrough(False)
+        self.assertEqual((module.passthrough_on, module.on), (False, False))
+        self.assertIs(st.passthrough_offer(True), False)
+
     def test_apply_asks_vr_to_read_them_again(self):
         ctx = Ctx(apply=True)
         core.Settings(NewSettings()).apply(ctx)
@@ -1396,11 +1481,15 @@ class SettingsAdapter(unittest.TestCase):
             self.assertTrue(st.keying())
             self.assertEqual(st.skybox(), "off")
             self.assertEqual(st.smoothing(), "strong")  # (the default, vr_settings_core's)
+            self.assertTrue(st.passthrough())  # (the default, vr_settings_core's)
             st.set_rgb((1, 2, 3))
             st.set_keying(False)
             st.set_skybox("city")
             st.set_smoothing("off")
             self.assertEqual((st.rgb(), st.keying(), st.skybox(), st.smoothing()), ((1, 2, 3), False, "city", "off"))
+            st.set_passthrough(False)
+            self.assertFalse(st.passthrough())
+            self.assertIs(st.passthrough_offer(True), False)
             st.apply(Ctx(apply=False))
             st.apply(Broken())
             st.apply(None)

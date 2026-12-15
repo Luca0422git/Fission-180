@@ -22,6 +22,12 @@ WITHOUT pictures (a black frame in the headset: its wait() ends a frame still be
 xr_view.cpp Session::wait), i.e. every wait() while a frame is begun. end / end_exiting: the next
 wait() ends the session, as the headset leaving (or, with end_exiting, as the runtime asking the
 app to quit: exit_asked() then says so).
+
+passthrough: the pretend headset can show the real room (as the Quest's XR_FB_passthrough layer):
+info() then says "passthrough": True (blend "alpha"); False (the default) is a headset without it
+(Monado, Virtual Desktop). A test may change it while VR runs (False: the headset lost its
+cameras). room_shown: what the real module would do at each render(): the room shows (the cameras
+run) while passthrough and the background's alpha is under 1; room_frames counts those frames.
 """
 
 import time
@@ -34,8 +40,11 @@ PACE_S = 0.004  # a real wait() blocks until the headset's next frame
 
 
 class FakeXR:
-    def __init__(self, waking=3, head=HEAD):
+    def __init__(self, waking=3, head=HEAD, passthrough=False):
         self.running = False
+        self.passthrough = bool(passthrough)  # the headset can show the real room (XR_FB_passthrough)
+        self.room_shown = False  # the real room shows now (the cameras run): passthrough, alpha under 1
+        self.room_frames = 0
         self.waking = int(waking)
         self.head = tuple(head)
         self.root = None
@@ -81,7 +90,9 @@ class FakeXR:
         self.resolution_scale = float(resolution_scale)
         self.end = None
         self.exiting = False
-        return True, "VR session started on a pretend headset: 128x128 per eye, no see-through"
+        self.room_shown = False
+        return True, "VR session started on a pretend headset: 128x128 per eye, %s" % (
+            "see-through (passthrough) possible" if self.passthrough else "no see-through")
 
     def wait(self):
         self._note("wait")
@@ -114,6 +125,8 @@ class FakeXR:
             return True, ""
         self.begun -= 1
         self.renders += 1
+        self.room_shown = self.passthrough and self.background[3] < 1.0  # (xr_view.cpp: endFrame, showRoom)
+        self.room_frames += self.room_shown
         return True, ""
 
     def set_background(self, r, g, b, a=1.0):
@@ -129,8 +142,8 @@ class FakeXR:
         self._note("info")
         if not self.running:
             return {}
-        return {"runtime": "a pretend headset", "eye": (128, 128), "blend": "opaque",
-                "hand_tracking": False, "floor": "headset"}
+        return {"runtime": "a pretend headset", "eye": (128, 128), "blend": "alpha" if self.passthrough else "opaque",
+                "passthrough": self.passthrough, "hand_tracking": False, "floor": "headset"}
 
     def stop(self):
         self._note("stop")
@@ -140,6 +153,7 @@ class FakeXR:
             self.problems.append("stop() while a frame was begun (render() was not called)")
         self.running = False
         self.begun = 0
+        self.room_shown = False  # (the real module frees the passthrough layer: the cameras stop)
 
     def status(self):
         self._note("status")
