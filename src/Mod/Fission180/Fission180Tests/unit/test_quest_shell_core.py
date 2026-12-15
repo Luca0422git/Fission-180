@@ -2,7 +2,9 @@
 """The Quest's shell (fission180/quest_shell_core.py): what the first Quest version leaves out
 (and that it is everything of its kind, in every tab and menu that stays), the ≡ menu's Recent
 page, the start card's place, the update and folder words; and the PC-side hooks they feed
-(vr_menus_core's quick row, note and titled page; browser_core's DRAWINGS). Runs without FreeCAD."""
+(vr_menus_core's quick row, note and titled page; browser_core's DRAWINGS). What a phone or
+tablet leaves out (PHONE: Simulation, Manufacture and DWG export only; drawings stay). Runs
+without FreeCAD."""
 
 import copy
 import math
@@ -25,6 +27,11 @@ from fission180 import vr_menus_core  # noqa: E402
 LEFT_OUT_KINDS = re.compile(
     r"^Fission180_(Drawing|NewDrawing|Sim|Cam(?!era)|AnimPublishVideo$|VR$)"
 )
+
+
+# What a phone or tablet leaves out (no FEM, no CAM in the APK; a DWG needs a PC program): every
+# Simulation and Manufacture command, and Export DWG. Drawings, video and the rest stay.
+PHONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$)")
 
 
 def commands_in(items):
@@ -132,6 +139,120 @@ class LeftOutTest(unittest.TestCase):
 
     def test_export_types_without_dwg(self):
         self.assertEqual(core.export_types(["STEP", "DWG", "DXF", "STL (Binary)"]), ["STEP", "DXF", "STL (Binary)"])
+
+
+def every_command():
+    """(where, label, name) of every command a ribbon entry runs: every tab, the File menu, the
+    quick-access row, the navigation bar and every marking menu."""
+    places = [("%s/%s" % (t["id"], g["id"]), g["items"]) for t in cfg.TABS for g in t["groups"]]
+    places += [(name, getattr(cfg, name)) for name in dir(cfg)
+               if name.endswith(("MARKING_MENU", "MARKING_LIST")) or name in ("FILE_MENU", "QUICK_ACCESS", "NAV_BAR")]
+    return [(where, label, name) for where, items in places for label, name in commands_in(items)]
+
+
+class PhoneTest(unittest.TestCase):
+    """A phone or tablet (flat mode): only what the APK cannot do is left out."""
+
+    phone = core.PHONE
+
+    def test_workspaces(self):
+        for workspace in ("simulation", "manufacture"):
+            self.assertTrue(self.phone.left_out_workspace(workspace), workspace)
+        for workspace in ("design", "animation", "view", "drawing"):
+            self.assertFalse(self.phone.left_out_workspace(workspace), workspace)
+
+    def test_tabs(self):
+        ids = [t["id"] for t in cfg.TABS]
+        for tab_id in ("sim_setup", "sim_results", "cam_milling"):
+            self.assertIn(tab_id, ids)
+            self.assertTrue(self.phone.left_out_tab(tab_id), tab_id)
+        kept = [t for t in ids if not self.phone.left_out_tab(t)]
+        self.assertEqual(kept, [t for t in ids if t not in ("sim_setup", "sim_results", "cam_milling")])
+        self.assertIn("drawing", kept)  # (TechDraw is in the APK: drawings stay)
+        self.assertIn("anim_animation", kept)
+
+    def test_every_simulation_and_manufacture_command_and_only_those(self):
+        # (wherever a ribbon entry runs it: a new command of either kind is left out by itself,
+        # its tab being left out; one of another kind is never)
+        found = every_command()
+        self.assertTrue(found)
+        wrong = [(where, label, name) for where, label, name in found
+                 if bool(PHONE_KINDS.match(name)) != self.phone.left_out_command(name)]
+        self.assertEqual(wrong, [])
+        for name in ("Fission180_SimNewStudy", "Fission180_SimResultsFinish", "Fission180_CamNewSetup",
+                     "Fission180_CamGenerate", "Fission180_DrawingExportDWG", "Fission180_SimSolve#2"):
+            self.assertTrue(self.phone.left_out_command(name), name)
+        for name in ("Fission180_NewDrawing", "Fission180_NewDrawingFromAnimation", "Fission180_DrawingExportPDF",
+                     "Fission180_AnimPublishVideo", "Fission180_CameraPerspective", "Fission180_Extrude",
+                     "Std_Undo", "Fission180_Fit", ""):
+            self.assertFalse(self.phone.left_out_command(name), name)
+
+    def test_the_tabs_that_stay_lose_export_dwg_only(self):
+        for tab in cfg.TABS:
+            if self.phone.left_out_tab(tab["id"]):
+                continue
+            for group in tab["groups"]:
+                kept = flat_labels(self.phone.keep_items(group["items"], cfg.SEP))
+                whole = flat_labels(group["items"])
+                if group is cfg.DRAWING_EXPORT:
+                    self.assertEqual(kept, [label for label in whole if label != "Export DWG"])
+                else:
+                    self.assertEqual(kept, whole, (tab["id"], group["id"]))
+        # INSPECT and SELECT are in the left-out tabs too: they stay whole
+        for group in (cfg.INSPECT, cfg.SELECT):
+            self.assertEqual(self.phone.keep_items(group["items"], cfg.SEP), group["items"])
+
+    def test_file_menu_and_browser_menus_stay(self):
+        self.assertEqual(self.phone.keep_items(cfg.FILE_MENU, cfg.SEP), cfg.FILE_MENU)
+        for kind, entries in browser_core.MENUS.items():
+            self.assertEqual(self.phone.keep_menu(entries), list(entries), kind)
+
+    def test_export_types_without_dwg(self):
+        self.assertEqual(self.phone.export_types(["STEP", "DXF", "DWG", "STL (Binary)"]),
+                         ["STEP", "DXF", "STL (Binary)"])
+
+    def test_words(self):
+        self.assertEqual(self.phone.ON_THE_PC, "Simulation and Manufacture are on the PC")
+        self.assertNotIn("Drawing", self.phone.ON_THE_PC)  # (drawings are on the phone)
+        self.assertTrue(core.PHONE_REFUSED.startswith(self.phone.ON_THE_PC))
+        self.assertIn("kept", core.PHONE_REFUSED)
+
+    def test_tab_commands(self):
+        tabs = [
+            {"id": "a", "groups": [{"items": [cfg.item("One", "One"), cfg.SEP, cfg.item("Both", ("Both", "Both2#1")),
+                                              cfg.sub("More", [cfg.item("Two", "Two#3")]),
+                                              cfg.item("Later", None)]}]},
+            {"id": "b", "groups": [{"items": [cfg.item("Both", "Both"), cfg.item("Three", "Three")]}]},
+        ]
+        self.assertEqual(core.tab_commands(tabs, ("a",)), frozenset(("One", "Both2", "Two")))
+        self.assertEqual(core.tab_commands(tabs, ("b",)), frozenset(("Three",)))
+        self.assertEqual(core.tab_commands(tabs, ()), frozenset())
+
+
+class QuestUnchangedTest(unittest.TestCase):
+    """The Quest's list is this module's LEFT_OUT_* names, and the module's own functions are its
+    (vr_menus.LEAVE_OUT is the module): a phone's list changes nothing there."""
+
+    def test_quest_is_the_modules_lists(self):
+        quest = core.QUEST
+        self.assertEqual(quest.ON_THE_PC, core.ON_THE_PC)
+        self.assertEqual(quest.workspaces, core.LEFT_OUT_WORKSPACES)
+        self.assertEqual(quest.tabs, core.LEFT_OUT_TABS)
+        self.assertEqual(quest.command_names(), core.LEFT_OUT_COMMANDS)
+        self.assertEqual(quest.export_types_left_out, core.LEFT_OUT_EXPORT_TYPES)
+        self.assertEqual(quest.browser, core.LEFT_OUT_BROWSER)
+        self.assertEqual(core.ON_THE_PC, "Drawings, Simulation and Manufacture are on the PC")
+        for name in ("left_out_command", "left_out_entry", "left_out_workspace", "left_out_tab", "keep_items",
+                     "keep_menu", "export_types"):
+            self.assertIs(getattr(core, name).__self__, quest, name)
+
+    def test_the_quest_still_leaves_out_drawings_and_the_phone_not(self):
+        self.assertTrue(core.left_out_tab("drawing"))
+        self.assertFalse(core.PHONE.left_out_tab("drawing"))
+        self.assertTrue(core.left_out_command("Fission180_NewDrawing"))
+        self.assertFalse(core.PHONE.left_out_command("Fission180_NewDrawing"))
+        self.assertIn("Create Drawing", core.PHONE.keep_menu(["Rename", "-", "Create Drawing"]))
+        self.assertNotIn("Create Drawing", core.keep_menu(["Rename", "-", "Create Drawing"]))
 
 
 class BrowserHookTest(unittest.TestCase):
@@ -306,7 +427,7 @@ class WordsTest(unittest.TestCase):
     def test_no_word_a_test_reads_as_a_problem(self):
         # (the GUI tests' report scan: harness._report_errors)
         texts = [core.AUTO_CHECK_OFF, core.UPDATES_TEXT, core.where_text("/x"), core.saved_in_text("/x"),
-                 core.ON_THE_PC, core.NO_RECENT] + list(core.START_CARD)
+                 core.ON_THE_PC, core.NO_RECENT, core.ON_THE_PHONE, core.PHONE_REFUSED] + list(core.START_CARD)
         for text in texts:
             low = text.lower()
             for word in ("error", "exception", "traceback", "failed", "invalid"):

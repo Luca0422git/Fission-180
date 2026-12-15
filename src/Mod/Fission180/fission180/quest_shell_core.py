@@ -22,6 +22,10 @@ items (.fission180-cache/quest-native/finish-audit/audit.json) this answers:
 - Folders: the Quest has no file browser to open, so "Open the folder afterwards" is unticked
   and hidden, 3D Print saves a file only, and "Show in Folder" says where the file is instead
   (where_text).
+
+The same APK on a phone or tablet (flat mode, fission180/flat_mode.py) leaves out less: only
+what it cannot do, Simulation, Manufacture and DWG export (PHONE, one LeaveOut as the Quest's
+QUEST is; ON_THE_PHONE). fission180/quest_shell.py install_phone puts that in place.
 """
 
 import math
@@ -58,70 +62,150 @@ def _names(command):
     return [str(name).partition("#")[0] for name in names]
 
 
-def left_out_command(name):
-    return str(name or "").partition("#")[0] in LEFT_OUT_COMMANDS
-
-
-def left_out_entry(entry):
-    """A ribbon entry (ribbon_config.item) the first Quest version leaves out: one that runs a
-    left-out command (any of its alternatives); a submenu whose entries are all left out."""
-    if not isinstance(entry, dict):
-        return False
-    if "submenu" in entry:
-        return not keep_items(entry["submenu"])
-    return any(left_out_command(name) for name in _names(entry.get("command")))
-
-
-def left_out_workspace(workspace_id):
-    return workspace_id in LEFT_OUT_WORKSPACES
-
-
-def left_out_tab(tab_id):
-    return tab_id in LEFT_OUT_TABS
-
-
-def keep_items(items, separator=None):
-    """A menu's entries (ribbon_config's: dicts, `separator` between parts; a submenu is kept
-    with its own entries kept) without the left-out ones; no separator first, last or twice
-    in a row. A new list: the ribbon's own data is never changed."""
-    out = []
+def _item_names(items):
+    """Every command name the entries of a menu run (submenus too; separators skipped)."""
     for entry in items:
-        if entry is separator:
-            if out and out[-1] is not separator:
-                out.append(separator)
+        if not isinstance(entry, dict):
             continue
-        if isinstance(entry, dict) and "submenu" in entry:
-            kept = keep_items(entry["submenu"], separator)
-            if kept:
-                copy = dict(entry)
-                copy["submenu"] = kept
-                out.append(copy)
-            continue
-        if not left_out_entry(entry):
-            out.append(entry)
-    while out and out[-1] is separator:
-        out.pop()
-    return out
+        if "submenu" in entry:
+            yield from _item_names(entry["submenu"])
+        else:
+            yield from _names(entry.get("command"))
 
 
-def keep_menu(entries, left_out=LEFT_OUT_BROWSER, separator=SEPARATOR):
-    """A right-click menu's labels (browser_core.MENUS: "-" between parts) without the
-    left-out ones, tidied as keep_items."""
-    out = []
-    for label in entries:
-        if label == separator:
-            if out and out[-1] != separator:
-                out.append(separator)
-        elif label not in left_out:
-            out.append(label)
-    while out and out[-1] == separator:
-        out.pop()
-    return out
+def tab_commands(tabs, tab_ids):
+    """The commands only the tabs `tab_ids` of `tabs` (ribbon_config.TABS) offer: in a group of
+    theirs and in no group of another tab (INSPECT and SELECT, which every tab has, stay)."""
+    inside, outside = set(), set()
+    for tab in tabs:
+        names = inside if tab.get("id") in tab_ids else outside
+        for group in tab.get("groups", ()):
+            names.update(_item_names(group.get("items", ())))
+    return frozenset(inside - outside)
 
 
-def export_types(names):
-    """The Export dialog's Type names the Quest offers (DWG left out)."""
-    return [name for name in names if name not in LEFT_OUT_EXPORT_TYPES]
+class LeaveOut:
+    """What Fission leaves out on one kind of device, and the one line that says where it is
+    (ON_THE_PC): the Quest's (QUEST: this module's LEFT_OUT_* names, and its functions below) and
+    a phone's or tablet's (PHONE). The hooks that use it (vr_menus, ribbon_ui, search_ui...) take
+    one of these, or this module (the Quest's). The ribbon's own data is never changed.
+
+    workspaces: ribbon_ui.WORKSPACES ids; tabs: ribbon_config.TABS ids; commands: names;
+    of_tabs: True to leave out, too, every command only the left-out tabs offer (tab_commands,
+    from ribbon_config.TABS the first time it is asked); export_types: the Export dialog's Type
+    names; browser: the browser's right-click entries."""
+
+    def __init__(self, on_the_pc, workspaces=(), tabs=(), commands=(), of_tabs=False, export_types=(),
+                 browser=()):
+        self.ON_THE_PC = on_the_pc
+        self.workspaces = tuple(workspaces)
+        self.tabs = tuple(tabs)
+        self.commands = frozenset(commands)
+        self.of_tabs = bool(of_tabs)
+        self.export_types_left_out = tuple(export_types)
+        self.browser = tuple(browser)
+        self._tabs_commands = None
+
+    def command_names(self):
+        """Every command left out."""
+        if not self.of_tabs:
+            return self.commands
+        if self._tabs_commands is None:
+            from . import ribbon_config
+
+            self._tabs_commands = tab_commands(ribbon_config.TABS, self.tabs)
+        return self.commands | self._tabs_commands
+
+    def left_out_command(self, name):
+        return str(name or "").partition("#")[0] in self.command_names()
+
+    def left_out_entry(self, entry):
+        """A ribbon entry (ribbon_config.item) left out: one that runs a left-out command (any of
+        its alternatives); a submenu whose entries are all left out."""
+        if not isinstance(entry, dict):
+            return False
+        if "submenu" in entry:
+            return not self.keep_items(entry["submenu"])
+        return any(self.left_out_command(name) for name in _names(entry.get("command")))
+
+    def left_out_workspace(self, workspace_id):
+        return workspace_id in self.workspaces
+
+    def left_out_tab(self, tab_id):
+        return tab_id in self.tabs
+
+    def keep_items(self, items, separator=None):
+        """A menu's entries (ribbon_config's: dicts, `separator` between parts; a submenu is kept
+        with its own entries kept) without the left-out ones; no separator first, last or twice
+        in a row. A new list: the ribbon's own data is never changed."""
+        out = []
+        for entry in items:
+            if entry is separator:
+                if out and out[-1] is not separator:
+                    out.append(separator)
+                continue
+            if isinstance(entry, dict) and "submenu" in entry:
+                kept = self.keep_items(entry["submenu"], separator)
+                if kept:
+                    copy = dict(entry)
+                    copy["submenu"] = kept
+                    out.append(copy)
+                continue
+            if not self.left_out_entry(entry):
+                out.append(entry)
+        while out and out[-1] is separator:
+            out.pop()
+        return out
+
+    def keep_menu(self, entries, left_out=None, separator=SEPARATOR):
+        """A right-click menu's labels (browser_core.MENUS: "-" between parts) without the
+        left-out ones (`left_out`, default this device's browser entries), tidied as keep_items."""
+        left_out = self.browser if left_out is None else left_out
+        out = []
+        for label in entries:
+            if label == separator:
+                if out and out[-1] != separator:
+                    out.append(separator)
+            elif label not in left_out:
+                out.append(label)
+        while out and out[-1] == separator:
+            out.pop()
+        return out
+
+    def export_types(self, names):
+        """The Export dialog's Type names offered (DWG left out)."""
+        return [name for name in names if name not in self.export_types_left_out]
+
+
+QUEST = LeaveOut(ON_THE_PC, LEFT_OUT_WORKSPACES, LEFT_OUT_TABS, LEFT_OUT_COMMANDS,
+                 export_types=LEFT_OUT_EXPORT_TYPES, browser=LEFT_OUT_BROWSER)
+
+# the Quest's, as this module's own functions (vr_menus.LEAVE_OUT is this module; browser_core and
+# export_ui call them)
+left_out_command = QUEST.left_out_command
+left_out_entry = QUEST.left_out_entry
+left_out_workspace = QUEST.left_out_workspace
+left_out_tab = QUEST.left_out_tab
+keep_items = QUEST.keep_items
+keep_menu = QUEST.keep_menu
+export_types = QUEST.export_types
+
+
+# -- what a phone or tablet leaves out ------------------------------------------------------------
+# Flat mode (fission180/flat_mode.py: the APK on a phone or tablet, Fission's normal window on the
+# screen). Luca, 2026-12-15: "Make sure that the phone has the correct workspaces." The APK has no
+# FEM and no CAM module of FreeCAD's (its Mod folder: Assembly Draft Fission180 Import Material
+# Measure Mesh MeshPart Part PartDesign Show Sketcher Spreadsheet TechDraw), so Simulation and
+# Manufacture cannot work there: their workspaces, their tabs and every command only their tabs
+# offer are not offered (fission180/quest_shell.py install_phone; entering either says
+# PHONE_REFUSED). Drawings stay (TechDraw is in the APK); DWG export needs a converter program on
+# a PC, as on the Quest. A design that has a study or a setup still opens and keeps them.
+ON_THE_PHONE = "Simulation and Manufacture are on the PC"
+PHONE_REFUSED = ("Simulation and Manufacture are on the PC: open this design there to use them "
+                 "(its studies and setups are kept)")
+PHONE = LeaveOut(ON_THE_PHONE, workspaces=("simulation", "manufacture"),
+                 tabs=("sim_setup", "sim_results", "cam_milling"), commands=("Fission180_DrawingExportDWG",),
+                 of_tabs=True, export_types=("DWG",))
 
 
 # -- the ≡ menu: Recent in Home's place -----------------------------------------------------------
