@@ -89,7 +89,10 @@ define(
     "tool working on another body refuses the ref). of: a body or step id "
     "(default the body being worked on; a step: the solid as it was after that step). "
     "element: faces (default), edges or vertices. select: a selector (default all; for "
-    "vertices only at / all / count). limit: at most this many (default 60).",
+    "vertices only at / all / count). limit: at most this many (default 60). Edges: "
+    "degenerated ones (points with no length, at a pole or a cone's tip) are left out and "
+    "listed under skipped with why; an edge whose curve FreeCAD cannot name has a note and "
+    "its type from points along it.",
     schema(
         {
             "of": step_id("the body or step (default: the body being worked on)"),

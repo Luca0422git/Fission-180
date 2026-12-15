@@ -32,6 +32,7 @@ import re
 import FreeCAD as App
 import Part
 
+from . import edge_kind
 from . import pattern_core as core
 from .pattern_core import PatternError
 
@@ -259,11 +260,11 @@ def _unit(vec):
 
 
 def _is_line(edge):
-    return edge.Curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment")
+    return edge_kind.is_line(edge)
 
 
 def _is_circle(edge):
-    return edge.Curve.TypeId in ("Part::GeomCircle", "Part::GeomArcOfCircle")
+    return edge_kind.is_circle(edge)
 
 
 ORIGIN_NAMES = {

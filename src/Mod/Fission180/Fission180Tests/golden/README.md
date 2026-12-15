@@ -160,3 +160,8 @@ Never use names like `Edge7`. Describe the geometry instead (full list in `fissi
 
 Always give `count`: if a change makes the selector pick different geometry, the model fails
 loudly instead of quietly testing something else.
+
+Degenerated edges (a point kept as an edge where a revolved curve meets its axis, a sphere's
+pole, a cone's tip) are never picked, not even by `"all": true`; an edge whose curve FreeCAD
+cannot name ("undefined curve type") gets its type from points along it
+(`fission180/edge_kind.py`).

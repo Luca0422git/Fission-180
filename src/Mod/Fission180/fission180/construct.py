@@ -34,7 +34,7 @@ try:
 except ImportError:  # the ribbon's unit tests read SPECS without FreeCAD
     App = V = None
 
-from . import labels  # noqa: E402
+from . import edge_kind, labels  # noqa: E402
 
 EPS = 1e-9
 TOL = 1e-6  # mm: "on", "meets", "in one plane"
@@ -274,7 +274,7 @@ def _surface_kind(face):
 
 
 def _curve_kind(edge):
-    return type(edge.Curve).__name__
+    return edge_kind.curve_name(edge)  # ("" for a degenerated edge or an unnamed curve)
 
 
 def is_straight(edge):
