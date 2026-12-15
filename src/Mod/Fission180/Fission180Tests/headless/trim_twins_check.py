@@ -524,6 +524,45 @@ def case_arc_twins():
     App.closeDocument(doc.Name)
 
 
+def case_arc_across_zero():
+    """An arc from -60 to 60 degrees (its angles run across 0), a level line through its
+    middle. Trim the upper piece: the arc is cut back to the line, its lower half and its
+    radius stay."""
+    import math
+
+    tag = "I (an arc across angle 0)"
+    doc, sk = _new()
+    circle = Part.Circle(V(0, 0, 0), V(0, 0, 1), 20.0)
+    arc = sk.addGeometry(Part.ArcOfCircle(circle, -math.pi / 3, math.pi / 3), False)
+    level = _line(sk, (0, 0), (30, 0))
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", arc, 3, -1, 1),
+            Sketcher.Constraint("Radius", arc, 20.0),
+            Sketcher.Constraint("Coincident", level, 1, -1, 1),
+            Sketcher.Constraint("Horizontal", level),
+            Sketcher.Constraint("DistanceX", level, 30.0),
+        ]
+    )
+    _healthy(sk, tag + " before")
+    dof = sk.DoF
+    start = sk.Geometry[arc].StartPoint
+    p = (20.0 * math.cos(math.pi / 6), 20.0 * math.sin(math.pi / 6))
+    if _trim(sk, arc, p, tag):
+        _healthy(sk, tag)
+        _print(sk.DoF <= dof, "%s: degrees of freedom %d -> %d (not more)" % (tag, dof, sk.DoF))
+        g = sk.Geometry[arc]
+        _print(
+            g.TypeId == "Part::GeomArcOfCircle"
+            and (g.StartPoint - start).Length < EXACT
+            and (g.EndPoint - V(20, 0, 0)).Length < EXACT
+            and abs(g.Radius - 20.0) < EXACT,
+            "%s: the arc runs from -60 degrees to the line %s %s" % (tag, g.StartPoint, g.EndPoint),
+        )
+        _print(_tied(sk, arc, 2, "PointOnObject", level), "%s: its new end is on the line" % tag)
+    App.closeDocument(doc.Name)
+
+
 def case_partly_redundant_join():
     """The line across ends where the cut is and is fixed there: a Coincident with its end
     would say the level line's height twice (partly redundant). The new end goes on the line
@@ -566,6 +605,7 @@ def main():
         case_dimension_follows,
         case_arc_twins,
         case_partly_redundant_join,
+        case_arc_across_zero,
     ):
         try:
             case()

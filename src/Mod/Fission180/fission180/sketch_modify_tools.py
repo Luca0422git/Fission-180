@@ -646,12 +646,46 @@ def _join(sketch, geo, pos, joins):
         index = sketch.addConstraint([new])[0]
         if tcore.join_fits(index, before, _health(sketch)):
             return other, other_pos
+        if other_pos:
+            fits, index = _drop_implied(sketch, geo, pos, index, before)
+            if fits:
+                return other, other_pos
         sketch.delConstraint(index, True)
         if removed:
             sketch.addConstraint(removed)
     sketch.solve()
     log("Trim: the new end of curve %d is left free: no tie to the curves there fits" % geo)
     return None
+
+
+def _drop_implied(sketch, geo, pos, index, before):
+    """The Coincident just added at `index` joins the end (geo, pos) to another curve's end,
+    and the solver calls something redundant: a point lying there already held on this curve
+    (PointOnObject), such as a spline's end knot, is now said by the Coincident. Those go when
+    the sketch is then clean and keeps its degrees of freedom (they said nothing more);
+    otherwise they come back. Returns (they went, where the Coincident is now)."""
+    p = sketch.getPoint(geo, pos)
+    implied = []
+    for k, c in enumerate(sketch.Constraints):
+        if k == index or c.Type != "PointOnObject" or c.Second != geo or c.First == geo:
+            continue
+        try:
+            if (sketch.getPoint(c.First, int(c.FirstPos)) - p).Length < 1e-6:
+                implied.append(k)
+        except Exception:
+            continue
+    if not implied:
+        return False, index
+    dof = sketch.DoF
+    cons = sketch.Constraints
+    gone = [cons[k] for k in implied]
+    sketch.delConstraints(implied, False, True)
+    now = index - len(implied)  # (they were all before it)
+    if tcore.join_fits(now, before, _health(sketch)) and sketch.DoF == dof:
+        log("Trim: %d point-on-curve tie(s) now said by the join removed" % len(implied))
+        return True, now
+    sketch.addConstraint(gone)  # back, after the Coincident (which stays at `now`)
+    return False, now
 
 
 def _along(g, p):
@@ -732,10 +766,14 @@ def _cut_back(sketch, geo, pos, point):
     joined."""
     from . import sketch_geometry
 
+    import math
+
     g = sketch.Geometry[geo]
     cut = _along(g, point)
     new = g.copy()
     t = g.parameter(point)
+    if g.TypeId != "Part::GeomLineSegment":  # (an angle: into the arc's own turn)
+        t = g.FirstParameter + (t - g.FirstParameter) % (2.0 * math.pi)
     if pos == END:
         new.setParameterRange(g.FirstParameter, t)
     else:

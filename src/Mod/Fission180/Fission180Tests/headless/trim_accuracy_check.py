@@ -71,7 +71,10 @@ def _control_spline(sk, poles, end_on_corner):
         ]
     )
     sk.addConstraint(Sketcher.Constraint("Coincident", s, 1, 0, 1))
-    if end_on_corner:
+    if end_on_corner == "pole":
+        # as FreeCAD's tool ties the last click: the last pole circle's centre on the line
+        sk.addConstraint(Sketcher.Constraint("PointOnObject", first + len(poles) - 1, 3, 0))
+    elif end_on_corner:
         sk.addConstraint(Sketcher.Constraint("Coincident", s, 2, 0, 2))
     else:
         sk.addConstraint(Sketcher.Constraint("PointOnObject", s, 2, 0))
@@ -183,6 +186,49 @@ def case_luca():
     App.closeDocument(doc.Name)
 
 
+def case_pole_on_line():
+    """As A, but the spline's last pole circle's centre is what lies on the top line (FreeCAD's
+    Control Point Spline tool ties its last click so; the GUI scenario sketch_trim_after_spline
+    D). The line's new end is joined to the spline's end (Coincident), and that pole's tie to
+    the line, which the join now says, goes: nothing redundant is left."""
+    tag = "A2 (the spline's last pole on the line)"
+    doc, sk = _new()
+    _rectangle(sk)
+    end_x = 45.0
+    poles = [(0, 10), (-2, 22), (25, 32), (32, 18), (48, 40), (55, 20), (end_x + 2, 13), (end_x, 10)]
+    _control_spline(sk, poles, end_on_corner="pole")
+    sk.solve()
+    _healthy(sk, tag + " before")
+    before = mt.snapshot(sk, skip={0})
+    spline = _splines(sk)[0]
+    dof = sk.DoF
+    if _trim(sk, (0, (20.0, T)), tag):
+        _print(mt.moved_curves(sk, before) == 0, "%s: no other curve moved" % tag)
+        after = _splines(sk)[0]
+        worst = max((p - q).Length for p, q in zip(spline.getPoles(), after.getPoles()))
+        _print(worst < EXACT, "%s: the spline's control points are where they were (%.2e mm)" % (tag, worst))
+        tops = _top_lines(sk)
+        _print(
+            len(tops) == 1 and abs(tops[0][1] - end_x) < EXACT and abs(tops[0][2] - R) < EXACT,
+            "%s: what is left of the top runs from the spline's end to the corner %s" % (tag, tops),
+        )
+        s = [i for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomBSplineCurve"][0]
+        if tops:
+            stub = tops[0][0]
+            joined = any(
+                c.Type == "Coincident"
+                and {(c.First, int(c.FirstPos)), (c.Second, int(c.SecondPos))} in (
+                    {(stub, 1), (s, 2)}, {(stub, 2), (s, 2)})
+                for c in sk.Constraints
+            )
+            _print(joined, "%s: the line's new end is joined to the spline's end (Coincident)" % tag)
+        # the top-left corner, which the piece held level with the top-right one, can move up
+        # and down now (+1, as in Fusion); nothing else
+        _print(sk.DoF <= dof + 1, "%s: degrees of freedom %d -> %d" % (tag, dof, sk.DoF))
+        _healthy(sk, tag)
+    App.closeDocument(doc.Name)
+
+
 def case_corners():
     tag = "B (spline from corner to corner)"
     doc, sk = _new()
@@ -258,7 +304,14 @@ def case_dimensioned_line():
 
 
 def main():
-    for case in (case_luca, case_corners, case_fit, case_circle, case_dimensioned_line):
+    for case in (
+        case_luca,
+        case_pole_on_line,
+        case_corners,
+        case_fit,
+        case_circle,
+        case_dimensioned_line,
+    ):
         try:
             case()
         except Exception as exc:  # a case that breaks is a failed check, not a crash
