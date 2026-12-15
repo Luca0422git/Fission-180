@@ -16,6 +16,8 @@ B  the main window is on the screen (not WA_DontShowOnScreen, exposed), full scr
 C  a design (a box): the flat screen sits in its 3D view, has an OpenGL context and draws it
    (its picture is not blank: the box's colours are in it); the 3D view's own OpenGL widget made
    no context; a pick at the view's middle still finds the box (touches go to the view).
+C2 FreeCAD's on-top layer (So3DAnnotation: drag arrows, angle discs, Create Sketch's plane squares)
+   is drawn: a red cube put in it shows in the flat screen's picture.
 D  one OpenGL context draws Coin: every picture of the design was drawn in the flat screen's
    context (quest_gl's guard), and no other OpenGL widget made a context. A second design: the
    screen moves into its view (same context), draws it; back to the first: the same.
@@ -256,6 +258,43 @@ def c_drawn():
 
 
 # -- D --------------------------------------------------------------------------------------------
+def c_on_top():
+    """FreeCAD's on-top layer (So3DAnnotation: Fission's drag arrows, angle discs, Create Sketch's
+    plane squares) is drawn by the flat screen: a red cube put in it shows (2026-12-15: on a phone
+    the layer only queued itself for FreeCAD's own pass, which never runs there: no arrows)."""
+    from pivy import coin
+
+    view, _gl = _view_gl(S["doc"])
+    kind = coin.SoType.fromName("So3DAnnotation")
+    h.check("C FreeCAD has its on-top layer (So3DAnnotation)", not kind.isBad())
+    if kind.isBad():
+        return
+    layer = kind.createInstance()
+    light = coin.SoLightModel()
+    light.model = coin.SoLightModel.BASE_COLOR
+    colour = coin.SoBaseColor()
+    colour.rgb = (1.0, 0.0, 0.0)
+    place = coin.SoTranslation()
+    place.translation = (20.0, 10.0, 12.0)
+    cube = coin.SoCube()
+    cube.width = cube.height = cube.depth = 12.0
+    for node in (light, colour, place, cube):
+        layer.addChild(node)
+    root = view.getSceneGraph()
+    root.addChild(layer)
+    try:
+        image = _screen().grabFramebuffer()  # (draws a new picture: paintGL)
+        red = 0
+        for y in range(0, image.height(), 3):
+            for x in range(0, image.width(), 3):
+                c = image.pixel(x, y)
+                red += ((c >> 16) & 255) > 200 and ((c >> 8) & 255) < 60 and (c & 255) < 60
+        image.save(h.OUT_DIR + "/flat_mode-on-top.png")
+        h.check("C ... a cube in it is drawn by the flat screen (red pixels in its picture)", red > 20, red)
+    finally:
+        root.removeChild(layer)
+
+
 def d_one_context():
     from fission180 import quest_gl
 
@@ -446,7 +485,7 @@ def h_idle():
     h.check("H nothing changes, nothing is drawn (no picture loop through the Coin sensor)", grown <= 1, grown)
 
 
-STEPS = [a_chosen, b_window, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, d_one_context, d_second, d_second_seen, d_back_to_first,
+STEPS = [a_chosen, b_window, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, c_on_top, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
          h_idle_start, h_idle]
 h.run("flat_mode", STEPS, paced_by="state")

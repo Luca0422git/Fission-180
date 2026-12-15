@@ -218,6 +218,7 @@ def at_gui_init():
         ("FreeCAD's hidden OpenGL widget", lambda: _hide_freecad_gl(Gui.getMainWindow())),
         ("opening in Fission", _open_in_fission),
         ("one OpenGL context", _one_gl_context),
+        ("the handles in front of the design", _handles_on_top),
         ("quitting cleanly", lambda: app.aboutToQuit.connect(_quitting)),
         ("saving when Fission leaves the front", lambda: app.applicationStateChanged.connect(_app_state)),
         ("the screen once FreeCAD runs", lambda: QtCore.QTimer.singleShot(0, _start)),
@@ -246,6 +247,12 @@ def _app_state(state):
             quest_mode.save_work("Fission is %s" % name, who="Flat mode")
     except Exception as exc:
         _warn_once("the application state", exc)
+
+
+def _handles_on_top():
+    from . import handle_look
+
+    handle_look.set_flat_on_top(ON_TOP_RANGE)
 
 
 def _open_in_fission():
@@ -789,7 +796,8 @@ def _paint():
             except Exception as exc:
                 _fbo_failed(exc)
                 fbo = None
-        manager.render(True, True)
+        with _on_top_layer():
+            manager.render(True, True)
         if STATE["gl4es"] is not None:
             STATE["gl4es"].gl4es_pre_swap()  # (gl4es' held glBegin/glEnd and glBitmap batches: drawn now)
         if fbo is not None:
@@ -800,6 +808,28 @@ def _paint():
         STATE["paints"] = STATE.get("paints", 0) + 1
     except Exception as exc:
         _warn_once("drawing the design", exc)
+
+
+# Fission's on-top layer (drag arrows, angle discs, Create Sketch's plane squares: handle_look's
+# top_root) in this part of the depth buffer, in front of the design (which uses all of it)
+ON_TOP_RANGE = (0.0, 0.001)
+
+
+def _on_top_layer():
+    """FreeCAD's on-top flag set while the flat screen draws (vr_scene's _OnTopFlag, as VR does):
+    the render manager has no on-top pass of its own, so FreeCAD's So3DAnnotation layer (Fission's
+    drag arrows, angle discs, Create Sketch's plane squares) only queued itself for a pass that
+    never came, and was never drawn on a phone (2026-12-15). With the flag set it is drawn where
+    it is; handle_look's on_top nodes keep it in front (set_flat_on_top at the start)."""
+    try:
+        from . import vr_scene
+
+        return vr_scene._on_top_flag().on()
+    except Exception as exc:
+        _warn_once("the on-top layer", exc)
+        import contextlib
+
+        return contextlib.nullcontext()
 
 
 def _make_screen(main):

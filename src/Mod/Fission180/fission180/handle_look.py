@@ -194,11 +194,34 @@ def top_root(coin, place=None, pickable=False):
     return root
 
 
+# Flat mode (a phone or tablet): the part of the depth buffer the on-top layer is drawn in, set by
+# flat_mode at its start (set_flat_on_top). None on the desktop and in VR.
+FLAT_ON_TOP = {"range": None}
+
+
+def set_flat_on_top(depth_range):
+    """Flat mode: what follows each on_top node is drawn in `depth_range` (lo, hi) of the depth
+    buffer from now on (None: the desktop's way back). The flat screen draws the design with its
+    render manager, which has no on-top pass of its own (View3DInventorViewer::renderScene
+    clears the depth buffer and draws FreeCAD's So3DAnnotation layer after the design): flat
+    mode sets FreeCAD's on-top flag while it draws (So3DAnnotation is drawn where it is) and
+    this keeps the handles in front of the design."""
+    FLAT_ON_TOP["range"] = tuple(depth_range) if depth_range is not None else None
+
+
 def on_top(coin):
     """A node that does nothing on the desktop (every field ignored); while VR draws, vr_scene
-    makes it put what follows in front of the design (the desktop's own on-top pass)."""
+    makes it put what follows in front of the design (the desktop's own on-top pass). In flat
+    mode it does so always (FLAT_ON_TOP)."""
     band = coin.SoDepthBuffer()
     band.setName(core.ON_TOP_NAME)
+    flat = FLAT_ON_TOP["range"]
+    if flat is not None:
+        band.getField("test").setValue(True)  # (getField: pivy's band.write is SoNode.write)
+        band.getField("write").setValue(True)
+        band.getField("function").setValue(coin.SoDepthBuffer.LESS)
+        band.getField("range").setValue(flat[0], flat[1])
+        return band
     for name in ("test", "write", "function", "range"):
         band.getField(name).setIgnored(True)
     return band
