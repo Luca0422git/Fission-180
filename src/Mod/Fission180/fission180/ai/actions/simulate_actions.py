@@ -1210,7 +1210,9 @@ def show_study_results(ctx, args):
     from ... import simulation_results_ui as results_ui
 
     # (read only for the design, so the bridge lets it through while the person works; but
-    # opening the RESULTS tab would finish the person's open dialog or sketch: refused instead)
+    # opening the RESULTS tab would finish the person's open dialog: refused instead. A
+    # sketch open with nothing running in it is not busy: the workspace switch finishes it,
+    # as the workspace menu does: bridge_core.busy_decision)
     busy = ctx.host.busy()
     if busy:
         raise UserError(busy)
