@@ -30,6 +30,10 @@ NOTE_STYLE = "color: #9fb3c8;"
 # the files are, 3D Print and Save As Mesh save a file only, and the Export dialog offers no DWG
 # (it needs a converter program on a PC).
 DESKTOP = True
+# PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
+# flat mode; None on a PC): the Export dialog offers no DWG there either (a converter program on a
+# PC writes it); the rest is as on a PC.
+LEAVE_OUT = None
 
 
 def open_folder(path):
@@ -353,6 +357,8 @@ class ExportDialog(_MeshDialog):
             from . import quest_shell_core
 
             types = quest_shell_core.export_types(types)
+        if LEAVE_OUT is not None:  # (a phone or tablet: no DWG either)
+            types = LEAVE_OUT.export_types(types)
         self.type.addItems(types)
         if self.flat is not None and self.flat[0].TypeId == "Sketcher::SketchObject":
             self.type.setCurrentText("DXF")

@@ -34,6 +34,11 @@ Flat (at_gui_init, then _start once FreeCAD runs):
   scene checks that Coin draws only in the flat screen's context (quest_gl.ALLOWED_CONTEXT).
 - the main window full screen (the APK's activity is landscape), Qt's own file dialogs, Qt's
   on-screen keyboard on (Android's keyboard opens for a text box), Fission opens in Fission.
+- what the APK cannot do is not offered (quest_shell.install_phone, quest_shell_core.PHONE; Luca,
+  2026-12-15: "Make sure that the phone has the correct workspaces"): no FEM and no CAM module is in
+  the APK, so the Simulation and Manufacture workspaces, their tabs and their commands are left out
+  (the workspace menu says "Simulation and Manufacture are on the PC"), and DWG export (it needs a
+  converter program on a PC). Drawings stay. A design with a study or a setup opens and keeps them.
 - Android's Back key (flat_mode_core.BackKey): closes the open menu, then the open dialog, then
   is Esc for the running command; with nothing open, a first press says how to quit and a second
   one closes the main window FreeCAD's way (it asks about unsaved designs).
@@ -211,6 +216,7 @@ def at_gui_init():
 
     steps = [
         ("VR kept off", _keep_vr_off),
+        ("Simulation and Manufacture left on the PC", _phone_shell),
         ("Qt's own file dialogs", lambda: QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs, True)),
         ("the phone keyboard on", lambda: app.setAutoSipEnabled(True)),
         ("the main window", lambda: STATE.update(main=Gui.getMainWindow())),
@@ -247,6 +253,12 @@ def _app_state(state):
             quest_mode.save_work("Fission is %s" % name, who="Flat mode")
     except Exception as exc:
         _warn_once("the application state", exc)
+
+
+def _phone_shell():
+    from . import quest_shell
+
+    quest_shell.install_phone()
 
 
 def _handles_on_top():

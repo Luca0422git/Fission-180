@@ -28,12 +28,20 @@ F  Android's Back key: closes an open dialog (Esc), is never left to Android (ac
 G  VR is never started: the VR command (with a pretend headset given to vr_view) is refused,
    Quest mode's own start refuses too, VR is off at the end.
 H  with nothing changing, the flat screen draws nothing (no picture loop).
+I  the phone's workspaces (quest_shell_core.PHONE: no FEM, no CAM in the APK): the workspace menu
+   offers Design, Animation, Drawing and View, not Simulation nor Manufacture, and one line says
+   they are on the PC; no SETUP, RESULTS or MILLING tab is made; none of their commands is in the
+   command search or Preferences' keyboard shortcuts; DRAWING > EXPORT and the Export dialog offer
+   no DWG (it needs a program on a PC), drawings stay (New Drawing, Export PDF / DXF). New
+   Simulation Study, New Setup and the workspace switch itself only say where they are: the design
+   stays in Design. A design with a study and a setup, saved, closed and opened again, keeps them.
 At the end the harness quits (Qt closes the on-screen main window FreeCAD's own way).
 
 The result: flat_mode-result.json in FISSION180_SMOKE_OUT (the harness's), screenshots there.
 """
 
 import os  # noqa: E402
+import re  # noqa: E402
 
 import FreeCAD as App  # noqa: E402
 import FreeCADGui as Gui  # noqa: E402
@@ -500,7 +508,187 @@ def h_idle():
     h.check("H nothing changes, nothing is drawn (no picture loop through the Coin sensor)", grown <= 1, grown)
 
 
+# -- I --------------------------------------------------------------------------------------------
+# what Fission names its workspaces (ribbon_ui.WORKSPACES, the Drawing submenu)
+PHONE_WORKSPACES = ("Design", "Animation", "Drawing", "View")
+GONE_WORKSPACES = ("Simulation", "Manufacture")
+GONE_TABS = ("sim_setup", "sim_results", "cam_milling")
+GONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$)")
+
+
+def _phone():
+    from fission180 import quest_shell_core
+
+    return quest_shell_core.PHONE
+
+
+def _ribbon():
+    from fission180 import shell
+
+    return shell.ribbon()
+
+
+def i_hooks():
+    from fission180 import quest_shell
+
+    status = quest_shell.status()
+    h.check("I the phone's leave-out is in (flat mode's start), nothing of it missing",
+            status["phone"] and not status["missing"] and not status["installed"], status)
+    wanted = ("ribbon_ui.LEAVE_OUT", "search_ui.LEAVE_OUT", "preferences_ui.LEAVE_OUT", "export_ui.LEAVE_OUT",
+              "simulation_ui:enter_workspace", "manufacture_ui:enter_workspace")
+    h.check("I ... in the ribbon, the command search, the shortcuts, the Export dialog and both workspaces",
+            all(w in status["done"] for w in wanted), status["done"])
+    h.check("I ... the Quest's own shell is not (drawings stay on a phone)",
+            "browser_core.DRAWINGS" not in status["done"] and "vr_menus.LEAVE_OUT" not in status["done"],
+            status["done"])
+
+
+def i_workspace_menu():
+    seen = {}
+
+    def read(menu):
+        seen["texts"] = [a.text() for a in menu.actions() if not a.isSeparator() and a.isVisible()]
+        seen["enabled"] = {a.text(): a.isEnabled() for a in menu.actions() if not a.isSeparator()}
+
+    button = _ribbon().workspace
+    h.choose_from(button.click, [], "the workspace menu", read=read)
+    texts = seen.get("texts", [])
+    h.note("workspaces", "workspace menu: %s" % texts)
+    h.check("I the workspace menu offers Design, Animation, Drawing and View",
+            all(name in texts for name in PHONE_WORKSPACES), texts)
+    h.check("I ... not Simulation nor Manufacture", not any(name in texts for name in GONE_WORKSPACES), texts)
+    h.check("I ... one plain line says where they are (not a choice)",
+            _phone().ON_THE_PC in texts and seen["enabled"].get(_phone().ON_THE_PC) is False, seen.get("enabled"))
+
+
+def i_not_offered():
+    from fission180 import preferences_ui, search_ui
+
+    ribbon = _ribbon()
+    tabs = list(ribbon.tab_buttons)
+    h.check("I no SETUP, RESULTS or MILLING tab is made (the design's and DRAWING's are)",
+            not any(t in tabs for t in GONE_TABS) and all(t in tabs for t in ("solid", "drawing", "anim_animation")),
+            tabs)
+    names = [e["name"] for e in search_ui._build_entries()]
+    gone = sorted({n for n in names if GONE_KINDS.match(n) or _phone().left_out_command(n)})
+    h.check("I the command search finds none of Simulation's or Manufacture's commands, nor Export DWG",
+            names and not gone, gone)
+    h.check("I ... drawings stay in it (New Drawing, Export PDF)", "Fission180_NewDrawing" in names
+            and "Fission180_DrawingExportPDF" in names)
+    rows = [row[2] for row in preferences_ui.shortcut_rows()]
+    gone = sorted(n for n in rows if GONE_KINDS.match(n))
+    h.check("I Preferences' keyboard shortcuts list none of them", rows and not gone, gone)
+    export = [w for w in ribbon.page_groups.get("drawing", []) if w.group["id"] == "d_export"]
+    labels = [a.text().split("\t")[0] for a in export[0].menu.actions() if not a.isSeparator()] if export else []
+    h.check("I DRAWING > EXPORT offers PDF, DXF and CSV, no DWG (it needs a program on a PC)",
+            labels == ["Export PDF", "Export DXF", "Export CSV"], labels)
+    from fission180 import export_ui
+
+    dialog = export_ui.ExportDialog(App.ActiveDocument)
+    try:
+        types = [dialog.type.itemText(i) for i in range(dialog.type.count())]
+    finally:
+        dialog.deleteLater()
+    h.check("I the Export dialog offers no DWG (STEP, STL, DXF stay)", "DWG" not in types
+            and all(t in types for t in ("STEP", "DXF")) and any(t.startswith("STL") for t in types), types)
+
+
+def i_refused():
+    from fission180 import ribbon_ui, workspace_switch
+
+    from fission180 import quest_shell_core
+
+    S["said"] = h.report_text().count(quest_shell_core.PHONE_REFUSED)
+    available = set(Gui.listCommands())
+    ran = []
+    for name in ("Fission180_SimNewStudy", "Fission180_CamNewSetup"):
+        if name in available:
+            Gui.runCommand(name)
+            ran.append(name)
+    ribbon_ui.switch_workspace("simulation")
+    ribbon_ui.switch_workspace("manufacture")
+    h.check("I New Simulation Study and New Setup are still FreeCAD commands (they run, refused)",
+            len(ran) == 2, ran)
+    h.check("I ... and with the workspace switch the design stays in Design", workspace_switch.current() == "design"
+            and _ribbon().workspace.text() == "DESIGN ▾", (workspace_switch.current(), _ribbon().workspace.text()))
+    visible = [t for t, b in _ribbon().tab_buttons.items() if b.isVisible()]
+    h.check("I ... the design's tabs still show", "solid" in visible, visible)
+
+
+def _told():
+    from fission180 import quest_shell_core
+
+    return h.report_text().count(quest_shell_core.PHONE_REFUSED) - S["said"]
+
+
+i_refused.done = lambda: _told() >= 4
+i_refused.done_what = "the four refusals in the report view"
+
+
+def i_refused_told():
+    h.check("I ... each time a person reads where they are (4 refusals: one line each)", _told() == 4, _told())
+
+
+def i_keeps_make():
+    from fission180 import bodies, manufacture, simulation
+
+    doc = App.newDocument("FlatStudy")
+    body = bodies.new_body(doc, "Body1")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 30.0, 20.0, 10.0
+    doc.recompute()
+    simulation.create_study(doc)
+    manufacture.create_setup(doc)
+    doc.recompute()
+    S["kept_path"] = os.path.join(h.OUT_DIR, "flat_mode-study-and-setup.FCStd")
+    doc.saveAs(S["kept_path"])
+    S["kept"] = doc.Name
+    S["kept_counts"] = (len(simulation.studies(doc)), len(manufacture.setups(doc)))
+    S["paints"] = fm().status()["paints"]
+
+
+i_keeps_make.done = lambda: _shows(S["kept"])
+i_keeps_make.done_what = "a design with a study and a setup saved, drawn"
+
+
+def i_keeps_close():
+    App.closeDocument(S["kept"])
+
+
+i_keeps_close.done = lambda: S["kept"] not in App.listDocuments()
+i_keeps_close.done_what = "the design with a study and a setup closed"
+
+
+def i_keeps_open():
+    S["paints"] = fm().status()["paints"]
+    S["kept"] = App.openDocument(S["kept_path"]).Name
+
+
+i_keeps_open.done = lambda: _shows(S["kept"])
+i_keeps_open.done_what = "the design with a study and a setup opened again, drawn"
+
+
+def i_keeps_seen():
+    from fission180 import manufacture, simulation, workspace_switch
+
+    doc = App.getDocument(S["kept"])
+    counts = (len(simulation.studies(doc)), len(manufacture.setups(doc)))
+    h.check("I a design with a study and a setup opens on the phone and keeps them",
+            S["kept_counts"] == (1, 1) and counts == (1, 1), (S["kept_counts"], counts))
+    h.check("I ... in Design", workspace_switch.current(doc) == "design", workspace_switch.current(doc))
+    Gui.runCommand("Fission180_SimNewStudy")
+    h.check("I ... New Simulation Study there makes no study and leaves Design",
+            len(simulation.studies(doc)) == 1 and workspace_switch.current(doc) == "design",
+            (len(simulation.studies(doc)), workspace_switch.current(doc)))
+    App.closeDocument(doc.Name)
+
+
+i_keeps_seen.done = lambda: S["kept"] not in App.listDocuments()
+i_keeps_seen.done_what = "the design with a study and a setup closed"
+
+
 STEPS = [a_chosen, b_window, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, c_on_top, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
-         h_idle_start, h_idle]
+         h_idle_start, h_idle, i_hooks, i_workspace_menu, i_not_offered, i_refused, i_refused_told, i_keeps_make,
+         i_keeps_close, i_keeps_open, i_keeps_seen]
 h.run("flat_mode", STEPS, paced_by="state")

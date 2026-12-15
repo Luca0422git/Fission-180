@@ -25,6 +25,12 @@ CONTEXTUAL += ANIMATION_TABS
 # The workspace button: its fixed size and every text it shows (each must fit it in every look)
 WORKSPACE_SIZE = (136, 74)
 WORKSPACE_LABELS = ("DESIGN ▾", "DRAWING ▾", "SIMULATION ▾", "MANUFACTURE ▾", "ANIMATION ▾")
+# PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
+# flat mode; None on a PC, and on the Quest, whose VR reads this ribbon only as data): what the
+# phone cannot do is not offered: its workspaces are not in the workspace menu (one line there says
+# where they are: LEAVE_OUT.ON_THE_PC), its tabs are never made, its commands are not in the
+# groups' menus nor big icons, nor in the File menu.
+LEAVE_OUT = None
 
 
 # The workspaces the workspace button's menu switches to with one choice, in its order (the
@@ -486,7 +492,10 @@ class GroupWidget(QtWidgets.QWidget):
         the 125 menus of the 13 tabs took about 0.16 s and 7.5 MB at start, and most are
         never opened in a session (the same menu as when it was built at start)."""
         if self._menu is None:
-            self._menu = build_menu(self, self.group["items"], self.available, self.context())
+            items = self.group["items"]
+            if LEAVE_OUT is not None:  # (a phone: PHONE HOOK)
+                items = LEAVE_OUT.keep_items(items, cfg.SEP)
+            self._menu = build_menu(self, items, self.available, self.context())
         return self._menu
 
     def refresh(self):
@@ -497,6 +506,8 @@ class GroupWidget(QtWidgets.QWidget):
             button.deleteLater()
         self.buttons = []
         for label, entry, pinned in big_entries(self.group, self.tab_id):
+            if LEAVE_OUT is not None and LEAVE_OUT.left_out_entry(entry):
+                continue  # (a phone: PHONE HOOK)
             button = self._big_button(entry, self.available)
             button.setProperty("pinned", pinned)
             self.row.addWidget(button)
@@ -634,6 +645,8 @@ class RibbonWidget(QtWidgets.QWidget):
         self.pages = QtWidgets.QStackedWidget()
         self.page_index = {}
         for tab in cfg.TABS:
+            if LEAVE_OUT is not None and LEAVE_OUT.left_out_tab(tab["id"]):
+                continue  # (a phone: PHONE HOOK)
             button = _TabButton()
             button.setProperty("role", "tab")
             button.setText(tab["title"])
@@ -918,6 +931,14 @@ class RibbonWidget(QtWidgets.QWidget):
             drawings.triggered.connect(lambda *_a: view_ui.leave_workspace())
         except Exception as exc:
             warn("workspace menu: %s" % exc)
+        if LEAVE_OUT is not None:  # (a phone: what it cannot do is not offered, one line says where)
+            for action, name in ((simulation, "simulation"), (manufacture, "manufacture")):
+                if LEAVE_OUT.left_out_workspace(name):
+                    menu.removeAction(action)
+            menu.addSeparator()
+            note = menu.addAction(LEAVE_OUT.ON_THE_PC)
+            note.setObjectName("Fission180WorkspaceElsewhere")
+            note.setEnabled(False)
         # what each choice runs: switch_workspace (the VR menu runs the same, vr_menus)
         for action, name in (
             (design, "design"),
@@ -1001,7 +1022,10 @@ class RibbonWidget(QtWidgets.QWidget):
     def _fill_file_menu(self, menu):
         menu.setObjectName("Fission180FileMenu")
         available = set(Gui.listCommands())
-        for entry in cfg.FILE_MENU:
+        entries = cfg.FILE_MENU
+        if LEAVE_OUT is not None:  # (a phone: PHONE HOOK)
+            entries = LEAVE_OUT.keep_items(entries, cfg.SEP)
+        for entry in entries:
             if entry is cfg.SEP:
                 menu.addSeparator()
                 continue

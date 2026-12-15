@@ -3,8 +3,9 @@
 ## In plain words
 
 The same APK that is VR-only on a Meta Quest now opens **flat** on a phone or tablet: Fission's
-normal window fills the screen (landscape) and is used by touch. Same scope as on the Quest:
-modeling only. VR is never started on such a device (in that run).
+normal window fills the screen (landscape) and is used by touch. VR is never started on such a
+device (in that run). What the app cannot do on a phone is not offered: Simulation, Manufacture
+and DWG export (below, "The phone's workspaces"); drawings stay.
 
 How Fission decides, once, when its window starts:
 
@@ -94,6 +95,31 @@ gl4es): direct loses everything after a saved-and-restored framebuffer, fbo draw
 - Sizes: Qt's high-DPI scaling makes Qt's pixels Android's dp; dialogs are kept on the screen by
   `dialog_fit`. A phone (shortest side under 600 dp) or a tablet is named in the report view.
 
+## The phone's workspaces
+
+Luca, 2026-12-15, after seeing Simulation and Manufacture on his phone: "Make sure that the phone
+has the correct workspaces." The APK holds only these FreeCAD modules: Assembly, Draft, Fission180,
+Import, Material, Measure, Mesh, MeshPart, Part, PartDesign, Show, Sketcher, Spreadsheet, TechDraw.
+No FEM and no CAM, so Simulation and Manufacture cannot work there; TechDraw is in, so drawings
+work and stay (the Quest leaves them out too, a choice for VR only). A DWG is written by a
+converter program on a PC (LibreDWG, ODA, QCAD), so Export DWG is left out, as on the Quest.
+
+At window start flat mode runs `quest_shell.install_phone()` (the Quest's own machinery,
+`quest_shell_core.LeaveOut`, with the phone's list `quest_shell_core.PHONE`); the Quest's
+`install()` never runs on a phone, and the Quest is unchanged:
+
+- the workspace menu offers Design, Animation, Drawing and View; one greyed line under them says
+  "Simulation and Manufacture are on the PC";
+- the SETUP, RESULTS and MILLING tabs are never made; the command search and Preferences' keyboard
+  shortcuts list none of their commands (every command only those tabs offer), nor Export DWG;
+  DRAWING > EXPORT and File > Export's Type list have no DWG;
+- entering Simulation or Manufacture another way (New Simulation Study or New Setup run by an old
+  shortcut, the AI's `show_workspace`) only says "Simulation and Manufacture are on the PC: open
+  this design there to use them (its studies and setups are kept)": the design stays in Design.
+
+A design that has a study or a setup opens on the phone and keeps them (they are only not shown),
+so it goes back to the PC as it came.
+
 ## Taps in menus, drop-downs and dialogs: Qt's platform plugin, rebuilt
 
 **The bug.** With Qt 6.8.3 a finger tap in any window that is not at the screen's top-left corner (a
@@ -152,7 +178,12 @@ to know.
 - `tools/fission180/android/flat_mode_check.sh [OUT_DIR]`: real FreeCAD on xvfb as a pretend phone
   (`FISSION180_TEST_QUEST_MODE=fake FISSION180_TEST_PHONE=1`): flat chosen, the window on the
   screen, the flat screen draws (its picture is not blank), only it made a context, through a
-  second design, closing the design shown and a new one; Back closes a dialog; VR never starts.
+  second design, closing the design shown and a new one; Back closes a dialog; VR never starts;
+  the phone's workspaces (I: the workspace menu, the tabs, the command search, the shortcuts,
+  Export DWG, the refused entries, a design with a study and a setup kept).
+- `Fission180Tests/unit/test_quest_shell_core.py` (`PhoneTest`, `QuestUnchangedTest`): the phone's
+  list is every Simulation and Manufacture command and Export DWG, nothing else; the Quest's is as
+  before.
 - `tools/fission180/android/quest_mode_check.sh`: unchanged, still passes.
 
 Not checkable here: the drawing through gl4es on a real phone (the Linux AppImage uses Mesa

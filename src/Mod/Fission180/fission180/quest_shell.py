@@ -25,6 +25,19 @@ is loaded early for this), or at once when it already is:
   Scripts and Add-Ins' "Open File Location" (scripts_ui) say where the file is instead of opening
   a folder window (the Quest has none).
 
+On a phone or tablet (flat mode: the same APK, Fission's normal window on the screen) only
+install_phone runs, from flat_mode.at_gui_init: what the phone cannot do is not offered
+(quest_shell_core.PHONE: no FEM and no CAM in the APK, DWG export needs a PC program):
+
+- the ribbon (ribbon_ui): no Simulation or Manufacture in the workspace menu, one line there says
+  "Simulation and Manufacture are on the PC"; their tabs are never made; Export DWG not in the
+  DRAWING tab's EXPORT menu (nor as a pinned icon);
+- the command search (search_ui) and Preferences' keyboard shortcuts (preferences_ui): none of
+  their commands, nor Export DWG; the Export dialog (export_ui): no DWG;
+- simulation_ui / manufacture_ui: entering either workspace, by whatever route is left (an old
+  shortcut, the AI), only says where they are (quest_shell_core.PHONE_REFUSED). A design with a
+  study or a setup opens and keeps them; drawings stay.
+
 Every wrapper keeps the original as __wrapped__. Never lets an exception out: one log line, the
 rest still goes in.
 """
@@ -41,6 +54,9 @@ START_CARD = "vr_start_card"
 STATE = {
     "installed": False,
     "finder": None,  # the AfterImport finder in sys.meta_path
+    "phone": False,  # install_phone ran (a phone or tablet)
+    "phone_finder": None,
+    "who": "Quest shell",  # (what the log lines say: "Flat mode" on a phone)
     "done": [],  # "module: what" put in place
     "missing": [],  # what could not be put in place (renamed?)
     "told": set(),
@@ -61,7 +77,7 @@ def _done(what):
 def _missing(what):
     if what not in STATE["missing"]:
         STATE["missing"].append(what)
-        log("Quest shell: %s is not there (renamed?): the PC's behaviour stays there" % what)
+        log("%s: %s is not there (renamed?): the PC's behaviour stays there" % (STATE["who"], what))
 
 
 def _hook(module, name, value):
@@ -222,28 +238,81 @@ def _safely(fn, name):
         try:
             fn(module)
         except Exception as exc:
-            _once("hook " + name, "Quest shell: %s: %s (the PC's behaviour stays there)" % (name, exc))
+            _once("hook " + name, "%s: %s: %s (the PC's behaviour stays there)" % (STATE["who"], name, exc))
 
     return call
+
+
+def _put_in(table, finder_key):
+    """table's hooks ({module name: fn(module)}): modules already imported now, the others as they
+    are imported (one AfterImport finder, kept in STATE[finder_key])."""
+    hooks = {name: _safely(fn, name) for name, fn in table.items()}
+    if STATE[finder_key] is None:
+        finder = quest_mode_core.AfterImport(hooks)
+        sys.meta_path.insert(0, finder)
+        STATE[finder_key] = finder
+    for name, call in hooks.items():
+        module = sys.modules.get(name)
+        if module is not None:
+            call(module)
 
 
 def install():
     """Everything above: modules already imported now, the others as they are imported. From
     quest_mode.at_gui_init, Quest mode only."""
-    hooks = {name: _safely(fn, name) for name, fn in HOOKS.items()}
-    if STATE["finder"] is None:
-        finder = quest_mode_core.AfterImport(hooks)
-        sys.meta_path.insert(0, finder)
-        STATE["finder"] = finder
-    for name, call in hooks.items():
-        module = sys.modules.get(name)
-        if module is not None:
-            call(module)
+    _put_in(HOOKS, "finder")
     STATE["installed"] = True
     log("Quest mode: the first Quest version's shell: a start card in VR, Recent on the ≡ menu; drawings, "
         "Simulation, Manufacture, DWG and video export left on the PC; no update check; no folder windows")
 
 
+# -- a phone or tablet (flat mode): what it cannot do is not offered ---------------------------------
+def _phone_leave_out(module):
+    _hook(module, "LEAVE_OUT", core.PHONE)  # (a PHONE HOOK the module has: None on a PC)
+
+
+def _phone_no_workspace(module):
+    def make(original):
+        def enter_workspace(*_args, **_kwargs):
+            """A phone or tablet: this workspace is on the PC (the APK has no FEM and no CAM); says
+            so, and the design stays where it is."""
+            try:
+                from . import commands
+
+                commands.tell(core.PHONE_REFUSED)  # (it logs it too)
+            except Exception as exc:
+                log(core.PHONE_REFUSED)
+                _once("tell", "Flat mode: a message could not be shown (%s)" % exc)
+            return False
+
+        return enter_workspace
+
+    _wrap(module, "enter_workspace", make)
+
+
+# module name -> what goes in on a phone or tablet
+PHONE_HOOKS = {
+    "fission180.ribbon_ui": _phone_leave_out,
+    "fission180.search_ui": _phone_leave_out,
+    "fission180.preferences_ui": _phone_leave_out,
+    "fission180.export_ui": _phone_leave_out,
+    "fission180.simulation_ui": _phone_no_workspace,
+    "fission180.manufacture_ui": _phone_no_workspace,
+}
+
+
+def install_phone():
+    """What a phone or tablet leaves out (quest_shell_core.PHONE), as install() does: modules
+    already imported now, the others as they are imported. From flat_mode.at_gui_init, flat mode
+    only (the Quest's install() never runs there)."""
+    STATE["who"] = "Flat mode"
+    _put_in(PHONE_HOOKS, "phone_finder")
+    STATE["phone"] = True
+    log("Flat mode: %s (no FEM, no CAM in the app); DWG export too (it needs a program on a PC)"
+        % core.ON_THE_PHONE)
+
+
 def status():
     """What was put in place (tests, diagnostics)."""
-    return {"installed": STATE["installed"], "done": list(STATE["done"]), "missing": list(STATE["missing"])}
+    return {"installed": STATE["installed"], "phone": STATE["phone"], "done": list(STATE["done"]),
+            "missing": list(STATE["missing"])}
