@@ -732,6 +732,7 @@ def done_panel(tool):
 
 
 def _done_panel_class():
+    from . import sketch_panel_buttons
     from .compat import QtWidgets
     from .sketch_move_tool import ToolPanel
 
@@ -743,7 +744,8 @@ def _done_panel_class():
             super().__init__(tool)
             self.ok.setText("Done")
             self.ok.setToolTip("Finish %s (Esc or Enter does too)" % tool.title)
-            cancel = self.findChild(QtWidgets.QPushButton, self.NAME + "Cancel")
+            # (the buttons float above the Tasks panel's scroll area: not children of the panel)
+            cancel = sketch_panel_buttons.find(self, self.NAME + "Cancel", QtWidgets.QPushButton)
             if cancel is not None:
                 cancel.hide()
             self.message.hide()  # (no notes: refusals show by the pointer)

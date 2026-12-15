@@ -188,6 +188,13 @@ test there only checks that the border is asked for.
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
   imported or called on the PC (2026-12-15, the port for 0.1.0-beta.4.4.0).
+- **Moving a widget out of its parent breaks every `findChild` that looked for it there.**
+  (2026-12-15) The sketch panels' OK / Cancel were lifted above the Tasks panel's scroll area
+  (`sketch_panel_buttons.float_buttons`); Trim / Extend / Break's panel still searched itself
+  for its Cancel to hide it, found nothing, and showed a Cancel it must not have, and a test
+  could no longer find Done (both release runs failed on `sketch_modify_panels`). Grep code
+  and tests for the moved widgets' object names, use the helper's `find`, and run every
+  scenario that names them, not only the ones the change was made for.
 
 ## Helpers (subagents)
 
