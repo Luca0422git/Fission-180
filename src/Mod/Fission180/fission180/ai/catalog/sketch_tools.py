@@ -411,7 +411,11 @@ define(
     "SKETCH > MODIFY > Trim (T)",
     "Trim sketch curves, as clicking Trim at each point in turn: the curve nearest the point "
     "loses the piece between its neighbouring intersections. Points are [x, y] in the sketch's "
-    "coordinates, on the piece to remove.",
+    "coordinates, on the piece to remove. A curve lying along it (a twin on the same edge) "
+    "loses the piece too; a new end is tied to the curve crossing there only when that adds "
+    "no redundant constraint, and a trim that would leave a redundant or conflicting "
+    "constraint is refused. The answer says what each curve is now (indexes can move: "
+    "get_sketch again).",
     schema(
         {
             "sketch": kit.step_id("the sketch"),

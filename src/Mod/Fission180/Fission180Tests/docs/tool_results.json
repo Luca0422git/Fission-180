@@ -1357,7 +1357,7 @@
   },
   "note": "trim the bottom line of the rectangle",
   "answer": {
-   "text": "Done: AI: Trim. No solid body yet.",
+   "text": "Done: AI: Trim. No solid body yet. Trim at [30, 0]: curve 0 went whole.",
    "is_error": false
   }
  },

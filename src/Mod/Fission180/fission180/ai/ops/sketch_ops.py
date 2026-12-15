@@ -10,13 +10,17 @@ SKETCH tab uses (registered on core.Builder when the package is imported).
       named "<name>.diameter" for a later `edit`.
 
   {"op": "sketch_trim", "sketch": "s1", "points": [[x, y], ...]}
-      Trim (T) clicked at each point in turn: the curve nearest the point loses the
-      piece between its neighbouring intersections. Sketches FreeCAD's trim leaves
-      invalid are repaired the way the SKETCH tab does (fission180/sketch_fix.py).
+      Trim (T) clicked at each point in turn, by the click's own code
+      (fission180/sketch_modify_tools.trim_at): the curve through the point (the drawn one
+      of two on top of each other) loses the piece between its neighbouring intersections;
+      a curve lying along it (a twin) loses it too; each new end is tied to the curve that
+      crosses there only when the solver accepts it, and a trim that would leave a redundant
+      or conflicting constraint or move another curve is refused. The answer says what was
+      trimmed. Sketches left invalid are repaired the way the SKETCH tab does
+      (fission180/sketch_fix.py).
 """
 
 import FreeCAD as App
-import Part
 import Sketcher
 
 from .core import Builder, BuildError
@@ -56,33 +60,26 @@ def op_sketch_polygon(self, step):
     return sketch
 
 
-def _nearest_curve(sketch, point):
-    vertex = Part.Vertex(point)
-    best = None
-    for index, geometry in enumerate(sketch.Geometry):
-        if sketch.getConstruction(index) or geometry.TypeId == "Part::GeomPoint":
-            continue
-        distance = geometry.toShape().distToShape(vertex)[0]
-        if best is None or distance < best[1]:
-            best = (index, distance)
-    if best is None or best[1] > 1e-3:
-        raise BuildError("sketch_trim: no curve at %s" % point)
-    return best[0]
-
-
 def op_sketch_trim(self, step):
+    # 2026-12-15: this ran FreeCAD's own trim (sketch.trim), so a line with a twin on top of it
+    # got its new end tied to the twin (a redundant constraint), its constraints deleted and
+    # added again, and the twin stayed whole; now the same code as a click of Trim
     from fission180 import sketch_fix
+    from fission180 import sketch_modify_tools as trim
 
     sketch = _sketch(self, step)
     for x, y in step["points"]:
-        point = App.Vector(x, y, 0)
-        index = _nearest_curve(sketch, point)
         try:
-            sketch.trim(index, point)  # raises when FreeCAD cannot trim there
+            said = trim.trim_at(sketch, (float(x), float(y)))
+        except trim.TrimRefused as exc:
+            raise BuildError("sketch_trim at [%g, %g]: %s" % (x, y, exc))
         except Exception as exc:
-            raise BuildError("sketch_trim: FreeCAD could not trim at %s: %s" % (point, exc))
+            raise BuildError("sketch_trim: could not trim at [%g, %g]: %s" % (x, y, exc))
         sketch_fix.repair(sketch)
         sketch.solve()
+        notes = getattr(self, "notes", None)
+        if notes is not None:
+            notes.append(said)
     self.doc.recompute()
     if "Invalid" in list(sketch.State) or sketch.MalformedConstraints:
         raise BuildError(
