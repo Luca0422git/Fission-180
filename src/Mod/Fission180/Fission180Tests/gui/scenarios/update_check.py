@@ -248,6 +248,9 @@ def setup():
     # whatever the VERSION file says: the update code reads the running version here
     s["old_version"] = update_ui.__version__
     update_ui.__version__ = VERSION
+    # ... and a normal (main line) Fission 180, whatever src/Mod/Fission180/LINE says: on a build
+    # of experimental-vr the program follows the VR line (update_lines covers the lines)
+    update_ui.PROGRAM_LINE = "main"
     s["opened"], s["handed"], s["quit"] = [], [], []
     s["quit_answer"] = True
 
@@ -996,7 +999,7 @@ def teardown():
 
     forget_prefs()
     update_ui.OPEN_URL = update_ui.HAND_OVER = update_ui.QUIT = None
-    update_ui.LAYOUT = update_ui.INSTALLED = None
+    update_ui.LAYOUT = update_ui.INSTALLED = update_ui.PROGRAM_LINE = None
     update_core.API_BASE = s["old_base"]
     update_ui.__version__ = s["old_version"]
     update_ui._state["answer"] = None
