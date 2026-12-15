@@ -31,6 +31,19 @@ one run fails, retry() tries, in this order, and takes the first that gives a so
   tolerance  the part itself is not clean (an earlier boolean of faces that touch along a
            line left edges that do not lie on their faces: the Tesla Turbine's housing): the
            blend is built on a copy whose tolerances are widened to 0.001 mm (_loosened).
+  overhang   (a group's last route) the round of its inside corners runs off a face next to
+             its edge: Fusion builds it cut flush by the face it runs into (Luca, 2026-12-15:
+             rounds on the foot of a prism standing on a cylinder's top, wider than the
+             ledge, cut by the cylinder's wall). The face is made longer past its rim, the
+             kernel's one run builds the group there (outside edges picked with it and
+             their corners too), and it is cut back to the part's outline
+             (fillet_section.extension); else, inside corners only, the fill is swept from
+             the section, mitred at corners and trimmed (fillet_section.overhang).
+             first() takes it too for an edge whose blend has nowhere to land
+             (_past_faces), which it refused before.
+
+A result the kernel calls valid but whose edges need millimetre tolerances is no result
+(blown(): sound() and blend.trial() refuse it, and the routes build the blend instead).
 
 What is never done: blending the edges of one group one by one (corners where blends of
 one kind meet would come out differently from the one run, and from Fusion), or leaving
@@ -77,6 +90,7 @@ _STATE = {
     "clean": [],
     "why": "",
     "passed": [],
+    "overhang": 0,
 }
 _KEEP_TWINS = 3
 _KEEP_FAILS = 400
@@ -113,7 +127,7 @@ def source(feature):
 
 def used():
     """The route the last successful retry() took ("thread", "refine", "chains", "sections",
-    "turns", "tolerance"), or None
+    "turns", "overhang", "tolerance"), or None
     when the kernel's one run worked."""
     return _STATE["used"]
 
@@ -139,7 +153,7 @@ def sound(result, base):
             return False
         if not all(shell.isClosed() for solid in result.Solids for shell in solid.Shells):
             return False
-        valid = bool(result.isValid())
+        valid = bool(result.isValid()) and not blown(result, base)
     except Exception:
         return False
     if valid:
@@ -148,6 +162,25 @@ def sound(result, base):
         _STATE["passed"].insert(0, result)
         del _STATE["passed"][_KEEP_PASSED:]
     return valid
+
+
+BLOWN = 0.1  # mm: a blend's result whose edges need a tolerance above this is not one
+
+
+def blown(result, base):
+    """True when `result` counts as valid but its edges and corners need tolerances far
+    above the part's (more than BLOWN mm, and ten times the part's own): OpenCASCADE's
+    blend that "succeeds" with a solid it cannot use itself. The three inside corners at the
+    foot of Luca's prism on a cylinder's top (2 mm ledge), 1.5 to 3.59 mm: valid, but its
+    edges at 6 to 14 mm, faces crossing (BOPCheck), and the part common with it was empty;
+    the corners had bitten into the prism's unpicked upright edges. False when it cannot be
+    told."""
+    try:
+        worst = result.getTolerance(1)
+        own = base.getTolerance(1)
+    except Exception:
+        return False
+    return worst > max(BLOWN, 10.0 * own)
 
 
 def passed(result):
@@ -689,6 +722,9 @@ def _group(kind, shape, work, part, tag, once, alone):
         routes.insert(0, in_turn)  # (the one run is likely to fail here, slowly)
     else:
         routes.append(in_turn)
+    # the round of its inside corners runs off a face next to the edge: built cut flush by the
+    # face it runs into (Fusion), last, so that nothing the routes above build changes
+    routes.append(lambda: _counted("overhang", _overhang(kind, work, here, tag, once)))
     for route in routes:
         try:
             result = route()
@@ -697,6 +733,50 @@ def _group(kind, shape, work, part, tag, once, alone):
         if result is not None and sound(result, shape):
             return result
     return None
+
+
+def _overhang(kind, shape, items, tag, once):
+    """A group whose inside corners' blend runs off a face next to the edge (past the rim of
+    a ledge), built cut flush by the face it runs into, as Fusion does:
+
+    - on the part with that face made longer past the rim (fillet_section.extension), by
+      OpenCASCADE's one run, then cut back to the part's outline: the same blend, corners
+      and all, as where the face is wide enough (an outside edge picked with them too:
+      Luca's prism's vertical edge with its foot, the corner blended in that one run);
+    - else, inside corners only, their fill swept from the section (fillet_section.overhang:
+      corners mitred, trimmed to the outline). An outside edge is never built in a second
+      run here: that corner would be each round on its own, cut flat.
+
+    None when the group has no inside corner, or neither works."""
+    if kind == "fillet" and any(abs(a - b) > 1e-12 for _i, a, b in items):
+        return None
+    sides = _inside_outside(shape, items)
+    if sides is None or not sides[0]:
+        return None
+    result = _extended(kind, shape, items, tag, once)
+    if result is not None or sides[1]:
+        return result
+    result = fillet_section.overhang(kind, shape, items)
+    return result if result is not None and sound(result, shape) else None
+
+
+def _extended(kind, shape, items, tag, once):
+    """fillet_section.extension's wider part, blended in one run, cut back; or None."""
+    made = fillet_section.extension(kind, shape, items)
+    if made is None:
+        return None
+    wider, away = made
+    carried = [_carry_item(shape, item, wider, TOL * 10) for item in items]
+    if any(c is None for c in carried):
+        return None
+    try:
+        built = once(kind, wider, _merge(carried), tag)
+    except Exception:
+        return None
+    if not sound(built, wider):
+        return None
+    result = fillet_section.cut_back(built, away, shape)
+    return result if result is not None and sound(result, shape) else None
 
 
 def _counted(name, result):
@@ -887,7 +967,9 @@ def first(kind, shape, items, tag, once):
     can take ten seconds to give up (or to hand back a solid that is not one):
 
     - what retry() made of this very blend a moment ago;
-    - an edge whose blend has nowhere to land (fillet_section.misses): refused at once;
+    - an edge whose blend has nowhere to land (fillet_section.misses): an inside corner's
+      round built cut flush by the face it runs into (_past_faces: overhang), else refused
+      at once;
     - a group of the pick that was in the way a moment ago, at another size (a search for
       the largest size that fits): built alone first, and refused when it still fails;
     - a pick with a point where an inside corner, an outside edge and a third, unpicked
@@ -929,6 +1011,12 @@ def _first(kind, shape, items, tag, once):
             "Edge%d" % item[0] for item in items if fillet_section.misses(kind, shape, item, every)
         ]
         if missed:
+            # (the kernel builds none of them: their inside corners' rounds cut flush by the
+            # face they run into, or refused at once)
+            result = _past_faces(kind, shape, items, tag, once, missed)
+            if result is not None:
+                _STATE["used"] = "overhang"
+                return result
             _STATE["blockers"] = missed
             raise Refused("command not done", missed, "lands")
     if not threaded and _mixed_open_corner(shape, items):
@@ -943,6 +1031,34 @@ def _first(kind, shape, items, tag, once):
                 _STATE["blockers"] = blocked if len(blocked) < len(items) else []
                 raise Refused("command not done", _STATE["blockers"])
     return None
+
+
+def _past_faces(kind, shape, items, tag, once, missed):
+    """first(): a pick with edges whose blend would run past the end of a face next to them
+    (`missed`, fillet_section.misses), built group by group: the groups with such an edge by
+    _overhang only (the kernel's one run builds none of them, and takes seconds to say so),
+    the others by the usual routes. None when a group cannot be built so."""
+    work = shape
+    _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = 0
+    for part in groups(shape, items):
+        if work is shape:
+            here = list(part)
+        else:
+            here = [_carry_item(shape, item, work, TOL * 10) for item in part]
+            if any(h is None for h in here):
+                return None
+            here = _merge(here)
+        if any("Edge%d" % item[0] in missed for item in part):
+            try:
+                result = _overhang(kind, work, here, tag, once)
+            except Exception:
+                result = None
+        else:
+            result = _group(kind, shape, work, part, tag, once, False)
+        if result is None or not sound(result, shape):
+            return None
+        work = result
+    return work
 
 
 def retry(kind, shape, items, tag, once, error):
@@ -981,12 +1097,14 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
     if result is not None:
         _STATE["used"] = "tolerance"
         return result
-    _STATE["sections"] = _STATE["turns"] = 0
+    _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = 0
     _STATE["why"] = ""
     result, blocked = _by_groups(kind, shape, items, tag, once, ran)
     if result is not None:
         _STATE["used"] = (
-            "sections" if _STATE["sections"] else "turns" if _STATE["turns"] else "chains"
+            "overhang"
+            if _STATE["overhang"]
+            else "sections" if _STATE["sections"] else "turns" if _STATE["turns"] else "chains"
         )
         return result
     why = _STATE["why"]

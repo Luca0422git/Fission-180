@@ -2300,7 +2300,12 @@ class BlendPanel(Panel):
                 return False
             if len(shape.Solids) > max(1, len(self.info.shape.Solids)):
                 return False
-            return shape_checks.is_valid(shape) if validate else True
+            if not validate:
+                return True
+            from . import fillet_robust
+
+            # (valid, but edges at tolerances of millimetres: the trial refuses it too)
+            return shape_checks.is_valid(shape) and not fillet_robust.blown(shape, self.info.shape)
         except Exception:
             return False
 

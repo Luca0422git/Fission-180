@@ -909,7 +909,8 @@ def trial(kind, info, refs, options):
     # nobody typed.
     if not all(sh.isClosed() for so in result.Solids for sh in so.Shells):
         return _another_route(kind, info, names, options, too_big(kind, label, size))
-    if not result.isValid():
+    # (valid, but with edges at tolerances of millimetres: fillet_robust.blown)
+    if not result.isValid() or fillet_robust.blown(result, info.shape):
         return _another_route(kind, info, names, options, too_big(kind, label, size))
     return result
 
