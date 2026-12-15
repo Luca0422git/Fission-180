@@ -139,6 +139,14 @@ test there only checks that the border is asked for.
   `ribbon_luca_linux` E chose "75 % (smallest)" and checked that the list started at 75; once 50 %
   and 60 % were added (for phones) it failed on both lines, and the phone-pass runs did not
   include it. A change to a list of choices: grep the scenarios for its labels and run them all.
+- **PySide can hand back the Python object of a deleted item for a new object at its address.**
+  (2026-12-15) The Tasks panel's timer walks `children()` and met a `QWidgetItem` (no
+  `isWidgetType`) where a new widget was: PySide returns the wrapper it already has for a C++
+  address without checking its type, and a layout item Qt had deleted (nothing tells PySide)
+  whose Python object was still held somewhere came back. Rare and address-dependent: it showed
+  once in `sketch_move_dialog` and not in 8 more runs. A walk over `children()` must skip a child
+  that is no QObject (`getattr(child, "isWidgetType", None)`), and code should not keep what
+  `itemAt()` / `takeAt()` give.
 
 ## A freeze or a slow command
 
