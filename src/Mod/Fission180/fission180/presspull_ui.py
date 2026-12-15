@@ -155,6 +155,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
     # While the arrow is dragged the moved faces follow it as a picture (live_shapes) and the
     # exact solid is built once the mouse rests or is let go (taskui.Panel.schedule(settle))
     LIVE_NAME = "Press Pull live picture"
+    # a fillet / chamfer size held at the largest that fits that its step then refuses is held
+    # a step below instead, never refused (value_limits.LimitedValues.limit_step_down)
+    LIMIT_STEPS_DOWN = True
 
     def __init__(self, doc, feature=None):
         super().__init__(doc, self.title if feature is None else "Edit %s" % self.title)
@@ -998,14 +1001,20 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
     def _recompute_exact(self):
         try:
             preview.recompute(self.doc)
-            text = preview.failure(self.target) if self._modify is None else ""
-            held = self.limit_refuse(text) if text else None
-            if held == "again":
-                preview.recompute(self.doc)  # held at the furthest value that works
-            elif held == "later":
+            held = None
+            # held at the furthest value that works, the step is built again; if the step
+            # refuses that value too, it is held a step below and built again (a few times:
+            # limit_step_down), so OK never meets a refusal of the value the box shows
+            for _ in range(len(value_limits.STEP_DOWN) + 2):
+                text = preview.failure(self.target) if self._modify is None else ""
+                held = self.limit_refuse(text) if text else None
+                if held != "again":
+                    break
+                preview.recompute(self.doc)
+            if held == "later":
                 self._update_cut_preview()
                 return  # looked for one trial per event-loop turn; rebuilt when found
-            elif not text:
+            if not text:
                 self.limit_good()
             self.show_status()
         except Exception as exc:
@@ -1077,6 +1086,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         value_limits.show_note(self.limit_label, self.limits.note)
 
     def accept(self):
+        # a value typed in the box next to the arrow and not taken yet (OK clicked, or Enter
+        # over the view, while typing there): taken first, as its Enter would
+        self.value_boxes.take_typed()
         searched = self.limit_accept()  # a limit search still running ends now
         try:
             return self._accept_now(searched)

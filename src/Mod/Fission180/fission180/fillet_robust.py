@@ -77,7 +77,10 @@ _STATE = {
     "clean": [],
     "why": "",
     "passed": [],
+    "corners": {},  # (shape, kind, group) -> the one run builds that corner at a small size
+    "plain": False,  # the group just built was the kernel's one run of it on the part itself
 }
+_KEEP_CORNERS = 64
 _KEEP_TWINS = 3
 _KEEP_FAILS = 400
 _KEEP_MEMO = 6
@@ -95,7 +98,9 @@ class Refused(blend.BlendError):
         super().__init__(text)
         self.blockers = list(blockers)
         # "lands": the blend would run off the face next to these edges; "tangent": no
-        # corner left at an end; "together": each builds alone, not with the others
+        # corner left at an end; "together": each builds alone, not with the others;
+        # "corner": the picked edges meet at a corner where these blends do not fit together
+        # (the kernel's one run builds that corner at a smaller size)
         self.why = why
 
 
@@ -680,23 +685,65 @@ def _group(kind, shape, work, part, tag, once, alone):
         here = _merge(here)
     routes = []
     if not alone:
-        routes.append(lambda: once(kind, work, here, tag))
+        routes.append(("once", lambda: once(kind, work, here, tag)))
     # the group's blend from its swept cross-section (fillet_section: straight edges and
     # circles on which the kernel's own blend runs off a face)
-    routes.append(lambda: _counted("sections", fillet_section.build(kind, work, here)))
-    in_turn = lambda: _counted("turns", _in_turn(kind, work, here, tag, once))  # noqa: E731
-    if _mixed_open_corner(work, here):
+    routes.append(
+        ("sections", lambda: _counted("sections", fillet_section.build(kind, work, here)))
+    )
+    in_turn = ("turns", lambda: _counted("turns", _turns(kind, work, here, tag, once)))
+    if _mixed_open_corner(work, here) and not _corner_takes_one_run(kind, work, here, tag, once):
         routes.insert(0, in_turn)  # (the one run is likely to fail here, slowly)
     else:
         routes.append(in_turn)
-    for route in routes:
+    _STATE["plain"] = False
+    for name, route in routes:
         try:
             result = route()
         except Exception:
             result = None
         if result is not None and sound(result, shape):
+            _STATE["plain"] = name == "once" and work is shape
             return result
     return None
+
+
+def _turns(kind, shape, items, tag, once):
+    """_in_turn(), only where the kernel's one run cannot build the group's corner at any
+    size. Where it builds it at a smaller size (Luca, 2026-12-15: a triangular prism on a
+    cylinder's top, its vertical edge and its foot picked, 3.59 mm each alone, 1.97 mm
+    together), the two runs drew each round on its own, cut flat at the corner they share,
+    and so a size that does not fit together looked as if it did: that corner is a limit
+    of the size, refused, and the largest size that fits together is found as usual."""
+    if _mixed_open_corner(shape, items) and _corner_takes_one_run(kind, shape, items, tag, once):
+        _STATE["why"] = "corner"
+        return None
+    return _in_turn(kind, shape, items, tag, once)
+
+
+def _corner_takes_one_run(kind, shape, items, tag, once):
+    """True when the kernel's one run builds this group at a small size (0.1 mm, or half
+    the smallest size asked): where its inside corner and outside edge meet is then a limit
+    of the size, not a spot the one run cannot go at all. Asked once per part and group."""
+    key = (_shape_key(shape), kind, tuple(sorted(int(i) for i, _a, _b in items)))
+    memo = _STATE["corners"]
+    if key[0] is not None and key in memo:
+        return memo[key]
+    found = False
+    try:
+        top = max(max(a, b) for _i, a, b in items)
+        small = min(0.1, 0.5 * min(min(a, b) for _i, a, b in items))
+        scale = small / top if top > 0 else 0.0
+        if scale > 0:
+            tiny = [(i, a * scale, b * scale) for i, a, b in items]
+            found = sound(once(kind, shape, tiny, tag), shape)
+    except Exception:
+        found = False
+    if key[0] is not None:
+        if len(memo) > _KEEP_CORNERS:
+            memo.clear()
+        memo[key] = found
+    return found
 
 
 def _counted(name, result):
@@ -750,6 +797,8 @@ def _by_groups(kind, shape, items, tag, once, ran=True):
                 _STATE["why"] = "together"
             return None, (blocked if len(parts) > 1 else [])
         work = result
+    if len(parts) > 1:
+        _STATE["plain"] = False
     return work, []
 
 
@@ -938,10 +987,12 @@ def _first(kind, shape, items, tag, once):
         for part in groups(shape, items):
             if not _suspect(shape_key, kind, part):
                 continue
+            _STATE["why"] = ""
             if _group(kind, shape, shape, part, tag, once, False) is None:
                 blocked = ["Edge%d" % item[0] for item in part]
                 _STATE["blockers"] = blocked if len(blocked) < len(items) else []
-                raise Refused("command not done", _STATE["blockers"])
+                corner = _STATE["why"] == "corner" and not _STATE["blockers"]
+                raise Refused("command not done", _STATE["blockers"], "corner" if corner else "")
     return None
 
 
@@ -985,35 +1036,58 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
     _STATE["why"] = ""
     result, blocked = _by_groups(kind, shape, items, tag, once, ran)
     if result is not None:
+        if _STATE["plain"]:
+            # the whole pick in the kernel's one run on the part itself (tried here first
+            # because of a corner where the one run is often slow to fail): no other route
+            _STATE["used"] = None
+            return result
         _STATE["used"] = (
             "sections" if _STATE["sections"] else "turns" if _STATE["turns"] else "chains"
         )
         return result
     why = _STATE["why"]
     if not blocked:
-        blocked = _alone(kind, shape, items, tag, once)
+        blocked, every = _alone(kind, shape, items, tag, once)
+        if every and len(groups(shape, items)) == 1:
+            why = "corner"  # each edge builds on its own, they meet: not together
     _STATE["blockers"] = blocked
+    if why == "corner" and not blocked:
+        raise Refused(str(error) or "command not done", [], "corner")
     raise Refused(str(error) or "command not done", blocked, why if blocked else "")
 
 
 def _alone(kind, shape, items, tag, once):
-    """The edges that cannot be blended even on their own (each tried alone, for the
-    refusal's count only: nothing is built from it). [] when every edge works alone (they
-    do not fit together), when all fail, or when there is no time to try them all."""
+    """(blocked, every): the edges that cannot be blended even on their own (each tried
+    alone, by the routes a pick of that one edge would take: the kernel's one run, then its
+    swept section; for the refusal's words only, nothing is built from it), and whether
+    every edge was tried and builds on its own (they do not fit together). blocked is []
+    when every edge works alone, when all fail, or when there is no time to try them all.
+    (Only the one run was tried: an edge whose round runs past a narrowing face, which its
+    swept section builds alone, was said to be "1 of the 2 edges that cannot be rounded"
+    where the two only did not fit together at their corner; Luca, 2026-12-15.)"""
     if len(items) < 2 or len(items) > ALONE_MOST:
-        return []
+        return [], False
     start = time.time()
     blocked = []
     for item in items:
         if time.time() - start > CHAIN_BUDGET:
-            return []
+            return [], False
         try:
             result = once(kind, shape, [item], tag)
             if result is None or result.isNull() or not result.Solids:
                 raise ValueError("nothing")
+            if not sound(result, shape):
+                raise ValueError("not sound")
         except Exception:
-            blocked.append("Edge%d" % item[0])
-    return blocked if len(blocked) < len(items) else []
+            try:
+                result = fillet_section.build(kind, shape, [item])
+            except Exception:
+                result = None
+            if result is None or not sound(result, shape):
+                blocked.append("Edge%d" % item[0])
+    if len(blocked) >= len(items):
+        return [], False
+    return blocked, not blocked
 
 
 def refusal_text(shape, refused, total, kind, reason):
@@ -1045,10 +1119,17 @@ def in_the_way(shape, blocked, total, kind, why=""):
     and how short the shortest is (a tiny edge an earlier step left is the usual cause).
     `why` "lands" (first()): the blend would run off the face next to these edges."""
     count = len(blocked)
-    if not count:
-        return ""
     what = "rounded" if kind == "fillet" else "bevelled"
     blend_ = "round" if kind == "fillet" else "bevel"
+    if why == "corner":
+        # (never "1 of the 2 edges cannot be rounded": each of them can, on its own)
+        return (
+            " These edges meet at a corner where %ss of this size do not fit together, "
+            "although each edge takes one on its own: use a smaller size, or leave an edge "
+            "out." % blend_
+        )
+    if not count:
+        return ""
     if why == "lands":
         if count >= total:
             who = "It" if total == 1 else "Each of them"
