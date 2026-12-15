@@ -20,7 +20,7 @@ solid replaces it as soon as the mouse rests.
 
 import math
 
-from . import blend, fillet_core, fillet_sets
+from . import blend, edge_kind, fillet_core, fillet_sets
 from . import fillet_live_core as core
 
 try:  # FreeCAD ships numpy
@@ -102,7 +102,7 @@ class _Edge:
         orientations = [blend.orientation_in(f, edge) for f in faces]
         t0, t1 = edge.FirstParameter, edge.LastParameter
         length = edge.Length
-        curved = edge.Curve.__class__.__name__ not in ("Line", "LineSegment")
+        curved = not edge_kind.is_line(edge)  # (an edge FreeCAD cannot name: sampled as curved)
         if curved:
             try:
                 count = len(edge.discretize(Deflection=deflection))
@@ -120,6 +120,7 @@ class _Edge:
             except Exception:
                 params.append((f, t0 + (t1 - t0) * f))
         steps = ARC_STEPS if size["kind"] == "ball" else 1
+        kinds = set()  # inside (False) / outside (True) corner along the edge
         self.points, self.tangents, self.n0, self.n1 = [], [], [], []
         self.into0, self.into1, self.fractions, self.dirs = [], [], [], []
         for f, t in params:
@@ -147,6 +148,7 @@ class _Edge:
                 continue
             n0, n1 = _t(normals[0]), _t(normals[1])
             convex = normals[1].dot(into[0]) < 0
+            kinds.add(bool(convex))
             try:
                 dirs = core.ball_dirs(n0, n1, convex, steps) if steps > 1 else None
             except ValueError:
@@ -164,6 +166,7 @@ class _Edge:
         if len(self.points) < 2:
             raise ValueError("%s: no corner to round" % name)
         self.cols = steps + 1
+        self.convex = kinds.pop() if len(kinds) == 1 else None
         self.planes = []  # (plane, rows it cuts)
         self._end_faces(info, edge, faces)
         if _np is not None:
@@ -239,7 +242,12 @@ class Picture:
         self._index()
 
     def _mitres(self):
-        """Where two drawn edges meet, each band is cut at the plane halving the corner."""
+        """Where two drawn edges meet, each band is cut at the plane halving the corner.
+        Where an inside corner and an outside edge meet, no picture: the kernel blends that
+        corner in one run (or does not fit it at that size), and two bands cut flat there
+        looked like a round that fits (Luca, 2026-12-15: a prism's edge and its foot on a
+        cylinder, drawn at 3.59 mm where only 1.97 mm fits together). The dialog then shows
+        the exact solid each time the value rests."""
         ends = [(e, end) for e in self.edges for end in e.ends()]
         for edge, (point, away, rows) in ends:
             for other, (opoint, oaway, _r) in ends:
@@ -247,6 +255,8 @@ class Picture:
                     continue
                 if core.norm(core.sub(point, opoint)) > self.tol * 10.0:
                     continue
+                if None not in (edge.convex, other.convex) and edge.convex != other.convex:
+                    raise ValueError("an inside corner and an outside edge meet: no picture")
                 plane = core.mitre(point, away, oaway)
                 if plane is not None:
                     edge.planes.append((plane, list(rows)))

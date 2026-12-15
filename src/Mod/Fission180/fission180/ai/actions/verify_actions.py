@@ -655,7 +655,55 @@ def query_geometry(ctx, args):
         words,
         (" (showing %d)" % len(rows)) if len(names) > len(rows) else "",
     )
+    if element == "edges":
+        text += _odd_edges(out, shape, rows)
     return json_result(out, text, compact=True)
+
+
+SKIPPED_SHOWN = 20
+
+
+def _odd_edges(out, shape, rows):
+    """Say which edges query_geometry left out (degenerated: a point with no length, never
+    picked by a selector) and which listed ones got their type from points along them
+    (FreeCAD has no name for their curve), in "skipped" / "note" and in words for the
+    answer's first line. Luca's Body1 (2026-12-15): one such edge made every edge query
+    fail with "undefined curve type"."""
+    from ..ops import selectors
+
+    words = ""
+    try:
+        skipped = selectors.left_out(shape)
+    except Exception:
+        skipped = []
+    if skipped:
+        out["skipped"] = [{"name": n, "why": why} for n, why in skipped[:SKIPPED_SHOWN]]
+        if len(skipped) > SKIPPED_SHOWN:
+            out["skipped_more"] = len(skipped) - SKIPPED_SHOWN
+        names = ", ".join(n for n, _why in skipped[:5]) + (", ..." if len(skipped) > 5 else "")
+        out["note"] += (
+            " skipped: edges left out of every pick (degenerated edges: points with no length "
+            "where a revolved curve meets its axis, a sphere's pole, a cone's tip); nothing "
+            "can be rounded or measured there."
+        )
+        words += " Left out: %d degenerated edge%s (%s), a point with no length." % (
+            len(skipped),
+            "" if len(skipped) == 1 else "s",
+            names,
+        )
+    guessed = [r["name"] for r in rows if r.get("note")]
+    if guessed:
+        out["note"] += (
+            " An edge with a note has a curve FreeCAD cannot name; its type comes from points "
+            "along it."
+        )
+        words += " %d edge%s typed from points along %s (FreeCAD cannot name the curve: %s)." % (
+            len(guessed),
+            "" if len(guessed) == 1 else "s",
+            "it" if len(guessed) == 1 else "them",
+            ", ".join(guessed[:5]) + (", ..." if len(guessed) > 5 else ""),
+        )
+    return words
 
 
 # -- check_design -----------------------------------------------------------------------------

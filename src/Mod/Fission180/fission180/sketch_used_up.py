@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """A line that is not needed in a sketch goes, and what it held is said without it (Luca's
 sketch, 2026-12-15: construction "legs" left by Fillet, and a rectangle side drawn over an
-existing edge as a second line on top of it). Two cases:
+existing edge as a second line on top of it). Three cases:
 
 1. A line a sketch Fillet or Chamfer uses up (dissolve). A fillet whose arc runs to the far
    end of a line (the largest radius that fits, or two fillets meeting in the middle of the
@@ -31,9 +31,16 @@ existing edge as a second line on top of it). Two cases:
    corners. Only when the edge holds the whole side, and never a normal side onto a
    construction line (a centreline is no outline).
 
+3. A new line running along an existing one for a stretch (merge: the Line tool, the AI's
+   lines and rectangles). Lying wholly on it, it goes (case 2). Running on past one end of
+   it, it is cut back to that end in place (Trim's cut back: its constraints stay) and joined
+   there, kept in line with it; past both ends, split into the two pieces outside it. Left as
+   drawn when a cut would drop one of its dimensions or the sketch would come out worse.
+
 So the sketch keeps its degrees of freedom (or loses some: a used-up side's length is then
 set by the radius) and nothing moves; anything the solver finds already said is left out.
-plan() is the pure part (no FreeCAD: unit tested); dissolve() / absorb() apply it.
+plan(), shared_stretch() and cut_kind() are the pure part (no FreeCAD: unit tested);
+dissolve() / absorb() / merge() apply them.
 """
 
 import math
@@ -138,6 +145,12 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
         onto_ends = onto_ends or {}
     ends = stand_ins(leg, constraints, kinds, avoid)
     rep = {p: (ends[p][0] if ends[p] else None) for p in (1, 2)}
+    if onto is not None:
+        # an end of the line on an end of the edge, with nothing else joined there (a line
+        # drawn from corner to corner of an edge: 2026-12-15): the edge's end stands in for it
+        for p in (1, 2):
+            if rep[p] is None and onto_ends.get(p):
+                rep[p] = (onto, onto_ends[p])
     change, drop, add = {}, [], []
     first_arc = {}  # end -> the first arc tangent there (a second one is tangent to it)
 
@@ -231,6 +244,28 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
         ):
             drop.append(i)  # its end on the edge: the stand-in's own tie says it (below)
             continue
+        if onto is not None and kind not in DIMENSIONS:
+            # it only placed an end of the line that nothing else stands in for (a line drawn
+            # from the edge's middle: that end symmetric to the edge's ends), or set the line
+            # along the edge (parallel, collinear): it goes with the line
+            others = [(g, p) for g, p in named if g not in (leg, onto)]
+            mine = [p for g, p in named if g == leg]
+            if (
+                not others
+                and mine
+                and all(p == 0 or (p in (1, 2) and rep[p] is None) for p in mine)
+            ):
+                drop.append(i)
+                continue
+        if kind == "Equal" and onto is not None and onto_ends.get(1) and onto_ends.get(2):
+            # its ends are the edge's ends: the edge is as long (an Edge Polygon drawn on an
+            # edge: its sides are equal)
+            new = swap(c)
+            if new is None:
+                return None
+            drop.append(i)
+            add.append(new)
+            continue
         if kind not in POINT_KINDS + EDGE_KINDS:
             return None  # equal, blocked, internal...: the line stays
         if any(p == 0 for g, p in named if g == leg) and (onto is None or kind not in EDGE_KINDS):
@@ -245,7 +280,7 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
         keep(i, new)
     if onto is not None:
         for end in (1, 2):
-            if rep[end] is None:
+            if rep[end] is None or rep[end][0] == onto:
                 continue
             if onto_ends.get(end):
                 add.append(_spec("Coincident", rep[end], (onto, onto_ends[end])))
@@ -491,3 +526,288 @@ def absorb(sketch, new):
         steps.append((n, _apply(sketch, n, step)))
         log("sketch: the new line %d lay on line %d: that line is the side now" % (n + 1, e + 1))
     return _follower(steps), len(steps)
+
+
+# -- a new line running along a line already there (case 3) -----------------------------------
+# 2026-12-15 (Luca: "everything fixed"): the Line tool, the AI's add_to_sketch and sketch_draw
+# could still put a line on top of one that was there (a twin), which Trim and the profiles
+# then trip over. Fusion keeps one line on each stretch of an edge; so a new line gives up the
+# stretch it shares with an older line: a line lying wholly on it goes (absorb's rule, case
+# 2), one running on past an end of it is cut back to that end (joined there, kept in line with
+# it), one running past both its ends keeps the two pieces outside it.
+MERGEABLE = ("Coincident", "PointOnObject", H, V, "Parallel", "Perpendicular", "Tangent", "Angle")
+MERGEABLE += LENGTHS
+
+
+class MergeRefused(Exception):
+    """Giving up the shared stretch would leave the sketch worse (a new redundant or
+    conflicting constraint, another curve moved): the caller takes the change back, and the
+    new line stays as drawn."""
+
+
+def shared_stretch(line, other, tol=ON):
+    """(lo, hi): the stretch of segment `line` ((x, y), (x, y)), in mm from its start, that
+    segment `other` covers when the two lie on one line and share more than `tol`; None
+    otherwise (apart, crossing, only touching end to end)."""
+    (ax, ay), (bx, by) = line
+    length = math.hypot(bx - ax, by - ay)
+    if length <= tol:
+        return None
+    ux, uy = (bx - ax) / length, (by - ay) / length
+    along = []
+    for px, py in other:
+        wx, wy = px - ax, py - ay
+        if abs(ux * wy - uy * wx) > tol:
+            return None
+        along.append(ux * wx + uy * wy)
+    lo, hi = max(0.0, min(along)), min(length, max(along))
+    if hi - lo <= tol:
+        return None
+    return lo, hi
+
+
+def cut_kind(length, lo, hi, tol=ON):
+    """What a line `length` long gives up of the stretch (lo, hi) another line covers:
+    ("whole",) it lies wholly on it; ("start", hi) its start is cut back to hi; ("end", lo) its
+    end to lo; ("middle", lo, hi) it runs past both ends: split at hi, its first piece cut back
+    to lo."""
+    at_start, at_end = lo <= tol, hi >= length - tol
+    if at_start and at_end:
+        return ("whole",)
+    if at_start:
+        return ("start", hi)
+    if at_end:
+        return ("end", lo)
+    return ("middle", lo, hi)
+
+
+def _gid(sketch, index):
+    """Curve `index`'s own id in the sketch (kept when it is cut back in place, unlike its
+    tag); its tag where FreeCAD gives no id."""
+    try:
+        return ("id", sketch.getGeometryId(index))
+    except Exception:
+        return ("tag", sketch.Geometry[index].Tag)
+
+
+def _index_of(sketch, gid):
+    for i in range(sketch.GeometryCount):
+        if _gid(sketch, i) == gid:
+            return i
+    return None
+
+
+def _alongside(sketch, n, rank, helpers, guides_too=False):
+    """(older line lying along line n, its shared stretch (lo, hi)): one that holds all of it
+    first. Older: drawn before it (rank). Lines of one kind only: a normal line never gives
+    way to a construction one (a centreline is no outline), and a construction line along an
+    edge is a guide of its own (as Trim keeps it: sketch_modify_tools.twins), unless
+    `guides_too` (a rectangle's construction side the edge holds whole goes, as absorb's)."""
+    geos = sketch.Geometry
+    g = geos[n]
+    mine = _ends(g)
+    built = sketch.getConstruction(n)
+    own = rank.get(_gid(sketch, n))
+    best = None
+    for e, other in enumerate(geos):
+        if e == n or e in helpers or other.TypeId != "Part::GeomLineSegment":
+            continue
+        if own is None or rank.get(_gid(sketch, e), own) >= own:
+            continue
+        guide_on_edge = built and not sketch.getConstruction(e)
+        if sketch.getConstruction(e) != built and not (guides_too and guide_on_edge):
+            continue
+        stretch = shared_stretch(mine, _ends(other))
+        if stretch is None:
+            continue
+        whole = covers(_ends(other), mine) is not None
+        if guide_on_edge and not whole:
+            continue
+        if best is None or (whole and not best[2]):
+            best = (e, stretch, whole)
+    return best
+
+
+def alongside(sketch, new, guides_too=False):
+    """True when a line of `new` (geometry indices) runs along a line drawn before it (merge
+    would change something): a quick look, no solve."""
+    geos = sketch.Geometry
+    rank = {_gid(sketch, i): i for i in range(len(geos))}
+    try:
+        from .sketch_build import internal_geometry
+
+        helpers = internal_geometry(sketch)
+    except Exception:
+        helpers = set()
+    return any(
+        geos[n].TypeId == "Part::GeomLineSegment"
+        and _alongside(sketch, n, rank, helpers, guides_too)
+        for n in new
+        if 0 <= n < len(geos) and n not in helpers
+    )
+
+
+def _end_at(g, point, tol=ON):
+    """The end (1, 2) of line `g` at `point` ((x, y)), or None."""
+    for pos, p in zip((1, 2), _ends(g)):
+        if math.hypot(p[0] - point[0], p[1] - point[1]) <= tol:
+            return pos
+    return None
+
+
+def _xy_words(p):
+    return "[%.6g, %.6g]" % (p[0] + 0.0, p[1] + 0.0)
+
+
+def _holds(c, n):
+    """Constraint `c` holds line n in a way a cut cannot keep: an equal, a symmetry about it,
+    a block... (of the whole line), or a tie between its two ends (a Midpoint Line's middle,
+    symmetric to them). One on a single end is Trim's cut back's to move or drop
+    (sketch_trim_core.cut_back_plan): that end goes."""
+    if c.Type in MERGEABLE:
+        return False
+    named = [(c.First, int(c.FirstPos)), (c.Second, int(c.SecondPos)), (c.Third, int(c.ThirdPos))]
+    ends = {p for g, p in named if g == n}
+    return 0 in ends or {1, 2} <= ends
+
+
+def _own_lengths_to_points(sketch, n):
+    """A length dimension of line n (its own Distance / DistanceX / DistanceY) measured from
+    its start to its end instead, in place (its name and formula stay): split's pieces then
+    keep it as the distance from the first piece's start to the last piece's end."""
+    cons = list(sketch.Constraints)
+    changed = False
+    for c in cons:
+        if c.Type in LENGTHS and c.First == n and int(c.FirstPos) == 0 and c.Second == UNDEF:
+            c.FirstPos, c.Second, c.SecondPos = 1, n, 2
+            changed = True
+    if changed:
+        sketch.Constraints = cons
+
+
+def merge(sketch, new, guides_too=False):
+    """The lines of `new` (geometry indices just added) give up every stretch they share with
+    a line drawn before them (case 3 above). The ties made are kept only where the solver needs
+    them (add_needed); a line whose cut would drop one of its dimensions, or that holds what a
+    cut cannot keep (equal, symmetric...), stays as drawn. A construction line gives way to a
+    construction line only (`guides_too`: also, lying wholly on it, to a normal one: the
+    rectangles, as absorb). Raises MergeRefused when the sketch
+    would be left worse (the caller takes it all back). Returns (follow(geo, pos=0) as
+    dissolve_all: where a curve of the sketch as it was is now, [sentences: what was done])."""
+    import Sketcher
+
+    from . import sketch_modify_tools as cut  # (Trim's cut back: no window needed)
+    from .sketch_build import internal_geometry
+
+    geos = sketch.Geometry
+    helpers = internal_geometry(sketch)  # (an ellipse's axes...: never cut)
+    lines = [n for n in sorted(set(new)) if 0 <= n < len(geos) and n not in helpers]
+    lines = [n for n in lines if geos[n].TypeId == "Part::GeomLineSegment"]
+    if not lines or not alongside(sketch, lines, guides_too):
+        return _follower([]), []
+    rank = {_gid(sketch, i): i for i in range(len(geos))}
+    code0 = sketch.solve()
+    bad0 = len(_bad(sketch))
+    others = cut.snapshot(sketch, skip=set(lines))
+    queue = [_gid(sketch, n) for n in lines]
+    steps, words = [], []
+    for _guard in range(4 * len(queue) + 20):
+        if not queue:
+            break
+        gid = queue.pop(0)
+        n = _index_of(sketch, gid)
+        if n is None:
+            continue
+        found = _alongside(sketch, n, rank, helpers, guides_too)
+        if found is None:
+            continue
+        e, (lo, hi), _whole = found
+        g, edge = sketch.Geometry[n], sketch.Geometry[e]
+        what = cut_kind((g.EndPoint - g.StartPoint).Length, lo, hi)
+        if what[0] == "whole":
+            at = covers(_ends(edge), _ends(g))
+            kinds = {i: _kind(x) for i, x in enumerate(sketch.Geometry)}
+            step = plan(
+                n,
+                [_tuple(c) for c in sketch.Constraints],
+                kinds,
+                onto=e,
+                onto_ends={1: at[0], 2: at[1]} if at else {},
+            )
+            if step is None:
+                log("sketch: the new line %d stays on line %d (it holds more than a side)"
+                    % (n + 1, e + 1))
+                continue
+            steps.append((n, _apply(sketch, n, step)))
+            words.append(
+                "The new line %d lay on line %d: that line is the edge there, not a second "
+                "line on top of it." % (n, e)
+            )
+            log("sketch: the new line %d lay on line %d: that line is the edge now"
+                % (n + 1, e + 1))
+            continue
+        held = [c.Type for c in sketch.Constraints if _holds(c, n)]
+        if held:
+            log("sketch: the new line %d stays along line %d (it holds %s)"
+                % (n + 1, e + 1, ", ".join(sorted(set(held)))))
+            continue
+        start = g.StartPoint
+        u = (g.EndPoint - start) * (1.0 / (g.EndPoint - start).Length)
+
+        def point(s):
+            return start + u * s
+
+        if what[0] in ("start", "end"):
+            pos = 1 if what[0] == "start" else 2
+            p = point(what[1])
+            if cut.cut_back_drops(sketch, n, pos, p):
+                log("sketch: the new line %d stays along line %d (a cut would drop its "
+                    "dimension)" % (n + 1, e + 1))
+                continue
+            shared = (point(lo), point(hi))
+            cut.cut_back(sketch, n, pos, p)
+            ties = [(n, pos, p)]
+        else:
+            _own_lengths_to_points(sketch, n)
+            far, near = point(hi), point(lo)
+            shared = (near, far)
+            count = sketch.GeometryCount
+            sketch.split(n, far)
+            if sketch.GeometryCount != count + 1:
+                raise MergeRefused("FreeCAD could not split the new line %d" % n)
+            piece = count
+            for geo in (n, piece):
+                rank[_gid(sketch, geo)] = rank[gid]
+            if cut.cut_back_drops(sketch, n, 2, near):
+                raise MergeRefused("the new line %d would lose a dimension" % n)
+            cut.cut_back(sketch, n, 2, near)
+            ties = [(n, 2, near), (piece, 1, far)]
+        made = []
+        for geo, pos, p in ties:
+            end = _end_at(edge, (p.x, p.y))
+            if end is not None:
+                made.append(Sketcher.Constraint("Coincident", geo, pos, e, end))
+            else:
+                made.append(Sketcher.Constraint("PointOnObject", geo, pos, e))
+            made.append(Sketcher.Constraint("Parallel", geo, e))
+        add_needed(sketch, made)
+        for geo, _pos, _p in reversed(ties):  # (split pieces are new curves: their own ids)
+            rank[_gid(sketch, geo)] = rank[gid]
+            queue.insert(0, _gid(sketch, geo))  # (it may run along another line too)
+        words.append(
+            "The new line %d ran along line %d from %s to %s: that stretch is line %d's, the new "
+            "line %s." % (
+                n, e, _xy_words(shared[0]), _xy_words(shared[1]), e,
+                "is the two pieces on either side of it" if what[0] == "middle"
+                else "stops at its end",
+            )
+        )
+        log("sketch: the new line %d gave up %s-%s, which line %d holds"
+            % (n + 1, _xy_words(shared[0]), _xy_words(shared[1]), e + 1))
+    code = sketch.solve()
+    if (code != 0 and code0 == 0) or len(_bad(sketch)) > bad0:
+        raise MergeRefused("it would leave a redundant or conflicting constraint")
+    moved = cut.moved_curves(sketch, others)
+    if moved:
+        raise MergeRefused("it would move %d other curve(s)" % moved)
+    return _follower(steps), words

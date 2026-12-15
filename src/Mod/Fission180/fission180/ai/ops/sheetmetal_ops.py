@@ -21,6 +21,7 @@ format is checked by Fission180Tests/golden/sheetmetal_schema.py.
 
 import FreeCAD as App
 
+from ... import edge_kind
 from .core import Builder, BuildError
 from .primitive_ops import _settle
 
@@ -80,9 +81,7 @@ def _edge_refs(builder, step, where):
         vertex = Part.Vertex(App.Vector(*[float(c) for c in point]))
         best = None
         for i, edge in enumerate(tip.Shape.Edges, 1):
-            if edge.distToShape(vertex)[0] < 1e-4 and isinstance(
-                edge.Curve, (Part.Line, Part.LineSegment)
-            ):
+            if edge.distToShape(vertex)[0] < 1e-4 and edge_kind.is_line(edge):
                 best = "Edge%d" % i
                 break
         if best is None:

@@ -33,6 +33,21 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   box's precision (0.01 mm, 0.1 deg) and built once more to be sure; it is kept for the
   inputs it was found for (the part, the picks, the other values), so a drag never runs a
   search on every mouse move;
+- the limit is checked on the step OK makes (the same picks with their tangent chain, the
+  same kind of step); if that step still refuses it, the value is held a little below (1 to
+  5 steps of the box's precision, then 10, 20, 50; each built for real) and the note names
+  the largest that builds: OK never refuses a value the dialog showed as fitting (Luca's
+  screenshot, 2026-12-15: 4.03 mm shown, OK refused);
+- OK (or Enter) makes the value the box shows, also while a number is still being typed in
+  the box or in the box next to the arrow; a refusal is only ever shown for the value in
+  the box (it said "Radius 4.39 mm is too big here" under a box that held 4.03 mm);
+- two picked edges that meet at a corner are checked, previewed and made in one fillet, the
+  corner blended: the limit is the one of the whole pick, and a size each edge takes alone
+  but not together is refused as such ("These edges meet at a corner where rounds of this
+  size do not fit together, although each edge takes one on its own"), never as "1 of the 2
+  edges cannot be rounded"; no live picture is drawn where an inside corner and an outside
+  edge meet (two bands cut flat there looked like a round that fits): the exact solid shows
+  each time the value rests;
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
@@ -362,7 +377,7 @@ dimension was found), and fixed:
 |---|---|---|
 | A chamfer / fillet that runs past where a face next to its edge narrows (the Tensegrity Tower's 20 mm chamfer in the arm's inner corner) | Builds it: the book's step (**Book**) | Built from its cross-section swept along the edge (`fillet_section.py`) when OpenCASCADE's own blend stops (it stopped at 1.79 mm: where the frame's top face narrows to the spoke). Only where both strips it lands on lie on the edge's two faces: nothing hangs in the air |
 | Two rounds that use up the face between them exactly (the Carabiner: 4 mm on both edges of an 8 mm face) | Builds it; the book's step uses 4 mm (**Book**) | Builds as typed (the same route): the rounds meet in a line. It was held at 3.99 mm. Still held just under, and said, when the picked edges also include the face's short end edges (three rounds meeting in a ball corner) |
-| Window-pick the whole part, then Chamfer (the Tensegrity, the Drone) | "Select Through: selects hidden objects in Window or Freeform selection" (**Autodesk**, selection filters help); a window drag outside a command takes faces, not edges (**Forum**, an Autodesk engineer in "Can't select edges and vertices with window selection"). So the chamfer gets every edge. Whether Select Through starts on: the book's step only works if it does (**Book**) | The window drag takes what the view shows (Select Through starts off: `parity/selection.md`, shell's). On such a pick OpenCASCADE fails at every size, where a filled inside corner and a bevelled outside edge meet beside an unpicked edge; Fission 180 builds such a group in two runs, inside corners first (`fillet_robust._in_turn`). What exactly Fusion's corner looks like there: **Guess** (ours differs from OpenCASCADE's one-run corner by 0.08 mm3 at 0.5 mm) |
+| Window-pick the whole part, then Chamfer (the Tensegrity, the Drone) | "Select Through: selects hidden objects in Window or Freeform selection" (**Autodesk**, selection filters help); a window drag outside a command takes faces, not edges (**Forum**, an Autodesk engineer in "Can't select edges and vertices with window selection"). So the chamfer gets every edge. Whether Select Through starts on: the book's step only works if it does (**Book**) | The window drag takes what the view shows (Select Through starts off: `parity/selection.md`, shell's). On such a pick OpenCASCADE fails at every size, where a filled inside corner and a bevelled outside edge meet beside an unpicked edge; Fission 180 builds such a group in two runs, inside corners first (`fillet_robust._in_turn`), only where OpenCASCADE's one run builds that corner at no size: where it builds it at a smaller size, the two runs drew each round on its own, cut flat at the shared corner, at a size that does not fit together (Luca, 2026-12-15: a prism's vertical edge and its foot on a cylinder's top, 3.59 mm each alone, 1.97 mm together), so there the size is limited like any other (scenario `fillet_corner_limit`). What exactly Fusion's corner looks like there: **Guess** (ours differs from OpenCASCADE's one-run corner by 0.08 mm3 at 0.5 mm) |
 | A size that does not fit | Fails the feature (**Forum**, see above) | Held at the largest that fits, and said (Luca, 2026-10-21). The note is no longer lost when another route than the kernel's one run builds the held size |
 | How long a refusal takes | - | A second or two: `fillet_robust.first` refuses before the kernel is asked what has nowhere to land (the blend would run past a face's end or over a hole's rim: OpenCASCADE builds no such blend, `.probe` experiment in the session log) and edges whose faces run into each other at an end; the kernel took 2 to 25 s to give up on those |
 | An edge whose two faces become tangent at one end (a tube leaving a round housing level with its top) | Not found. The book's fillet on the Tesla Turbine's inlet works, but the report does not give the tube's size, so whether its edge is of this kind is not known (**Guess**) | Refused at once, with its own words (no size will do; not "too big", so no search for a limit starts). OpenCASCADE builds none at any size |

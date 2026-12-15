@@ -44,7 +44,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, selection_core as core, warn
+from . import edge_kind, log, selection_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
@@ -957,7 +957,7 @@ def _project(view):
 
 def _edge_points(edge):
     try:
-        if edge.Curve.TypeId == "Part::GeomLine":
+        if edge_kind.is_line(edge):  # (never raises: a degenerated or unnamed curve is no line)
             return [edge.Vertexes[0].Point, edge.Vertexes[-1].Point]
         return edge.discretize(Number=core.FACE_SAMPLES)
     except Exception:

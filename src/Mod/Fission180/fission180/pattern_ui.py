@@ -33,7 +33,7 @@ import FreeCADGui as Gui
 from . import commands, log, origin_look, pattern, pattern_light, pattern_progress
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
-from . import profile_pick
+from . import edge_kind, profile_pick
 from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -90,8 +90,8 @@ def _same_edge(a, b, tol=1e-6, known=None):
     compared with every edge of a part (efficiency sweep S09-13)."""
     known = {} if known is None else known
     if "type" not in known:
-        known["type"] = a.Curve.TypeId
-    if known["type"] != b.Curve.TypeId:
+        known["type"] = edge_kind.type_id(a)
+    if known["type"] != edge_kind.type_id(b):  # (a degenerated pole edge has none: "")
         return False
     if "length" not in known:
         known["length"] = a.Length

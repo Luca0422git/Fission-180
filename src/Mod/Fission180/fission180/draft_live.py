@@ -20,6 +20,7 @@ replaces it as soon as the mouse rests.
 import math
 
 from . import draft_live_core as core
+from . import edge_kind
 
 try:  # FreeCAD ships numpy; the plain loop is the fallback
     import numpy as _np
@@ -247,7 +248,7 @@ class Picture:
             # straight edges that run up the face (the corners with the faces beside it)
             sides = []
             for edge, others in neighbours:
-                if edge.Curve.__class__.__name__ not in ("Line", "LineSegment") or not others:
+                if not edge_kind.is_line(edge) or not others:
                     continue
                 a = _tuple(edge.Vertexes[0].Point)
                 b = _tuple(edge.Vertexes[-1].Point)

@@ -1111,6 +1111,20 @@ class ValueBoxes:
         """{key: box} of the boxes on the screen now."""
         return {k: b for k, b in self.boxes.items() if _alive(b) and b.isVisible()}
 
+    def take_typed(self):
+        """What was typed in a box and not taken yet (OK clicked, or Enter pressed over the
+        view, while typing there) is taken now, as its Enter would: OK makes what the box
+        shows. True when something was taken."""
+        taken = False
+        for box in list(self.boxes.values()):
+            try:
+                if _alive(box) and box.edited:
+                    box._take()
+                    taken = True
+            except Exception as exc:
+                warn("value box: %s" % exc)
+        return taken
+
     def discard(self):
         boxes, self.boxes = list(self.boxes.values()), {}
         self.last = None

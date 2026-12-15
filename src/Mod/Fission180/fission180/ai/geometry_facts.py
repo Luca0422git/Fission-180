@@ -21,6 +21,7 @@ Needs FreeCAD (Part shapes); no Qt.
 
 import math
 
+from .. import edge_kind
 from . import progress
 from .ops import selectors
 
@@ -141,9 +142,12 @@ def _in_range(t, lo, hi, period=2.0 * math.pi):
 
 def _add_edge(box, edge):
     """The edge's exact box into `box`: a line by its ends (the vertices do that), a circle
-    or arc by its extremes along x, y and z, any other curve by optimalBoundingBox."""
-    curve = edge.Curve
-    kind = type(curve).__name__
+    or arc by its extremes along x, y and z, any other curve by optimalBoundingBox (a
+    degenerated edge is a point: its vertex gives it)."""
+    if edge_kind.is_degenerate(edge):
+        return
+    curve = edge_kind.curve(edge)
+    kind = type(curve).__name__ if curve is not None else ""
     if kind in ("Line", "LineSegment"):
         return
     if kind != "Circle":
@@ -389,8 +393,8 @@ def elements(shape, element):
 def face_facts(face):
     kind = selectors.face_type(face)
     out = {"type": kind, "area_mm2": _r(_face_area(face)), "center_mm": _xyz(face.CenterOfMass)}
-    surface = face.Surface
     try:
+        surface = face.Surface  # ("undefined surface type" for a few: no more facts then)
         if kind == "plane":
             out["normal"] = [_r(c) for c in selectors.face_normal(face)]
         elif kind in ("cylinder", "cone"):
@@ -415,30 +419,49 @@ def face_facts(face):
     return out
 
 
+def _xyz_of(values, digits=6):
+    """[x, y, z] rounded, of a FreeCAD vector or an (x, y, z) tuple."""
+    if hasattr(values, "x"):
+        return _xyz(values, digits)
+    return [_r(c, digits) for c in values]
+
+
 def edge_facts(edge):
-    kind = selectors.edge_type(edge)
-    out = {"type": kind, "length_mm": _r(edge.Length), "center_mm": _xyz(edge.CenterOfMass)}
+    """The facts of an edge. Never raises for an edge FreeCAD cannot name the curve of (its
+    type then comes from points along it, and "note" says so) or a degenerated one (type
+    "degenerate", with why in "note")."""
+    found = edge_kind.describe(edge)
+    kind = found.kind
+    out = {"type": kind}
+    try:
+        out["length_mm"] = _r(edge.Length)
+        out["center_mm"] = _xyz(edge.CenterOfMass)
+    except Exception:
+        pass
+    if found.why:
+        out["note"] = found.why
     try:
         verts = edge.Vertexes
         if verts:
             out["start_mm"] = _xyz(verts[0].Point)
             out["end_mm"] = _xyz(verts[-1].Point)
         out["closed"] = bool(edge.isClosed())
-        curve = edge.Curve
-        if kind == "line" and len(verts) >= 2:
-            d = verts[-1].Point - verts[0].Point
-            if d.Length > 1e-12:
-                d.normalize()
-                out["direction"] = _xyz(d)
-        elif kind in ("circle", "ellipse"):
+        curve = found.curve
+        if kind == "line":
+            d = found.direction()
+            if d is not None:
+                out["direction"] = _xyz_of(d)
+        elif kind == "circle":
+            centre, axis, radius = found.circle()
+            out["curve_center_mm"] = _xyz_of(centre)
+            out["axis"] = _xyz_of(axis)
+            out["radius_mm"] = _r(radius)
+            out["diameter_mm"] = _r(2 * radius)
+        elif kind == "ellipse":
             out["curve_center_mm"] = _xyz(curve.Center)
             out["axis"] = _xyz(curve.Axis)
-            if kind == "circle":
-                out["radius_mm"] = _r(curve.Radius)
-                out["diameter_mm"] = _r(2 * curve.Radius)
-            else:
-                out["major_radius_mm"] = _r(curve.MajorRadius)
-                out["minor_radius_mm"] = _r(curve.MinorRadius)
+            out["major_radius_mm"] = _r(curve.MajorRadius)
+            out["minor_radius_mm"] = _r(curve.MinorRadius)
         elif kind == "bspline":
             from . import spline_def
 
@@ -476,30 +499,41 @@ class _Index:
         self.radius = []
         self.center = []
         self._seen = {}
-        classify = selectors.face_type if element == "faces" else selectors.edge_type
         count = len(self.items)
         for k, (_name, sub) in enumerate(self.items):
             progress.step("reading the %s" % element, k, count)
-            kind = classify(sub)
-            self.kind.append(kind)
             normal = direction = radius = None
-            try:
-                if element == "faces" and kind == "plane":
-                    normal = selectors._unit(selectors.face_normal(sub))
-                if element == "edges" and kind == "line":
-                    a, b = sub.Vertexes[0].Point, sub.Vertexes[-1].Point
-                    direction = selectors._unit((b.x - a.x, b.y - a.y, b.z - a.z))
-                radius = selectors._radius(sub, kind)
-            except Exception:
-                pass
+            if element == "faces":
+                kind = selectors.face_type(sub)
+                try:
+                    if kind == "plane":
+                        normal = selectors._unit(selectors.face_normal(sub))
+                    radius = selectors._radius(sub, kind)
+                except Exception:
+                    pass
+            else:  # (one reading of each edge: edge_kind never raises)
+                found = edge_kind.describe(sub)
+                kind = found.kind
+                try:
+                    direction = found.direction()
+                    radius = found.radius()
+                except Exception:
+                    pass
+            self.kind.append(kind)
             self.normal.append(normal)
             self.direction.append(direction)
             self.radius.append(radius)
-            c = sub.CenterOfMass
-            self.center.append((c.x, c.y, c.z))
+            try:
+                c = sub.CenterOfMass
+                self.center.append((c.x, c.y, c.z))
+            except Exception:
+                self.center.append((0.0, 0.0, 0.0))
 
     def base(self, i):
-        """The geometric filters of element i (no position yet), as a selector dict."""
+        """The geometric filters of element i (no position yet), as a selector dict (none for
+        a degenerated edge: no selector picks it)."""
+        if self.kind[i] == edge_kind.DEGENERATE:
+            return {}
         spec = {"type": self.kind[i]} if self.kind[i] != "other" else {}
         if self.normal[i] is not None:
             spec["normal"] = [_r(c, 9) for c in self.normal[i]]
@@ -594,6 +628,8 @@ class _Index:
 
     def matches(self, j, spec):
         """Element j passes the selector's filters (selectors.select's rules)."""
+        if self.kind[j] == edge_kind.DEGENERATE:
+            return False  # (selectors.select never picks a degenerated edge)
         if "type" in spec and self.kind[j] != spec["type"]:
             return False
         if "normal" in spec:

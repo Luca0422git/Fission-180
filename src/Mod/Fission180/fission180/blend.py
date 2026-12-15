@@ -26,6 +26,8 @@ import contextlib
 import math
 import time
 
+from . import edge_kind
+
 FILLET = "PartDesign::Fillet"
 CHAMFER = "PartDesign::Chamfer"
 TYPE_IDS = {"fillet": FILLET, "chamfer": CHAMFER}
@@ -156,6 +158,8 @@ def frame(shape, edge, faces=None, orientations=None):
     edge, the air for an inside corner): 90 degrees on a box.
     `faces` / `orientations`: the edge's faces and how it runs in each, if already known
     (ShapeInfo keeps a map)."""
+    if edge_kind.is_degenerate(edge):
+        return None  # (a pole or a cone's tip: a point, no tangent; Tangent Chain skips it)
     if faces is None:
         faces = faces_of(shape, edge)
     if len(faces) != 2:

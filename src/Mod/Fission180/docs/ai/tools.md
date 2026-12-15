@@ -570,6 +570,8 @@ Examples: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value":
 
 Selectors look at the current body as it is now; call get_design first to see its size.
 
+Degenerated edges (a point kept as an edge where a revolved curve meets its axis, a sphere's pole, a cone's tip; no length) are never picked, not even by all. An edge whose curve FreeCAD cannot name gets its type from points along it (straight: line).
+
 <a id="help-picks"></a>
 
 ### picks

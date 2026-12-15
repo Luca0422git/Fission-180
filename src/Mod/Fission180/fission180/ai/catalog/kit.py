@@ -69,6 +69,9 @@ SELECTOR_HELP = "\n".join(
         '{"axis": "z", "value": 5}], "count": 1}.',
         "Selectors look at the current body as it is now; call get_design first to see its "
         "size.",
+        "Degenerated edges (a point kept as an edge where a revolved curve meets its axis, a "
+        "sphere's pole, a cone's tip; no length) are never picked, not even by all. An edge "
+        "whose curve FreeCAD cannot name gets its type from points along it (straight: line).",
     ]
 )
 
