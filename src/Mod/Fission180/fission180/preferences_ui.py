@@ -484,7 +484,13 @@ class KeyboardPage(QtWidgets.QWidget):
         self.table = QtWidgets.QTableWidget(0, 2)
         self.table.setObjectName("Fission180KeyboardTable")
         self.table.setHorizontalHeaderLabels(["Command", "Key"])
-        self.table.horizontalHeader().setStretchLastSection(True)
+        # The command's name takes the room, the key column only what its keys need. (Only the
+        # last column stretched: the names kept the header's default width, 100 pixels on a PC and
+        # 57 on a phone, and were cut ("2-Point ...") beside a mostly empty Key column.)
+        header = self.table.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+        header.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
