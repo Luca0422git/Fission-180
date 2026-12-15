@@ -84,6 +84,7 @@ class MidpointLine(_Directed):
     title = "Midpoint Line"
     command = "Fission180_SketchMidpointLine"
     direction_steps = (1,)
+    absorbs_twins = True  # drawn along a line already there: no second line on top of it
 
     def prompt(self):
         if self.step == 0:
@@ -156,6 +157,7 @@ class ThreePointRectangle(_Directed):
     command = "Fission180_SketchRectangle3Point"
     direction_steps = (1,)
     absorbs_twins = True  # a side drawn on an existing line: that line is the side
+    absorbs_guides = True  # (a construction side too, as FreeCAD's rectangle's)
 
     def steps(self):
         return 3
@@ -567,6 +569,7 @@ class EdgePolygon(_Directed):
     title = "Edge Polygon"
     command = "Fission180_SketchPolygonEdge"
     direction_steps = (1,)
+    absorbs_twins = True  # its edge clicked on a line already there: that line is the side
     sides = 6  # remembered between uses, like FreeCAD's polygon tool
 
     def steps(self):

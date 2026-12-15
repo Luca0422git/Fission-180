@@ -13,6 +13,13 @@ A  CREATE > 2-Point Rectangle (FreeCAD's): click (40, 20) on the top edge, then 
    (three lines).
 B  CREATE > 3-Point Rectangle (Fission 180's): click (70, 20) and (90, 20) on the top edge,
    then (90, 28): three new lines, the same checks.
+C  Line (L) along the right side (2026-12-15, the loose end: the Line tool could still lay a
+   line on top of one; sketch_used_up.merge): click (100, 10) on the right side, then
+   (100, -15) below it: one new line, from the side's end (100, 0) down (the stretch it ran
+   along the side is the side's), joined there; no two lines on one place. Esc.
+D  Line from the corner (100, 0) to (100, 12) on the right side: no new line (the side is that
+   line), no two lines on one place, the sketch solves cleanly. Esc. One Ctrl+Z takes D back
+   (C's line still there), a second one C's line.
 """
 
 import FreeCAD as App
@@ -167,6 +174,91 @@ def b_check():
     st.esc()
 
 
+# == C: the Line tool on past the right side's end ===============================================
+def c_open():
+    s["count"] = len(st.sketch().Geometry)
+    h.press("l")
+
+
+def c_clicks():
+    st.click(V(100, 10, 0), towards=V(1.0, 0.3, 0))
+    st.click(V(100, -15, 0), towards=V(1.0, -0.3, 0))
+
+
+def c_check():
+    sk = st.sketch()
+    new = [i for i in range(s["count"], len(sk.Geometry)) if sk.Geometry[i].TypeId == LINE]
+    h.check("C one new line", len(new) == 1 and len(sk.Geometry) == s["count"] + 1, new)
+    h.check("C no two lines on one place", not overlaps(), overlaps())
+    if len(new) == 1:
+        g = sk.Geometry[new[0]]
+        h.check(
+            "C it starts at the right side's end (100, 0)",
+            (g.StartPoint - V(100, 0, 0)).Length < 1e-9,
+            (g.StartPoint, g.EndPoint),
+        )
+        h.check(
+            "C it ends where the second click was",
+            (g.EndPoint - V(100, -15, 0)).Length < 0.5,
+            g.EndPoint,
+        )
+        joined = any(
+            c.Type == "Coincident"
+            and (new[0], 1) in ((c.First, c.FirstPos), (c.Second, c.SecondPos))
+            and 1 in (c.First, c.Second)
+            for c in sk.Constraints
+        )
+        h.check("C it is joined to the right side's end", joined)
+    st.sketch_ok("C")
+    st.esc()
+
+
+# == D: a Line lying on the right side ===============================================================
+def d_open():
+    sk = st.sketch()
+    s["count_d"] = len(sk.Geometry)
+    s["constraints_d"] = len(sk.Constraints)
+    h.press("l")
+
+
+def d_clicks():
+    st.click(V(100, 0, 0), towards=V(1.0, -0.6, 0))
+    st.click(V(100, 12, 0), towards=V(1.0, 0.3, 0))
+
+
+def d_check():
+    h.check(
+        "D no new line (the right side is that line)",
+        len(st.sketch().Geometry) == s["count_d"],
+        len(st.sketch().Geometry) - s["count_d"],
+    )
+    h.check("D no two lines on one place", not overlaps(), overlaps())
+    st.sketch_ok("D")
+    st.esc()
+
+
+def d_undo():
+    st.undo()
+
+
+def d_undone():
+    sk = st.sketch()
+    h.check(
+        "D one Ctrl+Z takes D back (C's line still there)",
+        len(sk.Geometry) == s["count_d"] and len(sk.Constraints) == s["constraints_d"],
+        (len(sk.Geometry) - s["count_d"], len(sk.Constraints) - s["constraints_d"]),
+    )
+    st.undo()
+
+
+def d_undone_c():
+    h.check(
+        "D a second Ctrl+Z takes C's line back",
+        len(st.sketch().Geometry) == s["count"],
+        len(st.sketch().Geometry) - s["count"],
+    )
+
+
 h.run(
     "sketch_rectangle_on_edge",
     st.start_steps("RectangleOnEdge")
@@ -182,6 +274,15 @@ h.run(
         b_open,
         b_clicks,
         b_check,
+        c_open,
+        c_clicks,
+        c_check,
+        d_open,
+        d_clicks,
+        d_check,
+        d_undo,
+        d_undone,
+        d_undone_c,
     ],
     paced_by="state",
 )

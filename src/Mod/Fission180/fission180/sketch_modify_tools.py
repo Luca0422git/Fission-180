@@ -756,16 +756,9 @@ def _readd(sketch, old, spec, expression):
             )
 
 
-def _cut_back(sketch, geo, pos, point):
-    """Cut line or arc `geo` back so that its end `pos` comes to `point`; the rest stays the
-    same curve (geometry id, construction flag) and keeps every constraint that still holds,
-    where it is in the list (sketch_trim_core.cut_back_plan says which). FreeCAD's split
-    deleted them all and added them again at the end (Luca, 2026-12-15: the trimmed line's
-    Horizontal came back as the last constraint). The end's coincidences move to the point
-    that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
-    joined."""
-    from . import sketch_geometry
-
+def _cut_back_plan(sketch, geo, pos, point):
+    """(the curve as it is once cut back, sketch_trim_core.cut_back_plan's plan, the end's
+    partner) for cutting end `pos` of line or arc `geo` back to `point` (_cut_back)."""
     import math
 
     g = sketch.Geometry[geo]
@@ -778,8 +771,7 @@ def _cut_back(sketch, geo, pos, point):
         new.setParameterRange(g.FirstParameter, t)
     else:
         new.setParameterRange(t, g.LastParameter)
-    cons = list(sketch.Constraints)
-    specs = [_tuple(c) for c in cons]
+    specs = [_tuple(c) for c in sketch.Constraints]
     partner = None  # FreeCAD's delConstraintOnPoint: the first point coincident with the end
     for c in specs:
         if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
@@ -797,7 +789,39 @@ def _cut_back(sketch, geo, pos, point):
         return along > cut + EXACT if pos == END else along < cut - EXACT
 
     kind = "line" if g.TypeId == "Part::GeomLineSegment" else "arc"
-    plan = tcore.cut_back_plan(specs, geo, pos, kind, partner, on_removed)
+    return new, tcore.cut_back_plan(specs, geo, pos, kind, partner, on_removed), partner
+
+
+def cut_back_drops(sketch, geo, pos, point):
+    """The dimensions (constraint indices) cutting end `pos` of `geo` back to `point` would
+    drop: nothing is left there for them to measure (sketch_used_up.merge leaves such a line
+    as it is rather than lose a typed value)."""
+    from .sketch_used_up import DIMENSIONS
+
+    _new, plan, _partner = _cut_back_plan(sketch, geo, pos, point)
+    cons = sketch.Constraints
+    return [i for i, spec in plan.items() if spec is None and cons[i].Type in DIMENSIONS]
+
+
+def cut_back(sketch, geo, pos, point):
+    """Cut line or arc `geo` back so that its end `pos` (START or END) comes to `point` (an
+    App.Vector on it); the curve stays the same curve and keeps its constraints in place
+    (_cut_back). No window needed (sketch_used_up.merge uses it)."""
+    _cut_back(sketch, geo, pos, point)
+
+
+def _cut_back(sketch, geo, pos, point):
+    """Cut line or arc `geo` back so that its end `pos` comes to `point`; the rest stays the
+    same curve (geometry id, construction flag) and keeps every constraint that still holds,
+    where it is in the list (sketch_trim_core.cut_back_plan says which). FreeCAD's split
+    deleted them all and added them again at the end (Luca, 2026-12-15: the trimmed line's
+    Horizontal came back as the last constraint). The end's coincidences move to the point
+    that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
+    joined."""
+    from . import sketch_geometry
+
+    new, plan, partner = _cut_back_plan(sketch, geo, pos, point)
+    cons = list(sketch.Constraints)
     replaced = [
         (cons[i], plan[i], _expression(sketch, i, cons[i].Name)) for i in sorted(plan)
         if plan[i] is not None
@@ -949,6 +973,103 @@ def trim_piece(sketch, geo, point):
         )
     if len(tags) > 1:
         log("Trim: the piece went from %d curves lying along each other" % len(tags))
+
+
+# -- Trim without a window (the AI's sketch_trim) ---------------------------------------------
+# 2026-12-15: the AI tool sketch_trim still ran FreeCAD's own trim, so on a line with a twin it
+# tied the new end to the twin (a redundant constraint), deleted and re-added the line's
+# constraints and left the twin whole: what the click of Trim no longer does. Now it picks the
+# curve as the click does (Trim.own_curve) and trims with trim_piece, the click's own code.
+def pick_curve(sketch, point, tol=1e-3):
+    """The sketch's own curve through `point` ((x, y)) as a click of Trim picks it: the
+    nearest within `tol` mm (no points, no helpers of another curve: build.internal_geometry);
+    of curves equally near (one on top of the other) the drawn one rather than the
+    construction one. None when no curve passes there."""
+    import FreeCAD as App
+    import Part
+
+    vertex = Part.Vertex(App.Vector(point[0], point[1], 0))
+    best = None
+    for index, curve in build.curves(sketch, external=False):
+        try:
+            d = curve.toShape().distToShape(vertex)[0]
+        except Exception:
+            continue
+        if d > tol or (best is not None and d > best[1] + 1e-9):
+            continue
+        drawn = not sketch.getConstruction(index)
+        if best is None or d < best[1] - 1e-9 or (drawn and not best[2]):
+            best = (index, d, drawn)
+    return best[0] if best else None
+
+
+def _xy_text(p):
+    return "[%.6g, %.6g]" % (p.x if abs(p.x) > 1e-9 else 0.0, p.y if abs(p.y) > 1e-9 else 0.0)
+
+
+def _runs(g):
+    """How a curve lies, in words: a line's or arc's ends, a circle's centre."""
+    if g.TypeId == "Part::GeomCircle":
+        return "a circle round %s" % _xy_text(g.Center)
+    try:
+        return "%s to %s" % (_xy_text(g.StartPoint), _xy_text(g.EndPoint))
+    except Exception:
+        return g.TypeId.split("::")[-1]
+
+
+def trim_at(sketch, point, tol=1e-3):
+    """One click of Trim at `point` ((x, y), sketch coordinates) without a window: the curve
+    is picked as the click picks it (pick_curve) and trimmed by trim_piece (twins too, each
+    new end tied only where the solver accepts it). Returns what was trimmed, in words, with
+    the curve numbers as they are after it. Raises TrimRefused (nothing changed: the caller
+    takes its undo step back) when no curve passes there or the trim cannot be done."""
+    import FreeCAD as App
+
+    geo = pick_curve(sketch, point, tol)
+    if geo is None:
+        raise TrimRefused("no curve passes through [%g, %g]" % (point[0], point[1]))
+    sketch.solve()  # (trim_piece compares with what the last solve flagged)
+    group = [geo] + twins(sketch, geo, point)
+    ids = [_geometry_id(sketch, i) for i in group]  # (a curve cut back keeps its id, not its tag)
+    old = dict(zip(ids, group))
+    known = {_geometry_id(sketch, i) for i in range(sketch.GeometryCount)}
+    removed = None
+    g = sketch.Geometry[geo]
+    try:
+        found = build.piece(sketch, geo, point)
+        if found is not None and not found[2]:
+            removed = (g.value(found[0]), g.value(found[1]))
+    except Exception:
+        removed = None
+    trim_piece(sketch, geo, point)
+    now = {_geometry_id(sketch, i): (i, c) for i, c in enumerate(sketch.Geometry)}
+    words = []
+    for n, gid in enumerate(ids):
+        name = "curve %d" % old[gid]
+        if n:
+            name += " (lying along it: the same edge)"
+        if gid not in now:
+            words.append("%s went whole" % name)
+        elif now[gid][0] != old[gid]:
+            words.append("%s is curve %d now, %s" % (name, now[gid][0], _runs(now[gid][1])))
+        else:
+            words.append("%s now runs %s" % (name, _runs(now[gid][1])))
+    for gid, (i, c) in now.items():
+        if gid not in known:
+            words.append("curve %d is the rest of it, %s" % (i, _runs(c)))
+    head = "Trim at %s" % _xy_text(App.Vector(point[0], point[1], 0))
+    if removed is not None and ids[0] in now:
+        head += " removed the piece from %s to %s" % (_xy_text(removed[0]), _xy_text(removed[1]))
+    return "%s: %s." % (head, "; ".join(words))
+
+
+def _geometry_id(sketch, index):
+    """The sketch's own id of curve `index` (kept when the curve is changed in place:
+    sketch_geometry.set_geometry); its tag where FreeCAD gives no id."""
+    try:
+        return ("id", sketch.getGeometryId(index))
+    except Exception:
+        return ("tag", sketch.Geometry[index].Tag)
 
 
 def _trim_freecad(sketch, geo, g, point, piece):

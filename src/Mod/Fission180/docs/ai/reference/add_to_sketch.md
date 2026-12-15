@@ -6,7 +6,7 @@ Fusion: SKETCH > CREATE (Line, Rectangle, Circle, Arc, Polygon, Slot, Spline, Po
 
 ## What it does
 
-Draw more in an existing sketch (Fusion: edit the sketch and draw): closed shapes (geometry, the same items as create_sketch, with their named dimensions) and open curves or points (curves, the same items as create_curve_sketch). construction: true draws construction geometry (dashed, it makes no area: guides for constraints and axes). Coordinates are the sketch's own x / y (see get_sketch). Everything built from the sketch updates. (rules: [geometry](fission180://docs/tools.md#help-geometry)) All lengths are in millimetres (mm) and all angles in degrees.
+Draw more in an existing sketch (Fusion: edit the sketch and draw): closed shapes (geometry, the same items as create_sketch, with their named dimensions) and open curves or points (curves, the same items as create_curve_sketch). construction: true draws construction geometry (dashed, it makes no area: guides for constraints and axes). Coordinates are the sketch's own x / y (see get_sketch). Everything built from the sketch updates. A new line along a line already there does not lie on top of it (as the SKETCH tab's Line): lying wholly on it, it is not added (that line is the edge); running on past it, it starts at that line's end; the answer says so. (rules: [geometry](fission180://docs/tools.md#help-geometry)) All lengths are in millimetres (mm) and all angles in degrees.
 
 ## Arguments
 
