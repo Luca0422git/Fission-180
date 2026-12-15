@@ -19,7 +19,14 @@ PC" line in the workspace menu; flat_mode_check section I (19 checks). Still off
 simulation / manufacture tools (they fail without FEM / CAM), Publish Video (says it cannot on a phone).
 Waiting to merge after the VR build starts (for APK c10): `feat/quest-passthrough` (≡ > "Passthrough: see your
 room", on by default where the headset offers it; XR_FB_passthrough layer; the black-key trick on "alpha" runtimes
-dropped, Virtual Desktop's keying unchanged), the Save window's Enter, the Android symbol glyphs.
+dropped, Virtual Desktop's keying unchanged), `fix/android-glyphs` (Fission's own symbol fonts on Android:
+Android 14 has two "Noto Sans Symbols" Regular files and Qt keeps the later, symbol-less one; `android_fonts`,
+xr_check step 8). Branch `c10` = experimental-vr + both: the APK c10 is built from it.
+Also for both releases: `fix/save-enter` (48012065bc): Enter in the Save window pressed Cancel wherever Cancel comes
+first (Android, the Quest, macOS, GNOME; Recover: Delete). `setDefault(True)` ran before the button box was in the
+dialog, so Qt never recorded it (a second call is a no-op); `versions_ui._enter_button` now; scenario `save_enter`
+plays every platform's order (`versions_input.use_button_layout`). [ ] The same early setDefault in locations_ui,
+preferences_ui, report_ui, simulation_*, manufacture_*, rebuild_ui, command_options: not checked.
 
 **2026-12-15: QUEST CONTROLLERS (stray polygons, then no housings, APK c9) = a gl4es bug; fixed
 (`fix/quest-controllers`, on experimental-vr since a9c2f8c8a6).** Cause: gl4es' `append_calllist` (src/gl/list.c) copies a called display
