@@ -97,6 +97,18 @@ def _menu_text(entry):
     return entry["label"] + ("\t" + key if key else "")
 
 
+def _is_freecad_file_menu(action):
+    """True for FreeCAD's own File menu in its (hidden) menu bar: MenuManager names a menu after
+    its command, "&File"; its text is the translated "&File"."""
+    try:
+        menu = action.menu()
+        if menu is None:
+            return False
+        return menu.objectName() == "&File" or action.text().replace("&", "").strip() == "File"
+    except Exception:
+        return False
+
+
 class _MenuOptions(QtCore.QObject):
     """Fusion's three-dot button beside the command under the mouse in a drop-down, and the
     same options on a right-click (Pin to Toolbar / Unpin, Change Keyboard Shortcut)."""
@@ -887,14 +899,20 @@ class RibbonWidget(QtWidgets.QWidget):
         menu.exec_(button.mapToGlobal(QtCore.QPoint(0, button.height())))
 
     def _show_app_menu(self, button):
-        """Fusion's File menu (ribbon_config.FILE_MENU) on top, then all of FreeCAD's menus,
-        since the menu bar is hidden like in Fusion."""
+        """Fusion's File menu (ribbon_config.FILE_MENU) on top, then FreeCAD's other menus,
+        since the menu bar is hidden like in Fusion. FreeCAD's own File menu is left out: the
+        menu showed "File" twice (a phone-size test pass). What only FreeCAD's has (Save a Copy,
+        Save All, Revert, Merge Project, Project Information, Print, Quit...) stays in FreeCAD's
+        interface (FreeCAD Tools); the rest has a place of Fission 180's own (Home's Recent, a
+        design tab's close button, Version History, the Insert commands, the window's close)."""
         menu = QtWidgets.QMenu(button)
         menu.setObjectName("Fission180AppMenu")
+        own_file = False
         try:
             file_menu = menu.addMenu(ui_icon("document"), "File")
             file_menu.menuAction().setProperty("fission180Icon", "document")
             self._fill_file_menu(file_menu)
+            own_file = True
             from . import freecad_tools_ui
 
             menu.addMenu(freecad_tools_ui.menu(menu))  # FreeCAD's workbenches (pass-through)
@@ -902,6 +920,8 @@ class RibbonWidget(QtWidgets.QWidget):
         except Exception as exc:
             warn("file menu: %s" % exc)
         for action in Gui.getMainWindow().menuBar().actions():
+            if own_file and _is_freecad_file_menu(action):
+                continue
             if action.menu() is not None and action.text():
                 if action.text().replace("&", "").strip() == "Help":
                     try:  # Help > Report a Problem... (report_ui)
