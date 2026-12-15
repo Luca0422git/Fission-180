@@ -4,6 +4,12 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: drag arrows / plane picker cause found AFTER c8 was sent (198cde4086, not in c8).** Not the GPU: the
+flat screen renders with the view's render manager and never did FreeCAD's So3DAnnotation pass (renderScene), so
+handle_look.top_root things (arrows, angle discs, Create Sketch squares) were queued and dropped. Fix: flat mode sets
+So3DAnnotation::render while drawing (vr_scene._OnTopFlag) + handle_look.set_flat_on_top (depth band 0..0.001). Check:
+flat_mode_gui c_on_top (red cube in the layer). Goes into c9 together with whatever Luca reports on c8.
+
 **2026-12-14 (midnight): candidate 8 SENT (sha256 f03f89c0..., from d53110e3ba).** Has: gl4es blit fix (black
 boxes), Qt 6.8.3 Android plugin rebuilt with the touch fix (deps/qt-android-plugin; agent found Qt's JAVA side adds the
 window position too: the upstream one-liner alone would be worse; fix = take Java's x,y as global for top-level
