@@ -8,6 +8,15 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.4.1
+
+### Fixed
+
+- **Enter in Connect a cloud or NAS connects.** It pressed Browse... and opened a folder picker
+  (on every computer).
+- **Enter never throws away changes to an older version.** Closing an older version you had
+  changed asked "Don't Save / Cancel", and Enter pressed Don't Save; it now presses Cancel.
+
 ## 0.1.0-beta.4.4.0
 
 **A full build after 0.1.0-beta.4.3.2.1.** The program itself was built again (a change to
