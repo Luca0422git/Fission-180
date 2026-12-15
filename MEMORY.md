@@ -4,6 +4,14 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15 (night): candidate 9 SENT (sha256 7786e46c..., from a74bd20d67).** c8 + the on-top layer (arrows, angle
+discs, Create Sketch's planes: 198cde4086), the radial menus as masked children of the main window in flat mode
+(685c69f26e: Android has no window masks; Luca: "the opaque box"), fix/phone-pass-ui-2 (Keyboard Shortcuts names,
+one File menu, Qt file dialog columns + no white header strip, Capture Image / video / animation refusals in plain
+words). Checks on c9: check_apk, qemu Android 14 and 10 46/46 each, xr_check 6/6, flat_mode_check 60/0, unit OK,
+scenarios (radial menus, sketch, touch, vr_pointer, viewcube, file dialog, ribbon) pass. Not done: a header-ground
+style rule for other tables (theme identity fixture: Luca's call). WAIT for Luca's c9 result.
+
 **2026-12-15: LUCA ON c8: "everything is working as expected. Even saving and opening."** (black boxes, taps,
 60 %, save/reopen fine; arrows and sketch planes missing as expected: fixed in 198cde4086). New: "the radial right
 click menu is kinda wonky": his photo shows the marking menu's popup (420 px wide) drawn as an OPAQUE rectangle over
