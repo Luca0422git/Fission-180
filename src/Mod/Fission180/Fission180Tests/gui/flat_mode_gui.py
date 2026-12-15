@@ -13,6 +13,11 @@ B  the main window is on the screen (not WA_DontShowOnScreen, exposed), full scr
    The screen's size and the interface size are in the log. Settings reach the settings file
    at once (a phone ends an app without a clean exit): when Fission leaves the front (Qt's
    application state) and when Preferences keeps a change.
+   Fission's symbol fonts went in at window start (android_fonts: Android drew boxes for the
+   backspace key's sign and the ribbon's triangles), first in Qt's Android fallback lists, and
+   every character Fission shows (android_fonts_core.ui_characters) gets a glyph from Qt here
+   (the GUI tests' fonts are DejaVu only: ten technical signs need Fission's Noto fonts). Qt's
+   Android lookup itself is checked by tools/fission180/android/android_fonts_check.sh.
 C  a design (a box): the flat screen sits in its 3D view, has an OpenGL context and draws it
    (its picture is not blank: the box's colours are in it); the 3D view's own OpenGL widget made
    no context; a pick at the view's middle still finds the box (touches go to the view).
@@ -152,6 +157,35 @@ def b_window():
     text = open(path, encoding="utf-8").read() if os.path.isfile(path) else None
     h.check("B the results folder says flat with the window up (display-state.txt)",
             text is not None and text.startswith("flat: window up"), text)
+
+
+def _box(char, font):
+    """True when Qt draws CHAR in FONT as a box (no font of its lookup has it)."""
+    layout = QtGui.QTextLayout(char, font)
+    layout.beginLayout()
+    layout.createLine()
+    layout.endLayout()
+    runs = layout.glyphRuns()
+    return not runs or any(0 in run.glyphIndexes() for run in runs)
+
+
+def b_symbols():
+    import fission180
+    from fission180 import android_fonts, android_fonts_core
+
+    state = android_fonts.STATE
+    families = android_fonts_core.families()
+    h.check("B Fission's symbol fonts went in at window start (android_fonts)",
+            qm().STATE["fonts"] is True and state["installed"] and state["families"] == families,
+            (qm().STATE["fonts"], state["families"], state["failed"]))
+    listed = os.environ.get("QT_ANDROID_FONTS", "").split(";")
+    h.check("B ... right after the interface font in Qt's Android fallback lists", listed[1:1 + len(families)] == families
+            and all(v.split(";")[1:1 + len(families)] == families for v in state["environment"].values()), state["environment"])
+    chars = sorted(android_fonts_core.ui_characters(os.path.dirname(fission180.ROOT)), key=ord)
+    font = QtWidgets.QApplication.font()
+    boxes = [c for c in chars if _box(c, font)]
+    h.check("B every character Fission shows gets a glyph (%d, the keys' ⌫ and the ribbon's ▾ too)" % len(chars),
+            len(chars) > 40 and not boxes, " ".join(android_fonts_core.describe(c) for c in boxes))
 
 
 def _settings_file():
@@ -687,7 +721,7 @@ i_keeps_seen.done = lambda: S["kept"] not in App.listDocuments()
 i_keeps_seen.done_what = "the design with a study and a setup closed"
 
 
-STEPS = [a_chosen, b_window, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, c_on_top, d_one_context, d_second, d_second_seen, d_back_to_first,
+STEPS = [a_chosen, b_window, b_symbols, b_settings_kept, b_on_screen, c_design, c_fit, c_drawn, c_on_top, d_one_context, d_second, d_second_seen, d_back_to_first,
          d_close_shown, d_reopen, d_reopen_seen, e_off_screen_renderers, f_dialog, f_back_closes, f_back_seen, g_vr_never,
          h_idle_start, h_idle, i_hooks, i_workspace_menu, i_not_offered, i_refused, i_refused_told, i_keeps_make,
          i_keeps_close, i_keeps_open, i_keeps_seen]
