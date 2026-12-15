@@ -691,10 +691,17 @@ def _task_views(widget):
     went through every widget of the open dialog, and PySide makes each widget findChildren
     returns a child of the overlay's Python side, which is kept for the session, so the
     Python side of every dialog's widgets stayed in memory after the dialog closed (E8-01's
-    second holder). A task view holds no task view."""
+    second holder). A task view holds no task view.
+    A child whose Python side is no QObject is skipped: PySide can hand back the Python side of
+    a deleted layout item (a QWidgetItem) still held somewhere, when Qt reused its address for
+    this child (2026-12-15, once in sketch_move_dialog: "'QWidgetItem' object has no attribute
+    'isWidgetType'" at every tick). It is new, so it holds no task view."""
     found = []
     for child in widget.children():
-        if child.isWidgetType() and child.metaObject().className() == "Gui::TaskView::TaskView":
+        is_widget = getattr(child, "isWidgetType", None)
+        if is_widget is None:
+            continue
+        if is_widget() and child.metaObject().className() == "Gui::TaskView::TaskView":
             found.append(child)
         else:
             found.extend(_task_views(child))
