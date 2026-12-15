@@ -69,17 +69,29 @@ def overlaps():
 
 
 def on_top_edge(point):
-    """The point is tied onto the top edge (line 2): a PointOnObject or a Coincident."""
+    """The new corner nearest `point` (a click on the edge lands at the pointer's x: within
+    half a millimetre of it) lies exactly on the top edge and is tied onto it."""
     sk = st.sketch()
+    corners = [
+        (geo, pos)
+        for geo in range(s["count"], len(sk.Geometry))
+        for pos in (1, 2)
+        if sk.Geometry[geo].TypeId == LINE
+    ]
+
+    def at(key):
+        g = sk.Geometry[key[0]]
+        return g.StartPoint if key[1] == 1 else g.EndPoint
+
+    near = [k for k in corners if (at(k) - point).Length < 0.5]
+    if not near or any(abs(at(k).y - 20.0) > 1e-9 for k in near):
+        return False
     for c in sk.Constraints:
-        for geo, pos in ((c.First, c.FirstPos), (c.Second, c.SecondPos)):
-            if geo < 4 or pos not in (1, 2):
-                continue
-            g = sk.Geometry[geo]
-            p = g.StartPoint if pos == 1 else g.EndPoint
-            if not st.vnear(p, point, 1e-6):
-                continue
-            if c.Type == "PointOnObject" and c.Second == 2:
+        if c.Type == "PointOnObject" and c.Second == 2 and (c.First, c.FirstPos) in near:
+            return True
+        if c.Type == "Coincident" and {(c.First, c.FirstPos), (c.Second, c.SecondPos)} & set(near):
+            other = [k for k in ((c.First, c.FirstPos), (c.Second, c.SecondPos)) if k not in near]
+            if other and other[0][0] == 2:
                 return True
     return False
 
