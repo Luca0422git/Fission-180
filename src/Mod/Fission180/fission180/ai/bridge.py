@@ -13,7 +13,10 @@ host below. Every call that changes the design is one Undo step ("AI: Extrude 10
 with the same code as the golden models and the dialogs (fission180/ai/ops, fission180/ai/actions).
 The tools themselves are listed in the catalogue (fission180/ai/catalog). Safety:
   * the first call of a session asks the person in Fission 180: Allow / Deny;
-  * while a Fission 180 dialog or a sketch is open, changing calls answer "Fission 180 is busy";
+  * while a command's dialog is open, a tool runs in a sketch (Line, Trim...) or a question
+    waits, changing calls answer "Fission 180 is busy"; a sketch open for editing with
+    nothing running is not busy: the sketch tools work in it, any other change finishes it
+    first, as clicking that command does (bridge_core.busy_decision, Luca 2026-12-15);
   * overwriting a file always asks the person; there is no "run any code" tool;
   * every call is listed in the AI activity panel (with Undo and Stop).
 A call stuck in work on the window alone (progress.window_work: turning the 3D view, taking
@@ -493,19 +496,154 @@ def ask(title, text):
     return box.clickedButton() is yes
 
 
-def _busy():
-    """Why Fission 180 cannot change the design now, or ""."""
+SKETCH_PANEL = "SketcherGui::TaskSketcherMessages"  # only in FreeCAD's sketch edit panel
+SKETCH_TOOL_PANEL = "SketcherGui::TaskSketcherTool"  # shown only while a tool with values runs
+
+
+def _busy_facts():
+    """What is open in the window, for bridge_core.busy_decision (its docstring lists the
+    facts). Never raises: a fact that cannot be read keeps its default, and a task dialog
+    that cannot be told apart counts as a command's."""
+    facts = {"modal": False, "dialog": "", "edit": "", "sketch": "", "sketch_tool": ""}
     try:
-        if Gui.Control.activeDialog():
-            return "Fission 180 is busy: a command dialog is open. Finish or cancel it first."
-        gui_doc = Gui.ActiveDocument
-        if gui_doc is not None and gui_doc.getInEdit() is not None:
-            return "Fission 180 is busy: something is being edited (a sketch?). Finish it first."
-        if QtWidgets.QApplication.activeModalWidget() is not None:
-            return "Fission 180 is busy: a window is waiting for an answer. Close it first."
+        facts["modal"] = QtWidgets.QApplication.activeModalWidget() is not None
     except Exception:
         pass
-    return ""
+    widgets = []
+    try:
+        if Gui.Control.activeDialog():
+            facts["dialog"] = "command"
+            dialog = Gui.Control.activeTaskDialog()
+            widgets = [w for w in (dialog.getDialogContent() if dialog is not None else []) if w]
+            if any(w.metaObject().className() == SKETCH_PANEL for w in widgets):
+                facts["dialog"] = "sketch"  # FreeCAD's sketch edit panel (the SKETCH PALETTE's)
+    except Exception:
+        pass
+    sketch = None
+    try:
+        active = Gui.ActiveDocument
+        gdocs = [active] + [Gui.getDocument(n) for n in App.listDocuments()]
+        for gdoc in gdocs:
+            edit = gdoc.getInEdit() if gdoc is not None else None
+            if edit is None:
+                continue
+            obj = getattr(edit, "Object", None)
+            if obj is None or obj.TypeId != "Sketcher::SketchObject":
+                facts["edit"] = "other"
+                break
+            sketch = obj
+            facts.update(
+                edit="sketch",
+                sketch=obj.Label,
+                sketch_design=obj.Document.Label,
+                sketch_here=obj.Document is App.ActiveDocument,
+            )
+            break
+    except Exception:
+        pass  # (an open task dialog still blocks: dialog "command", or "sketch" with no edit)
+    if sketch is not None:
+        facts["sketch_tool"] = _sketch_tool(sketch, widgets)
+    return facts
+
+
+def _sketch_tool(sketch, widgets):
+    """What runs inside the open sketch, in words ("" when nothing does): Fission 180's own
+    tool (Trim, Fillet, Offset...), its Line, a dimension's value box, FreeCAD's own pick
+    tools with a Done panel (Project...), a command waiting for curves, FreeCAD's own drawing
+    tool (its tool panel shows, or its pointer is on the 3D view: sketch_mode.tool_running)."""
+    from .. import sketch_mode
+
+    session = None
+    try:
+        session = sketch_mode.current()
+        if session is not None and (session.closed or session.sketch is not sketch):
+            session = None
+        if session is not None:
+            tool = getattr(session, "tool", None)
+            if tool is not None and getattr(tool, "active", False):
+                return getattr(tool, "title", "") or "a sketch tool"
+            if session.line.active:
+                return "Line"
+            if session.editor is not None:
+                return "Sketch Dimension"
+    except Exception:
+        pass
+    try:
+        from .. import sketch_pick_ui, sketch_tools_ui
+
+        watched = sketch_tools_ui.watched_tool()
+        if watched is not None:
+            return watched.title
+        waiter = sketch_pick_ui.waiting()
+        if waiter is not None:
+            return waiter.title
+    except Exception:
+        pass
+    freecad = False
+    try:
+        for widget in widgets:
+            if widget.metaObject().className() == SKETCH_TOOL_PANEL and not widget.isHidden():
+                freecad = True
+    except Exception:
+        pass
+    try:
+        if not freecad and session is not None:
+            freecad = bool(session.drawing_cursor())
+    except Exception:
+        pass
+    return _freecad_tool_words() if freecad else ""
+
+
+def _freecad_tool_words():
+    """FreeCAD's own sketch tool that runs, in words: "a sketch tool (Rectangle)" by the
+    command last run through Fission 180 (ribbon, key, marking menu), else "a sketch tool"."""
+    try:
+        from .. import recent
+
+        name = recent.running_tool()
+        if name:
+            text = Gui.Command.get(name).getInfo().get("menuText", "")
+            text = text.replace("&", "").strip()
+            if text:
+                return "a sketch tool (%s)" % text
+    except Exception:
+        pass
+    return "a sketch tool"
+
+
+def _busy(tool=None):
+    """(why `tool` cannot run now or "", True when the open sketch must be finished first):
+    bridge_core.busy_decision on what is open in the window. tool None: may the window be
+    taken elsewhere (show_workspace)."""
+    try:
+        return bridge_core.busy_decision(tool, _busy_facts())
+    except Exception as exc:  # (never one up into the call: the facts are read defensively)
+        log("AI bridge: busy check: %s" % exc)
+        return "", False
+
+
+def _finish_sketch():
+    """Finish the sketch open for editing before a call that changes something outside it,
+    as Finish Sketch does (sketch_mode.finish_sketch: nothing runs in it, the busy check made
+    sure). ("", its name) when it closed; (the refusal, "") when it is still open."""
+    from .. import sketch_mode
+
+    label = ""
+    try:
+        sketch = sketch_mode.editing_sketch()
+        label = sketch.Label if sketch is not None else ""
+        sketch_mode.finish_sketch()
+    except Exception as exc:
+        log("AI bridge: finishing the sketch %s: %s" % (label, exc))
+    try:
+        still = sketch_mode.editing_sketch() is not None or bool(Gui.Control.activeDialog())
+    except Exception:
+        still = True
+    if still:
+        log("AI bridge: the sketch %s could not be finished" % label)
+        return bridge_core.SKETCH_NOT_FINISHED % (label or "?"), ""
+    log("AI bridge: the sketch %s was finished for the call" % label)
+    return "", label or "?"
 
 
 def call(tool, args, from_chat=False, call_id=None):
@@ -543,11 +681,19 @@ def call(tool, args, from_chat=False, call_id=None):
             ),
         )
     entry = catalog.tool(tool)
+    finished = ""
     if entry["changes_design"] or entry.get("writes_files"):
-        reason = _busy()
+        # (Luca, 2026-12-15) A sketch open for editing does not block: the sketch tools work
+        # in it; another change finishes it first, as clicking that command does. A command's
+        # dialog, a tool running in the sketch or a question does block.
+        reason, finish = _busy(tool)
+        if not reason and finish:
+            reason, finished = _finish_sketch()
         if reason:
             return _record(tool, bridge_core.error_result(reason))
     answer = executor.run(tool, args, host(), call_id)
+    if finished:
+        answer = bridge_core.with_note(answer, bridge_core.SKETCH_FINISHED % finished)
     return _record(tool, answer)
 
 
@@ -626,7 +772,11 @@ class _GuiHost:
             warn("AI bridge: %s" % exc)
 
     def busy(self):
-        return _busy()
+        """Why the window cannot be taken elsewhere now (show_workspace, show_study_results),
+        or "": a command's dialog, a tool running in a sketch, a question. A sketch open
+        with nothing running is not busy: their workspace code finishes it, as the
+        workspace menu does."""
+        return _busy()[0]
 
     def ask(self, title, text):
         return ask(title, text)

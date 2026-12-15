@@ -13,7 +13,9 @@ and gets back {"text": ..., "image_png_base64": ... or null, "is_error": ...}.
 
 The key keeps other programs and web pages on the computer out: only someone who can read
 the file (owner-only permissions) can control Fission 180. It is compared in constant time and
-never logged. Pure Python: no FreeCAD, no Qt.
+never logged. Also here: when a changing call must wait for what the person is doing in the
+window (busy_decision: a sketch open for editing is not "busy", a tool running in it is).
+Pure Python: no FreeCAD, no Qt.
 """
 
 import hmac
@@ -139,6 +141,110 @@ def frozen_text(tool, seconds, sent=True):
         "check, so its window is stuck (or inside one very long step); %s. %s"
         % (duration_words(seconds), what, _FROZEN_HELP)
     )
+
+
+# -- busy: what a changing call waits for in the window ------------------------------------------
+# (Luca, 2026-12-15: every changing call was refused with "a command dialog is open" while a
+# sketch was open for editing, nothing running in it: FreeCAD's sketch edit panel, where the
+# SKETCH PALETTE sits, counted as a command's dialog.) A sketch open for editing is not a
+# command: in Fusion the person (and its API) works in it for as long as they like. What
+# blocks a changing call is what is in progress: a command's dialog, a tool running inside
+# the sketch (Line, Trim, a dimension's value box...), a window waiting for an answer.
+#
+# The tools that work INSIDE the open sketch and leave it open: the SKETCH tab's own tools on
+# an existing sketch (Fusion: drawing, constraining and editing in the sketch being edited).
+# Every other call that changes the design or writes a file finishes the open sketch first,
+# as clicking that command in Fission 180 does (commands.finish_open_dialog: Extrude, Save,
+# Create Sketch... in a sketch finish it, as in Fusion). FreeCAD agrees: its sketch panel
+# does not allow other changes to the design while it is open (isAllowedAlterDocument).
+# create_sketch and create_curve_sketch make a new sketch: Fusion's Create Sketch finishes
+# the open one first, so they do too.
+IN_SKETCH_TOOLS = frozenset(
+    (
+        "add_to_sketch",
+        "get_sketch",
+        "sketch_constraint",
+        "sketch_dimension",
+        "set_sketch_dimension",
+        "sketch_delete",
+        "sketch_polygon",
+        "sketch_trim",
+        "sketch_text",
+        "sketch_draw",
+        "sketch_modify",
+        "sketch_pattern",
+        "sketch_project",
+    )
+)
+
+BUSY_MODAL = "Fission 180 is busy: a window is waiting for an answer. Close it first."
+BUSY_DIALOG = "Fission 180 is busy: a command dialog is open. Finish or cancel it first."
+BUSY_EDIT = "Fission 180 is busy: something is being edited. Finish it first."
+BUSY_SKETCH_TOOL = (
+    "Fission 180 is busy: %s is running in the sketch %s. Finish it first (Esc ends it, or "
+    "Done in its panel); the sketch can stay open: calls work in it as soon as no sketch "
+    "tool runs."
+)
+BUSY_OTHER_DESIGN = (
+    "Fission 180 is busy: the sketch %s is open for editing in another design (%s). Finish "
+    "it first (Finish Sketch in that design)."
+)
+SKETCH_NOT_FINISHED = (
+    "Fission 180 is busy: the sketch %s is open for editing and could not be finished. "
+    "Finish it first (Finish Sketch)."
+)
+SKETCH_FINISHED = (
+    "(The sketch %s was open for editing: Fission 180 finished it first, as Finish Sketch "
+    "does and as clicking this command in a sketch does. Edit the sketch to change it again.)"
+)
+
+
+def busy_decision(tool, facts):
+    """Whether a call may run now, from what is open in Fission 180's window: (reason,
+    finish). reason: why it is refused ("" when it may run); finish: True when the sketch
+    open for editing must be finished first (the call changes something outside it).
+
+    tool: the tool's name; None for a tool that asks before it takes the window elsewhere
+    (show_workspace, show_study_results: their own code finishes a sketch, as the workspace
+    menu does). facts (gathered on the window's thread: bridge._busy_facts):
+      modal         a window waits for an answer (a question, a message box);
+      dialog        "" none, "sketch" FreeCAD's sketch edit panel (the SKETCH PALETTE's),
+                    "command" any other task dialog (Extrude, Fillet, a datum plane...);
+      edit          "" nothing in edit, "sketch" a sketch open for editing, "other";
+      sketch        the open sketch's name; sketch_design its design's;
+      sketch_here   it is in the active design (the one the tools change);
+      sketch_tool   what runs inside it ("Trim", "Line", "a sketch tool (Rectangle)"), "".
+    """
+    facts = facts or {}
+    if facts.get("modal"):
+        return BUSY_MODAL, False
+    dialog = facts.get("dialog") or ""
+    edit = facts.get("edit") or ""
+    if dialog and dialog != "sketch":
+        return BUSY_DIALOG, False
+    if edit == "other":
+        return BUSY_EDIT, False
+    if edit != "sketch":
+        # (the sketch's panel with no sketch in edit: it is opening or closing)
+        return (BUSY_EDIT if dialog == "sketch" else ""), False
+    name = facts.get("sketch") or "?"
+    running = facts.get("sketch_tool") or ""
+    if running:
+        return BUSY_SKETCH_TOOL % (running, name), False
+    if tool is None or tool in IN_SKETCH_TOOLS:
+        return "", False
+    if not facts.get("sketch_here"):
+        return BUSY_OTHER_DESIGN % (name, facts.get("sketch_design") or "?"), False
+    return "", True
+
+
+def with_note(answer, note):
+    """The answer with a sentence added at its end (a copy: answers are dicts)."""
+    if not note:
+        return answer
+    answer = dict(answer)
+    answer["text"] = (str(answer.get("text") or "").rstrip() + "\n" + note).lstrip("\n")
+    return answer
 
 
 def bridge_path(user_data_dir):

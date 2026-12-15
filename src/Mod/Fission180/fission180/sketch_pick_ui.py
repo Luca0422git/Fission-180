@@ -70,6 +70,12 @@ def stop_waiting():
         waiter.stop()
 
 
+def waiting():
+    """The command waiting for curves to be clicked (its title: .title), or None (the AI
+    bridge's busy check: a sketch command in progress)."""
+    return _state["waiter"]
+
+
 def on_enter():
     """Enter pressed on the 3D view while sketching: continue a waiting command."""
     waiter = _state["waiter"]
