@@ -368,5 +368,38 @@ class CleanIsKept(unittest.TestCase):
         self.assertEqual(other.checks, 1)
 
 
+class Tolerant:
+    """A shape whose largest edge / corner tolerance is `worst` (mm)."""
+
+    def __init__(self, worst):
+        self.worst = worst
+
+    def getTolerance(self, mode):
+        assert mode == 1  # the largest
+        return self.worst
+
+
+class BlownTests(unittest.TestCase):
+    """A blend's result that counts as valid but needs millimetre tolerances is not one (the
+    three feet of Luca's prism on a 2 mm ledge: edges at 14 mm, the part common with it
+    empty). The real case: Fission180Tests/headless/fillet_overhang_check.py."""
+
+    def test_millimetre_tolerances_are_blown(self):
+        self.assertTrue(fillet_robust.blown(Tolerant(14.36), Tolerant(1e-7)))
+        self.assertTrue(fillet_robust.blown(Tolerant(0.2), Tolerant(1e-5)))
+
+    def test_a_blends_usual_tolerances_are_not(self):
+        self.assertFalse(fillet_robust.blown(Tolerant(1e-4), Tolerant(1e-7)))
+        self.assertFalse(fillet_robust.blown(Tolerant(0.05), Tolerant(1e-7)))
+
+    def test_a_part_that_was_loose_already_may_stay_so(self):
+        # (ten times the part's own: a part with 0.02 mm edges keeps 0.15 mm ones)
+        self.assertFalse(fillet_robust.blown(Tolerant(0.15), Tolerant(0.02)))
+        self.assertTrue(fillet_robust.blown(Tolerant(0.25), Tolerant(0.02)))
+
+    def test_unknown_is_not_blown(self):
+        self.assertFalse(fillet_robust.blown(object(), Tolerant(1e-7)))
+
+
 if __name__ == "__main__":
     unittest.main()

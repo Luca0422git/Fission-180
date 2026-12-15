@@ -32,6 +32,38 @@ face): None, and the caller refuses as before.
 
 build() is called by fillet_robust for a group of touching edges that OpenCASCADE's own
 blend could not build.
+
+overhang() builds the round (or bevel) of inside corners that runs off a face next to its
+edge, as Fusion does (Luca, 2026-12-15: rounds on the foot of a prism standing on a
+cylinder's top, wider than the 2 mm ledge, are cut flush by the cylinder's wall; Fission 180
+refused anything above 1.97 mm). The fill is the same swept section, made long enough past
+the edge's ends to reach the faces that end it, then
+
+  corners     where two picked inside corners turn round an outside corner of the faces they
+              stand on (the foot of a prism, all round), each fill is cut at the plane
+              halving that corner: the two rounds meet in a crease there, as in Fusion's
+              picture; where they turn round an inside corner (a pocket's), each runs into
+              the other's wall;
+  the outline (_trim) where a fill runs past an outside edge of a face it stands on (the
+              ledge's rim), what lies outside the face beyond that edge, extended (the whole
+              cylinder the wall lies on), and not over the face itself nor in the part, is
+              cut off (_past): it ends flush with that face.
+
+and fused with the part; the result is kept only when OpenCASCADE's check of booleans finds
+nothing wrong with it (_checked). build() leaves to overhang() a fill that would run past
+such an edge (a round that lands on its faces in the middle of the edge can still run past
+the ledge's rim at the edge's ends: Luca's prism at 3.59 mm hung 0.2 mm3 out in the air).
+
+extension() is the other way to the same blend, tried first by fillet_robust._overhang: the
+face the blend runs off is made longer past its rim (a plate under its plane, outside the
+face beyond the rim, near the picked edges), OpenCASCADE's one run builds the blend there,
+with its own corners (also where an outside edge is picked with the inside corners), and
+cut_back() takes the plate and everything past the outline away again. Where both build,
+they give the same solid to a millionth (Fission180Tests/headless/fillet_overhang_check.py).
+
+Only inside corners: a round on an outside edge that runs off a face would eat that face
+(a box's edge rounded deeper than the box is high), which Fusion refuses too and which
+Fission 180 holds at the largest size that fits (Luca's decision, scenario limits_fillet).
 """
 
 import math
@@ -459,6 +491,11 @@ def build(kind, shape, items):
             tool = solid if tool is None else tool.fuse(solid)
         except Exception:
             return None
+    if not convex and _past_outline(shape, pieces, tool, reach):
+        # its strips lie on the faces where they were probed, but past the rim of a ledge at
+        # the edge's ends the fill would hang in the air (Luca's prism at 3.59 mm: 0.2 mm3
+        # outside the cylinder): that is overhang()'s, cut flush there
+        return None
     try:
         result = shape.cut(tool) if convex else shape.fuse(tool)
     except Exception:
@@ -482,5 +519,605 @@ def build(kind, shape, items):
     # section sweeps a little more or less than its corner does, and the ends may be cut
     # at a slant): the right sign and never much more
     if change <= 0 or change > expected * 1.5 + 1e-6:
+        return None
+    return result
+
+
+# -- a round that runs off a face next to its edge (overhang) -----------------------------------
+SLANT = math.sin(math.radians(1.0))  # an end face this near to running along the edge: none
+NEAR_RIM = 3.0  # extension(): rims this many sizes (+ 1 mm) from a mixed corner: made longer
+
+
+def _normal_at(face, point):
+    try:
+        u, v = face.Surface.parameter(point)
+        return _unit(face.normalAt(u, v))
+    except Exception:
+        return None
+
+
+def _extent(piece, kind):
+    """How far from the corner the section reaches (mm): its farther landing point."""
+    marks = piece.marks(kind)
+    if marks is None:
+        return None
+    corner = piece.frame["point"]
+    return max((marks["p1"] - corner).Length, (marks["p2"] - corner).Length)
+
+
+def _side_of(piece, other):
+    """(the face `piece` and `other` both stand on, `piece`'s other face), or None."""
+    for i, face in enumerate(piece.faces):
+        if any(face.isSame(o) for o in other.faces):
+            return face, piece.faces[1 - i]
+    return None
+
+
+def _same_at(kind, piece, point, other):
+    """True when `piece` and `other` land on the same two points where they meet at `point`
+    (a chain that goes on smoothly: the same corner angle, the sizes on the same sides)."""
+    found = []
+    for one in (piece, other):
+        marks = one.marks(kind)
+        if marks is None:
+            return False
+        fraction = -0.5 if (one.start - point).Length < TOL else 0.5
+        found.append([one._moved(marks[k], fraction) for k in ("p1", "p2")])
+    return all(min((p - q).Length for q in found[1]) <= 1e-6 for p in found[0])
+
+
+def _corners(kind, pieces):
+    """How each open end of each piece ends: {(id(piece), "start" / "end"): how}, how being
+    ("free",)    cut by the faces that meet there (the side of an unpicked edge, a wall);
+    ("joined",)  the next picked edge goes on smoothly from here: not lengthened;
+    ("mitre", n) two picked inside corners turn round an outside corner of the faces they
+                 stand on (a prism's foot, all round): cut at the plane halving that corner
+                 (`n`: _half_space's normal), where the two rounds meet;
+    and where two picked inside corners turn round an inside corner of their faces (a
+    pocket's), each is "free": it runs into the other's wall. None when they meet another
+    way (three at a point, no face in common, rounds of two sizes or on two corner angles at
+    a mitre, a curved edge at a mitre)."""
+    ends = []
+    for piece in pieces:
+        if not piece.closed:
+            ends.append((piece.start, piece.out_start, piece, "start"))
+            ends.append((piece.end, piece.out_end, piece, "end"))
+    plan = {}
+    for i, (point, out, piece, side) in enumerate(ends):
+        partners = [
+            other
+            for j, other in enumerate(ends)
+            if j != i and other[2] is not piece and (other[0] - point).Length < TOL
+        ]
+        if not partners:
+            plan[(id(piece), side)] = ("free",)
+            continue
+        if len(partners) > 1:
+            return None  # three picked edges at one point: a corner patch, not a sweep
+        _point, other_out, other, _side = partners[0]
+        if out.getAngle(other_out * -1.0) <= ANGLE_TOL:
+            if not _same_at(kind, piece, point, other):
+                return None
+            plan[(id(piece), side)] = ("joined",)
+            continue
+        mine, theirs = _side_of(piece, other), _side_of(other, piece)
+        if mine is None or theirs is None:
+            return None
+        n_mine, n_theirs = _normal_at(mine[1], point), _normal_at(theirs[1], point)
+        if n_mine is None or n_theirs is None:
+            return None
+        if n_mine.dot(other_out * -1.0) >= -1e-9:
+            plan[(id(piece), side)] = ("free",)  # the other's face stands in this one's way
+            continue
+        if piece.kind != "line" or other.kind != "line":
+            return None
+        sizes = {round(s, 9) for s in (piece.a, piece.b, other.a, other.b)}
+        if len(sizes) != 1 or abs(piece.frame["gamma"] - other.frame["gamma"]) > ANGLE_TOL:
+            return None  # (the two rounds would not meet in that plane: a step)
+        # d(mine) >= d(theirs): this one's side of the plane halving the corner
+        halving = _unit(n_mine - n_theirs)
+        if halving is None:
+            return None
+        plan[(id(piece), side)] = ("mitre", halving * -1.0)
+    return plan
+
+
+def _margin(shape, piece, point, out, how, extent):
+    """How much longer than the edge its fill is made at the end `point` (mm), so that the
+    planes that end it there cut it all the way across; None when nothing ends it."""
+    if how[0] == "joined":
+        return 0.0
+    if how[0] == "mitre":
+        normals = [how[1]]
+    else:
+        normals = []
+        for face in _end_faces(shape, point, piece.faces):
+            if face.Surface.__class__.__name__ != "Plane":
+                return None
+            normal = _normal_at(face, point)
+            if normal is None:
+                return None
+            normals.append(normal)
+    slants = [abs(n.dot(out)) for n in normals if abs(n.dot(out)) >= SLANT]
+    if not slants:
+        return None
+    return extent / min(slants) + 1.0
+
+
+def _lands_somewhere(piece, kind):
+    """True when, across the middle of the edge, the blend lands on at least one of its two
+    faces (a round that would stand on neither face is not built: it would hang off both)."""
+    import Part
+
+    marks = piece.marks(kind)
+    if marks is None:
+        return False
+    for which, key in ((0, "p1"), (1, "p2")):
+        try:
+            if piece.faces[which].distToShape(Part.Vertex(marks[key]))[0] <= ON_FACE:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _outline(face, reach):
+    """(solid, keep) of the part's side of `face`'s surface, extended: the half of space
+    under a flat face, the whole cylinder (cone, ball) a wall lies on; `keep` False when the
+    part is outside it (a hole's wall). None for other surfaces."""
+    import Part
+
+    surface = face.Surface
+    name = surface.__class__.__name__
+    try:
+        u0, u1, v0, v1 = face.ParameterRange
+        u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+        if not face.isPartOfDomain(u, v) and face.Vertexes:
+            u, v = surface.parameter(face.Vertexes[0].Point)
+        point = face.valueAt(u, v)
+        normal = _unit(face.normalAt(u, v))
+        if normal is None:
+            return None
+        if name == "Plane":
+            return _half_space(point, normal, reach), True
+        if name == "Sphere":
+            center = surface.Center
+            return Part.makeSphere(surface.Radius, center), normal.dot(point - center) > 0
+        if name in ("Cylinder", "Cone"):
+            axis = _unit(surface.Axis)
+            if axis is None:
+                return None
+            base = surface.Center if name == "Cylinder" else surface.Apex
+            offset = point - base
+            radial = offset - axis * offset.dot(axis)
+            keep = normal.dot(radial) > 0
+            if name == "Cylinder":
+                solid = Part.makeCylinder(surface.Radius, 2.0 * reach, base - axis * reach, axis)
+            else:
+                semi = float(surface.SemiAngle)
+                if semi < 0:
+                    axis, semi = axis * -1.0, -semi
+                if not 0.0 < semi < math.pi / 2.0 - 1e-6:
+                    return None
+                solid = Part.makeCone(0.0, reach * math.tan(semi), reach, base, axis)
+            return solid, keep
+    except Exception:
+        return None
+    return None
+
+
+def _inside(solid, point):
+    try:
+        return bool(solid.isInside(point, 1e-7, True))
+    except Exception:
+        return None
+
+
+def _reaches(tool, edge):
+    """True when `tool` touches or covers `edge` (an edge wholly inside the fill touches
+    none of its faces: the rim of a ledge narrower than the round all round)."""
+    try:
+        if tool.distToShape(edge)[0] <= 1e-7:
+            return True
+        middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+        return any(_inside(solid, middle) for solid in tool.Solids)
+    except Exception:
+        return True  # (when in doubt, it is looked at)
+
+
+def _beyond(shape, pieces, reaches):
+    """[(face, rim, other)]: the faces `other` beyond an outside edge `rim` of a face the
+    pieces' blends stand on, where `reaches(piece, face, rim)` says the blend gets there (the
+    cylinder's wall beyond the rim of the ledge). Not the faces that end a picked edge at
+    its end points (the blend is cut by those there already)."""
+    own = [face for piece in pieces for face in piece.faces]
+    picked = [piece.edge for piece in pieces]
+    ends = [p for piece in pieces if not piece.closed for p in (piece.start, piece.end)]
+    found = []
+    for piece in pieces:
+        for face in piece.faces:
+            for rim in face.Edges:
+                if any(rim.isSame(e) for e in picked):
+                    continue
+                if not reaches(piece, face, rim):
+                    continue
+                data = blend.frame(shape, rim)
+                if data is None or not data["convex"]:
+                    continue  # the face goes on smoothly, or a wall stands there
+                for other in data["faces"]:
+                    if other.isSame(face) or any(other.isSame(o) for o in own):
+                        continue
+                    if any(other.isSame(f[2]) for f in found):
+                        continue
+                    if any((v.Point - p).Length < TOL for v in other.Vertexes for p in ends):
+                        continue  # a face that ends a picked edge: cut there already
+                    found.append((face, rim, other))
+    return found
+
+
+def _spots(pieces):
+    """Points just off the middle of every picked edge, in the corner, inside the blend (the
+    air an inside corner's fill takes, the material an outside edge's round takes away)."""
+    found = []
+    for piece in pieces:
+        n1, n2 = piece.frame["normals"]
+        into = _unit(n1 + n2) if not piece.frame["convex"] else _unit((n1 + n2) * -1.0)
+        if into is None:
+            return None
+        spot = piece.frame["point"] + into * min(0.25 * max(piece.a, piece.b), 0.5)
+        found.extend(piece._moved(spot, fraction) for fraction in (-0.4, 0.0, 0.4))
+    return found
+
+
+def _box_of(box, grow):
+    """A box solid over the bounding box `box`, `grow` mm larger on every side."""
+    import FreeCAD as App
+    import Part
+
+    return Part.makeBox(
+        box.XLength + 2.0 * grow,
+        box.YLength + 2.0 * grow,
+        box.ZLength + 2.0 * grow,
+        App.Vector(box.XMin - grow, box.YMin - grow, box.ZMin - grow),
+    )
+
+
+def _box_around(pieces, grow):
+    """A box around the picked edges, `grow` mm larger on every side."""
+    box = None
+    for piece in pieces:
+        one = piece.edge.BoundBox
+        box = one if box is None else box.united(one)
+    return _box_of(box, grow)
+
+
+def _past(shape, face, other, box, reach, depth):
+    """The space past the rim of `face` (a flat face a blend stands on) where `other` is the
+    face beyond the rim, within the solid `box`: outside the part's side of `other`, extended
+    (_outline: the whole cylinder the ledge's wall lies on), and not over `face` itself (the
+    column standing on it, from `depth` under it) nor in the part. What hangs there hangs in
+    the air past the part's outline. Only that: the plane of a pocket's wall that is slanted
+    seen from above, extended, crosses the spoke the bevel stands on (the Tensegrity Tower's
+    arm, 20 mm), and nothing over the spoke is past it. None when it cannot be worked out
+    (a curved face, a face beyond that cannot be extended); an empty list when it is empty."""
+    if face.Surface.__class__.__name__ != "Plane" or not face.Vertexes:
+        return None
+    made = _outline(other, reach)
+    normal = _normal_at(face, face.Vertexes[0].Point)
+    if made is None or normal is None:
+        return None
+    solid, keep = made
+    try:
+        column = face.copy()
+        column.translate(normal * -depth)
+        column = column.extrude(normal * (reach + depth))
+        region = box.cut(solid) if keep else box.common(solid)
+        region = region.cut(column).cut(shape)
+    except Exception:
+        return None
+    if region.isNull() or not region.Solids or region.Volume <= 1e-12:
+        return []
+    return region
+
+
+def _past_outline(shape, pieces, tool, reach):
+    """True when some of `tool` (the fill of inside corners) lies past an outside edge of a
+    face its blends stand on, outside the face beyond (_past: _trim would cut it)."""
+    box = _box_of(tool.BoundBox, 1.0)
+    depth = _depth(pieces)
+    for face, _rim, other in _beyond(shape, pieces, lambda _p, _f, rim: _reaches(tool, rim)):
+        region = _past(shape, face, other, box, reach, depth)
+        if not region:
+            continue
+        try:
+            if tool.common(region).Volume > 1e-9:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _depth(pieces):
+    """How far under the face a blend stands on its column reaches (_past): more than the
+    hair the corner of a fill is pushed into the part by (build, overhang)."""
+    size = max(max(p.a, p.b) for p in pieces)
+    return 2.0 * max(0.01, min(0.05, 0.01 * size)) + 1e-3
+
+
+def _trim(shape, pieces, tool, reach):
+    """`tool` (the fill of inside corners) cut back to the part's outline where it runs past
+    an outside edge of a face its blends stand on (the rim of a ledge): what lies past the
+    rim, outside the face beyond it, extended (_past), is cut off, so that it ends flush with
+    that face. None when that cannot be worked out, or it would cut the fill along the picked
+    edges themselves."""
+    box = _box_of(tool.BoundBox, 1.0)
+    depth = _depth(pieces)
+    spots = _spots(pieces)
+    if spots is None:
+        return None
+    for face, _rim, other in _beyond(shape, pieces, lambda _p, _f, rim: _reaches(tool, rim)):
+        region = _past(shape, face, other, box, reach, depth)
+        if region is None:
+            return None
+        if not region:
+            continue
+        if any(_inside(region, spot) for spot in spots):
+            return None  # it would cut the blend where it stands
+        try:
+            tool = tool.cut(region)
+        except Exception:
+            return None
+        if tool.isNull() or not tool.Solids:
+            return None
+    return tool
+
+
+def _slab(point, normal, thickness, size):
+    """A plate `thickness` thick and `size` wide whose one face lies in the plane through
+    `point` across `normal`, on the side `normal` points AWAY from."""
+    import FreeCAD as App
+    import Part
+
+    box = Part.makeBox(size, size, thickness, App.Vector(-size / 2.0, -size / 2.0, -thickness))
+    box.Placement = App.Placement(point, App.Rotation(App.Vector(0, 0, 1), normal))
+    return box
+
+
+def extension(kind, shape, items):
+    """(wider, away) for a group whose inside corners' blend runs past an outside edge of a
+    flat face it stands on (the rim of a ledge): `wider` is the part with that face made
+    longer past the rim (a plate under its plane, outside the face beyond the rim, near the
+    picked edges), on which OpenCASCADE's own one run of the blend has the room it needs,
+    corners included (an outside edge picked with them: Luca's prism's vertical edge and
+    its foot); `away` is what to cut from that result (everything on the far side of the
+    faces beyond the rims, near the picked edges, that is not the part: the plate, and the
+    blend where it hangs past the part's outline). None when no inside corner's blend runs
+    past such a rim, a face to extend is not flat, a face beyond is of a kind that cannot be
+    extended (_outline), an outside edge's blend runs off its own faces (that is refused:
+    see the module's text), or the part's faces are split (refined first: its splits
+    would go)."""
+    if not items:
+        return None
+    if kind == "fillet" and any(abs(a - b) > 1e-12 for _i, a, b in items):
+        return None
+    every = shape.Edges
+    pieces = [_Piece(shape, item, every) for item in items]
+    if not all(p.ok for p in pieces):
+        return None
+    inside = [p for p in pieces if not p.frame["convex"]]
+    if not inside or not all(_lands(p, kind) for p in pieces if p.frame["convex"]):
+        return None
+    if not all(_lands_somewhere(p, kind) for p in inside):
+        return None
+    extents = {id(p): _extent(p, kind) for p in inside}
+    if any(e is None for e in extents.values()):
+        return None
+    if _splits(shape):
+        return None
+
+    # where a picked outside edge ends on a face an inside corner's blend stands on (the
+    # upright edge of Luca's prism on the ledge, beside the rounded foot), the kernel's
+    # corner patch reaches further across that face than the strip does
+    outside = [p for p in pieces if p.frame["convex"]]
+    mixed = []  # (the corner, the face both blends end on)
+    for piece in inside:
+        for other in outside:
+            for point in () if piece.closed else (piece.start, piece.end):
+                if other.closed or min((point - q).Length for q in (other.start, other.end)) > TOL:
+                    continue
+                mixed.extend(
+                    (point, face)
+                    for face in piece.faces
+                    if not any(face.isSame(f) for f in other.faces)
+                )
+
+    def reaches(piece, face, rim):
+        # (a plate the blend does not reach changes nothing)
+        import Part
+
+        try:
+            near = extents[id(piece)]
+            if piece.edge.distToShape(rim)[0] <= near * 1.05 + 1e-6:
+                return True
+            return any(
+                face.isSame(f) and rim.distToShape(Part.Vertex(point))[0] <= near * NEAR_RIM + 1.0
+                for point, f in mixed
+            )
+        except Exception:
+            return True
+
+    found = _beyond(shape, inside, reaches)
+    if not found:
+        return None
+    extent = max(extents.values())
+    grow = 4.0 * extent + 2.0
+    reach = 4.0 * (shape.BoundBox.DiagonalLength + extent) + 10.0
+    near, wider_near = _box_around(inside, grow), _box_around(inside, grow + 1.0)
+    spots = _spots(pieces)
+    if spots is None:
+        return None
+    added, away = [], []
+    for face, _rim, other in found:
+        # what the blend built on the wider part leaves past the rim goes again (the plate
+        # with it): _past, the column on the face itself kept
+        far = _past(shape, face, other, wider_near, reach, 1e-3)
+        if far is None:
+            return None
+        if not far:
+            continue
+        if any(_inside(far, spot) for spot in spots):
+            return None  # it would cut the blend where it stands
+        solid, keep = _outline(other, reach)
+        normal = _normal_at(face, face.Vertexes[0].Point)
+        try:
+            plate = _slab(face.Vertexes[0].Point, normal, max(1.0, extent), reach).common(near)
+            plate = plate.cut(solid) if keep else plate.common(solid)
+            plate = plate.cut(shape).common(far)
+        except Exception:
+            return None
+        if plate.isNull() or not plate.Solids:
+            continue
+        added.append(plate)
+        away.append(far)
+    if not added:
+        return None
+    try:
+        wider = shape
+        for plate in added:
+            wider = wider.fuse(plate)
+        wider = wider.removeSplitter()
+        if len(wider.Solids) != 1 or not wider.isValid():
+            return None
+        wider = wider.Solids[0]
+        cut = away[0]
+        for more in away[1:]:
+            cut = cut.fuse(more)
+    except Exception:
+        return None
+    return wider, cut
+
+
+def cut_back(result, away, shape):
+    """`result` (the blend built on extension()'s wider part) with `away` cut off: the
+    plate taken away again and the blend cut flush with the part's outline. None when that
+    is not one solid."""
+    try:
+        trimmed = result.cut(away)
+        if trimmed.isNull() or len(trimmed.Solids) != 1:
+            return None
+        if not _splits(shape):
+            tidy = trimmed.removeSplitter()
+            if not tidy.isNull() and len(tidy.Solids) == 1 and tidy.isValid():
+                trimmed = tidy
+        return _checked(trimmed.Solids[0] if trimmed.ShapeType != "Solid" else trimmed)
+    except Exception:
+        return None
+
+
+def overhang(kind, shape, items):
+    """`shape` with the fillet / chamfer of `items` ((edge index, size 1, size 2): one group
+    of touching edges, all inside corners) built from its swept section where it may run off
+    a face next to its edge: cut flush by the face it runs into (see the module's text), as
+    Fusion builds it. None when this is not a case for it: an outside edge, a curve other
+    than build()'s, edges that meet in a way _corners does not know, a blend that would
+    stand on neither of its faces, a face to trim by that cannot be extended, or a result
+    that is not one sound solid grown by its fill."""
+    if not items:
+        return None
+    if kind == "fillet" and any(abs(a - b) > 1e-12 for _i, a, b in items):
+        return None
+    every = shape.Edges
+    pieces = [_Piece(shape, item, every) for item in items]
+    if not all(p.ok for p in pieces) or any(p.frame["convex"] for p in pieces):
+        return None
+    plan = _corners(kind, pieces)
+    if plan is None or not all(_lands_somewhere(p, kind) for p in pieces):
+        return None
+    extents = [_extent(p, kind) for p in pieces]
+    if any(e is None for e in extents):
+        return None
+    size = max(max(p.a, p.b) for p in pieces)
+    hair = max(0.01, min(0.05, 0.01 * size))
+    reach = 4.0 * (shape.BoundBox.DiagonalLength + max(extents)) + 10.0
+    tool = None
+    for piece, extent in zip(pieces, extents):
+        if piece.closed:
+            margins = [0.0, 0.0]
+            ways = []
+        else:
+            ways = [
+                ("start", piece.start, piece.out_start, plan[(id(piece), "start")]),
+                ("end", piece.end, piece.out_end, plan[(id(piece), "end")]),
+            ]
+            margins = []
+            for _side, point, out, how in ways:
+                margin = _margin(shape, piece, point, out, how, extent)
+                if margin is None:
+                    return None
+                if piece.kind == "circle" and how[0] != "joined":
+                    margin = min(math.radians(10.0), (2.0 * math.pi - piece.angle) / 3.0)
+                margins.append(margin)
+        made = piece.tool(kind, hair, margins[0], margins[1])
+        if made is None:
+            return None
+        solid = made[0]
+        for _side, point, out, how in ways:
+            try:
+                if how[0] == "free":
+                    solid = _clip(shape, solid, point, out, piece.faces, reach)
+                elif how[0] == "mitre":
+                    solid = solid.common(_half_space(point, how[1], reach))
+            except Exception:
+                return None
+            if solid is None or solid.isNull() or not solid.Solids:
+                return None
+        try:
+            tool = solid if tool is None else tool.fuse(solid)
+        except Exception:
+            return None
+    tool = _trim(shape, pieces, tool, reach)
+    if tool is None:
+        return None
+    try:
+        added = tool.cut(shape).Volume  # what the fill adds, worked out on its own
+        result = shape.fuse(tool)
+    except Exception:
+        return None
+    if result is None or result.isNull() or not result.Solids or added <= 1e-9:
+        return None
+    if not _splits(shape):
+        try:
+            tidy = result.removeSplitter()
+            if not tidy.isNull() and tidy.Solids and tidy.isValid():
+                result = tidy
+        except Exception:
+            pass
+    if result.ShapeType != "Solid" and len(result.Solids) == 1:
+        result = result.Solids[0]
+    try:
+        change = result.Volume - shape.Volume
+    except Exception:
+        return None
+    # the part grew by exactly what the fill adds (a fuse that lost a piece, or kept one
+    # it should not, does not)
+    if abs(change - added) > 1e-4 * added + 1e-6:
+        return None
+    return _checked(result)
+
+
+CLEAN_TOL = 1e-5  # mm: the least tolerance an edge of overhang()'s result keeps
+
+
+def _checked(result):
+    """`result` when OpenCASCADE's own check of booleans (BOPCheck) finds nothing wrong with
+    it, else None. Merging the trimmed fill into the cylinder's wall (removeSplitter) left
+    edges whose curve on the face strays from the edge by a little more than their tolerance
+    (1e-7 mm): a later boolean on the part may go wrong there. Their tolerance is raised to
+    CLEAN_TOL first (OpenCASCADE's own blends leave 1e-4 mm)."""
+    try:
+        result = result.copy()
+        result.limitTolerance(CLEAN_TOL)
+        result.check(True)
+    except Exception:
         return None
     return result
