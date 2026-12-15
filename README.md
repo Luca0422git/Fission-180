@@ -254,7 +254,7 @@ kernel: thank you. Simulation meshes with **[Gmsh](https://gmsh.info)** and solv
 not endorsed by the FreeCAD project**; please do not report Fission 180 problems to FreeCAD.
 FreeCAD's original README is kept as [README.FreeCAD.md](README.FreeCAD.md), and FreeCAD's
 credits are in Fission 180's Help > About.
-The anvil logo, Fission 180's interface icons and the splash picture are original Fission 180 artwork.
+The Fission 180 logo (a nucleus splitting in two), its interface icons and the splash picture are original Fission 180 artwork.
 
 Fission 180 is not affiliated with or endorsed by Autodesk. Autodesk and Fusion are trademarks of
 Autodesk, Inc. "Fusion" is used on this page only to say who Fission 180 is made for. Fission 180 uses
