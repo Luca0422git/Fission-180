@@ -51,6 +51,7 @@ UNDEF = -2000  # FreeCAD's GeoUndef
 H, V = "Horizontal", "Vertical"
 SQUARE = {H: V, V: H}
 LENGTHS = ("Distance", "DistanceX", "DistanceY")
+AXIS_LENGTHS = ("DistanceX", "DistanceY")  # signed: their direction counts
 DIMENSIONS = LENGTHS + ("Angle", "Radius", "Diameter")
 POINT_KINDS = (
     "Coincident",
@@ -671,18 +672,30 @@ def _holds(c, n):
     return 0 in ends or {1, 2} <= ends
 
 
+def lengths_point_to_point(sketch, lines, kinds=LENGTHS):
+    """Each length dimension (of `kinds`) said of a line of `lines` itself (First = the line, no
+    point) measured from the line's start to its end instead, in place: the same value, name,
+    formula and driving state, and the same meaning (FreeCAD measures a line's own DistanceX /
+    DistanceY from its start to its end, so its sign is the line's direction). A tool that then
+    moves an end of the line keeps the direction: the end it moves is named. Returns how many
+    changed."""
+    lines = set(lines)
+    cons = list(sketch.Constraints)
+    changed = 0
+    for c in cons:
+        if c.Type in kinds and c.First in lines and int(c.FirstPos) == 0 and c.Second == UNDEF:
+            c.FirstPos, c.Second, c.SecondPos = 1, c.First, 2
+            changed += 1
+    if changed:
+        sketch.Constraints = cons
+    return changed
+
+
 def _own_lengths_to_points(sketch, n):
     """A length dimension of line n (its own Distance / DistanceX / DistanceY) measured from
     its start to its end instead, in place (its name and formula stay): split's pieces then
     keep it as the distance from the first piece's start to the last piece's end."""
-    cons = list(sketch.Constraints)
-    changed = False
-    for c in cons:
-        if c.Type in LENGTHS and c.First == n and int(c.FirstPos) == 0 and c.Second == UNDEF:
-            c.FirstPos, c.Second, c.SecondPos = 1, n, 2
-            changed = True
-    if changed:
-        sketch.Constraints = cons
+    lengths_point_to_point(sketch, (n,))
 
 
 def merge(sketch, new, guides_too=False):

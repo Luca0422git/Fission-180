@@ -623,6 +623,13 @@ def _dimension(kind, refs, value):
     if len(refs) == 1:
         if refs[0][1]:
             raise UserError("a %s of one item takes a whole line" % kind)
+        if kind in ("distance_x", "distance_y"):
+            # from the line's start to its end (the same signed value), as FreeCAD's and
+            # Fission's own dimension tools make it: FreeCAD's sketch fillet turns a DistanceX /
+            # DistanceY of the line itself round when the corner is the line's start
+            # (sketch_fillet_tool.keep_directions), and the shape turned over (2026-12-15)
+            line = refs[0][0]
+            return _con(word, line, 1, line, 2, value)
         return _con(word, refs[0][0], value)
     (g1, p1), (g2, p2) = refs
     if not p1:

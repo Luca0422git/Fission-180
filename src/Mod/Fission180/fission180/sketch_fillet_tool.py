@@ -32,8 +32,11 @@ operation." The pointer no longer sizes the radius; the tool works as Move/Copy 
 
 FreeCAD's own sketch fillet makes each arc and trims (SketchObject::fillet: the same rule as
 the preview, sketch_fillet_core.py); a corner of two lines keeps its old point as a
-construction point with the constraints that were on it, as FreeCAD's fillet tool does. The
-first arc gets a Radius dimension, the others are Equal to it. FreeCAD's own fillet tool
+construction point with the constraints that were on it, as FreeCAD's fillet tool does (a
+horizontal / vertical dimension of one of the lines itself is first measured from the line's
+start to its end, keep_directions: FreeCAD's fillet turned it round at the line's start and
+the shape flipped over, 2026-12-15). The first arc gets a Radius dimension, the others are
+Equal to it. FreeCAD's own fillet tool
 picks through FreeCAD's preselection, which never registered a click on CI's virtual screen
 (CI #123-#126): this tool computes its picks itself.
 Never lets an exception out (warn() and carry on).
@@ -142,6 +145,19 @@ def _joint(starts_at, ends_at, centre_radius):
         return None
     circle = Part.Circle(App.Vector(cx, cy, 0), App.Vector(0, 0, 1), radius)
     return Part.ArcOfCircle(circle, a, b)
+
+
+def keep_directions(sketch, lines):
+    """Before FreeCAD's fillet (or chamfer) of two lines: a horizontal / vertical dimension of
+    one of them said of the line itself (DistanceX / DistanceY, the line alone) is measured
+    from its start to its end instead, in place (value, name, formula unchanged; the same
+    meaning). FreeCAD's fillet (SketchObject::transferFilletConstraints) rewrites such a
+    dimension as "the line's far end to the old corner", which reverses it when the corner is
+    the line's start: the solver then flipped the shape (2026-12-15: a rectangle's right side
+    went from y = 20 to y = -20). Measured point to point, the fillet moves its corner end to
+    the corner point and the direction stays. A dimension of the length (Distance) has no
+    direction: FreeCAD's rewrite keeps it. Returns how many changed."""
+    return sketch_used_up.lengths_point_to_point(sketch, lines, sketch_used_up.AXIS_LENGTHS)
 
 
 def give_back(sketch, picks, whole, joint, targets, originals, corner_point=None, arc=None):
@@ -892,6 +908,8 @@ class SketchFillet(draw.DrawTool):
         c1, c2 = self._curve(g1), self._curve(g2)
         whole = core.takes_whole(c1, c2, r, refs[0], refs[1])
         originals = {g: sketch.Geometry[g].copy() for g in (g1, g2)}
+        if lines:
+            keep_directions(sketch, (g1, g2))
         before = len(sketch.Geometry)
         # FreeCAD's fillet: the arc, the curves trimmed to it, tangents; two lines keep
         # their corner as a construction point with its constraints (FreeCAD's tool too).
