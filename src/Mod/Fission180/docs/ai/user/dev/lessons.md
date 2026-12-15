@@ -299,3 +299,17 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `git clone --bare --filter=blob:none --shallow-exclude=v6.9.0 --branch v6.9.1
   https://github.com/qt/qtbase` works here (GitHub's API is refused for qt/qtbase).
   `deps/qt-android-plugin/touch-mapping.patch` is the result.
+- **The pretend Quest and phone lay dialog buttons out this PC's way; the Quest's Qt does it
+  Android's way.** (2026-12-15) Luca on the Quest: Enter in the Save window "just closes the save
+  menu and it doesn't save it", although the Quest journey's QJ9 (VR keyboard, Enter, saved) passed.
+  The Save button was made the default before its button box was in the dialog, so Qt never
+  recorded it as the dialog's default (and the earlier fix's second `setDefault(True)` did nothing:
+  `QPushButton::setDefault` returns when the flag is unchanged). The dialog then picks its Enter
+  button when it shows: the first auto-default button in the tab order, Save in Windows' and KDE's
+  order (the sandbox's), Cancel in Android's, macOS's and GNOME's, which put Cancel first. Make a
+  button the default only once its button box is in the dialog (`versions_ui._enter_button`);
+  check a dialog's Enter in every order with `Fission180Tests/gui/versions_input.use_button_layout`
+  (Qt's style sheet property `button-layout`; scenario `save_enter`); the Quest journey and the
+  flat mode check play Android's order. A device-only bug that the pretend headset cannot show:
+  look for what the device's Qt platform answers differently (its theme's hints: button order,
+  fonts, styles), not only for timing.
