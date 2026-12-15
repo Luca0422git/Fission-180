@@ -8,6 +8,85 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.4.0
+
+**A full build after 0.1.0-beta.4.3.2.1.** The program itself was built again (a change to
+FreeCAD's own code for cuts, Python's compiled files in the Linux AppImage, and a fixed copy of
+pivy, the part through which Fission 180 talks to the 3D view), so it comes as a new installer:
+Fission 180's **Update now** downloads and runs it (the AppImage: download the new one). Many of
+the fixes below were found while bringing Fission 180 to phones and the Meta Quest.
+
+### Fixed
+
+- **A click in the View workspace no longer freezes Fission 180.** A click whose mouse slid a
+  few pixels was taken for Fission 180's selection box, which looked through every face, edge and
+  corner of the design (3 to 5 seconds on a big one) and then selected what it found. In View the
+  mouse now only turns, pans and zooms: nothing is picked, lit up or searched.
+- **Windows: the View workspace's menu and tooltips show.** View fills the screen, and Windows
+  showed nothing over such a window: its workspace button seemed to do nothing. The full screen
+  window now has a 1-pixel border, so its menu and tooltips appear.
+- **Enter in the Save window saves your design.** It used to make a new folder instead.
+- **Enter in the Data Panel's Move / Copy window moves or copies the design.** It used to ask
+  for a new folder's name.
+- **Closing a design (or quitting) while a sketch is open no longer writes a list of
+  warnings.** Fission 180 tried to tidy up the sketch after FreeCAD had already deleted it; now it
+  notices that the design is closing and leaves the sketch alone.
+- **The browser gets its own width back when the Data Panel closes.** It stayed about twice as
+  wide and the 3D view narrower, even for the next design; opening the panel again no longer
+  squeezes the browser.
+- **OK and Cancel of the panels inside a sketch are always in sight.** Text, Rectangular and
+  Circular Pattern, Mirror, Offset, Move/Copy, Sketch Scale, Fillet, Chamfer, Project to Surface,
+  Isoparametric Curve and Measure now keep their buttons above the panel's scroll area, like a
+  command's dialog; on a small window they could end up below the visible part.
+- **Preferences > Keyboard Shortcuts shows every command's name in full.** The names were cut
+  ("2-Point ...") next to a mostly empty Key column.
+- **The application menu (the three lines) has one File menu.** FreeCAD's own File menu was
+  listed too, so "File" appeared twice. What only FreeCAD's had (Save a Copy, Revert, Print...)
+  is still under FreeCAD Tools; keyboard shortcuts are unchanged.
+- **Linux: the Open and Save windows show the whole size, type and date of each file**, with no
+  white strip at the end of the column titles in the dark look.
+- **A change made in Preferences is kept even if Fission 180 does not close normally** (a crash,
+  a forced close, the computer switched off): the settings file is written when you press OK or
+  Apply, as FreeCAD's own Preferences window does, instead of only when Fission 180 closes.
+- **The right-click menu always shows in full.** Right-clicking near the bottom or side of the
+  window moves it just enough to fit, as the sketch's right-click menu already did.
+- **The cheat sheet window fits on small screens.** Its Close button could end up off the screen.
+- **A problem report after a crash quotes that session's crash log**, and says plainly when the
+  log is empty (Fission 180 froze and was closed, or was stopped from outside). It used to quote
+  an older crash log that had nothing to do with the problem.
+- **Command dialogs no longer stay in memory after you close them.** Every Extrude, Fillet,
+  Hole, Pattern... dialog was kept, with its handles and preview, for the rest of the session
+  (about half a megabyte each time); now almost all of it is given back when you press OK or
+  Cancel.
+- **The 3D view no longer loses a little memory at every look-up.** The copy of pivy the
+  Windows and Linux builds took lost memory for good, and was slow, each time Fission 180 looked
+  up a part of the 3D scene by name (in every view, while sketching). The builds now ship pivy
+  with Fission 180's two fixes: nothing lost, and those look-ups about 26 times faster.
+
+### Changed
+
+- **Two smaller interface sizes, 50 % and 60 %** (Preferences > General > Interface size), for
+  more room on a small or very sharp screen.
+
+### Improved
+
+- **Faster and lighter almost everywhere.** A review of the whole program found more than 150
+  places that did the same work again and again, or kept things nobody needed any more; each fix
+  was checked to give the same results as before. Some you may notice: Shell's and Press Pull's
+  live picture is two to three times faster; the ribbon is built in about half the time and
+  memory, and its timer rests while it is hidden; hovering over the design finds its browser row
+  at once; the browser's background check takes under 1 ms instead of 14; panels that update
+  while you drag (Sketch Scale, Pattern, Simulate...) no longer redraw themselves when nothing in
+  their look changed; a closed design no longer leaves its grid, views and AI notes behind in
+  memory, and the Data Panel keeps only its newest 400 pictures; Home's recovery banner watches
+  its folder instead of reading it every 3 seconds.
+- **Drawings' section views and every cut through a part are faster.** FreeCAD checked both
+  whole shapes before every cut, only to print a warning (up to 2 seconds a cut on a big part);
+  now it checks them only when the cut fails or its result is rejected, and the warning still
+  says which shape is invalid.
+- **Linux: Fission 180 starts 3 to 5 seconds faster.** The AppImage now carries Python's
+  compiled files; before, it compiled about 770 of them again at every start.
+
 ## 0.1.0-beta.4.3.2.1
 
 ### Fixed

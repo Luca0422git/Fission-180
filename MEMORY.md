@@ -4,6 +4,34 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: 0.1.0-beta.4.4.0 prepared (full release; NOT published: it waits for Fission 180 tests to
+be green on its develop commit, then the full build).** Luca: "just go ahead and start releasing them". Local
+branch `eff-merge` (/home/user/merge-develop) = develop a0b144801c + the round-3 batch (E8-01 dialogs freed,
+E8-04 same style sheet skipped, the PC builds' patched pivy, core patches #27) + the PC lessons of
+experimental-vr: window_title on the full build (85c4d22fe7 part), update_check main line (2d659ab649 part),
+problem reports quote the session that ended badly (8e8574beac part; EMPTY_LOG_TEXT without its VR sentence),
+Preferences write user.cfg on OK / Apply + 50 % / 60 % sizes (99e1694461 part; test_settings_kept_on_phone.py
+without the flat-mode class), right-click menu / cheat sheet stay on the screen (a8a3090a19 part), Save and
+Move/Copy Enter, browser width after the Data Panel, no warnings closing with a sketch open, sketch panels'
+OK/Cancel above the scroll area, Keyboard Shortcuts names, one File menu, Qt file dialog columns (f3dad39462,
+ad8b464318, f30af47f80, f8513153c3, fd93252546, e7c3c747c8, b0ffb27185, 2f579630e0 whole), lessons, logo
+wording (8d32ff3a3d part), and from origin/vr-3.2-ready f04b974f89: View's slid-click freeze and View's menu on
+Windows (scenario view_workspace_clicks without its VR step G). Fixed here: ribbon_luca_linux E checks the
+sizes by value (it expected "75 % (smallest)"; broken on experimental-vr too: port the fix there). Not taken:
+58ef2ddeed (no PC gain), c21b600cb4's idea (DontUseNativeDialog left on after a VR crash: write it in
+shell.startup if Luca wants). No ported code imports pointer / vr_* / quest_* / flat_mode / touch_input.
+Also: shell._task_views skips a child whose Python side is no QObject (sketch_move_dialog failed once with
+"'QWidgetItem' object has no attribute 'isWidgetType'": PySide handed back a deleted layout item's wrapper
+for a new child at its address; the holder was not found, see lessons.md). VERSION + _FALLBACK_VERSION
+0.1.0-beta.4.4.0, CHANGELOG section written. Next free core-patch number: #28.
+Tested here (stock FreeCAD 1.1.4 AppImage + the module): unit 4,523 OK (12 skipped), check_waits 0/0, golden
+653 pass + 2 xfail, smoke 81 / journey 26 / restart 8+9 / quit saved 8, changed 11, sketch 14 checks, 51 GUI
+scenarios (every one the port touches + 10 broad ones) pass; sketch_move_dialog flaky once before the guard,
+then 8 of 8. Not run here: the other ~800 scenarios, headless/sim, the Windows window check (View's border
+uses user32's GetWindowLongPtrW / SetWindowLongPtrW: CI and Luca's Windows must show it).
+[x] ported + tested locally [ ] eff-merge pushed to develop [ ] Fission 180 tests green on that commit
+[ ] Luca's go for the full build and release [ ] the same port merged into experimental-vr (merge develop).
+
 **2026-12-14 03:41 UTC: 0.1.0-beta.4.3.2.1 published** (patch release run 49203036121 from `Release`'s workflow,
 develop 5eb1c5c897, tests run 49179952628 green on it; Luca: "Yes, publish the non-VR beta as well"). In it:
 Extrude no longer freezes on a detailed body (Luca's turntable platter: extrude_bodies' contact checks
