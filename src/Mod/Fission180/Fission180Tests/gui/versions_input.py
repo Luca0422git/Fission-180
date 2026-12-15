@@ -15,6 +15,62 @@ def _process():
     QtWidgets.QApplication.processEvents()
 
 
+# -- the platform's order of a dialog's buttons ----
+# Qt lays a dialog's buttons out the platform's way (QDialogButtonBox.ButtonLayout): Windows and KDE
+# put Save before Cancel; Android (the phone, the Quest), macOS and GNOME put Cancel (and Don't
+# Save, Delete) first. A test plays another platform's order with the style sheet property
+# button-layout (what the platform's style says otherwise).
+LAYOUTS = (("Windows", 0), ("macOS", 1), ("KDE", 2), ("GNOME", 3), ("Android", 4))
+ANDROID = 4
+_SHEET = {}
+
+
+def use_button_layout(value):
+    """Dialog button boxes made from now on lay their buttons out as `value` (LAYOUTS); None: the
+    platform's own order again (the application's style sheet as it was)."""
+    app = QtWidgets.QApplication.instance()
+    if "sheet" not in _SHEET:
+        _SHEET["sheet"] = app.styleSheet()
+    if value is None:
+        app.setStyleSheet(_SHEET.pop("sheet"))
+        return
+    app.setStyleSheet(_SHEET["sheet"] + "\nQDialogButtonBox { button-layout: %d; }" % value)
+
+
+def layout_values():
+    """Qt's own values of the layouts in LAYOUTS (they must be LAYOUTS' numbers)."""
+    enum = getattr(QtWidgets.QDialogButtonBox, "ButtonLayout", QtWidgets.QDialogButtonBox)
+    return [int(getattr(enum, n + "Layout").value) for n in ("Win", "Mac", "Kde", "Gnome", "Android")]
+
+
+def button_order(d):
+    """The texts of the dialog's button box buttons, left to right as shown."""
+    box = d.findChild(QtWidgets.QDialogButtonBox) if d is not None else None
+    if box is None:
+        return []
+    shown = [b for b in box.buttons() if b.isVisible()]
+    return [b.text() for b in sorted(shown, key=lambda b: b.mapTo(box, QtCore.QPoint(0, 0)).x())]
+
+
+def enter_buttons(d):
+    """The texts of the dialog's default push buttons (Enter presses the shown one)."""
+    if d is None:
+        return []
+    return [b.text() for b in d.findChildren(QtWidgets.QPushButton) if b.isDefault() and b.isVisible()]
+
+
+def enter(widget, keypad=False):
+    """A real Enter key press in `widget`, which has the keyboard focus (as after a click on it):
+    the main keyboard's Enter (Qt's Key_Return, also what Android's keyboard sends), or with
+    keypad=True the number pad's (Key_Enter)."""
+    widget.setFocus()
+    if keypad:
+        QtTest.QTest.keyClick(widget, QtCore.Qt.Key_Enter, QtCore.Qt.KeypadModifier)
+    else:
+        QtTest.QTest.keyClick(widget, QtCore.Qt.Key_Return)
+    _process()
+
+
 def dialog(object_name):
     """The visible Fission 180 dialog with this objectName, or None."""
     for widget in QtWidgets.QApplication.topLevelWidgets():

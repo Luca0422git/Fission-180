@@ -193,6 +193,15 @@ test there only checks that the border is asked for.
   could no longer find Done (both release runs failed on `sketch_modify_panels`). Grep code
   and tests for the moved widgets' object names, use the helper's `find`, and run every
   scenario that names them, not only the ones the change was made for.
+- **A dialog's Enter button: make it the default only once its button box is in the dialog.**
+  (2026-12-15, found on the Quest: Enter in the Save window closed it without saving.)
+  `setDefault(True)` before the box is in the dialog is not recorded, and a second call does
+  nothing (Qt returns when the flag is unchanged); the dialog then picks its first auto-default
+  button in the tab order when it shows: Save in Windows' and KDE's order (the sandbox's, CI's),
+  Cancel in macOS's, GNOME's and Android's. Use `versions_ui._enter_button`, and check a dialog's
+  Enter in every order with `Fission180Tests/gui/versions_input.use_button_layout` (scenario
+  `save_enter`). Other dialogs still set it early (locations_ui, preferences_ui, report_ui, the
+  simulation and manufacture dialogs, rebuild_ui, command_options): not checked yet.
 
 ## Helpers (subagents)
 

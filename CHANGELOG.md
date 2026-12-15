@@ -18,6 +18,10 @@ the fixes below were found while bringing Fission 180 to phones and the Meta Que
 
 ### Fixed
 
+- **Enter in the Save window saves.** On macOS and on Linux desktops that put Cancel first (GNOME),
+  Enter pressed Cancel: the window closed and nothing was saved. The same went for Save As, Version
+  Description, Move/Copy, the close question and Recover (where Enter pressed Delete). Enter now
+  presses Save (Copy, Recover...) whatever order the desktop puts the buttons in.
 - **A click in the View workspace no longer freezes Fission 180.** A click whose mouse slid a
   few pixels was taken for Fission 180's selection box, which looked through every face, edge and
   corner of the design (3 to 5 seconds on a big one) and then selected what it found. In View the
