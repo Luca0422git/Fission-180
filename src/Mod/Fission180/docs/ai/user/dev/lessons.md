@@ -299,3 +299,14 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `git clone --bare --filter=blob:none --shallow-exclude=v6.9.0 --branch v6.9.1
   https://github.com/qt/qtbase` works here (GitHub's API is refused for qt/qtbase).
   `deps/qt-android-plugin/touch-mapping.patch` is the result.
+- **A picture wrong only on the headset: draw the same Coin scene through the Linux gl4es first,
+  for many frames, with what changes in VR.** (2026-12-15) The Quest drew VR's controllers as huge
+  dark polygons, then without housings; desktop OpenGL drew them fine. The quest spike's
+  `render_check_gl4es` (`.fission180-cache/quest-spike/build/linux/spike`) on the controllers
+  exported to `.iv` (`vr_controller.make` + `SoWriteAction` in `freecadcmd`) showed it in minutes;
+  a first picture is not enough (Coin builds its render caches, OpenGL display lists, only after a
+  few unchanged frames). Switches that split it: `COIN_AUTO_CACHING=0`, `COIN_VERTEX_ARRAYS=0` (Coin)
+  and `LIBGL_USEVBO=0` (gl4es) each hid it. The cause was gl4es copying a called display list with
+  its real buffers and deleting them with the caller (`quest_spike/patches/gl4es-calllist-vbo.patch`);
+  a trace in a scratch copy of gl4es (14 s build) found it. A list that calls a list is what Coin's
+  nested separators make, so any VR scene part that stays still while its neighbours change hits it.

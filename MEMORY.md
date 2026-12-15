@@ -4,6 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: QUEST CONTROLLERS (stray polygons, then no housings, APK c9) = a gl4es bug; fixed on
+`fix/quest-controllers` (not pushed).** Cause: gl4es' `append_calllist` (src/gl/list.c) copies a called display
+list into the caller with its real vertex / index buffers (list2VBO) and mode_inits; freeing the caller deleted
+them (and freed mode_inits twice) while the called list still drew from them. Coin's nested render caches do
+exactly that (the controller's separator list calls each part's list; it is freed whenever a part changes): the
+body, which never changes, drew from a deleted buffer (nothing) or from a recycled buffer name (another shape's
+vertices: huge polygons). Reproduced on Linux with the spike's Coin-on-gl4es (controllers exported to .iv, VR's
+loop with a trigger pull: polygons before, 3,119 of 43,405 pixels after; patched = desktop exactly). Fix:
+`quest_spike/patches/gl4es-calllist-vbo.patch` (fetch_sources.sh applies it, deps/coin-gl4es/build.sh requires
+it); check `tools/fission180/android/gl4es_lists_check.py` = xr_check step 7. [ ] Rebuild: deps/coin-gl4es
+(libgl4es_f180.so), then the APK; the Linux gl4es (quest_spike/build_linux.sh) before xr_check, or step 7 fails.
+[ ] Luca: the controllers on the Quest with the next APK. Likely the same bug elsewhere where gl4es draws (any
+nested Coin cache with geometry: the phone's 3D view too): unverified.
+
 **2026-12-15: VR ROUND 4 MERGED INTO experimental-vr ON `merge/vr-round4` (not pushed; for the PC VR release:
 the experimental-vr session reviews it, fast-forwards experimental-vr and releases).** A helper merged
 origin/vr-3.2-ready (1322dd6cfc, 39 commits) into experimental-vr 36cf5fed8e: 21 files in conflict, the features
