@@ -112,6 +112,21 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   sketch, and the one that takes it away, need `while_busy`.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+- **PySide: keep the parent's Python object while you use what its `findChild` gave.**
+  (2026-12-15) A helper `tree()` that looked up Qt's file dialog (made by Qt: a static
+  `QFileDialog.getOpenFileName`) and returned only `dialog.findChild(QTreeView, "treeView")` gave a
+  view that raised "Internal C++ object (QTreeView) already deleted" at once, with the view on the
+  screen: the child's Python side died with the dialog's temporary Python object. Hold the dialog
+  in a variable for as long as the child is used.
+- **Qt keeps its file dialog's columns, history and view mode in `~/.config/QtProject.conf`**
+  (QSettings "QtProject", group FileDialog): outside the throw-away FreeCAD profile, so a test of
+  Qt's file dialog sees what an earlier run (or a person) left there. A fix to the columns "passed"
+  on the old code because the run before had saved the fixed ones. `file_dialog_columns` removes
+  `FileDialog/treeViewHeader` before it opens the dialog and puts it back after.
+- **Pick and check a drop-down's choice by its value, not its label.** (2026-12-15)
+  `ribbon_luca_linux` E chose "75 % (smallest)" and checked that the list started at 75; once 50 %
+  and 60 % were added (for phones) it failed on both lines, and the phone-pass runs did not
+  include it. A change to a list of choices: grep the scenarios for its labels and run them all.
 
 ## A freeze or a slow command
 
@@ -130,6 +145,23 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
 
+## Changing files
+
+- **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,
+  DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
+- **Changing docs under `docs/fission180/` means `tools/fission180/make_ai_docs.py`**, or
+  `test_ai_docs_contract` fails.
+- **Backporting one upstream fix: read its commit message and find its companions first.**
+  (2026-12-14) A one-line fix in Qt's Android plugin had a sister commit of the same day and the
+  same bug numbers on Qt's Java side; taken alone it would have moved every tap by the window's
+  position twice. List the commits between the two tags (`git clone --bare --filter=blob:none
+  --shallow-exclude=<older tag> --branch <newer tag> <repository>` works here) and check what
+  actually ships.
+- **Porting a fix from the VR line (`experimental-vr`) to `develop`**: take the PC part only
+  (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
+  grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
+  imported or called on the PC (2026-12-15, the port for 0.1.0-beta.4.4.0).
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on
@@ -138,6 +170,9 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   not start a C++ build while others test.
 - Check what a helper says it could not test (e.g. "Windows untested") before shipping, and read
   its tests as critically as its code.
+- **Pushing every few minutes cancels every CI run** (2026-12-14: none finished for hours): run
+  the unit suite locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit,
+  and let CI finish on a quieter branch (develop).
 
 ## Working with Luca
 
