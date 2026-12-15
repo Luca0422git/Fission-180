@@ -1068,8 +1068,15 @@ def _first(kind, shape, items, tag, once):
             if result is not None:
                 _STATE["used"] = "overhang"
                 return result
-            _STATE["blockers"] = missed
-            raise Refused("command not done", missed, "lands")
+            # an inside corner whose round only runs past the rim of a ledge is not in the way
+            # (built cut flush on its own): the words name the others (the vertical edge of
+            # Luca's prism at 7 mm, its faces 6 mm long, and not its foot)
+            missed = [
+                name for name in missed if not _flush_alone(kind, shape, items, name, tag, once)
+            ]
+            if missed:
+                _STATE["blockers"] = missed
+                raise Refused("command not done", missed, "lands")
     if not threaded and _mixed_open_corner(shape, items):
         # (group by group, the groups that were in the way a moment ago first)
         return _retry(kind, shape, items, tag, once, "command not done", ran=False)
@@ -1084,6 +1091,21 @@ def _first(kind, shape, items, tag, once):
                 corner = _STATE["why"] == "corner" and not _STATE["blockers"]
                 raise Refused("command not done", _STATE["blockers"], "corner" if corner else "")
     return None
+
+
+def _flush_alone(kind, shape, items, name, tag, once):
+    """True when the edge `name` of the pick is an inside corner whose blend _overhang builds
+    on its own (cut flush past the rim of a ledge)."""
+    for item in items:
+        if "Edge%d" % item[0] != name:
+            continue
+        if _convex(shape, item[0]) is not False:
+            return False
+        try:
+            return _overhang(kind, shape, [item], tag, once) is not None
+        except Exception:
+            return False
+    return False
 
 
 def _past_faces(kind, shape, items, tag, once, missed):
@@ -1178,10 +1200,11 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
 
 def _alone(kind, shape, items, tag, once):
     """(blocked, every): the edges that cannot be blended even on their own (each tried
-    alone, by the routes a pick of that one edge would take: the kernel's one run, then its
-    swept section; for the refusal's words only, nothing is built from it), and whether
-    every edge was tried and builds on its own (they do not fit together). blocked is []
-    when every edge works alone, when all fail, or when there is no time to try them all.
+    alone, by the routes a pick of that one edge would take: the kernel's one run, its swept
+    section, its round cut flush past the rim of a ledge (_overhang); for the refusal's words
+    only, nothing is built from it), and whether every edge was tried and builds on its own
+    (they do not fit together). blocked is [] when every edge works alone, when all fail, or
+    when there is no time to try them all.
     (Only the one run was tried: an edge whose round runs past a narrowing face, which its
     swept section builds alone, was said to be "1 of the 2 edges that cannot be rounded"
     where the two only did not fit together at their corner; Luca, 2026-12-15.)"""
@@ -1203,6 +1226,12 @@ def _alone(kind, shape, items, tag, once):
                 result = fillet_section.build(kind, shape, [item])
             except Exception:
                 result = None
+            if result is None or not sound(result, shape):
+                # (a round that runs past the rim of a ledge on its own: cut flush there)
+                try:
+                    result = _overhang(kind, shape, [item], tag, once)
+                except Exception:
+                    result = None
             if result is None or not sound(result, shape):
                 blocked.append("Edge%d" % item[0])
     if len(blocked) >= len(items):

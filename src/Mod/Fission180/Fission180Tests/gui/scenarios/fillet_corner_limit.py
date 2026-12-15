@@ -1,27 +1,35 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Two picked edges that meet at a corner: the dialog's limit is the one for both together,
-its preview is the one fillet OK makes, and a refusal says the edges do not fit together at
-that corner (Luca, 2026-12-15: a triangular prism on a cylinder's top, its corner 2 mm inside
-the rim; its vertical edge and its foot each took 3.59 mm alone, together only 1.97 mm; the
-dialog previewed both at 3.59, each round drawn on its own and cut flat at the shared corner,
-and the refusal read "1 of the 2 edges cannot be rounded"). Only real input.
+its preview is the one fillet OK makes, and a refusal says truly why (Luca, 2026-12-15: a
+triangular prism on a cylinder's top, its corner 2 mm inside the rim; its vertical edge and
+its foot each took 3.59 mm alone, together only 1.97 mm; the dialog previewed both at 3.59,
+each round drawn on its own and cut flat at the shared corner, and the refusal read "1 of the
+2 edges cannot be rounded"). Only real input.
+
+Bug 5 (the same day): what stopped the two together was the 2 mm ledge. Fusion builds such a
+round past the ledge, cut flush by the cylinder's wall; so does Fission 180 now
+(fillet_robust._overhang: OpenCASCADE's one run of both on the part with the ledge made
+longer past its rim, cut back). The two together are then limited where the vertical edge
+alone is: its two faces are 6 mm long.
 
 A cylinder of radius 24, 10 high; on its top a triangular prism 10 high, its corner A at
 (22, 0), 2 mm inside the rim, its foot A-B along y (6 long) on the face x = 22 that looks at
 the rim, its third corner at (16, 0). F; the vertical edge at A and the foot A-B picked (an
 outside edge and an inside corner meeting at A, where the other foot, unpicked, ends too).
-Each takes a bigger round on its own than the two together.
 
   * no live picture is drawn for these picks (two bands cut flat at A looked like a round
     that fits): the exact solid shows each time the value rests;
-  * the arrow dragged far: held at the largest radius that fits both together, L; the blue
-    note says so, no red text; the preview is OpenCASCADE's one fillet of both edges at L
-    (the corner blended), 0.01 mm more refused by it;
-  * a size each edge takes alone but not together, typed and OK at once: held at L and made
-    at L, the one fillet of both;
-  * the same size as a parameter (not held: a formula is never rewritten): the refusal says
-    the edges meet at a corner where it does not fit together although each takes it alone,
-    with the largest that fits, never "1 of the 2 edges cannot be rounded"."""
+  * both together take what each takes alone (1.2 mm: OpenCASCADE's one run of both refuses
+    it on the 2 mm ledge);
+  * the arrow dragged far: held at the largest radius that fits both together, L, the
+    vertical edge's own; the blue note says so, no red text; the preview is the one fillet
+    of both edges at L (the corner blended) as Fusion builds it: the same edges' one fillet
+    on the prism standing on a cylinder of radius 60, cut back to the radius of 24; 0.01 mm
+    more refused;
+  * a size past L typed and OK at once: held at L and made at L, that one fillet;
+  * a size past L as a parameter (not held: a formula is never rewritten): refused, with the
+    largest that fits, and the words say the truth: on the vertical edge the round would run
+    past the end of a face even on its own (never that the edges only meet at a corner)."""
 
 import math
 
@@ -74,16 +82,35 @@ def radius_of(step):
     return step.Radius.Value
 
 
+def _edge_from(shape, a, b):
+    for edge in shape.Edges:
+        ends = [v.Point for v in edge.Vertexes]
+        if len(ends) == 2 and {tuple(round(c, 6) for c in p) for p in ends} == {
+            tuple(round(c, 6) for c in a),
+            tuple(round(c, 6) for c in b),
+        }:
+            return edge
+    return None
+
+
 def one_fillet(r):
-    """The volume of OpenCASCADE's ONE fillet of both picked edges at r on the part before
-    the step (None when it refuses): the corner where they meet blended, as OK makes it."""
-    shape = s["base"]
+    """The volume of the ONE fillet of both picked edges at r as Fusion builds it (None when
+    it does not build): OpenCASCADE's one run of the same two edges on the prism standing on
+    a cylinder of radius 60 (the ledge wide enough), cut back to the cylinder of radius 24,
+    the corner where they meet blended. Worked out here, not by Fission 180's route."""
+    import Part
+
     try:
-        edges = [shape.getElement(n) for n in s["picks"]]
-        result = shape.makeFillet(r, edges)
+        corners = [A, B, C, A]
+        prism = Part.Face(Part.makePolygon(corners)).extrude(V(0, 0, TOP))
+        wide = Part.makeCylinder(60, TOP).fuse(prism).removeSplitter()
+        edges = [_edge_from(wide, A, A + V(0, 0, TOP)), _edge_from(wide, A, B)]
+        if None in edges:
+            return None
+        result = wide.makeFillet(r, edges)
         if result.isNull() or not result.isValid() or len(result.Solids) != 1:
             return None
-        return result.Volume
+        return result.common(Part.makeCylinder(24, 100, V(0, 0, -50))).Volume
     except Exception:
         return None
 
@@ -189,10 +216,18 @@ def picked():
         p._live_overlay() is None,
         p._live_failed is not None,
     )
-    # each edge takes 1.2 mm alone; the two together do not
+    # each edge takes 1.2 mm alone; the two together too (bug 5: the foot's round cut flush
+    # by the cylinder's wall), where OpenCASCADE's one run of both on the part refuses it
     h.check("the vertical edge alone takes 1.2 mm", fits(s["picks"][:1], 1.2))
     h.check("the foot alone takes 1.2 mm", fits(s["picks"][1:], 1.2))
-    h.check("both together do not", not fits(s["picks"], 1.2))
+    h.check("both together take it too", fits(s["picks"], 1.2))
+    shape = s["base"]
+    try:
+        kernel = shape.makeFillet(1.2, [shape.getElement(n) for n in s["picks"]])
+        kernel_refuses = kernel.isNull() or not kernel.isValid()
+    except Exception:
+        kernel_refuses = True
+    h.check("(OpenCASCADE's one run of both on the 2 mm ledge refuses it)", kernel_refuses)
 
 
 def drag_far():
@@ -216,17 +251,21 @@ def dragged():
         return
     r = p.radius.value()
     s["limit"] = r
-    h.check("held at a radius under the 1.2 mm each edge takes alone", 0.1 < r < 1.2, r)
+    h.check(
+        "held at the vertical edge's own limit (its faces are 6 mm long), not the ledge's",
+        5.5 < r <= 6.0 + 1e-9 and fits(s["picks"][:1], r),
+        r,
+    )
     h.check("the blue note", note(p) == "Largest that fits here: %.2f mm" % r, note(p))
     h.check("no red text", red(p) == "", red(p))
     expect = one_fillet(r)
     v = h.solid_volume()
     h.check(
-        "the preview is the ONE fillet of both edges (the corner blended)",
+        "the preview is the ONE fillet of both edges (the corner blended), cut by the wall",
         expect is not None and b.close(v, expect),
         (v, expect),
     )
-    h.check("0.01 mm more: the one fillet refuses it", one_fillet(r + 0.01) is None)
+    h.check("0.01 mm more: refused", not fits(s["picks"], r + 0.01))
     h.shot("1-held-together")
 
 
@@ -238,7 +277,7 @@ def type_and_ok():
     widget.setFocus()
     QtTest.QTest.mouseClick(widget, QtCore.Qt.LeftButton)
     QtTest.QTest.keyClick(widget, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
-    QtTest.QTest.keyClicks(widget, "1.2")
+    QtTest.QTest.keyClicks(widget, "7")
     QtWidgets.QApplication.processEvents()
     h.task_button("OK")
 
@@ -262,7 +301,7 @@ def made():
 def add_parameter():
     from fission180 import parameters
 
-    parameters.add_user(App.ActiveDocument, "corner_r", "mm", "1.2")
+    parameters.add_user(App.ActiveDocument, "corner_r", "mm", "7")
     App.ActiveDocument.recompute()
 
 
@@ -283,12 +322,14 @@ def formula_explained():
     text = red(p)
     h.check("a formula is not rewritten", p is not None and "corner_r" in p.formulas.text())
     h.check("refused", text.startswith("⚠") and "too big" in text, text)
+    # (7 mm: the vertical edge cannot take it even on its own, its faces are 6 mm long; the
+    # foot can, cut flush past the ledge)
     h.check(
-        "it says the edges meet at a corner where they do not fit together",
-        "meet at a corner" in text and "on its own" in text,
+        "it says that on 1 of the 2 edges the round runs past the end of a face",
+        "On 1 of the 2 edges the round would run past the end of a face" in text,
         text,
     )
-    h.check("never that one of the edges cannot be rounded", "cannot be rounded" not in text, text)
+    h.check("not that they only meet at a corner", "meet at a corner" not in text, text)
     h.check(
         "with the largest that fits",
         "Largest that fits here: %.2f mm" % s["limit"] in text,

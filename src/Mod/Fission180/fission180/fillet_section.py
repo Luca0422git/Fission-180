@@ -45,8 +45,9 @@ the edge's ends to reach the faces that end it, then
               picture; where they turn round an inside corner (a pocket's), each runs into
               the other's wall;
   the outline (_trim) where a fill runs past an outside edge of a face it stands on (the
-              ledge's rim), it is kept on the part's side of the face beyond that edge,
-              extended (the whole cylinder the wall lies on): it ends flush with that face.
+              ledge's rim), what lies outside the face beyond that edge, extended (the whole
+              cylinder the wall lies on), and not over the face itself nor in the part, is
+              cut off (_past): it ends flush with that face.
 
 and fused with the part; the result is kept only when OpenCASCADE's check of booleans finds
 nothing wrong with it (_checked). build() leaves to overhang() a fill that would run past
