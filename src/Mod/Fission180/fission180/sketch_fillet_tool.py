@@ -24,7 +24,11 @@ operation." The pointer no longer sizes the radius; the tool works as Move/Copy 
   makes nothing. The tool then ends: no preview, arrow or box is left.
 - A radius past what the curves can take stops at the largest that fits (Luca,
   2026-10-21; Fusion refuses it: value_limits.py), for every corner and for two corners
-  sharing a line; the panel and the text by the pointer say so.
+  sharing a line (exact: R2 at both ends of a 4 mm side is R2, the arcs meet in its middle;
+  2026-12-15, it kept 1 % back before and left stubs); the panel and the text by the
+  pointer say so. A radius that fits is made exactly as asked.
+- A line a fillet uses up goes (sketch_used_up: no construction "leg" is left, as in
+  Fusion), unless saying what it held needs it.
 
 FreeCAD's own sketch fillet makes each arc and trims (SketchObject::fillet: the same rule as
 the preview, sketch_fillet_core.py); a corner of two lines keeps its old point as a
@@ -39,7 +43,7 @@ import math
 
 import FreeCAD as App
 
-from . import log, value_limits, warn
+from . import log, sketch_used_up, value_limits, warn
 from . import sketch_draw as draw
 from . import sketch_fillet_core as core
 from .sketch_draw import LENGTH, Field
@@ -144,12 +148,13 @@ def give_back(sketch, picks, whole, joint, targets, originals, corner_point=None
     """The curves of `picks` the fillet / chamfer takes whole (`whole`: a flag each) are given
     back whole as construction geometry, with every constraint they had, and `joint` (the
     fillet arc, tangent to them; the chamfer line) ends at their far end: no sliver of them
-    is left (Luca's limits, 2026-10-21: "chamfer something to the max"). FreeCAD's fillet
-    first cut them back only part of the way (a curve cut to nothing breaks its corner
-    constraints); here every curve is put where it ends up (`targets`: where the joint meets
-    each pick; `originals`: the picks as they were; `arc`: (centre, radius) of the fillet
-    arc, None for a chamfer line), so the solver moves nothing (in a sketch with free
-    curves it otherwise dragged them away). The old corner stays: `corner_point` (two lines:
+    is left (Luca's limits, 2026-10-21: "chamfer something to the max"); the caller then
+    removes such a line where it can (sketch_used_up.dissolve_all: Fusion leaves no
+    construction lines). FreeCAD's fillet first cut them back only part of the way (a curve
+    cut to nothing breaks its corner constraints); here every curve is put where it ends up
+    (`targets`: where the joint meets each pick; `originals`: the picks as they were; `arc`:
+    (centre, radius) of the fillet arc, None for a chamfer line), so the solver moves nothing
+    (in a sketch with free curves it otherwise dragged them away). The old corner stays: `corner_point` (two lines:
     FreeCAD's construction point, on both) or the curve's own end there, kept on the other
     curve. Raises RuntimeError when FreeCAD's tie at a cut end is missing (the caller's
     transaction is then aborted). Returns {curve given back: its far end}."""
@@ -557,20 +562,25 @@ class SketchFillet(draw.DrawTool):
     def _held(self, r, typed):
         """`r` held at the largest radius that fits every picked corner: a fillet then runs
         to the far end of a curve and takes it whole (found once per corner, exactly); two
-        corners on one line leave a piece of it between them. A radius within the box's
-        precision of the limit is the limit too, so no sliver of a curve is left."""
+        corners on one line may use it up between them (their arcs then meet in one point and
+        the line goes: sketch_used_up). A radius that fits exactly (R2 on a 4 mm line shared
+        by two square corners) is kept exactly as asked; one within the box's precision of
+        the limit is the limit, so no sliver of a curve is left."""
         before = self.note
         held, note = r, ""
         try:
             cap = self._cap(r)
-            if cap is not None and r > cap + 1e-9:
+            exact = core.EXACT * max(1.0, abs(r))
+            if cap is not None and r > cap + exact:
                 held = cap
                 if typed:
                     note = value_limits.note_typed(r, cap)
                 else:
                     note = value_limits.note_reached(cap, "hi")
             elif cap is not None and cap - r < self.limits.step():
-                held = cap  # less than the box's precision short of it: take it whole
+                # the limit itself (as asked, to rounding) or less than the box's precision
+                # short of it: take it whole, no sliver of a curve left
+                held = r if abs(cap - r) <= exact else cap
                 note = value_limits.note_reached(cap, "hi")
         except Exception as exc:
             warn("Fillet: %s" % exc)
@@ -840,11 +850,17 @@ class SketchFillet(draw.DrawTool):
         sketch = self.sketch
         r = self._make_radius
         arcs = []
+        self._used_up = []
         for n, (picks, refs) in enumerate(self.corners):
             if n > 0:
                 # the corner's curves as they are now (an earlier fillet may have cut one)
                 refs = self._refs_now(picks, refs)
             arcs.append(self._fillet_one(picks, refs, r, construction))
+        if self._used_up:
+            # a line used up (the largest radius, or two fillets meeting on a side) goes, as
+            # in Fusion: no construction leg is left (sketch_used_up)
+            follow = sketch_used_up.dissolve_all(sketch, self._used_up)
+            arcs = [follow(a)[0] for a in arcs]
         index = sketch.addConstraint(Sketcher.Constraint("Radius", arcs[0], r))
         equal = []
         for arc in arcs[1:]:
@@ -892,7 +908,10 @@ class SketchFillet(draw.DrawTool):
             points = [i for i in new if sketch.Geometry[i].TypeId == POINT]
             corner = points[0] if points else None
             targets = {g1: t1, g2: t2}
-            give_back(sketch, (g1, g2), whole, arc, targets, originals, corner, (centre, r))
+            taken = give_back(sketch, (g1, g2), whole, arc, targets, originals, corner, (centre, r))
+            used_up = getattr(self, "_used_up", None)
+            if used_up is not None:
+                used_up += [g for g in taken if g not in used_up]
         if construction:
             sketch.toggleConstruction(arc)
         return arc

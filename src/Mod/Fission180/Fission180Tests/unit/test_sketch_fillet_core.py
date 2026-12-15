@@ -140,8 +140,9 @@ class Circles(unittest.TestCase):
 
 
 class SeveralCorners(unittest.TestCase):
-    """Several corners filleted at once (Luca, 2026-11-02): two fillets on one line must
-    leave a piece of it between them."""
+    """Several corners filleted at once (Luca, 2026-11-02). Two fillets on one line may use it
+    up between them, never more (2026-12-15: the 1 % kept back made R2 on a 4 mm side
+    R1.980075 with 0.04 mm stubs; Fusion's arcs then meet in one point)."""
 
     B = ("line", (0.0, 0.0), (40.0, 0.0))  # a 40 x 30 rectangle's bottom
     R = ("line", (40.0, 0.0), (40.0, 30.0))
@@ -161,8 +162,40 @@ class SeveralCorners(unittest.TestCase):
     def test_two_corners_on_the_bottom_share_it(self):
         both = self.corners(("b", "l"), ("b", "r"))
         self.assertTrue(core.shared_fit(both, 10.0))
-        self.assertFalse(core.shared_fit(both, 20.0))  # 20 + 20 would use the bottom up
-        self.assertAlmostEqual(core.largest_shared(both, 25.0), 40.0 * 0.99 / 2.0, places=5)
+        self.assertTrue(core.shared_fit(both, 20.0))  # 20 + 20 use the bottom up: they meet
+        self.assertFalse(core.shared_fit(both, 20.001))  # more would overrun it
+        self.assertEqual(core.largest_shared(both, 25.0), 20.0)  # exact, not 19.8 or 19.99999
+
+    def test_the_limit_is_the_round_number_it_is(self):
+        """R2 at both ends of a 4 mm side (Luca's sketch, 2026-12-15): the limit is 2 itself,
+        so a radius typed as 2 fits as it is."""
+        side = ("line", (60.0, 220.0), (60.0, 224.0))
+        below = ("line", (100.0, 220.0), (60.0, 220.0))
+        above = ("line", (60.0, 224.0), (40.0, 224.0))
+        mid = self.mid
+        both = [
+            (below, side, mid(below), mid(side), ("below", "side")),
+            (side, above, mid(side), mid(above), ("side", "above")),
+        ]
+        self.assertEqual(core.largest_shared(both, 4.0), 2.0)
+        self.assertTrue(core.shared_fit(both, 2.0))
+        self.assertTrue(core.shared_fit(both, 2.0 + 1e-10))  # rounding: still 2
+        self.assertFalse(core.shared_fit(both, 2.01))
+        length, used = core.shared_use(both, 2.0)["side"]
+        self.assertAlmostEqual(used, length, places=12)
+
+    def test_a_limit_that_is_no_round_number_stays_exact(self):
+        both = self.corners(("b", "l"), ("b", "r"))
+        sides = {"b": ("line", (0.0, 0.0), (40.0 / 3.0, 0.0))}
+        odd = [
+            (sides["b"], self.L, self.mid(sides["b"]), self.mid(self.L), ("b", "l")),
+            (sides["b"], ("line", (40.0 / 3.0, 0.0), (40.0 / 3.0, 30.0)), self.mid(sides["b"]),
+             (40.0 / 3.0, 15.0), ("b", "r")),
+        ]
+        r = core.largest_shared(odd, 25.0)
+        self.assertAlmostEqual(r, 20.0 / 3.0, places=11)
+        self.assertLessEqual(r, 20.0 / 3.0 + 1e-12)  # never past the meeting point
+        self.assertTrue(core.shared_fit(both, 10.0))
 
     def test_corners_with_nothing_shared_keep_their_own_limit(self):
         apart = self.corners(("b", "l"), ("t", "r"))
@@ -173,7 +206,7 @@ class SeveralCorners(unittest.TestCase):
 
     def test_three_corners_the_shorter_shared_side_rules(self):
         three = self.corners(("b", "l"), ("b", "r"), ("r", "t"))  # right side (30) shared too
-        self.assertAlmostEqual(core.largest_shared(three, 25.0), 30.0 * 0.99 / 2.0, places=5)
+        self.assertEqual(core.largest_shared(three, 25.0), 15.0)
 
 
 class RadiusHandle(unittest.TestCase):
