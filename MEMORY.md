@@ -4,6 +4,16 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15 08:25 UTC: 0.1.0-beta.4.3.2.vr.4 PUBLISHED** (fission180-exp-vr-v0.1.0-beta.4.3.2.vr.4 on 6579a747f7:
+VR round 4 + the PC lessons + Trim's stray Cancel fixed + Enter in the Save windows; build run 49474198479, Linux on
+GitHub's runner, all 9 scenario groups green; tests green on 6579a747f7 (run 49467067724); VR release run
+49497040582, started by Claude; installer, portable .7z, AppImage, quick update). Pass-through and the Android
+fonts (c10) came after it on experimental-vr (07120e4da3): the next VR number. The [ ] for vr.4 below is done.
+**0.1.0-beta.4.4.0 (develop): `Release` at 3c801802b0, tests green; the tag cannot come from a cloud session**
+(git push of a tag: HTTP 403; the REST refs API: "Write access to this GitHub API path is not permitted through
+this proxy", even with Luca's approval). Luca or a session on his PC pushes
+`git push origin 3c801802b0cfa62f71cfbc90a072fa6d8c13ee33:refs/tags/fission180-v0.1.0-beta.4.4.0`.
+
 **2026-12-15: APK c10 SENT TO LUCA (sha256 dd89b0e1b2e39d69fc80c0d35aaca351bd7d1d4ce3125f2d82f09634a3e791a5, from
 branch `c10` 6193023c99 = experimental-vr 6579a747f7 + feat/quest-passthrough + fix/android-glyphs).** In it: the
 gl4es display-list fix (the Quest controllers), Passthrough (≡ menu, on by default), Enter saves in the Save window,
