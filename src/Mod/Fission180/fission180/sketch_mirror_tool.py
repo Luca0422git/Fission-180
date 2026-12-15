@@ -28,6 +28,8 @@ Here:
 The maths: sketch_mirror_core (unit tested). Never lets an exception out of an event handler.
 """
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -400,17 +402,32 @@ class SketchMirror(draw.DrawTool):
             ids.append(geo)
             ids += [h for h in helpers.get(geo, []) if h not in ids]
         aligned = {h for hs in helpers.values() for h in hs}
+        # a curve whose mirror image is there already (itself: a line across the mirror line;
+        # its counterpart, mirrored or drawn before) gets no copy, so no twin: it is tied to
+        # that curve instead (Luca's sketch, 2026-12-15: every curve mirrored twice over)
+        landed = self._landed(a, b, helpers, aligned)
+        ids = [g for g in ids if g not in landed]
         count = len(sketch.Geometry)
         before = len(sketch.Constraints)
-        sketch.addSymmetric(ids, line)
-        new_ids = list(range(count, len(sketch.Geometry)))
-        pairs = self._pairs(ids, new_ids, a, b)
-        after = [(c.Type, c.First, c.Second) for c in sketch.Constraints]
-        for index in reversed(core.copied_constraints(before, after, new_ids)):
-            sketch.delConstraint(index)
+        pairs = []
+        if ids:
+            sketch.addSymmetric(ids, line)
+            new_ids = list(range(count, len(sketch.Geometry)))
+            pairs = self._pairs(ids, new_ids, a, b)
+            after = [(c.Type, c.First, c.Second) for c in sketch.Constraints]
+            for index in reversed(core.copied_constraints(before, after, new_ids)):
+                sketch.delConstraint(index)
         ties = []
         joined = 0
-        for orig, new in pairs:
+        for orig, there in landed.items():
+            if there == orig:
+                ties += self._self_ties(orig, a, b)
+            elif there != line and sketch.getConstruction(there):
+                if not sketch.getConstruction(orig):
+                    # a normal copy was asked where a construction curve is: that curve is it
+                    sketch.setConstruction(there, False)
+        others = [(o, t) for o, t in landed.items() if t != o and t != line]
+        for orig, new in pairs + others:
             g, n = sketch.Geometry[orig], sketch.Geometry[new]
             swapped = False
             if hasattr(g, "StartPoint") and hasattr(n, "StartPoint"):
@@ -433,8 +450,56 @@ class SketchMirror(draw.DrawTool):
                     joined += 1
                 ties.append(Sketcher.Constraint("Symmetric", first, fpos, second, spos, line))
         self.made = [n for _o, n in pairs]
+        self.landed = dict(landed)
         self.joined = joined
+        if landed:
+            log(
+                "Mirror: %d curve(s) already had their mirror image (no copy, tied to it): %s"
+                % (len(landed), ", ".join("%d" % (g + 1) for g in sorted(landed)))
+            )
         return ties
+
+    def _landed(self, a, b, helpers, aligned):
+        """{curve picked: the curve its mirror image lands on (itself when it is its own
+        image)} for the picked lines, arcs, circles and points whose image is in the sketch
+        already (sketch_mirror_core.twin_of)."""
+        sketch = self.sketch
+        shapes = {}
+        for i, g in enumerate(sketch.Geometry):
+            shape = _shape(g)
+            if shape is not None:
+                shapes[i] = shape
+        out = {}
+        for geo in self.objects:
+            if geo in helpers or geo in aligned or geo not in shapes:
+                continue
+            image = core.reflect_shape(shapes[geo], a, b)
+            if core.same_shape(image, shapes[geo]):
+                out[geo] = geo
+                continue
+            there = core.twin_of(shapes[geo], a, b, {k: v for k, v in shapes.items() if k != geo})
+            if there is not None:
+                out[geo] = there
+        return out
+
+    def _self_ties(self, geo, a, b):
+        """The constraints that keep a curve that is its own mirror image symmetric about the
+        line (left out by the check when the sketch says so already)."""
+        import Sketcher
+
+        g = self.sketch.Geometry[geo]
+        along = False
+        if g.TypeId == LINE_TYPE:
+            start = core.reflect((g.StartPoint.x, g.StartPoint.y), a, b)
+            along = math.hypot(start[0] - g.StartPoint.x, start[1] - g.StartPoint.y) <= 1e-6
+        out = []
+        for kind, first, fpos, _s, _sp in core.self_ties(g.TypeId, geo, along):
+            if kind == core.ON_LINE:
+                out.append(Sketcher.Constraint("PointOnObject", first, fpos, self.mirror_line))
+            else:
+                line = self.mirror_line
+                out.append(Sketcher.Constraint(kind, first, fpos, first, core.END, line))
+        return out
 
     def _on_mirror_line(self, g, pos, a, b):
         """The end `pos` of the original curve g lies on the mirror line a-b."""
@@ -495,6 +560,31 @@ class SketchMirror(draw.DrawTool):
              "made": list(self.made)}
         )
         return out
+
+
+def _shape(g):
+    """sketch_mirror_core.shape_of for a line, arc, circle or point of the sketch, else None."""
+    kind = g.TypeId
+    try:
+        if kind == LINE_TYPE:
+            ends = [(g.StartPoint.x, g.StartPoint.y), (g.EndPoint.x, g.EndPoint.y)]
+            return core.shape_of(kind, ends)
+        if kind == "Part::GeomArcOfCircle":
+            m = g.value((g.FirstParameter + g.LastParameter) / 2.0)
+            return core.shape_of(
+                kind,
+                [(g.StartPoint.x, g.StartPoint.y), (g.EndPoint.x, g.EndPoint.y)],
+                (g.Center.x, g.Center.y),
+                g.Radius,
+                (m.x, m.y),
+            )
+        if kind == "Part::GeomCircle":
+            return core.shape_of(kind, (), (g.Center.x, g.Center.y), g.Radius)
+        if kind == "Part::GeomPoint":
+            return core.shape_of(kind, [(g.X, g.Y)])
+    except Exception:
+        return None
+    return None
 
 
 def _widget_pos(view):

@@ -1033,6 +1033,9 @@ class DrawTool:
     title = ""
     command = ""
     repeat = True  # Fusion: the tool stays on for the next shape
+    # a new line lying on a line already there goes (that line is the side: no twin on top of
+    # it; sketch_used_up.absorb): the rectangles
+    absorbs_twins = False
     direction_steps = ()  # steps whose point is the end of a direction from the last point
     pick_steps = ()  # steps that pick a curve (no point snapping)
     # a click on an edge or corner of the model projects it into the sketch (Fusion's "Auto
@@ -1636,6 +1639,7 @@ class DrawTool:
         doc.openTransaction(self.title)
         try:
             first = len(sketch.Constraints)
+            count = len(sketch.Geometry)
             ours = self.build(construction) or []
             kept = self._add_checked(ours)
             try:  # a parameter or formula typed in a value box drives its dimension
@@ -1645,6 +1649,10 @@ class DrawTool:
                     sketch.recompute()
             except Exception as exc:
                 warn("%s: the typed formula was not kept: %s" % (self.title, exc))
+            if self.absorbs_twins:
+                from . import sketch_used_up
+
+                sketch_used_up.absorb(sketch, list(range(count, len(sketch.Geometry))))
             sketch.solve()
         except Exception as exc:
             doc.abortTransaction()

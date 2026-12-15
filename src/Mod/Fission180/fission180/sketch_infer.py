@@ -1083,11 +1083,41 @@ class Inference:
                         self.tool_points.append((i, pos))
             if getattr(self, "_spline_snaps", None):
                 self._spline_ties(new, geos)
-            if not pending:
-                return
-            self._apply_shape(new, geos, pending[-1])
+            if pending:
+                self._apply_shape(new, geos, pending[-1])
+            self._absorb_twins(new)
         except Exception as exc:
             warn("sketch inference: %s" % exc)
+
+    def _absorb_twins(self, new):
+        """A side of FreeCAD's rectangle drawn on a line already there goes: that line is the
+        side (no second line on top of it, which Trim and the profiles then trip over: Luca's
+        sketch, 2026-12-15; sketch_used_up.absorb). In a step glued to the rectangle's."""
+        from . import sketch_used_up
+
+        if self._tool() not in ("rect", "rect_center"):
+            return
+        sketch = self.session.sketch
+        if not sketch_used_up.covering(sketch, new):
+            return
+        doc = self.session.doc
+        self._applying = True
+        doc.openTransaction(INFER_STEP)
+        try:
+            follow, count = sketch_used_up.absorb(sketch, new)
+            sketch.solve()
+        except Exception:
+            doc.abortTransaction()
+            self._applying = False
+            raise
+        doc.commitTransaction()
+        self._applying = False
+        self.seen = sketch.GeometryCount
+        if count:  # the points the guides remember, renumbered
+            for name in ("tool_points", "acquired"):
+                moved = [follow(g, pos) for g, pos in getattr(self, name)]
+                kept = [p for n, p in enumerate(moved) if p is not None and p not in moved[:n]]
+                setattr(self, name, kept)
 
     def _spline_ties(self, new, geos):
         """A spline was made (by FreeCAD's tool, or by Fission 180 from its points:

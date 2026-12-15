@@ -155,6 +155,7 @@ class ThreePointRectangle(_Directed):
     title = "3-Point Rectangle"
     command = "Fission180_SketchRectangle3Point"
     direction_steps = (1,)
+    absorbs_twins = True  # a side drawn on an existing line: that line is the side
 
     def steps(self):
         return 3
