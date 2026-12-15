@@ -16,6 +16,10 @@ releases published under the old name (their tags are `sciforge-v...`).
   (on every computer).
 - **Enter never throws away changes to an older version.** Closing an older version you had
   changed asked "Don't Save / Cancel", and Enter pressed Don't Save; it now presses Cancel.
+- **Mesh Combine no longer leaves a body uncut now and then.** FreeCAD's mesh booleans can
+  give a different answer for the same bodies; once in a while a Cut came back as the whole,
+  uncut body. A result that looks as if nothing happened is now worked out a second way and
+  kept only when both agree.
 
 ## 0.1.0-beta.4.4.0
 
