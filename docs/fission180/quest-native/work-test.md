@@ -46,7 +46,17 @@ window. It installs over an earlier Fission 180 APK and keeps its data (same sig
 
 ## On the Quest 3
 
-**Install (needs a PC with adb, once in developer mode)**
+**Install on the headset itself (Luca's way, 2026-12-15: no PC needed)**
+
+1. Download the APK to the Quest (its browser, or copy it into the headset's files).
+2. Open it from the Quest's **Files** app: the package installer installs it. Installing a newer
+   APK the same way goes over the old one and keeps your designs.
+3. In the headset: **Library > Unknown sources > Fission 180**.
+4. Optional: if the Quest's settings show an app permission page for Fission 180, give it **All
+   files access** (designs then go to the shared Documents folder; without it they stay in the
+   app's own folder, safe unless the app is uninstalled).
+
+**Or install from a PC (adb; needed for the recorder below), once in developer mode**
 
 1. The Quest in developer mode (Meta Horizon app on the phone: Menu > Devices > the headset >
    Headset settings > Developer mode).

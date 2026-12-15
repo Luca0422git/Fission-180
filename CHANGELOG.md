@@ -8,41 +8,45 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
-## 0.1.0-beta.4.3.2.vr.3.2
+## 0.1.0-beta.4.3.2.vr.4
 
-**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3.1: Home and the AI panel in
-VR, typing in VR, double-click, Esc and Shift on the controllers, the reasons behind a refused
-click, and the View tab's freezes fixed.
+**Experimental: VR**, a full build on top of 0.1.0-beta.4.3.2.vr.3.1: a keyboard in VR, Home and the
+AI panel in VR, double-click, Esc and Shift on the controllers, the reasons behind a refused click,
+and every fix of the main line's coming 0.1.0-beta.4.4.0. Many of them were found while bringing
+Fission 180 to phones and the Meta Quest 3 on its own (an Android app, not part of this download).
 
 ### Added
 
+- **A keyboard in VR.** A text box (a name, a search, SKETCH > Text, a parameter's name, the AI
+  chat) brings a keyboard below your left controller; its keys type into the box as real key
+  presses, so the box does what it always does with them. Numbers keep the number pad, which now
+  also opens for a sketch dimension's value (and a sketch fillet's radius) and for Change
+  Parameters' cells; the pad's **= abc** key hands its box to the keyboard, so a formula like
+  width/2 can be typed. An API key box shows only its dots, as on the desktop, never the key.
 - **Home in VR.** While the Home tab is in front, VR shows the Home page as a big screen in front
   of you (placed once, it never follows your head): New design, Open, search, and two trigger
   pulls on a design's tile open it; A on a tile opens its menu. When a design opens, the screen
-  goes and the design shows. VR can now also start on Home. Back on the same design after a
-  visit to Home, it is where you left it (its zoom and place kept).
+  goes and the design shows. VR can now also start on Home. Back on the same design after a visit
+  to Home, it is where you left it (its zoom and place kept).
 - **The AI panel in VR.** ≡ > AI panel (or UTILITIES > AI) shows the AI panel beside your left
   controller, live: what the AI does appears in its Activity list within a second. Its X, or the
-  same entry, closes it. A chat message is typed on the pad's ABC page (below); an API key box
-  shows only its dots on the pad, as on the desktop, never the key.
-- **Typing in VR.** The number pad now opens for a sketch dimension's value (and a sketch
-  fillet's radius) and for Change Parameters' cells. Every text box (renaming, SKETCH > Text,
-  parameter names, search) gets the pad's new **ABC page**, a small keyboard with Shift and Space;
-  ABC / 123 switch pages, so a formula like width/2 can be typed.
-- **Double-click, Esc and Shift on the controllers.** Two quick trigger pulls on the design are a
-  double-click (change a dimension, select a whole chain of lines, end a line chain). **B is Esc**
-  (ends a tool, closes a value box or a menu; in the View workspace B does nothing; with an X, Y
-  or ≡ panel open, B only backs out of that panel, as the left trigger does). **Holding the
-  left trigger is Shift** when no left-hand panel is open: clicks add to the selection, and the
-  right controller's display shows "+".
+  same entry, closes it. A chat message is typed on the keyboard.
+- **Double-click, Esc and Shift on the controllers.** Two quick trigger pulls are a double-click,
+  on the design (change a dimension, select a whole chain of lines, end a line chain) and on a
+  panel (a Home tile, the browser). **B tapped is Esc** (ends a tool, closes a value box or a
+  menu; with an X, Y or ≡ panel open, B only backs out of that panel). **B held while you click is
+  Shift**, and so is **holding the left trigger** while no left-hand panel is open: clicks add to
+  the selection, and the right controller's display shows "+". Two quick presses of A are a right
+  double-click. A click no longer waits 0.3 s before it counts.
 - **VR tells you why.** What Fission says next to the mouse on the desktop (why a tool did not
-  start, why a step cannot move there, the sketch tool's prompt) now shows as a short line under
-  the laser's dot, refusals in orange; it fades after a few seconds. While Fission saves a
-  version or recomputes for a long time, VR shows "Saving a version of ..." / "Working ..."
-  instead of a silently frozen picture. A selection box dragged with the laser is drawn in VR.
-- **The navigation bar in VR.** ≡ > Navigation bar: display, grid, snaps: the desktop's
-  navigation bar as a page (Snap to Grid, Incremental Move, Set Increments, Grid Settings, the
-  visual styles, show or hide sketches and planes), greyed and ticked as on the desktop.
+  start, why a step cannot move there, the sketch tool's prompt) now shows on the message line on
+  your right controller, refusals in orange; it fades after a few seconds, and ≡ > **Messages**
+  lists the recent ones. While Fission saves a version or recomputes for a long time, VR shows
+  "Saving a version of ..." / "Working ..." instead of a silently frozen picture. A selection box
+  dragged with the laser is drawn in VR.
+- **The navigation bar in VR.** ≡ > Navigation bar: display, grid, snaps: the desktop's navigation
+  bar as a page (Snap to Grid, Incremental Move, Set Increments, Grid Settings, the visual styles,
+  show or hide sketches and planes), greyed and ticked as on the desktop.
 
 ### Fixed
 
@@ -52,13 +56,77 @@ click, and the View tab's freezes fixed.
 - **Closing a design while VR shows it is safe.** VR lets go of the design before FreeCAD takes it
   apart (it held on to it a moment too long), and while Fission saves the automatic version on
   close, VR says "Saving a version of ..." instead of a frozen picture.
-- **Clicking a face in the View tab no longer freezes Fission** (3 to 5 seconds on a big
-  design), and in View nothing is selected or highlighted by a click any more: a slightly moving
-  click became a selection box that searched every face, edge and corner of the design.
-- **On Windows, the View tab's own menu shows again** ("clicking the View button does nothing"):
-  the full screen window hid every menu and tooltip behind it; it now gets the thin border that
-  lets them show.
 - **A lit A, B, X, Y or menu button keeps its letter readable** (it was covered by the glow).
+- **A click in the View workspace no longer freezes Fission 180.** A click whose mouse slid a
+  few pixels was taken for Fission 180's selection box, which looked through every face, edge and
+  corner of the design (3 to 5 seconds on a big one) and then selected what it found. In View the
+  mouse now only turns, pans and zooms: nothing is picked, lit up or searched.
+- **Windows: the View workspace's menu and tooltips show.** View fills the screen, and Windows
+  showed nothing over such a window: its workspace button seemed to do nothing. The full screen
+  window now has a 1-pixel border, so its menu and tooltips appear.
+- **Enter in the Save window saves your design.** It used to make a new folder instead.
+- **Enter in the Data Panel's Move / Copy window moves or copies the design.** It used to ask
+  for a new folder's name.
+- **Closing a design (or quitting) while a sketch is open no longer writes a list of
+  warnings.** Fission 180 tried to tidy up the sketch after FreeCAD had already deleted it; now it
+  notices that the design is closing and leaves the sketch alone.
+- **The browser gets its own width back when the Data Panel closes.** It stayed about twice as
+  wide and the 3D view narrower, even for the next design; opening the panel again no longer
+  squeezes the browser.
+- **OK and Cancel of the panels inside a sketch are always in sight.** Text, Rectangular and
+  Circular Pattern, Mirror, Offset, Move/Copy, Sketch Scale, Fillet, Chamfer, Project to Surface,
+  Isoparametric Curve and Measure now keep their buttons above the panel's scroll area, like a
+  command's dialog; on a small window they could end up below the visible part.
+- **Preferences > Keyboard Shortcuts shows every command's name in full.** The names were cut
+  ("2-Point ...") next to a mostly empty Key column.
+- **The application menu (the three lines) has one File menu.** FreeCAD's own File menu was
+  listed too, so "File" appeared twice. What only FreeCAD's had (Save a Copy, Revert, Print...)
+  is still under FreeCAD Tools; keyboard shortcuts are unchanged.
+- **Linux: the Open and Save windows show the whole size, type and date of each file**, with no
+  white strip at the end of the column titles in the dark look.
+- **A change made in Preferences is kept even if Fission 180 does not close normally** (a crash,
+  a forced close, the computer switched off): the settings file is written when you press OK or
+  Apply, as FreeCAD's own Preferences window does, instead of only when Fission 180 closes.
+- **The right-click menu always shows in full.** Right-clicking near the bottom or side of the
+  window moves it just enough to fit, as the sketch's right-click menu already did.
+- **The cheat sheet window fits on small screens.** Its Close button could end up off the screen.
+- **A problem report after a crash quotes that session's crash log**, and says plainly when the
+  log is empty (Fission 180 froze and was closed, or was stopped from outside). It used to quote
+  an older crash log that had nothing to do with the problem.
+- **Command dialogs no longer stay in memory after you close them.** Every Extrude, Fillet,
+  Hole, Pattern... dialog was kept, with its handles and preview, for the rest of the session
+  (about half a megabyte each time); now almost all of it is given back when you press OK or
+  Cancel.
+- **The 3D view no longer loses a little memory at every look-up.** The copy of pivy the
+  Windows and Linux builds took lost memory for good, and was slow, each time Fission 180 looked
+  up a part of the 3D scene by name (in every view, while sketching). The builds now ship pivy
+  with Fission 180's two fixes: nothing lost, and those look-ups about 26 times faster.
+
+### Changed
+
+- **Two smaller interface sizes, 50 % and 60 %** (Preferences > General > Interface size), for
+  more room on a small or very sharp screen.
+
+### Improved
+
+- **VR draws less while it waits.** The panels rest while the X panel is closed, and VR keeps
+  FreeCAD's own wrappers of the design instead of making new ones for every picture.
+- **Faster and lighter almost everywhere.** A review of the whole program found more than 150
+  places that did the same work again and again, or kept things nobody needed any more; each fix
+  was checked to give the same results as before. Some you may notice: Shell's and Press Pull's
+  live picture is two to three times faster; the ribbon is built in about half the time and
+  memory, and its timer rests while it is hidden; hovering over the design finds its browser row
+  at once; the browser's background check takes under 1 ms instead of 14; panels that update
+  while you drag (Sketch Scale, Pattern, Simulate...) no longer redraw themselves when nothing in
+  their look changed; a closed design no longer leaves its grid, views and AI notes behind in
+  memory, and the Data Panel keeps only its newest 400 pictures; Home's recovery banner watches
+  its folder instead of reading it every 3 seconds.
+- **Drawings' section views and every cut through a part are faster.** FreeCAD checked both
+  whole shapes before every cut, only to print a warning (up to 2 seconds a cut on a big part);
+  now it checks them only when the cut fails or its result is rejected, and the warning still
+  says which shape is invalid.
+- **Linux: Fission 180 starts 3 to 5 seconds faster.** The AppImage now carries Python's
+  compiled files; before, it compiled about 770 of them again at every start.
 
 ## 0.1.0-beta.4.3.2.vr.3.1
 
