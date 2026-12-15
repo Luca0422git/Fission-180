@@ -119,6 +119,17 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   `<XDG_RUNTIME_DIR>/monado_comp_ipc` and a Unix socket's path holds 108 bytes: every run whose
   path was 108 or longer aborted, every shorter one passed. `xr_check.sh` and `quest_mode_check.sh`
   now move Monado's folder to a short one in `/tmp` when OUT is long.
+- **PySide: keep the parent's Python object while you use what its `findChild` gave.**
+  (2026-12-15) A helper `tree()` that looked up Qt's file dialog (made by Qt: a static
+  `QFileDialog.getOpenFileName`) and returned only `dialog.findChild(QTreeView, "treeView")` gave a
+  view that raised "Internal C++ object (QTreeView) already deleted" at once, with the view on the
+  screen: the child's Python side died with the dialog's temporary Python object. Hold the dialog
+  in a variable for as long as the child is used.
+- **Qt keeps its file dialog's columns, history and view mode in `~/.config/QtProject.conf`**
+  (QSettings "QtProject", group FileDialog): outside the throw-away FreeCAD profile, so a test of
+  Qt's file dialog sees what an earlier run (or a person) left there. A fix to the columns "passed"
+  on the old code because the run before had saved the fixed ones. `file_dialog_columns` removes
+  `FileDialog/treeViewHeader` before it opens the dialog and puts it back after.
 
 ## A freeze or a slow command
 
