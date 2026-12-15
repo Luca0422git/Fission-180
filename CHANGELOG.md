@@ -50,6 +50,10 @@ Fission 180 to phones and the Meta Quest 3 on its own (an Android app, not part 
 
 ### Fixed
 
+- **Enter in the Save window saves.** On macOS and on Linux desktops that put Cancel first (GNOME),
+  Enter pressed Cancel: the window closed and nothing was saved. The same went for Save As, Version
+  Description, Move/Copy, the close question and Recover (where Enter pressed Delete). Enter now
+  presses Save (Copy, Recover...) whatever order the desktop puts the buttons in.
 - **Quitting Fission 180 while VR runs no longer crashes and freezes it.** Nothing stopped VR when
   Fission closed, so its drawing was torn down after the rest of the program and Fission often
   crashed on the way out, then hung in its own crash report. VR now stops first.
