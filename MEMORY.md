@@ -4,6 +4,12 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: LUCA ON c8: "everything is working as expected. Even saving and opening."** (black boxes, taps,
+60 %, save/reopen fine; arrows and sketch planes missing as expected: fixed in 198cde4086). New: "the radial right
+click menu is kinda wonky": his photo shows the marking menu's popup (420 px wide) drawn as an OPAQUE rectangle over
+the 3D view (Android: no translucent top-level windows?), and the ring is moved off the click point by keep_inside.
+Asked him which he means. Next candidate (c9): on-top fix + fix/phone-pass-ui-2 (agent) + the radial menu.
+
 **2026-12-15: drag arrows / plane picker cause found AFTER c8 was sent (198cde4086, not in c8).** Not the GPU: the
 flat screen renders with the view's render manager and never did FreeCAD's So3DAnnotation pass (renderScene), so
 handle_look.top_root things (arrows, angle discs, Create Sketch squares) were queued and dropped. Fix: flat mode sets
