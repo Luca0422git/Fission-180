@@ -41,8 +41,10 @@ def panel(title):
 
 
 def widget(title, suffix):
-    p = panel(title)
-    return p.findChild(QtWidgets.QWidget, "Fission180Sketch%sPanel%s" % (title, suffix)) if p else None
+    # (Done / Cancel float above the Tasks panel's scroll area: sketch_panel_buttons.find)
+    from fission180 import sketch_panel_buttons
+
+    return sketch_panel_buttons.find(panel(title), "Fission180Sketch%sPanel%s" % (title, suffix))
 
 
 def count_text(title):

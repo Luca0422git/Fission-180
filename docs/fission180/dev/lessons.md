@@ -208,6 +208,16 @@ test there only checks that the border is asked for.
   For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
   (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
 
+## Changing files
+
+- **Moving a widget out of its parent breaks every `findChild` that looked for it there.**
+  (2026-12-15) The sketch panels' OK / Cancel were lifted above the Tasks panel's scroll area
+  (`sketch_panel_buttons.float_buttons`); Trim / Extend / Break's panel still searched itself
+  for its Cancel to hide it, found nothing, and showed a Cancel it must not have, and a test
+  could no longer find Done (both release runs failed on `sketch_modify_panels`). Grep code
+  and tests for the moved widgets' object names, use the helper's `find`, and run every
+  scenario that names them, not only the ones the change was made for.
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on
