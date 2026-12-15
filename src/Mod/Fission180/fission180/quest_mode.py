@@ -99,7 +99,10 @@ Leaving Fission without losing work (docs/fission180/quest-native/quest-mode.md 
 On Android (fission180/quest_android.py): designs go to the shared Documents folder when Fission
 may use it (else the app's own folder, with a notice), and when VR cannot start (a phone has no VR
 runtime; on the Quest, starts that keep failing) a plain Android status screen says why, which start
-steps were reached and where the logs are; it goes when VR starts.
+steps were reached and where the logs are; it goes when VR starts. First of all at window start, on
+a phone too, Fission's symbol fonts go first in Qt's Android fallback lists (android_fonts.py: Qt
+could not find Android's own symbols and drew boxes for the backspace key's sign, the ribbon's
+triangles, ...).
 
 Never lets an exception out of a timer or handler: one report line, Fission goes on.
 """
@@ -147,6 +150,7 @@ STATE = {
     "left": None,  # quest_mode_core.run_steps' result of _keep_work_and_close
     "quit_asked": 0,  # ≡ > Quit Fission 180 chosen (quit_fission)
     "progress": set(),  # start-progress.txt lines written once (_progress_once)
+    "fonts": None,  # android_fonts.install()'s answer at window start (None: not run)
 }
 
 
@@ -597,6 +601,16 @@ def _one_gl_context():
     quest_gl.install()
 
 
+def _symbol_fonts():
+    """Fission's symbol fonts first in Qt's Android fallback lists (android_fonts.py). Never raises."""
+    try:
+        from . import android_fonts
+
+        STATE["fonts"] = android_fonts.install()
+    except Exception as exc:
+        _warn_once("the symbol fonts", exc)
+
+
 def _flat():
     """True when flat mode took over (a phone or tablet: Fission's window on the screen, VR never
     started); Quest mode's window steps are then not run. Never raises."""
@@ -634,6 +648,7 @@ def at_gui_init():
     except Exception as exc:
         _warn_once("at window start", exc)
         return False
+    _symbol_fonts()  # (first: before any window of the phone or VR draws text; a phone too)
     # (Android: designs in the shared Documents folder; before the flat check, so a phone gets it
     # too, and before flat mode hides the status screen: its notice is told in the window then)
     _android("apply_designs_folder")
