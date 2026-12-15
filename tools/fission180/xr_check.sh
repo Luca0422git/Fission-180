@@ -19,7 +19,10 @@
 #      OpenGL context): tools/fission180/android/flat_mode_check.sh (OUT_DIR/flat-mode/phone/);
 #   6. pictures drawn the old OpenGL way (glDrawPixels: FreeCAD's constraint icons, Coin's labels)
 #      through the phone's gl4es on Mesa's OpenGL ES: tools/fission180/android/gl4es_pixels_check.py
-#      (black boxes on a phone, 2026-12-14; needs the Linux gl4es of quest_spike/build_linux.sh).
+#      (black boxes on a phone, 2026-12-14; needs the Linux gl4es of quest_spike/build_linux.sh);
+#   7. display lists that call display lists (Coin's render caches) through the same gl4es: the called
+#      list keeps its own buffers when the caller is freed: tools/fission180/android/gl4es_lists_check.py
+#      (VR's controllers on the Quest: stray polygons, then no housings, 2026-12-15).
 #
 #   tools/fission180/xr_check.sh [--install] [OUT_DIR]
 #
@@ -180,6 +183,17 @@ else
     grep -E "^frame|gl4es_pixels_check|Error" "${OUT}/gl4es-pixels/check.log" | head -5
     echo "[Fission 180] xr_check: 6. pictures through gl4es: FAILED (see ${OUT}/gl4es-pixels/check.log)"
     FAILED+=("6. pictures through gl4es")
+fi
+
+echo "[Fission 180] xr_check: 7. display lists calling display lists through gl4es (Coin's caches)"
+mkdir -p "${OUT}/gl4es-lists"
+if python3 -I "${REPO}/tools/fission180/android/gl4es_lists_check.py" > "${OUT}/gl4es-lists/check.log" 2>&1; then
+    grep -E "^step|SKIP|gl4es_lists_check" "${OUT}/gl4es-lists/check.log"
+    echo "[Fission 180] xr_check: 7. display lists through gl4es: passed"
+else
+    grep -E "^step|gl4es_lists_check|Error" "${OUT}/gl4es-lists/check.log" | head -8
+    echo "[Fission 180] xr_check: 7. display lists through gl4es: FAILED (see ${OUT}/gl4es-lists/check.log)"
+    FAILED+=("7. display lists through gl4es")
 fi
 
 if [ ${#FAILED[@]} -gt 0 ]; then

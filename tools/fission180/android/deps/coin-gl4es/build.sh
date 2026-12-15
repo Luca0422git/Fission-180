@@ -5,7 +5,8 @@
 # .fission180-cache/android/prefix/arm64-v8a:
 #
 #   lib/libgl4es_f180.so      gl4es at W1's pinned commit with W1's patches (+ Fission's glDrawPixels fix,
-#                             gl4es-blit-textures.patch): desktop OpenGL on OpenGL ES,
+#                             gl4es-blit-textures.patch, and display-list fix, gl4es-calllist-vbo.patch):
+#                             desktop OpenGL on OpenGL ES,
 #                             every GL function exported only as f180_<name> (NOEGL, NO_INIT_CONSTRUCTOR,
 #                             logcat), configured exactly as W1's spike APK (quest_spike/build_apk.sh)
 #   lib/libGLU_f180.so        GLU (ptitSeb's Android port of Mesa GLU 9.0.0) compiled against gl4es'
@@ -144,11 +145,13 @@ tree_ready() {  # TREE COMMIT PATCH
         && patch -p1 -R --dry-run --force -s -d "$1" < "$3" > /dev/null 2>&1
 }
 
-# gl4es carries two patches: its names (f180_), and Fission's glDrawPixels fix (pictures drew as black
-# boxes on a phone, 2026-12-14). Both must be in.
+# gl4es carries three patches: its names (f180_), Fission's glDrawPixels fix (pictures drew as black
+# boxes on a phone, 2026-12-14) and Fission's display-list fix (a list calling another took and deleted
+# the called list's buffers: VR's controllers on the Quest, 2026-12-15). All must be in.
 gl4es_ready() {  # TREE
     tree_ready "$1" "${GL4ES_COMMIT}" "${SPIKE}/patches/gl4es-f180-names.patch" \
-        && patch -p1 -R --dry-run --force -s -d "$1" < "${SPIKE}/patches/gl4es-blit-textures.patch" > /dev/null 2>&1
+        && patch -p1 -R --dry-run --force -s -d "$1" < "${SPIKE}/patches/gl4es-blit-textures.patch" > /dev/null 2>&1 \
+        && patch -p1 -R --dry-run --force -s -d "$1" < "${SPIKE}/patches/gl4es-calllist-vbo.patch" > /dev/null 2>&1
 }
 
 snapshot() {  # FROM TO: a copy without .git
@@ -173,7 +176,7 @@ prepare_sources() {
         f180_log "coin-gl4es: W1's fetch_sources.sh"
         "${SPIKE}/fetch_sources.sh"
         gl4es_ready "${SPIKE_SRC}/gl4es" \
-            || fail "gl4es in ${SPIKE_SRC}/gl4es is not ${GL4ES_COMMIT} + gl4es-f180-names.patch + gl4es-blit-textures.patch"
+            || fail "gl4es in ${SPIKE_SRC}/gl4es is not ${GL4ES_COMMIT} + gl4es-f180-names.patch + gl4es-blit-textures.patch + gl4es-calllist-vbo.patch"
         tree_ready "${SPIKE_SRC}/coin" "${COIN_TAG_COMMIT}" "${SPIKE}/patches/coin-gl4es.patch" \
             || fail "Coin in ${SPIKE_SRC}/coin is not ${COIN_TAG_COMMIT} + coin-gl4es.patch"
     fi
@@ -184,6 +187,8 @@ prepare_sources() {
         || fail "gl4es snapshot lacks gl4es-f180-names.patch"
     patch -p1 -R --dry-run --force -s -d "${SRC_ROOT}/gl4es" < "${SPIKE}/patches/gl4es-blit-textures.patch" > /dev/null \
         || fail "gl4es snapshot lacks gl4es-blit-textures.patch"
+    patch -p1 -R --dry-run --force -s -d "${SRC_ROOT}/gl4es" < "${SPIKE}/patches/gl4es-calllist-vbo.patch" > /dev/null \
+        || fail "gl4es snapshot lacks gl4es-calllist-vbo.patch"
     patch -p1 -R --dry-run --force -s -d "${SRC_ROOT}/coin" < "${SPIKE}/patches/coin-gl4es.patch" > /dev/null \
         || fail "Coin snapshot lacks coin-gl4es.patch"
 

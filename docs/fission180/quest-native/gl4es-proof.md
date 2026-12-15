@@ -68,6 +68,17 @@ its own); measure on the headset.
    Coin starts on a clean context.
 5. Coin's run-time lookup (`cc_glglue_getprocaddress`) asks gl4es first and takes its answer as final
    (`patches/coin-gl4es.patch`; strips the `f180_` prefix Coin's `PROC()` macro quotes).
+6. **A display list calling a display list** (2026-12-15, found on the Quest: VR's controllers drew as
+   huge dark polygons, then without housings). Coin's render caches nest: a separator's list calls its
+   children's lists. gl4es inlines a called list into the caller by copying its record
+   (`append_calllist`, `src/gl/list.c`), real vertex and index buffers (`list2VBO`) and `mode_inits`
+   included, though only the called list owns them: freeing the caller (Coin does whenever something
+   under it changes) deleted the called list's buffers, which then drew nothing, or another shape's
+   vertices once the driver handed the buffer name out again; `mode_inits` was freed twice. The copy
+   now makes buffers of its own (`patches/gl4es-calllist-vbo.patch`). Check:
+   `tools/fission180/android/gl4es_lists_check.py` (xr_check step 7). The four designs above draw the
+   same with and without the patch (`check.sh` step 1's numbers unchanged); the controllers' scene
+   went wrong within a few frames without it and matches desktop Coin exactly with it.
 
 Known and harmless: gl4es has no polygon stipple (`glDisable(GL_POLYGON_STIPPLE)` from Coin leaves
 GL_INVALID_ENUM; only Coin's SCREEN_DOOR transparency uses stipple, FreeCAD does not).
