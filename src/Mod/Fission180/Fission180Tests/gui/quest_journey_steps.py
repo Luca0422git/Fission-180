@@ -34,8 +34,8 @@ QJ10 ≡ > File > Export: Export's dialog, STEP, its name typed on the keyboard,
 QJ11 ≡ x closes the design; ≡ Open: Qt's file dialog, a double-click into the folder, the file
      name typed on the keyboard, Enter: the design open again, the same as saved.
 
-QJ4b B (Esc) ends Sketch Dimension; (waits, see below) a laser double-click on the 60 mm value
-     opens its box, the keyboard on it, 6 0 Enter.
+QJ4b B (Esc) ends Sketch Dimension; a laser double-click on the 60 mm value opens its box, the
+     keyboard on it, 6 0 Enter.
 
 Steps that wait for a fix being made elsewhere are listed in WAITING_FOR (each says which fix and
 what the journey does meanwhile); delete the entry once that fix has landed (or name the step in
@@ -64,14 +64,10 @@ STEP_NAME = "questpart"  # ... and for the STEP file's
 
 # Gaps another group is closing: the step works round them meanwhile (and says so in a note).
 # The keys are the steps' names; an empty dict: every step does it the VR way. Landed 2026-12-14
-# (merge of fix/fin-input): qj4_esc (B tapped is Esc: vr_buttons).
-WAITING_FOR = {
-    "qj4_edit": "the laser lighting a sketch dimension's value in Quest mode: the double-click itself "
-                "now arrives (vr_pointer_core.DoubleClick, checked on the PC by the vr_controls "
-                "scenario), but with VR the only screen the laser on the 60 mm value lights nothing "
-                "(no preselection), so sketch_mode's in-place edit finds no dimension. Meanwhile "
-                "Change Parameters (QJ8) changes sizes",
-}
+# (merge of fix/fin-input): qj4_esc (B tapped is Esc: vr_buttons); (fix/fin-dim-edit): qj4_edit
+# (in Quest mode the laser on a dimension's value lights nothing: sketch_mode.labels_unlit, the
+# dimension found by where its text is).
+WAITING_FOR = {}
 # A new waiting step: add its entry above; once its fix has landed, delete the entry, or try it
 # first without editing this file:
 #   FISSION180_QJ_ENABLE=<step>[,<step>] tools/fission180/android/quest_mode_check.sh
@@ -1098,7 +1094,7 @@ def qj_end():
     h.check("QJ the journey ran to the end, VR still on", vv().running())
 
 
-# -- QJ4b: B ends Sketch Dimension; (waits: WAITING_FOR) a laser double-click edits the dimension
+# -- QJ4b: B ends Sketch Dimension; a laser double-click edits the dimension
 RIGHT_DOWN = (-math.sin(math.radians(45.0)), 0.0, 0.0, math.cos(math.radians(45.0)))  # laser to the floor
 
 
