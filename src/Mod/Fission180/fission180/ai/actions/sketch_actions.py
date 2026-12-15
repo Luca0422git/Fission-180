@@ -217,7 +217,7 @@ def add_to_sketch(ctx, args):
 
     notes = []
 
-    def work():
+    def work(merge=True):
         first = len(sketch.Geometry)
         if args.get("geometry"):
             core.draw(sketch, args["geometry"], first_index=len(sketch.Constraints), notes=notes)
@@ -227,19 +227,52 @@ def add_to_sketch(ctx, args):
         if construction:
             for index in added:
                 sketch.setConstruction(index, True)
+        merged = _merge_twins(sketch, added) if merge else []
+        added = list(range(first, len(sketch.Geometry)))
         doc.recompute()
         if "Invalid" in list(sketch.State):
             raise UserError("The sketch became invalid (conflicting constraints).")
-        return added
+        return added, merged
 
     before = _broken(doc)
-    added = ctx.change(work)
-    said = "".join(" " + note for note in dict.fromkeys(notes))
+    added, merged = _change_merged(ctx, work)
+    said = "".join(" " + note for note in dict.fromkeys(notes + merged))
     return ctx.done(
         "Done: %s. New curves %s in %s.%s" % (ctx.title, _span(added), sketch.Name, said),
         doc,
         before,
     )
+
+
+def _merge_twins(sketch, added, guides_too=False):
+    """A new line along a line already there gives up the stretch they share, as the SKETCH
+    tab's Line and rectangles do (sketch_used_up.merge: no two lines on top of each other,
+    2026-12-15). Returns what was done, in sentences. Raises MergeRefused."""
+    from ... import sketch_used_up
+
+    try:
+        return sketch_used_up.merge(sketch, added, guides_too)[1]
+    except sketch_used_up.MergeRefused:
+        raise
+    except Exception as exc:  # (never lose the drawing over it: it is drawn as given)
+        warn("add to sketch: merging the new lines: %s" % exc)
+        raise sketch_used_up.MergeRefused(str(exc))
+
+
+def _change_merged(ctx, work):
+    """ctx.change(work) (one undo step); when merging the new lines would leave the sketch
+    worse (sketch_used_up.MergeRefused), it is all taken back and done again without the
+    merge, and the answer says the line stays as given. Returns work's (added, sentences)."""
+    from ... import sketch_used_up
+
+    try:
+        return ctx.change(work)
+    except sketch_used_up.MergeRefused as exc:
+        added, merged = ctx.change(lambda: work(False))
+        return added, merged + [
+            "A new line runs along a line already there and stays as given: taking out the "
+            "stretch they share %s." % exc
+        ]
 
 
 def _span(indexes):
@@ -1067,28 +1100,48 @@ def sketch_draw(ctx, args):
             + ([{"curve": args["from"]["curve"]}] if "from" in args else []),
         )
 
-    def work():
+    kept = []
+
+    def work(merge=True):
         first = len(sketch.Geometry)
         kind = args["kind"]
         if kind in DRAW_CLASSES:
             ours = _draw_with_tool(sketch, args, construction)
         else:
             ours = _draw_own(sketch, args, construction)
-        kept = sketch_explain.add_checked(sketch, ours) if ours else []
+        kept[:] = sketch_explain.add_checked(sketch, ours) if ours else []
         sketch.solve()
+        merged = []
+        if merge and _absorbs_twins(kind):  # (as the tool's click does: DrawTool.make)
+            merged = _merge_twins(
+                sketch, list(range(first, len(sketch.Geometry))), _absorbs_twins(kind, "guides")
+            )
         doc.recompute()
         if "Invalid" in list(sketch.State):
             raise UserError("The sketch became invalid (conflicting constraints).")
-        return list(range(first, len(sketch.Geometry))), kept
+        return list(range(first, len(sketch.Geometry))), merged
 
     before = _broken(doc)
-    added, kept = ctx.change(work)
+    added, merged = _change_merged(ctx, work)
+    said = "".join(" " + note for note in merged)
     return ctx.done(
-        "Done: %s. New curves %s in %s (%d constraint%s from the values given)."
-        % (ctx.title, _span(added), sketch.Name, len(kept), "" if len(kept) == 1 else "s"),
+        "Done: %s. New curves %s in %s (%d constraint%s from the values given).%s"
+        % (
+            ctx.title, _span(added), sketch.Name, len(kept), "" if len(kept) == 1 else "s", said
+        ),
         doc,
         before,
     )
+
+
+def _absorbs_twins(kind, what="twins"):
+    """The SKETCH tool of this sketch_draw kind gives up a stretch it shares with a line
+    already there (DrawTool.absorbs_twins: the 3-Point Rectangle, Midpoint Line, Edge
+    Polygon); what="guides": a construction side too (DrawTool.absorbs_guides)."""
+    from ... import sketch_draw_tools as tools
+
+    name = DRAW_CLASSES.get(kind)
+    return bool(name and getattr(getattr(tools, name, None), "absorbs_" + what, False))
 
 
 # -- MODIFY ---------------------------------------------------------------------------------------

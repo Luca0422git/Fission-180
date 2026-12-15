@@ -1033,9 +1033,12 @@ class DrawTool:
     title = ""
     command = ""
     repeat = True  # Fusion: the tool stays on for the next shape
-    # a new line lying on a line already there goes (that line is the side: no twin on top of
-    # it; sketch_used_up.absorb): the rectangles
+    # a new line along a line already there gives up the stretch they share (lying wholly on
+    # it, it goes: that line is the side; no twin on top of it; sketch_used_up.merge): the
+    # 3-Point Rectangle, the Midpoint Line, the Edge Polygon; `absorbs_guides`: a construction
+    # side the edge holds whole goes too (the rectangle)
     absorbs_twins = False
+    absorbs_guides = False
     direction_steps = ()  # steps whose point is the end of a direction from the last point
     pick_steps = ()  # steps that pick a curve (no point snapping)
     # a click on an edge or corner of the model projects it into the sketch (Fusion's "Auto
@@ -1649,10 +1652,6 @@ class DrawTool:
                     sketch.recompute()
             except Exception as exc:
                 warn("%s: the typed formula was not kept: %s" % (self.title, exc))
-            if self.absorbs_twins:
-                from . import sketch_used_up
-
-                sketch_used_up.absorb(sketch, list(range(count, len(sketch.Geometry))))
             sketch.solve()
         except Exception as exc:
             doc.abortTransaction()
@@ -1674,6 +1673,8 @@ class DrawTool:
                 ", ".join(c.Type for c in sketch.Constraints[first:]) or "no constraints",
             )
         )
+        if self.absorbs_twins:
+            self._merge_twins(list(range(count, len(sketch.Geometry))))
         self.after_make(kept)
         self._geometry = None
         self.preview.clear()
@@ -1687,6 +1688,39 @@ class DrawTool:
         """Add the geometry (and the constraints that make the shape); return the extra
         constraints (snaps, dimensions) to add if they fit (_add_checked)."""
         return []
+
+    def _merge_twins(self, new):
+        """A new line along a line already there gives up the stretch they share (lying
+        wholly on it, it goes: that line is the side; sketch_used_up.merge), in a step glued
+        to the shape's (one Ctrl+Z takes both back). Taken back, and the shape left as drawn,
+        when it would leave the sketch worse."""
+        from . import sketch_mode, sketch_used_up
+
+        sketch = self.sketch
+        guides_too = self.absorbs_guides
+        try:
+            if not sketch_used_up.alongside(sketch, new, guides_too):
+                return
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            return
+        doc = self.doc
+        self._applying = True
+        doc.openTransaction(sketch_mode.INFER_STEP)
+        try:
+            sketch_used_up.merge(sketch, new, guides_too)
+            sketch.solve()
+        except Exception as exc:
+            doc.abortTransaction()
+            self._applying = False
+            try:
+                sketch.solve()
+            except Exception:
+                pass
+            log("%s: the shape stays as drawn along the line there (%s)" % (self.title, exc))
+            return
+        doc.commitTransaction()
+        self._applying = False
 
     def after_make(self, kept):
         pass

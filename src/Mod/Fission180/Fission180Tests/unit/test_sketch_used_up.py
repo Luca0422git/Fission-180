@@ -139,6 +139,84 @@ class Absorb(unittest.TestCase):
         self.assertIsNone(uu.plan(4, cons, self.KINDS, onto=2, onto_ends={}))
 
 
+class AbsorbTwin(unittest.TestCase):
+    """2026-12-15, the loose ends: a line drawn from corner to corner of an edge (line 4 on
+    edge 0, its ends only snapped onto the edge's ends): the edge's ends stand in for its own;
+    an Edge Polygon's side on the edge keeps its Equal (the edge is as long)."""
+
+    KINDS = {i: "line" for i in range(6)}
+    CONS = [
+        con("Horizontal", 0),
+        con("Coincident", 4, 1, 0, 1),  # 1: FreeCAD's snaps on the edge's ends
+        con("Coincident", 4, 2, 0, 2),
+        con("Horizontal", 4),  # 3
+        con("Distance", 4, 0, U, 0, U, 0, 100.0),  # 4: its length
+        con("Equal", 4, 0, 5),  # 5: an Edge Polygon's sides
+    ]
+
+    def test_the_edge_ends_stand_in(self):
+        p = uu.plan(4, self.CONS[:5], self.KINDS, onto=0, onto_ends={1: 1, 2: 2})
+        self.assertIsNotNone(p)
+        self.assertEqual(p["stand_in"], {1: (0, 1), 2: (0, 2)})
+        self.assertEqual(p["change"], {4: con("Distance", 0, 1, 0, 2, U, 0, 100.0)})
+        self.assertNotIn(con("Coincident", 0, 1, 0, 1), set(p["add"]))  # (no point on itself)
+
+    def test_an_equal_side_on_the_whole_edge_moves_to_it(self):
+        p = uu.plan(4, self.CONS, self.KINDS, onto=0, onto_ends={1: 1, 2: 2})
+        self.assertIsNotNone(p)
+        self.assertIn(con("Equal", 0, 0, 5), set(p["add"]))
+        self.assertIn(5, p["drop"])
+
+    def test_an_equal_side_on_part_of_the_edge_stays(self):
+        self.assertIsNone(uu.plan(4, self.CONS, self.KINDS, onto=0, onto_ends={1: 1, 2: None}))
+
+    def test_from_the_edge_middle(self):
+        """Drawn from the edge's middle (its start symmetric to the edge's ends) to its end:
+        that tie only placed the start, which goes with the line."""
+        cons = [
+            con("Horizontal", 0),
+            con("Symmetric", 0, 1, 0, 2, 4, 1),  # 1: the start at the edge's middle
+            con("Coincident", 4, 2, 0, 2),  # 2
+            con("Horizontal", 4),  # 3
+        ]
+        p = uu.plan(4, cons, self.KINDS, onto=0, onto_ends={1: None, 2: 2})
+        self.assertIsNotNone(p)
+        self.assertIn(1, p["drop"])
+        self.assertEqual(p["stand_in"], {1: None, 2: (0, 2)})
+
+    def test_set_along_the_edge(self):
+        """A Parallel or collinear (Tangent) tie to the edge itself goes with the line (never
+        a tie of the edge to itself)."""
+        cons = self.CONS[:4] + [con("Parallel", 4, 0, 0), con("Tangent", 0, 0, 4)]
+        p = uu.plan(4, cons, self.KINDS, onto=0, onto_ends={1: 1, 2: 2})
+        self.assertIsNotNone(p)
+        self.assertTrue({4, 5} <= set(p["drop"]))
+        self.assertFalse([a for a in p["add"] if a[1] == a[3] == 0 and a[0] != "Distance"])
+
+
+class SharedStretch(unittest.TestCase):
+    """merge (2026-12-15): which stretch of a new line an older line holds, and what the new
+    line gives up."""
+
+    EDGE = ((0.0, 0.0), (100.0, 0.0))
+
+    def test_stretch(self):
+        self.assertEqual(uu.shared_stretch(((0.0, 0.0), (130.0, 0.0)), self.EDGE), (0.0, 100.0))
+        self.assertEqual(uu.shared_stretch(((130.0, 0.0), (0.0, 0.0)), self.EDGE), (30.0, 130.0))
+        self.assertEqual(uu.shared_stretch(((-10.0, 0.0), (50.0, 0.0)), self.EDGE), (10.0, 60.0))
+
+    def test_no_stretch(self):
+        self.assertIsNone(uu.shared_stretch(((100.0, 0.0), (130.0, 0.0)), self.EDGE))  # touching
+        self.assertIsNone(uu.shared_stretch(((50.0, -5.0), (50.0, 5.0)), self.EDGE))  # crossing
+        self.assertIsNone(uu.shared_stretch(((0.0, 0.001), (50.0, 0.001)), self.EDGE))  # beside
+
+    def test_what_it_gives_up(self):
+        self.assertEqual(uu.cut_kind(40.0, 0.0, 40.0), ("whole",))
+        self.assertEqual(uu.cut_kind(130.0, 0.0, 100.0), ("start", 100.0))
+        self.assertEqual(uu.cut_kind(60.0, 10.0, 60.0), ("end", 10.0))
+        self.assertEqual(uu.cut_kind(45.0, 10.0, 30.0), ("middle", 10.0, 30.0))
+
+
 class Covers(unittest.TestCase):
     EDGE = ((100.0, 220.0), (0.0, 220.0))
 

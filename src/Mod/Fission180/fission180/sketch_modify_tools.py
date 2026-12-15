@@ -756,16 +756,9 @@ def _readd(sketch, old, spec, expression):
             )
 
 
-def _cut_back(sketch, geo, pos, point):
-    """Cut line or arc `geo` back so that its end `pos` comes to `point`; the rest stays the
-    same curve (geometry id, construction flag) and keeps every constraint that still holds,
-    where it is in the list (sketch_trim_core.cut_back_plan says which). FreeCAD's split
-    deleted them all and added them again at the end (Luca, 2026-12-15: the trimmed line's
-    Horizontal came back as the last constraint). The end's coincidences move to the point
-    that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
-    joined."""
-    from . import sketch_geometry
-
+def _cut_back_plan(sketch, geo, pos, point):
+    """(the curve as it is once cut back, sketch_trim_core.cut_back_plan's plan, the end's
+    partner) for cutting end `pos` of line or arc `geo` back to `point` (_cut_back)."""
     import math
 
     g = sketch.Geometry[geo]
@@ -778,8 +771,7 @@ def _cut_back(sketch, geo, pos, point):
         new.setParameterRange(g.FirstParameter, t)
     else:
         new.setParameterRange(t, g.LastParameter)
-    cons = list(sketch.Constraints)
-    specs = [_tuple(c) for c in cons]
+    specs = [_tuple(c) for c in sketch.Constraints]
     partner = None  # FreeCAD's delConstraintOnPoint: the first point coincident with the end
     for c in specs:
         if c[0] == "Coincident" and (c[1], c[2]) == (geo, pos):
@@ -797,7 +789,39 @@ def _cut_back(sketch, geo, pos, point):
         return along > cut + EXACT if pos == END else along < cut - EXACT
 
     kind = "line" if g.TypeId == "Part::GeomLineSegment" else "arc"
-    plan = tcore.cut_back_plan(specs, geo, pos, kind, partner, on_removed)
+    return new, tcore.cut_back_plan(specs, geo, pos, kind, partner, on_removed), partner
+
+
+def cut_back_drops(sketch, geo, pos, point):
+    """The dimensions (constraint indices) cutting end `pos` of `geo` back to `point` would
+    drop: nothing is left there for them to measure (sketch_used_up.merge leaves such a line
+    as it is rather than lose a typed value)."""
+    from .sketch_used_up import DIMENSIONS
+
+    _new, plan, _partner = _cut_back_plan(sketch, geo, pos, point)
+    cons = sketch.Constraints
+    return [i for i, spec in plan.items() if spec is None and cons[i].Type in DIMENSIONS]
+
+
+def cut_back(sketch, geo, pos, point):
+    """Cut line or arc `geo` back so that its end `pos` (START or END) comes to `point` (an
+    App.Vector on it); the curve stays the same curve and keeps its constraints in place
+    (_cut_back). No window needed (sketch_used_up.merge uses it)."""
+    _cut_back(sketch, geo, pos, point)
+
+
+def _cut_back(sketch, geo, pos, point):
+    """Cut line or arc `geo` back so that its end `pos` comes to `point`; the rest stays the
+    same curve (geometry id, construction flag) and keeps every constraint that still holds,
+    where it is in the list (sketch_trim_core.cut_back_plan says which). FreeCAD's split
+    deleted them all and added them again at the end (Luca, 2026-12-15: the trimmed line's
+    Horizontal came back as the last constraint). The end's coincidences move to the point
+    that stays there (FreeCAD's delConstraintOnPoint), so the curves meeting there stay
+    joined."""
+    from . import sketch_geometry
+
+    new, plan, partner = _cut_back_plan(sketch, geo, pos, point)
+    cons = list(sketch.Constraints)
     replaced = [
         (cons[i], plan[i], _expression(sketch, i, cons[i].Name)) for i in sorted(plan)
         if plan[i] is not None

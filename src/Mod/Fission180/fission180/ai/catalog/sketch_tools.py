@@ -94,7 +94,10 @@ define(
     "or points (curves, the same items as create_curve_sketch). construction: true draws "
     "construction geometry (dashed, it makes no area: guides for constraints and axes). "
     "Coordinates are the sketch's own x / y (see get_sketch). Everything built from the "
-    "sketch updates. " + kit.GEOMETRY_HELP + " " + UNITS,
+    "sketch updates. A new line along a line already there does not lie on top of it (as the "
+    "SKETCH tab's Line): lying wholly on it, it is not added (that line is the edge); running "
+    "on past it, it starts at that line's end; the answer says so. "
+    + kit.GEOMETRY_HELP + " " + UNITS,
     schema(
         {
             "sketch": kit.step_id("the sketch to draw in"),
@@ -565,7 +568,9 @@ define(
     "direction] + width; conic [start, end, apex] + rho "
     "(0..1; 0.5 a parabola); ellipse [centre, major end, minor end]; control_point_spline / "
     "fit_point_spline: the points. length, angle (degrees), width, diameter, radius become "
-    "dimensions, as typed in the tool. Answers the new curve indexes.",
+    "dimensions, as typed in the tool. Answers the new curve indexes. A Midpoint Line, "
+    "3-Point Rectangle or Edge Polygon side along a line already there gives up the stretch "
+    "they share, as in add_to_sketch.",
     schema(
         {
             "sketch": kit.step_id("the sketch to draw in"),

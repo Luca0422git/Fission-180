@@ -1090,22 +1090,37 @@ class Inference:
             warn("sketch inference: %s" % exc)
 
     def _absorb_twins(self, new):
-        """A side of FreeCAD's rectangle drawn on a line already there goes: that line is the
-        side (no second line on top of it, which Trim and the profiles then trip over: Luca's
-        sketch, 2026-12-15; sketch_used_up.absorb). In a step glued to the rectangle's."""
+        """A side of FreeCAD's rectangle, or a line, drawn along a line already there gives
+        up the stretch they share: lying wholly on it, it goes (that line is the side); running
+        on past it, it stops at that line's end (no second line on top of it, which Trim and
+        the profiles then trip over: Luca's sketch, 2026-12-15; sketch_used_up.merge). In a
+        step glued to the shape's; taken back when it would leave the sketch worse."""
         from . import sketch_used_up
 
-        if self._tool() not in ("rect", "rect_center"):
+        tool = self._tool()
+        if tool not in ("line", "rect", "rect_center"):
             return
         sketch = self.session.sketch
-        if not sketch_used_up.covering(sketch, new):
+        guides_too = tool != "line"  # (a rectangle's construction side on an edge goes too)
+        if not sketch_used_up.alongside(sketch, new, guides_too):
             return
+        geos = sketch.Geometry
+        drawn_end = None  # where the Line tool's line ended: its chain goes on from there
+        if tool == "line" and len(new) == 1 and geos[new[0]].TypeId == "Part::GeomLineSegment":
+            drawn_end = App.Vector(geos[new[0]].EndPoint)
+        count_before = sketch.GeometryCount
         doc = self.session.doc
         self._applying = True
         doc.openTransaction(INFER_STEP)
         try:
-            follow, count = sketch_used_up.absorb(sketch, new)
+            follow, words = sketch_used_up.merge(sketch, new, guides_too)
             sketch.solve()
+        except sketch_used_up.MergeRefused as exc:
+            doc.abortTransaction()
+            self._applying = False
+            sketch.solve()
+            log("sketch: the new line stays as drawn along the line there (%s)" % exc)
+            return
         except Exception:
             doc.abortTransaction()
             self._applying = False
@@ -1113,11 +1128,35 @@ class Inference:
         doc.commitTransaction()
         self._applying = False
         self.seen = sketch.GeometryCount
-        if count:  # the points the guides remember, renumbered
+        if words:  # the points the guides remember, renumbered
             for name in ("tool_points", "acquired"):
                 moved = [follow(g, pos) for g, pos in getattr(self, name)]
                 kept = [p for n, p in enumerate(moved) if p is not None and p not in moved[:n]]
                 setattr(self, name, kept)
+        if drawn_end is not None and sketch.GeometryCount != count_before:
+            self._chain_after_merge(sketch, count_before, drawn_end)
+
+    def _chain_after_merge(self, sketch, count_before, drawn_end):
+        """The Line tool's chain (sketch_line.LineChain) after merge changed how many curves
+        there are: it goes on from the line's end when the last curve still ends there (a
+        line split round an edge: its piece past the edge); else (the line lay on the edge and
+        went) it ends there, as a line ending on geometry does."""
+        line = getattr(self.session, "line", None)
+        if line is None or not line.active:
+            return
+        count = sketch.GeometryCount
+        last = sketch.Geometry[count - 1] if count else None
+        if (
+            count >= count_before  # (the last curve is a piece of the new line)
+            and last is not None
+            and last.TypeId == "Part::GeomLineSegment"
+            and (last.EndPoint - drawn_end).Length <= 1e-7
+        ):
+            line.seen = count - 1  # (its _continue takes the last curve as the line just drawn)
+            return
+        line.seen = count
+        line.chain_start = None
+        line.current = None
 
     def _spline_ties(self, new, geos):
         """A spline was made (by FreeCAD's tool, or by Fission 180 from its points:
