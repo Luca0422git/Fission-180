@@ -464,13 +464,18 @@ def run():
     info = with_gl(xr.info)
     STATE["info"] = info
     STATE["floor"] = info.get("floor")
-    good = (isinstance(info, dict) and set(info) == {"runtime", "eye", "blend", "hand_tracking", "floor"}
+    good = (isinstance(info, dict) and set(info) == {"runtime", "eye", "blend", "passthrough", "hand_tracking", "floor"}
             and isinstance(info["runtime"], str) and info["runtime"]
             and isinstance(info["eye"], tuple) and len(info["eye"]) == 2
             and all(isinstance(c, int) and c > 0 for c in info["eye"])
             and info["blend"] in ("opaque", "alpha", "additive")
+            and isinstance(info["passthrough"], bool)
             and isinstance(info["hand_tracking"], bool) and info["floor"] in ("headset", "guess"))
-    check("info() says runtime, eye size, blend, hand tracking, floor", good, info)
+    check("info() says runtime, eye size, blend, passthrough, hand tracking, floor", good, info)
+    # Monado has no XR_FB_passthrough and blends nothing with a real room: not offered
+    check("info()['passthrough'] says whether the real room can show (%s: %s)"
+          % (info.get("runtime"), info.get("passthrough")),
+          info.get("passthrough") == (info.get("blend") == "alpha"), info)
     r = with_gl(xr.render)
     check("render() before any wait() does nothing", r == (True, ""), r)
     when(lambda: (STATE["frames"] > 10 and bool(STATE.get("placed_first"))) or bool(STATE["ended"])
@@ -525,7 +530,9 @@ def cube_seen():
         facts = picture_facts(path)
         check("the eye sees the cube in its middle", facts["middle_cube"] > 150, facts)
         save_png(path, "xr-api-left.png")
-    xr.set_background(0.0, 1.0, 0.0)
+    # (alpha 0: where the headset cannot show the real room it is ignored, the colour stays)
+    STATE["green_alpha"] = 0.0 if not STATE["info"].get("passthrough") else 1.0
+    xr.set_background(0.0, 1.0, 0.0, STATE["green_alpha"])
     xr.snapshot(os.path.join(OUT_DIR, "xr-api-discard.ppm"))  # (writes the picture kept before; keeps the next)
     when(frames_since(5), green_seen, "5 frames on green")
 
@@ -537,7 +544,9 @@ def green_seen():
     check("a picture after set_background(0, 1, 0)", ok, message)
     if ok:
         facts = picture_facts(path)
-        check("set_background(0, 1, 0) makes the background green", facts["green"] > facts["pixels"] / 2, facts)
+        check("set_background(0, 1, 0, alpha %g) makes the background green%s" % (
+            STATE["green_alpha"], " (no passthrough here: the alpha is ignored)" if not STATE["green_alpha"] else ""),
+            facts["green"] > facts["pixels"] / 2, facts)
         check("the cube is still in front of the green", facts["middle_cube"] > 150, facts)
         save_png(path, "xr-api-green.png")
     xr.set_background(0.02, 0.02, 0.03)
