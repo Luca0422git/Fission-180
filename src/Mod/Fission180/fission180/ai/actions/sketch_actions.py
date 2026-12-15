@@ -1217,7 +1217,10 @@ def _chamfer(sketch, args, construction):
             values = {
                 "distance": float(args["distance"]),
                 "distance2": float(args.get("distance2", args["distance"])),
-                "angle": float(args.get("angle", 45.0)),
+                # the catalogue and the panel give degrees; the tool works in radians (as its
+                # own Angle box converts: SketchChamfer.set_value). 2026-12-15: angle 45 went
+                # in as 45 radians and was refused ("between 0 and 90 degrees")
+                "angle": math.radians(float(args.get("angle", 45.0))),
             }
             tool = _tool(
                 tools.SketchChamfer,
