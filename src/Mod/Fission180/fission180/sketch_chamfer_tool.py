@@ -40,7 +40,7 @@ import math
 
 import FreeCAD as App
 
-from . import log, value_limits, warn
+from . import log, sketch_used_up, value_limits, warn
 from . import sketch_chamfer_core as core
 from . import sketch_draw as draw
 from .compat import QtWidgets
@@ -738,18 +738,33 @@ class SketchChamfer(draw.DrawTool):
         on2 = ch.EndPoint if first_end == 1 else ch.StartPoint
         pos1 = self._end_at(l1, on1)
         pos2 = self._end_at(l2, on2)
-        to1, to2 = pos1, pos2  # where the dimensions end: a line taken whole, its far end
+        # where the dimensions end: a line taken whole, its far end (or what stands in for it)
+        to1, to2 = (l1, pos1), (l2, pos2)
+        kind = SketchChamfer.kind
+        first_line = l1
         if any(whole):
             q1, q2 = core.points(point, u1, u2, s1, s2)
             far = give_back(sketch, (l1, l2), whole, line, {l1: q1, l2: q2}, originals, corner)
-            to1, to2 = far.get(l1, pos1), far.get(l2, pos2)
-        kind = SketchChamfer.kind
-        added = [sketch.addConstraint(Sketcher.Constraint("Distance", corner, 1, l1, to1, s1))]
+            to1, to2 = (l1, far.get(l1, pos1)), (l2, far.get(l2, pos2))
+            # a line used up goes, as in Fusion (sketch_used_up); the first line stays when
+            # the angle is measured from it
+            legs = [g for g in far if not (g == l1 and kind == "distance_angle")]
+            if legs:
+                follow = sketch_used_up.dissolve_all(sketch, legs)
+                to1, to2 = follow(*to1), follow(*to2)
+                corner = follow(corner, 1)[0]
+                line = follow(line)[0]
+                first_line = follow(l1)[0] if l1 not in legs else None
+        added = [
+            sketch.addConstraint(Sketcher.Constraint("Distance", corner, 1, to1[0], to1[1], s1))
+        ]
         if kind == "distance_angle":
-            added.append(sketch.addConstraint(self._angle(l1, pos1, line, first_end, alpha)))
+            added.append(
+                sketch.addConstraint(self._angle(first_line, pos1, line, first_end, alpha))
+            )
         else:
             added.append(
-                sketch.addConstraint(Sketcher.Constraint("Distance", corner, 1, l2, to2, s2))
+                sketch.addConstraint(Sketcher.Constraint("Distance", corner, 1, to2[0], to2[1], s2))
             )
         self._settle_values(added, kind)
         self.made = {"line": line, "corner": corner, "constraints": added, "kind": kind}

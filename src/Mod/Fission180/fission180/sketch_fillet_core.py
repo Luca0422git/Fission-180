@@ -21,6 +21,7 @@ import math
 
 EPS = 1e-9
 WHOLE = 1e-6  # a fillet that leaves less than this of a curve takes it whole (mm)
+EXACT = 1e-9  # a radius this close to a limit is that limit (no stub, no clamp)
 
 
 class FilletError(ValueError):
@@ -291,7 +292,29 @@ def largest_radius(c1, c2, ref1, ref2, near):
             hi = mid
         if hi - lo <= 1e-12 * max(1.0, hi):
             break
-    return lo
+
+    def nearly(r):  # the limit itself, short of the far end by no more than rounding
+        try:
+            check(c1, c2, r, ref1, ref2)
+            rests = leftovers(c1, c2, r, ref1, ref2)
+        except FilletError:
+            return False
+        return all(rest is None or rest >= -EXACT for rest in rests)
+
+    return exact_limit(lo, nearly)
+
+
+def exact_limit(found, fits):
+    """A limit found by bisection (`found`, a hair under the true one) as the round number it
+    is when there is one: a 4 mm line shared by two square corners gives 2, not 1.99999999998
+    (a radius typed as 2 then fits exactly: no stub, no clamp). `fits(r)` tells whether r fits
+    within rounding (EXACT); `found` itself when no value of up to 6 decimals (what a person
+    types) lies within EXACT above it."""
+    for digits in range(0, 7):
+        value = round(found, digits)
+        if found <= value <= found + EXACT * max(1.0, found) and fits(value):
+            return value
+    return found
 
 
 def corner_of(c1, c2, ref1, ref2):
@@ -438,22 +461,18 @@ def suggested(c1, c2):
 
 
 # -- several corners at once ---------------------------------------------------------------
-SHARED_REST = 0.01  # two fillets on one line leave at least this share of it between them
-
-
-def shared_fit(corners, r):
-    """True when the fillets of radius r at several corners fit together: a line that two of
-    the corners share keeps a piece between the two fillets (each fillet alone may run to the
-    line's far end, two cannot both reach the middle). `corners`: [(c1, c2, ref1, ref2, ids)]
-    with `ids` the two curves' identities (the same id: the same curve). Arcs are left to
-    each fillet's own check."""
+def shared_use(corners, r):
+    """{line id: (its length, what the fillets of radius r at its corners take of it)} for
+    the lines two or more of the corners share, or None when a fillet of radius r does not
+    exist at one of them. `corners`: [(c1, c2, ref1, ref2, ids)] with `ids` the two curves'
+    identities (the same id: the same curve). Arcs are left to each fillet's own check."""
     setbacks = {}  # line id -> [(corner, touch point)]
     lines = {}
     for c1, c2, ref1, ref2, ids in corners:
         try:
             _centre, t1, t2 = fillet(c1, c2, r, ref1, ref2)
         except FilletError:
-            return False
+            return None
         corner = corner_of(c1, c2, ref1, ref2)
         if corner is None:
             continue
@@ -462,32 +481,46 @@ def shared_fit(corners, r):
                 continue
             setbacks.setdefault(key, []).append((corner, touch))
             lines[key] = curve
+    out = {}
     for key, ends in setbacks.items():
         if len(ends) < 2:
             continue
         line = lines[key]
         length = _len(_sub(line[2], line[1]))
-        used = sum(_len(_sub(touch, corner)) for corner, touch in ends)
-        if used > length * (1.0 - SHARED_REST) + EPS:
-            return False
-    return True
+        out[key] = (length, sum(_len(_sub(touch, corner)) for corner, touch in ends))
+    return out
+
+
+def shared_fit(corners, r, tol=WHOLE):
+    """True when the fillets of radius r at several corners fit together: on a line that two
+    of the corners share, the two fillets take no more than the whole line (tol: rounding).
+    Taking all of it is allowed: the two arcs then meet at one point and the line goes
+    (Fusion leaves no stub; sketch_used_up removes the used-up line). Each fillet alone may
+    run to the line's far end (largest_radius)."""
+    use = shared_use(corners, r)
+    if use is None:
+        return False
+    return all(used <= length + tol for length, used in use.values())
 
 
 def largest_shared(corners, high):
     """The largest radius up to `high` at which the corners' fillets fit together
-    (shared_fit), found to a millionth of a millimetre; `high` when they fit there, None when
-    not even a tiny one does."""
+    (shared_fit): exact (the two fillets on a shared line then meet in its middle, nothing of
+    it left; a round value when it is one: exact_limit); `high` when they fit there, None
+    when not even a tiny one does."""
     if shared_fit(corners, high):
         return high
     lo, hi = 0.0, high
-    if not shared_fit(corners, max(high * 1e-6, 1e-7)):
+    if not shared_fit(corners, max(high * 1e-6, 1e-7), 0.0):
         return None
-    for _ in range(60):
+    for _ in range(200):
         mid = (lo + hi) / 2.0
-        if shared_fit(corners, mid):
+        if not lo < mid < hi:
+            break
+        if shared_fit(corners, mid, 0.0):
             lo = mid
         else:
             hi = mid
-        if hi - lo < 1e-7:
+        if hi - lo <= 1e-12 * max(1.0, hi):
             break
-    return lo
+    return exact_limit(lo, lambda r: shared_fit(corners, r, EXACT * max(1.0, r)))

@@ -89,6 +89,106 @@ def line_distance(p, a, b):
     return abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / n
 
 
+# -- a copy that would land on a curve already there (Luca's sketch, 2026-12-15: a line across
+# the centreline, (50,0)-(100,0) about x = 75, came back as its own twin; curves already
+# mirrored came back as twins of their counterparts, a real copy on a construction one) -------
+TWIN_MM = 1e-3  # a copy this near a curve is that curve...
+TWIN_SHARE = 0.05  # ...unless the curve is tiny: then this share of its size
+
+
+def shape_of(kind, ends=(), centre=None, radius=None, mid=None):
+    """What says where a curve is, for twin_of: its kind, its end points (any order), the
+    centre and radius of an arc or circle, a point in the middle of an arc (an arc and the
+    rest of its circle have the same ends)."""
+    return (
+        kind,
+        tuple(tuple(p) for p in ends),
+        centre and tuple(centre),
+        radius,
+        mid and tuple(mid),
+    )
+
+
+def reflect_shape(shape, a, b):
+    """The shape mirrored about the line through a and b."""
+    kind, ends, centre, radius, mid = shape
+    return (
+        kind,
+        tuple(reflect(p, a, b) for p in ends),
+        reflect(centre, a, b) if centre is not None else None,
+        radius,
+        reflect(mid, a, b) if mid is not None else None,
+    )
+
+
+def _size(shape):
+    kind, ends, _centre, radius, _mid = shape
+    if len(ends) == 2:
+        return math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1])
+    return 2.0 * radius if radius else 0.0
+
+
+def twin_tolerance(shape):
+    size = _size(shape)
+    return max(1e-7, min(TWIN_MM, TWIN_SHARE * size)) if size > 0 else TWIN_MM
+
+
+def same_shape(s1, s2, tol=None):
+    """True when the two shapes are one curve at one place (a line either way round)."""
+    if s1[0] != s2[0]:
+        return False
+    if tol is None:
+        tol = min(twin_tolerance(s1), twin_tolerance(s2))
+
+    def close(p, q):
+        if p is None or q is None:
+            return p is q
+        return math.hypot(p[0] - q[0], p[1] - q[1]) <= tol
+
+    _k1, e1, c1, r1, m1 = s1
+    _k2, e2, c2, r2, m2 = s2
+    if len(e1) != len(e2):
+        return False
+    if len(e1) == 2:
+        same = close(e1[0], e2[0]) and close(e1[1], e2[1])
+        if not (same or (close(e1[0], e2[1]) and close(e1[1], e2[0]))):
+            return False
+    elif len(e1) == 1 and not close(e1[0], e2[0]):
+        return False
+    if (r1 is None) != (r2 is None) or (r1 is not None and abs(r1 - r2) > tol):
+        return False
+    return close(c1, c2) and close(m1, m2)
+
+
+ON_LINE = "OnLine"  # self_ties: a point held on the mirror line (PointOnObject)
+
+
+def self_ties(kind, geo, along=False):
+    """[(type, first, first_pos, second, second_pos)] that keep a curve which is its own
+    mirror image symmetric about the mirror line (no copy is made of it): a line's or an
+    arc's two ends Symmetric to each other; a line lying along the mirror line (`along`), a
+    circle's centre, a point: on the line (ON_LINE)."""
+    if kind == LINE and along:
+        return [(ON_LINE, geo, START, None, None), (ON_LINE, geo, END, None, None)]
+    if kind == LINE or kind in ARCS:
+        return [("Symmetric", geo, START, geo, END)]
+    if kind in (CIRCLE, ELLIPSE):
+        return [(ON_LINE, geo, MID, None, None)]
+    if kind == POINT:
+        return [(ON_LINE, geo, START, None, None)]
+    return []
+
+
+def twin_of(shape, a, b, others):
+    """The key of the curve among `others` ({key: shape}) on which the mirror image of
+    `shape` about the line a-b lands (the curve itself when it is its own image), or None."""
+    image = reflect_shape(shape, a, b)
+    for key, other in others.items():
+        if same_shape(image, other):
+            return key
+    return None
+
+
 KEPT = ("InternalAlignment", "Coincident")
 
 

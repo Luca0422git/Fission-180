@@ -12,8 +12,8 @@ A 40 x 20 rectangle from (10, 10) to (50, 30) (fully dimensioned: 40, 20, its co
    side (17.11 mm): it is held at the largest that fits and the text beside the pointer says
    so (Luca's decision of 2026-10-21; Fusion refuses it); Enter makes it: the chamfer takes
    the right side whole, so it runs from the first chamfer's end to (32.89, 30) and no
-   sliver of the side is left (the side stays as a construction line, with its constraints);
-   still fully constrained. Ctrl+Z; the corner again, type 4, Enter: (50, 26) to (46, 30);
+   sliver of the side is left; the used-up side goes (2026-12-15: no construction line is
+   left, as in Fusion; it stayed as one before); still fully constrained. Ctrl+Z; the corner again, type 4, Enter: (50, 26) to (46, 30);
    two 4 mm dimensions, the second follows the first (fx): changing the first to 6 moves
    both.
 3. Two distances: click the top line, then the left line, type 3, Tab, 6, Enter: 3 along
@@ -206,14 +206,20 @@ def eq_largest():
     lines = [(i, g) for i, g in enumerate(sk().Geometry) if g.TypeId == "Part::GeomLineSegment"]
     slivers = [g for i, g in lines if not sk().getConstruction(i) and g.length() < 0.01]
     h.check("no sliver of the right side is left", not slivers, slivers)
-    kept = [
+    left = [
         i
         for i, g in lines
-        if sk().getConstruction(i)
-        and {(round(p.x, 6), round(p.y, 6)) for p in (g.StartPoint, g.EndPoint)}
+        if {(round(p.x, 6), round(p.y, 6)) for p in (g.StartPoint, g.EndPoint)}
         == {(50.0, round(10 + 5 * T30, 6)), (50.0, 30.0)}
     ]
-    h.check("the right side stays whole, as a construction line", len(kept) == 1, sk().Geometry)
+    legs = [i for i, g in lines if sk().getConstruction(i)]
+    # 2026-12-15 (Luca: "Fusion's fillet leaves no construction lines"): the used-up side
+    # goes; until then it stayed whole as a construction line
+    h.check(
+        "the used-up right side goes, no construction line left",
+        not left and not legs,
+        sk().Geometry,
+    )
     dims = [round(c.Value, 4) for c in sk().Constraints if c.Type == "Distance" and c.Driving]
     h.check("a dimension of the largest value", round(reach, 4) in dims, dims)
     st.sketch_ok("the largest equal chamfer")

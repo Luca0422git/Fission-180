@@ -285,12 +285,38 @@ def _angle_of(g):
     return math.atan2(d.y, d.x)
 
 
+def _level(sketch, geo):
+    """"Horizontal" / "Vertical" when line `geo` is level / upright: it has that constraint,
+    or it lies along the axis to rounding; else None (an arc, a slanted line)."""
+    if geo < 0:
+        return None
+    for c in sketch.Constraints:
+        if c.Type in ("Horizontal", "Vertical") and c.First == geo and c.FirstPos == 0:
+            if c.Second == -2000:
+                return c.Type
+    g = sketch.Geometry[geo]
+    if g.TypeId != LINE_T:
+        return None
+    d = g.EndPoint - g.StartPoint
+    if d.Length > 0 and abs(d.y) <= 1e-9 * d.Length:
+        return "Horizontal"
+    if d.Length > 0 and abs(d.x) <= 1e-9 * d.Length:
+        return "Vertical"
+    return None
+
+
+SQUARE_TO = {"Horizontal": "Vertical", "Vertical": "Horizontal"}
+
+
 def _absolute(sketch, constraints, blocked):
     """The constraints with every mention of a fixed (blocked) original replaced by where that
     original is: FreeCAD 1.1.4 calls a sketch over-constrained when a constraint names a
     blocked curve (whichever comes first, the Block or the constraint; checked), and a fixed
     curve cannot move anyway. A parallel line gets the original's angle, a shared centre or
-    a point on the original its position, a square line its angle."""
+    a point on the original its position, a square line its angle. Parallel to a level or
+    upright original is Horizontal / Vertical, never an Angle measured off a line a hair off
+    level (Luca's sketch, 2026-12-15: an Angle of -179.995665 degrees where Horizontal was
+    meant)."""
     import Sketcher
 
     out = []
@@ -301,13 +327,21 @@ def _absolute(sketch, constraints, blocked):
             continue
         kind = c.Type
         if kind == "Parallel":  # Parallel(original, offset line)
-            out.append(Sketcher.Constraint("Angle", second, _angle_of(sketch.Geometry[first])))
+            level = _level(sketch, first)
+            if level is not None:
+                out.append(Sketcher.Constraint(level, second))
+            else:
+                out.append(Sketcher.Constraint("Angle", second, _angle_of(sketch.Geometry[first])))
         elif kind == "Coincident" and first in blocked:  # (original, 3, offset, 3)
             out += _at(second, c.SecondPos, _point(sketch, first, c.FirstPos))
         elif kind == "Coincident":  # (square line, 1, original, pos)
             out += _at(first, c.FirstPos, _point(sketch, second, c.SecondPos))
         elif kind == "Perpendicular":  # (square line, original): its angle now
-            out.append(Sketcher.Constraint("Angle", first, _angle_of(sketch.Geometry[first])))
+            level = _level(sketch, second) if second >= 0 else None
+            if level is not None:
+                out.append(Sketcher.Constraint(SQUARE_TO[level], first))
+            else:
+                out.append(Sketcher.Constraint("Angle", first, _angle_of(sketch.Geometry[first])))
         elif kind == "PointOnObject":  # (square line, 1, circle): the point where it is
             out += _at(first, c.FirstPos, _point(sketch, first, c.FirstPos))
         else:

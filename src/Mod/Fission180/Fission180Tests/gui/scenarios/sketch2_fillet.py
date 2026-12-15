@@ -12,9 +12,10 @@ Four shapes on the XY plane, each a line ending on a quarter arc (radius 15) at 
      takes it back in one step, Ctrl+Y brings it again
   B  Fillet at the corner point (0, 0) of two lines: 50 is held at the largest radius that
      fits (30: the 30 mm line) and said by the pointer (Luca's decision of 2026-10-21: it was
-     refused); that fillet takes the 30 mm line whole (no sliver of it is left, it stays as
-     a construction line); Ctrl+Z; the corner again, 4, Enter: radius 4, the old corner kept
-     as a construction point
+     refused); that fillet takes the 30 mm line whole (no sliver of it is left; the line is
+     not held upright, so it stays as a construction line: a level or upright one goes,
+     headless sketch_twins_check); Ctrl+Z; the corner again, 4, Enter: radius 4, the old
+     corner kept as a construction point
   C  MODIFY > Chamfer, Equal distance, the corner point (40, -40) of S2: type 4, Enter: the
      chamfer from 4 along the line to 4 (straight) from the corner on the arc, two 4 mm
      dimensions from the old corner, the second following the first (fx)

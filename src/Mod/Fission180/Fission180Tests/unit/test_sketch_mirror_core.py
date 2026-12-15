@@ -107,3 +107,48 @@ class OnTheMirrorLine(unittest.TestCase):
     def test_tolerance_shrinks_with_a_tiny_curve(self):
         self.assertAlmostEqual(mc.on_line_tolerance(1.0), 0.05)
         self.assertGreater(mc.on_line_tolerance(0.0), 0.0)
+
+
+class Twins(unittest.TestCase):
+    """A copy that would land on a curve already there is not made (Luca's sketch,
+    2026-12-15: the bottom (50,0)-(100,0) mirrored about x = 75 came back as its own twin;
+    curves already mirrored came back as twins of their counterparts)."""
+
+    A, B = (75.0, -10.0), (75.0, 230.0)  # the centreline
+
+    def line(self, p, q):
+        return mc.shape_of(mc.LINE, [p, q])
+
+    def test_a_line_across_the_mirror_line_is_its_own_image(self):
+        bottom = self.line((50.0, 0.0), (100.0, 0.0))
+        self.assertEqual(mc.twin_of(bottom, self.A, self.B, {0: bottom}), 0)
+
+    def test_a_counterpart_already_there(self):
+        right = self.line((100.0, 0.0), (100.0, 220.0))
+        left = self.line((50.0, 220.0), (50.0, 0.0))  # the other way round: still the one
+        self.assertEqual(mc.twin_of(right, self.A, self.B, {3: left}), 3)
+        shorter = self.line((50.0, 0.0), (50.0, 210.0))
+        self.assertIsNone(mc.twin_of(right, self.A, self.B, {3: shorter}))
+
+    def test_an_arc_and_the_rest_of_its_circle_differ(self):
+        # the arc over the top of a circle centred on the line is its own image...
+        arc = "Part::GeomArcOfCircle"
+        top = mc.shape_of(arc, [(80.0, 200.0), (70.0, 200.0)], (75.0, 200.0), 5.0, (75.0, 205.0))
+        self.assertEqual(mc.twin_of(top, self.A, self.B, {1: top}), 1)
+        # ...an arc with the same ends round the bottom is not
+        bottom = mc.shape_of(arc, [(70.0, 200.0), (80.0, 200.0)], (75.0, 200.0), 5.0, (75.0, 195.0))
+        self.assertIsNone(mc.twin_of(top, self.A, self.B, {1: bottom}))
+
+    def test_a_hair_off_is_the_same_curve(self):
+        right = self.line((100.0, 0.0), (100.0, 220.0))
+        left = self.line((50.0002, 0.0), (50.0, 220.0001))
+        self.assertEqual(mc.twin_of(right, self.A, self.B, {3: left}), 3)
+
+    def test_ties_of_a_curve_that_is_its_own_image(self):
+        self.assertEqual(mc.self_ties(mc.LINE, 4), [("Symmetric", 4, mc.START, 4, mc.END)])
+        self.assertEqual(
+            mc.self_ties(mc.LINE, 4, along=True),
+            [(mc.ON_LINE, 4, mc.START, None, None), (mc.ON_LINE, 4, mc.END, None, None)],
+        )
+        self.assertEqual(mc.self_ties(mc.CIRCLE, 2), [(mc.ON_LINE, 2, mc.MID, None, None)])
+        self.assertEqual(mc.self_ties(mc.POINT, 7), [(mc.ON_LINE, 7, mc.START, None, None)])

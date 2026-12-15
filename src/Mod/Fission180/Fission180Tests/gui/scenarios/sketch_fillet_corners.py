@@ -16,9 +16,10 @@ B  A click on the corner (0, 0), then on (40, 0) and (40, 30): three corners pic
    ends. Ctrl+Z takes all three back in one step; Ctrl+Y brings them again.
 C  The Radius dimension set to 3: all three arcs follow (they stay equal).
 D  A second rectangle 40 x 30 at x = 60: its corners (60, 0) and (100, 0) share the
-   bottom side; type 25, Tab: held at 19.8 (each fillet alone could be 30; together they
-   leave a piece of the 40 mm side), the panel says so; Enter: two arcs of 19.8, and the
-   pointer says so.
+   bottom side; type 25, Tab: held at 20 (each fillet alone could be 30; together they use
+   the 40 mm side up: 2026-12-15, it kept 1 % back before, 19.8, and left a stub), the
+   panel says so; Enter: two arcs of 20 meeting at (80, 0), the used-up side gone (no
+   stub, no construction line), and the pointer says so.
 """
 
 import FreeCAD as App
@@ -227,8 +228,8 @@ def d_type():
 
 def d_held():
     t = st.tool()
-    h.check("D 25 is held at 19.8", t is not None and st.near(t.held(), 19.8, 1e-4), t and t.held())
-    h.check("D ...the panel says so", "limited to 19.8" in panel_note(), panel_note())
+    h.check("D 25 is held at 20 exactly", t is not None and t.held() == 20.0, t and t.held())
+    h.check("D ...the panel says so", "limited to 20" in panel_note(), panel_note())
     st.enter()
 
 
@@ -236,13 +237,29 @@ def d_check():
     new = arcs()[s["before"] :]
     h.check("D two arcs", len(new) == 2, new)
     h.check(
-        "D held at 19.8 (they leave a piece of the 40 mm side)",
-        len(new) == 2 and all(st.near(g.Radius, 19.8, 1e-4) for _i, g in new),
+        "D held at 20 (they use the 40 mm side up and meet in its middle)",
+        len(new) == 2 and all(abs(g.Radius - 20.0) < 1e-9 for _i, g in new),
         [g.Radius for _i, g in new],
     )
+    ends = [p for _i, g in new for p in (g.StartPoint, g.EndPoint)]
+    h.check("D ...at (80, 0)", sum(1 for p in ends if st.vnear(p, V(80, 0, 0), 1e-9)) == 2, ends)
+    sk = st.sketch()
+    lines = [(i, g) for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomLineSegment"]
+    bottom = [
+        i
+        for i, g in lines
+        if abs(g.StartPoint.y) < 1e-9 and abs(g.EndPoint.y) < 1e-9 and g.StartPoint.x > 59
+    ]
+    legs = [i for i, _g in lines if sk.getConstruction(i)]
+    h.check(
+        "D the used-up side is gone: no stub, no construction line",
+        not bottom and not legs,
+        (bottom, legs),
+    )
     h.settle("the note")
-    h.check("D ...and the pointer says so", "limited to 19.8" in told(), told())
+    h.check("D ...and the pointer says so", "limited to 20" in told(), told())
     st.sketch_ok("D")
+    h.check("D no redundant constraint", not sk.RedundantConstraints, list(sk.RedundantConstraints))
     st.esc()
 
 
