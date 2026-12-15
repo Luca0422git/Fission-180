@@ -17,6 +17,7 @@ import math
 import FreeCAD as App
 
 from . import sketch_draw_core as core
+from . import sketch_trim_core as tcore
 
 V = App.Vector
 NORMAL = V(0, 0, 1)
@@ -395,13 +396,47 @@ def _is_closed(g):
     )
 
 
+def _span(g):
+    """(start angle, sweep) of an arc or circle, counter-clockwise (for
+    sketch_trim_core.arcs_overlap)."""
+    if g.TypeId == "Part::GeomCircle":
+        return 0.0, 2.0 * math.pi
+    sweep = g.LastParameter - g.FirstParameter
+    first = g.StartPoint if g.Axis.z >= 0 else g.EndPoint  # (a clockwise arc runs back)
+    return math.atan2(first.y - g.Center.y, first.x - g.Center.x), sweep
+
+
+def overlaps(a, b, tol=1e-6):
+    """Part curves a and b of a sketch lie along each other for a stretch: collinear lines
+    sharing more than a point, arcs or circles of one circle sharing more than a point (a
+    twin left by a rectangle drawn on an existing edge, a construction line along an edge).
+    To Trim and Break such a curve is the same edge: it never cuts the other one, and no end
+    is tied to it (Luca, 2026-12-15: Trim tied a line's new end to its twin, a redundant
+    constraint). Other kinds of curve: False."""
+    try:
+        line = "Part::GeomLineSegment"
+        if a.TypeId == line and b.TypeId == line:
+            return tcore.segments_overlap(
+                _xy(a.StartPoint), _xy(a.EndPoint), _xy(b.StartPoint), _xy(b.EndPoint), tol
+            )
+        round_ = ("Part::GeomCircle", "Part::GeomArcOfCircle")
+        if a.TypeId in round_ and b.TypeId in round_:
+            return tcore.arcs_overlap(
+                _xy(a.Center), a.Radius, _span(a), _xy(b.Center), b.Radius, _span(b), tol
+            )
+    except Exception:
+        pass
+    return False
+
+
 def intersections(sketch, geo):
     """The parameters (on curve `geo`) where it meets the sketch's other curves (drawn,
-    construction and projected), sorted, without repeats."""
+    construction and projected), sorted, without repeats. A curve lying along `geo`
+    (overlaps: a twin) does not cut it."""
     target = sketch.Geometry[geo]
     params = []
     for other, g in curves(sketch):
-        if other == geo:
+        if other == geo or overlaps(target, g):
             continue
         try:
             points = target.intersectCC(g)

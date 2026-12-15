@@ -362,6 +362,20 @@ class PadlockTests(unittest.TestCase):
         self.assertEqual(core.freedom_note(2, False, True), "Conflicting constraints")
         self.assertEqual(core.freedom_note(0, False, False, True), "Redundant constraints")
 
+    def test_freedom_note_numbers_as_get_sketch(self):
+        # Luca, 2026-12-15: FreeCAD's line said "Redundant constraints: (101)", get_sketch 100
+        self.assertEqual(core.freedom_note(21, False, [], [100]), "Redundant constraint #100")
+        self.assertEqual(
+            core.freedom_note(0, False, [7, 3]), "Conflicting constraints #3, #7"
+        )
+        self.assertEqual(
+            core.freedom_note(0, False, [], [9, 1, 2, 5, 4]), "Redundant constraints #1, #2, #4 +2"
+        )
+        self.assertEqual(core.freedom_note(4, False, [], []), "4 left to define")
+        # conflicts first, as before
+        self.assertEqual(core.freedom_note(0, False, [2], [5]), "Conflicting constraint #2")
+        self.assertEqual(core.constraint_numbers([0]), "#0")
+
 
 class ParameterTests(unittest.TestCase):
     def test_bad_sizes(self):

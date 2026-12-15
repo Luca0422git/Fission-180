@@ -218,7 +218,11 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
 
         sketch = self.session.sketch
         dof, locked, conflicting = sketch_explain.freedom(sketch)
-        redundant = bool(sketch.RedundantConstraints)
+        # which ones, numbered as get_sketch and the timeline number them (from 0)
+        flagged, redundant = sketch_explain.bad_sets(sketch)
+        if conflicting:
+            conflicting = sorted(i for i in flagged if i >= 0) or True
+        redundant = sorted(i for i in redundant if i >= 0)
         text = sketch_explain_core.freedom_note(dof, locked, conflicting, redundant)
         if text != self.freedom.text():
             self.freedom.setText(text)
@@ -338,7 +342,11 @@ FREEDOM_TIP = (
     "How many ways the sketch's curves can still move or change size (degrees of "
     "freedom). Add dimensions and constraints until it says Fully constrained."
 )
-BAD_TIP = "Click to see which constraints, highlighted in the sketch."
+BAD_TIP = (
+    "Click to see which constraints, highlighted in the sketch. #100 is the constraint's "
+    "place in the sketch's constraint list, counted from 0, as the AI tools number them "
+    "(FreeCAD's own Sketch Edit line below counts from 1: it says 101 for #100)."
+)
 
 
 def show_bad_constraints(sketch):

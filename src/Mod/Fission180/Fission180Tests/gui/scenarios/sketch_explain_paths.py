@@ -18,8 +18,8 @@ D  Symmetry of the rectangle's bottom ends about the Y axis: FreeCAD flags the o
 E  Coincident of a corner and the origin: the solver finds no solution and lists nothing:
    refused, "it conflicts with the Symmetry about the origin"; the sketch solves.
 F  Ctrl+Y after the refusals: nothing to redo, nothing changes.
-G  The Sketch Palette says "Redundant constraints" (not "Fully constrained") for a sketch with
-   a redundant constraint; a fully constrained sketch with a redundant constraint (FreeCAD 1.1
+G  The Sketch Palette says "Redundant constraint #n" (not "Fully constrained"; n numbered from
+   0 as get_sketch numbers it) for a sketch with a redundant constraint; a fully constrained sketch with a redundant constraint (FreeCAD 1.1
    marks it as an error) gets no padlock, a clean one does.
 H  A big sketch (a strip of 60 squares, 181 lines): Parallel on square 2's lines, which the
    two Horizontals already make so: refused within the time limit, naming a Horizontal and no
@@ -229,13 +229,21 @@ def g_redundant():
 
 # (the palette reads the solver's result every 0.3 s (sketch_palette._mode_timer): the next step
 # waits for it, as a person sees it, instead of looking at once: flaky on GitHub run #88)
-g_redundant.done = lambda: freedom_text() == "Redundant constraints"
-g_redundant.done_what = "the palette to say Redundant constraints"
+g_redundant.done = lambda: (freedom_text() or "").startswith("Redundant constraint")
+g_redundant.done_what = "the palette to say Redundant constraint #n"
 
 
 def g_palette():
     state("redundant")
-    h.check("G: the palette says so", freedom_text() == "Redundant constraints", freedom_text())
+    from fission180 import sketch_explain_core
+
+    flagged = sorted(i - 1 for i in sk().RedundantConstraints)  # (get_sketch's numbers)
+    want = sketch_explain_core.freedom_note(None, False, False, flagged)
+    h.check(
+        "G: the palette says so, numbered as get_sketch (%s)" % flagged,
+        bool(flagged) and freedom_text() == want,
+        "%r, wanted %r" % (freedom_text(), want),
+    )
     st.undo()
 
 
