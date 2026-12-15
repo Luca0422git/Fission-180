@@ -237,25 +237,47 @@ class WheelStepper:
         return 0
 
 
+# A trigger pulled with the whole hand moves the laser a little (vr_pointer_core: up to ~2
+# degrees). Two pulls this close on the panel (metres) are still one double click (Home's tiles
+# and the browser's sketches open with a double-click: Luca, 2026-12-14, "I can't create a new
+# sketch or select a current one").
+DOUBLE_SLOP_M = 0.015
+
+
+def double_slop(width_px, width_m):
+    """DOUBLE_SLOP_M in the pixels of a widget width_px wide shown width_m metres wide (never
+    less than Clicks.SLOP)."""
+    if width_px <= 0 or width_m <= 0:
+        return Clicks.SLOP
+    return max(Clicks.SLOP, DOUBLE_SLOP_M * float(width_px) / float(width_m))
+
+
 class Clicks:
     """Two presses of the same button on the same panel, close together in time and place, are
-    a double click (Qt then sends a double-click event after the second press)."""
+    a double click (Qt then sends a double-click event after the second press). now: the VR
+    frame's time (the panels layer's clock: a test drives it); slop: how far apart the two may
+    be (pixels; SLOP at least). at: where this press is to be delivered: a double click's
+    second press lands on the first one's spot (a jerk of the laser never makes it a double
+    click on the next row)."""
 
     SLOP = 6.0  # pixels
 
     def __init__(self):
         self._last = None
+        self.at = None
 
-    def press(self, now, key, button, x, y, interval_s):
+    def press(self, now, key, button, x, y, interval_s, slop=None):
+        slop = self.SLOP if slop is None else max(float(slop), self.SLOP)
         last = self._last
         double = (
             last is not None
             and last[1] == key
             and last[2] == button
-            and now - last[0] <= interval_s
-            and abs(x - last[3]) <= self.SLOP
-            and abs(y - last[4]) <= self.SLOP
+            and 0.0 <= now - last[0] <= interval_s
+            and abs(x - last[3]) <= slop
+            and abs(y - last[4]) <= slop
         )
+        self.at = (last[3], last[4]) if double else (x, y)
         self._last = None if double else (now, key, button, x, y)
         return double
 
@@ -357,6 +379,7 @@ TYPED_NAME_KINDS = ("save_file", "text_input")
 
 
 def needs_typed_name(kind):
-    """Typing names is not done in VR (spec 8b): Save As (a file dialog that saves) and a
-    question that asks for a text get the note "Type the name on the keyboard"."""
+    """Save As (a file dialog that saves) and a question that asks for a text get the note "Type
+    the name on the keyboard" (VR's text keyboard on the left controller, vr_keyboard, comes for
+    the name field; spec 8b had names on the real keyboard)."""
     return kind in TYPED_NAME_KINDS

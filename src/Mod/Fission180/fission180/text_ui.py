@@ -1023,6 +1023,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
 
         self.height = QtWidgets.QLineEdit()
         self.height.setObjectName("Fission180TextHeight")
+        self.height.setProperty("fission180_pad", "123")  # (VR's pad opens on its numbers)
         self.height.setToolTip("Height of the letters' em box (a capital is about 0.7 of it)")
         self.height.editingFinished.connect(self._changed)
         self.height.textEdited.connect(lambda _t: self._timer.start())
@@ -1030,6 +1031,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
 
         self.angle = QtWidgets.QLineEdit()
         self.angle.setObjectName("Fission180TextAngle")
+        self.angle.setProperty("fission180_pad", "123")
         self.angle.setToolTip("Turn the frame (or drag the round handle next to it)")
         self.angle.editingFinished.connect(self._changed)
         self.angle.textEdited.connect(lambda _t: self._timer.start())

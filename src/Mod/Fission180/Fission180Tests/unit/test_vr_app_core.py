@@ -136,6 +136,109 @@ class LeftTriggerBacksOut(unittest.TestCase):
         self.assertEqual(asked, [])
 
 
+class LeftTriggerIsShift(unittest.TestCase):
+    """The audit of 2026-12-14, item 7: no Shift in VR, so no multi-select outside a tool. The LEFT
+    trigger held while no left-hand panel is open (X, Y and ≡ closed) is Shift held for the right
+    trigger's clicks on the design. With a panel open the left trigger backs out of it (next_panel):
+    that pull is never Shift, also once the panel has closed under it."""
+
+    def shift(self, *lefts, panel=None):
+        """Shift after each frame of the left hand; `panel`: the left-hand panel open before the
+        first frame (next_panel runs after shift_held each frame, as in vr_view)."""
+        held, current, seen = False, panel, []
+        for f in run(*lefts):
+            held = core.shift_held(held, current is not None, f.hands[0])
+            current = core.next_panel(current, f.hands[0])
+            seen.append(held)
+        return seen
+
+    def test_held_with_no_panel_open(self):
+        self.assertEqual(self.shift({}, {"trigger": 1.0}, {"trigger": 1.0}, {}), [False, True, True, False])
+
+    def test_the_pull_that_closes_a_panel_is_not_shift(self):
+        self.assertEqual(self.shift({"trigger": 1.0}, {"trigger": 1.0}, {}, {"trigger": 1.0}, {}, panel="x"),
+                         [False, False, False, True, False])
+
+    def test_a_panel_opened_while_held_keeps_it_until_let_go(self):
+        self.assertEqual(self.shift({"trigger": 1.0}, {"trigger": 1.0, "primary": True}, {"trigger": 1.0}, {}),
+                         [True, True, True, False])
+
+    def test_the_trigger_name_is_in_one_place(self):
+        self.assertEqual(vi.SHIFT, "trigger")
+
+    def test_no_left_controller_no_shift(self):
+        f = vi.read(vi.frame_dict(0.0, left=vi.hand_dict()))
+        self.assertFalse(core.shift_held(True, False, f.hands[0]))
+        self.assertFalse(core.shift_held(True, False, None))
+
+
+class EscapeRoute(unittest.TestCase):
+    """The audit of 2026-12-14, item 4, and Luca's B (2026-12-14: a TAP is Esc, vr_buttons): sent
+    where a real keyboard's Esc would go: an open pop-up (a menu, the marking menu, Select Other)
+    first, then the field VR types into (the keyboard's or the number pad's), then a modal dialog,
+    else the 3D view (the tool running, the sketch). Never in the View workspace on a PC: Esc there
+    leaves View and ends VR (on the Quest VR stays on: it goes to the view). (The round 4's order,
+    dialog before field, was merged into this one: the field VR types into is in the dialog.)"""
+
+    def test_where_esc_goes(self):
+        route = core.escape_route
+        self.assertEqual(route(popup=True, field=True, dialog=True, view_workspace=True), "popup")
+        self.assertEqual(route(popup=False, field=True, dialog=True, view_workspace=True), "field")
+        self.assertEqual(route(popup=False, field=False, dialog=True, view_workspace=True), "dialog")
+        self.assertEqual(route(popup=False, field=False, dialog=False, view_workspace=False), "view")
+
+    def test_never_ends_vr_from_the_view_workspace(self):
+        self.assertIsNone(core.escape_route(popup=False, field=False, dialog=False, view_workspace=True))
+
+    def test_on_the_quest_it_goes_to_the_view_in_view_too(self):
+        self.assertEqual(core.escape_route(False, False, False, view_workspace=True, quest=True), "view")
+
+    def test_b_is_esc_a_stays_the_right_click(self):
+        self.assertEqual(vi.ESC_SHIFT, "secondary")
+        self.assertEqual(vi.RIGHT_CLICK, "primary")
+
+
+class BWithAPanelOpen(unittest.TestCase):
+    """The review of round 4: B (Esc) with a left-hand panel open (X, the Y palette and its pin
+    menu, the ≡ menu) steps back out of it as the left trigger does (step_back: its owner first,
+    else it closes) and sends no Esc: on the desktop Esc with a menu open only closes the menu (a
+    tool running stays, the selection stays)."""
+
+    def test_no_panel_open_esc_goes_out(self):
+        asked = []
+        self.assertEqual(core.b_press(None, back=lambda name: asked.append(name) or True), (None, True))
+        self.assertEqual(asked, [])
+
+    def test_the_panel_closes_no_esc(self):
+        for name in core.PANELS:
+            self.assertEqual(core.b_press(name, back=lambda n: False), (None, False), name)
+            self.assertEqual(core.b_press(name), (None, False), name)
+
+    def test_its_owner_steps_back_first(self):
+        asked = []
+        self.assertEqual(core.b_press("y", back=lambda n: asked.append(n) or True), ("y", False))
+        self.assertEqual(asked, ["y"])
+
+    def test_a_failing_owner_closes_it(self):
+        def back(name):
+            raise RuntimeError("a pretend bug")
+
+        self.assertEqual(core.b_press("menu", back=back), (None, False))
+
+    def test_a_qt_pop_up_over_it_closes_first(self):
+        """A menu Qt opened (A on a row of the X panel: its right-click menu, shown on the left
+        controller) is on top of the panel: Esc goes to it, the panel stays."""
+        asked = []
+        self.assertEqual(core.b_press("x", back=lambda n: asked.append(n) or False, popup=True), ("x", True))
+        self.assertEqual(asked, [])
+        self.assertEqual(core.b_press(None, popup=True), (None, True))
+
+    def test_the_same_step_as_the_left_trigger(self):
+        for steps in (True, False):
+            trigger = panels({"secondary": True}, {}, {"trigger": 1.0}, back=lambda n: steps)[-1]
+            self.assertEqual(core.b_press("y", back=lambda n: steps)[0], trigger)
+
+
 class Laser(unittest.TestCase):
     def test_only_a_right_controller_has_a_laser(self):
         aim = (0.2, 1.3, -0.3, 0.0, 0.0, 0.0, 1.0)

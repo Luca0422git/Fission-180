@@ -527,7 +527,9 @@ class MessagesLayer:
                 from . import vr_look
 
                 look = vr_look.current()
-                self.look = (look["panel_text"], look["warn"], look["label_backing"])
+                # (refusals in the sketch tool's own orange, darker on a light backing: the VR
+                # round 4's "refusal" role, readable on label_backing in every look)
+                self.look = (look["panel_text"], look.get("refusal", look["warn"]), look["label_backing"])
             except Exception as exc:
                 _warn_once("the look's colours", exc)
                 if self.look is None:

@@ -4,6 +4,45 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-15: VR ROUND 4 MERGED INTO experimental-vr ON `merge/vr-round4` (not pushed; for the PC VR release:
+the experimental-vr session reviews it, fast-forwards experimental-vr and releases).** A helper merged
+origin/vr-3.2-ready (1322dd6cfc, 39 commits) into experimental-vr 36cf5fed8e: 21 files in conflict, the features
+both sessions built reconciled to ONE implementation each:
+- Controller: B is Luca's (2026-12-14) tap = Esc, held while clicking = Shift (`vr_buttons`); round 4's `vr_keys.py`
+  (B = Esc on press) dropped, its review fix kept: a tap of B with the X, Y or ≡ panel open backs out of it, no Esc
+  (`vr_app_core.b_press`). The left trigger held with no panel open is Shift too (round 4; its only other job is
+  backing out of an open panel): `vr_view` hands `ctx.shift` to `pointer.set_vr_shift`, the pointer's and the panels'
+  events carry it, "+" on the status display. One 3D-view double-click (`vr_pointer_core.DoubleClick`, exp's) with
+  round 4's shaky-hand tolerance folded in (`hand_still`, 1 degree); round 4's panel double-click kept.
+- Typing, one way per kind of field: values on the number pad (now also Sketch Dimension's box, Change Parameters'
+  formula cells, `fission180_pad` "123"), words on VR's keyboard (`vr_keyboard`, now on the PC too: Luca's "PC vr
+  release that includes a keyboard"); the pad's "= abc" hands a field to it on the PC too; round 4's ABC page on the
+  pad dropped (its tests rewritten for the keyboard). The Quest journey's QJ4 now types the dimension on the pad.
+  The keyboard ignores FreeCAD's own text editors ("Gui::" classes: the Python console).
+- Messages: `vr_messages` (right controller + ≡ Messages page) is VR's one message line; round 4's `vr_feedback`
+  line under the laser's dot dropped (its hooks in `commands.tell` / `sketch_draw.Hint` removed); `vr_feedback`
+  keeps the working note ("Saving a version of ...", `vr_view.show_now`) and the selection box; refusals now in
+  round 4's `refusal` colour (readable on Light's backing).
+- Home: round 4's Home page as a screen on the PC; off on the Quest (`vr_home_core.HOME_SCREEN`, a quest_shell hook):
+  the start card and Recent stay the Quest's Home. Closing: round 4's stop-on-close kept, and VR now refuses to
+  start once Fission is closing (the Quest's watch could start it again); exp's lifecycle unchanged.
+- VERSION / `_FALLBACK_VERSION` stay vr.3.1 (the release renames); CHANGELOG's vr.3.2 section is round 4's text as
+  is: its "B is Esc", "holding the left trigger is Shift" (now B held too), "the pad's ABC page" (now VR's keyboard)
+  and "a short line just under the laser's dot" (now the right controller's line) must be corrected when it is
+  folded into the release's section.
+- Tests: all on the merged tree in the sandbox: unit suite (run_tests.sh --only unit) 5,543 tests OK (11 skipped);
+  check_waits 0/0; VR scenarios home_screen 76, view_workspace 86, view_workspace_clicks 35, vr_app 404 (also 2 of 2
+  with --repeat 2), vr_controls 27, vr_menus 289, vr_panels 155, vr_pointer 42, vr_quit 6 checks, all pass; xr_check.sh
+  passed every step: maths, module build, 3a module API 38, 3b VR view with Monado 424, 4 Quest mode (fake 260,
+  leave-exit 25, leave-again 16), 5 flat mode 60, 6 gl4es pictures. Two problems the merge itself made, found and
+  fixed: the Quest's leave-again Y3 kept the copies after ≡ > Quit (round 4's stop-on-close stopped VR before Quest
+  mode's quit plan looked: `vr_view.closing()` now counts as running there), and a vr_app flake (VR's keyboard, still
+  shown for its 0.5 s grace, stood in front of the ≡ menu's AI row: the test now waits for it to be put away).
+- [ ] Luca: VR's keyboard sits below the left controller where the ≡ menu's lower rows are (and the pad over its
+  top rows): with both open, the nearer keyboard takes the laser. [ ] Luca: the message line on the right controller
+  (exp) vs under the laser's dot (round 4's reason: you look at the dot when a click does nothing). [ ] Luca: the
+  Quest keeps its start card instead of the Home screen.
+
 **2026-12-15: THE PHONE APK IS DONE. Luca on candidate 9: "c9 works, arrows and planes show up now. I think we
 have a fully functional version of Fission on our hands."** The finished APK is c9 (sha256 7786e46c..., built from
 a74bd20d67, .fission180-cache/android/apk/fission180-fission-c9.apk; same signing key c8a9a1ef...). The /goal "a
@@ -192,6 +231,33 @@ readlink(/proc/self/exe) answered by libfission180_app.so; Qt's desktop-GL reque
 [ ] Luca: developer mode, `adb install -r`, try it (fission-apk.md section 6); the graphics-test APK first is fine.
 [ ] Stray files at the container's filesystem root (/cache/freecad, /freecad, /control.log, /fission.log) from an
 agent's broken heredoc: harmless, gone with the container (safety check refused the agent's delete; left alone).
+
+**2026-12-14 morning: VR round 4 = 0.1.0-beta.4.3.2.vr.3.2 (quick update) READY BUT HELD** (Luca's choice:
+"Hold vr.3.2"). Another session ("Fission VR on Quest native", started 04:17) pushes its unfinished Quest
+port to `experimental-vr` (133 files, ~30k lines by 06:20, incl. src/Base/Tools.cpp and Fission180XR C++,
+Init.py/InitGui.py quest_mode hooks, its own vr_keyboard): the core id changed, so no quick update can be
+released from experimental-vr (patch_release.py needs a full release with the same core). vr.3.2 sits on the
+local branch `r4-merge` (worktree /home/user/fission-r4), based on experimental-vr 0206763c53 + this round;
+it does NOT contain the Quest commits. [ ] When the Quest session finishes or moves to its own branch:
+merge, retest (unit, vr_app/vr_menus/vr_panels/vr_pointer/vr_quit/view_*, xr_check), push, CI, dispatch.
+In vr.3.2 (8 helpers in parallel, Luca: "Get a swarm of subagents working on this now"):
+- Close/quit freeze: quitting with VR on crashed 6/10 (heap freed after Qt; FreeCAD's crash handler then
+  deadlocks in malloc: the "freeze"); vr_view._hook_quit stops VR at mainWindowClosed/aboutToQuit (0/10);
+  VR lets go of a closing design in a GUI document observer (before view providers die). Closing in VR
+  otherwise only stalls ~2.5 s for the automatic version save, now with a "Saving a version of ..." note.
+- View tab: selection_ui._only_looking (no click/box/Select Other/hover in View: a box search over 6518
+  elements took 4 s); Windows full-screen 1 px border (titlebar_win.full_screen_border) so View's menu shows.
+  [ ] FreeCAD MainWindow.cpp setHasBorderInFullScreen Qt 6 branch is broken (casts the QWindow): fix in a
+  full build. [ ] Luca to confirm the View menu on Windows.
+- Controller letters readable when lit (lit textures). Home screen in VR (vr_home). AI panel in VR (vr_ai).
+  Typing: pad for sketch dimensions / parameters, ABC page (keys ~12 mm: [ ] Luca to say if hittable).
+  Double-click, B = Esc (backs out of VR menus first), left trigger = Shift (not range-select in lists: Qt
+  reads app-wide modifiers). VR messages (vr_feedback: reasons under the laser dot, working note via
+  vr_view.show_now without a blank frame, selection box). ≡ > Navigation bar page (NAV_BAR).
+- Review found and fixed: API key shown in plain text on the pad (now displayText), AI popups anchoring,
+  Home visit reset the world, AI note vs pad. VR gap audit: docs/fission180/vr-feedback/2026-12-14-vr-gap-audit.md.
+- Not fixed: versions_ui._finish_interrupted can hold the window up to 10 s with no note (OneDrive/AV
+  refusing a rename); xr_view.cpp drawEyes waits with XR_INFINITE_DURATION (needs a rebuild to bound).
 
 **2026-12-14 (later): FULL NATIVE QUEST PORT STARTED (Luca: "I don't care what it takes. Go full native ... fast,
 efficient ... saving RAM, CPU, GPU ... swarm the hell out of it ... make no mistakes").** Program plan (the brief

@@ -21,7 +21,9 @@ QJ1  ≡ New: a new design in front, VR shows it.
 QJ2  Y > Create Sketch, the laser on the XY square: a sketch open on XY.
 QJ3  Y > 2-Point Rectangle, two laser clicks: four lines.
 QJ4  Y > Sketch Dimension, the laser on the bottom line and beside it: the dimension box
-     (Fission180DimensionValue) has the keyboard; 6 0 typed on the VR keyboard, Enter: 60 mm.
+     (Fission180DimensionValue) has the keyboard; 6 0 typed on the number pad, Enter: 60 mm (a
+     value box is the pad's since the merge with the VR round 4, merge/vr-round4: words are the
+     VR keyboard's, values the pad's).
 QJ5  Y > Finish Sketch: the sketch closed.
 QJ6  Y > Extrude, the laser on the rectangle's area, 1 0 Enter on the number pad, OK on the
      mirrored task panel: a 60 x 30 x 10 solid.
@@ -35,7 +37,7 @@ QJ11 ≡ x closes the design; ≡ Open: Qt's file dialog, a double-click into th
      name typed on the keyboard, Enter: the design open again, the same as saved.
 
 QJ4b B (Esc) ends Sketch Dimension; a laser double-click on the 60 mm value opens its box, the
-     keyboard on it, 6 0 Enter.
+     number pad on it, 6 0 Enter.
 
 Steps that wait for a fix being made elsewhere are listed in WAITING_FOR (each says which fix and
 what the journey does meanwhile); delete the entry once that fix has landed (or name the step in
@@ -477,16 +479,17 @@ def qj4_pick():
 
 qj4_pick.ready = _tool_running
 qj4_pick.ready_what = "Sketch Dimension running"
-qj4_pick.done = lambda: _dimension_box() is not None and keyboard().visible() and keyboard().field is _dimension_box()
-qj4_pick.done_what = "the dimension box shown, the VR keyboard on it"
+qj4_pick.done = lambda: _dimension_box() is not None and _typing_layer_on(_dimension_box()) is keypad()
+qj4_pick.done_what = "the dimension box shown, the number pad on it"
 
 
 def qj4_type():
-    from fission180 import vr_keyboard_core as core
+    from fission180 import vr_keypad_core as core
 
     J["box"] = _dimension_box()
-    type_word("60")
-    press_keys(keyboard(), [core.ENTER])
+    h.check("QJ4 the dimension box is the number pad's, not the VR keyboard's (one way to type a value)",
+            not (keyboard().visible() and keyboard().field is J["box"]), keyboard().field)
+    press_keys(keypad(), ["6", "0", core.ENTER])
 
 
 def _distance(value):
@@ -496,12 +499,12 @@ def _distance(value):
 
 
 qj4_type.done = lambda: _dimension_box() is None and _distance(60.0)
-qj4_type.done_what = "6 0 Enter on the VR keyboard: a 60 mm dimension"
+qj4_type.done_what = "6 0 Enter on the number pad: a 60 mm dimension"
 
 
 def qj4_check():
     _i, line = bottom_line()
-    h.check("QJ4 the bottom line is 60 mm (the dimension typed on the VR keyboard)",
+    h.check("QJ4 the bottom line is 60 mm (the dimension typed on the number pad)",
             abs(line.length() - 60.0) < 1e-6, line.length())
 
 
@@ -1145,17 +1148,16 @@ def qj4_edit():
 
 
 qj4_edit.done = lambda: bool(WAITING_FOR.get("qj4_edit") or WAITING_FOR.get("qj4_esc")) or (
-    _dimension_box() is not None and keyboard().visible() and keyboard().field is _dimension_box())
-qj4_edit.done_what = "a laser double-click on the dimension: its box, the keyboard on it"
+    _dimension_box() is not None and _typing_layer_on(_dimension_box()) is keypad())
+qj4_edit.done_what = "a laser double-click on the dimension: its box, the number pad on it"
 
 
 def qj4_edit_type():
-    from fission180 import vr_keyboard_core as core
+    from fission180 import vr_keypad_core as core
 
     if WAITING_FOR.get("qj4_edit") or WAITING_FOR.get("qj4_esc"):
         return
-    type_word("60")
-    press_keys(keyboard(), [core.ENTER])
+    press_keys(keypad(), ["6", "0", core.ENTER])
 
 
 qj4_edit_type.done = lambda: _dimension_box() is None

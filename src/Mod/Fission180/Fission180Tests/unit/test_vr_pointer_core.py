@@ -326,6 +326,45 @@ class PressHolds(unittest.TestCase):
         self.assertFalse(self.holds(self.start, self.hand, 0.1, start=False))
 
 
+class HandStill(unittest.TestCase):
+    """The VR round 4 (the audit of 2026-12-14, item 2): a laser in a hand is shakier than a mouse
+    on a desk. A second press whose hand's aim turned less than DOUBLE_CLICK_DEG (1 degree) and
+    moved less than CLICK_PICKS pick reaches since the first is at the same spot for DoubleClick
+    (vr_pointer.Pointer._double's near() asks hand_still when the drawn laser landed further than
+    DOUBLE_PX); the timing is DoubleClick's (DoubleClicks above)."""
+
+    AHEAD = (0.0, 1.0, 0.0)
+    START = (0.0, -200.0, 0.0)
+
+    def still(self, aim=AHEAD, origin=START):
+        return core.hand_still((self.START, self.AHEAD), origin, aim, 6.0)
+
+    def test_the_same_aim(self):
+        self.assertTrue(self.still())
+
+    def test_a_shaky_hand_still_double_clicks(self):
+        self.assertTrue(self.still(aim=yawed(0.8)))
+        self.assertFalse(self.still(aim=yawed(1.5)), "two quick clicks on neighbouring edges stay two clicks")
+        self.assertFalse(self.still(origin=(10.0, -200.0, 0.0)), "the hand moved more than a pick reach")
+
+    def test_no_first_press_or_no_aim(self):
+        self.assertFalse(core.hand_still(None, self.START, self.AHEAD, 6.0))
+        self.assertFalse(core.hand_still((None, None), self.START, self.AHEAD, 6.0))
+        self.assertFalse(core.hand_still((self.START, self.AHEAD), None, None, 6.0))
+
+    def test_with_double_click(self):
+        """DoubleClick with a near() that asks hand_still: in time and still is a double click."""
+        d = core.DoubleClick()
+        first = (self.START, self.AHEAD)
+        self.assertFalse(d.press(10.0, "left", 0.4, first))
+        self.assertTrue(d.press(10.2, "left", 0.4, first,
+                                lambda spot: core.hand_still(spot, self.START, yawed(0.8), 6.0)))
+        d = core.DoubleClick()
+        d.press(10.0, "left", 0.4, first)
+        self.assertFalse(d.press(10.2, "left", 0.4, first,
+                                 lambda spot: core.hand_still(spot, self.START, yawed(1.5), 6.0)))
+
+
 class Up(unittest.TestCase):
     def test_carried_along(self):
         up = core.carry_up((0.0, 0.0, 1.0), m.normalized((0.0, 1.0, 0.2)))

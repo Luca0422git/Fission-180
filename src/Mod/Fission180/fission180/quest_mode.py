@@ -1051,9 +1051,13 @@ def _exit_asked():
 
 
 def _quit_plan():
-    """quest_mode_core.quit_plan for now: ASK or KEEP."""
+    """quest_mode_core.quit_plan for now: ASK or KEEP. VR stopped because Fission's window closed
+    (vr_view.closing(): the PC's VR round 4 stops VR at mainWindowClosed, merged 2026-12-15) counts
+    as running: that close was the person's own (≡ > Quit Fission 180), its questions answered as
+    VR panels, so nothing is kept as if nobody could answer (quest_exit_gui Y3)."""
     try:
-        running = _vr().running()
+        vr_view = _vr()
+        running = vr_view.running() or bool(getattr(vr_view, "closing", lambda: False)())
     except Exception:
         running = False
     return core.quit_plan(_exit_asked(), running, STATE["app_state"])

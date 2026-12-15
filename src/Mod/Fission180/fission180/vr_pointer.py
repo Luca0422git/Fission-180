@@ -37,8 +37,9 @@ unless the press grabbed a drag handle (handle_grabbed): that is a drag from the
 slow, precise one moves the handle at once. Click or drag is judged by the HAND's own aim (the
 right aim pose: Pointer.hand_ray, vr_pointer_core.press_holds), never by the drawn laser, which
 has weight and may still be catching up with a hand that stopped dead and pressed: that press is
-a click. The press itself lands where the drawn laser is. It never lets an exception out: one
-log line, VR goes on.
+a click. The press itself lands where the drawn laser is. The events carry pointer.modifiers():
+the keyboard's, and Shift while the left trigger is held as Shift (vr_view, the VR round 4); B
+held adds Shift too (Pointer.shift). It never lets an exception out: one log line, VR goes on.
 """
 
 import collections
@@ -548,18 +549,22 @@ class Pointer:
     def _double(self, gl, name, camera, pixel):
         """True when this press of `name` (going to `pixel` with `camera`) is the second press of a
         double click: within Qt's double-click time (by the pointer's clock) and DOUBLE_PX of the
-        first press, as the first press's camera sees the drawn laser now."""
+        first press, as the first press's camera sees the drawn laser now; or with the hand's own
+        aim still where it was at the first press (vr_pointer_core.hand_still: a shaky hand)."""
         vp = self.viewport(gl)
         ray = self.ray
         depth = self.depth if self.depth is not None else (core.default_depth(ray[2]) if ray else None)
+        aim = self.hand if self.hand is not None else (ray[:2] if ray is not None else None)
+        pick_mm = ray[2] if ray is not None else 0.0
 
         def near(first):
-            first_camera, first_pixel = first
-            if vp is None or ray is None or first_camera is None:
-                return False
-            return core.within_slop(first_camera, vp, first_pixel, ray[0], ray[1], depth, core.DOUBLE_PX)
+            first_camera, first_pixel, first_aim = first
+            if vp is not None and ray is not None and first_camera is not None and core.within_slop(
+                    first_camera, vp, first_pixel, ray[0], ray[1], depth, core.DOUBLE_PX):
+                return True
+            return aim is not None and core.hand_still(first_aim, aim[0], aim[1], pick_mm)
 
-        return self.clicks.press(self.clock(), name, _double_click_s(), (camera, pixel), near)
+        return self.clicks.press(self.clock(), name, _double_click_s(), (camera, pixel, aim), near)
 
     def wheel(self, steps):
         """Mouse wheel steps where the laser is (+: away from you, as a wheel turned forward)."""
@@ -607,12 +612,12 @@ class Pointer:
 
     def _mouse_event(self, kind, name=None, steps=0):
         """A function (local QPointF, global QPointF) -> the Qt event to send."""
-        from .compat import QtCore, QtGui, QtWidgets
+        from .compat import QtCore, QtGui
 
         held = QtCore.Qt.NoButton
         for other in self.held:
             held = held | _qt_button(other)
-        modifiers = QtWidgets.QApplication.keyboardModifiers()
+        modifiers = shared.modifiers()  # (the keyboard's, and VR's left trigger held as Shift)
         if self.shift:
             modifiers = modifiers | QtCore.Qt.ShiftModifier  # B held (Luca: Shift-click adds)
 

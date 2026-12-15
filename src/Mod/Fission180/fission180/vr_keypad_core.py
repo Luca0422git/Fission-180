@@ -30,11 +30,12 @@ Fission180Tests/unit/test_vr_keypad_core.py.
   gets it typed again first.
 - "unit" types mm; pressed again at once it becomes cm, m, in, ft, then mm again.
 - Enter takes the value; Next is Tab: the next value (a rectangle's width after its height).
-- On the Quest (VR has its text keyboard there) the last row is [= abc][  Enter  ]: FORMULA
-  hands the field to the VR keyboard, for a parameter name or a formula (Luca: "=width/2";
+- While VR has its text keyboard (vr_keyboard: the PC and the Quest) the last row is
+  [= abc][  Enter  ]: FORMULA hands the field to the VR keyboard, for a parameter name or a
+  formula (Luca: "=width/2";
   the pad has no letters). As the first key it types "=" too (a formula starts with it: FreeCAD's
   own value fields open their formula box on it); after other keys it types nothing (2 * then a
-  name). layout(formula=True) and the action TO_KEYBOARD; the PC's pad is unchanged.
+  name). layout(formula=True) and the action TO_KEYBOARD.
 """
 
 import math
@@ -45,7 +46,7 @@ from . import vr_math as m
 BACKSPACE = "⌫"  # ⌫
 ENTER = "Enter"
 NEXT = "Next"
-FORMULA = "= abc"  # the Quest: "=" and the VR keyboard for a parameter name or a formula
+FORMULA = "= abc"  # "=" and the VR keyboard for a parameter name or a formula
 TO_KEYBOARD = "keyboard"  # Typing's action: the VR keyboard takes the field
 OPS = ("+", "−", "×", "÷")  # + − × ÷
 ROWS = (
@@ -56,7 +57,7 @@ ROWS = (
     ("0", ".", "unit", NEXT),
     (ENTER,),
 )
-# the Quest's pad (the VR keyboard is there): the same keys, and FORMULA left of Enter
+# the pad while VR has its keyboard: the same keys, and FORMULA left of Enter
 FORMULA_ROWS = ROWS[:-1] + ((FORMULA, ENTER),)
 TYPED = {"−": "-", "×": "*", "÷": "/"}
 UNITS = ("mm", "cm", "m", "in", "ft")
@@ -84,7 +85,7 @@ NO_TURN = (0.0, 0.0, 0.0, 1.0)
 
 def layout(formula=False):
     """(width, height, [(label, (x, y, w, h))]) in metres (at true size) from the pad's top-left
-    corner. formula: the Quest's rows (FORMULA_ROWS); the size is the same either way. The last
+    corner. formula: the rows with the "= abc" key (FORMULA_ROWS); the size is the same either way. The last
     key of a row with fewer than COLUMNS keys takes the rest of the row (the wide Enter)."""
     width = 2 * MARGIN_M + COLUMNS * KEY_M + (COLUMNS - 1) * GAP_M
     keys = []

@@ -3,7 +3,8 @@
 
 Luca (2026-12-11): "we have three themes. Light, Dark, and Neon Lights. The vr port need to
 support all 3". The windows VR shows as they are (the browser, the timeline, dialogs) follow
-the look by themselves; this is for what VR paints itself: the number pad, notes, the scale
+the look by themselves; this is for what VR paints itself: the number pad, notes, the message line
+and the selection box (vr_feedback), the scale
 label, the laser, the floor grid, the drawn controllers; the Y palette and the ≡ menu paint with
 the look's palette itself (theme.palette()'s names, kept clear of the key by palette_for_key).
 The void (the background) is not part of the look: it is VR's own setting, so it can match
@@ -24,11 +25,18 @@ key() changes when the look or the key does, so painted things can repaint.
 import math
 
 AMBER = "#ffb000"  # not true size (Dark and Light)
+# VR's message line (vr_feedback): a refusal in the sketch tool's own orange (sketch_draw.HINT_STYLE),
+# a darker one where that would not read (a light backing); the selection box in the desktop box's
+# colours (selection_core.WINDOW_LINE, CROSSING_LINE).
+REFUSAL = "#ffb86b"
+REFUSAL_DARK = "#a84c00"
+BOX_WINDOW = "#4099f2"
+BOX_CROSSING = "#6bcc6b"
 # How far (0..255 red, green, blue: straight-line distance) VR's colours keep from the key colour
 # while keying is on: clearly different, even for a chroma key with some tolerance.
 KEY_DISTANCE = 100.0
 # Text on a ground (role pairs): kept readable when the key moves either of them.
-TEXT_ON = (("panel_text", "panel"), ("field_text", "field"), ("warn_text", "warn"))
+TEXT_ON = (("panel_text", "panel"), ("field_text", "field"), ("warn_text", "warn"), ("refusal", "panel"))
 
 _KEY = {"rgb": None}  # the green-screen colour while keying is on (set_key), else None
 _CACHE = {"key": None, "roles": None}
@@ -111,6 +119,9 @@ def roles(name, palette):
         r["grid"] = r["accent"]
         r["controller"] = get("button") if name == "light" else get("text_dim")
     r["warn_text"] = _on(r["warn"], "#1e1e1e", get("background", "#000000"))
+    r["refusal"] = _on(r["label_backing"], REFUSAL, REFUSAL_DARK)
+    r["box_window"] = BOX_WINDOW
+    r["box_crossing"] = BOX_CROSSING
     return r
 
 

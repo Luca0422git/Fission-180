@@ -12,12 +12,22 @@ and a click on a browser row selects it, one on its arrow opens it; a QMessageBo
 shown while VR runs become panels and a click on them answers / chooses; a trigger press in the 3D
 scene while a menu is open closes the menu and goes no further; a text question gets
 the typing note; a command's task panel (Fillet) is a panel whose Cancel works; the number pad
-comes for a focused number field and a Fission value box (not for a name field), and 1 2 . 5
+comes for a focused number field and a Fission value box (a name field gets VR's text keyboard,
+vr_keyboard, not the pad: one way to type words, the merge of the VR round 4), and 1 2 . 5
 Enter types 12.5 and Enter; it comes for Extrude's arrow box (2 5 Enter is 25 mm) and a sketch
 tool's length box (3 0 Enter draws a 30 mm line), the keys going the way typing on the 3D view
 goes; closing VR mid-press leaves no button held and puts the file dialog setting back; and a VR
 session that crashed (this run's starting settings: Fission180Tests/fixtures/vr_panels.user.cfg)
 gets that setting back when Fission starts, not only at the next VR start.
+
+Home and double-clicks (Luca, 2026-12-14: "There's no home screen ... I can't create a new sketch or
+select a current one"): two trigger pulls on a list row are a double-click by the VR frame's clock,
+also when the laser jerked onto the next row (it lands on the first); with VR's Shift held (the
+left trigger) a pull's press and release carry Shift; the Home tab in front: the
+Home page is a screen 1 m straight ahead, in the room, facing the eyes, readable, its picture the
+desktop's, still when the head turns; its search box clicked: VR's text keyboard comes for it
+(no typing note, vr_home.NOTE_TEXT, over it), Enter on it: it steps aside; the design's tab in
+front: it goes.
 
 Round 2 (Luca's first modelling test, 2026-12-12: "I want all the dialog boxes and options to be
 anchored to the left controller ... I don't want it to follow my gaze"; the number pad "in between
@@ -35,8 +45,19 @@ window: FreeCAD's box selected its number again after each key). What the pad ty
 comes back (review, 2026-12-12): 1 2 typed without Enter, then a button pressed (the field
 changed meanwhile or not), a label pressed, or the field away until the pad went: back on the
 field, 5 is 5, not 125; and with the widget its keys go to gone, a key goes nowhere, not into the
-name field that has the keyboard. Pictures of the pad and a dialog in place:
-vr_panels-left-hand.png, vr_panels-sketch-pad.png in the test output folder."""
+name field that has the keyboard.
+
+The VR audit (2026-12-14, items 1, 5, 6: "you can't type a sketch dimension", "you can't type
+words", "Change Parameters can't be edited"; the round 4 typed words on an ABC page of the pad,
+merged into VR's text keyboard, merge/vr-round4): renaming the body in the browser brings VR's
+keyboard (below the left controller, keys of 10 mm or more), ⇧ b r a c k e t Enter names it
+Bracket; Change Parameters' Expression cell gets the number pad, 5 0 Enter sets width to 50 mm,
+and "= abc" (the pad hands the cell to VR's keyboard) w i d t h ?123 / 2 Enter makes half =
+width/2 (25 mm); Sketch Dimension on a 40 mm line: the pad comes for its value box (not the
+keyboard), 2 5 Enter makes the line 25 mm. A password box (review, round 4): the keyboard's line
+shows its dots, never the key. Pictures of the pad and a dialog in place:
+vr_panels-left-hand.png, vr_panels-sketch-pad.png, vr_panels-keyboard.png in the test output
+folder."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
@@ -97,6 +118,7 @@ class Ctx:
         self.world = vr_math.World()
         self.frame = None
         self.buzzes = []
+        self.slots = []  # (vr_view's: the layers by name; the pad finds VR's keyboard here)
 
     def haptic(self, hand, seconds, amplitude):
         self.buzzes.append((hand, seconds, amplitude))
@@ -104,8 +126,8 @@ class Ctx:
 
 def tick(ray=None, trigger=0.0, a=False, b=False, stick=(0.0, 0.0), dt=0.05, pointer=None, head=HEAD):
     """One VR frame: the controllers as given (a, b: the right controller's A, B), the laser along
-    ray, both layers updated (and a pointer layer after them, when given), then the events they
-    posted delivered."""
+    ray, the panels, number pad and keyboard layers updated in vr_view's order (and a pointer
+    layer after them, when given), then the events they posted delivered."""
     from fission180 import vr_input
 
     ctx = s["ctx"]
@@ -116,6 +138,7 @@ def tick(ray=None, trigger=0.0, a=False, b=False, stick=(0.0, 0.0), dt=0.05, poi
     ctx.laser.set(ray)
     s["panels"].update(ctx)
     s["keypad"].update(ctx)
+    s["keyboard"].update(ctx)
     if pointer is not None:
         pointer.update(ctx)
     QtWidgets.QApplication.processEvents()
@@ -196,7 +219,9 @@ def last(seen, kind):
 
 
 def setup():
-    from fission180 import commands, extrude, sketch_ui, vr_keypad, vr_panels
+    import types
+
+    from fission180 import commands, extrude, sketch_ui, vr_keyboard, vr_keypad, vr_panels
 
     # This run starts with what a VR session that crashed leaves (Fission180Tests/fixtures/
     # vr_panels.user.cfg): Qt's own file dialogs still forced, the user's own choice (none) kept
@@ -218,8 +243,13 @@ def setup():
     s["ctx"] = Ctx()
     s["panels"] = vr_panels.layer(s["ctx"])
     s["keypad"] = vr_keypad.layer(s["ctx"])
+    s["keyboard"] = vr_keyboard.layer(s["ctx"])
+    s["ctx"].slots = [types.SimpleNamespace(name=layer.name, layer=layer, on=True)
+                      for layer in (s["panels"], s["keypad"], s["keyboard"])]
     h.check("the panels layer is named panels", s["panels"].name == "panels")
     h.check("the keypad layer is named keypad", s["keypad"].name == "keypad")
+    h.check("VR's text keyboard layer is named keyboard (on a PC too since the VR round 4 merge)",
+            s["keyboard"].name == "keyboard")
     h.check("while VR runs FreeCAD's file dialogs are Qt's own",
             App.ParamGet(DIALOG_PARAMS).GetBool("DontUseNativeDialog", False))
     h.check("...and Fission's own file dialogs too",
@@ -514,6 +544,138 @@ def x_panel_closes():
     tick()
     h.check("open_panel None: the X panel goes", not x.is_open() and all(p.destroyed for p in panels))
     h.check("the browser stays on the desktop", browser_ui.widget().isVisible())
+
+
+def double_click_list():
+    """VR, 2026-12-14 (Home's tiles and the browser's sketches open with a double-click: Luca, "I
+    can't create a new sketch or select a current one"): two trigger pulls on a list's row are a
+    double-click, timed by the VR frame's clock (the test drives it), also when the second pull
+    jerked the laser onto the next row (it lands on the first one's spot); two pulls further apart
+    than the double-click time (by the frame's clock) are two clicks; a jerk past DOUBLE_SLOP_M
+    is another click."""
+    from fission180 import vr_panels, vr_panels_core
+
+    ctx = s["ctx"]
+    window = s["list_window"] = QtWidgets.QWidget()
+    window.setProperty("fission180_vr_skip", True)  # (mirrored by hand here)
+    window.setWindowTitle("VR rows")
+    layout = QtWidgets.QVBoxLayout(window)
+    rows = s["rows"] = QtWidgets.QListWidget()
+    rows.addItems(["Row %d" % i for i in range(6)])
+    layout.addWidget(rows)
+    doubled = s["doubled"] = []
+    rows.itemDoubleClicked.connect(lambda item: doubled.append(item.text()))
+    window.resize(260, 220)
+    window.show()
+    h.wait_for(lambda: window.isVisible() and rows.visualItemRect(rows.item(2)).height() > 4, "the test list is shown")
+    mirror = s["list_mirror"] = vr_panels.MirrorPanel("rows", window, 0.13, ctx.room.left, px_per_m=2000)
+    mirror.set_pose(((0.05, 0.12, -0.05), NO_TURN))
+    view = rows.viewport()
+    first = rows.visualItemRect(rows.item(1)).center()
+    step = rows.visualItemRect(rows.item(2)).center().y() - first.y()
+    slop = vr_panels_core.double_slop(mirror.region_size()[0], mirror.width_m)
+    h.check("the next row is within DOUBLE_SLOP_M (a jerk onto it)", step < slop, (step, slop))
+    on_first = aim_widget(mirror, view, first)
+    jerked = aim_widget(mirror, view, first + QtCore.QPoint(3, step))
+    click(on_first)
+    click(jerked)
+    h.wait_for(lambda: tick() or doubled, "two quick trigger pulls: a double-click")
+    h.check("a double-click on the row pulled first, though the laser jerked onto the next",
+            doubled == ["Row 1"], doubled)
+    click(on_first)
+    tick(dt=0.5)  # (the frame's clock: half a second later)
+    click(on_first)
+    tick()
+    tick()
+    h.check("two pulls further apart than the double-click time are two clicks", doubled == ["Row 1"], doubled)
+    far = aim_widget(mirror, view, first + QtCore.QPoint(0, int(slop) + 4))
+    tick(dt=0.5)
+    click(on_first)
+    click(far)
+    tick()
+    tick()
+    h.check("a second pull further than DOUBLE_SLOP_M away is another click", doubled == ["Row 1"], doubled)
+    # Review, round 4: VR's Shift (the left trigger held, shown as "+": vr_view sets
+    # pointer.set_vr_shift) reaches the panels too: the press and the release of a pull carry
+    # Shift, as Shift + click's do on the desktop (a widget that reads its event's modifiers acts
+    # on it). (Qt's own range selection in a list also reads the app's keyboard state, which only
+    # real input sets: a Shift range in a list is a known limit, docs/fission180/vr-view.md.)
+    from fission180 import pointer
+
+    seen = []
+
+    class Buttons(QtCore.QObject):
+        def eventFilter(self, obj, event):
+            try:  # (nothing may leave an event filter: PySide crashes on it)
+                if event.type() in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
+                    seen.append(bool(event.modifiers() & QtCore.Qt.ShiftModifier))
+            except Exception as exc:
+                seen.append(repr(exc))
+            return False
+
+    watcher = Buttons(view)
+    view.installEventFilter(watcher)
+    tick(dt=0.5)
+    click(aim_widget(mirror, view, rows.visualItemRect(rows.item(1)).center()))
+    tick(dt=0.5)
+    pointer.set_vr_shift(True)
+    try:
+        click(aim_widget(mirror, view, rows.visualItemRect(rows.item(3)).center()))
+    finally:
+        pointer.set_vr_shift(False)
+    tick()
+    view.removeEventFilter(watcher)
+    h.check("a pull with VR's Shift held: its press and release carry Shift (a pull without it: none)",
+            seen == [False, False, True, True], seen)
+    mirror.destroy()
+    window.hide()
+    tick(None)
+
+
+def home_screen():
+    """The Home page in VR (vr_home; Luca, 2026-12-14: "There's no home screen"): while the Home
+    tab is in front, a screen straight ahead of the head (1 m, a little lower), in the room, facing
+    the eyes, readable; its picture is the desktop's Home page; it never moves with the head; the
+    trigger on Home's search box gives it the keyboard and VR's text keyboard comes for it (no
+    typing note over the screen); the design's tab in front again: the screen goes."""
+    from fission180 import home_ui, vr_home, vr_home_core as core
+    from fission180 import vr_math as vm
+
+    ctx = s["ctx"]
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    s["design_sub"] = area.activeSubWindow()
+    screens = s["panels"].windows.screens
+    h.check("no Home screen while the design is in front", not screens.home.shown())
+    home_ui.show()
+    h.wait_for(lambda: tick() or screens.home.shown(), "the Home tab in front: the Home screen in VR")
+    panel = screens.home.panel
+    page = home_ui.view()
+    h.check("the Home screen shows the desktop's Home page", panel.widget is page)
+    h.check("...in the room (not on a controller)", panel.parent == ctx.room.overlay)
+    h.check("...straight ahead, %.1f m away, a little under the eyes" % core.HOME_DISTANCE,
+            all(abs(a - b) < 1e-6 for a, b in zip(panel.pose[0], (0.0, HEAD[1] - core.HOME_DROP, -core.HOME_DISTANCE))),
+            panel.pose[0])
+    normal = vm.qrot(panel.pose[1], (0.0, 0.0, 1.0))
+    h.check("...facing the eyes", vm.dot(normal, vm.normalized(vm.sub(HEAD[:3], panel.pose[0]))) > 0.999, normal)
+    h.check("...readable (at least %d pixels a metre), at most %.1f m wide" % (core.HOME_PX_PER_M, core.HOME_MAX_W),
+            panel.px_per_m >= core.HOME_PX_PER_M - 1e-6 and panel.width_m <= core.HOME_MAX_W + 1e-6,
+            (panel.px_per_m, panel.width_m))
+    h.wait_for(lambda: tick() or (panel.digest is not None and panel.digest == panel.desktop_digest()),
+               "the Home screen's picture is the desktop's Home page")
+    stays_put([panel], "the Home screen")
+    click(aim_widget(panel, page.search))
+    keyboard = s["keyboard"]
+    h.wait_for(lambda: tick() or (page.search.hasFocus() and keyboard.visible() and keyboard.field is page.search),
+               "the trigger on Home's search box: it has the keyboard, VR's keyboard comes for it")
+    h.check("...not the number pad, and no typing note over the screen (VR's keyboard types words)",
+            not (s["keypad"].visible() and s["keypad"].field is page.search) and screens.home.note is None,
+            (s["keypad"].field, screens.home.note))
+    type_on_keyboard(["Enter"])  # (as a person ends it: Enter on the keyboard)
+    h.wait_for(lambda: tick() or not keyboard.visible(), "Enter on VR's keyboard: it steps aside")
+    area.setActiveSubWindow(s["design_sub"])
+    h.wait_for(lambda: tick() or not screens.home.shown(), "the design's tab in front: the Home screen goes")
+    h.check("...its panel is gone", panel.destroyed)
+    tick()
 
 
 def message_box():
@@ -1055,6 +1217,14 @@ def type_on_pad(keys):
         click(aim(keypad.panel, x, y))
 
 
+def type_on_keyboard(keys):
+    """Keys of VR's text keyboard (vr_keyboard) pressed with the laser, each at its pixel."""
+    keyboard = s["keyboard"]
+    for label in keys:
+        x, y = keyboard.key_pixel(label)
+        click(aim(keyboard.panel, x, y))
+
+
 def pad_in_ring(pad):
     """The pad's corners inside the Y palette's ring's inner radius, right of the controller."""
     from fission180 import vr_keypad_core, vr_menus_core
@@ -1089,16 +1259,21 @@ def keypad_line():
     popups = s["panels"].windows.popups
     h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the value dialog becomes a panel")
     panel = popups.panel_for(dialog)
-    h.check("no number pad before a value field has the keyboard", not s["keypad"].visible())
+    h.check("no number pad before a field has the keyboard",
+            not s["keypad"].visible() or s["keypad"].field is name, s["keypad"].field)
     click(aim_widget(panel, name))
     h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is name, "the name field has the keyboard")
-    tick()
-    tick()
-    h.check("no number pad for a name field (review M5)", not s["keypad"].visible())
+    # (review M5 had names typed on the real keyboard; the VR audit, 2026-12-14: "you can't type
+    # words": a field that takes text brings VR's text keyboard, never the number pad)
+    h.wait_for(lambda: tick() or (s["keyboard"].visible() and s["keyboard"].field is name),
+               "VR's text keyboard comes for a name field")
+    h.check("...not the number pad (one way to type words)", s["keypad"].field is not name, s["keypad"].field)
     click(aim_widget(panel, edit))
     h.wait_for(lambda: tick() or QtWidgets.QApplication.focusWidget() is edit,
                "a click in VR gives the line edit the keyboard")
-    h.wait_for(lambda: tick() or s["keypad"].visible(), "the number pad comes for the focused line edit")
+    h.wait_for(lambda: tick() or (s["keypad"].visible() and s["keypad"].field is edit),
+               "the number pad comes for the focused line edit")
+    h.check("...not VR's keyboard (a value)", s["keyboard"].field is not edit, s["keyboard"].field)
     pad = s["keypad"].panel
     inside, detail = pad_in_ring(pad)
     h.check("the pad sits on the left controller, inside the Y palette's ring (Luca)", inside, detail)
@@ -1106,6 +1281,8 @@ def keypad_line():
     h.check("its operations are always shown (no ops key), = is Enter, and there is Next",
             all(k in labels for k in ("+", "−", "×", "÷", "(", ")", "Enter", "Next"))
             and "ops" not in labels and "=" not in labels, labels)
+    h.check("...and \"= abc\" (VR has its keyboard: a name or a formula goes there)",
+            vr_keypad_core.FORMULA in labels, labels)
     key_m = vr_keypad_core.KEY_M * s["keypad"].scale
     h.check("its keys are at least 8 mm (%.1f mm)" % (key_m * 1000), key_m >= 0.008, key_m)
     stays_put([pad, panel], "the number pad and the dialog")
@@ -1244,6 +1421,178 @@ def keypad_value_box():
     tick()
 
 
+def keypad_rename():
+    """The VR audit (2026-12-14), item 5: "you can't type words". Renaming the body in the
+    browser (its name field, inline_edit) brings VR's text keyboard (vr_keyboard; the round 4 had
+    the pad's ABC page here, merged into it: one way to type words), below the left controller,
+    its keys 10 mm or more; ⇧ b r a c k e t Enter names it Bracket (⇧: one capital). Picture:
+    vr_panels-keyboard.png."""
+    from fission180 import browser_ui, vr_keyboard_core
+
+    tree = browser_ui.widget()
+    body = s["body"]
+    keyboard = s["keyboard"]
+    # (VR's context always has the 3D view: with no Fission window the desktop's active one, the
+    # keyboard finds the field that has the main window's keyboard through it)
+    s["ctx"].view = Gui.ActiveDocument.ActiveView
+    item = tree.row(body.Label)
+    h.check("the body's row is in the browser", item is not None, tree.labels())
+    if item is None:
+        return
+    tree.rename(item)
+    h.wait_for(lambda: getattr(tree, "_renaming", None) is not None, "the body's name field opens")
+    field = tree._renaming.field
+    h.wait_for(lambda: tick() or (keyboard.visible() and keyboard.field is field),
+               "VR's text keyboard comes for the name field")
+    h.check("...not the number pad", not (s["keypad"].visible() and s["keypad"].field is field), s["keypad"].field)
+    labels = [label for label, _rect in keyboard._keys_now()]
+    h.check("a QWERTY with Shift, space, ⌫, Enter and the signs page",
+            all(k in labels for k in list("qwertyuiopasdfghjklzxcvbnm") + ["⇧", "space", "⌫", "Enter", "?123"]),
+            labels)
+    h.check("it sits on the left controller", keyboard.panel.parent == s["ctx"].room.left)
+    h.check("its keys are at least 10 mm (%.1f mm)" % (vr_keyboard_core.KEY_M * 1000), vr_keyboard_core.KEY_M >= 0.010)
+    picture("keyboard", (0.09, -0.17))
+    type_on_keyboard(["⇧", "b", "r", "a", "c", "k", "e", "t"])
+    h.wait_for(lambda: tick() or field.text() == "Bracket", "⇧ b r a c k e t on VR's keyboard: the field reads Bracket")
+    type_on_keyboard(["Enter"])
+    h.wait_for(lambda: tick() or body.Label == "Bracket", "Enter on VR's keyboard: the body is called Bracket")
+    h.wait_for(lambda: tick() or not keyboard.visible(), "the name field closed: VR's keyboard goes")
+
+
+def keypad_password():
+    """Review, round 4 (privacy): a password box (the AI chat's API key box, Fission180ChatKey)
+    gets VR's text keyboard, whose line shows what the desktop shows (its dots), never the key:
+    the headset and Virtual Desktop's stream would show it. k e y typed: the box holds key, the
+    keyboard drew none of its letters."""
+    from fission180 import vr_keyboard_core
+
+    keyboard = s["keyboard"]
+    dialog = s["key_dialog"] = QtWidgets.QDialog()
+    dialog.setWindowTitle("VR key")
+    layout = QtWidgets.QVBoxLayout(dialog)
+    field = QtWidgets.QLineEdit()
+    field.setEchoMode(QtWidgets.QLineEdit.Password)
+    layout.addWidget(field)
+    dialog.resize(260, 70)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the key dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+    drawn = []
+    draw = keyboard._draw
+    keyboard._draw = lambda painter, w, h_, line, keys: (drawn.append("".join(line)), draw(painter, w, h_, line, keys))
+    try:
+        click(aim_widget(panel, field))
+        h.wait_for(lambda: tick() or (keyboard.visible() and keyboard.field is field),
+                   "VR's keyboard comes for the password box")
+        type_on_keyboard(["k", "e", "y"])
+        h.wait_for(lambda: tick() or field.text() == "key", "k e y on VR's keyboard: the password box holds key")
+        tick()
+    finally:
+        del keyboard._draw
+    h.check("the keyboard drew its line while k e y were typed", len(drawn) >= 2, drawn)
+    h.check("the keyboard's line never showed the key's letters", all(not set(t) & set("key") for t in drawn), drawn)
+    h.check("...it shows the box's dots", bool(drawn) and drawn[-1] == vr_keyboard_core.mask("key", True), drawn)
+    dialog.reject()
+    h.wait_for(lambda: tick() or not keyboard.visible(), "the dialog closed: VR's keyboard goes")
+
+
+def keypad_parameters():
+    """The VR audit, item 6: Change Parameters' cells are plain line edits the pad left alone.
+    Clicked in VR (and opened, as the second click of a double-click does): the number pad comes
+    for an Expression cell (a value box: parameters_complete.is_value_box), 5 0 Enter makes the
+    user parameter width 50 mm; and a formula with a name: "= abc" on the pad hands the cell to
+    VR's text keyboard (the round 4 had an ABC page on the pad here), w i d t h ?123 / 2 Enter
+    makes half =width/2 (25 mm)."""
+    from fission180 import parameters, parameters_ui
+
+    doc = App.ActiveDocument
+    parameters.add_user(doc, "width", "mm", "40", favorite=False)
+    parameters.add_user(doc, "half", "mm", "1", favorite=False)
+    dialog = s["params_dialog"] = parameters_ui.ParametersDialog(doc)
+    dialog.show()
+    popups = s["panels"].windows.popups
+    h.wait_for(lambda: tick() or popups.panel_for(dialog) is not None, "the Parameters dialog becomes a panel")
+    panel = popups.panel_for(dialog)
+    table = dialog.user
+    keypad = s["keypad"]
+    keyboard = s["keyboard"]
+
+    def value(name):
+        rows = [r for r in parameters.user_rows(doc) if r["name"] == name]
+        return rows[0]["value"] if rows else None
+
+    def edit_cell(name):
+        rows = [r for r in range(table.rowCount()) if table.item(r, 0).data(QtCore.Qt.UserRole) == name]
+        item = table.item(rows[0], 2)
+        click(aim_widget(panel, table.viewport(), table.visualItemRect(item).center()))
+        table.editItem(item)
+
+        def editor():
+            focus = QtWidgets.QApplication.focusWidget()
+            return focus if isinstance(focus, QtWidgets.QLineEdit) and table.isAncestorOf(focus) else None
+
+        h.wait_for(lambda: tick() or editor() is not None, "%s: the Expression cell's editor is open" % name)
+        cell = editor()
+        h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is cell), "%s: the pad comes for the cell" % name)
+        h.check("%s: ...not VR's keyboard (a value or a formula: the pad, then \"= abc\")" % name,
+                keyboard.field is not cell, keyboard.field)
+        return cell
+
+    edit_cell("width")
+    type_on_pad(["5", "0", "Enter"])
+    h.wait_for(lambda: tick() or abs((value("width") or 0) - 50.0) < 1e-6, "5 0 Enter on the pad: width is 50 mm")
+    h.wait_for(lambda: tick() or not keypad.visible(), "the cell closed: the pad goes")
+    cell = edit_cell("half")
+    type_on_pad(["= abc"])
+    h.wait_for(lambda: tick() or (keyboard.visible() and keyboard.field is cell and not keypad.visible()),
+               "\"= abc\" on the pad: VR's keyboard takes the cell, the pad steps aside")
+    type_on_keyboard(["w", "i", "d", "t", "h", "?123", "/", "2"])
+    h.wait_for(lambda: tick() or cell.text() == "=width/2", "w i d t h ?123 / 2 on VR's keyboard: the cell reads =width/2")
+    type_on_keyboard(["Enter"])
+    h.wait_for(lambda: tick() or abs((value("half") or 0) - 25.0) < 1e-6, "Enter: half = width/2 is 25 mm")
+    dialog.accept()
+    h.wait_for(lambda: tick() or not keypad.visible(), "the dialog closed: the pad goes")
+
+
+def sketch_dimension_pad():
+    """The VR audit, item 1 (BLOCKING): Sketch Dimension's value box (sketch_mode.DimensionEditor,
+    over the 3D view: not drawn in VR) never got the pad. A 40 mm line, D on it, the dimension
+    placed: the pad comes for its box (number page, the value on its top line), 2 5 Enter makes
+    the line 25 mm long."""
+    import Part
+    from Fission180Tests.gui import sketch_input as si
+    from Fission180Tests.gui import sketch_tools_steps as st
+
+    ctx = s["ctx"]
+    ctx.view = Gui.ActiveDocument.ActiveView
+    st.s["sk"] = sk = h.in_sketch()
+    keypad = s["keypad"]
+    V = App.Vector
+    index = sk.addGeometry(Part.LineSegment(V(-60, -30, 0), V(-20, -30, 0)))
+    App.ActiveDocument.recompute()
+    h.fit(iso=False)
+    si.menu_item("CREATE", "Sketch Dimension")
+    h.wait_for(lambda: st.tool_title() == "Sketch Dimension", "Sketch Dimension runs")
+    st.click(V(-30, -30, 0))
+    st.click(V(-30, -42, 0))
+    h.wait_for(lambda: st.session().editor is not None, "the dimension is placed: its value box opens")
+    editor = st.session().editor
+    h.wait_for(lambda: tick() or (keypad.visible() and keypad.field is editor.edit),
+               "the number pad comes for the dimension's value box")
+    h.check("...typing into the box (it has the keyboard)", keypad.mode == "field", keypad.mode)
+    h.check("...not VR's keyboard (a value box is the pad's)", s["keyboard"].field is not editor.edit,
+            s["keyboard"].field)
+    type_on_pad(["2", "5"])
+    h.wait_for(lambda: tick() or editor.edit.text() == "25", "2 5 on the pad: the box reads 25")
+    type_on_pad(["Enter"])
+    h.wait_for(lambda: tick() or abs(sk.Geometry[index].length() - 25.0) < 1e-6,
+               "Enter on the pad: the line is 25 mm long")
+    st.esc()
+    h.wait_for(lambda: tick() or st.tool() is None, "Esc ends Sketch Dimension")
+    h.wait_for(lambda: tick() or not keypad.visible(), "no box shown: the pad goes")
+
+
 def close_vr():
     """Review focus 5: VR closed mid-press."""
     from fission180 import vr_panels
@@ -1256,6 +1605,7 @@ def close_vr():
     h.wait_for(lambda: tick(ray, trigger=1.0) or button.isDown(), "the mirrored button is held down by the laser")
     s["panels"].close()
     s["keypad"].close()
+    s["keyboard"].close()
     s["panels"].close()  # (twice is fine)
     h.wait_for(lambda: not button.isDown(), "closing VR lets the held button go")
     h.check("...without clicking it", len(s["clicks"]) == clicks, s["clicks"])
@@ -1265,12 +1615,13 @@ def close_vr():
     h.check("...and Qt's", QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeDialogs) == s["qt_attribute"])
     h.check("nothing kept for a later start", not App.ParamGet(vr_panels.KEEP_PARAMS).GetBool("DialogKept", False))
     windows = s["panels"].windows
-    h.check("the X panel and the pop-ups are gone", not windows.popups.shown and not windows.x.is_open())
+    h.check("the X panel, the screens and the pop-ups are gone", not windows.popups.shown and not windows.x.is_open()
+            and not windows.screens.panels())
     h.check("the buttons were never re-parented", s["buttons"].parentWidget() is None)
     mirror.destroy()
     h.check("no panel left", not vr_panels.live(), [p.name for p in vr_panels.live()])
     for name in ("buttons", "menu", "menu2", "question", "ask", "value_dialog", "box_dialog", "tall", "note_box",
-                 "combo_dialog", "other", "fresh_dialog"):
+                 "combo_dialog", "other", "fresh_dialog", "params_dialog", "list_window", "key_dialog"):
         widget = s.get(name)
         if widget is not None and vr_panels.alive(widget):
             widget.close()
@@ -1280,9 +1631,9 @@ def close_vr():
 h.run(
     "vr_panels",
     [setup, plain_panel, picture_upright, nearest_wins, press_stays, mirror_buttons, x_panel_opens, x_panel_select,
-     x_panel_expand, x_panel_closes, message_box, dialogs_side_by_side, combo_list, menu_popup,
-     menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box, extrude_pad, extrude_negative,
-     sketch_pad_start, sketch_pad_plane, sketch_pad_line, rectangle("active", False), rectangle("away", True),
-     close_vr],
+     x_panel_expand, x_panel_closes, double_click_list, home_screen, message_box, dialogs_side_by_side, combo_list,
+     menu_popup, menu_closed_by_3d_press, typing_note, task_panel, keypad_line, keypad_fresh, keypad_value_box,
+     keypad_rename, keypad_password, keypad_parameters, extrude_pad, extrude_negative, sketch_pad_start, sketch_pad_plane,
+     sketch_pad_line, rectangle("active", False), rectangle("away", True), sketch_dimension_pad, close_vr],
     paced_by="state",
 )

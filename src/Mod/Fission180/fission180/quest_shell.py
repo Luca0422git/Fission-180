@@ -9,7 +9,8 @@ What it puts in place, each one when its module is imported (quest_mode_core.Aft
 is loaded early for this), or at once when it already is:
 
 - VR (vr_view): the start card is one of VR's layers (vr_start_card: "≡ › New, Open or Recent"
-  while no design is in front);
+  while no design is in front); the PC's Home screen in VR (vr_home, the VR round 4) is off
+  (vr_home_core.HOME_SCREEN): the start card and Recent are the Quest's Home, nothing twice;
 - the ≡ menu and the Y palette (vr_menus): Recent in Home's place on the quick-access row, with
   its page of Home's recent designs; the Simulation and Manufacture workspaces, the drawing,
   simulation and manufacture toolbar tabs, New Drawing, Publish Video and the palette's VR item
@@ -116,6 +117,10 @@ def _vr_view(module):
     _done("vr_view: the start card")
 
 
+def _vr_home_core(module):
+    _hook(module, "HOME_SCREEN", False)
+
+
 # -- the ≡ menu and the palette -------------------------------------------------------------------
 def _vr_menus(module):
     _hook(module, "QUICK", core.QUICK)
@@ -201,6 +206,7 @@ def _scripts_ui(module):
 # module name -> what goes in when it is imported (or at once if it already is)
 HOOKS = {
     "fission180.vr_view": _vr_view,
+    "fission180.vr_home_core": _vr_home_core,
     "fission180.vr_menus": _vr_menus,
     "fission180.browser_core": _browser_core,
     "fission180.update_ui": _update_ui,

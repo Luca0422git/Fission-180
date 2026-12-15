@@ -291,7 +291,12 @@ The wrappers are not edits of `vr_view.py` / `view_ui.py`; the `EMPTY_START` com
 
 `vr_keyboard.py` is a VR layer (`name = "keyboard"`); Quest mode inserts `"vr_keyboard"` into
 `vr_view.LAYER_MODULES` before `"vr_pointer"` (so its panel is seen before the pointer, after the
-number pad). It reuses the pad's machinery without editing `vr_keypad.py`: `vr_panels.Panel` on
+number pad). Since the merge with the PC's VR round 4 (2026-12-15, `merge/vr-round4`) it is in
+`LAYER_MODULES` on a PC too (Luca: "The PC vr release that includes a keyboard"; the round 4's ABC
+page on the number pad was merged into it: one way to type words); Quest mode's insert is then a
+no-op. Value fields stay the pad's, and the pad now also serves Sketch Dimension's box and formula
+boxes such as Change Parameters' cells (the round 4's `vr_keypad.value_field`): the Quest
+journey's QJ4 types the dimension on the pad. It reuses the pad's machinery without editing `vr_keypad.py`: `vr_panels.Panel` on
 `ctx.room.left`, `vr_panels.hand_frame()`, `vr_panels.send_later` for real key presses, the pad's
 colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields to the pad.
 
@@ -332,6 +337,7 @@ colour roles in `vr_look`, and `vr_keypad.value_field()` to leave number fields 
 | `Init.py`, `InitGui.py` | one `try` block each, at the end | section 2 |
 | `fission180/vr_messages.py` | `SCAN_TOOLTIPS = False` (`# QUEST HOOK`, section 17) | Quest mode sets it (`_tooltips_in_vr`, a step of `_launch`); `_refused` also calls `vr_messages.say` |
 | `tools/fission180/xr_check.sh` | its step 4 (follow-up) | runs `quest_mode_check.sh` (pretend headset) after the VR checks; it needs no module build, so it runs even when the build failed |
+| `fission180/vr_home_core.py` | `HOME_SCREEN = True` after `FOLLOW_EVERY_S` | `# QUEST HOOK`, set False by `quest_shell` (merge with the PC's VR round 4: its Home page as a screen in VR stays off on the Quest, where the start card and Recent are Home) |
 | `fission180/vr_menus.py` | `QUICK`, `LEAVE_OUT`, `VIEW_CLASS` after `_WARNED`; the Recent page; filters where the tab, the File page, the workspaces, the toolbar tabs and the document rows are read (section 20) | `# QUEST HOOKS`, set by `quest_shell.py` |
 | `fission180/vr_menus_core.py` | `Menu(quick=, note=)`, `FileMenu(title=, action=, note=)`, `RECENT`, `LINE_M` (defaults: the PC's menu) | section 20 |
 | `fission180/vr_panels.py` | `MODAL_BOX = None` after `_SERIAL`; 2 lines in `MirrorPanel._blocked` | `# QUEST HOOK`, set by `quest_mode._modal_boxes_in_vr` (section 19) |
@@ -875,6 +881,10 @@ a command"). Luca's choice: B on the right controller, a TAP is Esc, HELD while 
 B was unused on the PC too: the same behaviour there (one exception below).
 
 - **B** (`vr_input.ESC_SHIFT`, the right controller's "secondary", already bound in `xr_view.cpp`).
+  (The PC's VR round 4 built B as Esc on press, the left trigger held as Shift, in `vr_keys.py`;
+  merged 2026-12-15: B stays Luca's tap / hold here, a tap with one of VR's own panels open steps
+  back out of it instead of sending Esc, and the left trigger held with no panel open is Shift too:
+  the left trigger had no other job then.)
   `vr_input.Tap`: pressed and let go within Qt's double-click time (`tap_s()`, 0.4 s without Qt)
   with no trigger or A press in between is a tap. `vr_input.shift`: B down, or B was down and a
   button pressed with it is still held (the release of a Shift-click carries Shift too).
@@ -899,8 +909,8 @@ B was unused on the PC too: the same behaviour there (one exception below).
 - **Keyboard Esc** (`vr_keyboard_core.ESC`, bottom row: ?123 Esc ← space → Next Hide): `("key",
   "Escape")` then steps aside.
 - **The pad's "= abc"** (`vr_keypad_core.FORMULA`, `FORMULA_ROWS`: left of Enter, the same pad
-  size), only when VR has its keyboard (`vr_keypad.keyboard_layer`: the Quest; the PC's pad is
-  unchanged): as the first key it types "=" (FreeCAD's bound value fields open their formula box on
+  size), only when VR has its keyboard (`vr_keypad.keyboard_layer`: the Quest, and the PC since
+  the merge with the VR round 4, which brought VR's keyboard to the PC): as the first key it types "=" (FreeCAD's bound value fields open their formula box on
   it), then `vr_keyboard.Layer.take(field, target)` hands the field over and the pad steps aside
   until the field is clicked again. The keyboard types into it until Enter, Esc or Hide, the field
   goes, or the laser clicks a window; a formula box the field opens (a `QDialog` child of the spin

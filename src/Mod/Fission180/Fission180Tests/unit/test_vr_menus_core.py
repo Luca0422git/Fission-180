@@ -587,6 +587,24 @@ class MenuModel(unittest.TestCase):
                                     or oy + oh <= y + 1e-9, (b.action, o.action))
         self.assertEqual(menu().find(("close_vr",)).rect, close.rect)  # (a PC again: unchanged)
 
+    def test_the_ai_panel(self):
+        """Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI working in
+        real time in VR": a row of its own (AI) between the toolbar tabs and VR's section, ticked
+        while the AI panel shows; the same entry closes it."""
+        mm = menu()
+        button = mm.find(("ai_panel",))
+        self.assertIsNotNone(button)
+        self.assertEqual(button.kind, "toggle")
+        self.assertEqual(button.label, core.AI_LABEL)
+        self.assertFalse(button.checked)
+        self.assertTrue(menu(ai=True).find(("ai_panel",)).checked)
+        y = lambda action: mm.find(action).rect[1]  # noqa: E731
+        self.assertLess(y(("tab", "utilities")), y(("ai_panel",)))
+        self.assertLess(y(("ai_panel",)), y(("reset",)))
+        self.assertIn("AI", [text for _rect, text in mm.headers])
+        x, _y, w, _h = button.rect
+        self.assertTrue(near((x, w), (core.PAD, core.MENU_W - 2 * core.PAD)))  # the whole row
+
     def test_hit_gives_the_button(self):
         mm = menu()
         for b in mm.buttons:
@@ -819,6 +837,239 @@ class MessagesPage(unittest.TestCase):
         self.assertTrue(all(back.rect[1] + back.rect[3] <= rect[1] + 1e-9 for rect, _s, _t, _k in page.lines))
         self.assertTrue(any(text == "MESSAGES" for _rect, text in page.headers))
         self.assertLess(page.height, 0.6)  # fits in front of you at arm's length
+
+
+# -- the ≡ menu's View page: the desktop's navigation bar (ribbon_config.NAV_BAR) ---------------------
+
+
+def nav_bar():
+    from fission180 import ribbon_config as cfg
+
+    return cfg.NAV_BAR
+
+
+def nav_items(entries, path=(), names=()):
+    """Every entry of the navigation bar (not separators or sub-menus): [(index path, label path,
+    config entry)], depth first, as the desktop's bar and its drop-downs show them."""
+    out = []
+    for i, entry in enumerate(entries):
+        if entry is None:
+            continue
+        if "submenu" in entry:
+            out += nav_items(entry["submenu"], path + (i,), names + (entry["label"],))
+        else:
+            out.append((path + (i,), names + (entry["label"],), entry))
+    return out
+
+
+def view_entries(state=None, greyed=()):
+    """The bar's entries as vr_menus hands them over: state {label: on} (ticks), greyed labels."""
+    state = state or {}
+    calls = []
+
+    def read(entry, path):
+        calls.append(path)
+        spec = entry.get("checked") or entry.get("toggle")
+        return entry["label"] not in greyed, (state.get(entry["label"], False) if spec else None)
+
+    entries = core.nav_entries(nav_bar(), read)
+    return entries, calls
+
+
+def all_pages(entries, buttons=None):
+    """Every View page (the top one and each sub-menu opened as a page), depth first; buttons: a
+    list that gets every page's buttons, a sub-menu's page's in place of its button (the bar's
+    order)."""
+    pages = []
+
+    def visit(path):
+        page = core.ViewMenu(entries, path)
+        pages.append(page)
+        for b in page.buttons:
+            if b.action[0] == "nav_open":
+                visit(b.action[1])
+            elif buttons is not None:
+                buttons.append(b)
+
+    visit(())
+    return pages
+
+
+def entry_at(entries, path):
+    for i in path[:-1]:
+        entries = entries[i]["submenu"]
+    return entries[path[-1]]
+
+
+class ViewPageModel(unittest.TestCase):
+    """The navigation bar floats over the desktop's 3D view, so VR never shows it (the VR audit,
+    item 8): the ≡ menu has a View page built from the same list (ribbon_config.NAV_BAR), as its
+    File page is built from FILE_MENU, so it can never drift from the desktop."""
+
+    def test_the_main_page_has_its_row(self):
+        mm = menu()
+        row = mm.find(("view_page",))
+        self.assertIsNotNone(row)
+        self.assertEqual(row.kind, "sub")
+        self.assertEqual(row.label, core.VIEW_LABEL)
+        self.assertTrue(near(row.rect[2], mm.width - 2 * core.PAD))  # a whole row
+        y = lambda action: mm.find(action).rect[1]  # noqa: E731
+        self.assertLess(y(("tab", "utilities")), y(("view_page",)))
+        self.assertLess(y(("view_page",)), y(("reset",)))
+        self.assertLess(mm.height, 0.6)
+
+    def test_nav_entries_from_the_bar(self):
+        entries, calls = view_entries()
+        self.assertEqual(len(entries), len(nav_bar()))
+        for entry, conf in zip(entries, nav_bar()):
+            self.assertEqual(entry[1], conf["label"])
+            self.assertEqual(entry[0], "sub" if "submenu" in conf else "item")
+        # read is asked about every entry, with its place in the bar (separators counted)
+        self.assertEqual(sorted(calls), sorted(p for p, _n, _e in nav_items(nav_bar())))
+        self.assertTrue(all(isinstance(p, tuple) for p in calls))
+        # what kind of tick: one of a sub-menu's choices, on / off by itself, or none
+        style = core.nav_level(entries, self.path("Display Settings", "Visual Style"))[1]
+        self.assertEqual({e[4] for e in style}, {"choice"})
+        grid = core.nav_level(entries, self.path("Grid and Snaps"))[1]
+        marks = dict((e[1], e[4]) for e in grid if e is not None)
+        self.assertEqual(marks["Snap to Grid"], "toggle")
+        self.assertIsNone(marks["Grid Settings"])
+        self.assertIsNone(marks["Set Increments"])
+
+    def path(self, *names):
+        """The index path of a sub-menu or an entry, from its labels."""
+        entries, path = nav_bar(), ()
+        for name in names:
+            i = [k for k, e in enumerate(entries) if e is not None and e["label"] == name][0]
+            path += (i,)
+            entries = entries[i].get("submenu", [])
+        return path
+
+    def test_every_entry_of_the_bar_is_there(self):
+        entries, _calls = view_entries()
+        buttons = []
+        pages = all_pages(entries, buttons)
+        found = [b for b in buttons if b.action[0] == "nav"]
+        want = nav_items(nav_bar())
+        self.assertEqual([b.action[1] for b in found], [p for p, _n, _e in want])  # once each, in the bar's order
+        for b in found:
+            self.assertEqual(b.label, entry_at(nav_bar(), b.action[1])["label"])
+        # every sub-menu: a section of its page (its name as the heading) or a page of its own
+        subs = []
+
+        def walk(level, path=()):
+            for i, e in enumerate(level):
+                if e is not None and "submenu" in e:
+                    subs.append((path + (i,), e["label"]))
+                    walk(e["submenu"], path + (i,))
+
+        walk(nav_bar())
+        opened = {b.action[1] for page in pages for b in page.buttons if b.action[0] == "nav_open"}
+        headings = {text for page in pages for _rect, text in page.headers}
+        for path, label in subs:
+            self.assertTrue(path in opened or label.upper() in headings, label)
+
+    def test_ticks_follow_the_state(self):
+        for on in (True, False):
+            entries, _ = view_entries({"Snap to Grid": on, "Wireframe": True, "Incremental Move": not on})
+            top = core.ViewMenu(entries)
+            snap = top.find(("nav", self.path("Grid and Snaps", "Snap to Grid")))
+            self.assertIsNotNone(snap)  # (Grid and Snaps is shown on the View page itself)
+            self.assertEqual((snap.checked, snap.value), (on, "toggle"))
+            inc = top.find(("nav", self.path("Grid and Snaps", "Incremental Move")))
+            self.assertEqual(inc.checked, not on)
+            self.assertFalse(top.find(("nav", self.path("Grid and Snaps", "Grid Settings"))).checked)
+        styles = [b for page in all_pages(entries) for b in page.buttons if b.action[0] == "nav"
+                  and b.action[1][:-1] == self.path("Display Settings", "Visual Style")]
+        self.assertEqual(len(styles), 6)
+        self.assertEqual([b.label for b in styles if b.checked], ["Wireframe"])
+        self.assertEqual({b.value for b in styles}, {"choice"})
+
+    def test_greyed_as_the_desktop(self):
+        entries, _ = view_entries(greyed=("Ambient Occlusion", "Look At"))
+        buttons = {b.label: b for page in all_pages(entries) for b in page.buttons if b.action[0] == "nav"}
+        self.assertFalse(buttons["Ambient Occlusion"].enabled)
+        self.assertFalse(buttons["Look At"].enabled)
+        self.assertTrue(buttons["Snap to Grid"].enabled)
+
+    def test_back_and_the_title(self):
+        entries, _ = view_entries()
+        top = core.ViewMenu(entries)
+        back = top.find(("back",))
+        self.assertIsNotNone(back)
+        self.assertTrue(all(back.rect[1] + back.rect[3] <= b.rect[1] + 1e-9 for b in top.buttons if b is not back))
+        self.assertEqual(top.path, ())
+        self.assertIn(core.VIEW_TITLE, [text for _rect, text in top.headers])
+        deeper = core.ViewMenu(entries, self.path("Display Settings"))
+        self.assertIn(core.VIEW_TITLE + " › DISPLAY SETTINGS", [text for _rect, text in deeper.headers])
+        # the left trigger or Back: one page up, from the top page to the ≡ menu
+        self.assertEqual(core.view_back(self.path("Display Settings", "Visual Style")),
+                         ("view", self.path("Display Settings")))
+        self.assertEqual(core.view_back(self.path("Display Settings")), ("view", ()))
+        self.assertEqual(core.view_back(()), ("main", ()))
+
+    def test_a_path_that_leads_nowhere_is_the_top(self):
+        entries, _ = view_entries()
+        for path in ((99,), (0, 99), self.path("Look At"), self.path("Grid and Snaps", "Snap to Grid")):
+            self.assertEqual(core.ViewMenu(entries, path).path, ())
+            self.assertEqual(core.nav_level(entries, path), ((), entries))
+
+    def test_sections_on_the_page_and_pages_when_too_tall(self):
+        entries, _ = view_entries()
+        top = core.ViewMenu(entries)
+        self.assertTrue(top.inline)
+        headings = [text for _rect, text in top.headers]
+        for name in ("ORBIT", "ZOOM", "GRID AND SNAPS", "VIEWPORTS"):
+            self.assertIn(name, headings)
+        # Display Settings holds sub-menus: a page of its own
+        self.assertIsNotNone(top.find(("nav_open", self.path("Display Settings"))))
+        # its six sub-menus in place would be too tall: each a page of its own
+        display = core.ViewMenu(entries, self.path("Display Settings"))
+        self.assertFalse(display.inline)
+        for name in ("Visual Style", "Environment", "Effects", "Object Visibility", "Camera"):
+            self.assertIsNotNone(display.find(("nav_open", self.path("Display Settings", name))), name)
+        self.assertIsNotNone(display.find(("nav", self.path("Display Settings", "Ground Plane Offset"))))
+
+    def test_inside_apart_hit_fits_and_reads(self):
+        entries, _ = view_entries()
+        for page in all_pages(entries):
+            self.assertLessEqual(page.height, core.VIEW_MAX_H + 1e-9)
+            self.assertEqual((page.scroll_limit, page.doc_rows), (0, 0))
+            for b in page.buttons:
+                x, y, w, h = b.rect
+                self.assertTrue(0 <= x and x + w <= page.width + 1e-9 and 0 <= y and y + h <= page.height + 1e-9)
+                self.assertIs(page.hit(*centre(b)), b, b.action)
+            for a in page.buttons:
+                for b in page.buttons:
+                    if a is b:
+                        continue
+                    ax, ay, aw, ah = a.rect
+                    bx, by, bw, bh = b.rect
+                    apart = (ax + aw <= bx + 1e-9 or bx + bw <= ax + 1e-9 or ay + ah <= by + 1e-9
+                             or by + bh <= ay + 1e-9)
+                    self.assertTrue(apart, (a.action, b.action))
+            for rect, text in page.headers:  # headings never under a button
+                for b in page.buttons:
+                    if b.action == ("back",):
+                        continue
+                    hy, hh = rect[1], rect[3]
+                    self.assertTrue(b.rect[1] + b.rect[3] <= hy + 1e-9 or hy + hh <= b.rect[1] + 1e-9, (text, b.action))
+            # room for the longest name beside its icon and the tick (about 0.55 of the text's height a letter)
+            for b in page.buttons:
+                if b.kind in ("nav", "sub"):
+                    room = b.rect[2] * core.PX_PER_M - 0.016 * core.PX_PER_M - 22
+                    letters = len(b.label) + (2 if b.value == "toggle" else 0) + (2 if b.kind == "sub" else 0)
+                    self.assertGreaterEqual(room, 0.55 * core.TEXT_PX * letters, b.label)
+        self.assertIsNone(core.ViewMenu(entries).hit(-0.01, 0.01))
+
+    def test_its_pose_keeps_the_menus_corner(self):
+        entries, _ = view_entries()
+        vm_, mm = core.ViewMenu(entries), menu()
+        a = core.menu_pose(core.PALETTE_FRAME, vm_.width, vm_.height)
+        b = core.menu_pose(core.PALETTE_FRAME, mm.width, mm.height)
+        corner = lambda pose, w, h: m.add(pose[0], m.qrot(pose[1], (-w / 2, h / 2, 0.0)))  # noqa: E731
+        self.assertTrue(all(near(p, q) for p, q in zip(corner(a, vm_.width, vm_.height),
+                                                        corner(b, mm.width, mm.height))))
 
 
 # -- the ≡ menu's VR page: the green screen, the skybox, smoothing ------------------------------------

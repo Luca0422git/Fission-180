@@ -85,6 +85,102 @@ class Taps(unittest.TestCase):
         layer.close()
 
 
+class Panel:
+    """vr_view.OpenPanel as the layers see it: name, back(name) (its owner steps back inside it:
+    True)."""
+
+    def __init__(self, name, steps=0):
+        self.name = name
+        self.steps = steps
+        self.asked = []
+
+    def back(self, name=None):
+        self.asked.append(name)
+        if self.steps > 0:
+            self.steps -= 1
+            return True
+        return False
+
+
+class PanelDriver(Driver):
+    """Driver with one of VR's left-hand panels open (ctx.open_panel) and a Qt pop-up open or not
+    (vr_buttons._popup_open)."""
+
+    def __init__(self, panel=None, popup=False):
+        Driver.__init__(self)
+        self.panel = panel
+        self.popup = popup
+        self.ctx = None
+
+    def frame(self, dt=1.0 / 72.0, **right):
+        self.time += dt
+        self.previous = vi.read(vi.frame_dict(self.time, right=vi.hand_dict(grip=GRIP, aim=GRIP, **right)),
+                                self.previous)
+        self.ctx = types.SimpleNamespace(frame=self.previous, slots=[], view=None, open_panel=self.panel)
+        saved, vb._popup_open = vb._popup_open, (lambda: self.popup)
+        try:
+            self.layer.update(self.ctx)
+        finally:
+            vb._popup_open = saved
+        self.panel = self.ctx.open_panel
+
+    def tap(self):
+        self.frame()
+        self.frame(secondary=True)
+        self.frame(secondary=True)
+        self.frame()
+
+
+class TapWithAPanelOpen(unittest.TestCase):
+    """The VR round 4's review (its vr_keys, merged here): with the ≡ menu, the Y palette (its pin
+    menu too) or the X panel open, a tap of B steps back out of it as the left trigger does and
+    sends no Esc (on the desktop Esc with a menu open only closes the menu: the tool running and
+    the selection stay)."""
+
+    def test_the_panel_closes_and_no_esc(self):
+        panel = Panel("menu")
+        drv = PanelDriver(panel)
+        drv.tap()
+        self.assertEqual(drv.escapes, [])
+        self.assertIsNone(panel.name)
+        self.assertEqual(panel.asked, ["menu"])
+        drv.tap()
+        self.assertEqual(len(drv.escapes), 1, "nothing open: B's tap is Esc again")
+
+    def test_its_owner_steps_back_first(self):
+        panel = Panel("y", steps=1)  # (a pin menu open, or a group fanned out)
+        drv = PanelDriver(panel)
+        drv.tap()
+        self.assertEqual((panel.name, drv.escapes), ("y", []))
+        drv.tap()
+        self.assertEqual((panel.name, drv.escapes), (None, []))
+        self.assertEqual(panel.asked, ["y", "y"])
+
+    def test_held_for_a_shift_click_steps_nothing_back(self):
+        panel = Panel("x", steps=5)
+        drv = PanelDriver(panel)
+        drv.frame()
+        drv.frame(secondary=True)
+        drv.frame(secondary=True, trigger=1.0)
+        drv.frame(secondary=True)
+        drv.frame()
+        self.assertEqual((panel.asked, drv.escapes), ([], []), "B held while clicking is Shift only")
+
+    def test_a_qt_pop_up_over_the_panel_gets_esc(self):
+        panel = Panel("x")
+        drv = PanelDriver(panel, popup=True)
+        drv.tap()
+        self.assertEqual((panel.name, panel.asked, len(drv.escapes)), ("x", [], 1))
+
+    def test_a_plain_name_and_a_closed_panel(self):
+        drv = PanelDriver("x")
+        drv.tap()
+        self.assertEqual((drv.ctx.open_panel, drv.escapes), (None, []))
+        drv = PanelDriver(Panel(None))
+        drv.tap()
+        self.assertEqual(len(drv.escapes), 1)
+
+
 class Widget:
     """A stand-in for a live Qt widget (objectName answers)."""
 

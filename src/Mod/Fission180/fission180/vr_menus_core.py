@@ -43,14 +43,18 @@ tool lit where it is now).
 
 The ≡ menu (Menu): rows of buttons, top to bottom: the open documents (each with its x), quick
 access (Home, File, New, Open, Save, Undo, Redo: Luca's sketch 3; on the Quest Recent is in
-Home's place, quest_shell_core.QUICK), the workspaces, the toolbar tabs, and VR's own section
-(reset to true size, close VR, Hologram and the draw styles, the VR page and the Messages page).
-File turns the menu to its File page (FileMenu): the desktop's File menu
-(ribbon_config.FILE_MENU), two to a row, with Back; Recent to its Recent page (a FileMenu titled
-RECENT: Home's recent designs). Messages turns it to the Messages page (MessagesMenu): what VR's
-message line said and Fission's own report lines, newest first, with Back. A note (one dim line,
-the Quest's "... are on the PC") can stand under the workspaces and at the end of a page. The VR
-page (VrMenu): the green-screen colour
+Home's place, quest_shell_core.QUICK), the workspaces, the toolbar tabs, the AI panel (one row: it
+opens and closes the desktop's AI panel, which VR then shows: vr_ai), and VR's own section (reset
+to true size, close VR, Hologram and the draw styles, the VR page and the Messages page). File
+turns the menu to its File page (FileMenu): the desktop's File menu (ribbon_config.FILE_MENU), two
+to a row, with Back; Recent to its Recent page (a FileMenu titled RECENT: Home's recent designs).
+Messages turns it to the Messages page (MessagesMenu): what VR's message line said and Fission's
+own report lines, newest first, with Back. A note (one dim line, the Quest's "... are on the PC")
+can stand under the workspaces and at the end of a page. The row "Navigation bar: display, grid,
+snaps" turns it to its View page (ViewMenu): the desktop's navigation bar (ribbon_config.NAV_BAR:
+orbit, zoom, Display Settings with the visual styles, Grid and Snaps, Viewports), which floats
+over the desktop's 3D view and so is never in VR; sub-menus are sections, or pages of their own
+when they would not fit. The VR page (VrMenu): the green-screen colour
 as three sliders R, G, B (0-255, Virtual Desktop's own numbers), Keying on / off, presets, a
 warning when the look uses a colour near the key; the skybox; smoothing. It reads and changes
 vr_settings through Settings (the round-2 plan's contracts, with fallbacks).
@@ -115,6 +119,9 @@ MENU_TOP = 0.10  # the menu's top edge above the controller
 # quick access: labels of ribbon_config.QUICK_ACCESS, and File (the desktop's quick-access Menu
 # button holds it; here it opens the File page)
 QUICK = ("Home", "File", "New", "Open", "Save", "Undo", "Redo")
+# the AI panel's row (Luca, 2026-12-14: "I'd like to be able to open the AI tab and see the AI
+# working in real time in VR"): ticked while the desktop's AI panel shows (VR shows it too, vr_ai)
+AI_LABEL = "AI panel: Chat · Activity"
 FILE = "File"
 # QUEST HOOK (fission180/quest_mode.py sets it to "Quit Fission 180"; None on a PC): on the Quest
 # VR is the only screen, so the VR section's Close VR becomes this button, the menu's last row
@@ -630,10 +637,11 @@ class Button:
     the menu's top-left corner; action: a tuple (vr_menus runs it); kind: "doc", "close", "quick",
     "choice", "toggle", "action", "swatch" (a colour preset), "slider" (dragged with the laser),
     "page" (opens the VR page), "link" (opens the Messages page), "file" (an entry of the File
-    page); checked: shown as the current
-    choice (a slider: the one the stick nudges); enabled: False shows it greyed (it does nothing);
-    value: a slider's number (0-255), a swatch's colour (r, g, b) 0-255 (the VR page's button: the
-    key colour, None with keying off)."""
+    page), "nav" (an entry of the View page: value "toggle" or "choice", its kind of tick), "sub"
+    (opens a page: the View page, a sub-menu of it); checked: shown as the current choice (a
+    slider: the one the stick nudges); enabled: False shows it greyed (it does nothing); value: a
+    slider's number (0-255), a swatch's colour (r, g, b) 0-255 (the VR page's button: the key
+    colour, None with keying off)."""
 
     __slots__ = ("rect", "action", "label", "kind", "checked", "enabled", "value")
 
@@ -663,10 +671,11 @@ class Menu:
     hologram: on; style: a DRAW_STYLES name; key: the green-screen colour (r, g, b) 0-255, None
     with keying off (the VR page's button shows it); doc_rows: room for this many documents
     (doc_rows_for by default; scroll: the first one shown); quick: the quick-access row's labels
-    (QUICK; the Quest's has RECENT); note: one dim line under the workspaces ("" none)."""
+    (QUICK; the Quest's has RECENT); note: one dim line under the workspaces ("" none); ai: the AI
+    panel shows (its row, AI, between the toolbar tabs and VR's section, is ticked)."""
 
     def __init__(self, docs, current_doc, workspaces, current_workspace, tabs, current_tab, hologram=False,
-                 style="as_is", key=None, doc_rows=None, scroll=0, quick=QUICK, note=""):
+                 style="as_is", key=None, doc_rows=None, scroll=0, quick=QUICK, note="", ai=False):
         docs = list(docs)
         quick = tuple(quick) or QUICK
         self.doc_rows = doc_rows_for(len(docs)) if doc_rows is None else max(1, int(doc_rows))
@@ -703,6 +712,14 @@ class Menu:
             self.notes.append(((PAD, y - PAD, inner, LINE_M), str(note)))
             y += LINE_M
         y = self._grid(y, "TOOLBAR", [(("tab", t), title, "choice", t == current_tab) for t, title in tabs])
+        # the View page: the desktop's navigation bar (ViewMenu)
+        self._add((PAD, y, inner, ROW_M), ("view_page",), VIEW_LABEL, "sub")
+        y += ROW_M + PAD
+        # the AI panel (opened and closed by the same row, as UTILITIES > AI does)
+        self.headers.append(((PAD, y, inner, HEAD_M), "AI"))
+        y += HEAD_M
+        self._add((PAD, y, inner, ROW_M), ("ai_panel",), AI_LABEL, "toggle", bool(ai))
+        y += ROW_M + PAD
         # VR's own section
         self.headers.append(((PAD, y, inner, HEAD_M), "VR"))
         y += HEAD_M
@@ -873,6 +890,162 @@ class MessagesMenu:
         for k, (stamp, text, kind) in enumerate(rows[self.scroll:self.scroll + MESSAGE_ROWS]):
             self.lines.append(((PAD, y + k * MESSAGE_LINE_M, inner, MESSAGE_LINE_M), stamp, text, kind))
         self.height = y + MESSAGE_ROWS * MESSAGE_LINE_M + PAD
+
+    def hit(self, x, y):
+        for button in self.buttons:
+            if button.contains(x, y):
+                return button
+        return None
+
+    def find(self, action):
+        for button in self.buttons:
+            if button.action == action:
+                return button
+        return None
+
+
+# -- the ≡ menu's View page: the desktop's navigation bar ----------------------------------------
+
+VIEW_LABEL = "Navigation bar: display, grid, snaps"  # the ≡ menu's row that opens the View page
+VIEW_TITLE = "NAVIGATION BAR"
+VIEW_W = 0.42  # two to a row, room for "Wireframe with Visible Edges Only" beside its icon
+VIEW_COLUMNS = 2
+VIEW_MAX_H = 0.55  # a page taller than this with its sub-menus in place opens them as pages
+
+
+def nav_entries(entries, read, path=()):
+    """The navigation bar's entries (ribbon_config.NAV_BAR, or a sub-menu of it) as ViewMenu
+    takes them: None for a separator, ("sub", label, entries) for a sub-menu, ("item", label,
+    enabled, checked, mark) for an entry. read(entry, path) -> (enabled, checked) is what the
+    desktop shows for it now (vr_menus: resolved, greyed and ticked as the bar's button or
+    drop-down); path: its place in the bar, indices with the separators counted. mark: "choice"
+    (one of a sub-menu's choices, ticked when it is the current one: ribbon_config's checked=),
+    "toggle" (on or off by itself: toggle=) or None (no tick; checked None)."""
+    out = []
+    for i, entry in enumerate(entries):
+        here = path + (i,)
+        if entry is None:
+            out.append(None)
+        elif "submenu" in entry:
+            out.append(("sub", entry.get("label", ""), nav_entries(entry["submenu"], read, here)))
+        else:
+            enabled, checked = read(entry, here)
+            mark = "choice" if entry.get("checked") else "toggle" if entry.get("toggle") else None
+            checked = None if mark is None or checked is None else bool(checked)
+            out.append(("item", entry.get("label", ""), bool(enabled), checked, mark))
+    return tuple(out)
+
+
+def nav_level(entries, path):
+    """(path, the entries shown there): the sub-menus opened along path (indices with the
+    separators counted); a path that does not lead to a sub-menu: the top ((), entries)."""
+    level = entries
+    for i in path:
+        entry = level[i] if 0 <= i < len(level) else None
+        if entry is None or entry[0] != "sub":
+            return (), entries
+        level = entry[2]
+    return tuple(path), level
+
+
+def view_back(path):
+    """Where Back (or the left trigger) goes from the View page at path: (page, path), one
+    sub-menu up; from the top, the ≡ menu ("main", ())."""
+    path = tuple(path)
+    return ("view", path[:-1]) if path else ("main", ())
+
+
+def _leaf(entry):
+    """A sub-menu of entries only (no sub-menus in it): shown in place, as a section."""
+    return entry[0] == "sub" and all(e is None or e[0] == "item" for e in entry[2])
+
+
+class ViewMenu:
+    """The ≡ menu's View page: the desktop's navigation bar (the bar floats over the desktop's
+    3D view, so VR never shows it), from the same list (nav_entries of ribbon_config.NAV_BAR) so
+    it can never drift from the desktop. Back and the page's name at the top. The page at path
+    shows its sub-menu's entries in the bar's order, VIEW_COLUMNS to a row (a separator starts a
+    new row, a little apart); a sub-menu of entries only is a section in place (its name as the
+    heading: ORBIT, GRID AND SNAPS ...), one holding sub-menus a button that opens it as a page
+    (Display Settings). When the sections in place would make the page taller than VIEW_MAX_H,
+    every sub-menu of that page opens as a page of its own (inline False).
+
+    Entries: kind "nav", action ("nav", path), value the mark ("toggle": ☑ / ☐; "choice": lit
+    when current), checked, enabled; a sub-menu's button: kind "sub", action ("nav_open", path).
+    The same reading as Menu (width, height, buttons, headers, scroll_limit, hit, find)."""
+
+    def __init__(self, entries, path=()):
+        self.path, level = nav_level(entries, path)
+        names, here = [], entries
+        for i in self.path:
+            names.append(here[i][1])
+            here = here[i][2]
+        self.title = " › ".join([VIEW_TITLE] + [name.upper() for name in names])
+        self.width = VIEW_W
+        self.doc_rows = 0
+        self.scroll = self.scroll_limit = 0
+        self.inline = True
+        self._build(level)
+        if self.height > VIEW_MAX_H:
+            self.inline = False
+            self._build(level)
+
+    def _build(self, level):
+        self.buttons = []
+        self.headers = []
+        inner = VIEW_W - 2 * PAD
+        self._cell_w = (inner - (VIEW_COLUMNS - 1) * GAP) / VIEW_COLUMNS
+        back = (inner - (COLUMNS - 1) * GAP) / COLUMNS  # (as wide as a cell of the ≡ menu)
+        self.buttons.append(Button((PAD, PAD, back, ROW_M), ("back",), "‹ Back", "action"))
+        self.headers.append(((PAD + back + GAP, PAD, inner - back - GAP, ROW_M), self.title))
+        self._y = PAD + ROW_M + PAD
+        self._col = 0
+        self._apart = False
+        self._placed = 0
+        for i, entry in enumerate(level):
+            self._place(entry, self.path + (i,))
+        self._new_row()
+        self.height = self._y - GAP + PAD
+
+    def _new_row(self):
+        if self._col:
+            self._y += ROW_M + GAP
+            self._col = 0
+
+    def _cell(self, action, label, kind, enabled=True, checked=False, value=None):
+        if self._apart:
+            self._y += PAD - GAP
+            self._apart = False
+        x = PAD + self._col * (self._cell_w + GAP)
+        self.buttons.append(Button((x, self._y, self._cell_w, ROW_M), action, label, kind, checked, enabled, value))
+        self._placed += 1
+        self._col += 1
+        if self._col == VIEW_COLUMNS:
+            self._y += ROW_M + GAP
+            self._col = 0
+
+    def _place(self, entry, path, in_section=False):
+        if entry is None:  # a separator: the next part starts a new row, a little apart
+            self._new_row()
+            self._apart = self._placed > 0
+            return
+        if entry[0] == "sub":
+            if self.inline and not in_section and _leaf(entry):
+                self._new_row()
+                if self._placed:
+                    self._y += PAD - GAP
+                self._apart = False
+                self.headers.append(((PAD, self._y, VIEW_W - 2 * PAD, HEAD_M), entry[1].upper()))
+                self._y += HEAD_M
+                for j, inner in enumerate(entry[2]):
+                    self._place(inner, path + (j,), True)
+                self._new_row()
+                self._apart = True  # (what follows the section: a little apart)
+                return
+            self._cell(("nav_open", path), entry[1], "sub")
+            return
+        _kind, label, enabled, checked, mark = entry
+        self._cell(("nav", path), label, "nav", enabled, bool(checked), mark)
 
     def hit(self, x, y):
         for button in self.buttons:

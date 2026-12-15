@@ -1,11 +1,22 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The right controller's B in VR (Luca, 2026-12-14): a TAP is the Esc key; HELD while the
 trigger or A clicks, the click carries Shift (vr_pointer and vr_panels add the Shift:
-vr_input.shift). This layer of the VR app (contract C4, name "buttons") sends the Esc.
+vr_input.shift). This layer of the VR app (contract C4, name "buttons") sends the Esc. (The VR
+round 4 built B as Esc a second time, vr_keys; merged here: its step back out of VR's own panels
+below, its left trigger held as Shift in vr_view and pointer.modifiers().)
 
 A tap is B pressed and let go within Qt's double-click time (about 0.4 s) with no click in
-between (vr_input.Tap): B held for a Shift-click never also sends Esc. The Esc goes, just after
-the VR frame, where a real keyboard's Esc would go:
+between (vr_input.Tap): B held for a Shift-click never also sends Esc.
+
+With one of VR's own left-hand panels open (ctx.open_panel: X, the Y palette and its pin menu,
+the ≡ menu) a tap steps back out of it as the left trigger does (vr_app_core.b_press: a fanned-out
+group folds back, the pin menu or a page of the ≡ menu closes first, else the panel closes) and
+sends no Esc: on the desktop Esc with a menu open only closes the menu (the VR round 4's review:
+B cancelled the tool running, or cleared the selection, through the menu). A Qt pop-up over the
+panel (a row's right-click menu) is on top: the Esc goes to it.
+
+Otherwise the Esc goes, just after the VR frame, where a real keyboard's Esc would go
+(vr_app_core.escape_route):
 
 - to the open pop-up menu, when one is open (it closes);
 - to the field VR is typing into (the VR keyboard's or the number pad's: a dimension's box, a
@@ -26,7 +37,7 @@ On a PC with VR B was unused: the same rules there (the PC has a keyboard, B is 
 Never lets an exception out: one log line, VR goes on.
 """
 
-from . import vr_input, warn
+from . import vr_app_core, vr_input, warn
 
 ESC_TEXT = "\x1b"
 
@@ -75,25 +86,38 @@ def typed_field(ctx):
 
 
 def escape_target(ctx):
-    """Where B's Esc goes (see the module's text), or None (nothing to send it to)."""
+    """Where B's Esc goes (see the module's text; the order: vr_app_core.escape_route), or None
+    (nothing to send it to)."""
     _QtCore, _QtGui, QtWidgets = _qt()
     popup = QtWidgets.QApplication.activePopupWidget()
-    if popup is not None:
+    field = typed_field(ctx) if popup is None else None
+    modal = QtWidgets.QApplication.activeModalWidget() if popup is None and field is None else None
+    route = vr_app_core.escape_route(popup is not None, field is not None, modal is not None,
+                                     _in_view_workspace(), _on_the_quest())
+    if route == "popup":
         return popup
-    field = typed_field(ctx)
-    if field is not None:
+    if route == "field":
         return field
-    modal = QtWidgets.QApplication.activeModalWidget()
-    if modal is not None:
+    if route == "dialog":
         focus = modal.focusWidget()
         return focus if focus is not None else modal
     view = getattr(ctx, "view", None)
-    if view is None or (_in_view_workspace() and not _on_the_quest()):
+    if route != "view" or view is None:
         return None
     try:
         return view.graphicsView()  # (where a real keyboard sends its keys in the 3D view)
     except Exception:
         return None
+
+
+def _popup_open():
+    """True while a Qt pop-up is open (a menu, the marking menu, Select Other, a drop-down list).
+    Never raises."""
+    try:
+        _QtCore, _QtGui, QtWidgets = _qt()
+        return QtWidgets.QApplication.activePopupWidget() is not None
+    except Exception:
+        return False
 
 
 def _in_view_workspace():
@@ -205,9 +229,29 @@ class Layer:
             right = frame.hands[1] if frame is not None else None
             if self.tap.update(right, vr_input.tap_s()):
                 self.taps += 1
+                if self.panel_back(ctx):
+                    self.sent.append(("panel", "back"))
+                    return  # (one of VR's own panels was open: B stepped back out of it, no Esc)
                 self.escape(ctx)
         except Exception as exc:
             self._warn_once("B", exc)
+
+    def panel_back(self, ctx):
+        """A tap of B with a left-hand panel open (ctx.open_panel: vr_view.OpenPanel, or a plain
+        name) and no Qt pop-up over it: one step back out of it, as the left trigger does
+        (vr_app_core.b_press). True when it stepped back (then no Esc goes out)."""
+        panel = getattr(ctx, "open_panel", None)
+        name = getattr(panel, "name", panel)
+        if name is None:
+            return False
+        after, escape = vr_app_core.b_press(name, getattr(panel, "back", None), popup=_popup_open())
+        if escape:
+            return False
+        if hasattr(panel, "name"):
+            panel.name = after
+        else:
+            ctx.open_panel = after
+        return True
 
     def escape(self, ctx):
         """Esc where it goes (escape_target), just after the VR frame (what it does may open or

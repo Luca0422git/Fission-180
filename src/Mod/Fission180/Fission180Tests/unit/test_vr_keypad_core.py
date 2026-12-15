@@ -96,7 +96,7 @@ class Keys(unittest.TestCase):
         self.assertIn(core.ENTER, rects)
         self.assertIn(core.NEXT, rects)
         self.assertGreater(rects[core.ENTER][2], 3 * core.KEY_M)  # a wide Enter bar
-        self.assertEqual(core.ROWS[-1], (core.ENTER,))
+        self.assertEqual(core.ROWS[-1], (core.ENTER,))  # (with VR's keyboard: "= abc" beside it, FORMULA_ROWS)
 
     def test_every_key_once(self):
         _w, _h, keys = core.layout()
@@ -314,6 +314,65 @@ class CaretBack(unittest.TestCase):
             self.assertIsNone(core.caret_after(shown, pad), (shown, pad))
 
 
+class WordsAreTheKeyboards(unittest.TestCase):
+    """The VR round 4 gave the pad an ABC page for words (names, SKETCH > Text, a search, a name in
+    a formula); the merge with the Quest's text keyboard (merge/vr-round4) kept ONE way to type
+    words: VR's keyboard (vr_keyboard_core), on the PC and the Quest. The pad keeps the values and
+    hands a field to the keyboard with "= abc" (FormulaKey above). What the round 4 tested on the
+    ABC page is tested here on the way that stays."""
+
+    def labels(self, formula=False):
+        return [label for label, _rect in core.layout(formula=formula)[2]]
+
+    def test_the_pad_has_no_letters(self):
+        for formula in (False, True):
+            for label in self.labels(formula):
+                self.assertFalse(len(label) == 1 and label.isalpha(), label)
+
+    def test_a_letter_on_the_pad_types_nothing(self):
+        t = core.Typing()
+        self.assertEqual(t.press("q", "1"), [])
+
+    def test_a_formula_with_a_name_pad_then_keyboard(self):
+        """width/2 in a value box (the round 4's "a formula across both pages"): "= abc" on the
+        pad types "=" and hands the field over, VR's keyboard types the rest (its signs page has
+        "/" and the digits)."""
+        from fission180 import vr_keyboard_core as kb
+
+        field = Field("12 mm")
+        actions = core.Typing().press(core.FORMULA, field.text)
+        self.assertIn((core.TO_KEYBOARD,), actions)
+        field.apply([a for a in actions if a[0] != core.TO_KEYBOARD])
+        typing = kb.Typing()
+        for label in ["w", "i", "d", "t", "h", kb.SYMBOLS, "/", "2"]:
+            for action in typing.press(label):
+                if action[0] == kb.TEXT:
+                    field.text += action[1]
+        self.assertEqual(field.text, "=width/2")
+
+    def test_a_name_with_a_capital_on_the_keyboard(self):
+        """The round 4's "Shift once is one capital", on VR's keyboard: ⇧ b r a c k e t."""
+        from fission180 import vr_keyboard_core as kb
+
+        typing, text = kb.Typing(), ""
+        for label in [kb.SHIFT] + list("bracket"):
+            for action in typing.press(label):
+                if action[0] == kb.TEXT:
+                    text += action[1]
+        self.assertEqual(text, "Bracket")
+
+    def test_enter_in_a_text_of_several_lines_is_a_new_line(self):
+        """SKETCH > Text's box holds lines: on VR's keyboard Enter is the Return key there (a new
+        line) and the keyboard stays; in a one-line field Enter takes it and steps aside."""
+        from fission180 import vr_keyboard_core as kb
+
+        several = kb.Typing().press(kb.ENTER, True)
+        one = kb.Typing().press(kb.ENTER, False)
+        self.assertIn((kb.KEY, "Return"), several)
+        self.assertNotIn((kb.DONE,), several)
+        self.assertIn((kb.DONE,), one)
+
+
 class KeyCodes(unittest.TestCase):
     def test_names(self):
         self.assertEqual(core.key_name("7"), "Key_7")
@@ -322,6 +381,7 @@ class KeyCodes(unittest.TestCase):
         self.assertEqual(core.key_name("-"), "Key_Minus")
         self.assertEqual(core.key_name("m"), "Key_M")
         self.assertEqual(core.key_name("("), "Key_ParenLeft")
+        self.assertEqual(core.key_name(" "), "Key_Space")
 
 
 _S = math.sqrt(0.5)

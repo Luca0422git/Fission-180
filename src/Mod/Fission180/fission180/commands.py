@@ -124,7 +124,9 @@ def preferred(name):
 
 def tell(msg):
     """A short message next to the mouse pointer (and in the log), for when a command
-    cannot start: silence made it look like the keys and buttons were broken."""
+    cannot start: silence made it look like the keys and buttons were broken. In VR, where no
+    tooltip is seen, the same words show in VR's message line (vr_messages wraps this function
+    while VR runs)."""
     log(msg)
     try:
         from .compat import QtCore, QtGui, QtWidgets

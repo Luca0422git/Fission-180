@@ -905,7 +905,7 @@ class DeskFreePointer(vp.Pointer):
         return None
 
     def _mouse_event(self, kind, name=None, steps=0):
-        return kind
+        return kind if name in (None, "left") else "%s %s" % (kind, name)
 
     def _send(self, gl, camera, pixel, make, refit=None):
         if refit is not None:
@@ -1049,7 +1049,9 @@ class DoubleClickInTheView(unittest.TestCase):
     """A second trigger press within Qt's double-click time (0.4 s without Qt) and a few pixels of
     the first goes to the 3D view as a double click, as Qt sends a real mouse's (press, release,
     double-click, release): a placed sketch dimension is edited by double-clicking it. Timed by
-    the VR frames' own clock (WeightedDriver: 72 frames a second), nothing waits."""
+    the VR frames' own clock (WeightedDriver: 72 frames a second), nothing waits. Two quick
+    clicks of a shaky hand (its aim turned less than a degree: vr_pointer_core.hand_still) are
+    one too (the VR round 4)."""
 
     def setUp(self):
         self._grabbed = vp.handle_grabbed
@@ -1116,6 +1118,40 @@ class DoubleClickInTheView(unittest.TestCase):
         drv.layer.update(ctx)
         self.click(drv)
         self.assertEqual(self.kinds(drv)[-2:], ["press", "release"])
+
+    def test_a_double_click_with_a_trigger_pulls_jerk(self):
+        """The VR round 4: the hand's aim turned 0.7 degrees between the two pulls (more than
+        DOUBLE_PX where the drawn laser lands); still one double click."""
+        drv = WeightedDriver()
+        for _ in range(40):
+            drv.frame()  # (the drawn laser on the aim)
+        self.click(drv)
+        self.click(drv, aim=turned_aim(0.7))
+        self.assertEqual(self.kinds(drv), ["press", "release", "double", "release"])
+
+    def test_two_quick_clicks_on_two_spots_are_two_clicks(self):
+        """The VR round 4: the hand turned 6 degrees between them (no shaky hand: two clicks)."""
+        drv = WeightedDriver()
+        for _ in range(40):
+            drv.frame()
+        self.click(drv)
+        for i in range(1, 4):
+            drv.frame(aim=turned_aim(2.0 * i))
+        self.click(drv, aim=turned_aim(6.0))
+        self.assertEqual(self.kinds(drv), ["press", "release", "press", "release"])
+
+    def test_a_twice_is_the_right_buttons_double_click(self):
+        """A is the right button (vr_input.RIGHT_CLICK): two quick presses make a right double
+        click, as Qt makes one out of a real mouse's (the round 4's rule, "A is never doubled",
+        was dropped in the merge: one double-click rule, Qt's)."""
+        drv = WeightedDriver()
+        for _ in range(40):
+            drv.frame()
+        for _ in range(2):
+            drv.frame(primary=True)
+            drv.frame(primary=False)
+            drv.frame()
+        self.assertEqual(self.kinds(drv), ["press right", "release right", "double right", "release right"])
 
 
 class NoRightHand(unittest.TestCase):

@@ -37,7 +37,14 @@ would expand another half circle with all tools in the dropdown."
   entries run what the desktop's run, greyed as there; Back or the left trigger go back), the
   workspaces (ribbon_ui.switch_workspace, as the workspace button's menu), the
   toolbar tabs (a click on the desktop ribbon's own tab button, so the Y palette shows it too),
-  and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
+  the View page (the row "Navigation bar: display, grid, snaps": the desktop's navigation bar,
+  which floats over the desktop's 3D view and so is never in VR, from the same list,
+  ribbon_config.NAV_BAR: each entry runs what the bar's button or drop-down runs, greyed and
+  ticked as there, and the page stays open, so a tick changes in front of you; its sub-menus are
+  sections or pages, Back or the left trigger go one page up; Grid Settings and Set Increments
+  open the desktop's dialogs, which VR shows on the left of the controller),
+  the AI panel (one row, ticked while it shows: it opens and closes the desktop's AI panel as
+  UTILITIES > AI does, and VR shows it on the left controller: vr_ai.py), and VR's own section: Reset to true size, Close VR, Hologram (View's button: view_ui),
   FreeCAD's draw styles, and the VR page: the green-screen colour as R, G, B sliders (dragged
   with the laser + trigger; the left stick left / right nudges the one the laser last touched by
   1), Keying on / off, presets, a warning when the look uses a colour near the key
@@ -1123,15 +1130,18 @@ class MenuUI:
         self.shown = False
         self.panel = None
         self.panel_size = None
-        self.model = None  # vr_menus_core.Menu (FileMenu on the File and Recent pages, VrMenu on the VR page,
-        # MessagesMenu on the Messages page)
-        self.page = "main"  # or "file": the desktop's File menu; "recent": Home's recent designs; "vr": the VR
-        # page; "messages"
+        self.model = None  # vr_menus_core.Menu (FileMenu on the File and Recent pages, ViewMenu on the View page,
+        # VrMenu on the VR page, MessagesMenu on the Messages page)
+        self.page = "main"  # or "file": the desktop's File menu; "recent": Home's recent designs; "view": its
+        # navigation bar; "vr": the VR page; "messages"
         self.messages_scroll = 0  # the Messages page's first line shown
         self.file_entries = None  # the File page's _Command per entry (None: a separator)
         self.recent = []  # the Recent page's rows: (name, path, found)
         self.recent_data = None  # what the Recent page shows (read when it opens)
         self.doc_tabs = []  # the document rows' tab indices (the Quest lists only tabs VR can show)
+        self.view_path = ()  # the View page: the navigation bar's sub-menus opened (vr_menus_core.ViewMenu)
+        self.view_commands = None  # the View page's _Command per entry, by its place in the bar
+        self.view_available = None  # the commands Fission 180 has (registry), when the page opened
         self.data = None  # what the model was made from
         self.icons = []  # the document tabs' icons
         self.hover = None
@@ -1167,6 +1177,8 @@ class MenuUI:
             return self._read_file(), []
         if self.page == "recent":
             return self._read_recent(), []
+        if self.page == "view":
+            return self._read_view(), []
         if self.page == "vr":
             return self._read_vr(ctx), []
         if self.page == "messages":
@@ -1223,7 +1235,7 @@ class MenuUI:
         key = settings.rgb() if settings.keying() else None
         self._report(settings)
         data = (tuple(docs), current, workspaces, workspace, tuple(tabs), tab, hologram, self.style, key, tuple(QUICK),
-                note)
+                note, bool(_safely("the AI panel", _ai_shown)))
         return data, icons
 
     def _settings(self, ctx):
@@ -1299,6 +1311,43 @@ class MenuUI:
         entries = [c for c in self.file_entries or [] if c is not None]
         return entries[index] if 0 <= index < len(entries) else None
 
+    def _read_view(self):
+        """The View page: the desktop's navigation bar (ribbon_config.NAV_BAR, what navbar_ui.NavBar
+        is built from), each entry resolved, greyed and ticked as the bar shows it: its own buttons
+        greyed only when the command is not in Fission 180, the entries of its drop-downs as
+        ribbon_ui.build_menu greys and ticks them when they open."""
+        if self.view_commands is None:
+            from . import registry
+
+            self.view_commands = {}
+            self.view_available = registry.available_commands()
+        busy = _busy()
+
+        def read(entry, path):
+            command = self._view_command(path, entry)
+            command.refresh(busy)
+            if len(path) == 1:  # (a button of the bar itself: navbar_ui.NavBar)
+                command.enabled = bool(command.resolved)
+            return command.enabled, command.checked
+
+        return ("view", self.view_path, core.nav_entries(cfg.NAV_BAR, read))
+
+    def _view_command(self, path, entry=None):
+        """The View page's _Command for the bar's entry at path (made when first asked), or None."""
+        commands = self.view_commands if self.view_commands is not None else {}
+        command = commands.get(path)
+        if command is None:
+            entry = entry if entry is not None else _nav_entry(path)
+            if entry is None or "submenu" in entry:
+                return None
+            available = self.view_available
+            if available is None:
+                from . import registry
+
+                available = self.view_available = registry.available_commands()
+            command = commands[path] = _Command(entry, available)
+        return command
+
     def _turn(self, page):
         """The ≡ menu shows its main page, its File page or its VR page (from the next frame on)."""
         self._flush()
@@ -1313,17 +1362,38 @@ class MenuUI:
             self.messages_scroll = 0  # (the newest first)
         if page == "recent":
             self.recent_data = None  # (read afresh each time it opens)
+        if page == "view":
+            self.view_path = ()
+            self.view_commands = None  # (resolved afresh each time it opens)
         self.read_at = 0.0
         self.dirty = True
 
     def back(self):
         """The left trigger (it backs out): on the File, Recent, VR or Messages page, back to the
-        ≡ menu, which stays open (True); on the main page False (the menu closes)."""
-        if not self.shown or self.page not in ("file", "recent", "vr", "messages"):
+        ≡ menu, which stays open (True); on the View page one page up (vr_menus_core.view_back); on
+        the main page False (the menu closes)."""
+        if not self.shown or self.page not in ("file", "recent", "vr", "messages", "view"):
             return False
-        self._turn("main")
+        self._back()
         _buzz(self.owner.ctx, 0.3)
         return True
+
+    def _back(self):
+        """Back (the button or the left trigger): one View page up, else the ≡ menu."""
+        if self.page == "view":
+            page, path = core.view_back(self.view_path)
+            if page == "view":
+                self._open_view(path)
+                return
+        self._turn("main")
+
+    def _open_view(self, path):
+        """The View page at path (a sub-menu of the navigation bar opened as a page)."""
+        self.view_path = tuple(path)
+        self.hover = self.pressed = None
+        self.data = None
+        self.read_at = 0.0
+        self.dirty = True
 
     def _remodel(self, ctx, force=False, read=None):
         """The menu's buttons again when anything they show changed (or force). More documents
@@ -1349,6 +1419,12 @@ class MenuUI:
             self.messages_scroll = self.model.scroll
             self.dirty = True
             return True
+        if self.page == "view":
+            self.data, self.icons = data, icons
+            self.model = core.ViewMenu(data[2], data[1])
+            self.view_path = self.model.path  # (a place that is gone: the top)
+            self.dirty = True
+            return True
         if self.page == "vr":
             self.data, self.icons = data, icons
             _vr, rgb, keying, skybox, smoothing, skyboxes, smoothings, warning, focus, size, fit = data
@@ -1357,13 +1433,14 @@ class MenuUI:
             return True
         before = self.data
         self.data, self.icons = data, icons
-        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, quick, note = data
+        docs, current, workspaces, workspace, tabs, tab, hologram, style, key, quick, note, ai = data
         self.doc_rows = max(self.doc_rows, core.doc_rows_for(len(docs)))
         if before is None or before[1] != current or before[0] != docs:
             if 0 <= current < self.scroll or current >= self.scroll + self.doc_rows:
                 self.scroll = max(0, current - self.doc_rows + 1) if current >= self.scroll else current
         self.model = core.Menu(docs, current, workspaces, workspace, tabs, tab, hologram=hologram, style=style,
-                               key=key, doc_rows=self.doc_rows, scroll=self.scroll, quick=quick, note=note)
+                               key=key, doc_rows=self.doc_rows, scroll=self.scroll, quick=quick, note=note,
+                               ai=ai)
         self.scroll = self.model.scroll
         self.dirty = True
         return True
@@ -1577,6 +1654,17 @@ class MenuUI:
                 self.dirty = True
                 _buzz(ctx, 0.1, 0.03)
                 return
+        if kind == "nav":
+            command = self._view_command(action[1])
+            if command is None:
+                return
+            command.refresh(_busy())
+            if len(action[1]) == 1:  # (a button of the bar itself)
+                command.enabled = bool(command.resolved)
+            if not command.enabled:  # (greyed, as on the desktop's bar)
+                self.dirty = True
+                _buzz(ctx, 0.1, 0.03)
+                return
         _buzz(ctx, 0.35)
         log("VR menus: %s" % (" ".join(str(a) for a in action),))
         if kind == "doc":
@@ -1597,7 +1685,14 @@ class MenuUI:
         elif kind == "messages_page":
             self._turn("messages")
         elif kind == "back":
-            self._turn("main")
+            self._back()
+        elif kind == "view_page":
+            self._turn("view")
+        elif kind == "nav_open":
+            self._open_view(action[1])
+        elif kind == "nav":
+            # exactly what the bar's button or drop-down runs; the page stays (the tick follows)
+            _later(command.label, command.run)
         elif kind == "file":
             _later(command.label, command.run)  # (exactly what the desktop's File menu runs)
             self._turn("main")
@@ -1618,6 +1713,10 @@ class MenuUI:
         elif kind == "style":
             self.style = action[1]
             _later("draw style", _draw_style, action[1])
+        elif kind == "ai_panel":
+            from . import vr_ai
+
+            _later("the AI panel", vr_ai.toggle)  # (what UTILITIES > AI does; VR shows it: vr_ai)
         elif kind in ("keying", "preset", "skybox", "smoothing", "controller_size", "controller_fit"):
             self._setting(ctx, action)
         self.read_at = 0.0  # (read again at the next frame)
@@ -1700,6 +1799,11 @@ class MenuUI:
         if kind == "file":
             command = self._file_command(button.action[1])
             return _icon(command.entry.get("icon")) if command is not None else None
+        if kind == "view_page":
+            return _icon("nav_display")  # (the icon of the bar's Display Settings)
+        if kind in ("nav", "nav_open"):
+            entry = _nav_entry(button.action[1])
+            return _icon(entry.get("icon")) if entry is not None and entry.get("icon") else None
         return None
 
     # -- tests --
@@ -1722,6 +1826,13 @@ class MenuUI:
             out["messages"] = [(stamp, text, kind) for _rect, stamp, text, kind in self.model.lines]
         if self.page == "recent":
             out["recent"] = [(name, path, found) for name, path, found in self.recent]
+        if isinstance(self.model, core.ViewMenu) and self.data is not None:
+            out["view"] = {
+                "path": self.model.path,
+                "title": self.model.title,
+                "inline": self.model.inline,
+                "entries": _nav_shown(self.data[2]),  # {labels' path: (enabled, checked)}, every page's
+            }
         if isinstance(self.model, core.VrMenu):
             model = self.model
             checked = lambda kind: next((b.action[1] for b in model.buttons  # noqa: E731
@@ -1782,7 +1893,7 @@ def _menu_button(painter, s, button, c, hovered, icon):
         text_rect = rect.adjusted(8, 0, -8, 0)
         if not button.enabled:  # (greyed, as the desktop greys it)
             painter.setPen(c.get("disabled", c["text_dim"]))
-        if kind in ("doc", "file") and icon is not None:
+        if kind in ("doc", "file", "nav", "sub") and icon is not None:
             size = 0.016 * s
             spot = QtCore.QRectF(rect.left() + 6, rect.center().y() - size / 2, size, size).toRect()
             if button.enabled:
@@ -1802,14 +1913,17 @@ def _menu_button(painter, s, button, c, hovered, icon):
             painter.drawRoundedRect(spot, 3, 3)
             painter.restore()
             text_rect = rect.adjusted(size + 18, 0, -8, 0)
-        if kind == "toggle":
+        if kind == "sub":  # opens a page: an arrow at the right
+            painter.drawText(rect.adjusted(0, 0, -8, 0), QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, "›")
+            text_rect = text_rect.adjusted(0, 0, -14, 0)
+        if kind == "toggle" or (kind == "nav" and button.value == "toggle"):
             mark = "☑ " if button.checked else "☐ "
             text = mark + button.label
         else:
             text = button.label
         metrics = QtGui.QFontMetricsF(painter.font())
         text = metrics.elidedText(text, QtCore.Qt.ElideRight, text_rect.width())
-        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page", "link") else QtCore.Qt.AlignHCenter
+        align = QtCore.Qt.AlignLeft if kind in ("doc", "file", "page", "link", "nav", "sub") else QtCore.Qt.AlignHCenter
         painter.drawText(text_rect, align | QtCore.Qt.AlignVCenter, text)
     painter.restore()
 
@@ -1993,6 +2107,39 @@ def _open_recent(path):
     from . import home_ui
 
     home_ui.open_design(path)
+
+
+def _nav_entry(path):
+    """The navigation bar's entry (or sub-menu) at path (ribbon_config.NAV_BAR, indices with the
+    separators counted), or None."""
+    entries, entry = cfg.NAV_BAR, None
+    for i in path:
+        if entries is None or not 0 <= i < len(entries) or entries[i] is None:
+            return None
+        entry = entries[i]
+        entries = entry.get("submenu")
+    return entry
+
+
+def _nav_shown(entries, names=()):
+    """What the View page shows for every entry of the bar, on all its pages: {labels' path:
+    (enabled, checked)} (tests compare it with the desktop's bar)."""
+    out = {}
+    for entry in entries:
+        if entry is None:
+            continue
+        if entry[0] == "sub":
+            out.update(_nav_shown(entry[2], names + (entry[1],)))
+        else:
+            out[names + (entry[1],)] = (entry[2], entry[3])
+    return out
+
+
+def _ai_shown():
+    """The desktop's AI panel shows (the ≡ menu's AI row is ticked)."""
+    from . import ai_panel_ui
+
+    return ai_panel_ui.is_shown()
 
 
 def _quick_entry(label):

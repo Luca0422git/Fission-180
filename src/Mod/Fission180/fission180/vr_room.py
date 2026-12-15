@@ -19,6 +19,7 @@ What is in it (room space: metres, +Y up, OpenXR's):
 - the scale label: a small status display on the right controller (Luca, 2026-12-12: the
   floating one "gets in the way ... anchor that to the right controller"), static to it, facing
   up and back: "1:1" in Fission blue ONLY at exactly true size, else the scale ("2.4x") in amber;
+  "+ " in front while the left trigger is held as Shift (ctx.shift: the clicks add);
 - the controllers drawn where they are (our own Quest-style model, vr_controller: the trigger,
   the grip, the stick and the buttons move and light up with the hand's input), the laser
   from the right controller (ending where ctx.laser.distance says, with a 2.4 mm dot; dimmed
@@ -507,6 +508,22 @@ class Room:
         self._build_ruler()
         self.apply_world()
 
+    def keep(self):
+        """Where the design is now (vr_view keeps it while Home is in front: put_back)."""
+        return {"world": self.world.copy(), "box": self.box, "size_mm": self.size_mm}
+
+    def put_back(self, kept):
+        """The design back where keep() found it (back on it after Home: its zoom and place as
+        they were), not put in front of you afresh as place() does."""
+        self.world.take(kept["world"])
+        self.box = kept.get("box")
+        self.size_mm = kept.get("size_mm", self.size_mm)
+        self.grab = m.WorldGrab(self.world)
+        self.placed = True
+        _show(self.coin, self._world_shown, self.scene is not None)
+        self._build_ruler()
+        self.apply_world()
+
     def set_scene(self, view):
         """Another design in front (the ≡ menu's document tabs, New, Open): VR shows view's
         scene graph in the world instead (placed in front again by the caller: ctx.reset_world).
@@ -726,7 +743,8 @@ class Room:
         if self.placed and self.scene is not None:
             look = self._look or {}
             text, colour = core.scale_label(self.world.scale, look.get("accent", core.TRUE_COLOUR),
-                                            look.get("warn", core.SCALED_COLOUR))
+                                            look.get("warn", core.SCALED_COLOUR),
+                                            adding=bool(getattr(ctx, "shift", False)))  # (Shift held: "+")
             self.label.set_text(text, colour)  # (on the right controller: it moves with it)
             _show(coin, self._label_shown, True)
         self.apply_world()

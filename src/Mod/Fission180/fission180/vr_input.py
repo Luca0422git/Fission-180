@@ -22,7 +22,10 @@ the panels (Luca, 2026-12-13: "I propose the A button to be the right click"). B
 ESC_SHIFT) has two jobs (Luca, 2026-12-14): a TAP (pressed and let go quickly, with no click in
 between) is the Esc key; HELD while the trigger or A clicks, the click carries Shift (it adds to
 the selection, as Shift-click does on the PC). Tap tells a tap from a hold, shift() says when a
-click carries Shift; vr_buttons sends the Esc, vr_pointer and vr_panels add the Shift.
+click carries Shift; vr_buttons sends the Esc, vr_pointer and vr_panels add the Shift. The LEFT
+controller's trigger (SHIFT) held while no left-hand panel is open is Shift too (vr_app_core.
+shift_held, the VR round 4); with a panel open it backs out of it (vr_app_core.next_panel), as a
+tap of B does then (vr_buttons: no Esc while one of VR's own panels is open).
 
 Touch (Hand.touched, the Quest controllers' capacitive sensors: a thumb or finger resting on a
 control without pressing it): "trigger", "stick", "primary", "secondary", "thumbrest", from the
@@ -45,6 +48,7 @@ BUTTONS = ("trigger", "squeeze", "primary", "secondary", "menu", "stick", "pinch
 RIGHT_CLICK = "primary"  # the right controller's A: the right mouse button (vr_pointer, vr_panels)
 ESC_SHIFT = "secondary"  # the right controller's B: tapped, Esc; held while clicking, Shift
 TAP_S = 0.4  # a tap of B is shorter than this (Qt's double-click time when it says one: tap_s())
+SHIFT = "trigger"  # the LEFT controller's trigger held, no left-hand panel open: Shift (vr_app_core)
 PRESS, LET_GO = 0.55, 0.35  # trigger / grip dead band
 PINCH_CLOSE, PINCH_OPEN = 0.020, 0.035  # metres between thumb tip and index tip
 MAX_DT = 0.1  # seconds: a long pause (the headset off) never makes one huge step

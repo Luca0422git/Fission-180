@@ -27,8 +27,12 @@ comes back when the field is clicked again). A formula box the field opens meanw
 own value fields open one on "=") is typed into while it is open; when it closes, the hand-over
 ends.
 
-Quest mode (quest_mode.py) adds this layer to VR's layers; on a PC it is not loaded (the PC has a
-keyboard). Never lets an exception out: one log line, VR goes on.
+It is one of VR's layers on the PC as on the Quest (vr_view.LAYER_MODULES; Luca, 2026-12-15: "The
+PC vr release that includes a keyboard"): in the headset the desk's keyboard is out of sight. It
+is the one way to type words in VR (the VR round 4's ABC page on the number pad was dropped in the
+merge, merge/vr-round4). FreeCAD's own text editors (the Python console, a macro: classes
+"Gui::...") are not VR's: VR never shows them (the round 4's rule for its pad). Never lets an
+exception out: one log line, VR goes on.
 """
 
 from . import main_window
@@ -105,7 +109,7 @@ def text_field(widget):
         parent = widget.parentWidget()
         if isinstance(parent, _TEXT_BOXES) and parent.viewport() is widget:
             field = parent
-    if field is None:
+    if field is None or (isinstance(field, _TEXT_BOXES) and _freecads_editor(field)):
         return None
     try:
         if not field.isEnabled() or not field.isVisible() or field.isReadOnly():
@@ -113,6 +117,15 @@ def text_field(widget):
     except RuntimeError:
         return None
     return field
+
+
+def _freecads_editor(box):
+    """A text box of FreeCAD's own (the Python console, a macro editor: a "Gui::" class), which VR
+    never shows."""
+    try:
+        return box.metaObject().className().startswith("Gui::")
+    except Exception:
+        return False
 
 
 def field_state(field):
@@ -513,5 +526,5 @@ class Layer:
 
 
 def layer(ctx):
-    """The keyboard layer for the VR app (vr_view loads it by name when Quest mode adds it)."""
+    """The keyboard layer for the VR app (vr_view loads it by name)."""
     return Layer(ctx)

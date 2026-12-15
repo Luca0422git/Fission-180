@@ -12,8 +12,15 @@ VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR
 workspace's VR button, and runs whatever workspace is shown (leaving View does not end it). It
 shows the design in front: another design brought to the front (the ≡ menu's document tabs, New,
 Open, or the desktop) is shown instead, at true size in front of you; with no design in front
-(Home, the design closed) the world is empty until one is. It ends with the command or the
-button again, Esc in the View workspace, Close VR in its ≡ menu, or the headset leaving the app.
+(Home, the design closed) the world is empty until one is. While the Home tab is in front (also
+with designs open behind it, as on the desktop) VR shows the Home page as a screen in front of
+you instead (vr_home, Luca 2026-12-14: "There's no home screen"); VR can start on Home too. It
+ends with the command or the button again, Esc in the View workspace, Close VR in its ≡ menu, or
+the headset leaving the app.
+The design shown closed (Luca, 2026-12-14: "Closing out of design freezes the whole program"): VR
+lets go of its 3D view and scene as FreeCAD starts deleting it (a GUI document observer: before
+its view providers go, not after), and shows what is in front now. Fission 180 closing (its
+window's x, any quit) stops VR first (_hook_quit).
 Bare hands (hand tracking) only move and zoom the world: the laser, the panels and the clicks
 are the controllers' (Luca, 2026-12-11: "the full control of Fission will need controllers").
 
@@ -26,11 +33,14 @@ How it works, once per frame of the headset (a Qt timer, _tick):
    scale label) follows: the head light, the controllers, the grips moving the world;
 3. the left hand's panel buttons: X, Y and a SHORT press of ≡ open or close their panel
    (ctx.open_panel), the left trigger backs out: the panel's owner steps back inside it first
-   (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes;
-4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_keypad,
-   vr_pointer, vr_messages: the message line on the right controller) does its part with ctx
-   (the Context below). A module that is not there is skipped; one that raises is switched off
-   for the rest of the session (one line in the report view) and VR keeps running;
+   (OpenPanel.on_back: a fanned-out group of the Y palette folds back), else it closes; pulled
+   with no panel open and held, it is Shift (ctx.shift, vr_app_core.shift_held; the VR round 4:
+   pointer.set_vr_shift passes it on to the pointer's and the panels' events);
+4. each LAYER (the other VR modules, in this order: vr_menus, vr_panels, vr_ai, vr_keypad,
+   vr_keyboard, vr_pointer, vr_messages: the message line on the right controller, vr_feedback:
+   the working note and the selection box, vr_buttons: B) does its part with ctx (the Context
+   below). A module that is not there is skipped; one that raises is switched off for the rest
+   of the session (one line in the report view) and VR keeps running;
 5. the laser and the scale label are drawn, and Fission180XR.render() shows both eyes. A frame
    wait() began is ALWAYS ended with render(), whatever Python raised in between.
 
@@ -53,7 +63,7 @@ import time
 import FreeCADGui as Gui
 
 from . import log, warn
-from . import vr_app_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core
+from . import vr_app_core, vr_home_core, vr_input, vr_look, vr_scene, vr_settings, vr_settings_core
 from . import vr_math as m
 from .compat import QtCore, QtWidgets
 
@@ -61,21 +71,26 @@ from .compat import QtCore, QtWidgets
 # headset (Fission180Tests/gui/fake_xr.py) runs the whole VR app without one.
 XR_MODULE = None
 # The VR modules that do their part each frame, in this order (each has layer(ctx) -> an
-# object with name, update(ctx) and close()). vr_buttons last: B's tap is Esc for whatever the
-# frame left open (a field typed into, a menu, the 3D view).
-LAYER_MODULES = ["vr_menus", "vr_panels", "vr_keypad", "vr_pointer", "vr_messages", "vr_buttons"]
+# object with name, update(ctx) and close()). vr_keyboard after the number pad (its fields come
+# first). vr_feedback (the working note, the selection box) after the pointer: the box is drawn
+# under the laser's end, known once the others have claimed it. vr_buttons last: B's tap is Esc
+# for whatever the frame left open (a field typed into, a menu, the 3D view).
+LAYER_MODULES = ["vr_menus", "vr_panels", "vr_ai", "vr_keypad", "vr_keyboard", "vr_pointer", "vr_messages",
+                 "vr_feedback", "vr_buttons"]
 # Tests: more layers, as functions(ctx) -> layer, after the modules' ones.
 EXTRA_LAYERS = []
 # QUEST HOOK (fission180/quest_mode.py sets it; False on a PC): VR is the only screen on the
 # Quest, so start() works with no design in front too (an empty world until one is). Quest mode
-# also adds vr_keyboard to LAYER_MODULES and guards toggle, Context.close_vr and _tell there.
+# also makes sure vr_keyboard is in LAYER_MODULES (it is, on a PC too, since the VR round 4 merge)
+# and guards toggle, Context.close_vr and _tell there. The Quest's shell (quest_shell) turns the
+# Home screen off (vr_home_core.HOME_SCREEN: its start card and Recent page are the Quest's Home).
 EMPTY_START = False
 
 # While the headset shows no frames (no picture wanted: the session is not running yet, or the
 # headset sleeps): look again in 100 ms. 10 wake-ups a second instead of 50 (it was 20 ms); the
 # first frame after the headset wakes up comes at most this much later.
 IDLE_MS = 100
-FOLLOW_EVERY_S = 0.5  # how often VR looks which design is in front (it shows that one)
+FOLLOW_EVERY_S = vr_home_core.FOLLOW_EVERY_S  # how often VR looks which design is in front
 STATUS_EVERY_S = 10.0  # how often the report view gets a status line (frames per second...)
 
 STATE = {
@@ -86,15 +101,21 @@ STATE = {
     "gl": None,  # VR's own OpenGL context (_Context), made current around every call
     "ctx": None,  # the Context of the running session
     "watch": None,  # the document observer
+    "gui_watch": None,  # the GUI document observer (a design's GUI about to be deleted)
     "watched": None,  # when the freeze watch was armed last (crashlog.watch; None: not armed)
     "in_frame": 0,  # frames between wait() and render() (a modal dialog's event loop inside a
     # frame runs frames in it); while one is, stop() waits for the frame's end
     "followed": 0.0,  # when VR last looked which design is in front
+    "home": False,  # the Home tab was in front then
+    "before_home": None,  # the design shown when Home came, with its world (vr_home_core.BeforeHome)
     "frames": 0,  # frames shown in this session
     "renders": 0,
     "last_status": 0.0,
     "status": "",
     "on_change": None,  # a function() View's button calls to follow (ticked / not)
+    "showing": False,  # show_now() is drawing a frame
+    "shown_now": 0,  # frames show_now() showed (tests)
+    "begun": None,  # the frame the module has begun and not ended yet (_Begun), or None
 }
 
 
@@ -334,6 +355,8 @@ class Context:
     laser        Laser: origin, direction, distance, claimed, claim(name, distance)
     open_panel   OpenPanel: the one left-hand panel open (None, "x", "y", "menu");
                  on_back(name, fn): the left trigger steps back inside that panel first
+    shift        True while the left trigger, pulled with no panel open, is held: Shift for the
+                 right trigger's clicks (vr_app_core.shift_held; passed on: pointer.set_vr_shift)
     settings     the vr_settings module (background_rgb(), keying(), skybox(), smoothing(),
                  SKYBOXES, SMOOTHING_LEVELS, BACKGROUNDS (colour presets), resolution_scale() ...)
     info         Fission180XR.info() (runtime, eye size, blend, hand tracking, floor)
@@ -361,6 +384,7 @@ class Context:
         self.world = room.world
         self.laser = Laser()
         self.open_panel = OpenPanel()
+        self.shift = False  # the left trigger held as Shift (vr_app_core.shift_held)
         self.settings = vr_settings
         self.info = {}
         self.keying = False
@@ -510,6 +534,17 @@ def _frame(ctx, frame_dict):
         ctx.room.update(ctx)
     except Exception as exc:
         ctx.once("room", "VR: the room: %s" % exc)
+    try:  # (before the panel buttons: a pull that backs out of an open panel is never Shift)
+        ctx.shift = vr_app_core.shift_held(ctx.shift, bool(ctx.open_panel), ctx.frame.hands[0])
+    except Exception as exc:
+        ctx.shift = False
+        ctx.once("shift", "VR: the left trigger as Shift: %s" % exc)
+    try:  # (the pointer's and the panels' events carry it from this frame on: pointer.modifiers())
+        from . import pointer
+
+        pointer.set_vr_shift(ctx.shift)
+    except Exception as exc:
+        ctx.once("shift on", "VR: the left trigger as Shift: %s" % exc)
     try:
         ctx.open_panel.name = vr_app_core.next_panel(ctx.open_panel.name, ctx.frame.hands[0],
                                                      back=ctx.open_panel.back)
@@ -561,12 +596,28 @@ def _watch_for_freeze():
         pass
 
 
+class _Begun:
+    """A frame wait() began, until render() ends it. The module has one at a time: a wait()
+    while one is begun ends it WITHOUT pictures (a black frame in the headset: xr_view.cpp
+    Session::wait), so show_now() inside a frame renders this one instead (done: "shown", and
+    the frame's own render() is then skipped: result is what that render() said)."""
+
+    __slots__ = ("frame", "done", "result")
+
+    def __init__(self, frame):
+        self.frame = frame  # wait()'s dict
+        self.done = None  # None: begun; "shown": show_now() ended it; "ended": render(), or a later wait()
+        self.result = (True, "")
+
+
 def _tick():
     """One frame of the headset (the timer): wait() -> the app -> render(), never raising. A
-    frame wait() began is always ended with render() (vr_app_core.frame_step). A tool's modal
-    dialog opened inside a frame runs Qt's event loop, and with it more frames, inside this one
-    (good: its panel can be clicked in VR): STATE["in_frame"] counts how deep, and a stop()
-    asked for meanwhile waits until the outermost frame is shown."""
+    frame wait() began is always ended with render() (vr_app_core.frame_step), exactly once:
+    when show_now() already showed it (a working note asked for inside it), its render() here
+    is not called again. A tool's modal dialog opened inside a frame runs Qt's event loop, and
+    with it more frames, inside this one (good: its panel can be clicked in VR):
+    STATE["in_frame"] counts how deep, and a stop() asked for meanwhile waits until the
+    outermost frame is shown."""
     ctx, timer = STATE["ctx"], STATE["timer"]
     if STATE["xr"] is None or ctx is None or timer is None:
         stop()
@@ -585,10 +636,17 @@ def _tick():
     def failed(exc):
         ctx.once("frame", "VR: a frame: %s" % exc)
 
+    mine = [None]  # the frame this tick began (_Begun)
+
     def call(name):
         if STATE["ctx"] is not ctx:  # VR ended meanwhile: this frame's render is a quiet no-op
             return (False, "") if name == "render" else (False, "", None)
-        return _counted_call(name)
+        if name == "render" and mine[0] is not None and mine[0].done == "shown":
+            return mine[0].result  # (show_now() rendered it with its note: not twice)
+        result = _counted_call(name)
+        if name == "wait":
+            mine[0] = STATE["begun"]
+        return result
 
     try:
         alive, begun, message = vr_app_core.frame_step(call, work, failed)
@@ -612,9 +670,96 @@ def _tick():
         stop()
 
 
+def show_now(prepare=None):
+    """One frame of the headset shown NOW, outside the timer: Fission is about to block this
+    thread (a save, a long recompute: vr_feedback.busy) and the headset keeps showing the last
+    picture until it is done, so that picture should say why (the VR gap audit's item 9).
+    prepare(frame_dict) gets the frame first (wait()'s dict: where the head is then) to put a
+    note in front of the eyes. Only wait() and render(): no input is read and no layer runs, so
+    nothing the user does is taken here; it costs one headset frame's wait. Called inside a
+    frame the module has begun (a click in VR started the save; a slow preview while a handle
+    is dragged: vr_pointer's events run in the frame), it renders THAT frame with the note and
+    waits for nothing: a wait() would make the module end the begun frame without pictures (a
+    black flash in the headset), and the frame's own render() is then skipped (_tick). True
+    when a frame was shown. Never raises."""
+    ctx = STATE["ctx"]
+    if ctx is None or STATE["xr"] is None or STATE["timer"] is None or ctx.closing or STATE["showing"]:
+        return False
+    begun = STATE["begun"]
+    if begun is not None and begun.done is None and STATE["in_frame"] > 0:
+        return _show_begun(ctx, begun, prepare)
+    STATE["showing"] = True
+
+    def work(frame):
+        STATE["in_frame"] += 1  # (a stop() asked for meanwhile waits for render())
+        try:
+            if prepare is not None:
+                prepare(frame)
+        finally:
+            STATE["in_frame"] = max(STATE["in_frame"] - 1, 0)
+
+    def failed(exc):
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+
+    try:
+        alive, begun, message = vr_app_core.frame_step(_counted_call, work, failed)
+        if begun:
+            STATE["frames"] += 1
+            STATE["shown_now"] += 1
+        if not alive:
+            log("VR ended: %s" % (message or "the headset left"))
+            ctx.closing = True  # (the timer's next frame ends VR)
+        return bool(begun and alive)
+    except Exception as exc:
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        return False
+    finally:
+        STATE["showing"] = False
+
+
+def _show_begun(ctx, begun, prepare):
+    """show_now() inside a frame: prepare(the begun frame's dict), then render() it (once: _tick
+    skips its own render() of it and returns what this one said). True when it was shown."""
+    STATE["showing"] = True
+    try:
+        if prepare is not None:
+            try:
+                prepare(begun.frame)
+            except Exception as exc:
+                ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        begun.done = "shown"  # (from here on _tick never ends it again, whatever render() does)
+        try:
+            begun.result = _counted_call("render")
+        except Exception as exc:  # (the module never raises: _tick ends VR, as for its own render)
+            begun.result = (False, "render: %s" % exc)
+        STATE["shown_now"] += 1
+        return bool(begun.result[0])
+    except Exception as exc:
+        ctx.once("show now", "VR: a frame shown at once: %s" % exc)
+        return False
+    finally:
+        STATE["showing"] = False
+
+
 def _counted_call(name):
+    """A call into the module, keeping STATE["begun"] (the frame it has begun) up to date."""
+    if name == "wait":
+        ended, STATE["begun"] = STATE["begun"], None
+        if ended is not None and ended.done is None:
+            ended.done = "ended"  # (the module ends it now, without pictures: a modal dialog's frames)
+        result = _call(name)
+        try:
+            frame = result[2]
+        except Exception:
+            frame = None
+        if frame is not None:
+            STATE["begun"] = _Begun(frame)
+        return result
     if name != "render":
         return _call(name)
+    ended, STATE["begun"] = STATE["begun"], None
+    if ended is not None and ended.done is None:
+        ended.done = "ended"
     # the design as the 3D view shows it: its on-top layer and pixel-sized handles (vr_scene)
     with vr_scene.drawing(STATE["ctx"]):
         result = _call(name)
@@ -646,8 +791,25 @@ def _tell(text):
         pass
 
 
+def home_in_front():
+    """The Home tab is the tab in front (FreeCAD's active document is still the design behind
+    it: Home is no view of FreeCAD's) and VR shows it as a screen (vr_home_core.HOME_SCREEN: not
+    on the Quest, whose shell has its start card instead)."""
+    if not vr_home_core.HOME_SCREEN:
+        return False
+    try:
+        from . import home_ui
+
+        return bool(home_ui.is_active())
+    except Exception:
+        return False
+
+
 def active_view():
-    """The 3D view of the design in front (None when there is none)."""
+    """The 3D view of the design in front (None when there is none: Home is in front, or no
+    design is open)."""
+    if home_in_front():
+        return None
     try:
         gdoc = Gui.ActiveDocument
         if gdoc is None:
@@ -674,46 +836,95 @@ def _scene_key(view):
         return None
 
 
-def show_view(ctx, view):
+def show_view(ctx, view, home=False):
     """VR shows another 3D view (None: no design in front, nothing in the world): its scene
-    under the world node, true size in front of you again, ctx.view the new one."""
+    under the world node, true size in front of you again, ctx.view the new one. home: Home came
+    to the front (view None): the design shown is kept with where its world is
+    (vr_home_core.BeforeHome); when the same design comes back after Home, its world is put back
+    as it was instead (the review of round 4: visiting Home lost the zoom and the grips' place)."""
+    before = STATE.get("before_home")
+    if before is not None and view is None and home and ctx.view is not None:
+        before.leave(STATE.get("doc"), _scene_key(ctx.view), ctx.room.keep())
     ctx.room.set_scene(view)
     ctx.view = view if ctx.room.scene is not None else None
     STATE["view"] = ctx.view
     STATE["doc"] = _doc_of(ctx.view) if ctx.view is not None else None
+    again = False
     if ctx.view is not None:
-        ctx.reset_world()
-    log("VR: now showing %s" % (STATE["doc"] or "nothing (no design in front)"))
+        kept = before.back(STATE["doc"], _scene_key(ctx.view)) if before is not None else None
+        again = kept is not None and _put_back(ctx, kept)
+        if not again:
+            ctx.reset_world()
+    shown = STATE["doc"] or ("the Home page" if home_in_front() else "nothing (no design in front)")
+    log("VR: now showing %s%s" % (shown, " (where it was before Home)" if again else ""))
+
+
+def _put_back(ctx, kept):
+    """The design's world as it was before Home (vr_room.Room.put_back); False when that failed
+    (then it is put in front of you afresh)."""
+    try:
+        ctx.room.put_back(kept)
+        return True
+    except Exception as exc:
+        ctx.once("put back", "VR: the design where it was before Home: %s" % exc)
+        return False
 
 
 def _follow_view(ctx, force=False):
-    """Every FOLLOW_EVERY_S: the design in front changed (the ≡ menu's document tabs, New,
-    Open, Home; or on the desktop)? Then VR shows that one."""
+    """Every FOLLOW_EVERY_S, and at once when the Home tab came to the front or went: the design
+    in front changed (the ≡ menu's document tabs, New, Open, Home; or on the desktop)? Then VR
+    shows that one (Home: none)."""
     now = time.monotonic()
-    if not force and now - STATE.get("followed", 0.0) < FOLLOW_EVERY_S:
+    home, before = home_in_front(), STATE.get("home", False)
+    if not force and not vr_home_core.follow_due(now, STATE.get("followed"), FOLLOW_EVERY_S, home, before):
         return
     STATE["followed"] = now
+    STATE["home"] = home
     view = active_view()
-    if _scene_key(view) != _scene_key(ctx.view):
-        show_view(ctx, view)
+    gone = ctx.view is not None and _scene_key(ctx.view) is None  # (its window was deleted)
+    if gone or _scene_key(view) != _scene_key(ctx.view):
+        show_view(ctx, view, home=home)
+
+
+def _let_go(name):
+    """The design `name` is being closed: if VR shows it, VR lets go of its view and scene now
+    and shows nothing until the next frame looks which design is in front (VR keeps running: the
+    ≡ menu can open or switch to one)."""
+    before = STATE.get("before_home")
+    if before is not None and name is not None:
+        before.forget(name)  # (a design opened again later is put in front afresh)
+    ctx = STATE.get("ctx")
+    if running() and ctx is not None and name is not None and name == STATE.get("doc"):
+        log("VR: the design shown was closed")
+        show_view(ctx, None)
+        STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
+
+
+class _GuiWatch:
+    """A design's GUI is about to be deleted (FreeCAD's GUI document observer): called BEFORE
+    FreeCAD deletes its view providers and 3D views. VR lets go of it here, so it never draws or
+    picks through what is being taken apart (the App observer below comes after all that)."""
+
+    def slotDeletedDocument(self, gdoc):
+        try:
+            _let_go(gdoc.Document.Name)
+        except Exception as exc:
+            warn("VR: %s" % exc)
 
 
 class _Watch:
-    """The design VR shows is closed: VR shows nothing until another design is in front (it
-    keeps running: the ≡ menu can open or switch to one)."""
+    """The design VR shows is closed (the App document; a backstop of _GuiWatch)."""
 
     def slotDeletedDocument(self, doc):
         try:
-            ctx = STATE.get("ctx")
-            if running() and ctx is not None and doc.Name == STATE.get("doc"):
-                log("VR: the design shown was closed")
-                show_view(ctx, None)
-                STATE["followed"] = 0.0  # (look for the next design in front at the next frame)
+            _let_go(doc.Name)
         except Exception as exc:
             warn("VR: %s" % exc)
 
 
 def _doc_of(view):
+    if view is None:
+        return None
     try:
         return Gui.ActiveDocument.Document.Name
     except Exception:
@@ -721,18 +932,21 @@ def _doc_of(view):
 
 
 def start(view=None):
-    """Shows view (a FreeCAD 3D view; None: the design in front) in the headset. True when VR
-    started."""
+    """Shows view (a FreeCAD 3D view; None: the design in front; with the Home tab in front:
+    the Home page, vr_home) in the headset. True when VR started."""
     try:
         if running():
             return True
+        if _QUIT["closing"]:  # (Fission 180 is closing: VR stopped for good, _quitting; the Quest's
+            log("VR: not started: Fission 180 is closing")  # watch must not start it again)
+            return False
         xr = _module()
         if xr is None:
             _tell("This build of Fission 180 has no VR support.")
             return False
         if view is None:
             view = active_view()
-        if view is None and not EMPTY_START:  # (QUEST HOOK: see EMPTY_START)
+        if view is None and not EMPTY_START and not home_in_front():  # (QUEST HOOK: see EMPTY_START)
             _tell("Open a design first: VR shows the design in front.")
             return False
         try:
@@ -764,15 +978,19 @@ def start(view=None):
         room.floor = ctx.info.get("floor", "headset")
         ctx.apply_settings()
         STATE.update(view=view, doc=_doc_of(view), ctx=ctx, frames=0, renders=0, status="", in_frame=0,
-                     followed=time.monotonic(), last_status=time.monotonic(), rate=vr_app_core.FrameRate())
+                     followed=time.monotonic(), home=home_in_front(), last_status=time.monotonic(),
+                     rate=vr_app_core.FrameRate(), before_home=vr_home_core.BeforeHome())
         _load_layers(ctx)
         try:
             import FreeCAD as App
 
             STATE["watch"] = _Watch()
             App.addDocumentObserver(STATE["watch"])
+            STATE["gui_watch"] = _GuiWatch()
+            Gui.addDocumentObserver(STATE["gui_watch"])
         except Exception as exc:
             warn("VR: %s" % exc)
+        _hook_quit()
         timer = QtCore.QTimer()
         timer.setInterval(0)  # every frame waits in wait() for the headset's timing
         timer.timeout.connect(_tick)
@@ -786,11 +1004,55 @@ def start(view=None):
         return False
 
 
-def stop():
+_QUIT = {"hooked": False, "closing": False}  # closing: Fission 180's window closed / it quits
+
+
+def _hook_quit():
+    """VR stops when Fission 180 closes (once per run: FreeCAD's mainWindowClosed, the window's
+    close accepted after every design is closed; Qt's aboutToQuit, any other quit). Left running,
+    VR's objects (its GL context, the room, the panels) were destroyed with Python's at exit,
+    after Qt's: FreeCAD crashed as it closed (2026-12-14, 6 exits in 10 with the Y palette open:
+    Python's heap corrupted), and its crash report then waited forever on the broken heap."""
+    if _QUIT["hooked"]:
+        return
+    try:
+        app = QtWidgets.QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(_quitting)
+        main = Gui.getMainWindow()
+        if main is not None:
+            QtCore.QObject.connect(main, QtCore.SIGNAL("mainWindowClosed()"), _quitting)
+        _QUIT["hooked"] = True
+    except Exception as exc:
+        warn("VR: cannot follow Fission 180 closing (VR may stay on as it closes): %s" % exc)
+
+
+def closing():
+    """True once Fission 180's window closed for good or it quits (_quitting ran): VR stopped for
+    that and does not start again. Quest mode reads it (its quit plan: VR stopped by the person's
+    own Quit, whose questions were answered, is not "nobody can answer")."""
+    return bool(_QUIT["closing"])
+
+
+def _quitting():
+    """Fission 180 closes while VR runs: VR stops now, while Qt, Coin and Python are all there,
+    and is not started again (start() refuses from here on: on the Quest its watch would start a
+    VR that ended)."""
+    try:
+        _QUIT["closing"] = True
+        if running():
+            log("VR: Fission 180 is closing: VR stops")
+            stop(now=True)
+    except Exception as exc:
+        warn("VR: stopping as Fission 180 closes: %s" % exc)
+
+
+def stop(now=False):
     """Ends VR (nothing happens when it is not running). Asked during a frame (a layer's own
-    code), it ends right after that frame is shown."""
+    code), it ends right after that frame is shown; now: at once all the same (Fission 180 is
+    closing: there is no next frame; the frame's own render() is then a quiet no-op)."""
     ctx = STATE.get("ctx")
-    if STATE.get("in_frame") and ctx is not None:
+    if STATE.get("in_frame") and ctx is not None and not now:
         ctx.closing = True
         return
     timer, STATE["timer"] = STATE.get("timer"), None
@@ -808,6 +1070,12 @@ def stop():
             App.removeDocumentObserver(watch)
         except Exception:
             pass
+    gui_watch, STATE["gui_watch"] = STATE.get("gui_watch"), None
+    if gui_watch is not None:
+        try:
+            Gui.removeDocumentObserver(gui_watch)
+        except Exception:
+            pass
     if ctx is not None:
         for slot in ctx.slots:
             if not slot.on:  # (closed already when it was switched off)
@@ -816,6 +1084,12 @@ def stop():
                 slot.layer.close()
             except Exception as exc:
                 warn("VR: closing %s: %s" % (slot.name, exc))
+    try:
+        from . import pointer
+
+        pointer.set_vr_shift(False)  # (the left trigger's Shift: none stays held on the desktop)
+    except Exception:
+        pass
     xr = STATE.get("xr")
     if xr is not None:
         try:
@@ -824,7 +1098,8 @@ def stop():
         except Exception as exc:
             warn("VR: stop: %s" % exc)
     gl = STATE.get("gl")
-    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0)
+    STATE.update(xr=None, gl=None, ctx=None, view=None, doc=None, status="", in_frame=0, before_home=None,
+                 begun=None)
     vr_scene.close()  # (before the room it hangs its nodes in; it never raises)
     vr_input.FIT = (0.0, 0.0, 0.0)  # (where the controllers sit: set again from the runtime at the next start)
     if STATE.get("watched") is not None:  # (no freeze watch without VR)

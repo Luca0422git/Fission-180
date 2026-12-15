@@ -9,6 +9,12 @@
   is let go, and only after a press
   shorter than MENU_TAP_S: holding ≡ is Virtual Desktop's own menu (Luca: it only acts when
   held).
+- The left trigger held while no left-hand panel is open is Shift (the audit of 2026-12-14,
+  item 7): the right trigger's clicks on the design add to the selection (shift_held). The pull
+  that backs out of an open panel is never Shift, also once the panel has closed under it.
+- B tapped is Esc (vr_buttons; held while clicking, Shift: vr_input.shift): escape_route says
+  where the desktop's keyboard would send it. With a left-hand panel open a tap of B steps back
+  out of it instead, as the left trigger does, and sends no Esc (b_press).
 - The grips hold the world: a controller's grip (squeeze), or a tracked hand's pinch. Bare
   hands do nothing else: no laser, no panel buttons (only controllers drive Fission).
 - The frame-rate meter for the report view's status line.
@@ -17,6 +23,8 @@ No Qt, no FreeCAD: unit tested in Fission180Tests/unit/test_vr_app_core.py.
 """
 
 from collections import deque
+
+from .vr_input import SHIFT
 
 MENU_TAP_S = 0.6  # ≡ held shorter than this is a tap (ours); longer is Virtual Desktop's
 PANELS = ("x", "y", "menu")
@@ -33,6 +41,15 @@ def _stepped_back(back, current):
         return False
 
 
+def step_back(current, back=None):
+    """The open left-hand panel after one step back out of `current` (the left trigger, or B):
+    its owner steps back inside it first (back(current) answers True: it stays open), else it
+    closes (None)."""
+    if current is not None and back is not None and _stepped_back(back, current):
+        return current
+    return None
+
+
 def next_panel(current, left, back=None):
     """The open left-hand panel after this frame of the left hand (a vr_input.Hand, or None
     when the left hand is not there). back(name), when given: the left trigger was pulled with
@@ -41,9 +58,7 @@ def next_panel(current, left, back=None):
     if left is None or left.source != "controller":  # (bare hands only move the world)
         return current
     if left.pressed("trigger"):
-        if current is not None and back is not None and _stepped_back(back, current):
-            return current
-        return None
+        return step_back(current, back)
     if left.pressed("primary"):
         current = _toggle(current, "x")
     if left.pressed("secondary"):
@@ -51,6 +66,49 @@ def next_panel(current, left, back=None):
     if left.released("menu") and left.held_before("menu") < MENU_TAP_S:
         current = _toggle(current, "menu")
     return current
+
+
+def shift_held(was, panel_open, left):
+    """Shift held this frame: the LEFT trigger (vr_input.SHIFT) held, pulled while no left-hand
+    panel was open. was: Shift was held the frame before; panel_open: a left-hand panel (X, Y, ≡)
+    was open before this frame's buttons (vr_view asks before next_panel: a pull with a panel open
+    backs out of it, never Shift); left: the left vr_input.Hand, or None."""
+    if left is None or left.source != "controller" or not left.down(SHIFT):
+        return False
+    if left.pressed(SHIFT):
+        return not panel_open
+    return bool(was)
+
+
+def b_press(panel, back=None, popup=False):
+    """B (Esc in VR) pressed while left-hand panel `panel` is open (None: none): (the open panel
+    after it, True when Esc goes to the app). A panel open (X, Y and its pin menu, ≡): B steps back
+    out of it as the left trigger does (step_back) and no Esc goes out: on the desktop Esc with a
+    menu open only closes the menu (a tool running and the selection stay). The review of round
+    4: B sent Esc to the 3D view through VR's own menus. popup: a Qt pop-up is open (a menu opened
+    from a panel, shown on the left controller): it is on top, Esc goes to it, the panel stays."""
+    if panel is None or popup:
+        return panel, True
+    return step_back(panel, back), False
+
+
+def escape_route(popup, field, dialog, view_workspace, quest=False):
+    """Where a tap of B (Esc in VR, vr_buttons) goes, as a real keyboard's Esc would: "popup" (an
+    open menu, the marking menu, Select Other, a drop-down list: Esc closes it), "field" (the
+    field VR types into, the keyboard's or the number pad's: it leaves, or its dialog's Esc does
+    what it does), "dialog" (a modal dialog: Esc cancels it), "view" (the 3D view: the tool
+    running, the sketch, the selection), or None: in the View workspace on a PC (its Esc leaves
+    View and ends VR; B never ends VR). On the Quest (quest) VR stays on and Esc only leaves
+    View, so it goes there."""
+    if popup:
+        return "popup"
+    if field:
+        return "field"
+    if dialog:
+        return "dialog"
+    if view_workspace and not quest:
+        return None
+    return "view"
 
 
 def laser_pose(frame):

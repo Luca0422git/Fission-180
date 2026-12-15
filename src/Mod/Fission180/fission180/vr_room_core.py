@@ -66,9 +66,12 @@ def scale_text(scale):
     return text + "x"
 
 
-def scale_label(scale, true_colour=TRUE_COLOUR, scaled_colour=SCALED_COLOUR):
-    """(text, colour) of the scale label (the colours: the look's, vr_look)."""
-    return scale_text(scale), (true_colour if float(scale) == 1.0 else scaled_colour)
+def scale_label(scale, true_colour=TRUE_COLOUR, scaled_colour=SCALED_COLOUR, adding=False):
+    """(text, colour) of the scale label (the colours: the look's, vr_look). adding: the left
+    trigger is held as Shift (vr_view, vr_app_core.shift_held): "+ " in front, the clicks add to
+    the selection."""
+    text = scale_text(scale)
+    return ("+ " + text) if adding else text, (true_colour if float(scale) == 1.0 else scaled_colour)
 
 
 def grid_lines(half=1.0, step=0.1):

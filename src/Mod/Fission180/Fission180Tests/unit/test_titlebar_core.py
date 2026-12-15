@@ -107,5 +107,28 @@ class AutohideGaps(unittest.TestCase):
         self.assertIsNone(core.autohide_gaps(self.MON, (0, 0, 1920, 1040), ["bottom"]))
 
 
+class FullScreenBorder(unittest.TestCase):
+    """A full screen window gets a 1 px border on Windows, or no menu shows over it (Luca,
+    2026-12-14, the VIEW workspace: "clicking the View button does nothing")."""
+
+    POPUP = 0x80000000 | 0x10000000 | 0x04000000 | 0x02000000  # WS_POPUP, VISIBLE, CLIPSIBLINGS, CLIPCHILDREN
+
+    def test_the_border_is_win32s_thin_line(self):
+        self.assertEqual(core.WS_BORDER, 0x00800000)
+
+    def test_qts_full_screen_style_gets_the_border(self):
+        self.assertEqual(core.full_screen_style(self.POPUP), self.POPUP | 0x00800000)
+
+    def test_the_rest_of_the_style_is_kept_also_when_windows_gives_it_signed(self):
+        # (GetWindowLongPtr answers a LONG_PTR: WS_POPUP can come back as a negative number)
+        signed = self.POPUP - (1 << 32)
+        got = core.full_screen_style(signed)
+        self.assertEqual(got & 0xFFFFFFFF, self.POPUP | 0x00800000)
+        self.assertLess(got, 0)
+
+    def test_a_style_with_the_border_already_is_unchanged(self):
+        self.assertEqual(core.full_screen_style(self.POPUP | 0x00800000), self.POPUP | 0x00800000)
+
+
 if __name__ == "__main__":
     unittest.main()

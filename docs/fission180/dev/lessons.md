@@ -74,6 +74,16 @@ with `pe.DIRECTORY_ENTRY_EXPORT.struct.NumberOfNames` / `AddressOfNames`). Examp
 VR's handle fix sets FreeCAD's `So3DAnnotation::render` flag through ctypes; on Windows its
 name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped FreeCADGui.dll.
 
+**A full screen window on Windows shows no menu or tooltip over it** (2026-12-14, Luca: "on
+flat screen, clicking the View button does nothing"; the VIEW workspace goes full screen).
+FreeCAD's 3D view makes the main window an OpenGL window, and Windows takes a full screen OpenGL
+window for an exclusive full screen program: menus, tooltips and dialogs open unseen behind it
+(Qt for Windows, "Fullscreen OpenGL Based Windows"). The cure is a 1 px border in full screen
+(Qt's setHasBorderInFullScreen). FreeCAD's MainWindow.cpp means to set it, but its Qt 6 branch
+casts the QWindow instead of its platform window (`nativeInterface<QWindowsWindow>()`) and does
+nothing; from Python it is `titlebar_win.full_screen_border`. Linux (xvfb) cannot show this: a
+test there only checks that the border is asked for.
+
 ## Tests
 
 - **No fixed waits** in GUI tests (`tools/fission180/check_waits.py`: 0 allowed). Behaviour that
@@ -110,6 +120,31 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
 - A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
   every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
   sketch, and the one that takes it away, need `while_busy`.
+- The `vr_panels` scenario's pretend VR context has **no 3D view until a step sets
+  `ctx.view`**; real VR always has one. With no Fission window active (as under xvfb once a
+  dialog closed), `vr_keypad` finds the field with the keyboard through the main window of that
+  view: a step that relies on it must set `ctx.view` first (2026-12-14: the pad seemed not to
+  come for a rename field; only the test lacked the view).
+- A Qt list (QListWidget, any item view) lays out rows added from code a moment later: right
+  after 40 `addItem`s its scroll bar's range is still 0 (2026-12-14, the VR AI panel's Activity
+  list). A check that the list scrolls waits for it in a `done` (`bar.maximum() > 0`).
+- A check that a mirrored VR panel shows the desktop's picture (`MirrorPanel.digest ==
+  desktop_digest()`) holds only at a moment: a text box with the keyboard blinks its caret every
+  half second. Keep what the wait saw when it succeeded (2026-12-14, vr_home_steps Q2), do not
+  look again in the next step.
+- A `vr_app` run that stops early leaves VR running, and FreeCAD can then crash as it closes
+  (SIGSEGV); `run_tests.sh` hangs on that and retries the scenario in a fresh profile. Read the
+  first FAIL in `vr_app-result.json` and stop your own run instead of waiting (2026-12-14).
+- `doc.saveAs(path)` renames the design: its Label becomes the file's name. A test that expects
+  words with the design's name reads `doc.Label` after the save, not the name it was made with.
+- In a sketch, Line is FreeCAD's own tool under the hood (`sketch_line.LineChain`), not
+  Fission's `sketch_draw.DrawTool`: a test of the tool prompt beside the pointer (`Hint`) needs
+  one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
+- A right-click (VR's A) a few pixels inside a text box's edge can land on its **frame**, not
+  its text area (`viewport()`): Qt's scroll areas open no menu for a mouse context-menu event on
+  the frame (2026-12-14, the AI chat's transcript: no menu, the step waited 30 s). Aim at a
+  point of the `viewport()`. Find what an event reached with an application event filter that
+  logs it, rather than guessing.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 - **A Monado run that dies at once with "buffer overflow detected" (FreeCAD exit code 134) is a
@@ -128,6 +163,16 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   Qt's file dialog sees what an earlier run (or a person) left there. A fix to the columns "passed"
   on the old code because the run before had saved the fixed ones. `file_dialog_columns` removes
   `FileDialog/treeViewHeader` before it opens the dialog and puts it back after.
+- **An exception inside a Python `eventFilter` crashes FreeCAD** (SIGSEGV in shiboken's
+  `storePythonOverrideErrorOrPrint`, the scenario "did not end cleanly" after a few dozen
+  checks). A test's event filter catches everything. PySide6's flags are not ints:
+  `int(event.modifiers())` raises; test with `bool(event.modifiers() & QtCore.Qt.ShiftModifier)`
+  (2026-12-14).
+- The pretend VR module (`fake_xr`) keeps frames begun inside a frame as a stack, each with its
+  own render(); the **real module has one begun frame**: a `wait()` while one is begun ends it
+  with no pictures (a black frame in the headset). `fake_xr.blank_ends` counts those waits; with
+  the real module, compare status()'s "frames shown" with the frames begun (2026-12-14:
+  `show_now` inside a frame flashed black on every step of a handle drag on a slow design).
 
 ## A freeze or a slow command
 
@@ -145,6 +190,23 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
+- **A workspace that only shows the design must switch off Fission's own selection too**, not
+  only FreeCAD's selection node (2026-12-14, Luca's "Clicking on a face will freeze the program
+  for 3 seconds" in View, in VR). selection_ui handles the mouse before FreeCAD: a press that
+  moved a few pixels (a VR trigger held past 0.4 s, or pulled with a jerk) was its selection box,
+  which looked through all 6,518 faces, edges and corners of the turntable (4 s) and selected
+  what it found. A test click with a still mouse never showed it: drag a little, and count the
+  costly calls (`view_workspace_clicks` counts `_elements_in`, picks, Select Other, Component
+  Drag).
+
+- **A crash at exit can look like a freeze.** (2026-12-14, Luca: "Closing out of design freezes
+  the whole program".) With VR left running as Fission closed, Python's heap was corrupted when it
+  ended (SIGSEGV in `free`, 6 exits in 10); FreeCAD's crash handler then called
+  `backtrace_symbols` -> `malloc` on the broken heap and waited forever on malloc's lock (py-spy
+  `--native`: `__lll_lock_wait_private` under `printBacktrace`). Anything that holds Qt, Coin or
+  GL objects for a session (VR) must end on `mainWindowClosed` / `aboutToQuit`, not with Python.
+  For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
+  (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
 
 ## Helpers (subagents)
 
@@ -154,6 +216,23 @@ name is `?render@So3DAnnotation@Gui@@2_NA`, confirmed exported by the shipped Fr
   not start a C++ build while others test.
 - Check what a helper says it could not test (e.g. "Windows untested") before shipping, and read
   its tests as critically as its code.
+
+## Merging two sessions' work on one feature (2026-12-15, VR round 4 into experimental-vr)
+
+- **A conflict hunk that holds two new classes (one from each side) is followed by lines both
+  sides shared**: the methods that ended the class each side added (`hit`, `find`). Putting the
+  two hunks one after the other gives those shared lines to the second class only: the ≡ menu's
+  Messages page lost `find()` and broke at once in its unit test. After resolving, run the unit
+  tests of every merged file before anything else, and read the class that comes first.
+- **When two sessions built the same feature, keep one and fold the other's findings into it**
+  (its review fixes, its tests rewritten for the kept code), not both: two message lines, two
+  keyboards or two Esc handlers on one button are what a person must never see. Grep the code
+  AND the tests for the dropped module's names (`vr_keys`, `ESCAPE`, the pad's `page`) before
+  the first run.
+- **A panel that stays a moment after its field went (VR's keyboard: `GRACE_S`) sits in front of
+  whatever shares its place** (the ≡ menu's lower rows): a test click on the menu right after the
+  field went landed on the keyboard, once in two runs. A test waits for the panel to be put away
+  (`visible()` False), not only off its field.
 
 ## Working with Luca
 

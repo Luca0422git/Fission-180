@@ -342,9 +342,11 @@ def c_running():
     h.check("C VR started with no design in front (an empty world)", vr.STATE.get("view") is None
             and ctx.view is None, vr.STATE.get("doc"))
     names = [slot.name for slot in ctx.slots]
-    h.check("C VR's text keyboard is one of its layers (after the number pad), the message line then B's buttons "
-            "last; the start card too (N)",
-            names == ["menus", "start card", "panels", "keypad", "keyboard", "pointer", "messages", "buttons"], names)
+    h.check("C VR's text keyboard is one of its layers (after the number pad), the message line, the working "
+            "note and the selection box (feedback), then B's buttons last; the start card too (N); the AI panel "
+            "(the VR round 4)",
+            names == ["menus", "start card", "panels", "ai", "keypad", "keyboard", "pointer", "messages", "feedback",
+                      "buttons"], names)
     h.check("C ... none switched off", all(slot.on for slot in ctx.slots), names)
     guarded = qm().status()["guarded"]
     h.check("C every way out of VR is guarded", sorted(guarded) == ["close", "escape", "tell", "toggle"], guarded)
@@ -1573,6 +1575,10 @@ def n_card():
 
     status = quest_shell.status()
     h.check("N the Quest's shell is in, nothing of it missing", status["installed"] and not status["missing"], status)
+    from fission180 import vr_home_core
+
+    h.check("N ... the PC's Home screen in VR (the VR round 4) is off: the start card is the Quest's Home",
+            vr_home_core.HOME_SCREEN is False and not vv().home_in_front(), vr_home_core.HOME_SCREEN)
     card = _card()
     h.check("N the start card is shown while no design is in front", card is not None and card.visible())
     h.check("N ... it says ≡ › New, Open or Recent", card.text() == core.START_CARD, card.text())

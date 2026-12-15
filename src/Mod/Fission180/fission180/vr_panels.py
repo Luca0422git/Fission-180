@@ -20,7 +20,8 @@ controller's laser uses like a mouse (docs/superpowers/plans/2026-12-11-vr-port.
   finds the nearest visible panel under the laser, claims the laser for it, and sends it the
   moves, the right trigger (left button), A (right button: vr_input.RIGHT_CLICK) and the right
   thumbstick (wheel), with a small buzz on a press; while B is held the mirrored widgets' mouse
-  events carry Shift (Luca, 2026-12-14: B held while clicking is Shift; vr_input.shift). A press
+  events carry Shift (Luca, 2026-12-14: B held while clicking is Shift; vr_input.shift), and while
+  the left trigger is held as Shift (the VR round 4: pointer.modifiers()). A press
   that starts on a panel is released there (review focus 1). It also shows the X panel and every
   pop-up window as panels (vr_windows.py), and while VR runs FreeCAD's file dialogs are Qt's own
   (the native Windows one cannot be shown in VR).
@@ -37,7 +38,7 @@ import zlib
 
 from pivy import coin
 
-from . import log, warn
+from . import log, pointer, warn
 from . import vr_math as m
 from . import vr_panels_core as core
 from .compat import QtCore, QtGui, QtWidgets
@@ -429,6 +430,12 @@ def _value(flag):
     return flag.value if hasattr(flag, "value") else int(flag)
 
 
+def _digest(rect, image):
+    """What a grabbed picture is, to see whether it changed (and tests: what it shows)."""
+    return (rect.x(), rect.y(), rect.width(), rect.height(), image.width(), image.height(),
+            zlib.adler32(image.constBits()))
+
+
 def _proxy_end(widget):
     seen = 0
     while widget is not None and widget.focusProxy() is not None and seen < 20:
@@ -472,24 +479,33 @@ class MirrorPanel(Panel):
     only, a dialog's content); px_per_m: keep this many pixels per metre (the panel's width then
     follows the widget's); otherwise the width stays width_m and its height follows the
     widget's shape. max_height: a taller picture is shown at this height (more pixels per
-    metre: a tall dialog on the left controller)."""
+    metre: a tall dialog on the left controller); max_width the same for a wider one (with
+    px_per_m: the Home page, vr_home). grab_every: at most one new picture this often (seconds;
+    a big widget that is slow to grab: the Home page).
+
+    Two trigger pulls on the same spot are a double click (vr_panels_core.Clicks): timed by the
+    VR frame's clock, within DOUBLE_SLOP_M on the panel (a trigger pull jerks the laser), the
+    second press landing where the first one did."""
 
     GRAB_EVERY = 1.0 / 15.0  # at most 15 new pictures a second (a widget that keeps repainting)
     HOLD_FOR = 0.3  # seconds a click on another window waits for that window to be the active one
 
-    def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None, max_height=None):
+    def __init__(self, name, widget, width_m, parent, region=None, px_per_m=None, max_height=None, max_width=None,
+                 grab_every=None):
         self.name = name
         self.widget = widget
         self._region_fn = region
         self._density = float(px_per_m) if px_per_m else None
         self._max_height = float(max_height) if max_height else None
+        self._max_width = float(max_width) if max_width else None
+        self._grab_every = max(float(grab_every), self.GRAB_EVERY) if grab_every else self.GRAB_EVERY
         self._wanted_width = float(width_m)
         self._rect = self._region()
         rw, rh = max(self._rect.width(), 1), max(self._rect.height(), 1)
         width_m = self._width_for(rw, rh)
         self._digest = None
         self._grabbed_at = None
-        self._every = self.GRAB_EVERY
+        self._every = self._grab_every
         self._dirty = True  # it repainted since the last picture (the first one is due)
         self._grabbing = False
         self._rescan = True
@@ -519,6 +535,8 @@ class MirrorPanel(Panel):
             density = self._density
             if self._max_height:
                 density = core.fit_density(rh, density, self._max_height)
+            if self._max_width:
+                density = core.fit_density(rw, density, self._max_width)
             return rw / density
         width = self._wanted_width
         if self._max_height and width * rh / float(rw) > self._max_height:
@@ -611,9 +629,8 @@ class MirrorPanel(Panel):
             spent = time.perf_counter() - started
             # a widget that repaints all the time and is slow to grab (a big dialog) gets a new
             # picture less often: at most ~12 % of the time (VR's frames must keep coming)
-            self._every = max(self.GRAB_EVERY, 8.0 * spent)
-            digest = (rect.x(), rect.y(), rect.width(), rect.height(), image.width(), image.height(),
-                      zlib.adler32(image.constBits()))
+            self._every = max(self._grab_every, 8.0 * spent)
+            digest = _digest(rect, image)
             if digest == self._digest and not force:
                 return False
             self._digest = digest
@@ -629,6 +646,22 @@ class MirrorPanel(Panel):
         except Exception as exc:
             _warn_once("picture of %s" % self.name, exc)
             return False
+
+    def desktop_digest(self):
+        """The digest of what the widget looks like on the desktop now, as refresh() takes it
+        (tests: the panel's picture IS the desktop's when it equals .digest)."""
+        if not self.usable():
+            return None
+        rect = self._region()
+        self._grabbing = True  # (this grab's own paint is no change)
+        try:
+            return _digest(rect, self.widget.grab(rect).toImage())
+        finally:
+            self._grabbing = False
+
+    @property
+    def digest(self):
+        return self._digest
 
     # -- where a panel pixel is on the widget ----------------------------------------------------
     def _local(self, x, y):
@@ -724,6 +757,8 @@ class MirrorPanel(Panel):
     def _mouse(self, kind, target, local, button, buttons=None):
         inside, scene, world = self._positions(target, local)
         buttons = self._buttons if buttons is None else buttons
+        # (the keyboard's modifiers and VR's Shift, B or the left trigger held: a click adds to a
+        # list's selection as Shift + click does on the desktop)
         event = QtGui.QMouseEvent(kind, inside, scene, world, button, buttons, _modifiers())
         self._post(target, event, world.toPoint())
         return inside, world
@@ -829,6 +864,12 @@ class MirrorPanel(Panel):
                 popup.close()  # (as on the desktop: a click outside an open menu closes it)
                 return
             qt_button = QtCore.Qt.RightButton if button == "right" else QtCore.Qt.LeftButton
+            interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
+            slop = core.double_slop(self._rect.width(), self.width_m)
+            double = self._clicks.press(self._now, self.key, button, local.x(), local.y(), interval, slop)
+            if double:  # (on the first press's spot: the jerk of a trigger pull never moves it)
+                local = QtCore.QPointF(*self._clicks.at)
+                self._last_local = local
             if self._grabber is not None and self._held and alive(self._grabber):
                 target = self._grabber
             else:
@@ -839,8 +880,6 @@ class MirrorPanel(Panel):
             self._held.add(button)
             self._buttons = self._buttons | qt_button
             buttons = self._buttons
-            interval = QtWidgets.QApplication.doubleClickInterval() / 1000.0
-            double = self._clicks.press(time.monotonic(), self.key, button, local.x(), local.y(), interval)
 
             def deliver():
                 inside, _scene, _world = self._positions(target, local)
@@ -936,8 +975,12 @@ NO_VALUE = "none"
 
 
 def _modifiers():
-    """The keyboard modifiers of the mirrored widgets' mouse events: Shift while B is held."""
-    return QtCore.Qt.ShiftModifier if STATE.get("shift") else QtCore.Qt.NoModifier
+    """The keyboard modifiers of the mirrored widgets' mouse events: the keyboard's and VR's left
+    trigger held as Shift (pointer.modifiers(), the VR round 4), and Shift while B is held."""
+    held = pointer.modifiers()
+    if STATE.get("shift"):
+        held = held | QtCore.Qt.ShiftModifier
+    return held
 
 
 def _on_the_quest():

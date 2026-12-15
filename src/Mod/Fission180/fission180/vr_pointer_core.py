@@ -35,8 +35,10 @@ the start, and a slow, precise one must move the handle at once.
 
 DOUBLE CLICKS: Qt makes a double click out of two quick presses of a real mouse only; the
 pointer's events are sent by code, so DoubleClick tells them: the same button pressed again within
-Qt's double-click time and within DOUBLE_PX of the first press (as that press's camera sees it).
-The second press then goes as a double click (editing a placed sketch dimension needs one).
+Qt's double-click time and within DOUBLE_PX of the first press (as that press's camera sees it),
+or with the hand's own aim still where it was (hand_still: a shaky hand, the VR round 4). The
+second press then goes as a double click (editing a placed sketch dimension needs one; selecting a
+curve's chain, ending a line chain).
 """
 
 import math
@@ -54,6 +56,7 @@ CLICK_S = 0.4  # a press this young ...
 CLICK_DEG = 2.0  # ... whose laser turned less than this (a trigger pull's jerk) ...
 CLICK_PICKS = 1.0  # ... and whose start moved less than this many pick reaches (6 mm) is still a click
 DOUBLE_PX = 6.0  # Coin pixels: a second press this near the first is at the same spot (a double click)
+DOUBLE_CLICK_DEG = 1.0  # a shaky hand: the second press's aim turned less than this from the first ...
 ZOOM_TILT = 0.3  # the right stick's zoom starts past this tilt
 ZOOM_RATE = 1.5  # e-fold of zoom per second at full tilt
 
@@ -309,6 +312,24 @@ def press_holds(camera, vp, pixel, start, start_direction, origin, direction, pi
     if at_press is not None and within_slop(camera, vp, at_press, origin, direction, depth):
         return True
     return click_still(start, start_direction, origin, direction, pick_mm, held_s, on_handle)
+
+
+def hand_still(first, origin, direction, pick_mm):
+    """True when the hand's aim at a second press is where it was at the first (the VR round 4:
+    a laser in a hand is shakier than a mouse on a desk; DoubleClick's near() takes this too, so
+    a press whose drawn laser landed a little further than DOUBLE_PX is still a double click):
+    turned less than DOUBLE_CLICK_DEG and moved less than CLICK_PICKS pick reaches (half a click's
+    own forgiveness, click_still: two quick Shift clicks on neighbouring edges stay two clicks).
+    first: (hand origin mm, hand direction) at the first press, or None; (origin, direction): the
+    hand's aim now (the design's mm)."""
+    if first is None or origin is None or direction is None:
+        return False
+    start, start_direction = first
+    if start is None or start_direction is None:
+        return False
+    if m.dot(m.normalized(start_direction), m.normalized(direction)) < math.cos(math.radians(DOUBLE_CLICK_DEG)):
+        return False
+    return m.length(m.sub(origin, start)) <= CLICK_PICKS * max(float(pick_mm), 0.0)
 
 
 def zoom_factor(stick_y, dt):

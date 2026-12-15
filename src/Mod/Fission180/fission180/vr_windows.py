@@ -14,14 +14,21 @@
   the left controller ... I don't want it to follow my gaze"): they sit on the left side of the
   left controller, static to it, side by side (the newest nearest the controller), tilted for
   reading as the palette is; a tall one is shown at most DIALOG_MAX_H tall. A menu or list
-  that opened over another panel (the browser's right-click menu, a drop-down of a dialog) sits
-  on that panel where it is on the desktop. Typing names is not done in VR: Save As and
+  that opened over another panel (the browser's right-click menu, a drop-down of a dialog, the
+  AI panel's drop-downs and menus) sits on that panel where it is on the desktop; of the panels
+  it is over (or right next to), the one whose window holds the widget it opened from, else the
+  newest. Other VR layers' panels count too (a layer's anchor_panels(): the AI panel, vr_ai).
+  Names are typed on VR's text keyboard (vr_keyboard: it comes for the name field): Save As and
   questions asking for a text get the note "Type the name on the keyboard".
+- The Home page (vr_home): while the Home tab is in front, a screen straight ahead in the room
+  (Luca, 2026-12-14: "There's no home screen"). A menu that opens over it (a tile's right-click
+  menu) sits on it where it opened.
 """
 
 import FreeCADGui as Gui
 
 from . import main_window
+from . import vr_home
 from . import vr_math as m
 from . import vr_panels as vp
 from . import vr_panels_core as core
@@ -66,8 +73,9 @@ def _look(role, alpha, fallback):
         return QtGui.QColor(fallback[0], fallback[1], fallback[2], alpha)
 
 
-def _note(panel_parent):
-    """A small panel that says the window needs typing on the real keyboard."""
+def _note(panel_parent, text=NOTE_TEXT):
+    """A small panel that says the window needs typing (`text`: by default, on the keyboard: VR's
+    text keyboard, vr_keyboard)."""
     note = vp.Panel("note", NOTE_SIZE[0], NOTE_SIZE[1], panel_parent, px_per_m=2000)
 
     def draw(painter, w, h):
@@ -79,7 +87,7 @@ def _note(panel_parent):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(_look("warn_text", 255, (30, 30, 30)))
-        painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, NOTE_TEXT)
+        painter.drawText(QtCore.QRectF(0, 0, w, h), QtCore.Qt.AlignCenter, text)
 
     note.paint(draw)
     return note
@@ -304,15 +312,18 @@ def window_kind(widget):
     return "window"
 
 
-def shown_windows():
+def shown_windows(skip=()):
     """Every visible top-level window VR shows (not the main window, tooltips, splash screens,
-    nor a window that asked not to be: the property fission180_vr_skip)."""
+    nor a window that asked not to be: the property fission180_vr_skip; nor one in skip, shown
+    another way: a screen)."""
     main = _main_window()
     skip_types = (QtCore.Qt.ToolTip, QtCore.Qt.SplashScreen, QtCore.Qt.Desktop)
     found = []
     for widget in QtWidgets.QApplication.topLevelWidgets():
         try:
             if widget is main or not widget.isVisible() or not widget.isWindow():
+                continue
+            if any(widget is other for other in skip):
                 continue
             if widget.windowType() in skip_types or widget.width() < 8 or widget.height() < 8:
                 continue
@@ -374,6 +385,43 @@ def task_region(view):
     return QtCore.QRect(0, 0, full.width(), max(min(full.height(), content.bottom() + 10), 60))
 
 
+def owner_panel(widget, panels):
+    """The panel (of `panels`) whose widget holds the one the pop-up `widget` opened from: its
+    parent, its parent's parent... (the nearest wins: a submenu's is its menu's), or None.
+    Closeness alone picks the wrong panel where two mirrored windows touch on the desktop (the
+    AI dock right next to the Home page)."""
+    by_key = {}
+    for panel in panels:
+        by_key[_key(panel.widget)] = panel  # (the newest of two showing one widget)
+    try:
+        holder = widget.parentWidget()
+        for _ in range(64):
+            if holder is None:
+                return None
+            found = by_key.get(_key(holder))
+            if found is not None:
+                return found
+            holder = holder.parentWidget()
+    except RuntimeError:
+        pass
+    return None
+
+
+def layer_anchors(ctx):
+    """The other VR layers' panels a pop-up opened over sits on (a layer's anchor_panels(): the
+    AI panel, vr_ai), in the layers' order."""
+    found = []
+    for layer in getattr(ctx, "layers", None) or []:
+        fn = getattr(layer, "anchor_panels", None)
+        if fn is None:
+            continue
+        try:
+            found.extend(p for p in fn() if p is not None and not p.destroyed)
+        except Exception as exc:
+            vp._warn_once("the panels of the %s layer" % getattr(layer, "name", "?"), exc)
+    return found
+
+
 class Shown:
     def __init__(self, widget, kind, panel, note, anchor=None, local=None):
         self.widget = widget
@@ -405,7 +453,7 @@ class Popups:
         item = self.shown.get(_key(widget)) if vp.alive(widget) else None
         return item.panel if item is not None else None
 
-    def update(self, ctx, now, anchors=()):
+    def update(self, ctx, now, anchors=(), skip=()):
         for key, item in list(self.shown.items()):
             gone = not vp.alive(item.widget) or not item.widget.isVisible() or item.panel.destroyed
             if not gone and item.kind == "task":
@@ -417,7 +465,7 @@ class Popups:
             self._follow()
             return
         self._scan_at = now
-        wanted = [(w, window_kind(w)) for w in shown_windows()]
+        wanted = [(w, window_kind(w)) for w in shown_windows(skip)]
         view = task_view(now)
         if view is not None:
             wanted.insert(0, (view, "task"))
@@ -466,15 +514,21 @@ class Popups:
 
     @staticmethod
     def _anchor(widget, anchors):
-        """The newest mirrored window the pop-up opened over (or right next to)."""
+        """The mirrored window the pop-up opened over (or right next to): of those, the one
+        that holds the widget it opened from (a combo box's list, a widget's right-click menu:
+        owner_panel), else the newest."""
         place = QtCore.QRect(widget.mapToGlobal(QtCore.QPoint(0, 0)), widget.size())
-        for panel in reversed(anchors):
+        near = []
+        for panel in anchors:
             if panel.destroyed or not panel.usable() or panel.widget is widget:
                 continue
             area = panel.global_rect().adjusted(-ANCHOR_REACH, -ANCHOR_REACH, ANCHOR_REACH, ANCHOR_REACH)
             if area.contains(place.topLeft()) or area.intersects(place):
-                return panel
-        return None
+                near.append(panel)
+        owner = owner_panel(widget, near)
+        if owner is not None:
+            return owner
+        return near[-1] if near else None
 
     def panels(self):
         return [i.panel for i in self.shown.values() if not i.panel.destroyed]
@@ -486,10 +540,12 @@ class Popups:
 
 
 class Windows:
-    """The X panel and the pop-ups, run by the panels layer each frame."""
+    """The X panel, the Home screen and the pop-ups, run by the panels layer each frame (a pop-up
+    also sits on another layer's panel: layer_anchors)."""
 
     def __init__(self):
         self.x = XPanel()
+        self.screens = vr_home.Screens()
         self.popups = Popups()
 
     def update(self, ctx, now):
@@ -498,12 +554,17 @@ class Windows:
         except Exception as exc:
             vp._warn_once("the X panel", exc)
         try:
-            self.popups.update(ctx, now, anchors=self.x.panels() + self.popups.panels())
+            self.screens.update(ctx, now)
+        except Exception as exc:
+            vp._warn_once("the screens", exc)
+        try:
+            anchors = self.x.panels() + self.screens.panels() + layer_anchors(ctx) + self.popups.panels()
+            self.popups.update(ctx, now, anchors=anchors, skip=self.screens.widgets())
         except Exception as exc:
             vp._warn_once("pop-ups", exc)
 
     def close(self):
-        for part in (self.x, self.popups):
+        for part in (self.x, self.screens, self.popups):
             try:
                 part.close()
             except Exception as exc:

@@ -10,9 +10,10 @@ holigram Fission blue." Not a Fusion workspace: Fission 180's own.
 
 Entering it (the workspace menu's View):
 
-- the window goes full screen and everything in it is hidden: the ribbon with its top row, the
-  browser, the timeline, the navigation bar, every panel and FreeCAD's floating panels; what
-  shows itself again while View is on is hidden again at once;
+- the window goes full screen (on Windows with a 1 px border, titlebar_win.full_screen_border:
+  without it no menu or tooltip shows over it) and everything in it is hidden: the ribbon with
+  its top row, the browser, the timeline, the navigation bar, every panel and FreeCAD's floating
+  panels; what shows itself again while View is on is hidden again at once;
 - the 3D view fills the window; its background is black (set on the viewer itself, never in
   the saved preferences: a crash in View leaves no black background behind), FreeCAD's
   navigation cube and axis cross, Fission 180's ViewCube and the layout grid are off;
@@ -20,7 +21,9 @@ Entering it (the workspace menu's View):
   points, joints and every other helper are taken out of the picture by their view provider's
   switch (display only: no eye changes, nothing marked modified, no undo step);
 - the mouse still turns, pans and zooms, but nothing lights up under it and a click selects
-  nothing (the selection node's own switches);
+  nothing (the selection node's own switches; selection_ui leaves the mouse to FreeCAD's
+  navigation: no box, Select Other, Component Drag or hover, which cost seconds on a big
+  design and selected in View: Luca, 2026-12-14);
 - two small buttons stay, top left: the workspace button (VIEW, its menu goes back to any
   workspace) and Hologram. Esc leaves too.
 
@@ -337,6 +340,11 @@ def _full_screen(on):
     if on:
         STATE["window"] = mw.windowState()
         mw.showFullScreen()
+        # (Windows: a 1 px border, or the workspace button's menu and the tooltips open unseen
+        # behind the full screen OpenGL window: Luca's "clicking the View button does nothing")
+        from . import titlebar_win
+
+        titlebar_win.full_screen_border(mw)
         return
     was = STATE.get("window")
     STATE["window"] = None

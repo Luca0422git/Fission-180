@@ -39,13 +39,17 @@ Design workspace, a box body 40 x 30 x 20 (x 0..40, y 0..30).
      away, let go: a tangent arc (FreeCAD's Line tool takes a point on each press; a press and
      drag on the chain's end is Fusion's tangent arc), ending where the laser was let go; one
      more trigger click: a line from the arc's free end, joined to it (the Line tool went on
-     from there, clicking it as the pointer saw it too).
+     from there, clicking it as the pointer saw it too). With no tool running, two quick trigger
+     clicks on the first line (a double-click: the second press goes to the view as Qt's
+     MouseButtonDblClick, timed by the pointer's clock, the VR frame's time in VR) select the
+     whole chain of five curves (Fusion; the audit of 2026-12-14: VR sent no double-click).
   E  E with nothing selected: one trigger click on the box's top face makes it Extrude's profile,
      also when the laser jerks 1.2 degrees between press and release, as a trigger pulled with
      the whole hand does (Luca, 2026-12-12: "it takes two clicks to select a face": the jerk made
      the click a drag, a selection window that found nothing). Esc.
   Throughout: after every pointer call the desktop camera is exactly what it was before; at the
-  end no VR button is held and pointer.global_pos() is the real mouse again.
+  end no VR button is held and pointer.global_pos() is the real mouse again. Two trigger presses
+  are a double-click's time apart on the pointer's clock unless a step means a double-click.
 """
 
 import math
@@ -117,9 +121,14 @@ def approach(target, towards=V(1.0, 0.6, 0.0), steps=(3.0, 2.0, 1.0, 0.0)):
     return hit
 
 
-def trigger(down):
+def trigger(down, double=False):
+    """The trigger down / up where the laser is. A press comes a double-click's time after the one
+    before on the pointer's clock (a separate click, as a person's next one), unless `double`: the
+    second press of a double-click."""
     if down:
         h.press_pace()  # (the app times the gap between two clicks in the view)
+        if not double:
+            later(QtWidgets.QApplication.doubleClickInterval() / 1000.0 + 0.05)  # (so does the pointer)
     vr("button", "left", down)
 
 
@@ -656,8 +665,8 @@ def c_small_drag():
     head = vr_head(p)
     approach(head, towards=V(0.6, 0.0, 0.0))
     before = p.dragger.distance()
-    start = st["t"]
     trigger(True)
+    start = st["t"]  # (the press's time on the pointer's clock)
     app.processEvents()
     steps = []
     for k in (1, 2, 3):
@@ -854,6 +863,54 @@ def d_after_arc_check():
     desktop_back()
 
 
+def d_chain_open():
+    """(The sketch open again if the Esc's closed it.)"""
+    from fission180 import sketch_ui
+
+    st["chain_reopened"] = h.in_sketch() is None
+    if st["chain_reopened"]:
+        sketch_ui.open_sketch(st["sk"])
+
+
+d_chain_open.done = lambda: h.in_sketch() is not None and not ski.drawing()
+d_chain_open.done_what = "the sketch open, no tool running"
+
+
+def chain_names():
+    return {"Edge%d" % (i + 1) for i in range(st["n0"], st["n0"] + 5)}
+
+
+def sketch_selected():
+    return {n for o in Gui.Selection.getSelectionEx() if o.ObjectName == st["sk"].Name for n in o.SubElementNames}
+
+
+def d_chain():
+    """A double trigger click on the first line, no tool running: Fusion selects its chain."""
+    Gui.Selection.clearSelection()
+    approach(g(65, -20), towards=V(0.0, -0.6, 0.0))
+    trigger(True)
+    trigger(False)
+    trigger(True, double=True)
+    trigger(False)
+
+
+d_chain.done = lambda: chain_names() <= sketch_selected()
+d_chain.done_what = "the chain of five curves selected after a double trigger click on its first line"
+
+
+def d_chain_check():
+    h.check("D: the double trigger click selected the whole chain, nothing else",
+            sketch_selected() == chain_names(), (sorted(sketch_selected()), sorted(chain_names())))
+    Gui.Selection.clearSelection()
+    st["chain_close"] = st.pop("chain_reopened", False)
+    if st["chain_close"]:
+        Gui.ActiveDocument.resetEdit()
+
+
+d_chain_check.done = lambda: not st.get("chain_close") or h.in_sketch() is None
+d_chain_check.done_what = "the sketch as it was"
+
+
 # -- E: Extrude takes a face with one jerky trigger click ---------------------------------------------
 def extrude_open():
     from fission180 import extrude_ui
@@ -980,6 +1037,9 @@ h.run(
         d_arc_check,
         d_after_arc,
         d_after_arc_check,
+        d_chain_open,
+        d_chain,
+        d_chain_check,
         x_extrude,
         x_onto_top,
         x_jerky_click,

@@ -24,12 +24,22 @@ boxes), so the laser on it never falls through. What it typed ends with it (revi
 trigger went down anywhere but on the pad, the next key replaces the value, as the first does.
 A key goes only to its field's widget, never to whatever else has the keyboard.
 
-On the Quest (VR has its text keyboard: vr_keyboard is one of VR's layers) the pad has one more
-key, "= abc" left of Enter (vr_keypad_core.FORMULA): it hands the field to the VR keyboard for a
-parameter name or a formula ("=width/2"; the pad has no letters), typing "=" first when it is the
-first key. The pad then steps aside until the field is clicked again. Extrude's box beside its
-arrow takes the keyboard's keys itself (as when clicked on the desktop); a sketch tool's box gets
-them through the 3D view, as the pad's. On a PC the pad is as it was.
+The pad serves VALUE fields; words go in on VR's text keyboard (vr_keyboard, on the PC as on
+the Quest: one way to type in each kind of field). A value field: a spin box, Fission's value
+boxes (beside the shape, a sketch tool's, Sketch Dimension's box over the 3D view, which VR does
+not draw: its value is on the pad's top line), a line edit that takes numbers only, a formula box
+(Change Parameters' cells, taskui's boxes: parameters_complete.is_value_box), or a field that
+asks for the pad (the property PAGE_PROPERTY "123": SKETCH > Text's height and angle). The VR
+round 4 added Sketch Dimension's box, the formula boxes and PAGE_PROPERTY (the VR audit: "you
+can't type a sketch dimension", "Change Parameters can't be edited"); its ABC page on the pad
+was dropped in the merge with the Quest's keyboard (merge/vr-round4).
+
+While VR has its text keyboard (vr_keyboard is one of VR's layers: the PC and the Quest) the pad
+has one more key, "= abc" left of Enter (vr_keypad_core.FORMULA): it hands the field to the VR
+keyboard for a parameter name or a formula ("=width/2"; the pad has no letters), typing "=" first
+when it is the first key. The pad then steps aside until the field is clicked again. Extrude's
+box beside its arrow takes the keyboard's keys itself (as when clicked on the desktop); a sketch
+tool's box gets them through the 3D view, as the pad's.
 """
 
 from . import vr_keypad_core as core
@@ -82,17 +92,42 @@ def _colour(name):
 # tool's (sketch_draw.Boxes). Neither takes the keyboard by itself: on the desktop, numbers typed
 # on the 3D view go to them (taskui.TypeOverView, the sketch's own key filter).
 VIEW_BOX_NAMES = ("Fission180ArrowValue", "Fission180SketchValue")
+# Number boxes that take the keyboard (the pad types into them as into any field): Sketch
+# Dimension's value box over the 3D view (sketch_mode.DimensionEditor, also a sketch fillet's
+# radius), which VR does not draw either: its value is on the pad's top line (the VR round 4).
+NUMBER_BOX_NAMES = ("Fission180DimensionValue",)
+# A field's own choice: "123" the pad serves it (SKETCH > Text's height and angle), "ABC" VR's
+# text keyboard does (vr_keyboard)
+PAGE_PROPERTY = "fission180_pad"
+NUMBERS, LETTERS = "123", "ABC"
 
 
 def _numeric(edit):
     return isinstance(edit.validator(), (QtGui.QIntValidator, QtGui.QDoubleValidator))
 
 
+def _number_box(edit):
+    """A line edit (not a spin box's) the pad serves: see value_field."""
+    asked = edit.property(PAGE_PROPERTY)
+    if asked in (NUMBERS, LETTERS):
+        return asked == NUMBERS
+    if edit.objectName() in VIEW_BOX_NAMES + NUMBER_BOX_NAMES or _numeric(edit):
+        return True
+    try:
+        from . import parameters_complete
+
+        return bool(parameters_complete.is_value_box(edit))  # (a formula box: Change Parameters' cells)
+    except Exception:
+        return False
+
+
 def value_field(widget):
     """The value field this widget is (or the spin box whose line edit it is), else None: a spin
-    box (FreeCAD's QuantitySpinBox: every dialog's Distance, Angle...), Fission's value boxes, a
-    line edit that takes numbers only. Any other line edit (a name, a search) is not (review M5):
-    names are typed on the keyboard (spec 8b)."""
+    box (FreeCAD's QuantitySpinBox: every dialog's Distance, Angle...), Fission's value boxes
+    (beside the shape, a sketch tool's, Sketch Dimension's), a line edit that takes numbers only,
+    a formula box (parameters_complete.is_value_box: Change Parameters' cells), a field that asks
+    for the pad (PAGE_PROPERTY). Any other line edit (a name, a search) and text boxes are not
+    (review M5): words are typed on VR's text keyboard (vr_keyboard)."""
     if widget is None or not vp.alive(widget):
         return None
     if isinstance(widget, QtWidgets.QAbstractSpinBox):
@@ -101,7 +136,7 @@ def value_field(widget):
         parent = widget.parentWidget()
         if isinstance(parent, QtWidgets.QAbstractSpinBox):
             field = parent
-        elif widget.objectName() in VIEW_BOX_NAMES or _numeric(widget):
+        elif _number_box(widget):
             field = widget
         else:
             return None
@@ -256,7 +291,7 @@ def _sketch_keys(field):
 
 
 def keyboard_layer(ctx):
-    """VR's text keyboard layer (vr_keyboard: on the Quest), or None (a PC: no "= abc" key)."""
+    """VR's text keyboard layer (vr_keyboard), or None (no "= abc" key then)."""
     for slot in getattr(ctx, "slots", None) or []:
         if getattr(slot, "name", None) == "keyboard" and callable(getattr(slot.layer, "take", None)):
             return slot.layer
@@ -301,7 +336,7 @@ class Layer:
         self._press_mark = None  # the last VR press seen (vr_panels.STATE["last_press"])
         self._painted = None
         self._keys = core.layout()[2]
-        self._keyboard = None  # VR's text keyboard layer (the Quest), for the "= abc" key
+        self._keyboard = None  # VR's text keyboard layer, for the "= abc" key
         self._closed = False
 
     # -- each frame -------------------------------------------------------------------------------
@@ -382,7 +417,7 @@ class Layer:
 
     def _make(self, ctx):
         """The pad's panel on the left controller, as big as fits in the ring's hole; with the
-        "= abc" key when VR has its text keyboard (the Quest)."""
+        "= abc" key when VR has its text keyboard."""
         from . import vr_menus_core
 
         self._keyboard = keyboard_layer(ctx)

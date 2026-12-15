@@ -87,8 +87,12 @@ def _bakes(doc):
 
 def recompute(doc):
     """doc.recompute() without FreeCAD's failure messages in the Report view. While a
-    dialog holds the steps after the history marker (hold()), those wait."""
-    with quiet():
+    dialog holds the steps after the history marker (hold()), those wait. In VR, when this
+    design's last preview took long (Extrude on a detailed body), the headset first shows
+    "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
+    from . import vr_feedback
+
+    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet():
         names = _waiting(doc)
         if names:
             doc.recompute([o for o in doc.Objects if o.Name not in names])

@@ -96,3 +96,15 @@ def autohide_gaps(monitor, work, hidden_edges, gap=AUTOHIDE_GAP):
     if (left, top, right, bottom) == tuple(work):
         return None
     return (left, top, right, bottom)
+
+
+# -- Windows: menus over a full screen window ------------------------------------------------------
+WS_BORDER = 0x00800000  # a thin-line border (Win32 window style)
+
+
+def full_screen_style(style):
+    """The window style (GWL_STYLE, as GetWindowLongPtr gives it) of a full screen window with a
+    1 px border, as Qt's setHasBorderInFullScreen makes it: Windows takes a full screen OpenGL
+    window without one for an exclusive full screen program and shows no menu, tooltip or
+    dialog over it (titlebar_win.full_screen_border)."""
+    return int(style) | WS_BORDER

@@ -10,7 +10,9 @@ mouse?" gets the same answer as the event it is handling), and while the VR trig
 held, buttons() includes that button (so a drag is not taken for a lost release).
 
 Fission's code asks global_pos() instead of QCursor.pos() and buttons() instead of
-QApplication.mouseButtons(); with VR off nothing changes. Qt is imported only when asked, so
+QApplication.mouseButtons(); with VR off nothing changes. modifiers() is
+QApplication.keyboardModifiers() plus Shift while VR's left trigger is held as Shift (vr_view:
+the VR pointer's events carry it, so a click adds to the selection as with Shift held). Qt is imported only when asked, so
 this module loads without Qt (the VR layer's unit tests).
 
 A tool that keeps an event's position and looks under it LATER (after the event, from a timer:
@@ -36,6 +38,7 @@ _STATE = {
     "buttons": None,  # Qt mouse buttons the VR pointer holds down, or None
     "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
     "pixel": None,  # VR: function(view, point) -> mm one handle pixel covers there as VR draws it
+    "shift": False,  # VR: the left trigger held as Shift (vr_view, vr_app_core.shift_held)
 }
 
 
@@ -202,3 +205,26 @@ def drags_follow_vr(view):
             view.setDragEnabled(wanted)
     except Exception:
         pass
+
+
+def modifiers():
+    """The keyboard modifiers held: Qt's (QApplication.keyboardModifiers()), and Shift while VR's
+    left trigger is held as Shift (vr_view sets it each frame:
+    vr_app_core.shift_held). B held as Shift goes into the VR events themselves (vr_pointer,
+    vr_panels)."""
+    from .compat import QtCore, QtWidgets
+
+    held = QtWidgets.QApplication.keyboardModifiers()
+    if _STATE["shift"]:
+        held = held | QtCore.Qt.ShiftModifier
+    return held
+
+
+def set_vr_shift(on):
+    """vr_view: VR's left trigger is held as Shift (True) or not (False; VR ended)."""
+    _STATE["shift"] = bool(on)
+
+
+def vr_shift():
+    """True while VR's left trigger is held as Shift."""
+    return bool(_STATE["shift"])
