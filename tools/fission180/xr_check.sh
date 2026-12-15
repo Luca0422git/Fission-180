@@ -22,7 +22,12 @@
 #      (black boxes on a phone, 2026-12-14; needs the Linux gl4es of quest_spike/build_linux.sh);
 #   7. display lists that call display lists (Coin's render caches) through the same gl4es: the called
 #      list keeps its own buffers when the caller is freed: tools/fission180/android/gl4es_lists_check.py
-#      (VR's controllers on the Quest: stray polygons, then no housings, 2026-12-15).
+#      (VR's controllers on the Quest: stray polygons, then no housings, 2026-12-15);
+#   8. every character Fission shows drawn by Qt's own Android font lookup with Android 14's fonts,
+#      not a box: tools/fission180/android/android_fonts_check.sh (OUT_DIR/android-fonts/: before
+#      and after Fission's fonts; boxes for the backspace key and the ribbon's triangles on phones,
+#      2026-12-15). Skipped where the Linux Qt kit or the qtbase source of the Android build is
+#      missing; fetches Android 14's fonts once (the emulator image, 705 MB).
 #
 #   tools/fission180/xr_check.sh [--install] [OUT_DIR]
 #
@@ -195,6 +200,15 @@ else
     echo "[Fission 180] xr_check: 7. display lists through gl4es: FAILED (see ${OUT}/gl4es-lists/check.log)"
     FAILED+=("7. display lists through gl4es")
 fi
+
+echo "[Fission 180] xr_check: 8. every character Fission shows, through Qt's Android font lookup"
+"${REPO}/tools/fission180/android/android_fonts_check.sh" "${OUT}/android-fonts"
+case $? in
+    0) echo "[Fission 180] xr_check: 8. characters on Android: passed" ;;
+    77) echo "[Fission 180] xr_check: 8. characters on Android: skipped (a piece is missing here: see above)" ;;
+    *) echo "[Fission 180] xr_check: 8. characters on Android: FAILED (see ${OUT}/android-fonts/probe.log)"
+       FAILED+=("8. characters on Android") ;;
+esac
 
 if [ ${#FAILED[@]} -gt 0 ]; then
     joined="$(printf '%s, ' "${FAILED[@]}")"

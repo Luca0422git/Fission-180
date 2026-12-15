@@ -112,6 +112,7 @@ heavy() {
 # PySide6, whose binary kits ship no licence file.
 licence_args() {
     local src="${F180_SRC}" b="${F180_BUILD}" gnu=/usr/share/common-licenses flavor="$1"
+    local fonts="${F180_REPO}/src/Mod/Fission180/fission180/fonts"
     local -a L=(
         "Fission180|Fission 180 and FreeCAD: LGPL-2.1-or-later|${F180_REPO}/LICENSE"
         "Qt|Qt 6.8.3 for Android: LGPL-3.0 (also GPL-2.0/GPL-3.0)|${gnu}/LGPL-3|${gnu}/GPL-3"
@@ -140,6 +141,9 @@ licence_args() {
             "yaml-cpp|yaml-cpp 0.8.0: MIT|${src}/fmt-yaml-eigen/yaml-cpp-0.8.0/LICENSE"
             "Eigen|Eigen 3.4.0 (compiled into FreeCAD): MPL-2.0|${src}/fmt-yaml-eigen/eigen-3.4.0/COPYING.MPL2|${src}/fmt-yaml-eigen/eigen-3.4.0/COPYING.README"
             "OpenXR-loader|Khronos OpenXR loader for Android 1.1.49: Apache-2.0 (and others)|${F180_PREFIX}/share/doc/openxr-loader/LICENSE"
+            # (Fission's fonts, in Mod/Fission180/fission180/fonts with these files too: the symbol
+            # fonts Android needs, android_fonts_core.py, and Neon Lights' fonts)
+            "Fonts|Fission 180's fonts: DejaVu Sans 2.37 (Bitstream Vera licence; DejaVu changes public domain); Noto Sans Symbols, Noto Sans Symbols 2, Noto Sans Math, Chakra Petch, Orbitron: SIL OFL 1.1|${fonts}/LICENSE-DejaVu.txt|${fonts}/OFL-NotoSansSymbols.txt|${fonts}/OFL-NotoSansMath.txt|${fonts}/OFL-ChakraPetch.txt|${fonts}/OFL-Orbitron.txt"
         )
     fi
     local x
@@ -273,7 +277,8 @@ for f in "${F180_LLVM}/sysroot/usr/lib/${F180_TRIPLE}/34/"*.so; do ANDROID_PUBLI
 # Fission's own files come from FreeCAD's Android install (Mod/Fission180), which only
 # tools/fission180/android/freecad/build.sh's gui + install steps refresh: an APK built after a
 # change to src/Mod/Fission180 without them ships the OLD Fission (2026-12-14: five phone APKs had
-# no flat mode). Every file of the source must be in the install, the same bytes.
+# no flat mode). Every file of the source must be in the install, the same bytes (the fonts too:
+# without fission180/fonts' symbol fonts a phone draws boxes, android_fonts_core.py).
 if [ "${FLAVOR}" = "fission" ]; then
     STALE="$("${HOST_PY}" -I - "${F180_REPO}/src/Mod/Fission180" "${FC_INSTALL}/Mod/Fission180" <<'PYEOF'
 import filecmp, os, sys
@@ -282,7 +287,7 @@ bad = []
 for root, dirs, files in os.walk(src):
     dirs[:] = [d for d in dirs if d not in ("__pycache__", "Fission180Tests")]
     for name in files:
-        if name == "CMakeLists.txt" or not name.endswith((".py", ".ui", ".svg", ".png", ".json", ".txt", ".qss")):
+        if name == "CMakeLists.txt" or not name.endswith((".py", ".ui", ".svg", ".png", ".json", ".txt", ".qss", ".ttf")):
             continue  # (CMakeLists.txt: the build's recipe, never installed)
         a = os.path.join(root, name)
         b = os.path.join(inst, os.path.relpath(a, src))

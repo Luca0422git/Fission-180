@@ -332,3 +332,16 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   its real buffers and deleting them with the caller (`quest_spike/patches/gl4es-calllist-vbo.patch`);
   a trace in a scratch copy of gl4es (14 s build) found it. A list that calls a list is what Coin's
   nested separators make, so any VR scene part that stays still while its neighbours change hits it.
+- **A box ("tofu") on Android that the PC draws: look at what Qt's font list makes of
+  /system/fonts, not at what Android shows.** (2026-12-15) The backspace key's ⌫ and the
+  ribbon's ▾ were boxes on phones. Android 14 has them, in NotoSansSymbols-Regular-Subsetted.ttf,
+  but NotoSansSymbols-Regular-Subsetted2.ttf has the same family and style ("Noto Sans Symbols",
+  Regular): Android keeps both (fonts.xml), Qt keeps one font per family and style, the file read
+  last, which has none of them. Fission now brings its own symbol fonts and puts them in Qt's
+  Android fallback lists (`fission180/android_fonts_core.py`; QT_ANDROID_FONTS, since PySide6 6.8.3
+  has no setApplicationFallbackFontFamilies). A fontconfig test on Linux cannot show this (its
+  fallback is another algorithm, and the GUI tests' fonts are DejaVu only):
+  `tools/fission180/android/android_fonts_check.sh` runs Qt's own Android font database (compiled
+  from the Android build's qtbase source into a small Linux platform) on a copy of Android 14's
+  /system/fonts. A new symbol in Fission needs a glyph in fission180/fonts
+  (test_android_fonts_core fails otherwise).
