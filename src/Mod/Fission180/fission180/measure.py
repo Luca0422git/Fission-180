@@ -16,6 +16,8 @@ Picks:
 """
 import math
 
+from . import edge_kind
+
 try:
     import FreeCAD as App
 
@@ -264,10 +266,13 @@ def _label(obj, word):
 
 # -- what one entity measures ---------------------------------------------------------------------
 def _round_kind(shape, kind):
-    if kind == "edge":
-        return type(shape.Curve).__name__ in ("Circle", "ArcOfCircle")
+    if kind == "edge":  # (edge_kind: a degenerated edge or one with no curve FreeCAD can name)
+        return edge_kind.is_circle(shape)
     if kind == "face":
-        return type(shape.Surface).__name__ in ("Cylinder",)
+        try:
+            return type(shape.Surface).__name__ in ("Cylinder",)
+        except Exception:  # ("undefined surface type")
+            return False
     return False
 
 
@@ -326,7 +331,7 @@ def _direction(e):
         return ("line", e.direction)
     if e.kind == "plane":
         return ("plane", e.direction)
-    if e.kind == "edge" and type(e.shape.Curve).__name__ in ("Line", "LineSegment"):
+    if e.kind == "edge" and edge_kind.is_line(e.shape):
         a = e.shape.valueAt(e.shape.FirstParameter)
         b = e.shape.valueAt(e.shape.LastParameter)
         return ("line", b - a)
@@ -473,14 +478,17 @@ def snap_points(e):
         except Exception:
             middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
         found.append(("Middle", middle))
-        if type(edge.Curve).__name__ in ("Circle", "ArcOfCircle"):
+        if edge_kind.is_circle(edge):
             found.append(("Centre", V(edge.Curve.Center)))
     elif e.kind == "face":
         face = e.shape
-        if type(face.Surface).__name__ == "Plane":
-            found.append(("Centre", face.CenterOfMass))
-        for edge in face.Edges:
-            if type(edge.Curve).__name__ in ("Circle", "ArcOfCircle"):
+        try:
+            if type(face.Surface).__name__ == "Plane":
+                found.append(("Centre", face.CenterOfMass))
+        except Exception:  # ("undefined surface type")
+            pass
+        for edge in face.Edges:  # (a sphere's or a dome's face has a degenerated pole edge)
+            if edge_kind.is_circle(edge):
                 found.append(("Centre", V(edge.Curve.Center)))
     unique = []
     for name, p in found:

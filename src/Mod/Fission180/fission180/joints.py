@@ -24,7 +24,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, joints_core as core, log, motion_core, warn
+from . import bodies, edge_kind, joints_core as core, log, motion_core, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -542,7 +542,7 @@ def _longest_edge_direction(face):
 
 
 def _is_circle(edge):
-    return edge.Curve.TypeId in ("Part::GeomCircle",)
+    return edge_kind.type_id(edge) == "Part::GeomCircle"
 
 
 def _circle_axis(edge):
@@ -1420,7 +1420,7 @@ def _line_of(shape, element, toward=None):
     edge = shape.getElement(element) if element.startswith("Edge") else None
     if edge is None:
         raise JointError("Two Edge Intersection needs two edges: pick an edge.")
-    kind = edge.Curve.TypeId
+    kind = edge_kind.type_id(edge)
     if kind == "Part::GeomLine" or kind == "Part::GeomLineSegment":
         a = edge.valueAt(edge.FirstParameter)
         b = edge.valueAt(edge.LastParameter)

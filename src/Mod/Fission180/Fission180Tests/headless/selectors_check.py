@@ -4,7 +4,8 @@ plain rule they stand for, in real FreeCAD without a window: an edge is on the p
 edge.isSame(face_edge) for one of their edges. selectors.py looks the face edges up in the
 shape's own edge map (findSubShape) instead of comparing every edge with every face edge; the
 two must pick the same edges, in the same order, on shapes with seams, poles, placements,
-fusions, compounds and on a plate with 256 holes. Fission180Tests/unit/test_selectors_freecad.py
+fusions, compounds and on a plate with 256 holes (degenerated edges, the poles, are never
+picked: fission180/edge_kind.py). Fission180Tests/unit/test_selectors_freecad.py
 runs it. Prints "selectors check OK|BAD <what>" per case and "selectors check done <n>".
 """
 
@@ -20,7 +21,8 @@ def _number(name):
 
 def _check(label, shape, selectors):
     ok = True
-    items = list(enumerate(shape.Edges, start=1))
+    # (a degenerated edge, a sphere's pole, is a point: no selector picks it, edge_kind.py)
+    items = [(i, e) for i, e in enumerate(shape.Edges, start=1) if not e.Degenerated]
     faces = ["Face%d" % k for k in range(1, len(shape.Faces) + 1)]
     for names in [[f] for f in faces] + [faces]:  # each face alone, then all of them
         want = _by_is_same(shape, names, items)

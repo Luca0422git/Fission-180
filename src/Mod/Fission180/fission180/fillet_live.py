@@ -20,7 +20,7 @@ solid replaces it as soon as the mouse rests.
 
 import math
 
-from . import blend, fillet_core, fillet_sets
+from . import blend, edge_kind, fillet_core, fillet_sets
 from . import fillet_live_core as core
 
 try:  # FreeCAD ships numpy
@@ -102,7 +102,7 @@ class _Edge:
         orientations = [blend.orientation_in(f, edge) for f in faces]
         t0, t1 = edge.FirstParameter, edge.LastParameter
         length = edge.Length
-        curved = edge.Curve.__class__.__name__ not in ("Line", "LineSegment")
+        curved = not edge_kind.is_line(edge)  # (an edge FreeCAD cannot name: sampled as curved)
         if curved:
             try:
                 count = len(edge.discretize(Deflection=deflection))

@@ -27,6 +27,7 @@ dots near the pointer.
 
 import FreeCAD as App
 
+from . import edge_kind
 from . import hole_snaps_core as core
 
 _CACHE = []  # [ShapeIndex], most recently used last
@@ -273,7 +274,7 @@ class ShapeIndex:
                 out.append(_snap("vertex", name, v.Point, z, hint))
         edges = face.Edges
         for edge, name in zip(edges, self.names(edges, "Edge")):
-            kind = edge.Curve.TypeId
+            kind = edge_kind.type_id(edge)  # ("" for a sphere's or a dome's degenerated pole)
             if kind == "Part::GeomCircle":
                 axis = App.Vector(edge.Curve.Axis)
                 if axis.dot(z) < 0:

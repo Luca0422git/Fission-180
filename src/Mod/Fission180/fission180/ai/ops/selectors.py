@@ -29,15 +29,26 @@ Filters (all optional, combined with AND, applied in this order):
     body         string     the id of the body the selector was made for (the refs of the
                             AI tool query_geometry carry it): picking on another body's
                             solid fails loudly instead of changing that other body
+
+Degenerated edges (a point kept as an edge where a revolved curve meets its axis: a sphere's
+poles, a cone's tip) are never picked, not even by "all": nothing can be rounded or measured
+there (left_out names them). An edge whose curve FreeCAD cannot name ("undefined curve type")
+is classified from points along it (fission180/edge_kind.py), so it never stops a selector.
 """
+
+from ... import edge_kind
 
 TOL = 1e-6
 
+# FreeCAD's curve class -> the type a selector names (edge_kind.KINDS reads edges by it; a
+# unit test keeps the two the same)
 _EDGE_TYPES = {
     "Line": "line",
     "LineSegment": "line",
     "Circle": "circle",
+    "ArcOfCircle": "circle",
     "Ellipse": "ellipse",
+    "ArcOfEllipse": "ellipse",
     "BSplineCurve": "bspline",
     "BezierCurve": "bspline",
 }
@@ -75,11 +86,16 @@ def _dot(a, b):
 
 
 def edge_type(edge):
-    return _EDGE_TYPES.get(type(edge.Curve).__name__, "other")
+    """line | circle | ellipse | bspline | other, or "degenerate" (never picked). Never raises:
+    an edge whose curve FreeCAD cannot name is classified from points along it."""
+    return edge_kind.kind(edge)
 
 
 def face_type(face):
-    return _FACE_TYPES.get(type(face.Surface).__name__, "other")
+    try:  # ("undefined surface type": a surface FreeCAD has no Python type for)
+        return _FACE_TYPES.get(type(face.Surface).__name__, "other")
+    except Exception:
+        return "other"
 
 
 def face_normal(face):
@@ -92,10 +108,29 @@ def _center(element):
 
 
 def _radius(element, kind):
-    if kind in ("circle", "cylinder", "sphere"):
-        geom = element.Curve if hasattr(element, "Curve") else element.Surface
-        return geom.Radius
+    """The radius of a circle edge or a cylinder / sphere face, else None. Never raises."""
+    if kind == "circle":
+        return edge_kind.describe(element).radius()
+    if kind in ("cylinder", "sphere"):
+        try:
+            return element.Surface.Radius
+        except Exception:
+            return None
     return None
+
+
+def _edge_direction(edge):
+    """Unit direction of a straight edge (between its ends), else None."""
+    return edge_kind.describe(edge).direction()
+
+
+def left_out(shape):
+    """[(name, why)] of the shape's edges no selector picks: the degenerated ones."""
+    out = []
+    for i, edge in enumerate(shape.Edges, start=1):
+        if edge_kind.is_degenerate(edge):
+            out.append(("Edge%d" % i, edge_kind.WHY_DEGENERATE))
+    return out
 
 
 def _edge_numbers(shape, edges):
@@ -120,16 +155,18 @@ def select(shape, spec, element="edges"):
         for sub in spec["any_of"]:
             names.update(select(shape, sub, element))
         result = sorted(names, key=_natural)
-        _check_count(spec, result, element)
+        _check_count(spec, result, element, shape)
         return result
 
     items = list(enumerate(shape.Edges if element == "edges" else shape.Faces, start=1))
     prefix = "Edge" if element == "edges" else "Face"
     classify = edge_type if element == "edges" else face_type
+    if element == "edges":  # (a degenerated edge is a point: never picked, see left_out)
+        items = [(i, e) for i, e in items if not edge_kind.is_degenerate(e)]
 
     if spec.get("all"):
         result = ["%s%d" % (prefix, i) for i, _ in items]
-        _check_count(spec, result, element)
+        _check_count(spec, result, element, shape)
         return result
 
     if "type" in spec:
@@ -148,9 +185,9 @@ def select(shape, spec, element="edges"):
         kept = []
         for i, e in items:
             if element == "edges":
-                if edge_type(e) != "line":
+                d = _edge_direction(e)
+                if d is None:  # (not straight, or a closed line: no direction)
                     continue
-                d = _unit(_xyz(e.Vertexes[-1].Point - e.Vertexes[0].Point))
             else:
                 if face_type(e) != "plane":
                     continue
@@ -168,12 +205,15 @@ def select(shape, spec, element="edges"):
         want = App.Vector(*_unit(spec["along"]))
         items = [(i, f) for i, f in items if draft_walls.is_wall(f, want)]
     if "radius" in spec:
-        items = [
-            (i, e)
-            for i, e in items
-            if _radius(e, classify(e)) is not None
-            and abs(_radius(e, classify(e)) - spec["radius"]) < 1e-6
-        ]
+        kept = []
+        for i, e in items:
+            if element == "edges":  # (one reading of the edge for its kind and its radius)
+                r = edge_kind.describe(e).radius()
+            else:
+                r = _radius(e, classify(e))
+            if r is not None and abs(r - spec["radius"]) < 1e-6:
+                kept.append((i, e))
+        items = kept
     if "on_faces" in spec or "not_on_faces" in spec:
         if element != "edges":
             raise SelectionError("'on_faces' only applies to edges")
@@ -204,7 +244,7 @@ def select(shape, spec, element="edges"):
             items = [(i, e) for (i, e), c in zip(items, coords) if abs(c - target) < 1e-4]
 
     result = ["%s%d" % (prefix, i) for i, _ in items]
-    _check_count(spec, result, element)
+    _check_count(spec, result, element, shape)
     return result
 
 
@@ -255,15 +295,24 @@ def _natural(name):
     return (name.rstrip("0123456789"), int(digits) if digits else 0)
 
 
-def _check_count(spec, result, element):
+def _check_count(spec, result, element, shape=None):
     if "count" in spec and len(result) != spec["count"]:
-        raise SelectionError(
-            "selector %r picked %d %s, expected %d: %s"
-            % (
-                {k: v for k, v in spec.items() if k != "count"},
-                len(result),
-                element,
-                spec["count"],
-                ", ".join(result) or "nothing",
-            )
+        message = "selector %r picked %d %s, expected %d: %s" % (
+            {k: v for k, v in spec.items() if k != "count"},
+            len(result),
+            element,
+            spec["count"],
+            ", ".join(result) or "nothing",
         )
+        skipped = []
+        if element == "edges" and shape is not None:
+            try:
+                skipped = [name for name, _why in left_out(shape)]
+            except Exception:
+                skipped = []
+        if skipped:
+            message += " (never picked: %s, degenerated edge%s: a point with no length)" % (
+                ", ".join(skipped[:8]) + (", ..." if len(skipped) > 8 else ""),
+                "" if len(skipped) == 1 else "s",
+            )
+        raise SelectionError(message)

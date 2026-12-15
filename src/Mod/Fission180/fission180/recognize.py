@@ -3007,7 +3007,8 @@ class _Reader:
 
         edges = [shape.getElement(n) for n in names]
         kinds = {_edge_kind(e) for e in edges}
-        if len(want) == len(shape.Edges):
+        # ("all" leaves out degenerated edges, points no selector picks: compare with its pick)
+        if len(want) >= len(shape.Edges) - len(selectors.left_out(shape)) and picks({"all": True}):
             return {"all": True, "count": len(want)}
         kind = kinds.pop() if len(kinds) == 1 else None
         candidates = []

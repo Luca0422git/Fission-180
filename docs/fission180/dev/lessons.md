@@ -186,6 +186,12 @@ test there only checks that the border is asked for.
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
   imported or called on the PC (2026-12-15, the port for 0.1.0-beta.4.4.0).
+- **Never read `edge.Curve` (or `face.Surface`) bare on edges you did not pick yourself.**
+  (2026-12-15, Luca's Body1) A degenerated edge (a sphere's pole, where a revolved round runs
+  into its axis) and an edge with no 3D curve raise TypeError "undefined curve type", so one
+  such edge made `query_geometry` and every fillet selector with type / parallel fail for the
+  whole body. Classify edges with `fission180/edge_kind.py` (`describe` / `kind` never raise
+  and say why; `curve` / `is_line` / `is_circle` / `type_id` are the strict readings).
 - **Moving a widget out of its parent breaks every `findChild` that looked for it there.**
   (2026-12-15) The sketch panels' OK / Cancel were lifted above the Tasks panel's scroll area
   (`sketch_panel_buttons.float_buttons`); Trim / Extend / Break's panel still searched itself
