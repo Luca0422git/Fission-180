@@ -281,7 +281,9 @@ def stepped_down():
         (r, s["limit"]),
     )
     h.check("no red text", red(p) == "", red(p))
-    h.check("the blue note says what fits", note(p) == "Largest that fits here: %.2f mm" % r, note(p))
+    h.check(
+        "the blue note says what fits", note(p) == "Largest that fits here: %.2f mm" % r, note(p)
+    )
     h.check("the preview is that round", b.close(h.solid_volume(), s["v0"] - loop(r)))
     lowered = list(p.limits.lowered.values())
     h.check(

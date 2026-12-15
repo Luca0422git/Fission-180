@@ -219,6 +219,112 @@ class RefusalWordsTests(unittest.TestCase):
         )
 
 
+class CornerTests(unittest.TestCase):
+    """Two picked edges meeting at a corner (Luca, 2026-12-15: a prism's vertical edge and its
+    foot on a cylinder's top; 3.59 mm each alone, 1.97 mm together)."""
+
+    def setUp(self):
+        self.saved = {
+            name: getattr(fillet_robust, name)
+            for name in ("_mixed_open_corner", "sound", "_in_turn", "_shape_key")
+        }
+        self.saved_build = fillet_robust.fillet_section.build
+        fillet_robust._mixed_open_corner = lambda shape, items: True
+        fillet_robust.sound = lambda result, shape: result is not None
+        fillet_robust._shape_key = lambda shape: ("part", id(shape))
+        self.turns = []
+        fillet_robust._in_turn = lambda *args: self.turns.append(args) or "two runs"
+        fillet_robust._STATE["corners"].clear()
+        fillet_robust._STATE["why"] = ""
+
+    def tearDown(self):
+        for name, value in self.saved.items():
+            setattr(fillet_robust, name, value)
+        fillet_robust.fillet_section.build = self.saved_build
+        fillet_robust._STATE["corners"].clear()
+        fillet_robust._STATE["why"] = ""
+
+    def once_up_to(self, edge, calls):
+        """The kernel's one run: builds both edges up to `edge`, counting its runs."""
+
+        def once(kind, shape, items, tag):
+            calls.append(max(max(a, b) for _i, a, b in items))
+            if max(max(a, b) for _i, a, b in items) > edge:
+                raise blend.BlendError("command not done")
+            return "one run"
+
+        return once
+
+    def test_two_runs_are_not_taken_where_one_run_fits_a_smaller_size(self):
+        calls, shape = [], part()
+        items = [(1, 3.59, 3.59), (2, 3.59, 3.59)]
+        once = self.once_up_to(1.97, calls)
+        self.assertIsNone(fillet_robust._turns("fillet", shape, items, None, once))
+        self.assertEqual(self.turns, [])  # never the rounds built one after the other
+        self.assertEqual(fillet_robust._STATE["why"], "corner")
+        self.assertEqual(calls, [0.1])  # (asked at a small size, once)
+        fillet_robust._turns("fillet", shape, [(1, 5.0, 5.0), (2, 5.0, 5.0)], None, once)
+        self.assertEqual(calls, [0.1])  # the same part and edges: remembered
+
+    def test_two_runs_where_one_run_fits_no_size(self):
+        # (the Tensegrity: OpenCASCADE gives up there at every size)
+        calls, shape = [], part()
+        items = [(1, 0.5, 0.5), (2, 0.5, 0.5)]
+        result = fillet_robust._turns("fillet", shape, items, None, self.once_up_to(0.0, calls))
+        self.assertEqual(result, "two runs")
+        self.assertEqual(fillet_robust._STATE["why"], "")
+
+    def test_the_group_is_refused_as_a_corner(self):
+        calls, shape = [], part()
+        fillet_robust.fillet_section.build = lambda kind, shape, items: None
+        items = [(1, 3.59, 3.59), (2, 3.59, 3.59)]
+        once = self.once_up_to(1.97, calls)
+        self.assertIsNone(fillet_robust._group("fillet", shape, shape, items, None, once, True))
+        self.assertEqual(fillet_robust._STATE["why"], "corner")
+        small = [(1, 1.97, 1.97), (2, 1.97, 1.97)]
+        built = fillet_robust._group("fillet", shape, shape, small, None, once, False)
+        self.assertEqual(built, "one run")  # the one fillet of both, not two runs
+        self.assertTrue(fillet_robust._STATE["plain"])
+        self.assertEqual(self.turns, [])
+
+    def test_each_alone_fits_by_its_own_route(self):
+        # the foot's round runs past the narrowing top face: its swept section builds it
+        # alone, the kernel's one run does not; it is not "in the way"
+        class Solid:
+            Solids = [1]
+
+            def isNull(self):
+                return False
+
+        def once(kind, shape, items, tag):
+            if items[0][0] == 2:
+                raise blend.BlendError("command not done")
+            return Solid()
+
+        fillet_robust.fillet_section.build = lambda kind, shape, items: "swept"
+        blocked, every = fillet_robust._alone(
+            "fillet", part(), [(1, 3.59, 3.59), (2, 3.59, 3.59)], None, once
+        )
+        self.assertEqual((blocked, every), ([], True))
+        fillet_robust.fillet_section.build = lambda kind, shape, items: None
+        blocked, every = fillet_robust._alone(
+            "fillet", part(), [(1, 3.59, 3.59), (2, 3.59, 3.59)], None, once
+        )
+        self.assertEqual((blocked, every), (["Edge2"], False))
+
+    def test_the_words(self):
+        refused = fillet_robust.Refused("command not done", [], "corner")
+        text = fillet_robust.refusal_text(
+            part(), refused, 2, "fillet", "Radius 3.59 mm is too big here."
+        )
+        self.assertTrue(text.startswith("Radius 3.59 mm is too big here."))  # a limit
+        self.assertIn("These edges meet at a corner where rounds of this size do not fit", text)
+        self.assertIn("each edge takes one on its own", text)
+        self.assertNotIn("cannot be rounded", text)
+        bevel = fillet_robust.in_the_way(part(), [], 2, "chamfer", "corner")
+        self.assertIn("bevels of this size do not fit together", bevel)
+
+
 class Checked:
     """A part that counts how often OpenCASCADE's (slow) check runs on it."""
 
