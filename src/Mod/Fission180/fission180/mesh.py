@@ -1030,14 +1030,19 @@ def _boolean(target, tool, operation):
     from run to run (the pieces of Separate, an STL file). So a result that is not closed is
     computed again with the facets in other orders (deterministic ones) and, for Join and
     Intersect, the operands swapped; still not closed: combined as exact solids when the
-    bodies are small enough, else said, never a wrong body."""
+    bodies are small enough, else said, never a wrong body. A closed result as if nothing was
+    done (a Cut that leaves the body whole, an empty Intersect, a Join of both volumes) while
+    the bodies' boxes meet is checked once with another order: MeshCore also gave a closed,
+    uncut body once (CI 2026-12-15), and its answer for the same facets varies between runs."""
     contact = _contact(target, tool)
     small = target.CountFacets + tool.CountFacets <= EXACT_MAX_FACETS
+    overlap = _boxes_meet(target, tool)
     if contact == "plane" or (contact and small):
         # (faces in one plane crash MeshCore; a corner on a face gives wrong bodies but has
         # not crashed it, so big touching bodies still try it below, checked as always)
         return _exact_boolean(target, tool, operation, core.contact_words(contact))
     err = None
+    unconfirmed = None  # a result that looks as if nothing was done, until another order agrees
     for attempt in range(BOOLEAN_TRIES):
         a, b = (
             (target, tool)
@@ -1060,12 +1065,22 @@ def _boolean(target, tool, operation):
         if (result.CountFacets == 0 and operation != "Join") or (
             result.CountFacets and result.isSolid()
         ):
+            # A closed result as if nothing was done (Cut = the body uncut, Intersect empty,
+            # Join = both volumes added) while the bodies' boxes meet is taken only when another
+            # facet order gives it too: MeshCore's answer varies from run to run for the same
+            # facets, and once gave a closed, uncut body for a Cut (CI 2026-12-15, Cut 1000 for
+            # 880 in mesh_boolean_check). A real "nothing" comes back the same every time.
+            if overlap and unconfirmed is None and _did_nothing(result, target, tool, operation):
+                unconfirmed = result
+                continue
             if attempt:
                 log(
                     "mesh %s: computed again with the faces in another order (%d)"
                     % (operation, attempt)
                 )
             return result
+    if unconfirmed is not None:
+        return unconfirmed  # (no other order gave a closed result: as before)
     if small:
         try:
             return _exact_boolean(
@@ -1085,6 +1100,37 @@ def _boolean(target, tool, operation):
         "%s gave a body with holes (FreeCAD's mesh booleans fail on some shapes): try "
         "Repair on both bodies, or Merge." % operation
     )
+
+
+def _boxes_meet(target, tool):
+    """The two meshes' bounding boxes meet or overlap (so a boolean may change something)."""
+    try:
+        p, q = target.BoundBox, tool.BoundBox
+        return (
+            p.XMin <= q.XMax and q.XMin <= p.XMax and p.YMin <= q.YMax and q.YMin <= p.YMax
+            and p.ZMin <= q.ZMax and q.ZMin <= p.ZMax
+        )
+    except Exception:
+        return False
+
+
+def _did_nothing(result, target, tool, operation):
+    """The closed (or empty) result looks as if the boolean did nothing: Cut = the target's
+    volume, Intersect = empty, Join = both volumes added (_boolean asks another facet order)."""
+    try:
+        if operation == "Intersect":
+            return result.CountFacets == 0
+        if result.CountFacets == 0:
+            return False
+        vol_a, vol_b = target.Volume, tool.Volume
+        tol = 1e-9 * max(1.0, abs(vol_a) + abs(vol_b))
+        if operation == "Cut":
+            return abs(result.Volume - vol_a) <= tol
+        if operation == "Join":
+            return abs(result.Volume - (vol_a + vol_b)) <= tol
+    except Exception:
+        pass
+    return False
 
 
 def _contact(target, tool):
