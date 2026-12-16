@@ -260,6 +260,18 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   being typed in the box or in the box next to the arrow; a refusal is only ever shown for
   the value in the box (it said "Radius 4.39 mm is too big here" under a box that held 4.03
   mm);
+- several values typed one right after the other (Extrude, Two Sides: Taper Angle -60, Tab,
+  and side two's Taper Angle 5 before the preview caught up: the first box kept its number,
+  the red text stayed and OK did nothing; the race the Fillet / Chamfer dialog had,
+  2026-12-16): every value edited since the last preview that worked is held at the largest
+  that fits, one at a time in the order they were typed, each found with the other values as
+  they are now (when none fits with the others as they are, the first is found with the
+  others as they were in the last preview that worked, then the next with it held), whatever
+  the time between the two; the blue note names each value held when it is not the one typed
+  last ("Taper Angle: -60° does not fit: limited to -56.3°");
+- when no value typed fits at all, the refusal stays, naming what does not fit, and OK is
+  greyed, with that reason as its tooltip, until something is changed (typing in a box gives
+  it back at once; a value from a formula keeps OK, which says why it waits, below);
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
@@ -270,7 +282,8 @@ Extrude (Taper Angle and side two's, Wall Thickness of a thin extrude, both side
 checked by building the extrude itself, FreeCAD's Pad / Pocket refuse the taper). Not
 held: Press Pull's Modify Existing Feature (the extrude's own length) and a size of
 Fission 180's own fillet step clicked with Press Pull (its refusal stays). Scenarios
-`limits_presspull`, `limits_extrude`.
+`limits_presspull`, `limits_extrude`, `extrude_typing_race` (two values typed one right
+after the other).
 
 ## The drag arrow and the taper disc: one look, one screen size (branch `sf/arrows`, 2026-10-18)
 

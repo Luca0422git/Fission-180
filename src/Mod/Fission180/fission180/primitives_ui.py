@@ -943,6 +943,8 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         caption = QtWidgets.QLabel(label)
         form.addRow(caption, field.widget)
         self.fields[key] = field
+        self.field_labels = getattr(self, "field_labels", {})
+        self.field_labels[key] = label  # what a note calls the value (limit_name)
         if self._formula_key(key):
             self.formula_inputs = getattr(self, "formula_inputs", [])
             self.formula_inputs.append(preview.FormulaInput(self, key, field))
@@ -1627,19 +1629,24 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
 
     def _apply(self):
         """Build the step; a value just dragged or typed past what fits is held at the
-        largest that works and built again (value_limits)."""
+        largest that works and built again (value_limits). One value is held per refusal;
+        while the build of it is refused too (two sizes typed past what fits before the
+        preview caught up), the next value edited is held."""
         self._apply_once()
         if self.ref is None:
             return
-        held = self.limit_refuse(self.error) if self.error else None
-        if held == "again":
+        held = None
+        for _ in range(len(self.fields) + 1):
+            held = self.limit_refuse(self.error) if self.error else None
+            if held != "again":
+                break
             self._apply_once()
-        elif held == "later":
+        if held == "later":
             # looked for one trial per event-loop turn; its end builds the held value
             self.dirty = True
             self.error = ""
             return
-        elif not self.error:
+        if not self.error:
             self.limit_good()
         if self.error:
             self.error = self.limit_hint(self.error)
@@ -1695,6 +1702,12 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         return self.target
 
     def show_status(self):
+        try:
+            self._show_status_now()
+        finally:
+            self.limit_ok_state()  # OK greyed while a refusal no size can cure stays
+
+    def _show_status_now(self):
         value_limits.show_note(getattr(self, "limit_label", None), "")
         if self.state == "ready":
             self.info.setText(getattr(self, "hidden_note", ""))  # (empty otherwise when ready)
@@ -1730,6 +1743,10 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
 
     def limit_value(self, what):
         return float(self.options.get(what, 0.0))
+
+    def limit_name(self, what):
+        """What the note calls a size held when it names it: its box's label."""
+        return getattr(self, "field_labels", {}).get(what, what)
 
     def limit_unit(self, what):
         field = self.fields.get(what)

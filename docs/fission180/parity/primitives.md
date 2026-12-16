@@ -61,13 +61,26 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   box's precision (0.01 mm, 0.1 deg) and built once more to be sure; it is kept for the
   inputs it was found for (the part, the picks, the other values), so a drag never runs a
   search on every mouse move;
+- several values typed one right after the other (Torus: Torus Diameter 50, Tab, and Inner
+  Diameter 45 before the preview caught up: the first box kept its number, the red text
+  stayed and OK did nothing; the race the Fillet / Chamfer dialog had, 2026-12-16): every
+  value edited since the last preview that worked is held at the largest that fits, one at a
+  time in the order they were typed, each found with the other values as they are now (when
+  none fits with the others as they are, the first is found with the others as they were in
+  the last preview that worked, then the next with it held), whatever the time between the
+  two; the blue note names each value held when it is not the one typed last ("Torus
+  Diameter: 50 mm does not fit: limited to 44.99 mm");
+- when no value typed fits at all, the refusal stays, naming what does not fit, and OK is
+  greyed, with that reason as its tooltip, until something is changed (typing in a box gives
+  it back at once; a value from a formula keeps OK, which says why it waits, below);
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
 In these dialogs: Torus (Torus Diameter, Inner Diameter: the ring may not close up), Coil
 (section size, angle, pitch where the turns would touch), Pipe (Section Thickness, and
 the Section Size under the wall); Box / Cylinder / Sphere have no such limit. Checked with
-the dialogs' own pure checks (`primitives_core`). Scenario `limits_primitives`;
+the dialogs' own pure checks (`primitives_core`). Scenarios `limits_primitives`,
+`primitives_typing_race` (two sizes typed one right after the other);
 `primitives_shapes`, `primitives_qa_more` M1, `primitives_qa_pipe` Q2 updated.
 
 ## What every one of these commands does

@@ -2187,6 +2187,9 @@ class ThickenPanel(SurfacePanel, value_limits.LimitedValues):
     def limit_value(self, what):
         return float(self.options.get(what, 0.0))
 
+    def limit_name(self, what):
+        return "Thickness"
+
     def limit_set(self, what, value):
         self.options[what] = float(value)
         field = self.number_fields.get(what)
@@ -2238,11 +2241,15 @@ class ThickenPanel(SurfacePanel, value_limits.LimitedValues):
         if self._closed:
             return
         try:
-            text = self.error or (self.failure() if not self.waiting else "")
-            held = self.limit_refuse(text) if text else None
-            if held == "again":
+            for _ in range(3):
+                text = self.error or (self.failure() if not self.waiting else "")
+                held = self.limit_refuse(text) if text else None
+                if held != "again":
+                    break
                 super()._recompute()  # held at the thickest that fits: rebuild with it
-            elif held == "later":
+                if self._closed:
+                    return
+            if held == "later":
                 self.dirty = True  # looked for one trial per event-loop turn; built when found
             elif not text and not self.waiting and self.step is not None:
                 self.limit_good()
@@ -2265,6 +2272,12 @@ class ThickenPanel(SurfacePanel, value_limits.LimitedValues):
         super().cleanup()
 
     def show_status(self):
+        try:
+            self._show_status_now()
+        finally:
+            self.limit_ok_state()  # OK greyed while a refusal no thickness can cure stays
+
+    def _show_status_now(self):
         super().show_status()
         try:
             if self.limit_searching():

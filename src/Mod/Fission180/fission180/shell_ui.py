@@ -596,6 +596,15 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
     def limit_value(self, what):
         return float(self.options.get(what, 0.0))
 
+    def limit_name(self, what):
+        """What the note calls a wall held when it names it (both held at once)."""
+        return "Inside Thickness" if what == "inside" else "Outside Thickness"
+
+    def limit_in_use(self, what):
+        """A wall counts only when the Direction makes it (Both: both)."""
+        direction = self.options.get("direction", "inside")
+        return direction == "both" or direction == what
+
     def limit_set(self, what, value):
         self.options[what] = value
         field = self.inside if what == "inside" else self.outside
@@ -839,6 +848,8 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
         limits = getattr(self, "limits", None)
         note = "" if text or limits is None else limits.note
         value_limits.show_note(getattr(self, "limit_label", None), note)
+        if limits is not None:
+            self.limit_ok_state(text)  # OK greyed while a refusal no wall can cure stays
 
     def members_failed(self):
         for member in self.members:

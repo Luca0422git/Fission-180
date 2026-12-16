@@ -872,6 +872,14 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
     def limit_value(self, what):
         return float(self.options.get(what, 0.0))
 
+    def limit_name(self, what):
+        """What the note calls an angle held when it names it (both sides held at once)."""
+        return "Angle 2" if what == "angle2" else "Angle"
+
+    def limit_in_use(self, what):
+        """The second angle counts only in a Two Side draft."""
+        return what != "angle2" or self.options.get("sides") == "two"
+
     def limit_set(self, what, value):
         self.options[what] = value
         field = self.angle if what == "angle" else self.angle2
@@ -1320,6 +1328,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         limits = getattr(self, "limits", None)
         note = "" if text or limits is None else limits.note
         value_limits.show_note(getattr(self, "limit_label", None), note)
+        if limits is not None:
+            self.limit_ok_state(text)  # OK greyed while a refusal no angle can cure stays
 
     # -- the live picture (draft_live.py) ------------------------------------------------------
     def live_shown(self, angle):

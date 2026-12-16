@@ -28,13 +28,25 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   box's precision (0.01 mm, 0.1 deg) and built once more to be sure; it is kept for the
   inputs it was found for (the part, the picks, the other values), so a drag never runs a
   search on every mouse move;
+- several values typed one right after the other (Hole Diameter 60, Tab, and Number of Teeth
+  30 before the preview caught up: the hole box kept 60, the red text stayed and OK did
+  nothing; the race the Fillet / Chamfer dialog had, 2026-12-16): every value edited since
+  the last preview that worked is held at the largest that fits, one at a time in the order
+  they were typed, each found with the other values as they are now (the hole with 30 teeth:
+  53 mm; the Number of Teeth itself is never held), whatever the time between the two; the
+  blue note names each value held when it is not the one typed last ("Hole Diameter: 60 mm
+  does not fit: limited to 53.00 mm");
+- when no value typed fits at all, the refusal stays, naming what does not fit, and OK is
+  greyed, with that reason as its tooltip, until something is changed (typing in a box gives
+  it back at once; a value from a formula keeps OK, which says why it waits, below);
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
 In this dialog: Hole Diameter, Root Fillet Radius, Backlash, Rim Thickness, rack Height /
 Length (each checked with `gear_core.check`). The Number of Teeth is a whole number: a
 count that is too small or too large is still refused with the reason. `gear_refuse`
-updated.
+updated; `primitives_typing_race` (the hole, then the teeth, typed one right after the
+other).
 
 ## Behaviour spec (what Fusion does), with sources
 

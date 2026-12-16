@@ -364,6 +364,14 @@ class PipePanel(Panel, value_limits.LimitedValues):
     def limit_value(self, what):
         return float(self.options.get(what, 0.0))
 
+    def limit_name(self, what):
+        """What the note calls a value held when it names it."""
+        return {"section_size": "Section Size", "thickness": "Section Thickness"}.get(what, what)
+
+    def limit_in_use(self, what):
+        """The section's thickness counts only for a hollow pipe."""
+        return what != "thickness" or bool(self.options.get("hollow"))
+
     def limit_set(self, what, value):
         self.options[what] = value
         field = self.formula_fields.get(what)
@@ -717,19 +725,23 @@ class PipePanel(Panel, value_limits.LimitedValues):
 
     def _apply(self):
         """Build the pipe; a value just typed or dragged past what fits is held at the one
-        that still works and built again (value_limits)."""
+        that still works and built again (value_limits). One value is held per refusal;
+        while the build of it is refused too, the next value edited is held."""
         self._apply_once()
         if not self.path:
             return
-        held = self.limit_refuse(self.error) if self.error else None
-        if held == "again":
+        held = None
+        for _ in range(len(self.formula_fields) + 1):
+            held = self.limit_refuse(self.error) if self.error else None
+            if held != "again":
+                break
             self._apply_once()
-        elif held == "later":
+        if held == "later":
             # looked for one trial per event-loop turn; its end builds the held value
             self.dirty = True
             self.error = ""
             return
-        elif not self.error:
+        if not self.error:
             self.limit_good()
         if self.error:
             self.error = self.limit_hint(self.error)
@@ -775,6 +787,12 @@ class PipePanel(Panel, value_limits.LimitedValues):
         return self.target
 
     def show_status(self):
+        try:
+            self._show_status_now()
+        finally:
+            self.limit_ok_state()  # OK greyed while a refusal no size can cure stays
+
+    def _show_status_now(self):
         value_limits.show_note(getattr(self, "limit_label", None), "")
         if self.path:
             self.info.setText(getattr(self, "hidden_note", ""))  # (empty otherwise)

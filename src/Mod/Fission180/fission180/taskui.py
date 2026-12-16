@@ -1910,6 +1910,11 @@ class Panel:
         dialog whose rebuild is slow (SLOW_DRAG) waits like that for every change."""
         if getattr(self, "_closed", False):
             return
+        # something changed: an OK greyed by a refusal that stayed is clickable again at once
+        # (value_limits.LimitedValues.limit_ok_state)
+        allow = getattr(self, "limit_ok_allow", None)
+        if allow is not None:
+            allow(True)
         now = time.perf_counter()
         streaming = now - getattr(self, "_last_change", -1.0) < self.STREAM_GAP
         self._last_change = now
@@ -2179,4 +2184,7 @@ class Panel:
     def cleanup(self):
         """Remove draggers/observers (override, call super)."""
         self._closed = True
+        allow = getattr(self, "limit_ok_allow", None)  # an OK greyed by a refusal: back
+        if allow is not None:
+            allow(True)
         self._remove_typing()
