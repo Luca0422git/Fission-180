@@ -16,12 +16,9 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
       gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
         -f ref=Release -f 'inputs[publish]=true'
 
-- Quick update of the VR line (`Release`'s copy of the workflow has no `line` input, so run the
-  `experimental-vr` branch's copy; it takes that branch's newest commit and never moves
-  `Release`):
-
-      gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
-        -f ref=experimental-vr -f 'inputs[publish]=true' -f 'inputs[line]=experimental-vr'
+- There is no VR line any more: VR joined the main line as a beta in 0.1.0-beta.4.5.0, and VR
+  fixes go out as normal patch or full releases (`docs/fission180/patch-release.md`, "The VR line
+  (ended)").
 
 - Before starting: VERSION and `_FALLBACK_VERSION` bumped, a `## <version>` section in
   CHANGELOG.md, `tools/fission180/check_waits.py` run locally (0 fixed waits: the GitHub base
@@ -30,9 +27,8 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
 - **Push nothing to that branch from the last push until the release has finished**: every push
   restarts the ~50-minute tests and cancels the older run, and the release takes the branch's
   newest commit. Pushing the same commit to a second branch starts a duplicate test run.
-- Afterwards: the release `fission180-v<version>` (VR: `fission180-exp-vr-v<version>`) exists with
-  its files, the tag points at the commit, and an installed earlier version is offered it
-  (`update_core`). Record it in MEMORY.md.
+- Afterwards: the release `fission180-v<version>` exists with its files, the tag points at the
+  commit, and an installed earlier version is offered it (`update_core`). Record it in MEMORY.md.
 - `gh release download`, `gh pr` and other GraphQL commands are refused in cloud sessions. Use
   REST: a release asset is `gh api -H "Accept: application/octet-stream"
   repos/Luca0422git/Fission-180/releases/assets/<id> > file` (the id from
@@ -95,7 +91,7 @@ test there only checks that the border is asked for.
 - **A flaky test has a cause: find it before retrying.** Example: a VR panels check failed only
   while another helper ran heavy tests on the 4-core sandbox: the panels deliberately grab a
   slow-to-capture panel less often, and the check assumed captures are always fast.
-- VR (branch `experimental-vr`): some checks run only in `tools/fission180/xr_check.sh` stage 3b
+- VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
 - `run_tests.sh` runs FreeCAD on a **link to the live source** (not a copy): do not edit the code

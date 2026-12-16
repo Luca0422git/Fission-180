@@ -86,6 +86,14 @@ time you start it, but treat that as a safety net, not a plan.
   hand and for an AI.
 - **Tooltip pictures look a little soft** when Windows' display scaling is above 100 %
   (they are drawn at 320 x 200 and enlarged).
+- **VR is a beta** (UTILITIES > UTILITY > **VR (beta)**, new in 0.1.0-beta.4.5.0). It has been
+  tested with a Meta Quest 3 through Virtual Desktop on Windows only. SteamVR, Quest Link and
+  Windows Mixed Reality headsets are not tested yet (they may work: please tell us). On Linux it
+  needs an X11 desktop; under Wayland it does not start. Its own known limits (passthrough,
+  sketch icons drawn small in the headset, ...) are in [vr-view.md](vr-view.md).
+- **Had the VR test version (Experimental: VR)?** It does not find 0.1.0-beta.4.5.0 by itself.
+  *Workaround:* Preferences > General > Updates > **Updates from: Fission 180**, OK, then
+  **Update now** ([quick-update.md](quick-update.md), "The VR line ended").
 
 ## Not built (yet)
 
