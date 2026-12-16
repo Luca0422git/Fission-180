@@ -1548,7 +1548,7 @@ class BlendPanel(Panel):
                 marks = sorted([0.0, 1.0] + [p[0] for p in points if core.point_run(p) == k])
                 for a, b in zip(marks, marks[1:]):
                     gap = (b - a) * length
-                    if best is None or gap > best[0] + 1e-9:
+                    if best is None or gap >= best[0] - 1e-9:  # (equal gaps: the last)
                         best = (gap, k, (a + b) / 2.0)
             run, position = best[1], round(best[2], 3)
         marks = [0.0, 1.0] + [p[0] for p in points if core.point_run(p) == run]
