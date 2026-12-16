@@ -7,9 +7,9 @@ A fix like that does not need the 4-hour build. A **patch release** publishes it
 version, for example `0.1.0-beta.2.1`, and every Fission 180 out there offers **Update now**: a
 download of a few MB that installs itself and restarts Fission 180. Nobody unzips anything.
 
-A **full release** (a full build, published when a tag `fission180-v<version>` is pushed) is only
-needed when the compiled program changes, or for a big release you want built from scratch. Its
-build runs once, as the test build; the tag publishes that tested build's files (below).
+A **full release** (a full build) is only needed when the compiled program changes, or for a big
+release you want built from scratch. Its build runs once, as the test build; the release then
+publishes that tested build's files (below).
 
 A new beta whose changes are all in Fission 180's own files (0.1.0-beta.3: simulation, Auto
 Timeline and VEX, nothing compiled) can go out the same quick way: its notes then start with
@@ -52,25 +52,24 @@ as the test build, and its files are what is published:
 1. Claude starts **Fission 180 build** on `develop`'s release commit (Linux on Luca's home server:
    `linux_runner=home-server`; Windows on GitHub's machines, reusing the compiled results the last
    build on `develop` saved). Everything runs: both platforms, their tests, all 9 GUI scenario parts.
-2. When it is green, Luca pushes the tag on that commit
-   (`git push origin <commit>:refs/tags/fission180-v<version>`).
-3. The tag's own run of **Fission 180 build** finds the tested build of the same commit and
-   publishes its files (renamed `Fission180_v<version>-...` as a tag build names them) in minutes:
-   it compiles nothing (`.github/workflows/fission180-build.yml`, job `tested`).
-   If no tested build of that commit exists, the tag builds and publishes as before (hours).
-
-When the tag was pushed on an older commit whose build workflow cannot do that (0.1.0-beta.4.5.0,
-the first one), Claude starts **Fission 180 patch release** from `develop` with `build` = the
-tested build run's number: the same checks as a patch (version, CHANGELOG.md, tests green,
-`Release` can move), plus the tested build's own (`tools/fission180/tested_build.py`: green, both
-platforms, every GUI scenario part ran and passed, its files still there, the tag already on its
-commit); it publishes on Luca's tag and moves `Release`. The tag's own full build is then not
-needed: Claude cancels it.
+2. When it is green and Luca has said to release it, Claude starts **Fission 180 patch release**
+   from `develop` with `build` = that build run's number. It makes the same checks as a patch
+   (version, CHANGELOG.md, tests green, `Release` can move) plus the tested build's own
+   (`tools/fission180/tested_build.py`: green, both platforms, every GUI scenario part ran and
+   passed, its files still there), renames the files as a tag build names them
+   (`Fission180_v<version>-...`), makes the tag on the tested commit, publishes the release and
+   moves `Release`, in minutes. Nobody pushes a tag by hand; nothing is compiled again.
 
 ```
 gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
   -f ref=develop -f 'inputs[build]=<run number>' -f 'inputs[publish]=true'
 ```
+
+(`inputs[publish]=false` first for a trial run: everything checked, the files and notes in the
+run, nothing published.) A tag pushed by hand still works: its own run of **Fission 180 build**
+finds the tested build of the same commit and publishes its files without compiling
+(`.github/workflows/fission180-build.yml`, job `tested`); without a tested build of that commit
+it builds and publishes as before (hours).
 
 A patch release's tag no longer starts a full build either: the tag's run sees the release is
 already published and builds nothing (before 0.1.0-beta.4.5.0 each one compiled for 3 to 4 hours and

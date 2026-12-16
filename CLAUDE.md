@@ -44,9 +44,10 @@ Lessons learned the hard way (the stories and commands: `docs/fission180/dev/les
   dispatch of `fission180-build.yml`; never `github` unless Luca says so for that run). Windows has
   no home machine yet and stays on GitHub's. Tag builds follow the repository variable
   `FISSION180_SELF_HOSTED` (`true` = the server): check a tag build's Linux job ran on `grid-server`.
-- A full release is built once: the test build on `develop` (above), then Luca's tag publishes
-  that tested build's files without compiling (`docs/fission180/patch-release.md`, "A full release
-  from a tested build"). A tag pushed before the test build is green compiles everything again.
+- A full release is built once: the test build on `develop` (above); when it is green and Luca has
+  said to release it, Claude starts Fission 180 patch release with `build=<that run>`, which tags,
+  publishes those tested files and moves `Release` (`docs/fission180/patch-release.md`, "A full
+  release from a tested build"). Luca pushes no tags.
 - Anything that must look like a real thing (a controller, a device): start from a reference
   (an openly licensed model, photos, measurements), never from memory; compare the result with
   it before showing Luca; layout tests come from the reference's data. Low poly means low.

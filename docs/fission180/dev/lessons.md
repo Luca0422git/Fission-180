@@ -16,6 +16,17 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
       gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
         -f ref=Release -f 'inputs[publish]=true'
 
+- Full release (the compiled part changed): Claude publishes it too, no tag pushed by Luca. Start
+  the test build on `develop`'s release commit with the Linux half on Luca's server, and when it
+  is green (both platforms, all 9 scenario parts) and Luca has said to release it, publish that
+  build's files (the workflow makes the tag; `ref=develop` until `Release` has this mode):
+
+      gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-build.yml/dispatches \
+        -f ref=develop -f 'inputs[platforms]=both' -f 'inputs[linux_runner]=home-server' \
+        -f 'inputs[skip_scenarios]=false' -f 'inputs[publish]=false'
+      gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
+        -f ref=develop -f 'inputs[build]=<build run number>' -f 'inputs[publish]=true'
+
 - There is no VR line any more: VR joined the main line as a beta in 0.1.0-beta.4.5.0, and VR
   fixes go out as normal patch or full releases (`docs/fission180/patch-release.md`, "The VR line
   (ended)").

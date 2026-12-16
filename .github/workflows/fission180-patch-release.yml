@@ -31,10 +31,11 @@
 # (in minutes) instead of compiling the same commit again from its tag (hours). Only a green build
 # of both platforms whose every GUI scenario part ran and passed, with its files still there
 # (tools/fission180/tested_build.py), of a commit on develop whose tests passed; the same checks of
-# the version, CHANGELOG.md and Release as a patch. The tag must already be on the build's commit
-# (Luca pushes it: git push origin <commit>:refs/tags/fission180-v<version>); the files are renamed
-# to the names a tag build gives them, then the release is published on that tag and Release moves
-# to the commit. Start it from develop ("Use workflow from: develop", or ref=develop).
+# the version, CHANGELOG.md and Release as a patch. The files are renamed to the names a tag build
+# gives them; publishing makes the tag on the build's commit (or uses it when it is already there,
+# on that commit) and the GitHub Release, then moves Release to the commit, as a patch does. Claude
+# starts it (Luca: "I have had claude release full builds before"); start it from develop ("Use
+# workflow from: develop", or ref=develop).
 
 name: Fission 180 patch release
 
@@ -103,6 +104,7 @@ jobs:
       tools: ${{ steps.mode.outputs.tools }}
       build_tag: ${{ steps.built.outputs.build_tag }}
       release_files: ${{ steps.built.outputs.release_files }}
+      tag_exists: ${{ steps.tag.outputs.exists }}
     steps:
       - name: Checkout the line's branch (all history, for the core id)
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -208,8 +210,9 @@ jobs:
           print("%s is not released yet and newer than every release" % version)
           PYEOF
 
-      # Luca's tag (this workflow makes none for a full release): on the build's commit
-      - name: The tag is on the build's commit (full release)
+      # A tag already there (pushed by hand) must be on the build's commit; else publishing makes it.
+      - name: The tag, if it is there, is on the build's commit (full release)
+        id: tag
         if: steps.mode.outputs.mode == 'build'
         run: |
           tag="${{ steps.what.outputs.tag }}"
@@ -223,12 +226,11 @@ jobs:
               echo "::error::The tag ${tag} is on ${at:0:10}, not on the build's commit ${sha:0:10}."
               exit 1
             fi
-            echo "The tag ${tag} is on ${sha}"
-          elif [ "${PUBLISH}" = "true" ]; then
-            echo "::error::The tag ${tag} is not pushed yet. Push it on the build's commit (git push origin ${sha}:refs/tags/${tag}), then run this again."
-            exit 1
+            echo "The tag ${tag} is already on ${sha}"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::(trial run) The tag ${tag} is not pushed yet; publishing needs it on ${sha:0:10}."
+            echo "The tag ${tag} is made on ${sha} when the release is published"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: CHANGELOG.md has a section for the version
@@ -441,6 +443,7 @@ jobs:
       MODE: ${{ needs.prepare.outputs.mode }}
       BUILD_TAG: ${{ needs.prepare.outputs.build_tag }}
       RELEASE_FILES: ${{ needs.prepare.outputs.release_files }}
+      TAG_EXISTS: ${{ needs.prepare.outputs.tag_exists }}
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -531,18 +534,37 @@ jobs:
           # (a dedicated token when Luca has stored one: on 2026-12-12 GitHub refused the workflow's own
           # token with 403 "Resource not accessible by integration" although it had contents: write)
           GH_TOKEN: ${{ secrets.FISSION180_RELEASE_TOKEN || github.token }}
+          # a full release tries the workflow's own token first: a tag it makes starts no other
+          # workflow (a tag made with the release token starts "Fission 180 build", and a commit
+          # older than its "tested" job, 0.1.0-beta.4.5.0's, would be compiled again for hours)
+          OWN_TOKEN: ${{ github.token }}
         run: |
           flags=()
           title="Fission 180 ${VERSION}"
           case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
-          # a full release goes on Luca's tag (prepare checked it is on the build's commit); a
-          # patch makes its tag
+          # the tag: made on the commit, or (a full release) the one already there, which prepare
+          # checked is on the build's commit
           where=(--target "$SHA")
-          if [ "${MODE}" = "build" ]; then where=(--verify-tag); fi
+          if [ "${MODE}" = "build" ] && [ "${TAG_EXISTS}" = "true" ]; then where=(--verify-tag); fi
           mapfile -t files < attach.txt
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${where[@]}" \
-            --title "${title}" --notes-file release-files/release-notes.md \
-            "${flags[@]}" "${files[@]}"
+          publish() {
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${where[@]}" \
+              --title "${title}" --notes-file release-files/release-notes.md \
+              "${flags[@]}" "${files[@]}"
+          }
+          if [ "${MODE}" = "build" ] && GH_TOKEN="${OWN_TOKEN}" publish; then
+            echo "Published with the workflow's own token"
+          else
+            if [ "${MODE}" = "build" ]; then
+              # (a refused attempt must have left no release behind)
+              if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                echo "::error::${TAG} exists although publishing it failed: look at it before running this again."
+                exit 1
+              fi
+              echo "The workflow's own token was refused; publishing with the release token"
+            fi
+            publish
+          fi
           echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Move Release to the commit (a fast-forward)
