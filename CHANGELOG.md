@@ -54,7 +54,10 @@ AppImage), not the small update.
   rim of a cylinder, sizes a hair wider than the ledge were refused as "too big" with a limit
   smaller than sizes that did build, and after one such refusal every size up to 4 mm was refused.
   Every size builds now, and one refusal never makes later sizes fail. In the Fillet and Chamfer
-  dialog a number typed bigger than a refused one is tried instead of held at the old limit.
+  dialog a number typed bigger than a refused one is tried instead of held at the old limit; if
+  it does not fit either, the sizes between are tried a few at a time and the largest that built
+  is held (the note says "about" when the search stopped early, so a slow part never keeps you
+  waiting).
 - **Asymmetric fillets next to a Constant set build** at every Constant radius (some sizes between
   the two distances were refused with a wrong "largest that fits").
 - **Both ends of a modeled thread can be filleted or chamfered** (after one end was chamfered, the
