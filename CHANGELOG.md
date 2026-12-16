@@ -69,6 +69,10 @@ AppImage), not the small update.
   changes. The AI's shell answered "Done" and left a broken solid for a wall thicker than an open
   box; on round parts a wall thicker than the radius was built inside out (a cup's 30 mm wall was
   held at 19.99 mm; the real limit is 9.99 mm).
+- **A Shell wall exactly as thick as the part's rounds no longer freezes Fission 180.** For example
+  3 mm inside a box whose top edges have 3 mm rounds (with Tangent Chain off, or through the AI):
+  the geometry kernel froze on it, and a hair off that size it could crash. It is now refused at
+  once with the reason and a size that works.
 - **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
   arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
   now wins, and the arrow is still grabbed anywhere else along it.
