@@ -133,6 +133,18 @@ test there only checks that the border is asked for.
   The rule now tells where the cut is: past the edge's end, within the round, is its end;
   beside the edge it ran off (`_round_end`). Before merging such a rule, run the scenarios
   named fillet*, chamfer*, limits_* and the book_* ones with a fillet or chamfer.
+- **OpenCASCADE's offsets turn a round wall inside out and call the result valid.**
+  (2026-12-16, Shell) An inside wall thicker than a round's radius is offset through the axis
+  and out the other side: a 12 mm wall in a cylinder of radius 10 came back as a hole of radius
+  2 (walls 8 mm), `isValid()` True, inside the part's box, less volume. Every "does it fit"
+  check passed, so the limit search said 19.99 mm fitted a radius of 10. A check of a
+  thickness measures it (`shelling.thin_spot`: every new corner and edge on the part's surface
+  or at least the thickness away from it). And a step-language op that makes a FreeCAD feature
+  itself (the AI's `op_shell`) needs the dialog's checks too (`shelling.trial`): it had none,
+  and 30 mm in a 10 mm block left a broken solid with "Done". Separately: OpenCASCADE's
+  MakeThickSolid did not return in 10 minutes for a sharp inside wall exactly as thick as the
+  rounds on the opening's edge (a box with 3 mm top-edge rounds, 3 mm inside; gdb: a loop in
+  `IntWalk_PWalking`): a search that builds such a value freezes.
 - The `vr_panels` scenario's pretend VR context has **no 3D view until a step sets
   `ctx.view`**; real VR always has one. With no Fission window active (as under xvfb once a
   dialog closed), `vr_keypad` finds the field with the keyboard through the main window of that

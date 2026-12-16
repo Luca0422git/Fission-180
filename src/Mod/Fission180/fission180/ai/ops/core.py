@@ -420,18 +420,36 @@ class Builder:
         return feature
 
     def op_shell(self, step):
+        from fission180 import shelling
+
         base = self._tip()
         faces = selectors.select(base.Shape, step["faces"], "faces")
+        direction = step.get("direction", "inside")
+        if direction not in ("inside", "outside"):
+            raise BuildError("shell direction must be inside or outside")
+        try:
+            # The checks the Shell dialog and sf_shell make first: FreeCAD's Thickness builds a
+            # wall too thick for the part as a broken solid, or turns a round one inside out,
+            # without an error (2026-12-16: 30 mm inside a 60 x 40 x 10 block open at the top
+            # answered "Done" and left an invalid solid 30 mm high).
+            shelling.trial(
+                base.Shape,
+                faces,
+                {"direction": direction, direction: step["thickness"], "shell_type": "sharp"},
+            )
+        except shelling.ShellError as exc:
+            raise BuildError("shell %r: %s" % (step["id"], exc))
         feature = self._add(step, "PartDesign::Thickness")
         feature.Base = (base, faces)
         feature.Value = step["thickness"]
         feature.Mode = "Skin"
         feature.Join = "Intersection"  # sharp inner corners, like Fusion's shell
-        direction = step.get("direction", "inside")
-        if direction not in ("inside", "outside"):
-            raise BuildError("shell direction must be inside or outside")
         feature.Reversed = direction == "inside"
         self._recompute(step, feature)
+        if not feature.Shape.isValid():  # (as the dialog's OK: never kept broken)
+            raise BuildError(
+                "shell %r: %s" % (step["id"], shelling.too_thick(direction, step["thickness"]))
+            )
         return feature
 
     def op_press_pull(self, step):

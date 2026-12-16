@@ -56,6 +56,8 @@ def op_sf_shell(self, step):
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_shell"
     self._recompute(step, feature)
+    if not feature.Shape.isValid():  # (as the dialog's OK: a broken solid is never kept)
+        raise BuildError("sf_shell %r: the shell is not a valid solid here." % step["id"])
     return feature
 
 

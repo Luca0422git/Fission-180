@@ -8,6 +8,11 @@ the note says "Largest that fits here: ...", no error, one search for the whole 
 dragged back the wall follows and the note goes; 50 typed is held at the limit with "50 mm
 does not fit: limited to ..."; OK at once.
 
+Shell, a cup (circle r 10, E 20) with the top taken away: 30 typed is held at 9.99 mm (the
+radius), said, previewed and kept by OK. OpenCASCADE builds a wall thicker than a round's
+radius inside out (a 12 mm wall came back as a hole of radius 2 on the other side of the
+axis), and until 2026-12-16 the dialog held 30 at 19.99 mm: a side wall 0.01 mm thick.
+
 Draft, a second box, fixed plane XY, the front face: the angle handle turned far stops at
 the steepest angle that works (the preview is the box with that face drafted); 80 typed is
 held there; an angle from a formula (parameter steep = 80°) is not rewritten: the dialog
@@ -21,6 +26,7 @@ from PySide import QtCore
 from PySide6 import QtTest
 
 from Fission180Tests.gui import arrow_input as a
+from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import plane_input as pl
@@ -30,6 +36,7 @@ V = App.Vector
 s = {}
 TOP = V(20, 15, 10)
 FRONT = V(20, 0, 5)
+CUP_R, CUP_H = 10.0, 20.0
 
 
 def note(p):
@@ -179,6 +186,66 @@ def shell_made():
     h.check("the part has the thickest wall", sd.close(v, sd.open_top(s["t"])), v)
     h.check("valid solid", h.body().Shape.isValid())
     h.shot("2-shell-made")
+
+
+# -- Shell on a cup: a wall thicker than the radius ---------------------------------------------
+def cup(t):
+    """A cylinder r 10 x 20 with the top taken away and a wall t inside."""
+    return math.pi * (CUP_R**2 * CUP_H - (CUP_R - t) ** 2 * (CUP_H - t))
+
+
+def circle(sketch):
+    h.draw_circle(sketch, 0, 0, CUP_R)
+
+
+def cup_start():
+    v = h.solid_volume()
+    h.check("a cylinder r 10 x 20", sd.close(v, math.pi * CUP_R**2 * CUP_H), v)
+    Gui.Selection.clearSelection()
+    h.ribbon("Shell")
+
+
+def cup_click_top():
+    h.fit()
+    h.click(V(3, 2, CUP_H))
+
+
+def cup_picked():
+    p = sd.shell_panel()
+    h.check("Shell: the cup's top taken away", p is not None and len(p.names()) == 1)
+    v = h.solid_volume()
+    h.check("preview: a cup with 1 mm walls", sd.close(v, cup(1)), (v, cup(1)))
+
+
+def cup_type_30():
+    p = sd.shell_panel()
+    if p:
+        sd.type_into(p.inside.widget, "30")
+
+
+def cup_typed_30():
+    # OpenCASCADE builds a 12 mm wall in this 10 mm round as a 2 mm hole on the other side of
+    # the axis (walls 8 mm thick), and so on up to 20 mm: the wall stops where the hole closes
+    p = sd.shell_panel()
+    text = note(p)
+    h.check(
+        "30 is held at a wall as thick as the radius, and said",
+        text == "30 mm does not fit: limited to 9.99 mm",
+        text,
+    )
+    h.check("no error", msg(p) == "", msg(p))
+    v = h.solid_volume()
+    h.check("the preview has that wall", sd.close(v, cup(9.99)), (v, cup(9.99)))
+    h.shot("3-cup-held")
+    h.task_button("OK")
+
+
+def cup_made():
+    h.check("OK worked at once", sd.shell_panel() is None and not Gui.Control.activeDialog())
+    v = h.solid_volume()
+    h.check("the cup has the thickest wall", sd.close(v, cup(9.99)), (v, cup(9.99)))
+    h.check("valid solid", h.body().Shape.isValid())
+    h.check("nothing in the Report view", not sd.report_errors(), sd.report_errors())
 
 
 # -- Draft -------------------------------------------------------------------------------------
@@ -335,6 +402,8 @@ h.run(
         shell_typed_50,
         shell_made,
     ]
+    + b.box_steps("LimitsCup", height=CUP_H, profile=circle)
+    + [cup_start, cup_click_top, cup_picked, cup_type_30, cup_typed_30, cup_made]
     + sd.box_steps("LimitsDraft")
     + [
         draft_start,
