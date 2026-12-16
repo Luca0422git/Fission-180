@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Checks VR (experimental-vr) on Linux without a headset:
+# Checks VR (beta; the VR line experimental-vr until 0.1.0-beta.4.5.0) on Linux without a headset:
 #   1. the C++ module's vector maths unit tests (src/Mod/Fission180XR/tests/test_xr_math.cpp);
 #   2. the module Fission180XR built for this machine against the FreeCAD AppImage's own Coin
 #      (tools/fission180/get_freecad.sh), with Khronos' loader from src/3rdParty/OpenXR-SDK;

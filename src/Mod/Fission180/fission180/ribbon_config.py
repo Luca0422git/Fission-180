@@ -1022,7 +1022,7 @@ UTIL_FREECAD = group(
 UTIL_UTILITY = group(
     "u_utility",
     "UTILITY",
-    ["Preferences", "VR"],
+    ["Preferences", "VR (beta)"],
     [
         item(
             "Preferences",
@@ -1050,12 +1050,13 @@ UTIL_UTILITY = group(
         ),
         item("Command Search", "Fission180_CommandSearch", "nav_zoom", "S"),
         SEP,
-        # experimental-vr: the design in a VR headset (vr_view; also View's VR button)
+        # VR (beta): the design in a VR headset (vr_view, vr_beta; also View's VR button)
         item(
-            "VR",
+            "VR (beta)",
             "Fission180_VR",
             "workspace_view",
-            note="The design in your VR headset at true size; again to end VR",
+            note="The design in your VR headset at true size; again to end VR. A beta: tested with "
+            "a Meta Quest 3 through Virtual Desktop on Windows",
         ),
     ],
 )

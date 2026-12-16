@@ -259,7 +259,7 @@ def b_in_view():
     from fission180 import vr_view
 
     wanted = [vu().HOLOGRAM_BUTTON, vu().WORKSPACE_BUTTON]
-    if vr_view.available():  # the build with the VR view (branch experimental-vr): its VR button too
+    if vr_view.available():  # a build with the VR module (Fission180XR): its VR button too
         wanted.append(vu().VR_BUTTON)
     h.check(
         "B just the workspace button and Hologram (and VR where it is built)",

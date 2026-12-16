@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""VR: the design in a VR headset, at true size, and (step by step) designing in it
-(experimental-vr branch; the VR port's contracts C1 and C4,
-docs/superpowers/plans/2026-12-11-vr-port.md).
+"""VR (beta): the design in a VR headset, at true size, and (step by step) designing in it
+(made on the experimental-vr branch, on the main line as a beta since 0.1.0-beta.4.5.0: vr_beta;
+the VR port's contracts C1 and C4, docs/superpowers/plans/2026-12-11-vr-port.md).
 
 Luca (2026-12-10): "a button in the view workspace that launches Fission in openxr and allows
 me to view the bodies ive created in VR" ... (2026-12-11, the full port) "the left controller is
 a paint palette", "the right trigger should be the LEFT click of the mouse", "grips move the
 whole workspace". He uses a Meta Quest 3 through Virtual Desktop (its OpenXR runtime VDXR).
 
-VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR) or the View
+VR is a mode of its own: it starts with the VR command (UTILITIES > UTILITY > VR (beta)) or the View
 workspace's VR button, and runs whatever workspace is shown (leaving View does not end it). It
 shows the design in front: another design brought to the front (the ≡ menu's document tabs, New,
 Open, or the desktop) is shown instead, at true size in front of you; with no design in front

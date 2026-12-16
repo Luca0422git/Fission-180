@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The VR app (experimental-vr) in a real FreeCAD window, with a pretend headset that draws.
+"""The VR app (VR beta) in a real FreeCAD window, with a pretend headset that draws.
 
 Run by tools/fission180/xr_check.sh (stage 3b): FreeCAD on a virtual screen (GLX), Monado as the
 OpenXR runtime (its simulated headset and its null compositor: no screen, no GPU), and the module
