@@ -206,11 +206,20 @@ test there only checks that the border is asked for.
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not
   only FreeCAD's selection node (2026-12-14, Luca's "Clicking on a face will freeze the program
-  for 3 seconds" in View). selection_ui handles the mouse before FreeCAD: a press that moved a
-  few pixels (a click that slid; in VR a trigger held past 0.4 s) was its selection box, which
-  looked through all 6,518 faces, edges and corners of the turntable (4 s) and selected what it
-  found. A test click with a still mouse never showed it: drag a little, and count the costly
-  calls (`view_workspace_clicks` counts `_elements_in`, picks, Select Other, Component Drag).
+  for 3 seconds" in View, in VR). selection_ui handles the mouse before FreeCAD: a press that
+  moved a few pixels (a click that slid; in VR a trigger held past 0.4 s, or pulled with a jerk)
+  was its selection box, which looked through all 6,518 faces, edges and corners of the turntable
+  (4 s) and selected what it found. A test click with a still mouse never showed it: drag a
+  little, and count the costly calls (`view_workspace_clicks` counts `_elements_in`, picks,
+  Select Other, Component Drag).
+- **A crash at exit can look like a freeze.** (2026-12-14, Luca: "Closing out of design freezes
+  the whole program".) With VR left running as Fission closed, Python's heap was corrupted when it
+  ended (SIGSEGV in `free`, 6 exits in 10); FreeCAD's crash handler then called
+  `backtrace_symbols` -> `malloc` on the broken heap and waited forever on malloc's lock (py-spy
+  `--native`: `__lll_lock_wait_private` under `printBacktrace`). Anything that holds Qt, Coin or
+  GL objects for a session (VR) must end on `mainWindowClosed` / `aboutToQuit`, not with Python.
+  For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
+  (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
 
 ## Changing files
 
@@ -228,24 +237,6 @@ test there only checks that the border is asked for.
   such edge made `query_geometry` and every fillet selector with type / parallel fail for the
   whole body. Classify edges with `fission180/edge_kind.py` (`describe` / `kind` never raise
   and say why; `curve` / `is_line` / `is_circle` / `type_id` are the strict readings).
-  for 3 seconds" in View, in VR). selection_ui handles the mouse before FreeCAD: a press that
-  moved a few pixels (a VR trigger held past 0.4 s, or pulled with a jerk) was its selection box,
-  which looked through all 6,518 faces, edges and corners of the turntable (4 s) and selected
-  what it found. A test click with a still mouse never showed it: drag a little, and count the
-  costly calls (`view_workspace_clicks` counts `_elements_in`, picks, Select Other, Component
-  Drag).
-
-- **A crash at exit can look like a freeze.** (2026-12-14, Luca: "Closing out of design freezes
-  the whole program".) With VR left running as Fission closed, Python's heap was corrupted when it
-  ended (SIGSEGV in `free`, 6 exits in 10); FreeCAD's crash handler then called
-  `backtrace_symbols` -> `malloc` on the broken heap and waited forever on malloc's lock (py-spy
-  `--native`: `__lll_lock_wait_private` under `printBacktrace`). Anything that holds Qt, Coin or
-  GL objects for a session (VR) must end on `mainWindowClosed` / `aboutToQuit`, not with Python.
-  For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
-  (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
-
-## Changing files
-
 - **Moving a widget out of its parent breaks every `findChild` that looked for it there.**
   (2026-12-15) The sketch panels' OK / Cancel were lifted above the Tasks panel's scroll area
   (`sketch_panel_buttons.float_buttons`); Trim / Extend / Break's panel still searched itself
@@ -333,11 +324,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   build hides misnamed libraries. Test release builds.
 - **Qt for Android packaging needs platform android-34**; PySide6's Android wheels target API 34
   (minSdk 34). download.qt.io sends files to a mirror: allow `qt.mirror.constant.com`.
-- **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (Mesher.cpp,
-  DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
-- **Pushing every few minutes cancels every CI run** (none finished for hours): run the unit suite
-  locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit, and let CI finish
-  on a quieter branch (develop).
 - **There is an Android C library here**: `qemu-aarch64` + Android 10's `linker64` and bionic (the
   Python build's qemu root) run the APK's own FreeCAD; the closest to a headset this sandbox has.
 - **The APK signing key is one key, forever.** (2026-12-14) The first build made
@@ -363,17 +349,14 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
 - **The pretend Quest and phone lay dialog buttons out this PC's way; the Quest's Qt does it
   Android's way.** (2026-12-15) Luca on the Quest: Enter in the Save window "just closes the save
   menu and it doesn't save it", although the Quest journey's QJ9 (VR keyboard, Enter, saved) passed.
-  The Save button was made the default before its button box was in the dialog, so Qt never
-  recorded it as the dialog's default (and the earlier fix's second `setDefault(True)` did nothing:
-  `QPushButton::setDefault` returns when the flag is unchanged). The dialog then picks its Enter
-  button when it shows: the first auto-default button in the tab order, Save in Windows' and KDE's
-  order (the sandbox's), Cancel in Android's, macOS's and GNOME's, which put Cancel first. Make a
-  button the default only once its button box is in the dialog (`versions_ui._enter_button`);
-  check a dialog's Enter in every order with `Fission180Tests/gui/versions_input.use_button_layout`
-  (Qt's style sheet property `button-layout`; scenario `save_enter`); the Quest journey and the
-  flat mode check play Android's order. A device-only bug that the pretend headset cannot show:
-  look for what the device's Qt platform answers differently (its theme's hints: button order,
-  fonts, styles), not only for timing.
+  Qt never recorded Save as the dialog's default (why, and `dialog_enter.enter_button`: "A
+  dialog's Enter button" under Changing files), and the dialog's own pick, the first auto-default
+  button in the tab order, is Save in Windows' and KDE's order (the sandbox's, the pretend
+  devices') but Cancel in Android's. `versions_input.use_button_layout` plays every order (Qt's
+  style sheet property `button-layout`); the Quest journey and the flat mode check play
+  Android's. A device-only bug that the pretend headset cannot show: look for what the device's
+  Qt platform answers differently (its theme's hints: button order, fonts, styles), not only for
+  timing.
 - **A picture wrong only on the headset: draw the same Coin scene through the Linux gl4es first,
   for many frames, with what changes in VR.** (2026-12-15) The Quest drew VR's controllers as huge
   dark polygons, then without housings; desktop OpenGL drew them fine. The quest spike's
