@@ -44,7 +44,6 @@ import FreeCAD as App
 from . import blend, bodies, fillet_core as core
 
 TYPE = "PartDesign::FeaturePython"
-OWN_LAW = ("variable", "asymmetric")  # radius types a set may build on its own (_own_law)
 EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept)
 FISSION180_TYPES = {"fillet": "FilletSets", "chamfer": "ChamferSets"}
 KIND_BY_TYPE = {v: k for k, v in FISSION180_TYPES.items()}
@@ -424,8 +423,7 @@ def _swept(row):
 def _own_law(row):
     """True for a row _claims leaves alone: Variable and swept Asymmetric rows build their
     edges on their own."""
-    rtype = row.get("radius_type")
-    return rtype == "variable" or (rtype == "asymmetric" and _swept(row))
+    return row.get("radius_type") == "variable" or _swept(row)
 
 
 def _edge_item(info, row, name):
