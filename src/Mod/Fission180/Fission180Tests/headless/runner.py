@@ -2111,6 +2111,10 @@ def main():
         from Fission180Tests.headless import speed_checks
 
         run_session(run, speed_checks.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # a Shell wall too thick for the part: refused with the largest that fits (shell_walls.py)
+        from Fission180Tests.headless import shell_walls
+
+        run_session(run, shell_walls.SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         report["results"] = run.results
         report["missing"] = [] if os.environ.get("FISSION180_HEADLESS_FILTER") else missing_tools(run)
         report["tools_called"] = len(run.called)

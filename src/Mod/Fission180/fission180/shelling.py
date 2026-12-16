@@ -24,13 +24,15 @@ update() swaps one for the other when the options change; the step keeps its pla
 name in the timeline and later steps are moved over to the new one.
 
 Too-thick walls: OpenCASCADE either refuses ("BRep_API: command not done") or quietly
-returns a wrong part (a solid box, or a broken solid sticking out of the part).
-build() checks every result and raises ShellError with a plain-language reason, so the
-dialog can say why and keep the last good preview.
+returns a wrong part (a solid box, a broken solid sticking out of the part, or a wall turned
+inside out: thin_spot()). build() checks every result and raises ShellError with a
+plain-language reason, so the dialog can say why and keep the last good preview.
 """
 import json
 import math
 import time
+
+from . import edge_kind
 
 NATIVE = "PartDesign::Thickness"
 FP_TYPE = "PartDesign::FeaturePython"
@@ -43,6 +45,10 @@ TOL = 1e-7
 TAG_BASE = 1 << 30
 TAG_MAX = (1 << 31) - 1
 RIM_SPOTS = (0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0.0)  # where an arrow may sit
+# thin_spot(): a point this near the part's surface (mm, plus twice its own tolerance) is on
+# it; one nearer than the wall's thickness by more than that is in a wall thinner than asked
+ON_SURFACE = 1e-4
+CURVE_SPOTS = (1 / 6.0, 2 / 6.0, 3 / 6.0, 4 / 6.0, 5 / 6.0)  # along a curved edge (a line: 1/2)
 SMOOTH = math.radians(1.0)
 DIRECTIONS = ("inside", "outside", "both")
 SHELL_TYPES = ("sharp", "rounded")
@@ -212,7 +218,153 @@ def _offset(solid, offset, join, what):
         raise ShellError(too_thick(what, abs(offset)))
     if _unchanged(solid, result):
         raise Unshelled(too_thick(what, abs(offset)))
+    if thin_spot(solid, list(solid.Faces), [], result, abs(offset)) is not None:
+        raise ShellError(too_thick(what, abs(offset)))  # turned inside out (a round part)
     return result.Solids[0]
+
+
+def _kept(solid, faces):
+    """The faces of `solid` that stay: all but `faces` (the ones taken away)."""
+    return [f for f in solid.Faces if not any(f.isSame(r) for r in faces)]
+
+
+def _by_hash(elements):
+    found = {}
+    for element in elements:
+        found.setdefault(element.hashCode(), []).append(element)
+    return found
+
+
+def _known(element, by_hash):
+    return any(element.isSame(o) for o in by_hash.get(element.hashCode(), ()))
+
+
+def _spots(solid, wall):
+    """(point, tolerance) at the corners of `wall` and along its edges that are not the
+    part's own (OpenCASCADE keeps the faces that stay, and their edges and corners, as they
+    were: those are on the part's surface)."""
+    old_corners, old_edges = _by_hash(solid.Vertexes), _by_hash(solid.Edges)
+    spots = [(v.Point, v.Tolerance) for v in wall.Vertexes if not _known(v, old_corners)]
+    for edge in wall.Edges:
+        if edge_kind.is_degenerate(edge) or _known(edge, old_edges):
+            continue
+        along = (0.5,) if edge_kind.is_line(edge) else CURVE_SPOTS
+        try:
+            t0, t1 = edge.FirstParameter, edge.LastParameter
+            spots.extend((edge.valueAt(t0 + (t1 - t0) * k), edge.Tolerance) for k in along)
+        except Exception:
+            continue
+    return spots
+
+
+def _padded_box(face):
+    """(xmin, ymin, zmin, xmax, ymax, zmax) around `face`, sure to hold all of it: FreeCAD's
+    quick box (the exact one took most of a Both shell's time, 2026-12-16), made bigger by
+    what a box from the display triangles can lack (a 28.5 degree step on a circle falls
+    3 % of its radius short; 10 % of the box is added) and by the face's tolerance. Only a
+    filter: a face it keeps is measured exactly."""
+    try:
+        b = face.BoundBox
+        pad = 0.1 * b.DiagonalLength + face.Tolerance + 1e-3
+    except Exception:
+        return None
+    return (b.XMin - pad, b.YMin - pad, b.ZMin - pad, b.XMax + pad, b.YMax + pad, b.ZMax + pad)
+
+
+def _lower_bound(face):
+    """point -> a distance `face` cannot be nearer than: the distance to its whole plane,
+    cylinder or sphere (cheap, where measuring the face itself is not: a plate's face with
+    100 holes); None for other surfaces (the box decides)."""
+    try:
+        surface = face.Surface
+        kind = surface.__class__.__name__
+        if kind == "Plane":
+            origin, normal = surface.Position, surface.Axis
+            return lambda p: abs((p - origin).dot(normal))
+        if kind == "Cylinder":
+            centre, axis, radius = surface.Center, surface.Axis, surface.Radius
+
+            def cylinder(p):
+                v = p - centre
+                along = v.dot(axis)
+                return abs(math.sqrt(max(v.dot(v) - along * along, 0.0)) - radius)
+
+            return cylinder
+        if kind == "Sphere":
+            centre, radius = surface.Center, surface.Radius
+            return lambda p: abs((p - centre).Length - radius)
+    except Exception:
+        pass
+    return None
+
+
+def _on_surface(surface, point, tol):
+    try:
+        u, v = surface.parameter(point)
+        return (surface.value(u, v) - point).Length <= tol
+    except Exception:
+        return False
+
+
+def thin_spot(solid, kept, removed, wall, thickness):
+    """Where `wall` is thinner than `thickness`: (point, its distance to the part's surface),
+    or None. `wall` is the shell (or one of its walls, or the offset solid of a hollow body)
+    made from `solid` with the faces `removed` taken away; `kept` are its other faces.
+
+    OpenCASCADE offsets a round face by more than its radius through its centre and out the
+    other side, and calls the result valid (2026-12-16): a 12 mm inside wall in a cup of
+    radius 10 came back as a hole of radius 2 (side walls 8 mm thick), and so on up to 20 mm;
+    the dialog held 30 typed at 19.99 mm (a 0.01 mm side wall) and the AI built 12 mm. Every
+    new corner and edge of a wall as thick as asked is on the part's surface, on an opening
+    (the surface of a removed face: the rims) or at least `thickness` from the surface (sharp
+    corners further); one nearer than that is in a wall turned inside out."""
+    import Part
+
+    spots = _spots(solid, wall)
+    if not spots:
+        return None
+    boxes = []
+    for face in kept:
+        box = _padded_box(face)
+        if box is not None:
+            boxes.append(box + (_lower_bound(face), face))
+    openings = []
+    for face in removed:
+        try:
+            openings.append(face.Surface)
+        except Exception:
+            pass
+    for point, tol in spots:
+        touch = ON_SURFACE + 2.0 * tol
+        limit = thickness - touch
+        if limit <= touch:
+            continue  # (a wall about as thin as the point's own tolerance: nothing to tell)
+        x, y, z = point.x, point.y, point.z
+        near = []  # (distance to its box squared, face): the faces that may be nearer than limit
+        for x0, y0, z0, x1, y1, z1, bound, face in boxes:
+            dx = x0 - x if x < x0 else (x - x1 if x > x1 else 0.0)
+            dy = y0 - y if y < y0 else (y - y1 if y > y1 else 0.0)
+            dz = z0 - z if z < z0 else (z - z1 if z > z1 else 0.0)
+            d2 = dx * dx + dy * dy + dz * dz
+            if d2 < limit * limit and (bound is None or bound(point) < limit):
+                near.append((d2, face))
+        if not near or any(_on_surface(s, point, touch) for s in openings):
+            continue
+        near.sort(key=lambda item: item[0])
+        vertex = Part.Vertex(point)
+        nearest = None
+        for _d2, face in near:
+            try:
+                d = face.distToShape(vertex)[0]
+            except Exception:
+                nearest = None  # (not measured: maybe on that face; never a reason to refuse)
+                break
+            nearest = d if nearest is None else min(nearest, d)
+            if nearest <= touch:
+                break  # on the surface
+        if nearest is not None and touch < nearest < limit:
+            return point, nearest
+    return None
 
 
 def _closed(shape):
@@ -317,7 +469,10 @@ def build(shape, names, options, tags=None):
 
 def _walls(shape, solid, faces, names, opts, join, tags):
     inside, outside = thicknesses(opts)
+    kept = None  # the faces that stay, when the result's wall thickness is still to be measured
+    solid_box = None
     if faces:
+        kept = _kept(solid, faces)
         walls = []
         if inside > 0:
             walls.append(_thick(solid, faces, -inside, join, "inside"))
@@ -325,6 +480,18 @@ def _walls(shape, solid, faces, names, opts, join, tags):
             walls.append(_thick(solid, faces, outside, join, "outside"))
         result = walls[0]
         if len(walls) == 2:
+            # Each wall checked as the shell of its own direction is: joined, the other wall
+            # hid an inside wall that filled the part (a box 10 mm high, open at the top, with
+            # 10 mm inside and outside came back as a block in a skin, no room inside) or a
+            # wall turned inside out.
+            solid_box = _box(solid)
+            try:
+                _check(solid, walls[0], inside, 0.0, kept, faces, solid_box)
+                _check(solid, walls[1], 0.0, outside, kept, faces, solid_box)
+            except ShellError:
+                _sharp_gives_up(shape, names, opts, join)
+                raise
+            kept = None
             _tagged(walls, tags)
             try:
                 result = walls[0].fuse(walls[1])
@@ -342,17 +509,22 @@ def _walls(shape, solid, faces, names, opts, join, tags):
         except Exception:
             raise ShellError("The hollow part could not be made with these walls.")
     try:
-        _check(solid, result, inside, outside, bool(faces))
+        _check(solid, result, inside, outside, kept, faces, solid_box)
     except ShellError:
-        if join == 2 and faces and _rounded_works(shape, names, opts):
-            # OpenCASCADE's sharp (intersection) walls give up on some parts where rounded
-            # ones work (a narrow slot open at the side): say so instead of "too thick".
-            raise ShellError(
-                "Sharp corners cannot be made with these walls here (FreeCAD's geometry kernel "
-                "gives up). Choose Shell Type Rounded, or try another thickness."
-            )
+        if faces:
+            _sharp_gives_up(shape, names, opts, join)
         raise
     return result
+
+
+def _sharp_gives_up(shape, names, opts, join):
+    """OpenCASCADE's sharp (intersection) walls give up on some parts where rounded ones work
+    (a narrow slot open at the side): raises ShellError saying so instead of "too thick"."""
+    if join == 2 and _rounded_works(shape, names, opts):
+        raise ShellError(
+            "Sharp corners cannot be made with these walls here (FreeCAD's geometry kernel "
+            "gives up). Choose Shell Type Rounded, or try another thickness."
+        )
 
 
 def _rounded_works(shape, names, opts):
@@ -363,7 +535,11 @@ def _rounded_works(shape, names, opts):
         return False
 
 
-def _check(solid, result, inside, outside, opened):
+def _check(solid, result, inside, outside, kept=None, removed=(), solid_box=None):
+    """Raises ShellError when `result` (the shell of `solid`, or one wall of it) is not a sound
+    shell with these walls. `kept` (the faces that stay, `removed` the ones taken away): also
+    measure the result's walls (thin_spot), for a result with one wall. `solid_box`: _box(solid)
+    when the caller has it."""
     biggest = inside if inside >= outside else outside
     what = "inside" if inside >= outside else "outside"
     if result is None or result.isNull() or not result.Solids:
@@ -379,7 +555,7 @@ def _check(solid, result, inside, outside, opened):
     # L3). The limit search tries such values nobody typed.
     if not _closed(result):
         raise ShellError(too_thick(what, biggest))
-    if not _inside_box(_box(result), _box(solid), outside):
+    if not _inside_box(_box(result), solid_box or _box(solid), outside):
         raise ShellError(too_thick(what, biggest))
     volume = result.Volume
     if volume <= TOL:
@@ -389,6 +565,8 @@ def _check(solid, result, inside, outside, opened):
     if outside <= 0 and volume >= solid.Volume * (1.0 - 1e-9):
         # OpenCASCADE gave the solid part back: the walls filled the whole inside.
         raise ShellError(too_thick("inside", inside))
+    if kept is not None and thin_spot(solid, kept, removed, result, biggest) is not None:
+        raise ShellError(too_thick(what, biggest))  # a wall turned inside out (a round part)
 
 
 def trial(shape, names, options):

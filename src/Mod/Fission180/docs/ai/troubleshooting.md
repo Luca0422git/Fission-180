@@ -61,7 +61,7 @@ not searched.
    "expect": {"error": true, "contains": ["Radius 30 mm is too big here",
      "Largest radius that fits here: 20.00 mm", "give radius 20.00 or less"]}},
   {"tool": "shell", "args": {"faces": {"normal": [0, 0, 1], "count": 1}, "thickness": 25},
-   "expect": {"error": true, "contains": ["the value does not fit here",
+   "expect": {"error": true, "contains": ["too thick for this part",
      "Largest thickness that fits here: 9.99 mm"]}},
   {"tool": "fillet", "args": {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4},
     "radius": 5}, "expect": {"contains": ["Its id is 'Fillet1'"]}},
@@ -72,9 +72,10 @@ not searched.
 ]
 ```
 
-Note the shell: OpenCASCADE quietly gives the plate back unchanged for a wall thicker than
-the part; Fission 180 sees that the volume did not change and refuses it like any other size
-that does not fit.
+Note the shell: for a wall thicker than the part OpenCASCADE quietly gives back a broken
+solid, the plate unchanged, or (on a round part) a wall turned inside out; Fission 180 checks
+the shell as its Shell dialog does (a valid solid, every wall as thick as asked) and refuses
+it like any other size that does not fit.
 
 ## It points the wrong way (nothing changed)
 
