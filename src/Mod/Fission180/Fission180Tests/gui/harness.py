@@ -1696,17 +1696,29 @@ def task_button(text):
     return False
 
 
+def top_widgets():
+    """QApplication.topLevelWidgets(), without what is no widget: PySide can hand back the Python
+    object of a deleted layout item (a QWidgetItem) for a new widget at its address (lessons.md,
+    2026-12-15; sketch_qa failed once on CI with "'QWidgetItem' object has no attribute
+    'isVisible'")."""
+    return [
+        w
+        for w in QtWidgets.QApplication.topLevelWidgets()
+        if getattr(w, "isWidgetType", None) is not None
+    ]
+
+
 def popups():
     return [
         w.windowTitle() or w.metaObject().className()
-        for w in QtWidgets.QApplication.topLevelWidgets()
-        if w.isVisible() and isinstance(w, (QtWidgets.QDialog, QtWidgets.QMessageBox))
+        for w in top_widgets()
+        if isinstance(w, (QtWidgets.QDialog, QtWidgets.QMessageBox)) and w.isVisible()
     ]
 
 
 def close_popups():
-    for w in QtWidgets.QApplication.topLevelWidgets():
-        if w.isVisible() and isinstance(w, QtWidgets.QDialog):
+    for w in top_widgets():
+        if isinstance(w, QtWidgets.QDialog) and w.isVisible():
             w.reject()
 
 
