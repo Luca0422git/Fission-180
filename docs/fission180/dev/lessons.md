@@ -216,12 +216,6 @@ test there only checks that the border is asked for.
   DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
 - **Changing docs under `docs/fission180/` means `tools/fission180/make_ai_docs.py`**, or
   `test_ai_docs_contract` fails.
-- **Backporting one upstream fix: read its commit message and find its companions first.**
-  (2026-12-14) A one-line fix in Qt's Android plugin had a sister commit of the same day and the
-  same bug numbers on Qt's Java side; taken alone it would have moved every tap by the window's
-  position twice. List the commits between the two tags (`git clone --bare --filter=blob:none
-  --shallow-exclude=<older tag> --branch <newer tag> <repository>` works here) and check what
-  actually ships.
 - **Porting a fix from the VR line (`experimental-vr`) to `develop`**: take the PC part only
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
@@ -339,8 +333,6 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   (minSdk 34). download.qt.io sends files to a mirror: allow `qt.mirror.constant.com`.
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (Mesher.cpp,
   DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
-- **Changing docs under `docs/fission180/` means `tools/fission180/make_ai_docs.py`**, or
-  `test_ai_docs_contract` fails.
 - **Pushing every few minutes cancels every CI run** (none finished for hours): run the unit suite
   locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit, and let CI finish
   on a quieter branch (develop).
