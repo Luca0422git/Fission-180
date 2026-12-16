@@ -129,6 +129,14 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **A rule that second-guesses the kernel's blend: try it on blends that end on a narrow face.**
+  (2026-12-16, `fillet_robust.strays`) "No face away from the picked edges may lose area" held
+  book_params_units' fillet (1.27 mm on an upright edge under a 0.508 mm chamfer) at a false
+  limit of 0.51: a round wider than the face its end is on runs on past it and cuts the corner
+  of the face beyond (the top), as in Fusion. Only the GUI scenario caught it, after the merge.
+  The rule now tells where the cut is: past the edge's end, within the round, is its end;
+  beside the edge it ran off (`_round_end`). Before merging such a rule, run the scenarios
+  named fillet*, chamfer*, limits_* and the book_* ones with a fillet or chamfer.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 - **PySide: keep the parent's Python object while you use what its `findChild` gave.**

@@ -25,6 +25,11 @@ Checks (each "blend outside OK|BAD <what>", then "blend outside done <n>"):
     inside corners (bug 5's rounds cut flush past a ledge, a Variable inside corner the kernel
     cuts flush itself), faces left split, slanted ends, Asymmetric, chamfers, the chamfer on a
     modeled thread's end (judged on the part under the thread);
+  * a round that ends on a narrow face and runs on past it (book_params_units: the fillet
+    0.05 in on the upright edge under a 0.02 in chamfer cuts the top face's corner): built,
+    as without the rule; the largest that fits 29.74 (was held at 0.51 mm: past 29.74 the
+    round runs off the side face beside the edge); a nick elsewhere on that top face still
+    runs off;
   * strays() on made-up results: a far face cut into ("runs off"), a block added on top
     ("too far");
   * what the rule costs on a plate with 144 holes (printed, not checked: a timing).
@@ -540,6 +545,96 @@ def case_thread():
     App.closeDocument(doc.Name)
 
 
+# -- a round that ends past a narrow face --------------------------------------------------------
+IN = 25.4
+
+
+def inch_part():
+    """Scenario book_params_units' part: a box 40 x 30 x 0.5 in, its top front edge chamfered
+    0.02 in (0.508 mm) and its top back edge 0.03 in, one Chamfer with two sets."""
+    box = Part.makeBox(40, 30, 0.5 * IN)
+    sets = [{"distance": 0.02 * IN}, {"distance": 0.03 * IN}]
+    groups = [
+        edges_where(box, lambda e: along(e, y=0, z=0.5 * IN)),
+        edges_where(box, lambda e: along(e, y=30, z=0.5 * IN)),
+    ]
+    spec, flat = spec_of(sets, groups, "chamfer")
+    return fillet_sets.compute(box, spec, flat)
+
+
+def case_round_end():
+    """A round that ends on a narrow face runs on past it and cuts the corner of the face
+    beyond (as in Fusion): book_params_units' fillet 0.05 in (1.27 mm) on the upright edge
+    under the 0.508 mm chamfer cuts the top face's corner, which touches no blended edge. The
+    first rule refused it ("runs off") and the dialog's search held the fillet at 0.51 mm
+    (4.4.1 built 1.27). What the top face loses lies above the upright edge's end, within the
+    round: kept. A cut elsewhere on the top face is still refused (the plate above too)."""
+    part = inch_part()
+    upright = edges_where(part, lambda e: along(e, x=40, y=0))
+    if not _print(len(upright) == 1, "the inch part's upright front right edge (%s)" % upright):
+        return
+    for size in (0.52, 1.27, 3.0):
+        before, after = _both(_trial(part, upright, {"radius": size}))
+        _print(
+            after[0] == "built" and _same(before, after),
+            "the upright edge under the 0.508 mm chamfer r%g: built, as without the rule "
+            "(without %s, with it %s)" % (size, before, after),
+        )
+    info = blend.ShapeInfo(part)
+
+    def works(value):
+        _forget()
+        blend.trial("fillet", info, upright, {"radius": value})
+        return True
+
+    # (past 29.746 the round lands beyond the right face, on the back chamfer, lower than the
+    # upright edge's top end, 12.7 - (r - 29.238) < 12.192 mm: beside the edge, as the plate's
+    # round off its front face; the kernel builds it up to 29.99)
+    found = _search(works, 0.1, 40.0)
+    with _RuleOff():
+        before = _search(works, 0.1, 40.0)
+    _print(
+        found is not None and abs(found - 29.74) < 1e-9,
+        "the largest radius that fits on the upright edge: %s (was 0.51; without the rule %s)"
+        % (found, before),
+    )
+    index = int(upright[0][4:])
+    items = [(index, 1.27, 1.27)]
+    rounded = part.makeFillet(1.27, [part.Edges[index - 1]])
+    top = area_on_plane_z(part, 0.5 * IN) - area_on_plane_z(rounded, 0.5 * IN)
+    _print(
+        top > 0.01 and fillet_robust.strays("fillet", rounded, part, items) == "",
+        "the kernel's r1.27 cuts %.4f mm2 off the top face's corner: nothing wrong (%r)"
+        % (top, fillet_robust.strays("fillet", rounded, part, items)),
+    )
+    for what, cut in (
+        ("far back on the top", Part.makeBox(4, 4, 0.5, V(2, 20, 0.5 * IN - 0.5))),
+        ("on the top 2 mm from the corner", Part.makeBox(0.3, 0.3, 0.3, V(39, 2, 0.5 * IN - 0.3))),
+    ):
+        nicked = rounded.cut(cut)
+        why = fillet_robust.strays("fillet", nicked, part, items)
+        _print(why == "runs off", "and a nick %s: runs off (%r)" % (what, why))
+    box = Part.makeBox(40, 30, 0.5 * IN)
+    chamfered = box.makeChamfer(0.508, [e for e in box.Edges if along(e, y=0, z=0.5 * IN)])
+    up = edges_where(chamfered, lambda e: along(e, x=40, y=0))
+    ups = edges_where(
+        chamfered,
+        lambda e: along(e, y=0) and abs(e.Vertexes[0].Point.z - e.Vertexes[-1].Point.z) > 5,
+    )
+    variable = {"radius_type": "variable", "start": 2, "end": 1}
+    for what, build in (
+        ("chamfer 1.27", _trial(chamfered, up, {"distance": 1.27}, "chamfer")),
+        ("Variable 2 -> 1", _sets(chamfered, variable, up)),
+        ("both front uprights r1.27", _trial(chamfered, ups, {"radius": 1.27})),
+    ):
+        before, after = _both(build)
+        _print(
+            after[0] == "built" and _same(before, after),
+            "under a 0.508 mm chamfer, the upright edges' %s: built, as without the rule "
+            "(without %s, with it %s)" % (what, before, after),
+        )
+
+
 # -- a part FreeCAD has shown -------------------------------------------------------------------
 def slot():
     """A slot 30 x 10 (two half circles of radius 5), 3.5 high: scenario fillet_limit_ok's."""
@@ -657,6 +752,7 @@ def main():
         case_ai,
         case_kept,
         case_thread,
+        case_round_end,
         case_shown,
         case_made_up,
         case_cost,
