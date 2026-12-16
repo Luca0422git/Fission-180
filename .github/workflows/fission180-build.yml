@@ -62,6 +62,12 @@ on:
           workflow from"); on a branch nothing is published whatever this says.
         type: boolean
         default: false
+      ccache_debug:
+        description: >-
+          Windows compile cache diagnosis: compile for 12 minutes with ccache's debug files, print
+          what went into the keys of a few fixed files, then stop (nothing packaged)
+        type: boolean
+        default: false
   push:
     tags: ["fission180-v*"]
 
@@ -344,10 +350,16 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
+        env:
+          CCACHE_DEBUG_RUN: ${{ inputs.ccache_debug == true }}
         run: |
           conf="$(cygpath -u "${ALLUSERSPROFILE:-C:\ProgramData}")/ccache"
           mkdir -p "$conf"
           printf 'cache_dir = D:/ccache\nmax_size = 4G\n' > "$conf/ccache.conf"
+          # (diagnosis: every compile's hash inputs and log, written under D:/ccache-debug)
+          if [ "${CCACHE_DEBUG_RUN}" = "true" ]; then
+            printf 'debug = true\ndebug_dir = D:/ccache-debug\n' >> "$conf/ccache.conf"
+          fi
           cat "$conf/ccache.conf"
 
       - name: Restore the compile cache (Windows)
@@ -427,6 +439,9 @@ jobs:
 
       - name: Compile Fission 180 (takes a long time)
         id: compile
+        # (a cache diagnosis compiles 12 minutes, then the step is stopped and the job goes on)
+        timeout-minutes: ${{ inputs.ccache_debug == true && 12 || 330 }}
+        continue-on-error: ${{ inputs.ccache_debug == true }}
         shell: bash
         env:
           TARGET_PLATFORM: ${{ matrix.target }}
@@ -455,6 +470,27 @@ jobs:
         run: |
           pixi exec --spec ccache -- ccache --show-stats --verbose
           du -sh /d/ccache 2>/dev/null || true
+
+      # The diagnosis's result: what went into the cache keys of a few files every build compiles
+      # early (two diagnosis runs one after the other: the second's lookups use the first's
+      # cache; the difference between their printouts is what makes every lookup miss).
+      - name: Compile cache diagnosis (Windows)
+        if: always() && runner.os == 'Windows' && inputs.ccache_debug == true
+        shell: bash
+        run: |
+          pixi exec --spec ccache -- ccache --version | head -1
+          echo "[Fission 180] ccache of the build: $(ls package/rattler-build/.pixi/build/work/*/build_env/Library/bin/ccache.exe 2>/dev/null | head -1)"
+          for name in E57Format.dir/src/BlobNode.cpp E57Format.dir/src/Common.cpp fmt.dir/src/format.cc; do
+            found="$(find /d/ccache-debug -path "*${name//\//*}*" -name '*.ccache-input-text' 2>/dev/null | sort | head -1)"
+            echo "==================== ${name}: ${found:-no debug file}"
+            [ -n "${found}" ] || continue
+            head -c 30000 "${found}"
+            log="${found%.ccache-input-text}.ccache-log"
+            echo "-------------------- its ccache log"
+            [ -f "${log}" ] && head -c 8000 "${log}"
+          done
+          echo "[Fission 180] diagnosis run: stopping here (nothing is packaged)"
+          exit 1
 
       - name: Save the compile cache (Linux)
         if: always() && runner.os == 'Linux' && runner.environment == 'github-hosted' && steps.compile.outcome != 'skipped' && github.ref_type == 'branch'
