@@ -27,7 +27,13 @@ is_widget() is for code that gets objects from Qt and must still survive one mad
 
 import sys
 
-from .compat import QtCore, QtWidgets
+
+def _qt():
+    """(QtCore, QtWidgets), loaded when first needed: is_widget() needs no Qt, so code that
+    keeps Qt out until it runs (Quest mode, flat mode, the unit tests' fakes) can import it."""
+    from .compat import QtCore, QtWidgets
+
+    return QtCore, QtWidgets
 
 
 def _shiboken():
@@ -51,6 +57,7 @@ def _let_go(item):
     """The Python object of a layout item no longer registered at the item's address (not for
     layouts, which are QObjects PySide follows, nor for items made in Python, which tell PySide
     when they go)."""
+    QtCore, _QtWidgets = _qt()
     if item is None or isinstance(item, QtCore.QObject):
         return
     shiboken = _shiboken()
@@ -63,6 +70,7 @@ def release(layout):
     inside it. Returns how many items it looked at. Never raises."""
     seen = 0
     try:
+        _QtCore, QtWidgets = _qt()
         todo = [layout] if layout is not None else []
         while todo:
             current = todo.pop()
@@ -100,6 +108,7 @@ def sub_layouts(layout):
     becomes its child), without asking it for its items."""
     if layout is None:
         return []
+    _QtCore, QtWidgets = _qt()
     return [child for child in layout.children() if isinstance(child, QtWidgets.QLayout)]
 
 
@@ -119,6 +128,7 @@ def holding(layout, widget):
 def live_items():
     """Every layout item Python holds an object for and Shiboken still has registered (tests and
     diagnostics: none should be left after a command). Items made in Python are not counted."""
+    QtCore, QtWidgets = _qt()
     shiboken = _shiboken()
     return [
         obj
