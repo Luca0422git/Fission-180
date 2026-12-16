@@ -8,6 +8,77 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.4.2
+
+### Added
+
+- **Fillets that run off a ledge are built, trimmed flush.** A round wider than the face it
+  lands on (the bottom edges of a prism standing near the rim of a cylinder) used to be refused
+  as "too big". It is now built and cut flush by the wall it runs into, corners included, as
+  Fusion does; chamfers too. A size is only refused when even the trimmed round cannot be made.
+- **Variable radius on any number of edges.** A Variable set can hold several edges. Edges that
+  join end to end are one run: Start Radius at one end, End Radius at the other, one radius at
+  every corner so the round never steps; radius points can go on any edge.
+- **Asymmetric fillets.** Radius Type has Asymmetric: Distance 1 and Distance 2 (how far the
+  round runs onto each face) and Flip. It works on outside edges and inside corners, with
+  Tangent Chain, in loops, at corners where three edges meet and next to Constant sets; equal
+  distances give exactly the normal round. Where three Asymmetric rounds meet they cross in
+  creases (Fusion's smooth "setback" corner patch is not there yet). The AI's asymmetric fillet
+  needs both distances (it used to take 1 for a missing one).
+
+### Fixed
+
+- **Fillet and Chamfer make the size the box shows.** When a size was held at the largest that
+  fits, OK could still refuse with an old "too big" message, or make the old size; a size typed
+  next to an arrow was lost when OK was clicked. The message now always names the size in the
+  box, OK makes that size, and if the very last build fails at the limit the size steps down
+  instead of being refused. The same for Chamfer (all three types) and Press Pull.
+- **A size typed quickly after a too-big one is no longer lost.** Typing a size that does not fit
+  and then, within a moment, the next size (Two Distances, Distance and Angle, Asymmetric,
+  Variable, two sets) left the first one red and "too big" and OK did nothing. Each size typed is
+  now held at the largest that fits, a blue note names it, and OK makes what the boxes show. When
+  no size can fit at all, OK is greyed and its tooltip says why; typing anything turns it back on.
+- **Edges that meet at a corner are previewed and checked together.** Two edges that each took a
+  round alone but not together were previewed one by one (each cut flat at the corner) and then
+  refused; the preview now builds them in one piece as OK does, and the message says they meet at
+  a corner.
+- **A fillet or chamfer never cuts into the part away from its edges.** A Variable fillet larger
+  than the face it runs along cut a piece out of the part's far side (the bottom of a plate) and
+  was still built, and the dialog offered a limit that was too big (10 mm on a 5 mm plate). Such a
+  result is now refused like any size that is too big, and the largest size offered fits.
+- **Sketch Trim on a line with another line lying on top of it.** Trim tied the new end to the
+  hidden twin (a redundant constraint, more freedom, the twin left whole); now both are trimmed,
+  the end is tied to the curve that really crosses there, and only with ties the sketch accepts.
+  Trim keeps the line's own constraints in place instead of deleting and adding them again. The
+  AI's trim does the same.
+- **No more lines on top of lines.** Mirror no longer copies a curve onto one that is already
+  there (it ties them as symmetric instead); a rectangle drawn on an existing edge, or a line drawn
+  along one, uses that edge.
+- **Sketch fillets and chamfers leave no construction lines** where a side was used up (a
+  polyline's sides too, not only horizontal and vertical ones), and two fillets sharing a short
+  side are exactly the size asked and meet (no 1 % smaller rounds, tiny leftover lines or
+  slivers). A side stays as construction only when it still holds a real constraint, and the
+  tool says which.
+- **A fully dimensioned sketch filleted at several corners is no longer left redundant.** The
+  radius drives; the dimensions it makes redundant become references (still shown with their
+  value) and the tool and the AI name them. The AI's message for a broken sketch now says which
+  constraints conflict or are redundant instead of always "conflicting".
+- **A sketch fillet or chamfer no longer turns a shape over.** At the start of a line with a
+  horizontal or vertical distance on it, the distance was turned round and the shape flipped.
+- **A sketch fillet between a line and an arc keeps the line's dimensions**, and the AI's sketch
+  fillet and chamfer round the corner asked for (not another place where the line crosses the
+  arc's circle, or the other end of a "D").
+- **AI tools work in an open sketch.** They were refused as "busy" whenever a sketch was open;
+  now only a running tool or a command dialog makes Fission busy. Tools that change more than the
+  sketch finish it first, as the Extrude and Save buttons do.
+- **Edge questions no longer fail on a body with a point-like edge** ("undefined curve type": a
+  revolve meeting its axis, a sphere's pole). The AI's edge queries and selectors, Measure and the
+  fillet dialog skip such edges and say so.
+- **The AI's sketch chamfer takes its angle in degrees**, as documented (45 was read as radians).
+- **One constraint numbering on screen.** The sketch palette's note (redundant, conflicting,
+  broken constraints, degrees of freedom left) counts from 0 like the AI's get_sketch; FreeCAD's
+  own solver line, which counted from 1, is hidden while the palette is shown.
+
 ## 0.1.0-beta.4.4.1
 
 ### Fixed

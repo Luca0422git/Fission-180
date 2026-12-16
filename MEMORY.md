@@ -4,6 +4,34 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-16: 0.1.0-beta.4.4.2 prepared (patch, Fission's own files; core 068554cd1d) from Luca's bug reports 1-7
+and an independent verifier's round.** 4.4.0 (tag pushed by Luca, build run 49601559043), 4.4.1 (patch) and
+vr.4 are published. Merged into develop: AI busy rule in an open sketch (`ai/bridge_core.busy_decision`), Trim
+with a twin (`sketch_trim_core`), no twins from Mirror / Rectangle / Line (`sketch_mirror_core.twin_of`,
+`sketch_used_up`), the AI's twins, chamfer degrees, edge kinds that never throw (`edge_kind.py`), fillet limit =
+OK = preview (`fillet_ui.check_blend`, `value_limits`), overhanging fillets trimmed flush (`fillet_robust` route
+overhang, `fillet_section`), Variable on many edges and Asymmetric (`fillet_sets`), Asymmetric at corners of three
+edges and beside Constant sets (creases, not Fusion's setback patch: Known gaps), the sketch fillet's radius drives
+(redundant dimensions become references: `sketch_used_up.let_drive`), free legs dissolved (`plan_why`), one
+numbering on screen (FreeCAD's solver line hidden while the palette shows), the D-shape chamfer corner
+(`line_arc_corner(near=)`), the blend typing race (`fillet_ui._edits`, `value_limits.next_limit`), the strays rule
+(`fillet_robust.strays`: faces away from the blend must not shrink; the Variable limit on a 5 mm plate is 5, not
+10), and the paste fix (a pasted line was swallowed by the Line twin rule from 482286ae28, never shipped:
+`sketch_infer` takes only what the tool drew). [ ] Fission 180 tests green on the develop commit [ ] patch
+release (Luca: "release 4.4.2 when the tests pass").
+**Held:** core patch 28 (`hold/core-patch-28-fillet-direction` d24eee21be, `SketchObject.cpp`
+`transferFilletConstraints`): goes in with the VR merge (full build 4.5.0). **After 4.4.2 (Luca: "once those are
+done, lets merge. We can work on bug fixes after the merge"):** develop + experimental-vr as VR (beta) (trial
+`vr-merge-trial` 97339c6df8: reviewed, all suites + xr_check green, LINE = main, `vr_beta.py` first-start box, VR
+update line retired: `version_core.RETIRED_LINES`, vr-release workflow removed; vr.4 installs switch by hand in
+Preferences > Updates from: Fission 180); then the arrow fix (`fix/sketch-fillet-arrow-click` 762bc75481: a corner
+under the Fillet / Chamfer arrow wins). Known limits: a D-shape sketch fillet at the second corner is refused
+(FreeCAD); Press Pull on a chamfer face goes to Offset Face. Follow-ups: the same typing race probably in
+`value_limits.LimitedValues` (Extrude distance then taper...); a second AI `fillet_sets` limit search in one
+headless process ends it silently (exit 0, older than this round); an `xr` job in CI (xr_check runs nowhere in CI).
+Lesson: a cloud session cannot create tags (git push: HTTP 403; REST refs: refused by the proxy): a full build that
+publishes needs Luca's tag push.
+
 **2026-12-15: 0.1.0-beta.4.4.0 tested and `Release` moved; the tag is Luca's (this session's tag push: HTTP 403
 again).** Fission 180 tests green on develop 3c801802b0 (run 49468852710; the run before, on 9cee1d49ba, had the
 known Windows CalculiX 0xC0000005 crash on simqa directions/fine, all 3 solves). Two fixes went in before it:
