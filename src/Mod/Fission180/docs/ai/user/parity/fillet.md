@@ -64,7 +64,11 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   a number typed past the size whose refusal found a limit is built, not held at that limit
   (a drag still stops there, like the end of a slider); if it is refused too, the gap between
   the limit and it is searched (`value_limits.Limiter.build_typed_past`, Fillet / Chamfer
-  dialog only);
+  dialog only). That search stops at its third refused size (`value_limits.GAP_REFUSALS`): a
+  refused round can take OpenCASCADE seconds (the Tesla Turbine's inlet: 1.5 to 5 s each, and
+  the exact search refused nine sizes, 27 s). The largest size built by then is held and said
+  as "about" (0.25 in on the Tesla housing: held at about 2.68 mm, found in 3 s); a number
+  typed between it and the nearest refused size is still built;
 - two picked edges that meet at a corner are checked, previewed and made in one fillet, the
   corner blended: the limit is the one of the whole pick, and a size each edge takes alone
   but not together is refused as such ("These edges meet at a corner where rounds of this

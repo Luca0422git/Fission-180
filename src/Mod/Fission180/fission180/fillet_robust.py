@@ -1755,11 +1755,18 @@ def _first(kind, shape, items, tag, once):
             if not _suspect(shape_key, kind, part):
                 continue
             _STATE["why"] = ""
-            if _group(kind, shape, shape, part, tag, once, False) is None:
+            built = _group(kind, shape, shape, part, tag, once, False)
+            if built is None:
                 blocked = ["Edge%d" % item[0] for item in part]
                 _STATE["blockers"] = blocked if len(blocked) < len(items) else []
                 corner = _STATE["why"] == "corner" and not _STATE["blockers"]
                 raise Refused("command not done", _STATE["blockers"], "corner" if corner else "")
+            if _STATE["plain"] and list(part) == list(items):
+                # the whole pick, in its order, by the kernel's one run on the part itself and
+                # found sound: the very solid the caller's own run would build next (blend.trial,
+                # fillet_sets.kernel), checked the same way. Not built twice: a search for the
+                # largest size that fits asks for a dozen sizes (the Tesla Turbine's inlet)
+                return built
     return None
 
 

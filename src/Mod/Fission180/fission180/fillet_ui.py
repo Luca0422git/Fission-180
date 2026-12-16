@@ -510,6 +510,9 @@ class BlendPanel(Panel):
         # a number typed past the size refused when a limit was found is built, not held:
         # the sizes a fillet builds need not be one interval (value_limits.build_typed_past)
         self.limits.build_typed_past = True
+        # ... and its search past the limit stops at a few refusals (a refused fillet can take
+        # OpenCASCADE seconds: the Tesla Turbine's inlet, value_limits.GAP_REFUSALS)
+        self.limits.gap_refusals = value_limits.GAP_REFUSALS
         self._edit = None
         self._edit_pending = False
         # Every size edited since the last preview that worked ((row, value name) -> "typed" /
