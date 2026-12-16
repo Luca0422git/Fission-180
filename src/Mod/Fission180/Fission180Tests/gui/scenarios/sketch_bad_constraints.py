@@ -13,6 +13,12 @@ A  Redundant: an arc and a line joined end to end by a Tangent, then a Point on 
 B  Conflicting: a line with a 10 mm and, later, a 20 mm horizontal distance (constraints 2 and
    4). The timeline's message names both; the palette's note says "Conflicting constraints
    #2, #4" and, clicked, highlights both.
+In A and B one numbering is on screen (2026-12-16: FreeCAD's own "Redundant constraints: (4)",
+counted from 1, showed next to the palette's "#3"): FreeCAD's solver line in its Sketch Edit
+box is hidden, its Update and settings buttons are not, and no label on screen says FreeCAD's
+numbers.
+C  Under-constrained: a free line: the note says "4 left to define"; clicked, what can still
+   move (the line or its ends) is selected (as FreeCAD's line's link did).
 """
 
 import FreeCAD as App
@@ -122,6 +128,48 @@ def a_shown():
     h.check("A: the message names constraint 3 in words and by number", "(constraint 3)" in text and "Coincident" in text, text)
     h.check("A: ... and says it is highlighted", "highlighted" in text, text)
     h.check("A: the rings show", bool(explain().highlight_rings()))
+    one_numbering("A", "(4)", "Redundant constraints")
+
+
+def freecad_line():
+    """FreeCAD's Sketch Edit box: {name: widget} of its solver line and buttons."""
+    main = Gui.getMainWindow()
+    for box in main.findChildren(QtWidgets.QWidget):
+        if box.metaObject().className() == "SketcherGui::TaskSketcherMessages":
+            return {
+                name: box.findChild(QtWidgets.QWidget, name)
+                for name in ("labelStatus", "labelStatusLink", "manualUpdate", "settingsButton")
+            }
+    return {}
+
+
+def one_numbering(tag, freecad_numbers, freecad_words):
+    """Only the palette's numbers (from 0) are on screen: FreeCAD's solver line (from 1) is
+    hidden, its buttons are not, and no label shows FreeCAD's words or numbers."""
+    line = freecad_line()
+    h.check("%s: FreeCAD's Sketch Edit box is there" % tag, bool(line), line)
+    for name in ("labelStatus", "labelStatusLink"):
+        widget = line.get(name)
+        h.check(
+            "%s: FreeCAD's solver line (%s, counted from 1) is hidden" % (tag, name),
+            widget is not None and not widget.isVisible(),
+            widget is not None and (widget.isVisible(), widget.text()),
+        )
+    update = line.get("manualUpdate")
+    h.check(
+        "%s: FreeCAD's Update button stays (the palette has none)" % tag,
+        update is not None and update.isVisible(),
+    )
+    shown = [
+        label.text()
+        for label in Gui.getMainWindow().findChildren(QtWidgets.QLabel)
+        if label.isVisible() and label.text()
+    ]
+    h.check(
+        "%s: no label on screen says FreeCAD's %s or %r" % (tag, freecad_words, freecad_numbers),
+        not [t for t in shown if freecad_numbers in t or freecad_words in t],
+        [t for t in shown if freecad_numbers in t or freecad_words in t],
+    )
 
 
 def a_close():
@@ -179,6 +227,7 @@ b_click.done_what = "constraints 2 and 4 to be highlighted"
 def b_shown():
     text = told()
     h.check("B: the message names both dimensions by number", "(constraints 2 and 4)" in text, text)
+    one_numbering("B", "(3, 5)", "Over-constrained")
 
 
 def b_close():
@@ -190,8 +239,67 @@ b_close.done = lambda: h.in_sketch() is None
 b_close.done_what = "the sketch to close"
 
 
+# -- C -----------------------------------------------------------------------------------------
+def c_setup():
+    sk = new_sketch("Loose")
+    sk.addGeometry(Part.LineSegment(V(0, 0, 0), V(10, 5, 0)))
+    App.ActiveDocument.recompute()
+    s["c"] = sk
+    Gui.ActiveDocument.setEdit(sk.Name)
+
+
+c_setup.done = lambda: note_text() == "4 left to define"
+c_setup.done_what = 'the Sketch Palette to say "4 left to define"'
+
+
+def c_click():
+    label = note()
+    h.check("C: the note can be clicked", label.cursor().shape() == QtCore.Qt.PointingHandCursor)
+    line = freecad_line().get("labelStatus")
+    h.check("C: FreeCAD's solver line is hidden", line is not None and not line.isVisible())
+    Gui.Selection.clearSelection()
+    pos = label.rect().center()
+    h.pointer_to(label, pos)
+    QtTest.QTest.mouseClick(label, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
+
+
+def _selected():
+    """The selected elements' own names ("Edge1"; in a body the selection names the sketch
+    from the body: "Sketch002.Edge1")."""
+    out = []
+    for resolve in (1, 0):
+        for sel in Gui.Selection.getSelectionEx("", resolve):
+            out += [sub.split(".")[-1] for sub in sel.SubElementNames]
+    return out
+
+
+c_click.done = lambda: "can still move" in told()
+c_click.done_what = "the click to be answered by the pointer"
+
+
+def c_shown():
+    # (FreeCAD's Sketcher_SelectElementsWithDoFs selects the line, or its ends, by how the
+    # solver found them free)
+    selected = _selected()
+    h.check(
+        "C: what can still move is selected (the line or its ends)",
+        bool({"Edge1", "Vertex1", "Vertex2"} & set(selected)),
+        (selected, [(sel.ObjectName, sel.SubElementNames) for sel in Gui.Selection.getSelectionEx("", 0)]),
+    )
+
+
+def c_close():
+    Gui.Selection.clearSelection()
+    Gui.ActiveDocument.resetEdit()
+
+
+c_close.done = lambda: h.in_sketch() is None
+c_close.done_what = "the sketch to close"
+
+
 h.run(
     "sketch_bad_constraints",
-    [a_setup, a_timeline, a_open, a_click, a_shown, a_close, b_setup, b_timeline, b_open, b_click, b_shown, b_close],
+    [a_setup, a_timeline, a_open, a_click, a_shown, a_close, b_setup, b_timeline, b_open, b_click, b_shown, b_close,
+     c_setup, c_click, c_shown, c_close],
     paced_by="state",
 )
