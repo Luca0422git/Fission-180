@@ -736,9 +736,11 @@ define(
     "SKETCH > CREATE > Mirror / Circular Pattern / Rectangular Pattern, MODIFY > Move/Copy",
     "Repeat sketch curves with the SKETCH tab's own code; the copies stay tied to the "
     "originals (change one, they follow). curves: the indexes to repeat. mirror: line (index; "
-    "-1 x axis, -2 y axis). rectangular: quantity, distance (mm) along direction (a line "
-    "index, default -1), quantity2, distance2 along direction2 (default -2), distribution "
-    "extent (distance is the whole span) | spacing (between copies). circular: center "
+    "-1 x axis, -2 y axis); a curve whose mirror image is in the sketch already gets no copy: "
+    "it is tied symmetric to that curve, and the answer says so. rectangular: quantity, "
+    "distance (mm) along direction (a line index, default -1), quantity2, distance2 along "
+    "direction2 (default -2), distribution extent (distance is the whole span) | spacing "
+    "(between copies). circular: center "
     "{curve, point}, quantity, angle (degrees, default 360), circular_type full | angle | "
     "symmetric. move_copy: dx, dy (mm), rotate (degrees about about [x, y]), copy (keep the "
     "originals). Answers the new curve indexes.",

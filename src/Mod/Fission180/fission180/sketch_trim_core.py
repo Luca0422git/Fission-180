@@ -157,6 +157,41 @@ def cut_back_plan(constraints, geo, pos, kind, partner, on_removed):
     return plan
 
 
+# -- a twin kept on its partner -------------------------------------------------------------------
+# 0.1.0-beta.4.4.2's check: a rectangle's bottom with a twin tied to both corners (a line drawn
+# corner to corner over the edge), a line across at x = 30. Trim at (15, 0) cut both, but the
+# twin was then held only by its new end on the line across: it could swing off the edge (DOF
+# 2 -> 4, the same trim without the twin 2 -> 3). The same with a twin held by a Horizontal and
+# one corner, and with a shorter twin held by one end on the edge.
+def hold_ties(kind, loose, anchor):
+    """The ties (constraint tuples) that keep curve `loose` on curve `anchor`, both of one
+    kind ("line" or "arc") lying along each other: a line's two ends on the other line (a
+    PointOnObject is on the endless line: both ends on it is Collinear); an arc on the other
+    arc's circle: the same centre, its ends on the circle, the same radius."""
+    on = [
+        ("PointOnObject", loose, START, anchor, NONE, GEO_UNDEF, NONE),
+        ("PointOnObject", loose, END, anchor, NONE, GEO_UNDEF, NONE),
+    ]
+    if kind == "line":
+        return on
+    if kind == "arc":
+        return (
+            [("Coincident", loose, MID, anchor, MID, GEO_UNDEF, NONE)]
+            + on
+            + [("Equal", loose, NONE, anchor, NONE, GEO_UNDEF, NONE)]
+        )
+    return []
+
+
+def anchor_first(pieces):
+    """The order in which curves lying along each other are taken as the one the others are
+    tied to: pieces are (key, fixed, outside_ties): fixed True when the solver can no longer
+    move the curve, outside_ties how many constraints tie it to curves that are not along
+    it. A fixed one first, then the one tied most (a rectangle's side rather than the loose
+    twin on it), then the earlier key."""
+    return [p[0] for p in sorted(pieces, key=lambda p: (not p[1], -p[2], p[0]))]
+
+
 # -- the tie of a new end ----------------------------------------------------------------------
 def join_fits(index, before, after):
     """The constraint just added at `index` (from 0) is accepted: the solver flags neither it

@@ -23,8 +23,11 @@ Here:
   mirror (SketchObject.addSymmetric; a spline's control points come along), the copies'
   corners joined as the originals', and Symmetric constraints about the line between each
   original and its copy (Equal for circles and arcs), the same pairs FreeCAD makes when it
-  adds symmetry constraints; one that would be redundant is left out. Cancel or Esc makes
-  nothing.
+  adds symmetry constraints; one that would be redundant is left out. A curve whose mirror
+  image is in the sketch already (itself, or its counterpart) gets no copy: it is tied
+  symmetric to that curve (sketch_mirror_link: what the solver takes, a level line's
+  Horizontal giving way to a Symmetric where nothing else fits), and the note by the pointer
+  says what was tied. Cancel or Esc makes nothing.
 The maths: sketch_mirror_core (unit tested). Never lets an exception out of an event handler.
 """
 
@@ -36,6 +39,7 @@ import FreeCADGui as Gui
 from . import log, sketch_panel_buttons, theme, ui_icon, warn
 from . import sketch_draw as draw
 from . import sketch_mirror_core as core
+from . import sketch_mirror_link as mirror_link
 from .compat import QtCore, QtWidgets
 
 OBJECTS, LINE = "objects", "line"
@@ -79,6 +83,8 @@ class SketchMirror(draw.DrawTool):
         self.hover = None
         self.panel = None
         self.made = []
+        self.landed = {}  # {curve picked: the curve its mirror image is} (no copy of it)
+        self.linked = None  # what tying those did (sketch_mirror_link.Linked)
 
     # -- life cycle ------------------------------------------------------------------------
     def start(self):
@@ -419,9 +425,10 @@ class SketchMirror(draw.DrawTool):
                 sketch.delConstraint(index)
         ties = []
         joined = 0
+        links, alternatives = [], []  # ties to the curves there already (sketch_mirror_link)
         for orig, there in landed.items():
             if there == orig:
-                ties += self._self_ties(orig, a, b)
+                links += self._self_specs(orig, a, b)
             elif there != line and sketch.getConstruction(there):
                 if not sketch.getConstruction(orig):
                     # a normal copy was asked where a construction curve is: that curve is it
@@ -429,6 +436,7 @@ class SketchMirror(draw.DrawTool):
         others = [(o, t) for o, t in landed.items() if t != o and t != line]
         for orig, new in pairs + others:
             g, n = sketch.Geometry[orig], sketch.Geometry[new]
+            copy = (orig, new) in pairs
             swapped = False
             if hasattr(g, "StartPoint") and hasattr(n, "StartPoint"):
                 swapped = core.inverted(
@@ -440,24 +448,67 @@ class SketchMirror(draw.DrawTool):
                 )
             for kind, first, fpos, second, spos in core.ties(g.TypeId, orig, new, swapped, orig in aligned):
                 if kind == "Equal":
-                    ties.append(Sketcher.Constraint("Equal", first, second))
+                    if copy:
+                        ties.append(Sketcher.Constraint("Equal", first, second))
+                    else:
+                        links.append(("Equal", first, 0, second, 0))
                     continue
-                if self._on_mirror_line(g, fpos, a, b):
+                on_line = self._on_mirror_line(g, fpos, a, b)
+                if not copy:
+                    # the curve there already: an end on the mirror line is one point with
+                    # its image (joined, held on the line), the others Symmetric
+                    if on_line:
+                        links.append(("Coincident", first, fpos, second, spos))
+                        links.append((core.ON_LINE, first, fpos, None, None))
+                    else:
+                        links.append(("Symmetric", first, fpos, second, spos))
+                    continue
+                if on_line:
                     # an end ON the mirror line is one point with its mirror image: joined
                     # (the profile closes), before the Symmetric that keeps it on the line
                     # (left out should the point not be free to go there)
                     ties.append(Sketcher.Constraint("Coincident", first, fpos, second, spos))
                     joined += 1
                 ties.append(Sketcher.Constraint("Symmetric", first, fpos, second, spos, line))
+            if not copy:
+                slanted = 1.0
+                if g.TypeId == LINE_TYPE:
+                    slanted = core.slant(
+                        (g.StartPoint.x, g.StartPoint.y), (g.EndPoint.x, g.EndPoint.y), a, b
+                    )
+                alternatives += core.alternatives(g.TypeId, orig, new, orig in aligned, slanted)
         self.made = [n for _o, n in pairs]
         self.landed = dict(landed)
         self.joined = joined
+        self.linked = None
         if landed:
+            # tied one by one, each only when the solver takes it (no redundant constraint),
+            # with what stands in for a Symmetric that says a level line is level twice
+            self.linked = mirror_link.link(sketch, line, links, alternatives)
             log(
-                "Mirror: %d curve(s) already had their mirror image (no copy, tied to it): %s"
-                % (len(landed), ", ".join("%d" % (g + 1) for g in sorted(landed)))
+                "Mirror: %d curve(s) already had their mirror image (no copy, tied to it): %s; "
+                "%s (degrees of freedom %s -> %s, %s with every tie)"
+                % (
+                    len(landed),
+                    ", ".join("%d" % (g + 1) for g in sorted(landed)),
+                    self.linked.words(),
+                    self.linked.before,
+                    self.linked.after,
+                    self.linked.target,
+                )
             )
         return ties
+
+    def landed_note(self, numbers=False):
+        """What became of the curves whose mirror image was there already, in words
+        ("" when there were none): with the curve numbers (as the AI's get_sketch gives
+        them, from 0) for the AI, without them for the pointer."""
+        landed = getattr(self, "landed", None) or {}
+        if not landed:
+            return ""
+        linked = getattr(self, "linked", None)
+        words = linked.words() if linked is not None else "nothing to tie"
+        return core.landed_text(landed, words, numbers)
 
     def _landed(self, a, b, helpers, aligned):
         """{curve picked: the curve its mirror image lands on (itself when it is its own
@@ -482,24 +533,15 @@ class SketchMirror(draw.DrawTool):
                 out[geo] = there
         return out
 
-    def _self_ties(self, geo, a, b):
-        """The constraints that keep a curve that is its own mirror image symmetric about the
-        line (left out by the check when the sketch says so already)."""
-        import Sketcher
-
+    def _self_specs(self, geo, a, b):
+        """The ties (sketch_mirror_link specs) that keep a curve that is its own mirror
+        image symmetric about the line (left out when the sketch says so already)."""
         g = self.sketch.Geometry[geo]
         along = False
         if g.TypeId == LINE_TYPE:
             start = core.reflect((g.StartPoint.x, g.StartPoint.y), a, b)
             along = math.hypot(start[0] - g.StartPoint.x, start[1] - g.StartPoint.y) <= 1e-6
-        out = []
-        for kind, first, fpos, _s, _sp in core.self_ties(g.TypeId, geo, along):
-            if kind == core.ON_LINE:
-                out.append(Sketcher.Constraint("PointOnObject", first, fpos, self.mirror_line))
-            else:
-                line = self.mirror_line
-                out.append(Sketcher.Constraint(kind, first, fpos, first, core.END, line))
-        return out
+        return list(core.self_ties(g.TypeId, geo, along))
 
     def _on_mirror_line(self, g, pos, a, b):
         """The end `pos` of the original curve g lies on the mirror line a-b."""
@@ -552,12 +594,22 @@ class SketchMirror(draw.DrawTool):
                 ", ".join(sorted({c.Type for c in kept})) or "none",
             )
         )
+        try:
+            note = self.landed_note()
+            if note:
+                # what was tied to the curves there already (or that nothing could be)
+                from .sketch_fillet_tool import tell_later
+
+                tell_later("Mirror: %s" % note)
+        except Exception as exc:
+            warn("Mirror: %s" % exc)
 
     def state(self):
         out = super().state()
         out.update(
             {"objects": list(self.objects), "mirror_line": self.mirror_line, "field": self.field,
-             "made": list(self.made)}
+             "made": list(self.made), "landed": dict(self.landed),
+             "linked": self.linked.words() if self.linked is not None else None}
         )
         return out
 

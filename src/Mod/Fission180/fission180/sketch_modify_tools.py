@@ -942,23 +942,160 @@ def _trim_one(sketch, geo, point):
         _trim_freecad(sketch, geo, g, point, piece)
 
 
+# -- a twin kept on its partner (sketch_trim_core.hold_ties) ------------------------------------
+def _hold_kind(g):
+    if g.TypeId == "Part::GeomLineSegment":
+        return "line"
+    if g.TypeId == "Part::GeomArcOfCircle":
+        return "arc"
+    return None
+
+
+def _hold_constraint(spec):
+    import Sketcher
+
+    kind, first, fpos, second, spos = spec[:5]
+    if kind == "PointOnObject":
+        return Sketcher.Constraint(kind, first, fpos, second)
+    if kind == "Equal":
+        return Sketcher.Constraint(kind, first, second)
+    return Sketcher.Constraint(kind, first, fpos, second, spos)
+
+
+def _held_on(sketch, loose, anchor):
+    """Curve `loose` cannot leave the line (or circle) of curve `anchor`, as the sketch is:
+    each of sketch_trim_core.hold_ties, added on its own, takes no degree of freedom away
+    (each is tried and taken back)."""
+    kind = _hold_kind(sketch.Geometry[loose])
+    if kind is None or kind != _hold_kind(sketch.Geometry[anchor]):
+        return False
+    sketch.solve()
+    dof = sketch.DoF
+    held = True
+    for spec in tcore.hold_ties(kind, loose, anchor):
+        index = sketch.addConstraint(_hold_constraint(spec))
+        try:
+            sketch.solve()
+            held = sketch.DoF >= dof
+        finally:
+            sketch.delConstraint(index, True)
+        if not held:
+            break
+    sketch.solve()
+    return held
+
+
+def _held_pairs(sketch, group):
+    """[(k, j)] (places in `group`) of the curves lying along each other that the sketch
+    holds on one another before the trim (a twin tied to both corners of the edge it lies
+    on, or by a Horizontal and one corner, or by one end on it and a Horizontal)."""
+    out = []
+    for k in range(len(group)):
+        for j in range(k + 1, len(group)):
+            try:
+                if _held_on(sketch, group[j], group[k]):
+                    out.append((k, j))
+            except Exception as exc:
+                log("Trim: could not tell whether curves %d and %d are held together (%s)"
+                    % (group[k], group[j], exc))
+    return out
+
+
+def _outside_ties(sketch, geo, pieces):
+    """How many constraints tie curve `geo` to anything but the curves in `pieces` (or to
+    nothing else: its own Horizontal, length...)."""
+    count = 0
+    for c in sketch.Constraints:
+        used = [g for g in (c.First, c.Second, c.Third) if g != tcore.GEO_UNDEF]
+        if geo in used and not any(g in pieces for g in used if g != geo):
+            count += 1
+    return count
+
+
+def _hold(sketch, loose, anchor):
+    """Tie curve `loose` onto curve `anchor` (sketch_trim_core.hold_ties) with the ties the
+    solver takes (sketch_trim_core.join_fits) that take a degree of freedom away. Returns
+    the kinds of the ties made."""
+    kind = _hold_kind(sketch.Geometry[loose])
+    made = []
+    if kind is None or kind != _hold_kind(sketch.Geometry[anchor]):
+        return made
+    for spec in tcore.hold_ties(kind, loose, anchor):
+        before = _health(sketch)
+        dof = sketch.DoF
+        index = sketch.addConstraint(_hold_constraint(spec))
+        after = _health(sketch)
+        if tcore.join_fits(index, before, after) and sketch.DoF < dof:
+            made.append(spec[0])
+            continue
+        sketch.delConstraint(index, True)
+    sketch.solve()
+    return made
+
+
+def _keep_twins_on(sketch, held, pieces):
+    """After the trim: what is left of curves that lay along each other and were held on one
+    another (`held`, _held_pairs) stays held, as the same trim leaves an edge without a twin.
+    pieces: {place in the group: geometry ids of what is left of that curve}. The loose one
+    of each pair still along each other is tied to the other (sketch_trim_core.anchor_first);
+    a tie the solver calls redundant is never made."""
+    if not held:
+        return
+    made = []
+    for k, j in held:
+        where = {_geometry_id(sketch, i): i for i in range(sketch.GeometryCount)}
+        left_k = [where[g] for g in pieces.get(k, []) if g in where]
+        left_j = [where[g] for g in pieces.get(j, []) if g in where]
+        everyone = set(left_k) | set(left_j)
+        for a in left_k:
+            for b in left_j:
+                if a == b or not build.overlaps(sketch.Geometry[a], sketch.Geometry[b]):
+                    continue
+                sketch.solve()
+                try:
+                    free = {g for g, _pos in sketch.getGeometryWithDependentParameters()}
+                except Exception:
+                    free = set()
+                order = tcore.anchor_first(
+                    [(g, g not in free, _outside_ties(sketch, g, everyone)) for g in (a, b)]
+                )
+                anchor, loose = order[0], order[1]
+                for kind in _hold(sketch, loose, anchor):
+                    made.append("%s of curve %d on curve %d" % (kind, loose, anchor))
+    if made:
+        log("Trim: kept on the curve it lies along: %s" % ", ".join(made))
+
+
 def trim_piece(sketch, geo, point):
     """Trim the piece of curve `geo` at `point` as the preview shows it (sketch_build.piece:
     between the nearest real curves on each side; a spline's control circles and other
     helpers never cut: sketch_build.internal_geometry; nor does a curve lying along it). The
     piece goes from every curve of the same kind lying there too (twins), so the edge the
-    user sees is trimmed. Lines, arcs and circles are cut exactly (_trim_exact); other curves
+    user sees is trimmed, and a twin that was held on the edge stays held on it
+    (_keep_twins_on). Lines, arcs and circles are cut exactly (_trim_exact); other curves
     by FreeCAD's trim, then what of the curve is left inside the piece goes too. Raises
     TrimRefused when another curve would move, or a redundant or conflicting constraint
     would be left: the caller aborts its undo step, so nothing is changed."""
     group = [geo] + twins(sketch, geo, point)
     tags = [sketch.Geometry[i].Tag for i in group]
+    held = _held_pairs(sketch, group) if len(group) > 1 else []
     before = snapshot(sketch, skip=set(group))
     flagged = len(_flagged(sketch, partly=False))  # (as the last solve left the sketch)
-    for tag in tags:
+    pieces = {}
+    for k, tag in enumerate(tags):
         at = _index_of(sketch, tag)
         if at is not None:
+            own = _geometry_id(sketch, at)
+            known = {_geometry_id(sketch, i) for i in range(sketch.GeometryCount)}
             _trim_one(sketch, at, point)
+            # what is left of it: itself cut back, and the far piece of a middle cut
+            pieces[k] = [own] + [
+                gid
+                for gid in (_geometry_id(sketch, i) for i in range(sketch.GeometryCount))
+                if gid not in known
+            ]
+    sketch.solve()
+    _keep_twins_on(sketch, held, pieces)
     sketch.solve()
     moved = moved_curves(sketch, before)
     if moved:
