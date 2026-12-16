@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Settings that survive a phone (2026-12-14, Luca's Moto G: the interface size chosen in
+"""Settings that survive an unclean end (2026-12-14, Luca's Moto G: the interface size chosen in
 Preferences was gone after closing and reopening Fission 180).
 
-FreeCAD writes its settings file (user.cfg) only when it closes cleanly; Android ends an app in
-the background without that. So:
+FreeCAD writes its settings file (user.cfg) only when it closes cleanly; a crash, a forced close,
+a computer switched off and Android ending an app in the background skip that. So:
 - the Preferences window writes the settings file when OK / Apply keeps a change (as FreeCAD's
   own Preferences window does), on every system;
 - flat mode (a phone or tablet) writes the settings and the recovery copies when Fission 180
