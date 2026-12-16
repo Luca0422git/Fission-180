@@ -35,8 +35,7 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   each found with the other values as they are now (when none fits with the others as they
   are, the first is found with the others as they were in the last preview that worked, then
   the next with it held), whatever the time between the two; the blue note names each value
-  held when it is not the one typed last ("Inside Thickness: 50 mm does not fit: limited to
-  10.00 mm");
+  held when it is not the one typed last ("Angle: 85° does not fit: limited to 80.5°");
 - when no value typed fits at all, the refusal stays, naming what does not fit, and OK is
   greyed, with that reason as its tooltip, until something is changed (typing in a box gives
   it back at once; a value from a formula keeps OK, which says why it waits, below);
