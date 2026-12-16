@@ -16,7 +16,10 @@ the sketch Fillet (sketch_fillet_tool.py) and Move/Copy:
   Angle; Distance 1 and Distance 2), a note, OK and Cancel.
 - The corner: a click on a corner point (two lines, or a line and an arc, end there), or on
   its two curves (on the parts that stay). A click on another corner moves the chamfer there;
-  a click on the picked one drops it.
+  a click on the picked one drops it. Corners are told apart by where they are, not only by
+  their curves: a D (a line and an arc joined at both ends) has two corners of the same two
+  curves (2026-12-16: a click on its bottom corner cut the top one, and a click on its second
+  corner dropped the first).
 - The values start at the last chamfer's (when they fit) or a fifth of the shorter curve. The
   pointer never sizes them: a blue arrow on the first line drags the (first) distance, one on
   the second line the second distance (Two distances); numbers typed over the sketch go into
@@ -35,7 +38,9 @@ angle: the angle between the first line and the chamfer; Two distances: both (a 
 vertical dimension of one of the lines itself is first measured from its start to its end:
 sketch_fillet_tool.keep_directions). A line and an arc are cut by Fission 180 itself
 (_build_arc; the line's own dimensions and the distances to the corner are then measured from
-the old corner point, so nothing moves). The maths is sketch_chamfer_core.py. Between
+the old corner point, and what tied the corner to another point or curve, such as Coincident
+with the origin, ties that point: sketch_fillet_tool.from_corner, 2026-12-16; so nothing
+moves). The maths is sketch_chamfer_core.py. Between
 two lines, a distance past what the lines can take stops at the largest that fits and the
 panel and the text by the pointer say so (Luca, 2026-10-21; Fusion refuses it:
 value_limits.py). Never lets an exception out (warn() and carry on).
@@ -51,8 +56,22 @@ from . import sketch_draw as draw
 from . import sketch_modify_tools as cut_tools  # (Trim's re-add: name, state, formula)
 from .compat import QtWidgets
 from .sketch_draw import ANGLE, LENGTH, Field
-from .sketch_fillet_tool import CORNER, from_corner, give_back, keep_directions
-from .sketch_fillet_tool import pointer_pixels, tell_later
+from .sketch_fillet_tool import (
+    CORNER,
+    TIES,
+    angles_back,
+    drop_repeated_ties,
+    from_corner,
+    give_back,
+    hold_end_angles,
+    joint_of,
+    keep_directions,
+    kept_words,
+    pointer_pixels,
+    readd_at_corner,
+    same_tie,
+    tell_later,
+)
 from .sketch_geometry import set_geometry
 from .sketch_move_tool import _ACTIVE, ToolPanel
 
@@ -85,6 +104,15 @@ def _unit(v):
     return (v[0] / n, v[1] / n) if n > 1e-12 else (1.0, 0.0)
 
 
+SAME_POINT = 1e-6  # mm: two corners of the same curves this near are the same corner
+
+
+def _point_of(data):
+    """The corner point (x, y) of SketchChamfer._corner's data (two lines: a tuple; a line
+    and an arc: a dict)."""
+    return data["point"] if isinstance(data, dict) else data[0]
+
+
 class SketchChamfer(draw.DrawTool):
     title = "Chamfer"
     command = "Fission180_SketchChamfer"
@@ -95,6 +123,9 @@ class SketchChamfer(draw.DrawTool):
     def __init__(self, session):
         super().__init__(session)
         self.keeps = []  # per picked curve: the click on the part that stays, or None
+        # the corner point clicked (sketch x, y), or None (its two curves were clicked): a D's
+        # two corners are of the same two curves (the AI sets it to the point it names)
+        self.corner_hint = None
         self.pending = None  # (geo, click point): a curve clicked, waiting for the second one
         self.values = {"distance": None, "distance2": None, "angle": None}
         self.typed = {}  # name: True when typed (its note says "does not fit: limited to")
@@ -145,7 +176,7 @@ class SketchChamfer(draw.DrawTool):
             except Exception:
                 ok = False
             if not ok:
-                self.picks, self.keeps = [], []
+                self.picks, self.keeps, self.corner_hint = [], [], None
         self._corner_changed()
 
     def _enter_step(self, step):
@@ -217,10 +248,13 @@ class SketchChamfer(draw.DrawTool):
     def _line_first(self):
         return self.sketch.Geometry[self.picks[0]].TypeId == LINE
 
-    def _corner(self, picks=None, keeps=None):
+    def _corner(self, picks=None, keeps=None, near=None):
         """(corner, u1, u2, reach1, reach2, angle) of the picked lines; for a line and an
-        arc the dict of sketch_chamfer_core.line_arc_corner."""
-        picks = self.picks if picks is None else picks
+        arc the dict of sketch_chamfer_core.line_arc_corner. `near`: the corner point clicked
+        (or the AI's), which of the two corners of a D is meant; the picked corner's own when
+        `picks` is not given."""
+        if picks is None:
+            picks, near = self.picks, getattr(self, "corner_hint", None)
         keeps = self.keeps if keeps is None else keeps
         l1, l2 = picks
         g1, g2 = self.sketch.Geometry[l1], self.sketch.Geometry[l2]
@@ -230,8 +264,7 @@ class SketchChamfer(draw.DrawTool):
             line_first = g1.TypeId == LINE
             line, arc = (g1, g2) if line_first else (g2, g1)
             keep_line, keep_arc = keeps if line_first else keeps[::-1]
-            # (the corner asked for, where the AI names it: a D shape has two joints)
-            near = getattr(self, "corner_hint", None)
+            # (the corner clicked, or the AI's: a D shape has two joints)
             return core.line_arc_corner(_ends(line), _arc(arc), keep_line, keep_arc, near)
         return core.corner(_ends(g1), _ends(g2), keeps[0], keeps[1])
 
@@ -270,7 +303,7 @@ class SketchChamfer(draw.DrawTool):
             return
         if kind == "corner":
             self.pending = None
-            self._set_corner(what[1], what[2])
+            self._set_corner(what[1], what[2], what[3])  # (where: a D has two corners)
             return
         geo = what[1]
         if self.pending is None:
@@ -284,31 +317,47 @@ class SketchChamfer(draw.DrawTool):
             return
         self._set_corner([first, geo], [keep, tuple(snap.raw)])
 
-    def _same_corner(self, picks):
-        return bool(self.picks) and frozenset(self.picks) == frozenset(picks)
+    def _same_corner(self, picks, keeps=None, near=None):
+        """True when the corner of the curves `picks` (its point clicked: `near`; or the curves
+        clicked on the parts that stay: `keeps`) is the picked one: the same two curves and the
+        same corner point. The two corners of a D are of the same two curves (2026-12-16: a
+        click on the second dropped the first)."""
+        if not self.picks or frozenset(self.picks) != frozenset(picks):
+            return False
+        try:
+            a = _point_of(self._corner())
+            b = _point_of(self._corner(picks, keeps or [None, None], near))
+        except Exception:
+            return True
+        return math.hypot(a[0] - b[0], a[1] - b[1]) <= SAME_POINT
 
-    def _set_corner(self, picks, keeps):
-        """The corner clicked: it is the chamfer's (the one before goes), or dropped when it
-        was the chamfer's already."""
-        if self._same_corner(picks):
-            self.picks, self.keeps = [], []
+    def _set_corner(self, picks, keeps, near=None):
+        """The corner clicked (its point: `near`): it is the chamfer's (the one before goes),
+        or dropped when it was the chamfer's already."""
+        if self._same_corner(picks, keeps, near):
+            self.picks, self.keeps, self.corner_hint = [], [], None
             log("Chamfer: the corner dropped")
             self._corner_changed()
             return
         try:
-            self._corner(picks, keeps)
+            data = self._corner(picks, keeps, near)
         except core.ChamferError as exc:
             self.say(str(exc))
             self._changed()
             return
         self.picks, self.keeps = list(picks), list(keeps)
-        log("Chamfer: corner picked (curves %s)" % ", ".join(str(g + 1) for g in picks))
+        self.corner_hint = (float(near[0]), float(near[1])) if near is not None else None
+        at = _point_of(data)
+        log(
+            "Chamfer: corner picked (curves %s, at [%.6g, %.6g])"
+            % (", ".join(str(g + 1) for g in picks), round(at[0], 6) + 0.0, round(at[1], 6) + 0.0)
+        )
         self._start_values()
         self._corner_changed()
 
     def clear_corner(self):
         """x in the panel: the corner dropped."""
-        self.picks, self.keeps = [], []
+        self.picks, self.keeps, self.corner_hint = [], [], None
         self.pending = None
         self._corner_changed()
 
@@ -323,16 +372,18 @@ class SketchChamfer(draw.DrawTool):
         selection made before the command)."""
         lines = [geo for geo, pos in selection if pos == 0 and self._is_line(geo)]
         points = [(geo, pos) for geo, pos in selection if pos in (1, 2) and self._is_line(geo)]
+        near = None
         if len(lines) == 2 and not points:
             picks = lines
         elif len(points) == 1 and not lines:
             g = self.sketch.Geometry[points[0][0]]
-            picks = self._lines_at(_ends(g)[points[0][1] - 1])
+            near = _ends(g)[points[0][1] - 1]  # (which corner: a D has two)
+            picks = self._lines_at(near)
             if len(picks) != 2:
                 return
         else:
             return
-        self._set_corner(picks, [None, None])
+        self._set_corner(picks, [None, None], near)
         try:
             import FreeCADGui as Gui
 
@@ -506,7 +557,9 @@ class SketchChamfer(draw.DrawTool):
         key = None
         if self.hover is not None:
             what = self.hover[1]
-            key = (self.hover[0], frozenset(what) if isinstance(what, list) else what)
+            # (where: the two corners of a D are of the same two curves)
+            what = frozenset(what) if isinstance(what, list) else what
+            key = (self.hover[0], what, self.hover[3])
         if key != self._hover_key:
             self._hover_key = key
             self._show()
@@ -660,7 +713,8 @@ class SketchChamfer(draw.DrawTool):
         hover = self.hover if self._grab is None else None
         if hover is not None and hover[0] == "corner":
             lines = [self.curve_points(g) for g in hover[1]]
-            (remove if self._same_corner(hover[1]) else marks).extend(lines)
+            dropping = self._same_corner(hover[1], hover[2], hover[3])
+            (remove if dropping else marks).extend(lines)
         elif hover is not None and hover[0] == "curve":
             line = self.curve_points(hover[1])
             dropping = self.pending is not None and self.pending[0] == hover[1]
@@ -742,8 +796,10 @@ class SketchChamfer(draw.DrawTool):
         radius = core.fillet_radius(first, angle)
         originals = {g: sketch.Geometry[g].copy() for g in (l1, l2)}
         keep_directions(sketch, (l1, l2))  # (FreeCAD's fillet would turn them round)
+        angles = hold_end_angles(sketch, (l1, l2), point)  # (FreeCAD's would delete them)
         before = len(sketch.Geometry)
         sketch.fillet(l1, l2, refs[0], refs[1], radius, True, True, True)
+        angles_back(sketch, angles, "Chamfer")
         new = list(range(before, len(sketch.Geometry)))
         arcs = [i for i in new if sketch.Geometry[i].TypeId == ARC]
         if len(new) != 3 or len(arcs) != 1:
@@ -751,6 +807,7 @@ class SketchChamfer(draw.DrawTool):
         sketch.delGeometry(arcs[0])  # its helper arc (it would hold both setbacks equal)
         new = list(range(before, len(sketch.Geometry)))
         corner = [i for i in new if sketch.Geometry[i].TypeId == "Part::GeomPoint"][0]
+        drop_repeated_ties(sketch, corner)  # (both ends tied to the origin: once on the point)
         line = [i for i in new if sketch.Geometry[i].TypeId == LINE][0]
         if construction:
             sketch.toggleConstruction(line)
@@ -822,7 +879,9 @@ class SketchChamfer(draw.DrawTool):
         chamfer line joins them, and the old corner stays as a construction point on both
         (where the line meets the arc's circle) with the values as dimensions from it. A
         distance dimension to the old corner and the line's own length / X / Y dimension are
-        measured from that point instead (from_corner), so nothing moves."""
+        measured from that point instead, and what tied the corner to another point or curve
+        (Coincident with the origin, PointOnObject on another line...) ties that point
+        (from_corner; 2026-12-16: a D pinned at its corner came loose), so nothing moves."""
         import Part
         import Sketcher
 
@@ -845,16 +904,19 @@ class SketchChamfer(draw.DrawTool):
         # line cut short, it pulled the shape out of place (2026-12-15)
         sketch_used_up.lengths_point_to_point(sketch, (line_geo,))
         dropped, kept = [], []
+        picks = (line_geo, arc_geo)
         for index in range(len(sketch.Constraints) - 1, -1, -1):
             c = sketch.Constraints[index]
             ends = {(c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)}
             if ends & on_corner:
-                spec = from_corner(c, on_corner)
-                if spec is not None:
-                    kept.append((c, spec, cut_tools._expression(sketch, index, c.Name)))
-                else:
-                    dropped.append(c.Type)
+                spec = from_corner(c, on_corner, picks)
+                expression = cut_tools._expression(sketch, index, c.Name)
                 sketch.delConstraint(index)
+                if spec is None:
+                    if not joint_of(c, on_corner, picks):  # (the chamfer line joins them now)
+                        dropped.append(c.Type)
+                elif not (spec[0] in TIES and any(same_tie(spec, s) for _o, s, _e in kept)):
+                    kept.append((c, spec, expression))  # (both ends tied to one thing: once)
         geos = list(sketch.Geometry)
         line_g = geos[line_geo]
         if line_pos == 1:
@@ -887,7 +949,7 @@ class SketchChamfer(draw.DrawTool):
         )
         for old, spec, expression in reversed(kept):  # (in the order they were)
             spec = tuple(corner if g == CORNER else g for g in spec)
-            cut_tools._readd(sketch, old, spec, expression)
+            readd_at_corner(sketch, old, spec, expression)
         on_line = sketch.addConstraint(
             Sketcher.Constraint("Distance", corner, 1, line_geo, line_pos, s_line)
         )
@@ -914,10 +976,7 @@ class SketchChamfer(draw.DrawTool):
         if dropped:
             log("Chamfer: constraints at the old corner removed: %s" % ", ".join(dropped))
         if kept:
-            log(
-                "Chamfer: dimensions measured from the old corner point: %s"
-                % ", ".join(old.Name or old.Type for old, _s, _e in kept)
-            )
+            log("Chamfer: the old corner point is kept (%s)" % kept_words(list(reversed(kept))))
         self.made = {"line": chamfer, "corner": corner, "constraints": added, "kind": kind}
         return []
 
