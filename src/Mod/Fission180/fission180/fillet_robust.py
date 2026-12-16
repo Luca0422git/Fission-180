@@ -264,9 +264,9 @@ def strays(kind, result, base, items):
 
     The blended edges are the picked ones and those OpenCASCADE carries the blend on to (edges
     of the changed faces that run on smoothly from them). Only faces the blend changed are
-    looked at (the part's own faces are the result's own where it left them alone): 20-40 ms
-    on a plate with 144 holes (150 faces; isValid of the same result 0.16 s), 0.15-0.4 s on
-    one with 1500 (isValid 7-17 s; 500 of its holes' edges rounded at once)."""
+    looked at (the part's own faces are the result's own where it left them alone): 16-50 ms
+    on a plate with 144 holes (150 faces; isValid of the same result 0.15-0.27 s), 0.15-0.5 s
+    on one with 1500 (isValid 7-17 s; up to 500 of its holes' edges rounded at once)."""
     try:
         return _strays(kind, result, base, items)
     except Exception:
