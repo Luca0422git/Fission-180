@@ -34,6 +34,7 @@ Prints "fillet varasym OK|BAD <what>" per check and "fillet varasym done <n>".
 
 import math
 import os
+import shutil
 import tempfile
 
 import FreeCAD as App
@@ -733,7 +734,8 @@ def case_ledge_feet():
 def case_document_step():
     from fission180 import bodies
 
-    path = os.path.join(tempfile.mkdtemp(prefix="fission180-varasym-"), "varasym.FCStd")
+    folder = tempfile.mkdtemp(prefix="fission180-varasym-")
+    path = os.path.join(folder, "varasym.FCStd")
     doc = App.newDocument("VarAsym")
     try:
         volumes = {}
@@ -826,6 +828,7 @@ def case_document_step():
             )
     finally:
         App.closeDocument(doc.Name)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # -- bug 5's open note: the live picture of feet only runs past the rim --------------------------
