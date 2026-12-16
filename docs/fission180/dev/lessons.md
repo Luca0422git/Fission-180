@@ -198,6 +198,19 @@ test there only checks that the border is asked for.
   with no pictures (a black frame in the headset). `fake_xr.blank_ends` counts those waits; with
   the real module, compare status()'s "frames shown" with the frames begun (2026-12-14:
   `show_now` inside a frame flashed black on every step of a handle drag on a slow design).
+- **Read FreeCAD's output whole before saying a process "ended silently".** (2026-12-16) A
+  helper reported that a second AI limit search ("Largest ... that fits here") ended a headless
+  FreeCAD at once, exit code 0. No such exit exists (strace: one `exit_group(0)`, after the
+  script's last line; 28 searches of every kind in one process, the headless MCP server, the
+  window). Its runner was `freecadcmd -c ... 2>&1 | grep -v -e "^\s*(.*%)" ...`. FreeCAD's
+  console progress ("Recompute...", then `(8 %)` steps ended by `\r`, never `\n`) leaves its
+  line open and is written in 4 KB blocks: a line a script prints right after a search's many
+  trial builds can land at the end of a progress line, and that grep drops the whole line,
+  the same line on every run. The exit code 0 was grep's (FreeCAD's is `${PIPESTATUS[0]}`).
+  Run unfiltered or with `set -o pipefail`; look for your lines anywhere in a line (`grep -ao`,
+  or `.replace("\r", "\n")` and `re.findall`, as the unit tests do); mark progress in a file of
+  your own; `strace -f -e trace=exit_group,kill` says where a process really ends
+  (`Fission180Tests/headless/limit_searches_check.py` keeps many searches in one process tested).
 
 ## A freeze or a slow command
 
