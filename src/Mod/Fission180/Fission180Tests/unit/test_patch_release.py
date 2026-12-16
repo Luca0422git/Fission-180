@@ -151,9 +151,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def vr_release(version):
+def line_release(version, prefix):
     entry, manifest = release(version)
-    tag = "fission180-exp-vr-v" + version
+    tag = prefix + version
     entry["tag_name"] = tag
     for asset in entry["assets"]:
         asset["browser_download_url"] = asset["browser_download_url"].replace("fission180-v" + version, tag)
@@ -161,19 +161,48 @@ def vr_release(version):
 
 
 class Lines(unittest.TestCase):
+    """A pretend test line (since VR joined the main line in 0.1.0-beta.4.5.0 Fission 180 is the
+    only one); the VR line ended: no patch is released on it any more."""
+
     @classmethod
     def setUpClass(cls):
         cls.tool = load_tool()
 
-    def test_each_line_sees_only_its_releases(self):
-        data = [release("0.1.0-beta.4.3.2")[0], vr_release("0.1.0-beta.4.3.2.vr.1")[0]]
-        self.assertEqual([r[1] for r in self.tool.releases_of(data)], ["fission180-v0.1.0-beta.4.3.2"])
-        vr = self.tool.releases_of(data, line="experimental-vr")
-        self.assertEqual([r[1] for r in vr], ["fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1"])
+    def setUp(self):
+        lines = self.tool.version_core.LINES
+        lines["experimental-test"] = {"prefix": "fission180-exp-test-v", "label": "Experimental: Test"}
+        self.addCleanup(lines.pop, "experimental-test", None)
 
-    def test_a_vr_version_is_checked_against_vr_releases_only(self):
-        data = [release("0.1.0-beta.4.3.3")[0], vr_release("0.1.0-beta.4.3.2.vr.1")[0]]
-        vr = self.tool.releases_of(data, line="experimental-vr")
-        self.assertEqual(self.tool.check_version("0.1.0-beta.4.3.2.vr.2", vr), "0.1.0-beta.4.3.2.vr.2")
+    def test_each_line_sees_only_its_releases(self):
+        data = [
+            release("0.1.0-beta.4.3.2")[0],
+            line_release("0.1.0-beta.4.3.2.t.1", "fission180-exp-test-v")[0],
+            line_release("0.1.0-beta.4.3.2.vr.4", "fission180-exp-vr-v")[0],
+        ]
+        self.assertEqual([r[1] for r in self.tool.releases_of(data)], ["fission180-v0.1.0-beta.4.3.2"])
+        test = self.tool.releases_of(data, line="experimental-test")
+        self.assertEqual([r[1] for r in test], ["fission180-exp-test-v0.1.0-beta.4.3.2.t.1"])
+        self.assertEqual(self.tool.releases_of(data, line="experimental-vr"), [])
+
+    def test_a_test_line_version_is_checked_against_its_releases_only(self):
+        data = [release("0.1.0-beta.4.3.3")[0], line_release("0.1.0-beta.4.3.2.t.1", "fission180-exp-test-v")[0]]
+        test = self.tool.releases_of(data, line="experimental-test")
+        self.assertEqual(self.tool.check_version("0.1.0-beta.4.3.2.t.2", test), "0.1.0-beta.4.3.2.t.2")
         with self.assertRaises(self.tool.PatchError):
-            self.tool.check_version("0.1.0-beta.4.3.2.vr.1", vr)
+            self.tool.check_version("0.1.0-beta.4.3.2.t.1", test)
+
+    def test_no_patch_on_the_vr_line_any_more(self):
+        import contextlib
+        import io
+        import tempfile
+
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "releases.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump([release("0.1.0-beta.4.5.0")[0]], handle)
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = self.tool.main(["--releases", path, "--version", "0.1.0-beta.4.3.2.vr.5", "--core", "abc",
+                                   "--line", "experimental-vr"])  # fmt: skip
+        self.assertEqual(code, 1)
+        self.assertIn("ended", err.getvalue())

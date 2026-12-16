@@ -218,6 +218,11 @@ def build_all(tag, core, date, repo, files, changelog, smartscreen, require_all=
     """{file name: text} for the three generated files. ``files``: {role: path of a built
     file}; ``patch_of``: the version a patch release is built on. Raises ReleaseFilesError
     with a plain sentence."""
+    if version_core.retired(line):
+        raise ReleaseFilesError(
+            "the %s line ended (VR is part of Fission 180 since %s): nothing is released on it any more"
+            % (line, version_core.RETIRED_LINES[line]["until"])
+        )
     version = version_core.canonical(tag)
     if version is None or version_core.tag_for(version, line) != tag:
         raise ReleaseFilesError(

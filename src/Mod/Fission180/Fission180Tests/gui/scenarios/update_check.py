@@ -14,7 +14,8 @@ P2  Once a day: asking again at once does not ask GitHub; two days later it does
 P3  Later hides the line (until the next version: a newer one shows it again). Help > Check for
     Updates asks at once and answers in a box with Update now / What's new / Later; What's new
     opens the release page.
-P4  Nothing newer: "Fission 180 0.1.0-beta is up to date." and no line.
+P4  Nothing newer: "Fission 180 0.1.0-beta is up to date." and no line (a release of the VR line
+    that ended, fission180-exp-vr-v..., is never offered, whatever its number).
 P5  Channels: only a beta is newer; Stable only says up to date, Betas too offers it.
 P6  Offline (the server is gone): the manual check says "Could not reach GitHub"; the check at
     the start says nothing (one log line) and the line stays as it was.
@@ -33,7 +34,8 @@ P14 Linux AppImage: Update now downloads the new AppImage beside the running one
     the hand-over (a plain shell) waits for Fission 180 to quit, puts it in place of the old one
     and starts it; Cancel at "save your changes?" removes the download. An AppImage in a folder
     Fission 180 cannot change: the release page and one line of what to do.
-P15 Preferences > General > Updates: the two options, their defaults, and they work.
+P15 Preferences > General > Updates: the two options, their defaults, and they work; no
+    "Updates from" (Fission 180 is the only update line).
 P16 The update icon in the top bar (top right, left of the search button, like Fusion's): hidden
     while nothing newer is known, shown (lit, on the real screen) when the check finds a newer
     Fission 180, still shown after Later (that only hides Home's line), gone when up to date; its
@@ -248,9 +250,9 @@ def setup():
     # whatever the VERSION file says: the update code reads the running version here
     s["old_version"] = update_ui.__version__
     update_ui.__version__ = VERSION
-    # ... and a normal (main line) Fission 180, whatever src/Mod/Fission180/LINE says: on a build
-    # of experimental-vr the program follows the VR line (update_lines covers the lines)
-    update_ui.PROGRAM_LINE = "main"
+    # ... on Fission 180's one update line (src/Mod/Fission180/LINE says main since VR joined it
+    # as a beta in 0.1.0-beta.4.5.0; update_lines covers the VR line that ended)
+    h.check("the program is on the main line", update_ui.program_line() == "main", update_ui.program_line())
     s["opened"], s["handed"], s["quit"] = [], [], []
     s["quit_answer"] = True
 
@@ -545,14 +547,23 @@ def p16_the_icon_menu():
 
 
 # -- P4 --------------------------------------------------------------------------------------
+def update_ui_version():
+    from fission180 import update_ui
+
+    return update_ui._state["version"]
+
+
 def p4_up_to_date():
     reset_state()
     s["fake"].publish("0.1.0-beta", prerelease=True)
+    # a release of the VR line that ended (fission180-exp-vr-v...), with a higher number: never offered
+    s["fake"].publish("0.1.0-beta.9.vr.1", prerelease=True, tag_prefix="fission180-exp-vr-v")
     manual_check()
     box = answer()
     h.check("P4 a box answers", box is not None)
     if box is not None:
         h.check("P4 it says up to date", box.text() == "Fission 180 %s is up to date." % VERSION, box.text())
+        h.check("P4 ... although the old VR line has a higher number (VR is in Fission 180 now)", update_ui_version() == "")
         h.shot("answer_up_to_date")
     h.check("P4 no line on Home", line_text() == "")
     button = icon_button()
@@ -964,6 +975,8 @@ def p15_the_updates_group():
     h.check("P15 ... Betas too while this is a beta", channel is not None and channel.currentText() == "Betas too", channel.currentText() if channel else "")
     boxes = [g.title() for g in d.findChildren(QtWidgets.QGroupBox)]
     h.check("P15 the group is called Updates", "Updates" in boxes, boxes)
+    line = d.widgets.get("update_line")
+    h.check("P15 no 'Updates from' row: Fission 180 is the only update line", line is None or not line.isVisibleTo(d))
     if check is not None:  # scroll the page to the group, then look at it
         parent = check.parentWidget()
         while parent is not None and not isinstance(parent, QtWidgets.QScrollArea):

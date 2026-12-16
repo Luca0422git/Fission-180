@@ -552,11 +552,10 @@ jobs:
   # nothing is compiled (docs/fission180/dev/gui-tests.md).
   scenarios:
     needs: [matrix, build]
-    # skip_scenarios (a build-machine test) never applies to experimental-vr, whose green builds
-    # the VR release publishes, nor to tag builds (they have no inputs)
+    # skip_scenarios (a build-machine test) never applies to tag builds (they have no inputs)
     if: >-
       ${{ !cancelled() && contains(needs.matrix.outputs.include, 'linux-64')
-      && !(github.event.inputs.skip_scenarios == 'true' && github.ref != 'refs/heads/experimental-vr') }}
+      && github.event.inputs.skip_scenarios != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -633,8 +632,9 @@ jobs:
       - name: Tag and version
         run: |
           version="$(tr -d '[:space:]' < src/Mod/Fission180/VERSION)"
-          # the update line (src/Mod/Fission180/LINE): its tag prefix, fission180-v for main,
-          # fission180-exp-vr-v for experimental-vr (docs/superpowers/specs/2026-12-10-update-lines-design.md)
+          # the update line (src/Mod/Fission180/LINE): its tag prefix, fission180-v for main
+          # (docs/superpowers/specs/2026-12-10-update-lines-design.md; the only line since VR
+          # joined it as a beta in 0.1.0-beta.4.5.0: the experimental-vr line ended)
           line="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import program_line; print(program_line())')"
           want="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], sys.argv[2]) or "")' "${version}" "${line}")"
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
@@ -706,7 +706,8 @@ jobs:
           case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
           if [ "${LINE}" != "main" ]; then  # a test line: never GitHub's "Latest release"
             flags=(--prerelease --latest=false)
-            title="Fission 180 Experimental: VR ${VERSION}"
+            label="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.line_label(sys.argv[1]))' "${LINE}")"
+            title="Fission 180 ${label} ${VERSION}"
           fi
           mapfile -t files < attach.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
