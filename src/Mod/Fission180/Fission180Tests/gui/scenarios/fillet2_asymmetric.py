@@ -3,11 +3,15 @@
 the edge, Distance 2 on the other, Flip swaps them; on a box edge the round is a quarter of an
 ellipse. Only real input: F, a click on the box's front top edge, the Radius Type drop-down,
 typing both distances, the Flip button, dragging Distance 2's arrow, typing in its value box
-(Enter: OK), a timeline double-click (the step reopened), Esc.
+(Enter: OK), a timeline double-click (the step reopened), two more clicks (the right top edge
+and the upright edge at the front right: three picked edges at one corner, which the verifier
+found refused on 2026-12-16), typing Distance 1 equal to Distance 2, Esc.
 
 Measured on the part (box 40 x 30 x 10): where the round meets the top and the front face (the
 edges of the round face in those planes: Distance 1 / Distance 2 within 1e-6 mm), and the
-volume it takes, (1 - pi/4) D1 D2 40."""
+volume it takes, (1 - pi/4) D1 D2 40; with the corner of three, the volume between the Constant
+rounds of 2 and 4 on those edges; with equal distances, the Constant round's (OpenCASCADE's
+ball corner)."""
 
 import math
 
@@ -23,6 +27,8 @@ from Fission180Tests.gui import harness as h
 V = App.Vector
 s = {}
 FRONT_TOP = V(20, 0, 10)
+RIGHT_TOP = V(40, 15, 10)
+UPRIGHT = V(40, 0, 3)  # (the front top edge's round reaches 4 down the front at most)
 
 
 def panel():
@@ -209,6 +215,60 @@ def reopened():
     )
     h.check("its two arrows", len(p.arrows) == 2, len(p.arrows))
     h.check("no refusal", p.message.text() == "", p.message.text())
+    s["base"] = p.info.shape
+    h.click_edge(RIGHT_TOP)
+
+
+def second_edge():
+    p = panel()
+    h.check("the right top edge added", p is not None and len(p.refs) == 2, p and p.refs)
+    h.click_edge(UPRIGHT)
+
+
+def corner_of_three():
+    p = panel()
+    if not h.check("the upright edge added: three edges at the corner", p and len(p.refs) == 3):
+        return
+    text = p.message.text()
+    h.check("no refusal (it said: An Asymmetric round cannot make this corner)", text == "", text)
+    shape = s["base"]
+    edges = [shape.getElement(n) for n in p.refs]
+    s["edges"] = edges
+    v = h.solid_volume()
+    small = shape.makeFillet(2.0, edges).Volume
+    big = shape.makeFillet(4.0, edges).Volume
+    h.check("between the Constant rounds of 4 and 2", big < v < small, (big, v, small))
+    h.check("valid solid", h.body().Shape.isValid())
+    top, front = landing()
+    h.check(
+        "the front top edge's round still meets its faces at 2 and 4 (flipped)",
+        top is not None
+        and abs(top - s["landing"][0]) < 1e-6
+        and abs(front - s["landing"][1]) < 1e-6,
+        (top, front, s["landing"]),
+    )
+    h.shot("4-corner-of-three")
+    b.type_into(p.distance1_field.widget, "4")
+
+
+def equal_distances():
+    p = panel()
+    if p is None:
+        return
+    h.check(
+        "4 / 4", p.options.get("distance") == 4.0 and p.options.get("distance2") == 4.0, p.options
+    )
+    h.check("no refusal", p.message.text() == "", p.message.text())
+    shape = s["base"]
+    const = shape.makeFillet(4.0, s["edges"]).Volume
+    v = h.solid_volume()
+    balls = [f for f in h.body().Shape.Faces if f.Surface.__class__.__name__ == "Sphere"]
+    h.check(
+        "equal distances: the Constant 4 round, its ball corner",
+        b.close(v, const) and len(balls) == 1,
+        (v, const, len(balls)),
+    )
+    h.shot("5-equal")
     h.press(QtCore.Qt.Key_Escape)
 
 
@@ -233,6 +293,9 @@ h.run(
         dragged,
         after_ok,
         reopened,
+        second_edge,
+        corner_of_three,
+        equal_distances,
         end,
     ],
     paced_by="state",

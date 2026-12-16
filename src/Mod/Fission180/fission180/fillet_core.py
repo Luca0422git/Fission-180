@@ -478,6 +478,17 @@ def conic(gamma, d1, d2):
     }
 
 
+def equal_distance_radius(distance, gamma):
+    """The radius of the Asymmetric round with both distances `distance` on an edge whose
+    wedge angle is `gamma` (radians): the circular round that meets each face `distance` from
+    the edge, conic() with d1 = d2: distance tan(gamma / 2) (the distance itself on a 90
+    degree edge)."""
+    gamma = float(gamma)
+    if not TINY < gamma < math.pi - TINY:
+        raise SetError("The two faces do not meet at a corner here.")
+    return float(distance) * math.tan(gamma / 2.0)
+
+
 def conic_ellipse(gamma, d1, d2):
     """The ellipse conic() lies on, in the section's frame (corner at (0, 0), face 1 along
     +x, face 2 at `gamma`): {"center": (x, y), "major": unit (x, y) of its long axis, "a",

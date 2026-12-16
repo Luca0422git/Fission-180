@@ -609,6 +609,31 @@ def _size_on(piece, face):
     return piece.a if piece.faces[0].isSame(face) else piece.b
 
 
+def _meets_many(piece, point, out, partners):
+    """How an Asymmetric round ends where three or more picked edges meet at `point`:
+    ("through",) when all are outside edges (a box's corner: each round runs on past the
+    corner, and what they take away together makes it, asymmetric()); ("free",) when all are
+    inside corners round a pocket's corner (each runs into the others' walls); None otherwise
+    (outside edges with inside corners, an edge that goes on smoothly from another, a corner
+    round an outside corner of the faces they stand on)."""
+    convex = piece.frame["convex"]
+    for _point, other_out, other, _side in partners:
+        if other.frame["convex"] != convex:
+            return None
+        if out.getAngle(other_out * -1.0) <= ANGLE_TOL:
+            return None
+    if convex:
+        return ("through",)
+    for _point, other_out, other, _side in partners:
+        mine = _side_of(piece, other)
+        if mine is None:
+            return None
+        normal = _normal_at(mine[1], point)
+        if normal is None or normal.dot(other_out * -1.0) < -1e-9:
+            return None  # (the other's face does not stand in this one's way)
+    return ("free",)
+
+
 def _corners(kind, pieces, square=()):
     """How each open end of each piece ends: {(id(piece), "start" / "end"): how}, how being
     ("free",)    cut by the faces that meet there (the side of an unpicked edge, a wall);
@@ -620,13 +645,19 @@ def _corners(kind, pieces, square=()):
                  normal), where the two rounds meet;
     ("square",)  an end at one of the points `square` (Tangent Chain off: an unpicked edge
                  goes on smoothly there): cut square to the edge;
-    and where two picked inside corners turn round an inside corner of their faces (a
-    pocket's), each is "free": it runs into the other's wall. None when they meet another
-    way (three
-    at a point, an outside edge and an inside corner, no face in common, rounds of two sizes
-    or on two corner angles at a mitre, a curved edge at a mitre). An Asymmetric round
-    ("conic") may have two sizes at a mitre when the two sections are mirror images there
-    (the same size on the face both stand on)."""
+    ("through",) (Asymmetric only) picked outside edges meet there in a way a mitre cannot
+                 make (three or more at a box's corner, two whose sections are not mirror
+                 images there, a curved edge): the round runs on past the corner and the
+                 rounds meet where their surfaces cross (asymmetric() checks that nothing
+                 past the faces that end it is part of the part);
+    and where picked inside corners turn round an inside corner of their faces (a pocket's,
+    two or three of them), each is "free": it runs into the others' walls. None when they
+    meet another way (an outside edge and an inside corner, three at a point other than
+    the ways above, no face in common, rounds of two sizes or on two corner angles at an
+    inside mitre, a curved edge there). An Asymmetric round ("conic") may have two sizes at
+    a mitre when the two sections are mirror images there (the same size on the face both
+    stand on)."""
+    conic = kind == "conic"
     ends = []
     for piece in pieces:
         if not piece.closed:
@@ -646,7 +677,13 @@ def _corners(kind, pieces, square=()):
                 plan[(id(piece), side)] = ("free",)
             continue
         if len(partners) > 1:
-            return None  # three picked edges at one point: a corner patch, not a sweep
+            # three picked edges at one point: a corner patch, not a sweep, but for an
+            # Asymmetric round at a box's or a pocket's corner (_meets_many)
+            how = _meets_many(piece, point, out, partners) if conic else None
+            if how is None:
+                return None
+            plan[(id(piece), side)] = how
+            continue
         _point, other_out, other, _side = partners[0]
         if piece.frame["convex"] != other.frame["convex"]:
             return None  # an outside edge and an inside corner: no sweep makes that corner
@@ -655,8 +692,14 @@ def _corners(kind, pieces, square=()):
                 return None
             plan[(id(piece), side)] = ("joined",)
             continue
+        # two outside edges of an Asymmetric set that a mitre cannot join run on through
+        # the corner (the same for both: the tests below read the two the same way)
+        through = ("through",) if conic and piece.frame["convex"] else None
         mine, theirs = _side_of(piece, other), _side_of(other, piece)
         if mine is None or theirs is None:
+            if through:
+                plan[(id(piece), side)] = through
+                continue
             return None
         n_mine, n_theirs = _normal_at(mine[1], point), _normal_at(theirs[1], point)
         if n_mine is None or n_theirs is None:
@@ -664,16 +707,25 @@ def _corners(kind, pieces, square=()):
         if not piece.frame["convex"] and n_mine.dot(other_out * -1.0) >= -1e-9:
             plan[(id(piece), side)] = ("free",)  # the other's face stands in this one's way
             continue
-        if piece.kind != "line" or other.kind != "line":
+        if (
+            piece.kind != "line"
+            or other.kind != "line"
+            or abs(piece.frame["gamma"] - other.frame["gamma"]) > ANGLE_TOL
+        ):
+            # (the two rounds would not meet in that plane: a step)
+            if through:
+                plan[(id(piece), side)] = through
+                continue
             return None
-        if abs(piece.frame["gamma"] - other.frame["gamma"]) > ANGLE_TOL:
-            return None  # (the two rounds would not meet in that plane: a step)
         if kind == "conic":
             shared = mine[0]
             if (
                 abs(_size_on(piece, shared) - _size_on(other, shared)) > 1e-9
                 or abs(_size_on(piece, mine[1]) - _size_on(other, theirs[1])) > 1e-9
             ):
+                if through:
+                    plan[(id(piece), side)] = through
+                    continue
                 return None  # (a step where they meet)
             # the plane halving the angle between the two edges, this one's side kept
             # (outside edges round any corner: what each takes away meets there)
@@ -1231,7 +1283,11 @@ def _fits(piece, kind, planes, others):
     mitred corners leaves nothing of the face there); wherever else its strips lie on its
     own side of those planes they lie on its faces (not past a face's end, not over a hole);
     and no point where it lands is taken away by the round of another picked edge (two
-    rounds wider together than the face between them)."""
+    rounds wider together than the face between them). `others`: [(solid, its bounding box
+    a little larger, [(point, radius)])]: the other outside edges' rounds, each with the
+    corners it shares with this one (a round that runs on through a corner covers the
+    other's strip near it: points within `radius` of such a corner are not held against
+    it)."""
     import Part
 
     marks = piece.marks(kind)
@@ -1248,12 +1304,49 @@ def _fits(piece, kind, planes, others):
         try:
             if piece.faces[which].distToShape(Part.Vertex(point))[0] > ON_FACE:
                 return False
-            for tool in others:
+            for tool, box, near in others:
+                if not box.isInside(point):
+                    continue  # (far from it: isInside takes a while)
+                if any((point - at).Length <= radius for at, radius in near):
+                    continue
                 if tool.isInside(point, 1e-6, False):
                     return False
         except Exception:
             return False
     return True
+
+
+def _cap_past(piece, kind, hair, fraction, planes):
+    """True when the end of the swept section at `fraction` along the edge (-0.5 its start,
+    0.5 its end; further out past it) lies wholly on the far side of one of `planes` (the
+    section lies inside the triangle of its corner and its two landing points)."""
+    marks = piece.marks(kind)
+    if marks is None:
+        return False
+    n1, n2 = piece.frame["normals"]
+    push = _unit(n1 + n2)
+    if push is None:
+        return False
+    corner = piece.frame["point"] + push * (hair if piece.frame["convex"] else -hair)
+    points = [piece._moved(p, fraction) for p in (corner, marks["p1"], marks["p2"])]
+    return any(all((p - at).dot(normal) > 1e-7 for p in points) for at, normal in planes)
+
+
+TIGHT = 1e-7  # mm3: (+ 1e-7 of the round's own) what a check of booleans may find in "nothing"
+
+
+def _turn_past(piece, hair, side, planes):
+    """How far round past its end `side` a circle's round is made when it runs on through a
+    corner (radians): as far as it takes its end to leave `planes` (the faces that end it
+    there), a thirtieth of what is left of the circle at a time, a third of it at most."""
+    sign = 1.0 if side == "end" else -1.0
+    step = (2.0 * math.pi - piece.angle) / 30.0
+    turn = step
+    while turn < 10.0 * step and not _cap_past(
+        piece, "conic", hair, sign * (0.5 + turn / piece.angle), planes
+    ):
+        turn += step
+    return turn
 
 
 def asymmetric(shape, items, onto=None, square=()):
@@ -1262,21 +1355,34 @@ def asymmetric(shape, items, onto=None, square=()):
     second face): every edge of the sets, picked or in a picked edge's tangent chain) built
     from its cross-section swept along each edge (fillet_core.conic: a quarter ellipse on a
     box edge): cut away along outside edges, added in inside corners. OpenCASCADE builds
-    circular rounds only, so this is the one route; `onto` (default `shape`) is what the
-    rounds are cut from / added to (the part with the step's other sets built already).
+    circular rounds only, so this is the one route for two different distances
+    (fillet_sets._swept: equal distances are OpenCASCADE's own round); `onto` (default
+    `shape`) is what the rounds are cut from / added to (the part with the step's other sets
+    built already).
 
-    Where picked edges meet the rounds are cut at the plane halving the corner (two outside
-    edges, or two inside corners round a prism's foot) and meet in a crease there; inside
-    corners round a pocket's corner run into each other's wall; a free end is cut by the
-    flat faces that meet there, or square to the edge where an unpicked edge goes on
-    smoothly (`square`: those points, Tangent Chain off). An inside corner's round that runs
+    Where picked edges meet: two outside edges whose sections are mirror images there and
+    two inside corners round a prism's foot are cut at the plane halving the corner and meet
+    in a crease there; inside corners round a pocket's corner (two or three of them) run into
+    each other's walls; outside edges that meet another way, three at a box's corner among
+    them, run on past the corner ("through"), so that what their rounds take away together
+    makes the corner: each round goes on until it dips under the others, and they meet in
+    creases where their surfaces cross, which run together at one point (Fusion makes a
+    smooth "setback" patch there instead; this corner is the one the rounds themselves make,
+    tangent to the faces along every edge). Nothing of a round that runs on through a corner
+    may lie in the part past the faces that end it there (an L's inner corner: it would cut
+    a groove along the other arm): such a corner is refused. A free end is cut by the flat
+    faces that meet there, or square to the edge where an unpicked edge goes on smoothly
+    (`square`: those points, Tangent Chain off); where another set's round has changed the
+    corner already (the vertex is gone from `onto`), the round runs on through it instead
+    and meets that round as the rounds of one set meet. An inside corner's round that runs
     past the rim of a ledge is cut flush there (overhang's _trim, bug 5). Straight edges
     between flat faces and circles on flat, cylindrical or conical faces about one axis.
 
     Returns (solid, None), or (None, why): "shape" (an edge or face of another kind), "corner"
-    (an outside edge and an inside corner meet, three picked edges at a point, or two rounds
-    that would step where they meet), "size" (it does not fit on its faces: a smaller size
-    can cure it), "failed" (the booleans did not give one sound solid)."""
+    (an outside edge and an inside corner meet, three picked edges at a point other than a
+    box's or a pocket's corner, two rounds that would step where they meet, a round that
+    would run on into the part past a corner), "size" (it does not fit on its faces: a
+    smaller size can cure it), "failed" (the booleans did not give one sound solid)."""
     if not items:
         return None, "shape"
     every = shape.Edges
@@ -1293,9 +1399,15 @@ def asymmetric(shape, items, onto=None, square=()):
     if any(e is None for e in extents):
         return None, "size"
     reach = 4.0 * (shape.BoundBox.DiagonalLength + max(extents)) + 10.0
-    made = []  # (piece, solid, planes)
+    corners = [] if target is shape else [v.Point for v in target.Vertexes]
+
+    def changed(point):
+        # another set's round took this corner away (the vertex is no longer in `onto`)
+        return target is not shape and all((q - point).Length > 1e-6 for q in corners)
+
+    made = []  # (piece, solid, the planes it must stay inside for _fits)
     for piece, extent in zip(pieces, extents):
-        planes, margins = [], [0.0, 0.0]
+        planes, fit, margins, through = [], [], [0.0, 0.0], []
         if not piece.closed:
             margins = []
             for side, point, out in (
@@ -1303,6 +1415,20 @@ def asymmetric(shape, items, onto=None, square=()):
                 ("end", piece.end, piece.out_end),
             ):
                 how = plan[(id(piece), side)]
+                fallback = None
+                if how[0] == "free" and changed(point):
+                    how, fallback = ("through",), ("free",)
+                if how[0] == "through":
+                    found = _end_planes(shape, piece, point, out, ("free",))
+                    margin = _margin(shape, piece, point, out, ("free",), extent)
+                    if found is None or margin is None:
+                        return None, "shape"
+                    if piece.kind == "circle":
+                        margin = _turn_past(piece, hair, side, found)
+                    fit.extend(found)
+                    through.append((side, point, found, fallback))
+                    margins.append(margin)
+                    continue
                 found = _end_planes(shape, piece, point, out, how)
                 margin = _margin(shape, piece, point, out, how, extent)
                 if found is None or margin is None:
@@ -1317,8 +1443,10 @@ def asymmetric(shape, items, onto=None, square=()):
                     # ended by one plane square to the edge (a box's side): the sweep stops in
                     # it, no cut (the face there keeps the section's own curve: exact)
                     margins.append(0.0)
+                    fit.extend(found)
                     continue
                 planes.extend(found)
+                fit.extend(found)
                 margins.append(margin)
         tool = piece.tool("conic", hair, margins[0], margins[1])
         if tool is None:
@@ -1327,16 +1455,63 @@ def asymmetric(shape, items, onto=None, square=()):
         try:
             for point, normal in planes:
                 solid = solid.common(_half_space(point, normal, reach))
+            for side, point, found, fallback in through:
+                extra = margins[0] if side == "start" else margins[1]
+                if piece.kind == "line":
+                    extra = extra / piece.length
+                else:
+                    extra = extra / piece.angle
+                cap = (0.5 + extra) if side == "end" else -(0.5 + extra)
+
+                def clipped(solid=solid, found=found):
+                    # cut by the faces that end it there, as a free end
+                    for at, normal in found:
+                        solid = solid.common(_half_space(at, normal, reach))
+                    return solid
+
+                if len(found) == 1:
+                    at, normal = found[0]
+                    beyond = solid.common(_half_space(at, normal * -1.0, reach))
+                else:
+                    beyond = solid.cut(clipped())
+                tight = TIGHT * (1.0 + solid.Volume)
+                if not _cap_past(piece, "conic", hair, cap, found):
+                    spill = None  # (it does not get past those faces: not "through")
+                elif not beyond.Solids:
+                    spill = 0.0
+                elif piece.frame["convex"]:
+                    # past the faces that end it there must be no part to cut
+                    spill = 0.0 if _apart(beyond, target) else target.common(beyond).Volume
+                else:
+                    # an inside corner's fill run on into the walls: all of it in them
+                    spill = beyond.cut(target).Volume
+                if spill is None or spill > tight:
+                    if fallback is None:
+                        return None, "corner"
+                    solid = clipped()
         except Exception:
             return None, "failed"
         if solid is None or solid.isNull() or not solid.Solids:
             return None, "size"
-        made.append((piece, solid, planes))
+        made.append((piece, solid, fit))
     outside = [m for m in made if m[0].frame["convex"]]
     inside = [m for m in made if not m[0].frame["convex"]]
-    for piece, _solid, planes in outside:
-        others = [s for p, s, _pl in outside if p is not piece]
-        if not _fits(piece, "conic", planes, others):
+    boxes = {}
+    for other, solid, _fit in outside:
+        box = solid.BoundBox
+        box.enlarge(1e-5)
+        boxes[id(other)] = box
+    for piece, _solid, fit in outside:
+        others = []
+        for other, solid, _fit in outside:
+            if other is piece:
+                continue
+            near = []
+            for p in () if piece.closed else (piece.start, piece.end):
+                if not other.closed and min((p - q).Length for q in (other.start, other.end)) < TOL:
+                    near.append((p, _corner_reach(piece, other, p)))
+            others.append((solid, boxes[id(other)], near))
+        if not _fits(piece, "conic", fit, others):
             return None, "size"
     if not all(_lands_somewhere(p, "conic") for p, _s, _pl in inside):
         return None, "size"
@@ -1386,3 +1561,31 @@ def asymmetric(shape, items, onto=None, square=()):
     if checked is None or not checked.isValid():
         return None, "failed"
     return checked, None
+
+
+def _apart(one, other):
+    """True when the bounding boxes of `one` and `other` do not overlap (touching faces
+    do not count)."""
+    try:
+        a, b = one.BoundBox, other.BoundBox
+        a.enlarge(-1e-6)
+        return not a.isValid() or not a.intersect(b)
+    except Exception:
+        return False
+
+
+def _corner_reach(piece, other, point):
+    """How far from the corner `point` they share the round of `other` may cover the strips
+    of `piece` when it runs on through that corner: its farther landing point's distance
+    from its edge, over the sine of the angle between the two edges (as far along `piece`
+    as the other's strip reaches), plus this one's own."""
+    mine, theirs = _extent(piece, "conic"), _extent(other, "conic")
+    if mine is None or theirs is None:
+        return 0.0
+    a = piece.out_start if (piece.start - point).Length < TOL else piece.out_end
+    b = other.out_start if (other.start - point).Length < TOL else other.out_end
+    try:
+        sine = math.sin(a.getAngle(b))
+    except Exception:
+        sine = 0.0
+    return theirs / max(sine, 0.1) + mine + 1e-6

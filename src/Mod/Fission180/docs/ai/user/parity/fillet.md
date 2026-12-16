@@ -219,16 +219,58 @@ outside edges (a box's or the triangle's top corners, the inner corner of an L) 
 corners round an outside corner (a prism's foot) are cut at the plane halving the corner and
 meet in a crease there; two inside corners round a pocket's corner run into each other's wall.
 Equal rounds meeting at such a plane are OpenCASCADE's own corner (the triangle's top with 1 /
-1: the constant fillet's solid). Not built, refused with the reason (not as "too big", so no
-search starts): an outside edge and an inside corner of the set meeting at a point, three
-picked edges at a point, edges of other kinds (B-spline walls, edges between curved faces of
-other kinds). Too big (a distance past the end of a face, two rounds wider together than the
-face between them, a round past the middle of a face between two mitred corners) is a limit
-like any other: held at the largest that fits when dragged or typed. Several sets: the other
-sets are OpenCASCADE's one run, the Asymmetric rounds are cut from / added to its result. The
-preview, OK and the limit search build it through `check_blend`; saved on the step
-(`Fission180Blend`; `Size<n>` = Distance 1 and `SizeB<n>` = Distance 2, so a parameter can
-drive either), rebuilt on reopen; Press Pull on the round edits Distance 1.
+1: the constant fillet's solid). Too big (a distance past the end of a face, two rounds wider
+together than the face between them, a round past the middle of a face between two mitred
+corners) is a limit like any other: held at the largest that fits when dragged or typed.
+Several sets: the other sets are OpenCASCADE's one run, the Asymmetric rounds are cut from /
+added to its result. The preview, OK and the limit search build it through `check_blend`;
+saved on the step (`Fission180Blend`; `Size<n>` = Distance 1 and `SizeB<n>` = Distance 2, so
+a parameter can drive either), rebuilt on reopen; Press Pull on the round edits Distance 1.
+
+**Corners (the verifier, 2026-12-16).** On a 40 × 30 × 20 box Asymmetric 2 / 2 on all 12
+edges was refused while Constant 2 builds, the top 4 + upright 4 edges at 2 / 3 were refused
+(three picked edges at a corner), Constant 2 on an upright edge with Asymmetric 1 / 3 on the
+top edge (two sets) was refused ("the sets do not fit together", the search then held it at
+1.51 mm), and the AI built a set without `distance2` with 1 mm there. Fusion builds
+asymmetric sets with their corners (its API: asymmetric sets use setback corners). Now:
+
+- **Equal distances are the Constant round** (`fillet_sets._swept`): an Asymmetric set whose
+  two distances are equal goes through OpenCASCADE's one run like a Constant set, with the
+  radius d tan(γ/2) at each end of each edge (d on a box edge; the round meets each face d from
+  the edge on any angle), so its corners are OpenCASCADE's own (spherical on a box), whatever
+  meets there: 2 / 2 on the box's 12 edges is the Constant 2 solid (the same volume, faces and
+  8 ball corners).
+- **Outside edges meeting another way than a mitre** (three at a box's corner, two whose
+  sections are not mirror images there, a circle meeting a line): each round runs on past the
+  corner ("through", `fillet_section._corners` / `_meets_many`), and what the rounds take away
+  together makes the corner. What it looks like: the rounds meet in creases where their
+  surfaces cross; at a box corner the three creases run together at one point (2 / 3: at 0.709
+  mm in from each face), like three rounded bars crossing, each round tangent to its two faces
+  right up to where it meets the others. Fusion's setback corner is a smooth patch there
+  instead (the rounds stop a little short of the corner and one blended surface joins them);
+  a smooth patch needs a corner surface builder of our own (Known gaps: Corner Type Setback),
+  so ours is the corner the rounds themselves make: a valid solid, no step, nothing taken
+  outside the D1 × D2 strip along each edge. A round may run on through a corner only where
+  nothing of the part lies past the face that ends it there (checked with a boolean): at an L's
+  inner top corner it would cut a groove along the other arm, so that corner is still a mitre
+  (mirror-image sections, one set) or refused (rounds of different sizes there).
+- **Inside corners at a pocket's corner**, two or three of them (the floor's two edges and the
+  upright edge): each fill runs into the others' walls; the fills meet in valleys.
+- **Another set's round at the corner** (the vertex is gone from the part the other sets made):
+  the Asymmetric round runs on through it and meets that round as the rounds of one set meet
+  (an inside corner's fill runs on into the wall when the wall holds it all, else it is cut at
+  the wall as before). Constant 2 upright + Asymmetric 1 / 3 top now builds; the largest
+  distance down the 20 mm front face that fits with it is 20 mm (the face), not 1.51.
+- **The AI** (`fillet_sets`): an asymmetric set needs both `distance` and `distance2`; one
+  missing is refused with that reason (no 1 mm guessed), in the catalogue's check and in the
+  design step.
+
+Still refused with the reason (not as "too big", so no search starts): an outside edge and an
+inside corner of the set meeting at a point (an L block's edges all round: its inner upright
+edge; Luca's prism's feet with its upright edges in one set: put them in two sets), a round that
+would run on into the part past a corner, three edges at a point other than a box's or a
+pocket's corner, edges of other kinds (B-spline walls, edges between curved faces of other
+kinds) or a corner ended by a curved face.
 
 Measured (headless check, solids' edges): box edge D1 2, D2 4 and flipped: the round meets the
 faces 2.000000000 and 4.000000000 from the edge, tangent to both (0 rad), takes 68.672587713
@@ -237,6 +279,17 @@ Tangent Chain, 2 / 4: every edge meets the top 4 (2 flipped) and the side 2 (4),
 73.267703 mm³ against 73.267287 worked out as 3 A (L − 2√3 x̄) (the corners' crease curves
 are OpenCASCADE's approximations: 6e-6); equal distances against the constant fillet: box 3
 mm, triangle 1 mm, inside corner 2 mm, volumes within 1e-9.
+
+Measured at corners (headless `fillet_asymmetric_corners_check.py`, box 40 × 30 × 20): every
+picked edge's round meets each face at its distance within 1e-6 mm and tangent (0 rad) at the
+middle of the edge; nothing taken outside the D1 × D2 boxes along the picked edges (0 mm³);
+one point where three curved faces meet at each corner. Volumes left (mm³): 2 / 3 on all 12
+edges 23563.862 (Constant 2: 23701.687, Constant 3: 23340.849), flipped 23563.862; top 4 +
+upright 4, 2 / 3: 23730.427 (Constant 2 / 3 on them: 23816.507 / 23593.168); the three edges at
+one corner, 2 / 3: 23887.540 (23924.083 / 23830.692); 2 / 2 on all 12 = Constant 2,
+23701.687229558, 26 faces each, 8 ball corners; Constant 2 upright + Asymmetric 1 / 3 top takes
+42.462 (each alone: 17.168 and 25.752); the pocket's three-edge corner 1 / 2 adds 18.636
+(Constant 1 / 2: 9.490 / 37.289). Builds: 12 edges ~2 s, 8 edges ~1 s, one corner 0.2 s.
 
 **Bug 5's open note**: the live picture of rounds on the foot of Luca's prism (feet only, no
 upright edge) was mitred at the prism's corners but not trimmed at the cylinder's wall, so
@@ -334,7 +387,7 @@ edges are covered by the selection fall-through (`parity/selection.md`).
 | Fusion option | Why not |
 |---|---|
 | Continuity: Curvature (G2), tangency weight | Kernel. OpenCASCADE's `BRepFilletAPI_MakeFillet` builds rounds of circular section, tangent (G1) to the faces: its section shapes (`ChFi3d_Rational`, `ChFi3d_QuasiAngular`, `ChFi3d_Polynomial`) are all circular-arc forms, and FreeCAD's Python does not reach that choice anyway. A curvature-continuous blend needs a new algorithm (a conic / G2 section swept along the edge, e.g. with `GeomFill`): kernel work (outline 9.2) |
-| Corner Type: Setback | Kernel. `BRepFilletAPI_MakeFillet` has no setback distances; where three rounds meet it fills the corner itself (a box corner with three rounds gets one spherical face, measured). Needs a corner builder of our own |
+| Corner Type: Setback | Kernel. `BRepFilletAPI_MakeFillet` has no setback distances; where three rounds meet it fills the corner itself (a box corner with three rounds gets one spherical face, measured). Needs a corner builder of our own. Asymmetric rounds of two distances meet at a box's corner in creases where their surfaces cross (above), not in Fusion's smooth setback patch |
 | Chamfer Corner Type: Miter, Blend | Kernel. `BRepFilletAPI_MakeChamfer` closes a corner where chamfers meet with one flat face only (three chamfers at a box corner: one triangle, measured) |
 | Full Round of a curved rib, or a centre face with tangent faces | Not built: Fission 180's full round takes a flat centre face between two flat parallel walls (a straight rib or wall). Others are refused with the reason |
 | Press Pull on a variable round or a full round | It has no single size to edit: Press Pull pushes that face like any other. On an Asymmetric round it edits Distance 1 (its box says "Distance 1 (set n)"); Distance 2 is edited in the dialog |
@@ -407,8 +460,22 @@ edges are covered by the selection fall-through (`parity/selection.md`).
   distances = the constant fillet, refusals, two sets, the step saved and reopened, Press
   Pull's property, the live pictures, and bug 5's feet drawn only while on the ledge);
   scenarios `fillet2_variable_multi` (Luca's picks, real clicks) and `fillet2_asymmetric`
-  (two distances, Flip, the arrow, the value box, OK, the step reopened); `fillet2_chain`
-  updated (Variable on the slot's loop builds with Start = End).
+  (two distances, Flip, the arrow, the value box, OK, the step reopened; since 2026-12-16 two
+  more edges clicked to make a corner of three, previewed without a refusal, and equal
+  distances = the Constant round with its ball corner); `fillet2_chain` updated (Variable on
+  the slot's loop builds with Start = End).
+- Asymmetric corners (2026-12-16, the verifier's cases): headless
+  `Fission180Tests/headless/fillet_asymmetric_corners_check.py` (run by
+  `unit/test_fillet_asymmetric_corners_freecad.py`): 2 / 2 on a box's 12 edges = Constant 2
+  (and 3 / 3, flipped; 1.5 / 1.5 on a triangular prism's upright edges = the round of radius
+  1.5 tan 30°); 2 / 3 on three edges at a corner, the top 4 + upright 4, all 12 (flipped, and
+  0.5 / 4); two Asymmetric sets of other sizes; Constant 2 + Asymmetric 1 / 3 in two sets both
+  ways round and the real limit there (19.9 fits, 20.5 too big); a pocket's three-edge corner
+  and its 8 inside corners: each a valid solid passing OpenCASCADE's check of booleans, every
+  round at its distances within 1e-6 and tangent, the volume between the Constant rounds',
+  nothing outside the D1 × D2 boxes, one meeting point at each corner of three; 9 / 12 too big
+  on the 20 mm box; the L block still refused with the reason; the AI refusing a set without
+  both distances.
 
 ## Lessons for other dialogs
 
