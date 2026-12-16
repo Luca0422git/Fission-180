@@ -44,6 +44,13 @@ F  A D drawn the natural way (the verifier, 2026-12-16), fully dimensioned at x 
 G  The same D at x 190-206, the other order and in one go: its bottom corner clicked, then
    its top one, 2, Tab, Enter: two R2 arcs (one Radius, the other Equal), both tangent, its
    Height kept, nothing redundant; Ctrl+Z takes both back in one step, Ctrl+Y again.
+H  A D at x 230-246 tied at its top corner (where the line and the arc end, so FreeCAD's
+   fillet needs one start moved off the joint) to a blocked point there (Coincident); free to
+   grow round it (1 degree of freedom). Its top corner clicked, 2, Tab, Enter, in the open
+   sketch: one R2 arc there, nothing redundant, the degrees of freedom as before (2 more: the
+   tie was lost, 2026-12-16), the old corner point still Coincident with the blocked point;
+   its bottom corner dragged 3 mm down: the D grows, the old corner stays on the blocked
+   point and the line and the arc still run through it.
 """
 
 import FreeCAD as App
@@ -784,6 +791,125 @@ def g_redone():
     h.check("G Ctrl+Y brings both again", set(found) == {"top", "bottom"}, found)
 
 
+# == H ==================================================================================
+H_X = 230.0
+
+
+def h_shape():
+    """The D at H_X, its top corner Coincident with a blocked construction point there; upright,
+    R10, nothing else (it can grow round the pinned corner)."""
+    import math
+
+    import Part
+    import Sketcher
+
+    top, bottom, _c = dee_points(H_X)
+    sk = st.sketch()
+    anchor = sk.addGeometry(Part.Point(top), True)
+    sk.addConstraint(Sketcher.Constraint("Block", anchor))
+    line = sk.addGeometry(Part.LineSegment(bottom, top))
+    circle = Part.Circle(V(H_X + 6, 0, 0), V(0, 0, 1), 10.0)
+    arc = sk.addGeometry(
+        Part.ArcOfCircle(circle, math.atan2(-8, -6), math.atan2(8, -6) + 2 * math.pi)
+    )
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", arc, 1, line, 1),
+            Sketcher.Constraint("Coincident", arc, 2, line, 2),
+            Sketcher.Constraint("Vertical", line),
+            Sketcher.Constraint("Radius", arc, 10.0),
+            Sketcher.Constraint("Coincident", line, 2, anchor, 1),
+        ]
+    )
+    App.ActiveDocument.recompute()
+    s["h"] = (line, arc, anchor)
+    h.fit(iso=False)
+
+
+h_shape.done = lambda: st.sketch().solve() == 0
+h_shape.done_what = "the pinned D to solve"
+
+
+def h_top():
+    h.check("H Fission 180's Fillet runs", st.tool_title() == "Fillet", st.tool_title())
+    s["d_tag"], s["d_count"] = "H", 1
+    st.click(dee_points(H_X)[0], towards=V(-1.0, 0.6, 0))
+
+
+def h_corner_point():
+    """The construction point at the D's old top corner (not the blocked one), or None."""
+    sk = st.sketch()
+    line, arc, anchor = s["h"]
+    top = dee_points(H_X)[0]
+    found = [
+        i
+        for i, g in enumerate(sk.Geometry)
+        if g.TypeId == "Part::GeomPoint"
+        and i != anchor
+        and sk.getConstruction(i)
+        and st.vnear(V(g.X, g.Y, 0), top, 1e-7)
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def h_check():
+    sk = st.sketch()
+    line, arc, anchor = s["h"]
+    _t, _b, centres = dee_points(H_X)
+    made = [i for i, g in arcs() if abs(g.Radius - 2.0) < 1e-9 and st.vnear(g.Center, centres["top"], 1e-6)]
+    h.check("H one R2 arc at the D's top corner", len(made) == 1, made)
+    st.sketch_ok("H")
+    sk.solve()
+    h.check(
+        "H degrees of freedom as before (the tie kept)", sk.DoF == s["d_dof"], (s["d_dof"], sk.DoF)
+    )
+    point = h_corner_point()
+    ties = [
+        c
+        for c in sk.Constraints
+        if c.Type == "Coincident" and point is not None and {c.First, c.Second} == {point, anchor}
+    ]
+    on = [c.Second for c in sk.Constraints if c.Type == "PointOnObject" and c.First == point]
+    h.check(
+        "H the old corner point is on the line and the arc, Coincident with the blocked point",
+        point is not None and len(ties) == 1 and line in on and arc in on,
+        (point, ties, on),
+    )
+    h.check("H Enter (OK) ended the Fillet", st.tool() is None, st.tool_title())
+    h.check("H ...and it was taken", "did not take" not in told(), told())
+    h.shot("H-pinned-D-top-corner")
+    # its bottom corner dragged 3 mm down (as sketch_mirror_dialog drags: the solver's move)
+    p = sk.getPoint(line, 1)
+    s["h_bottom"] = p
+    doc = App.ActiveDocument
+    doc.openTransaction("Drag")
+    sk.moveGeometry(line, 1, V(p.x, p.y - 3.0, 0), False)
+    sk.solve()
+    doc.commitTransaction()
+
+
+def h_dragged():
+    sk = st.sketch()
+    line, arc, anchor = s["h"]
+    moved = (sk.getPoint(line, 1) - s["h_bottom"]).Length
+    point = h_corner_point()
+    off = None
+    if point is not None:
+        q = sk.Geometry[point]
+        q = V(q.X, q.Y, 0)
+        lg, ag = sk.Geometry[line], sk.Geometry[arc]
+        d = lg.EndPoint - lg.StartPoint
+        w = q - lg.StartPoint
+        off = max(abs(d.x * w.y - d.y * w.x) / d.Length, abs((q - ag.Center).Length - ag.Radius))
+    h.check(
+        "H dragged, the D grew round its pinned corner: the old corner point stays on the "
+        "blocked point, the line and the arc still run through it",
+        moved > 1.0 and point is not None and off is not None and off < 1e-9,
+        (moved, point, off),
+    )
+    st.sketch_ok("H (dragged)")
+
+
 h.run(
     "sketch_fillet_corners",
     st.start_steps("FilletCorners")
@@ -844,6 +970,13 @@ h.run(
         g_check,
         g_undone,
         g_redone,
+        h_shape,
+        dee_fillet,
+        h_top,
+        dee_type,
+        dee_enter,
+        h_check,
+        h_dragged,
     ],
     paced_by="state",
 )

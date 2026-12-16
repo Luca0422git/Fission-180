@@ -28,6 +28,21 @@ I  A small feature (2026-12-16): a 2 x 2 square hole (18,13)-(20,15) in the plat
    (18,13) (checked: the arrow's own hit test takes that corner's pixel). On that corner the
    corner wins (before, a click there grabbed the arrow): it lights up, the dot sits on it,
    the arrow stays unlit, and a click moves the chamfer to it. Esc: nothing made.
+J  The verifier's D (2026-12-16), fully dimensioned at x 60-76: the line (60,-8) up to (60,8),
+   the arc about (66,0), R10, from (60,-8) round to (60,8): the two start together and end
+   together, so its two corners are of the same two curves. Chamfer, Equal distance; a click on
+   its bottom corner picks the bottom one (it cut the top one: only the AI said which corner it
+   meant); under the pointer it shows red (a click drops it). The top corner hovered lights up
+   to be picked (not red) with the dot on it; clicked, the chamfer moves there (it dropped the
+   first: the corners were compared by their curves). 2, Tab, Enter: the top corner cut exactly
+   2 along the line and 2 to the arc, the bottom one still sharp, the D's Height kept, nothing
+   redundant, the degrees of freedom not more, one undo step. Chamfer again, its bottom corner,
+   2, Tab, Enter: both cut. Ctrl+Z takes the second back in one step.
+K  A D at x 90-106 tied at its bottom corner to a blocked point there (Coincident), free to
+   grow round it. Chamfer, that corner clicked, 2, Tab, Enter, in the open sketch: nothing
+   redundant, the degrees of freedom as before (2 more: the tie was lost, 2026-12-16), the old
+   corner point Coincident with the blocked point; the top corner dragged 3 mm up: the old
+   corner stays on the blocked point, the line and the arc still run through it.
 """
 
 import math
@@ -503,6 +518,388 @@ def i_nothing():
     nothing_left("I", s["count"])
 
 
+# -- J -----------------------------------------------------------------------------------------
+D_X = 60.0
+D_BOTTOM, D_TOP = V(D_X, -8, 0), V(D_X, 8, 0)
+D_CENTRE = V(D_X + 6, 0, 0)
+
+
+def j_dee():
+    import Part
+    import Sketcher
+
+    doc = App.ActiveDocument
+    doc.openTransaction("D")
+    sketch = sk()
+    line = sketch.addGeometry(Part.LineSegment(D_BOTTOM, D_TOP))
+    circle = Part.Circle(D_CENTRE, V(0, 0, 1), 10.0)
+    arc = sketch.addGeometry(
+        Part.ArcOfCircle(circle, math.atan2(-8, -6), math.atan2(8, -6) + 2 * math.pi)
+    )
+    sketch.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", arc, 1, line, 1),
+            Sketcher.Constraint("Coincident", arc, 2, line, 2),
+            Sketcher.Constraint("Vertical", line),
+            Sketcher.Constraint("Radius", arc, 10.0),
+            Sketcher.Constraint("DistanceX", -1, 1, arc, 3, D_X + 6),
+            Sketcher.Constraint("DistanceY", -1, 1, arc, 3, 0.0),
+        ]
+    )
+    index = sketch.addConstraint(Sketcher.Constraint("DistanceY", line, 16.0))
+    sketch.renameConstraint(index, "DHeight")
+    sketch.solve()
+    doc.commitTransaction()
+    doc.recompute()
+    s["d"] = (line, arc)
+    s["count"] = len(sketch.Geometry)
+    s["d_dof"] = sketch.DoF
+    h.fit(iso=False)
+    si.menu_item("MODIFY", "Chamfer")
+
+
+def j_type():
+    h.wait_for(lambda: panel() is not None, "the CHAMFER panel")
+    choose("Equal distance")
+
+
+def j_hover_bottom():
+    st.hover(D_BOTTOM, towards=V(-1.0, -0.6, 0))
+
+
+def j_click_bottom():
+    t = chamfering()
+    hover = t.hover if t is not None else None
+    h.check(
+        "J: the D's bottom corner lights up as a corner",
+        hover is not None and hover[0] == "corner" and st.vnear(V(hover[3][0], hover[3][1], 0), D_BOTTOM),
+        hover,
+    )
+    st.click(D_BOTTOM, towards=V(-1.0, -0.6, 0))
+
+
+def j_bottom_picked():
+    t = chamfering()
+    point = t.now.get("point") if t is not None else None
+    h.check(
+        "J: a click on the bottom corner picks the bottom one (not the top one)",
+        point is not None and st.vnear(V(point[0], point[1], 0), D_BOTTOM),
+        point,
+    )
+    drawn = st.preview()
+    h.check(
+        "J: ...under the pointer it shows red (a click there drops it)",
+        len(drawn.get("remove", [])) == 2 and not drawn.get("marks"),
+        (len(drawn.get("remove", [])), len(drawn.get("marks", []))),
+    )
+    st.hover(D_TOP, towards=V(-1.0, 0.6, 0))
+
+
+def j_top_hovered():
+    t = chamfering()
+    hover = t.hover if t is not None else None
+    h.check(
+        "J: the top corner lights up as a corner",
+        hover is not None and hover[0] == "corner" and st.vnear(V(hover[3][0], hover[3][1], 0), D_TOP),
+        hover,
+    )
+    drawn = st.preview()
+    h.check(
+        "J: ...to be picked, not red (a click moves the chamfer there, it does not drop it)",
+        len(drawn.get("marks", [])) == 2 and not drawn.get("remove"),
+        (len(drawn.get("marks", [])), len(drawn.get("remove", []))),
+    )
+    dot = t.preview.drawn().get("dot") if t is not None else None
+    h.check("J: ...the dot sits on it", bool(dot) and st.vnear(V(dot[0][0], dot[0][1], 0), D_TOP), dot)
+    h.shot("J-D-top-corner-hovered")
+    st.click(D_TOP, towards=V(-1.0, 0.6, 0))
+
+
+def j_moved():
+    t = chamfering()
+    point = t.now.get("point") if t is not None else None
+    h.check(
+        "J: the click moved the chamfer to the top corner (not dropped)",
+        t is not None and sorted(t.picks) == sorted(s["d"]) and point is not None
+        and st.vnear(V(point[0], point[1], 0), D_TOP),
+        t and (t.picks, point),
+    )
+    h.check(
+        "J: the panel still says 1 selected",
+        widget("Fission180SketchChamferCorner").text() == "1 selected",
+        widget("Fission180SketchChamferCorner").text(),
+    )
+    line = preview_line()
+    d = t.now.get("shown", {}).get("distance") if t is not None else None  # (E's 8, remembered)
+    ends = [V(x, y, 0) for x, y in line] if line else []
+    h.check(
+        "J: the chamfer shows at the top: %s down the line, %s to the arc" % (d, d),
+        bool(d)
+        and len(ends) == 2
+        and any(st.vnear(p, D_TOP - V(0, d, 0), 1e-9) for p in ends)
+        and any(
+            abs((p - D_TOP).Length - d) < 1e-9 and abs((p - D_CENTRE).Length - 10.0) < 1e-9
+            for p in ends
+        ),
+        (line, d),
+    )
+    st.hover(V(D_X + 4, 0, 0))  # (inside the D, off its curves)
+    st.keys("2\t")
+
+
+def j_enter():
+    t = chamfering()
+    d = t.now.get("shown", {}).get("distance") if t is not None else None
+    h.check("J, K: 2 typed (the box by the arrow, Tab)", d == 2.0, d)
+    s["undo"] = len(App.ActiveDocument.UndoNames)
+    st.enter()
+
+
+def d_chamfer_at(corner):
+    """(P1 on the D's line, P2 on its arc) of the chamfer line at `corner`, or None."""
+    line, arc = s["d"]
+    sketch = sk()
+    lg, ag = sketch.Geometry[line], sketch.Geometry[arc]
+    found = []
+    for i, g in enumerate(sketch.Geometry):
+        if i in (line, arc) or g.TypeId != LINE or sketch.getConstruction(i):
+            continue
+        for p, q in ((g.StartPoint, g.EndPoint), (g.EndPoint, g.StartPoint)):
+            if (
+                min((p - lg.StartPoint).Length, (p - lg.EndPoint).Length) < 1e-9
+                and min((q - ag.StartPoint).Length, (q - ag.EndPoint).Length) < 1e-9
+                and (p - corner).Length < 6
+            ):
+                found.append((p, q))
+    return found[0] if len(found) == 1 else None
+
+
+def d_check(where, cut):
+    """After a chamfer of the D: the corners `cut` cut exactly 2 along the line and 2 to the arc,
+    the others sharp; its Height kept; the sketch clean; not more degrees of freedom; one undo
+    step Chamfer; nothing left."""
+    h.settle("the chamfer")
+    line, arc = s["d"]
+    sketch = sk()
+    ends = [p for i in (line, arc) for p in (sketch.Geometry[i].StartPoint, sketch.Geometry[i].EndPoint)]
+    for name, corner in (("top", D_TOP), ("bottom", D_BOTTOM)):
+        sharp = any(st.vnear(p, corner, 1e-9) for p in ends)
+        h.check(
+            "%s: the %s corner %s" % (where, name, "cut" if name in cut else "still sharp"),
+            sharp == (name not in cut),
+            ends,
+        )
+        if name not in cut:
+            continue
+        found = d_chamfer_at(corner)
+        h.check(
+            "%s: the %s chamfer exactly 2 along the line and 2 to the arc" % (where, name),
+            found is not None
+            and abs((found[0] - corner).Length - 2.0) < 1e-9
+            and abs((found[1] - corner).Length - 2.0) < 1e-9
+            and abs((found[1] - D_CENTRE).Length - 10.0) < 1e-9,
+            found and ((found[0] - corner).Length, (found[1] - corner).Length),
+        )
+    height = [c for c in sketch.Constraints if c.Name == "DHeight"]
+    measured = None
+    if len(height) == 1 and height[0].Second != -2000:
+        c = height[0]
+        measured = (sketch.getPoint(c.Second, int(c.SecondPos)) - sketch.getPoint(c.First, int(c.FirstPos))).y
+    h.check(
+        "%s: the D's Height kept, driving, measuring 16" % where,
+        measured is not None and abs(measured - 16.0) < 1e-9 and height[0].Driving,
+        measured,
+    )
+    st.sketch_ok(where)
+    sketch.solve()
+    h.check("%s: degrees of freedom not more" % where, sketch.DoF <= s["d_dof"], (s["d_dof"], sketch.DoF))
+    undo = list(App.ActiveDocument.UndoNames)
+    h.check(
+        "%s: one undo step Chamfer" % where,
+        undo and undo[0] == "Chamfer" and len(undo) == s["undo"] + 1,
+        undo[:3],
+    )
+    nothing_left(where)
+
+
+def j_made_top():
+    d_check("J (top)", {"top"})
+    h.shot("J-D-top-chamfered")
+    si.menu_item("MODIFY", "Chamfer")
+
+
+def j_bottom_again():
+    h.wait_for(lambda: panel() is not None, "the CHAMFER panel")
+    st.click(D_BOTTOM, towards=V(-1.0, -0.6, 0))
+
+
+def j_bottom_type():
+    t = chamfering()
+    point = t.now.get("point") if t is not None else None
+    h.check(
+        "J: the bottom corner picked (Equal distance remembered)",
+        point is not None and st.vnear(V(point[0], point[1], 0), D_BOTTOM)
+        and widget("Fission180SketchChamferType").currentText() == "Equal distance",
+        (point, widget("Fission180SketchChamferType").currentText()),
+    )
+    st.hover(V(D_X + 4, 0, 0))
+    st.keys("2\t")
+
+
+def j_made_both():
+    d_check("J (both)", {"top", "bottom"})
+    h.shot("J-D-both-chamfered")
+    s["both"] = len(sk().Geometry)
+    st.undo()
+
+
+def j_undone():
+    h.settle("the undo")
+    line, arc = s["d"]
+    sketch = sk()
+    ends = [p for i in (line, arc) for p in (sketch.Geometry[i].StartPoint, sketch.Geometry[i].EndPoint)]
+    h.check(
+        "J: Ctrl+Z takes the second chamfer back in one step: the bottom corner sharp again, the "
+        "top one still cut",
+        sum(1 for p in ends if st.vnear(p, D_BOTTOM, 1e-9)) == 2
+        and not any(st.vnear(p, D_TOP, 1e-9) for p in ends)
+        and d_chamfer_at(D_TOP) is not None,
+        ends,
+    )
+    st.sketch_ok("J (undone)")
+
+
+# -- K -----------------------------------------------------------------------------------------
+K_X = 90.0
+K_BOTTOM, K_TOP = V(K_X, -8, 0), V(K_X, 8, 0)
+
+
+def k_dee():
+    import Part
+    import Sketcher
+
+    doc = App.ActiveDocument
+    doc.openTransaction("Pinned D")
+    sketch = sk()
+    anchor = sketch.addGeometry(Part.Point(K_BOTTOM), True)
+    sketch.addConstraint(Sketcher.Constraint("Block", anchor))
+    line = sketch.addGeometry(Part.LineSegment(K_BOTTOM, K_TOP))
+    circle = Part.Circle(V(K_X + 6, 0, 0), V(0, 0, 1), 10.0)
+    arc = sketch.addGeometry(
+        Part.ArcOfCircle(circle, math.atan2(-8, -6), math.atan2(8, -6) + 2 * math.pi)
+    )
+    sketch.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", arc, 1, line, 1),
+            Sketcher.Constraint("Coincident", arc, 2, line, 2),
+            Sketcher.Constraint("Vertical", line),
+            Sketcher.Constraint("Radius", arc, 10.0),
+            Sketcher.Constraint("Coincident", line, 1, anchor, 1),
+        ]
+    )
+    sketch.solve()
+    doc.commitTransaction()
+    doc.recompute()
+    s["k"] = (line, arc, anchor)
+    s["k_dof"] = sketch.DoF
+    h.fit(iso=False)
+    si.menu_item("MODIFY", "Chamfer")
+
+
+def k_corner():
+    h.wait_for(lambda: panel() is not None, "the CHAMFER panel")
+    st.click(K_BOTTOM, towards=V(-1.0, -0.6, 0))
+
+
+def k_type():
+    t = chamfering()
+    point = t.now.get("point") if t is not None else None
+    h.check(
+        "K: the pinned bottom corner picked",
+        point is not None and st.vnear(V(point[0], point[1], 0), K_BOTTOM),
+        point,
+    )
+    st.hover(V(K_X + 4, 0, 0))
+    st.keys("2\t")
+
+
+def k_corner_point():
+    line, arc, anchor = s["k"]
+    sketch = sk()
+    found = [
+        i
+        for i, g in enumerate(sketch.Geometry)
+        if g.TypeId == "Part::GeomPoint"
+        and i != anchor
+        and sketch.getConstruction(i)
+        and st.vnear(V(g.X, g.Y, 0), K_BOTTOM, 1e-7)
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def k_made():
+    h.settle("the chamfer")
+    line, arc, anchor = s["k"]
+    sketch = sk()
+    ends = [p for i in (line, arc) for p in (sketch.Geometry[i].StartPoint, sketch.Geometry[i].EndPoint)]
+    h.check(
+        "K: the pinned corner cut, the other still sharp",
+        not any(st.vnear(p, K_BOTTOM, 1e-9) for p in ends)
+        and sum(1 for p in ends if st.vnear(p, K_TOP, 1e-9)) == 2,
+        ends,
+    )
+    st.sketch_ok("K")
+    sketch.solve()
+    h.check(
+        "K: degrees of freedom as before (the tie kept)",
+        sketch.DoF == s["k_dof"],
+        (s["k_dof"], sketch.DoF),
+    )
+    point = k_corner_point()
+    ties = [
+        c
+        for c in sketch.Constraints
+        if c.Type == "Coincident" and point is not None and {c.First, c.Second} == {point, anchor}
+    ]
+    on = [c.Second for c in sketch.Constraints if c.Type == "PointOnObject" and c.First == point]
+    h.check(
+        "K: the old corner point is on the line and the arc, Coincident with the blocked point",
+        point is not None and len(ties) == 1 and line in on and arc in on,
+        (point, ties, on),
+    )
+    nothing_left("K")
+    h.shot("K-pinned-D-chamfered")
+    p = sketch.getPoint(line, 2)
+    s["k_top"] = p
+    doc = App.ActiveDocument
+    doc.openTransaction("Drag")
+    sketch.moveGeometry(line, 2, V(p.x, p.y + 3.0, 0), False)  # (the solver's move)
+    sketch.solve()
+    doc.commitTransaction()
+
+
+def k_dragged():
+    line, arc, anchor = s["k"]
+    sketch = sk()
+    moved = (sketch.getPoint(line, 2) - s["k_top"]).Length
+    point = k_corner_point()
+    off = None
+    if point is not None:
+        q = sketch.Geometry[point]
+        q = V(q.X, q.Y, 0)
+        lg, ag = sketch.Geometry[line], sketch.Geometry[arc]
+        d = lg.EndPoint - lg.StartPoint
+        w = q - lg.StartPoint
+        off = max(abs(d.x * w.y - d.y * w.x) / d.Length, abs((q - ag.Center).Length - ag.Radius))
+    h.check(
+        "K: dragged, the D grew round its pinned corner: the old corner point stays on the "
+        "blocked point, the line and the arc still run through it",
+        moved > 1.0 and point is not None and off is not None and off < 1e-9,
+        (moved, point, off),
+    )
+    st.sketch_ok("K (dragged)")
+
+
 def finish():
     h.ribbon("Finish Sketch")
 
@@ -542,6 +939,26 @@ STEPS = st.start_steps("ChamferPanel") + [
     i_corner_wins,
     i_moved,
     i_nothing,
+    j_dee,
+    j_type,
+    j_hover_bottom,
+    j_click_bottom,
+    j_bottom_picked,
+    j_top_hovered,
+    j_moved,
+    j_enter,
+    j_made_top,
+    j_bottom_again,
+    j_bottom_type,
+    j_enter,
+    j_made_both,
+    j_undone,
+    k_dee,
+    k_corner,
+    k_type,
+    j_enter,
+    k_made,
+    k_dragged,
     finish,
     end,
 ]

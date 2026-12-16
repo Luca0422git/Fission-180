@@ -51,7 +51,14 @@ the shape flipped over, 2026-12-15). A line and an arc (or two arcs) joined at t
 FreeCAD's fillet drops the line's own length / X / Y dimension and the dimensions to the
 corner; they are measured from the old corner point instead (a construction point on both,
 as the chamfer of a line and an arc keeps), so nothing moves (hold_corner_dimensions,
-2026-12-15). Such a corner is picked with points next to it, not the curves' middles
+2026-12-15). It also dropped what tied the corner to another point or curve (Coincident with
+the origin, PointOnObject on another line, a point-to-point Horizontal / Vertical,
+Symmetric): a D pinned at its corner came loose, 2 more degrees of freedom; those ties are now
+on the old corner point too, as FreeCAD's fillet of two lines keeps them on its corner point
+(2026-12-16; Fusion keeps them on its virtual corner). A corner of two lines joined only
+through another point (both ends Coincident with the origin) got that tie twice on FreeCAD's
+corner point, redundant: one goes (drop_repeated_ties). A corner of a line and an arc is
+picked with points next to it, not the curves' middles
 (corner_refs: a middle could pick the line's other crossing with the arc's circle). Curves
 joined at both ends (a D, a crescent, a lens) are rounded at either corner, as in Fusion
 (2026-12-16): FreeCAD's fillet takes the first joint it finds, start to start first, so the
@@ -440,34 +447,127 @@ def settle(sketch, picks, arc, touches, centre, radius, originals):
 
 
 CORNER = "corner"  # the old corner point, until the fillet / chamfer has made it
+# what ties a corner to another point or curve: kept on the old corner point (from_corner)
+TIES = ("Coincident", "PointOnObject", "Horizontal", "Vertical", "Symmetric")
 
 
-def from_corner(c, on_corner):
-    """A distance dimension (Distance, DistanceX, DistanceY) with an end on the corner a
-    fillet or chamfer of a line and an arc cuts (`on_corner`: those two ends) as a tuple
-    (type, first, first pos, second, second pos) measured from the old corner point (CORNER)
-    instead, in the same direction: the point stays where the corner was, as FreeCAD's fillet
-    of two lines moves such dimensions. None for any other constraint there (it goes), and
-    for a distance from the corner to itself."""
-    if c.Type not in sketch_used_up.LENGTHS:
+def _point_refs(c):
+    """[(curve, pos)] of the points and curves constraint `c` names (First, Second, Third)."""
+    refs = [(c.First, int(c.FirstPos)), (c.Second, int(c.SecondPos))]
+    if c.Type == "Symmetric":
+        refs.append((c.Third, int(c.ThirdPos)))
+    return refs
+
+
+def end_angle(c):
+    """True for an Angle between two lines named by their ends (FreeCAD's Angle with First /
+    Second positions: the angle between the lines running away from those ends; the Distance
+    and angle chamfer's, an angle dimension at a corner of two lines). The end only says which
+    way its line runs, which cutting the line back there does not change."""
+    return c.Type == "Angle" and int(c.FirstPos) in (1, 2) and int(c.SecondPos) in (1, 2)
+
+
+def from_corner(c, on_corner, picks=()):
+    """A constraint with an end on the corner a fillet or chamfer of a line and an arc cuts
+    (`on_corner`: those two ends; `picks`: the two curves) as a tuple naming the old corner
+    point (CORNER) instead of that end, so the point stays where the corner was, as FreeCAD's
+    fillet of two lines moves such constraints to its corner point:
+
+    - a distance dimension (Distance, DistanceX, DistanceY): (type, first, first pos, second,
+      second pos), measured from the old corner point in the same direction;
+    - a tie of the corner to another point or curve (TIES): Coincident with another point (the
+      origin, a circle's centre), PointOnObject on another curve, a Horizontal / Vertical
+      between two points, Symmetric (its third and third pos after). FreeCAD's fillet of a line
+      and an arc deleted them: a D pinned at its corner came loose, 2 more degrees of freedom
+      (2026-12-16).
+
+    An Angle between two lines named by their ends (end_angle) is kept as it is (the line's end
+    moves along it): the Distance and angle chamfer of one corner of a D lost its angle when
+    the other corner was cut, one more degree of freedom (2026-12-16).
+
+    None for any other constraint there (it goes), for the joint itself (a tie between the two
+    ends, or the corner on one of `picks`: the corner point is on both anyway) and for a
+    distance from the corner to itself."""
+    if end_angle(c):
+        return (c.Type, c.First, int(c.FirstPos), c.Second, int(c.SecondPos))
+    if c.Type not in sketch_used_up.LENGTHS and c.Type not in TIES:
         return None
-    refs = [
-        (CORNER, 1) if (g, int(p)) in on_corner else (g, int(p))
-        for g, p in ((c.First, c.FirstPos), (c.Second, c.SecondPos))
-    ]
-    if refs[0] == refs[1]:
-        return None
-    return (c.Type, refs[0][0], refs[0][1], refs[1][0], refs[1][1])
+    if c.Type in ("Horizontal", "Vertical") and int(c.FirstPos) == 0:
+        return None  # (a line's own: no end of it is tied)
+    if c.Type == "PointOnObject" and c.Second in picks:
+        return None  # (the corner on one of its own curves: the joint)
+    refs = [(CORNER, 1) if ref in on_corner else ref for ref in _point_refs(c)]
+    if sum(1 for ref in refs if ref == (CORNER, 1)) != 1:
+        return None  # (between the two ends: the joint; a distance from the corner to itself)
+    if c.Type == "PointOnObject":
+        return (c.Type, refs[0][0], refs[0][1], refs[1][0], 0)
+    return (c.Type,) + tuple(x for ref in refs for x in ref)
+
+
+def joint_of(c, on_corner, picks):
+    """True for a constraint that only joins the two curves `picks` at their corner (its ends
+    `on_corner`): a Coincident of the two ends, or one end on the other curve. The fillet arc
+    or the chamfer line joins them instead (it is not lost)."""
+    refs = _point_refs(c)
+    if c.Type == "Coincident":
+        return all(ref in on_corner for ref in refs)
+    if c.Type == "PointOnObject":
+        return refs[0] in on_corner and c.Second in picks
+    return False
+
+
+def readd_at_corner(sketch, old, spec, expression=None):
+    """Constraint `spec` (from_corner's tuple, the corner point's index in it) in place of
+    `old` (deleted): a dimension with its value, name, driving state and formula
+    (sketch_modify_tools._readd); a tie with its name and active state. Returns nothing."""
+    import Sketcher
+
+    from . import sketch_modify_tools as cut_tools
+
+    kind = spec[0]
+    if kind not in TIES:
+        cut_tools._readd(sketch, old, spec, expression)
+        return
+    if kind == "PointOnObject":
+        con = Sketcher.Constraint(kind, spec[1], spec[2], spec[3])
+    elif kind == "Symmetric" and spec[6] == 0:  # about a line
+        con = Sketcher.Constraint(kind, spec[1], spec[2], spec[3], spec[4], spec[5])
+    else:  # (Symmetric about a point: its third point too)
+        con = Sketcher.Constraint(kind, *spec[1:])
+    index = sketch.addConstraint(con)
+    if old.Name:
+        sketch.renameConstraint(index, old.Name)
+    if not old.IsActive:
+        sketch.setActive(index, False)
+
+
+def kept_words(kept):
+    """What is kept at the old corner, for the log: "dimensions ...; ties ...; angles ..."."""
+    groups = (
+        ("dimensions measured from its point", lambda s: CORNER in s and s[0] not in TIES),
+        ("still tied there", lambda s: s[0] in TIES),
+        ("angles kept as they were", lambda s: CORNER not in s),
+    )
+    words = []
+    for label, belongs in groups:
+        names = [old.Name or old.Type for old, spec, _e in kept if belongs(spec)]
+        if names:
+            words.append("%s: %s" % (label, ", ".join(names)))
+    return "; ".join(words)
 
 
 def hold_corner_dimensions(sketch, picks, on_corner):
     """Before FreeCAD's fillet of a line and an arc (or two arcs) joined at a corner (their
     ends `on_corner`): the line's own length / X / Y dimension (first measured from its start
-    to its end) and every distance dimension to the corner are taken off, to be measured
-    from the old corner point once the fillet is made (corner_dimensions_back). FreeCAD's
-    fillet of curves (SketchObject::fillet: delConstraintOnPoint) dropped them: nothing
-    moved, but the dimensions were lost (2026-12-15). Returns [(constraint, spec,
-    expression)] in the sketch's order (empty: nothing to keep)."""
+    to its end), every distance dimension to the corner and every tie of the corner to
+    another point or curve (Coincident with the origin, PointOnObject on another line...:
+    from_corner) are taken off the corner's ends, to be put on the old corner point
+    (corner_dimensions_back, right after: before FreeCAD's fillet). FreeCAD's fillet of
+    curves (SketchObject::fillet: delConstraintOnPoint) dropped them: nothing moved, but the
+    dimensions were lost (2026-12-15) and a pinned corner came loose (2026-12-16). Both ends
+    tied to one thing
+    (joined through the origin) keep one tie (two would be redundant). Returns [(constraint,
+    spec, expression)] in the sketch's order (empty: nothing to keep)."""
     from . import sketch_modify_tools as cut_tools  # (Trim's re-add: name, state, formula)
 
     if not on_corner:
@@ -479,42 +579,118 @@ def hold_corner_dimensions(sketch, picks, on_corner):
     constraints = sketch.Constraints  # (deleted from the last: the earlier keep their index)
     for index in range(len(constraints) - 1, -1, -1):
         c = constraints[index]
-        ends = {(c.First, int(c.FirstPos)), (c.Second, int(c.SecondPos))}
-        if not ends & on_corner:
+        if not set(_point_refs(c)) & on_corner:
             continue
-        spec = from_corner(c, on_corner)
+        spec = from_corner(c, on_corner, picks)
         if spec is None:
             continue  # (FreeCAD's fillet drops it, as before)
-        kept.append((c, spec, cut_tools._expression(sketch, index, c.Name)))
+        expression = cut_tools._expression(sketch, index, c.Name)
         sketch.delConstraint(index)
+        if spec[0] in TIES and any(same_tie(spec, s) for _o, s, _e in kept):
+            continue  # (the other end's tie to the same thing: one is enough)
+        kept.append((c, spec, expression))
     kept.reverse()
     return kept
 
 
+def same_tie(a, b):
+    """True when the tie specs `a` and `b` (from_corner's tuples, or a constraint's) say the
+    same: the same type and the same points, in either order where order does not count."""
+    if a[0] != b[0]:
+        return False
+    if a[0] in ("Coincident", "Horizontal", "Vertical"):
+        return {a[1:3], a[3:5]} == {b[1:3], b[3:5]}
+    if a[0] == "Symmetric":
+        return {a[1:3], a[3:5]} == {b[1:3], b[3:5]} and a[5:7] == b[5:7]
+    return a[1:4] == b[1:4]
+
+
+def hold_end_angles(sketch, lines, corner):
+    """Before FreeCAD's fillet (or chamfer) of the two `lines` meeting at `corner` (x, y): the
+    Angles named by an end of them there (end_angle) are taken off, to be put back as they
+    were once the corner is cut (angles_back). FreeCAD's fillet of two lines deletes such an
+    angle with the other constraints on the ends it cuts that it does not move to its corner
+    point (SketchObject::transferFilletConstraints), but the end only says which way the line
+    runs: a side chamfered at one end with Distance and angle lost that angle when its other
+    end was cut, one more degree of freedom (2026-12-16); an angle dimensioned at the corner
+    itself is still the angle of the two lines. Returns [(constraint, spec, expression)]."""
+    from . import sketch_modify_tools as cut_tools
+
+    ends = set()
+    for g in lines:
+        geometry = sketch.Geometry[g]
+        for pos, p in ((1, geometry.StartPoint), (2, geometry.EndPoint)):
+            if math.hypot(p.x - corner[0], p.y - corner[1]) <= core.JOINED:
+                ends.add((g, pos))
+    kept = []
+    if not ends:
+        return kept
+    constraints = sketch.Constraints  # (deleted from the last: the earlier keep their index)
+    for index in range(len(constraints) - 1, -1, -1):
+        c = constraints[index]
+        if end_angle(c) and set(_point_refs(c)) & ends:
+            spec = (c.Type, c.First, int(c.FirstPos), c.Second, int(c.SecondPos))
+            kept.append((c, spec, cut_tools._expression(sketch, index, c.Name)))
+            sketch.delConstraint(index)
+    kept.reverse()
+    return kept
+
+
+def angles_back(sketch, kept, title="Fillet"):
+    """After FreeCAD's fillet: the angles hold_end_angles took off, as they were (the same
+    name, value, formula and driving state). `title`: the tool, for the log."""
+    for old, spec, expression in kept:
+        readd_at_corner(sketch, old, spec, expression)
+    if kept:
+        names = ", ".join(o.Name or o.Type for o, _s, _e in kept)
+        log("%s: angles at the corner kept as they were: %s" % (title, names))
+
+
+def drop_repeated_ties(sketch, point):
+    """After FreeCAD's fillet (or chamfer) of two lines, which moves the ties of both ends to
+    its corner point `point` (SketchObject::transferFilletConstraints): a corner joined only
+    through another point (both lines' ends Coincident with the origin) has the same tie twice
+    there, which is redundant (the AI refused the fillet: "it would leave the sketch invalid",
+    2026-12-16). The repeats go. Returns how many."""
+    seen, repeats = [], []
+    for index, c in enumerate(sketch.Constraints):
+        if c.Type not in TIES or point not in (g for g, _p in _point_refs(c)):
+            continue
+        spec = (c.Type,) + tuple(x for ref in _point_refs(c) for x in ref)
+        if any(same_tie(spec, s) for s in seen):
+            repeats.append(index)
+        else:
+            seen.append(spec)
+    for index in reversed(repeats):
+        sketch.delConstraint(index)
+    return len(repeats)
+
+
 def corner_dimensions_back(sketch, picks, corner, kept):
-    """After FreeCAD's fillet: the old corner as a construction point on both curves (where
-    the line meets the arc's circle; the chamfer of a line and an arc keeps one too) and the
-    dimensions `kept` (hold_corner_dimensions) measured from it: the same name, value,
-    formula and driving state, so nothing moves and nothing is said twice. Returns the
-    point's index, or None when nothing was kept."""
+    """Right before FreeCAD's fillet (after hold_corner_dimensions): the old corner as a
+    construction point on both curves (where the line meets the arc's circle; the chamfer of a
+    line and an arc keeps one too) with the dimensions and ties `kept`: the dimensions measured
+    from it (the same name, value, formula and driving state), the ties on it (a corner pinned
+    to the origin stays there), so nothing moves and nothing is said twice; an angle kept as it
+    was (end_angle) needs no point. The point is on the curves, not on their ends, so FreeCAD's
+    fillet leaves it and what it holds alone (delConstraintOnPoint clears the ends), and it
+    holds the corner where it is tied while FreeCAD solves (2026-12-16: put back only after
+    FreeCAD's fillet, a D free to slide along the line its corner is on had slid 1e-5 mm).
+    Returns the point's index, or None when no point was made."""
     import Part
     import Sketcher
 
-    from . import sketch_modify_tools as cut_tools
-
-    if not kept:
-        return None
-    point = sketch.addGeometry(Part.Point(App.Vector(corner[0], corner[1], 0)), True)
-    sketch.addConstraint(
-        [Sketcher.Constraint("PointOnObject", point, 1, g) for g in picks]
-    )
+    point = None
+    if any(CORNER in spec for _old, spec, _e in kept):
+        point = sketch.addGeometry(Part.Point(App.Vector(corner[0], corner[1], 0)), True)
+        sketch.addConstraint(
+            [Sketcher.Constraint("PointOnObject", point, 1, g) for g in picks]
+        )
     for old, spec, expression in kept:
         spec = tuple(point if g == CORNER else g for g in spec)
-        cut_tools._readd(sketch, old, spec, expression)
-    log(
-        "Fillet: dimensions measured from the old corner point: %s"
-        % ", ".join(old.Name or old.Type for old, _s, _e in kept)
-    )
+        readd_at_corner(sketch, old, spec, expression)
+    if kept:
+        log("Fillet: kept at the old corner (%s)" % kept_words(kept))
     return point
 
 
@@ -1306,12 +1482,17 @@ class SketchFillet(draw.DrawTool):
         c1, c2 = self._curve(g1), self._curve(g2)
         whole = core.takes_whole(c1, c2, r, refs[0], refs[1])
         originals = {g: sketch.Geometry[g].copy() for g in (g1, g2)}
-        kept, at, on_corner, parted = [], None, set(), None
+        kept, at, on_corner, parted, angles, point = [], None, set(), None, [], None
         if lines:
             keep_directions(sketch, (g1, g2))
+            # (an angle named by an end there: FreeCAD's fillet would delete it)
+            corner = core.corner_at(c1, c2, [tuple(p) for p in refs])
+            if corner is not None:
+                angles = hold_end_angles(sketch, (g1, g2), corner)
         else:
             # a line and an arc (or two arcs) joined at the corner: the dimensions FreeCAD's
-            # fillet would drop are measured from the old corner point instead (2026-12-15)
+            # fillet would drop are measured from the old corner point instead (2026-12-15),
+            # and the corner's ties to other points or curves are kept on it (2026-12-16)
             at, on_corner = joined_corner(sketch, (g1, g2), refs)
             joint = _freecad_joint(sketch, g1, g2) if at is not None else None
             if joint is not None and joint != on_corner:
@@ -1333,6 +1514,9 @@ class SketchFillet(draw.DrawTool):
                             "curves, [%.6g, %.6g]" % (round(at[0], 6) + 0.0, round(at[1], 6) + 0.0)
                         )
             kept = hold_corner_dimensions(sketch, (g1, g2), on_corner)
+            # the old corner point with what it keeps, before FreeCAD's fillet (it holds the
+            # corner where it is tied while FreeCAD solves)
+            point = corner_dimensions_back(sketch, (g1, g2), at, kept)
             if parted is not None:  # (now: a constraint deleted above solved the sketch)
                 parted = part_starts(sketch, g1, g2, on_corner)
                 if parted is None:
@@ -1345,6 +1529,7 @@ class SketchFillet(draw.DrawTool):
         sketch.fillet(g1, g2, vrefs[0], vrefs[1], r * 0.5 if any(whole) else r, True, lines, False)
         if parted is not None:
             close_starts(sketch, parted)
+        angles_back(sketch, angles)
         new = list(range(before, len(sketch.Geometry)))
         arcs = [i for i in new if sketch.Geometry[i].TypeId == ARC]
         if len(arcs) != 1:
@@ -1355,8 +1540,9 @@ class SketchFillet(draw.DrawTool):
             raise RuntimeError("FreeCAD's sketch fillet rounded another corner of those curves")
         if on_corner:
             self._settle(g1, g2, arc, c1, c2, r * 0.5 if any(whole) else r, refs, originals)
-        point = corner_dimensions_back(sketch, (g1, g2), at, kept)
         points = [i for i in new if sketch.Geometry[i].TypeId == POINT]
+        for p in points:  # (two lines: FreeCAD's corner point; a tie of each end there once)
+            drop_repeated_ties(sketch, p)
         found = getattr(self, "_corner_points", None)
         if found is not None:
             found += points + ([point] if point is not None else [])
