@@ -1346,14 +1346,7 @@ def g_done():
 
 
 # -- G2 -------------------------------------------------------------------------------------------
-def _layer(name):
-    ctx = vv().context()
-    for slot in (ctx.slots if ctx is not None else []):
-        if slot.name == name:
-            return slot.layer
-    return None
-
-
+# (_layer, the VR app's layer of a name: in N below; G2 and N share it)
 def g2_dialog():
     from fission180 import taskui
 
@@ -1557,6 +1550,8 @@ h_cache.ready_what = "the start to settle and the cache to be emptied"
 
 # -- N: the Quest's shell -------------------------------------------------------------------------
 def _layer(name):
+    """The VR app's layer of that name (G2 uses it too); None for one switched off because it
+    raised (vr_app_core.update_layers): a check then fails instead of reading a dead layer."""
     ctx = vv().context()
     for slot in (ctx.slots if ctx is not None else []):
         if slot.name == name and slot.on:
