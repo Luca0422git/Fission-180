@@ -424,6 +424,14 @@ test there only checks that the border is asked for.
   The release workflow publishes and moves `Release` with the release token
   (`FISSION180_RELEASE_TOKEN`): GitHub refuses the workflow's own token a tag or a branch move that
   brings in changed workflow files (403 "Resource not accessible by integration"; 4.5.0's move).
+- **ccache on GitHub's Windows runners: `compiler_check = content`.** (2026-12-16) Runners of one image
+  version (windows-2022 20261207.648) carry the same cl.exe with different file times (2026-12-07
+  22:15 on one, 2026-12-13 22:13 on another: same size, same sha256). ccache's default
+  (`compiler_check = mtime`) puts that time in every key, so a cache made on the other kind of runner
+  missed every lookup (run 49829013696: 0 of 2600, a 3-hour compile) while a pair on the same kind hit
+  99 %. With `content`, diagnosis runs 49902950141 -> 49906423965 on runners of the two kinds: 283 of
+  the 285 files hit. Every Windows build prints its cl.exe (size, time, hash); the build workflow's
+  input `ccache_debug` (12 minutes of compiling with ccache's debug files, printed) found it.
 
 ## Building for the Quest (Android) (2026-12-14)
 

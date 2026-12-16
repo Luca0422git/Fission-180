@@ -20,10 +20,11 @@ release's tag started a 3-4 h full build that failed at the end. Fixed on develo
 1de54f390d and the token fix): patch-release `build` mode (tools/fission180/tested_build.py, 16 unit tests;
 publishes a tested build, makes the tag itself: Luca "I have had claude release full builds before"); build
 workflow job `tested` (a tag of a released version builds nothing; a tag with a tested build publishes it).
-[ ] The Windows compile cache does not hit on develop even when restored (run 49829013696 restored
-ccache-win-64-49780979087-1, same C++, image 20261207.648, MSVC 19.44.35230, packages, work dir: 3 of 2600 hits;
-vr.3 on experimental-vr hit 98 %): next, a Windows-only diagnostic build with ccache debug on, twice, and diff the
-inputs. [ ] Core patch 29 (FeatureThickness recompute freeze at a round's radius). [ ] An `xr` job in CI.
+[x] The Windows compile cache (Luca: "fix the windows cache now"): GitHub's Windows runners of one image carry
+cl.exe with different file times and ccache keyed on it (compiler_check = mtime), so a cache from the other kind
+of runner missed everything. Now compiler_check = content (396283006b): diagnosis runs 49902950141 -> 49906423965,
+runners of the two kinds, 283 of 285 hits. Full build 49905607651 (Linux on grid-server) fills it; [ ] the next
+full build must show ~98 % Windows hits. [ ] Core patch 29 (FeatureThickness recompute freeze at a round's radius). [ ] An `xr` job in CI.
 [ ] First tag run with job `tested` (next patch release): it must build nothing.
 
 **2026-12-16: VR merged into develop as VR (beta); 0.1.0-beta.4.5.0 prepared (full build, core `cac9877a23`;
