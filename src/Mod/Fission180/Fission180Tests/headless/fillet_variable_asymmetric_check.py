@@ -634,6 +634,101 @@ def case_mixed_sets():
     )
 
 
+def slot():
+    """A slot 30 long, 10 wide (straight sides 20 long, half circles of radius 5), 10 high."""
+    z = V(0, 0, 1)
+    edges = [
+        Part.makeLine(V(0, 0, 0), V(20, 0, 0)),
+        Part.ArcOfCircle(Part.Circle(V(20, 5, 0), z, 5), -math.pi / 2, math.pi / 2).toShape(),
+        Part.makeLine(V(20, 10, 0), V(0, 10, 0)),
+        Part.ArcOfCircle(Part.Circle(V(0, 5, 0), z, 5), math.pi / 2, 3 * math.pi / 2).toShape(),
+    ]
+    return Part.Face(Part.Wire(edges)).extrude(V(0, 0, 10))
+
+
+def case_slot_tangent_chain():
+    """D1 1, D2 2 on a slot's top with Tangent Chain on (one click on a straight edge: the
+    whole loop, half circles revolved): volume A (40 + 2 pi (5 - xbar_top)) (Pappus); Tangent
+    Chain off: the straight edge alone, cut square where the half circles go on: A 20."""
+    shape = slot()
+    side = edge_between(shape, V(0, 0, 10), V(20, 0, 10))
+    area = (1.0 - math.pi / 4.0) * 2.0
+    for chain in (True, False):
+        row = {
+            "radius_type": "asymmetric",
+            "distance": 1.0,
+            "distance2": 2.0,
+            "tangent_chain": chain,
+        }
+        result = build(shape, [row], [[side]])
+        on_top = meets(result, V(0, 0, 10), V(1, 0, 0), V(0, 0, 10), V(0, 0, 1))
+        top = on_top[0] if on_top else None
+        removed = shape.Volume - result.Volume
+        if chain:
+            expect = area * (40.0 + 2.0 * math.pi * (5.0 - XBAR * top)) if top else None
+            what = "slot's top loop (Tangent Chain on)"
+        else:
+            expect = area * 20.0
+            what = "slot's straight edge alone (Tangent Chain off)"
+        _print(
+            result.isValid()
+            and top is not None
+            and min(abs(top - 1.0), abs(top - 2.0)) < 1e-6
+            and close(removed, expect, 1e-6),
+            "%s: meets the top %s, removes %.6f mm3 (expected %s)" % (what, top, removed, expect),
+        )
+
+
+def case_pocket_corner():
+    """Two inside corners at a pocket's floor that meet at its corner run into each other's
+    wall: D1 1, D2 2 (Distance 1 on the floor for both: they share it)."""
+    shape = Part.makeBox(40, 30, 20).cut(Part.makeBox(20, 15, 10, V(10, 8, 10)))
+    a = edge_between(shape, V(10, 8, 10), V(30, 8, 10))
+    b_ = edge_between(shape, V(30, 8, 10), V(30, 23, 10))
+    result = build(
+        shape, [{"radius_type": "asymmetric", "distance": 1.0, "distance2": 2.0}], [[a, b_]]
+    )
+    floor_a = meets(result, V(10, 8, 10), V(1, 0, 0), V(0, 0, 10), V(0, 0, 1))
+    floor_b = meets(result, V(30, 8, 10), V(0, 1, 0), V(0, 0, 10), V(0, 0, 1))
+    _print(
+        result.isValid()
+        and floor_a is not None
+        and floor_b is not None
+        and abs(floor_a[0] - floor_b[0]) < 1e-9
+        and result.Volume > shape.Volume,
+        "a pocket's corner: both fills valid, the same distance on the floor they share (%s, %s)"
+        % (floor_a and floor_a[0], floor_b and floor_b[0]),
+    )
+
+
+def case_ledge_feet():
+    """Luca's Body1 (bug 5): the prism's three feet on the cylinder's 2 mm ledge, D1 2, D2 4:
+    built, the fill cut flush by the cylinder's wall (nothing past the radius of 24)."""
+    cyl = Part.makeCylinder(24, 113)
+    tri = [
+        V(22 * math.cos(math.radians(90 + 120 * k)), 22 * math.sin(math.radians(90 + 120 * k)), 113)
+        for k in range(3)
+    ]
+    pr = Part.Face(Part.makePolygon(tri + [tri[0]])).extrude(V(0, 0, 27))
+    shape = Part.Solid(cyl.fuse(pr).removeSplitter().Shells[0])
+    feet = [
+        "Edge%d" % i
+        for i, e in enumerate(shape.Edges, start=1)
+        if e.Curve.__class__.__name__ == "Line"
+        and all(abs(v.Point.z - 113) < 1e-9 for v in e.Vertexes)
+    ]
+    for d1, d2 in ((2.0, 4.0), (4.0, 2.0)):
+        result = build(
+            shape, [{"radius_type": "asymmetric", "distance": d1, "distance2": d2}], [feet]
+        )
+        outside = result.cut(Part.makeCylinder(24, 300, V(0, 0, -50))).Volume
+        _print(
+            result.isValid() and result.Volume > shape.Volume and outside < 1e-6,
+            "Body1's feet, asymmetric %g / %g: built, added %.4f mm3, %.2e past the wall"
+            % (d1, d2, result.Volume - shape.Volume, outside),
+        )
+
+
 # -- the step in a document: saved, reopened, Press Pull, live picture ----------------------------
 def case_document_step():
     from fission180 import bodies
@@ -838,6 +933,9 @@ def main():
         case_triangle_loop,
         case_asymmetric_refusals,
         case_mixed_sets,
+        case_slot_tangent_chain,
+        case_pocket_corner,
+        case_ledge_feet,
         case_document_step,
         case_live_feet_on_ledge,
         case_ai_tool,
