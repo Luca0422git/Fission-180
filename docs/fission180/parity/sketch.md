@@ -164,6 +164,27 @@ mirror line off-centre: still copied); `create_sketch`'s own shapes (a new sketc
 there before them); a Midpoint Line only partly along an existing line (its middle is tied
 symmetric to its own ends) stays as drawn.
 
+### The independent verifier's round (2026-12-16): the tab at R2, free legs, one numbering
+
+Source: the verifier's checks on Luca's tab (a 60 x 220 profile with a 4 mm tab, fully
+dimensioned, DoF 0) and an AI polyline. Headless `sketch_fillet_tab_check` (unit
+`test_sketch_fillet_tab_freecad`), unit `test_sketch_used_up.FreeLeg`,
+`test_sketch_explain_core`, scenario `sketch_bad_constraints` (A, B, C).
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| The fillet radius typed is the radius made, and its dimension drives; a dimension the sketch now fixes otherwise is driven (shown in brackets, not driving) (**Guess** from Fusion's driven dimensions; a used-up line's own dimension goes with the line) | R2 on the tab's 3 or 4 corners uses its 4 mm sides up, and their dimensions then said the radius again: the AI refused it ("The sketch became invalid (conflicting constraints)", it was a redundancy), the Fillet tool's OK made it with the Radius redundant (#33). R1.9, or 2 corners, worked | The radius drives: one Radius, the other arcs Equal to it; each dimension they now fix (the tab's width and heights) becomes a reference, with its value shown (`sketch_used_up.let_drive`: a dimension is redundant when switching it off leaves the degrees of freedom as they were; FreeCAD names one constraint of a redundant set, so its count cannot tell). The pointer and the AI's answer name them ("Dimensions #14 (4 mm), #15 (4 mm), #16 (4 mm) are now references: the radius sets them"); a formula on one no longer drives it (FreeCAD keeps none on a reference) and that is said too. Only when no dimension gives way does an Equal go or the radius become a reference (as before); and a radius held at the largest that fits (R3 typed, R2 made) is no radius anyone asked for: the dimensions keep driving and the radius follows them (a reference), as before. The AI and the tool make the same sketch. Chosen over dropping the dimensions: they measured between the old corner points, which stay, so the value stays readable |
+| A refusal says what is wrong | Every invalid sketch was "conflicting constraints" to the AI | `sketch_actions._invalid`: conflicting, redundant, partly redundant or broken, with the constraints' numbers from 0 and in words |
+| No construction lines after a fillet | A used-up side with no Horizontal / Vertical (an AI polyline, an AI polygon) stayed as a construction leg ("it holds more than a direction") | It goes too (`sketch_used_up.plan_why`): the arc that runs along it sets its direction, a second arc there is tangent to the first, and the old corner points that only marked where it crossed the next curve (a construction point tied to it and one other curve, nothing else) go with it. It stays, and the pointer, the AI's answer and the log say why, where that would drop a real constraint: parallel / perpendicular / equal / an angle / a tangent to another curve, or an old corner point a dimension measures from or that lies on a circle (a Fission polygon's corner): only the line keeps that point where its sides met. A shape rounded all round (every side of a hexagon used up) goes too (a line that stays is tried again once the others went) |
+| One numbering on screen | FreeCAD's Sketch Edit line "Redundant constraints: (34)", counted from 1, next to the palette's "Redundant constraint #33" | FreeCAD's solver line and its link are hidden while the palette is there (`sketch_palette.SOLVER_LINE`); its Update and settings buttons (Auto-update, grid and snap size, rendering order: the palette has none of them) stay. The palette's note says all that line said, from 0: conflicting, broken, redundant, partly redundant constraints (a click: in words beside the pointer, highlighted), "The solver found no solution", "N left to define" (a click selects the curves and points that can still move, as FreeCAD's link did) or "Fully constrained". FreeCAD's "Empty sketch" is not repeated |
+
+Not changed: FreeCAD's fillet drops the Equal constraints of the lines it trims
+(`SketchObject.cpp`, "Equal length constraints are dicey ... let the user notice the
+underconstraint"), so a Fission polygon's sides lose their Equal at a filleted corner (the
+degrees of freedom go up); that was so before. The sketch Chamfer keeps its own rule: a
+chamfer distance the sketch already fixes is the reference (one corner at a time; nothing is
+left redundant).
+
 ## Luca's fourth round (patch 0.1.0-beta.3.3.4, `develop`, 2026-11-06)
 
 Source: Luca on 0.1.0-beta.3.3.3 (four screenshots: Trim on a rectangle's top under a

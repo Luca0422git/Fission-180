@@ -478,9 +478,22 @@ def keep_more():
         _print(
             set(named) == set(before_dims)
             and all(abs(_measured(sk, c) - c.Value) < 1e-6 for c in named.values())
-            and all(after[n][1:] == before_dims[n][1:] for n in before_dims),
+            and all(abs(after[n][1] - before_dims[n][1]) < 1e-6 for n in before_dims)
+            and after["ToCorner"][2] == before_dims["ToCorner"][2],
             "%s: Run and ToCorner kept, each measuring what it says %s"
             % (tag, {n: round(_measured(sk, c), 6) for n, c in named.items()}),
+        )
+        # 2026-12-16 (the verifier's tab): the radius asked for drives; the used-up line's own
+        # length says the same and is a reference now (it was the radius that gave way)
+        _print(
+            "Run" in after and not after["Run"][2],
+            "%s: Run (the used-up line's length) is a reference: the radius drives" % tag,
+        )
+        radii = [c for c in sk.Constraints if c.Type == "Radius" and abs(c.Value - big) < 1e-9]
+        _print(
+            len(radii) == 1 and radii[0].Driving,
+            "%s: the fillet's radius %.6g drives %s"
+            % (tag, big, [(c.Value, c.Driving) for c in radii]),
         )
         legs = [i for i, g in enumerate(sk.Geometry) if g.TypeId == LINE]
         _print(not legs, "%s: no line left (no construction leg) %s" % (tag, legs))

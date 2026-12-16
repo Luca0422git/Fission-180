@@ -3,7 +3,11 @@
 
 It is put at the top of FreeCAD's sketch panel (whose own sections stay below it,
 folded: tool settings, solver messages, constraint and element lists). FreeCAD's
-"Close" button is replaced by the palette's Finish Sketch button at the bottom.
+"Close" button is replaced by the palette's Finish Sketch button at the bottom. The note
+beside it says what FreeCAD's solver line said (left to define, fully constrained, and
+conflicting, broken, redundant or partly redundant constraints numbered from 0, as the AI
+tools and the timeline number them; a click shows them, or selects what can still move), so
+that line, which counts from 1, is hidden (SOLVER_LINE).
 
 Rows (Fusion's order): Linetype (construction), Look At, Sketch Grid, Snap, Slice,
 Show Profile, Show Points, Show Dimensions, Show Constraints, Show Projected
@@ -55,6 +59,13 @@ STYLE = STYLE.replace("CHECK", ui_icon_path("palette_check").replace("\\", "/"))
 # FreeCAD's sketch panel sections Fusion has no equivalent of (it shows constraints as
 # glyphs on the curves, not as lists): hidden while the palette is there.
 HIDDEN_SECTIONS = ("SketcherGui::TaskSketcherConstraints", "SketcherGui::TaskSketcherElements")
+# FreeCAD's solver line in its "Sketch Edit" box ("Redundant constraints: (34)", counted from 1)
+# and its link: the palette's note says the same, counted from 0 as get_sketch and the timeline
+# count (2026-12-16: both were on screen, "(34)" next to "#33"). Hidden while the palette is
+# there; the box's Update and settings buttons (Auto-update, grid and snap size, rendering
+# order: the palette has none of them) stay.
+SOLVER_LINE = "SketcherGui::TaskSketcherMessages"
+SOLVER_LINE_LABELS = ("labelStatus", "labelStatusLink")
 
 
 class Palette(theme.OwnBackground, QtWidgets.QFrame):
@@ -179,6 +190,7 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         row.addWidget(self.finish)
         outer.addLayout(row)
         self.hidden = []
+        self.solver_label = None  # FreeCAD's solver line, hidden (install): read for "failed"
         # Clicking an option must not take the keyboard from the 3D view: with the focus
         # on a check box, Esc (stop the tool) and Enter did nothing until the user
         # clicked into the view again. Fusion's palette never keeps the keyboard.
@@ -213,26 +225,37 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         QtCore.QTimer.singleShot(0, sketch_mode.toggle_centerline)
 
     def _refresh_freedom(self):
-        """The "left to define" note, from what the solver last found (no solve)."""
-        from . import sketch_explain, sketch_explain_core
+        """The "left to define" note, from what the solver last found (no solve): all that
+        FreeCAD's own solver line says (hidden: SOLVER_LINE), numbered from 0."""
+        from . import sketch_explain_core
 
-        sketch = self.session.sketch
-        dof, locked, conflicting = sketch_explain.freedom(sketch)
-        # which ones, numbered as get_sketch and the timeline number them (from 0)
-        flagged, redundant = sketch_explain.bad_sets(sketch)
-        if conflicting:
-            conflicting = sorted(i for i in flagged if i >= 0) or True
-        redundant = sorted(i for i in redundant if i >= 0)
-        text = sketch_explain_core.freedom_note(dof, locked, conflicting, redundant)
+        state = solver_state(self.session.sketch, getattr(self, "solver_label", None))
+        text = sketch_explain_core.freedom_note(
+            state["dof"],
+            state["locked"],
+            state["conflicting"],
+            state["redundant"],
+            malformed=state["malformed"],
+            partial=state["partial"],
+            failed=state["failed"],
+        )
         if text != self.freedom.text():
             self.freedom.setText(text)
-            bad = conflicting or redundant
-            self.freedom.setCursor(QtCore.Qt.PointingHandCursor if bad else QtCore.Qt.ArrowCursor)
-            self.freedom.setToolTip(BAD_TIP if bad else FREEDOM_TIP)
-            colour = "#ff8a80" if bad else ("#f5f5f5" if locked else "#9fd2ff")
+            bad = bool(
+                state["conflicting"] or state["redundant"] or state["malformed"]
+                or state["partial"] or state["failed"]
+            )
+            loose = not bad and bool(state["dof"]) and state["dof"] > 0
+            self.freedom.setCursor(
+                QtCore.Qt.PointingHandCursor if (bad and not state["failed"]) or loose
+                else QtCore.Qt.ArrowCursor
+            )
+            self.freedom.setToolTip(BAD_TIP if bad else (LOOSE_TIP if loose else FREEDOM_TIP))
+            colour = "#ff8a80" if bad else ("#f5f5f5" if state["locked"] else "#9fd2ff")
             # Dark's colour in the sheet (and remembered); Neon Lights: the secondary colour
             neon_qss_panels.colour(
-                self.freedom, "color: %s;" % colour, None if bad or locked else "secondary"
+                self.freedom, "color: %s;" % colour,
+                None if bad or state["locked"] else "secondary",
             )
 
     def _refresh_mode(self):
@@ -342,25 +365,107 @@ FREEDOM_TIP = (
     "How many ways the sketch's curves can still move or change size (degrees of "
     "freedom). Add dimensions and constraints until it says Fully constrained."
 )
+LOOSE_TIP = FREEDOM_TIP + " Click to select the curves and points that can still move."
 BAD_TIP = (
     "Click to see which constraints, highlighted in the sketch. #100 is the constraint's "
-    "place in the sketch's constraint list, counted from 0, as the AI tools number them "
-    "(FreeCAD's own Sketch Edit line below counts from 1: it says 101 for #100)."
+    "place in the sketch's constraint list, counted from 0, as the AI tools and the timeline "
+    "number them."
 )
 
 
+def _from_zero(found):
+    return sorted(i - 1 for i in (found or []) if i > 0)
+
+
+def solver_state(sketch, label=None):
+    """What the solver last found (no solve), as FreeCAD's own Sketch Edit line says it, with
+    the constraints numbered from 0: {"dof", "locked" (fully constrained), "conflicting" (True
+    or the numbers), "redundant", "malformed", "partial" (partly redundant): [numbers],
+    "failed" (it found no solution)}. label: FreeCAD's status label (found when not given)."""
+    from . import sketch_explain
+
+    out = {
+        "dof": None, "locked": False, "conflicting": False, "redundant": [], "malformed": [],
+        "partial": [], "failed": False,
+    }
+    if sketch is None:
+        return out
+    dof, locked, conflicting = sketch_explain.freedom(sketch)
+    out["dof"], out["locked"] = dof, locked
+    try:
+        flagged, redundant = sketch_explain.bad_sets(sketch)
+        if conflicting or (dof is not None and dof < 0):  # (FreeCAD: over-constrained)
+            out["conflicting"] = sorted(i for i in flagged if i >= 0) or True
+        out["redundant"] = sorted(i for i in redundant if i >= 0)
+        out["malformed"] = _from_zero(sketch.MalformedConstraints)
+        out["partial"] = _from_zero(getattr(sketch, "PartiallyRedundantConstraints", []))
+    except Exception:
+        pass
+    out["failed"] = _solver_failed(label)
+    return out
+
+
+def _solver_line():
+    """FreeCAD's solver line (its status label), or None."""
+    try:
+        main = Gui.getMainWindow()
+        for box in main.findChildren(QtWidgets.QWidget):
+            if box.metaObject().className() == SOLVER_LINE:
+                return box.findChild(QtWidgets.QLabel, SOLVER_LINE_LABELS[0])
+    except Exception:
+        pass
+    return None
+
+
+def _solver_failed(label=None):
+    """True when FreeCAD's own (hidden) solver line says the solver found no solution (Python
+    cannot read FreeCAD's last solver status; the line keeps being set while hidden)."""
+    try:
+        label = label if label is not None else _solver_line()
+        if label is None:
+            return False
+        failed = QtCore.QCoreApplication.translate(
+            "SketcherGui::ViewProviderSketch", "Solver failed to converge"
+        )
+        return label.text().strip() == failed
+    except Exception:
+        return False
+
+
 def show_bad_constraints(sketch):
-    """The palette note clicked: the sketch's conflicting, redundant or broken constraints
-    in words and by their number in the constraint list (as the timeline says them), beside
-    the pointer, and highlighted in the sketch (sketch_explain)."""
+    """The palette note clicked: the sketch's conflicting, redundant, broken or partly
+    redundant constraints in words and by their number in the constraint list (as the
+    timeline says them), beside the pointer, and highlighted in the sketch (sketch_explain);
+    while nothing is wrong and the sketch is not fully constrained, the curves and points that
+    can still move are selected (FreeCAD's line did both)."""
     from . import commands, sketch_explain, timeline_ops
 
     text, indices = timeline_ops.sketch_failure(sketch, in_sketch=True)
     if not indices:
-        return False
-    commands.tell(text)
-    sketch_explain.highlight(sketch, indices)
-    return True
+        partial = _from_zero(getattr(sketch, "PartiallyRedundantConstraints", []))
+        if partial:
+            indices = partial
+            named, _n = sketch_explain.words(sketch, partial)
+            text = "The sketch has %s%s%s, highlighted: together they say part of the same " \
+                "thing. Delete one of them." % (
+                    "a partly redundant constraint" if len(partial) == 1
+                    else "partly redundant constraints",
+                    (" (%s)" % named) if named else "",
+                    " " + ", ".join("#%d" % i for i in partial),
+                )
+    if indices:
+        commands.tell(text)
+        sketch_explain.highlight(sketch, indices)
+        return True
+    state = solver_state(sketch)
+    if state["dof"] and state["dof"] > 0 and not state["failed"]:
+        Gui.runCommand("Sketcher_SelectElementsWithDoFs")
+        commands.tell(
+            "The curves and points that can still move are selected (%d left to define)."
+            % state["dof"]
+        )
+        return True
+    return False
 
 
 class _NoteClicks(QtCore.QObject):
@@ -568,6 +673,14 @@ def install(session):
                 if control.isVisible():
                     control.setVisible(False)
                     palette.hidden.append(control)
+            elif name == SOLVER_LINE:
+                # its solver line counts from 1; the palette's note says it all from 0
+                for label_name in SOLVER_LINE_LABELS:
+                    label = control.findChild(QtWidgets.QWidget, label_name)
+                    if label is not None and not label.isHidden():
+                        label.setVisible(False)
+                        palette.hidden.append(label)
+                palette.solver_label = control.findChild(QtWidgets.QLabel, SOLVER_LINE_LABELS[0])
     except Exception:
         pass
     return palette

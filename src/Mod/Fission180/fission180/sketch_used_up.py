@@ -20,9 +20,15 @@ existing edge as a second line on top of it). Three cases:
      fillets meeting in the middle of a used-up side);
    - what was joined to its ends is joined to the stand-ins; its own length (a dimension)
      becomes the distance between its stand-ins, with its name and formula.
-   A leg that is not level or upright, or that carries anything else (parallel,
-   perpendicular, equal, an angle...), stays as before (construction): saying that without
-   it needs the line.
+   A leg with no Horizontal / Vertical (an AI polyline, a polygon's side: 2026-12-16, it
+   stayed as a construction leg) goes too when all it held is its ends: the arc that runs
+   along it sets its direction, a second arc there is tangent to the first, and the old
+   corner points that were only where it crossed the next curve (a construction point tied
+   to it and to one other curve, nothing else) go with it: without the line nothing says
+   where they are, and nothing needs them. It stays (construction), and the log and the
+   tool say why, when that would drop a real constraint: parallel, perpendicular, equal, an
+   angle or a tangent to another curve, or an old corner point a dimension measures from
+   (only the line keeps that point in line with the arc).
 
 2. A new line lying on an existing one (absorb): a rectangle side drawn over an edge that is
    there already. The new line goes and the edge is the side (no second line on top of it):
@@ -40,7 +46,8 @@ existing edge as a second line on top of it). Three cases:
 So the sketch keeps its degrees of freedom (or loses some: a used-up side's length is then
 set by the radius) and nothing moves; anything the solver finds already said is left out.
 plan(), shared_stretch() and cut_kind() are the pure part (no FreeCAD: unit tested);
-dissolve() / absorb() / merge() apply them.
+dissolve() / absorb() / merge() apply them. let_drive(): what a fillet asked for (its radius)
+drives, and a dimension it now makes redundant becomes a reference (2026-12-16).
 """
 
 import math
@@ -125,21 +132,103 @@ def stand_ins(leg, constraints, kinds, avoid=()):
     return found
 
 
-def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
+WHY = {
+    "Parallel": "it is parallel to curve %s",
+    "Perpendicular": "it is perpendicular to curve %s",
+    "Equal": "it is equal to curve %s",
+    "Angle": "an angle to curve %s is measured from it",
+    "Tangent": "curve %s is tangent to it",
+    "Symmetric": "points are symmetric about it",
+    "Distance": "a distance is measured to it",
+    "DistanceX": "a distance is measured to it",
+    "DistanceY": "a distance is measured to it",
+    "Block": "it is blocked",
+    "InternalAlignment": "it is part of a shape (an axis of an ellipse or a spline's frame)",
+    "PointOnObject": "a point lies on it",
+}
+
+
+def why(c, leg):
+    """Why the line `leg` must stay for constraint `c`, in words (curves numbered as get_sketch
+    numbers them, from 0)."""
+    others = [g for g, _p in refs(c) if g != leg]
+    text = WHY.get(c[0], "its %s constraint needs it" % c[0])
+    if "%s" in text:
+        text = text % (others[0] if others else "?")
+    return text
+
+
+def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, construction=None,
+         keep=()):
     """How to say without the line `leg` what it held. constraints: tuples (type, first,
     fpos, second, spos, third, tpos, value) of the whole sketch; kinds: {geo: "line", "arc",
     "point", ...}; avoid: curves never to stand in for an end (other used-up lines).
     onto: None (case 1, a used-up line) or the line that holds all of `leg` (case 2), with
     onto_ends {end of leg: the end of `onto` at the same place, or None}.
-    Returns None when the line must stay, else {"change": {index: tuple} (dimensions that
-    now name the stand-ins: changed in place, keeping their names and formulas), "drop":
-    [index], "add": [tuples] (each kept only when the solver needs it), "stand_in": {end:
-    (geo, pos) or None}}."""
+    construction: the construction curves (None: every point is one, as FreeCAD's fillet
+    makes its old corners); keep: points that never go with the line (the chamfer's corner).
+    Returns None when the line must stay (plan_why gives the reason), else {"change": {index:
+    tuple} (dimensions that now name the stand-ins: changed in place, keeping their names and
+    formulas), "drop": [index], "add": [tuples] (each kept only when the solver needs it),
+    "stand_in": {end: (geo, pos) or None}, "points": [old corner points that go with it]}."""
+    return plan_why(leg, constraints, kinds, avoid, onto, onto_ends, construction, keep)[0]
+
+
+def bare(point, leg, constraints, kinds, construction=None, keep=(), avoid=()):
+    """True when `point` ((geo, 1)) is an old corner point that only marks where the line `leg`
+    crossed one other curve: a construction point whose constraints are ties to `leg`
+    (Coincident / PointOnObject) and at most one PointOnObject on another curve (or the end of
+    another used-up line of `avoid` that goes too). Nothing else needs it, and without the line
+    nothing says where it is: it goes with the line."""
+    geo, pos = point
+    if pos != 1 or kinds.get(geo) != "point" or geo in keep:
+        return False
+    if construction is not None and geo not in construction:
+        return False  # a sketch point the user drew (a hole's centre...)
+    to_leg, elsewhere = 0, 0
+    for c in constraints:
+        named = refs(c)
+        if not any(g == geo for g, _p in named):
+            continue
+        if c[0] not in ("Coincident", "PointOnObject") or len(named) != 2:
+            return False
+        other = named[1] if named[0][0] == geo else named[0]
+        if other[0] == leg:
+            to_leg += 1
+        elif c[0] == "PointOnObject" and c[1] == geo and c[4] == 0:
+            elsewhere += 1  # on the other curve of its corner
+        elif c[0] == "Coincident" and other[0] in avoid and _only_ties(other[0], constraints):
+            # the end of the other used-up line of its corner (both sides of the corner used
+            # up: the last corner of a hexagon rounded all round); that line goes next, its
+            # end with nothing to hold
+            elsewhere += 1
+        else:
+            return False  # joined to another curve's end: that end is held in line by it
+    return to_leg >= 1 and elsewhere <= 1
+
+
+def _only_ties(line, constraints):
+    """True when the line has no Horizontal / Vertical and nothing but ties to its ends and
+    points on it (it goes too when used up, plan_why)."""
+    for c in constraints:
+        named = refs(c)
+        if not any(g == line for g, _p in named):
+            continue
+        if c[0] not in ("Coincident", "Tangent", "PointOnObject"):
+            return False
+        if any(g == line and p == 0 for g, p in named) and c[0] != "PointOnObject":
+            return False  # (a curve tangent along it)
+    return True
+
+
+def plan_why(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None, construction=None,
+             keep=()):
+    """plan(), and why the line must stay ("" when it goes)."""
     direction = None
+    free = False  # a used-up line with no Horizontal / Vertical (case 1 without a direction)
     if onto is None:
         direction = direction_of(leg, constraints)
-        if direction is None:
-            return None
+        free = direction is None
         avoid = set(avoid)
     else:
         avoid = set(avoid) | {onto}
@@ -154,6 +243,8 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
                 rep[p] = (onto, onto_ends[p])
     change, drop, add = {}, [], []
     first_arc = {}  # end -> the first arc tangent there (a second one is tangent to it)
+    on_line = []  # (free) points that lie on the line: only the line keeps them there
+    carried = set()  # (free) stand-ins a dimension of the line now measures between
 
     def swap(c):
         """c with every end of the line replaced by its stand-in (and, when absorbed, the
@@ -170,7 +261,7 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
                 return None
         return tuple(out)
 
-    def keep(i, new):
+    def keep_spec(i, new):
         if new[0] in DIMENSIONS:
             change[i] = new  # in place: its name, formula and driving state stay
         else:
@@ -193,13 +284,14 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
         if kind in LENGTHS and own:
             # the line's own length: between its stand-ins
             if rep[1] is None or rep[2] is None:
-                return None
+                return None, "its length is measured from an end nothing else is joined to"
             change[i] = _spec(kind, rep[1], rep[2], value=c[7])
+            carried.update((rep[1], rep[2]))
             continue
         if kind == "Tangent" and len(named) == 2 and all(p in (1, 2) for _g, p in named):
             (_lg, lp), other = (named[0], named[1]) if named[0][0] == leg else (named[1], named[0])
             if other[0] == leg:
-                return None
+                return None, "it is tangent to itself"
             drop.append(i)
             here = rep[lp]
             what = kinds.get(other[0])
@@ -210,7 +302,7 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
                     add.append(_spec("PointOnObject", other, (onto, 0)))
                     add.append(_spec("Parallel", (other[0], 0), (onto, 0)))
                 else:
-                    return None
+                    return None, why(c, leg)
                 continue
             if what == "arc":
                 if lp in first_arc and first_arc[lp] != other:
@@ -219,19 +311,25 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
                 first_arc.setdefault(lp, other)
                 if here is not None and here != other:
                     add.append(_spec("Coincident", here, other))
-                add.append(_spec(SQUARE[direction], (other[0], 3), other))
-            elif what == "line":
+                if not free:
+                    add.append(_spec(SQUARE[direction], (other[0], 3), other))
+            elif what == "line" and not free:
                 if here is not None and here != other:
                     add.append(_spec("Coincident", here, other))
                 add.append(_spec(direction, (other[0], 0)))
+            elif what == "line":
+                return None, "line %d runs on from it in line (collinear)" % other[0]
             else:
-                return None
+                return None, why(c, leg)
             continue
         if kind == "PointOnObject" and c[3] == leg and c[4] == 0 and c[1] != leg:
             point = (c[1], c[2])
             drop.append(i)
             if onto is not None:
                 add.append(_spec("PointOnObject", point, (onto, 0)))
+                continue
+            if free:
+                on_line.append(point)  # (below: it goes with the line, or the line stays)
                 continue
             # a point on the used-up line (the other fillet's corner): level / upright with it
             other = rep[1] if rep[1] not in (None, point) else rep[2]
@@ -263,22 +361,32 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
             # edge: its sides are equal)
             new = swap(c)
             if new is None:
-                return None
+                return None, why(c, leg)
             drop.append(i)
             add.append(new)
             continue
         if kind not in POINT_KINDS + EDGE_KINDS:
-            return None  # equal, blocked, internal...: the line stays
+            return None, why(c, leg)  # equal, blocked, internal...: the line stays
         if any(p == 0 for g, p in named if g == leg) and (onto is None or kind not in EDGE_KINDS):
-            return None  # parallel, perpendicular, an angle to a used-up line: it stays
+            return None, why(c, leg)  # parallel, perpendicular, an angle to it: it stays
         new = swap(c)
         if new is None:
-            return None
+            return None, "a constraint holds an end of it that nothing else is joined to"
         points = refs(new)
         if kind in ("Coincident", H, V) and len(points) == 2 and points[0] == points[1]:
             drop.append(i)  # it joined the stand-in to the line: nothing left to say
             continue
-        keep(i, new)
+        keep_spec(i, new)
+    gone = []
+    if free:
+        gone, reason = _free_points(
+            leg, rep, first_arc, on_line, carried, constraints, kinds, construction, keep, avoid
+        )
+        if reason:
+            return None, reason
+        named = [g for spec in add + list(change.values()) for g, _p in refs(spec)]
+        if any(g in gone for g in named):
+            return None, "an old corner point it holds in line is joined to another curve"
     if onto is not None:
         for end in (1, 2):
             if rep[end] is None or rep[end][0] == onto:
@@ -287,7 +395,69 @@ def plan(leg, constraints, kinds, avoid=(), onto=None, onto_ends=None):
                 add.append(_spec("Coincident", rep[end], (onto, onto_ends[end])))
             else:
                 add.append(_spec("PointOnObject", rep[end], (onto, 0)))
-    return {"change": change, "drop": sorted(set(drop)), "add": add, "stand_in": rep}
+    steps = {"change": change, "drop": sorted(set(drop)), "add": add, "stand_in": rep}
+    steps["points"] = sorted(set(gone))
+    for end in (1, 2):
+        if rep[end] is not None and rep[end][0] in gone:
+            rep[end] = None  # (it goes too: nothing stands in for that end)
+    return steps, ""
+
+
+def _free_points(leg, rep, first_arc, on_line, carried, constraints, kinds, construction, keep,
+                 avoid=()):
+    """A used-up line with no direction of its own (plan_why): ([old corner points that go
+    with it], "") or ([], why it stays). The arc tangent at one of its ends sets its
+    direction (an arc at both ends: only the line keeps them in line). Every other point the
+    line keeps in line (a point on it; the stand-in at its other end) must be an old corner
+    point that only marks where it crossed the next curve (bare): it goes with the line."""
+    if len(first_arc) == 2:
+        return [], "the arcs at both its ends run along it (only the line keeps them in line)"
+    need = list(on_line)
+    if first_arc:
+        (end,) = first_arc
+        other = rep[3 - end]
+        if other is not None and other not in need:
+            need.append(other)
+    # (no arc there: the line runs through its two stand-ins; a point on it must go with it)
+    gone = []
+    for point in need:
+        if point in carried:
+            return [], "a dimension measures from its end at an old corner point that only it " \
+                "keeps in line"
+        if not bare(point, leg, constraints, kinds, construction, keep, avoid):
+            if kinds.get(point[0]) == "point":
+                return [], (
+                    "only it keeps the old corner point %d where its sides met, and %s"
+                    % (point[0], _what_holds(point, leg, constraints))
+                )
+            return [], "only it keeps the end of curve %d in line with it" % point[0]
+        gone.append(point[0])
+    return gone, ""
+
+
+def _what_holds(point, leg, constraints):
+    """What, besides its corner, holds the point (geo, pos), in words."""
+    geo = point[0]
+    on = []
+    for c in constraints:
+        named = refs(c)
+        if not any(g == geo for g, _p in named):
+            continue
+        others = [g for g, _p in named if g not in (geo, leg)]
+        if not others and c[0] in ("Coincident", "PointOnObject"):
+            continue  # its tie to the line itself
+        if c[0] in DIMENSIONS:
+            return "a dimension measures from it"
+        if c[0] == "PointOnObject" and c[1] == geo and c[4] == 0:
+            on.append(c[3])
+            continue
+        if c[0] == "Coincident" and others:
+            return "curve %d is joined to it" % others[0]
+        if c[0] not in ("Coincident", "PointOnObject"):
+            return "its %s constraint holds it" % c[0]
+    if len(on) > 1:
+        return "it lies on curves %s" % " and ".join(str(g) for g in on)
+    return "it is not one of Fission's own corner points"
 
 
 def covers(edge, line, tol=ON):
@@ -348,16 +518,114 @@ def constraint(spec):
 
 
 def _renumbered(spec, gone):
-    """The tuple once curve `gone` is deleted (the curves after it move down by one)."""
+    """The tuple once curve `gone` (an index, or several) is deleted (the curves after each
+    move down by one)."""
+    gone = (gone,) if isinstance(gone, int) else tuple(gone)
     out = list(spec)
     for k in (1, 3, 5):
-        if out[k] != UNDEF and out[k] > gone:
-            out[k] -= 1
+        if out[k] != UNDEF and out[k] >= 0:
+            out[k] -= sum(1 for g in gone if g < out[k])
     return tuple(out)
 
 
 def _bad(sketch):
     return set(sketch.RedundantConstraints) | set(sketch.ConflictingConstraints)
+
+
+def flagged(sketch):
+    """The constraints the last solve flags (numbered from 1, as FreeCAD gives them):
+    redundant, conflicting and partly redundant."""
+    out = _bad(sketch)
+    try:
+        out |= set(sketch.PartiallyRedundantConstraints or [])
+    except Exception:
+        pass
+    return out
+
+
+SETTLE_SECONDS = 2.0  # in all, to find which dimensions a fillet made redundant (each a solve)
+
+
+def _formula(sketch, index, name):
+    try:
+        for path, expression in sketch.ExpressionEngine:
+            bare_path = path.lstrip(".")
+            if bare_path == "Constraints[%d]" % index or (
+                name and bare_path == "Constraints.%s" % name
+            ):
+                return expression
+    except Exception:
+        pass
+    return None
+
+
+def let_drive(sketch, keep, near=(), before=0, seconds=SETTLE_SECONDS):
+    """What the user asked for drives: the constraints `keep` (a fillet's Radius and the Equal
+    of its other arcs) stay driving, and each other driving dimension they now make redundant
+    becomes a reference (driven: shown with its value, not driving, as Fusion's dimension in
+    brackets). 2026-12-16: R2 on the four corners of a 4 mm tab uses its sides up; the sides'
+    4 mm dimensions and the radius then said the same thing, and the radius (or an Equal) was
+    left redundant. near: curves whose dimensions are tried first (the arcs and the old corner
+    points: a used-up side's dimensions); then the others the radius is connected to, the
+    newest first; a dimension without a formula before one with (FreeCAD keeps no formula on a
+    reference: it goes, and the log says so). before: how many constraints were flagged
+    before the tool ran (the user's own: left as they are). Each try switches one dimension
+    off (setActive: the curves stay) and solves; when fewer are flagged, it becomes a
+    reference. Returns [(index, name (or ""), type, value, formula or None)] made references.
+    A dimension is redundant when switching it off leaves the degrees of freedom as they were
+    (the others already fix what it says): FreeCAD names only one constraint of a redundant
+    set, and of two sets sometimes one in all, so its count of them cannot tell."""
+    import time
+
+    from .sketch_explain import component
+
+    sketch.solve()
+    bad = flagged(sketch)
+    if len(bad) <= before:
+        return []
+    keep = set(keep)
+    near = set(near)
+    cons = sketch.Constraints
+    tries = []
+    for i in component(sketch, keep):
+        if i in keep or not 0 <= i < len(cons):
+            continue
+        c = cons[i]
+        if c.Type not in DIMENSIONS or not c.Driving or not getattr(c, "IsActive", True):
+            continue
+        formula = _formula(sketch, i, c.Name)
+        close = bool(near & {c.First, c.Second, c.Third})
+        tries.append((formula is not None, not close, -i, i, formula))
+    tries.sort()
+    made = []
+    started = time.time()
+    dof = sketch.DoF
+    for _f, _far, _n, i, formula in tries:
+        if len(bad) <= before:
+            break
+        if time.time() - started > seconds:
+            log("sketch: stopped looking for dimensions the radius makes redundant (%.1f s)"
+                % (time.time() - started))
+            break
+        sketch.setActive(i, False)
+        try:
+            code = sketch.solve()
+            said = code != -1 and sketch.DoF == dof  # the others still fix what it fixed
+        finally:
+            sketch.setActive(i, True)
+        if said:
+            c = sketch.Constraints[i]
+            sketch.setDriving(i, False)
+            made.append((i, c.Name, c.Type, c.Value, formula))
+            log(
+                "sketch: dimension %d (%s %.6g) is a reference now: the radius sets it%s"
+                % (i, c.Name or c.Type, c.Value,
+                   (" (its formula %s no longer drives it)" % formula) if formula else "")
+            )
+        sketch.solve()
+        bad = flagged(sketch)
+        dof = sketch.DoF
+    return made
 
 
 def add_needed(sketch, constraints):
@@ -392,8 +660,9 @@ def add_needed(sketch, constraints):
 
 def _apply(sketch, leg, steps):
     """Carry out a plan: the dimensions renamed in place, the constraints said otherwise
-    taken out, the line deleted, the new ones added where needed. Returns {(leg, end): its
-    stand-in, numbered as the sketch is now}."""
+    taken out, the line (and the old corner points that go with it) deleted, the new ones
+    added where needed. Returns {(leg, end): its stand-in, numbered as the sketch is now};
+    its key "gone": the curves deleted (as they were numbered)."""
     cons = list(sketch.Constraints)
     if steps["change"]:
         for i, spec in steps["change"].items():
@@ -406,8 +675,24 @@ def _apply(sketch, leg, steps):
     dropped = steps["drop"]
     if dropped:
         sketch.delConstraints(dropped)
-    sketch.delGeometry(leg)
-    left_out = add_needed(sketch, [constraint(_renumbered(s, leg)) for s in steps["add"]])
+    now = {i: i - sum(1 for d in dropped if d < i) for i in changed}
+    gone = sorted({leg} | set(steps.get("points", ())))
+    # the old corner points that go: their tie to the other curve of their corner goes too
+    # (taken out here, so the dimensions changed above keep track of their places)
+    points = set(gone) - {leg}
+    ties = [
+        j
+        for j, c in enumerate(sketch.Constraints)
+        if points & {c.First, c.Second, c.Third}
+    ]
+    if ties:
+        sketch.delConstraints(ties)
+        now = {i: n - sum(1 for t in ties if t < n) for i, n in now.items()}
+    if len(gone) == 1:
+        sketch.delGeometry(leg)
+    else:
+        sketch.delGeometries(gone)
+    left_out = add_needed(sketch, [constraint(_renumbered(s, gone)) for s in steps["add"]])
     if left_out:
         log("sketch: already said without curve %d: %s" % (leg + 1, ", ".join(left_out)))
     if changed:
@@ -415,65 +700,123 @@ def _apply(sketch, leg, steps):
         sketch.solve()
         bad = _bad(sketch)
         for i in changed:
-            now = i - sum(1 for d in dropped if d < i)
-            if now + 1 in bad and sketch.Constraints[now].Type in DIMENSIONS:
-                sketch.setDriving(now, False)
+            n = now[i]
+            if n + 1 in bad and sketch.Constraints[n].Type in DIMENSIONS:
+                sketch.setDriving(n, False)
     reps = {}
     for end, point in steps["stand_in"].items():
         if point is not None:
-            reps[(leg, end)] = (point[0] - 1 if point[0] > leg else point[0], point[1])
+            reps[(leg, end)] = (point[0] - sum(1 for g in gone if g < point[0]), point[1])
+    reps["gone"] = gone
     return reps
 
 
-def dissolve(sketch, leg, avoid=()):
+def where(sketch, leg):
+    """The line `leg` in words for a message: "the line from [24, 222] to [24, 224]"."""
+    try:
+        g = sketch.Geometry[leg]
+        return "the line from %s to %s" % (
+            _xy_words((g.StartPoint.x, g.StartPoint.y)), _xy_words((g.EndPoint.x, g.EndPoint.y))
+        )
+    except Exception:
+        return "line %d" % leg
+
+
+def dissolve(sketch, leg, avoid=(), keep=(), stayed=None):
     """Remove the used-up line `leg` and say what it held without it (plan, case 1). Returns
     {(leg, end): its stand-in, renumbered} when it went, None when it stays (left as it
-    was). The caller's transaction holds it; nothing moves."""
+    was; the reason is logged or, given a list `stayed`, added to it as a sentence). keep:
+    points that never go with it. The caller's transaction holds it; nothing moves."""
     try:
         g = sketch.Geometry[leg]
     except Exception:
         return None
     if g.TypeId != "Part::GeomLineSegment":
         return None
-    kinds = {i: _kind(x) for i, x in enumerate(sketch.Geometry)}
-    steps = plan(leg, [_tuple(c) for c in sketch.Constraints], kinds, avoid)
+    geos = sketch.Geometry
+    kinds = {i: _kind(x) for i, x in enumerate(geos)}
+    construction = {i for i in range(len(geos)) if sketch.getConstruction(i)}
+    steps, reason = plan_why(
+        leg, [_tuple(c) for c in sketch.Constraints], kinds, avoid,
+        construction=construction, keep=set(keep),
+    )
     if steps is None:
-        log(
-            "sketch: the used-up line %d stays (construction): it holds more than a direction"
-            % (leg + 1)
-        )
+        text = "%s stays as a construction line: %s." % (where(sketch, leg), reason)
+        text = text[0].upper() + text[1:]
+        if stayed is not None:
+            stayed.append(text)
+        else:
+            log("sketch: %s" % text)
         return None
+    if steps.get("points"):
+        log(
+            "sketch: the used-up line %d goes with the old corner point(s) %s it alone held"
+            % (leg + 1, ", ".join(str(p + 1) for p in steps["points"]))
+        )
     return _apply(sketch, leg, steps)
 
 
 def _follower(steps):
-    """follow(geo, pos=0) through removals [(line, {(line, end): stand-in})] done in order."""
+    """follow(geo, pos=0) through removals [(line, {(line, end): stand-in, "gone": [curves
+    deleted]})] done in order. An old corner point that went: None."""
 
     def follow(geo, pos=0):
         for leg, reps in steps:
+            gone = reps.get("gone", (leg,))
             if geo == leg:
                 if (leg, pos) not in reps:
                     return None
                 geo, pos = reps[(leg, pos)]
-            elif geo > leg:
-                geo -= 1
+            elif geo in gone:
+                return None
+            else:
+                geo -= sum(1 for g in gone if g < geo)
         return geo, pos
 
     return follow
 
 
-def dissolve_all(sketch, legs):
-    """dissolve() each used-up line of `legs` (geometry indices), the highest first so the
-    others keep their numbers until their turn. Returns follow(geo, pos=0): where a curve (a
-    point) of the sketch as it was is now: (geo, pos); a removed line's end: its stand-in;
-    None for a removed line itself."""
+def dissolve_all(sketch, legs, keep=()):
+    """dissolve() each used-up line of `legs` (geometry indices), the highest first; one
+    that stays is tried again once the others went (an old corner point at the end of one
+    used-up line and on the next can go only with the second of them). keep: points that
+    never go with a line (as numbered now). Returns follow(geo, pos=0): where a curve (a point)
+    of the sketch as it was is now: (geo, pos); a removed line's end: its stand-in; None for a
+    removed line itself. follow.stayed: [sentences: the lines that stay as construction lines,
+    and why]."""
     steps = []
-    left = sorted(set(legs), reverse=True)
-    for n, leg in enumerate(left):
-        reps = dissolve(sketch, leg, avoid=set(left[n + 1 :]))
-        if reps is not None:
-            steps.append((leg, reps))
-    return _follower(steps)
+    pending = sorted(set(legs), reverse=True)  # (numbered as the sketch was)
+    reasons = {}
+    for _round in range(len(pending) + 1):
+        went = False
+        left = []
+        for leg in pending:
+            follow = _follower(steps)
+            now = follow(leg)
+            if now is None:
+                continue
+            others = {f[0] for f in (follow(o) for o in pending if o != leg) if f is not None}
+            kept = {f[0] for f in (follow(k) for k in keep) if f is not None}
+            said = []
+            reps = dissolve(sketch, now[0], avoid=others, keep=kept, stayed=said)
+            if reps is None:
+                left.append(leg)
+                reasons[leg] = said
+                continue
+            steps.append((now[0], reps))
+            reasons.pop(leg, None)
+            went = True
+        pending = left
+        if not went or not pending:
+            break
+    stayed = []
+    for leg in pending:
+        for text in reasons.get(leg, []):
+            log("sketch: %s" % text)
+            stayed.append(text)
+    follow = _follower(steps)
+    follow.stayed = stayed
+    return follow
 
 
 def _ends(g):

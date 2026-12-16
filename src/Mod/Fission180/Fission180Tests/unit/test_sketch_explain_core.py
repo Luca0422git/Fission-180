@@ -376,6 +376,29 @@ class PadlockTests(unittest.TestCase):
         self.assertEqual(core.freedom_note(0, False, [2], [5]), "Conflicting constraint #2")
         self.assertEqual(core.constraint_numbers([0]), "#0")
 
+    def test_freedom_note_says_all_freecads_line_says(self):
+        # 2026-12-16: FreeCAD's own solver line (counted from 1) is hidden under the palette:
+        # the note says everything it said, in its order, counted from 0
+        self.assertEqual(core.freedom_note(0, False, malformed=[4]), "Broken constraint #4")
+        self.assertEqual(
+            core.freedom_note(0, False, partial=[3, 8]), "Partly redundant constraints #3, #8"
+        )
+        self.assertEqual(core.freedom_note(2, False, failed=True), "The solver found no solution")
+        # FreeCAD's order: conflicting, malformed, redundant, partly redundant, failed, freedom
+        self.assertEqual(
+            core.freedom_note(0, False, [1], [2], malformed=[3]), "Conflicting constraint #1"
+        )
+        self.assertEqual(
+            core.freedom_note(0, False, [], [2], malformed=[3], partial=[4]), "Broken constraint #3"
+        )
+        self.assertEqual(
+            core.freedom_note(0, False, [], [2], partial=[4], failed=True), "Redundant constraint #2"
+        )
+        self.assertEqual(
+            core.freedom_note(3, False, partial=[4], failed=True), "Partly redundant constraint #4"
+        )
+        self.assertEqual(core.freedom_note(3, True, failed=True), "The solver found no solution")
+
 
 class ParameterTests(unittest.TestCase):
     def test_bad_sizes(self):

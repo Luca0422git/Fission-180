@@ -449,12 +449,22 @@ def constraint_numbers(indices, limit=3):
     return text + (" +%d" % more if more > 0 else "")
 
 
-def freedom_note(dof, locked, conflicting=False, redundant=False):
+def freedom_note(dof, locked, conflicting=False, redundant=False, malformed=False, partial=False,
+                 failed=False):
     """The Sketch Palette's note: "Fully constrained", "2 left to define", "Redundant
-    constraint #100". conflicting / redundant: True, or the constraints' indexes (from 0,
-    as get_sketch gives them: Luca, 2026-12-15, FreeCAD's own "Redundant constraints: (101)"
-    counts from 1 and get_sketch said 100)."""
-    for found, word in ((conflicting, "Conflicting"), (redundant, "Redundant")):
+    constraint #100". conflicting / redundant / malformed / partial (partly redundant): True,
+    or the constraints' indexes (from 0, as get_sketch gives them: Luca, 2026-12-15, FreeCAD's
+    own "Redundant constraints: (101)" counts from 1 and get_sketch said 100). Everything
+    FreeCAD's own solver line says, in its order (2026-12-16: that line is hidden while the
+    palette shows, so one numbering is on screen): conflicting, broken, redundant, partly
+    redundant constraints, a solver that found no solution, then what is left to define (an
+    empty sketch: nothing, as in Fusion; FreeCAD's line said "Empty sketch")."""
+    for found, word in (
+        (conflicting, "Conflicting"),
+        (malformed, "Broken"),
+        (redundant, "Redundant"),
+        (partial, "Partly redundant"),
+    ):
         if not found:
             continue
         if found is True:
@@ -463,6 +473,8 @@ def freedom_note(dof, locked, conflicting=False, redundant=False):
         return "%s constraint%s %s" % (
             word, "" if len(found) == 1 else "s", constraint_numbers(found)
         )
+    if failed:
+        return "The solver found no solution"
     if locked:
         return "Fully constrained"
     if dof is None or dof <= 0:

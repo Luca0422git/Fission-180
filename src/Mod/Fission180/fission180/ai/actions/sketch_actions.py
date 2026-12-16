@@ -231,7 +231,7 @@ def add_to_sketch(ctx, args):
         added = list(range(first, len(sketch.Geometry)))
         doc.recompute()
         if "Invalid" in list(sketch.State):
-            raise UserError("The sketch became invalid (conflicting constraints).")
+            raise UserError(_invalid(sketch))
         return added, merged
 
     before = _broken(doc)
@@ -287,6 +287,38 @@ def _broken(doc):
     from ..executor import _broken as broken
 
     return broken(doc)
+
+
+def _invalid(sketch):
+    """Why a change left the sketch invalid, in words (it is then taken back): conflicting,
+    redundant or broken constraints, numbered from 0 as get_sketch numbers them (2026-12-16:
+    it always said "conflicting", also of a redundant constraint)."""
+    head = "Not done: it would leave the sketch invalid"
+    try:
+        from ... import sketch_explain
+
+        sketch.solve()
+        for found, what in (
+            (sketch.ConflictingConstraints, "conflicting constraint%s %s: they cannot all be met"),
+            (sketch.RedundantConstraints, "redundant constraint%s %s: the others already say it"),
+            (
+                getattr(sketch, "PartiallyRedundantConstraints", []),
+                "partly redundant constraint%s %s: the others already say part of it",
+            ),
+            (sketch.MalformedConstraints, "broken constraint%s %s"),
+        ):
+            found = sorted(i - 1 for i in found or [] if i > 0)
+            if not found:
+                continue
+            numbers = ", ".join("#%d" % i for i in found)
+            text, _n = sketch_explain.words(sketch, found)
+            named = (" (%s)" % text) if text else ""
+            return "%s, with %s." % (
+                head, what % ("" if len(found) == 1 else "s", numbers + named)
+            )
+    except Exception as exc:
+        warn("AI: %s" % exc)
+    return head + " (the solver found no solution)."
 
 
 # -- constraints --------------------------------------------------------------------------------
@@ -1125,7 +1157,7 @@ def sketch_draw(ctx, args):
             )
         doc.recompute()
         if "Invalid" in list(sketch.State):
-            raise UserError("The sketch became invalid (conflicting constraints).")
+            raise UserError(_invalid(sketch))
         return list(range(first, len(sketch.Geometry))), merged
 
     before = _broken(doc)
@@ -1211,7 +1243,10 @@ def _fillet(sketch, args, construction):
     except (RuntimeError, ValueError) as exc:
         raise UserError("fillet: %s (a smaller radius may fit)." % exc)
     made = tool.made or {}
-    return "fillet arcs %s, radius %g mm" % (made.get("arcs"), float(args["radius"]))
+    text = "fillet arcs %s, radius %g mm" % (made.get("arcs"), float(args["radius"]))
+    for sentence in tools.SketchFillet.words(tool):
+        text += "; " + sentence[0].lower() + sentence[1:].rstrip(".")
+    return text
 
 
 def _chamfer(sketch, args, construction):
@@ -1256,6 +1291,7 @@ def _chamfer(sketch, args, construction):
             words.append("line %s" % (tool.made or {}).get("line"))
             if tool.note:
                 words.append(tool.note)
+            words += [w.rstrip(".") for w in (tool.made or {}).get("stayed") or []]
     except (RuntimeError, ValueError) as exc:
         raise UserError("chamfer: %s." % exc)
     finally:
@@ -1357,7 +1393,7 @@ def sketch_modify(ctx, args):
         sketch.solve()
         doc.recompute()
         if "Invalid" in list(sketch.State):
-            raise UserError("The sketch became invalid (conflicting constraints).")
+            raise UserError(_invalid(sketch))
         return words, list(range(first, len(sketch.Geometry)))
 
     before = _broken(doc)
@@ -1489,7 +1525,7 @@ def sketch_pattern(ctx, args):
         sketch.solve()
         doc.recompute()
         if "Invalid" in list(sketch.State):
-            raise UserError("The sketch became invalid (conflicting constraints).")
+            raise UserError(_invalid(sketch))
         return list(range(first, len(sketch.Geometry))), note
 
     before = _broken(doc)
