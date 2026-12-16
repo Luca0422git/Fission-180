@@ -23,6 +23,11 @@ G  Chamfer again (Two distances remembered), Distance and angle: Distance and An
    line at 30 degrees to it; Cancel: nothing made, nothing left.
 H  Chamfer, the corner (40,0), the same corner again: dropped; the corner (0,30): picked;
    Esc: nothing made, nothing left.
+I  A small feature (2026-12-16): a 2 x 2 square hole (18,13)-(20,15) in the plate. Chamfer,
+   its corner (20,13): the distance arrow runs along the bottom side over its other corner
+   (18,13) (checked: the arrow's own hit test takes that corner's pixel). On that corner the
+   corner wins (before, a click there grabbed the arrow): it lights up, the dot sits on it,
+   the arrow stays unlit, and a click moves the chamfer to it. Esc: nothing made.
 """
 
 import math
@@ -421,6 +426,83 @@ def h_nothing():
     nothing_left("H", s["count"])
 
 
+# -- I -----------------------------------------------------------------------------------------
+HOLE = [(18, 13), (20, 13), (20, 15), (18, 15)]
+
+
+def i_hole():
+    import Part
+    import Sketcher
+
+    doc = App.ActiveDocument
+    doc.openTransaction("Hole")
+    sketch = sk()
+    first = len(sketch.Geometry)
+    for k in range(4):
+        a, b = HOLE[k], HOLE[(k + 1) % 4]
+        sketch.addGeometry(Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)))
+    for k in range(4):
+        sketch.addConstraint(Sketcher.Constraint("Coincident", first + k, 2, first + (k + 1) % 4, 1))
+    sketch.solve()
+    doc.commitTransaction()
+    doc.recompute()
+    s["hole"] = first
+    s["count"] = len(sketch.Geometry)
+    si.menu_item("MODIFY", "Chamfer")
+
+
+def i_corner():
+    h.wait_for(lambda: panel() is not None, "the CHAMFER panel")
+    st.click(V(20, 13, 0), towards=V(1.0, -0.6, 0))
+
+
+def i_under_arrow():
+    t = chamfering()
+    first = s["hole"]
+    h.check("I: the hole's corner (20,13) picked", t is not None and sorted(t.picks) == [first, first + 1], t and t.picks)
+    a = arrow("distance")
+    h.check(
+        "I: the distance arrow runs along the bottom side over its other corner (18,13)",
+        a is not None and t.arrows.at(a._screen((18, 13))) == "distance",
+        a and (a.foot, a.tip(), a._screen(a.foot), a._screen(a.tip()), a._screen((18, 13))),
+    )
+    st.hover(V(18, 13, 0), towards=V(-1.0, -0.6, 0))
+
+
+def i_corner_wins():
+    t = chamfering()
+    hover = t.hover if t is not None else None
+    h.check(
+        "I: on it, the corner wins: it is what a click takes",
+        hover is not None and hover[0] == "corner" and st.vnear(V(hover[3][0], hover[3][1], 0), V(18, 13, 0)),
+        hover,
+    )
+    h.check("I: ...its two sides light up", len(st.preview().get("marks", [])) == 2, st.preview().get("marks"))
+    dot = t.preview.drawn().get("dot") if t is not None else None
+    h.check("I: ...the dot sits on it", bool(dot) and st.vnear(V(dot[0][0], dot[0][1], 0), V(18, 13, 0)), dot)
+    a = arrow("distance")
+    h.check("I: ...and the arrow stays unlit", a is not None and not a.hot, a and a.hot)
+    h.shot("I-corner-under-arrow")
+    st.click(V(18, 13, 0), towards=V(-1.0, -0.6, 0))
+
+
+def i_moved():
+    t = chamfering()
+    first = s["hole"]
+    h.check(
+        "I: the click moved the chamfer to (18,13) (it did not grab the arrow)",
+        t is not None and sorted(t.picks) == [first, first + 3] and t._grab is None,
+        t and (t.picks, t._grab),
+    )
+    h.check("I: the chamfer shows there", t is not None and t.now.get("ok") and st.vnear(V(*t.now["point"], 0), V(18, 13, 0)), t and t.now)
+    st.esc()
+
+
+def i_nothing():
+    h.settle("Esc")
+    nothing_left("I", s["count"])
+
+
 def finish():
     h.ribbon("Finish Sketch")
 
@@ -454,6 +536,12 @@ STEPS = st.start_steps("ChamferPanel") + [
     h_dropped,
     h_other,
     h_nothing,
+    i_hole,
+    i_corner,
+    i_under_arrow,
+    i_corner_wins,
+    i_moved,
+    i_nothing,
     finish,
     end,
 ]

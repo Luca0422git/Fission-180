@@ -166,6 +166,23 @@ def on_arrow(p, foot, tip, slack=GRAB_SLACK_PX):
     return across <= SHAFT_RADIUS_PX + OUTLINE_PX + slack
 
 
+def arrow_or_target(arrow, target, point_sized):
+    """What a press at the pointer takes when a drag arrow and a click target may both be
+    under it: (arrow, None) grabs the arrow, (None, target) clicks the target (either may be
+    None: nothing there).
+
+    A point-sized target (a corner a click picks, or drops when it is picked already:
+    `point_sized` true) wins over an arrow lying across it, as in other CAD programs: on a
+    small feature (a 4 mm tab at R2) the arrow of one corner lies over the next corner, and
+    that corner could not be picked (2026-12-16). Anywhere else along the arrow the arrow
+    wins, over a curve under it too (the curve can be clicked beside the arrow)."""
+    if target is not None and point_sized:
+        return None, target
+    if arrow:
+        return arrow, None
+    return None, target
+
+
 def arc_span(radius_mm, mm_per_px, reach_px=ARC_REACH_PX):
     """Half the angle (degrees) of the thin arc a disc rides on: `reach_px` pixels of arc
     on each side of it at `radius_mm` from its centre, at most a half turn."""

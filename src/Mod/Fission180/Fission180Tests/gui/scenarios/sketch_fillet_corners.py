@@ -21,10 +21,17 @@ D  A second rectangle 40 x 30 at x = 60: its corners (60, 0) and (100, 0) share 
    panel says so; Enter: two arcs of 20 meeting at (80, 0), the used-up side gone (no
    stub, no construction line), and the pointer says so.
 E  Luca's tab (the verifier, 2026-12-16), fully dimensioned at x 120-140, y -60 to -26: its
-   4 mm tab's four corners clicked, 2, Tab, Enter (as the verifier did): four arcs of exactly
-   R2, one Radius 2 that drives and the other three Equal to it; the tab's three 4 mm
-   dimensions (its sides, used up) are references now, and the pointer says so; nothing
-   redundant (OK left the Radius redundant), no construction line.
+   4 mm tab's four corners clicked as a person reads them (top left, top right, bottom left,
+   bottom right), 2, Tab, Enter (as the verifier did): four arcs of exactly R2, one Radius 2
+   that drives and the other three Equal to it; the tab's three 4 mm dimensions (its sides,
+   used up) are references now, and the pointer says so; nothing redundant (OK left the
+   Radius redundant), no construction line.
+   The radius arrow stands on the first corner's arc and points down across the tab, over
+   the bottom right corner (checked: the arrow's own hit test takes that corner's pixel).
+   On that corner the corner wins (2026-12-16; before, the click grabbed the arrow and the
+   corner could not be picked): it lights up with its arc, the dot sits on it, the arrow
+   stays unlit, and the click picks it. Further along the arrow, off the corners, the arrow
+   still lights up and a press there grabs it.
 """
 
 import FreeCAD as App
@@ -309,28 +316,120 @@ def e_fillet():
     si.menu_item("MODIFY", "Fillet")
 
 
-# (the inner corners first: the radius arrow stands on the first corner's arc, and on a top
-# corner it points down across the tab, over the corner below it)
-def e_first():
-    st.click(V(132, -30, 0), towards=V(1.0, 0.3, 0))
+def radius_arrow():
+    t = st.tool()
+    if t is None or t.arrows is None:
+        return None
+    a = t.arrows.items.get("radius")
+    return a if a is not None and a.attached else None
+
+
+def on_arrow(point):
+    """The name of the arrow whose grab zone covers the sketch point's pixel (the tool's own
+    hit test, in the arrows' pixels), or None."""
+    t, a = st.tool(), radius_arrow()
+    if t is None or a is None:
+        return None
+    return t.arrows.at(a._screen(point))
+
+
+def e_first():  # (the tab's corners as a person reads them: top left first)
+    st.click(V(128, -26, 0), towards=V(-1.0, 0.6, 0))
 
 
 def e_second():
     t = st.tool()
     h.check("E the first tab corner picked", t is not None and len(t.corners) == 1, t and t.corners)
-    st.click(V(128, -30, 0), towards=V(-1.0, 0.3, 0))
+    st.click(V(132, -26, 0), towards=V(1.0, 0.6, 0))
 
 
 def e_third():
     t = st.tool()
     h.check("E the second tab corner picked", t is not None and len(t.corners) == 2, t and t.corners)
-    st.click(V(132, -26, 0), towards=V(1.0, 0.6, 0))
+    st.click(V(128, -30, 0), towards=V(-1.0, 0.3, 0))
 
 
-def e_fourth():
+def e_under_arrow():
     t = st.tool()
     h.check("E the third tab corner picked", t is not None and len(t.corners) == 3, t and t.corners)
-    st.click(V(128, -26, 0), towards=V(-1.0, 0.6, 0))
+    a = radius_arrow()
+    h.check(
+        "E the radius arrow lies over the bottom right corner (132, -30)",
+        on_arrow(V(132, -30, 0)) == "radius",
+        a and (a.foot, a.tip(), a._screen((132, -30))),
+    )
+    st.hover(V(132, -30, 0), towards=V(1.0, 0.3, 0))
+
+
+def e_corner_wins():
+    t = st.tool()
+    hover = t.hover if t is not None else None
+    h.check(
+        "E on it, the corner wins: it is what a click takes",
+        hover is not None and hover[0] == "corner" and st.near(hover[3][0], 132) and st.near(hover[3][1], -30),
+        hover,
+    )
+    marks = st.preview().get("marks", [])
+    h.check("E ...its two sides and its arc light up", len(marks) == 3, len(marks))
+    dot = tool_dot()
+    h.check(
+        "E ...the dot sits on it",
+        dot is not None and st.near(dot[0], 132) and st.near(dot[1], -30),
+        dot,
+    )
+    a = radius_arrow()
+    h.check("E ...and the arrow stays unlit", a is not None and not a.hot, a and a.hot)
+    h.shot("E-corner-under-arrow")
+    st.click(V(132, -30, 0), towards=V(1.0, 0.3, 0))
+
+
+def e_arrow_elsewhere():
+    t = st.tool()
+    h.check(
+        "E the corner under the arrow is picked (the click did not grab the arrow)",
+        t is not None and len(t.corners) == 4 and t._grab is None,
+        t and (t.corners, t._grab),
+    )
+    a = radius_arrow()
+    if not h.check("E the arrow is still there", a is not None):
+        return
+    # the point on the arrow farthest from every corner on the screen (the whole 4 mm tab is
+    # under 20 px wide at this zoom): there no corner snaps, so the arrow is what a press takes
+    from fission180 import sketch_infer
+
+    reach = sketch_infer.snap_pixels() + 2.0
+    corners = [a._screen(c) for c in TAB]
+    foot, tip = a.foot, a.tip()
+    best = (0.0, None, None)
+    for n in range(10, 91):
+        share = n / 100.0
+        p = (foot[0] + share * (tip[0] - foot[0]), foot[1] + share * (tip[1] - foot[1]))
+        q = a._screen(p)
+        gap = min(((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2) ** 0.5 for c in corners)
+        if gap > best[0]:
+            best = (gap, V(p[0], p[1], 0), q)
+    s["off"] = best[1] if best[0] > reach else None
+    if not h.check(
+        "E a point on the arrow away from the corners",
+        s["off"] is not None and t.arrows.at(best[2]) == "radius",
+        (best, reach, a._screen(foot), a._screen(tip), corners),
+    ):
+        return
+    st.hover(s["off"], towards=V(0.0, -1.0, 0))
+
+
+def e_arrow_lit():
+    if s.get("off") is None:
+        return  # (no such point: said in e_arrow_elsewhere)
+    t = st.tool()
+    a = radius_arrow()
+    h.check("E ...there the arrow lights up (it is grabbed there)", a is not None and a.hot, a and a.hot)
+    h.check("E ...and no corner is lit", t is not None and t.hover is None, t and t.hover)
+    pos = st.press(s["off"])
+    t = st.tool()
+    h.check("E ...and a press there grabs it", t is not None and t._grab is not None, t and t._grab)
+    st.release(pos)  # (not moved: the radius stays)
+    st.hover(V(130, -40, 0))  # off the arrow again
 
 
 def e_type():
@@ -417,7 +516,10 @@ h.run(
         e_first,
         e_second,
         e_third,
-        e_fourth,
+        e_under_arrow,
+        e_corner_wins,
+        e_arrow_elsewhere,
+        e_arrow_lit,
         e_type,
         e_held,
         e_check,
