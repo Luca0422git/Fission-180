@@ -97,7 +97,7 @@ _STATE = {
     "overhang": 0,
     "corners": {},  # (shape, kind, group) -> the one run builds that corner at a small size
     "plain": False,  # the group just built was the kernel's one run of it on the part itself
-    "pick": None,  # (kind, shape, items) of the blend first() / retry() build (strays())
+    "pick": None,  # (kind, shape, items) of the blend first() / retry() build (_picking)
 }
 _KEEP_CORNERS = 64
 _KEEP_TWINS = 3
@@ -153,9 +153,17 @@ def blockers():
     return list(_STATE["blockers"])
 
 
-def _pick(kind, shape, items):
-    """first() / retry(): the blend being built, for sound()'s strays() check."""
+@contextlib.contextmanager
+def _picking(kind, shape, items):
+    """While first() / retry() build the blend of `items` on `shape` by their routes:
+    sound(result, shape) asks strays() about it (and only then: a check of a solid made
+    after the blend, or by a caller of its own, is not this blend's)."""
+    before = _STATE["pick"]
     _STATE["pick"] = (kind, shape, list(items or ()))
+    try:
+        yield
+    finally:
+        _STATE["pick"] = before
 
 
 def _picked_for(base):
@@ -169,10 +177,10 @@ def _picked_for(base):
 
 
 # -- checks and matching ---------------------------------------------------------------------
-def sound(result, base):
-    """A solid result worth keeping: closed, valid, and not more pieces than before; for the
-    blend first() / retry() are building on `base`, also one strays() finds nothing wrong
-    with (every route's result is checked here)."""
+def sound(result, base, kind=None, items=None):
+    """A solid result worth keeping: closed, valid, and not more pieces than before; and,
+    for the blend of `items` (of `kind`), or the one first() / retry() are building on
+    `base` (every route's result is checked here), one strays() finds nothing wrong with."""
     try:
         if result is None or result.isNull() or not result.Solids:
             return False
@@ -182,8 +190,8 @@ def sound(result, base):
             return False
         valid = bool(result.isValid()) and not blown(result, base)
         if valid:
-            pick = _picked_for(base)
-            if pick is not None and strays(pick[0], result, base, pick[2]):
+            pick = (kind, base, items) if items is not None else _picked_for(base)
+            if pick is not None and pick[2] and strays(pick[0], result, base, pick[2]):
                 valid = False
     except Exception:
         return False
@@ -797,12 +805,21 @@ def _through_thread(kind, shape, items, tag, once):
         return None  # a radius that changes along the edge: its ends are not the blank's
     try:
         result = once(kind, blank, carried, tag)
+        # (the blend is judged where it is built, on the part under the thread: cut again,
+        # the grooves' faces in the strip the bevel lands on lose area though no picked edge
+        # touches them, the turns of a thread's flank 1 to 5 mm up a 3 mm chamfer's shaft)
+        if strays(kind, result, blank, carried):
+            return None
         result = _cut_grooves(result, grooves)
         if result.ShapeType != "Solid" and len(result.Solids) == 1:
             result = result.Solids[0]
     except Exception:
         return None
-    return result if sound(result, shape) else None
+    pick, _STATE["pick"] = _STATE["pick"], None
+    try:
+        return result if sound(result, shape) else None
+    finally:
+        _STATE["pick"] = pick
 
 
 def _refined_shape(shape):
@@ -1323,7 +1340,6 @@ def first(kind, shape, items, tag, once):
 
     Returns the solid, None (nothing known: run the kernel) or raises Refused."""
     reset()
-    _pick(kind, shape, items)
     before = known(kind, shape, items, tag)
     if before is not None:
         if before[0] == "built":
@@ -1332,7 +1348,8 @@ def first(kind, shape, items, tag, once):
     if not items:
         return None
     try:
-        result = _first(kind, shape, items, tag, once)
+        with _picking(kind, shape, items):
+            result = _first(kind, shape, items, tag, once)
     except Refused as refused:
         _remember(kind, shape, items, tag, refused)
         raise
@@ -1436,14 +1453,14 @@ def retry(kind, shape, items, tag, once, error):
     the kernel's one run (`once(kind, shape, items, tag)`) failed with `error`. Returns the
     solid, or raises Refused (with the edges in the way when they were found)."""
     reset()
-    _pick(kind, shape, items)
     before = known(kind, shape, items, tag)
     if before is not None:
         if before[0] == "built":
             return before[1]
         raise before[1]
     try:
-        result = _retry(kind, shape, items, tag, once, error)
+        with _picking(kind, shape, items):
+            result = _retry(kind, shape, items, tag, once, error)
     except Refused as refused:
         _remember(kind, shape, items, tag, refused)
         raise

@@ -457,20 +457,27 @@ class StraysTests(unittest.TestCase):
             return "runs off"
 
         fillet_robust.strays = strays
-        fillet_robust._pick("fillet", base, [(3, 10.0, 1.0)])
-        self.assertFalse(fillet_robust.sound(_Part(), base))
-        self.assertEqual(asked, [("fillet", base, [(3, 10.0, 1.0)])])
-        # another part (a route's wider copy): not this blend's, not asked
-        self.assertTrue(fillet_robust.sound(_Part(), other))
-        self.assertEqual(len(asked), 1)
-        fillet_robust.strays = lambda *a: ""
+        with fillet_robust._picking("fillet", base, [(3, 10.0, 1.0)]):
+            self.assertFalse(fillet_robust.sound(_Part(), base))
+            self.assertEqual(asked, [("fillet", base, [(3, 10.0, 1.0)])])
+            # another part (a route's wider copy): not this blend's, not asked
+            self.assertTrue(fillet_robust.sound(_Part(), other))
+            self.assertEqual(len(asked), 1)
+        # the blend is over: a check of a solid of the caller's own is not this blend's
         self.assertTrue(fillet_robust.sound(_Part(), base))
+        self.assertEqual(len(asked), 1)
+        # the blend said outright (fillet_sets.kernel's check of the kernel's one run)
+        self.assertFalse(fillet_robust.sound(_Part(), base, "chamfer", [(4, 2.0, 2.0)]))
+        self.assertEqual(asked[-1], ("chamfer", base, [(4, 2.0, 2.0)]))
+        fillet_robust.strays = lambda *a: ""
+        self.assertTrue(fillet_robust.sound(_Part(), base, "chamfer", [(4, 2.0, 2.0)]))
 
     def test_nothing_picked_nothing_asked(self):
         fillet_robust.strays = lambda *a: "too far"
         base = _Part()
-        fillet_robust._pick("fillet", base, [])
-        self.assertTrue(fillet_robust.sound(_Part(), base))
+        with fillet_robust._picking("fillet", base, []):
+            self.assertTrue(fillet_robust.sound(_Part(), base))
+        self.assertTrue(fillet_robust.sound(_Part(), base, "fillet", []))
 
     def test_what_cannot_be_told_is_not_wrong(self):
         self.assertEqual(fillet_robust.strays("fillet", object(), object(), [(1, 1.0, 1.0)]), "")

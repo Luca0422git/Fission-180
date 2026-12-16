@@ -158,7 +158,8 @@ def kernel(kind, shape, items, tag=None):
             return early
         try:
             result = kernel_once(kind, shape, items, tag)
-            if fillet_robust.sound(result, shape):
+            # (sound: also that it stays where a blend of these edges can be: strays)
+            if fillet_robust.sound(result, shape, kind, items):
                 return result
             # OpenCASCADE also "succeeds" with a solid that is not one (open, or its faces
             # crossing: the Tensegrity's 40 mm chamfer): that is a failure like any other

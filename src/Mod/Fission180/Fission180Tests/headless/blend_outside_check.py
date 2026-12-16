@@ -23,7 +23,8 @@ Checks (each "blend outside OK|BAD <what>", then "blend outside done <n>"):
     built;
   * results the rule must keep, the same solid with and without it: tangent chains, corners,
     inside corners (bug 5's rounds cut flush past a ledge, a Variable inside corner the kernel
-    cuts flush itself), faces left split, slanted ends, Asymmetric, chamfers;
+    cuts flush itself), faces left split, slanted ends, Asymmetric, chamfers, the chamfer on a
+    modeled thread's end (judged on the part under the thread);
   * strays() on made-up results: a far face cut into ("runs off"), a block added on top
     ("too far");
   * what the rule costs on a plate with 144 holes (printed, not checked: a timing).
@@ -505,6 +506,38 @@ def case_kept():
         )
 
 
+def case_thread():
+    """The chamfer on a modeled thread's end (built on the part under the thread, the grooves
+    cut again: fillet_robust._through_thread) is judged on the part under the thread: cut
+    again, the turns of the grooves 1 to 5 mm up the shaft lose area though no picked edge
+    touches them (golden model book_chamfer_after_modeled_thread: 29457.434 mm3)."""
+    from Fission180Tests.headless import blend_benchmark as bench
+
+    doc, thread = bench._threaded_shaft()
+    shape = thread.Shape
+    info = blend.ShapeInfo(shape)
+    ends = [
+        "Face%d" % i
+        for i, f in enumerate(shape.Faces, start=1)
+        if type(f.Surface).__name__ == "Plane" and abs(f.BoundBox.ZMax) < 1e-6
+    ]
+
+    def build():
+        with fillet_robust.source(thread):
+            return blend.trial("chamfer", info, ends[:1], {"distance": 3.0})
+
+    before, after = _both(build)
+    _print(
+        _same(before, after)
+        and after[0] == "built"
+        and after[2] == "thread"
+        and abs(after[1] - 29457.43351) < 2e-5 * 29457.43351,
+        "kept: chamfer 3 on a modeled M33 thread's end (without the rule %s, with it %s)"
+        % (before, after),
+    )
+    App.closeDocument(doc.Name)
+
+
 # -- strays() on made-up results ----------------------------------------------------------------
 def case_made_up():
     shape = plate()
@@ -572,6 +605,7 @@ def main():
         case_plate_limits,
         case_ai,
         case_kept,
+        case_thread,
         case_made_up,
         case_cost,
     ):
