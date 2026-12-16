@@ -7,7 +7,7 @@ It builds the design step(s) `fillet_sets` (the golden models' step language).
 
 ## What it does
 
-Fusion's Fillet or Chamfer dialog with several selection sets in one step (the "+" rows): each set picks edges / faces / features and has its own size. Fillet rows: radius, radius_type constant | chord (chord) | variable (start, end, points [[position 0..1, radius]]), tangent_chain. Chamfer rows (kind chamfer): chamfer_type equal | two | angle, distance, distance2, angle, flip. tangent_chain (the step's, default true). All lengths are in millimetres (mm) and all angles in degrees.
+Fusion's Fillet or Chamfer dialog with several selection sets in one step (the "+" rows): each set picks edges / faces / features and has its own size. Fillet rows: radius, radius_type constant | chord (chord) | variable (start, end, points [[position 0..1, radius(, run)]]: any number of edges; connected edges are one run from start to end, one radius at every corner; each separate edge is a run of its own) | asymmetric (distance on one face, distance2 on the other, flip swaps them: an elliptical round), tangent_chain. Chamfer rows (kind chamfer): chamfer_type equal | two | angle, distance, distance2, angle, flip. tangent_chain (the step's, default true). All lengths are in millimetres (mm) and all angles in degrees.
 
 ## Arguments
 
@@ -57,6 +57,8 @@ Done: AI: Fillet (2 sets). Its id is 'Fillet1'. Bodies now: Body1: 23744.6 mm3, 
 
 - 3 mm on the top edges and 1 mm on the vertical edges, one step:
   `{"sets": [{"edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}, "radius": 3}, {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius": 1}]}`
+- variable 1 to 3 mm round the top (one run, it closes where it starts) and an asymmetric round 1 / 2 mm on the vertical edges:
+  `{"sets": [{"edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}, "radius_type": "variable", "start": 1, "end": 3}, {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius_type": "asymmetric", "distance": 1, "distance2": 2}]}`
 
 ## See also
 

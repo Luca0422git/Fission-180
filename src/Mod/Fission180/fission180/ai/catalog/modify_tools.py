@@ -120,7 +120,12 @@ def _extra_fillet_sets(args, problems):
                 problems.append("%s: radius_type variable needs start / end (and points)" % where)
             if rtype == "constant" and "radius" not in row:
                 problems.append("%s: radius is missing" % where)
-            for key in ("chamfer_type", "distance", "distance2", "angle", "flip"):
+            if rtype == "asymmetric" and "distance" not in row:
+                problems.append("%s: radius_type asymmetric needs distance (and distance2)" % where)
+            chamfer_only = ("chamfer_type", "angle")
+            if rtype != "asymmetric":
+                chamfer_only += ("distance", "distance2", "flip")
+            for key in chamfer_only:
                 if key in row:
                     problems.append("%s.%s is a chamfer field (kind chamfer)" % (where, key))
         else:
@@ -138,16 +143,20 @@ _SET_ROW = obj(
         "features": step_ids("the edges these steps made"),
         "tangent_chain": boolean("this set's Tangent Chain"),
         "radius": positive("constant radius (mm)"),
-        "radius_type": enum(["constant", "chord", "variable"], default="constant"),
+        "radius_type": enum(["constant", "chord", "variable", "asymmetric"], default="constant"),
         "chord": positive("chord length (mm)"),
-        "start": positive("variable: radius at the start (mm)"),
-        "end": positive("variable: radius at the end (mm)"),
-        "points": array(kit.numbers(2), "variable: [[position 0..1, radius], ...]"),
+        "start": positive("variable: radius at the start of each run of connected edges (mm)"),
+        "end": positive("variable: radius at the end of each run (mm)"),
+        "points": array(
+            array(dict(type="number"), "", 2, 3),
+            "variable: [[position 0..1 along the run, radius(, run: 0 = the run of the "
+            "first picked edge, 1 = the next...)], ...]",
+        ),
         "chamfer_type": enum(["equal", "two", "angle"], default="equal"),
-        "distance": positive("mm"),
-        "distance2": positive("mm"),
+        "distance": positive("mm (chamfer; fillet asymmetric: Distance 1)"),
+        "distance2": positive("mm (chamfer two distances; fillet asymmetric: Distance 2)"),
         "angle": number("degrees", above=0, maximum=89),
-        "flip": boolean(),
+        "flip": boolean("swap the faces distance and distance2 are measured on"),
     },
     description="one selection set (a row of the dialog)",
 )
@@ -159,8 +168,11 @@ define(
     'Fusion\'s Fillet or Chamfer dialog with several selection sets in one step (the "+" '
     "rows): each set picks edges / faces / features and has its own size. Fillet rows: "
     "radius, radius_type constant | chord (chord) | variable (start, end, points [[position "
-    "0..1, radius]]), tangent_chain. Chamfer rows (kind chamfer): chamfer_type equal | two | "
-    "angle, distance, distance2, angle, flip. tangent_chain (the step's, default true). " + UNITS,
+    "0..1, radius(, run)]]: any number of edges; connected edges are one run from start to "
+    "end, one radius at every corner; each separate edge is a run of its own) | asymmetric "
+    "(distance on one face, distance2 on the other, flip swaps them: an elliptical round), "
+    "tangent_chain. Chamfer rows (kind chamfer): chamfer_type equal | two | angle, distance, "
+    "distance2, angle, flip. tangent_chain (the step's, default true). " + UNITS,
     schema(
         {
             "kind": enum(["fillet", "chamfer"], default="fillet"),
@@ -187,7 +199,27 @@ define(
                 ]
             },
             "3 mm on the top edges and 1 mm on the vertical edges, one step",
-        )
+        ),
+        example(
+            {
+                "sets": [
+                    {
+                        "edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4},
+                        "radius_type": "variable",
+                        "start": 1,
+                        "end": 3,
+                    },
+                    {
+                        "edges": {"type": "line", "parallel": [0, 0, 1], "count": 4},
+                        "radius_type": "asymmetric",
+                        "distance": 1,
+                        "distance2": 2,
+                    },
+                ]
+            },
+            "variable 1 to 3 mm round the top (one run, it closes where it starts) and an "
+            "asymmetric round 1 / 2 mm on the vertical edges",
+        ),
     ],
 )
 

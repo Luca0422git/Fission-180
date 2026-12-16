@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Tangent Chain off, and the refusals of Variable on a closed tangent chain. A slot (two
-straight sides, two half circles) has one closed chain of tangent edges round its top.
-With Tangent Chain on (Fusion's default) a click on the straight edge rounds the whole loop;
-turned off, only that straight edge is rounded (OpenCASCADE always rounds the whole chain:
-Fission 180 puts the material back along the other edges, cut square at the corner). Variable
-on the closed loop is refused with the reason; with Tangent Chain off it works on the one
-edge. Continuity G2 and Corner Type Setback are greyed with the reason. Only real input.
+"""Tangent Chain off, and Variable on a closed tangent chain. A slot (two straight sides, two
+half circles) has one closed chain of tangent edges round its top. With Tangent Chain on
+(Fusion's default) a click on the straight edge rounds the whole loop; turned off, only that
+straight edge is rounded (OpenCASCADE always rounds the whole chain: Fission 180 puts the
+material back along the other edges, cut square at the corner). Variable on the closed loop
+builds with Start = End (bug 6: a loop returns to its start); a different End is refused with
+the reason (the loop goes on smoothly where it starts: no step can be built there); with
+Tangent Chain off it works on the one edge. Continuity G2 and Corner Type Setback are greyed
+with the reason. Only real input.
 
 A round of radius r on an outside 90 degree edge of length L removes L r^2 (1 - pi/4); on
 the rim of a round boss of radius R it removes, by Pappus, 2 pi (R - xbar) r^2 (1 - pi/4)
@@ -91,11 +93,23 @@ def chain_back_on():
         b.choose(p.radius_type, "Variable")
 
 
+def variable_loop():
+    p = b.blend_panel()
+    text = p.message.text() if p else ""
+    h.check("Variable on the closed loop, Start = End = 1: built", text == "", text)
+    v = h.solid_volume()
+    h.check("the same round as Constant 1", b.close(v, s["v0"] - loop(1)), v)
+    if p:
+        b.type_into(p.end_field.widget, "1.5")
+
+
 def variable_refused():
     p = b.blend_panel()
     text = p.message.text() if p else ""
     h.check(
-        "Variable on the closed loop is refused with the reason", "all the way round" in text, text
+        "a different End Radius on the closed loop is refused with the reason",
+        "all the way round" in text and "Start and End Radius must be the same" in text,
+        text,
     )
     h.check("the preview keeps the last good result", b.close(h.solid_volume(), s["v0"] - loop(1)))
     h.task_button("OK")
@@ -200,6 +214,7 @@ h.run(
         chain_on,
         chain_off,
         chain_back_on,
+        variable_loop,
         variable_refused,
         ok_refused,
         variable_one_edge,

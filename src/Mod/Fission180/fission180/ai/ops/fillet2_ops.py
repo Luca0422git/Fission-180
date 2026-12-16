@@ -5,9 +5,13 @@ core.Builder when the package is imported.
 
   {"op": "fillet_sets", "id": "f1", "kind": "fillet" | "chamfer", "tangent_chain": true,
    "sets": [{"edges": sel, "faces": sel, "features": [step ids], "tangent_chain": false,
-             "radius": 1, "radius_type": "constant" | "chord" | "variable", "chord": 3,
-             "start": 1, "end": 1.5, "points": [[0.5, 3]]}, ...]}
-      Fusion's selection sets: one row each, one step. Chamfer rows take "chamfer_type"
+             "radius": 1, "radius_type": "constant" | "chord" | "variable" | "asymmetric",
+             "chord": 3, "start": 1, "end": 1.5, "points": [[0.5, 3], [0.25, 2, 1]],
+             "distance": 2, "distance2": 4, "flip": false}, ...]}
+      Fusion's selection sets: one row each, one step. Variable: connected edges are one
+      run (start radius at its start, end radius at its end), a separate edge a run of its
+      own; a point's third number is its run. Asymmetric: "distance" on one face,
+      "distance2" on the other ("flip" swaps them). Chamfer rows take "chamfer_type"
       (equal / two / angle), "distance", "distance2", "angle", "flip".
   {"op": "rule_fillet", "id": "r1", "radius": 1, "rule": "all" | "between",
    "faces": sel, "features": [step ids], "faces2": sel, "features2": [step ids],

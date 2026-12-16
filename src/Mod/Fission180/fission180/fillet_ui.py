@@ -77,7 +77,8 @@ ROUND_HELP = (
     "themselves."
 )
 VARIABLE_HELP = (
-    "Click on the picked edge to add a radius point there (or Add Point). ✕ drops the edge."
+    "Click on a picked edge to add a radius point there (or Add Point); click another edge "
+    "to add it to the set. ✕ drops the set's edges."
 )
 CLICK_SECONDS = 2.0  # a press on a Variable edge counts as "add a point" for this long
 
@@ -515,6 +516,7 @@ class BlendPanel(Panel):
         self.value_boxes = ValueBoxes(self)  # the value box next to each arrow
         self.fields = {}  # option name -> ValueField
         self.point_rows = []  # (position box, radius ValueField, remove button) of Variable
+        self.point_runs = []  # the label of each radius point's run (several runs only)
         self.formula_error = ""
         self.keep = None  # blend.References of the later steps (kept on their edges)
         self._saving = None
@@ -646,6 +648,23 @@ class BlendPanel(Panel):
             if group:
                 return i
         return self.active
+
+    def _largest_size(self, row):
+        """The size of fillet row `row` a "too big" is most likely about: the radius, the
+        chord, the largest of a Variable row's radii, the larger of Asymmetric's distances
+        (the limit the dialog then says is that one's)."""
+        data = self.spec["sets"][row]
+        rtype = data.get("radius_type", "constant")
+        if rtype == "chord":
+            return "chord"
+        if rtype == "variable":
+            sizes = [("start", float(data.get("start", 1.0))), ("end", float(data.get("end", 1.0)))]
+            sizes += [("pt%d" % k, float(p[1])) for k, p in enumerate(data.get("points", []))]
+            return max(sizes, key=lambda item: item[1])[0]
+        if rtype == "asymmetric":
+            d1, d2 = float(data.get("distance", 1.0)), float(data.get("distance2", 1.0))
+            return "distance2" if d2 > d1 else "distance"
+        return "radius"
 
     def _flat(self):
         """Every row's picks as one list (the step's Picks), with each row's count."""
@@ -795,6 +814,11 @@ class BlendPanel(Panel):
         elif rtype == "variable":
             size = "variable %s" % self._in_units(
                 row.get("start", 1.0), row.get("end", 1.0), joiner=" → "
+            )
+        elif rtype == "asymmetric":
+            size = "asymmetric %s%s" % (
+                self._in_units(row.get("distance", 1.0), row.get("distance2", 1.0)),
+                ", flipped" if row.get("flip") else "",
             )
         else:
             size = self._in_units(row.get("radius", 1.0))
@@ -1460,6 +1484,8 @@ class BlendPanel(Panel):
             count2 = len(self.refs2) + len(self.features2)
             self.select2_button.setText("%d selected" % count2 if count2 else "Select")
         self.select_button.setText("%d selected" % count if count else "Select")
+        if hasattr(self, "_remap_points"):
+            self._remap_points()
         if hasattr(self, "_rebuild_points"):
             self._rebuild_points()
         self._limit_cancel()  # a search for the old picks
@@ -1483,9 +1509,10 @@ class BlendPanel(Panel):
         return self._row_chained(self.active)
 
     def _variable_chain(self):
+        """The names of every edge the active Variable row rounds (all its runs)."""
         try:
             found = fillet_sets.chain_points(self.info, self.refs, self._chained())
-            return [n for n, _r, _a, _b in found]
+            return [found_edge[0] for found_edge in found]
         except Exception:
             return []
 
@@ -1498,33 +1525,43 @@ class BlendPanel(Panel):
             return False
         if time.time() - click[0] > CLICK_SECONDS:
             return False
-        position = fillet_sets.position_of(self.info, self.refs, click[2], self._chained())
-        if position is None:
+        found = fillet_sets.position_of(self.info, self.refs, click[2], self._chained())
+        if found is None:
             return False
-        return self._add_point(round(position, 3))
+        run, position = found
+        return self._add_point(round(position, 3), run)
 
-    def _add_point(self, position=None):
-        """A radius point at `position` (0..1; None: the middle of the widest gap) with the
-        radius the law has there now."""
+    def _add_point(self, position=None, run=0):
+        """A radius point at `position` (0..1) along run `run` of the set (fillet_core.runs:
+        its connected edges) with the radius the law has there now. None: the middle of the
+        widest gap of any run (in mm)."""
         row = self._variable_row()
         if row is None:
             self.help.setText("Pick the edge first, then add radius points on it.")
             return False
         points = [list(p) for p in row.get("points", [])]
-        marks = sorted([0.0, 1.0] + [p[0] for p in points])
+        chained = self._chained()
         if position is None:
-            gaps = [(b - a, (a + b) / 2.0) for a, b in zip(marks, marks[1:])]
-            position = round(max(gaps)[1], 3)
+            lengths = fillet_sets.run_lengths(self.info, self.refs, chained) or [1.0]
+            best = None
+            for k, length in enumerate(lengths):
+                marks = sorted([0.0, 1.0] + [p[0] for p in points if core.point_run(p) == k])
+                for a, b in zip(marks, marks[1:]):
+                    gap = (b - a) * length
+                    if best is None or gap > best[0] + 1e-9:
+                        best = (gap, k, (a + b) / 2.0)
+            run, position = best[1], round(best[2], 3)
+        marks = [0.0, 1.0] + [p[0] for p in points if core.point_run(p) == run]
         if any(abs(position - m) < 0.02 for m in marks):
             self.help.setText("There is already a radius point there.")
             return False
         try:
-            law = core.variable_points(row.get("start", 1.0), row.get("end", 1.0), points)
-            radius = round(core.law(law, position), 2)
-        except core.SetError:
+            _layout, laws = fillet_sets.variable_laws(self.info, row, self.refs, chained)
+            radius = round(core.law(laws[run], position), 2)
+        except (core.SetError, IndexError):
             radius = float(row.get("start", 1.0))
-        points.append([position, radius])
-        points.sort()
+        points.append([position, radius, run] if run else [position, radius])
+        points.sort(key=lambda p: (core.point_run(p), p[0]))
         row["points"] = points
         self.help.setText(
             "Radius point added at %g (radius %s)." % (position, self._in_units(radius))
@@ -2013,7 +2050,9 @@ class BlendPanel(Panel):
             if self.kind == "chamfer":
                 spots = blend.arrow_spots("chamfer", info, refs, row, toward)
             elif row.get("radius_type") == "variable":
-                spots = fillet_sets.variable_spots(info, row, refs, toward, self._chained())
+                spots = fillet_sets.variable_spots(info, row, refs, toward, self._row_chained(i))
+            elif row.get("radius_type") == "asymmetric":
+                spots = fillet_sets.asymmetric_spots(info, row, refs, self._row_chained(i))
             else:
                 spots = blend.arrow_spots("fillet", info, refs, row, toward)
                 if row.get("radius_type") == "chord":
@@ -2565,8 +2604,7 @@ class BlendPanel(Panel):
                 row = self._row_key()
                 what = "radius" if self.kind == "fillet" else "distance"
                 if row is not None and self.mode == "fillet":
-                    rtype = self.spec["sets"][row].get("radius_type", "constant")
-                    what = "chord" if rtype == "chord" else what
+                    what = self._largest_size(row)
             size = self._value(row, what)
             key = self._limit_key(row, what)
             good, good_known = self._good_size(row, what, key, size)
@@ -3045,6 +3083,13 @@ class FilletPanel(BlendPanel):
                     "The width of the round (from where it starts on one face to the other)",
                 ),
                 ("Variable", "variable", True, "Radius points along the edge"),
+                (
+                    "Asymmetric",
+                    "asymmetric",
+                    True,
+                    "A distance of its own on each of the edge's two faces (on a box edge "
+                    "the round is a quarter of an ellipse)",
+                ),
             ]
         )
         self.radius_type.currentIndexChanged.connect(self._radius_type_changed)
@@ -3053,6 +3098,16 @@ class FilletPanel(BlendPanel):
         self.chord_field, self.chord_label = self._size_field("Chord Length", "chord")
         self.start_field, self.start_label = self._size_field("Start Radius", "start")
         self.end_field, self.end_label = self._size_field("End Radius", "end")
+        self.distance1_field, self.distance1_label = self._size_field("Distance 1", "distance")
+        self.distance2_field, self.distance2_label = self._size_field("Distance 2", "distance2")
+        self.flip = QtWidgets.QToolButton()
+        self.flip.setText("⇄ Flip")
+        self.flip.setCheckable(True)
+        self.flip.setObjectName("Fission180FilletFlip")
+        self.flip.setToolTip("Swap the faces Distance 1 and Distance 2 are measured on")
+        self.flip.toggled.connect(self._flip_toggled)
+        self.flip_label = QtWidgets.QLabel("Flip")
+        self.layout.addRow(self.flip_label, self.flip)
         self.points_box = QtWidgets.QWidget()
         self.points_layout = QtWidgets.QVBoxLayout(self.points_box)
         self.points_layout.setContentsMargins(0, 0, 0, 0)
@@ -3119,6 +3174,8 @@ class FilletPanel(BlendPanel):
         for field in (self.start_field, self.end_field):
             self._show_row(field.widget, mode == "fillet" and rtype == "variable")
         self._show_row(self.points_box, mode == "fillet" and rtype == "variable")
+        for widget in (self.distance1_field.widget, self.distance2_field.widget, self.flip):
+            self._show_row(widget, mode == "fillet" and rtype == "asymmetric")
         self._show_row(self.rule_kinds, mode == "rule")
         self._show_row(self.round_info, mode == "full_round")
         self._show_row(self.continuity, mode != "full_round")
@@ -3144,6 +3201,9 @@ class FilletPanel(BlendPanel):
         self.chain.blockSignals(True)
         self.chain.setChecked(self._chained())
         self.chain.blockSignals(False)
+        self.flip.blockSignals(True)
+        self.flip.setChecked(bool(self.options.get("flip")) if self.mode == "fillet" else False)
+        self.flip.blockSignals(False)
         self._rebuild_points()
         self._update_visible()
 
@@ -3208,6 +3268,9 @@ class FilletPanel(BlendPanel):
                 return
             if rtype == "variable" and not row.get("points"):
                 row["start"] = row["end"] = float(row.get("radius", 1.0))
+            if rtype == "asymmetric" and row.get("radius_type") == "constant":
+                # (the same round on a box edge: it meets each face one radius away)
+                row["distance"] = row["distance2"] = float(row.get("radius", 1.0))
             if rtype == "chord" and row.get("radius_type") == "constant":
                 row["chord"] = round(core.radius_chord(row.get("radius", 1.0), math.pi / 2), 2)
             row["radius_type"] = rtype
@@ -3225,25 +3288,40 @@ class FilletPanel(BlendPanel):
             return
         row = self.options if self.mode == "fillet" else {}
         points = row.get("points", []) if row.get("radius_type") == "variable" else []
-        if len(points) == len(self.point_rows):
-            for (spin, field, _button), (position, radius) in zip(self.point_rows, points):
+        runs = 0
+        if points and self.info is not None and self.refs:
+            runs = fillet_sets.run_count(self.info, self.refs, self._chained())
+        labels = getattr(self, "point_runs", [])
+        if len(points) == len(self.point_rows) and len(labels) == len(points):
+            for (spin, field, _button), label, point in zip(self.point_rows, labels, points):
                 spin.blockSignals(True)
-                spin.setValue(float(position))
+                spin.setValue(float(point[0]))
                 spin.blockSignals(False)
-                field.set_value(float(radius))
+                field.set_value(float(point[1]))
+                self._show_run(label, point, runs)
             return
         for spin, field, button in self.point_rows:
             for widget in (spin, field.widget, button):
                 widget.hide()
                 widget.deleteLater()
+        for label in labels:
+            label.hide()
+            label.deleteLater()
+        self.point_runs = []
         for i in reversed(range(self.points_layout.count())):
             item = self.points_layout.itemAt(i)
             if item is not None and item.layout() is not None:
                 self.points_layout.takeAt(i)
         self.point_rows = []
-        for k, (position, radius) in enumerate(points):
+        for k, point in enumerate(points):
+            position, radius = point[0], point[1]
             line = QtWidgets.QHBoxLayout()
             line.setSpacing(4)
+            label = QtWidgets.QLabel("")
+            label.setObjectName("Fission180RadiusPointRun%d" % k)
+            self._show_run(label, point, runs)
+            line.addWidget(label)
+            self.point_runs.append(label)
             spin = QtWidgets.QDoubleSpinBox()
             spin.setObjectName("Fission180RadiusPointPosition%d" % k)
             spin.setDecimals(3)
@@ -3262,6 +3340,52 @@ class FilletPanel(BlendPanel):
             line.addWidget(button)
             self.points_layout.insertLayout(self.points_layout.count() - 1, line)
             self.point_rows.append((spin, field, button))
+
+    def _remap_points(self):
+        """The radius points of each Variable row stay on the edges they were on when the
+        set's edges change (a run is found again by its first edge; its number changes when
+        an edge picked before it joins or splits the runs); a point whose edges went is
+        dropped."""
+        anchors = getattr(self, "_anchors", {})
+        found = {}
+        for i, (row, refs) in enumerate(zip(self.spec["sets"], self.groups)):
+            if self.mode != "fillet" or row.get("radius_type") != "variable" or not refs:
+                continue
+            try:
+                edges = fillet_sets.chain_points(self.info, refs, self._row_chained(i))
+            except Exception:
+                continue
+            firsts = {}
+            for name, _rev, _s0, _s1, run in edges:
+                firsts.setdefault(run, name)
+            now = [firsts[k] for k in sorted(firsts)]
+            found[i] = now
+            before = anchors.get(i)
+            if not before or before == now or not row.get("points"):
+                continue
+            where = {name: run for name, _rev, _s0, _s1, run in edges}
+            kept = []
+            for point in row["points"]:
+                old = core.point_run(point)
+                if old >= len(before) or before[old] not in where:
+                    continue
+                run = where[before[old]]
+                kept.append([point[0], point[1], run] if run else [point[0], point[1]])
+            kept.sort(key=lambda p: (core.point_run(p), p[0]))
+            row["points"] = kept
+        self._anchors = found
+
+    @staticmethod
+    def _show_run(label, point, runs):
+        """The number of the run (connected edges of the set) a radius point is on, shown
+        only when the set has more than one."""
+        run = core.point_run(point)
+        label.setText("%d:" % (run + 1) if runs > 1 else "")
+        label.setToolTip(
+            "On the edges of group %d of this set (its connected edges: position 0 is where "
+            "they start, 1 where they end)" % (run + 1)
+        )
+        label.setVisible(runs > 1)
 
     def _point_moved(self, k, value):
         try:
@@ -3291,6 +3415,19 @@ class FilletPanel(BlendPanel):
             self._refs_changed()
         except Exception as exc:
             warn("Fillet radius points: %s" % exc)
+
+    def _flip_toggled(self, on):
+        """Asymmetric's Flip: Distance 1 goes on the other face (of every edge of the set)."""
+        try:
+            if self.mode != "fillet":
+                return
+            self.options["flip"] = bool(on)
+            self._refresh_rows()
+            self._hide_live()  # (the picture of the other side)
+            self._update_arrows()
+            self.schedule()
+        except Exception as exc:
+            warn("Fillet flip: %s" % exc)
 
     def _add_point_clicked(self, *_):
         try:

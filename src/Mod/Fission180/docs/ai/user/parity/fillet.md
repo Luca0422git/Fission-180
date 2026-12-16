@@ -56,7 +56,7 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
 In this dialog: Fillet (Constant radius, Chord Length, the Variable start / end / point
-radii, Rule Fillet's radius), Chamfer (Equal Distance, both distances of Two Distances, the
+radii, Asymmetric's two distances, Rule Fillet's radius), Chamfer (Equal Distance, both distances of Two Distances, the
 distance and the angle of Distance and Angle), in FreeCAD's steps and in Fission 180's own
 (several sets: the limit of the set being edited). Press Pull's fillet / chamfer editing
 too (see extrude-presspull.md). A Distance and Angle chamfer is checked as the same bevel
@@ -81,11 +81,11 @@ excerpts), Forum = Autodesk Community or a third-party tutorial, Guess = not doc
 | 5 | Dragging a set's arrow / typing in its value box changes that set only | Guess (from use) | Built (the set becomes the current row) |
 | 6 | **Radius Type Constant**: one radius along the whole fillet | Autodesk | Built (FreeCAD's Fillet when it is the only set) |
 | 7 | **Chord Length**: "the distance between the two edges where the fillet ends and the adjacent faces begin", the same chord along the whole fillet | Autodesk (Fillet reference) | Built: each edge gets R = chord / (2 sin(t/2)), t the turn of the faces' normals, at both ends of each edge (so a chord stays the same where the corner angle changes) |
-| 8 | **Variable**: a start radius, an end radius and radius points along one edge; each point has a Radius and a Position (0 = start of the edge, 1 = its end) | Autodesk (Fillet reference; API VariableRadiusFilletEdgeSet.addMidPosition: positions 0..1) | Built |
+| 8 | **Variable**: a start radius, an end radius and radius points along one edge; each point has a Radius and a Position (0 = start of the edge, 1 = its end) | Autodesk (Fillet reference; API VariableRadiusFilletEdgeSet.addMidPosition: positions 0..1) | Built; on any number of edges since 2026-12-15 (row 11) |
 | 9 | A point is added by clicking on the selected edge (a dot shows where); the points are sorted from start to end whatever order they were added in | Forum (third-party deep dive, quoted in search results) | Built: a click on the picked edge adds a point there (with the radius the law has there), and **Add Point** puts one in the middle of the widest gap; ✕ removes a point; the ✕ of the selection box drops the edge. No dot is drawn under the mouse before the click |
 | 10 | A point's position is typed, not dragged along the edge | Forum (2017 Community thread) | Same: the position box; each point's radius has its arrow and value box |
-| 11 | A variable set rounds one edge (with its tangent chain) | Autodesk (API: one edge or a set of tangent edges) / Forum | Built: a set with more edges is refused with the reason; the positions run along the edge and its tangent chain; a chain that closes on itself has no start: refused with the reason |
-| 12 | The radius between the points | Guess | OpenCASCADE's smooth law through the radii at the points and at the ends of the edges between them (it can bulge a little past a point between two far points) |
+| 11 | A variable set's edges: the API says one edge or a chain of tangent edges, the start radius at the start of the first edge, the end radius at the open end of the last; Fusion builds a Variable set of the three (not tangent) top edges of a triangular prism, start 1 end 1 (Luca's screenshot, 2026-12-15, bug 6) | Autodesk (API addVariableRadiusEdgeSet) / Luca's screenshot / Guess (how Fusion spreads the law over edges that are not tangent) | Built (2026-12-15): any number of edges, connected or not. Edges that follow on end to end are one **run**, ordered from the first picked edge (its own way) back to the free end behind it; a loop (the triangle's top, a slot's rim, a circle) starts at the first picked edge's first vertex and returns to it. Start Radius at each run's start, End Radius at its end, the radius straight with length between them and its radius points; **one radius at every corner** (the round never steps where two edges meet; a run that starts at a fork an earlier run passed takes its radius there); an edge on its own is a run of its own. A loop that goes on smoothly where it starts (a circle, a slot's rim) needs Start = End (OpenCASCADE would quietly make the whole loop the Start Radius): refused with the reason otherwise |
+| 12 | The radius between the points | Guess | Exact at the run's start and end, at every corner and every radius point; between them OpenCASCADE's law through those radii: flat at the ends of each run of tangent edges and S-shaped between two values (measured on the triangle's top, 1 to 3 mm round the loop: 1.123 at a quarter of the first edge where a straight law gives 1.167, the middle exact) |
 | 13 | **Tangent Chain** checkbox, on by default: tangent edges are picked with the edge; off: only the picked edges are filleted. A setting of each selection set | Autodesk (Tangent chain reference; API: isTangentChain per edge set) / Forum | Built: the box shows the current set's (see "Tangent Chain off" below for how) |
 | 14 | How a round with Tangent Chain off ends where the tangent edge begins | Guess | Cut square to the edge at that corner (a flat end) |
 | 15 | **Rule Fillet**, Rule **All Edges** (every edge of the faces / features of the selection) or **Between Faces/Features** (only the edges where two selections meet); faces or features are picked, not edges | Autodesk (Create a fillet; API RuleFilletFeatureInput) | Built: two boxes for Between; a timeline click picks a feature |
@@ -95,7 +95,7 @@ excerpts), Forum = Autodesk Community or a third-party tutorial, Guess = not doc
 | 19 | When the centre face has tangent faces, they are rounded too | Autodesk (API FullRoundFilletFaceSet) | Not built (one flat centre face between flat parallel walls) |
 | 20 | **Corner Type** Rolling Ball / Setback | Autodesk | Rolling Ball (OpenCASCADE's corner); Setback greyed: kernel limit (below) |
 | 21 | **Continuity** Tangent (G1) / Curvature (G2), tangency weight | Autodesk | G1; G2 greyed: kernel limit (below) |
-| 22 | Radius Type **Asymmetric** (a different distance on each face) | Autodesk (Fillet reference, newer releases; API: asymmetric sets use setback corners) | Not offered: OpenCASCADE builds circular rounds only (below) |
+| 22 | Radius Type **Asymmetric**: "a unique radius value on each side along an entire fillet" (Fillet reference); API (November 2025) `addAsymmetricRadiusEdgeSet(entities, offsetOne, offsetTwo, isTangentChain)`, `isFlipped` reverses which direction each offset applies to, continuity G1 only; Luca: "Fusion just has 2 distances" | Autodesk (Fillet reference, API AsymmetricFilletEdgeSet; read through search excerpts) | Built (2026-12-15): Radius Type Asymmetric, **Distance 1**, **Distance 2**, **Flip** (below) |
 | 23 | **Chamfer Type** Equal Distance, Two Distances, Distance and Angle; **Flip** swaps the sides | Autodesk (Chamfer reference, Create a chamfer) | Built (first pass); Flip also for Distance and Angle |
 | 24 | Chamfer selection sets ("+" rows), each with its own type and sizes | Guess (Fusion's API has chamfer edge sets) | Built |
 | 25 | Chamfer **Corner Type** Chamfer / Miter / Blend | Autodesk (Chamfer reference) | Chamfer; Miter and Blend greyed: kernel limit (below) |
@@ -158,6 +158,93 @@ radius it found ("Half the width between the side faces: 2.00 mm"). A size that 
 names its set ("Set 2: Radius 40 mm is too big here ..."); a plain size dragged or
 typed there is held at the largest that fits that set instead (Luca, 2026-10-21, see
 the top); OK waits only for a formula that does not fit.
+
+## Variable on several edges, Asymmetric (bugs 6 and 7, 2026-12-15)
+
+**Variable on several edges** (Luca's screenshot: the three top edges of a triangular prism,
+Tangent Chain on, Variable, Start 1, End 1, refused with "A Variable radius set rounds one
+edge"; Fusion builds it). What the user sees: any edges can be in a Variable set; the set's
+row says "3 picks · variable 1 → 1 mm"; the Start and End arrows stand at the start and the
+end of the first run (on a loop a little apart, each on its own edge); a click on any picked
+edge adds a radius point there (on that edge's run; with more than one run each point's row
+shows the number of its run), Add Point puts one in the middle of the widest gap of any run;
+a click on an edge not picked yet adds it to the set; ✕ drops the set's edges. The rule
+(table row 11): connected edges are one run, Start at its start, End at its end, one radius
+at every corner, an edge on its own a run of its own. Start 1, End 1 on the triangle's top is
+the constant 1 mm round (the same solid: volume within 1e-9). How it is built
+(`fillet_core.runs`, `run_laws`; `fillet_sets.Layout`, `variable_plan`): the edges are cut at
+the radius points (as before), every piece gets the radius of the law at its two ends, and
+OpenCASCADE's one run (`Part::Fillet`, a radius at each end of each edge) builds it, so the
+other routes (`fillet_robust`) apply where they take a radius that changes. The preview, OK
+and the search for the largest size that fits all build it through `check_blend` (one build);
+a too-big variable round holds the radius being dragged or typed at the largest that fits, and
+the hint of a refusal is about the largest of the set's radii (`_largest_size`). Measured
+(headless check): round the triangle 1 → 3: 1.6663 / 2.3328 at the two corners it passes on
+both sides of each (5/3, 7/3; OpenCASCADE's variable surface is an approximation, 1e-3), the
+middles 1.3333 / 1.9999 / 2.6666; two top edges of a box at a corner, 1 → 3: 0.9996 at the
+free start, 2.1423 at the corner on both faces (1 + 2 × 40/70 = 2.1429), 2.9992 at the end;
+two separate edges 1 → 2, a point 3 at the middle of the second: each 1 / 1.5 (or 3) / 2.
+
+**Asymmetric** (Luca: "Fusion just has 2 distances"). In the dialog it is a Radius Type, as in
+Fusion's reference and API: **Distance 1**, **Distance 2** (how far the round runs onto each
+of the edge's two faces) and **Flip** (swaps the faces). Each distance has its arrow lying on
+its own face (as a Two Distances chamfer's) and its value box; the row says "asymmetric 2 / 4
+mm, flipped". Switched from Constant, both distances start at the radius (the same round on a
+box edge). Which face is Distance 1's: the first picked edge's reference face (the one a Two
+Distances chamfer measures Distance 1 on; Flip: the other), and the same side along edges that
+follow on (round a triangle's top: all on the top, or all on the sides) and on separate edges
+on one face (`fillet_core.d1_faces`). **Guess**: Fusion's "first direction" of an edge is not
+documented; ours is FreeCAD's first face of the edge.
+
+The round's cross-section (`fillet_core.conic`): the curve tangent to both faces at the two
+distances is not unique (a family of conics); ours is the circular round that meets both faces
+at the same distance, stretched along each face to Distance 1 and Distance 2 (an affine map
+keeping the corner and the faces): the conic of a round's fullness, a quarter of the ellipse
+with half axes D1 and D2 on a 90 degree edge, an elliptical arc on any other angle, and
+exactly the circular round of radius d tan(γ/2) for equal distances (radius d on a box edge:
+the same solid as that constant fillet, volume within 1e-9). Its area is
+(tan(γ/2) − tan²(γ/2)(π − γ)/2) D1 D2, (1 − π/4) D1 D2 on a box edge. **Guess**: Fusion's
+own conic (its tangency weight suggests a weighted conic) is not documented.
+
+How it is built: OpenCASCADE makes circular rounds only, so the section is swept along each
+edge (`fillet_section.asymmetric`, the machinery of the bevel past a narrowing face and of
+bug 5's overhang): an arc of the ellipse (`fillet_core.conic_ellipse`; a swept rational
+B-spline of the same curve integrated its volume to 1e-5 only, and OpenCASCADE's check of
+booleans gave up on a swept Bezier curve), extruded along a straight edge between flat faces
+or revolved along a circle on flat, cylindrical or conical faces about one axis; cut away
+along outside edges, added in inside corners (trimmed flush where it runs past the rim of a
+ledge, as bug 5's rounds). With Tangent Chain the tangent edges are swept with it; off, the
+round is cut square where an unpicked edge goes on smoothly. Where picked edges meet: two
+outside edges (a box's or the triangle's top corners, the inner corner of an L) and two inside
+corners round an outside corner (a prism's foot) are cut at the plane halving the corner and
+meet in a crease there; two inside corners round a pocket's corner run into each other's wall.
+Equal rounds meeting at such a plane are OpenCASCADE's own corner (the triangle's top with 1 /
+1: the constant fillet's solid). Not built, refused with the reason (not as "too big", so no
+search starts): an outside edge and an inside corner of the set meeting at a point, three
+picked edges at a point, edges of other kinds (B-spline walls, edges between curved faces of
+other kinds). Too big (a distance past the end of a face, two rounds wider together than the
+face between them, a round past the middle of a face between two mitred corners) is a limit
+like any other: held at the largest that fits when dragged or typed. Several sets: the other
+sets are OpenCASCADE's one run, the Asymmetric rounds are cut from / added to its result. The
+preview, OK and the limit search build it through `check_blend`; saved on the step
+(`Fission180Blend`; `Size<n>` = Distance 1 and `SizeB<n>` = Distance 2, so a parameter can
+drive either), rebuilt on reopen; Press Pull on the round edits Distance 1.
+
+Measured (headless check, solids' edges): box edge D1 2, D2 4 and flipped: the round meets the
+faces 2.000000000 and 4.000000000 from the edge, tangent to both (0 rad), takes 68.672587713
+mm³ = (1 − π/4) × 2 × 4 × 40; the same in an inside corner (adds it); the triangle's top with
+Tangent Chain, 2 / 4: every edge meets the top 4 (2 flipped) and the side 2 (4), removes
+73.267703 mm³ against 73.267287 worked out as 3 A (L − 2√3 x̄) (the corners' crease curves
+are OpenCASCADE's approximations: 6e-6); equal distances against the constant fillet: box 3
+mm, triangle 1 mm, inside corner 2 mm, volumes within 1e-9.
+
+**Bug 5's open note**: the live picture of rounds on the foot of Luca's prism (feet only, no
+upright edge) was mitred at the prism's corners but not trimmed at the cylinder's wall, so
+while dragging it hung past the rim until the value rested. Now an inside corner's band is
+not drawn once it runs past the rim of a face it stands on (`fillet_live._room`: how far each
+flat face goes across from the edge before an outside edge of it, at both ends, a quarter, the
+middle; 3.59 mm at the prism's corners): the exact solid, cut flush, shows when the value
+rests.
 
 ## What the user does (and what Fission 180 does)
 
@@ -247,10 +334,9 @@ edges are covered by the selection fall-through (`parity/selection.md`).
 |---|---|
 | Continuity: Curvature (G2), tangency weight | Kernel. OpenCASCADE's `BRepFilletAPI_MakeFillet` builds rounds of circular section, tangent (G1) to the faces: its section shapes (`ChFi3d_Rational`, `ChFi3d_QuasiAngular`, `ChFi3d_Polynomial`) are all circular-arc forms, and FreeCAD's Python does not reach that choice anyway. A curvature-continuous blend needs a new algorithm (a conic / G2 section swept along the edge, e.g. with `GeomFill`): kernel work (outline 9.2) |
 | Corner Type: Setback | Kernel. `BRepFilletAPI_MakeFillet` has no setback distances; where three rounds meet it fills the corner itself (a box corner with three rounds gets one spherical face, measured). Needs a corner builder of our own |
-| Radius Type: Asymmetric | Kernel. No two-distance (conic) fillet in `BRepFilletAPI_MakeFillet` |
 | Chamfer Corner Type: Miter, Blend | Kernel. `BRepFilletAPI_MakeChamfer` closes a corner where chamfers meet with one flat face only (three chamfers at a box corner: one triangle, measured) |
 | Full Round of a curved rib, or a centre face with tangent faces | Not built: Fission 180's full round takes a flat centre face between two flat parallel walls (a straight rib or wall). Others are refused with the reason |
-| Press Pull on a variable round or a full round | It has no single size to edit: Press Pull pushes that face like any other |
+| Press Pull on a variable round or a full round | It has no single size to edit: Press Pull pushes that face like any other. On an Asymmetric round it edits Distance 1 (its box says "Distance 1 (set n)"); Distance 2 is edited in the dialog |
 | Radius points driven by a formula | A radius point's position and radius are plain numbers (a formula typed in is worked out once); each set's size does follow a formula |
 | Window (drag-box) selection of edges inside the dialog | Not handled specially yet |
 | A formula shown *inside* the value box | FreeCAD's number box can only show the number: the formula is listed under the boxes (as in Extrude) |
@@ -308,7 +394,20 @@ edges are covered by the selection fall-through (`parity/selection.md`).
   edges in set 2: measured against FreeCAD's own Part Fillet with the same radii).
 - Part 2 unit tests: `Fission180Tests/unit/test_fillet_core.py` (chord to radius, the variable
   law and how a chain is cut at its points, rounds / fillets, Distance and Angle as two
-  distances, full round, the settings).
+  distances, full round, the settings; since 2026-12-15 the runs of a Variable set, their
+  laws and one radius at every corner, Asymmetric's Distance 1 face and its conic section),
+  `test_fillet_live_core.py` (Asymmetric's band on the conic).
+- Variable on several edges, Asymmetric (2026-12-15): headless
+  `Fission180Tests/headless/fillet_variable_asymmetric_check.py` (run by
+  `unit/test_fillet_variable_asymmetric_freecad.py`: Luca's triangle 1 → 1 = the constant
+  fillet, 1 → 3 round the loop and on an open chain read off the part at the corners, separate
+  edges, points on the second run, a circle with Start ≠ End refused; Asymmetric on a box edge
+  and in an inside corner with Flip measured to 1e-6 and tangent, the triangle's top, equal
+  distances = the constant fillet, refusals, two sets, the step saved and reopened, Press
+  Pull's property, the live pictures, and bug 5's feet drawn only while on the ledge);
+  scenarios `fillet2_variable_multi` (Luca's picks, real clicks) and `fillet2_asymmetric`
+  (two distances, Flip, the arrow, the value box, OK, the step reopened); `fillet2_chain`
+  updated (Variable on the slot's loop builds with Start = End).
 
 ## Lessons for other dialogs
 
