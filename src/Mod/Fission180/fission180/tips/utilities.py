@@ -325,4 +325,20 @@ TIPS = {
         "tips": [],
         "picture": "util_command_search.png",
     },
+    "Fission180_VR": {
+        "summary": "Show the design in your VR headset at its true size, and work on it there.",
+        "what": "The design appears in front of you at its real size, over a floor grid of 10 cm "
+        "squares. The grips move and zoom the whole world; near true size it snaps back to "
+        "exactly 1:1.",
+        "steps": [
+            "Start Virtual Desktop or SteamVR on the PC and put the headset on.",
+            "Click VR (in the View workspace: its VR button).",
+            "Click VR again to end it (in the View workspace Esc ends it too).",
+        ],
+        "tips": [
+            "VR keeps running when you switch to another workspace.",
+            "The label above the design says 1:1 only at exactly true size.",
+        ],
+        "picture": "util_vr.png",
+    },
 }

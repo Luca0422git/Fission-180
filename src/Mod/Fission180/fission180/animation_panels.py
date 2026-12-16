@@ -20,6 +20,7 @@ import FreeCADGui as Gui
 from . import animation, animation_ui as ui, animation_view, commands, log, taskui, warn
 from . import animation_core as core
 from .compat import QtCore, QtWidgets
+from . import pointer
 
 V = App.Vector
 PREFIX = "Fission180Anim_"
@@ -34,7 +35,7 @@ def under_pointer(doc_name):
     try:
         from .compat import QtGui
 
-        widget = QtWidgets.QApplication.widgetAt(QtGui.QCursor.pos())
+        widget = QtWidgets.QApplication.widgetAt(pointer.global_pos())
         if widget is None or widget.metaObject().className() != "QOpenGLWidget":
             return None
         view = Gui.getDocument(doc_name).ActiveView

@@ -7,7 +7,9 @@ macro(SetupBoost)
     find_package(Boost ${BOOST_MIN_VERSION}
         COMPONENTS ${BOOST_COMPONENTS} REQUIRED)
 
-    if(UNIX AND NOT APPLE)
+    # FISSION180: not on Android: Bionic's libc holds the pthread functions and the NDK has no
+    # libpthread, so "-lpthread" fails to link (core-patches.md #23).
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
         # Boost.Thread 1.67+ headers reference pthread_condattr_*
         list(APPEND Boost_LIBRARIES pthread)
     endif()

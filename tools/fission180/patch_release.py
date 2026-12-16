@@ -136,6 +136,11 @@ def main(argv=None):
     parser.add_argument("--line", default="main", help="the update line (src/Mod/Fission180/LINE)")
     args = parser.parse_args(argv)
     try:
+        if version_core.retired(args.line):
+            raise PatchError(
+                "the %s line ended (VR is part of Fission 180 since %s): nothing is released on it "
+                "any more" % (args.line, version_core.RETIRED_LINES[args.line]["until"])
+            )
         with open(args.releases, "r", encoding="utf-8") as handle:
             text = handle.read()
         # `gh api --paginate` prints one JSON list per page, back to back

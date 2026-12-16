@@ -45,3 +45,15 @@ except Exception as _exc:
     import FreeCAD
 
     FreeCAD.Console.PrintWarning("[Fission 180] TechDraw settings groups: %s\n" % _exc)
+
+# The Quest (Android): VR is the only screen there. What must be settled before any workbench's
+# InitGui.py runs (BIM's and Draft's start-up code not run, ...: fission180/quest_mode.py).
+# Nothing happens on a PC.
+try:
+    from fission180 import quest_mode as _quest_mode
+
+    _quest_mode.at_init()
+except Exception as _exc:
+    import FreeCAD
+
+    FreeCAD.Console.PrintWarning("[Fission 180] Quest mode at start: %s\n" % _exc)

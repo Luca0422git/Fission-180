@@ -22,6 +22,9 @@ Files written (all committed; re-run after editing the design):
   package/WindowsInstaller/icons/Fission180.ico      installer / uninstaller icon
   package/WindowsInstaller/graphics/fission180-header.bmp   (150 x 57, 24-bit)
   package/WindowsInstaller/graphics/fission180-banner.bmp   (164 x 314, 24-bit)
+  tools/fission180/android/app/android/res/mipmap-*/ic_launcher.png
+                                                     the Quest app's icon (its Library tile),
+                                                     one size per Android screen density
 
 The splash leaves room for what FreeCAD paints on it at start-up: the version number
 right after the wordmark (SplashInfoPosition "190,189" in src/Main/MainGui.cpp puts it at
@@ -307,6 +310,9 @@ def render_nsis_banner():
 
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 PNG_SIZES = [16, 32, 48, 64, 128, 256]
+# The Android app's launcher icon (AndroidManifest.xml android:icon="@mipmap/ic_launcher"): the
+# same mark, one picture per screen density Android knows (48 px at mdpi, Android's own sizes).
+ANDROID_LAUNCHER_SIZES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
 
 def write_ico(path):
@@ -327,12 +333,14 @@ def main(argv=None):
     if args.out:
         out = os.path.abspath(args.out)
         gui_icons = main_dir = wb_icons = nsis_icons = nsis_graphics = out
+        android_res = out  # (the same name in every density: each in its own mipmap-* folder)
     else:
         gui_icons = os.path.join(REPO, "src", "Gui", "Icons")
         main_dir = os.path.join(REPO, "src", "Main")
         wb_icons = os.path.join(REPO, "src", "Mod", "Fission180", "fission180", "icons")
         nsis_icons = os.path.join(REPO, "package", "WindowsInstaller", "icons")
         nsis_graphics = os.path.join(REPO, "package", "WindowsInstaller", "graphics")
+        android_res = os.path.join(REPO, "tools", "fission180", "android", "app", "android", "res")
     for folder in {gui_icons, main_dir, wb_icons, nsis_icons, nsis_graphics}:
         os.makedirs(folder, exist_ok=True)
 
@@ -366,6 +374,10 @@ def main(argv=None):
     write_bmp(render_nsis_header(), header)
     write_bmp(render_nsis_banner(), banner)
     written += [header, banner]
+    for density, size in ANDROID_LAUNCHER_SIZES.items():
+        folder = os.path.join(android_res, "mipmap-%s" % density)
+        os.makedirs(folder, exist_ok=True)
+        save(render_mark(size), os.path.join(folder, "ic_launcher.png"))
 
     for path in written:
         print("[Fission 180] wrote %s" % os.path.relpath(path, REPO if not args.out else args.out))

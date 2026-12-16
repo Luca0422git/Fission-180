@@ -1,0 +1,21 @@
+Fission 180 on the Quest: give libpython3.11.so a DT_SONAME.
+
+Built with INSTSONAME=libpython3.11.so (the name Qt's PySide6 / shiboken6 Android wheels list in
+DT_NEEDED, and the only kind of name an APK can carry: lib*.so), CPython 3.11's Makefile takes the
+"else" branch below, which links libpython without -Wl,-h, i.e. with no DT_SONAME at all.
+Android's linker requires a DT_SONAME for apps targeting API >= 23 (bionic linker.cpp: without
+one the soname stays empty and dependents are matched by path only). CPython 3.13 adds the same
+-Wl,-h in this branch. Applied by tools/fission180/android/deps/python/build.sh to the CPython
+3.11.14 sources it downloads; nothing in Fission's or FreeCAD's tree is changed.
+
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -758,7 +758,7 @@
+ 		$(BLDSHARED) -Wl,-h$(INSTSONAME) -o $(INSTSONAME) $(LIBRARY_OBJS) $(MODLIBS) $(SHLIBS) $(LIBC) $(LIBM); \
+ 		$(LN) -f $(INSTSONAME) $@; \
+ 	else \
+-		$(BLDSHARED) -o $@ $(LIBRARY_OBJS) $(MODLIBS) $(SHLIBS) $(LIBC) $(LIBM); \
++		$(BLDSHARED) -Wl,-h$(INSTSONAME) -o $@ $(LIBRARY_OBJS) $(MODLIBS) $(SHLIBS) $(LIBC) $(LIBM); \
+ 	fi
+ 
+ libpython3.so:	libpython$(LDVERSION).so

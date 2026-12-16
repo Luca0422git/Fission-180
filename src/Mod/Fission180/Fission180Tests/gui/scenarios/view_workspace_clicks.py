@@ -22,7 +22,9 @@ D  A press, a 20 px drag to the left and up and a release on a body (in Design a
    which takes the face): no selection box, nothing selected, nothing searched.
 E  The mouse moved over a face: nothing lit.
 F  Navigation still works: a middle-button drag pans, the wheel zooms.
-(G, the same with VR's laser and trigger, is on the VR line only: the PC has no VR.)
+G  VR (a pretend headset, vr_drive): the laser on a face, a trigger click; the trigger held while
+   the hand drifts 3 cm (a drag; in Design a selection box): nothing selected or lit at any
+   moment, nothing searched; the design not modified, no undo step. VR off.
 H  View's own workspace button, clicked with the mouse: its menu opens; Design: View ends.
 I  Back in Design: a click selects again, a drag is a selection box again (View let go).
 """
@@ -35,7 +37,10 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
+from Fission180Tests.gui import fake_xr, vr_drive
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import vr_app_steps as a
+from Fission180Tests.gui import vr_scene_steps as sc
 
 s = {"calls": {}, "events": []}
 LEFT, MIDDLE = QtCore.Qt.LeftButton, QtCore.Qt.MiddleButton
@@ -308,9 +313,78 @@ def f_zoomed():
     modified_check("F")
 
 
+# -- G ---------------------------------------------------------------------------------------
+def g_vr():
+    from fission180 import vr_input, vr_settings, vr_view
+
+    vr_view.XR_MODULE = fake_xr.FakeXR()
+    a.S["hands"] = vr_drive.Hands()
+    vr_input.TEST = a.S["hands"]
+    vr_settings.set_smoothing("off")
+    Gui.runCommand("Fission180_VR")
+
+
+g_vr.done = lambda: a.vv().running() and a.frames() >= 30 and a.ctx() is not None and a.ctx().room.placed
+g_vr.done_what = "VR running"
+
+
+def g_aim():
+    h.check("G View still shows with VR", vu().active())
+    reset()
+    sc.place((TOP.x, TOP.y, TOP.z), dist=0.3, tilt=40.0, turn=0.0, laser=True)
+    a.mark()
+
+
+g_aim.done = lambda: a.frames_since(10)()
+g_aim.done_what = "the laser on Body1's top face"
+
+
+def g_click():
+    s["hit"] = a.ctx().laser.distance
+    reset()
+    a.hands().then(4, right=dict(trigger=1.0))
+    a.hands().then(6, right=dict(trigger=0.0))
+
+
+g_click.done = lambda: a.hands().done()
+g_click.done_what = "a trigger click"
+
+
+def g_clicked():
+    h.check("G the laser was on the design (it hits it)", s["hit"] is not None and s["hit"] < 1.0, s["hit"])
+    h.check("G a trigger click on a face selects nothing", not selected(), selected())
+    h.check("G ... lights nothing", not lit() and not s["events"], (lit(), s["events"]))
+    h.check("G ... none of the selection's work", not calls(), calls())
+    reset()
+    # the trigger held while the hand drifts 3 cm to the left over 0.4 s (a drag for the pointer:
+    # past a click's 0.4 s and its jerk), as a hand that is never quite still
+    base = a.hands().state[1]["at"]
+    a.hands().then(2, right=dict(trigger=1.0))
+    for k in range(1, 31):
+        a.hands().then(1, right=dict(at=(base[0] - 0.001 * k, base[1] + 0.0005 * k, base[2])))
+    a.hands().then(6, right=dict(trigger=0.0))
+
+
+g_clicked.done = lambda: a.hands().done()
+g_clicked.done_what = "the trigger held while the hand drifts"
+
+
+def g_dragged():
+    h.check("G the trigger held while the hand drifts selects nothing", not selected(), selected())
+    h.check("G ... lights nothing at any moment", not lit() and not s["events"], (lit(), s["events"]))
+    h.check("G ... no selection box searched the design (the freeze), no Select Other, no drag",
+            not calls(), calls())
+    modified_check("G")
+    Gui.runCommand("Fission180_VR")
+
+
+g_dragged.done = lambda: not a.vv().running()
+g_dragged.done_what = "VR off"
+
+
 # -- H ---------------------------------------------------------------------------------------
 def h_button():
-    h.check("H View still shows", vu().active())
+    h.check("H View still shows after VR", vu().active())
     button = mw().findChild(QtWidgets.QAbstractButton, vu().WORKSPACE_BUTTON)
     h.pointer_to(button, button.rect().center())
 
@@ -355,7 +429,8 @@ h.run(
     "view_workspace_clicks",
     [
         a_design, a_saved, a_box_in_design, a_counted, b_enter, b_in_view, c_clicked, d_dragged,
-        e_hover, f_panned, f_zoomed, h_button, h_left, i_design, i_checked,
+        e_hover, f_panned, f_zoomed, g_vr, g_aim, g_click, g_clicked, g_dragged, h_button, h_left,
+        i_design, i_checked,
     ],
     paced_by="state",
 )  # fmt: skip

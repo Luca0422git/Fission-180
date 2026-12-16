@@ -45,6 +45,13 @@ class CrashLogCore(unittest.TestCase):
     def test_the_folder_is_in_fission180s_own_user_folder(self):
         self.assertEqual(cc.folder_in("/data"), os.path.join("/data", "Fission180", "crash"))
 
+    def test_on_the_quest_the_folder_adb_can_pull(self):
+        # (quest_mode_core.android_results_dir: the app's results folder on Android, None on a PC)
+        self.assertEqual(cc.folder_for("/data", None), os.path.join("/data", "Fission180", "crash"))
+        self.assertEqual(cc.folder_for("/data", ""), os.path.join("/data", "Fission180", "crash"))
+        self.assertEqual(cc.folder_for("/data", "/sdcard/Android/data/x/files"),
+                         os.path.join("/sdcard/Android/data/x/files", "crash"))
+
     def test_session_names_sort_by_time_and_carry_the_process_number(self):
         early = time.mktime((2026, 10, 20, 9, 5, 7, 0, 0, -1))
         late = time.mktime((2026, 10, 20, 15, 30, 12, 0, 0, -1))

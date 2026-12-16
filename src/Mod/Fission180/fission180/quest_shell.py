@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The Quest's shell: what Quest mode changes in the program around the design (the rules and
+why: fission180/quest_shell_core.py; Luca's choices for the first Quest version, 2026-12-14: a
+proper modeling program, with drawings, Simulation, Manufacture, DWG and video export left on the
+PC). quest_mode.at_gui_init calls install(); on a PC nothing here ever runs, and every module it
+adjusts keeps its PC behaviour (its QUEST HOOK's default).
+
+What it puts in place, each one when its module is imported (quest_mode_core.AfterImport: nothing
+is loaded early for this), or at once when it already is:
+
+- VR (vr_view): the start card is one of VR's layers (vr_start_card: "≡ › New, Open or Recent"
+  while no design is in front); the PC's Home screen in VR (vr_home, the VR round 4) is off
+  (vr_home_core.HOME_SCREEN): the start card and Recent are the Quest's Home, nothing twice;
+- the ≡ menu and the Y palette (vr_menus): Recent in Home's place on the quick-access row, with
+  its page of Home's recent designs; the Simulation and Manufacture workspaces, the drawing,
+  simulation and manufacture toolbar tabs, New Drawing, Publish Video and the palette's VR item
+  not offered; the document rows only the designs (no Home tab, no drawing sheet); one line says
+  "Drawings, Simulation and Manufacture are on the PC";
+- the browser (browser_core): no Drawings folder, no Create Drawing (a design's drawings are kept);
+- updates (update_ui): no automatic check (one log line says why), and Check for Updates (and
+  any other start of a check) says that the Quest app is updated from the PC with adb install -r;
+  GitHub is never asked: nothing published there fits a Quest;
+- folders (export_ui): the "Open the folder" boxes unticked and hidden, 3D Print and Save As Mesh
+  save a file only, no DWG in the Export dialog; "Show in Folder" (versions_ui, home_ui) and
+  Scripts and Add-Ins' "Open File Location" (scripts_ui) say where the file is instead of opening
+  a folder window (the Quest has none).
+
+On a phone or tablet (flat mode: the same APK, Fission's normal window on the screen) only
+install_phone runs, from flat_mode.at_gui_init: what the phone cannot do is not offered
+(quest_shell_core.PHONE: no FEM and no CAM in the APK, DWG export needs a PC program):
+
+- the ribbon (ribbon_ui): no Simulation or Manufacture in the workspace menu, one line there says
+  "Simulation and Manufacture are on the PC"; their tabs are never made; Export DWG not in the
+  DRAWING tab's EXPORT menu (nor as a pinned icon);
+- the command search (search_ui) and Preferences' keyboard shortcuts (preferences_ui): none of
+  their commands, nor Export DWG; the Export dialog (export_ui): no DWG;
+- simulation_ui / manufacture_ui: entering either workspace, by whatever route is left (an old
+  shortcut, the AI), only says where they are (quest_shell_core.PHONE_REFUSED). A design with a
+  study or a setup opens and keeps them; drawings stay.
+
+Every wrapper keeps the original as __wrapped__. Never lets an exception out: one log line, the
+rest still goes in.
+"""
+
+import os
+import sys
+
+from . import log
+from . import quest_mode_core
+from . import quest_shell_core as core
+
+START_CARD = "vr_start_card"
+
+STATE = {
+    "installed": False,
+    "finder": None,  # the AfterImport finder in sys.meta_path
+    "phone": False,  # install_phone ran (a phone or tablet)
+    "phone_finder": None,
+    "who": "Quest shell",  # (what the log lines say: "Flat mode" on a phone)
+    "done": [],  # "module: what" put in place
+    "missing": [],  # what could not be put in place (renamed?)
+    "told": set(),
+}
+
+
+def _once(key, text):
+    if key not in STATE["told"]:
+        STATE["told"].add(key)
+        log(text)
+
+
+def _done(what):
+    if what not in STATE["done"]:
+        STATE["done"].append(what)
+
+
+def _missing(what):
+    if what not in STATE["missing"]:
+        STATE["missing"].append(what)
+        log("%s: %s is not there (renamed?): the PC's behaviour stays there" % (STATE["who"], what))
+
+
+def _hook(module, name, value):
+    """module.NAME = value (a QUEST HOOK the module has)."""
+    label = "%s.%s" % (_short(module), name)
+    if not hasattr(module, name):
+        _missing(label)
+        return
+    setattr(module, name, value)
+    _done(label)
+
+
+def _short(module):
+    return getattr(module, "__name__", "?").rsplit(".", 1)[-1]
+
+
+def _wrap(module, name, make):
+    """module.name = make(original), the original kept as __wrapped__; once."""
+    label = "%s:%s" % (_short(module), name)
+    original = getattr(module, name, None)
+    if original is None or not callable(original):
+        _missing(label)
+        return
+    if getattr(original, "_quest_shell", False):
+        return
+    wrapper = make(original)
+    wrapper.__wrapped__ = original
+    wrapper._quest_shell = True
+    setattr(module, name, wrapper)
+    _done(label)
+
+
+def _tell(text):
+    """A short message (commands.tell: what the person sees) and the log."""
+    log(text)
+    try:
+        from . import commands
+
+        commands.tell(text)
+    except Exception as exc:
+        _once("tell", "Quest shell: a message could not be shown (%s)" % exc)
+
+
+# -- VR: the start card ---------------------------------------------------------------------------
+def _vr_view(module):
+    layers = getattr(module, "LAYER_MODULES", None)
+    if not isinstance(layers, list):
+        _missing("vr_view.LAYER_MODULES")
+        return
+    if START_CARD not in layers:  # (before the panels: the card is a panel the laser stops on)
+        at = layers.index("vr_panels") if "vr_panels" in layers else len(layers)
+        layers.insert(at, START_CARD)
+    _done("vr_view: the start card")
+
+
+def _vr_home_core(module):
+    _hook(module, "HOME_SCREEN", False)
+
+
+# -- the ≡ menu and the palette -------------------------------------------------------------------
+def _vr_menus(module):
+    _hook(module, "QUICK", core.QUICK)
+    _hook(module, "LEAVE_OUT", core)
+
+
+# -- the browser ----------------------------------------------------------------------------------
+def _browser_core(module):
+    _hook(module, "DRAWINGS", False)
+
+
+# -- updates --------------------------------------------------------------------------------------
+def _update_ui(module):
+    def make_due(original):
+        def _start_if_due():
+            """Quest mode: no automatic update check (the Quest app is updated from the PC)."""
+            _once("auto check", core.AUTO_CHECK_OFF)
+
+        return _start_if_due
+
+    def make_start(original):
+        def start_check(manual=False, install=False):
+            """Quest mode: GitHub is never asked (nothing published there fits a Quest); a check
+            a person asked for says how the Quest app is updated."""
+            if manual or install:
+                try:
+                    module._tell(core.UPDATES_TITLE, core.UPDATES_TEXT)
+                except Exception as exc:
+                    _once("updates box", "Quest shell: Check for Updates' answer could not be shown (%s)" % exc)
+            _once("auto check", core.AUTO_CHECK_OFF)
+            return False
+
+        return start_check
+
+    _wrap(module, "_start_if_due", make_due)
+    _wrap(module, "start_check", make_start)
+
+
+# -- folders --------------------------------------------------------------------------------------
+def _export_ui(module):
+    _hook(module, "DESKTOP", False)
+
+
+def _where(path, is_folder=False):
+    folder = path if is_folder or os.path.isdir(path or "") else os.path.dirname(path or "")
+    _tell(core.where_text(folder))
+    return False
+
+
+def _versions_ui(module):
+    def make(original):
+        def _show_in_folder(path):
+            """Quest mode: no folder window opens: says where the design is."""
+            _where(path)
+
+        return _show_in_folder
+
+    _wrap(module, "_show_in_folder", make)
+
+
+def _home_ui(module):
+    def make(original):
+        def _open_folder(folder):
+            """Quest mode: no folder window opens: says where the folder is."""
+            _where(folder, is_folder=True)
+
+        return _open_folder
+
+    _wrap(module, "_open_folder", make)
+
+
+def _scripts_ui(module):
+    def make(original):
+        def open_location(entry):
+            """Quest mode: no folder window opens: says where the script or add-in is."""
+            return _where((entry or {}).get("path", ""))
+
+        return open_location
+
+    _wrap(module, "open_location", make)
+
+
+# module name -> what goes in when it is imported (or at once if it already is)
+HOOKS = {
+    "fission180.vr_view": _vr_view,
+    "fission180.vr_home_core": _vr_home_core,
+    "fission180.vr_menus": _vr_menus,
+    "fission180.browser_core": _browser_core,
+    "fission180.update_ui": _update_ui,
+    "fission180.export_ui": _export_ui,
+    "fission180.versions_ui": _versions_ui,
+    "fission180.home_ui": _home_ui,
+    "fission180.scripts_ui": _scripts_ui,
+}
+
+
+def _safely(fn, name):
+    def call(module):
+        try:
+            fn(module)
+        except Exception as exc:
+            _once("hook " + name, "%s: %s: %s (the PC's behaviour stays there)" % (STATE["who"], name, exc))
+
+    return call
+
+
+def _put_in(table, finder_key):
+    """table's hooks ({module name: fn(module)}): modules already imported now, the others as they
+    are imported (one AfterImport finder, kept in STATE[finder_key])."""
+    hooks = {name: _safely(fn, name) for name, fn in table.items()}
+    if STATE[finder_key] is None:
+        finder = quest_mode_core.AfterImport(hooks)
+        sys.meta_path.insert(0, finder)
+        STATE[finder_key] = finder
+    for name, call in hooks.items():
+        module = sys.modules.get(name)
+        if module is not None:
+            call(module)
+
+
+def install():
+    """Everything above: modules already imported now, the others as they are imported. From
+    quest_mode.at_gui_init, Quest mode only."""
+    _put_in(HOOKS, "finder")
+    STATE["installed"] = True
+    log("Quest mode: the first Quest version's shell: a start card in VR, Recent on the ≡ menu; drawings, "
+        "Simulation, Manufacture, DWG and video export left on the PC; no update check; no folder windows")
+
+
+# -- a phone or tablet (flat mode): what it cannot do is not offered ---------------------------------
+def _phone_leave_out(module):
+    _hook(module, "LEAVE_OUT", core.PHONE)  # (a PHONE HOOK the module has: None on a PC)
+
+
+def _phone_no_workspace(module):
+    def make(original):
+        def enter_workspace(*_args, **_kwargs):
+            """A phone or tablet: this workspace is on the PC (the APK has no FEM and no CAM); says
+            so, and the design stays where it is."""
+            try:
+                from . import commands
+
+                commands.tell(core.PHONE_REFUSED)  # (it logs it too)
+            except Exception as exc:
+                log(core.PHONE_REFUSED)
+                _once("tell", "Flat mode: a message could not be shown (%s)" % exc)
+            return False
+
+        return enter_workspace
+
+    _wrap(module, "enter_workspace", make)
+
+
+# module name -> what goes in on a phone or tablet
+PHONE_HOOKS = {
+    "fission180.ribbon_ui": _phone_leave_out,
+    "fission180.search_ui": _phone_leave_out,
+    "fission180.preferences_ui": _phone_leave_out,
+    "fission180.export_ui": _phone_leave_out,
+    "fission180.simulation_ui": _phone_no_workspace,
+    "fission180.manufacture_ui": _phone_no_workspace,
+}
+
+
+def install_phone():
+    """What a phone or tablet leaves out (quest_shell_core.PHONE), as install() does: modules
+    already imported now, the others as they are imported. From flat_mode.at_gui_init, flat mode
+    only (the Quest's install() never runs there)."""
+    STATE["who"] = "Flat mode"
+    _put_in(PHONE_HOOKS, "phone_finder")
+    STATE["phone"] = True
+    log("Flat mode: %s (no FEM, no CAM in the app); DWG export too (it needs a program on a PC)"
+        % core.ON_THE_PHONE)
+
+
+def status():
+    """What was put in place (tests, diagnostics)."""
+    return {"installed": STATE["installed"], "phone": STATE["phone"], "done": list(STATE["done"]),
+            "missing": list(STATE["missing"])}

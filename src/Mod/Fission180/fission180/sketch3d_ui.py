@@ -30,6 +30,7 @@ from . import sketch3d
 from . import sketch3d_core as core
 from . import sketch_draw as draw
 from .compat import QtCore, QtWidgets
+from . import pointer
 
 COLOURS = {"XY": (0.30, 0.55, 1.0), "YZ": (1.0, 0.35, 0.35), "ZX": (0.35, 0.85, 0.40)}
 AXIS_COLOURS = {"X": (1.0, 0.35, 0.35), "Y": (0.35, 0.85, 0.40), "Z": (0.30, 0.55, 1.0)}
@@ -359,7 +360,7 @@ class Triad:
             return True
         if kind == QtCore.QEvent.MouseMove and self.drag is not None:
             if not event.buttons() & QtCore.Qt.LeftButton:
-                if QtWidgets.QApplication.mouseButtons() & QtCore.Qt.LeftButton:
+                if pointer.buttons() & QtCore.Qt.LeftButton:
                     return True  # (xvfb now and then sends a move without the held button)
                 self._end_drag()
                 return True

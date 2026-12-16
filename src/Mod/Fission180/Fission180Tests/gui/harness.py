@@ -1865,7 +1865,11 @@ def _write(partial):
         json.dump(result, handle, indent=2)
 
 
-def _finish():
+def write_result():
+    """The result written now, as at the end of a run (the last checks: no errors left), the
+    checks printed. For a scenario whose last step makes the application quit by itself (Quest
+    mode leaving Fission): call it from QApplication.aboutToQuit; the harness then neither
+    closes the designs nor quits."""
     name = state["name"]
     state["finished"] = True
     leftovers = new_errors()
@@ -1876,6 +1880,10 @@ def _finish():
             "[Fission 180] %s %s: %s %s\n"
             % (name, "PASS" if c["ok"] else "FAIL", c["name"], "" if c["ok"] else c["detail"])
         )
+
+
+def _finish():
+    write_result()
     try:
         from fission180 import commands
 
@@ -2088,6 +2096,13 @@ def run(name, steps, check_errors_each_step=True, start_ms=2500, paced_by="timer
             home_notices_ui.reset_for_tests(True)
         except Exception as exc:
             print("[Fission 180] welcome line reset failed: %s" % exc, flush=True)
+        try:  # VR (beta)'s box before the first start shows once per profile: a fresh profile
+            # would show it in every scenario that starts VR (the vr_beta scenario asks for it)
+            from fission180 import vr_beta
+
+            vr_beta.reset_for_tests(True)
+        except Exception as exc:
+            print("[Fission 180] VR beta box reset failed: %s" % exc, flush=True)
         _tap = _ConsoleTap()
         new_errors()  # start-up messages are not the scenario's
         watchdog = state["watchdog"] = QtCore.QTimer()

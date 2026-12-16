@@ -127,12 +127,23 @@ def start_folder(doc=None):
     return os.path.expanduser("~")
 
 
-def default_project_folder():
+# QUEST HOOK (fission180/quest_android.py): on Android, the folder designs go to by default when
+# Fission may use the shared Documents folder (Luca's choice); None everywhere else (the PC).
+QUEST_DESIGNS_FOLDER = None
+
+
+def standard_designs_folder():
+    """<Documents>/Fission 180 Designs, Documents as Qt finds it (on Android: the app's own folder,
+    which Android deletes with the app)."""
     try:
         documents = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DocumentsLocation)
     except Exception:
         documents = ""
     return os.path.join(documents or os.path.expanduser("~"), "Fission 180 Designs")
+
+
+def default_project_folder():
+    return QUEST_DESIGNS_FOLDER or standard_designs_folder()
 
 
 def project_folder():
@@ -831,21 +842,27 @@ def _renames_refused(folder):
     return key in _direct
 
 
-def _freecad_save(save, path):
+def _freecad_save(save, path, note=None):
     """FreeCAD's save; in a folder where renames are refused, with FreeCAD's
     "BackupPolicy" off for it: FreeCAD then writes the design file itself, with no
-    temporary file to rename."""
+    temporary file to rename. In VR the headset first shows `note` ("Saving a version of
+    Bracket…"): its picture stands still while FreeCAD writes (vr_feedback.busy)."""
+    from . import vr_feedback
+
     folder = os.path.dirname(os.path.abspath(path))
     if os.path.isdir(folder):
         _renames_refused(folder)
+    note = note or "Saving %s…" % core.design_name(path)
     if _folder_key(path) not in _direct:
-        return save()
+        with vr_feedback.busy(note):
+            return save()
     group = App.ParamGet(DOC_PARAMS)
     had = "BackupPolicy" in group.GetBools()
     old = group.GetBool("BackupPolicy", True)
     group.SetBool("BackupPolicy", False)
     try:
-        return save()
+        with vr_feedback.busy(note):
+            return save()
     finally:
         if had:
             group.SetBool("BackupPolicy", old)
@@ -901,7 +918,7 @@ def _first_save(doc_name, path, after=None, save_as=False):
         )
         started = time.time()
         try:
-            _freecad_save(lambda: doc.saveAs(path), path)  # None (1.1.4); raises on failure
+            _freecad_save(lambda: doc.saveAs(path), path, "Saving %s…" % doc.Label)  # None (1.1.4); raises on failure
             failed = None
         except Exception as exc:
             failed = exc
@@ -936,7 +953,7 @@ def _save_version(doc_name, description, after=None, milestone=False):
         started = time.time()
         # FreeCAD's save() returns None (1.1.4) and raises when it fails: the file tells.
         try:
-            _freecad_save(doc.save, doc.FileName)
+            _freecad_save(doc.save, doc.FileName, "Saving a version of %s…" % doc.Label)
             failed = None
         except Exception as exc:
             failed = exc
@@ -975,7 +992,7 @@ def save_version_now(doc, description=""):
         before = _mtime(path)
         started = time.time()
         try:
-            _freecad_save(doc.save, path)
+            _freecad_save(doc.save, path, "Saving a version of %s…" % doc.Label)
             failed = None
         except Exception as exc:
             failed = exc
@@ -1599,6 +1616,7 @@ class Recovery:
         self.written = 0  # copies written this session (tests read it)
         self._copied = {}  # design name -> self._epoch() when its last copy was written
         self._own_moves = 0  # doc_epoch moves made by writing the copies themselves
+        self.kept = False  # this session's copies stay for the next start (keep_copies)
 
     def start(self):
         self.timer.setInterval(autosave_interval_ms())
@@ -1640,10 +1658,12 @@ class Recovery:
         except Exception as exc:
             warn("recovery copy: %s" % exc)
 
-    def save_all(self, forced=False):
+    def save_all(self, forced=False, even_busy=False):
         """A copy of every changed design (every design when forced: Ctrl+Shift+S). Returns
-        the number of copies written; -1 when postponed because a command runs."""
-        if self.busy():
+        the number of copies written; -1 when postponed because a command runs. even_busy:
+        also while a command runs (Quest mode, when the Quest ends Fission: no later copy
+        would come)."""
+        if not even_busy and self.busy():
             if not self.postponed:
                 log("recovery copy postponed: a command is running")
             self.postponed = True
@@ -1723,7 +1743,10 @@ class Recovery:
         """The design was saved or closed properly: its recovery copy is not needed (the
         one keyed by its file, the one keyed by its name from before its first save, and
         the one it was recovered from). Another session's copy (a crash's) stays: a design
-        opened and closed again after a crash, without being recovered, must not lose it."""
+        opened and closed again after a crash, without being recovered, must not lose it.
+        Nothing is dropped once the copies are kept (keep_copies)."""
+        if self.kept:
+            return
         recovered_from = _recovered.get(doc.Name)
         keys = {
             core.recovery_key(doc.Name, doc.FileName),
@@ -1741,7 +1764,18 @@ class Recovery:
         return core.list_recovery(self.folder, other_than_session=self.session)
 
     def clear_session(self):
+        if self.kept:
+            return
         core.discard_session_recovery(self.folder, self.session)
+
+    def keep_copies(self):
+        """This session's recovery copies stay for the next start, even when their designs
+        close without being saved and Fission quits (Quest mode: the Quest ends Fission and
+        nobody can answer "save changes?"; the next start offers the copies, as after a
+        crash)."""
+        if not self.kept:
+            log("recovery copies kept for the next start")
+        self.kept = True
 
 
 def _interval_words(ms):

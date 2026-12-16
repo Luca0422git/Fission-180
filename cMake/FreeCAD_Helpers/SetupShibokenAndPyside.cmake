@@ -129,6 +129,9 @@ macro(SetupShibokenAndPyside)
         set(FREECAD_USE_SHIBOKEN OFF)
     endif()
 
+    # FISSION180: not on Android: the build machine's Python cannot import the headset's
+    # shiboken6 and PySide6 (Android wheels); these two checks only print warnings (core-patches.md #23).
+    if(NOT ANDROID)
     # Now try to import the shiboken Python module and print a warning if it can't be loaded
     execute_process(
         COMMAND ${Python3_EXECUTABLE} -c "import shiboken${SHIBOKEN_MAJOR_VERSION}"
@@ -148,6 +151,7 @@ macro(SetupShibokenAndPyside)
             OUTPUT_VARIABLE Shiboken_VERSION
         )
     endif()
+    endif()  # FISSION180: NOT ANDROID
 
     # If PySide cannot be found the build option will be set to OFF
     if(NOT PYSIDE_INCLUDE_DIR)
@@ -155,6 +159,8 @@ macro(SetupShibokenAndPyside)
         set(FREECAD_USE_PYSIDE OFF)
     endif()
 
+    # FISSION180: not on Android (see the shiboken check above).
+    if(NOT ANDROID)
     # Independent of the build option PySide modules must be loaded at runtime. Print a warning if it fails.
     execute_process(
         COMMAND ${Python3_EXECUTABLE} -c "import PySide${PYSIDE_MAJOR_VERSION};import os;print(os.path.dirname(PySide${PYSIDE_MAJOR_VERSION}.__file__), end='')"
@@ -174,6 +180,7 @@ macro(SetupShibokenAndPyside)
         )
         message(STATUS "PySide ${PySide_VERSION} Python module found at ${PRINT_OUTPUT}.\n")
     endif()
+    endif()  # FISSION180: NOT ANDROID
 
 endmacro(SetupShibokenAndPyside)
 

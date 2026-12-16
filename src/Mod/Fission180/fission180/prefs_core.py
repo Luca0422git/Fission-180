@@ -444,7 +444,9 @@ OPTIONS = [
         "them. A beta starts with Betas too.",
     ),
     # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): shown once
-    # Diagnostics > Experimental update lines is on, or on a build of an experimental line.
+    # Diagnostics > Experimental update lines is on, or on a build of an experimental line, and
+    # only while there is a test line to choose (none since VR joined Fission 180 as a beta in
+    # 0.1.0-beta.4.5.0: update_ui.lines_shown).
     _option(
         "update_line",
         "general",
@@ -454,9 +456,9 @@ OPTIONS = [
         (FISSION180, "String", "UpdateLine"),
         group="Updates",
         choices=[(name, line["label"], True, "") for name, line in _version_core.LINES.items()],
-        tip="Fission 180: the normal versions. Experimental: VR: test builds of the VR view, less "
-        "tested than the normal ones. Switching offers the other one's newest version (the full "
-        "installer); switch back the same way.",
+        tip="Fission 180: the normal versions. A test line: builds of something still being tried, "
+        "less tested than the normal ones. Switching offers the other one's newest version (the "
+        "full installer); switch back the same way.",
         apply="update_line",
         shown="experimental_lines",
     ),

@@ -66,19 +66,29 @@ The .cmd already starts PowerShell with permission to run the script. The manual
 powershell -ExecutionPolicy Bypass -File .\install_update.ps1
 ```
 
-## Experimental update lines (switching to the VR test builds)
+## The VR line ended (VR is part of Fission 180 since 0.1.0-beta.4.5.0)
 
-Fission 180 can follow a test line instead of the normal versions. Today there is one:
-**Experimental: VR** (the VR view, branch `experimental-vr`).
+VR was first tried on an update line of its own, **Experimental: VR** (versions
+0.1.0-beta.4.3.2.vr.1 to 0.1.0-beta.4.3.2.vr.4, tags `fission180-exp-vr-v<version>`). From
+0.1.0-beta.4.5.0 VR is in every Fission 180 as **VR (beta)**, and that line has ended: nothing new
+is published on it, and Fission 180 0.1.0-beta.4.5.0 and later never offer anything from it (they
+read its tags only to leave them out, and an **Updates from: Experimental: VR** left in the
+settings counts as Fission 180 and is removed at the next start). Preferences no longer shows
+**Updates from**: Fission 180 is the only line.
 
-1. **Fission 180 > Diagnostics** > turn on **Experimental update lines**.
-2. **Preferences > General > Updates > Updates from**: pick **Experimental: VR**, press **OK**.
-3. Fission 180 checks at once and offers the newest VR build: **Update now**. The first switch
-   is the full installer (the VR build has its own compiled part); later VR updates are the
-   small one whenever only Fission 180's own files changed.
-4. To go back: **Updates from > Fission 180**, OK, **Update now** (the full installer again).
+- **You have a VR version** (Diagnostics says "Update line: Experimental: VR"): it only looks at
+  the VR line, so it does not find 0.1.0-beta.4.5.0 by itself. Switch once: **Preferences >
+  General > Updates > Updates from: Fission 180**, **OK**, then **Update now** in the box that
+  comes ("Fission 180 0.1.0-beta.4.5.0 is available (you have Experimental: VR ...)"). That is the
+  full installer on Windows or the new AppImage on Linux, never the small update (the program
+  itself changed); your settings and designs stay. From then on you get the normal updates.
+- **You have a normal Fission 180 (0.1.0-beta.4.4.1 or earlier)**: nothing to do. Update now
+  offers 0.1.0-beta.4.5.0 like any newer version (the full installer: the program itself changed).
+- **You had turned on Diagnostics > Experimental update lines and picked Updates from:
+  Experimental: VR** on a normal version: pick **Updates from: Fission 180** again (OK), or the
+  old version offers you the last VR build instead of 0.1.0-beta.4.5.0.
 
-A VR build always shows Updates from, so the way back is never hidden. VR releases are tagged
-`fission180-exp-vr-v<version>`, are pre-releases, and at most the 3 newest are kept; Fission 180
-versions from before 0.1.0-beta.4.3.2 ignore them. How they are published:
-`docs/fission180/patch-release.md`, "Experimental: VR releases".
+For Claude: the rules are `version_core.RETIRED_LINES`; what installs in the field see is tested
+with the update code they shipped (`Fission180Tests/unit/test_vr_line_ended.py`), and
+`docs/fission180/patch-release.md`, "The VR line (ended)", says what one more VR-line release
+would take.

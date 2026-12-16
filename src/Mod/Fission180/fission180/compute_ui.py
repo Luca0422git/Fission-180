@@ -60,13 +60,17 @@ def compute_all(doc):
     QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
     QtWidgets.QApplication.processEvents()
     start = time.perf_counter()
+    from . import vr_feedback
+
     try:
         for obj in doc.Objects:
             try:
                 obj.touch()
             except Exception:
                 pass
-        timeline_ops.recompute(doc)
+        # (in VR the headset's picture stands still meanwhile: it says why)
+        with vr_feedback.busy("Computing all %d steps of %s…" % (len(steps), doc.Label)):
+            timeline_ops.recompute(doc)
     finally:
         QtWidgets.QApplication.restoreOverrideCursor()
     seconds = time.perf_counter() - start

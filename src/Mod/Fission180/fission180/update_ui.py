@@ -117,7 +117,11 @@ def line():
 
 def lines_shown():
     """Updates from is shown once Diagnostics > Experimental update lines is on, and always on a
-    build of an experimental line (the way back must never be hidden)."""
+    build of an experimental line (the way back must never be hidden); never while Fission 180 is
+    the only line to follow (version_core.LINES: so since VR joined it, as a beta, in
+    0.1.0-beta.4.5.0, and until a new test line is added)."""
+    if len(version_core.LINES) < 2:
+        return False
     return (
         bool(_get("Bool", "ShowExperimentalLines", False))
         or program_line() != version_core.MAIN
@@ -130,6 +134,28 @@ def offer_name(version):
     release = _state.get("release") or {}
     which = release.get("line") if release.get("version") == version else line()
     return "%s %s" % (version_core.line_label(which), version)
+
+
+def forget_ended_line():
+    """Updates from still names a line that ended (version_core.RETIRED_LINES: Experimental: VR,
+    left on an install that came from the VR line): line() reads it as Fission 180 already; this
+    removes it once, with what that line's check had found (Home's line, Later), and says so in
+    one log line. Never raises."""
+    try:
+        stored = _get("String", "UpdateLine", "")
+        if not version_core.retired(stored):
+            return False
+        _group().RemString("UpdateLine")
+        _set("String", "UpdateAvailable", "")
+        _set("String", "UpdateLater", "")
+        log(
+            "update line: %s has ended (VR is part of Fission 180 now, as a beta): updates come "
+            "from Fission 180" % version_core.RETIRED_LINES[stored]["label"]
+        )
+        return True
+    except Exception as exc:
+        warn("update line: %s" % exc)
+        return False
 
 
 def line_changed():
@@ -261,6 +287,7 @@ def enable():
         _state["on"] = True
         _no_sigpipe()
         _note_updated()
+        forget_ended_line()
         _load_remembered()
         if not _state["started"]:
             _state["started"] = True

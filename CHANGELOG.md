@@ -175,6 +175,347 @@ the fixes below were found while bringing Fission 180 to phones and the Meta Que
 - **Linux: Fission 180 starts 3 to 5 seconds faster.** The AppImage now carries Python's
   compiled files; before, it compiled about 770 of them again at every start.
 
+## 0.1.0-beta.4.3.2.vr.4
+
+**Experimental: VR**, a full build on top of 0.1.0-beta.4.3.2.vr.3.1: a keyboard in VR, Home and the
+AI panel in VR, double-click, Esc and Shift on the controllers, the reasons behind a refused click,
+and every fix of the main line's coming 0.1.0-beta.4.4.0. Many of them were found while bringing
+Fission 180 to phones and the Meta Quest 3 on its own (an Android app, not part of this download).
+
+### Added
+
+- **A keyboard in VR.** A text box (a name, a search, SKETCH > Text, a parameter's name, the AI
+  chat) brings a keyboard below your left controller; its keys type into the box as real key
+  presses, so the box does what it always does with them. Numbers keep the number pad, which now
+  also opens for a sketch dimension's value (and a sketch fillet's radius) and for Change
+  Parameters' cells; the pad's **= abc** key hands its box to the keyboard, so a formula like
+  width/2 can be typed. An API key box shows only its dots, as on the desktop, never the key.
+- **Home in VR.** While the Home tab is in front, VR shows the Home page as a big screen in front
+  of you (placed once, it never follows your head): New design, Open, search, and two trigger
+  pulls on a design's tile open it; A on a tile opens its menu. When a design opens, the screen
+  goes and the design shows. VR can now also start on Home. Back on the same design after a visit
+  to Home, it is where you left it (its zoom and place kept).
+- **The AI panel in VR.** ≡ > AI panel (or UTILITIES > AI) shows the AI panel beside your left
+  controller, live: what the AI does appears in its Activity list within a second. Its X, or the
+  same entry, closes it. A chat message is typed on the keyboard.
+- **Double-click, Esc and Shift on the controllers.** Two quick trigger pulls are a double-click,
+  on the design (change a dimension, select a whole chain of lines, end a line chain) and on a
+  panel (a Home tile, the browser). **B tapped is Esc** (ends a tool, closes a value box or a
+  menu; with an X, Y or ≡ panel open, B only backs out of that panel). **B held while you click is
+  Shift**, and so is **holding the left trigger** while no left-hand panel is open: clicks add to
+  the selection, and the right controller's display shows "+". Two quick presses of A are a right
+  double-click. A click no longer waits 0.3 s before it counts.
+- **VR tells you why.** What Fission says next to the mouse on the desktop (why a tool did not
+  start, why a step cannot move there, the sketch tool's prompt) now shows on the message line on
+  your right controller, refusals in orange; it fades after a few seconds, and ≡ > **Messages**
+  lists the recent ones. While Fission saves a version or recomputes for a long time, VR shows
+  "Saving a version of ..." / "Working ..." instead of a silently frozen picture. A selection box
+  dragged with the laser is drawn in VR.
+- **The navigation bar in VR.** ≡ > Navigation bar: display, grid, snaps: the desktop's navigation
+  bar as a page (Snap to Grid, Incremental Move, Set Increments, Grid Settings, the visual styles,
+  show or hide sketches and planes), greyed and ticked as on the desktop.
+
+### Fixed
+
+- **Enter in the Save window saves.** On macOS and on Linux desktops that put Cancel first (GNOME),
+  Enter pressed Cancel: the window closed and nothing was saved. The same went for Save As, Version
+  Description, Move/Copy, the close question and Recover (where Enter pressed Delete). Enter now
+  presses Save (Copy, Recover...) whatever order the desktop puts the buttons in.
+- **Quitting Fission 180 while VR runs no longer crashes and freezes it.** Nothing stopped VR when
+  Fission closed, so its drawing was torn down after the rest of the program and Fission often
+  crashed on the way out, then hung in its own crash report. VR now stops first.
+- **Closing a design while VR shows it is safe.** VR lets go of the design before FreeCAD takes it
+  apart (it held on to it a moment too long), and while Fission saves the automatic version on
+  close, VR says "Saving a version of ..." instead of a frozen picture.
+- **A lit A, B, X, Y or menu button keeps its letter readable** (it was covered by the glow).
+- **A click in the View workspace no longer freezes Fission 180.** A click whose mouse slid a
+  few pixels was taken for Fission 180's selection box, which looked through every face, edge and
+  corner of the design (3 to 5 seconds on a big one) and then selected what it found. In View the
+  mouse now only turns, pans and zooms: nothing is picked, lit up or searched.
+- **Windows: the View workspace's menu and tooltips show.** View fills the screen, and Windows
+  showed nothing over such a window: its workspace button seemed to do nothing. The full screen
+  window now has a 1-pixel border, so its menu and tooltips appear.
+- **Enter in the Save window saves your design.** It used to make a new folder instead.
+- **Enter in the Data Panel's Move / Copy window moves or copies the design.** It used to ask
+  for a new folder's name.
+- **Closing a design (or quitting) while a sketch is open no longer writes a list of
+  warnings.** Fission 180 tried to tidy up the sketch after FreeCAD had already deleted it; now it
+  notices that the design is closing and leaves the sketch alone.
+- **The browser gets its own width back when the Data Panel closes.** It stayed about twice as
+  wide and the 3D view narrower, even for the next design; opening the panel again no longer
+  squeezes the browser.
+- **OK and Cancel of the panels inside a sketch are always in sight.** Text, Rectangular and
+  Circular Pattern, Mirror, Offset, Move/Copy, Sketch Scale, Fillet, Chamfer, Project to Surface,
+  Isoparametric Curve and Measure now keep their buttons above the panel's scroll area, like a
+  command's dialog; on a small window they could end up below the visible part.
+- **Preferences > Keyboard Shortcuts shows every command's name in full.** The names were cut
+  ("2-Point ...") next to a mostly empty Key column.
+- **The application menu (the three lines) has one File menu.** FreeCAD's own File menu was
+  listed too, so "File" appeared twice. What only FreeCAD's had (Save a Copy, Revert, Print...)
+  is still under FreeCAD Tools; keyboard shortcuts are unchanged.
+- **Linux: the Open and Save windows show the whole size, type and date of each file**, with no
+  white strip at the end of the column titles in the dark look.
+- **A change made in Preferences is kept even if Fission 180 does not close normally** (a crash,
+  a forced close, the computer switched off): the settings file is written when you press OK or
+  Apply, as FreeCAD's own Preferences window does, instead of only when Fission 180 closes.
+- **The right-click menu always shows in full.** Right-clicking near the bottom or side of the
+  window moves it just enough to fit, as the sketch's right-click menu already did.
+- **The cheat sheet window fits on small screens.** Its Close button could end up off the screen.
+- **A problem report after a crash quotes that session's crash log**, and says plainly when the
+  log is empty (Fission 180 froze and was closed, or was stopped from outside). It used to quote
+  an older crash log that had nothing to do with the problem.
+- **Command dialogs no longer stay in memory after you close them.** Every Extrude, Fillet,
+  Hole, Pattern... dialog was kept, with its handles and preview, for the rest of the session
+  (about half a megabyte each time); now almost all of it is given back when you press OK or
+  Cancel.
+- **The 3D view no longer loses a little memory at every look-up.** The copy of pivy the
+  Windows and Linux builds took lost memory for good, and was slow, each time Fission 180 looked
+  up a part of the 3D scene by name (in every view, while sketching). The builds now ship pivy
+  with Fission 180's two fixes: nothing lost, and those look-ups about 26 times faster.
+
+### Changed
+
+- **Two smaller interface sizes, 50 % and 60 %** (Preferences > General > Interface size), for
+  more room on a small or very sharp screen.
+
+### Improved
+
+- **VR draws less while it waits.** The panels rest while the X panel is closed, and VR keeps
+  FreeCAD's own wrappers of the design instead of making new ones for every picture.
+- **Faster and lighter almost everywhere.** A review of the whole program found more than 150
+  places that did the same work again and again, or kept things nobody needed any more; each fix
+  was checked to give the same results as before. Some you may notice: Shell's and Press Pull's
+  live picture is two to three times faster; the ribbon is built in about half the time and
+  memory, and its timer rests while it is hidden; hovering over the design finds its browser row
+  at once; the browser's background check takes under 1 ms instead of 14; panels that update
+  while you drag (Sketch Scale, Pattern, Simulate...) no longer redraw themselves when nothing in
+  their look changed; a closed design no longer leaves its grid, views and AI notes behind in
+  memory, and the Data Panel keeps only its newest 400 pictures; Home's recovery banner watches
+  its folder instead of reading it every 3 seconds.
+- **Drawings' section views and every cut through a part are faster.** FreeCAD checked both
+  whole shapes before every cut, only to print a warning (up to 2 seconds a cut on a big part);
+  now it checks them only when the cut fails or its result is rejected, and the warning still
+  says which shape is invalid.
+- **Linux: Fission 180 starts 3 to 5 seconds faster.** The AppImage now carries Python's
+  compiled files; before, it compiled about 770 of them again at every start.
+
+## 0.1.0-beta.4.3.2.vr.3.1
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.3: Extrude no longer freezes on
+a detailed body, the controllers sit where the real ones are, A is the right click and the
+toolbar's tools can be pinned and unpinned in VR, better crash reports.
+
+### Fixed
+
+- **Extrude no longer freezes on a detailed body.** Extruding the top face of a body with
+  hundreds of faces (a turntable platter with angle marks and engraved letters) froze Fission 180
+  for minutes before anything happened. The checks that decide whether the extrusion joins the
+  body or starts a new one tested thousands of points one by one. They now skip every point
+  whose answer is already clear, and each check has a limit, so Extrude can no longer hang there.
+  On that platter the checks take 3 seconds instead of several minutes.
+- **The VR controllers sit where your real ones are.** Through Virtual Desktop they were drawn
+  about 2 cm down the handle from the real controllers. They are moved up by that much now, with
+  the laser and the panels on the left controller. If they still sit off yours: ≡ > VR >
+  **Controller position** moves them half a centimetre a press (Lower / Higher, Back / Forward).
+- **Opening a saved design with a section drawing no longer marks it as changed.** Fission 180
+  compared the section's hatch colour too finely: the colour read back from the file looked
+  different, was set again, and closing then asked to save a design nobody had changed.
+- **A problem report after a crash quotes that session's crash log**, and says plainly when it is
+  empty (the program froze and was closed, or was stopped from outside). It used to quote an
+  older, unrelated crash log instead.
+
+### Changed
+
+- **A is the right click in VR** (it was B): on the design it opens the right-click menu, on a
+  panel it right-clicks. B does nothing now.
+
+### Added
+
+- **Pin and unpin the toolbar's tools in VR.** In the Y toolbar, point at a tool (a big one, or
+  any tool of a group you opened) and press **A**: a small menu offers **Pin to Toolbar** or
+  **Unpin from Toolbar**, as the desktop's right-click does; pick it with the trigger. The desktop
+  toolbar changes too. A again, the left trigger, or pointing away closes the menu.
+- **A freeze while VR runs leaves a trace**: if VR stops responding for 30 seconds, Fission 180
+  writes where every part of it was at that moment into the crash log, for the next problem
+  report.
+
+## 0.1.0-beta.4.3.2.vr.3
+
+**Experimental: VR**, a full build (the VR module changed), after the headset test of
+0.1.0-beta.4.3.2.vr.2.2.
+
+### Added
+
+- **Touch glow**: what your thumb or finger rests on (the trigger, the stick, A / B / X / Y)
+  glows softly on the drawn controllers: the Quest controllers' touch sensors, read by the VR
+  module.
+- **Controller size** (≡ > VR, 100-130 %, 115 % unless you change it): Virtual Desktop reports
+  the Quest 3 controllers' grip a little off, so at true size the drawn ones looked a bit small
+  over the real ones.
+
+### Changed
+
+- **Smoothing is weight now** (≡ > VR > Smoothing, **Strong** by default): the controllers are
+  drawn exactly where your hands are; the workspace follows a grab with weight and settles
+  exactly where you put it; the laser has weight and trails slightly behind where you point.
+  What lights up and what the trigger picks is the laser you see; whether a press is a click or a
+  drag goes by your hand, so a quick point-and-click is still a click.
+- **The scale on the right controller** faces you when you hold that controller the way you hold
+  the left one to read its palette.
+- **View shows only the bodies**: no 10 cm ruler there.
+
+### Fixed
+
+- **Sketch dimensions show their values in the headset** (they were drawn about 1000 times too
+  small, so only their lines showed, like white rectangles), the right way round from either
+  side, and the sketch's constraint icons sit beside their lines as on the desktop.
+
+### Known problems
+
+- With the browser open (X) while a value field is waiting for a number, the number pad covers
+  the browser's lower left corner.
+- Dragging the green-screen sliders can stutter a little while the key colour is near VR's own
+  colours.
+- The thumb rest has no glow of its own.
+- A sketch tool's value boxes beside the shape (and Extrude's box by its arrow) are not drawn in
+  VR: their value shows on the number pad's top line.
+- Sketch constraint icons are about half the size of the handles in the headset.
+
+## 0.1.0-beta.4.3.2.vr.2.2
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.2.1, after the first modelling
+test in the headset.
+
+### Added
+
+- **Real Quest 3 controllers in VR**: the Touch Plus model (Meta's, from the WebXR Input Profiles
+  project, MIT licence; 4,470 triangles each), so the stick, the buttons and their letters are
+  exactly where your thumbs find them. The Fission logo replaces Meta's on the right one's system
+  button. The trigger, grip and stick move with your fingers and what you press lights up. They
+  follow the look: the real white controllers in Light, dark plastic in Dark, neon letters and
+  edges in Neon Lights.
+- **Smoothing** for the laser, the controllers and moving the world, so shaky hands don't
+  shake the design. ≡ > VR: Off, Normal (the default) or Strong.
+- **Skyboxes**: gradient, vaporwave, matrix (falling text) and geometric city, or none. ≡ > VR.
+  They hide while a green-screen colour is on.
+- **Green screen in any colour**: ≡ > VR has red, green and blue sliders (0-255, the same numbers
+  as Virtual Desktop), presets, and Keying on/off. VR's own colours step away from the key colour,
+  and a warning shows when the theme uses a colour close to it.
+- **A Next key** on the number pad moves to the next value (a rectangle's second side after its
+  first), like Tab on the desktop.
+
+### Changed
+
+- **Every toolbar tab's rings are the same size** as SOLID's.
+- **The palette, the ≡ menu, dialogs and the number pad stay fixed to the left controller**; they
+  no longer turn to face your head. Dialogs sit on its left side.
+- **The number pad sits between the controller and the tool ring**, with + − × ÷ always shown,
+  minus working as the first key (a negative number, to cut into a body) and Enter in place of =.
+  Its keys are about 2.3 cm.
+- **The scale (1:1, 2.4×) shows on the right controller**, like a small status display.
+- **The floor grid shows only in the View workspace.**
+- **The laser's dot is 60 % smaller.**
+- **The left stick** shows a marker where it points, ignores small drift and never opens a group's
+  drop-down (only the laser does); inside an open group it walks that group's tools.
+
+### Fixed
+
+- **Typing a sketch value on the pad**: several digits now go in (the pad used to start over after
+  each one), and the shape stays where the laser left it while you type.
+- **Drag arrows, Revolve's handles and Create Sketch's plane squares show in the headset** (they
+  were drawn a thousand times too small, and behind the design) and the laser grabs them where
+  they are drawn.
+- **The face under the laser lights up**, not only its edges.
+- **Sketch lines show in the headset** after a sketch is finished, not as a few scattered dots.
+- **One trigger click picks a face in Extrude** (pulling the trigger jerked the laser a little,
+  which turned the click into an empty selection box).
+
+### Known problems
+
+- Touched controls do not glow yet (it needs the controllers' touch sensors from the next full
+  VR build); the thumb rest never glows.
+- With the browser open (X) while a value field is waiting for a number, the number pad covers
+  the browser's lower left corner.
+- Dragging the green-screen sliders can stutter a little while the key colour is near VR's own
+  colours.
+
+
+## 0.1.0-beta.4.3.2.vr.2.1
+
+**Experimental: VR**, a quick update on top of 0.1.0-beta.4.3.2.vr.2: the laser works more like the
+mouse, and the palette backs out one step at a time.
+
+### Fixed
+
+- **Lines in a row**: drawing a chain of sketch lines with the laser joins each line to the last
+  one, also when the desktop's 3D view looks somewhere else.
+- **Select Other and the selection box** work from the laser (they used to look through the
+  desktop's view a moment later).
+- **Tool arrows** (Extrude, Fillet, Hole, Press Pull, Draft, Pattern) light up under the laser
+  and are grabbed at the laser's size, however the desktop's view is zoomed.
+- **The real mouse can't disturb a VR drag**: while the trigger or B is held, the mouse resting on
+  the 3D view is ignored.
+- **A trigger press in the 3D scene while a menu is open** only closes the menu (as with a mouse).
+- **The left trigger backs out one step**: a fanned-out toolbar group folds back first, a second
+  pull closes the palette.
+- After a crash during VR, the file dialog setting VR changes comes back when Fission starts.
+
+### Added
+
+- **File** in the ≡ menu's quick access: the desktop's File menu, in VR.
+
+## 0.1.0-beta.4.3.2.vr.2
+
+**Experimental: VR.** The VR view becomes a way to *design* in VR, following Luca's drafts
+(`docs/fission180/vr-ui-drafts/`). Start it from **UTILITIES > UTILITY > VR** or View's VR button;
+it now stays on in every workspace. How to use it: `docs/fission180/vr-view.md`.
+
+### Added
+
+- **The laser is the mouse.** The right controller's laser works like the mouse on the desktop:
+  hovering lights up faces, the **trigger** is the left mouse button (click, or hold and drag:
+  select, place sketch points, drag Extrude's and Move's arrows), **B** is the right mouse button
+  (the right-click menu), and the right thumbstick zooms the world about where the laser points.
+- **Grips move the whole workspace.** One grip carries the world, both grips pulled apart or
+  together zoom it about your hands and turn it; it snaps to exactly 1:1 near true size (with a
+  short buzz). The scale label above the design always says the scale; a 10 cm ruler stands
+  beside it.
+- **The left controller is a palette.** **Y** opens the toolbar as half circles around the
+  controller: the active tab's pinned tools, the groups around them, and a group fans out all its
+  tools; pick with the laser and trigger, or tilt the left thumbstick like a weapon wheel and
+  click it. **X** opens the browser and the timeline beside the controller. **≡** (a short
+  press; holding it stays Virtual Desktop's) opens the top bar: documents, Home / New / Open /
+  Save / Undo / Redo, the workspaces, the toolbar tabs, and VR's own settings: back to true
+  size, Hologram and the draw styles (wireframe ...), the void colour (black, green, blue,
+  magenta, white: match Virtual Desktop's green screen), and **Close VR**. The left trigger
+  closes an open palette.
+- **Dialogs and pop-ups in VR.** Tool dialogs, messages, menus and lists that open while VR runs
+  are shown in front of you and clicked with the laser; a **number pad** pops up for any value
+  box (Extrude's distance, a line's length ...).
+- **Drawn controllers** (simple shapes of our own) and the laser, so you see your hands without
+  the green screen.
+
+### Changed
+
+- Leaving the View workspace no longer ends VR (Esc in View still does). Reset to true size
+  moved from A / X into the ≡ menu.
+
+## 0.1.0-beta.4.3.2.vr.1
+
+The first **Experimental: VR** build (Preferences > Updates from > Experimental: VR). It is
+0.1.0-beta.4.3.2 plus the VR view; test builds like this one are less tested than the normal
+versions. Back to the normal Fission 180 any time: Updates from > Fission 180, then Update now.
+
+### Added
+
+- **VR view (experimental).** The View workspace has a **VR** button: your design in your VR
+  headset (made for a Meta Quest 3 through Virtual Desktop, any OpenXR headset should work), at
+  **true size**, about an arm's length in front of you over a floor grid of 10 cm squares. Hold
+  it with a pinch (hand tracking) or the grip or trigger (controllers) to move and turn it; hold
+  it with both hands and pull apart or together to scale it (it snaps back to exactly 1:1 near
+  true size); A or X puts it back at true size in front of you. Press VR again, Esc, or leave the
+  View workspace to stop. How to try it and what to report: `docs/fission180/vr-view.md`.
+
 ## 0.1.0-beta.4.3.2.1
 
 ### Fixed

@@ -44,6 +44,7 @@ from .blend_field import SaveFinishes, ValueField
 from .compat import QtCore, QtGui, QtWidgets
 from . import taskui
 from .taskui import ArrowDragger, Panel, ValueBoxes, _end_transaction, handle_size_at
+from . import pointer
 
 GHOST = 75  # transparency (%) of the part before the blend while the preview is shown
 MIN_DRAG = 0.1  # mm: dragging an arrow back through its edge stops here (and it shows "mm")
@@ -283,7 +284,7 @@ class _GlyphRelease(QtCore.QObject):
                 event.type() == QtCore.QEvent.MouseButtonRelease
                 and event.button() == QtCore.Qt.LeftButton
             ):
-                self.panel._released(QtGui.QCursor.pos())
+                self.panel._released(pointer.global_pos())
         except Exception as exc:
             warn("fillet: %s" % exc)
         return False
@@ -1110,7 +1111,7 @@ class BlendPanel(Panel):
             key = info.get("Key")
             if info.get("State") != "UP" or self._closed:
                 return
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return  # never while an arrow is being dragged
             if key == "ESCAPE":
                 QtCore.QTimer.singleShot(0, self._escape)
@@ -1178,7 +1179,7 @@ class BlendPanel(Panel):
                 widget = taskui.view_widget()
                 if widget is not None:
                     self._release = _GlyphRelease(self, widget)
-            self._behind = (QtGui.QCursor.pos(), base.Name, found[1])
+            self._behind = (pointer.global_pos(), base.Name, found[1])
         except Exception as exc:
             warn("%s click: %s" % (self.title, exc))
 

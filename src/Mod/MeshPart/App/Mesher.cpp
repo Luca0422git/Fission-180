@@ -428,6 +428,9 @@ Mesh::MeshObject* Mesher::createMesh() const
 #endif  // HAVE_SMESH
 }
 
+// FISSION180: on Android MeshPart is built without SMESH (core-patches.md #23); this function
+// reads SMESH's mesh and is only called from the SMESH branch of createMesh() above.
+#if defined(HAVE_SMESH) || !defined(__ANDROID__)
 Mesh::MeshObject* Mesher::createFrom(SMESH_Mesh* mesh) const
 {
     // build up the mesh structure
@@ -580,3 +583,4 @@ Mesh::MeshObject* Mesher::createFrom(SMESH_Mesh* mesh) const
     meshdata->swap(kernel);
     return meshdata;
 }
+#endif  // FISSION180: HAVE_SMESH || !__ANDROID__

@@ -104,6 +104,13 @@ except Exception as e:
     print(f'DEBUG:exception={e}', file=sys.stderr)
 ]=])
 
+# FISSION180: in an Android build the build machine's Python cannot import the headset's pivy,
+# so its SWIG runtime cannot be read here; pivy for Android must be built with this same SWIG
+# (core-patches.md #23).
+if(ANDROID)
+    message(STATUS "SWIG ${SWIG_VERSION}, runtime API version ${SWIG_RUNTIME_VERSION}: "
+                   "pivy for Android must be built with the same SWIG (not checked here)")
+else()
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -c "${PYTHON_CHECK_PIVY_RUNTIME}"
     OUTPUT_VARIABLE PIVY_RUNTIME_VERSION
@@ -155,6 +162,7 @@ message(DEBUG "Pivy debug output: ${PIVY_DEBUG_OUTPUT}")
         endif()
         message(WARNING "Proceeding without SWIG/Pivy compatibility check.")
     endif()
+endif()  # FISSION180: end of if(ANDROID)
 endif()
 
 endmacro()

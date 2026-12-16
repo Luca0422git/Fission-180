@@ -184,6 +184,11 @@ ChatGPT, Gemini or a local model; and a connector so AI apps like Claude Desktop
 Fission 180, off until you switch it on). With an AI connected, **Auto Timeline** rebuilds a part
 that has no timeline (an imported STEP or a simple mesh) as timeline steps you can edit.
 
+**VR (beta)** (UTILITIES > UTILITY > VR (beta)): your design in a VR headset at true size, with
+Fission 180's tools in your hands. Tested with a Meta Quest 3 through Virtual Desktop on Windows
+only; SteamVR, Quest Link and Windows Mixed Reality are not tested yet, and on Linux it needs an
+X11 desktop (not Wayland). How to try it: [docs/fission180/vr-view.md](docs/fission180/vr-view.md).
+
 **Does not (yet):** sculpting, simulation other than Static Stress (no thermal, vibration
 modes, buckling, nonlinear, event or shape optimization studies), rendering and animation, CAM,
 electronics, cloud collaboration, macOS, other languages than English, Fusion's `.f3d` files
@@ -253,7 +258,10 @@ kernel: thank you. Simulation meshes with **[Gmsh](https://gmsh.info)** and solv
 **[CalculiX](http://www.calculix.de)**, which come with FreeCAD. Fission 180 **is not FreeCAD and is
 not endorsed by the FreeCAD project**; please do not report Fission 180 problems to FreeCAD.
 FreeCAD's original README is kept as [README.FreeCAD.md](README.FreeCAD.md), and FreeCAD's
-credits are in Fission 180's Help > About.
+credits are in Fission 180's Help > About. VR (beta) draws the Meta Quest Touch
+Plus controller model from the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles)
+project (MIT licence, shipped with it); Meta's logo is not used, and Meta does not endorse
+Fission 180.
 The Fission 180 logo (a nucleus splitting in two), its interface icons and the splash picture are original Fission 180 artwork.
 
 Fission 180 is not affiliated with or endorsed by Autodesk. Autodesk and Fusion are trademarks of

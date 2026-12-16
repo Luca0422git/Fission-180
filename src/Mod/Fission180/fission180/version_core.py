@@ -13,13 +13,31 @@ TAG_PREFIX = "fission180-v"
 
 # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): each line publishes
 # releases under its own tag prefix. A prefix must never start with TAG_PREFIX: installs from
-# before the lines read every tag starting with it as a normal release.
+# before the lines read every tag starting with it as a normal release. LINES are the lines an
+# install can follow today (Preferences > Updates from lists them once there are two or more).
 MAIN = "main"
 EXPERIMENTAL_VR = "experimental-vr"
 LINES = {
     MAIN: {"prefix": TAG_PREFIX, "label": "Fission 180"},
-    EXPERIMENTAL_VR: {"prefix": "fission180-exp-vr-v", "label": "Experimental: VR"},
 }
+# Lines that ended. Their names stay readable, as SciForge's did after the rename (legacy.py):
+# their tags still parse and line_of still names their line, so the check of the main line
+# leaves their releases out; a LINE file or an "Updates from" setting that names one is the main
+# line (clean_line); nothing new is tagged on one (tag_for). Experimental: VR (tags
+# fission180-exp-vr-v<version>, 0.1.0-beta.4.3.2.vr.1 to .vr.4) ended when VR joined the main
+# line as a beta in 0.1.0-beta.4.5.0: VR-line installs move to the main line from there.
+RETIRED_LINES = {
+    EXPERIMENTAL_VR: {
+        "prefix": "fission180-exp-vr-v",
+        "label": "Experimental: VR",
+        "until": "0.1.0-beta.4.5.0",  # the first main-line version with VR in it
+    },
+}
+
+
+def _every_line():
+    return list(LINES.items()) + list(RETIRED_LINES.items())
+
 
 _PATTERN = re.compile(
     r"^(?:fission180-v|v)?"  # a tag name or a leading v
@@ -33,7 +51,7 @@ def _split(text):
     """(major, minor, patch, pre-release text or "") or None."""
     try:
         text = text.strip()
-        for line in LINES.values():
+        for _name, line in _every_line():
             if line["prefix"] != TAG_PREFIX and text.startswith(line["prefix"]):
                 text = text[len(line["prefix"]) :]
                 break
@@ -83,8 +101,8 @@ def canonical(text):
 
 
 def tag_for(text, line=MAIN):
-    """The release tag of a version on a line: ``fission180-v0.1.0-beta``,
-    ``fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1``; None for junk or an unknown line."""
+    """The release tag of a version on a line: ``fission180-v0.1.0-beta``; None for junk, an
+    unknown line or a line that ended (RETIRED_LINES: nothing new is released on it)."""
     version = canonical(text)
     if not version or line not in LINES:
         return None
@@ -92,17 +110,24 @@ def tag_for(text, line=MAIN):
 
 
 def line_of(tag):
-    """The line a release tag belongs to, or None when it is no release tag of any line."""
+    """The line a release tag belongs to (also a line that ended:
+    ``fission180-exp-vr-v0.1.0-beta.4.3.2.vr.4`` is "experimental-vr"), or None when it is no
+    release tag of any line."""
     if not isinstance(tag, str) or canonical(tag) is None:
         return None
-    for name, line in LINES.items():
-        if tag.startswith(line["prefix"]) and tag == tag_for(tag, name):
+    for name, line in _every_line():
+        if tag.startswith(line["prefix"]) and tag == line["prefix"] + canonical(tag):
             return name
     return None
 
 
+def retired(value):
+    """True when ``value`` names a line that ended (RETIRED_LINES)."""
+    return isinstance(value, str) and value in RETIRED_LINES
+
+
 def clean_line(value):
-    """A known line id; anything else is the main line."""
+    """A line an install can follow; anything else (a line that ended, junk) is the main line."""
     return value if isinstance(value, str) and value in LINES else MAIN
 
 

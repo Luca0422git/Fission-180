@@ -32,6 +32,565 @@ headless process ends it silently (exit 0, older than this round); an `xr` job i
 Lesson: a cloud session cannot create tags (git push: HTTP 403; REST refs: refused by the proxy): a full build that
 publishes needs Luca's tag push.
 
+**2026-12-15 08:25 UTC: 0.1.0-beta.4.3.2.vr.4 PUBLISHED** (fission180-exp-vr-v0.1.0-beta.4.3.2.vr.4 on 6579a747f7:
+VR round 4 + the PC lessons + Trim's stray Cancel fixed + Enter in the Save windows; build run 49474198479, Linux on
+GitHub's runner, all 9 scenario groups green; tests green on 6579a747f7 (run 49467067724); VR release run
+49497040582, started by Claude; installer, portable .7z, AppImage, quick update). Pass-through and the Android
+fonts (c10) came after it on experimental-vr (07120e4da3): the next VR number. The [ ] for vr.4 below is done.
+**0.1.0-beta.4.4.0 (develop): `Release` at 3c801802b0, tests green; the tag cannot come from a cloud session**
+(git push of a tag: HTTP 403; the REST refs API: "Write access to this GitHub API path is not permitted through
+this proxy", even with Luca's approval). Luca or a session on his PC pushes
+`git push origin 3c801802b0cfa62f71cfbc90a072fa6d8c13ee33:refs/tags/fission180-v0.1.0-beta.4.4.0`.
+
+**2026-12-15: APK c10 SENT TO LUCA (sha256 dd89b0e1b2e39d69fc80c0d35aaca351bd7d1d4ce3125f2d82f09634a3e791a5, from
+branch `c10` 6193023c99 = experimental-vr 6579a747f7 + feat/quest-passthrough + fix/android-glyphs).** In it: the
+gl4es display-list fix (the Quest controllers), Passthrough (≡ menu, on by default), Enter saves in the Save window,
+Fission's symbol fonts on Android (⌫ ▾ ✕ ...), the phone's workspaces (no Simulation / Manufacture). Built:
+deps/coin-gl4es (FORCE=1; Coin headers unchanged, timestamps put back: FreeCAD relinked, 294 steps), freecad/build.sh
+gui install, app/build_apk.sh fission release. Checked: check_apk passed; qemu Android 14 and 10 passed (58 ok each);
+xr_check all 8 steps passed (fonts: 17 of 63 boxes before, 0 after). [ ] Luca on the Quest: controllers whole (no
+stray polygons, housings there), the room around the design, Enter in Save, ⌫ on the keyboard; on the phone: the
+workspace menu (Design, Animation, Drawing, View), the symbols. [ ] After the VR build is dispatched: merge `c10`
+into experimental-vr and push.
+
+**2026-12-15: BOTH RELEASE RUNS FAILED ON `sketch_modify_panels`; fixed (develop 9cee1d49ba, experimental-vr
+a9c2f8c8a6).** The phone lesson "sketch panels' OK / Cancel above the Tasks panel's scroll area"
+(`sketch_panel_buttons.float_buttons`) lifted the buttons out of the panel; Trim / Extend / Break's DonePanel still
+searched itself for its Cancel to hide it, found none, and showed a Cancel (a real bug, never released), and the
+scenario could not find Done. Both now use `sketch_panel_buttons.find`. Lesson in lessons.md ("Changing files").
+[ ] 0.1.0-beta.4.4.0: tests on develop 9cee1d49ba, then Release + tag (Luca's green light, 2026-12-15).
+[ ] 0.1.0-beta.4.3.2.vr.4: tests on experimental-vr, then dispatch "Fission 180 build", then "Fission 180 VR release".
+Also on experimental-vr now: the controller fix (below) and `fix/phone-workspaces` (ca04be15a4): on a phone or
+tablet Simulation and Manufacture are not offered (no FEM / CAM in the APK): `quest_shell_core.PHONE` (`LeaveOut`,
+the Quest's lists are `QUEST` now), `quest_shell.install_phone()` from flat mode, `LEAVE_OUT` hooks in ribbon_ui,
+search_ui, preferences_ui, export_ui (None on the PC and the Quest), a greyed "Simulation and Manufacture are on the
+PC" line in the workspace menu; flat_mode_check section I (19 checks). Still offered on the phone: the AI's
+simulation / manufacture tools (they fail without FEM / CAM), Publish Video (says it cannot on a phone).
+Waiting to merge after the VR build starts (for APK c10): `feat/quest-passthrough` (≡ > "Passthrough: see your
+room", on by default where the headset offers it; XR_FB_passthrough layer; the black-key trick on "alpha" runtimes
+dropped, Virtual Desktop's keying unchanged), `fix/android-glyphs` (Fission's own symbol fonts on Android:
+Android 14 has two "Noto Sans Symbols" Regular files and Qt keeps the later, symbol-less one; `android_fonts`,
+xr_check step 8). Branch `c10` = experimental-vr + both: the APK c10 is built from it.
+Also for both releases: `fix/save-enter` (48012065bc): Enter in the Save window pressed Cancel wherever Cancel comes
+first (Android, the Quest, macOS, GNOME; Recover: Delete). `setDefault(True)` ran before the button box was in the
+dialog, so Qt never recorded it (a second call is a no-op); `versions_ui._enter_button` now; scenario `save_enter`
+plays every platform's order (`versions_input.use_button_layout`). [ ] The same early setDefault in locations_ui,
+preferences_ui, report_ui, simulation_*, manufacture_*, rebuild_ui, command_options: not checked.
+
+**2026-12-15: QUEST CONTROLLERS (stray polygons, then no housings, APK c9) = a gl4es bug; fixed
+(`fix/quest-controllers`, on experimental-vr since a9c2f8c8a6).** Cause: gl4es' `append_calllist` (src/gl/list.c) copies a called display
+list into the caller with its real vertex / index buffers (list2VBO) and mode_inits; freeing the caller deleted
+them (and freed mode_inits twice) while the called list still drew from them. Coin's nested render caches do
+exactly that (the controller's separator list calls each part's list; it is freed whenever a part changes): the
+body, which never changes, drew from a deleted buffer (nothing) or from a recycled buffer name (another shape's
+vertices: huge polygons). Reproduced on Linux with the spike's Coin-on-gl4es (controllers exported to .iv, VR's
+loop with a trigger pull: polygons before, 3,119 of 43,405 pixels after; patched = desktop exactly). Fix:
+`quest_spike/patches/gl4es-calllist-vbo.patch` (fetch_sources.sh applies it, deps/coin-gl4es/build.sh requires
+it); check `tools/fission180/android/gl4es_lists_check.py` = xr_check step 7. [x] Rebuilt (2026-12-15): deps/coin-gl4es
+(libgl4es_f180.so; Coin's headers unchanged, old timestamps put back, so FreeCAD only relinked) and the Linux gl4es
+(step 7 passes). [ ] The APK (c10).
+[ ] Luca: the controllers on the Quest with the next APK. Likely the same bug elsewhere where gl4es draws (any
+nested Coin cache with geometry: the phone's 3D view too): unverified.
+
+**2026-12-15: VR ROUND 4 MERGED INTO experimental-vr ON `merge/vr-round4` (not pushed; for the PC VR release:
+the experimental-vr session reviews it, fast-forwards experimental-vr and releases).** A helper merged
+origin/vr-3.2-ready (1322dd6cfc, 39 commits) into experimental-vr 36cf5fed8e: 21 files in conflict, the features
+both sessions built reconciled to ONE implementation each:
+- Controller: B is Luca's (2026-12-14) tap = Esc, held while clicking = Shift (`vr_buttons`); round 4's `vr_keys.py`
+  (B = Esc on press) dropped, its review fix kept: a tap of B with the X, Y or ≡ panel open backs out of it, no Esc
+  (`vr_app_core.b_press`). The left trigger held with no panel open is Shift too (round 4; its only other job is
+  backing out of an open panel): `vr_view` hands `ctx.shift` to `pointer.set_vr_shift`, the pointer's and the panels'
+  events carry it, "+" on the status display. One 3D-view double-click (`vr_pointer_core.DoubleClick`, exp's) with
+  round 4's shaky-hand tolerance folded in (`hand_still`, 1 degree); round 4's panel double-click kept.
+- Typing, one way per kind of field: values on the number pad (now also Sketch Dimension's box, Change Parameters'
+  formula cells, `fission180_pad` "123"), words on VR's keyboard (`vr_keyboard`, now on the PC too: Luca's "PC vr
+  release that includes a keyboard"); the pad's "= abc" hands a field to it on the PC too; round 4's ABC page on the
+  pad dropped (its tests rewritten for the keyboard). The Quest journey's QJ4 now types the dimension on the pad.
+  The keyboard ignores FreeCAD's own text editors ("Gui::" classes: the Python console).
+- Messages: `vr_messages` (right controller + ≡ Messages page) is VR's one message line; round 4's `vr_feedback`
+  line under the laser's dot dropped (its hooks in `commands.tell` / `sketch_draw.Hint` removed); `vr_feedback`
+  keeps the working note ("Saving a version of ...", `vr_view.show_now`) and the selection box; refusals now in
+  round 4's `refusal` colour (readable on Light's backing).
+- Home: round 4's Home page as a screen on the PC; off on the Quest (`vr_home_core.HOME_SCREEN`, a quest_shell hook):
+  the start card and Recent stay the Quest's Home. Closing: round 4's stop-on-close kept, and VR now refuses to
+  start once Fission is closing (the Quest's watch could start it again); exp's lifecycle unchanged.
+- VERSION / `_FALLBACK_VERSION` stay vr.3.1 (the release renames); CHANGELOG's vr.3.2 section is round 4's text as
+  is: its "B is Esc", "holding the left trigger is Shift" (now B held too), "the pad's ABC page" (now VR's keyboard)
+  and "a short line just under the laser's dot" (now the right controller's line) must be corrected when it is
+  folded into the release's section.
+- Tests: all on the merged tree in the sandbox: unit suite (run_tests.sh --only unit) 5,543 tests OK (11 skipped);
+  check_waits 0/0; VR scenarios home_screen 76, view_workspace 86, view_workspace_clicks 35, vr_app 404 (also 2 of 2
+  with --repeat 2), vr_controls 27, vr_menus 289, vr_panels 155, vr_pointer 42, vr_quit 6 checks, all pass; xr_check.sh
+  passed every step: maths, module build, 3a module API 38, 3b VR view with Monado 424, 4 Quest mode (fake 260,
+  leave-exit 25, leave-again 16), 5 flat mode 60, 6 gl4es pictures. Two problems the merge itself made, found and
+  fixed: the Quest's leave-again Y3 kept the copies after ≡ > Quit (round 4's stop-on-close stopped VR before Quest
+  mode's quit plan looked: `vr_view.closing()` now counts as running there), and a vr_app flake (VR's keyboard, still
+  shown for its 0.5 s grace, stood in front of the ≡ menu's AI row: the test now waits for it to be put away).
+- [ ] Luca: VR's keyboard sits below the left controller where the ≡ menu's lower rows are (and the pad over its
+  top rows): with both open, the nearer keyboard takes the laser. [ ] Luca: the message line on the right controller
+  (exp) vs under the laser's dot (round 4's reason: you look at the dot when a click does nothing). [ ] Luca: the
+  Quest keeps its start card instead of the Home screen.
+
+**2026-12-15: THE PHONE APK IS DONE. Luca on candidate 9: "c9 works, arrows and planes show up now. I think we
+have a fully functional version of Fission on our hands."** The finished APK is c9 (sha256 7786e46c..., built from
+a74bd20d67, .fission180-cache/android/apk/fission180-fission-c9.apk; same signing key c8a9a1ef...). The /goal "a
+finished APK" is met for the phone. Still open (Luca's calls): the Quest 3 headset test of the same APK; the develop
+batch (every fix that also helps the PC, incl. today's: settings written at once, marking menu on screen, sketch-close
+warnings, browser width after Data Panel, sketch panels' OK/Cancel, Keyboard Shortcuts names, one File menu, file
+dialog columns) and the release he wants after the APK; 16 KB-page relink; the C++ round (E5-06, E8-02, E2-07).
+
+**2026-12-15 (night): candidate 9 SENT (sha256 7786e46c..., from a74bd20d67).** c8 + the on-top layer (arrows, angle
+discs, Create Sketch's planes: 198cde4086), the radial menus as masked children of the main window in flat mode
+(685c69f26e: Android has no window masks; Luca: "the opaque box"), fix/phone-pass-ui-2 (Keyboard Shortcuts names,
+one File menu, Qt file dialog columns + no white header strip, Capture Image / video / animation refusals in plain
+words). Checks on c9: check_apk, qemu Android 14 and 10 46/46 each, xr_check 6/6, flat_mode_check 60/0, unit OK,
+scenarios (radial menus, sketch, touch, vr_pointer, viewcube, file dialog, ribbon) pass. Not done: a header-ground
+style rule for other tables (theme identity fixture: Luca's call). WAIT for Luca's c9 result.
+
+**2026-12-15: LUCA ON c8: "everything is working as expected. Even saving and opening."** (black boxes, taps,
+60 %, save/reopen fine; arrows and sketch planes missing as expected: fixed in 198cde4086). New: "the radial right
+click menu is kinda wonky": his photo shows the marking menu's popup (420 px wide) drawn as an OPAQUE rectangle over
+the 3D view (Android: no translucent top-level windows?), and the ring is moved off the click point by keep_inside.
+Asked him which he means. Next candidate (c9): on-top fix + fix/phone-pass-ui-2 (agent) + the radial menu.
+
+**2026-12-15: drag arrows / plane picker cause found AFTER c8 was sent (198cde4086, not in c8).** Not the GPU: the
+flat screen renders with the view's render manager and never did FreeCAD's So3DAnnotation pass (renderScene), so
+handle_look.top_root things (arrows, angle discs, Create Sketch squares) were queued and dropped. Fix: flat mode sets
+So3DAnnotation::render while drawing (vr_scene._OnTopFlag) + handle_look.set_flat_on_top (depth band 0..0.001). Check:
+flat_mode_gui c_on_top (red cube in the layer). Goes into c9 together with whatever Luca reports on c8.
+
+**2026-12-14 (midnight): candidate 8 SENT (sha256 f03f89c0..., from d53110e3ba).** Has: gl4es blit fix (black
+boxes), Qt 6.8.3 Android plugin rebuilt with the touch fix (deps/qt-android-plugin; agent found Qt's JAVA side adds the
+window position too: the upstream one-liner alone would be worse; fix = take Java's x,y as global for top-level
+windows), 60 % phone default, settings saved at once + on leaving the front, marking menu / cheat sheet on screen,
+phone GPU in Report a problem, sketch-close warnings gone, browser width after Data Panel, sketch panels' OK/Cancel
+floated above the scroll area (sketch_panel_buttons.py). Checks on c8: check_apk (touch plugin in), qemu Android 10
+and 14 46/46 each, xr_check 6/6 (incl. gl4es_pixels_check), unit 5,427 OK, new scenarios pass. Disk filled once
+(stale c1/c4/c5 APKs and old scratch deleted). WAIT for Luca's c8 result before building anything else. Open: dimension
+numbers / planes / drag arrows on the real GPU (fine in the Linux phone harness), small touch targets at 60 %,
+on-screen keyboard covering fields (not tested).
+
+**2026-12-14 (late night): c7 on the phone, then the fixes for c8.** c7 (module-group fix): every tool works. Luca's
+list: numbers/icons black boxes, sketch planes and drag arrows not drawn, taps land wrong (trackpad fine), UI too big
+(asked: phones 60 % by default: done, 6f6c8925e0). BLACK BOXES: root cause in gl4es (3e19baa432,
+quest_spike/patches/gl4es-blit-textures.patch): glDrawPixels pictures become a texture whose filter gl4es only notes,
+its blit never sent it, the GPU's mipmap default made the texture incomplete = black; blending was forced off too.
+Reproduced with REAL Fission on Linux in the phone's arrangement (gl4es plain-names build preloaded, flat screen given
+an OpenGL ES context, gl4es started on it; scratch harness in scratchpad/phonelook: freecad_phone*.sh, zzmod) and
+fixed; check tools/fission180/android/gl4es_pixels_check.py = xr_check step 6. Dimension labels (SoDatumLabel) and the
+planes drew fine in that harness: ask Luca after c8. TAPS: Qt 6.8.3 bug, androidjniinput.cpp touchAdd maps a native
+point with QWindow::mapToGlobal (logical): windows not at (0,0) (menus, dialogs) get taps short by pos*(1-1/dpr);
+fixed upstream by 6.9.3 (handle()->mapToGlobalF). Agent building the Android platform plugin with the backport
+(branch fix/android-touch-plugin). Phone-size test pass (agent): marking menu off screen, cheat sheet too tall, report
+lacked the phone's GPU, 60 % logged as tablet: fixed a8a3090a19; sketch-close warnings, browser width after Data
+Panel, Text/Rect Pattern OK below the fold: agent on fix/phone-pass-ui. coin-gl4es gate fixed for versioned FreeType
+(7198d50ef9); Android gl4es+Coin rebuilt with the fix. Next: merge both branches (verify), FreeCAD install refresh,
+APK c8, checks, send, wait for Luca.
+
+**2026-12-14 (night): FIRST PHONE RUN WORKS (candidate 6, Luca's $40 Moto G 2025).** Window up, 3D drawn, a sketch
+extruded into Body1. c6 lacks c7's load-group path fix (Sketcher/Part loaded outside group 2 when Python names the app
+folder /data/data/...), so some broken tools may be that. Luca: "kinda mega cooked... if we run through all the tests we
+could get it in proper working order": agree the test plan with him (his list of what is broken first; then the whole
+suite in phone mode on a phone-sized screen; then ONE new APK, wait for his result) before building anything. UI far too
+big (pixel ratio ~1.75: ~410 Qt pixels tall); a smaller interface size never showed. Root cause: Fission's Preferences
+changed it only in memory, FreeCAD writes user.cfg only at a clean exit, a phone ends apps without one, and flat mode
+(unlike Quest mode) never saved on leaving the front. Proven in qemu: a saved 75 % sets QT_SCALE_FACTOR=0.75 (libc sees
+it) before Qt starts. Fixed in 99e1694461 (not in an APK yet): preferences_ui.save writes user.cfg at once (also a PC
+fix: goes to develop with the batch), flat_mode._app_state saves settings + recovery copies on leaving the front, 50 % and
+60 % sizes, a log line with the screen's pixels / pixel ratio / size in use. Open question to Luca: phones start at 60 %?
+
+**2026-12-14 (late night): WHY THE PHONE APKs FAILED - the APK's Fission was stale.** Luca's second bug report
+(candidate 5) had no "Flat mode" line: the APK's fission.zip had no flat_mode at all. build_apk.sh stages Mod/Fission180
+from FreeCAD's Android install, which only `tools/fission180/android/freecad/build.sh gui install` refreshes; c1-c5 were
+built without it after flat mode and the phone fixes merged, and every sandbox check tested the source. build_apk.sh now
+refuses an install that differs from the source (ac795fdbe7). Candidate 6 (sha256 a43e762e..., ac795fdbe7's tree, sent):
+flat mode's decision run inside the APK under qemu with F180_VR_HEADSET=0 gives FLAT. Also from the log: the app folder has
+two spellings (/data/user/0/<pkg> from the activity, /data/data/<pkg> in FreeCAD), so sitecustomize missed the first FreeCAD
+module and loaded it outside load group 2 ("Part.so not found: needed by ...Sketcher.so"); fixed (d13cf99f6b, real folder
+paths), in candidate 7 with the VR-efficiency merge (7d65b0094a). Both bug reports: FreeCAD itself starts in ~16 s on the
+phone and sits idle in runApplication (thread dump). Lessons in docs/fission180/dev/lessons.md.
+
+**2026-12-14 (night): FIRST REAL ANDROID DEVICE (Luca's Moto G 2025) - what it showed.** Candidate 1 on the phone:
+the start screen stayed on "App files ready" for 10+ minutes. Luca's bug report (Developer options > Take bug report;
+main log buffer wrapped, system buffer kept) showed the process up in ~16 s and Quest mode retrying VR every 30 s
+(OpenXR loader: no runtime broker): flat mode had NOT been chosen and Python never updated the start screen. Fixed in
+candidate 5 (c80b959dd1, sha256 7856b435..., sent): flat_mode._headset trusts the activity's F180_VR_HEADSET
+(PackageManager vr.headtracking) first; the Java start screen hides itself when display-state.txt says "flat: window
+up" (deleted at each start) and on a long press; every [Fission 180] line also goes to fission-log.txt (results folder
++ Documents/Fission 180 Logs with all-files access) and the start screen shows elapsed seconds, the native step
+(native-progress.txt) and Fission's last message. Still unknown until Luca's next run: whether the flat 3D view draws
+through gl4es on the Mali-G57 (black 3D area = gl4es / Qt FBO issue: render to a gl4es FBO and blit), and why Python's
+showStatus bridge (JNI from Qt's main thread) did not update the screen. A research agent's notes on Qt 6.8.3's Android
+start: .fission180-cache/quest-native/finish/phone-hang/notes.txt (main() is gated on the first layout pass; 176 of 180
+libs are 4 KB aligned: 16 KB-page devices would fail to load: relink with -z max-page-size=16384 later).
+Candidates: c1 c31aca0f (11ef038620), c2 54cecbe8 (6c5cd22adf), c3 642e4c7c (18566c7400, + controller group),
+c4 90bd804d (f4865fa77c, + live start screen), c5 7856b435 (c80b959dd1).
+
+**2026-12-14 (evening): QUEST FINISH ROUND + FLAT MODE FOR PHONES; APK candidates for Luca's work test.**
+An audit (4 areas + critic: `.fission180-cache/quest-native/finish-audit/audit.json`) listed 6 blockers and 17
+should-fix items; fixed in worktrees by fixer + independent verifier each, merged into experimental-vr:
+leaving without losing work (save on pause, EXITING quits and keeps copies, ≡ Quit Fission 180), the VR message
+line + ≡ Messages page, the Android shell (no-VR status screen, designs in shared Documents `Documents/Fission 180
+Designs` with MANAGE_EXTERNAL_STORAGE, app icon, build_apk refuses to make a new signing key), Android-only
+FreeCAD fixes (3MF thumbnail off: core-patches #26; checkOpenGL on a QOffscreenSurface: #23), the Quest journey
+test (a whole modeling session driven the VR way: quest_journey_steps.py) and the bugs it found (Save/Move-Copy
+Enter = New Folder, also on the PC: develop batch; a closed QMessageBox stayed Qt's modal window and CRASHED once
+deleted: fixed by hideModalWindow via ctypes, public-API fallback), the Quest shell (start card, Recent page,
+Simulation/Manufacture/drawings hidden, no update check, no folder windows). **Flat mode** (Luca: "would a regular
+flat screen port be possible"): same APK on a phone or tablet (no OpenXR runtime) opens Fission's normal window
+full screen with touch (tap, one-finger orbit, two-finger pan, pinch, long press = marking menu, finger
+scrolling) and mouse/keyboard (Luca's Moto G 2025: 4 GB, Android 15, 720x1604, Mali-G57); ONE Coin GL context
+(a FlatScreen QOpenGLWidget handed between views); gl4es started on it (its verifier caught that only VR started
+gl4es: a phone would have crashed); `memory_note` writes memory use to memory.txt (results folder and
+`Documents/Fission 180 Logs`). `display.txt` (flat|vr) in the results folder forces the choice. Docs:
+`docs/fission180/quest-native/flat-mode.md`, test sheet `work-test.md`. Candidate 1 APK (sha256 c31aca0f..., from
+11ef038620) sent to Luca: check_apk + qemu 46/46 + Quest 173 + phone 47 + unit 5,261. git rerere is ON in the
+main checkout (merge resolutions replay). Still open after tonight: the controller group (B tap = Esc / held =
+Shift, laser double-click, keyboard Esc, pad '= abc') being merged; VR efficiency (gc.freeze, polls off while the
+X panel is closed, wrapper caching) and the Android 14 qemu root: verify and merge next; E8-02 menus and E5-06 need
+FreeCAD C++ (full build); the develop batch (local eff-merge + fix/pc-pivy + Save/Move-Copy fix) goes to develop
+in one go when Luca says.
+
+**2026-12-14: LUCA'S DECISIONS (morning after the overnight run).**
+- **Every optimization goes to the main project** (develop and its releases), not only to the Quest: the
+  pivy leak fix and type cache too (the PC builds take pivy from conda-forge today: build it with our patches).
+- **No patches are offered to the pivy project** (or any other outside project): Luca does not know their
+  stand on AI-written code. Keep our patches in our tree.
+- **First Quest version = a proper working modeling program.** Leave out Simulation, Manufacture, DWG and video
+  export (and similar extras).
+- **Release with develop's fixes: yes, but later.** First get the Quest APK truly finished; fixes found on the
+  way are collected and go into develop **all at once** (one batch, then the release when Luca says). Until
+  then develop-bound commits sit on a local staging branch and on experimental-vr (pushed), not on develop.
+- **Quest controls and storage (Luca, same day):** right controller B: a tap is Esc, held while clicking is
+  Shift (add to the selection). Designs on the headset go to the **shared Documents folder** (survives an
+  uninstall; needs the all-files permission, granted once at install). **Drawings are hidden on the Quest**
+  (first version). **APK signing key:** Luca has a copy (sent 2026-12-14); this session cannot write GitHub
+  Actions secrets (the proxy refuses that path), so a GitHub copy is up to Luca. Every future APK must be signed
+  with that key (`.fission180-cache/android/keys/fission180-debug.keystore` + `.pass`, never committed): a new
+  container needs Luca to hand the two files back.
+
+**2026-12-14 (afternoon): efficiency fix wave on develop and experimental-vr; the APK rebuilt with it.**
+develop fc75dd3070 (fast-forward, 171 commits: groups g01-g11, verified; a bounding-box audit reverted S03-07,
+S06-06, S09-02) then 656e1a22dc + a0b144801c (pushed after develop's tests run 49319437992 passed). experimental-vr: merge 60e80a75be (unit 5,028 OK, check_waits clean, xr_check 4/4,
+Quest mode 87/87) and d6d2e0de94 (develop's two commits). Dropped by verifiers (real reasons): E2-14 (Windows
+folder lock), S09-03/S09-11 (bug), S03-03 (slower), S14-07 / E6-05 / S07-02 (box-first prefilters: FreeCAD's
+BoundBox has gap 0 and after meshing can be up to 0.035 mm smaller than the geometry, so "boxes don't touch" is
+not proof), S10-01 (Gear dialog TypeError), S14-08 (slower). Held for a C++ round with a full build: E5-06
+(fix/eff-g05 c96923a302, wrapper bookkeeping; needs a core-patches row: next free number is #26) and E2-07.
+**Core-patch numbers:** #22-#23 are experimental-vr's (OpenXR SDK, Android build), develop's bytecode and boolean
+rows are #24-#25 on both branches; take the next free number across both.
+**E6-10 (C++, two-shape booleans check their inputs only on failure) is verified:** compiled in the Android
+build and run under qemu (scratchpad check e610_booleans.py, 15 cases: Part Cut/Common/Fuse features,
+Shape.slice, a tapered extrusion with a hole, invalid inputs) against PC FreeCAD 1.1.4 and the build without
+it: same shapes. It had lost one warning (a Part Cut whose result the feature rejects as invalid); fixed in
+a0b144801c (warnInvalidInputs public, once; on failure, throw, or rejected result) and rechecked.
+**APK rebuilt** with all of it: 170,477,931 bytes, sha256 4262957bd990eea1a7254adae59253c5e0bb66ded3f211bb505b4dcffb70243d,
+versionCode 263481544 (check_apk passed, qemu 46/46; sent to Luca; installs over the first). Rebuild steps:
+`tools/fission180/android/freecad/build.sh configure`, then `core modules gui install check`, then
+`tools/fission180/android/app/build_apk.sh fission` and `qemu_check.sh`.
+**Round 3 done and merged** (experimental-vr bd4528a175: unit 5,086 OK, check_waits 0, xr_check 4/4, Quest mode
+102/102): E8-01 (a Qt class defined in a function whose methods use its locals is a cycle PySide never frees:
+filters made once now; plus shell._empty_parts' findChildren and FreeCAD UiLoader signal lookups kept widget
+wrappers: taskui.connect_box) Extrude dialog +534 KB -> +55 KB per open/close; E8-04 (theme hook skips a style
+sheet equal to the current one); E8-06 + vr_pointer (Quest mode: ribbon, status bar, NavBar, grips and the 3D
+view's frame paint no more, 23 -> 0 paints per change). The develop-bound commits are on LOCAL branch eff-merge
+in /home/user/merge-develop (afcdefa513, for the one batch; safe on GitHub through experimental-vr).
+**E8-02 is NOT fixable from Python:** deleting FreeCAD's leftover menus crashes it (reproduced): WorkbenchGroup::addTo
+(src/Gui/Action.cpp ~675-681) keeps a raw pointer to each View > Workbench submenu in a lambda. Needs the C++ fix in
+MenuManager::setup (C++ round, full build). Leads for later (reported, not fixed): findChildren on a wrapper that
+lives all session keeps every found widget's wrapper (shell._hide_panels, taskui._covered, ...); +9 QLineEdit
+wrappers per Extrude still kept (held from C). The 64 confirmed-but-not-fix-safe
+findings need redesign (later).
+
+**2026-12-14 ~10:40 UTC: THE FISSION APK FOR THE QUEST IS FINISHED AND CHECKED (not yet run on a headset).**
+`.fission180-cache/android/apk/fission180-fission.apk` (never committed): 170,318,187 bytes, sha256
+f9813c0b2c55cb8d3c6ceff2cc281ee80c3f7df4af77df405907129e2876d143, org.fission180.Fission180, versionCode 263481018,
+0.1.0-beta.4.3.2.vr.3.1-quest, minSdk/target 34, arm64-v8a, release, v3-signed with the kept debug key
+(`.fission180-cache/android/keys/`, cert c8a9a1ef...). ~586 MB on the headset. Rebuild:
+`tools/fission180/android/app/build_apk.sh fission` (deps under tools/fission180/android/deps/*, FreeCAD
+tools/fission180/android/freecad/build.sh). Checks passed: check_apk.sh (180 lib*.so, GL gate, FreeType all
+@F180_FREETYPE_2.14.1, load groups, licences, CA bundle, OpenXR loader, signature) and qemu_check.sh (Android 10
+bionic linker: FreeCAD + Fission 46/46, box/fillet/cut/pad/STEP/STL/FCStd/ShapeString/SoText3, numbers identical
+to PC FreeCAD to the last digit; 1,885 shared type_info one address each). Report + Luca's install steps:
+`docs/fission180/quest-native/fission-apk.md` (sections 5, 6). Also: python-qt milestone APK (43 MB, passed).
+Decisions taken: ICU linked statically (object names exactly as on the PC), not Qt's tables; two load groups
+(SketcherGui's static init needs App started). App-side workarounds instead of FreeCAD patches: FreeCAD's home via
+readlink(/proc/self/exe) answered by libfission180_app.so; Qt's desktop-GL request turned into GLES 3.2.
+[ ] Luca: developer mode, `adb install -r`, try it (fission-apk.md section 6); the graphics-test APK first is fine.
+[ ] Stray files at the container's filesystem root (/cache/freecad, /freecad, /control.log, /fission.log) from an
+agent's broken heredoc: harmless, gone with the container (safety check refused the agent's delete; left alone).
+
+**2026-12-14 morning: VR round 4 = 0.1.0-beta.4.3.2.vr.3.2 (quick update) READY BUT HELD** (Luca's choice:
+"Hold vr.3.2"). Another session ("Fission VR on Quest native", started 04:17) pushes its unfinished Quest
+port to `experimental-vr` (133 files, ~30k lines by 06:20, incl. src/Base/Tools.cpp and Fission180XR C++,
+Init.py/InitGui.py quest_mode hooks, its own vr_keyboard): the core id changed, so no quick update can be
+released from experimental-vr (patch_release.py needs a full release with the same core). vr.3.2 sits on the
+local branch `r4-merge` (worktree /home/user/fission-r4), based on experimental-vr 0206763c53 + this round;
+it does NOT contain the Quest commits. [ ] When the Quest session finishes or moves to its own branch:
+merge, retest (unit, vr_app/vr_menus/vr_panels/vr_pointer/vr_quit/view_*, xr_check), push, CI, dispatch.
+In vr.3.2 (8 helpers in parallel, Luca: "Get a swarm of subagents working on this now"):
+- Close/quit freeze: quitting with VR on crashed 6/10 (heap freed after Qt; FreeCAD's crash handler then
+  deadlocks in malloc: the "freeze"); vr_view._hook_quit stops VR at mainWindowClosed/aboutToQuit (0/10);
+  VR lets go of a closing design in a GUI document observer (before view providers die). Closing in VR
+  otherwise only stalls ~2.5 s for the automatic version save, now with a "Saving a version of ..." note.
+- View tab: selection_ui._only_looking (no click/box/Select Other/hover in View: a box search over 6518
+  elements took 4 s); Windows full-screen 1 px border (titlebar_win.full_screen_border) so View's menu shows.
+  [ ] FreeCAD MainWindow.cpp setHasBorderInFullScreen Qt 6 branch is broken (casts the QWindow): fix in a
+  full build. [ ] Luca to confirm the View menu on Windows.
+- Controller letters readable when lit (lit textures). Home screen in VR (vr_home). AI panel in VR (vr_ai).
+  Typing: pad for sketch dimensions / parameters, ABC page (keys ~12 mm: [ ] Luca to say if hittable).
+  Double-click, B = Esc (backs out of VR menus first), left trigger = Shift (not range-select in lists: Qt
+  reads app-wide modifiers). VR messages (vr_feedback: reasons under the laser dot, working note via
+  vr_view.show_now without a blank frame, selection box). ≡ > Navigation bar page (NAV_BAR).
+- Review found and fixed: API key shown in plain text on the pad (now displayText), AI popups anchoring,
+  Home visit reset the world, AI note vs pad. VR gap audit: docs/fission180/vr-feedback/2026-12-14-vr-gap-audit.md.
+- Not fixed: versions_ui._finish_interrupted can hold the window up to 10 s with no note (OneDrive/AV
+  refusing a rename); xr_view.cpp drawEyes waits with XR_INFINITE_DURATION (needs a rebuild to bound).
+
+**2026-12-14 (later): FULL NATIVE QUEST PORT STARTED (Luca: "I don't care what it takes. Go full native ... fast,
+efficient ... saving RAM, CPU, GPU ... swarm the hell out of it ... make no mistakes").** Program plan (the brief
+every agent reads): `docs/superpowers/plans/2026-12-14-quest-native.md` (target, known facts, W1-W8, rules).
+New environment "Fission-180" (Luca approved): allows dl.google.com + download.qt.io. NDK r26b + SDK:
+`tools/fission180/android/get_android_sdk.sh` -> `.fission180-cache/android/sdk`; dependency scripts share
+`tools/fission180/android/deps/common.sh` (arm64-v8a, API 29, c++_shared, prefix, build lock, pinned fetch).
+Wave 1 running: W1 graphics proof (fork: Coin 4.0.9 + gl4es 806c8089 on Linux GLES vs desktop GL, then the
+spike APK; `tools/fission180/quest_spike/`, report `docs/fission180/quest-native/gl4es-proof.md`); workflows
+quest-port-research (modules, dependencies, gl-audit, qt-on-quest, vr-only-gaps, platform-code ->
+`docs/fission180/quest-native/`), fission-efficiency-measure (startup, idle, vr-frame, render, memory,
+geometry, qt-ui -> `.../quest-native/efficiency/`), fission-efficiency-sweep x2 (16 chunks of the program
+code, list in `.fission180-cache/quest-native/sweep/chunks.json`), android-deps-build (freetype -> occt,
+xerces-c, boost, fmt-yaml-eigen, python 3.11 + numpy, qt + pyside6). Every result has a verifier.
+gl4es findings that shape everything: a foreign texture attached through gl4es becomes a NEW empty one
+(attach OpenXR images with the real GLES call); gl4es built normally also exports EGL (use NOEGL +
+set_getprocaddress + initialize_gl4es); on Android the system libGLESv2 is global, so GL names looked up at
+run time (Coin's cc_glglue_getprocaddress) or bound late can land on the system's functions: FreeCAD's many
+GL-calling libraries need a linking model that cannot pick them (W1 settles it: mangled gl4es names?).
+Another session ("VR model viewing with Quest 3") pushed a VR gap audit the same day
+(`docs/fission180/vr-feedback/2026-12-14-vr-gap-audit.md`, top 10, several being fixed there): W5 builds on it;
+agree who does what before wave 2 touches vr_*.py.
+[ ] wave 1 results collected and committed [ ] wave 2 planned (efficiency fixes on develop for shared code)
+**Progress 2026-12-14 ~06:30 UTC (goal set by Luca: "a finished APK" = the Fission APK, not only the test):**
+W1 PASSED (gl4es-proof.md: 11/12 views pixel-identical to desktop GL; gl4es fixes: GL_RGBA_MODE, plain-name
+self-calls, start-up error; linking model: gl4es exports only f180_ names, -include f180_gl_names.h everywhere,
+nm gate). Graphics test APK built + sent to Luca (`.fission180-cache/quest-spike/fission180-quest-graphics-test.apk`,
+sha256 8c3f69a6...; not run on a Quest yet). Environment Fission-180 also allows qt.mirror.constant.com.
+Built for Android in the prefix: FreeType, fmt, yaml-cpp, Eigen, Xerces-C (iconv), Boost (4 libs); Qt 6.8.3 +
+host Qt + PySide6 6.8.3 wheels (PySide6 targets API 34 -> Fission APK minSdk 34; Qt's packaging needs
+platform android-34, installed). ICU stopped: not needed (W3 uses QChar on Android, core-patches #23).
+OCCT started by a separate agent (the workflow had queued it last). Running: Python 3.11 (Chaquopy) + numpy,
+Coin+gl4es+GLU then pivy, FreeCAD for Android (W3; Android-only guards committed), Fission180XR Android
+(W4a; desktop still compiles), app shell (W4b; step-1 Python+Qt APK packing), quest_mode (W5; desktop no-op,
+3.6 ms import). Verified: dependencies, freecad-modules, gl-audit, qt-on-quest, vr-only-gaps; must-dos collected
+in the plan's section 2b (one GL context only incl. FreeCAD's save thumbnail, lib*.so rule for native Python
+modules, CA bundle, VR-frame leak + picking, pyc). Coordinator commits with a checkpoint script (docs/tools
+directly; Python only with passing unit tests; Fission180XR only when the desktop module compiles).
+**~08:00 UTC:** OCCT 7.8.1 (34 toolkits, desktop's 16 patches), CPython 3.11.14 (self-built), Coin+gl4es+GLU,
+pivy built + verified for Android; numpy rebuilding (Cython on PATH fix). FreeCAD for Android: Base, App, Part,
+Sketcher built; other modules then Gui compiling. Python+Qt milestone APK built (debug + release variants; QEMU on
+bionic passed). Fission180XR follow-ups (prefix gl4es via find_package, invalidate before flush, format) running.
+Code sweep DONE: 240 findings, 237 confirmed / 2 refuted / 1 uncertain; 173 confirmed with a fix judged safe
+(cpu 79, freeze 62, ram 17, battery 9, gpu 3, startup 3) in 139 files: list in
+`.fission180-cache/quest-native/fixes/sweep-confirmed.json` (regenerate from the two sweep workflow journals if
+the cache is gone: wf_c6f6a88f-a78, wf_8fd9a08b-4fb). Fix wave waits for the FreeCAD build (CPU) and the 7
+measurement verifications; fixes go to develop first with full tests. Lessons today: an agent's edit turned
+Mesher.cpp CRLF->LF (restored; check line endings on FreeCAD files); the AI doc copies must be regenerated
+(make_ai_docs.py) whenever docs/fission180 changes or test_ai_docs_contract fails; frequent pushes cancel every
+CI run (none finished since 01:01): the full unit suite was run locally instead (4,797 OK).
+**~09:20 UTC: EFFICIENCY FIX WAVE running** (workflows fission-efficiency-fixes x2): 210 confirmed + fix-safe
+findings (173 sweep + 44 measurement, deduped) in 12 groups (`.fission180-cache/quest-native/fixes/groups.json`):
+g01-g11 on develop (151 files), g12-vr on experimental-vr (11 VR-only files incl. Fission180XR C++). Each fixer
+works in its own worktree /home/user/fix-<g> on local branch fix/eff-<g> (never pushed), commits per finding;
+a verifier marks each commit keep/drop. Coordinator then: merge kept commits into develop, run the full unit
+suite + golden + scenarios locally, push develop (CI there can finish: develop is not pushed constantly), merge
+develop into experimental-vr, then g12-vr; remove the worktrees. pivy fixed for Android (leak + 27 us -> 1 us;
+desktop pivy is FreeCAD's: Luca to decide whether to ship a patched pivy on the PC and whether to send the patches
+upstream). FreeCAD for Android fully built + installed (29 libraries, GL gate clean); the Fission APK is being
+packaged (integration agent; RTTI single-load-group and FreeType versioning risks sent to it).
+Luca at bedtime (no answers yet, so these are the working assumptions): first Quest version leaves out
+Simulation, Manufacture, DWG, video export (they stay on the PC); efficiency fixes to shared code go to develop
+first, unreleased until he says; nothing is published or released without him. For him tomorrow: developer
+mode on the Quest, check Horizon OS is on Android 14, pass the note to the "VR model viewing" session (this
+session could not message it: trusted device needed), optionally resend the turntable design.
+
+**2026-12-14: study, Fission 180 natively on the Quest (Luca's question, nothing built):**
+`docs/fission180/quest-native-study.md`. The Quest is Android on ARM with OpenGL ES / Vulkan only (Meta: ES
+legacy, Vulkan recommended). Coin3D and FreeCAD need desktop OpenGL 2.0 with the old functions (78 glBegin in
+17 FreeCAD files + 132 other legacy calls; Neon's GLSL is old-style). No FreeCAD or Coin Android or ES port
+exists. These carry over: the VR Python (the C++ API is thin), OCCT and the other C++ libraries, Qt, PySide6
+(official android_aarch64 wheels for cp311 = our Python). New: a graphics translation (gl4es first, Zink
+unproven on the Quest), an Android binding for xr_view (EGL/ES or Vulkan, real passthrough), an NDK build
+outside conda (pivy + numpy needed), VR with no desktop behind it (every dialog, text entry), long
+recomputes off the frame loop, NAS (SMB), Keystore, APK delivery. Ways: A full native (roughly 2-4 months
+if spikes pass), B Fission on PC/server + a small Vulkan Quest app drawing streamed meshes (roughly 3-6
+weeks), C today's Virtual Desktop. Proposed gates: graphics spike (an .iv scene through gl4es + OpenXR in an
+APK) and engine spike (FreeCADCmd + the turntable recompute timed on the Quest).
+[ ] Luca's choice: run the two spikes? (needs his Quest in developer mode, sideload by adb from his PC)
+
+**2026-12-14 01:00 UTC: 0.1.0-beta.4.3.2.vr.3.1 published (quick update, patch release run 49185530897,
+line experimental-vr, commit a66683b9d1; tests run 49179927433 green on it).** In it:
+- **Extrude freeze fixed** (Luca's "Indexing Turntable 5deg", body Platter: tip Chamfer4, 831 faces, top face
+  98 wires / 408 edges, BSpline letters). py-spy showed Fission's own Python: extrude._joins_nothing ->
+  extrude_bodies.in_the_way (_face_contact: 60k isPartOfDomain at 1 ms) 94 s, then joins_beside -> beside
+  (isInside 0.17 s each on that body) for many minutes. Fix (extrude_bodies): box-first samples
+  (_face_samples(within)), lazy remembered samples (_Samples), _may_share_area (overlap box must reach
+  along every _spans direction), _Near (edge points on no analytic face surface skip isInside), costly calls
+  counted in WORK and budgeted (BUDGET 60 inside / 6000 domain / 4 s; beside->False, face contact->True,
+  curve contact->False). Luca's design: in_the_way 2.9 s, beside 0.5 s; recompute of the join 9 s is
+  FreeCAD's own Pad fuse. Test: headless extrude_beside_check platter() + base-around-the-platter (counts,
+  not times). His .FCStd stays out of the repo (scratchpad only).
+- **Controller position** (Luca's 3 photos: drawn ones ~2 cm down the handle): vr_input.FIT moves grip AND
+  aim by one room shift; vr_settings_core.RUNTIME_FIT VirtualDesktopXR (0,0,-0.02) grip space; VR page
+  CONTROLLER POSITION nudges 0.5 cm (VRControllerFit "up,forward"). Size stays 115 % (Luca: "size is perfect").
+  [ ] Luca's headset check of the position; if still off, ask for the numbers he nudged to and make them the
+  default for VDXR.
+- **A = right click** (vr_input.RIGHT_CLICK; B free) and **Pin/Unpin in the Y palette** (helper; A on a tool
+  opens a small PinMenu; desktop's command_options.set_pinned; ribbon_pins.option shared with desktop).
+- **drawing_reopen flake had a cause**: colours compared at 3 decimals but FreeCAD stores 0-255
+  (0.13 -> 33/255): reopening re-set the hatch colour and marked the design changed. drawing_core.same_color.
+  Also on develop.
+develop: 0.1.0-beta.4.3.2.1 prepared (Extrude freeze + drawing colour fix), pushed, NOT released (ask Luca).
+Verified: an installed vr.3 (core e96fc181f0) is offered vr.3.1's quick update (19 MB, module only).
+
+**2026-12-13 afternoon: Luca's report (vr.3): Extrude on his own model ("Indexing Turntable 5deg", not in the
+repo) froze Fission 180 twice; the crashed session's crash log was empty and the report quoted an old one.**
+vr.3.1 (quick update): reports quote the crashed session's log; a VR freeze of 30 s writes every thread's place.
+[x] Got the .FCStd from Luca, reproduced headless, fixed the freeze (above).
+
+**2026-12-13 03:51 UTC: 0.1.0-beta.4.3.2.vr.3 published** (build run 49053948428: Linux on the home server
+`grid-server` 33 min, Windows on GitHub 51 min with a warm cache, all 9 scenario groups green; GitHub tests green;
+local unit + 12 scenarios + xr_check green on cf569dbf87; VR release run 49063470030, started by Claude).
+update_core against the live releases: an installed vr.2.2 is offered vr.3's full installer (core e96fc181f0).
+[ ] Luca's headset test of vr.3 (touch glow, controller size 115 %, weighted smoothing, sketch dimensions).
+
+**2026-12-13 (night): VR round 3 = 0.1.0-beta.4.3.2.vr.3, a FULL build** (Luca: "merge all of those things
+into the full build ... make sure you're running this on my server"): Luca's third batch
+(`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`, pictures `2026-12-13-vr22-*.jpg`):
+- W5 capacitive touch (C++: oculus/touch_controller trigger/thumbstick/x|a/y|b/thumbrest touch -> hand["touch"]);
+  VDXR's mappings.cpp checked: it accepts all five paths.
+- Controller size (≡ > VR, default 115 %): measured on Luca's picture; cause found in VirtualDesktop-OpenXR
+  (action.cpp): its grip offset was calibrated against Meta's PC runtime with the older Touch controllers.
+- Smoothing = weight (vr_math.WorldGrab follows with exp(-t/w), the laser's direction too; Strong default,
+  world 0.14 s / laser 0.09 s; Off exact); controllers raw; click or drag judged by the hand's own aim
+  (vr_pointer_core.press_holds); old VRSmoothing key dropped once.
+- Scale display turned like the left palette; no ruler in View.
+- Sketch dimensions: SoDatumLabel sized from the camera's focal distance (VR's eye camera: Coin's 5 m
+  default) -> 1000x too small; vr_scene gives labels VR's focal distance, the room normal (never mirrored)
+  and moves constraint icons (SoZoomTranslation). Open: value boxes (Qt widgets) not in VR; icons half size;
+  SoAutoZoomTranslation (axis origin, datum CS) likely 1000x too small in VR; a value's pick size shared
+  between desktop and VR (C++ to fix).
+
+**2026-12-13 00:03 UTC: 0.1.0-beta.4.3.2.vr.2.2 published** (patch release run 49041143083, line experimental-vr,
+started by Claude with `gh api` dispatch after Luca's "you have access to put out quick updates"; tested commit
+0c2b21b595: local unit + 14 scenarios + xr_check, GitHub tests green). Checked with update_core against the live
+releases: an installed vr.2.1 (Windows, line experimental-vr, core 0e6acbb68b) is offered the 19 MB module update.
+[ ] Luca's headset test of vr.2.2. Next: W5 capacitive touch (C++, full build vr.3).
+
+**2026-12-12 (evening): VR round 2 = 0.1.0-beta.4.3.2.vr.2.2 (quick update, `experimental-vr`).** All of Luca's
+two batches of notes (`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`, plan
+`docs/superpowers/plans/2026-12-12-vr-round-2.md`) except capacitive-touch glow (W5, C++: next full build).
+- W1 scene (`vr_scene.py`): FreeCAD's on-top pass run for VR (So3DAnnotation::render via ctypes; the MSVC name
+  `?render@So3DAnnotation@Gui@@2_NA` checked in the shipped Windows FreeCADGui.dll), SoShapeScale handles drawn
+  and picked at VR's size, GL_LESS depth (face highlight), desktop's triangle sorting (sketch lines; measured:
+  no cost even at 66k see-through triangles), one-click Extrude (a press stays a click 0.4 s / 2 deg, timed by
+  the VR frame clock). W2 room: scale on the right controller, grid only in View, dot 60 % smaller, RGB
+  green screen + keying, skyboxes, One Euro smoothing. W3 menus: all rings SOLID's size, stick marker, static
+  to the controller, VR settings page. W4: dialogs + number pad on the left controller, Next key, sketch pad
+  fixed (multi-digit, shape stays put).
+- Controllers: Luca rejected our look-alike (buttons and stick swapped, 10,888 triangles): now Meta's Quest
+  Touch Plus model (WebXR Input Profiles, MIT, 4,470 tris), `tools/fission180/import_vr_controller.py`,
+  Fission logo on the system button, recoloured per look (texture colour table). Lessons in
+  `docs/fission180/dev/lessons.md` (+ CLAUDE.md): references not memory, Windows checks, no fixed waits,
+  releases started by Claude (Luca: "you're not going to tell me what buttons to press").
+- Final review (fresh reviewer): no critical; fixed: pick culling round handles, switched-on handles found at
+  once, scene closed on stop, keypad stale typing (and keys only to their own field), the Y palette and ≡
+  menu clear of the key colour, a press that grabbed a drag handle is a drag at once (no click forgiveness). Open (known problems in the CHANGELOG): pad overlaps the X panel's browser; slider stutter
+  near the key colour; thumb rest never glows; Windows display scaling vs handle grab reach unverified.
+- Found in passing (not VR): Mesh Join can return a closed but wrong body (rare MeshCore nondeterminism):
+  suggested task "Catch closed-but-wrong mesh Join results".
+
+**2026-12-12: Luca's first modelling test in VR (vr.2.1): "this is great. It's smooth, it works."** His notes:
+`docs/fission180/vr-feedback/2026-12-12-first-modelling-test.md`; draft plan (more notes coming):
+`docs/superpowers/plans/2026-12-12-vr-round-2.md`. Root cause found for the invisible arrows / revolve
+handles / plane pickers: FreeCAD's SoShapeScale computes a pixel in world units (room metres in VR) and
+applies it in local units (design mm), ~1000x too small; fix in Python around xr.render() and pointer
+events. Open: faces don't highlight under the laser (edges do) — not yet reproduced. Also: smoothing
+(One Euro filter), palette stick indicator + no drop-down by stick, RGB green-screen colour, dialogs and
+number pad on the left controller, pad keys (ops shown, leading minus, Enter), laser dot 60 % smaller.
+
+**2026-12-11: the full VR port, 0.1.0-beta.4.3.2.vr.2 on `experimental-vr` (Luca: "agreed. everything
+looks good. instead of just working on one thing, you have the whole plan. So work on the whole thing. Get
+some agents to work in parallel. I want a build by the end of the day").** Spec
+`docs/superpowers/specs/2026-12-11-vr-port-design.md` (approved), plan `docs/superpowers/plans/2026-12-11-vr-port.md`
+(contracts C1-C6), Luca's drafts + words `docs/fission180/vr-ui-drafts/`, user guide `docs/fission180/vr-view.md`.
+Built by 5 parallel agents in worktrees (C++ module, app core, pointer, panels/keypad/X/pop-ups, menus) on
+shared `vr_math.py` / `vr_input.py` the controller wrote first, then merged. **Architecture: C++ thin**
+(`Fission180XR`: start(room, cache, scale) / wait() -> frame dict of every input / render() / set_background /
+haptic / info / status / snapshot), **everything else Python** (`vr_*.py`), so later fixes ship as VR patch
+releases without a 4-hour build (core id unchanged). Layers in order menus, panels, keypad, pointer; the first
+layer to claim the laser wins; a press that starts in the 3D view keeps panels from claiming until let go.
+Pointer = camera swap per event (pointer.py: every QCursor.pos()/mouseButtons() routed; looking_as for
+Extrude's delayed snap). VR follows Dark / Light / Neon Lights (`vr_look.py`, Luca's reminder). Tests:
+unit (vr_math, vr_input, vr_*_core, vr_look, vr_pointer), scenarios vr_app (fake module; also the three
+looks), vr_pointer (25), vr_panels (70), vr_menus (84); `xr_check.sh` 3a (module API, Monado simulated
+controllers) + 3b (vr_app steps with the real module): all passed. C++ reviewed (opus): nothing severe; applied
+far clip 1000 m, see-through flag only with background alpha < 1, swapchain image held only after a good wait,
+hands-first dict. Known limits (Python, patchable): Coin-dragger arrows sized by the desktop zoom and not lit
+by the laser; selection_ui timers (box select, Select Other) and the Line chain pick with the desktop view;
+real mouse on the 3D view can interrupt a VR drag. Unverified until Luca's headset: touch-controller bindings
+through VDXR (the first VR log line says if refused), the short ≡ press reaching Fission, panel comfort.
+Final review (opus, Python): fixed before the build: panels drawn over the design (VR's own things in the
+front half of the depth buffer, UI_DEPTH) so a hidden panel never takes a click; the number pad also for
+Extrude's arrow box and a sketch tool's length box (keys to the 3D view, as desktop typing); VR follows the
+design in front (document switch, Home: empty world); nested frames safe (depth counter); mirror grabs only
+after a repaint, one per frame; a still laser sends nothing new; the pad only for value fields. Luca during
+the work: "we have three themes ... the vr port need to support all 3" (vr_look) and "the full control of
+Fission will need controllers. Thats a non negotiable ... hand tracking would only be used to resize and move
+the workspace" (bare hands: no laser, no menus; a held controller wins over hand joints).
+Rulings: Esc ends VR only in the View workspace (elsewhere Esc is the tool's cancel); the floor grid stays on
+the real floor (the room's, not the world's); the right stick zooms the VR world, not the desktop camera
+(the stick zoom builds a target scale from the tilt's start, zoom_about per frame would stick at 1:1).
+Deferred minors (all four fixed in vr.2.1). Still open: Undo while drawing lines in VR restarts the
+chain only when the desktop view shows its end; a tool arrow's grab size follows the laser while its
+drawn size follows the headset view (up to ~3x close up: Luca's headset decides); a B press on VR's own
+panels while a pop-up is open does not close the pop-up.
+[x] built + tested in the sandbox [x] full build (run 48886378127, #10, green 02:0x UTC 2026-12-12)
+[x] **0.1.0-beta.4.3.2.vr.2 published 2026-12-12 07:15 UTC** (Luca's VR release tap) [x] **quick update
+0.1.0-beta.4.3.2.vr.2.1 published 07:56 UTC** (patch release, line experimental-vr; checked with update_core
+against the live releases: an installed vr.2 is offered vr.2.1 as the small module update, sha256 from the
+manifest; vr.1 gets vr.2.1's full installer) [ ] Luca's headset test.
+**vr.2.1** (quick update): the laser keeps Line chains, Select Other, box selection and tool (Coin dragger)
+arrows working as the laser sees them (pointer.looking_as), the real mouse is ignored during a VR drag, a
+3D trigger press closes an open pop-up, the left trigger backs out one step, File in the ≡ menu, the
+file-dialog setting is restored at Fission start after a crash. xr_api_gui waits for frames (the tests'
+fixed-waits rule had failed GitHub's base part).
+**Publishing broke on 2026-12-12 and how it was fixed:** the VR release's `gh release create` got 403
+"Resource not accessible by integration" with GITHUB_TOKEN although it had contents: write (same workflow,
+branch and actor as vr.1's working run; no rulesets, immutability off; "Read and write" workflow
+permissions did not help; cause unknown). Both release workflows now publish with the repository secret
+FISSION180_RELEASE_TOKEN when it is set (a classic token, repo + workflow, Luca's; a fine-grained one
+without Contents failed with "Resource not accessible by personal access token"). Until the next main
+release moves `Release`, run VR release / patch release with **Use workflow from: experimental-vr**
+(Release still has the old workflows). Later: swap the classic token for a narrower one (Luca agreed to a
+reminder).
+Also now on experimental-vr: the release takes only a build that made both platforms (vr_release.py,
+65e29315f5); the build workflow's cache fix and skip_scenarios (port of develop 72eb54fdea; Luca's home
+server: compile 6 min warm, 98.4 % ccache hits, see docs/fission180/self-hosted-runner.md).
+**Linux compile cache (2026-12-11, Luca: "fixing the linux cache would be huge").** The October compile cache
+was Windows only: every Linux build compiled all ~2,300 C++ files (2 h 33 min in VR build 48643380357, Windows
+53 min with its cache) and the GUI scenarios wait for Linux. fission180-build.yml now has the same steps for
+Linux (~/ccache, 4G, base_dir $HOME, hash_dir false, CCACHE_CONFIGPATH + CCACHE_DIR in GITHUB_ENV, restore
+before / save right after compiling, stats with a find for where ccache wrote if the folder stayed empty).
+Unproven until two builds ran: the first fills it (check "Compile cache statistics (Linux)": cacheable calls
+> 0), the second shows the gain. Caches are per branch (+ the default branch's).
+**Self-hosted runner, planned (Luca: "Ive got a server at home that would be perfect for this").** GitHub Pro
+gives no larger runners on his account (Settings shows only self-hosted). Plan sent to his "Master Control"
+session (session_01FXUmC4twGjF2tnu9ARy4Gx, on his own machine): public repo, so security first (require
+approval for outside contributors' PR workflows; repository-level runner with label `fission180-build`; only
+the build workflow's dispatch/tag jobs use it; dedicated non-admin user in a VM/container; persistent ccache);
+Linux build first (Ubuntu 22.04), later maybe the GUI shards and Windows (VS 2022 Build Tools); the workflow
+gets `runs-on` from repository variable FISSION180_SELF_HOSTED ("true": [self-hosted, fission180-build], else
+ubuntu-22.04) once the runner shows Idle. Waiting for Master Control's server report; the registration token
+goes from GitHub to the server only.
 **2026-12-15: 0.1.0-beta.4.4.0 tested and `Release` moved; the tag is Luca's (this session's tag push: HTTP 403
 again).** Fission 180 tests green on develop 3c801802b0 (run 49468852710; the run before, on 9cee1d49ba, had the
 known Windows CalculiX 0xC0000005 crash on simqa directions/fine, all 3 solves). Two fixes went in before it:
@@ -119,8 +678,81 @@ so publishing stays Luca's tap. Final review (opus): 4 fixes; deferred minors: i
 (vr-release.yml), the old-install test can't fail, two stale comments, unused tag= output in patch_release.py.
 Also still open from the VR session: the full build's check job lacks numpy (fixed on experimental-vr, port
 here) and scenario window_title step A fails on the compiled Fission 180 (fixed on experimental-vr, port here).
-[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [ ] tests green on develop [ ] Luca runs
-the patch release 0.1.0-beta.4.3.2 [ ] experimental-vr merged, LINE + 0.1.0-beta.4.3.2.vr.1, build [ ] Luca taps VR release.
+VR build run 48613476837 (bc286229): both compiles green, release files made; scenarios red: update_check
+played the program's own line, which is VR on that build (fixed on experimental-vr: it sets
+update_ui.PROGRAM_LINE = "main"; port to develop with the numpy/window_title fixes), and the known
+drawing_reopen flake. VR build run 48643380357 (2d659ab6) fully green.
+[x] built + tested (unit 4267, update_lines 28 checks, update_check 170) [x] tests green on develop (5a14fb6a) [x] Luca ran
+the patch release 0.1.0-beta.4.3.2 (published 2026-12-10 19:39 UTC) [x] experimental-vr merged, LINE + 0.1.0-beta.4.3.2.vr.1,
+build [x] Luca tapped VR release and switched his work laptop to the VR line through Fission's own update (2026-12-11):
+the VR button is there and, with no OpenXR runtime on that laptop, says so (as designed). Diagnostics is easy to
+miss: Luca looked for it in Preferences; it is UTILITIES > UTILITY drop-down, the Fission 180 menu, or S > "diagnostics".
+**2026-12-10: the VR view, branch `experimental-vr` (Luca's choice; NOT develop, not released).**
+Luca: "a button in the view workspace that launches Fission in openxr and allows me to view the
+bodies ive created in VR ... grab them and move them around and scale them with my hands and
+controllers" (Meta Quest 3, Virtual Desktop; "id want to see the model as it is in size ... judge
+how big it is"; passthrough nice, not essential; live updates and a later "openxr port of all of
+fission" wanted, so this is meant as the backbone). Approaches: A (C++ OpenXR inside Fission,
+drawing the 3D view's own scene graph: live updates free, backbone for full VR), B (Python
+OpenXR: stutter, its own copy of the bodies), C (a separate viewer program); Luca picked A, a
+throwaway "spike" first. The old remote branch `experimental` (SciForge era, Oct 23, unrelated
+history) is left alone; git cannot have both `experimental` and `experimental/vr`, hence
+`experimental-vr`. Built: `src/3rdParty/OpenXR-SDK` (Khronos release-1.1.49, Apache-2.0,
+trimmed, our own CMake: a STATIC loader, nothing installed), `src/Mod/Fission180XR/` (C++ module
+`Fission180XR`: xr_view.cpp session / eyes / hands, xr_math.h hold-and-scale math with unit
+tests, module.cpp on Python's stable ABI), `fission180/vr_view.py` (VR's OWN QOpenGLContext in
+FreeCAD's share group on a QOffscreenSurface; a 0 ms QTimer calls frame(), which waits in
+xrWaitFrame), View's VR button (view_ui, only when the module is there), `BUILD_FISSION180_XR`
+(core-patches #22), `docs/fission180/vr-view.md` (Luca's test steps). Why the C++ is not in
+src/Mod/Fission180: core_id.sh and the quick update treat that folder as Python. Findings: VDXR's
+source (mbucchia/VirtualDesktop-OpenXR) offers XR_KHR_opengl_enable, XR_EXT_hand_tracking,
+XR_EXT_local_floor and ONLY the opaque blend mode (no OpenXR see-through for PC apps); PySide may
+hold the 3D view's GL viewport as a plain QWidget (a wrapper made earlier by Fission's code is
+reused by wrapInstance), hence VR's own shared context; Monado's simulated HMD is 128x128 per eye
+(a 40 mm part is ~9 px: the test uses 400 mm) and looks straight ahead (the floor grid is out of
+view); monado-service quits when its stdin is /dev/null (epoll): give it a FIFO; Ubuntu's Coin is
+libCoin.so.80c, the AppImage's libCoin.so.80 (link the latter); openxr_platform.h's WIN32 part
+needs <unknwn.h> under WIN32_LEAN_AND_MEAN (found by a mingw syntax check, before a 4-hour
+build). Checks: `tools/fission180/xr_check.sh` (math 25/25; the module built; real FreeCAD 1.1.4
++ Monado: VR starts from the button, frames, true size, the left eye shows the design, the 3D
+view still draws, stop / restart / leaving View stops it: 13/13), mingw syntax check of the
+Windows code (module and loader), check_install, unit tests.
+Build run #2 (experimental-vr) failed its quick check: GitHub's ubuntu-24.04 runner no longer has
+numpy (test_ai_workspaces_core, test_ai_drawing_tools; the build's check job never installed it,
+the tests workflow does via gui_env.sh --install; develop has the same gap, its last full build
+was Nov 4): fixed on experimental-vr (fission180-build.yml "Test packages"); **port it to
+develop** before its next full build. Runs #3 and #4: Linux hit HTTP 503 from conda.anaconda.org/freecad
+(their outage). Run #4's Windows compile found a real gap: the repo's `.gitignore` ignores every `config.h`,
+so the vendored `src/3rdParty/OpenXR-SDK/src/external/jsoncpp/include/json/config.h` was never committed
+(local checks passed because the file was on disk). `git add -f` (cd8ca6af) was NOT enough: the build
+recipe copies the source with `use_gitignore: true`, so run #5's Linux compile got FreeCAD's generated
+`build/config.h` instead (JSON_API undefined). Fix: renamed it `json_config.h` (95bfc61f, noted in the
+loader's CMakeLists and core-patches #22). **When vendoring, no file may match `.gitignore`, even if
+committed.** Run #5 cancelled; build run #6 (48478056996) compiled both platforms: `Fission180XR.pyd` sits in
+`Library/lib` next to Part.pyd, links python311, Coin4, OPENGL32 only, and is in the installer and the .7z.
+[x] The full build on `experimental-vr` (run #6). Its scenarios: 7/9 shards green; 2 checks failed, both
+test-side, fixed on experimental-vr (not rebuilt: the installer is unchanged): `view_workspace` counted
+exactly 2 buttons (VR is a 3rd where it is built), and `window_title` step A assumed plain FreeCAD, but a
+full build's scenarios run on the compiled Fission 180 (A now checks its own title there). **window_title
+is broken the same way on develop** (first full build since Nov 4 to run it): port that fix to develop.
+[x] Luca tried it in the Quest 3 (2026-12-11, 0.1.0-beta.4.3.2.vr.1 via the VR update line, Virtual Desktop):
+"It fucking worked ... It started. It's the correct size. Pinch and grip and two-hand scaling feels great.
+It's super smooth, and the floor grid looks good." He held a real printed part next to the digital one:
+exactly 1:1, they overlay with no difference. Plan Task 1 (the gate) passed.
+**Luca's corrections:** the yellow outlines are his Neon Lights "Johnny" theme (not a highlight: leave
+them). He set Virtual Desktop's green screen to key out BLACK, so the dark void shows his room; in the
+video the design was painted black, so only its outlines stayed (a wireframe look he likes).
+**Requests, noted only ("dont work on any of this yet"):** R1 choose the void colour (different green-
+screen settings); R2 a way to close VR from inside VR; R3 draw the Quest controllers (no reference for
+his hands without the green screen); R4 View's viewing options in VR (toggle Hologram, wireframe, ...).
+Written up in the design, section 6b. R1/R2/R4 together suggest a small in-VR panel: its look waits for Luca.
+His 11 s video: bare-hand pinch-hold and two-hand scaling work, the design scaled up over his bed next
+to the printed part. Small yellow shapes float near his hands in some frames: unexplained, not asked yet.
+[x] Design of the full VR view approved by Luca (`docs/superpowers/specs/2026-12-10-vr-view-design.md`:
+move single components, chroma-key background for Virtual Desktop's passthrough, drawn hands,
+scale label, 10 cm ruler, two-hand reset, fps numbers). Plan: `docs/superpowers/plans/2026-12-10-vr-view.md`
+(Task 1 = Luca's first headset test, a gate). Luca will sketch the UI of the later full VR port
+of Fission: wait for his drafts, do not design that UI without them.
 
 **2026-11-26: 0.1.0-beta.4.3.1 released 23:05 UTC: quitting, and Windows' title bar** (patch
 release run #26; `Release`, the tag and develop at fa2610ca; tests run #222 green; Windows window

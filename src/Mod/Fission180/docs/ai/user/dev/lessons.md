@@ -18,12 +18,9 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
       gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
         -f ref=Release -f 'inputs[publish]=true'
 
-- Quick update of the VR line (`Release`'s copy of the workflow has no `line` input, so run the
-  `experimental-vr` branch's copy; it takes that branch's newest commit and never moves
-  `Release`):
-
-      gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
-        -f ref=experimental-vr -f 'inputs[publish]=true' -f 'inputs[line]=experimental-vr'
+- There is no VR line any more: VR joined the main line as a beta in 0.1.0-beta.4.5.0, and VR
+  fixes go out as normal patch or full releases (`docs/fission180/patch-release.md`, "The VR line
+  (ended)").
 
 - Before starting: VERSION and `_FALLBACK_VERSION` bumped, a `## <version>` section in
   CHANGELOG.md, `tools/fission180/check_waits.py` run locally (0 fixed waits: the GitHub base
@@ -32,9 +29,8 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
 - **Push nothing to that branch from the last push until the release has finished**: every push
   restarts the ~50-minute tests and cancels the older run, and the release takes the branch's
   newest commit. Pushing the same commit to a second branch starts a duplicate test run.
-- Afterwards: the release `fission180-v<version>` (VR: `fission180-exp-vr-v<version>`) exists with
-  its files, the tag points at the commit, and an installed earlier version is offered it
-  (`update_core`). Record it in MEMORY.md.
+- Afterwards: the release `fission180-v<version>` exists with its files, the tag points at the
+  commit, and an installed earlier version is offered it (`update_core`). Record it in MEMORY.md.
 - `gh release download`, `gh pr` and other GraphQL commands are refused in cloud sessions. Use
   REST: a release asset is `gh api -H "Accept: application/octet-stream"
   repos/Luca0422git/Fission-180/releases/assets/<id> > file` (the id from
@@ -97,7 +93,7 @@ test there only checks that the border is asked for.
 - **A flaky test has a cause: find it before retrying.** Example: a VR panels check failed only
   while another helper ran heavy tests on the 4-core sandbox: the panels deliberately grab a
   slow-to-capture panel less often, and the check assumed captures are always fast.
-- VR (branch `experimental-vr`): some checks run only in `tools/fission180/xr_check.sh` stage 3b
+- VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
 - `run_tests.sh` runs FreeCAD on a **link to the live source** (not a copy): do not edit the code
@@ -131,8 +127,38 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- The `vr_panels` scenario's pretend VR context has **no 3D view until a step sets
+  `ctx.view`**; real VR always has one. With no Fission window active (as under xvfb once a
+  dialog closed), `vr_keypad` finds the field with the keyboard through the main window of that
+  view: a step that relies on it must set `ctx.view` first (2026-12-14: the pad seemed not to
+  come for a rename field; only the test lacked the view).
+- A Qt list (QListWidget, any item view) lays out rows added from code a moment later: right
+  after 40 `addItem`s its scroll bar's range is still 0 (2026-12-14, the VR AI panel's Activity
+  list). A check that the list scrolls waits for it in a `done` (`bar.maximum() > 0`).
+- A check that a mirrored VR panel shows the desktop's picture (`MirrorPanel.digest ==
+  desktop_digest()`) holds only at a moment: a text box with the keyboard blinks its caret every
+  half second. Keep what the wait saw when it succeeded (2026-12-14, vr_home_steps Q2), do not
+  look again in the next step.
+- A `vr_app` run that stops early leaves VR running, and FreeCAD can then crash as it closes
+  (SIGSEGV); `run_tests.sh` hangs on that and retries the scenario in a fresh profile. Read the
+  first FAIL in `vr_app-result.json` and stop your own run instead of waiting (2026-12-14).
+- `doc.saveAs(path)` renames the design: its Label becomes the file's name. A test that expects
+  words with the design's name reads `doc.Label` after the save, not the name it was made with.
+- In a sketch, Line is FreeCAD's own tool under the hood (`sketch_line.LineChain`), not
+  Fission's `sketch_draw.DrawTool`: a test of the tool prompt beside the pointer (`Hint`) needs
+  one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
+- A right-click (VR's A) a few pixels inside a text box's edge can land on its **frame**, not
+  its text area (`viewport()`): Qt's scroll areas open no menu for a mouse context-menu event on
+  the frame (2026-12-14, the AI chat's transcript: no menu, the step waited 30 s). Aim at a
+  point of the `viewport()`. Find what an event reached with an application event filter that
+  logs it, rather than guessing.
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
+- **A Monado run that dies at once with "buffer overflow detected" (FreeCAD exit code 134) is a
+  too-long OUT folder**, not the code. (2026-12-14) Monado's socket is
+  `<XDG_RUNTIME_DIR>/monado_comp_ipc` and a Unix socket's path holds 108 bytes: every run whose
+  path was 108 or longer aborted, every shorter one passed. `xr_check.sh` and `quest_mode_check.sh`
+  now move Monado's folder to a short one in `/tmp` when OUT is long.
 - **PySide: keep the parent's Python object while you use what its `findChild` gave.**
   (2026-12-15) A helper `tree()` that looked up Qt's file dialog (made by Qt: a static
   `QFileDialog.getOpenFileName`) and returned only `dialog.findChild(QTreeView, "treeView")` gave a
@@ -156,6 +182,16 @@ test there only checks that the border is asked for.
   once in `sketch_move_dialog` and not in 8 more runs. A walk over `children()` must skip a child
   that is no QObject (`getattr(child, "isWidgetType", None)`), and code should not keep what
   `itemAt()` / `takeAt()` give.
+- **An exception inside a Python `eventFilter` crashes FreeCAD** (SIGSEGV in shiboken's
+  `storePythonOverrideErrorOrPrint`, the scenario "did not end cleanly" after a few dozen
+  checks). A test's event filter catches everything. PySide6's flags are not ints:
+  `int(event.modifiers())` raises; test with `bool(event.modifiers() & QtCore.Qt.ShiftModifier)`
+  (2026-12-14).
+- The pretend VR module (`fake_xr`) keeps frames begun inside a frame as a stack, each with its
+  own render(); the **real module has one begun frame**: a `wait()` while one is begun ends it
+  with no pictures (a black frame in the headset). `fake_xr.blank_ends` counts those waits; with
+  the real module, compare status()'s "frames shown" with the frames begun (2026-12-14:
+  `show_now` inside a frame flashed black on every step of a handle drag on a slow design).
 
 ## A freeze or a slow command
 
@@ -175,11 +211,20 @@ test there only checks that the border is asked for.
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not
   only FreeCAD's selection node (2026-12-14, Luca's "Clicking on a face will freeze the program
-  for 3 seconds" in View). selection_ui handles the mouse before FreeCAD: a press that moved a
-  few pixels (a click that slid; in VR a trigger held past 0.4 s) was its selection box, which
-  looked through all 6,518 faces, edges and corners of the turntable (4 s) and selected what it
-  found. A test click with a still mouse never showed it: drag a little, and count the costly
-  calls (`view_workspace_clicks` counts `_elements_in`, picks, Select Other, Component Drag).
+  for 3 seconds" in View, in VR). selection_ui handles the mouse before FreeCAD: a press that
+  moved a few pixels (a click that slid; in VR a trigger held past 0.4 s, or pulled with a jerk)
+  was its selection box, which looked through all 6,518 faces, edges and corners of the turntable
+  (4 s) and selected what it found. A test click with a still mouse never showed it: drag a
+  little, and count the costly calls (`view_workspace_clicks` counts `_elements_in`, picks,
+  Select Other, Component Drag).
+- **A crash at exit can look like a freeze.** (2026-12-14, Luca: "Closing out of design freezes
+  the whole program".) With VR left running as Fission closed, Python's heap was corrupted when it
+  ended (SIGSEGV in `free`, 6 exits in 10); FreeCAD's crash handler then called
+  `backtrace_symbols` -> `malloc` on the broken heap and waited forever on malloc's lock (py-spy
+  `--native`: `__lll_lock_wait_private` under `printBacktrace`). Anything that holds Qt, Coin or
+  GL objects for a session (VR) must end on `mainWindowClosed` / `aboutToQuit`, not with Python.
+  For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
+  (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
 
 ## Changing files
 
@@ -187,12 +232,6 @@ test there only checks that the border is asked for.
   DrawTemplate.cpp): check `git diff --ignore-cr-at-eol` and restore the endings before committing.
 - **Changing docs under `docs/fission180/` means `tools/fission180/make_ai_docs.py`**, or
   `test_ai_docs_contract` fails.
-- **Backporting one upstream fix: read its commit message and find its companions first.**
-  (2026-12-14) A one-line fix in Qt's Android plugin had a sister commit of the same day and the
-  same bug numbers on Qt's Java side; taken alone it would have moved every tap by the window's
-  position twice. List the commits between the two tags (`git clone --bare --filter=blob:none
-  --shallow-exclude=<older tag> --branch <newer tag> <repository>` works here) and check what
-  actually ships.
 - **Porting a fix from the VR line (`experimental-vr`) to `develop`**: take the PC part only
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
@@ -239,8 +278,111 @@ test there only checks that the border is asked for.
   the unit suite locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit,
   and let CI finish on a quieter branch (develop).
 
+## Merging two sessions' work on one feature (2026-12-15, VR round 4 into experimental-vr)
+
+- **A conflict hunk that holds two new classes (one from each side) is followed by lines both
+  sides shared**: the methods that ended the class each side added (`hit`, `find`). Putting the
+  two hunks one after the other gives those shared lines to the second class only: the ≡ menu's
+  Messages page lost `find()` and broke at once in its unit test. After resolving, run the unit
+  tests of every merged file before anything else, and read the class that comes first.
+- **When two sessions built the same feature, keep one and fold the other's findings into it**
+  (its review fixes, its tests rewritten for the kept code), not both: two message lines, two
+  keyboards or two Esc handlers on one button are what a person must never see. Grep the code
+  AND the tests for the dropped module's names (`vr_keys`, `ESCAPE`, the pad's `page`) before
+  the first run.
+- **A panel that stays a moment after its field went (VR's keyboard: `GRACE_S`) sits in front of
+  whatever shares its place** (the ≡ menu's lower rows): a test click on the menu right after the
+  field went landed on the keyboard, once in two runs. A test waits for the panel to be put away
+  (`visible()` False), not only off its field.
+
 ## Working with Luca
 
 - He wants results, not instructions: do what Claude can do itself (builds, releases, checks)
   and tell him what happened, in plain language.
 - Ask him only what only he can decide, in one message.
+
+## Building for the Quest (Android) (2026-12-14)
+
+The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
+`docs/fission180/quest-native/`. What cost time, so the next session does not pay it again:
+
+- **The APK takes Fission's Python from FreeCAD's Android install, not from the source.** Only
+  `tools/fission180/android/freecad/build.sh gui install` refreshes `freecad-install/Mod/Fission180`;
+  five phone APKs were built without it and shipped an older Fission (no flat mode) while every
+  sandbox check passed (they test the source). `build_apk.sh` now refuses an install whose Fission
+  files differ from the source. After any change to `src/Mod/Fission180`: `build.sh gui install`,
+  then `build_apk.sh`.
+- **On a real phone, get a bug report** (Developer options > Take bug report): its "VM TRACES JUST
+  NOW" has every thread's native stack (FreeCAD idle in `runApplication` = started fine), and its
+  system log keeps the app's lines when the main buffer has wrapped.
+- **Desktop OpenGL names must never reach Android's own GL.** gl4es is built to export only
+  `f180_` names and every GL-calling file is compiled with `-include f180_gl_names.h`; the gate is
+  `llvm-nm -D --undefined-only` showing no plain `gl*`/`glX*`/`glu*` (gl4es-proof.md). A texture
+  gl4es did not create (OpenXR's eye images) is attached with the REAL `glFramebufferTexture2D`.
+- **Android's libc++ compares C++ types by address.** A library loaded as its own `dlopen` root
+  (every Python import of a FreeCAD module) keeps its own copy of header-only typeinfo, so a cast or
+  a `catch` across libraries silently misses. The APK loads FreeCAD in two planned load groups
+  (fission-apk.md); prove it under qemu, never assume.
+- **A library Qt also carries (FreeType) needs a symbol version** (`f180_freetype.map`), or our
+  libraries can bind to Qt's copy.
+- **Only `lib*.so` files are installed from an APK's `lib/` folder in a RELEASE build**; a debug
+  build hides misnamed libraries. Test release builds.
+- **Qt for Android packaging needs platform android-34**; PySide6's Android wheels target API 34
+  (minSdk 34). download.qt.io sends files to a mirror: allow `qt.mirror.constant.com`.
+- **There is an Android C library here**: `qemu-aarch64` + Android 10's `linker64` and bionic (the
+  Python build's qemu root) run the APK's own FreeCAD; the closest to a headset this sandbox has.
+- **The APK signing key is one key, forever.** (2026-12-14) The first build made
+  `.fission180-cache/android/keys/fission180-debug.keystore` (+ `fission180-debug.pass`) inside a
+  container that is thrown away, and `build_apk.sh` would have quietly made a NEW key when it was
+  missing. Android refuses an update signed with another key; the only way past is an uninstall,
+  which deletes Luca's settings, recovery copies and the designs in the app's own folder. Luca keeps
+  the copy (sent 2026-12-14); a new container needs him to hand both files back. The certificate's
+  SHA-256 is `c8a9a1ef9e4ed2e4c9a036318223feaf745ef72cac41dfa02feca83bcdf3b1e8`. `build_apk.sh` now
+  stops before building when either file is missing or is another key (`signing_key.sh`);
+  `F180_NEW_SIGNING_KEY=1` only on purpose. Never commit the key, never sign a Quest build with any
+  other.
+- **Backporting one upstream fix: read its commit message and find its companions first.**
+  (2026-12-14) Taps landing in the wrong place in Qt 6.8.3's menus and dialogs looked like a
+  one-line fix in Qt's Android plugin (Qt 6.9.1, `1bf44cc7`, `touchAdd()`). Its sister commit of the
+  same day and the same bug numbers (`141f0611`) deletes a line in Qt's Java `QtWindow.onTouchEvent`
+  that already adds the window's position; with 6.8.3's Java unchanged, the plugin line alone would
+  have moved every tap by the window's position twice again. Check the other side (`javap -c` on the
+  kit's `jar/Qt6Android.jar` shows what actually ships) and list the commits between the two tags:
+  `git clone --bare --filter=blob:none --shallow-exclude=v6.9.0 --branch v6.9.1
+  https://github.com/qt/qtbase` works here (GitHub's API is refused for qt/qtbase).
+  `deps/qt-android-plugin/touch-mapping.patch` is the result.
+- **The pretend Quest and phone lay dialog buttons out this PC's way; the Quest's Qt does it
+  Android's way.** (2026-12-15) Luca on the Quest: Enter in the Save window "just closes the save
+  menu and it doesn't save it", although the Quest journey's QJ9 (VR keyboard, Enter, saved) passed.
+  Qt never recorded Save as the dialog's default (why, and `dialog_enter.enter_button`: "A
+  dialog's Enter button" under Changing files), and the dialog's own pick, the first auto-default
+  button in the tab order, is Save in Windows' and KDE's order (the sandbox's, the pretend
+  devices') but Cancel in Android's. `versions_input.use_button_layout` plays every order (Qt's
+  style sheet property `button-layout`); the Quest journey and the flat mode check play
+  Android's. A device-only bug that the pretend headset cannot show: look for what the device's
+  Qt platform answers differently (its theme's hints: button order, fonts, styles), not only for
+  timing.
+- **A picture wrong only on the headset: draw the same Coin scene through the Linux gl4es first,
+  for many frames, with what changes in VR.** (2026-12-15) The Quest drew VR's controllers as huge
+  dark polygons, then without housings; desktop OpenGL drew them fine. The quest spike's
+  `render_check_gl4es` (`.fission180-cache/quest-spike/build/linux/spike`) on the controllers
+  exported to `.iv` (`vr_controller.make` + `SoWriteAction` in `freecadcmd`) showed it in minutes;
+  a first picture is not enough (Coin builds its render caches, OpenGL display lists, only after a
+  few unchanged frames). Switches that split it: `COIN_AUTO_CACHING=0`, `COIN_VERTEX_ARRAYS=0` (Coin)
+  and `LIBGL_USEVBO=0` (gl4es) each hid it. The cause was gl4es copying a called display list with
+  its real buffers and deleting them with the caller (`quest_spike/patches/gl4es-calllist-vbo.patch`);
+  a trace in a scratch copy of gl4es (14 s build) found it. A list that calls a list is what Coin's
+  nested separators make, so any VR scene part that stays still while its neighbours change hits it.
+- **A box ("tofu") on Android that the PC draws: look at what Qt's font list makes of
+  /system/fonts, not at what Android shows.** (2026-12-15) The backspace key's ⌫ and the
+  ribbon's ▾ were boxes on phones. Android 14 has them, in NotoSansSymbols-Regular-Subsetted.ttf,
+  but NotoSansSymbols-Regular-Subsetted2.ttf has the same family and style ("Noto Sans Symbols",
+  Regular): Android keeps both (fonts.xml), Qt keeps one font per family and style, the file read
+  last, which has none of them. Fission now brings its own symbol fonts and puts them in Qt's
+  Android fallback lists (`fission180/android_fonts_core.py`; QT_ANDROID_FONTS, since PySide6 6.8.3
+  has no setApplicationFallbackFontFamilies). A fontconfig test on Linux cannot show this (its
+  fallback is another algorithm, and the GUI tests' fonts are DejaVu only):
+  `tools/fission180/android/android_fonts_check.sh` runs Qt's own Android font database (compiled
+  from the Android build's qtbase source into a small Linux platform) on a copy of Android 14's
+  /system/fonts. A new symbol in Fission needs a glyph in fission180/fonts
+  (test_android_fonts_core fails otherwise).

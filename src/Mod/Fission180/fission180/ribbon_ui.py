@@ -25,6 +25,59 @@ CONTEXTUAL += ANIMATION_TABS
 # The workspace button: its fixed size and every text it shows (each must fit it in every look)
 WORKSPACE_SIZE = (136, 74)
 WORKSPACE_LABELS = ("DESIGN ▾", "DRAWING ▾", "SIMULATION ▾", "MANUFACTURE ▾", "ANIMATION ▾")
+# PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
+# flat mode; None on a PC, and on the Quest, whose VR reads this ribbon only as data): what the
+# phone cannot do is not offered: its workspaces are not in the workspace menu (one line there says
+# where they are: LEAVE_OUT.ON_THE_PC), its tabs are never made, its commands are not in the
+# groups' menus nor big icons, nor in the File menu.
+LEAVE_OUT = None
+
+
+# The workspaces the workspace button's menu switches to with one choice, in its order (the
+# Drawing entry is a submenu of the design's drawings: drawing_ui.fill_workspace_menu), and
+# what choosing each runs, in order: (module of fission180, function). The VR menu (vr_menus)
+# offers the same through switch_workspace.
+WORKSPACES = (
+    ("design", "Design"),
+    ("animation", "Animation"),
+    ("simulation", "Simulation"),
+    ("manufacture", "Manufacture"),
+    ("view", "View"),
+)
+WORKSPACE_STEPS = {
+    # Design: every other workspace left (Manufacture first, so the others find the design's
+    # own tabs to start from), back to the design's 3D view tab
+    "design": (
+        ("manufacture_ui", "leave_workspace"),
+        ("animation_ui", "leave_workspace"),
+        ("drawing_ui", "show_design"),
+        ("view_ui", "leave_workspace"),
+        ("simulation_ui", "leave_workspace"),
+    ),
+    "simulation": (
+        ("manufacture_ui", "leave_workspace"),
+        ("animation_ui", "leave_workspace"),
+        ("simulation_ui", "enter_workspace"),
+    ),
+    "manufacture": (("manufacture_ui", "enter_workspace"), ("animation_ui", "leave_workspace")),
+    "animation": (("animation_ui", "enter_workspace"),),
+    # Fission 180's own VIEW workspace (view_ui); Animation, Simulation and Manufacture leave
+    # it themselves (workspace_switch.leave_others)
+    "view": (("view_ui", "enter_workspace"),),
+}
+
+
+def switch_workspace(name):
+    """The workspace menu's choice `name` (WORKSPACES): its steps, each on its own (one that
+    fails is reported and the others still run, as the menu always did)."""
+    import importlib
+
+    for module_name, function_name in WORKSPACE_STEPS.get(name, ()):
+        try:
+            module = importlib.import_module("." + module_name, __package__)
+            getattr(module, function_name)()
+        except Exception as exc:
+            warn("workspace menu: %s" % exc)
 
 
 def resolve(command, available):
@@ -375,6 +428,33 @@ def theme_changed():
         _neon_warn("repaint", exc)
 
 
+def big_entries(group, tab_id, report=True):
+    """The commands with a big icon in a group's row, in order: [(label, entry, pinned)]. The
+    group's own icons (but those taken off), then the pinned ones (ribbon_pins); a big icon of
+    a submenu runs its first entry. The ribbon's rows and VR's Y palette (vr_menus) both use
+    this, so they always show the same tools."""
+    own = list(group["big"])
+    labels = list(own)
+    try:
+        from . import ribbon_pins
+
+        labels = ribbon_pins.shown(ribbon_pins.load(), tab_id, group["id"], own)
+    except Exception as exc:
+        warn("ribbon pins: %s" % exc)
+    pinned = [x for x in labels if x not in own]
+    out = []
+    for label in labels:
+        entry = cfg.find(group, label)
+        if entry is None:
+            if label not in pinned and report:
+                warn("ribbon: '%s' is not in group %s" % (label, group["title"]))
+            continue
+        if "submenu" in entry:  # big icon of a submenu runs its first entry
+            entry = next(cfg.iter_items(entry["submenu"]))
+        out.append((label, entry, label in pinned))
+    return out
+
+
 class GroupWidget(QtWidgets.QWidget):
     """Large icons on top, 'NAME ▾' underneath; the name opens the full menu. Commands pinned
     to the toolbar (ribbon_pins) get a large icon after the group's own."""
@@ -412,7 +492,10 @@ class GroupWidget(QtWidgets.QWidget):
         the 125 menus of the 13 tabs took about 0.16 s and 7.5 MB at start, and most are
         never opened in a session (the same menu as when it was built at start)."""
         if self._menu is None:
-            self._menu = build_menu(self, self.group["items"], self.available, self.context())
+            items = self.group["items"]
+            if LEAVE_OUT is not None:  # (a phone: PHONE HOOK)
+                items = LEAVE_OUT.keep_items(items, cfg.SEP)
+            self._menu = build_menu(self, items, self.available, self.context())
         return self._menu
 
     def refresh(self):
@@ -422,26 +505,11 @@ class GroupWidget(QtWidgets.QWidget):
             self.row.removeWidget(button)
             button.deleteLater()
         self.buttons = []
-        own = list(self.group["big"])
-        labels = list(own)
-        try:
-            from . import ribbon_pins
-
-            # the group's own icons (but those taken off), then the pinned ones
-            labels = ribbon_pins.shown(ribbon_pins.load(), self.tab_id, self.group["id"], own)
-        except Exception as exc:
-            warn("ribbon pins: %s" % exc)
-        pinned = [x for x in labels if x not in own]
-        for label in labels:
-            entry = cfg.find(self.group, label)
-            if entry is None:
-                if label not in pinned:
-                    warn("ribbon: '%s' is not in group %s" % (label, self.group["title"]))
-                continue
-            if "submenu" in entry:  # big icon of a submenu runs its first entry
-                entry = next(cfg.iter_items(entry["submenu"]))
+        for label, entry, pinned in big_entries(self.group, self.tab_id):
+            if LEAVE_OUT is not None and LEAVE_OUT.left_out_entry(entry):
+                continue  # (a phone: PHONE HOOK)
             button = self._big_button(entry, self.available)
-            button.setProperty("pinned", label in pinned)
+            button.setProperty("pinned", pinned)
             self.row.addWidget(button)
         old, self._menu = self._menu, None
         if old is not None:
@@ -577,6 +645,8 @@ class RibbonWidget(QtWidgets.QWidget):
         self.pages = QtWidgets.QStackedWidget()
         self.page_index = {}
         for tab in cfg.TABS:
+            if LEAVE_OUT is not None and LEAVE_OUT.left_out_tab(tab["id"]):
+                continue  # (a phone: PHONE HOOK)
             button = _TabButton()
             button.setProperty("role", "tab")
             button.setText(tab["title"])
@@ -822,20 +892,12 @@ class RibbonWidget(QtWidgets.QWidget):
         simulation.setObjectName("Fission180WorkspaceSimulation")
         simulation.setCheckable(True)
         simulation.setChecked(self._sim_mode and not self._drawing_mode)
-        # Fusion's MANUFACTURE workspace (wave 7 cam, manufacture_ui). Its leaving is
-        # connected first, so Design / Simulation find the design's own tabs to start from.
+        # Fusion's MANUFACTURE workspace (wave 7 cam, manufacture_ui). Its leaving runs
+        # first (WORKSPACE_STEPS), so Design / Simulation find the design's own tabs.
         manufacture = menu.addAction(ui_icon("workspace_manufacture"), "Manufacture")
         manufacture.setObjectName("Fission180WorkspaceManufacture")
         manufacture.setCheckable(True)
         manufacture.setChecked(self._cam_mode and not self._drawing_mode)
-        try:
-            from . import manufacture_ui
-
-            design.triggered.connect(lambda: manufacture_ui.leave_workspace())
-            simulation.triggered.connect(lambda: manufacture_ui.leave_workspace())
-            manufacture.triggered.connect(lambda: manufacture_ui.enter_workspace())
-        except Exception as exc:
-            warn("workspace menu: %s" % exc)
         # Fusion's ANIMATION workspace (wave 7 animation, animation_ui): before Simulation in
         # the list, as in Fusion. Picking another workspace leaves it (animation_ui also
         # notices one entered some other way).
@@ -846,19 +908,10 @@ class RibbonWidget(QtWidgets.QWidget):
         design.setChecked(design.isChecked() and not animation.isChecked())
         menu.removeAction(animation)
         menu.insertAction(simulation, animation)
-        try:
-            from . import animation_ui
-
-            for other in (design, simulation, manufacture):
-                other.triggered.connect(lambda *_a: animation_ui.leave_workspace())
-            animation.triggered.connect(lambda *_a: animation_ui.enter_workspace())
-        except Exception as exc:
-            warn("workspace menu: %s" % exc)
         drawings = menu.addMenu(ui_icon("dw_base_view"), "Drawing")
         try:
             from . import drawing_ui
 
-            design.triggered.connect(lambda: drawing_ui.show_design())
             drawing_ui.fill_workspace_menu(drawings)
         except Exception as exc:
             warn("workspace menu: %s" % exc)
@@ -875,18 +928,26 @@ class RibbonWidget(QtWidgets.QWidget):
             if view_ui.active():
                 for other in (design, simulation, manufacture, animation):
                     other.setChecked(False)
-            design.triggered.connect(lambda *_a: view_ui.leave_workspace())
             drawings.triggered.connect(lambda *_a: view_ui.leave_workspace())
-            view.triggered.connect(lambda *_a: view_ui.enter_workspace())
         except Exception as exc:
             warn("workspace menu: %s" % exc)
-        try:  # Fusion's SIMULATION workspace (beta 3, simulation_ui)
-            from . import simulation_ui
-
-            design.triggered.connect(lambda: simulation_ui.leave_workspace())
-            simulation.triggered.connect(lambda: simulation_ui.enter_workspace())
-        except Exception as exc:
-            warn("workspace menu: %s" % exc)
+        if LEAVE_OUT is not None:  # (a phone: what it cannot do is not offered, one line says where)
+            for action, name in ((simulation, "simulation"), (manufacture, "manufacture")):
+                if LEAVE_OUT.left_out_workspace(name):
+                    menu.removeAction(action)
+            menu.addSeparator()
+            note = menu.addAction(LEAVE_OUT.ON_THE_PC)
+            note.setObjectName("Fission180WorkspaceElsewhere")
+            note.setEnabled(False)
+        # what each choice runs: switch_workspace (the VR menu runs the same, vr_menus)
+        for action, name in (
+            (design, "design"),
+            (animation, "animation"),
+            (simulation, "simulation"),
+            (manufacture, "manufacture"),
+            (view, "view"),
+        ):
+            action.triggered.connect(lambda *_a, n=name: switch_workspace(n))
         for action, icon in (
             (design, "workspace_design"),
             (simulation, "workspace_simulation"),
@@ -961,7 +1022,10 @@ class RibbonWidget(QtWidgets.QWidget):
     def _fill_file_menu(self, menu):
         menu.setObjectName("Fission180FileMenu")
         available = set(Gui.listCommands())
-        for entry in cfg.FILE_MENU:
+        entries = cfg.FILE_MENU
+        if LEAVE_OUT is not None:  # (a phone: PHONE HOOK)
+            entries = LEAVE_OUT.keep_items(entries, cfg.SEP)
+        for entry in entries:
             if entry is cfg.SEP:
                 menu.addSeparator()
                 continue

@@ -34,7 +34,7 @@ CONTEXT_ITEMS = []
 
 class MarkingMenu(QtWidgets.QWidget):
     def __init__(self, center, parent=None):
-        super().__init__(parent, QtCore.Qt.Popup | QtCore.Qt.FramelessWindowHint)
+        super().__init__(parent, window_flags())
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
         self.setObjectName("Fission180MarkingMenu")
         # before building, so buttons size themselves with it
@@ -43,7 +43,7 @@ class MarkingMenu(QtWidgets.QWidget):
         available = registry.available_commands()
         size = 2 * RADIUS + 200
         self.resize(size, size + 220)
-        self.move(center.x() - size // 2, center.y() - size // 2)
+        place(self, center, size)
         mid = QtCore.QPoint(size // 2, size // 2)
         self.slots = []
         ring = list(cfg.MARKING_MENU)
@@ -183,6 +183,10 @@ class MarkingMenu(QtWidgets.QWidget):
         else:
             super().keyPressEvent(event)
 
+    def hideEvent(self, event):
+        _stop_outside(self)  # (an overlay: clicks outside no longer looked at)
+        super().hideEvent(event)
+
 
 def _paint_neon_ring(painter, mid):
     """Neon Lights' ring: dark glass, a glowing rim, a dashed inner orbit, tick marks
@@ -269,7 +273,50 @@ def open_at(global_pos):
     keep_inside(menu, main)
     menu.show()
     menu.raise_()
+    started(menu)
     return menu
+
+
+# -- on a phone or tablet: the menu inside the main window -------------------------------------------
+# The menu is a window of its own cut to the ring, its buttons and its list (setMask), so nothing is
+# drawn behind them. Android has no window masks (and no see-through windows of their own): Luca's
+# phone showed a blue-grey rectangle as wide as the ring over the design (2026-12-15). In flat mode
+# the menu is a child of the main window instead (a child's mask is Qt's own, on every system, and
+# it is drawn over the 3D view), and acts as a popup: a click or touch outside closes it (and does
+# nothing else, as a popup's), Esc closes it, Android's Back closes it (flat_mode.back_pressed).
+
+
+def overlay():
+    """True when the menus are children of the main window (flat mode: a phone or tablet)."""
+    try:
+        from . import flat_mode
+
+        return bool(flat_mode.active())
+    except Exception:
+        return False
+
+
+def window_flags():
+    """The menu's window flags: a frameless popup window, or (overlay) a frameless child."""
+    if overlay():
+        return QtCore.Qt.FramelessWindowHint
+    return QtCore.Qt.Popup | QtCore.Qt.FramelessWindowHint
+
+
+def place(menu, center, size):
+    """The menu's ring centred on `center` (a point of the screen), in its parent's coordinates
+    when it is a child (overlay)."""
+    top_left = QtCore.QPoint(center.x() - size // 2, center.y() - size // 2)
+    if not menu.isWindow() and menu.parentWidget() is not None:
+        top_left = menu.parentWidget().mapFromGlobal(top_left)
+    menu.move(top_left)
+
+
+def screen_rect(menu):
+    """Where the menu is on the screen (a window or a child)."""
+    if menu.isWindow():
+        return menu.frameGeometry()
+    return QtCore.QRect(menu.mapToGlobal(QtCore.QPoint(0, 0)), menu.size())
 
 
 def keep_inside(menu, main):
@@ -280,13 +327,103 @@ def keep_inside(menu, main):
     try:
         from . import dialog_fit
 
-        area, rect = main.frameGeometry(), menu.frameGeometry()
+        if menu.isWindow():
+            area, rect = main.frameGeometry(), menu.frameGeometry()
+        else:  # (a child: in its parent's coordinates)
+            area, rect = menu.parentWidget().rect(), menu.geometry()
         x, y, _w, _h = dialog_fit.fitted((rect.x(), rect.y(), rect.width(), rect.height()),
                                          (area.x(), area.y(), area.width(), area.height()))
         if (x, y) != (rect.x(), rect.y()):
             menu.move(x, y)
     except Exception as exc:
         warn("marking menu: %s" % exc)
+
+
+def started(menu):
+    """After show: a child menu (overlay) takes the keyboard (Esc) and watches clicks and touches
+    outside it. Never raises."""
+    try:
+        if menu.isWindow():
+            return
+        menu.setFocusPolicy(QtCore.Qt.StrongFocus)
+        menu.setFocus()
+        watcher = _Outside.make(menu)
+        _outside["watcher"] = watcher
+        QtWidgets.QApplication.instance().installEventFilter(watcher)
+    except Exception as exc:
+        warn("marking menu: %s" % exc)
+
+
+_outside = {"watcher": None}
+
+
+def _stop_outside(menu):
+    watcher = _outside.get("watcher")
+    if watcher is None or getattr(watcher, "menu", None) is not menu:
+        return
+    _outside["watcher"] = None
+    try:
+        QtWidgets.QApplication.instance().removeEventFilter(watcher)
+    except Exception:
+        pass
+
+
+def open_overlay():
+    """The menu shown as a child of the main window (overlay), or None (flat_mode's Back key)."""
+    menu = _last_menu.get("widget")
+    try:
+        if menu is not None and not menu.isWindow() and menu.isVisible():
+            return menu
+    except RuntimeError:  # (deleted)
+        pass
+    return None
+
+
+class _Outside:
+    cls = None
+
+    @classmethod
+    def make(cls, menu):
+        if cls.cls is None:
+
+            class OutsideClicks(QtCore.QObject):
+                """A press (mouse, or a finger: its first touch) outside the menu's ring, buttons
+                and list closes the menu and goes no further, as a popup's does."""
+
+                def eventFilter(self, obj, event):
+                    try:
+                        return _outside_press(self.menu, event)
+                    except Exception as exc:
+                        warn("marking menu: %s" % exc)
+                    return False
+
+            cls.cls = OutsideClicks
+        watcher = cls.cls(menu)
+        watcher.menu = menu
+        return watcher
+
+
+def _outside_press(menu, event):
+    E = QtCore.QEvent
+    kind = event.type()
+    if kind in (E.MouseButtonPress, E.MouseButtonDblClick):
+        at = event.globalPosition().toPoint()
+    elif kind == E.TouchBegin:
+        points = event.points()
+        if not points:
+            return False
+        at = points[0].globalPosition().toPoint()
+    else:
+        return False
+    if not menu.isVisible():
+        return False
+    local = menu.mapFromGlobal(at)
+    shape = menu.mask()
+    inside = shape.contains(local) if not shape.isEmpty() else menu.rect().contains(local)
+    if inside:
+        return False
+    menu.close()
+    return True
 
 
 def _open_for_state(global_pos, view_widget=None):

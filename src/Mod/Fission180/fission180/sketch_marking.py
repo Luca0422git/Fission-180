@@ -129,9 +129,9 @@ def _menu_class():
 
         def __init__(self, center, parent=None):
             # Build like MarkingMenu.__init__, from the sketch lists.
-            QtWidgets.QWidget.__init__(
-                self, parent, QtCore.Qt.Popup | QtCore.Qt.FramelessWindowHint
-            )
+            from . import marking_menu
+
+            QtWidgets.QWidget.__init__(self, parent, marking_menu.window_flags())
             from .marking_menu import CANCEL_SLOT, OK_SLOT, RADIUS, STYLE, _last_menu
             from .ribbon_ui import build_menu
 
@@ -145,7 +145,7 @@ def _menu_class():
             available = registry.available_commands()
             size = 2 * RADIUS + 200
             self.resize(size, size + 220)
-            self.move(center.x() - size // 2, center.y() - size // 2)
+            marking_menu.place(self, center, size)
             mid = QtCore.QPoint(size // 2, size // 2)
             self.slots = []
             ring = list(RING)
@@ -220,10 +220,13 @@ def open_at(global_pos):
     """Show the sketch marking menu around global_pos; returns it (or None)."""
     try:
         main = Gui.getMainWindow()
+        from . import marking_menu
+
         menu = _menu_class()(global_pos, main)
-        _keep_inside(menu, main)
+        marking_menu.keep_inside(menu, main)
         menu.show()
         menu.raise_()
+        marking_menu.started(menu)
         return menu
     except Exception as exc:
         warn("sketch marking menu: %s" % exc)
@@ -233,16 +236,3 @@ def open_at(global_pos):
         return marking_menu.open_at(global_pos)
     except Exception:
         return None
-
-
-def _keep_inside(menu, main):
-    """A right click near the window's edge: move the menu so all of it shows."""
-    try:
-        area = main.frameGeometry()
-        rect = menu.frameGeometry()
-        dx = max(0, area.left() - rect.left()) - max(0, rect.right() - area.right())
-        dy = max(0, area.top() - rect.top()) - max(0, rect.bottom() - area.bottom())
-        if dx or dy:
-            menu.move(rect.left() + dx, rect.top() + dy)
-    except Exception as exc:
-        warn("sketch marking menu: %s" % exc)

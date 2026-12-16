@@ -97,8 +97,11 @@ class PathHandle(LinearHandle):
 
     def hit(self, position):
         try:
-            bx, by = self._screen(self.position())
-            reach = handle_look_core.grab_px("ball", at_least=self.GRAB_PIXELS)
+            from . import handle_look
+
+            spot = self.position()
+            bx, by = self._screen(spot)
+            reach = handle_look.reach_px(self.view, spot, handle_look_core.grab_px("ball", at_least=self.GRAB_PIXELS))
             return math.hypot(float(position[0]) - bx, float(position[1]) - by) <= reach
         except Exception:
             return False

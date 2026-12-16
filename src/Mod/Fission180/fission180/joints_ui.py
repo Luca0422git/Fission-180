@@ -28,6 +28,7 @@ from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
 from .neon_scene_core import Live
+from . import pointer
 
 TYPES = [(core.TITLES[t], t) for t in core.JOINT_TYPES]
 MODES = ["Simple", "Between Two Faces", "Two Edge Intersection"]
@@ -481,7 +482,7 @@ class SnapHover:
             gl = view_widget()
             if gl is None:
                 return True
-            return gl.rect().contains(gl.mapFromGlobal(QtGui.QCursor.pos()))
+            return gl.rect().contains(gl.mapFromGlobal(pointer.global_pos()))
         except Exception:
             return True
 
