@@ -30,10 +30,12 @@ Checks (each "blend outside OK|BAD <what>", then "blend outside done <n>"):
   * what the rule costs on a plate with 144 holes (printed, not checked: a timing).
 """
 
+import math
 import os
 import time
 
 import FreeCAD as App
+import MeshPart
 import Part
 
 from fission180 import blend, fillet_core, fillet_robust, fillet_sets, value_limits
@@ -538,6 +540,55 @@ def case_thread():
     App.closeDocument(doc.Name)
 
 
+# -- a part FreeCAD has shown -------------------------------------------------------------------
+def slot():
+    """A slot 30 x 10 (two half circles of radius 5), 3.5 high: scenario fillet_limit_ok's."""
+    r, up = 5.0, V(0, 0, 1)
+    edges = [
+        Part.LineSegment(V(10, 10, 0), V(30, 10, 0)).toShape(),
+        Part.ArcOfCircle(Part.Circle(V(30, 15, 0), up, r), -math.pi / 2, math.pi / 2).toShape(),
+        Part.LineSegment(V(30, 20, 0), V(10, 20, 0)).toShape(),
+        Part.ArcOfCircle(Part.Circle(V(10, 15, 0), up, r), math.pi / 2, 3 * math.pi / 2).toShape(),
+    ]
+    return Part.Face(Part.Wire(Part.__sortEdges__(edges))).extrude(V(0, 0, 3.5))
+
+
+def case_shown():
+    """A part FreeCAD has shown carries its display mesh, and its BoundBox is then the mesh's,
+    short of the round faces' real extent: the slot's 0.036 mm short at the window's coarsest.
+    The first rule measured against it and refused the slot's loop and a boss's foot in the
+    window (scenarios fillet_limit_ok, fillet_qa_part, chamfer_limit_ok)."""
+    for what, shape, test, size, kind in (
+        ("a slot's top loop", slot(), lambda e: along(e, y=10, z=3.5), 1.0, "fillet"),
+        ("a slot's top loop", slot(), lambda e: along(e, y=10, z=3.5), 3.4, "chamfer"),
+        (
+            "a boss's foot",
+            Part.makeBox(60, 60, 5).fuse(Part.makeCylinder(10, 15, V(30, 30, 5))).removeSplitter(),
+            lambda e: type(e.Curve).__name__ == "Circle" and abs(e.BoundBox.ZMin - 5) < 1e-6,
+            1.0,
+            "fillet",
+        ),
+    ):
+        refs = edges_where(shape, test)
+        before = shape.BoundBox
+        # (as the window meshes it: 28.6 degrees a facet at most; the mesh stays on the shape)
+        MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.5, AngularDeflection=0.5)
+        after = shape.BoundBox
+        options = {"radius": size} if kind == "fillet" else {"distance": size}
+        _forget()
+        try:
+            result = blend.trial(kind, blend.ShapeInfo(shape), refs, options)
+            built = result is not None and result.isValid()
+        except blend.BlendError as exc:
+            built = False
+            options["refused"] = str(exc)
+        _print(
+            built,
+            "%s %s %g with a coarse display mesh (box %s, the mesh's %s): built %s"
+            % (what, kind, size, before, after, options),
+        )
+
+
 # -- strays() on made-up results ----------------------------------------------------------------
 def case_made_up():
     shape = plate()
@@ -606,6 +657,7 @@ def main():
         case_ai,
         case_kept,
         case_thread,
+        case_shown,
         case_made_up,
         case_cost,
     ):

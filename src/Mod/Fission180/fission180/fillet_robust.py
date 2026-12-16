@@ -46,8 +46,8 @@ A result the kernel calls valid but whose edges need millimetre tolerances is no
 (blown(): sound() and blend.trial() refuse it, and the routes build the blend instead); nor
 is one that leaves the room a blend of its edges has (strays(): a round that ran off the face
 it lands on and cut into one beyond, as OpenCASCADE's variable fillet does where its constant
-one refuses; or a new face out of the changed faces' box or the part's). Every route's
-result is checked so (sound()), and the search for the largest size that fits sees it.
+one refuses; or a new face out of the box of the faces it changed). Every route's result is
+checked so (sound()), and the search for the largest size that fits sees it.
 
 What is never done: blending the edges of one group one by one (corners where blends of
 one kind meet would come out differently from the one run, and from Fusion), or leaving
@@ -259,9 +259,8 @@ def strays(kind, result, base, items):
       along one nor meets one at its end) lost area: the blend ran off the face it lands on
       and cut into (or covered) one beyond it. Faces that only grow are fine (an inside
       corner's round past the rim of a ledge, cut flush by the wall it runs into: bug 5).
-    - "too far": a face the blend made (on no surface of the faces it changed) reaches out
-      of the box of the faces it changed, or anything the result has anew reaches out of the
-      part's box (both measured on their edges' curves, within STRAY_GAP).
+    - "too far": a face the result has anew reaches out of the box of the faces the blend
+      changed (measured on the edges' curves, within STRAY_GAP).
 
     The blended edges are the picked ones and those OpenCASCADE carries the blend on to (edges
     of the changed faces that run on smoothly from them). Only faces the blend changed are
@@ -332,27 +331,21 @@ def _strays(kind, result, base, items):
             return "runs off"
     import FreeCAD as App
 
-    # The faces the blend made (on no surface of a face it changed: its rounds, bevels, corner
-    # patches) lie among the faces it changed: a round between its two faces, a corner's
-    # mitre on the face both rounds land on, a round's end on the end face it cuts, a round
-    # cut flush on the wall it runs into. (Not "within the size of the edges": where two
-    # inside rounds meet round a 60 degree corner their mitre reaches twice the radius from
-    # it, past a slanting end face further still.) And nothing the result has anew lies
-    # outside the part's box: an outside edge's blend only takes material off, an inside
-    # corner's fills the corner between two of the part's faces (cut flush by the part's
-    # outline where it runs past a rim). (Telling the two kinds of edge apart asks each
-    # picked edge's faces: 35 ms an edge on a part of 1500 faces.)
-    made = [g for g in new if not on(g, gone_on.get(keys[id(g)], []))]
+    # What the result has anew lies among the faces the blend changed: an outside edge's
+    # blend only takes material off; its round lies between its two faces, a corner's mitre
+    # on the face both rounds land on, a round's end on the end face it cuts; an inside
+    # corner's fills the corner between two of the part's faces, cut flush by the wall it runs
+    # into past a rim (bug 5). (Not "within the size of the edges": where two inside rounds
+    # meet round a 60 degree corner their mitre reaches twice the radius from it, past a
+    # slanting end face further still.) The changed faces' box from their geometry: a shape
+    # FreeCAD has shown carries its display mesh, and BoundBox is then the mesh's (a slot's
+    # half circle of radius 5 came out 0.0016 mm short at the mesh's finest).
     around = App.BoundBox()
     for face in gone:
-        around.add(face.BoundBox)
-    checks = []
-    if made and around.isValid():
-        around.enlarge(STRAY_GAP + 1e-4 * around.DiagonalLength)
-        checks.append((made, around))
-    inside = App.BoundBox(base.BoundBox)
-    inside.enlarge(STRAY_GAP + 1e-4 * inside.DiagonalLength)
-    checks.append((new, inside))
+        around.add(face.optimalBoundingBox(False, False))
+    if not around.isValid():
+        return ""
+    around.enlarge(STRAY_GAP + 1e-4 * around.DiagonalLength)
     # (by their edges: a face's own optimalBoundingBox is its surface's over the face's
     # parameter rectangle, past where the face is trimmed: a round cut off by the part's
     # bottom reached 0.01 mm below it where the solid did not. The part's own edges, left as
@@ -362,20 +355,21 @@ def _strays(kind, result, base, items):
         for edge in table["edges"]:
             by_edge.setdefault(edge.hashCode(), []).append(edge)
         table["edge_hash"] = by_edge
-    boxes = {}
-    for faces_, box in checks:
-        for face in faces_:
-            for edge in face.Edges:
-                key = edge.hashCode()
-                if key not in boxes:
-                    boxes[key] = None
-                    if not _among(table["edge_hash"], edge):
-                        try:
-                            boxes[key] = edge.optimalBoundingBox(False, False)
-                        except Exception:
-                            pass  # (a degenerated edge: a point, on the faces around it)
-                if boxes[key] is not None and not box.isInside(boxes[key]):
-                    return "too far"
+    done = set()
+    for face in new:
+        for edge in face.Edges:
+            key = edge.hashCode()
+            if key in done:
+                continue
+            done.add(key)
+            if _among(table["edge_hash"], edge):
+                continue
+            try:
+                box = edge.optimalBoundingBox(False, False)
+            except Exception:
+                continue  # (a degenerated edge: a point, on the faces around it)
+            if not around.isInside(box):
+                return "too far"
     return ""
 
 
