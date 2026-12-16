@@ -104,9 +104,11 @@ EDITORS = {}
 MENU_EXTRAS = {}
 
 
-def dialog_button(role):
+def dialog_button(role, enabled_only=True):
     """The enabled OK ("accept") or Cancel/Close ("reject") button of the open task
-    dialog, or None. FreeCAD keeps them in the TaskEditControl's button box."""
+    dialog, or None. FreeCAD keeps them in the TaskEditControl's button box.
+    enabled_only=False: also a greyed one (a dialog that greys its OK while a refusal
+    stays, fillet_ui)."""
     want = (
         QtWidgets.QDialogButtonBox.AcceptRole
         if role == "accept"
@@ -120,7 +122,7 @@ def dialog_button(role):
         if parent is None or parent.metaObject().className() != "Gui::TaskView::TaskEditControl":
             continue
         for button in box.buttons():
-            if box.buttonRole(button) == want and button.isEnabled():
+            if box.buttonRole(button) == want and (button.isEnabled() or not enabled_only):
                 if button.isVisible():
                     return button
                 found = found or button  # the Tasks tab may be hidden behind the Model tab
@@ -1040,11 +1042,22 @@ class ValueBoxes:
             box = ArrowValueBox(
                 text, commit, cancel=self._cancel, other_side=other_side, past_tip=past_tip
             )
+            box.textEdited.connect(self._edited)
         except Exception as exc:
             warn("value box unavailable: %s" % exc)
             return None
         self.boxes[key] = box
         return box
+
+    def _edited(self, *_):
+        """Typing began in a box: the dialog's value_box_edited() (a greyed OK comes back:
+        OK takes what is typed, fillet_ui)."""
+        try:
+            told = getattr(self.panel, "value_box_edited", None)
+            if told is not None:
+                told()
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def attach(self, handle, key, text, commit, **where):
         """Give `handle` (a BoxCarrier) its box."""

@@ -748,17 +748,67 @@ class Limiter:
 
     def limited(self, key, value, limit, typed, unit=None):
         """Set the note for `value` held at `limit` (found just now)."""
+        self._say(self.text(key, value, limit, typed, unit), key)
+
+    def text(self, key, value, limit, typed, unit=None):
+        """The note for `value` held at `limit` (found for the inputs `key`), not shown: a
+        dialog that holds several values at once puts their notes together (compose_note)."""
         unit = self.unit if unit is None else unit
         side = side_of(value, limit) if value != limit else "hi"
         rough = key in self.rough
-        self._say(
-            (
-                note_typed(value, limit, unit, self.step(unit), rough)
-                if typed
-                else note_reached(limit, side, unit, self.step(unit), rough)
-            ),
-            key,
-        )
+        if typed:
+            return note_typed(value, limit, unit, self.step(unit), rough)
+        return note_reached(limit, side, unit, self.step(unit), rough)
+
+    def say(self, text, key):
+        """Show `text` as the note, for as long as the dialog's inputs are `key` (key_now)."""
+        self._say(text, key)
+
+
+# -- several values edited before the preview caught up ---------------------------------------
+# (the independent verifier, 2026-12-16: Distance 50, Tab, and within 0.3 s Distance 2 = 2 in a
+# Two Distances chamfer. The search for Distance's limit was cut off by the edit of Distance 2,
+# the refusal of (50, 2) was then searched on Distance 2 alone, with Distance still at 50: no
+# Distance 2 fits that, so the refusal stayed, "Distance 50 mm is too big here", the box said 50
+# and OK did nothing. Every value edited since the last preview that worked is a candidate now.)
+def next_limit(candidates, look):
+    """What to do about a refusal when several values were edited since the last preview that
+    worked. `candidates`: those values, in the order they were first edited (formulas left
+    out: they are never held). `look(candidate, others_back)` -> (answer, detail):
+
+        "hold", detail     its limit is known and it is past it: hold it there
+        "search", None     a search for its limit started (the preview comes when it ends)
+        "none", None       no value of it fits (or it is not past its limit) with the others
+        "skip", None       nothing to look at
+
+    `others_back` False: its limit with the other values as they are now. Only when none of
+    them can be held that way (each refused value is too big whatever the others' sizes, a
+    pair where each is past what fits with the other one), each is looked at again with the
+    other edited values back at the sizes of the last preview that worked, as if they had
+    been typed one at a time; the next refusal then finds the next one's limit with it held.
+    Returns (candidate, others_back, answer, detail) for the first "hold" or "search", or
+    None when no value can be held (the refusal stays)."""
+    for others_back in (False, True):
+        for candidate in candidates:
+            answer, detail = look(candidate, others_back)
+            if answer in ("hold", "search"):
+                return candidate, others_back, answer, detail
+    return None
+
+
+def compose_note(items):
+    """The note of the values held at their limits since the last edit, `items`: [(name,
+    note, last)] in the order they were held (`name`: what the dialog calls the value,
+    "Distance 2"; `last`: it is the value edited last). One value, the one just edited: its
+    note as it always read ("50 mm does not fit: limited to 4.99 mm"). Otherwise each note
+    says which value it is about ("Distance 1: 50 mm does not fit: limited to 4.99 mm"), one
+    line each."""
+    items = [item for item in items if item[1]]
+    if not items:
+        return ""
+    if len(items) == 1 and items[0][2]:
+        return items[0][1]
+    return "\n".join("%s: %s" % (name, note) if name else note for name, note, _last in items)
 
 
 class _WaitCursor:
