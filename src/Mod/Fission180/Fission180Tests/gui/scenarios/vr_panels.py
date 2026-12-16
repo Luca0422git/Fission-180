@@ -1054,6 +1054,14 @@ def rectangle(name, away):
         ctx = s["ctx"]
         ctx.view = Gui.ActiveDocument.ActiveView
         st.s["sk"] = sk = h.in_sketch()
+        if away and s.get("rect_lines"):
+            # The first round's rectangle goes first: the same 40 x 25 drawn again would lie on
+            # its lines, and a line or rectangle drawn on an edge uses that edge (no lines on top
+            # of lines, sketch_infer._absorb_twins), so nothing new would be drawn.
+            sk.delGeometries(sorted(s.pop("rect_lines"), reverse=True))
+            sk.solve()
+            App.ActiveDocument.recompute()
+            h.settle()
         other = None
         if away:
             other = s["other"] = QtWidgets.QWidget()
@@ -1120,6 +1128,8 @@ def rectangle(name, away):
             box = (round(min(xs), 6), round(max(xs), 6), round(min(ys), 6), round(max(ys), 6)) if xs else None
             h.check("%s: a 40 x 25 rectangle from 0, 0 towards where the laser pointed" % name,
                     box == (0.0, 40.0, 0.0, 25.0), box)
+            if not away:
+                s["rect_lines"] = list(range(count, len(sk.Geometry)))
         finally:
             layer.close()
             ctx.world.position = (0.0, 0.0, 0.0)
