@@ -258,7 +258,12 @@ def strays(kind, result, base, items):
     - "runs off": a face of the part that touches none of the blended edges (neither lies
       along one nor meets one at its end) lost area: the blend ran off the face it lands on
       and cut into (or covered) one beyond it. Faces that only grow are fine (an inside
-      corner's round past the rim of a ledge, cut flush by the wall it runs into: bug 5).
+      corner's round past the rim of a ledge, cut flush by the wall it runs into: bug 5); so
+      is a face cut only where a round ends (_round_end): past a free end of the blended
+      edges (beyond the plane square to the edge there), by that end's round and within its
+      reach. A round wider than the chamfer its end is on runs on past it into the top face,
+      as in Fusion (book_params_units); beside the edges, between their ends, only the faces
+      along them may lose area (the plate's round off its front face cuts the bottom there).
     - "too far": a face the result has anew reaches out of the box of the faces the blend
       changed (measured on the edges' curves, within STRAY_GAP).
 
@@ -292,7 +297,7 @@ def _strays(kind, result, base, items):
         return ""
     if len(gone) + len(new) > STRAY_MOST:
         return ""
-    ends = _blended_ends(base, items, gone)
+    ends, free = _blended_ends(base, items, gone)
     nears = {}
 
     def near(face):
@@ -326,8 +331,17 @@ def _strays(kind, result, base, items):
         if any(near(f) for f in lost):
             continue  # (one surface with a face the blend lands on: cannot be told apart)
         before = sum(f.Area for f in lost)
-        after = sum(g.Area for g in on(face, new_on.get(keys[id(face)], [])))
+        kept = on(face, new_on.get(keys[id(face)], []))
+        after = sum(g.Area for g in kept)
         if after < before - (STRAY_AREA * before + STRAY_AREA_MM2):
+            try:
+                ends_here = bool(free) and _round_end(
+                    lost, kept, free, gone, new, keys, gone_on, new_on, on
+                )
+            except Exception:
+                ends_here = False  # (cannot be told: it ran off, as the rule says)
+            if ends_here:
+                continue  # (cut where a round ends, past a narrow end face: book_params_units)
             return "runs off"
     import FreeCAD as App
 
@@ -379,17 +393,20 @@ def _among(by_hash, shape):
 
 
 def _blended_ends(base, items, gone):
-    """{hashCode: [vertices]}: the ends of the edges of `base` the blend of `items` acts on:
-    theirs, and those of every edge of the changed faces `gone` that runs on smoothly from
-    one of them (OpenCASCADE's fillet carries on along a tangent chain)."""
+    """({hashCode: [vertices]}, [(vertex, direction)]): the ends of the edges of `base` the
+    blend of `items` acts on: theirs, and those of every edge of the changed faces `gone` that
+    runs on smoothly from one of them (OpenCASCADE's fillet carries on along a tangent chain);
+    and the free ends among them, where the blend stops (the end of one blended edge only),
+    each with the unit tangent of its edge there pointing out of the edge."""
     from . import blend
 
     taken, ends, at = {}, {}, {}  # edges; their ends; vertex hash -> [(vertex, other edge)]
-    queue = []
+    queue, order = [], []
 
     def take(edge):
         taken.setdefault(edge.hashCode(), []).append(edge)
         queue.append(edge)
+        order.append(edge)
         for vertex in edge.Vertexes:
             if not _among(ends, vertex):
                 ends.setdefault(vertex.hashCode(), []).append(vertex)
@@ -421,7 +438,182 @@ def _blended_ends(base, items, gone):
                     smooth = False  # (a degenerated edge: no direction)
                 if smooth:
                     take(other)
-    return ends
+    return ends, _free_ends(order)
+
+
+def _round_end(lost, kept, free, gone, new, keys, gone_on, new_on, on):
+    """True when the faces `lost` (on one surface, touching no blended edge; `kept` is what
+    the result has of them) lost area only where a round ends: cut off by the blend's own face
+    at a free end of the blended edges, past that end (beyond the plane square to the edge
+    there) and no further from the edge's line than that blend face reaches past it.
+
+    A round of 1.27 mm on an upright edge whose top end is on a 0.508 mm chamfer of the top
+    edge runs on past the chamfer and cuts the corner of the top face (as in Fusion; book
+    scenario book_params_units, 0.1.0-beta.4.4.1 built it): the top face touches no blended
+    edge, but what it lost lies above the upright edge's end, within the round. The plate's
+    Variable round that runs off its 5 mm front face cuts the bottom beside the edge, between
+    its ends: still refused. A cut far from the round, past an end or not: refused."""
+    old = _unique_edges(lost)
+    now = _unique_edges(kept)
+    old_hash, now_hash = _hashed(old), _hashed(now)
+    changed = [e for e in old if not _among(now_hash, e)]
+    added = [e for e in now if not _among(old_hash, e)]
+    # what cut the faces: new edges that are not what is left of one of their old ones
+    trace = [e for e in added if not _on_any(e, changed)]
+    if not trace:
+        return False  # (a face the blend took whole, or cannot be told: not a round's end)
+    points = []
+    for edge in trace:
+        points += [v.Point for v in edge.Vertexes] + _samples(edge)
+    corners = [v.Point for v in _unique_vertices(kept)]
+    for edge in changed:  # what is gone of the old edges
+        for point in [v.Point for v in edge.Vertexes] + _samples(edge):
+            if not _survives(point, corners, added):
+                points.append(point)
+    # the blend's own faces (on none of the changed faces' surfaces) that made the cut
+    own = [g for g in new if not on(g, gone_on.get(keys[id(g)], []))]
+    traced = _hashed(trace)
+    cutters = [g for g in own if any(_among(traced, e) for e in g.Edges)]
+    if not cutters:
+        return False
+    rules = []  # (end point, direction out of the edge, how far the round reaches there)
+    for vertex, out in free:
+        there = _faces_at(vertex, gone)
+        if not there:
+            continue
+        beside = []  # edges of the result's faces on the surfaces of the faces at the end
+        for face in there:
+            for g in on(face, new_on.get(keys[id(face)], [])):
+                beside += g.Edges
+        beside_hash = _hashed(beside)
+        at_end = [g for g in cutters if any(_among(beside_hash, e) for e in g.Edges)]
+        reach = None
+        for g in at_end:
+            for v in g.Vertexes:
+                offset = v.Point - vertex.Point
+                along = offset.dot(out)
+                if along >= -STRAY_SURFACE:
+                    side = (offset - out * along).Length
+                    reach = side if reach is None else max(reach, side)
+        if reach is not None:
+            rules.append((vertex.Point, out, reach + STRAY_GAP))
+    if not rules:
+        return False
+    for point in points:
+        if not any(_past(point, end, out, reach) for end, out, reach in rules):
+            return False
+    return True
+
+
+def _past(point, end, out, reach):
+    offset = point - end
+    along = offset.dot(out)
+    return along >= -STRAY_SURFACE and (offset - out * along).Length <= reach
+
+
+def _hashed(shapes):
+    by_hash = {}
+    for shape in shapes:
+        by_hash.setdefault(shape.hashCode(), []).append(shape)
+    return by_hash
+
+
+def _unique_edges(faces):
+    seen, out = {}, []
+    for face in faces:
+        for edge in face.Edges:
+            if not _among(seen, edge):
+                seen.setdefault(edge.hashCode(), []).append(edge)
+                out.append(edge)
+    return out
+
+
+def _unique_vertices(faces):
+    seen, out = {}, []
+    for face in faces:
+        for vertex in face.Vertexes:
+            if not _among(seen, vertex):
+                seen.setdefault(vertex.hashCode(), []).append(vertex)
+                out.append(vertex)
+    return out
+
+
+def _on_any(edge, edges):
+    """True when `edge` lies on one of `edges` (a piece of it, or all of it)."""
+    import Part
+
+    try:
+        points = [Part.Vertex(p) for p in _samples(edge)]
+    except Exception:
+        return False
+    for other in edges:
+        try:
+            if all(other.distToShape(p)[0] <= ON_TOL for p in points):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _survives(point, corners, edges):
+    """True when `point` is still on the boundary of the faces: at one of their `corners`,
+    or on one of their new `edges`."""
+    import Part
+
+    if any((point - corner).Length <= ON_TOL for corner in corners):
+        return True
+    vertex = Part.Vertex(point)
+    for edge in edges:
+        try:
+            if edge.distToShape(vertex)[0] <= ON_TOL:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _faces_at(vertex, faces):
+    """The faces of `faces` that have `vertex` as a corner."""
+    return [f for f in faces if any(v.isSame(vertex) for v in f.Vertexes)]
+
+
+def _free_ends(edges):
+    """[(vertex, direction)]: the ends of `edges` that are the end of only one of them (a
+    closed edge has none), with the edge's unit tangent there pointing out of it."""
+    count = {}  # vertex hash -> [[vertex, number of edge ends there, direction]]
+    for edge in edges:
+        try:
+            if edge.isClosed():
+                continue
+            first, last = edge.FirstParameter, edge.LastParameter
+            start, stop = edge.valueAt(first), edge.valueAt(last)
+        except Exception:
+            continue
+        for vertex in edge.Vertexes:
+            at_start = (vertex.Point - start).Length < (vertex.Point - stop).Length
+            try:
+                out = edge.tangentAt(first if at_start else last)
+                if out.Length < 1e-12:
+                    out = None
+                else:
+                    out.normalize()
+                    if at_start:
+                        out = out * -1.0
+            except Exception:
+                out = None  # (no direction: not an end the blend can be said to stop at)
+            entries = count.setdefault(vertex.hashCode(), [])
+            for entry in entries:
+                if entry[0].isSame(vertex):
+                    entry[1] += 1
+                    break
+            else:
+                entries.append([vertex, 1, out])
+    return [
+        (vertex, out)
+        for entries in count.values()
+        for vertex, number, out in entries
+        if number == 1 and out is not None
+    ]
 
 
 def _rounded(*values):
