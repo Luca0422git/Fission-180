@@ -467,7 +467,8 @@ edges are covered by the selection fall-through (`parity/selection.md`).
   `unit/test_fillet_asymmetric_corners_freecad.py`): 2 / 2 on a box's 12 edges = Constant 2
   (and 3 / 3, flipped; 1.5 / 1.5 on a triangular prism's upright edges = the round of radius
   1.5 tan 30°); 2 / 3 on three edges at a corner, the top 4 + upright 4, all 12 (flipped, and
-  0.5 / 4); two Asymmetric sets of other sizes; Constant 2 + Asymmetric 1 / 3 in two sets both
+  0.5 / 4); a triangular prism's 9 edges and a hexagonal prism's top + upright edges (corners
+  of 60 and 120 degrees); two Asymmetric sets of other sizes; Constant 2 + Asymmetric 1 / 3 in two sets both
   ways round and the real limit there (19.9 fits, 20.5 too big); a pocket's three-edge corner
   and its 8 inside corners: each a valid solid passing OpenCASCADE's check of booleans, every
   round at its distances within 1e-6 and tangent, the volume between the Constant rounds',

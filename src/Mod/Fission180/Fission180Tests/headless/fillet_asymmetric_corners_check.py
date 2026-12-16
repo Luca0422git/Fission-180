@@ -221,6 +221,23 @@ def three_way_points(result, point, within):
     return found
 
 
+def square(shape):
+    """True when every two faces of `shape` that meet are square to each other or parallel
+    (reach()'s boxes hold)."""
+    for edge in shape.Edges:
+        faces = blend.faces_of(shape, edge)
+        if len(faces) != 2:
+            continue
+        m = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+        try:
+            d = abs(_plane(faces[0], m).dot(_plane(faces[1], m)))
+        except Exception:
+            return False
+        if d > 1e-9 and abs(d - 1.0) > 1e-9:
+            return False
+    return True
+
+
 def check_set(label, shape, rows, groups, convex=True, corners=()):
     """Build, then the checks of the module's text; returns the result (or None)."""
     try:
@@ -246,7 +263,7 @@ def check_set(label, shape, rows, groups, convex=True, corners=()):
             "%s: every round meets its faces at its distances, tangent (%d edges)%s"
             % (label, len(row_sides), (": " + "; ".join(worst[:3])) if worst else ""),
         )
-    if all_sides:
+    if all_sides and square(shape):
         region = reach(shape, all_sides, 1e-7, convex)
         changed = shape.cut(result) if convex else result.cut(shape)
         spill = outside_reach(changed, region)
@@ -365,6 +382,42 @@ def case_box_corners():
         else:
             lo, hi = lo_hi
         between("box, " + label, result, lo, hi)
+
+
+def regular_prism(n, radius, height):
+    pts = [
+        V(
+            radius * math.cos(math.radians(90 + 360.0 * k / n)),
+            radius * math.sin(math.radians(90 + 360.0 * k / n)),
+            0,
+        )
+        for k in range(n)
+    ]
+    return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, height)), pts
+
+
+def case_prisms():
+    """Corners that are not square: a triangular prism's 9 edges (60 degree upright edges, 60
+    degree corners on the top) and a hexagonal prism's top + upright edges (120 degree corners),
+    2 / 3: each round at its distances and tangent, the volume between those of 2 / 2 and 3 / 3
+    (the Constant rounds meeting each face 2 and 3 from the edge), one meeting point at each
+    top corner."""
+    for label, (shape, pts), picks_of in (
+        ("triangular prism, all 9 edges", regular_prism(3, 10.0, 20.0), lambda s: names(s)),
+        (
+            "hexagonal prism, top + upright edges",
+            regular_prism(6, 15.0, 20.0),
+            lambda s: [n for n in names(s) if s.getElement(n).BoundBox.ZMax > 19.9],
+        ),
+    ):
+        picks = picks_of(shape)
+        tops = [V(p.x, p.y, 20) for p in pts]
+        result = check_set(label + ", 2 / 3", shape, [asym(2.0, 3.0)], [picks], corners=tops)
+        if result is None:
+            continue
+        lo = build(shape, [asym(2.0, 2.0)], [picks])
+        hi = build(shape, [asym(3.0, 3.0)], [picks])
+        between(label + ", 2 / 3", result, lo, hi)
 
 
 def case_too_big():
@@ -580,6 +633,7 @@ def main():
     for case in (
         case_equal_is_constant,
         case_box_corners,
+        case_prisms,
         case_too_big,
         case_with_constant_set,
         case_two_asymmetric_sets,
