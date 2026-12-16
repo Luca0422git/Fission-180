@@ -403,6 +403,9 @@ def arm_found_by_search():
 def rows_in_order():
     page = home()
     order = [page.rows_layout.itemAt(i).widget() for i in range(page.rows_layout.count())]
+    from fission180 import layout_items  # (no item objects kept: layout_items.py)
+
+    layout_items.release(page.rows_layout)
     ids = [w.row_id for w in order if w is not None and hasattr(w, "row_id")]
     h.check("rows top to bottom: Recent, then This computer", ids[:2] == ["recent", "local"], ids)
     local = page.row("local")

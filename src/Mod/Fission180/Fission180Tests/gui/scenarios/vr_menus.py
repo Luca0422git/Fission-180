@@ -1196,6 +1196,9 @@ def _desktop_nav():
         return out
     row = bar.layout()
     buttons = [row.itemAt(i).widget() for i in range(row.count())]
+    from fission180 import layout_items  # (no item objects kept: layout_items.py)
+
+    layout_items.release(row)
     buttons = [b for b in buttons if b is not None and b.objectName() != navbar_ui.HOLOGRAM]
 
     def walk(menu, names):

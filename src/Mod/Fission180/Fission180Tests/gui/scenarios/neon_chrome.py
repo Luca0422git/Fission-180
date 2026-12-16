@@ -139,7 +139,9 @@ def build_dialog():
     s["cancel"] = QtWidgets.QPushButton("Cancel")
     row.addWidget(s["ok"])
     row.addWidget(s["cancel"])
-    grid.addLayout(row, 1, 1)
+    from fission180 import layout_items  # (no item objects kept: layout_items.py)
+
+    layout_items.add_layout(grid, row, 1, 1)
     s["dialog"] = d
     d.resize(640, 420)
     d.show()
