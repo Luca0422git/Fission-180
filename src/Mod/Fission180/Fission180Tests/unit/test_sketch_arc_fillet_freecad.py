@@ -3,7 +3,9 @@
 Fillet tool's own build (2026-12-15): the line's own dimension and the dimensions to the corner
 are kept, measured from the old corner point (FreeCAD's fillet of a line and an arc dropped
 them), and the corner is where the curves are joined, not the line's other crossing with the
-arc's circle (the AI's fillet sized it there and refused it). Runs
+arc's circle (the AI's fillet sized it there and refused it). Curves joined at both ends (a D,
+a crescent, a lens) are rounded at either corner, and a clockwise arc is filleted
+(2026-12-16). Runs
 Fission180Tests/headless/sketch_arc_fillet_check.py without a window. Skipped when FreeCAD is not
 found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
