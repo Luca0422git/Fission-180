@@ -254,6 +254,15 @@ test there only checks that the border is asked for.
   script that opens it and calls the command, writing progress lines to a file: stdout is lost
   when the run is killed), then `py-spy dump --pid <pid>` (`pip install py-spy` in a venv; add
   `--native` for the OpenCASCADE frames). The hang was Fission's own Python, not OpenCASCADE.
+- **A dialog slower after a fix: count the kernel's builds per step before guessing.**
+  (2026-12-16, the Tesla Turbine's fillet preview, 22 s -> 49 s after the false-limits fix; CI's
+  30 s wait ran out.) The suspects (smaller tolerance floors, fuzzy booleans, the thread
+  route) never ran there: cProfile around the dialog's steps showed 30 `makeFillet` calls
+  instead of 16, all in the new search of the gap past a known limit, nine refused sizes at
+  1.5 to 5 s each (OpenCASCADE is slow to refuse near the limit, fast to build). A scratch
+  scenario from the replay's checkpoint (`FISSION180_REPLAY_CHECKPOINTS` / `_FROM`) wrapping
+  the routes with timed log lines found it in one run; the part written with `exportBrep`
+  gave the same builds headless (`fillet_search_builds_check`, counts, not seconds).
 - A profiler stopped by `signal.alarm` must raise a **BaseException**: the code under test
   catches `Exception` everywhere, swallowed the stop and ran on.
 - OpenCASCADE costs to know: `Shape.isInside` builds a classifier of the whole solid on **every

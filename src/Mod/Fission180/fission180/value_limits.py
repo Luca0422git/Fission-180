@@ -49,6 +49,16 @@ SCAN_TRIES = 4
 # many steps of the box's precision below the limit, one after the other, each built for
 # real, and keeps the largest that builds (step_down_values, Limiter.lower).
 STEP_DOWN = (1, 2, 3, 4, 5, 10, 20, 50)
+# A search that starts from a limit already found (a number typed past the value refused then,
+# in the Fillet dialog: Limiter.build_typed_past; or one between the limit and its wall) is a
+# second chance at a larger value, and stops at its GAP_REFUSALS-th refused build: the largest
+# value built by then is the limit ("about" it, the value refused nearest it its wall, so a
+# number typed between them is still built). A refused fillet can take OpenCASCADE seconds (the
+# Tesla Turbine's inlet tube: 1.5 to 5 s each, the size that fits 2.68 mm): its exact
+# bisection from 0.2 to the 6.35 mm typed refused nine sizes in a row and took 27 s, the
+# dialog's whole preview twice as long as before (CI timed out at 30 s). Counted, not timed:
+# a slow computer stops at the same value as a fast one (Limiter.gap_refusals sets it).
+GAP_REFUSALS = 3
 SEARCHING_VALUE = "Finding the largest value that fits…"
 SEARCHING_ANGLE = "Finding the largest angle that fits…"
 NOTE_STYLE = "color: #8cc4ff;"  # the note is information, not an error (theme.py swaps it)
@@ -329,10 +339,13 @@ def search(
     seen=None,
     strict=False,
     per_try=0.0,
+    refusals=None,
 ):
     """search_steps() run to its end at once (see there)."""
     return run_steps(
-        search_steps(works, good, bad, step, budget, good_known, clock, seen, strict, per_try)
+        search_steps(
+            works, good, bad, step, budget, good_known, clock, seen, strict, per_try, refusals
+        )
     )
 
 
@@ -356,6 +369,7 @@ def search_steps(
     seen=None,
     strict=False,
     per_try=0.0,
+    refusals=None,
 ):
     """The search as a generator: it yields before every build, so a dialog can run one build
     per turn of the event loop (Background) and a dragged handle keeps moving in between; the
@@ -377,7 +391,9 @@ def search_steps(
     search, every build counted (the check of `good`, the bisection, the tidy value's builds):
     no build is started that the time left cannot hold, judged by the slowest build so far
     (at first `per_try`, the caller's estimate). The dialogs build only a shape: at least
-    MIN_TRIALS builds, and the bisection alone is budgeted."""
+    MIN_TRIALS builds, and the bisection alone is budgeted.
+    `refusals` (a number, optional): the bisection stops after that many of its builds were
+    refused (a search past a known limit: GAP_REFUSALS); its answer is then not exact."""
     works = _safe(works)
     good, bad = float(good), float(bad)
     if seen is not None:
@@ -420,7 +436,7 @@ def search_steps(
         seen["works"] = good  # the progress so far: a value that works, one that does not
     start = begun if strict else clock()
     lo, hi = good, bad  # lo works, hi does not (lo may be above hi for a lower limit)
-    trials = 0
+    trials = refused = 0
     while not _settled(lo, hi, step, good):
         if strict:
             if not room():
@@ -429,6 +445,8 @@ def search_steps(
             break
         if trials > 60:
             break
+        if refusals is not None and refused >= refusals:
+            break
         mid = _tidy_middle(lo, hi, step)
         trials += 1
         yield
@@ -436,6 +454,7 @@ def search_steps(
             lo = mid
         else:
             hi = mid
+            refused += 1
         if seen is not None:
             seen["works"], seen["fails"] = lo, hi
     if seen is not None:
@@ -668,6 +687,9 @@ class Limiter:
         # not), and a number past anything built for that limit may build. Its refusal
         # searches the gap from the limit to it (find_steps). A drag still stops at the limit.
         self.build_typed_past = False
+        # A search from a limit already found stops at this many refused builds (None: it
+        # goes on to the box's step; fillet_ui sets GAP_REFUSALS): see GAP_REFUSALS.
+        self.gap_refusals = None
 
     def step(self, unit=None):
         return step_for(self.unit if unit is None else unit)
@@ -776,21 +798,30 @@ class Limiter:
             good_known=good_known,
             clock=clock or self.search_clock,
             seen=seen,
+            # (a second chance past a known limit: bounded by its refusals, GAP_REFUSALS)
+            refusals=self.gap_refusals if found is not None else None,
         )
         if limit is not None and (limit - value) * sign >= 0:
             limit = None  # a "limit" beyond the refused value: the value works after all
+        # a larger limit than the known one, found by a search stopped short (its refusals, or
+        # the time guard): not presented as the exact limit either ("about")
+        better = not exact and found is not None and limit is not None
+        better = better and (limit - found[0]) * sign > 1e-12
         if limit is None and found is not None:
             # the gap held nothing better: the known limit stays, `value` is a wall now
             limit, exact, seen["fails"] = found[0], False, value
         new_wall = None
         if limit is not None and not exact:
-            # cut short by the time budget: only values past the nearest refused one are held
-            # without a build (Limiter.clamp); the ones before it are tried when they come
+            # cut short (the time budget, or the refusals of a search past a known limit): only
+            # values past the nearest refused one are held without a build (Limiter.clamp);
+            # the ones before it are tried when they come
             new_wall = seen.get("fails", value)
-            if wall is not None and (wall - new_wall) * sign < 0:
+            # (the known wall when it is nearer, and still past the limit: one below a larger
+            # limit found now would hold the values between them, which build, at the limit)
+            if wall is not None and (wall - new_wall) * sign < 0 and (wall - limit) * sign >= 0:
                 new_wall = wall
         self.cache.store(key, slot, limit, value, keep, wall=new_wall)
-        if limit is not None and not exact and found is None:
+        if (limit is not None and not exact and found is None) or better:
             self.rough.add(key)  # stopped by the time guard: the notes say "about"
         elif exact:
             self.rough.discard(key)

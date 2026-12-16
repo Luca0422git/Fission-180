@@ -469,6 +469,89 @@ class TypedPastTheRefusedValue(unittest.TestCase):
         self.assertEqual(limiter.clamp(self.key, 3.8, typed=True), 3.58)
         self.assertEqual(limiter.cached(self.key, 3.8, 0.01), (True, 3.58))
 
+    def test_the_gap_is_found_exactly_with_few_refusals(self):
+        # (the Fillet dialog bounds a search past a known limit by its refusals: 14.9 is
+        # found with two, as without the bound)
+        self.limiter.gap_refusals = vl.GAP_REFUSALS
+        self.assertEqual(self.limiter.find(self.key, self.works, 16.0, 0.01), 14.9)
+        self.assertNotIn(self.key, self.limiter.rough)
+
+
+class TeslaInlet(Counter):
+    """works(value): the round where the Tesla Turbine's inlet tube leaves its housing, as
+    OpenCASCADE builds it (replay_13_tesla_turbine, 2026-12-16): 0.1585 to 0.2 mm and 1.13 to
+    2.68 mm build, every other size tried is refused, each refusal near 2.68 after seconds."""
+
+    def __call__(self, value):
+        self.calls.append(value)
+        return 0.1585 <= value <= 0.2 or 1.13 <= value <= 2.68
+
+
+class GapRefusals(unittest.TestCase):
+    """A search past a known limit stops at its GAP_REFUSALS-th refusal (the Fillet dialog):
+    the Tesla Turbine's 0.25 in (6.35 mm) typed after the default 1 mm found a limit of 0.2 mm
+    was refused, and the exact search of the gap from 0.2 to 6.35 then refused 2.69 to 4.51 mm,
+    nine sizes at up to 5 s each: the preview took 27 s more than before the gap was searched
+    at all, and CI's 30 s wait ran out (run 49790461439). Counted, so the same on any computer."""
+
+    def setUp(self):
+        self.limiter = vl.Limiter()
+        self.limiter.build_typed_past = True
+        self.limiter.gap_refusals = vl.GAP_REFUSALS
+        self.key = vl.make_key("housing", ("Edge12",))
+        self.works = TeslaInlet(None)
+        # the default 1 mm refused: its limit, searched from the smallest size
+        self.assertEqual(self.limiter.find(self.key, self.works, 1.0, 0.1), 0.2)
+        self.first = list(self.works.calls)
+        self.works.calls.clear()
+
+    def test_typed_past_the_refused_size_is_built_and_its_gap_searched_briefly(self):
+        self.assertEqual(self.limiter.clamp(self.key, 6.35, typed=True), 6.35)
+        limit = self.limiter.find(self.key, self.works, 6.35, 0.1)
+        self.assertEqual(limit, 2.68)
+        refused = [v for v in self.works.calls if not (1.13 <= v <= 2.68)]
+        self.assertEqual(len(refused), vl.GAP_REFUSALS, self.works.calls)
+        self.assertLessEqual(len(self.works.calls), vl.GAP_REFUSALS + 2, self.works.calls)
+        # stopped short of the box's step: not said as the exact limit
+        self.limiter.limited(self.key, 6.35, limit, True)
+        self.assertEqual(self.limiter.note, "6.35 mm does not fit: limited to about 2.68 mm")
+        # its wall is the refusal nearest it: a number between them is built, one past it held
+        wall = min(refused)
+        self.assertEqual(wall, 3.14)
+        self.assertEqual(self.limiter.clamp(self.key, 2.91, typed=True), 2.91)
+        self.assertEqual(self.limiter.clamp(self.key, 1.5, typed=True), 1.5)
+        self.assertEqual(self.limiter.clamp(self.key, wall + 0.5, typed=True), 2.68)
+        self.assertEqual(self.limiter.clamp(self.key, 5.0), 2.68)  # a drag stops there
+
+    def test_the_wall_of_the_limit_before_does_not_hold_sizes_under_the_new_one(self):
+        # (the wall kept from the 0.2 mm limit lay below 2.68: 1.5, which builds, was held at
+        # 2.68, a larger size than the person typed)
+        self.limiter.find(self.key, self.works, 6.35, 0.1)
+        for value in (0.5, 1.5, 2.5):
+            self.assertEqual(self.limiter.clamp(self.key, value, typed=True), value)
+            self.assertEqual(self.limiter.clamp(self.key, value), value)
+
+    def test_without_the_bound_the_gap_is_searched_to_the_step(self):
+        # (every other dialog: no bound, as before)
+        self.limiter.gap_refusals = None
+        self.assertEqual(self.limiter.find(self.key, self.works, 6.35, 0.1), 2.68)
+        refused = [v for v in self.works.calls if not (1.13 <= v <= 2.68)]
+        self.assertEqual(len(refused), 9, self.works.calls)
+        self.assertNotIn(self.key, self.limiter.rough)
+
+    def test_the_first_search_is_not_bounded(self):
+        self.assertEqual(self.first, [0.1, 0.1585, 0.4, 0.28, 0.22, 0.19, 0.2, 0.21])
+        self.assertNotIn(self.key, self.limiter.rough)
+
+    def test_nothing_better_in_the_gap_keeps_the_exact_limit(self):
+        works = Counter(0.2)
+        self.assertEqual(self.limiter.find(self.key, works, 6.35, 0.1), 0.2)
+        self.assertLessEqual(len(works.calls), vl.GAP_REFUSALS)
+        self.assertNotIn(self.key, self.limiter.rough)
+        # 6.35 is the refused value now: anything up to it is held at once, without a build
+        self.assertEqual(self.limiter.cached(self.key, 3.0, 0.1), (True, 0.2))
+        self.assertEqual(self.limiter.clamp(self.key, 3.0, typed=True), 0.2)
+
 
 class FakePanel(vl.LimitedValues):
     """A dialog with one value ("wall") that fits up to `edge` for the picks it has."""
