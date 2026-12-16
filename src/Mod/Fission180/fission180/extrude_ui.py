@@ -1007,6 +1007,19 @@ class ExtrudePanel(
     def limit_unit(self, what):
         return "deg" if what.startswith("taper") else "mm"
 
+    def limit_name(self, what):
+        """What the note calls a value held when it names it (several held at once)."""
+        return self.FORMULA_NAMES.get(what, what)
+
+    def limit_in_use(self, what):
+        """Side two's taper and wall count only in a two-sided extrude, the walls only in a
+        thin one: a value edited before the Direction or the Type changed is never held."""
+        if what not in self.LIMITED:
+            return False
+        if what.endswith("2") and self.options.get("direction") != "two_sides":
+            return False
+        return not (what.startswith("wall") and not self.options.get("thin"))
+
     def limit_start(self, what, value):
         step = value_limits.step_for(self.limit_unit(what))
         return step if value > 0 else -step
@@ -1041,19 +1054,25 @@ class ExtrudePanel(
 
         return works
 
-    def limit_search(self, what, value):
+    def limit_search(self, what, value, others=None):
         """The search builds its trials in the extrude itself: the dialog's own values are put
         back afterwards, so no trial value is left in the document (a taper changed nobody
-        asked for, made by OK)."""
+        asked for, made by OK). `others`: other values the trials take instead of the
+        dialog's (the dialog's own are put back all the same)."""
         self._limit_restore_to = None
+        own = self._build_options()
+        own = dict(own) if own is not None else None
         try:
-            return value_limits.LimitedValues.limit_search(self, what, value)
+            return value_limits.LimitedValues.limit_search(self, what, value, others)
         finally:
             restore, self._limit_restore_to = self._limit_restore_to, None
             if restore is not None and self.target is not None:
                 try:
                     self.target = extrude.build(
-                        restore[0], restore[1], feature=self.target, hide=False
+                        restore[0],
+                        own if own is not None else restore[1],
+                        feature=self.target,
+                        hide=False,
                     )
                     preview.recompute(self.doc)
                 except Exception as exc:
@@ -1074,16 +1093,21 @@ class ExtrudePanel(
 
     def _settle_limits(self):
         """After a rebuild: a value just typed or dragged that the extrude refused is held
-        at the limit and built again; a good one is remembered."""
+        at the limit and built again; a good one is remembered. One value is held per
+        refusal; while the build of it is refused too (both tapers typed past what fits
+        before the preview caught up), the next value edited is held."""
         try:
-            if self.formula_error or self.waiting:
+            for _ in range(len(self.LIMITED) + 1):
+                if self.formula_error or self.waiting:
+                    return
+                text = self.error or _plain(preview.failure(self.target))
+                if text and self.limit_refused(text):
+                    self._apply()
+                    preview.recompute(self.doc)
+                    continue
+                if not text and self.target is not None:
+                    self.limit_good()
                 return
-            text = self.error or _plain(preview.failure(self.target))
-            if text and self.limit_refused(text):
-                self._apply()
-                preview.recompute(self.doc)
-            elif not text and self.target is not None:
-                self.limit_good()
         except Exception as exc:
             warn("extrude limit: %s" % exc)
 
@@ -2506,6 +2530,7 @@ class ExtrudePanel(
                 if hinted != text[2:]:
                     self.message.setText("⚠ " + hinted)
             value_limits.show_note(self.limit_label, "" if text else self.limits.note)
+            self.limit_ok_state()  # OK greyed while a refusal no value can cure stays
         except Exception as exc:
             warn("extrude note: %s" % exc)
 

@@ -1220,13 +1220,36 @@ class LimitedValues:
         limit_keep()             what the key names by identity (the part before the step)
         limit_unit(what)         "mm" or "deg"
 
+    and may give:
+
+        limit_name(what)         what the note calls the value when it names it ("Inside
+                                 Thickness"; default: `what`)
+        limit_in_use(what)       False while the value does not count (side two of a one-sided
+                                 extrude: never held then; default True)
+        limit_with(values, make) make() with the dialog's values replaced by `values` for a
+                                 moment (default: in self.options)
+
     and calls limit_edit() for every new value (it returns the value to use), limit_good()
-    when a preview worked, limit_refused(reason) when it was refused (True: the value was
-    held at its limit, preview again) and limit_hint(error) for the error of a formula.
+    when a preview worked, limit_refused(reason) when it was refused (True: a value was held
+    at its limit, preview again) and limit_hint(error) for the error of a formula.
+
+    Every value edited since the last preview that worked is kept (_limit_edits), not only the
+    last one. A refusal looks at them in the order they were edited, each with the others as
+    they are now, then each with the others back at the last preview that worked (next_limit):
+    one value is held per refusal, and the preview of it says whether another must be held too.
+    (The Fillet / Chamfer dialog's race, 2026-12-16, here too: in Extrude, Taper Angle -60, Tab,
+    and the other side's 5 typed before the preview caught up; in Shell, Inside 50 then Outside
+    2 while the inside wall's limit was looked for. The refusal of both was looked at on the
+    value typed last alone, which no value of it cures: "no limit" was kept, the red text
+    stayed, the first box kept its number and OK did nothing.)
 
     A dialog with LIMIT_STEPS_DOWN set does not refuse a value held at its limit when its own
     build fails there (limit_works is a model of that build): limit_refuse() holds it a step
-    below instead ("again"), as often as STEP_DOWN allows (limit_step_down)."""
+    below instead ("again"), as often as STEP_DOWN allows (limit_step_down).
+
+    When the values edited cannot be held at any limit (no value of each fits with the
+    others) the refusal stays and OK is greyed, its tooltip the reason, until something
+    changes (limit_ok_state(), called by the dialog where it shows its message)."""
 
     LIMIT_STEPS_DOWN = False
 
@@ -1234,8 +1257,17 @@ class LimitedValues:
         self.limits = Limiter()
         self.limits.key_now = self._limit_key_now  # a note goes when its inputs change
         self.limit_shower = ShowWhenLeft()  # a typed number held: the box shows the limit
-        self._limit_edit = None  # (value name, "typed" / "dragged" / "formula")
-        self._limit_pending = False
+        self._limit_edit = None  # (value name, "typed" / "dragged" / "formula"): the last
+        # every value edited since the last preview that worked (value name -> "typed" /
+        # "dragged" / "formula", in the order first edited): the refusal looks at each
+        self._limit_edits = OrderedDict()
+        self._limit_sources = {}  # value name -> how it was set last
+        # the values held at their limits since the last edit (value name -> its note), and
+        # the inputs they were held for: their notes show together (compose_note)
+        self._limit_held_lines = OrderedDict()
+        self._limit_held_key = None
+        self._limit_ok = {}  # value name -> its value in the last preview that worked
+        self._limit_fit_back = set()  # (inputs, value) found to fit with the others put back
         self._limit_busy = False
         self._limit_good = {}  # value name -> (key, value whose preview worked)
         self._limit_job = None  # a Background search running (limit_refused_soon)
@@ -1243,22 +1275,85 @@ class LimitedValues:
         # before it was cut off (the value went back below what it had found to fail)
         self._limit_partial = {}
         self._limit_numbers_typed = {}  # value name -> the number typed last (for its note)
+        # OK greyed while a refusal that no value can cure stays (limit_ok_state)
+        self._limit_stuck = None  # the inputs that refusal was about
+        self._limit_ok_greyed = None  # the OK button while it is greyed
+        self._limit_ok_tip = None  # ... and its own tooltip and style
+        self._limit_ok_style = None
+        self._limit_ok_watched = []  # the boxes whose typing gives it back
 
     def limit_unit(self, what):
         return "mm"
 
+    def limit_name(self, what):
+        return what
+
+    def limit_in_use(self, what):
+        return True
+
+    def limit_with(self, values, make):
+        """make() with the dialog's values replaced by `values` ({value name: value}) for a
+        moment: limit_key() / limit_works() called inside see them (the other values edited
+        put back at the last preview that worked: next_limit's others_back). The default
+        replaces them in the dialog's options (self.options) and puts them back after."""
+        if not values:
+            return make()
+        options = self.options
+        missing = object()
+        saved = {name: options.get(name, missing) for name in values}
+        try:
+            options.update(values)
+            return make()
+        finally:
+            for name, value in saved.items():
+                if value is missing:
+                    options.pop(name, None)
+                else:
+                    options[name] = value
+
+    def limit_snapshot(self):
+        """{value name: value} as they are now (kept when a preview worked: limit_good). The
+        default: the numbers of the dialog's options (self.options)."""
+        options = getattr(self, "options", None) or {}
+        return {
+            name: float(value)
+            for name, value in options.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+        }
+
+    def _limit_key_with(self, what, values):
+        return self.limit_with(values, lambda: self.limit_key(what))
+
+    def _limit_works_with(self, what, values):
+        return self.limit_with(values, lambda: self.limit_works(what))
+
     def _limit_key_now(self):
-        """The inputs now for the value edited last (None: nothing edited)."""
+        """The inputs now of the values the note is about: the ones held at their limits since
+        the last edit, else the value edited last (None: nothing edited)."""
+        held = list(self._limit_held_lines)
+        if held:
+            return self._limit_held_key_of(held)
         if self._limit_edit is None:
             return None
         return self.limit_key(self._limit_edit[0])
 
+    def _limit_held_key_of(self, names):
+        if len(names) == 1:
+            return self.limit_key(names[0])
+        return tuple(self.limit_key(name) for name in names)
+
     def limit_forget(self):
-        """A value that has no limit was edited (a count of teeth): nothing is held, and a
-        refusal now is not about the value edited before."""
+        """A value that has no limit was edited (a count of teeth): it is never held and the
+        note goes (it was about the edit before). The values edited before it since the last
+        preview that worked are still held when they do not fit, each found with it as it is
+        now (Gear: Hole Diameter 60, Tab, and Number of Teeth 30 within a moment kept the hole
+        red, and OK did nothing); a search running was made with its old value: cut off."""
         self._limit_edit = None
-        self._limit_pending = False
+        self._limit_held_lines.clear()
+        self._limit_stuck = None
+        self.limit_cancel()
         self.limits.note = ""
+        self.limit_ok_allow(True)
 
     def limit_keep(self):
         return None
@@ -1271,7 +1366,11 @@ class LimitedValues:
         """A new value (`source`: "typed", "dragged" or "formula"): held at a limit known for
         these inputs (never a formula's). Builds nothing."""
         self._limit_edit = (what, source)
-        self._limit_pending = True
+        self._limit_edits[what] = source  # (one edited before keeps its place)
+        self._limit_sources[what] = source
+        self._limit_held_lines.clear()  # a new edit: the note is about it now
+        self._limit_stuck = None
+        self.limit_ok_allow(True)
         self._limit_stale(what, value)
         if source == "typed":
             self._limit_numbers_typed[what] = value
@@ -1286,14 +1385,18 @@ class LimitedValues:
             return value
 
     def _limit_stale(self, what, value):
-        """A Background search for `what` is cut off once the value goes back below the
-        nearest value it found not to work (review findings DRAFT-1-F2, DRAFT-2-F1): the new
-        value may work, and its preview must not wait for a search it does not need. What the
-        search learnt is kept (_limit_partial): if the new value is refused too, the next
-        search starts from there. A value still past what failed keeps the search going (its
-        limit holds that value too)."""
+        """A Background search is cut off once another value is edited (it was made with that
+        one's old value: the refusal that comes next looks at every value edited since the last
+        preview that worked), and once its own value goes back below the nearest value it found
+        not to work (review findings DRAFT-1-F2, DRAFT-2-F1): the new value may work, and its
+        preview must not wait for a search it does not need. What the search learnt is kept
+        (_limit_partial): if the new value is refused too, the next search starts from there.
+        A value still past what failed keeps the search going (its limit holds that value too)."""
         job = getattr(self, "_limit_job", None)
-        if job is None or job.done or getattr(job, "what", None) != what:
+        if job is None or job.done:
+            return
+        if getattr(job, "what", None) != what:
+            self.limit_cancel()
             return
         try:
             value = float(value)
@@ -1331,19 +1434,25 @@ class LimitedValues:
             return value
 
     def limit_good(self):
-        """The preview worked: its value is a known good one for these inputs."""
-        self._limit_pending = False
-        if self._limit_edit is None:
-            return
-        what = self._limit_edit[0]
+        """The preview worked: its values are known good ones for these inputs."""
+        names = list(self._limit_edits)
+        if self._limit_edit is not None and self._limit_edit[0] not in names:
+            names.append(self._limit_edit[0])
+        for what in names:
+            try:
+                key = self.limit_key(what)
+                # a number still being typed past the limit stands for the held value (the
+                # box shows the limit once it is left): the held value is the one that worked
+                value = self.limits.cache.clamp(key, float(self.limit_value(what)))[0]
+                self._limit_good[what] = (key, value)
+            except Exception:
+                pass
+        self._limit_edits.clear()  # (every value edited is built now)
+        self._limit_stuck = None
         try:
-            key = self.limit_key(what)
-            # a number still being typed past the limit stands for the held value (the box
-            # shows the limit once it is left): the held value is the one that worked
-            value = self.limits.cache.clamp(key, float(self.limit_value(what)))[0]
-            self._limit_good[what] = (key, value)
+            self._limit_ok = self.limit_snapshot()
         except Exception:
-            pass
+            self._limit_ok = {}
 
     def _limit_from(self, what, key, value):
         """(good, known): the value whose preview worked last with these inputs when it is
@@ -1356,17 +1465,36 @@ class LimitedValues:
                 return good, True
         return self.limit_start(what, value), False
 
-    def limit_search(self, what, value):
-        """The limit on the side of `value` for the inputs now (cached; searched once)."""
-        key = self.limit_key(what)
+    def _limit_ok_value(self, what):
+        """The value `what` had in the last preview that worked (limit_start()'s value while
+        none worked yet)."""
+        value = self._limit_ok.get(what)
+        if value is not None:
+            return value
+        try:
+            return self.limit_start(what, float(self.limit_value(what)))
+        except Exception:
+            return self.limit_start(what, 1.0)
+
+    def limit_search(self, what, value, others=None):
+        """The limit on the side of `value` for the inputs now (cached; searched once).
+        `others`: other values put back for it ({value name: value}: next_limit's others_back);
+        `value` is built with them first, and None is the answer when it fits with them (the
+        refusal is about one of the others: nothing to hold here; remembered)."""
+        values = dict(others or {})
+        key = self._limit_key_with(what, values)
         good, known = self._limit_from(what, key, value)
         if good is None or abs(good - value) <= 1e-12:
+            return None
+        works = self._limit_works_with(what, values)
+        if values and _safe(works)(value):
+            self._limit_fit_back.add((key, round(float(value), 9)))
             return None
         good, known, fails = self._limit_bracket(what, key, value, good, known)
         return run_steps(
             self.limits.find_steps(
                 key,
-                self.limit_works(what),
+                works,
                 value,
                 good,
                 good_known=known,
@@ -1376,89 +1504,201 @@ class LimitedValues:
             )
         )
 
+    def _limit_candidates(self):
+        """[(value name, source)]: the values edited since the last preview that worked that
+        count now, in the order first edited (a formula's value is never held)."""
+        found = []
+        for what, source in self._limit_edits.items():
+            if source == "formula":
+                continue
+            try:
+                if not self.limit_in_use(what):
+                    continue
+            except Exception:
+                continue
+            found.append((what, source))
+        return found
+
+    def _limit_look(self, item, back, soon=None):
+        """next_limit()'s look at one value edited: "hold" (its limit is known and it is past
+        it), "search" (its limit is looked for in the background), "none" (no value of it fits,
+        or it is within what fits: the refusal is about another value), "skip". `back`: with
+        the other values edited put back at the last preview that worked. `soon`: (done,
+        paused) to look for an unknown limit in the background, else it is looked for at
+        once."""
+        what, source = item
+        values = {}
+        if back:
+            others = [name for name, _source in self._limit_candidates() if name != what]
+            if not others:
+                return "skip", None
+            values = {name: self._limit_ok_value(name) for name in others}
+        value = float(self.limit_value(what))
+        key = self._limit_key_with(what, values)
+        good, known = self._limit_from(what, key, value)
+        if good is None or abs(good - value) <= 1e-12:
+            return "skip", None
+        side = side_of(value, good)
+        sign = 1.0 if side == "hi" else -1.0
+        found = self.limits.cache.get(key, slot_of(side, value))
+        if found is not None:
+            limit, wall = found[0], found[2]
+            if limit is None:
+                return "none", None  # no value of it fits with the others as they are
+            if (value - wall) * sign > 1e-12:
+                return "hold", (key, value, limit)
+            if (value - limit) * sign <= 1e-12:
+                return "none", None  # within what fits: the refusal is about another value
+            # between a limit a search cut short found and its wall: that gap is looked at
+        if back and (key, round(value, 9)) in self._limit_fit_back:
+            return "none", None  # it fits with the others put back (built before)
+        if soon is not None:
+            self._limit_search_soon(what, source, key, value, good, known, values, soon)
+            return "search", None
+        limit = self.limit_search(what, value, values)
+        if limit is None or (value - limit) * sign <= 1e-12:
+            return "none", None
+        return "hold", (key, value, limit)
+
+    def _limit_choose(self, soon=None):
+        """next_limit() over the values edited: (what, source, answer, detail), or None when
+        none can be held (the refusal stays)."""
+        candidates = self._limit_candidates()
+        if not candidates:
+            return None
+        found = next_limit(candidates, lambda item, back: self._limit_look(item, back, soon))
+        if found is None:
+            self._limit_stuck_now()
+            return None
+        (what, source), _back, answer, detail = found
+        return what, source, answer, detail
+
     def limit_refused(self, reason):
-        """The value just dragged or typed was refused as too big: find the limit (once for
-        these inputs) and use it. True when the dialog should preview again."""
-        if self._limit_busy or not self._limit_pending or self._limit_edit is None:
-            return False
-        what, source = self._limit_edit
-        if source == "formula" or not is_limit_error(reason):
+        """A value just dragged or typed was refused as too big: find the limit (once for
+        these inputs) of each value edited since the last preview that worked, in the order
+        they were edited (next_limit), and hold the first one that can be held. True when the
+        dialog should preview again (its preview says whether another must be held too)."""
+        if self._limit_busy or not is_limit_error(reason):
             return False
         self._limit_busy = True
         try:
-            value = float(self.limit_value(what))
-            limit = self.limit_search(what, value)
-            if limit is None:
+            found = self._limit_choose()
+            if found is None:
                 return False
-            self._limit_pending = False
-            self.limits.limited(
-                self.limit_key(what), value, limit, source == "typed", self.limit_unit(what)
-            )
-            self.limit_set(what, limit)
+            what, source, _answer, detail = found
+            self._limit_hold(what, source, *detail)
             return True
-        except Exception:
+        except Exception as exc:
+            _warn("value limit: %s" % exc)
             return False
         finally:
             self._limit_busy = False
 
     def limit_refused_soon(self, reason, done, paused=None):
-        """limit_refused() without making the dialog wait for the search: "again" when the
-        limit was known (the value is held at it now: preview again), "later" when the search
-        started in the Background (done(limit) is called when it ends; the dialog's value is
-        held at the limit then if it is still past it), None when the refusal is no limit
-        (the error stays). `paused()`: True while the search must not build (Background)."""
-        if self._limit_busy or not self._limit_pending or self._limit_edit is None:
-            return None
-        what, source = self._limit_edit
-        if source == "formula" or not is_limit_error(reason):
+        """limit_refused() without making the dialog wait for the search: "again" when a limit
+        was known (that value is held at it now: preview again), "later" when the search
+        started in the Background (done(limit) is called when it ends; the value is held at
+        the limit then if it is still past it), None when the refusal is no limit or no value
+        edited can be held (the error stays). `paused()`: True while the search must not
+        build (Background)."""
+        if self._limit_busy or not is_limit_error(reason):
             return None
         try:
-            value = float(self.limit_value(what))
-            key = self.limit_key(what)
-            good, known = self._limit_from(what, key, value)
-            if good is None or abs(good - value) <= 1e-12:
+            found = self._limit_choose((done, paused))
+            if found is None:
                 return None
-            answered, limit = self.limits.cached(key, value, good)
-            if answered:
-                if limit is None:
-                    return None
-                self._limit_pending = False
-                self.limits.limited(key, value, limit, source == "typed", self.limit_unit(what))
-                self.limit_set(what, limit)
-                return "again"
-            self.limit_cancel()
-            works, unit, keep = self.limit_works(what), self.limit_unit(what), self.limit_keep()
-            good, known, fails = self._limit_bracket(what, key, value, good, known)
-            progress = {}
-
-            def steps(clock):
-                return self.limits.find_steps(
-                    key,
-                    works,
-                    value,
-                    good,
-                    good_known=known,
-                    unit=unit,
-                    keep=keep,
-                    clock=clock,
-                    progress=progress,
-                    fails=fails,
-                )
-
-            def ended(limit):
-                self._limit_job = None
-                self._limit_partial.pop(what, None)
-                self._limit_ended(what, key, value, source, limit)
-                done(limit)
-
-            job = Background(steps, ended, key, paused)
-            job.what, job.value, job.progress = what, value, progress
-            job.sign = 1.0 if value > good else -1.0
-            self._limit_job = job
-            job.start()
-            return "later"
-        except Exception:
+            what, source, answer, detail = found
+            if answer == "search":
+                return "later"
+            self._limit_hold(what, source, *detail)
+            return "again"
+        except Exception as exc:
+            _warn("value limit: %s" % exc)
             return None
+
+    def _limit_search_soon(self, what, source, key, value, good, known, values, soon):
+        """Look for the limit of `what` (refused at `value`) in the Background, with the other
+        values `values` put back ({}: as they are now; then `value` is built with them first:
+        limit_search)."""
+        done, paused = soon
+        self.limit_cancel()
+        works = self._limit_works_with(what, values)
+        unit, keep = self.limit_unit(what), self.limit_keep()
+        good, known, fails = self._limit_bracket(what, key, value, good, known)
+        progress = {}
+        limiter, fit_back = self.limits, self._limit_fit_back
+        check_first = bool(values)
+        values = dict(values)
+
+        def steps(clock):
+            if check_first:
+                yield
+                if _safe(works)(value):
+                    fit_back.add((key, round(float(value), 9)))
+                    return None
+            limit = yield from limiter.find_steps(
+                key,
+                works,
+                value,
+                good,
+                good_known=known,
+                unit=unit,
+                keep=keep,
+                clock=clock,
+                progress=progress,
+                fails=fails,
+            )
+            return limit
+
+        def inputs():
+            # (the values put back stay put back: what else changed meanwhile)
+            return self._limit_key_with(what, values)
+
+        def ended(limit):
+            self._limit_job = None
+            self._limit_partial.pop(what, None)
+            self._limit_ended(what, key, value, source, limit, key, inputs)
+            done(limit)
+
+        job = Background(steps, ended, key, paused)
+        job.what, job.value, job.progress = what, value, progress
+        job.sign = 1.0 if value > good else -1.0
+        self._limit_job = job
+        job.start()
+
+    def _limit_hold(self, what, source, key, value, limit):
+        """`value` of `what` (refused) held at `limit`: the value, its box, the note (with the
+        notes of the values held since the last edit, compose_note)."""
+        self._limit_edits.pop(what, None)  # (the others edited with it are still to come)
+        held = list(self._limit_held_lines)
+        try:
+            if held and self._limit_held_key_of(held) != self._limit_held_key:
+                self._limit_held_lines.clear()  # held for other inputs (picks, Flip changed)
+        except Exception:
+            self._limit_held_lines.clear()
+        unit = self.limit_unit(what)
+        self._limit_held_lines[what] = self.limits.text(key, value, limit, source == "typed", unit)
+        self._limit_stuck = None
+        self.limit_set(what, limit)
+        try:
+            self._limit_held_key = self._limit_key_now()
+        except Exception:
+            self._limit_held_key = None
+        self.limits.say(self._limit_held_note(), self._limit_held_key)
+
+    def _limit_held_note(self):
+        """The note of the values held since the last edit: one value, the one edited last, as
+        it always read ("50 mm does not fit: limited to 9.99 mm"), else each named ("Inside
+        Thickness: 50 mm does not fit: limited to 9.99 mm"), one line each."""
+        last = self._limit_edit[0] if self._limit_edit is not None else None
+        items = []
+        for what, text in self._limit_held_lines.items():
+            try:
+                name = self.limit_name(what)
+            except Exception:
+                name = what
+            items.append((name, text, what == last))
+        return compose_note(items)
 
     # -- the search in the background, for any dialog (taskui.Panel subclasses) -------------
     # Luca's request (2026-10-23): a limit search never freezes a dragged handle, in every
@@ -1468,6 +1708,9 @@ class LimitedValues:
 
     def limit_searching_text(self, what=None):
         """What the dialog says while the search runs."""
+        if what is None:
+            job = getattr(self, "_limit_job", None)
+            what = getattr(job, "what", None) if job is not None and not job.done else None
         if what is None and self._limit_edit is not None:
             what = self._limit_edit[0]
         unit = self.limit_unit(what) if what is not None else "mm"
@@ -1476,9 +1719,9 @@ class LimitedValues:
         return SEARCHING_VALUE
 
     def limit_refuse(self, reason):
-        """limit_refused() that never freezes the dialog: "again" when the value is held at
-        its limit now (preview again), "later" when the limit is looked for one trial build
-        per turn of the event loop (the preview waits: limit_waits(); it runs again when the
+        """limit_refused() that never freezes the dialog: "again" when a value is held at its
+        limit now (preview again), "later" when the limit is looked for one trial build per
+        turn of the event loop (the preview waits: limit_waits(); it runs again when the
         search ends), None when the refusal stays. While OK runs (limit_accept) the search
         runs to its end at once, with a wait cursor."""
         if self.LIMIT_STEPS_DOWN and self.limit_step_down(reason):
@@ -1527,31 +1770,41 @@ class LimitedValues:
         """The dialog's own build refused the value held at the limit the search found for
         these inputs (the search builds a model of it): the value is held a step below that
         limit instead (Limiter.lower), with the note, and True is returned (build again). False
-        when the refusal is about another value, is no limit, or every step tried failed."""
-        if self._limit_edit is None or not is_limit_error(reason):
+        when the refusal is about another value, is no limit, or every step tried failed. The
+        values held since the last edit are looked at first (the one held last first), then
+        the one edited last."""
+        if not is_limit_error(reason):
             return False
-        what, source = self._limit_edit
-        if source == "formula":
-            return False
-        try:
-            key = self.limit_key(what)
-            unit = self.limit_unit(what)
-            # (a number still being typed stands for the value it is held at)
-            value = float(self.limits.cache.clamp(key, float(self.limit_value(what)))[0])
-            on = self.limits.cache.on_limit(key, value)
-            if on is None:
+        order = list(reversed(list(self._limit_held_lines)))
+        if self._limit_edit is not None and self._limit_edit[0] not in order:
+            order.append(self._limit_edit[0])
+        for what in order:
+            source = self._limit_sources.get(what, "typed")
+            if source == "formula":
+                continue
+            try:
+                key = self.limit_key(what)
+                unit = self.limit_unit(what)
+                # (a number still being typed stands for the value it is held at)
+                value = float(self.limits.cache.clamp(key, float(self.limit_value(what)))[0])
+                on = self.limits.cache.on_limit(key, value)
+                if on is None:
+                    continue
+                lower = self.limits.lower(key, on[0], self.limit_start(what, on[0]), unit)
+                if lower is None:
+                    continue
+                typed = self._limit_numbers_typed.get(what) if source == "typed" else None
+                shown = (
+                    typed if typed is not None and (typed - lower) * (on[0] - lower) > 0 else value
+                )
+                self._limit_hold(
+                    what, "typed" if typed is not None else "dragged", key, shown, lower
+                )
+                return True
+            except Exception as exc:
+                _warn("value limit: %s" % exc)
                 return False
-            lower = self.limits.lower(key, on[0], self.limit_start(what, on[0]), unit)
-            if lower is None:
-                return False
-            typed = self._limit_numbers_typed.get(what) if source == "typed" else None
-            shown = typed if typed is not None and (typed - lower) * (on[0] - lower) > 0 else value
-            self._limit_pending = False
-            self.limits.limited(key, shown, lower, typed is not None, unit)
-            self.limit_set(what, lower)
-            return True
-        except Exception:
-            return False
+        return False
 
     def _limit_paused(self):
         """True while a handle is being dragged (the mouse moved with a button held within
@@ -1599,23 +1852,24 @@ class LimitedValues:
         except Exception:
             busy(self, False)
 
-    def _limit_ended(self, what, key, value, source, limit):
+    def _limit_ended(self, what, key, value, source, limit, start=None, inputs=None):
         """A Background search ended: the value is held at the limit if it is still past it
-        and the inputs are the same."""
+        and the inputs are the same (`inputs()` still `start`: the values put back for it stay
+        put back). Otherwise the preview's refusal looks again (the values edited)."""
         try:
-            if limit is None or key != self.limit_key(what):
+            if limit is None:
+                return
+            same = inputs() == start if inputs is not None else key == self.limit_key(what)
+            if not same:
                 return
             now = float(self.limit_value(what))
             sign = 1.0 if value > limit else -1.0
             if (now - limit) * sign <= 1e-12 or now * value <= 0:
                 return  # moved back below the limit (or to the other side of zero) meanwhile
-            if self._limit_edit is not None and self._limit_edit[0] == what:
-                source = self._limit_edit[1]  # typed meanwhile: the note says so
-            self._limit_pending = False
-            self.limits.limited(key, now, limit, source == "typed", self.limit_unit(what))
-            self.limit_set(what, limit)
-        except Exception:
-            pass
+            source = self._limit_edits.get(what, source)  # typed meanwhile: the note says so
+            self._limit_hold(what, source, key, now, limit)
+        except Exception as exc:
+            _warn("value limit: %s" % exc)
 
     def limit_searching(self):
         """True while a Background search runs."""
@@ -1654,3 +1908,183 @@ class LimitedValues:
             return error
         finally:
             self._limit_busy = False
+
+    # -- OK greyed while a refusal no value can cure stays --------------------------------------
+    # (The Fillet / Chamfer dialog's race, 2026-12-16: OK did nothing; fillet_ui greys it with
+    # the reason. Here: only for a refusal of values edited, each a plain number, none of which
+    # can be held at a limit: any change gives OK back at once.)
+
+    def _limit_inputs_now(self):
+        """Every input of the dialog now (a value's own included), or None (nothing edited)."""
+        if self._limit_edit is not None:
+            what = self._limit_edit[0]
+        else:  # (a value with no limit edited last: one edited before it)
+            what = next(iter(self._limit_edits), None)
+            if what is None:
+                return None
+        return (what, self.limit_key(what), round(float(self.limit_value(what)), 9))
+
+    def _limit_stuck_now(self):
+        """next_limit found no value edited it could hold: the refusal of these inputs stays
+        (until something changes, OK greyed: limit_ok_state)."""
+        try:
+            formula = any(s == "formula" for s in self._limit_edits.values())
+            self._limit_stuck = None if formula else self._limit_inputs_now()
+        except Exception:
+            self._limit_stuck = None
+
+    def limit_ok_state(self, shown=None):
+        """Where the dialog shows its message: OK greyed, with the reason as its tooltip, while
+        the refusal shown is the one of these inputs that no value edited could be held for
+        (each a plain number: a formula is never rewritten, OK keeps explaining it), and
+        nothing is still to come (no search, no preview waiting, no text typed that OK would
+        take). Otherwise OK is given back. `shown`: the message (default: self.message)."""
+        try:
+            if shown is None:
+                shown = self.message.text()
+            text = (shown or "").strip()
+            stuck = (
+                self._limit_stuck is not None
+                and not getattr(self, "_closed", False)
+                and text.startswith("⚠")
+                and is_limit_error(text)
+                and not getattr(self, "formula_error", "")
+                and not self.limit_searching()
+                and not self._limit_preview_due()
+                and not self._limit_unsettled_text()
+                and self._limit_stuck == self._limit_inputs_now()
+            )
+            self.limit_ok_allow(not stuck, text)
+        except Exception as exc:
+            _warn("OK button: %s" % exc)
+
+    def _limit_preview_due(self):
+        timer = getattr(self, "_timer", None)
+        try:
+            return bool(timer is not None and timer.isActive()) or bool(
+                getattr(self, "_pending", False)
+            )
+        except RuntimeError:
+            return False
+
+    def _limit_fields(self):
+        """The dialog's number boxes (taskui.DistanceField): the ones it names."""
+        found = []
+        for value in list(vars(self).values()):
+            if hasattr(value, "widget") and hasattr(value, "_typed") and hasattr(value, "value"):
+                found.append(value)
+            elif isinstance(value, dict):
+                found.extend(
+                    v
+                    for v in value.values()
+                    if hasattr(v, "widget") and hasattr(v, "_typed") and hasattr(v, "value")
+                )
+        return found
+
+    def _limit_unsettled_text(self):
+        """True while a box holds typed text OK would still take (a formula or a parameter not
+        taken yet; a box next to an arrow being typed in)."""
+        for field in self._limit_fields():
+            typed = getattr(field, "_typed", None)
+            if typed is None:
+                continue
+            try:
+                if field._bare() is None and typed.strip():
+                    return True  # not a plain number: taken when the box is left (or OK)
+                if (
+                    field._bare() is not None
+                    and abs(field._bare() - float(field.widget.property("rawValue"))) > 1e-9
+                ):
+                    return True
+            except Exception:
+                return True
+        boxes = getattr(getattr(self, "value_boxes", None), "boxes", {}) or {}
+        return any(getattr(box, "edited", False) for box in list(boxes.values()))
+
+    def value_box_edited(self):
+        """Typing began in a value box next to an arrow (taskui.ValueBoxes): OK takes it."""
+        self.limit_ok_allow(True)
+
+    def limit_ok_allow(self, on=True, reason=""):
+        """OK clickable (on), or greyed with `reason` as its tooltip. Giving it back is cheap
+        (taskui.Panel.schedule asks on every change): only a greyed OK is looked at."""
+        try:
+            greyed = getattr(self, "_limit_ok_greyed", None)
+            if on:
+                if greyed is None:
+                    return
+                self._limit_ok_greyed = None
+                if not greyed.isEnabled():
+                    greyed.setEnabled(True)
+                    greyed.setToolTip(self._limit_ok_tip or "")
+                    greyed.setStyleSheet(self._limit_ok_style or "")
+                self._limit_ok_tip = self._limit_ok_style = None
+                return
+            from . import taskui
+
+            button = greyed
+            if button is None:
+                if taskui.current() is not self:
+                    return
+                button = taskui.dialog_button("accept", enabled_only=False)
+                if button is None:
+                    return
+                self._limit_ok_tip, self._limit_ok_style = button.toolTip(), button.styleSheet()
+                # (Dark and Light grey only the icon of a greyed push button: its words too)
+                button.setStyleSheet(
+                    (self._limit_ok_style or "")
+                    + " QPushButton:disabled { color: %s; }" % _disabled_color()
+                )
+                self._limit_watch_typing()
+            button.setEnabled(False)
+            if button.toolTip() != reason:
+                button.setToolTip(reason)
+            self._limit_ok_greyed = button
+        except RuntimeError:
+            self._limit_ok_greyed = None  # (the dialog's buttons went with it)
+        except Exception as exc:
+            _warn("OK button: %s" % exc)
+
+    def _limit_watch_typing(self):
+        """While OK is greyed: typing in any of the dialog's boxes gives it back at once (OK
+        takes what is typed). Each box is told once (_limit_typing_began does nothing while OK
+        is not greyed)."""
+        try:
+            from .compat import QtWidgets
+
+            form = getattr(self, "form", None)
+            if form is None:
+                return
+            for edit in form.findChildren(QtWidgets.QLineEdit):
+                if any(seen is edit for seen in self._limit_ok_watched):
+                    continue
+                edit.textEdited.connect(self._limit_typing_began)
+                self._limit_ok_watched.append(edit)
+        except Exception as exc:
+            _warn("OK button: %s" % exc)
+
+    def _limit_typing_began(self, *_):
+        try:
+            self.limit_ok_allow(True)
+        except Exception:
+            pass  # (never out of a Qt signal)
+
+
+def _disabled_color():
+    """The look's colour of greyed words (theme.py)."""
+    try:
+        from . import theme
+
+        return theme.palette().get("disabled", "#7d8593")
+    except Exception:
+        return "#7d8593"
+
+
+def _warn(text):
+    """A warning in the Report view ("[Fission 180] ..."); nothing without FreeCAD."""
+    try:
+        from . import warn
+
+        warn(text)
+    except Exception:
+        pass

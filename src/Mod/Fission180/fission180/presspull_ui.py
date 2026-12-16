@@ -1062,6 +1062,12 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             view.clear()
 
     def show_status(self):
+        try:
+            self._show_status_now()
+        finally:
+            self.limit_ok_state()  # OK greyed while a refusal no value can cure stays
+
+    def _show_status_now(self):
         value_limits.show_note(self.limit_label, "")
         if self.limit_searching():
             # the refused value is about to be held at the limit: say what happens

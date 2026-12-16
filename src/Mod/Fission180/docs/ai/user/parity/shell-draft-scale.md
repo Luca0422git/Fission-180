@@ -29,13 +29,26 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   box's precision (0.01 mm, 0.1 deg) and built once more to be sure; it is kept for the
   inputs it was found for (the part, the picks, the other values), so a drag never runs a
   search on every mouse move;
+- several values typed one right after the other (Shell, Both: Inside Thickness 50, Tab, and
+  Outside Thickness 2; Draft, Two Side: Angle 85, Tab, and Angle 2 5 before the preview
+  caught up: the first box kept its number, the red text stayed and OK did nothing; the race
+  the Fillet / Chamfer dialog had, 2026-12-16): every value edited since the last preview
+  that worked is held at the largest that fits, one at a time in the order they were typed,
+  each found with the other values as they are now (when none fits with the others as they
+  are, the first is found with the others as they were in the last preview that worked, then
+  the next with it held), whatever the time between the two; the blue note names each value
+  held when it is not the one typed last ("Angle: 85° does not fit: limited to 80.5°");
+- when no value typed fits at all, the refusal stays, naming what does not fit, and OK is
+  greyed, with that reason as its tooltip, until something is changed (typing in a box gives
+  it back at once; a value from a formula keeps OK, which says why it waits, below);
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
 In these dialogs: Shell (Inside and Outside Thickness, also with other bodies), Draft (Angle
 and Angle 2; Draft's own 89.9 degree stop stays; the handle stops at the steepest angle
 the faces take). Scale has no such limit. Scenario `limits_shell_draft`; `shell_draft`,
-`shell_draft_qa_*`, `draft_curved` updated.
+`shell_draft_qa_*`, `draft_curved` updated; `shell_typing_race` and `draft_typing_race`
+(two values typed one right after the other; Shell also with a kernel that fits nothing).
 
 ## Behaviour spec: Parting Line, Two Side / Symmetric, several bodies, sketches (modify-2, 2026-10-14)
 

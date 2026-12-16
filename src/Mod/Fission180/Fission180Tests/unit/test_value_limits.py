@@ -1205,6 +1205,63 @@ class NoClash(unittest.TestCase):
         self.assertGreater(len(limited), 5)
         self.assertEqual(clashes, [])
 
+    def test_dialog_attributes_hide_no_mixin_method(self):
+        """An attribute a dialog that mixes LimitedValues in (or one of its bases) sets must
+        not hide a method of LimitedValues (2026-12-16: Pipe's own `_limit_next`, the value
+        its next _collect() holds, hid the mixin's new method of that name: "'NoneType'
+        object is not callable", every refused wall in Pipe left red)."""
+        import ast
+        import glob
+
+        here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        source = open(os.path.join(here, "fission180", "value_limits.py")).read()
+        methods = set()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.ClassDef) and node.name == "LimitedValues":
+                methods = {n.name for n in node.body if isinstance(n, ast.FunctionDef)}
+        self.assertIn("limit_refused_soon", methods)
+        classes = []
+        for path in glob.glob(os.path.join(here, "fission180", "**", "*.py"), recursive=True):
+            tree = ast.parse(open(path).read())
+            classes += [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+        by_name = {}
+        for cls in classes:
+            by_name.setdefault(cls.name, []).append(cls)
+
+        def base_names(cls):
+            return {getattr(b, "attr", getattr(b, "id", "")) for b in cls.bases}
+
+        limited, grew = {"LimitedValues"}, True
+        while grew:  # the dialogs that mix it in, and their subclasses
+            known = len(limited)
+            limited |= {c.name for c in classes if base_names(c) & limited}
+            grew = len(limited) > known
+        family, todo = set(), list(limited)
+        while todo:  # ... and every class they are made of (Panel, PickPanel...)
+            name = todo.pop()
+            if name in family:
+                continue
+            family.add(name)
+            for cls in by_name.get(name, []):
+                todo.extend(base_names(cls))
+        family.discard("LimitedValues")
+        clashes = sorted(
+            {
+                "%s.%s" % (cls.name, node.attr)
+                for cls in classes
+                if cls.name in family
+                for node in ast.walk(cls)
+                if isinstance(node, ast.Attribute)
+                and isinstance(node.ctx, ast.Store)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "self"
+                and node.attr in methods
+            }
+        )
+        self.assertIn("PipePanel", family)
+        self.assertIn("Panel", family)
+        self.assertEqual(clashes, [])
+
 
 class ShowNow(unittest.TestCase):
     def test_ok_while_typing_shows_the_value_used(self):

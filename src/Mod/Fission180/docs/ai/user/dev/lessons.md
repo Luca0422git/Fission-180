@@ -336,6 +336,17 @@ test there only checks that the border is asked for.
   pressed Don't Save (no Save there, so Qt picked the first button): it is Cancel now. A dialog
   that names no Enter button gets Qt's pick: a button box's first Accept button, else the first
   button in the tab order.
+- **A bug fixed in one dialog: look for it in what the other dialogs share.** (2026-12-16) The
+  typing race (a second value typed before the preview of a too-big first one caught up: the
+  first stayed red, OK did nothing) was fixed in Fillet / Chamfer in 0.1.0-beta.4.4.2, whose
+  limit code is its own; `value_limits.LimitedValues`, shared by Extrude, Shell, Draft, the
+  Primitives, Gear, Pipe, Thicken and Press Pull, kept "the value edited last" the same way and
+  had the same race. `Fission180Tests/gui/limit_race_steps.py` races any of them at the four
+  gaps (scenarios `*_typing_race`).
+- **A new method on a mixin: grep the classes that use it for an attribute of that name.**
+  (2026-12-16) `LimitedValues._limit_next` (new) was hidden by Pipe's own attribute
+  `self._limit_next`: "'NoneType' object is not callable", every refused wall left red; only
+  `primitives_qa_pipe` showed it. `test_value_limits.NoClash` now checks both ways.
 
 ## Helpers (subagents)
 

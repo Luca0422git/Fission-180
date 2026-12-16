@@ -136,6 +136,9 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   box's precision (0.01 mm, 0.1 deg) and built once more to be sure; it is kept for the
   inputs it was found for (the part, the picks, the other values), so a drag never runs a
   search on every mouse move;
+- when no value typed fits at all, the refusal stays, naming what does not fit, and OK is
+  greyed, with that reason as its tooltip, until something is changed (typing in a box gives
+  it back at once; a value from a formula keeps OK, which says why it waits, below);
 - a value from a formula or parameter ("width / 2") is never rewritten: the dialog keeps
   the explanation, with "Largest that fits here: ..." added, and OK waits.
 
