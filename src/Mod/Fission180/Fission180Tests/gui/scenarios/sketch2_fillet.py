@@ -12,10 +12,11 @@ Four shapes on the XY plane, each a line ending on a quarter arc (radius 15) at 
      takes it back in one step, Ctrl+Y brings it again
   B  Fillet at the corner point (0, 0) of two lines: 50 is held at the largest radius that
      fits (30: the 30 mm line) and said by the pointer (Luca's decision of 2026-10-21: it was
-     refused); that fillet takes the 30 mm line whole (no sliver of it is left; the line is
-     not held upright, so it stays as a construction line: a level or upright one goes,
-     headless sketch_twins_check); Ctrl+Z; the corner again, 4, Enter: radius 4, the old
-     corner kept as a construction point
+     refused); that fillet takes the 30 mm line whole (no sliver of it is left) and the line
+     goes, with the old corner point that only marked where it met the other line (it is not
+     held upright, but all it held was its ends: since 2026-12-16 such a line goes too,
+     headless sketch_fillet_tab_check; until then it stayed as a construction line); Ctrl+Z;
+     the corner again, 4, Enter: radius 4, the old corner kept as a construction point
   C  MODIFY > Chamfer, Equal distance, the corner point (40, -40) of S2: type 4, Enter: the
      chamfer from 4 along the line to 4 (straight) from the corner on the arc, two 4 mm
      dimensions from the old corner, the second following the first (fx)
@@ -233,8 +234,14 @@ def b_too_big():
 
 def b_refused():
     g = sk().Geometry
-    new = list(range(s["n"], len(g)))
-    arcs = [i for i in new if g[i].TypeId == "Part::GeomArcOfCircle"]
+    # (the fillet arc runs to (0, 30): the used-up line before it went, so the new curves are
+    # no longer the last ones by number)
+    arcs = [
+        i
+        for i, x in enumerate(g)
+        if x.TypeId == "Part::GeomArcOfCircle"
+        and any(st.vnear(p, V(0, 30, 0), 1e-6) for p in (x.StartPoint, x.EndPoint))
+    ]
     r = g[arcs[0]].Radius if len(arcs) == 1 else 0
     h.check("B 50 makes the largest fillet that fits (the 30 mm line)", st.near(r, 30.0), r)
     h.check(
@@ -242,20 +249,29 @@ def b_refused():
         "50 mm does not fit: limited to %.2f mm" % r in told(),
         told(),
     )
-    # the largest fillet takes the 30 mm line whole: no sliver of it is left, it stays as a
-    # construction line (with its constraints) and the arc ends at its far end (0, 30)
+    # the largest fillet takes the 30 mm line whole: no sliver of it is left, the line goes
+    # (2026-12-16: it stayed as a construction line; all it held was its ends) and the arc
+    # ends at its far end (0, 30)
     lines = [(i, x) for i, x in enumerate(g) if x.TypeId == "Part::GeomLineSegment"]
     slivers = [x for i, x in lines if not sk().getConstruction(i) and x.length() < 0.01]
     h.check("B no sliver of the line is left", not slivers, slivers)
-    kept = [
+    legs = [i for i, x in lines if sk().getConstruction(i)]
+    upright = [
         i
         for i, x in lines
-        if sk().getConstruction(i)
-        and st.vnear(x.StartPoint, V(0, 0, 0))
-        and st.vnear(x.EndPoint, V(0, 30, 0))
+        if abs(x.StartPoint.x) < 1e-6 and abs(x.EndPoint.x) < 1e-6
     ]
     ends = (g[arcs[0]].StartPoint, g[arcs[0]].EndPoint) if len(arcs) == 1 else ()
-    h.check("B the 30 mm line stays whole, as construction", len(kept) == 1, lines)
+    h.check(
+        "B the used-up 30 mm line goes: no construction line left", not legs and not upright,
+        (legs, upright),
+    )
+    corner = [
+        i
+        for i, x in enumerate(g)
+        if x.TypeId == "Part::GeomPoint" and st.vnear(V(x.X, x.Y, 0), V(0, 0, 0), 1e-6)
+    ]
+    h.check("B ...with the old corner point only it placed", not corner, corner)
     h.check(
         "B the arc ends at its far end (0, 30)",
         any(st.vnear(p, V(0, 30, 0), 1e-6) for p in ends),

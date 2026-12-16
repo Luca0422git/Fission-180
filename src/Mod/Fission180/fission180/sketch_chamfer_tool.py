@@ -709,6 +709,7 @@ class SketchChamfer(draw.DrawTool):
         import Sketcher
 
         sketch = self.sketch
+        self._stayed = []  # used-up lines that stay as construction lines, and why
         now = self._making
         s1, s2, data, alpha = now["s1"], now["s2"], now["data"], now["alpha"]
         point, u1, u2, reach1, reach2, angle = data
@@ -758,7 +759,9 @@ class SketchChamfer(draw.DrawTool):
             # the angle is measured from it
             legs = [g for g in far if not (g == l1 and kind == "distance_angle")]
             if legs:
-                follow = sketch_used_up.dissolve_all(sketch, legs)
+                # (its old corner stays: the chamfer's distances are measured from it)
+                follow = sketch_used_up.dissolve_all(sketch, legs, keep=[corner])
+                self._stayed = list(getattr(follow, "stayed", []))
                 to1, to2 = follow(*to1), follow(*to2)
                 corner = follow(corner, 1)[0]
                 line = follow(line)[0]
@@ -775,7 +778,13 @@ class SketchChamfer(draw.DrawTool):
                 sketch.addConstraint(Sketcher.Constraint("Distance", corner, 1, to2[0], to2[1], s2))
             )
         self._settle_values(added, kind)
-        self.made = {"line": line, "corner": corner, "constraints": added, "kind": kind}
+        self.made = {
+            "line": line,
+            "corner": corner,
+            "constraints": added,
+            "kind": kind,
+            "stayed": list(self._stayed),
+        }
         return []
 
     def _settle_values(self, added, kind):
@@ -934,8 +943,10 @@ class SketchChamfer(draw.DrawTool):
             if shown.get(name):
                 SketchChamfer.last[name] = shown[name]
         log("Chamfer: %s corner cut" % core.LABELS[self.made.get("kind", "equal")])
-        if self.note:
-            tell_later("Chamfer: %s." % self.note)  # a value held at the largest that fits
+        said = ([self.note] if self.note else []) + list(self.made.get("stayed") or [])
+        if said:
+            # a value held at the largest that fits; a used-up line that stays (and why)
+            tell_later("Chamfer: %s." % ". ".join(x.rstrip(".") for x in said))
         self._making = None
 
     def state(self):

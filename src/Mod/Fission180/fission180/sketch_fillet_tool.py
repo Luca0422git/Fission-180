@@ -28,7 +28,16 @@ operation." The pointer no longer sizes the radius; the tool works as Move/Copy 
   2026-12-15, it kept 1 % back before and left stubs); the panel and the text by the
   pointer say so. A radius that fits is made exactly as asked.
 - A line a fillet uses up goes (sketch_used_up: no construction "leg" is left, as in
-  Fusion), unless saying what it held needs it.
+  Fusion), also one with no Horizontal / Vertical (an AI polyline, 2026-12-16), unless saying
+  what it held needs it (parallel to another line...): the pointer and the AI's answer say why.
+- The radius asked for drives (2026-12-16: R2 on the four corners of Luca's 4 mm tab uses its
+  sides up, and the sides' dimensions then said the radius again: the AI refused it as
+  "conflicting", OK left the radius redundant). One Radius, the other arcs Equal to it; a
+  dimension they now fix becomes a reference, shown with its value (Fusion's driven
+  dimension), and the pointer and the AI's answer name it (sketch_used_up.let_drive). Only
+  when no dimension gives way does an Equal go or the radius become a reference; and when the
+  radius was held at the largest that fits (more was typed), the sketch's dimensions keep
+  driving and the radius follows them (a reference), as before.
 
 FreeCAD's own sketch fillet makes each arc and trims (SketchObject::fillet: the same rule as
 the preview, sketch_fillet_core.py); a corner of two lines keeps its old point as a
@@ -378,6 +387,13 @@ def corner_dimensions_back(sketch, picks, corner, kept):
         % ", ".join(old.Name or old.Type for old, _s, _e in kept)
     )
     return point
+
+
+def _value_words(kind, value):
+    """A dimension's value for a message: "4 mm" (an angle: degrees)."""
+    if kind == "Angle":
+        return "%.6g deg" % math.degrees(value)
+    return "%.6g mm" % abs(value)  # (a horizontal / vertical distance keeps a sign)
 
 
 def tell_later(text):
@@ -1013,31 +1029,99 @@ class SketchFillet(draw.DrawTool):
 
         sketch = self.sketch
         r = self._make_radius
+        sketch.solve()
+        before = len(sketch_used_up.flagged(sketch))  # (the user's own: left as they are)
         arcs = []
         self._used_up = []
+        self._corner_points = []
         for n, (picks, refs) in enumerate(self.corners):
             if n > 0:
                 # the corner's curves as they are now (an earlier fillet may have cut one)
                 refs = self._refs_now(picks, refs)
             arcs.append(self._fillet_one(picks, refs, r, construction))
+        points = list(self._corner_points)
+        stayed = []
         if self._used_up:
             # a line used up (the largest radius, or two fillets meeting on a side) goes, as
             # in Fusion: no construction leg is left (sketch_used_up)
             follow = sketch_used_up.dissolve_all(sketch, self._used_up)
             arcs = [follow(a)[0] for a in arcs]
+            points = [q[0] for q in (follow(p, 1) for p in points) if q is not None]
+            stayed = list(getattr(follow, "stayed", []))
         index = sketch.addConstraint(Sketcher.Constraint("Radius", arcs[0], r))
         equal = []
         for arc in arcs[1:]:
             equal.append(sketch.addConstraint(Sketcher.Constraint("Equal", arcs[0], arc)))
-        sketch.solve()
-        bad = set(sketch.RedundantConstraints) | set(sketch.ConflictingConstraints)
-        if index + 1 in bad:
-            sketch.setDriving(index, False)  # the sketch already sets it: a reference
-        for i in reversed(equal):
-            if i + 1 in bad:
-                sketch.delConstraint(i)
-        self.made = {"arc": arcs[0], "arcs": arcs, "radius": r, "constraint": index}
+        # the radius asked for drives: a dimension it now makes redundant (a used-up side's
+        # length, a tab's height) becomes a reference (2026-12-16: R2 on a 4 mm tab's four
+        # corners left the radius redundant). A radius held at the largest that fits (more
+        # was typed) is no radius anyone asked for: the sketch's dimensions keep driving and
+        # it follows them (_give_way: a reference)
+        asked = getattr(self, "radius", None)
+        if asked is not None and asked > r + core.EXACT * max(1.0, abs(r)):
+            driven = []
+        else:
+            driven = sketch_used_up.let_drive(
+                sketch, [index] + equal, set(arcs) | set(points), before
+            )
+        self._give_way(index, equal, before)
+        self.made = {
+            "arc": arcs[0],
+            "arcs": arcs,
+            "radius": r,
+            "constraint": index,
+            "driven": driven,
+            "stayed": stayed,
+        }
         return []
+
+    def _give_way(self, index, equal, before):
+        """What the sketch still says twice once no dimension gives way (let_drive): an Equal
+        of the arcs goes, then the radius becomes a reference (the sketch sets it)."""
+        sketch = self.sketch
+        equal = list(equal)
+        for _guard in range(len(equal) + 2):
+            sketch.solve()
+            bad = sketch_used_up.flagged(sketch)
+            if len(bad) <= before:
+                return
+            flagged_equal = [i for i in equal if i + 1 in bad]
+            if flagged_equal:
+                i = flagged_equal[-1]
+                sketch.delConstraint(i)
+                equal.remove(i)
+                equal = [j - 1 if j > i else j for j in equal]
+                continue
+            if index + 1 in bad and sketch.Constraints[index].Driving:
+                sketch.setDriving(index, False)  # the sketch already sets it: a reference
+                continue
+            return
+
+    def words(self):
+        """Sentences on what the fillet changed besides its arcs: dimensions that are
+        references now, used-up lines that stay as construction lines (and why)."""
+        made = self.made or {}
+        out = []
+        driven = sorted(made.get("driven") or [])
+        if driven:
+            named = ", ".join(
+                "#%d (%s%s)" % (i, ("'%s' " % name) if name else "", _value_words(kind, value))
+                for i, name, kind, value, _f in driven
+            )
+            one = len(driven) == 1
+            out.append(
+                "%s %s %s now %s: the radius sets %s"
+                % ("Dimension" if one else "Dimensions", named, "is" if one else "are",
+                   "a reference" if one else "references", "it" if one else "them")
+            )
+            formulas = [(i, f) for i, _n, _k, _v, f in driven if f]
+            if formulas:
+                out.append(
+                    "Its formula no longer drives it: %s"
+                    % ", ".join("#%d %s" % (i, f) for i, f in formulas)
+                )
+        out += list(made.get("stayed") or [])
+        return out
 
     def _refs_now(self, picks, refs):
         """Points on the parts of a corner's curves that stay: the middles of the curves as
@@ -1096,9 +1180,12 @@ class SketchFillet(draw.DrawTool):
             raise RuntimeError("FreeCAD's sketch fillet did not round that corner")
         arc = arcs[0]
         point = corner_dimensions_back(sketch, (g1, g2), at, kept)
+        points = [i for i in new if sketch.Geometry[i].TypeId == POINT]
+        found = getattr(self, "_corner_points", None)
+        if found is not None:
+            found += points + ([point] if point is not None else [])
         if any(whole):
             centre, t1, t2 = core.check(c1, c2, r, refs[0], refs[1])
-            points = [i for i in new if sketch.Geometry[i].TypeId == POINT]
             corner = points[0] if points else point
             targets = {g1: t1, g2: t2}
             taken = give_back(sketch, (g1, g2), whole, arc, targets, originals, corner, (centre, r))
@@ -1116,8 +1203,12 @@ class SketchFillet(draw.DrawTool):
             "Fillet: radius %.4g mm%s"
             % (self.made.get("radius", 0.0), (" at %d corners" % count) if count > 1 else "")
         )
-        if self.note:
-            tell_later("Fillet: %s." % self.note)  # a radius held at the largest that fits
+        said = ([self.note] if self.note else []) + self.words()
+        for sentence in self.words():
+            log("Fillet: %s" % sentence)
+        if said:
+            # a radius held at the largest that fits; dimensions it now sets; lines that stay
+            tell_later("Fillet: %s." % ". ".join(x.rstrip(".") for x in said))
         self._make_radius = None
 
     def state(self):

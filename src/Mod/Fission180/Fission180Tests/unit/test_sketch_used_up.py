@@ -96,6 +96,79 @@ class TakenWhole(unittest.TestCase):
         self.assertEqual(p["stand_in"][1], (2, 2))
 
 
+class FreeLeg(unittest.TestCase):
+    """2026-12-16: the tab drawn as an AI polyline (no Horizontal / Vertical): R2 at both ends
+    of its upright side (line 3). Arcs 8 (lower) and 10 (upper) meet at the side's middle;
+    corner point 9 (below, on line 2) and 11 (above, on line 4). give_back left line 3 as a
+    construction leg from the meeting point up to corner 11."""
+
+    KINDS = {i: "line" for i in range(8)}
+    KINDS.update({8: "arc", 9: "point", 10: "arc", 11: "point"})
+    CONS = [
+        con("PointOnObject", 9, 1, 2),
+        con("PointOnObject", 9, 1, 3),  # 1: the lower corner on the side
+        con("Tangent", 2, 2, 8, 2),
+        con("Tangent", 3, 1, 8, 1),  # 3: the lower arc at the meeting point
+        con("PointOnObject", 11, 1, 4),
+        con("Tangent", 4, 1, 10, 2),
+        con("Coincident", 11, 1, 3, 2),  # 6: the upper corner at the leg's top
+        con("Tangent", 3, 1, 10, 1),  # 7: the upper arc at the meeting point
+    ]
+
+    def test_it_goes_with_the_corners_it_alone_held(self):
+        p, why = uu.plan_why(3, self.CONS, self.KINDS)
+        self.assertEqual(why, "")
+        self.assertEqual(p["points"], [9, 11])  # only where the side crossed lines 2 and 4
+        self.assertEqual(p["drop"], [1, 3, 6, 7])
+        self.assertEqual(p["add"], [con("Tangent", 8, 1, 10, 1)])  # the arcs still meet tangent
+        self.assertEqual(p["change"], {})
+
+    def test_a_corner_a_dimension_measures_from_keeps_it(self):
+        cons = self.CONS + [con("DistanceX", -1, 1, 11, 1, value=24.0)]
+        p, why = uu.plan_why(3, cons, self.KINDS)
+        self.assertIsNone(p)
+        self.assertIn("old corner point 11", why)
+        self.assertIn("a dimension measures from it", why)
+
+    def test_a_parallel_keeps_it_and_says_so(self):
+        p, why = uu.plan_why(3, self.CONS + [con("Parallel", 3, 0, 5)], self.KINDS)
+        self.assertIsNone(p)
+        self.assertEqual(why, "it is parallel to curve 5")
+
+    def test_a_point_the_user_drew_never_goes(self):
+        p, why = uu.plan_why(3, self.CONS, self.KINDS, construction={3, 9})
+        self.assertIsNone(p)  # point 11 is no construction point: the user's own
+        self.assertIn("point 11", why)
+        p, _why = uu.plan_why(3, self.CONS, self.KINDS, keep={11})
+        self.assertIsNone(p)  # (the chamfer's corner: its distances are measured from it)
+
+    def test_arcs_at_both_ends_keep_it(self):
+        cons = [c for c in self.CONS if c != con("Coincident", 11, 1, 3, 2)]
+        cons.append(con("Tangent", 3, 2, 12, 1))
+        kinds = dict(self.KINDS)
+        kinds[12] = "arc"
+        p, why = uu.plan_why(3, cons, kinds)
+        self.assertIsNone(p)
+        self.assertIn("both its ends", why)
+
+    def test_the_corner_shared_with_the_next_used_up_side(self):
+        # the last corner of a shape rounded all round: corner 11 is the end of line 4, which
+        # is used up too (avoid) and holds nothing else: it goes with line 3
+        cons = [c for c in self.CONS if c != con("PointOnObject", 11, 1, 4)]
+        cons.append(con("Coincident", 11, 1, 4, 1))
+        p, why = uu.plan_why(3, cons, self.KINDS, avoid={4})
+        self.assertEqual(why, "")
+        self.assertIn(11, p["points"])
+        p, why = uu.plan_why(3, cons + [con("Parallel", 4, 0, 6)], self.KINDS, avoid={4})
+        self.assertIsNone(p)  # line 4 stays: its end must keep its corner
+
+    def test_renumbered_past_several(self):
+        self.assertEqual(
+            uu._renumbered(con("Tangent", 8, 1, 10, 1), [3, 9, 11]), con("Tangent", 7, 1, 8, 1)
+        )
+        self.assertEqual(uu._renumbered(con("Horizontal", -1), [3]), con("Horizontal", -1))
+
+
 class Absorb(unittest.TestCase):
     """A rectangle (lines 4-7) drawn with its bottom side (4) on the top edge (2) of an
     outline: the edge is the side now."""

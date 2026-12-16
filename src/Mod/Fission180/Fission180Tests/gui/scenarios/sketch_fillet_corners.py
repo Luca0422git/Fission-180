@@ -20,6 +20,11 @@ D  A second rectangle 40 x 30 at x = 60: its corners (60, 0) and (100, 0) share 
    the 40 mm side up: 2026-12-15, it kept 1 % back before, 19.8, and left a stub), the
    panel says so; Enter: two arcs of 20 meeting at (80, 0), the used-up side gone (no
    stub, no construction line), and the pointer says so.
+E  Luca's tab (the verifier, 2026-12-16), fully dimensioned at x 120-140, y -60 to -26: its
+   4 mm tab's four corners clicked, 2, Tab, Enter (as the verifier did): four arcs of exactly
+   R2, one Radius 2 that drives and the other three Equal to it; the tab's three 4 mm
+   dimensions (its sides, used up) are references now, and the pointer says so; nothing
+   redundant (OK left the Radius redundant), no construction line.
 """
 
 import FreeCAD as App
@@ -263,6 +268,125 @@ def d_check():
     st.esc()
 
 
+# == E ==================================================================================
+TAB = [(120, -60), (140, -60), (140, -30), (132, -30), (132, -26), (128, -26), (128, -30), (120, -30)]
+
+
+def e_tab():
+    """Luca's tab, as the verifier drew it: 8 lines, joined, level / upright, its first corner
+    placed from the origin, the lengths of lines 0-5 (degrees of freedom 0)."""
+    import Part
+    import Sketcher
+
+    sk = st.sketch()
+    first = len(sk.Geometry)
+    n = len(TAB)
+    for k in range(n):
+        a, b = TAB[k], TAB[(k + 1) % n]
+        sk.addGeometry(Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)))
+    cons = [Sketcher.Constraint("Coincident", first + k, 2, first + (k + 1) % n, 1) for k in range(n)]
+    for k in range(n):
+        a, b = TAB[k], TAB[(k + 1) % n]
+        cons.append(Sketcher.Constraint("Horizontal" if a[1] == b[1] else "Vertical", first + k))
+    cons.append(Sketcher.Constraint("DistanceX", -1, 1, first, 1, 120.0))
+    cons.append(Sketcher.Constraint("DistanceY", -1, 1, first, 1, -60.0))
+    for k in range(6):
+        a, b = TAB[k], TAB[(k + 1) % n]
+        kind = "DistanceX" if a[1] == b[1] else "DistanceY"
+        value = float(b[0] - a[0]) if a[1] == b[1] else float(b[1] - a[1])
+        cons.append(Sketcher.Constraint(kind, first + k, value))
+    sk.addConstraint(cons)
+    App.ActiveDocument.recompute()
+    s["tab_before"] = len(arcs())
+    h.fit(iso=False)
+
+
+e_tab.done = lambda: st.sketch().solve() == 0
+e_tab.done_what = "the tab to solve"
+
+
+def e_fillet():
+    si.menu_item("MODIFY", "Fillet")
+
+
+# (the inner corners first: the radius arrow stands on the first corner's arc, and on a top
+# corner it points down across the tab, over the corner below it)
+def e_first():
+    st.click(V(132, -30, 0), towards=V(1.0, 0.3, 0))
+
+
+def e_second():
+    t = st.tool()
+    h.check("E the first tab corner picked", t is not None and len(t.corners) == 1, t and t.corners)
+    st.click(V(128, -30, 0), towards=V(-1.0, 0.3, 0))
+
+
+def e_third():
+    t = st.tool()
+    h.check("E the second tab corner picked", t is not None and len(t.corners) == 2, t and t.corners)
+    st.click(V(132, -26, 0), towards=V(1.0, 0.6, 0))
+
+
+def e_fourth():
+    t = st.tool()
+    h.check("E the third tab corner picked", t is not None and len(t.corners) == 3, t and t.corners)
+    st.click(V(128, -26, 0), towards=V(-1.0, 0.6, 0))
+
+
+def e_type():
+    t = st.tool()
+    h.check(
+        "E the four tab corners picked",
+        t is not None and len(t.corners) == 4,
+        t and (t.corners, t.pending, t.prompt()),
+    )
+    st.keys("2\t")
+
+
+def e_held():
+    t = st.tool()
+    h.check("E R2 is made as asked (exactly)", t is not None and t.held() == 2.0, t and t.held())
+    st.enter()
+
+
+def e_check():
+    sk = st.sketch()
+    new = arcs()[s["tab_before"] :]
+    h.check("E four arcs", len(new) == 4, new)
+    h.check(
+        "E all exactly R2", all(abs(g.Radius - 2.0) < 1e-9 for _i, g in new), [g.Radius for _i, g in new]
+    )
+    mine = {i for i, _g in new}
+    radius = [c for c in sk.Constraints if c.Type == "Radius" and c.First in mine]
+    equal = [c for c in sk.Constraints if c.Type == "Equal" and {c.First, c.Second} <= mine]
+    h.check(
+        "E one Radius 2, and it drives (the radius asked for)",
+        len(radius) == 1 and radius[0].Driving and st.near(radius[0].Value, 2.0),
+        [(c.Value, c.Driving) for c in radius],
+    )
+    h.check("E the other three Equal to it", len(equal) == 3 and all(c.Driving for c in equal), equal)
+    refs = [c for c in sk.Constraints if c.Type in ("DistanceX", "DistanceY") and not c.Driving]
+    h.check(
+        "E the tab's three 4 mm dimensions are references (the radius sets them)",
+        len(refs) == 3 and all(st.near(abs(c.Value), 4.0) for c in refs),
+        [(c.Type, c.Value) for c in refs],
+    )
+    st.sketch_ok("E")
+    h.check(
+        "E nothing partly redundant",
+        not list(getattr(sk, "PartiallyRedundantConstraints", []) or []),
+    )
+    legs = [
+        i
+        for i, g in enumerate(sk.Geometry)
+        if g.TypeId == "Part::GeomLineSegment" and sk.getConstruction(i) and g.StartPoint.y < -20
+    ]
+    h.check("E no construction line left on the tab", not legs, legs)
+    h.settle("the note")
+    h.check("E ...and the pointer says which are references", "references" in told(), told())
+    st.esc()
+
+
 h.run(
     "sketch_fillet_corners",
     st.start_steps("FilletCorners")
@@ -288,6 +412,15 @@ h.run(
         d_type,
         d_held,
         d_check,
+        e_tab,
+        e_fillet,
+        e_first,
+        e_second,
+        e_third,
+        e_fourth,
+        e_type,
+        e_held,
+        e_check,
     ],
     paced_by="state",
 )
