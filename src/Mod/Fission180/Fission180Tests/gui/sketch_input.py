@@ -107,7 +107,7 @@ def balloons():
     """Texts of FreeCAD's pop-up balloons on screen now."""
     return [
         w.text()
-        for w in QtWidgets.QApplication.topLevelWidgets()
+        for w in h.top_widgets()
         if w.isVisible() and w.metaObject().className() == "Gui::NotificationLabel"
     ]
 
