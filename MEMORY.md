@@ -17,7 +17,17 @@ kept, vr_panels' second rectangle (the no-twins rule absorbed it: test fix). `ex
 (fast-forward), so the branch is no longer a separate line. Checks: unit 5814+, golden 653 + 2 xfail, headless,
 xr_check all 8 stages (module built, VR view, Quest 262, flat 85, gl4es, Android fonts). Full build on
 experimental-vr c0fbaa3c37 (run 49746334280) to see the Windows compile of Fission180XR + patch 28 early.
-[ ] develop CI green [ ] full build on the final develop commit [ ] Luca: tag `fission180-v0.1.0-beta.4.5.0`.
+Overnight after the merge (all merged into develop / experimental-vr): false fillet limits fixed (ledge,
+Asymmetric next to Constant, thread ends; `fillet_section._checked` floors, `_by_groups`, `build_typed_past`),
+the "silent exit" was a test runner's grep (`limit_searches_check`), open Shell too thick refused
+(`shelling.thin_spot`, the AI's `op_shell` runs `shelling.trial`), the Shell freeze at a round's own radius
+(`shelling.collapse`), stale QWidgetItem objects released (`layout_items.py`: PySide's layout glue parents item
+wrappers to the layout; Shiboken.invalidate). Full builds: experimental-vr c0fbaa3c37 (run 49746334280) and develop
+075c1ae439 (run 49780979087): Windows + Linux compile and release files green; only replay_13_tesla_turbine failed
+(the fillet preview doubled, 22 s -> 46 s, from the false-limits fix: a limit search runs during the preview; being
+fixed). [x] develop CI green on 075c1ae439 (run 49771552163) [ ] the speed fix [ ] CI green on the final commit
+[ ] Luca: tag `fission180-v0.1.0-beta.4.5.0` on it. Not fixed: FreeCAD's own Thickness recompute can still freeze at
+a round's radius (history edits): needs core patch 29 in `FeatureThickness.cpp` and a full build.
 Follow-ups: an `xr` job in CI; the same typing race in `value_limits.LimitedValues`; a second AI `fillet_sets`
 limit search in one headless process exits silently; CLAUDE.md still says "VR work (`experimental-vr`)".
 
