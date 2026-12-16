@@ -29,6 +29,7 @@ FreeCAD's PartDesign::Fillet / Chamfer (refined), so Press Pull's fillet editing
 (fillet_sets.py): the dialog turns FreeCAD's step into Fission 180's the moment it is needed.
 """
 
+import collections
 import contextlib
 import copy
 import math
@@ -308,6 +309,16 @@ class _Observer:
         self.panel._selection_event(True)
 
 
+def _disabled_color():
+    """The look's colour of greyed words (theme.py)."""
+    try:
+        from . import theme
+
+        return theme.palette().get("disabled", "#7d8593")
+    except Exception:
+        return "#7d8593"
+
+
 def _alive(obj):
     """False for None and for objects an undo (or a closed document) took away."""
     if obj is None:
@@ -497,6 +508,22 @@ class BlendPanel(Panel):
         self.limits.key_now = self._limit_key_now  # a note goes when its inputs change
         self._edit = None
         self._edit_pending = False
+        # Every size edited since the last preview that worked ((row, value name) -> "typed" /
+        # "dragged" / "formula", in the order first edited), not only the last one: a second
+        # box typed in while the first one's limit was still being looked for cut that search
+        # off, and the refusal was then searched on the second box alone, with the first still
+        # past what fits (the independent verifier, 2026-12-16: Distance 50, Tab, Distance 2 =
+        # 2 within 0.3 s; the box kept 50, "Distance 50 mm is too big here", OK did nothing).
+        self._edits = collections.OrderedDict()
+        self._sources = {}  # (row, value name) -> how it was set last (typed, dragged, formula)
+        # the sizes held at their limits since the last edit, (row, value name) -> its note,
+        # and the inputs (_limit_key) they were held for: their notes show together
+        self._held_lines = collections.OrderedDict()
+        self._held_key = None
+        self._spec_ok = None  # the settings of the last preview that worked
+        self._ok_greyed = None  # the OK button while it is greyed with a refusal's reason
+        self._ok_tip = None  # ... and its own tooltip and style
+        self._ok_style = None
         self._limiting = False
         self._good_values = {}
         self._typed_sizes = {}  # (row, value name) -> the number typed last (its note)
@@ -764,10 +791,16 @@ class BlendPanel(Panel):
 
     def _size_field(self, label, what, unit="mm"):
         field = ValueField(self, what, self.options.get(what, 1.0), unit=unit, minimum=0.0)
+        self._ok_follows(field)
         self.fields[what] = field
         caption = QtWidgets.QLabel(label)
         self.layout.addRow(caption, field.widget)
         return field, caption
+
+    def _ok_follows(self, field):
+        """Typing in `field` gives a greyed OK back at once (OK takes what is typed)."""
+        if field.edit is not None:
+            field.edit.textEdited.connect(lambda *_a: self._ok_allow(True))
 
     def _show_row(self, widget, visible, label=None):
         widget.setVisible(visible)
@@ -920,6 +953,13 @@ class BlendPanel(Panel):
                 elif row > gone:
                     moved[(row - 1, key)] = formula
             self.row_formulas = moved
+            # (the sizes still to be built keep their sets' new numbers)
+            self._edits = collections.OrderedDict(
+                ((row if row is None or row < gone else row - 1, key), source)
+                for (row, key), source in self._edits.items()
+                if row != gone
+            )
+            self._held_lines.clear()
             self.active = max(0, gone - 1)
             self._load_row()
             self._refresh_rows()
@@ -1604,8 +1644,20 @@ class BlendPanel(Panel):
         row = self._row_key()
         field = self._field_for(what)
         formula = field is not None and bool(field.formula)
-        self._edit = (row, what, "formula" if formula else "typed")
+        if (
+            not formula
+            and abs(value - self._value(row, what)) <= 1e-12
+            and any(held != (row, what) for held in self._held_lines)
+        ):
+            # the number the step has now, given again (its box left with Tab or a click,
+            # OK): no new edit. The note of another size held at its limit meanwhile stays.
+            self._ok_state()
+            return
+        self._ok_allow(True)
+        source = "formula" if formula else "typed"
+        self._edit = (row, what, source)
         self._edit_pending = True
+        self._edited(row, what, source)
         self._limit_stale(row, what, -1.0 if formula else value)
         if formula:
             self.limits.note = ""  # a formula is never held at the limit
@@ -1634,6 +1686,8 @@ class BlendPanel(Panel):
             self._activate(row, rebuild=False)  # dragging a set's arrow makes it the current one
         value = max(MIN_DRAG, round(distance / spot["per_unit"], 2))
         self._edit = (row, what, "dragged")
+        self._sources[(row, what)] = "dragged"
+        self._held_lines.clear()  # (a new edit: the note is about it, _hold)
         self._limit_stale(row, what, value)
         held = self._hold(row, what, value, typed=False)
         if held != value:
@@ -1642,6 +1696,8 @@ class BlendPanel(Panel):
         changed = abs(value - self._value(row, what)) > 1e-12
         if changed:
             self._edit_pending = True
+            self._edited(row, what, "dragged")
+            self._ok_allow(True)
         self._set_value(row, what, value)
         field = self._field_for(what)
         if field is not None:
@@ -1665,17 +1721,21 @@ class BlendPanel(Panel):
     def _unit(self, what):
         return "deg" if what == "angle" else "mm"
 
-    def _limit_key(self, row, what):
+    def _limit_key(self, row, what, spec=None, also=()):
         """The inputs the largest size of (row, what) depends on: the part before the blend,
-        every set's picks and every other value (not the one being changed)."""
-        spec = copy.deepcopy(self.spec)
+        every set's picks and every other value (not the one being changed). `spec`: other
+        settings than the dialog's now (others_back); `also`: more sizes left out [(row, value
+        name)] (the inputs of several held sizes at once: their note)."""
+        spec = copy.deepcopy(self.spec if spec is None else spec)
         self._put(spec, row, what, None)
+        for other_row, other in also:
+            self._put(spec, other_row, other, None)
         for one in spec.get("sets", []):
             # (how many picks a set has is in self.groups below; "count" is only written
             # when Fission 180's own step takes over, which can happen in the middle of a
             # search (fillet_robust), and the note made before it was then dropped)
             one.pop("count", None)
-        return value_limits.make_key(
+        parts = [
             self.kind,
             self.info.shape if self.info is not None else None,
             self.groups,
@@ -1690,7 +1750,10 @@ class BlendPanel(Panel):
             # the note "50 mm does not fit: limited to 6 mm" was then dropped as made for
             # other inputs, and the size was held without a word)
             self._needs_step(),
-        )
+        ]
+        if also:
+            parts.append(list(also))
+        return value_limits.make_key(*parts)
 
     @staticmethod
     def _put(spec, row, what, value):
@@ -1708,19 +1771,26 @@ class BlendPanel(Panel):
             data[what] = value
 
     def _limit_key_now(self):
-        """The inputs now for the size edited last (None: none edited)."""
-        if self._edit is None or self.info is None:
+        """The inputs now of the sizes the note is about: the ones held at their limits since
+        the last edit, else the size edited last (None: none edited)."""
+        if self.info is None:
             return None
-        row, what = self._edit[0], self._edit[1]
-        if row is not None and row >= len(self.spec["sets"]):
-            return None
-        return self._limit_key(row, what)
+        fields = list(self._held_lines)
+        if not fields:
+            if self._edit is None:
+                return None
+            fields = [tuple(self._edit[:2])]
+        for row, _what in fields:
+            if row is not None and row >= len(self.spec["sets"]):
+                return None
+        return self._limit_key(fields[0][0], fields[0][1], also=fields[1:])
 
-    def _limit_works(self, row, what):
+    def _limit_works(self, row, what, spec=None):
         """works(value): the blend builds with `what` set to value (nothing in the document),
         checked exactly as the preview's trial and OK check it (check_blend: the same picks
-        with their tangent chain, the same step, the same part as the source of a thread)."""
-        spec = copy.deepcopy(self.spec)
+        with their tangent chain, the same step, the same part as the source of a thread).
+        `spec`: other settings than the dialog's now (others_back)."""
+        spec = copy.deepcopy(self.spec if spec is None else spec)
         route_only = self._route_only()  # (as _trial builds it)
         kind, info, base = self.kind, self.info, self.base
         groups = [list(g) for g in self.groups]
@@ -1751,6 +1821,79 @@ class BlendPanel(Panel):
         """The dialog's error, for the sizes now (show_status never shows it for others)."""
         self.error = text or None
         self._error_for = self._sizes_key() if text else None
+
+    def _edited(self, row, what, source):
+        """The person gave (row, what) a new value: a refusal is about it (and the sizes
+        edited before it) until a preview works; the note is about it now."""
+        self._edits[(row, what)] = source  # (one edited before keeps its place)
+        self._sources[(row, what)] = source
+        self._held_lines.clear()
+
+    def _sizes_used(self, row):
+        """The value names the build of row `row` reads (None: Rule Fillet's radius)."""
+        if row is None:
+            return {"radius"}
+        if row >= len(self.spec["sets"]):
+            return set()
+        data = self.spec["sets"][row]
+        if self.kind == "chamfer":
+            return {
+                "two": {"distance", "distance2"},
+                "angle": {"distance", "angle"},
+            }.get(data.get("chamfer_type", "equal"), {"distance"})
+        if self.mode != "fillet":
+            return set()  # Full Round: no size of its own
+        rtype = data.get("radius_type", "constant")
+        if rtype == "variable":
+            points = data.get("points", [])
+            return {"start", "end"} | {"pt%d" % k for k in range(len(points))}
+        return {
+            "chord": {"chord"},
+            "asymmetric": {"distance", "distance2"},
+        }.get(rtype, {"radius"})
+
+    def _pending_sizes(self):
+        """[(row, value name, source)]: the sizes edited since the last preview that worked
+        that the build uses now, in the order first edited; formulas are never held."""
+        found = []
+        for (row, what), source in self._edits.items():
+            if source == "formula":
+                continue
+            if row is not None and row >= len(self.spec["sets"]):
+                continue
+            if what in self._sizes_used(row):
+                found.append((row, what, source))
+        return found
+
+    def _ok_value(self, row, what):
+        """The size (row, what) had in the last preview that worked (the smallest an arrow
+        goes to when that is not known)."""
+        smallest = MIN_DRAG if what != "angle" else 1.0
+        spec = self._spec_ok
+        try:
+            if spec is None or (row is not None and row >= len(spec.get("sets", []))):
+                return smallest
+            data = spec if row is None else spec["sets"][row]
+            if what.startswith("pt"):
+                points = data.get("points", [])
+                k = int(what[2:])
+                value = float(points[k][1]) if k < len(points) else None
+            else:
+                value = data.get(what)
+            return float(value) if value is not None and float(value) > 0 else smallest
+        except Exception:
+            return smallest
+
+    def _others_back(self, row, what, pending):
+        """The settings now with the other sizes of `pending` back at their sizes of the last
+        preview that worked, or None when there is no other (value_limits.next_limit)."""
+        others = [(r, w) for r, w, _s in pending if (r, w) != (row, what)]
+        if not others:
+            return None, []
+        spec = copy.deepcopy(self.spec)
+        for other_row, other in others:
+            self._put(spec, other_row, other, self._ok_value(other_row, other))
+        return spec, others
 
     def _hold(self, row, what, value, typed):
         """`value` held at the largest (or smallest) size known to fit for these picks; the
@@ -1786,38 +1929,76 @@ class BlendPanel(Panel):
         return (MIN_DRAG if what != "angle" else 1.0), False
 
     def _limit_refused(self, reason):
-        """The size just dragged or typed was refused as too big: find the largest that works
+        """A size just dragged or typed was refused as too big: find the largest that works
         (once for these picks), use it and preview again. True when that was done, or when the
         search runs in the background (one trial build per turn of the event loop, so a
         dragged arrow keeps moving; Luca, 2026-10-23): its end previews the held size. While
-        OK runs, the search runs to its end at once (a wait cursor)."""
-        if self._limiting or not self._edit_pending or self._edit is None or self.info is None:
+        OK runs, the search runs to its end at once (a wait cursor).
+
+        Every size edited since the last preview that worked is looked at, in the order they
+        were edited, each with the others as they are now (value_limits.next_limit): a size
+        typed in another box while the first one's search was still running cut that search
+        off, and the refusal was then searched on the second size alone, which cannot cure a
+        first one still past what fits (the verifier's race, 2026-12-16). One size is held per
+        refusal; the preview of it says whether another must be held too."""
+        if self._limiting or self.info is None or not value_limits.is_limit_error(reason):
             return False
-        row, what, source = self._edit
-        if source == "formula" or not value_limits.is_limit_error(reason):
+        pending = self._pending_sizes()
+        if not pending:
             return False
-        if row is not None and row >= len(self.spec["sets"]):
-            return False
-        value = self._value(row, what)
+        accepting = bool(getattr(self, "_accepting_limit", False))
         self._limiting = True
         try:
-            key = self._limit_key(row, what)
-            good, good_known = self._good_size(row, what, key, value)
-            if value <= good:
+
+            def look(item, back):
+                row, what, source = item
+                spec, others = None, []
+                if back:
+                    spec, others = self._others_back(row, what, pending)
+                    if spec is None:
+                        return "skip", None
+                value = self._value(row, what)
+                key = self._limit_key(row, what, spec)
+                good, good_known = self._good_size(row, what, key, value)
+                if value <= good:
+                    return "skip", None
+                # (no `spec` argument when there is none: a test's stand-in for the check,
+                # chamfer_limit_ok's model of a stricter step, takes (row, what))
+                works = (
+                    self._limit_works(row, what)
+                    if spec is None
+                    else self._limit_works(row, what, spec)
+                )
+                unit = self._unit(what)
+                if accepting:
+                    with value_limits._WaitCursor():
+                        limit = self.limits.find(
+                            key,
+                            works,
+                            value,
+                            good,
+                            good_known=good_known,
+                            unit=unit,
+                            keep=self.info.shape,
+                        )
+                else:
+                    answered, limit = self.limits.cached(key, value, good)
+                    if not answered:
+                        self._limit_start(
+                            row, what, source, key, works, value, good, good_known, others
+                        )
+                        return "search", None
+                if limit is None or value - limit <= 1e-12:
+                    return "none", None
+                return "hold", (key, value, limit)
+
+            found = value_limits.next_limit(pending, look)
+            if found is None:
                 return False
-            works, unit, keep = self._limit_works(row, what), self._unit(what), self.info.shape
-            if not getattr(self, "_accepting_limit", False):
-                answered, limit = self.limits.cached(key, value, good)
-                if not answered:
-                    self._limit_start(row, what, source, key, works, value, good, good_known)
-                    return True
-            else:
-                with value_limits._WaitCursor():
-                    limit = self.limits.find(
-                        key, works, value, good, good_known=good_known, unit=unit, keep=keep
-                    )
-            if limit is None:
-                return False
+            (row, what, source), _back, answer, detail = found
+            if answer == "search":
+                return True
+            key, value, limit = detail
             self._limit_hold(row, what, source, key, value, limit)
         except Exception as exc:
             warn("%s size limit: %s" % (self.title, exc))
@@ -1837,50 +2018,92 @@ class BlendPanel(Panel):
         held a step below that limit instead, with the note, and built again (Luca's
         screenshot, 2026-12-15: OK refused a size the dialog showed as fitting). Called again
         while that is refused too, as often as value_limits.STEP_DOWN allows; then the
-        refusal stays. True when the size was held lower and built."""
-        if self._limiting or self._edit is None or self.info is None:
+        refusal stays. True when the size was held lower and built. The sizes held since the
+        last edit are looked at first (the one held last first), then the one edited last."""
+        if self._limiting or self.info is None or not value_limits.is_limit_error(reason):
             return False
-        row, what, source = self._edit
-        if source == "formula" or not value_limits.is_limit_error(reason):
-            return False
-        if row is not None and row >= len(self.spec["sets"]):
-            return False
-        try:
-            value = self._value(row, what)
-            key = self._limit_key(row, what)
-            on = self.limits.cache.on_limit(key, value)
-            if on is None:
+        order = list(reversed(list(self._held_lines)))
+        if self._edit is not None and tuple(self._edit[:2]) not in order:
+            order.append(tuple(self._edit[:2]))
+        for row, what in order:
+            source = self._sources.get((row, what), "typed")
+            if source == "formula" or what not in self._sizes_used(row):
+                continue
+            try:
+                value = self._value(row, what)
+                key = self._limit_key(row, what)
+                on = self.limits.cache.on_limit(key, value)
+                if on is None:
+                    continue
+                toward = MIN_DRAG if what != "angle" else 1.0
+                lower = self.limits.lower(key, on[0], toward, self._unit(what))
+                if lower is None:
+                    continue
+                typed = self._typed_sizes.get((row, what)) if source == "typed" else None
+                shown = typed if typed is not None and typed > lower else value
+                self._limit_hold(row, what, source, key, shown, lower)
+            except Exception as exc:
+                warn("%s size limit: %s" % (self.title, exc))
                 return False
-            toward = MIN_DRAG if what != "angle" else 1.0
-            lower = self.limits.lower(key, on[0], toward, self._unit(what))
-            if lower is None:
-                return False
-            typed = self._typed_sizes.get((row, what)) if source == "typed" else None
-            shown = typed if typed is not None and typed > lower else value
-            self._limit_hold(row, what, source, key, shown, lower)
-        except Exception as exc:
-            warn("%s size limit: %s" % (self.title, exc))
-            return False
-        self._preview()
-        return True
+            self._preview()
+            return True
+        return False
+
+    def _note_name(self, row, what):
+        """What the note calls the size (row, what) when it is not the only one it is about:
+        the box's own label ("Distance 1", "End Radius", "Radius point 2"), with its set
+        when the step has several ("Set 2 Radius")."""
+        name = NAMES.get(what, what)
+        if what.startswith("pt"):
+            name = "Radius point %d" % (int(what[2:]) + 1)
+        elif row is not None and row < len(self.spec["sets"]):
+            data = self.spec["sets"][row]
+            if self.kind == "chamfer" and data.get("chamfer_type") == "two":
+                name = "Distance 2" if what == "distance2" else "Distance 1"
+            elif self.kind == "fillet" and data.get("radius_type") == "asymmetric":
+                name = "Distance 2" if what == "distance2" else "Distance 1"
+        if row is not None and len(self.spec["sets"]) > 1:
+            name = "Set %d %s" % (row + 1, name)
+        return name
+
+    def _held_note(self):
+        """The note of the sizes held since the last edit (value_limits.compose_note)."""
+        last = tuple(self._edit[:2]) if self._edit is not None else None
+        return value_limits.compose_note(
+            [
+                (self._note_name(row, what), text, (row, what) == last)
+                for (row, what), text in self._held_lines.items()
+            ]
+        )
 
     def _limit_hold(self, row, what, source, key, value, limit):
         """`value` (refused) held at `limit`: the note, the size, its box, the arrows."""
         self._edit_pending = False
+        self._edits.pop((row, what), None)  # (the others edited with it are still to come)
         self._set_error(None)  # the refusal was about the size before
-        self.limits.limited(key, value, limit, source == "typed", self._unit(what))
+        held = list(self._held_lines)
+        if held and self._limit_key(held[0][0], held[0][1], also=held[1:]) != self._held_key:
+            self._held_lines.clear()  # held for other inputs (picks, type, Flip changed)
+        self._held_lines[(row, what)] = self.limits.text(
+            key, value, limit, source == "typed", self._unit(what)
+        )
         self._set_value(row, what, limit)
         field = self._field_for(what)
         if field is not None and field.raw is None:
             field.set_value(limit)
         self._place_arrows(row, what)
         self._refresh_rows()
+        self._held_key = self._limit_key_now()
+        self.limits.say(self._held_note(), self._held_key)
 
-    def _limit_start(self, row, what, source, key, works, value, good, good_known):
-        """Look for the largest size that fits in the background (value_limits.Background)."""
+    def _limit_start(self, row, what, source, key, works, value, good, good_known, others=()):
+        """Look for the largest size that fits in the background (value_limits.Background).
+        `others`: the sizes put back at the last preview that worked for this search
+        (others_back); they are left out of the inputs its end compares."""
         self._limit_cancel()
         progress = {}
         unit, keep = self._unit(what), self.info.shape
+        others = list(others)
 
         def steps(clock):
             return self.limits.find_steps(
@@ -1895,9 +2118,14 @@ class BlendPanel(Panel):
                 progress=progress,
             )
 
+        def inputs():
+            return self._limit_key(row, what, also=others)
+
+        start = inputs()
+
         def ended(limit):
             self._limit_job = None
-            self._limit_ended(row, what, source, key, value, limit)
+            self._limit_ended(row, what, source, key, value, limit, start, inputs)
 
         job = value_limits.Background(steps, ended, key, self._limit_paused)
         job.row, job.what, job.value, job.progress = row, what, value, progress
@@ -1920,7 +2148,9 @@ class BlendPanel(Panel):
 
     def _limit_stale(self, row, what, value):
         """A size back below the nearest one the running search found not to fit (or another
-        size edited): the search is not needed for it any more."""
+        size edited: the search was made with its old value; the refusal that comes next
+        looks at every size edited since the last preview that worked, _limit_refused): the
+        search is not needed for it any more."""
         job = getattr(self, "_limit_job", None)
         if job is None or job.done:
             return
@@ -1941,19 +2171,22 @@ class BlendPanel(Panel):
         except Exception:
             return False
 
-    def _limit_ended(self, row, what, source, key, value, limit):
+    def _limit_ended(self, row, what, source, key, value, limit, start=None, inputs=None):
         """The background search ended: the size is held at the limit if it is still past it
-        for the same picks, then previewed (now, or once the mouse rests)."""
+        for the same picks and other sizes (`inputs()` still `start`), then previewed (now, or
+        once the mouse rests). No limit: the preview's refusal looks at the next size edited
+        (_limit_refused)."""
         try:
             if self._closed:
                 return
             if self.limits.note in (value_limits.SEARCHING_VALUE, value_limits.SEARCHING_ANGLE):
                 self.limits.note = ""
-            if limit is not None and key == self._limit_key(row, what):
+            same = (inputs() == start) if inputs is not None else key == self._limit_key(row, what)
+            if limit is not None and same:
                 now = self._value(row, what)
                 if now - limit > 1e-12:
-                    if self._edit is not None and self._edit[:2] == (row, what):
-                        source = self._edit[2]  # typed meanwhile: the note says so
+                    # (typed again meanwhile: the note says how it came)
+                    source = self._edits.get((row, what), source)
                     self._limit_hold(row, what, source, key, now, limit)
             value_limits.busy(self)  # until the preview it asks for has run
             quiet = time.perf_counter() - self.last_moved()
@@ -2215,6 +2448,7 @@ class BlendPanel(Panel):
     # -- preview --------------------------------------------------------------------------
     def schedule(self, settle=False):
         if not self._closed:
+            self._ok_allow(True)  # (something changed: a rebuild is coming)
             super().schedule(settle)
 
     @property
@@ -2394,13 +2628,17 @@ class BlendPanel(Panel):
                 self._failed(self._step_failure())
                 return
             self._remember_good()
-        if self._edit is not None:
-            row, what, _source = self._edit
+        sizes = list(self._edits)
+        if self._edit is not None and tuple(self._edit[:2]) not in sizes:
+            sizes.append(tuple(self._edit[:2]))
+        for row, what in sizes:
             try:
                 key = self._limit_key(row, what)
                 self._good_values[(row, what)] = (key, self._value(row, what))
             except Exception:
                 pass
+        self._edits.clear()  # (every size edited is built now)
+        self._spec_ok = copy.deepcopy(self.spec)
         self._edit_pending = False
         self._live_hid = False  # _show_preview shows the solid again
         self._show_preview(True)
@@ -2623,6 +2861,7 @@ class BlendPanel(Panel):
                 hint = value_limits.hint(limit, "hi", self._unit(what))
                 which = self._size_name(row, what)
                 self._say("⚠ %s\n%s" % (self.error, "%s: %s" % (which, hint) if which else hint))
+                self._ok_state()  # (a greyed OK's tooltip says it too)
         except Exception as exc:
             warn("%s size hint: %s" % (self.title, exc))
 
@@ -2641,6 +2880,10 @@ class BlendPanel(Panel):
         return ""
 
     def show_status(self):
+        self._show_status_text()
+        self._ok_state()
+
+    def _show_status_text(self):
         if self.formula_error:
             self._say("⚠ " + self.formula_error)
             return
@@ -2683,6 +2926,98 @@ class BlendPanel(Panel):
             self._say("⚠ Later steps no longer work: %s" % ", ".join(broken))
             return
         self._say("")
+
+    # -- OK greyed while a refusal stays ----------------------------------------------------
+    def _unsettled_text(self):
+        """True while a box holds typed text OK would still take (another number, a formula
+        not taken yet, a value box next to an arrow being typed in)."""
+        from .blend_field import parse_number
+
+        fields = list(self.fields.values()) + [r[1] for r in self.point_rows if len(r) > 1]
+        for field in fields:
+            raw = getattr(field, "raw", None)
+            if raw is None:
+                continue
+            try:
+                number = parse_number(raw, field.unit)
+                if number is None or abs(number - float(field.value())) > 1e-9:
+                    return True
+            except Exception:
+                return True
+        boxes = getattr(self.value_boxes, "boxes", {}) or {}
+        return any(getattr(box, "edited", False) for box in list(boxes.values()))
+
+    def _formula_sizes(self):
+        """True when a size the step uses comes from a formula (never held at a limit)."""
+        for (row, what), formula in self.row_formulas.items():
+            if formula and what in self._sizes_used(row):
+                return True
+        return False
+
+    def _ok_state(self):
+        """OK is greyed, with the reason as its tooltip, while the refusal shown says that the
+        sizes the boxes hold do not fit, no size could be held at a limit (each is a plain
+        number: a formula is never rewritten, and OK keeps explaining it) and nothing is still
+        to come (no search, no preview waiting, no text typed that OK would take): OK could
+        only say the same again. Any change gives it back at once (_ok_allow). The verifier's
+        race (2026-12-16): OK did nothing."""
+        try:
+            refused = (
+                bool(self.error)
+                and not self._closed
+                and self._error_for == self._sizes_key()
+                and value_limits.is_limit_error(self.error)
+                and not self.formula_error
+                and not self._formula_sizes()
+                and not self._limit_searching()
+                and not self._timer.isActive()
+                and not self._unsettled_text()
+            )
+            if refused:
+                self._ok_allow(False, self.message.text().strip())
+            else:
+                self._ok_allow(True)
+        except Exception as exc:
+            warn("%s OK button: %s" % (self.title, exc))
+
+    def _ok_allow(self, on, reason=""):
+        """OK clickable (on), or greyed with `reason` as its tooltip. (Giving it back is cheap:
+        it runs on every change, every drag step included; only a greyed OK is looked at.)"""
+        try:
+            greyed = getattr(self, "_ok_greyed", None)
+            if on:
+                self._ok_greyed = None
+                if greyed is not None and not greyed.isEnabled():
+                    greyed.setEnabled(True)
+                    greyed.setToolTip(self._ok_tip or "")
+                    greyed.setStyleSheet(self._ok_style or "")
+                self._ok_tip = self._ok_style = None
+                return
+            button = greyed
+            if button is None:
+                if taskui.current() is not self:
+                    return
+                button = taskui.dialog_button("accept", enabled_only=False)
+                if button is None:
+                    return
+                self._ok_tip, self._ok_style = button.toolTip(), button.styleSheet()
+                # (Dark and Light grey only the icon of a greyed push button: its words too)
+                button.setStyleSheet(
+                    (self._ok_style or "")
+                    + " QPushButton:disabled { color: %s; }" % _disabled_color()
+                )
+            button.setEnabled(False)
+            if button.toolTip() != reason:
+                button.setToolTip(reason)
+            self._ok_greyed = button
+        except RuntimeError:
+            self._ok_greyed = None  # (the panel's buttons went with it)
+        except Exception as exc:
+            warn("%s OK button: %s" % (self.title, exc))
+
+    def value_box_edited(self):
+        """Typing began in a value box next to an arrow (taskui.ValueBoxes): OK takes it."""
+        self._ok_allow(True)
 
     def _rebuild_soon(self):
         """The sizes now are built soon (a search running builds them when it ends)."""
@@ -2923,17 +3258,18 @@ class BlendPanel(Panel):
         largest that fits is held there; the box kept the number until it was left): what
         OK makes, or what the dialog stays open with, is what the box shows."""
         try:
-            if self._edit is None:
-                return
-            row, what, source = self._edit
-            if source == "formula" or row != self._row_key():
-                return
-            field = self._field_for(what)
-            if field is None or field.formula or field.raw is not None:
-                return
-            value = self._value(row, what)
-            if abs(float(field.value()) - value) > 1e-9:
-                field.set_value(value)
+            row = self._row_key()
+            # (every size of the row: one held at its limit while another box was typed in
+            # is not the size edited last; the verifier's race, 2026-12-16)
+            for what in sorted(self._sizes_used(row)):
+                if self._sources.get((row, what)) == "formula":
+                    continue
+                field = self._field_for(what)
+                if field is None or field.formula or field.raw is not None:
+                    continue
+                value = self._value(row, what)
+                if abs(float(field.value()) - value) > 1e-9:
+                    field.set_value(value)
         except Exception as exc:
             warn("%s size box: %s" % (self.title, exc))
 
@@ -2972,6 +3308,7 @@ class BlendPanel(Panel):
         return super().reject()
 
     def cleanup(self):
+        self._ok_allow(True)
         self._closed = True
         self._limit_cancel()
         value_limits.busy(self, False)
@@ -3345,6 +3682,7 @@ class FilletPanel(BlendPanel):
             spin.setToolTip("Where the point is: 0 = start of the edge, 1 = its end")
             spin.valueChanged.connect(lambda value, k=k: self._point_moved(k, value))
             field = ValueField(_PointPanel(self), "pt%d" % k, float(radius), minimum=0.0)
+            self._ok_follows(field)
             button = QtWidgets.QToolButton()
             button.setText("✕")
             button.setToolTip("Remove this radius point")

@@ -39,6 +39,18 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
 - OK (or Enter) makes the value the box shows, also while a number is still being typed in
   the box or in the box next to the arrow; a refusal is only ever shown for the value in
   the box (it said "Radius 4.39 mm is too big here" under a box that held 4.03 mm);
+- several sizes typed one right after the other (Distance 1 = 50, Tab, and Distance 2 = 2
+  before the first one's limit was found: the box kept 50, the red text stayed and OK did
+  nothing; the independent verifier, 2026-12-16): every size edited since the last preview
+  that worked is held at the largest that fits, one at a time in the order they were typed,
+  each found with the other sizes as they are now (when none fits with the others as they
+  are, the first is found with the others as they were in the last preview that worked, then
+  the next with it held), whatever the time between the two; the blue note names each size
+  held when it is not the one typed last ("Distance 1: 50 mm does not fit: limited to 5.00
+  mm"; "Set 1 Radius: ..." in a step of several sets);
+- when no size fits at all, the refusal names the sizes the boxes show and OK is greyed, with
+  that reason as its tooltip, until something is changed (typing in a box gives it back at
+  once; a size from a formula keeps OK, which says why it waits, below);
 - two picked edges that meet at a corner are checked, previewed and made in one fillet, the
   corner blended: the limit is the one of the whole pick, and a size each edge takes alone
   but not together is refused as such ("These edges meet at a corner where rounds of this
