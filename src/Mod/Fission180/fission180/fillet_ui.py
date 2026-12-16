@@ -1962,7 +1962,14 @@ class BlendPanel(Panel):
                 good, good_known = self._good_size(row, what, key, value)
                 if value <= good:
                     return "skip", None
-                works, unit = self._limit_works(row, what, spec), self._unit(what)
+                # (no `spec` argument when there is none: a test's stand-in for the check,
+                # chamfer_limit_ok's model of a stricter step, takes (row, what))
+                works = (
+                    self._limit_works(row, what)
+                    if spec is None
+                    else self._limit_works(row, what, spec)
+                )
+                unit = self._unit(what)
                 if accepting:
                     with value_limits._WaitCursor():
                         limit = self.limits.find(
@@ -2854,6 +2861,7 @@ class BlendPanel(Panel):
                 hint = value_limits.hint(limit, "hi", self._unit(what))
                 which = self._size_name(row, what)
                 self._say("⚠ %s\n%s" % (self.error, "%s: %s" % (which, hint) if which else hint))
+                self._ok_state()  # (a greyed OK's tooltip says it too)
         except Exception as exc:
             warn("%s size hint: %s" % (self.title, exc))
 
@@ -2872,7 +2880,6 @@ class BlendPanel(Panel):
         return ""
 
     def show_status(self):
-        self._refusal_shown = False
         self._show_status_text()
         self._ok_state()
 
@@ -2889,7 +2896,6 @@ class BlendPanel(Panel):
             self._rebuild_soon()
         if self.error:
             self._say("⚠ " + self.error)
-            self._refusal_shown = True  # (about the sizes now: the one above is dropped)
             return
         obj = self.target
         if obj is None or not self._has_picks():
@@ -2910,7 +2916,6 @@ class BlendPanel(Panel):
                 self._say("⚠ " + blend.friendly(obj.getStatusString()))
             else:
                 self._say("⚠ The result is not a valid solid. Try a smaller size.")
-            self._refusal_shown = True
             return
         broken = [
             o.Label
@@ -2942,16 +2947,28 @@ class BlendPanel(Panel):
         boxes = getattr(self.value_boxes, "boxes", {}) or {}
         return any(getattr(box, "edited", False) for box in list(boxes.values()))
 
+    def _formula_sizes(self):
+        """True when a size the step uses comes from a formula (never held at a limit)."""
+        for (row, what), formula in self.row_formulas.items():
+            if formula and what in self._sizes_used(row):
+                return True
+        return False
+
     def _ok_state(self):
-        """OK is greyed, with the reason as its tooltip, while the refusal shown is about the
-        sizes the boxes hold and nothing is still to come (no search, no preview waiting, no
-        text typed that OK would take): OK could only say the same again. Any change gives
-        it back at once (_ok_allow). The verifier's race (2026-12-16): OK did nothing."""
+        """OK is greyed, with the reason as its tooltip, while the refusal shown says that the
+        sizes the boxes hold do not fit, no size could be held at a limit (each is a plain
+        number: a formula is never rewritten, and OK keeps explaining it) and nothing is still
+        to come (no search, no preview waiting, no text typed that OK would take): OK could
+        only say the same again. Any change gives it back at once (_ok_allow). The verifier's
+        race (2026-12-16): OK did nothing."""
         try:
             refused = (
-                getattr(self, "_refusal_shown", False)
+                bool(self.error)
                 and not self._closed
+                and self._error_for == self._sizes_key()
+                and value_limits.is_limit_error(self.error)
                 and not self.formula_error
+                and not self._formula_sizes()
                 and not self._limit_searching()
                 and not self._timer.isActive()
                 and not self._unsettled_text()

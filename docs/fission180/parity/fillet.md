@@ -50,7 +50,7 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
   mm"; "Set 1 Radius: ..." in a step of several sets);
 - when no size fits at all, the refusal names the sizes the boxes show and OK is greyed, with
   that reason as its tooltip, until something is changed (typing in a box gives it back at
-  once);
+  once; a size from a formula keeps OK, which says why it waits, below);
 - two picked edges that meet at a corner are checked, previewed and made in one fillet, the
   corner blended: the limit is the one of the whole pick, and a size each edge takes alone
   but not together is refused as such ("These edges meet at a corner where rounds of this
