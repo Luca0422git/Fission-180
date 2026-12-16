@@ -401,5 +401,97 @@ class BlownTests(unittest.TestCase):
         self.assertFalse(fillet_robust.blown(object(), Tolerant(1e-7)))
 
 
+class _Shell:
+    def isClosed(self):
+        return True
+
+
+class _Solid:
+    Shells = [_Shell()]
+
+
+class _Part:
+    """A valid one-solid shape; isSame only to itself."""
+
+    def __init__(self):
+        self.Solids = [_Solid()]
+
+    def isNull(self):
+        return False
+
+    def isValid(self):
+        return True
+
+    def isSame(self, other):
+        return other is self
+
+
+class Vec3:
+    def __init__(self, x, y, z):
+        self.x, self.y, self.z = x, y, z
+
+    def __mul__(self, k):
+        return Vec3(self.x * k, self.y * k, self.z * k)
+
+
+class StraysTests(unittest.TestCase):
+    """A result that leaves the room a blend of its edges has (fillet_robust.strays: a face
+    that touches no blended edge cut into, a new face out of the changed faces' box or the
+    part's) is no result: sound() asks it for the blend first() / retry() are building. The
+    geometry runs in real FreeCAD: Fission180Tests/headless/blend_outside_check.py."""
+
+    def setUp(self):
+        fillet_robust.reset()
+        self.saved = fillet_robust.strays, fillet_robust._STATE["pick"]
+
+    def tearDown(self):
+        fillet_robust.strays, fillet_robust._STATE["pick"] = self.saved
+        fillet_robust.reset()
+
+    def test_sound_asks_strays_for_the_blend_being_built(self):
+        base, other = _Part(), _Part()
+        asked = []
+
+        def strays(kind, result, part, items):
+            asked.append((kind, part, items))
+            return "runs off"
+
+        fillet_robust.strays = strays
+        with fillet_robust._picking("fillet", base, [(3, 10.0, 1.0)]):
+            self.assertFalse(fillet_robust.sound(_Part(), base))
+            self.assertEqual(asked, [("fillet", base, [(3, 10.0, 1.0)])])
+            # another part (a route's wider copy): not this blend's, not asked
+            self.assertTrue(fillet_robust.sound(_Part(), other))
+            self.assertEqual(len(asked), 1)
+        # the blend is over: a check of a solid of the caller's own is not this blend's
+        self.assertTrue(fillet_robust.sound(_Part(), base))
+        self.assertEqual(len(asked), 1)
+        # the blend said outright (fillet_sets.kernel's check of the kernel's one run)
+        self.assertFalse(fillet_robust.sound(_Part(), base, "chamfer", [(4, 2.0, 2.0)]))
+        self.assertEqual(asked[-1], ("chamfer", base, [(4, 2.0, 2.0)]))
+        fillet_robust.strays = lambda *a: ""
+        self.assertTrue(fillet_robust.sound(_Part(), base, "chamfer", [(4, 2.0, 2.0)]))
+
+    def test_nothing_picked_nothing_asked(self):
+        fillet_robust.strays = lambda *a: "too far"
+        base = _Part()
+        with fillet_robust._picking("fillet", base, []):
+            self.assertTrue(fillet_robust.sound(_Part(), base))
+        self.assertTrue(fillet_robust.sound(_Part(), base, "fillet", []))
+
+    def test_what_cannot_be_told_is_not_wrong(self):
+        self.assertEqual(fillet_robust.strays("fillet", object(), object(), [(1, 1.0, 1.0)]), "")
+
+    def test_a_lines_direction_one_way(self):
+        flipped = fillet_robust._canonical(Vec3(-1.0, 0.0, 0.0))
+        self.assertEqual((flipped.x, flipped.y, flipped.z), (1.0, -0.0, -0.0))
+        up = fillet_robust._canonical(Vec3(1e-12, -1.0, 0.0))
+        self.assertEqual(round(up.y, 9), 1.0)
+
+    def test_rounded_numbers_of_one_surface_are_one_key(self):
+        self.assertEqual(fillet_robust._rounded(-0.0, 5.0000000001), (0.0, 5.0))
+        self.assertEqual(hash(fillet_robust._rounded(-0.0)), hash(fillet_robust._rounded(0.0)))
+
+
 if __name__ == "__main__":
     unittest.main()

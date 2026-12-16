@@ -913,8 +913,13 @@ def trial(kind, info, refs, options):
     # nobody typed.
     if not all(sh.isClosed() for so in result.Solids for sh in so.Shells):
         return _another_route(kind, info, names, options, too_big(kind, label, size))
-    # (valid, but with edges at tolerances of millimetres: fillet_robust.blown)
-    if not result.isValid() or fillet_robust.blown(result, info.shape):
+    # (valid, but with edges at tolerances of millimetres: fillet_robust.blown; or running off
+    # the face it lands on into one beyond: fillet_robust.strays)
+    if (
+        not result.isValid()
+        or fillet_robust.blown(result, info.shape)
+        or (items and fillet_robust.strays(kind, result, info.shape, items))
+    ):
         return _another_route(kind, info, names, options, too_big(kind, label, size))
     return result
 

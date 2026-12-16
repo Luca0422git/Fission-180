@@ -120,6 +120,15 @@ test there only checks that the border is asked for.
 - A VR laser held on an **open sketch** never lets the harness settle: VR sends its move again
   every 0.25 s and the sketch answers each with a short timer. A step that aims the laser at a
   sketch, and the one that takes it away, need `while_busy`.
+- **Measure a solid's extent on its geometry, never with `BoundBox`.** (2026-12-16, the fillet's
+  "stays in the part" check) `BoundBox` encloses a B-spline face's control points (a plate's
+  variable round "went 5.2 mm below the plate", the solid did not), and on a shape the window
+  has shown it is the display mesh's box, short of curved faces (a slot's half circle 0.036 mm
+  short): headless tests passed, three scenarios failed. A face's `optimalBoundingBox(False,
+  False)` covers its whole parameter rectangle (past where it is trimmed); edges'
+  `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
+  Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
+  =0.5)` leaves the window's coarsest on it).
 - pivy: `coin.SbMatrix(action.getMatrix())` is not a copy (garbage once the action is used
   again); copy with `coin.SbMatrix(action.getMatrix().getValue())`.
 - **PySide: keep the parent's Python object while you use what its `findChild` gave.**
