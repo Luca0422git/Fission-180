@@ -531,13 +531,12 @@ jobs:
       - name: Publish the GitHub Release (and its tag)
         if: env.PUBLISH == 'true'
         env:
-          # (a dedicated token when Luca has stored one: on 2026-12-12 GitHub refused the workflow's own
-          # token with 403 "Resource not accessible by integration" although it had contents: write)
+          # The release token: GitHub refuses the workflow's own token ("Resource not accessible by
+          # integration", 403) a tag or a branch move that brings in changed workflow files
+          # (0.1.0-beta.4.5.0, the first full release from a tested build, and the VR release on
+          # 2026-12-12). A tag made with it starts "Fission 180 build", whose job "tested" then
+          # sees the release published and builds nothing.
           GH_TOKEN: ${{ secrets.FISSION180_RELEASE_TOKEN || github.token }}
-          # a full release tries the workflow's own token first: a tag it makes starts no other
-          # workflow (a tag made with the release token starts "Fission 180 build", and a commit
-          # older than its "tested" job, 0.1.0-beta.4.5.0's, would be compiled again for hours)
-          OWN_TOKEN: ${{ github.token }}
         run: |
           flags=()
           title="Fission 180 ${VERSION}"
@@ -547,28 +546,16 @@ jobs:
           where=(--target "$SHA")
           if [ "${MODE}" = "build" ] && [ "${TAG_EXISTS}" = "true" ]; then where=(--verify-tag); fi
           mapfile -t files < attach.txt
-          publish() {
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${where[@]}" \
-              --title "${title}" --notes-file release-files/release-notes.md \
-              "${flags[@]}" "${files[@]}"
-          }
-          if [ "${MODE}" = "build" ] && GH_TOKEN="${OWN_TOKEN}" publish; then
-            echo "Published with the workflow's own token"
-          else
-            if [ "${MODE}" = "build" ]; then
-              # (a refused attempt must have left no release behind)
-              if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                echo "::error::${TAG} exists although publishing it failed: look at it before running this again."
-                exit 1
-              fi
-              echo "The workflow's own token was refused; publishing with the release token"
-            fi
-            publish
-          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${where[@]}" \
+            --title "${title}" --notes-file release-files/release-notes.md \
+            "${flags[@]}" "${files[@]}"
           echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Move Release to the commit (a fast-forward)
         if: env.PUBLISH == 'true' && env.LINE == 'main'
+        env:
+          # (the release token: see the step above; 4.5.0's move was refused with the own token)
+          GH_TOKEN: ${{ secrets.FISSION180_RELEASE_TOKEN || github.token }}
         run: |
           gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/Release" -f sha="$SHA" -F force=false >/dev/null
           echo "Release is now ${SHA}" >> "$GITHUB_STEP_SUMMARY"

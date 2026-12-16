@@ -423,6 +423,9 @@ test there only checks that the border is asked for.
   existed). Now a tag publishes the tested build of its commit without compiling, and a released
   tag builds nothing (`docs/fission180/patch-release.md`, "A full release from a tested build").
   Speed work is done when the log of a real release run shows it, not when a test build does.
+  The release workflow publishes and moves `Release` with the release token
+  (`FISSION180_RELEASE_TOKEN`): GitHub refuses the workflow's own token a tag or a branch move that
+  brings in changed workflow files (403 "Resource not accessible by integration"; 4.5.0's move).
 
 ## Building for the Quest (Android) (2026-12-14)
 

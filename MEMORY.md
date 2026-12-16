@@ -4,6 +4,28 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-16 20:00 UTC: 0.1.0-beta.4.5.0 PUBLISHED, from its tested build (no second compile; Luca pushed no
+tag).** Test build run 49829013696 on develop 02eebfcdf2 (both platforms, all 9 scenario parts green, tests run
+49828960787 green); published by Fission 180 patch release run 49890535418 (`build=49829013696`, from develop):
+tag `fission180-v0.1.0-beta.4.5.0` on 02eebfcdf2, 6 files renamed `Fission180_v0.1.0-beta.4.5.0-...`, core
+7222acf2bd. Its "Move Release" step was refused (403 with the workflow's own token: the move brings in changed
+workflow files), so Claude pushed `Release` 905c1e82bc -> 02eebfcdf2 (fast-forward); the PAT-made tag started a
+full build (49891414732), cancelled. Checked against the live releases with the shipped update rules: a 4.4.2
+install is offered 4.5.0 (installer / AppImage); vr.4 after Updates from: Fission 180 is offered it (switch); vr.4
+on its own line sees nothing (switch by hand); 4.5.0 is current.
+Luca was right three ways (lessons.md "Speed up releases means the release"): (1) his home server sat idle (test
+builds dispatched with `linux_runner=github`; now a CLAUDE.md rule: always `home-server`); (2) every full release
+compiled twice, from scratch on Windows (a tag build reads only its own and Release's caches); (3) every patch
+release's tag started a 3-4 h full build that failed at the end. Fixed on develop (a0a3e32b4f, 08024bd846,
+1de54f390d and the token fix): patch-release `build` mode (tools/fission180/tested_build.py, 16 unit tests;
+publishes a tested build, makes the tag itself: Luca "I have had claude release full builds before"); build
+workflow job `tested` (a tag of a released version builds nothing; a tag with a tested build publishes it).
+[ ] The Windows compile cache does not hit on develop even when restored (run 49829013696 restored
+ccache-win-64-49780979087-1, same C++, image 20261207.648, MSVC 19.44.35230, packages, work dir: 3 of 2600 hits;
+vr.3 on experimental-vr hit 98 %): next, a Windows-only diagnostic build with ccache debug on, twice, and diff the
+inputs. [ ] Core patch 29 (FeatureThickness recompute freeze at a round's radius). [ ] An `xr` job in CI.
+[ ] First tag run with job `tested` (next patch release): it must build nothing.
+
 **2026-12-16: VR merged into develop as VR (beta); 0.1.0-beta.4.5.0 prepared (full build, core `cac9877a23`;
 NOT published: Luca pushes the tag).** Luca: "release 4.4.2 when the tests pass. once those are done, lets merge.
 We can work on bug fixes after the merge", then "8 hours ... no shortcuts". `experimental-vr` merged through the
