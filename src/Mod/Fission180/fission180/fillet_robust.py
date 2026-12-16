@@ -43,7 +43,11 @@ one run fails, retry() tries, in this order, and takes the first that gives a so
              (_past_faces), which it refused before.
 
 A result the kernel calls valid but whose edges need millimetre tolerances is no result
-(blown(): sound() and blend.trial() refuse it, and the routes build the blend instead).
+(blown(): sound() and blend.trial() refuse it, and the routes build the blend instead); nor
+is one that leaves the room a blend of its edges has (strays(): a round that ran off the face
+it lands on and cut into one beyond, as OpenCASCADE's variable fillet does where its constant
+one refuses; or a new face out of the changed faces' box or the part's). Every route's
+result is checked so (sound()), and the search for the largest size that fits sees it.
 
 What is never done: blending the edges of one group one by one (corners where blends of
 one kind meet would come out differently from the one run, and from Fusion), or leaving
@@ -93,6 +97,7 @@ _STATE = {
     "overhang": 0,
     "corners": {},  # (shape, kind, group) -> the one run builds that corner at a small size
     "plain": False,  # the group just built was the kernel's one run of it on the part itself
+    "pick": None,  # (kind, shape, items) of the blend first() / retry() build (strays())
 }
 _KEEP_CORNERS = 64
 _KEEP_TWINS = 3
@@ -148,9 +153,26 @@ def blockers():
     return list(_STATE["blockers"])
 
 
+def _pick(kind, shape, items):
+    """first() / retry(): the blend being built, for sound()'s strays() check."""
+    _STATE["pick"] = (kind, shape, list(items or ()))
+
+
+def _picked_for(base):
+    pick = _STATE["pick"]
+    if pick is None or not pick[2]:
+        return None
+    try:
+        return pick if pick[1] is base or pick[1].isSame(base) else None
+    except Exception:
+        return None
+
+
 # -- checks and matching ---------------------------------------------------------------------
 def sound(result, base):
-    """A solid result worth keeping: closed, valid, and not more pieces than before."""
+    """A solid result worth keeping: closed, valid, and not more pieces than before; for the
+    blend first() / retry() are building on `base`, also one strays() finds nothing wrong
+    with (every route's result is checked here)."""
     try:
         if result is None or result.isNull() or not result.Solids:
             return False
@@ -159,6 +181,10 @@ def sound(result, base):
         if not all(shell.isClosed() for solid in result.Solids for shell in solid.Shells):
             return False
         valid = bool(result.isValid()) and not blown(result, base)
+        if valid:
+            pick = _picked_for(base)
+            if pick is not None and strays(pick[0], result, base, pick[2]):
+                valid = False
     except Exception:
         return False
     if valid:
@@ -193,6 +219,274 @@ def passed(result):
     last reset): checking it again (isValid, a quarter of a second on a part of 150 faces,
     seconds on bigger ones) would give the same answer."""
     return any(kept is result for kept in _STATE["passed"])
+
+
+# -- a blend stays where its edges' blend can be ----------------------------------------------
+# A fillet / chamfer takes material off at outside edges and adds it in inside corners, next to
+# the picked edges, landing on the edges' own faces. OpenCASCADE's variable fillet "succeeds"
+# where its round runs off the face it should land on (a plate 5 thick, its front top edge
+# rounded from 10 down to 1 mm: valid, its tolerances fine, but the round runs off the front
+# face and cuts into the plate's bottom; the constant 6 mm round there is refused, the dialog's
+# search took 10 as the largest that fits; independent check, 2026-12-16). strays() refuses
+# such a result in sound(), so every route and the search for the largest size see it.
+
+# A face away from the edges that lost more than this part of its area (and this many mm2) was
+# cut into: the plate's round, 5.01 mm at its start on the 5 mm front face, cuts 2e-6 mm2 off
+# its bottom (5 mm: nothing), so the largest start that fits comes out 5.00, as the constant
+# radius's does; an unchanged face the kernel or a boolean made anew measures the same to
+# about 1e-13 of its area.
+STRAY_AREA = 1e-10
+STRAY_AREA_MM2 = 1e-7
+STRAY_MOST = 4000  # faces changed: past this many the check is not made (it would take long)
+STRAY_SURFACE = 1e-5  # mm: two faces lie on one surface (_same_surface)
+STRAY_GAP = 0.01  # mm (and 1e-4 of the box's diagonal) a box is made larger by
+STRAY_TANGENT = math.cos(math.radians(1.0))  # an edge runs on smoothly (blend.tangent_chain)
+
+
+def strays(kind, result, base, items):
+    """Why `result` is not the blend of `items` ((edge index on `base`, size 1, size 2)) of
+    `base`, in a few words ("" when nothing is wrong, or it cannot be told):
+
+    - "runs off": a face of the part that touches none of the blended edges (neither lies
+      along one nor meets one at its end) lost area: the blend ran off the face it lands on
+      and cut into (or covered) one beyond it. Faces that only grow are fine (an inside
+      corner's round past the rim of a ledge, cut flush by the wall it runs into: bug 5).
+    - "too far": a face the blend made (on no surface of the faces it changed) reaches out
+      of the box of the faces it changed, or anything the result has anew reaches out of the
+      part's box (both measured on their edges' curves, within STRAY_GAP).
+
+    The blended edges are the picked ones and those OpenCASCADE carries the blend on to (edges
+    of the changed faces that run on smoothly from them). Only faces the blend changed are
+    looked at (the part's own faces are the result's own where it left them alone): 20-40 ms
+    on a plate with 144 holes (150 faces; isValid of the same result 0.16 s), 0.15-0.4 s on
+    one with 1500 (isValid 7-17 s; 500 of its holes' edges rounded at once)."""
+    try:
+        return _strays(kind, result, base, items)
+    except Exception:
+        return ""
+
+
+def _strays(kind, result, base, items):
+    table = _table(base)
+    if "face_hash" not in table:
+        faces = base.Faces
+        by_hash = {}
+        for face in faces:
+            by_hash.setdefault(face.hashCode(), []).append(face)
+        table["faces"], table["face_hash"] = faces, by_hash
+    faces, by_hash = table["faces"], table["face_hash"]
+    out_faces = result.Faces
+    out_hash = {}
+    for face in out_faces:
+        out_hash.setdefault(face.hashCode(), []).append(face)
+    gone = [f for f in faces if not _among(out_hash, f)]
+    new = [g for g in out_faces if not _among(by_hash, g)]
+    if not gone and not new:
+        return ""
+    if len(gone) + len(new) > STRAY_MOST:
+        return ""
+    ends = _blended_ends(base, items, gone)
+    nears = {}
+
+    def near(face):
+        if id(face) not in nears:
+            nears[id(face)] = any(_among(ends, v) for v in face.Vertexes)
+        return nears[id(face)]
+
+    keys, gone_on, new_on = {}, {}, {}
+    for face in gone:
+        keys[id(face)] = _surface_key(face)
+        gone_on.setdefault(keys[id(face)], []).append(face)
+    for face in new:
+        keys[id(face)] = _surface_key(face)
+        new_on.setdefault(keys[id(face)], []).append(face)
+
+    def on(face, group):
+        """The faces of `group` on `face`'s surface (its key's group)."""
+        key = keys[id(face)]
+        if key is None:
+            return []  # (a face FreeCAD gives no surface for: on none)
+        if len(key) > 1:
+            return group  # (a key that says the surface: every face of the group is on it)
+        return [f for f in group if _same_surface(face, f)]
+
+    seen = set()
+    for face in gone:
+        if id(face) in seen or keys[id(face)] is None or near(face):
+            continue
+        lost = on(face, gone_on[keys[id(face)]])
+        seen.update(id(f) for f in lost)
+        if any(near(f) for f in lost):
+            continue  # (one surface with a face the blend lands on: cannot be told apart)
+        before = sum(f.Area for f in lost)
+        after = sum(g.Area for g in on(face, new_on.get(keys[id(face)], [])))
+        if after < before - (STRAY_AREA * before + STRAY_AREA_MM2):
+            return "runs off"
+    import FreeCAD as App
+
+    # The faces the blend made (on no surface of a face it changed: its rounds, bevels, corner
+    # patches) lie among the faces it changed: a round between its two faces, a corner's
+    # mitre on the face both rounds land on, a round's end on the end face it cuts, a round
+    # cut flush on the wall it runs into. (Not "within the size of the edges": where two
+    # inside rounds meet round a 60 degree corner their mitre reaches twice the radius from
+    # it, past a slanting end face further still.) And nothing the result has anew lies
+    # outside the part's box: an outside edge's blend only takes material off, an inside
+    # corner's fills the corner between two of the part's faces (cut flush by the part's
+    # outline where it runs past a rim). (Telling the two kinds of edge apart asks each
+    # picked edge's faces: 35 ms an edge on a part of 1500 faces.)
+    made = [g for g in new if not on(g, gone_on.get(keys[id(g)], []))]
+    around = App.BoundBox()
+    for face in gone:
+        around.add(face.BoundBox)
+    checks = []
+    if made and around.isValid():
+        around.enlarge(STRAY_GAP + 1e-4 * around.DiagonalLength)
+        checks.append((made, around))
+    inside = App.BoundBox(base.BoundBox)
+    inside.enlarge(STRAY_GAP + 1e-4 * inside.DiagonalLength)
+    checks.append((new, inside))
+    # (by their edges: a face's own optimalBoundingBox is its surface's over the face's
+    # parameter rectangle, past where the face is trimmed: a round cut off by the part's
+    # bottom reached 0.01 mm below it where the solid did not. The part's own edges, left as
+    # they were, are not measured: a plate's top face keeps its 144 holes' rims)
+    if "edge_hash" not in table:
+        by_edge = {}
+        for edge in table["edges"]:
+            by_edge.setdefault(edge.hashCode(), []).append(edge)
+        table["edge_hash"] = by_edge
+    boxes = {}
+    for faces_, box in checks:
+        for face in faces_:
+            for edge in face.Edges:
+                key = edge.hashCode()
+                if key not in boxes:
+                    boxes[key] = None
+                    if not _among(table["edge_hash"], edge):
+                        try:
+                            boxes[key] = edge.optimalBoundingBox(False, False)
+                        except Exception:
+                            pass  # (a degenerated edge: a point, on the faces around it)
+                if boxes[key] is not None and not box.isInside(boxes[key]):
+                    return "too far"
+    return ""
+
+
+def _among(by_hash, shape):
+    """True when `shape` is one of the shapes in `by_hash` ({hashCode: [shapes]})."""
+    return any(shape.isSame(other) for other in by_hash.get(shape.hashCode(), ()))
+
+
+def _blended_ends(base, items, gone):
+    """{hashCode: [vertices]}: the ends of the edges of `base` the blend of `items` acts on:
+    theirs, and those of every edge of the changed faces `gone` that runs on smoothly from
+    one of them (OpenCASCADE's fillet carries on along a tangent chain)."""
+    from . import blend
+
+    taken, ends, at = {}, {}, {}  # edges; their ends; vertex hash -> [(vertex, other edge)]
+    queue = []
+
+    def take(edge):
+        taken.setdefault(edge.hashCode(), []).append(edge)
+        queue.append(edge)
+        for vertex in edge.Vertexes:
+            if not _among(ends, vertex):
+                ends.setdefault(vertex.hashCode(), []).append(vertex)
+
+    for item in items:
+        edge = _edge(base, item[0])
+        if not _among(taken, edge):
+            take(edge)
+    others = {}
+    for face in gone:
+        for edge in face.Edges:
+            if _among(taken, edge) or _among(others, edge):
+                continue
+            others.setdefault(edge.hashCode(), []).append(edge)
+            for vertex in edge.Vertexes:
+                at.setdefault(vertex.hashCode(), []).append((vertex, edge))
+    while queue:
+        edge = queue.pop()
+        for vertex in edge.Vertexes:
+            here = None
+            for point, other in at.get(vertex.hashCode(), ()):
+                if not point.isSame(vertex) or _among(taken, other):
+                    continue
+                try:
+                    if here is None:
+                        here = blend._end_tangent(edge, vertex)
+                    smooth = abs(here.dot(blend._end_tangent(other, vertex))) > STRAY_TANGENT
+                except Exception:
+                    smooth = False  # (a degenerated edge: no direction)
+                if smooth:
+                    take(other)
+    return ends
+
+
+def _rounded(*values):
+    return tuple(round(v, 6) + 0.0 for v in values)
+
+
+def _canonical(direction):
+    """A line's direction with the sign that makes its first clear component positive."""
+    for c in (direction.x, direction.y, direction.z):
+        if abs(c) > 1e-9:
+            return direction * (1.0 if c > 0 else -1.0)
+    return direction
+
+
+def _surface_key(face):
+    """A key two faces on one surface share (numbers rounded to 1e-6: faces on one surface
+    carry the very same ones), (type,) for a surface the key does not say (then
+    _same_surface tells), or None when FreeCAD gives the face no surface."""
+    try:
+        surface = face.Surface
+    except Exception:
+        return None
+    kind = type(surface).__name__
+    try:
+        if kind == "Plane":
+            n = _canonical(surface.Axis)
+            return (kind,) + _rounded(n.x, n.y, n.z, n.dot(surface.Position))
+        if kind == "Cylinder":
+            n = _canonical(surface.Axis)
+            c = surface.Center
+            c = c - n * c.dot(n)  # (the axis's point nearest the origin)
+            return (kind,) + _rounded(n.x, n.y, n.z, c.x, c.y, c.z, surface.Radius)
+        if kind == "Sphere":
+            c = surface.Center
+            return (kind,) + _rounded(c.x, c.y, c.z, surface.Radius)
+        if kind == "Toroid":
+            n, c = _canonical(surface.Axis), surface.Center
+            return (kind,) + _rounded(
+                n.x, n.y, n.z, c.x, c.y, c.z, surface.MajorRadius, surface.MinorRadius
+            )
+        if kind == "Cone":
+            n, c = _canonical(surface.Axis), surface.Apex
+            return (kind,) + _rounded(n.x, n.y, n.z, c.x, c.y, c.z, abs(surface.SemiAngle))
+        if kind in ("BSplineSurface", "BezierSurface"):
+            nu, nv = surface.NbUPoles, surface.NbVPoles
+            a, b = surface.getPole(1, 1), surface.getPole(nu, nv)
+            return (kind, nu, nv) + _rounded(a.x, a.y, a.z, b.x, b.y, b.z)
+    except Exception:
+        pass
+    return (kind,)
+
+
+def _same_surface(a, b):
+    """True when faces `a` and `b` lie on one surface (points of b's surface on a's, within
+    STRAY_SURFACE): for the surfaces _surface_key does not say."""
+    if a is b:
+        return True
+    sa, sb = a.Surface, b.Surface
+    if type(sa).__name__ != type(sb).__name__:
+        return False
+    u0, u1, v0, v1 = b.ParameterRange
+    for fu, fv in ((0.25, 0.25), (0.75, 0.3), (0.4, 0.75)):
+        point = sb.value(u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv)
+        u, v = sa.parameter(point)
+        if (sa.value(u, v) - point).Length > STRAY_SURFACE:
+            return False
+    return True
 
 
 def _shape_key(shape):
@@ -1029,6 +1323,7 @@ def first(kind, shape, items, tag, once):
 
     Returns the solid, None (nothing known: run the kernel) or raises Refused."""
     reset()
+    _pick(kind, shape, items)
     before = known(kind, shape, items, tag)
     if before is not None:
         if before[0] == "built":
@@ -1141,6 +1436,7 @@ def retry(kind, shape, items, tag, once, error):
     the kernel's one run (`once(kind, shape, items, tag)`) failed with `error`. Returns the
     solid, or raises Refused (with the edges in the way when they were found)."""
     reset()
+    _pick(kind, shape, items)
     before = known(kind, shape, items, tag)
     if before is not None:
         if before[0] == "built":
