@@ -37,6 +37,19 @@ AppImage), not the small update.
 - **A sketch fillet keeps a line's own horizontal or vertical distance the right way round** in
   FreeCAD's own part of the fillet too (0.1.0-beta.4.4.2 fixed Fission's part), so the shape never
   turns over.
+- **Sketch Fillet and Chamfer round either corner of a "D"** (a line and an arc that start and end
+  at the same two points), in either order, by clicks or by the AI; the second corner was refused,
+  and a click on a D's bottom corner chamfered the top one. Also: a fillet at one tip of a lens of
+  two equal arcs no longer lands on the other tip, a clockwise (mirrored or imported) arc can be
+  filleted, and clicking a D's second corner no longer drops the first.
+- **A sketch corner tied to something keeps that tie when it is filleted or chamfered** (a corner
+  on the origin, on another line, level with or mirrored about a point), so the shape stays fixed
+  where it was; a Distance and angle chamfer keeps its angle when the line's other end is cut too.
+- **Mirror onto curves that are already there ties them.** No copy is made, as in 0.1.0-beta.4.4.2,
+  and now the two sides are tied symmetric, so dragging one side moves the other (before, nothing
+  tied them); the note says what was tied.
+- **Trim of an edge with a second line lying on it keeps that line on the edge** (it could swing
+  off it).
 - **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
   arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
   now wins, and the arrow is still grabbed anywhere else along it.
