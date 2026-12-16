@@ -14,7 +14,12 @@
 #
 # Started by hand: GitHub > Actions > "Fission 180 build" > Run workflow. It is not run on
 # every push because a build takes hours (free on this public repository, but slow).
-# Pushing a tag named fission180-v* also starts it.
+# Pushing a tag named fission180-v* also starts it. A tag push compiles nothing when
+# (job "tested", tools/fission180/tested_build.py):
+#   - the release is already published (a patch release made the tag: fission180-patch-release.yml),
+#   - or a finished build of the same commit passed everything (both platforms, every GUI scenario
+#     part): its files are published, renamed as this build would name them, in minutes.
+# Otherwise it builds and publishes as before.
 #
 # Publishing (brief docs/fission180/dev/briefs/beta-release.md, R3): the last job, "release",
 # makes fission180-release.json, SHA256SUMS.txt and the release notes and, ONLY for a tag
@@ -70,6 +75,61 @@ permissions:
   contents: read
 
 jobs:
+  # A tag push: already released (nothing to do), or a tested build of this commit to publish
+  # (nothing to compile). A run started by hand always builds.
+  tested:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      released: ${{ steps.look.outputs.released }}
+      run: ${{ steps.look.outputs.run }}
+      build_tag: ${{ steps.look.outputs.build_tag }}
+    steps:
+      - name: Checkout (the tool)
+        if: github.event_name == 'push'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: false
+          sparse-checkout: tools/fission180/tested_build.py
+          sparse-checkout-cone-mode: false
+
+      - name: Released already, or a tested build of this commit
+        id: look
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "${tag}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "[Fission 180] ${tag} is already released (a patch release made its tag): nothing to build."
+            echo "## ${tag} is already released: nothing built" >> "$GITHUB_STEP_SUMMARY"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "released=false" >> "$GITHUB_OUTPUT"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/fission180-build.yml/runs?head_sha=${GITHUB_SHA}&status=success&per_page=20" \
+            --jq '.workflow_runs[] | select(.event == "workflow_dispatch") | .id' > candidates.txt || true
+          while read -r id; do
+            [ -n "${id}" ] || continue
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}" > run.json
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" > jobs.json
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts?per_page=100" > artifacts.json
+            if python3 tools/fission180/tested_build.py check --run run.json --jobs jobs.json \
+                --artifacts artifacts.json --github-output found.txt; then
+              if grep -qx "sha=${GITHUB_SHA}" found.txt; then
+                grep -E '^(run|build_tag)=' found.txt >> "$GITHUB_OUTPUT"
+                echo "## Publishing tested build run ${id} of ${GITHUB_SHA::10}: nothing compiled" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            rm -f found.txt
+          done < candidates.txt
+          echo "[Fission 180] no tested build of ${GITHUB_SHA::10}: building it."
+
   # The core id: which compiled part this commit has (the last commit that changed anything
   # outside Fission 180's own module and the docs). Written into the build and into the release's
   # fission180-release.json: a module-only update is safe only when both ids are the same.
@@ -98,6 +158,8 @@ jobs:
   # A minute before hours of compiling: every Fission 180 file must be in the install rules
   # (run #2 compiled for 4 hours and then lacked 81 of 116 Fission 180 modules).
   check:
+    needs: tested
+    if: needs.tested.outputs.released != 'true' && needs.tested.outputs.run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -122,6 +184,8 @@ jobs:
   # The golden models on the official FreeCAD for Windows (about 10 minutes): run #3
   # compiled for 3 hours and then failed 2 golden models only Windows fails.
   check-windows:
+    needs: tested
+    if: needs.tested.outputs.released != 'true' && needs.tested.outputs.run == ''
     runs-on: windows-2022
     timeout-minutes: 40
     defaults:
@@ -607,7 +671,11 @@ jobs:
   # step also runs on a manual run on a branch, as a dry run that prints the notes and the
   # json. The only job that may write to the repository.
   release:
-    needs: [core, matrix, build]
+    needs: [tested, core, matrix, build]
+    # this run's build, or (a tag push) a tested build of the same commit; never a released tag
+    if: >-
+      ${{ !cancelled() && needs.core.result == 'success' && needs.tested.outputs.released != 'true'
+      && (needs.build.result == 'success' || needs.tested.outputs.run != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -652,7 +720,17 @@ jobs:
           echo "Release ${tag}: publish=${PUBLISH}, platforms=${PLATFORMS}, core=${CORE_ID}"
 
       - name: Get the built files
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets
+        env:
+          TESTED_RUN: ${{ needs.tested.outputs.run }}
+          TESTED_TAG: ${{ needs.tested.outputs.build_tag }}
+        run: |
+          if [ -n "${TESTED_RUN}" ]; then
+            # the tested build's files, named as this build would name them (v<version>)
+            gh run download "$TESTED_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets
+            python3 tools/fission180/tested_build.py rename --dir assets --build-tag "$TESTED_TAG" --version "$VERSION"
+          else
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets
+          fi
 
       # The quick update of this very commit: the module only, with the core id, for builds
       # that have the same compiled part (tools/fission180/make_quick_update.sh).

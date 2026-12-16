@@ -24,6 +24,17 @@
 # Untick "publish" for a trial run: everything is built and checked, the notes and files are
 # in the run's summary and artifacts, nothing is published. A push to develop that changes this
 # machinery runs such a trial by itself.
+#
+# A FULL release from a tested build (input `build`: a "Fission 180 build" run's number;
+# docs/fission180/patch-release.md, "A full release from a tested build"). When the compiled part
+# changed, the release needs a full build; this publishes the files a finished build already made
+# (in minutes) instead of compiling the same commit again from its tag (hours). Only a green build
+# of both platforms whose every GUI scenario part ran and passed, with its files still there
+# (tools/fission180/tested_build.py), of a commit on develop whose tests passed; the same checks of
+# the version, CHANGELOG.md and Release as a patch. The tag must already be on the build's commit
+# (Luca pushes it: git push origin <commit>:refs/tags/fission180-v<version>); the files are renamed
+# to the names a tag build gives them, then the release is published on that tag and Release moves
+# to the commit. Start it from develop ("Use workflow from: develop", or ref=develop).
 
 name: Fission 180 patch release
 
@@ -36,12 +47,19 @@ on:
           publishes nothing)
         type: boolean
         default: true
+      build:
+        description: >-
+          A full release instead: the number of a finished, tested "Fission 180 build" run (in its
+          address) whose files to publish. Empty: a patch release of develop's newest commit.
+        type: string
+        default: ""
   push:
     branches: [develop]
     paths:
       - .github/workflows/fission180-patch-release.yml
       - tools/fission180/patch_release.py
       - tools/fission180/repack_module.sh
+      - tools/fission180/tested_build.py
 
 concurrency:
   group: fission180-patch-release
@@ -52,6 +70,8 @@ permissions:
 
 env:
   PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+  # a full release from a tested build: that build run's number (empty: a patch release)
+  BUILD_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.build || '' }}
   # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): the main line comes
   # from develop and moves Release. It is the only line since VR joined it as a beta
   # (0.1.0-beta.4.5.0); the Experimental: VR line (branch experimental-vr) ended.
@@ -79,6 +99,10 @@ jobs:
       base_appimage: ${{ steps.base.outputs.base_appimage }}
       new_portable: ${{ steps.base.outputs.new_portable }}
       new_appimage: ${{ steps.base.outputs.new_appimage }}
+      mode: ${{ steps.mode.outputs.mode }}
+      tools: ${{ steps.mode.outputs.tools }}
+      build_tag: ${{ steps.built.outputs.build_tag }}
+      release_files: ${{ steps.built.outputs.release_files }}
     steps:
       - name: Checkout the line's branch (all history, for the core id)
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -87,6 +111,43 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           submodules: false
+
+      - name: Patch, or a full release from a tested build
+        id: mode
+        run: |
+          # the tools of this commit of develop (tested_build.py) also for an older build's commit
+          echo "tools=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -z "${BUILD_RUN}" ]; then
+            echo "mode=patch" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! [[ "${BUILD_RUN}" =~ ^[0-9]+$ ]]; then
+            echo "::error::build must be a build run's number (the digits in its address), not '${BUILD_RUN}'."
+            exit 1
+          fi
+          echo "mode=build" >> "$GITHUB_OUTPUT"
+
+      - name: The tested build (full release)
+        id: built
+        if: steps.mode.outputs.mode == 'build'
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUILD_RUN}" > "$RUNNER_TEMP/run.json"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUILD_RUN}/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUILD_RUN}/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          python3 tools/fission180/tested_build.py check --run "$RUNNER_TEMP/run.json" \
+            --jobs "$RUNNER_TEMP/jobs.json" --artifacts "$RUNNER_TEMP/artifacts.json" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: The build's commit is on the line's branch
+        if: steps.mode.outputs.mode == 'build'
+        run: |
+          sha="${{ steps.built.outputs.sha }}"
+          if ! git merge-base --is-ancestor "${sha}" HEAD; then
+            echo "::error::Build run ${BUILD_RUN} built ${sha:0:10}, which is not on ${BRANCH}: only a commit of ${BRANCH} is released."
+            exit 1
+          fi
+          git checkout -q --detach "${sha}"
+          echo "Releasing ${sha} (on ${BRANCH}; ${BRANCH} is at ${{ steps.mode.outputs.tools }})"
 
       - name: Version, tag and core id
         id: what
@@ -104,10 +165,15 @@ jobs:
           tag="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], sys.argv[2]) or "")' "${version}" "${LINE}")"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "core=${core}" >> "$GITHUB_OUTPUT"
-          echo "Patch ${version} (${LINE}) from ${BRANCH} ${sha} (core ${core}), publish=${PUBLISH}"
+          if [ -n "${BUILD_RUN}" ]; then
+            echo "Full release ${version} (${LINE}) from build run ${BUILD_RUN}, ${sha} (core ${core}), publish=${PUBLISH}"
+          else
+            echo "Patch ${version} (${LINE}) from ${BRANCH} ${sha} (core ${core}), publish=${PUBLISH}"
+          fi
 
       - name: The base release (same compiled part) and a version not released yet
         id: base
+        if: steps.mode.outputs.mode == 'patch'
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate > releases.json
           dry=""
@@ -115,6 +181,55 @@ jobs:
           python3 tools/fission180/patch_release.py --releases releases.json \
             --version "${{ steps.what.outputs.version }}" --core "${{ steps.what.outputs.core }}" \
             --line "${LINE}" --github-output "$GITHUB_OUTPUT" ${dry}
+
+      # (a full release: what patch_release.py checks besides choosing the base)
+      - name: A version not released yet (full release)
+        if: steps.mode.outputs.mode == 'build'
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate > releases.json
+          python3 - "${{ steps.what.outputs.version }}" "${LINE}" <<'PYEOF'
+          import importlib.util, json, sys
+          spec = importlib.util.spec_from_file_location("pr", "tools/fission180/patch_release.py")
+          pr = importlib.util.module_from_spec(spec); spec.loader.exec_module(pr)
+          text, data, at = open("releases.json", encoding="utf-8").read(), [], 0
+          decoder = json.JSONDecoder()
+          while at < len(text):
+              while at < len(text) and text[at].isspace():
+                  at += 1
+              if at >= len(text):
+                  break
+              page, at = decoder.raw_decode(text, at)
+              data += page if isinstance(page, list) else []
+          try:
+              version = pr.check_version(sys.argv[1], pr.releases_of(data, sys.argv[2]))
+          except pr.PatchError as exc:
+              print("::error::%s" % exc)
+              sys.exit(1)
+          print("%s is not released yet and newer than every release" % version)
+          PYEOF
+
+      # Luca's tag (this workflow makes none for a full release): on the build's commit
+      - name: The tag is on the build's commit (full release)
+        if: steps.mode.outputs.mode == 'build'
+        run: |
+          tag="${{ steps.what.outputs.tag }}"
+          sha="${{ steps.what.outputs.sha }}"
+          if ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object.type + " " + .object.sha' 2>/dev/null)"; then
+            at="${ref#* }"
+            if [ "${ref%% *}" = "tag" ]; then
+              at="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${at}" --jq '.object.sha')"
+            fi
+            if [ "${at}" != "${sha}" ]; then
+              echo "::error::The tag ${tag} is on ${at:0:10}, not on the build's commit ${sha:0:10}."
+              exit 1
+            fi
+            echo "The tag ${tag} is on ${sha}"
+          elif [ "${PUBLISH}" = "true" ]; then
+            echo "::error::The tag ${tag} is not pushed yet. Push it on the build's commit (git push origin ${sha}:refs/tags/${tag}), then run this again."
+            exit 1
+          else
+            echo "::warning::(trial run) The tag ${tag} is not pushed yet; publishing needs it on ${sha:0:10}."
+          fi
 
       - name: CHANGELOG.md has a section for the version
         run: |
@@ -156,6 +271,7 @@ jobs:
           fi
 
       - name: The new module (quick update)
+        if: steps.mode.outputs.mode == 'patch'
         run: |
           mkdir -p patch
           tools/fission180/make_quick_update.sh --out patch/quick \
@@ -164,6 +280,7 @@ jobs:
             --core "${{ steps.what.outputs.core }}"
 
       - name: Upload the new module
+        if: steps.mode.outputs.mode == 'patch'
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: patch-module
@@ -174,6 +291,7 @@ jobs:
   # the golden models on it.
   windows:
     needs: prepare
+    if: needs.prepare.outputs.mode == 'patch'
     runs-on: windows-2022
     timeout-minutes: 75
     permissions:
@@ -249,6 +367,7 @@ jobs:
   # AppImage (unit, golden models, GUI smoke and journey).
   linux:
     needs: prepare
+    if: needs.prepare.outputs.mode == 'patch'
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     permissions:
@@ -301,6 +420,11 @@ jobs:
   # GitHub Release and Release moved to the commit. The only job that may write.
   release:
     needs: [prepare, windows, linux]
+    # a patch needs its two jobs; a full release from a tested build skips them
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success'
+      && (needs.prepare.outputs.mode == 'build'
+          || (needs.windows.result == 'success' && needs.linux.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -314,6 +438,9 @@ jobs:
       CORE: ${{ needs.prepare.outputs.core }}
       BASE_TAG: ${{ needs.prepare.outputs.base_tag }}
       BASE_VERSION: ${{ needs.prepare.outputs.base_version }}
+      MODE: ${{ needs.prepare.outputs.mode }}
+      BUILD_TAG: ${{ needs.prepare.outputs.build_tag }}
+      RELEASE_FILES: ${{ needs.prepare.outputs.release_files }}
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -322,21 +449,58 @@ jobs:
           fetch-depth: 1
           submodules: false
 
+      # tested_build.py from develop (the build's commit may be older than it)
+      - name: Checkout the tools (full release)
+        if: env.MODE == 'build'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ needs.prepare.outputs.tools }}
+          path: develop-tools
+          fetch-depth: 1
+          submodules: false
+          sparse-checkout: tools/fission180/tested_build.py
+          sparse-checkout-cone-mode: false
+
       - name: Get the files
         run: |
-          for name in patch-module patch-windows patch-linux; do
-            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "assets/$name"
-          done
-          rm -rf assets/patch-module/quick
+          if [ "${MODE}" = "build" ]; then
+            # the tested build's files, renamed as a tag build names them, and the quick update its
+            # release job made for this tag
+            gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'Fission180-*' --dir assets/built
+            gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name "$RELEASE_FILES" --dir built-release
+            module="built-release/Fission180-quick-update-${TAG#fission180-}.zip"
+            if [ ! -f "${module}" ]; then
+              echo "::error::Build run ${BUILD_RUN} made no quick update for ${TAG} (${module}): its VERSION is another."
+              exit 1
+            fi
+            mkdir -p assets/module
+            cp "${module}" assets/module/
+            python3 develop-tools/tools/fission180/tested_build.py same-core \
+              --manifest built-release/fission180-release.json --core "$CORE"
+            python3 develop-tools/tools/fission180/tested_build.py rename --dir assets/built \
+              --build-tag "$BUILD_TAG" --version "$VERSION"
+          else
+            for name in patch-module patch-windows patch-linux; do
+              gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "assets/$name"
+            done
+            rm -rf assets/patch-module/quick
+          fi
           find assets -type f -exec ls -la {} \;
 
       - name: Notes, fission180-release.json and SHA256SUMS.txt
         run: |
+          patch=()
+          if [ "${MODE}" = "patch" ]; then patch=(--patch-of "$BASE_VERSION"); fi
           python3 tools/fission180/make_release_files.py --tag "$TAG" --core "$CORE" \
             --assets assets --out release-files --list-file attach.txt --require-all \
-            --repo "$GITHUB_REPOSITORY" --patch-of "$BASE_VERSION" --line "$LINE"
+            --repo "$GITHUB_REPOSITORY" --line "$LINE" "${patch[@]}"
+          state="$( [ "${PUBLISH}" = "true" ] && echo "published" || echo "trial run: nothing published" )"
           {
-            echo "## Patch ${TAG} on ${BASE_TAG} ($( [ "${PUBLISH}" = "true" ] && echo "published" || echo "trial run: nothing published" ))"
+            if [ "${MODE}" = "build" ]; then
+              echo "## Full release ${TAG} from tested build run ${BUILD_RUN} (${state})"
+            else
+              echo "## Patch ${TAG} on ${BASE_TAG} (${state})"
+            fi
             echo
             echo "${BRANCH} ${SHA}, core id \`${CORE}\`"
             echo
@@ -371,8 +535,12 @@ jobs:
           flags=()
           title="Fission 180 ${VERSION}"
           case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
+          # a full release goes on Luca's tag (prepare checked it is on the build's commit); a
+          # patch makes its tag
+          where=(--target "$SHA")
+          if [ "${MODE}" = "build" ]; then where=(--verify-tag); fi
           mapfile -t files < attach.txt
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${where[@]}" \
             --title "${title}" --notes-file release-files/release-notes.md \
             "${flags[@]}" "${files[@]}"
           echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"

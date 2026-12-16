@@ -398,6 +398,18 @@ test there only checks that the border is asked for.
   session's proxy cannot read or set Actions variables or see the runner list: Luca sets it in
   Settings > Secrets and variables > Actions > Variables). After a build, check the Linux job's
   runner name is `grid-server`.
+- **"Speed up releases" means the release, from start to published, checked on a real release.**
+  (2026-12-16, 4.5.0) Three things nobody had checked on the build that actually publishes:
+  (1) the Windows compile cache works on branch builds (98 % reused on experimental-vr) but a tag
+  build can only read caches of its own tag and of the default branch (`Release`, where no build
+  runs): every published full release compiled Windows from scratch (4.4.0: 2 h; "Cache not
+  found" in its log); (2) the tag compiled the same commit a second time although the test build
+  had already made and tested those files (the VR line's "publish the finished build" workflow had
+  been deleted at the merge instead of brought to the main line); (3) every patch release's tag
+  started a full build too, which compiled for 3-4 hours and failed at its last step (the release
+  existed). Now a tag publishes the tested build of its commit without compiling, and a released
+  tag builds nothing (`docs/fission180/patch-release.md`, "A full release from a tested build").
+  Speed work is done when the log of a real release run shows it, not when a test build does.
 
 ## Building for the Quest (Android) (2026-12-14)
 
