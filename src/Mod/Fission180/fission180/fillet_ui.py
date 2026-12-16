@@ -2603,7 +2603,7 @@ class BlendPanel(Panel):
             else:
                 row = self._row_key()
                 what = "radius" if self.kind == "fillet" else "distance"
-                if row is not None and self.mode == "fillet":
+                if row is not None and self.mode == "fillet" and self.kind == "fillet":
                     what = self._largest_size(row)
             size = self._value(row, what)
             key = self._limit_key(row, what)
@@ -2620,11 +2620,25 @@ class BlendPanel(Panel):
                 keep=self.info.shape,
             )
             if limit is not None and self.error and self._error_for == self._sizes_key():
-                self._say(
-                    "⚠ %s\n%s" % (self.error, value_limits.hint(limit, "hi", self._unit(what)))
-                )
+                hint = value_limits.hint(limit, "hi", self._unit(what))
+                which = self._size_name(row, what)
+                self._say("⚠ %s\n%s" % (self.error, "%s: %s" % (which, hint) if which else hint))
         except Exception as exc:
             warn("%s size hint: %s" % (self.title, exc))
+
+    def _size_name(self, row, what):
+        """Which size a limit is about, when a row has several (Variable: "End Radius",
+        "Radius point 2"; Asymmetric: "Distance 2"); "" for a row of one size."""
+        if row is None or self.kind != "fillet" or self.mode != "fillet":
+            return ""
+        rtype = self.spec["sets"][row].get("radius_type", "constant")
+        if rtype == "variable":
+            if what.startswith("pt"):
+                return "Radius point %d" % (int(what[2:]) + 1)
+            return NAMES.get(what, what)
+        if rtype == "asymmetric":
+            return "Distance 2" if what == "distance2" else "Distance 1"
+        return ""
 
     def show_status(self):
         if self.formula_error:
