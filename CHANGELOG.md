@@ -73,6 +73,12 @@ AppImage), not the small update.
   3 mm inside a box whose top edges have 3 mm rounds (with Tangent Chain off, or through the AI):
   the geometry kernel froze on it, and a hair off that size it could crash. It is now refused at
   once with the reason and a size that works.
+- **A value typed quickly after a too-big one is no longer lost in Extrude, Shell, Draft, the
+  primitives, Gear and Pipe.** Typing a value that does not fit (a taper, a wall, a torus or hole
+  size) and then, within a moment, the next one left the first one red and "too big", and OK did
+  nothing. Each value typed is now held at the largest that fits, a blue note names it, and OK
+  makes what the boxes show, as in Fillet and Chamfer. When no value can fit at all, OK is greyed
+  and its tooltip says why; typing anything turns it back on.
 - **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
   arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
   now wins, and the arrow is still grabbed anywhere else along it.

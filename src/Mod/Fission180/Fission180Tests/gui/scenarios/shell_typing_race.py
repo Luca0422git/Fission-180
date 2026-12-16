@@ -8,11 +8,10 @@ background (one trial per turn of the event loop), so a race is raced at each ga
 limit_race_steps: before the first preview, the search started, two builds in, the search
 ended. Each round: Shell, the top, the setup, the race, the checks, OK, Ctrl+Z.
 
-  * Both: Inside Thickness 50, Tab, Outside Thickness 2. The inside wall can fill the 10 mm
-    bottom (the outside wall still makes it a shell) but no more: held at 10.00, the outside
-    wall 2 as typed;
-  * Inside: 50, then 40 in the same box: held at 9.99 (a wall of 10 would leave the box as it
-    was: no shell);
+  * Both: Inside Thickness 50, Tab, Outside Thickness 2. The inside wall cannot reach the
+    10 mm bottom (a wall too thick for the part is refused): held at 9.99, the outside wall 2
+    as typed;
+  * Inside: 50, then 40 in the same box: held at 9.99;
 
 every time: no red text, the note says what was held (naming the value held when it is not
 the one typed last), OK is not greyed and makes the walls the dialog shows (the volume of an
@@ -44,9 +43,7 @@ def panel():
 
 def limit(name, values):
     if name == "inside":
-        # (at the boxes' 0.01 mm) Inside: a wall that reaches the 10 mm bottom leaves the box
-        # as it was; Both: the outside wall is there, the bottom can be filled, no more
-        return 10.0 if s["direction"] == "Both" else 9.99
+        return 9.99  # the wall cannot reach the 10 mm bottom (at the boxes' 0.01 mm)
     return None  # an outside wall of an open box fits at any thickness
 
 
