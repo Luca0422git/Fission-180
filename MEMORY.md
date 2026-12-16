@@ -4,6 +4,23 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-16: VR merged into develop as VR (beta); 0.1.0-beta.4.5.0 prepared (full build, core `cac9877a23`;
+NOT published: Luca pushes the tag).** Luca: "release 4.4.2 when the tests pass. once those are done, lets merge.
+We can work on bug fixes after the merge", then "8 hours ... no shortcuts". `experimental-vr` merged through the
+reviewed trial (two reviewers: the 27 develop-only commits each once, no semantic breakage in 60 auto-merged
+files; lessons de-duplicated), `vr_beta.py` (first start box, "VR (beta)" labels), one update line (LINE = main,
+`version_core.RETIRED_LINES`, the VR release workflow and `vr_release.py` removed; vr.4 installs switch by hand:
+Preferences > Updates from: Fission 180), core patch 28, and fixes after the merge: the arrow click
+(762bc75481), Mirror ties onto curves already there (`sketch_mirror_link.py`), Trim keeps a twin on its edge,
+either corner of a D (`part_starts` / `close_starts`), corner ties kept (`from_corner`), the chamfer's angle
+kept, vr_panels' second rectangle (the no-twins rule absorbed it: test fix). `experimental-vr` = the merge
+(fast-forward), so the branch is no longer a separate line. Checks: unit 5814+, golden 653 + 2 xfail, headless,
+xr_check all 8 stages (module built, VR view, Quest 262, flat 85, gl4es, Android fonts). Full build on
+experimental-vr c0fbaa3c37 (run 49746334280) to see the Windows compile of Fission180XR + patch 28 early.
+[ ] develop CI green [ ] full build on the final develop commit [ ] Luca: tag `fission180-v0.1.0-beta.4.5.0`.
+Follow-ups: an `xr` job in CI; the same typing race in `value_limits.LimitedValues`; a second AI `fillet_sets`
+limit search in one headless process exits silently; CLAUDE.md still says "VR work (`experimental-vr`)".
+
 **2026-12-16: 0.1.0-beta.4.4.2 prepared (patch, Fission's own files; core 068554cd1d) from Luca's bug reports 1-7
 and an independent verifier's round.** 4.4.0 (tag pushed by Luca, build run 49601559043), 4.4.1 (patch) and
 vr.4 are published. Merged into develop: AI busy rule in an open sketch (`ai/bridge_core.busy_decision`), Trim
@@ -17,8 +34,9 @@ numbering on screen (FreeCAD's solver line hidden while the palette shows), the 
 (`line_arc_corner(near=)`), the blend typing race (`fillet_ui._edits`, `value_limits.next_limit`), the strays rule
 (`fillet_robust.strays`: faces away from the blend must not shrink; the Variable limit on a 5 mm plate is 5, not
 10), and the paste fix (a pasted line was swallowed by the Line twin rule from 482286ae28, never shipped:
-`sketch_infer` takes only what the tool drew). [ ] Fission 180 tests green on the develop commit [ ] patch
-release (Luca: "release 4.4.2 when the tests pass").
+`sketch_infer` takes only what the tool drew). [x] Fission 180 tests green on 905c1e82bc (run 49746148543; the run
+before on 69ca12d67b caught the strays rule holding book_params_units' fillet at 0.51 mm: fixed 2ebf0ac78f,
+`_round_end`) [x] **PUBLISHED 2026-12-16 09:06 UTC** by the patch release run 49754604735; `Release` = 905c1e82bc.
 **Held:** core patch 28 (`hold/core-patch-28-fillet-direction` d24eee21be, `SketchObject.cpp`
 `transferFilletConstraints`): goes in with the VR merge (full build 4.5.0). **After 4.4.2 (Luca: "once those are
 done, lets merge. We can work on bug fixes after the merge"):** develop + experimental-vr as VR (beta) (trial
