@@ -84,6 +84,7 @@ _STATE = {
     "used": None,
     "blockers": [],
     "twins": [],
+    "between": [],  # the part under a thread with the blends since it (_blank_with_blends)
     "refined": [],
     "fails": {},
     "sections": 0,
@@ -875,18 +876,18 @@ def groups(shape, items):
 
 
 # -- the routes --------------------------------------------------------------------------------
+THREAD_BLENDS = 8  # fillet / chamfer steps looked through between a blend and its thread
+
+
 def _thread_source(shape):
-    """The modeled Thread step whose solid `shape` is, or None."""
+    """The modeled Thread step whose solid `shape` is, or the one under the fillet / chamfer
+    steps whose solid `shape` is (a thread chamfered at one end first, then filleted at the
+    other: the independent verifier, 2026-12-16), or None."""
     from . import thread
 
     feature = _STATE["source"]
     if feature is not None:
-        try:
-            if thread.is_thread(feature) and feature.Modeled:
-                return feature
-        except Exception:
-            pass
-        return None
+        return _thread_under(feature)
     try:
         import FreeCAD as App
 
@@ -894,8 +895,42 @@ def _thread_source(shape):
         for obj in doc.Objects if doc is not None else []:
             if thread.is_thread(obj) and obj.Modeled and obj.Shape.isSame(shape):
                 return obj
+        for obj in doc.Objects if doc is not None else []:
+            if _blend_step(obj) and obj.Shape.isSame(shape):
+                found = _thread_under(obj)
+                if found is not None:
+                    return found
     except Exception:
         pass
+    return None
+
+
+def _blend_step(obj):
+    """True for a fillet / chamfer step (FreeCAD's or Fission 180's)."""
+    try:
+        from . import fillet_sets
+
+        return blend.is_blend(obj) or fillet_sets.is_sets(obj)
+    except Exception:
+        return False
+
+
+def _thread_under(step):
+    """`step` when it is a modeled Thread step; the modeled Thread under it when only fillet /
+    chamfer steps (THREAD_BLENDS at most) stand between them; else None."""
+    from . import thread
+
+    try:
+        for _n in range(THREAD_BLENDS + 1):
+            if step is None:
+                return None
+            if thread.is_thread(step):
+                return step if step.Modeled else None
+            if not _blend_step(step):
+                return None
+            step = getattr(step, "BaseFeature", None)
+    except Exception:
+        return None
     return None
 
 
@@ -983,6 +1018,16 @@ def _through_thread(kind, shape, items, tag, once):
     if twin is None:
         return None
     blank, grooves = twin
+    try:
+        direct = feature.Shape.isSame(shape)
+    except Exception:
+        return None
+    if not direct:
+        # fillet / chamfer steps stand between the thread and this blend (a bolt chamfered at
+        # its other end first): they are built again on the blank, the blend after them
+        blank = _blank_with_blends(feature, shape, blank, grooves)
+        if blank is None:
+            return None
     carried = [_carry_item(shape, item, blank) for item in items]
     carried = _merge([c for c in carried if c is not None])
     if not carried:
@@ -1006,6 +1051,109 @@ def _through_thread(kind, shape, items, tag, once):
         return result if sound(result, shape) else None
     finally:
         _STATE["pick"] = pick
+
+
+def _blank_with_blends(feature, shape, blank, grooves):
+    """The part under the modeled Thread step `feature` (`blank`) with the fillet / chamfer
+    steps between the thread and `shape` (their solid) built on it again, their picks carried
+    to it; checked: its grooves cut, it is `shape` again (its volume). A blend after them
+    is then built on it and the grooves cut, exactly as on the thread itself: a bolt chamfered
+    at its top was rounded at its bottom at no size before (the independent verifier,
+    2026-12-16). None when a step between cannot be built so (a Rule Fillet, a face picked,
+    a Distance and Angle chamfer...). Kept for the last parts (a groove cut takes a second)."""
+    key = (_shape_key(shape), _shape_key(blank))
+    for known, pair, found in _STATE["between"]:
+        try:
+            if known == key and pair[0].isSame(shape) and pair[1].isSame(blank):
+                return found
+        except Exception:
+            continue
+    found = None
+    try:
+        steps, step = [], _STATE["source"] or _step_of(shape)
+        while step is not None and step is not feature:
+            steps.insert(0, step)
+            step = getattr(step, "BaseFeature", None)
+        if step is feature and steps and steps[-1].Shape.isSame(shape):
+            work = blank
+            for one in steps:
+                work = _rebuilt(one, work)
+                if work is None:
+                    break
+            if work is not None:
+                # (the volume of a threaded part is integrated over its spline faces: the
+                # same solid split into other faces measures a few millionths of it apart)
+                again = _cut_grooves(work, grooves)
+                change = abs(feature.Shape.Volume - shape.Volume)
+                if abs(again.Volume - shape.Volume) <= 1e-5 * shape.Volume + 0.02 * change:
+                    found = work
+    except Exception:
+        found = None
+    _STATE["between"].insert(0, (key, (shape, blank), found))
+    del _STATE["between"][_KEEP_TWINS:]
+    return found
+
+
+def _step_of(shape):
+    """The fillet / chamfer step of the active design whose solid `shape` is, or None."""
+    try:
+        import FreeCAD as App
+
+        doc = App.ActiveDocument
+        for obj in doc.Objects if doc is not None else []:
+            if _blend_step(obj) and obj.Shape.isSame(shape):
+                return obj
+    except Exception:
+        pass
+    return None
+
+
+def _rebuilt(step, work):
+    """The fillet / chamfer step `step` built again on `work` (the part under its thread with
+    the steps before it), its picked edges carried there (each the piece of an edge of
+    `work`), or None when that cannot be done."""
+    from . import fillet_core, fillet_sets
+
+    on = None  # (set below: the shape the step's picks are named on)
+
+    def carried(names):
+        out = []
+        for name in names:
+            if not name.startswith("Edge"):
+                return None  # (a face: not carried)
+            found = carrier(work, _edge(on, int(name[4:])))
+            if not found:
+                return None
+            if "Edge%d" % found not in out:
+                out.append("Edge%d" % found)
+        return out
+
+    with source(None):
+        if fillet_sets.is_sets(step):
+            base, spec, refs, refs2, features, features2 = fillet_sets.read(step)
+            if refs2 or features or features2 or spec.get("mode", "fillet") != "fillet":
+                return None
+            on = base.Shape  # (what the picks are named on)
+            groups = []
+            for group in fillet_core.split_refs(spec, refs):
+                names = carried(group)
+                if names is None:
+                    return None
+                groups.append(names)
+            spec = dict(spec, sets=[dict(row) for row in spec.get("sets", [])])
+            flat, counts = fillet_core.join_refs(groups)
+            for row, count in zip(spec["sets"], counts):
+                row["count"] = count
+            return fillet_sets.compute(work, spec, flat)
+        if blend.is_blend(step):
+            kind = blend.kind_of(step)
+            base, names = blend.refs_of(step)
+            on = base.Shape
+            names = carried(names)
+            if not names:
+                return None
+            return blend.trial(kind, blend.ShapeInfo(work), names, blend.read(step))
+    return None
 
 
 def _refined_shape(shape):
@@ -1284,7 +1432,18 @@ def _extended(kind, shape, items, tag, once):
     if not sound(built, wider):
         return None
     result = fillet_section.cut_back(built, away, shape)
-    return result if result is not None and sound(result, shape) else None
+    if result is None:
+        return None
+    try:
+        # cut back, the part grows by no more than the blend on the wider part did (a cut
+        # that left the plate on grew it by 2300 mm3 at 3.582 mm on the verifier's prism;
+        # a removeSplitter'd face measures a few ten-thousandths of the fill apart)
+        more = built.Volume - wider.Volume
+        if result.Volume - shape.Volume > more + 0.01 * abs(more) + 1e-3:
+            return None
+    except Exception:
+        return None
+    return result if sound(result, shape) else None
 
 
 def _turns(kind, shape, items, tag, once):
@@ -1331,6 +1490,11 @@ def _counted(name, result):
     return result
 
 
+def _sizes_of(part):
+    """A group's edges with their sizes, as a key: ((edge index, size 1, size 2), ...)."""
+    return tuple(sorted((int(i), round(a, 9), round(b, 9)) for i, a, b in part))
+
+
 def _suspect(shape_key, kind, part, add=False):
     """Is this group (of this part) one that was in the way a moment ago? `add`: it is now."""
     if shape_key is None:
@@ -1355,19 +1519,21 @@ def _by_groups(kind, shape, items, tag, once, ran=True):
     parts.sort(key=lambda part: 0 if _suspect(shape_key, kind, part) else 1)  # (stable)
     fails = _STATE["fails"]
     for part in parts:
-        # a group that failed on its own at a size fails at every larger one: not tried
-        # again (a search for the largest size that fits asks for many sizes)
-        key = (shape_key, kind, tuple(sorted(item[0] for item in part)))
-        size = max(max(a, b) for _i, a, b in part)
+        # a group that failed on its own at these very sizes is not tried again (a dialog
+        # asks for the same blend with other picks, its preview and OK). Only at these sizes:
+        # a larger one can build where a smaller one does not (a round just past the rim of a
+        # ledge, cut flush by the wall: Luca's prism's foot was refused at 3.59 mm once, and
+        # then every size up to 4 mm, which all build; the independent verifier, 2026-12-16)
+        key = (shape_key, kind, _sizes_of(part))
         blocked = ["Edge%d" % item[0] for item in part]
-        if shape_key is not None and fails.get(key, float("inf")) <= size + 1e-12:
+        if shape_key is not None and key in fails:
             return None, (blocked if len(parts) > 1 else [])
         result = _group(kind, shape, work, part, tag, once, ran and len(parts) == 1)
         if result is None:
             if shape_key is not None and work is shape:
                 if len(fails) > _KEEP_FAILS:
                     fails.clear()
-                fails[key] = min(fails.get(key, float("inf")), size)
+                fails[key] = True
             _suspect(shape_key, kind, part, add=True)
             if work is not shape and _group(kind, shape, shape, part, tag, once, False) is not None:
                 # it builds on its own: it is the groups before it that left it no room
@@ -1573,6 +1739,12 @@ def _first(kind, shape, items, tag, once):
                 name for name in missed if not _flush_alone(kind, shape, items, name, tag, once)
             ]
             if missed:
+                # (an edge whose blend has nowhere to land even at the smallest size: no
+                # smaller size helps, and the words must not say it does)
+                never = [name for name in missed if _misses_at_any_size(kind, shape, items, name)]
+                if never:
+                    _STATE["blockers"] = never
+                    raise Refused("command not done", never, "nowhere")
                 _STATE["blockers"] = missed
                 raise Refused("command not done", missed, "lands")
     if not threaded and _mixed_open_corner(shape, items):
@@ -1589,6 +1761,27 @@ def _first(kind, shape, items, tag, once):
                 corner = _STATE["why"] == "corner" and not _STATE["blockers"]
                 raise Refused("command not done", _STATE["blockers"], "corner" if corner else "")
     return None
+
+
+SMALLEST = 0.01  # mm: the smallest size the dialogs and the AI's search try (value_limits)
+
+
+def _misses_at_any_size(kind, shape, items, name):
+    """True when the blend of the picked edge `name` has nowhere to land even at SMALLEST (the
+    face next to it ends right at the edge: a groove, a hole or another face comes up to it)."""
+    for index, a, b in items:
+        if "Edge%d" % index != name:
+            continue
+        top = max(a, b)
+        if top <= 0:
+            return False
+        scale = min(1.0, SMALLEST / top)
+        try:
+            every = _table(shape)["edges"]
+            return bool(fillet_section.misses(kind, shape, (index, a * scale, b * scale), every))
+        except Exception:
+            return False
+    return False
 
 
 def _flush_alone(kind, shape, items, name, tag, once):
@@ -1759,6 +1952,9 @@ def refusal_text(shape, refused, total, kind, reason):
             "that the faces meet at an angle everywhere."
             % (who, "round" if kind == "fillet" else "bevel", tail)
         )
+    if refused.why == "nowhere":
+        # (not "too big": no smaller size helps, and a search for one must not start)
+        return in_the_way(shape, refused.blockers, total, kind, refused.why)
     return reason + in_the_way(shape, refused.blockers, total, kind, refused.why)
 
 
@@ -1778,6 +1974,33 @@ def in_the_way(shape, blocked, total, kind, why=""):
         )
     if not count:
         return ""
+    if why == "nowhere":
+        if count >= total:
+            who = "This edge" if total == 1 else "These edges"
+            return (
+                "%s cannot be %s at any size: the face next to %s ends right at the edge (a "
+                "groove, a hole or another face comes up to it), so a %s has nowhere to land, "
+                "however small (not even %g mm)."
+                % (who, what, "it" if total == 1 else "each", blend_, SMALLEST)
+            )
+        return (
+            "%d of the %d edges cannot be %s at any size: the face next to each ends right at "
+            "the edge (a groove, a hole or another face comes up to it), so a %s has nowhere "
+            "to land, however small (not even %g mm). Leave %s out: %s."
+            % (
+                count,
+                total,
+                what,
+                blend_,
+                SMALLEST,
+                "it" if count == 1 else "them",
+                (
+                    "the other one has room"
+                    if total - count == 1
+                    else "the other %d have room" % (total - count)
+                ),
+            )
+        )
     if why == "lands":
         if count >= total:
             who = "It" if total == 1 else "Each of them"

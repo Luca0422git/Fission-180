@@ -347,6 +347,129 @@ class LimiterFlow(unittest.TestCase):
         self.assertEqual(limiter.clamp(key, 10.0), 10.0)  # the other side has no limit
 
 
+class Gaps(Counter):
+    """works(value): True up to `edge`, and again from `again` up to `far` (a round just past
+    the rim of a ledge, cut flush by the wall: the independent verifier, 2026-12-16)."""
+
+    def __init__(self, edge, again, far):
+        Counter.__init__(self, edge)
+        self.again, self.far = again, far
+
+    def __call__(self, value):
+        self.calls.append(value)
+        return value <= self.edge or self.again <= value <= self.far
+
+
+class NoSmaller(unittest.TestCase):
+    """A refusal when not even the smallest value builds: its advice to use a smaller value is
+    taken out (the independent verifier, 2026-12-16: a modeled thread's end, refused at every
+    size, the greyed OK's tooltip said "use a smaller size")."""
+
+    LANDS = (
+        "Radius 0.5 mm is too big here: the round does not fit on the faces next to it. It "
+        "would run past the end of a face next to its edge (or over a hole in that face): use "
+        "a smaller size."
+    )
+
+    def test_the_advice_goes_and_it_says_nothing_smaller_fits(self):
+        text = vl.no_smaller(self.LANDS, "radius", 0.1)
+        self.assertEqual(
+            text,
+            "Radius 0.5 mm does not fit here: the round has no room on the faces next to it. It "
+            "would run past the end of a face next to its edge (or over a hole in that face). "
+            "No smaller radius fits either: Fission 180 tried down to 0.1 mm.",
+        )
+        self.assertNotIn("too big", text)
+        self.assertNotIn("use a smaller", text.lower())
+        self.assertEqual(vl.no_smaller(text, "radius", 0.1), text)  # (said once)
+
+    def test_other_advice_stays(self):
+        corner = vl.no_smaller(
+            "Radius 5 mm is too big here: the round does not fit on the faces next to it. These "
+            "edges meet at a corner where rounds of this size do not fit together, although "
+            "each edge takes one on its own: use a smaller size, or leave an edge out.",
+            "radius",
+        )
+        self.assertIn("each edge takes one on its own: leave an edge out.", corner)
+        self.assertTrue(corner.endswith("No smaller radius fits either."))
+        lands = vl.no_smaller(
+            "Distance 2 mm is too big here: the bevel does not fit on the faces next to it. On 2 "
+            "of the 4 edges the bevel would run past the end of a face next to the edge (or over "
+            "a hole in that face); the other 2 have room. Leave those 2 out, or use a smaller "
+            "size.",
+            "distance",
+            0.01,
+        )
+        self.assertIn("the bevel has no room on the faces next to it", lands)
+        self.assertIn("Leave those 2 out. No smaller distance fits either", lands)
+        sets = vl.no_smaller(
+            "The sets do not fit together where they meet: make one of them smaller.", "size"
+        )
+        self.assertEqual(
+            sets, "The sets do not fit together where they meet. No smaller size " "fits either."
+        )
+        for text in (
+            "This fillet would cut the part into pieces. Use a smaller radius.",
+            "The result is not a valid solid. Try a smaller size or fewer edges.",
+            "Distances 1 mm and 2 mm are too big here: the round does not fit on the faces next "
+            "to it.",
+        ):
+            out = vl.no_smaller(text, "size").lower()
+            self.assertNotIn("use a smaller", out)
+            self.assertNotIn("try a smaller", out)
+            self.assertNotIn("too big", out)
+
+
+class TypedPastTheRefusedValue(unittest.TestCase):
+    """A fillet's sizes that build need not be one interval: 3.59 refused, 3.6 to 14.9 built
+    (Luca's prism's foot on a cylinder's top, the independent verifier, 2026-12-16). In the
+    Fillet dialog (build_typed_past) a number typed past the size whose refusal found the
+    limit is built, not held at a limit found for a smaller size; a drag still stops there."""
+
+    def setUp(self):
+        self.limiter = vl.Limiter()
+        self.limiter.build_typed_past = True
+        self.key = vl.make_key("prism", ("Edge5",))
+        self.works = Gaps(3.58, 3.6, 14.9)
+        # 3.59 typed, refused by its preview: the limit for it is 3.58
+        self.assertEqual(self.limiter.find(self.key, self.works, 3.59, 0.01), 3.58)
+
+    def test_typed_past_it_is_built(self):
+        self.assertEqual(self.limiter.clamp(self.key, 3.8, typed=True), 3.8)
+        self.assertEqual(self.limiter.note, "")
+        self.assertEqual(self.limiter.clamp(self.key, 7.5, typed=True), 7.5)
+
+    def test_typed_up_to_it_is_held(self):
+        self.assertEqual(self.limiter.clamp(self.key, 3.59, typed=True), 3.58)
+        self.assertEqual(self.limiter.note, "3.59 mm does not fit: limited to 3.58 mm")
+
+    def test_dragged_past_it_stops_at_the_limit(self):
+        self.assertEqual(self.limiter.clamp(self.key, 3.8), 3.58)
+        self.assertEqual(self.limiter.note, "Largest that fits here: 3.58 mm")
+
+    def test_a_refusal_past_it_searches_the_gap_and_finds_the_real_limit(self):
+        self.assertEqual(self.limiter.cached(self.key, 16.0, 0.01), (False, None))
+        self.assertEqual(self.limiter.find(self.key, self.works, 16.0, 0.01), 14.9)
+        self.assertEqual(self.limiter.searches, 2)
+        self.assertEqual(self.limiter.clamp(self.key, 20.0), 14.9)
+        self.assertEqual(self.limiter.clamp(self.key, 10.0, typed=True), 10.0)
+
+    def test_nothing_better_in_the_gap_keeps_the_limit(self):
+        works = Counter(3.58)
+        self.assertEqual(self.limiter.find(self.key, works, 9.0, 0.01), 3.58)
+        # 9 is the refused value now: a number up to it is held at once, a drag too
+        self.assertEqual(self.limiter.cached(self.key, 8.0, 0.01), (True, 3.58))
+        self.assertEqual(self.limiter.clamp(self.key, 8.0, typed=True), 3.58)
+        self.assertEqual(self.limiter.clamp(self.key, 12.0), 3.58)
+
+    def test_off_by_default(self):
+        limiter = vl.Limiter()
+        self.assertFalse(limiter.build_typed_past)
+        limiter.cache.store(self.key, "hi", 3.58, 3.59)
+        self.assertEqual(limiter.clamp(self.key, 3.8, typed=True), 3.58)
+        self.assertEqual(limiter.cached(self.key, 3.8, 0.01), (True, 3.58))
+
+
 class FakePanel(vl.LimitedValues):
     """A dialog with one value ("wall") that fits up to `edge` for the picks it has."""
 

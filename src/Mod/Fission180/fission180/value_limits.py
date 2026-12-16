@@ -23,6 +23,7 @@ Pure Python (no FreeCAD, no Qt at module level): unit tested in Fission180Tests/
 """
 
 import math
+import re
 import time
 from collections import OrderedDict
 
@@ -198,6 +199,55 @@ def note_typed(typed, limit, unit="mm", step=None, rough=False):
 def hint(limit, side, unit="mm", step=None):
     """The line added to the error of a formula that does not fit (it is not rewritten)."""
     return note_reached(limit, side, unit, step) + "."
+
+
+# -- a refusal when no smaller value fits either ---------------------------------------------------
+# A refusal says a value is "too big" and to "use a smaller size": true when a smaller one fits.
+# When the search for the largest value that fits found none (the smallest one does not build
+# either: a modeled thread's end before fillet_robust built through it, the independent
+# verifier, 2026-12-16), the dialog's red text and its greyed OK's tooltip said "use a smaller
+# size" all the same. no_smaller() takes that advice out and says that nothing smaller fits.
+_ADVICE = (
+    # (pattern, replacement), in this order
+    (r"\buse a smaller size, or (leave)", r"\1"),
+    (r",? or use a smaller (?:size|radius|distance|value)", ""),
+    (r"[:;] use a smaller (?:size|radius|distance|value)(?=[.,]|$)", ""),
+    (r"[:;] make one of them smaller(?=[.,]|$)", ""),
+    (r"\s*(?:Use|Try) a smaller (?:size|radius|distance|value)(?: or fewer edges)?\.", ""),
+    (r"\s*Make the start, end or point radii smaller\.", ""),
+    (
+        r"\bis too big here: the (round|bevel) does not fit on the faces next to (it|the edge)",
+        r"does not fit here: the \1 has no room on the faces next to \2",
+    ),
+    (
+        r"\bare too big here: the (round|bevel)s? do(?:es)? not fit on the faces next to "
+        r"(it|the edge)",
+        r"do not fit here: the \1 has no room on the faces next to \2",
+    ),
+    (r"\bis too big here\b", "does not fit here"),
+    (r"\bare too big here\b", "do not fit here"),
+)
+
+
+_NO_SMALLER = re.compile(r"No smaller [\w ]+ fits either")
+
+
+def no_smaller(text, words="size", smallest=None, unit="mm"):
+    """`text` (a refusal of a value as too big) for a value no smaller value fixes: its advice
+    to use a smaller one taken out, and a sentence that says so ("No smaller radius fits
+    either: Fission 180 tried down to 0.01 mm.")."""
+    out = text or ""
+    if _NO_SMALLER.search(out):
+        return out  # (said already)
+    for pattern, replacement in _ADVICE:
+        out = re.sub(pattern, replacement, out)
+    out = out.rstrip()
+    if out and not out.endswith("."):
+        out += "."
+    tried = ""
+    if smallest is not None:
+        tried = ": Fission 180 tried down to %s" % fmt_typed(smallest, unit)
+    return (out + " No smaller %s fits either%s." % (words, tried)).strip()
 
 
 # -- the search -----------------------------------------------------------------------------------
@@ -493,6 +543,12 @@ def slot_of(side, value):
 SLOTS = ("hi+", "hi-", "lo+", "lo-")
 
 
+def _past(refused, value, side):
+    """True when `value` lies further out than `refused` on `side` ("hi": above it)."""
+    sign = 1.0 if side == "hi" else -1.0
+    return (value - refused) * sign > 1e-12
+
+
 class LimitCache:
     """The limits found, per set of inputs (make_key). Each entry has an upper ('hi') and a
     lower ('lo') limit on each side of zero: (limit, bad, wall) when found, or (None, bad,
@@ -541,9 +597,10 @@ class LimitCache:
         found = self.get(key, slot)
         return found[0] if found else None
 
-    def clamp(self, key, value):
+    def clamp(self, key, value, past_refused=True):
         """(value, limit, side): `value` held at a known limit it went past on its own side
-        of zero, else unchanged (limit None)."""
+        of zero, else unchanged (limit None). `past_refused` False: a value past the refused
+        value the limit was found for (never built: past_refused()) is not held."""
         entry = self.entries.get(key)
         if not entry:
             return value, None, None
@@ -554,9 +611,25 @@ class LimitCache:
             if (slot[2] == "+" and value <= 0) or (slot[2] == "-" and value >= 0):
                 continue  # the other side of zero: this limit says nothing about it
             limit, side, wall = found[0], slot[:2], found[2]
+            if not past_refused and _past(found[1], value, side):
+                continue
             if (side == "hi" and value > wall + 1e-12) or (side == "lo" and value < wall - 1e-12):
                 return limit, limit, side
         return value, None, None
+
+    def past_refused(self, key, value):
+        """True when `value` lies past the refused value of a limit known for `key` on its
+        side (values out there were never built)."""
+        entry = self.entries.get(key) or {}
+        for slot in SLOTS:
+            found = entry.get(slot)
+            if not found or found[0] is None:
+                continue
+            if (slot[2] == "+" and value <= 0) or (slot[2] == "-" and value >= 0):
+                continue
+            if _past(found[1], value, slot[:2]):
+                return True
+        return False
 
     def on_limit(self, key, value):
         """(limit, side) when `value` sits right on a known limit, else None."""
@@ -589,6 +662,12 @@ class Limiter:
         # key -> (the limit the search found, the safe side, the value held now, values
         # tried): a limit the step itself did not build, stepped down (lower())
         self.lowered = {}
+        # A typed number past the refused value a limit was found for is built, not held
+        # (fillet_ui sets it): the sizes that build need not be one interval (a round just
+        # past the rim of a ledge, cut flush by the wall, builds where a smaller one did
+        # not), and a number past anything built for that limit may build. Its refusal
+        # searches the gap from the limit to it (find_steps). A drag still stops at the limit.
+        self.build_typed_past = False
 
     def step(self, unit=None):
         return step_for(self.unit if unit is None else unit)
@@ -620,7 +699,9 @@ class Limiter:
         """The value to use: held at the cached limit it went past (the note says so), else
         unchanged (and the note is cleared). Never builds anything."""
         unit = self.unit if unit is None else unit
-        held, limit, side = self.cache.clamp(key, value)
+        held, limit, side = self.cache.clamp(
+            key, value, past_refused=not (typed and self.build_typed_past)
+        )
         rough = key in self.rough
         if limit is None:
             self.note = ""
@@ -675,10 +756,11 @@ class Limiter:
             limit, wall = found[0], found[2]
             if limit is None:
                 return None
-            if (value - wall) * sign > 1e-12:
+            if (value - wall) * sign > 1e-12 and not self._beyond(found, value, side):
                 return limit
             # a value between the known limit and its wall (never tried, or the first refused
-            # value): search that gap
+            # value), or past the value refused when the limit was found (a number the dialog
+            # built: build_typed_past): search that gap
             good, good_known = limit, True
         self.searches += 1
         seen = progress if progress is not None else {}
@@ -723,9 +805,16 @@ class Limiter:
         if found is None:
             return False, None
         limit, wall = found[0], found[2]
-        if limit is None or (value - wall) * sign > 1e-12:
+        if limit is None:
+            return True, None
+        if (value - wall) * sign > 1e-12 and not self._beyond(found, value, side):
             return True, limit
         return False, None
+
+    def _beyond(self, found, value, side):
+        """True when `value`, refused, lies past the value refused when the limit `found` was
+        found, and this dialog builds such numbers (build_typed_past): its gap is searched."""
+        return self.build_typed_past and _past(found[1], value, side)
 
     def lower(self, key, failed, toward, unit=None):
         """The step itself does not build at `failed`, the limit found for these inputs (the

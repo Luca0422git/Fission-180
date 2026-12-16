@@ -189,6 +189,24 @@ class RefusalWordsTests(unittest.TestCase):
         self.assertIn("It would run past the end of a face", every)
         self.assertIn("smaller size", every)
 
+    def test_nowhere_at_any_size_is_not_too_big(self):
+        # (the face next to the edge ends right at it: no smaller size helps, and the words
+        # must not say "use a smaller size": the independent verifier, 2026-12-16)
+        from fission180 import value_limits
+
+        refused = fillet_robust.Refused("command not done", ["Edge1"], "nowhere")
+        text = fillet_robust.refusal_text(part(), refused, 1, "fillet", "Radius 0.5 mm is too big.")
+        self.assertTrue(text.startswith("This edge cannot be rounded at any size"), text)
+        self.assertNotIn("too big", text)
+        self.assertNotIn("smaller size", text)
+        self.assertFalse(value_limits.is_limit_error(text))  # (no search for a limit starts)
+        text = fillet_robust.in_the_way(part(), ["Edge1"], 3, "chamfer", "nowhere")
+        self.assertTrue(text.startswith("1 of the 3 edges cannot be bevelled at any size"), text)
+        self.assertIn("Leave it out: the other 2 have room.", text)
+        text = fillet_robust.in_the_way(part(), ["Edge1"], 2, "fillet", "nowhere")
+        self.assertIn("the other one has room", text)
+        self.assertFalse(value_limits.is_limit_error(text))
+
     def test_tangent_end_is_not_too_big(self):
         refused = fillet_robust.Refused("command not done", ["Edge5"], "tangent")
         text = fillet_robust.refusal_text(
@@ -323,6 +341,54 @@ class CornerTests(unittest.TestCase):
         self.assertNotIn("cannot be rounded", text)
         bevel = fillet_robust.in_the_way(part(), [], 2, "chamfer", "corner")
         self.assertIn("bevels of this size do not fit together", bevel)
+
+
+class FailedSizesTests(unittest.TestCase):
+    """A group refused at one size is not refused at a larger one without being built: a
+    round just past the rim of a ledge, cut flush by the wall, builds where a smaller one did
+    not (Luca's prism's foot: 3.59 mm refused once, then every size up to 4 mm, which all
+    build; the independent verifier, 2026-12-16)."""
+
+    def setUp(self):
+        self.saved = {name: getattr(fillet_robust, name) for name in ("_group", "_shape_key")}
+        fillet_robust._shape_key = lambda shape: ("part", id(shape))
+        fillet_robust._STATE["fails"].clear()
+        fillet_robust._STATE["suspects"] = []
+        self.calls = []
+
+        def group(kind, shape, work, part, tag, once, alone):
+            size = max(max(a, b) for _i, a, b in part)
+            self.calls.append(size)
+            return None if 3.585 < size < 3.6 else "built %g" % size
+
+        fillet_robust._group = group
+
+    def tearDown(self):
+        for name, value in self.saved.items():
+            setattr(fillet_robust, name, value)
+        fillet_robust._STATE["fails"].clear()
+        fillet_robust._STATE["suspects"] = []
+
+    def test_a_larger_size_is_built(self):
+        shape = part()
+        result, _blocked = fillet_robust._by_groups("fillet", shape, [(5, 3.59, 3.59)], None, None)
+        self.assertIsNone(result)
+        for size in (3.8, 3.61, 4.0):
+            result, _blocked = fillet_robust._by_groups(
+                "fillet", shape, [(5, size, size)], None, None
+            )
+            self.assertEqual(result, "built %g" % size)
+        self.assertEqual(self.calls, [3.59, 3.8, 3.61, 4.0])
+
+    def test_the_same_sizes_are_not_built_again(self):
+        shape = part()
+        fillet_robust._by_groups("fillet", shape, [(5, 3.59, 3.59)], None, None)
+        result, _blocked = fillet_robust._by_groups("fillet", shape, [(5, 3.59, 3.59)], None, None)
+        self.assertIsNone(result)
+        self.assertEqual(self.calls, [3.59])  # remembered at that very size
+        # another part (another hash) is built
+        fillet_robust._by_groups("fillet", part(), [(5, 3.59, 3.59)], None, None)
+        self.assertEqual(self.calls, [3.59, 3.59])
 
 
 class Checked:

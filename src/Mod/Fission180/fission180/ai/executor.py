@@ -23,7 +23,7 @@ import time
 
 import FreeCAD as App
 
-from .. import log, warn
+from .. import log, value_limits, warn
 from . import bridge_core, catalog, geometry_facts, progress, value_fit
 
 DEFAULT_IDS = {
@@ -591,13 +591,22 @@ class Context:
             if limited and (no_change or value_fit.is_limit(text)):
                 # (how long the refused call took: what one try of the search will take)
                 took = time.perf_counter() - began
-                extra = self._largest(doc, builder, step_id, before, shapes_before, took)
+                found = {}
+                extra = self._largest(doc, builder, step_id, before, shapes_before, took, found)
                 if extra:
                     text = text.rstrip()
                     if not text.endswith("."):
                         text += "."
                     return bridge_core.error_result(
                         "Not done (%s): %s%s" % (self.title, text, extra)
+                    )
+                if found.get("nothing") and not no_change:
+                    # not even the smallest value builds: the refusal must not tell the agent
+                    # to use a smaller one (the independent verifier, 2026-12-16)
+                    words, unit, smallest = found["nothing"]
+                    return bridge_core.error_result(
+                        "Not done (%s): %s"
+                        % (self.title, value_limits.no_smaller(text, words, smallest, unit))
                     )
             if not no_change:
                 return bridge_core.error_result("Not done (%s): %s" % (self.title, text))
@@ -715,15 +724,16 @@ class Context:
             builder.objects.pop(step_id, None)
         return ok
 
-    def _largest(self, doc, builder, step_id, before, shapes_before, per_try=0.0):
-        """The sentence giving the largest value that fits (value_fit), or "". The design
-        is left exactly as it was."""
+    def _largest(self, doc, builder, step_id, before, shapes_before, per_try=0.0, found=None):
+        """The sentence giving the largest value that fits (value_fit), or "" (`found`: see
+        value_fit.largest). The design is left exactly as it was."""
         try:
             return value_fit.largest(
                 self.tool,
                 self.args,
                 lambda args: self._trial(doc, builder, step_id, args, before, shapes_before),
                 per_try=per_try,
+                found=found,
             )
         except Exception as exc:
             warn("AI %s: the largest value that fits was not found (%s)" % (self.tool, exc))

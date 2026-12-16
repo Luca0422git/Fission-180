@@ -507,6 +507,9 @@ class BlendPanel(Panel):
         # whether its preview is still to come, and the sizes whose preview worked.
         self.limits = value_limits.Limiter()
         self.limits.key_now = self._limit_key_now  # a note goes when its inputs change
+        # a number typed past the size refused when a limit was found is built, not held:
+        # the sizes a fillet builds need not be one interval (value_limits.build_typed_past)
+        self.limits.build_typed_past = True
         self._edit = None
         self._edit_pending = False
         # Every size edited since the last preview that worked ((row, value name) -> "typed" /
@@ -2661,9 +2664,39 @@ class BlendPanel(Panel):
             self.schedule()
             return
         self._good_last = False
-        self._set_error(reason)
+        self._set_error(self._nothing_smaller(reason))
         self.show_status()
         self._hint.start()
+
+    def _nothing_smaller(self, reason):
+        """`reason`, a refusal of sizes as too big, once the search found that not even the
+        smallest size builds for any size edited since the last preview that worked: without
+        its advice to use a smaller size, saying that none fits (value_limits.no_smaller).
+        The red text and the greyed OK's tooltip said "use a smaller size" where nothing
+        smaller fitted (the independent verifier, 2026-12-16)."""
+        try:
+            if not value_limits.is_limit_error(reason):
+                return reason
+            pending = [(row, what) for row, what, _source in self._pending_sizes()]
+            if not pending:
+                return reason
+            for row, what in pending:
+                key = self._limit_key(row, what)
+                value = self._value(row, what)
+                good, _known = self._good_size(row, what, key, value)
+                if value <= good or self.limits.cached(key, value, good) != (True, None):
+                    return reason  # (a smaller size may fit, or it is not known yet)
+            row, what = pending[-1]
+            words = (
+                "size"
+                if len(pending) > 1
+                else (self._size_name(row, what) or NAMES.get(what, what)).lower()
+            )
+            smallest = MIN_DRAG if what != "angle" else 1.0
+            return value_limits.no_smaller(reason, words, smallest, self._unit(what))
+        except Exception as exc:
+            warn("%s size limit: %s" % (self.title, exc))
+            return reason
 
     def _step_built(self):
         """The step built a sound solid at the sizes now (FreeCAD's keeps an invalid one,
@@ -2863,6 +2896,17 @@ class BlendPanel(Panel):
                 which = self._size_name(row, what)
                 self._say("⚠ %s\n%s" % (self.error, "%s: %s" % (which, hint) if which else hint))
                 self._ok_state()  # (a greyed OK's tooltip says it too)
+            elif (
+                limit is None
+                and self.error
+                and self._error_for == self._sizes_key()
+                and self.limits.cached(key, size, good) == (True, None)
+            ):
+                # no smaller size builds either (the search tried down to `good`): the red
+                # text and the greyed OK's tooltip must not say "use a smaller size"
+                words = (self._size_name(row, what) or NAMES.get(what, what)).lower()
+                self._set_error(value_limits.no_smaller(self.error, words, good, self._unit(what)))
+                self.show_status()
         except Exception as exc:
             warn("%s size hint: %s" % (self.title, exc))
 
