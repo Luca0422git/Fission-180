@@ -8,6 +8,39 @@ problems are in [docs/fission180/known-issues.md](docs/fission180/known-issues.m
 Fission 180 was called **SciForge** until 0.1.0-beta.3.2.1; the sections below that one describe
 releases published under the old name (their tags are `sciforge-v...`).
 
+## 0.1.0-beta.4.5.0
+
+**A full build: VR comes to Fission 180, as a beta.** VR used to be a test version of its own (the
+Experimental: VR update line, 0.1.0-beta.4.3.2.vr.1 to .vr.4). It is now in every Fission 180, so the
+program itself changed: **Update now** downloads and runs the full installer (on Linux, the new
+AppImage), not the small update.
+
+### Added
+
+- **VR (beta).** UTILITIES > UTILITY > **VR (beta)**, or the View workspace's VR button, shows your
+  design in a VR headset at true size, with the laser as your mouse and the ribbon's menus on the
+  left controller (everything in the VR line's notes below, 0.1.0-beta.4.3.2.vr.1 to .vr.4). It is a
+  beta: tested with a Meta Quest 3 through Virtual Desktop on Windows only; SteamVR, Quest Link and
+  Windows Mixed Reality are not tested yet, and on Linux it needs an X11 desktop (not Wayland). The
+  first time you start it, a short box says so; **Start VR** starts it. How to try it:
+  docs/fission180/vr-view.md.
+
+### Changed
+
+- **One update line again.** The Experimental: VR line has ended, and Preferences > General > Updates
+  no longer shows "Updates from". **If you have a VR version (0.1.0-beta.4.3.2.vr.x)**, it does not
+  find this release by itself: choose Preferences > General > Updates > **Updates from: Fission 180**,
+  OK, then **Update now**. From then on you get the normal updates.
+
+### Fixed
+
+- **A sketch fillet keeps a line's own horizontal or vertical distance the right way round** in
+  FreeCAD's own part of the fillet too (0.1.0-beta.4.4.2 fixed Fission's part), so the shape never
+  turns over.
+- **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
+  arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
+  now wins, and the arrow is still grabbed anywhere else along it.
+
 ## 0.1.0-beta.4.4.2
 
 ### Added
