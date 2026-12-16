@@ -16,9 +16,10 @@ first preview, the search started, two builds in, the search ended):
     5 mm front face: held at 5.00 with either angle);
 
 and with a kernel that fits nothing (Two Distances, 50 then 2): the refusal stays and names
-the sizes the boxes show, OK is greyed with that reason as its tooltip and a click on it does
-nothing, the sizes are never changed; a size typed gives OK back at once, and once a size fits
-OK makes it."""
+the sizes the boxes show, without "too big" and with "No smaller size fits either" (the search
+found that not even the smallest builds: value_limits.no_smaller), OK is greyed with that
+reason as its tooltip and a click on it does nothing, the sizes are never changed; a size typed
+gives OK back at once, and once a size fits OK makes it."""
 
 import FreeCADGui as Gui
 from PySide import QtCore
@@ -90,6 +91,14 @@ CASES = [
 MESSAGE = "Distances %g mm and %g mm are too big here (a test kernel that fits no size)"
 
 
+def refusal(d1, d2):
+    """What the dialog says once its search found that no smaller size builds either: the
+    kernel's words without "too big", and that nothing smaller fits (down to 0.1 mm)."""
+    from fission180 import value_limits
+
+    return "⚠ " + value_limits.no_smaller(MESSAGE % (d1, d2), "size", 0.1)
+
+
 def fake_kernel(on):
     """Every build refused as too big, naming the sizes it was given (the one thing here that
     is not real input)."""
@@ -137,8 +146,12 @@ def nothing_refused():
     if p is None:
         h.check("fits nothing: the dialog", False)
         return
-    want = "⚠ " + MESSAGE % (50, 2)
-    h.check("fits nothing: the refusal names the sizes shown", r.red(p) == want, r.red(p))
+    want = refusal(50, 2)
+    h.check(
+        "fits nothing: the refusal names the sizes shown, and that nothing smaller fits",
+        r.red(p) == want and "too big" not in want and "No smaller size fits" in want,
+        r.red(p),
+    )
     h.check(
         "fits nothing: the boxes keep 50 and 2",
         (p.distance.value(), p.distance2.value()) == (50.0, 2.0),
@@ -163,7 +176,7 @@ def nothing_still():
     )
     if p is None:
         return
-    h.check("fits nothing: the same refusal", r.red(p) == "⚠ " + MESSAGE % (50, 2), r.red(p))
+    h.check("fits nothing: the same refusal", r.red(p) == refusal(50, 2), r.red(p))
     h.check(
         "fits nothing: the sizes never changed",
         (p.spec["sets"][0]["distance"], p.spec["sets"][0]["distance2"]) == (50.0, 2.0),
