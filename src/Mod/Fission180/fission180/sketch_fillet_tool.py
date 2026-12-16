@@ -52,7 +52,13 @@ FreeCAD's fillet drops the line's own length / X / Y dimension and the dimension
 corner; they are measured from the old corner point instead (a construction point on both,
 as the chamfer of a line and an arc keeps), so nothing moves (hold_corner_dimensions,
 2026-12-15). Such a corner is picked with points next to it, not the curves' middles
-(corner_refs: a middle could pick the line's other crossing with the arc's circle). The
+(corner_refs: a middle could pick the line's other crossing with the arc's circle). Curves
+joined at both ends (a D, a crescent, a lens) are rounded at either corner, as in Fusion
+(2026-12-16): FreeCAD's fillet takes the first joint it finds, start to start first, so the
+curves are given to it in the order that finds the corner asked for, and when they start
+together and end together one start is moved off the joint for the fillet (part_starts); its
+arc is put where the preview showed it if FreeCAD put it elsewhere (settle: a lens of two equal
+arcs), and a clockwise arc is first turned anticlockwise (anticlockwise). The
 first arc gets a Radius dimension, the others are Equal to it. FreeCAD's own fillet tool
 picks through FreeCAD's preselection, which never registered a click on CI's virtual screen
 (CI #123-#126): this tool computes its picks itself.
@@ -90,6 +96,8 @@ def curve_of(geometry):
     if kind == ARC:
         c = geometry.Center
         s, e = geometry.StartPoint, geometry.EndPoint
+        if geometry.Axis.z < 0:  # a clockwise arc (mirrored, imported): anticlockwise from its end
+            s, e = e, s
         return (
             "arc",
             _xy(c),
@@ -297,11 +305,14 @@ def joined_corner(sketch, picks, refs):
     return corner, ends
 
 
-def _freecad_joint(sketch, g1, g2):
+def _freecad_joint(sketch, g1, g2, geometry=None):
     """The ends {(curve, end)} FreeCAD's fillet of curves `g1`, `g2` (in that order) rounds:
     the first joint of start-start, end-start, start-end, end-end within 1e-7 mm
-    (Part::createFilletGeometry), or None (it then takes the crossing nearest the picks)."""
-    a, b = sketch.Geometry[g1], sketch.Geometry[g2]
+    (Part::createFilletGeometry), or None (it then takes the crossing nearest the picks).
+    `geometry`: {curve: geometry} read instead of the sketch's (a curve as it would be)."""
+    geometry = geometry or {}
+    a = geometry[g1] if g1 in geometry else sketch.Geometry[g1]
+    b = geometry[g2] if g2 in geometry else sketch.Geometry[g2]
     for p1, p2 in ((1, 1), (2, 1), (1, 2), (2, 2)):
         if (_end_point(a, p1) - _end_point(b, p2)).Length < 1e-7:
             return {(g1, p1), (g2, p2)}
@@ -309,8 +320,123 @@ def _freecad_joint(sketch, g1, g2):
 
 
 class OtherCorner(RuntimeError):
-    """Two curves joined at both ends with their starts together (and their ends): FreeCAD's
-    fillet of curves always rounds the joint of their starts (_freecad_joint)."""
+    """FreeCAD's fillet of two curves joined at both ends would round the other corner than the
+    one asked for (_freecad_joint), and neither the curves' order nor part_starts changes
+    that. Not expected since part_starts (2026-12-16); kept as the safe refusal."""
+
+
+NUDGE = 1e-6  # mm: a curve's start moved this far along itself is off FreeCAD's joint (1e-7)
+PLACED = 1e-6  # mm (per mm of radius): FreeCAD's fillet arc this near the preview's is it
+
+
+def _along(geometry, d):
+    """The point `d` mm along a line or an arc from its start (on the curve itself)."""
+    if geometry.TypeId == LINE:
+        s, e = geometry.StartPoint, geometry.EndPoint
+        return s + (e - s) * (d / (e - s).Length)
+    return geometry.value(geometry.FirstParameter + d / geometry.Radius)
+
+
+def part_starts(sketch, g1, g2, on_corner, apply=True):
+    """Right before FreeCAD's fillet of two curves that start together and end together (a D:
+    a line and the arc round it, both from the bottom corner; a crescent of two arcs) at the
+    corner where they end (`on_corner`): FreeCAD's fillet takes the first joint it finds, start
+    to start first (Part::createFilletGeometry), so it always rounded the corner where they
+    start (until 2026-12-16 the second corner of a D was refused: Fusion rounds either). The
+    start of one of them (a line's first: it slides along itself) is moved NUDGE mm along the
+    curve, its line or circle unchanged (the fillet is the same): FreeCAD then finds only the
+    joint asked for, in either order of the curves. The tie at the starts stays; FreeCAD's own
+    solve when it trims, and close_starts after it, join them again. Right before: in an open
+    sketch every constraint deleted or added solves the sketch, which joins them again at
+    once. Returns (curve moved, the other curve), or None when no such move makes FreeCAD see
+    `on_corner`; `apply` False: nothing is moved (only whether it would do)."""
+    order = sorted((g1, g2), key=lambda g: sketch.Geometry[g].TypeId != LINE)
+    for geo in order:
+        g = sketch.Geometry[geo]
+        if g.TypeId not in (LINE, ARC) or g.length() <= 10 * NUDGE:
+            continue
+        p = _along(g, NUDGE)
+        moved = _with_end(g, 1, (p.x, p.y))
+        if _freecad_joint(sketch, g1, g2, {geo: moved}) == on_corner:
+            if apply:
+                set_geometry(sketch, {geo: moved})
+            return geo, (g2 if geo == g1 else g1)
+    return None
+
+
+def close_starts(sketch, parted):
+    """After FreeCAD's fillet: the start part_starts moved is put back on the other curve's
+    start (where they are tied), if FreeCAD's solve has not already done it."""
+    geo, other = parted
+    g = sketch.Geometry[geo]
+    at = sketch.Geometry[other].StartPoint
+    if (g.StartPoint - at).Length > 1e-12:
+        set_geometry(sketch, {geo: _with_end(g, 1, (at.x, at.y))})
+
+
+def anticlockwise(sketch, picks):
+    """Before FreeCAD's fillet: a clockwise arc of `picks` (its axis down: a mirrored or imported
+    arc) becomes the same arc running anticlockwise. The sketch numbers an arc's ends
+    anticlockwise either way (its start is where the anticlockwise run starts), so its
+    constraints and the solver read it as before. FreeCAD's fillet looks for the joint with
+    the arc's own start and end, which are the other way round for a clockwise arc: it refused
+    such an arc ("Not able to fillet") or would cut its far end (2026-12-16). Returns the arcs
+    turned."""
+    import Part
+
+    changes = {}
+    for geo in picks:
+        g = sketch.Geometry[geo]
+        if g.TypeId != ARC or g.Axis.z >= 0:
+            continue
+        c = g.Center
+        s, e = g.EndPoint, g.StartPoint  # (anticlockwise: from its end back to its start)
+        a = math.atan2(s.y - c.y, s.x - c.x)
+        b = math.atan2(e.y - c.y, e.x - c.x)
+        while b <= a:
+            b += 2 * math.pi
+        circle = Part.Circle(App.Vector(c.x, c.y, 0), App.Vector(0, 0, 1), g.Radius)
+        changes[geo] = Part.ArcOfCircle(circle, a, b)
+    if changes:
+        set_geometry(sketch, changes)
+    return sorted(changes)
+
+
+def settle(sketch, picks, arc, touches, centre, radius, originals):
+    """After FreeCAD's fillet of two curves joined at a corner (`picks`, cut there): its arc
+    where sketch_fillet_core puts it (`centre`, `radius`; the preview's), from touch point to
+    touch point (`touches`: {curve: point}), each curve as it was (`originals`) cut to its touch
+    point, FreeCAD's tangents tied to the arc's ends there. For when FreeCAD put its arc
+    elsewhere: a symmetric lens (two arcs of one radius) got the fillet asked for at one tip at
+    the other tip, whatever the pick points (2026-12-16: FreeCAD's two offset circles of one
+    radius gave it one crossing), and the solver then pulled the arcs there. Raises
+    RuntimeError when FreeCAD left a curve untied."""
+    import Sketcher
+
+    ends = {geo: _cut_end(sketch, geo, arc) for geo in picks}
+    if any(cut is None for cut, _j in ends.values()):
+        raise RuntimeError("FreeCAD's fillet left a curve without its tie")
+    g1, g2 = picks
+    want = {g1: 1, g2: 2}
+    made = _joint(touches[g1], touches[g2], (centre, radius))  # (the short way, anticlockwise)
+    if made is None:
+        want = {g1: 2, g2: 1}
+        made = _joint(touches[g2], touches[g1], (centre, radius))
+    if made is None:
+        raise RuntimeError("the fillet arc could not be placed")
+    changes = {arc: made}
+    for geo in picks:
+        changes[geo] = _with_end(originals[geo], ends[geo][0], touches[geo])
+    set_geometry(sketch, changes)
+    if all(ends[geo][1] == want[geo] for geo in picks):
+        return
+    for index in range(len(sketch.Constraints) - 1, -1, -1):  # FreeCAD's ties, the other way
+        c = sketch.Constraints[index]
+        if c.Type == "Tangent" and arc in (c.First, c.Second) and {c.First, c.Second} & set(picks):
+            sketch.delConstraint(index)
+    sketch.addConstraint(
+        [Sketcher.Constraint("Tangent", geo, ends[geo][0], arc, want[geo]) for geo in picks]
+    )
 
 
 CORNER = "corner"  # the old corner point, until the fillet / chamfer has made it
@@ -546,12 +672,28 @@ class SketchFillet(draw.DrawTool):
             return False
         return True
 
-    def _index(self, picks):
+    def _index(self, picks, refs=None):
+        """The picked corner of the curves `picks` (the one their points `refs` are next to:
+        the two corners of a D are of the same two curves, 2026-12-16: a click on the second
+        dropped the first), or None."""
         key = frozenset(picks)
-        for i, (p, _r) in enumerate(self.corners):
-            if frozenset(p) == key:
+        for i, (p, r) in enumerate(self.corners):
+            if frozenset(p) == key and (refs is None or self._same_corner(p, r, refs)):
                 return i
         return None
+
+    def _same_corner(self, picks, refs, other_refs):
+        """True when the pick points `refs` and `other_refs` on the curves `picks` name the
+        same corner (sketch_fillet_core.corner_at: the joint, else the crossing, nearest them)."""
+        try:
+            c1, c2 = self._curve(picks[0]), self._curve(picks[1])
+            a = core.corner_at(c1, c2, [tuple(x) for x in refs])
+            b = core.corner_at(c1, c2, [tuple(x) for x in other_refs])
+        except Exception:
+            return True
+        if a is None or b is None:
+            return True
+        return math.hypot(a[0] - b[0], a[1] - b[1]) <= core.JOINED
 
     def _what_at(self, snap):
         """What a click at the pointer takes: ("corner", picks, refs, point), ("crowded",
@@ -613,7 +755,7 @@ class SketchFillet(draw.DrawTool):
 
     def _toggle(self, picks, refs):
         """A corner clicked: added, or dropped when it is picked already."""
-        i = self._index(picks)
+        i = self._index(picks, refs)
         if i is not None:
             del self.corners[i]
             log("Fillet: a corner dropped (%d picked)" % len(self.corners))
@@ -676,7 +818,7 @@ class SketchFillet(draw.DrawTool):
                 found.append((ends, refs))
         for picks, refs in found:
             c1, c2 = self._curve(picks[0]), self._curve(picks[1])
-            if self._any_radius(c1, c2, refs) and self._index(picks) is None:
+            if self._any_radius(c1, c2, refs) and self._index(picks, refs) is None:
                 self.corners.append((list(picks), list(refs)))
         if not self.corners:
             return
@@ -833,7 +975,8 @@ class SketchFillet(draw.DrawTool):
         key = None
         if self.hover is not None:
             kind, what = self.hover[0], self.hover[1]
-            key = (kind, frozenset(what) if isinstance(what, list) else what)
+            # (where: the two corners of a D are of the same two curves)
+            key = (kind, frozenset(what) if isinstance(what, list) else what, self.hover[3])
         if key != self._hover_key:
             self._hover_key = key
             self._show()
@@ -969,7 +1112,7 @@ class SketchFillet(draw.DrawTool):
         hover = self.hover if self._grab is None else None
         if hover is not None and hover[0] == "corner":
             lines = [self.curve_points(g) for g in hover[1]]
-            if self._index(hover[1]) is not None:
+            if self._index(hover[1], hover[2]) is not None:
                 remove += lines  # a click drops it
             else:
                 marks += lines
@@ -1157,11 +1300,13 @@ class SketchFillet(draw.DrawTool):
         sketch = self.sketch
         g1, g2 = picks
         lines = all(sketch.Geometry[g].TypeId == LINE for g in (g1, g2))
+        if not lines:
+            anticlockwise(sketch, (g1, g2))  # (FreeCAD's fillet reads a clockwise arc wrongly)
         vrefs = [App.Vector(x, y, 0) for x, y in refs]
         c1, c2 = self._curve(g1), self._curve(g2)
         whole = core.takes_whole(c1, c2, r, refs[0], refs[1])
         originals = {g: sketch.Geometry[g].copy() for g in (g1, g2)}
-        kept, at = [], None
+        kept, at, on_corner, parted = [], None, set(), None
         if lines:
             keep_directions(sketch, (g1, g2))
         else:
@@ -1170,32 +1315,46 @@ class SketchFillet(draw.DrawTool):
             at, on_corner = joined_corner(sketch, (g1, g2), refs)
             joint = _freecad_joint(sketch, g1, g2) if at is not None else None
             if joint is not None and joint != on_corner:
-                # FreeCAD's fillet takes the first joint it finds (a D shape has two):
-                # the other order of the curves finds this one
-                if _freecad_joint(sketch, g2, g1) != on_corner:
-                    other = _end_point(sketch.Geometry[g1], 1)
-                    raise OtherCorner(
-                        "these two curves start together and end together; FreeCAD's sketch "
-                        "fillet only rounds the corner where they start, [%.6g, %.6g]"
-                        % (round(other.x, 6) + 0.0, round(other.y, 6) + 0.0)
-                    )
-                g1, g2 = g2, g1
-                vrefs.reverse()
-                refs = [refs[1], refs[0]]
-                c1, c2 = c2, c1
-                whole = (whole[1], whole[0])
+                # FreeCAD's fillet takes the first joint it finds (a D shape has two): the
+                # other order of the curves finds this one when one starts where the other
+                # ends; when they start together and end together, one start is moved off
+                # the joint for the fillet (part_starts)
+                if _freecad_joint(sketch, g2, g1) == on_corner:
+                    g1, g2 = g2, g1
+                    vrefs.reverse()
+                    refs = [refs[1], refs[0]]
+                    c1, c2 = c2, c1
+                    whole = (whole[1], whole[0])
+                else:
+                    parted = part_starts(sketch, g1, g2, on_corner, apply=False)
+                    if parted is None:
+                        raise OtherCorner(
+                            "FreeCAD's sketch fillet would round the other corner of these two "
+                            "curves, [%.6g, %.6g]" % (round(at[0], 6) + 0.0, round(at[1], 6) + 0.0)
+                        )
             kept = hold_corner_dimensions(sketch, (g1, g2), on_corner)
+            if parted is not None:  # (now: a constraint deleted above solved the sketch)
+                parted = part_starts(sketch, g1, g2, on_corner)
+                if parted is None:
+                    raise OtherCorner("FreeCAD's sketch fillet would round the other corner")
         before = len(sketch.Geometry)
         # FreeCAD's fillet: the arc, the curves trimmed to it, tangents; two lines keep
         # their corner as a construction point with its constraints (FreeCAD's tool too).
         # A curve the fillet takes whole: first a smaller one (a curve cut to nothing breaks
         # FreeCAD's corner constraints), then the curve is given back whole (give_back).
         sketch.fillet(g1, g2, vrefs[0], vrefs[1], r * 0.5 if any(whole) else r, True, lines, False)
+        if parted is not None:
+            close_starts(sketch, parted)
         new = list(range(before, len(sketch.Geometry)))
         arcs = [i for i in new if sketch.Geometry[i].TypeId == ARC]
         if len(arcs) != 1:
             raise RuntimeError("FreeCAD's sketch fillet did not round that corner")
         arc = arcs[0]
+        cut = {(g, _cut_end(sketch, g, arc)[0]) for g in (g1, g2)}
+        if on_corner and all(pos is not None for _g, pos in cut) and cut != on_corner:
+            raise RuntimeError("FreeCAD's sketch fillet rounded another corner of those curves")
+        if on_corner:
+            self._settle(g1, g2, arc, c1, c2, r * 0.5 if any(whole) else r, refs, originals)
         point = corner_dimensions_back(sketch, (g1, g2), at, kept)
         points = [i for i in new if sketch.Geometry[i].TypeId == POINT]
         found = getattr(self, "_corner_points", None)
@@ -1212,6 +1371,20 @@ class SketchFillet(draw.DrawTool):
         if construction:
             sketch.toggleConstruction(arc)
         return arc
+
+    def _settle(self, g1, g2, arc, c1, c2, r, refs, originals):
+        """FreeCAD's arc of a corner where two curves are joined is where the preview showed
+        it (sketch_fillet_core), else put there (settle)."""
+        try:
+            centre, t1, t2 = core.fillet(c1, c2, r, refs[0], refs[1])
+        except core.FilletError:
+            return
+        g = self.sketch.Geometry[arc]
+        off = math.hypot(g.Center.x - centre[0], g.Center.y - centre[1])
+        if off <= PLACED * max(1.0, r) and abs(g.Radius - r) <= PLACED * max(1.0, r):
+            return
+        settle(self.sketch, (g1, g2), arc, {g1: t1, g2: t2}, centre, r, originals)
+        log("Fillet: FreeCAD's arc was %.6g mm off; placed where the preview showed it" % off)
 
     def after_make(self, kept):
         count = len(self.made.get("arcs", [])) or 1

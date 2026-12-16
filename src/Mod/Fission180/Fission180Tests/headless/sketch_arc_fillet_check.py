@@ -24,6 +24,14 @@ corner   The AI's fillet took the curves' middles as the pick points; when the l
          (else the crossing nearest the point given): the line meeting the circle again at x = 22
          and at x = 20 (the line's middle), the plain case (the other crossing far away), and a D
          shape (a line and an arc joined at both ends) at each corner.
+
+Found by the verifier on 2026-12-16 (twice, and d_shape): curves joined at both ends. FreeCAD's
+fillet takes the first joint it finds, start to start first, so a D drawn the natural way (the
+line and the arc both start at the bottom corner) could only be rounded at that corner; the top
+one was refused ("FreeCAD's sketch fillet only rounds the corner where they start"). Now both, in
+either order: the verifier's D (fixed, the line's own height kept), a half circle closed by its
+diameter, a crescent of two arcs; also a lens of two equal arcs (FreeCAD put the fillet of one
+tip at the other) and a line with a clockwise arc (refused: "Not able to fillet").
 """
 
 import math
@@ -645,84 +653,285 @@ def _mid(g):
 
 
 def d_shape():
-    """A line and an arc joined at both ends: the corner asked for is rounded (FreeCAD's fillet
-    takes the first joint it finds: the curves are given to it the other way round when that
-    finds this one). Starts together and ends together (an arc under the line, both from left
-    to right): FreeCAD can only round the corner of their starts; the other one is refused with
-    the reason, and nothing changes."""
+    """A line and an arc joined at both ends (a half circle closed by its diameter): the corner
+    asked for is rounded, then the other one, through the AI and the Fillet tool. FreeCAD's
+    fillet takes the first joint it finds, start to start first: the curves are given to it the
+    other way round when one starts where the other ends; when they start together and end
+    together (the arc under the line, both from left to right) one start is moved off the joint
+    for the fillet (sketch_fillet_tool.part_starts). That corner was refused until 2026-12-16
+    ("FreeCAD's sketch fillet only rounds the corner where they start"); Fusion rounds both."""
     sk = _design("ArcFilletD")
     for pattern in ("over", "under"):
         for arc_before in (False, True):
             for at in ((10.0, 0.0), (-10.0, 0.0)):
-                tag = "D shape, the arc %s the line (%s first), the corner %s" % (
-                    pattern,
-                    "arc" if arc_before else "line",
-                    list(at),
-                )
+                for how in ("ai", "tool"):
+                    tag = "D shape, the arc %s the line (%s first), the corner %s, %s" % (
+                        pattern,
+                        "arc" if arc_before else "line",
+                        list(at),
+                        how,
+                    )
+                    _clear(sk)
+                    a1, a2 = (0.0, math.pi) if pattern == "over" else (math.pi, 2 * math.pi)
+                    if arc_before:
+                        arc = _arc(sk, (0, 0), 10.0, a1, a2)
+                        line = _line(sk, (-10, 0), (10, 0))
+                    else:
+                        line = _line(sk, (-10, 0), (10, 0))
+                        arc = _arc(sk, (0, 0), 10.0, a1, a2)
+                    g = sk.Geometry[arc]
+                    cons = [
+                        Sketcher.Constraint("Horizontal", line),
+                        Sketcher.Constraint("Coincident", arc, 3, -1, 1),
+                        Sketcher.Constraint("Radius", arc, 10.0),
+                    ]
+                    for lp, p in ((1, (-10, 0)), (2, (10, 0))):
+                        cons.append(Sketcher.Constraint("Coincident", line, lp, arc, _end_at(g, p)))
+                    sk.addConstraint(cons)
+                    _named(
+                        sk,
+                        Sketcher.Constraint("DistanceX", -1, 1, line, 2 if at[0] > 0 else 1, at[0]),
+                        "Corner",
+                        False,
+                    )
+                    App.ActiveDocument.recompute()
+                    if not _healthy(sk, tag + " before"):
+                        continue
+                    dof = sk.DoF
+                    other = (-at[0], 0.0)
+                    for step, corner in enumerate((at, other)):
+                        answer = _fillet(sk, how, [line, arc], corner, 2)
+                        _print(
+                            not answer["is_error"],
+                            "%s: corner %s done (%s)" % (tag, list(corner), answer["text"][:200]),
+                        )
+                        _healthy(sk, "%s, corner %s" % (tag, list(corner)))
+                        _print(
+                            sk.DoF <= dof,
+                            "%s, corner %s: degrees of freedom %d -> %d"
+                            % (tag, list(corner), dof, sk.DoF),
+                        )
+                        got = _ends(sk)
+                        stays = ", the other one stays" if step == 0 else ""
+                        _print(
+                            _r(corner) not in got and (step == 1 or _r(other) in got),
+                            "%s: corner %s rounded%s %s" % (tag, list(corner), stays, got),
+                        )
+                        fillets = [
+                            i
+                            for i, h in enumerate(sk.Geometry)
+                            if h.TypeId == ARC and abs(h.Radius - 2.0) < 1e-12
+                        ]
+                        tangent = all(_tangent_at_ends(sk, i) for i in fillets)
+                        _print(
+                            len(fillets) == step + 1 and tangent,
+                            "%s, corner %s: %d fillet arc(s), exactly R2, tangent at both ends"
+                            % (tag, list(corner), step + 1),
+                        )
+                    named = [c for c in sk.Constraints if c.Name == "Corner"]
+                    _print(
+                        len(named) == 1 and abs(_measured(sk, named[0]) - at[0]) < 1e-6,
+                        "%s: Corner kept, measured from the old corner point" % tag,
+                    )
+    App.closeDocument(App.ActiveDocument.Name)
+
+
+def _tangent_at_ends(sk, arc):
+    """The arc `arc` is tangent, at each of its ends, to the one other curve that ends there."""
+    g = sk.Geometry[arc]
+    for p in (g.StartPoint, g.EndPoint):
+        others = [
+            h
+            for i, h in enumerate(sk.Geometry)
+            if i != arc
+            and h.TypeId in (LINE, ARC)
+            and not sk.getConstruction(i)
+            and min((p - h.StartPoint).Length, (p - h.EndPoint).Length) < 1e-9
+        ]
+        if len(others) != 1:
+            return False
+        h = others[0]
+        if h.TypeId == LINE:
+            t = h.EndPoint - h.StartPoint
+        else:
+            q = p - h.Center
+            t = V(-q.y, q.x, 0)
+        radial = p - g.Center
+        if abs(t.dot(radial)) > 1e-9 * t.Length * radial.Length:
+            return False
+    return True
+
+
+# == twice: curves joined at both ends, both corners =========================================
+def _verifier_d(sk):
+    """The verifier's D (2026-12-16): drawn the natural way, the line (0,-8) up to (0,8), then
+    the arc round to the right (centre (6,0), R10) stored from (0,-8): the two start together
+    and end together. Fixed; the line's own height Height (16) names both corners."""
+    line = _line(sk, (0, -8), (0, 8))
+    arc = _arc(sk, (6, 0), 10.0, math.atan2(-8, -6), math.atan2(8, -6) + 2 * math.pi)
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", arc, 1, line, 1),
+            Sketcher.Constraint("Coincident", arc, 2, line, 2),
+            Sketcher.Constraint("Vertical", line),
+            Sketcher.Constraint("Radius", arc, 10.0),
+            Sketcher.Constraint("DistanceX", -1, 1, arc, 3, 6.0),
+            Sketcher.Constraint("DistanceY", -1, 1, arc, 3, 0.0),
+        ]
+    )
+    _named(sk, Sketcher.Constraint("DistanceY", line, 16.0), "Height")
+    return [line, arc], [(0.0, 8.0), (0.0, -8.0)], 2.0
+
+
+def _crescent(sk):
+    """Two arcs both from (-5,0) anticlockwise to (5,0) (centres (0,3) and (0,-3), one radius):
+    a crescent; they start together and end together. Fixed; Span, a reference from tip to
+    tip, names both corners."""
+    radius = math.sqrt(34.0)
+    inner = _arc(sk, (0, 3), radius, math.atan2(-3, -5), math.atan2(-3, 5))
+    outer = _arc(sk, (0, -3), radius, math.atan2(3, -5), math.atan2(3, 5) + 2 * math.pi)
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", inner, 1, outer, 1),
+            Sketcher.Constraint("Coincident", inner, 2, outer, 2),
+            Sketcher.Constraint("Radius", inner, radius),
+            Sketcher.Constraint("Radius", outer, radius),
+            Sketcher.Constraint("DistanceX", -1, 1, inner, 3, 0.0),
+            Sketcher.Constraint("DistanceY", -1, 1, inner, 3, 3.0),
+            Sketcher.Constraint("DistanceX", -1, 1, outer, 3, 0.0),
+            Sketcher.Constraint("DistanceY", -1, 1, outer, 3, -3.0),
+        ]
+    )
+    _named(sk, Sketcher.Constraint("DistanceX", inner, 1, inner, 2, 10.0), "Span", False)
+    return [inner, outer], [(5.0, 0.0), (-5.0, 0.0)], 1.0
+
+
+def _lens(sk):
+    """A lens of two arcs of one radius (centres (0,-3) and (0,3)), tips (5,0) and (-5,0): one
+    starts where the other ends. FreeCAD's fillet put the arc asked for at (5,0) at the other
+    tip whatever the pick points (its two offset circles of one radius met only once); the arcs
+    were pulled there (sketch_fillet_tool.settle, 2026-12-16). Fixed; Span names both tips."""
+    radius = math.sqrt(34.0)
+    upper = _arc(sk, (0, -3), radius, math.atan2(3, 5), math.atan2(3, -5))
+    lower = _arc(sk, (0, 3), radius, math.atan2(-3, -5), math.atan2(-3, 5))
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", upper, 2, lower, 1),
+            Sketcher.Constraint("Coincident", upper, 1, lower, 2),
+            Sketcher.Constraint("Radius", upper, radius),
+            Sketcher.Constraint("Radius", lower, radius),
+            Sketcher.Constraint("DistanceX", -1, 1, upper, 3, 0.0),
+            Sketcher.Constraint("DistanceY", -1, 1, upper, 3, -3.0),
+            Sketcher.Constraint("DistanceX", -1, 1, lower, 3, 0.0),
+            Sketcher.Constraint("DistanceY", -1, 1, lower, 3, 3.0),
+        ]
+    )
+    _named(sk, Sketcher.Constraint("DistanceX", lower, 1, lower, 2, 10.0), "Span", False)
+    return [upper, lower], [(5.0, 0.0), (-5.0, 0.0)], 1.0
+
+
+def _clockwise(sk):
+    """The line (-10,0)-(0,0) and an arc drawn clockwise through three points to (0,0) (centre
+    (3,-4), R5; its axis points down, as a mirrored or imported arc's): both end at the corner
+    (0,0). The sketch's start of such an arc is its anticlockwise start (its EndPoint); FreeCAD's
+    fillet looked for the joint with its own start and end and was refused ("Not able to
+    fillet"), the preview's maths read it as the rest of its circle (2026-12-16). The line's own
+    DistanceX Run (10) names the corner."""
+    line = _line(sk, (-10, 0), (0, 0))
+    turn = [math.radians(200.0), math.radians(160.0)]
+    points = [V(3 + 5 * math.cos(t), -4 + 5 * math.sin(t), 0) for t in turn] + [V(0, 0, 0)]
+    arc = sk.addGeometry(Part.ArcOfCircle(*points), False)
+    g = sk.Geometry[arc]
+    _print(g.Axis.z < 0, "a clockwise arc stays clockwise in the sketch (axis %s)" % g.Axis)
+    corner = 1 if (sk.getPoint(arc, 1) - V(0, 0, 0)).Length < 1e-7 else 2
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", line, 2, arc, corner),
+            Sketcher.Constraint("Horizontal", line),
+            Sketcher.Constraint("DistanceX", -1, 1, line, 1, -10.0),
+            Sketcher.Constraint("DistanceY", -1, 1, line, 1, 0.0),
+            Sketcher.Constraint("DistanceX", -1, 1, arc, 3, 3.0),
+            Sketcher.Constraint("DistanceY", -1, 1, arc, 3, -4.0),
+        ]
+    )
+    _named(sk, Sketcher.Constraint("DistanceX", line, 10.0), "Run")
+    return [line, arc], [(0.0, 0.0)], 1.0
+
+
+def twice():
+    """Shapes whose two curves are joined at both ends (and one clockwise arc): each corner in
+    either order, through the AI and the Fillet tool: the fillet exactly where the preview
+    shows it (sketch_fillet_core), exactly the radius asked for and tangent, nothing else
+    moved, the dimensions kept (measured from the old corner point), nothing redundant, the
+    degrees of freedom not more, one undo step each (undone: the shape as it was)."""
+    from fission180 import sketch_fillet_core as core
+
+    sk = _design("ArcFilletTwice")
+    doc = App.ActiveDocument
+    doc.UndoMode = 1
+    for label, shape in (
+        ("the verifier's D", _verifier_d),
+        ("a crescent", _crescent),
+        ("a lens of two equal arcs", _lens),
+        ("a line and a clockwise arc", _clockwise),
+    ):
+        for flip in (False, True):
+            for how in ("ai", "tool"):
                 _clear(sk)
-                a1, a2 = (0.0, math.pi) if pattern == "over" else (math.pi, 2 * math.pi)
-                if arc_before:
-                    arc = _arc(sk, (0, 0), 10.0, a1, a2)
-                    line = _line(sk, (-10, 0), (10, 0))
-                else:
-                    line = _line(sk, (-10, 0), (10, 0))
-                    arc = _arc(sk, (0, 0), 10.0, a1, a2)
-                g = sk.Geometry[arc]
-                cons = [
-                    Sketcher.Constraint("Horizontal", line),
-                    Sketcher.Constraint("Coincident", arc, 3, -1, 1),
-                    Sketcher.Constraint("Radius", arc, 10.0),
-                ]
-                for lp, p in ((1, (-10, 0)), (2, (10, 0))):
-                    cons.append(Sketcher.Constraint("Coincident", line, lp, arc, _end_at(g, p)))
-                sk.addConstraint(cons)
-                _named(
-                    sk,
-                    Sketcher.Constraint("DistanceX", -1, 1, line, 2 if at[0] > 0 else 1, at[0]),
-                    "Corner",
-                    False,
-                )
+                picks, corners, radius = shape(sk)
+                if flip:
+                    if len(corners) < 2:
+                        continue
+                    corners = corners[::-1]
+                tag = "%s, %s first, %s" % (label, list(corners[0]), how)
                 App.ActiveDocument.recompute()
                 if not _healthy(sk, tag + " before"):
                     continue
-                before_ends = _ends(sk)
-                count = len(sk.Geometry)
-                answer = _call(
-                    "sketch_modify",
-                    {"sketch": sk.Name, "kind": "fillet", "points": [list(at)], "radius": 2},
-                )
-                refused = pattern == "under" and at[0] > 0
-                if refused:
+                start = [g.copy() for g in sk.Geometry]
+                undo = doc.UndoCount
+                for corner in corners:
+                    step = "%s: corner %s" % (tag, list(corner))
+                    dof = sk.DoF
+                    before_ends = _ends(sk)
+                    before_dims = _dimensions(sk)
+                    c = [_curve(sk.Geometry[g]) for g in picks]
+                    expect = core.check(c[0], c[1], radius, *core.refs_at(c[0], c[1], corner))
+                    count = doc.UndoCount
+                    answer = _fillet(sk, how, picks, corner, radius)
+                    _print(not answer["is_error"], "%s: done (%s)" % (step, answer["text"][:240]))
                     _print(
-                        answer["is_error"]
-                        and "only rounds the corner where they start" in answer["text"]
-                        and "[-10, 0]" in answer["text"],
-                        "%s: refused with the reason (%s)" % (tag, answer["text"][:240]),
+                        doc.UndoCount == count + 1,
+                        "%s: one undo step (%d -> %d)" % (step, count, doc.UndoCount),
                     )
+                    _check_rounded(
+                        sk, step, picks, corner, radius, before_ends, dof, before_dims, None, expect
+                    )
+                    arcs = [
+                        i
+                        for i, g in enumerate(sk.Geometry)
+                        if g.TypeId == ARC and abs(g.Radius - radius) < 1e-12
+                    ]
                     _print(
-                        len(sk.Geometry) == count and _ends(sk) == before_ends,
-                        "%s: nothing changed %s" % (tag, _ends(sk)),
+                        arcs and all(_tangent_at_ends(sk, i) for i in arcs),
+                        "%s: exactly R%g, tangent at both ends %s" % (step, radius, arcs),
                     )
-                    _healthy(sk, tag + " (refused)")
-                    continue
-                _print(not answer["is_error"], "%s: done (%s)" % (tag, answer["text"][:200]))
-                _healthy(sk, tag)
-                got = _ends(sk)
-                other = (-at[0], 0.0)
+                while doc.UndoCount > undo:
+                    doc.undo()
+                sk.solve()
                 _print(
-                    _r(at) not in got and _r(other) in got,
-                    "%s: that corner is rounded, the other one stays %s" % (tag, got),
-                )
-                named = [c for c in sk.Constraints if c.Name == "Corner"]
-                _print(
-                    len(named) == 1 and abs(_measured(sk, named[0]) - at[0]) < 1e-6,
-                    "%s: Corner kept, measured from the old corner point" % tag,
+                    len(sk.Geometry) == len(start)
+                    and all(
+                        (a.StartPoint - b.StartPoint).Length < 1e-9
+                        and (a.EndPoint - b.EndPoint).Length < 1e-9
+                        for a, b in zip(sk.Geometry, start)
+                    ),
+                    "%s: undone, the shape is as it was" % tag,
                 )
     App.closeDocument(App.ActiveDocument.Name)
 
 
 def main():
-    for case in (keep, keep_more, corner, d_shape):
+    for case in (keep, keep_more, corner, d_shape, twice):
         try:
             case()
         except Exception as exc:

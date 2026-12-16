@@ -32,6 +32,18 @@ E  Luca's tab (the verifier, 2026-12-16), fully dimensioned at x 120-140, y -60 
    corner could not be picked): it lights up with its arc, the dot sits on it, the arrow
    stays unlit, and the click picks it. Further along the arrow, off the corners, the arrow
    still lights up and a press there grabs it.
+F  A D drawn the natural way (the verifier, 2026-12-16), fully dimensioned at x 160-176: the
+   line (160,-8) up to (160,8), the arc (centre (166,0), R10) round to the right, stored from
+   (160,-8): the two start together and end together. Its top corner first: hovered, it
+   lights up with its arc there (not at the bottom); clicked, 2, Tab, Enter: one arc of exactly
+   R2 at the top, tangent to both, the line's own Height (16) kept, nothing redundant, the
+   degrees of freedom not more, the tool ended without "the sketch did not take the fillet"
+   (FreeCAD's fillet only rounded the corner where they start; it was refused until then).
+   Ctrl+Z takes it back in one step, Ctrl+Y brings it again. Then the bottom corner the same
+   way: two R2 arcs, the D's line and arc where they were.
+G  The same D at x 190-206, the other order and in one go: its bottom corner clicked, then
+   its top one, 2, Tab, Enter: two R2 arcs (one Radius, the other Equal), both tangent, its
+   Height kept, nothing redundant; Ctrl+Z takes both back in one step, Ctrl+Y again.
 """
 
 import FreeCAD as App
@@ -486,6 +498,292 @@ def e_check():
     st.esc()
 
 
+# == F, G ===============================================================================
+def dee_points(x0):
+    """The D at x0: its top and bottom corners, and where the R2 arcs' centres go."""
+    top, bottom = V(x0, 8, 0), V(x0, -8, 0)
+    centres = {"top": V(x0 + 2, 48 ** 0.5, 0), "bottom": V(x0 + 2, -(48 ** 0.5), 0)}
+    return top, bottom, centres
+
+
+def dee_shape(x0, name):
+    """The verifier's D at x0: the line (x0,-8)-(x0,8), the arc about (x0 + 6, 0), R10, from
+    (x0,-8) anticlockwise round to (x0,8) (the two start together and end together); upright,
+    its own Height 16 (named `name`), the arc's centre and radius dimensioned (degrees of
+    freedom 0). Returns (line, arc)."""
+    import math
+
+    import Part
+    import Sketcher
+
+    top, bottom, _c = dee_points(x0)
+    sk = st.sketch()
+    line = sk.addGeometry(Part.LineSegment(bottom, top))
+    circle = Part.Circle(V(x0 + 6, 0, 0), V(0, 0, 1), 10.0)
+    arc = sk.addGeometry(
+        Part.ArcOfCircle(circle, math.atan2(-8, -6), math.atan2(8, -6) + 2 * math.pi)
+    )
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", arc, 1, line, 1),
+            Sketcher.Constraint("Coincident", arc, 2, line, 2),
+            Sketcher.Constraint("Vertical", line),
+            Sketcher.Constraint("Radius", arc, 10.0),
+            Sketcher.Constraint("DistanceX", -1, 1, arc, 3, x0 + 6.0),
+            Sketcher.Constraint("DistanceY", -1, 1, arc, 3, 0.0),
+        ]
+    )
+    index = sk.addConstraint(Sketcher.Constraint("DistanceY", line, 16.0))
+    sk.renameConstraint(index, name)
+    App.ActiveDocument.recompute()
+    return line, arc
+
+
+def dee_fillets(x0):
+    """The R2 arcs at the corners of the D at x0: {"top" / "bottom": (index, arc)}."""
+    _t, _b, centres = dee_points(x0)
+    out = {}
+    for i, g in arcs():
+        for name, centre in centres.items():
+            if abs(g.Radius - 2.0) < 1e-9 and st.vnear(g.Center, centre, 1e-6):
+                out[name] = (i, g)
+    return out
+
+
+def dee_ends(d):
+    sk = st.sketch()
+    return [p for i in d for p in (sk.Geometry[i].StartPoint, sk.Geometry[i].EndPoint)]
+
+
+def dee_tangent(arc, d):
+    """The arc is tangent, at each end, to the D's line or its R10 arc (`d`: their indices),
+    whichever ends there."""
+    sk = st.sketch()
+    ok = True
+    for p in (arc.StartPoint, arc.EndPoint):
+        radial = p - arc.Center
+        for i in d:
+            g = sk.Geometry[i]
+            if min((p - g.StartPoint).Length, (p - g.EndPoint).Length) > 1e-9:
+                continue
+            if g.TypeId == "Part::GeomLineSegment":
+                t = g.EndPoint - g.StartPoint
+            else:
+                q = p - g.Center
+                t = V(-q.y, q.x, 0)
+            ok = ok and abs(t.dot(radial)) <= 1e-9 * t.Length * radial.Length
+            break
+        else:
+            ok = False
+    return ok
+
+
+def dee_height(name):
+    """(type, value, driving, what it measures) of the D's Height dimension `name`."""
+    sk = st.sketch()
+    found = [c for c in sk.Constraints if c.Name == name]
+    if len(found) != 1:
+        return None
+    c = found[0]
+    a, b = sk.getPoint(c.First, int(c.FirstPos)), sk.getPoint(c.Second, int(c.SecondPos))
+    return c.Type, c.Value, bool(c.Driving), b.y - a.y
+
+
+def dee_fillet():
+    sk = st.sketch()
+    sk.solve()
+    s["d_dof"] = sk.DoF
+    si.menu_item("MODIFY", "Fillet")
+
+
+def dee_type():
+    t = st.tool()
+    h.check(
+        "%s the D's corner(s) picked" % s["d_tag"],
+        t is not None and len(t.corners) == s["d_count"],
+        t and t.corners,
+    )
+    st.keys("2\t")
+
+
+def dee_enter():
+    t = st.tool()
+    h.check("%s R2 as asked" % s["d_tag"], t is not None and t.held() == 2.0, t and t.held())
+    st.enter()
+
+
+def dee_made(tag, x0, d, name, want):
+    """After the fillet(s) on the D at x0: the R2 arcs `want` ({"top", ...}), each tangent;
+    the corners rounded, the others still sharp; the Height still measuring 16; the sketch
+    clean; not more degrees of freedom; the tool ended and the fillet taken."""
+    sk = st.sketch()
+    found = dee_fillets(x0)
+    h.check(
+        "%s arcs of exactly R2 at %s only" % (tag, sorted(want)), set(found) == set(want), found
+    )
+    h.check(
+        "%s ...tangent to the line and the arc" % tag,
+        all(dee_tangent(g, d) for _i, g in found.values()),
+    )
+    top, bottom, _c = dee_points(x0)
+    ends = dee_ends(d)
+    for which, corner in (("top", top), ("bottom", bottom)):
+        sharp = any(st.vnear(p, corner) for p in ends)
+        h.check(
+            "%s the %s corner %s" % (tag, which, "rounded" if which in want else "still sharp"),
+            sharp == (which not in want),
+            ends,
+        )
+    height = dee_height(name)
+    h.check(
+        "%s %s kept: 16, driving, measuring 16" % (tag, name),
+        height is not None and height[1] == 16.0 and height[2] and st.near(height[3], 16.0, 1e-9),
+        height,
+    )
+    st.sketch_ok(tag)
+    sk.solve()
+    h.check("%s degrees of freedom not more" % tag, sk.DoF <= s["d_dof"], (s["d_dof"], sk.DoF))
+    h.check("%s Enter (OK) ended the Fillet" % tag, st.tool() is None, st.tool_title())
+    h.check("%s ...and it was taken" % tag, "did not take" not in told(), told())
+
+
+F_X, G_X = 160.0, 190.0
+
+
+def f_shape():
+    s["f"] = dee_shape(F_X, "Height")
+    h.fit(iso=False)
+
+
+f_shape.done = lambda: st.sketch().solve() == 0
+f_shape.done_what = "the D to solve"
+
+
+def f_hover_top():
+    h.check("F Fission 180's Fillet runs", st.tool_title() == "Fillet", st.tool_title())
+    s["d_tag"], s["d_count"] = "F", 1
+    st.hover(dee_points(F_X)[0], towards=V(-1.0, 0.6, 0))
+
+
+def f_top():
+    top, bottom, _c = dee_points(F_X)
+    t = st.tool()
+    hover = t.hover if t is not None else None
+    h.check(
+        "F the D's top corner lights up as a corner",
+        hover is not None and hover[0] == "corner" and st.vnear(V(*hover[3], 0), top),
+        hover,
+    )
+    marks = st.preview().get("marks", [])
+
+    def by(corner):  # lit polylines lying wholly within 4 mm of the corner: its arc
+        return [
+            m
+            for m in marks
+            if len(m) > 2
+            and all(((x - corner.x) ** 2 + (y - corner.y) ** 2) ** 0.5 < 4 for x, y in m)
+        ]
+
+    h.check(
+        "F ...with its arc at the top corner (not the bottom one)",
+        len(by(top)) == 1 and not by(bottom),
+        [(m[0], m[-1]) for m in marks],
+    )
+    st.click(top, towards=V(-1.0, 0.6, 0))
+
+
+def f_check_top():
+    dee_made("F (top)", F_X, s["f"], "Height", {"top"})
+    h.shot("F-D-top-corner")
+    st.esc()
+    st.undo()
+
+
+def f_undone():
+    h.check("F Ctrl+Z takes it back in one step", not dee_fillets(F_X), dee_fillets(F_X))
+    top, bottom, _c = dee_points(F_X)
+    ends = dee_ends(s["f"])
+    h.check(
+        "F ...both corners sharp again",
+        sum(1 for p in ends if st.vnear(p, top) or st.vnear(p, bottom)) == 4,
+        ends,
+    )
+    st.redo()
+
+
+def f_redone():
+    h.check("F Ctrl+Y brings it again", set(dee_fillets(F_X)) == {"top"}, dee_fillets(F_X))
+
+
+def f_bottom():
+    h.check("F Fission 180's Fillet runs again", st.tool_title() == "Fillet", st.tool_title())
+    st.click(dee_points(F_X)[1], towards=V(-1.0, -0.6, 0))
+
+
+def f_check_both():
+    dee_made("F (both)", F_X, s["f"], "Height", {"top", "bottom"})
+    sk = st.sketch()
+    line, big = (sk.Geometry[i] for i in s["f"])
+    h.check(
+        "F the D's line and arc stay where they were",
+        abs(line.StartPoint.x - F_X) < 1e-9
+        and abs(line.EndPoint.x - F_X) < 1e-9
+        and st.vnear(big.Center, V(F_X + 6, 0, 0), 1e-9)
+        and abs(big.Radius - 10) < 1e-9,
+        (line.StartPoint, line.EndPoint, big.Center, big.Radius),
+    )
+    h.shot("F-D-both-corners")
+    st.esc()
+
+
+def g_shape():
+    s["g"] = dee_shape(G_X, "Height2")
+    h.fit(iso=False)
+
+
+g_shape.done = lambda: st.sketch().solve() == 0
+g_shape.done_what = "the second D to solve"
+
+
+def g_bottom():
+    h.check("G Fission 180's Fillet runs", st.tool_title() == "Fillet", st.tool_title())
+    s["d_tag"], s["d_count"] = "G", 2
+    st.click(dee_points(G_X)[1], towards=V(-1.0, -0.6, 0))
+
+
+def g_top():
+    t = st.tool()
+    h.check(
+        "G the bottom corner picked first", t is not None and len(t.corners) == 1, t and t.corners
+    )
+    st.click(dee_points(G_X)[0], towards=V(-1.0, 0.6, 0))
+
+
+def g_check():
+    dee_made("G", G_X, s["g"], "Height2", {"top", "bottom"})
+    sk = st.sketch()
+    mine = {i for i, _g in dee_fillets(G_X).values()}
+    radius = [c for c in sk.Constraints if c.Type == "Radius" and c.First in mine]
+    equal = [c for c in sk.Constraints if c.Type == "Equal" and {c.First, c.Second} <= mine]
+    h.check(
+        "G one Radius 2 and the other arc Equal to it",
+        len(radius) == 1 and st.near(radius[0].Value, 2.0) and len(equal) == 1,
+        (radius, equal),
+    )
+    st.esc()
+    st.undo()
+
+
+def g_undone():
+    h.check("G Ctrl+Z takes both back in one step", not dee_fillets(G_X), dee_fillets(G_X))
+    st.redo()
+
+
+def g_redone():
+    found = dee_fillets(G_X)
+    h.check("G Ctrl+Y brings both again", set(found) == {"top", "bottom"}, found)
+
+
 h.run(
     "sketch_fillet_corners",
     st.start_steps("FilletCorners")
@@ -523,6 +821,29 @@ h.run(
         e_type,
         e_held,
         e_check,
+        f_shape,
+        dee_fillet,
+        f_hover_top,
+        f_top,
+        dee_type,
+        dee_enter,
+        f_check_top,
+        f_undone,
+        f_redone,
+        dee_fillet,
+        f_bottom,
+        dee_type,
+        dee_enter,
+        f_check_both,
+        g_shape,
+        dee_fillet,
+        g_bottom,
+        g_top,
+        dee_type,
+        dee_enter,
+        g_check,
+        g_undone,
+        g_redone,
     ],
     paced_by="state",
 )
