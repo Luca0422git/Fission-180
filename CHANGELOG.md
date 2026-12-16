@@ -65,6 +65,10 @@ AppImage), not the small update.
   a piece of a panel that had already closed (Qt's Python layer kept a stale handle to it), which
   showed as "pop-up" warnings in the Report view and, rarely, a step that did not finish. Fission
   180 now lets go of those pieces as soon as it has used them.
+- **A Shell wall too thick for the part is refused with the largest that fits**, and nothing
+  changes. The AI's shell answered "Done" and left a broken solid for a wall thicker than an open
+  box; on round parts a wall thicker than the radius was built inside out (a cup's 30 mm wall was
+  held at 19.99 mm; the real limit is 9.99 mm).
 - **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
   arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
   now wins, and the arrow is still grabbed anywhere else along it.
