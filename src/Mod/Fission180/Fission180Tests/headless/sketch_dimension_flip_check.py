@@ -24,7 +24,8 @@ used up  R20 at a corner (the 20 mm side is used up and removed, sketch_used_up)
 arc      a line and an arc: Fission's own chamfer (_build_arc) kept the line's own DistanceX on
          the line it cut short, which pulled the shape out of place; now it and a dimension to
          the corner are measured from the old corner point. FreeCAD's fillet of a line and an
-         arc drops the line's own length (reported).
+         arc dropped them (only reported until the fix, 2026-12-16: sketch_fillet_tool.
+         hold_corner_dimensions; more in sketch_arc_fillet_check.py): now kept, the same way.
 trim     Trim's cut back (sketch_modify_tools.cut_back) moves a line's own dimension to the
          point that stays: at the start and at the end of the line, positive and negative.
 offset   Offset of the rectangle: the rectangle and its dimensions stay.
@@ -376,17 +377,27 @@ def line_and_arc():
         _clear(sk)
         _bulged(sk, line_first)
         _healthy(sk, tag + " before")
+        dof = sk.DoF
+        before = _dimensions(sk)
         ends = _ends(sk)
         answer = _call(
             "sketch_modify", {"sketch": sk.Name, "kind": "fillet", "points": [[40, 0]], "radius": 3}
         )
         _print(not answer["is_error"], "%s: the call is done (%s)" % (tag, answer["text"][:200]))
         _healthy(sk, tag)
+        _print(sk.DoF <= dof, "%s: degrees of freedom %d -> %d (not more)" % (tag, dof, sk.DoF))
         got = _ends(sk)
         kept = [p for p in ends if p != (40.0, 0.0)]
         _print(all(p in got for p in kept), "%s: nothing else moved %s" % (tag, got))
-        _info("%s: dimensions left %s (FreeCAD's fillet of a line and an arc drops the line's "
-              "own length and the ones on the corner)" % (tag, sorted(_dimensions(sk))))
+        # (FreeCAD's fillet of a line and an arc dropped them: reported only until 2026-12-16)
+        _same_dimensions(sk, tag, before)
+        corner = [i for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomPoint"]
+        named = {c.Name: c for c in sk.Constraints if c.Name in before}
+        _print(
+            len(corner) == 1
+            and all(corner[0] in (c.First, c.Second) for c in named.values()),
+            "%s: Run and ToCorner are measured from the old corner point" % tag,
+        )
     App.closeDocument(App.ActiveDocument.Name)
 
 

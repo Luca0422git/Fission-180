@@ -1196,11 +1196,18 @@ def _fillet(sketch, args, construction):
     corners = []
     for p in args["points"]:
         picks = _corner(sketch, p, "fillet")
-        refs = [tools.middle(sketch.Geometry[g]) for g in picks]
+        # the curves' middles for two lines (FreeCAD's corner fillet); points next to the
+        # corner for a line and an arc: the middles took the line's other crossing with the
+        # arc's circle when it was nearer (2026-12-15: sized there and refused)
+        refs = tools.corner_refs(sketch, picks, [_xy2(p)]) or [
+            tools.middle(sketch.Geometry[g]) for g in picks
+        ]
         corners.append((picks, refs))
     tool = _tool(tools.SketchFillet, sketch, corners=corners, _make_radius=float(args["radius"]))
     try:
         tools.SketchFillet.build(tool, construction)
+    except tools.OtherCorner as exc:
+        raise UserError("fillet: %s." % exc)
     except (RuntimeError, ValueError) as exc:
         raise UserError("fillet: %s (a smaller radius may fit)." % exc)
     made = tool.made or {}
