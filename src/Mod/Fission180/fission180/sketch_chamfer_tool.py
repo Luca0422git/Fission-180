@@ -49,7 +49,8 @@ from . import sketch_draw as draw
 from . import sketch_modify_tools as cut_tools  # (Trim's re-add: name, state, formula)
 from .compat import QtWidgets
 from .sketch_draw import ANGLE, LENGTH, Field
-from .sketch_fillet_tool import give_back, keep_directions, pointer_pixels, tell_later
+from .sketch_fillet_tool import CORNER, from_corner, give_back, keep_directions
+from .sketch_fillet_tool import pointer_pixels, tell_later
 from .sketch_geometry import set_geometry
 from .sketch_move_tool import _ACTIVE, ToolPanel
 
@@ -80,27 +81,6 @@ def _arc(geometry):
 def _unit(v):
     n = math.hypot(v[0], v[1])
     return (v[0] / n, v[1] / n) if n > 1e-12 else (1.0, 0.0)
-
-
-_CORNER = "corner"  # the old corner point, until _build_arc has made it
-
-
-def _from_corner(c, on_corner):
-    """A distance dimension (Distance, DistanceX, DistanceY) with an end on the corner a chamfer
-    of a line and an arc cuts (`on_corner`: those two ends) as a tuple (type, first, first pos,
-    second, second pos) measured from the old corner point (_CORNER) instead, in the same
-    direction: the point stays where the corner was, as FreeCAD's fillet of two lines moves
-    such dimensions. None for any other constraint there (it goes), and for a distance from
-    the corner to itself."""
-    if c.Type not in sketch_used_up.LENGTHS:
-        return None
-    refs = [
-        (_CORNER, 1) if (g, int(p)) in on_corner else (g, int(p))
-        for g, p in ((c.First, c.FirstPos), (c.Second, c.SecondPos))
-    ]
-    if refs[0] == refs[1]:
-        return None
-    return (c.Type, refs[0][0], refs[0][1], refs[1][0], refs[1][1])
 
 
 class SketchChamfer(draw.DrawTool):
@@ -817,7 +797,7 @@ class SketchChamfer(draw.DrawTool):
         chamfer line joins them, and the old corner stays as a construction point on both
         (where the line meets the arc's circle) with the values as dimensions from it. A
         distance dimension to the old corner and the line's own length / X / Y dimension are
-        measured from that point instead (_from_corner), so nothing moves."""
+        measured from that point instead (from_corner), so nothing moves."""
         import Part
         import Sketcher
 
@@ -844,7 +824,7 @@ class SketchChamfer(draw.DrawTool):
             c = sketch.Constraints[index]
             ends = {(c.First, c.FirstPos), (c.Second, c.SecondPos), (c.Third, c.ThirdPos)}
             if ends & on_corner:
-                spec = _from_corner(c, on_corner)
+                spec = from_corner(c, on_corner)
                 if spec is not None:
                     kept.append((c, spec, cut_tools._expression(sketch, index, c.Name)))
                 else:
@@ -881,7 +861,7 @@ class SketchChamfer(draw.DrawTool):
             ]
         )
         for old, spec, expression in reversed(kept):  # (in the order they were)
-            spec = tuple(corner if g == _CORNER else g for g in spec)
+            spec = tuple(corner if g == CORNER else g for g in spec)
             cut_tools._readd(sketch, old, spec, expression)
         on_line = sketch.addConstraint(
             Sketcher.Constraint("Distance", corner, 1, line_geo, line_pos, s_line)

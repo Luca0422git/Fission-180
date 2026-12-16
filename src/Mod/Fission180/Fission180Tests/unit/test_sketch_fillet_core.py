@@ -79,6 +79,75 @@ class LineAndArc(unittest.TestCase):
         self.assertTrue(near(points[-1], t2, 1e-9))
 
 
+class WhichCorner(unittest.TestCase):
+    """2026-12-15: the AI's fillet of a line and an arc took the curves' middles as the pick
+    points; the line (0,0)-(40,0) meets the arc's circle (about (31, 6)) again at x = 22, nearer
+    its middle than the corner (40, 0) where the two are joined, and the fillet was sized there
+    ("larger than the second curve", refused)."""
+
+    CENTRE = (31.0, 6.0)
+    RADIUS = math.hypot(9.0, 6.0)
+    # from the corner (40, 0) anticlockwise up to the top of its circle
+    TWICE = ("arc", CENTRE, RADIUS, math.atan2(-6.0, 9.0), math.pi / 2)
+    MIDDLES = ((20.0, 0.0), (31.0 + RADIUS * math.cos(0.4), 6.0 + RADIUS * math.sin(0.4)))
+
+    def test_the_middles_are_nearer_the_other_crossing(self):
+        crossings = sorted(core.crossings(BOTTOM, self.TWICE))
+        self.assertTrue(near(crossings[0], (22.0, 0.0)) and near(crossings[1], (40.0, 0.0)))
+        nearest = min(
+            crossings,
+            key=lambda p: sum(math.hypot(p[0] - q[0], p[1] - q[1]) for q in self.MIDDLES),
+        )
+        self.assertTrue(near(nearest, (22.0, 0.0)))
+
+    def test_joined_curves_meet_where_they_are_joined(self):
+        self.assertEqual(len(core.joined_at(BOTTOM, self.TWICE)), 1)
+        self.assertTrue(near(core.corner_of(BOTTOM, self.TWICE, *self.MIDDLES), (40.0, 0.0)))
+        self.assertTrue(near(core.corner_at(BOTTOM, self.TWICE, [(0.0, 0.0)]), (40.0, 0.0)))
+
+    def test_points_next_to_the_corner_round_it(self):
+        refs = core.refs_at(BOTTOM, self.TWICE, (40.0, 0.0))
+        for order in ((BOTTOM, self.TWICE, refs), (self.TWICE, BOTTOM, refs[::-1])):
+            c1, c2, (r1, r2) = order
+            centre, t1, t2 = core.check(c1, c2, 1.0, r1, r2)
+            self.assertLess(math.hypot(centre[0] - 40.0, centre[1]), 2.0)  # at (40, 0)
+            self.assertAlmostEqual(centre[1], 1.0)  # 1 above the line, inside the circle
+            self.assertAlmostEqual(
+                math.hypot(centre[0] - 31.0, centre[1] - 6.0), self.RADIUS - 1.0
+            )
+        self.assertEqual(core.takes_whole(BOTTOM, self.TWICE, 1.0, *refs), (False, False))
+
+    def test_the_plain_corner_is_the_same_as_with_the_middles(self):
+        refs = core.refs_at(BOTTOM, ARC, (40.0, 0.0))
+        a = core.check(BOTTOM, ARC, 4.0, *refs)
+        b = core.check(BOTTOM, ARC, 4.0, (20.0, 0.0), (44.4, 10.6))
+        for p, q in zip(a, b):
+            self.assertTrue(near(p, q, 1e-9))
+        self.assertAlmostEqual(
+            core.largest_radius(BOTTOM, ARC, refs[0], refs[1], 4.0),
+            core.largest_radius(BOTTOM, ARC, (20.0, 0.0), (44.4, 10.6), 4.0),
+        )
+
+    def test_a_d_shape_each_corner(self):
+        line = ("line", (-10.0, 0.0), (10.0, 0.0))
+        arc = ("arc", (0.0, 0.0), 10.0, 0.0, math.pi)  # over it, from (10, 0) to (-10, 0)
+        self.assertEqual(len(core.joined_at(line, arc)), 2)
+        for x in (10.0, -10.0):
+            corner = core.corner_at(line, arc, [(x, 0.0)])
+            self.assertTrue(near(corner, (x, 0.0)))
+            centre, _t1, _t2 = core.check(line, arc, 2.0, *core.refs_at(line, arc, corner))
+            self.assertAlmostEqual(centre[0], math.copysign(math.sqrt(60.0), x))
+            self.assertAlmostEqual(centre[1], 2.0)
+
+    def test_curves_not_joined_the_crossing_nearest_the_point(self):
+        line = ("line", (0.0, 0.0), (50.0, 0.0))  # through the circle, ends at neither crossing
+        circle = ("circle", (30.0, 0.0), 10.0)
+        self.assertEqual(core.joined_at(line, circle), [])
+        self.assertTrue(near(core.corner_at(line, circle, [(18.0, 1.0)]), (20.0, 0.0)))
+        self.assertTrue(near(core.corner_at(line, circle, [(41.0, 1.0)]), (40.0, 0.0)))
+        self.assertIsNone(core.refs_at(line, circle, (20.0, 0.0)))  # (not joined)
+
+
 class Largest(unittest.TestCase):
     """Luca's limits (2026-10-21): the largest fillet runs to the far end of a curve and
     takes it whole: found exactly, so no sliver of the curve is left."""

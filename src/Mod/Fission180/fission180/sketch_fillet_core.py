@@ -10,7 +10,11 @@ type the radius; the arc is tangent to both and the curves are trimmed to it.
 The rule (FreeCAD's createFilletGeometry, followed here so the preview is what gets
 made): each curve is offset by the radius towards the other curve's pick point; the
 fillet's centre is where the offsets cross, the crossing nearest to the two pick points;
-the arc touches each curve at the foot of the centre on it.
+the arc touches each curve at the foot of the centre on it. The corner is where the curves
+are joined (an end of each there: FreeCAD's fillet takes those ends first), else their
+crossing nearest the pick points (corner_of). A corner of a line and an arc (or two arcs)
+is picked with points next to it (refs_at), not the curves' middles: a middle can lie
+nearer the line's other crossing with the arc's circle (2026-12-15).
 
 Curves: ("line", a, b), ("arc", centre, radius, start angle, end angle) (anticlockwise
 from start to end, FreeCAD's arcs), ("circle", centre, radius). Points (x, y), angles in
@@ -317,19 +321,124 @@ def exact_limit(found, fits):
     return found
 
 
-def corner_of(c1, c2, ref1, ref2):
-    """Where the two curves meet (their crossing nearest the pick points), or None."""
-    pts = []
+def crossings(c1, c2):
+    """Where the two curves cross (a line runs on past its ends, an arc round its circle)."""
     if not is_round(c1) and not is_round(c2):
-        pts = _line_line(c1[1], _unit(_sub(c1[2], c1[1])), c2[1], _unit(_sub(c2[2], c2[1])))
-    elif is_round(c1) and is_round(c2):
-        pts = _circle_circle(c1[1], c1[2], c2[1], c2[2])
-    else:
-        line, circle = (c1, c2) if not is_round(c1) else (c2, c1)
-        pts = _line_circle(line[1], _unit(_sub(line[2], line[1])), circle[1], circle[2])
+        return _line_line(c1[1], _unit(_sub(c1[2], c1[1])), c2[1], _unit(_sub(c2[2], c2[1])))
+    if is_round(c1) and is_round(c2):
+        return _circle_circle(c1[1], c1[2], c2[1], c2[2])
+    line, circle = (c1, c2) if not is_round(c1) else (c2, c1)
+    return _line_circle(line[1], _unit(_sub(line[2], line[1])), circle[1], circle[2])
+
+
+def _nearest(points, near):
+    return min(points, key=lambda p: sum(_len(_sub(p, q)) for q in near))
+
+
+def corner_of(c1, c2, ref1, ref2):
+    """Where the two curves meet: where they are joined (an end of each there, as FreeCAD's
+    fillet takes them first; the joint nearest the pick points when they are joined at both
+    ends), else their crossing nearest the pick points; None when they do not meet."""
+    joints = joined_at(c1, c2)
+    if joints:
+        return _nearest(joints, (ref1, ref2))
+    pts = crossings(c1, c2)
     if not pts:
         return None
-    return min(pts, key=lambda p: _len(_sub(p, ref1)) + _len(_sub(p, ref2)))
+    return _nearest(pts, (ref1, ref2))
+
+
+# -- which corner (2026-12-15: a line and an arc whose circle crosses the line twice) ---------
+JOINED = 1e-6  # mm: an end this near an end of the other curve is joined to it
+
+
+def ends_of(curve):
+    """[start, end] of a line or an arc; [] for a circle (it has no ends)."""
+    if curve[0] == "line":
+        return [curve[1], curve[2]]
+    if curve[0] == "arc":
+        c, radius, s, e = curve[1], curve[2], curve[3], curve[4]
+        return [
+            _add(c, (radius * math.cos(s), radius * math.sin(s))),
+            _add(c, (radius * math.cos(e), radius * math.sin(e))),
+        ]
+    return []
+
+
+def joined_at(c1, c2, tol=JOINED):
+    """The points where an end of curve 1 lies on an end of curve 2: the curves are joined
+    there (a corner). Two for a line and an arc that close a D shape."""
+    out = []
+    for a in ends_of(c1):
+        for b in ends_of(c2):
+            if _len(_sub(a, b)) <= tol and all(_len(_sub(a, p)) > tol for p in out):
+                out.append(a)
+    return out
+
+
+def corner_at(c1, c2, near):
+    """The corner a fillet asked for at the points `near` (the corner point given, or the
+    clicks on the two curves) rounds: where the curves are joined (an end of each there; the
+    joint nearest `near` when there are two), else their crossing nearest `near`. None when
+    they neither meet nor cross."""
+    joints = joined_at(c1, c2)
+    if joints:
+        return _nearest(joints, near)
+    pts = crossings(c1, c2)
+    return _nearest(pts, near) if pts else None
+
+
+def _toward_far_end(curve, corner, d):
+    """The point `d` mm along `curve` from its end at `corner` towards its other end."""
+    if curve[0] == "line":
+        a, b = curve[1], curve[2]
+        far = a if _len(_sub(a, corner)) >= _len(_sub(b, corner)) else b
+        return _add(corner, _mul(_unit(_sub(far, corner)), d))
+    c, radius, s, e = curve[1], curve[2], curve[3], curve[4]
+    start, end = ends_of(curve)
+    turn = d / radius
+    # from the start the arc runs on anticlockwise; from the end, back clockwise
+    a = s + turn if _len(_sub(start, corner)) <= _len(_sub(end, corner)) else e - turn
+    return _add(c, (radius * math.cos(a), radius * math.sin(a)))
+
+
+def _length_of(curve):
+    if curve[0] == "line":
+        return _len(_sub(curve[2], curve[1]))
+    return curve[2] * ((curve[4] - curve[3]) % (2 * math.pi) or 2 * math.pi)
+
+
+def refs_at(c1, c2, corner):
+    """(ref1, ref2): a point on each curve next to `corner` (a point where the two are joined:
+    joined_at), on the part that stays. As the pick points they make fillet(), check() and
+    FreeCAD's fillet round that corner. The curves' middles (what FreeCAD's corner fillet
+    gives for two lines) can lie nearer the other crossing of a line and an arc's circle, and
+    the fillet was then sized (and refused) as if the corner were there (2026-12-15). Each
+    point is a quarter of the way to the nearer of the curve's other end and the curves'
+    other crossings (not more than a tenth of an arc's radius from the corner: FreeCAD
+    offsets the arc towards the side of the line's point that its tangent there shows).
+    None when the curves are not joined at `corner`."""
+    if not any(_len(_sub(corner, p)) <= JOINED for p in joined_at(c1, c2)):
+        return None
+    room = min(_length_of(c1), _length_of(c2))
+    others = [_len(_sub(p, corner)) for p in crossings(c1, c2)]
+    others = [d for d in others if d > JOINED]
+    if others:
+        room = min(room, min(others))
+    d = room / 4.0
+    for curve in (c1, c2):
+        if is_round(curve):
+            d = min(d, curve[2] / 10.0)
+    if d <= EPS:
+        return None
+    every = crossings(c1, c2) or [corner]
+    for _ in range(20):  # (a quarter always does; halved if rounding says otherwise)
+        refs = (_toward_far_end(c1, corner, d), _toward_far_end(c2, corner, d))
+        # the crossing nearest them is the corner: the fillet's centre is taken by that rule
+        if _len(_sub(_nearest(every, refs), corner)) <= max(JOINED, d * 1e-6):
+            return refs
+        d /= 2.0
+    return None
 
 
 def check(c1, c2, r, ref1, ref2):
