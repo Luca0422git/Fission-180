@@ -2702,15 +2702,36 @@ void SketchObject::transferFilletConstraints(int geoId1, PointPos posId1, int ge
 
             // Distance constraint on the line itself. Change it to point-point between the far end
             // of the line and the new corner
+            // FISSION180: in the line's own direction. A DistanceX / DistanceY of the line itself
+            // is end minus start; "far end to corner" reversed it when the corner was the line's
+            // start, and the solver turned the shape over to keep the value (a rectangle's side
+            // went from y = 20 to y = -20). The corner point stands in for the end that is cut,
+            // so the dimension stays "start to end".
             if (line1First) {
-                c->FirstPos = (posId1 == PointPos::start) ? PointPos::end : PointPos::start;
-                c->Second = originalCornerId;
-                c->SecondPos = PointPos::start;
+                if (posId1 == PointPos::start) {
+                    c->First = originalCornerId;
+                    c->FirstPos = PointPos::start;
+                    c->Second = geoId1;
+                    c->SecondPos = PointPos::end;
+                }
+                else {
+                    c->FirstPos = PointPos::start;
+                    c->Second = originalCornerId;
+                    c->SecondPos = PointPos::start;
+                }
             }
             if (line2First) {
-                c->FirstPos = (posId2 == PointPos::start) ? PointPos::end : PointPos::start;
-                c->Second = originalCornerId;
-                c->SecondPos = PointPos::start;
+                if (posId2 == PointPos::start) {
+                    c->First = originalCornerId;
+                    c->FirstPos = PointPos::start;
+                    c->Second = geoId2;
+                    c->SecondPos = PointPos::end;
+                }
+                else {
+                    c->FirstPos = PointPos::start;
+                    c->Second = originalCornerId;
+                    c->SecondPos = PointPos::start;
+                }
             }
         }
         else if (c->Type == Sketcher::PointOnObject) {
