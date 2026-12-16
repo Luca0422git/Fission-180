@@ -391,6 +391,15 @@ test there only checks that the border is asked for.
 - He wants results, not instructions: do what Claude can do itself (builds, releases, checks)
   and tell him what happened, in plain language.
 - Ask him only what only he can decide, in one message.
+- **His home server builds Linux, every time.** (2026-12-16) He said so for the vr.3 build
+  ("make sure you're running this on my server") and meant it for good; it was recorded only in
+  that release's MEMORY entry, so the 4.5.0 test builds were dispatched with `linux_runner=github`
+  and his server sat idle while GitHub's machine took ~50 min for what the server does in ~30
+  (6 min of compiling with its warm cache). Dispatch with `linux_runner=home-server`; a tag build
+  uses the server only when the repository variable `FISSION180_SELF_HOSTED` is `true` (this
+  session's proxy cannot read or set Actions variables or see the runner list: Luca sets it in
+  Settings > Secrets and variables > Actions > Variables). After a build, check the Linux job's
+  runner name is `grid-server`.
 
 ## Building for the Quest (Android) (2026-12-14)
 

@@ -40,6 +40,10 @@ Rules that are easy to forget:
 Lessons learned the hard way (the stories and commands: `docs/fission180/dev/lessons.md`; add to it):
 
 - Luca wants results, not instructions: do what you can do yourself (builds, releases, checks).
+- Builds: the Linux half runs on Luca's home server, always (`linux_runner=home-server` on every
+  dispatch of `fission180-build.yml`; never `github` unless Luca says so for that run). Windows has
+  no home machine yet and stays on GitHub's. Tag builds follow the repository variable
+  `FISSION180_SELF_HOSTED` (`true` = the server): check a tag build's Linux job ran on `grid-server`.
 - Anything that must look like a real thing (a controller, a device): start from a reference
   (an openly licensed model, photos, measurements), never from memory; compare the result with
   it before showing Luca; layout tests come from the reference's data. Low poly means low.
