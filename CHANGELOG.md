@@ -61,6 +61,10 @@ AppImage), not the small update.
   other was refused at every size).
 - **No "use a smaller size" when nothing smaller fits.** When no size fits at all, the red message,
   the greyed OK's tooltip and the AI's answer say so, and why when it is known.
+- **No more mix-ups after a panel closes.** Now and then Fission 180 took a newly opened window for
+  a piece of a panel that had already closed (Qt's Python layer kept a stale handle to it), which
+  showed as "pop-up" warnings in the Report view and, rarely, a step that did not finish. Fission
+  180 now lets go of those pieces as soon as it has used them.
 - **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
   arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
   now wins, and the arrow is still grabbed anywhere else along it.
