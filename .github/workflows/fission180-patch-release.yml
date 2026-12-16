@@ -161,7 +161,7 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           own="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import program_line; print(program_line())')"
           if [ "${own}" != "${LINE}" ]; then
-            echo "::error::${BRANCH}'s src/Mod/Fission180/LINE says ${own}, not ${LINE}."
+            echo "::error::${sha:0:10}'s src/Mod/Fission180/LINE says ${own}, not ${LINE}."
             exit 1
           fi
           tag="$(python3 -c 'import sys; sys.path.insert(0, "src/Mod/Fission180"); from fission180 import version_core as v; print(v.tag_for(sys.argv[1], sys.argv[2]) or "")' "${version}" "${LINE}")"
