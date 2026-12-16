@@ -177,6 +177,9 @@ class Inference:
         self.hovered_lines = []  # geometry indices of hovered lines (parallel)
         self.tool_points = []  # vertex keys of the shapes this tool run drew
         self.tool_on = False
+        # a commit came while the tool ran (tool_on), since the last _apply: the new curves
+        # are its shape (only those give up a stretch they share with a line: _absorb_twins)
+        self.tool_commit = False
         self.kind = None  # the shape the tool draws ("line", "rect"...), core.TOOLS
         self.tool_base = session.sketch.GeometryCount  # curves before this tool run
         self.placed = []  # points of the clicks since the shape began (about, see _plan)
@@ -960,6 +963,7 @@ class Inference:
             self.placed = []
             self.pending = []
             self.last_start = None
+            self.tool_commit = False
             QtCore.QTimer.singleShot(0, self._resync)
             QtCore.QTimer.singleShot(0, self.line_undone)
             return
@@ -973,6 +977,10 @@ class Inference:
                 pass
         if self._applying:
             return
+        if self.tool_on:
+            # committed while the drawing tool runs: its shape (FreeCAD's tool commits on
+            # its last click, after it has put its cursor away: the cursor cannot tell)
+            self.tool_commit = True
         points = self.current["points"]
         wanted = core.POINTS.get(self.kind, 0)
         last, last_px, last_step = self.last, self.last_px, self.last_step
@@ -1061,6 +1069,7 @@ class Inference:
 
     def _apply(self):
         self._queued = False
+        drawn, self.tool_commit = self.tool_commit, False
         session = self.session
         if session.closed:
             return
@@ -1085,7 +1094,8 @@ class Inference:
                 self._spline_ties(new, geos)
             if pending:
                 self._apply_shape(new, geos, pending[-1])
-            self._absorb_twins(new)
+            if drawn:
+                self._absorb_twins(new)
         except Exception as exc:
             warn("sketch inference: %s" % exc)
 
@@ -1094,7 +1104,13 @@ class Inference:
         up the stretch they share: lying wholly on it, it goes (that line is the side); running
         on past it, it stops at that line's end (no second line on top of it, which Trim and
         the profiles then trip over: Luca's sketch, 2026-12-15; sketch_used_up.merge). In a
-        step glued to the shape's; taken back when it would leave the sketch worse."""
+        step glued to the shape's; taken back when it would leave the sketch worse.
+
+        Only for what the drawing tool itself committed (tool_commit). The last command run
+        (recent.last(), which _tool reads) stays Line long after the tool has ended, so a
+        copy that Ctrl+V put on top of its original, an AI call or a script in the open sketch
+        were taken for a line drawn there and went at once (2026-12-16, sketch_qa E: Ctrl+C,
+        Ctrl+V of a line added nothing). Paste always adds, as in Fusion."""
         from . import sketch_used_up
 
         tool = self._tool()

@@ -7,6 +7,12 @@ have to move it are just not there").
 A rectangle (0,0)-(20,10). Its four lines selected, Ctrl+C, Ctrl+V: four more lines (on top of
 the first), Move/Copy runs with them as its Objects and its panel shows. X 30, Enter: the pasted
 rectangle at (30,0)-(50,10), the first one where it was, 8 lines, nothing else added.
+
+B  Ctrl+V while the Line tool runs, its first point clicked at (60, 30) (2026-12-16: the Line's
+   rule "a line drawn along a line already there gives up the stretch they share" took the four
+   copies, lying on the first rectangle, for lines the tool drew there, and they went at once):
+   four lines more, Move/Copy runs with them, each lies on a line of the first rectangle (the
+   click did not move them), no line from the click; Esc leaves them there.
 """
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -14,6 +20,7 @@ from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import sketch_input as si
 from Fission180Tests.gui import sketch_tools_steps as st
 from Fission180Tests.gui import widget_input as wi
 
@@ -78,8 +85,68 @@ def placed():
     h.shot("pasted-and-moved")
 
 
+# == B: Ctrl+V while the Line tool runs ==========================================================
+def _on_first(sk, i):
+    """Line i lies on one of the first rectangle's lines (0-3)."""
+    g = sk.Geometry[i]
+    for k in range(4):
+        o = sk.Geometry[k]
+        same = (g.StartPoint - o.StartPoint).Length + (g.EndPoint - o.EndPoint).Length
+        swapped = (g.StartPoint - o.EndPoint).Length + (g.EndPoint - o.StartPoint).Length
+        if min(same, swapped) < 1e-9:
+            return True
+    return False
+
+
+def b_line():
+    s["count_b"] = len(s["sk"].Geometry)
+    h.press(QtCore.Qt.Key_L)
+
+
+def b_first_point():
+    h.check("B: the Line tool runs", si.drawing())
+    st.click(V(60, 30, 0))
+
+
+def b_paste():
+    h.check("B: no line yet (one point clicked)", len(s["sk"].Geometry) == s["count_b"])
+    paste()
+
+
+def b_pasted():
+    sk = s["sk"]
+    h.wait_for(lambda: panel() is not None, "the MOVE/COPY panel")
+    count = s["count_b"]
+    h.check(
+        "B: Ctrl+V while the Line tool runs: four lines more",
+        len(sk.Geometry) == count + 4,
+        len(sk.Geometry) - count,
+    )
+    pasted = list(range(count, count + 4))
+    h.check(
+        "B: Move/Copy runs with the pasted lines",
+        moving() is not None and sorted(moving().objects) == pasted,
+        moving().objects if moving() else None,
+    )
+    h.check(
+        "B: each lies on a line of the first rectangle (not moved to the click)",
+        len(sk.Geometry) == count + 4 and all(_on_first(sk, i) for i in pasted),
+        [(g.StartPoint, g.EndPoint) for g in sk.Geometry[count:]],
+    )
+    st.esc()
+
+
+def b_left():
+    sk = s["sk"]
+    h.wait_for(lambda: panel() is None, "the panel to close")
+    h.check("B: Esc leaves them where they were pasted", len(sk.Geometry) == s["count_b"] + 4,
+            len(sk.Geometry) - s["count_b"])
+    h.check("B: the Line tool has ended", not si.drawing())
+
+
 h.run(
     "sketch_paste_move",
-    st.start_steps("PasteMove") + [rectangle, paste, move_runs, placed],
+    st.start_steps("PasteMove")
+    + [rectangle, paste, move_runs, placed, b_line, b_first_point, b_paste, b_pasted, b_left],
     paced_by="state",
 )

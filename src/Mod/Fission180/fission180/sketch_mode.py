@@ -2842,6 +2842,12 @@ def paste():
     sketch = editing_sketch()
     if sketch is None:
         return
+    session = current()
+    if session is not None and session.infer is not None:
+        # FreeCAD's paste ends a drawing tool still running: the copies are no shape of it
+        # (the Line's twin rule took a copy lying on its original away, sketch_infer
+        # _absorb_twins; nor are a half-drawn shape's clicks theirs)
+        session.infer.reset()
     before = len(sketch.Geometry)
     Gui.runCommand("Sketcher_Paste")
     new = list(range(before, len(sketch.Geometry)))
