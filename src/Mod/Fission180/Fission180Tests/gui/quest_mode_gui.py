@@ -1742,7 +1742,7 @@ def n_palette_seen():
 
     tools = _menu_state().get("tools", [])
     h.check("N the palette's UTILITIES tab has no VR item (VR is the only screen on the Quest)",
-            "VR" not in tools and "Preferences" in tools, tools)
+            "VR (beta)" not in tools and "VR" not in tools and "Preferences" in tools, tools)
     vv().context().open_panel.name = None
     vr_menus._choose_tab("solid")
 

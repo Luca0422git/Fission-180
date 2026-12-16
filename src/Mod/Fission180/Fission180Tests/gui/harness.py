@@ -2096,6 +2096,13 @@ def run(name, steps, check_errors_each_step=True, start_ms=2500, paced_by="timer
             home_notices_ui.reset_for_tests(True)
         except Exception as exc:
             print("[Fission 180] welcome line reset failed: %s" % exc, flush=True)
+        try:  # VR (beta)'s box before the first start shows once per profile: a fresh profile
+            # would show it in every scenario that starts VR (the vr_beta scenario asks for it)
+            from fission180 import vr_beta
+
+            vr_beta.reset_for_tests(True)
+        except Exception as exc:
+            print("[Fission 180] VR beta box reset failed: %s" % exc, flush=True)
         _tap = _ConsoleTap()
         new_errors()  # start-up messages are not the scenario's
         watchdog = state["watchdog"] = QtCore.QTimer()

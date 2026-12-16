@@ -114,7 +114,8 @@ class LeftOutTest(unittest.TestCase):
     def test_the_palette_loses_vr_and_publish_video_only(self):
         utility = core.keep_items(cfg.UTIL_UTILITY["items"], cfg.SEP)
         labels = flat_labels(utility)
-        self.assertNotIn("VR", labels)
+        self.assertIn("VR (beta)", flat_labels(cfg.UTIL_UTILITY["items"]))  # (the PC's label)
+        self.assertNotIn("VR (beta)", labels)
         self.assertIn("Preferences", labels)
         self.assertEqual(len(labels), len(flat_labels(cfg.UTIL_UTILITY["items"])) - 1)
         self.assertIsNot(utility[-1], cfg.SEP)  # (VR stood after a separator)

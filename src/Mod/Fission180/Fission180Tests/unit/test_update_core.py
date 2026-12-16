@@ -673,17 +673,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
-VR = "experimental-vr"
+TEST = "experimental-test"  # a pretend test line (LINES has only Fission 180 since VR joined it)
+TEST_PREFIX = "fission180-exp-test-v"
 MIXED = [
-    release_entry("fission180-exp-vr-v0.1.0-beta.4.3.2.vr.2", True),
-    release_entry("fission180-exp-vr-v0.1.0-beta.4.3.2.vr.1", True),
+    release_entry(TEST_PREFIX + "0.1.0-beta.4.3.2.t.2", True),
+    release_entry(TEST_PREFIX + "0.1.0-beta.4.3.2.t.1", True),
     release_entry("fission180-v0.1.0-beta.4.3.2", True),
     release_entry("fission180-v0.1.0-beta.4.3.1", True),
 ]
 
 
 class Lines(unittest.TestCase):
-    """docs/superpowers/specs/2026-12-10-update-lines-design.md."""
+    """docs/superpowers/specs/2026-12-10-update-lines-design.md: the machinery of a second line,
+    with a pretend test line added to version_core.LINES for each test (the VR line, the only
+    one there was, ended in 0.1.0-beta.4.5.0: VRLineEnded below, test_vr_line_ended.py)."""
+
+    def setUp(self):
+        lines = uc.version_core.LINES  # (the copy update_core reads: other tests may reload it)
+        lines[TEST] = {"prefix": TEST_PREFIX, "label": "Experimental: Test"}
+        self.addCleanup(lines.pop, TEST, None)
 
     def check(self, installed_version, channel, line, installed_line, entries=MIXED):
         body = json.dumps(entries).encode()
@@ -693,45 +701,45 @@ class Lines(unittest.TestCase):
         tags = [r["tag"] for r in uc.parse_releases(MIXED)]
         self.assertEqual(tags, ["fission180-v0.1.0-beta.4.3.2", "fission180-v0.1.0-beta.4.3.1"])
 
-    def test_an_install_from_before_the_lines_ignores_vr_tags(self):
+    def test_an_install_from_before_the_lines_ignores_test_tags(self):
         # beta.4.3.1's rule: tags must start with fission180-v and parse as a version
         old = [e["tag_name"] for e in MIXED if e["tag_name"].startswith("fission180-v")]
         self.assertEqual(old, ["fission180-v0.1.0-beta.4.3.2", "fission180-v0.1.0-beta.4.3.1"])
 
     def test_each_entry_knows_its_line(self):
-        found = uc.parse_releases(MIXED, line=VR)
-        self.assertEqual([r["version"] for r in found], ["0.1.0-beta.4.3.2.vr.2", "0.1.0-beta.4.3.2.vr.1"])
-        self.assertEqual({r["line"] for r in found}, {VR})
+        found = uc.parse_releases(MIXED, line=TEST)
+        self.assertEqual([r["version"] for r in found], ["0.1.0-beta.4.3.2.t.2", "0.1.0-beta.4.3.2.t.1"])
+        self.assertEqual({r["line"] for r in found}, {TEST})
 
     def test_main_install_on_main_is_offered_newer_main(self):
         got = self.check("0.1.0-beta.4.3.1", uc.BETA, "main", "main")
         self.assertEqual((got["status"], got["release"]["version"]), ("newer", "0.1.0-beta.4.3.2"))
 
-    def test_main_install_choosing_vr_is_a_switch(self):
-        got = self.check("0.1.0-beta.4.3.2", uc.STABLE, VR, "main")
-        self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2.vr.2"))
+    def test_main_install_choosing_the_test_line_is_a_switch(self):
+        got = self.check("0.1.0-beta.4.3.2", uc.STABLE, TEST, "main")
+        self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2.t.2"))
 
-    def test_vr_install_on_vr_is_offered_newer_vr_and_stable_only_does_not_matter(self):
-        got = self.check("0.1.0-beta.4.3.2.vr.1", uc.STABLE, VR, VR)
-        self.assertEqual((got["status"], got["release"]["version"]), ("newer", "0.1.0-beta.4.3.2.vr.2"))
+    def test_test_install_on_its_line_is_offered_newer_and_stable_only_does_not_matter(self):
+        got = self.check("0.1.0-beta.4.3.2.t.1", uc.STABLE, TEST, TEST)
+        self.assertEqual((got["status"], got["release"]["version"]), ("newer", "0.1.0-beta.4.3.2.t.2"))
 
-    def test_vr_install_back_to_main_is_a_switch_even_to_a_lower_number(self):
-        got = self.check("0.1.0-beta.4.3.2.vr.2", uc.BETA, "main", VR)
+    def test_test_install_back_to_main_is_a_switch_even_to_a_lower_number(self):
+        got = self.check("0.1.0-beta.4.3.2.t.2", uc.BETA, "main", TEST)
         self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2"))
 
     def test_back_to_main_with_stable_only_still_finds_the_betas(self):
         # (review: a switch must never be blocked by the channel; every main release is a beta today)
-        got = self.check("0.1.0-beta.4.3.2.vr.2", uc.STABLE, "main", VR)
+        got = self.check("0.1.0-beta.4.3.2.t.2", uc.STABLE, "main", TEST)
         self.assertEqual((got["status"], got["release"]["version"]), ("switch", "0.1.0-beta.4.3.2"))
 
     def test_no_release_on_the_chosen_line(self):
         only_main = [e for e in MIXED if e["tag_name"].startswith("fission180-v")]
-        got = self.check("0.1.0-beta.4.3.2", uc.BETA, VR, "main", entries=only_main)
+        got = self.check("0.1.0-beta.4.3.2", uc.BETA, TEST, "main", entries=only_main)
         self.assertEqual(got["status"], "current")
 
     def test_a_switch_never_uses_the_small_update(self):
         release = make_release()
-        release["line"] = VR
+        release["line"] = TEST
         got = uc.plan(dict(OLD, line="main"), release, WINDOWS)
         self.assertEqual(got["kind"], "installer")
 
@@ -739,3 +747,41 @@ class Lines(unittest.TestCase):
         release = make_release()
         release["line"] = "main"
         self.assertEqual(uc.plan(dict(OLD, line="main"), release, WINDOWS)["kind"], "module")
+
+
+VR = "experimental-vr"
+VR_MIXED = [
+    release_entry("fission180-exp-vr-v0.1.0-beta.4.9.0.vr.1", True),  # (higher than any main one)
+    release_entry("fission180-exp-vr-v0.1.0-beta.4.3.2.vr.4", True),
+    release_entry("fission180-v0.1.0-beta.4.5.0", True),
+    release_entry("fission180-v0.1.0-beta.4.4.1", True),
+]
+
+
+class VRLineEnded(unittest.TestCase):
+    """VR joined the main line, as a beta, in 0.1.0-beta.4.5.0: the VR line's releases are never
+    offered, and the VR line named anywhere (LINE, Updates from) is Fission 180."""
+
+    def check(self, installed_version, channel, line, installed_line):
+        body = json.dumps(VR_MIXED).encode()
+        return uc.check(installed_version, channel, get=lambda url, **_: body, line=line, installed_line=installed_line)
+
+    def test_vr_tags_are_left_out_whatever_line_is_asked_for(self):
+        for line in (None, "main", VR):
+            tags = [r["tag"] for r in uc.parse_releases(VR_MIXED, line)]
+            self.assertEqual(tags, ["fission180-v0.1.0-beta.4.5.0", "fission180-v0.1.0-beta.4.4.1"], line)
+
+    def test_a_main_install_is_offered_main_never_vr(self):
+        got = self.check("0.1.0-beta.4.4.1", uc.BETA, "main", "main")
+        self.assertEqual((got["status"], got["release"]["tag"]), ("newer", "fission180-v0.1.0-beta.4.5.0"))
+
+    def test_updates_from_the_vr_line_is_the_main_line_and_no_switch(self):
+        got = self.check("0.1.0-beta.4.4.1", uc.BETA, VR, "main")
+        self.assertEqual((got["status"], got["release"]["tag"]), ("newer", "fission180-v0.1.0-beta.4.5.0"))
+        got = self.check("0.1.0-beta.4.5.0", uc.BETA, VR, VR)
+        self.assertEqual(got["status"], "current")
+
+    def test_a_vr_line_release_entry_plans_like_the_main_line(self):
+        release = make_release()
+        release["line"] = VR
+        self.assertEqual(uc.plan(dict(OLD, line=VR), release, WINDOWS)["kind"], "module")

@@ -67,26 +67,43 @@ new module in the old downloads: `tools/fission180/repack_module.sh`; the notes 
 release" (`make_release_files.py --patch-of`). A push to `develop` that changes these files runs a
 trial by itself.
 
-## Experimental: VR releases
+## The VR line (ended)
 
-The VR test builds (branch `experimental-vr`, Preferences > Updates from > Experimental: VR) are
-published by Claude when you say so (or by you, with a tap); `Release` is never moved for them
-and GitHub never shows them as the "Latest release".
+VR was tried on an update line of its own, **Experimental: VR** (branch `experimental-vr`, versions
+`<develop version>.vr.<n>`, tags `fission180-exp-vr-v<version>`, published by a workflow of its
+own and by this one's **line** choice). It joined the main line as **VR (beta)** in
+0.1.0-beta.4.5.0 and the line ended: the VR release workflow and the **line** choice are gone,
+`make_release_files.py` and `patch_release.py` refuse `--line experimental-vr`, and VR fixes go
+out as normal releases of Fission 180 (a patch when only Fission 180's own files changed, the full
+build when `src/Mod/Fission180XR` or anything else compiled changed). `src/Mod/Fission180/LINE`
+says `main`. The merge brought VR's compiled part (at the merge, core id `cac9877a23`: VR's last
+C++ commit, since the merged C++ is the VR branch's), which no release has: the first release after it,
+0.1.0-beta.4.5.0, is a full build, and this workflow refuses a patch until that is out.
 
-- **A full VR build**: Claude starts **Fission 180 build** on `experimental-vr` (nothing is
-  published). When it is green, Claude says so; then **Actions > Fission 180 VR release > Run
-  workflow > Run workflow** (nothing to fill in: it takes the newest green VR build that made
-  both the Windows installer and the Linux AppImage; a build of one platform only is skipped,
-  with a line saying so, and a build named in its box that lacks one is refused). About a
-  minute later the release `fission180-exp-vr-v<version>` is on the Releases page and every
-  Fission 180 that follows Experimental: VR offers it.
-- **A quick VR release** (only Fission 180's own files changed since the last VR release):
-  **Fission 180 patch release** run from the `experimental-vr` branch ("Use workflow from":
-  `Release`'s copy has no **line** choice) with **line** set to `experimental-vr`. Claude starts
-  it with `gh api` (`docs/fission180/dev/lessons.md`).
-- Both keep only the **3 newest VR releases** (older ones and their tags are deleted): Fission 180
-  installs out there look at GitHub's 10 newest releases, and many VR releases would hide the
-  normal ones from them.
-- VR versions are the develop version they are based on plus `.vr.<n>`: `0.1.0-beta.4.3.2.vr.1`,
-  `.vr.2`, ... (`src/Mod/Fission180/VERSION` on `experimental-vr`, with a CHANGELOG section like
-  any release); `src/Mod/Fission180/LINE` there says `experimental-vr`.
+Installs still on the VR line (0.1.0-beta.4.3.2.vr.x) look only at `fission180-exp-vr-v` tags, so
+they do not find 0.1.0-beta.4.5.0 by themselves: the person switches once (Updates from: Fission
+180, `docs/fission180/quick-update.md`, "The VR line ended"). For them to find it without that, it
+would take **one more release on the VR line**, nothing else:
+
+- tag `fission180-exp-vr-v0.1.0-beta.4.5.0` on the commit of `fission180-v0.1.0-beta.4.5.0`,
+  a pre-release that is not GitHub's "Latest release";
+- the files of `fission180-v0.1.0-beta.4.5.0`, unchanged and with the same names (installer,
+  portable `.7z`, AppImage, quick update zip, `fission180-release.json`, `SHA256SUMS.txt`).
+
+A VR install then offers 0.1.0-beta.4.5.0 as a newer version of its own line and installs it with
+the full installer or the AppImage (its compiled part differs, so never the quick update); the
+installed 0.1.0-beta.4.5.0 is on the main line from then on. The same release also brings a
+4.4.x install whose Updates from was set to Experimental: VR onto 0.1.0-beta.4.5.0. Not made by
+default (the switch in Preferences is enough for the few VR installs); no workflow makes it, and
+creating a release needs a token that may (Luca's own `gh` login, or `FISSION180_RELEASE_TOKEN` in
+a one-off workflow run), once 0.1.0-beta.4.5.0 is published:
+
+    R=Luca0422git/Fission-180; T=fission180-v0.1.0-beta.4.5.0; mkdir bridge
+    gh api repos/$R/releases/tags/$T --jq '.assets[] | "\(.id) \(.name)"' |
+      while read -r id name; do gh api -H "Accept: application/octet-stream" repos/$R/releases/assets/$id > "bridge/$name"; done
+    sha=$(gh api repos/$R/commits/$T --jq .sha)
+    gh release create fission180-exp-vr-v0.1.0-beta.4.5.0 --repo $R --target "$sha" --prerelease --latest=false \
+      --title "Fission 180 0.1.0-beta.4.5.0 (VR is part of Fission 180 now)" --notes "VR joined Fission 180 as a beta: see $T." bridge/*
+
+`Fission180Tests/unit/test_vr_line_ended.py` shows both ways with the update code those installs
+run.

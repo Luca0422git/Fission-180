@@ -1,22 +1,38 @@
-# VR (experimental, the Experimental: VR update line)
+# VR (beta)
 
 Your design in your VR headset at **true size**, and Fission's tools in your hands: the right
 controller's laser is the mouse, the left controller is a palette of menus (Luca's drafts:
 `docs/fission180/vr-ui-drafts/`; the design: `docs/superpowers/specs/2026-12-11-vr-port-design.md`).
 It works in all three looks (Dark, Light, Neon Lights).
 
+**VR is a beta.** It is in every Fission 180 from 0.1.0-beta.4.5.0 (before that it was a test
+version of its own, the Experimental: VR update line, which has ended). It works, but it is not
+finished, and it has been tested on one setup only:
+
+| Setup | Status |
+|---|---|
+| Meta Quest 3 through Virtual Desktop (its OpenXR runtime VDXR), Windows | Tested |
+| SteamVR, Quest Link (Meta's PC app), Windows Mixed Reality headsets | Not tested yet: may work |
+| Linux with an X11 desktop (GLX) | Runs; checked only with Monado's simulated headset (`tools/fission180/xr_check.sh`), no real headset yet |
+| Linux with Wayland | Does not work (only X11) |
+
+The first time you start VR, Fission 180 says the same in a box (**VR (beta)**) before anything
+starts: **Start VR** starts it (the box does not come again), **Cancel** starts nothing.
+
 ## Trying it (Windows, Meta Quest 3, Virtual Desktop)
 
-1. Get the VR version through Fission's own updates: Fission 180 Diagnostics (press S, type
-   "diagnostics") > **Experimental update lines** on, then Preferences > **Updates from** >
-   **Experimental: VR** > OK > **Update now** (`docs/fission180/quick-update.md`).
+1. Have Fission 180 0.1.0-beta.4.5.0 or later (Help > Check for Updates). Still on a VR version
+   of the old Experimental: VR line? Preferences > General > Updates > **Updates from: Fission
+   180** > OK > **Update now** brings you onto the normal versions, VR included
+   (`docs/fission180/quick-update.md`, "The VR line ended").
 2. On the PC, open the **Virtual Desktop Streamer**. In its settings, make **VDXR** (Virtual
    Desktop's own) the OpenXR runtime, and turn on forwarding **hand tracking** to PC apps if you
    want to use your hands (the exact names depend on your Virtual Desktop version).
 3. Put the headset on, open Virtual Desktop and connect to your PC. Stay on the desktop view.
 4. In Fission 180, open a design.
-5. Start VR: **UTILITIES > UTILITY > VR**, or the View workspace's **VR** button. Virtual
-   Desktop switches to Fission 180's VR view. VR stays on when you switch workspaces.
+5. Start VR: **UTILITIES > UTILITY > VR (beta)**, or the View workspace's **VR** button (the first
+   time, the **VR (beta)** box: **Start VR**). Virtual Desktop switches to Fission 180's VR view.
+   VR stays on when you switch workspaces.
 
 ## In the headset
 

@@ -30,7 +30,8 @@ __version__ = _read_version()
 
 def program_line(path=None):
     """The update line this Fission 180 is on (version_core.LINES): the file LINE next to VERSION
-    (only experimental branches have one; a quick update carries it). No file, or junk: main."""
+    (a quick update carries it). No file, junk, or a line that ended (experimental-vr, the VR
+    line until VR joined the main line in 0.1.0-beta.4.5.0): main."""
     from . import version_core
 
     try:

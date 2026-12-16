@@ -37,6 +37,8 @@ the front, the window closed, Fission 180's interface switched off) puts back ev
 as it was. Never lets an exception out of a command, timer or event handler.
 """
 
+import textwrap
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -47,7 +49,7 @@ NAME = "view"
 CONTROLS = "Fission180ViewControls"
 WORKSPACE_BUTTON = "Fission180ViewWorkspace"
 HOLOGRAM_BUTTON = "Fission180ViewHologram"
-VR_BUTTON = "Fission180ViewVR"  # experimental-vr: the design in a VR headset (vr_view)
+VR_BUTTON = "Fission180ViewVR"  # VR (beta): the design in a VR headset (vr_view, vr_beta)
 FISSION_BLUE = "#3fa9f5"  # Fission 180's blue (theme.DARK / LIGHT "accent")
 BLACK = "#000000"
 MARGIN = 12  # px from the window's corner to the buttons
@@ -706,7 +708,7 @@ def hologram_changed():
         warn("view workspace: Hologram: %s" % exc)
 
 
-# -- VR (experimental-vr) --------------------------------------------------------------------------
+# -- VR (beta) -------------------------------------------------------------------------------------
 def _vr_stop():
     from . import vr_view
 
@@ -722,15 +724,15 @@ def _escape():
 
 def toggle_vr():
     """The VR button: the design shown in View goes into the VR headset (vr_view), or back out
-    (the same as the VR command, Fission180_VR)."""
+    (the same as the VR command, Fission180_VR; the first start shows vr_beta's box first)."""
     try:
-        from . import vr_view
+        from . import vr_beta, vr_view
 
         view = _view()
         if view is None and not vr_view.running():
             warn("view workspace: VR: no 3D view")
             return False
-        return vr_view.toggle(view)
+        return vr_beta.start(lambda: vr_view.toggle(view))
     except Exception as exc:
         warn("view workspace: VR: %s" % exc)
         return False
@@ -833,10 +835,12 @@ class _Panel(QtWidgets.QWidget):
         try:
             from . import vr_view
 
-            if vr_view.available():  # (only builds with the VR module: experimental-vr)
-                self.vr = _Button(VR_BUTTON, "VR\nShow the design in your VR headset, at true size\n"
-                                  "(start Virtual Desktop or SteamVR first)", self)
-                self.vr.setText("VR")
+            if vr_view.available():  # (only builds with the VR module, Fission180XR)
+                from . import vr_beta
+
+                tip = "%s\n%s" % (vr_beta.LABEL, textwrap.fill(vr_beta.TIP, 60))
+                self.vr = _Button(VR_BUTTON, tip, self)
+                self.vr.setText("VR")  # (the button's face; its tooltip and the box say beta)
                 self.vr.setCheckable(True)
                 self.vr.clicked.connect(self._vr_clicked)
                 row.addWidget(self.vr)

@@ -39,7 +39,7 @@ the container's volumes, so its file time changes) and ccache's default `compile
 then treats it as a new compiler. Fixed with `compiler_check = content` (a local simulation: two
 builds with a freshly copied compiler hit 0/2 with mtime, 1/2 with content). `ignore_options` for
 conda's `*-prefix-map` flags is kept as a safety net. The `skip_scenarios` choice of the build
-workflow runs a build-machine test without the 9 GUI scenario parts (never on experimental-vr).
+workflow runs a build-machine test without the 9 GUI scenario parts (never on a tag build).
 
 **Result (2026-12-12, build run 48922882727 on develop):** with `compiler_check = content` the
 second build on the server hit 2,530 of 2,571 compiles (98.4 %): the compile took **6 min**

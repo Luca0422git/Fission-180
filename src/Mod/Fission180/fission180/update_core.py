@@ -172,8 +172,9 @@ def _safe_name(name):
 def parse_releases(data, line=None):
     """The releases of one update line (default: the main line), as [{"version", "tag", "line",
     "prerelease", "page", "assets": {file name: address}, "sizes": {file name: bytes}}] in the
-    order GitHub gave. Drafts, other lines' tags, entries that are no release tag and junk are
-    left out; ``data`` is the parsed JSON (anything else gives [])."""
+    order GitHub gave. Drafts, other lines' tags (also those of a line that ended: the VR line's
+    fission180-exp-vr-v... are never offered since VR joined the main line), entries that are no
+    release tag and junk are left out; ``data`` is the parsed JSON (anything else gives [])."""
     line = version_core.clean_line(line)
     found = []
     if not isinstance(data, list):

@@ -106,6 +106,16 @@ def _line_text():
         return "unknown"
 
 
+def test_lines():
+    """True when there is an update line besides Fission 180 to switch to (version_core.LINES)."""
+    try:
+        from . import version_core
+
+        return len(version_core.LINES) > 1
+    except Exception:
+        return False
+
+
 def experimental_lines():
     try:
         return bool(App.ParamGet(PARAMS).GetBool("ShowExperimentalLines", False))
@@ -152,15 +162,16 @@ def show():
             "and checks the 3D view's shader (about half a minute). Copy the result and send it."
         )
         check.clicked.connect(lambda: run_self_check(dialog, box))
-        lines = buttons.addButton("Experimental update lines", QtWidgets.QDialogButtonBox.ActionRole)
-        lines.setObjectName("Fission180ExperimentalLines")
-        lines.setCheckable(True)
-        lines.setChecked(experimental_lines())
-        lines.setToolTip(
-            "On: Preferences > General > Updates shows 'Updates from', where you can switch to\n"
-            "a test line such as Experimental: VR (less tested than the normal versions)."
-        )
-        lines.toggled.connect(set_experimental_lines)
+        if test_lines():  # (none since VR joined Fission 180 as a beta, 0.1.0-beta.4.5.0)
+            lines = buttons.addButton("Experimental update lines", QtWidgets.QDialogButtonBox.ActionRole)
+            lines.setObjectName("Fission180ExperimentalLines")
+            lines.setCheckable(True)
+            lines.setChecked(experimental_lines())
+            lines.setToolTip(
+                "On: Preferences > General > Updates shows 'Updates from', where you can switch to\n"
+                "a test line (less tested than the normal versions)."
+            )
+            lines.toggled.connect(set_experimental_lines)
         buttons.addButton(QtWidgets.QDialogButtonBox.Close)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)

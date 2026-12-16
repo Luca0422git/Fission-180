@@ -425,16 +425,32 @@ if __name__ == "__main__":
 
 
 class Lines(Fixture):
-    """Update lines: a VR release's tag is fission180-exp-vr-v<version>, made with --line."""
+    """Update lines: a test line's tag has its own prefix, made with --line (a pretend test line:
+    since VR joined the main line in 0.1.0-beta.4.5.0 Fission 180 is the only one); the VR line
+    ended and nothing is released on it any more."""
 
-    def test_a_vr_tag_with_its_line(self):
-        made = self.build(tag="fission180-exp-vr-v0.1.0-beta", line="experimental-vr")
-        self.assertIn('"tag": "fission180-exp-vr-v0.1.0-beta"', made["fission180-release.json"])
+    def setUp(self):
+        super().setUp()
+        lines = self.tool.version_core.LINES
+        lines["experimental-test"] = {"prefix": "fission180-exp-test-v", "label": "Experimental: Test"}
+        self.addCleanup(lines.pop, "experimental-test", None)
 
-    def test_a_vr_tag_without_its_line_is_refused(self):
+    def test_a_test_line_tag_with_its_line(self):
+        made = self.build(tag="fission180-exp-test-v0.1.0-beta", line="experimental-test")
+        self.assertIn('"tag": "fission180-exp-test-v0.1.0-beta"', made["fission180-release.json"])
+
+    def test_a_test_line_tag_without_its_line_is_refused(self):
+        with self.assertRaises(self.tool.ReleaseFilesError):
+            self.build(tag="fission180-exp-test-v0.1.0-beta")
+
+    def test_a_main_tag_on_the_test_line_is_refused(self):
+        with self.assertRaises(self.tool.ReleaseFilesError):
+            self.build(tag="fission180-v0.1.0-beta", line="experimental-test")
+
+    def test_nothing_is_released_on_the_vr_line_any_more(self):
+        for tag in ("fission180-exp-vr-v0.1.0-beta", "fission180-v0.1.0-beta"):
+            with self.assertRaises(self.tool.ReleaseFilesError) as caught:
+                self.build(tag=tag, line="experimental-vr")
+            self.assertIn("ended", str(caught.exception))
         with self.assertRaises(self.tool.ReleaseFilesError):
             self.build(tag="fission180-exp-vr-v0.1.0-beta")
-
-    def test_a_main_tag_on_the_vr_line_is_refused(self):
-        with self.assertRaises(self.tool.ReleaseFilesError):
-            self.build(tag="fission180-v0.1.0-beta", line="experimental-vr")

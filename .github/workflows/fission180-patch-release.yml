@@ -36,13 +36,6 @@ on:
           publishes nothing)
         type: boolean
         default: true
-      line:
-        description: >-
-          Which update line: main (the normal Fission 180, from develop) or experimental-vr
-          (the VR test builds, from the experimental-vr branch; Release is not moved)
-        type: choice
-        default: main
-        options: [main, experimental-vr]
   push:
     branches: [develop]
     paths:
@@ -59,10 +52,11 @@ permissions:
 
 env:
   PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
-  # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): main comes from
-  # develop and moves Release; experimental-vr comes from its branch and never touches Release.
-  LINE: ${{ inputs.line || 'main' }}
-  BRANCH: ${{ inputs.line == 'experimental-vr' && 'experimental-vr' || 'develop' }}
+  # Update lines (docs/superpowers/specs/2026-12-10-update-lines-design.md): the main line comes
+  # from develop and moves Release. It is the only line since VR joined it as a beta
+  # (0.1.0-beta.4.5.0); the Experimental: VR line (branch experimental-vr) ended.
+  LINE: main
+  BRANCH: develop
 
 jobs:
   # The checks, the base release, the new module (the quick update). A few minutes.
@@ -377,10 +371,6 @@ jobs:
           flags=()
           title="Fission 180 ${VERSION}"
           case "${VERSION}" in *-*) flags+=(--prerelease) ;; esac
-          if [ "${LINE}" != "main" ]; then  # a test line: never GitHub's "Latest release"
-            flags=(--prerelease --latest=false)
-            title="Fission 180 Experimental: VR ${VERSION}"
-          fi
           mapfile -t files < attach.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
             --title "${title}" --notes-file release-files/release-notes.md \
@@ -392,19 +382,3 @@ jobs:
         run: |
           gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/Release" -f sha="$SHA" -F force=false >/dev/null
           echo "Release is now ${SHA}" >> "$GITHUB_STEP_SUMMARY"
-
-      # At most 3 VR releases: installs in the field read only GitHub's 10 newest releases.
-      - name: Keep the 3 newest VR releases
-        if: env.PUBLISH == 'true' && env.LINE == 'experimental-vr'
-        env:
-          # (a dedicated token when Luca has stored one: on 2026-12-12 GitHub refused the workflow's own
-          # token with 403 "Resource not accessible by integration" although it had contents: write)
-          GH_TOKEN: ${{ secrets.FISSION180_RELEASE_TOKEN || github.token }}
-        run: |
-          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate > all-releases.json
-          python3 tools/fission180/vr_release.py prune --releases all-releases.json > old.txt
-          while read -r old; do
-            [ -n "$old" ] || continue
-            gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
-            echo "Deleted the older VR release ${old}" >> "$GITHUB_STEP_SUMMARY"
-          done < old.txt

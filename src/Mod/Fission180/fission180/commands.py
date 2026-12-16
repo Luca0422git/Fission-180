@@ -5,6 +5,7 @@ import FreeCADGui as Gui
 
 from . import config, icon_path, log, registry, warn
 from . import pointer
+from . import vr_beta  # (pure: its texts; FreeCAD and Qt only inside its functions)
 
 
 def active_body():
@@ -607,12 +608,13 @@ class Diagnostics(_Command):
 
 
 class VR(_Command):
-    """VR (experimental-vr): the design in front goes into the VR headset, or back out (the
-    same as the View workspace's VR button). VR is a mode of its own: it keeps running in any
-    workspace until this command, Close VR in its menu, or the headset ends it."""
+    """VR (beta): the design in front goes into the VR headset, or back out (the same as the View
+    workspace's VR button). VR is a mode of its own: it keeps running in any workspace until this
+    command, Close VR in its menu, or the headset ends it. The first start shows what the beta
+    means first (vr_beta)."""
 
-    title = "VR"
-    tip = "Show the design in your VR headset, at true size (start Virtual Desktop or SteamVR first)"
+    title = vr_beta.LABEL  # "VR (beta)"
+    tip = vr_beta.TIP
     icon = "ui/workspace_view.svg"
 
     def IsActive(self):
@@ -627,7 +629,7 @@ class VR(_Command):
         try:
             from . import vr_view
 
-            vr_view.toggle()
+            vr_beta.start(vr_view.toggle)
         except Exception as exc:
             warn("VR: %s" % exc)
 
