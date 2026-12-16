@@ -44,6 +44,7 @@ import FreeCAD as App
 from . import blend, bodies, fillet_core as core
 
 TYPE = "PartDesign::FeaturePython"
+OWN_LAW = ("variable", "asymmetric")  # radius types a set builds on its own (not _claims)
 FISSION180_TYPES = {"fillet": "FilletSets", "chamfer": "ChamferSets"}
 KIND_BY_TYPE = {v: k for k, v in FISSION180_TYPES.items()}
 SPEC = "Fission180Blend"
@@ -259,49 +260,80 @@ def turn_at(info, name, parameter):
     return turn, math.pi - turn
 
 
-def ordered_chain(info, name):
-    """The tangent chain of edge `name` in order from one end to the other, as
-    [(edge name, reversed)], starting at the end on the side of the picked edge's first
-    vertex (Fusion's position 0 is the start of the picked edge). Raises SetError for a
-    chain that closes on itself (it has no start and end)."""
-    chain = info.chain(name)
-    shape = info.shape
-    edges = {n: blend.element(shape, n) for n in chain}
+class _Vertices:
+    """Ids for the end points of a set's edges: points within 1e-6 mm are one vertex."""
 
-    def ends(n):
-        e = edges[n]
-        return e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter)
+    def __init__(self):
+        self.points = []
 
-    def touches(n, point):
-        return [m for m in chain if m != n and any((p - point).Length < 1e-6 for p in ends(m))]
+    def of(self, point, add=True):
+        for i, known in enumerate(self.points):
+            if (known - point).Length < 1e-6:
+                return i
+        if not add:
+            return None
+        self.points.append(point)
+        return len(self.points) - 1
 
-    start = None
-    closed = any((ends(n)[0] - ends(n)[1]).Length < 1e-6 for n in chain)  # a circle
-    for n in [] if closed else chain:
-        for point in ends(n):
-            if not touches(n, point):
-                start = (n, point)
-                break
-        if start:
-            break
-    if start is None:
-        raise core.SetError(
-            "This edge runs all the way round (a closed tangent chain): a Variable radius "
-            "needs an edge with a start and an end. Use Constant or Chord Length here."
-        )
-    order, seen = [], set()
-    current, at = start
-    while current is not None and current not in seen:
-        seen.add(current)
-        first, last = ends(current)
-        reversed_ = (first - at).Length > (last - at).Length
-        order.append((current, reversed_))
-        at = first if reversed_ else last
-        nxt = [m for m in touches(current, at) if m not in seen]
-        current = nxt[0] if nxt else None
-    if any(n == name and rev for n, rev in order):
-        order = [(n, not rev) for n, rev in reversed(order)]
-    return order
+
+def set_edges(info, refs, chain=True):
+    """The edges a Variable / Asymmetric set rounds: its picked edges (faces: their sharp
+    edges) in the order they were picked, then the edges tangent to them (Tangent Chain on)."""
+    names = list(blend.blended_edges(info, refs))
+    if chain:
+        for name in list(names):
+            for member in info.chain(name):
+                if member not in names:
+                    names.append(member)
+    return names
+
+
+def _end_points(edge):
+    return edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+
+
+class Layout:
+    """A Variable set's edges as runs (fillet_core.runs: edges that follow on end to end,
+    as far as a free end or a fork): `names`, `shapes` (the edges), `runs`, `smooth` (ids of
+    vertices where two of the set's edges go on smoothly), `vertices` (_Vertices)."""
+
+    def __init__(self, info, refs, chain=True):
+        self.names = set_edges(info, refs, chain)
+        self.shapes = [blend.element(info.shape, n) for n in self.names]
+        if any(e is None for e in self.shapes):
+            raise core.SetError("An edge of this set no longer exists. Pick it again.")
+        self.vertices = _Vertices()
+        data, ends = [], []
+        for edge in self.shapes:
+            a, b = _end_points(edge)
+            ids = (self.vertices.of(a), self.vertices.of(b))
+            ends.append(ids)
+            data.append((ids[0], ids[1], edge.Length))
+        self.runs = core.runs(data)
+        self.smooth = set()
+        meeting = {}
+        for i, ids in enumerate(ends):
+            for k, vertex in enumerate(ids):
+                meeting.setdefault(vertex, []).append((i, k))
+        for vertex, around in meeting.items():
+            if len(around) != 2:
+                continue
+            tangents = []
+            for i, k in around:
+                edge = self.shapes[i]
+                t = edge.tangentAt(edge.LastParameter if k else edge.FirstParameter)
+                if t.Length < TOL:
+                    break
+                t.normalize()
+                tangents.append(t)
+            if len(tangents) == 2 and abs(tangents[0].dot(tangents[1])) > math.cos(
+                math.radians(1.0)
+            ):
+                self.smooth.add(vertex)
+
+    def edges_of(self, run):
+        """[(name, edge, reversed)] of run `run` in its order."""
+        return [(self.names[i], self.shapes[i], rev) for i, rev in self.runs[run]["edges"]]
 
 
 def split_at(shape, points):
@@ -407,7 +439,7 @@ def _claims(info, rows, groups, taken):
     usable = [
         (i, row, refs)
         for i, (row, refs) in enumerate(zip(rows, groups))
-        if refs and row.get("radius_type") != "variable"
+        if refs and row.get("radius_type") not in OWN_LAW
     ]
     for faces in (False, True):
         for i, _row, refs in usable:
@@ -424,60 +456,73 @@ def _claims(info, rows, groups, taken):
     return out
 
 
+def variable_laws(info, row, refs, chain=True):
+    """(Layout, [law per run]) of a Variable row (fillet_core.run_laws). Raises SetError."""
+    layout = Layout(info, refs, chain)
+    if not layout.names:
+        raise core.SetError("Select the edges to round.")
+    laws = core.run_laws(
+        row.get("start", 1.0),
+        row.get("end", 1.0),
+        [list(p) for p in row.get("points", [])],
+        layout.runs,
+        layout.smooth,
+    )
+    return layout, laws
+
+
 def variable_plan(info, row, refs, chain=True):
     """(cut points, [(start point, end point, middle point, r at start, r at end)], rest) of
-    a Variable row: where its edge (and tangent chain) is cut and the radius at each piece's
-    ends. Tangent Chain off (`chain` False): only the picked edge carries the law; `rest`
-    are the other edges of its chain (OpenCASCADE rounds them anyway; they are put back
-    afterwards), each with the radius of the end it touches. Raises SetError."""
-    edges = blend.blended_edges(info, refs)
-    if len(edges) != 1:
-        raise core.SetError(
-            "A Variable radius set rounds one edge (with the edges tangent to it). Put the "
-            "other edges in a set of their own (+)."
-        )
-    points = core.variable_points(
-        row.get("start", 1.0), row.get("end", 1.0), [tuple(p) for p in row.get("points", [])]
-    )
-    order = ordered_chain(info, edges[0]) if chain else [(edges[0], False)]
-    shapes = [blend.element(info.shape, n) for n, _r in order]
-    cuts, pieces = core.split_plan([e.Length for e in shapes], points)
+    a Variable row: where its edges are cut and the radius at each piece's ends. Its edges
+    (any number, connected or not) fall into runs (fillet_core.runs): connected edges are
+    one run, Start Radius at its start, End Radius at its end, the radius straight with
+    length between them and its radius points, one radius at every corner; an edge on its
+    own is a run of its own. Each edge is cut at the radius points on it (generalFuse) and
+    every piece gets the radius at its two ends: OpenCASCADE runs its law between them.
+    Tangent Chain off (`chain` False): only the picked edges carry the law; `rest` are the
+    other edges of their chains (OpenCASCADE rounds them anyway; they are put back
+    afterwards), each with the radius of the corner it touches. Raises SetError."""
+    layout, laws = variable_laws(info, row, refs, chain)
+    cut_points, out = [], []
+    for k, law in enumerate(laws):
+        run = layout.edges_of(k)
+        lengths = [edge.Length for _n, edge, _r in run]
+        cuts, pieces = core.split_plan(lengths, law)
+        cut_points.extend(_point_on(run[i][1], run[i][2], f) for i, f in cuts)
+        bounds = layout.runs[k]["bounds"]
+        for i, s0, s1, r0, r1 in pieces:
+            span = bounds[i + 1] - bounds[i]
+            f0 = (s0 - bounds[i]) / span if span > TOL else 0.0
+            f1 = (s1 - bounds[i]) / span if span > TOL else 1.0
+            fm = (f0 + f1) / 2.0
+            _name, edge, rev = run[i]
+            out.append(
+                (
+                    _point_on(edge, rev, f0),
+                    _point_on(edge, rev, f1),
+                    _point_on(edge, rev, fm),
+                    r0,
+                    r1,
+                )
+            )
     rest = []
     if not chain:
-        picked = shapes[0]
-        first = picked.valueAt(picked.FirstParameter)
-        last = picked.valueAt(picked.LastParameter)
-        for name in info.chain(edges[0]):
-            if name == edges[0]:
-                continue
-            edge = blend.element(info.shape, name)
-            a, b = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
-            m = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
-            near_start = min((a - first).Length, (b - first).Length)
-            near_end = min((a - last).Length, (b - last).Length)
-            r = points[0][1] if near_start <= near_end else points[-1][1]
-            rest.append((a, b, m, r, r))
-    cut_points = [_point_on(shapes[i], order[i][1], f) for i, f in cuts]
-    total = sum(e.Length for e in shapes)
-    bounds = [0.0]
-    for e in shapes:
-        bounds.append(bounds[-1] + e.Length / total)
-    out = []
-    for i, s0, s1, r0, r1 in pieces:
-        span = bounds[i + 1] - bounds[i]
-        f0 = (s0 - bounds[i]) / span if span > TOL else 0.0
-        f1 = (s1 - bounds[i]) / span if span > TOL else 1.0
-        fm = (f0 + f1) / 2.0
-        edge, rev = shapes[i], order[i][1]
-        out.append(
-            (
-                _point_on(edge, rev, f0),
-                _point_on(edge, rev, f1),
-                _point_on(edge, rev, fm),
-                r0,
-                r1,
-            )
-        )
+        start = float(row.get("start", 1.0))
+        for name in layout.names:
+            for member in info.chain(name):
+                if member in layout.names or any(member == r[5] for r in rest):
+                    continue
+                edge = blend.element(info.shape, member)
+                a, b = _end_points(edge)
+                m = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+                ra, rb = [
+                    core.vertex_radius(layout.runs, laws, layout.vertices.of(p, add=False))
+                    for p in (a, b)
+                ]
+                ra = ra if ra is not None else (rb if rb is not None else start)
+                rb = rb if rb is not None else ra
+                rest.append((a, b, m, ra, rb, member))
+        rest = [r[:5] for r in rest]
     return cut_points, out, rest
 
 
@@ -542,12 +587,15 @@ def _local(base, result, wanted, chains):
 
 
 def _round_fillet_rows(shape, spec, groups):
-    """The Fillet type: every row, one OpenCASCADE run (a variable row cuts its edges at its
-    radius points first)."""
+    """The Fillet type: every row but the Asymmetric ones in one OpenCASCADE run (a variable
+    row cuts its edges at its radius points first); the Asymmetric rows' rounds, which
+    OpenCASCADE cannot make (they are not circular), from their swept cross-section on the
+    part before the step, cut from / added to that result (fillet_section.asymmetric)."""
     info = blend.ShapeInfo(shape)
     rows = spec.get("sets", [])
     cut_points, variable, taken = [], [], set()
-    for row, refs in zip(rows, groups):
+    asym, square, asym_rows = [], [], []
+    for i, (row, refs) in enumerate(zip(rows, groups)):
         if refs and row.get("radius_type") == "variable":
             chain = bool(row.get("tangent_chain", True))
             points, plan, rest = variable_plan(info, row, refs, chain)
@@ -556,6 +604,14 @@ def _round_fillet_rows(shape, spec, groups):
             # its edges (and their chain) belong to the variable set: other sets skip them
             for name in blend.blended_edges(info, refs):
                 taken.update(info.chain(name))
+        elif refs and row.get("radius_type") == "asymmetric":
+            chain = bool(row.get("tangent_chain", True))
+            found, ends = asymmetric_items(info, row, refs, chain)
+            known = {item[0] for item in asym}
+            asym.extend(item for item in found if item[0] not in known)
+            square.extend(ends)
+            asym_rows.append(i)
+            taken.update(set_edges(info, refs, chain))
     try:
         work = split_at(shape, cut_points) if cut_points else shape
     except Exception as exc:
@@ -597,8 +653,14 @@ def _round_fillet_rows(shape, spec, groups):
                 chains.append(edges(work)[index - 1])
                 if picked:
                     wanted.append(edges(work)[index - 1])
-    result = kernel("fillet", work, items, tag=shape.Tag)
-    if any(refs and not row.get("tangent_chain", True) for row, refs in zip(rows, groups)):
+    if not items:
+        result = shape  # (only Asymmetric rows)
+    else:
+        result = kernel("fillet", work, items, tag=shape.Tag)
+    if items and any(
+        refs and not row.get("tangent_chain", True) and row.get("radius_type") != "asymmetric"
+        for row, refs in zip(rows, groups)
+    ):
         try:
             result = _local(work, result, wanted, chains)
         except core.SetError:
@@ -608,7 +670,136 @@ def _round_fillet_rows(shape, spec, groups):
                 "With Tangent Chain off the round could not be stopped at the tangent edges "
                 "here (%s). Turn Tangent Chain on." % exc
             )
+    if asym:
+        from . import fillet_section
+
+        built, why = fillet_section.asymmetric(shape, asym, onto=result, square=square)
+        if built is None:
+            if why in ("size", "failed"):
+                raise KernelError("command not done")  # (_with_rows names the set)
+            raise core.SetError(_asymmetric_refusal(why, asym_rows, groups))
+        result = built
     return result
+
+
+def _asymmetric_refusal(why, asym_rows, groups):
+    """Why an Asymmetric round cannot be built here at any size (not "too big": no search for
+    the largest size that fits starts)."""
+    if why == "corner":
+        text = (
+            "An Asymmetric round cannot make this corner: where an outside edge and an inside "
+            "corner of the set meet, three of its edges meet at one point, or two of its "
+            "rounds would meet with a step. Put those edges in sets of their own (+), or use "
+            "Constant here."
+        )
+    else:
+        text = (
+            "An Asymmetric round is built from its cross-section swept along the edge: on "
+            "straight edges between flat faces, and on circular edges between flat, "
+            "cylindrical or conical faces round one axis, ending on flat faces. An edge of "
+            "this set is of another kind. Use Constant or Chord Length for it."
+        )
+    filled = [i for i, g in enumerate(groups) if g]
+    if len(filled) > 1 and len(asym_rows) == 1:
+        return "Set %d: %s" % (asym_rows[0] + 1, text)
+    return text
+
+
+# -- Asymmetric ---------------------------------------------------------------------------------
+def _face_name(info, face):
+    """ "FaceN" of a face of info's shape (a hash lookup kept on info)."""
+    index = getattr(info, "_fission180_faces", None)
+    if index is None:
+        index = {}
+        for i, candidate in enumerate(info.faces, start=1):
+            index.setdefault(blend._hash(candidate), []).append(i)
+        info._fission180_faces = index
+    for i in index.get(blend._hash(face), []):
+        if info.faces[i - 1].isSame(face):
+            return "Face%d" % i
+    return blend.face_name(info.shape, face)
+
+
+def asymmetric_faces(info, refs, chain=True, flip=False):
+    """{edge name: the face Distance 1 is measured on} of every edge an Asymmetric set rounds
+    (Distance 2: on the other face). The first picked edge measures it on its reference face,
+    as a Two Distances chamfer does (Flip: on the other); it stays on the same side along
+    edges that follow on, and two separate edges on one face have it on the same face
+    (fillet_core.d1_faces)."""
+    names = set_edges(info, refs, chain)
+    vertices = _Vertices()
+    data, faces_of = [], {}
+    for name in names:
+        edge = blend.element(info.shape, name)
+        faces = info.faces_of(name)
+        if edge is None or len(faces) != 2:
+            raise core.SetError("An edge of this set has no corner to round.")
+        keys = tuple(_face_name(info, f) for f in faces)
+        faces_of.update(zip(keys, faces))
+        a, b = _end_points(edge)
+        data.append((vertices.of(a), vertices.of(b), keys))
+
+    def reference(i):
+        frame = info.frame(names[i])
+        if frame is None:
+            return data[i][2][0]
+        return _face_name(info, frame["faces"][blend.reference_face(info, names[i], flip)])
+
+    chosen = core.d1_faces(data, reference)
+    return {name: faces_of.get(key) for name, key in zip(names, chosen)}
+
+
+def asymmetric_items(info, row, refs, chain=True):
+    """([(edge index, distance on the edge's first face, on its other face)], [points])
+    of an Asymmetric row for fillet_section.asymmetric (the faces in blend.faces_of's order,
+    as it reads them); the points are the ends where an unpicked edge goes on smoothly
+    (Tangent Chain off: the round is cut square there). Raises SetError."""
+    d1 = float(row.get("distance", 1.0))
+    d2 = float(row.get("distance2", d1))
+    if d1 <= 0 or d2 <= 0:
+        raise core.SetError("A distance must be more than 0 mm.")
+    sides = asymmetric_faces(info, refs, chain, bool(row.get("flip")))
+    items, square = [], []
+    for name, face in sides.items():
+        edge = blend.element(info.shape, name)
+        first = blend.faces_of(info.shape, edge)
+        a, b = (d1, d2) if face is not None and first[0].isSame(face) else (d2, d1)
+        items.append((_index(name), a, b))
+    if not chain:
+        ends = [p for name in sides for p in _end_points(blend.element(info.shape, name))]
+        for name in sides:
+            for member in info.chain(name):
+                if member in sides:
+                    continue
+                for p in _end_points(blend.element(info.shape, member)):
+                    if any((p - q).Length < 1e-6 for q in ends):
+                        square.append(p)
+    return items, square
+
+
+def asymmetric_spots(info, row, refs, chain=True):
+    """The drag arrows of an Asymmetric row: on its first picked edge, one lying on each
+    face, each setting the distance measured on that face (as a Two Distances chamfer's)."""
+    names = blend.blended_edges(info, refs[:1]) or blend.blended_edges(info, refs)
+    data = info.frame(names[0]) if names else None
+    if data is None:
+        return []
+    try:
+        face = asymmetric_faces(info, refs, chain, bool(row.get("flip"))).get(names[0])
+    except core.SetError:
+        face = None
+    index = 1 if face is not None and data["faces"][1].isSame(face) else 0
+
+    def side(i, what):
+        return {
+            "what": what,
+            "point": data["point"],
+            "direction": data["into"][i],
+            "lift": data["normals"][i],
+            "per_unit": 1.0,
+        }
+
+    return [side(index, "distance"), side(1 - index, "distance2")]
 
 
 def _chamfer_rows(shape, spec, groups):
@@ -976,6 +1167,14 @@ def _too_big(spec, i):
             "A radius of this variable round is too big here: the round does not fit on the "
             "faces next to the edge. Make the start, end or point radii smaller."
         )
+    if rtype == "asymmetric":
+        d1, d2 = float(row.get("distance", 1.0)), float(row.get("distance2", 1.0))
+        if abs(d1 - d2) < 1e-12:
+            return blend.too_big("fillet", "distance", d1)
+        return (
+            "Distances %s and %s are too big here: the round does not fit on the faces next "
+            "to it." % (blend.size_text(d1), blend.size_text(d2))
+        )
     return blend.too_big("fillet", "radius", float(row.get("radius", 1.0)))
 
 
@@ -1030,6 +1229,9 @@ def size_props(spec):
             out["Size%d" % i] = ("App::PropertyLength", float(row.get("distance", 1.0)))
             out["SizeB%d" % i] = ("App::PropertyLength", float(row.get("distance2", 1.0)))
             out["Angle%d" % i] = ("App::PropertyAngle", float(row.get("angle", 45.0)))
+        elif row.get("radius_type") == "asymmetric":
+            out["Size%d" % i] = ("App::PropertyLength", float(row.get("distance", 1.0)))
+            out["SizeB%d" % i] = ("App::PropertyLength", float(row.get("distance2", 1.0)))
         else:
             key = "chord" if row.get("radius_type") == "chord" else "radius"
             out["Size%d" % i] = ("App::PropertyLength", float(row.get(key, 1.0)))
@@ -1047,11 +1249,14 @@ def prop_key(spec, prop):
             rows = spec.get("sets", [])
             if i >= len(rows):
                 return (None, None)
+            rtype = rows[i].get("radius_type", "constant")
             if option is None:
-                if kind == "chamfer":
+                if kind == "chamfer" or rtype == "asymmetric":
                     option = "distance"
                 else:
-                    option = "chord" if rows[i].get("radius_type") == "chord" else "radius"
+                    option = "chord" if rtype == "chord" else "radius"
+            elif kind != "chamfer" and (option != "distance2" or rtype != "asymmetric"):
+                return (None, None)  # (a chamfer's second size: not a fillet row's)
             return (i, option)
     return (None, None)
 
@@ -1114,6 +1319,8 @@ def _used_sizes(spec):
                 used.add("SizeB%d" % i)
             elif ctype == "angle":
                 used.add("Angle%d" % i)
+        elif row.get("radius_type", "constant") == "asymmetric":
+            used.update(("Size%d" % i, "SizeB%d" % i))
         elif row.get("radius_type", "constant") != "variable":
             used.add("Size%d" % i)
     return used
@@ -1367,6 +1574,9 @@ def size_of_face(step, face):
             return "Size%d" % number, "Chamfer distance (set %d)" % number
         if row.get("radius_type") == "variable":
             return None, None
+        if row.get("radius_type") == "asymmetric":
+            # (its Distance 1: Press Pull has one box; Distance 2 is edited in the dialog)
+            return "Size%d" % number, "Distance 1 (set %d)" % number
         if row.get("radius_type") == "chord":
             return "Size%d" % number, "Chord length (set %d)" % number
         return "Size%d" % number, "Fillet radius (set %d)" % number
@@ -1402,32 +1612,39 @@ def _frame_at(info, name, point):
 
 
 def chain_points(info, refs, chain=True):
-    """[(edge name, reversed, start position, end position)] of a Variable row's edge and its
-    tangent chain (Tangent Chain off: the edge alone), positions 0..1 along it (as the
-    radius points are measured)."""
-    edges = blend.blended_edges(info, refs)
-    if len(edges) != 1:
-        return []
+    """[(edge name, reversed, start position, end position, run)] of a Variable row's edges
+    (Tangent Chain on: with the edges tangent to them), positions 0..1 along their run
+    (fillet_core.runs), as the radius points are measured; [] when they cannot be laid out."""
     try:
-        order = ordered_chain(info, edges[0]) if chain else [(edges[0], False)]
-    except core.SetError:
+        layout = Layout(info, refs, chain)
+    except Exception:
         return []
-    shapes = [blend.element(info.shape, n) for n, _r in order]
-    total = sum(e.Length for e in shapes)
-    if total <= TOL:
-        return []
-    out, at = [], 0.0
-    for (name, rev), edge in zip(order, shapes):
-        nxt = at + edge.Length / total
-        out.append((name, rev, at, nxt))
-        at = nxt
+    out = []
+    for k, run in enumerate(layout.runs):
+        bounds = run["bounds"]
+        for j, (name, _edge, rev) in enumerate(layout.edges_of(k)):
+            out.append((name, rev, bounds[j], bounds[j + 1], k))
     return out
 
 
-def point_at(info, refs, position, chain=True):
-    """(edge name, 3D point) at `position` (0..1) along a Variable row's chain, or None."""
-    for name, rev, s0, s1 in chain_points(info, refs, chain):
-        if position <= s1 + 1e-9:
+def run_count(info, refs, chain=True):
+    """How many runs a Variable row's edges fall into (0 when they cannot be laid out)."""
+    found = chain_points(info, refs, chain)
+    return 1 + max(k for *_x, k in found) if found else 0
+
+
+def run_lengths(info, refs, chain=True):
+    """[length of each run] of a Variable row (mm)."""
+    try:
+        return [run["length"] for run in Layout(info, refs, chain).runs]
+    except Exception:
+        return []
+
+
+def point_at(info, refs, position, chain=True, run=0):
+    """(edge name, 3D point) at `position` (0..1) along run `run` of a Variable row, or None."""
+    for name, rev, s0, s1, k in chain_points(info, refs, chain):
+        if k == run and position <= s1 + 1e-9:
             edge = blend.element(info.shape, name)
             fraction = (position - s0) / (s1 - s0) if s1 - s0 > TOL else 0.0
             return name, _point_on(edge, rev, min(max(fraction, 0.0), 1.0))
@@ -1435,12 +1652,13 @@ def point_at(info, refs, position, chain=True):
 
 
 def position_of(info, refs, point, chain=True):
-    """The position (0..1) along a Variable row's chain nearest to a clicked 3D point."""
+    """(run, position 0..1 along it) of a Variable row nearest to a clicked 3D point, or
+    None."""
     import Part
 
     best = None
     probe = Part.Vertex(point)
-    for name, rev, s0, s1 in chain_points(info, refs, chain):
+    for name, rev, s0, s1, run in chain_points(info, refs, chain):
         edge = blend.element(info.shape, name)
         try:
             dist, pairs, _info = edge.distToShape(probe)
@@ -1457,21 +1675,33 @@ def position_of(info, refs, point, chain=True):
         fraction = along / edge.Length if edge.Length > TOL else 0.0
         position = s0 + (s1 - s0) * min(max(fraction, 0.0), 1.0)
         if best is None or dist < best[0]:
-            best = (dist, position)
-    return None if best is None else best[1]
+            best = (dist, run, position)
+    return None if best is None else (best[1], best[2])
+
+
+CLOSED_END = 0.02  # a loop's start and end arrows this far (of its length) from its start
 
 
 def variable_spots(info, row, refs, toward=None, chain=True):
-    """The drag arrows of a Variable row: one at its start, one at each radius point, one at
-    its end, each where the round starts at that place: [spot] as blend.arrow_spots gives,
-    "what" = "start" / "end" / "pt<k>"."""
-    marks = [("start", 0.0)]
-    for k, (position, _r) in enumerate(row.get("points", [])):
-        marks.append(("pt%d" % k, float(position)))
-    marks.append(("end", 1.0))
+    """The drag arrows of a Variable row: one at its start and one at its end (on its first
+    run: Start and End Radius are the same for every run), one at each radius point (on its
+    run), each where the round starts at that place: [spot] as blend.arrow_spots gives,
+    "what" = "start" / "end" / "pt<k>". A loop starts and ends at one spot: its two arrows
+    stand a little apart (CLOSED_END), each on its own side."""
+    closed = False
+    try:
+        layout = Layout(info, refs, chain)
+        closed = bool(layout.runs and layout.runs[0]["closed"])
+    except Exception:
+        pass
+    edge_at = CLOSED_END if closed else 0.0
+    marks = [("start", 0, edge_at)]
+    for k, point in enumerate(row.get("points", [])):
+        marks.append(("pt%d" % k, core.point_run(point), float(point[0])))
+    marks.append(("end", 0, 1.0 - edge_at))
     spots = []
-    for what, position in marks:
-        found = point_at(info, refs, min(max(position, 0.0), 1.0), chain)
+    for what, run, position in marks:
+        found = point_at(info, refs, min(max(position, 0.0), 1.0), chain, run)
         if found is None:
             continue
         name, point = found

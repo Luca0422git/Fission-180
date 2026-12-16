@@ -41,8 +41,10 @@ def plan(info, spec, groups, refs2=(), features=(), features2=()):
     as fillet_sets builds them (an edge picked on its own beats a face that has it; a set with
     Tangent Chain off rounds only its picked edges). The size is a dict:
       {"kind": "ball", "row": i, "type": "constant" | "chord" | "variable" | "rule",
-       "chain": (reversed, start, end)}   (Variable: where the edge lies along the chain)
+       "chain": (reversed, start, end), "run": k, "layout": fillet_sets.Layout}
+                         (Variable: where the edge lies along run k of its set)
       {"kind": "bevel", "row": i, "ref": 0 | 1}   (the face Distance 1 is measured on)
+      {"kind": "conic", "row": i, "d1": face}   (Asymmetric: the face Distance 1 is on)
     Full Round has no arrow to drag: nothing (an empty list)."""
     out = []
     rows = spec.get("sets", [])
@@ -76,17 +78,108 @@ def plan(info, spec, groups, refs2=(), features=(), features2=()):
         if not refs or row.get("radius_type") != "variable":
             continue
         chain = bool(row.get("tangent_chain", True))
-        for name, rev, s0, s1 in fillet_sets.chain_points(info, refs, chain):
-            out.append(
-                (name, {"kind": "ball", "row": i, "type": "variable", "chain": (rev, s0, s1)})
-            )
+        try:
+            layout = fillet_sets.Layout(info, refs, chain)
+        except Exception:
+            layout = None
+        for name, rev, s0, s1, run in fillet_sets.chain_points(info, refs, chain):
+            size = {"kind": "ball", "row": i, "type": "variable", "chain": (rev, s0, s1)}
+            size.update(run=run, layout=layout)
+            out.append((name, size))
         for name in blend.blended_edges(info, refs):
             taken.update(info.chain(name))
+    for i, (row, refs) in enumerate(zip(rows, groups)):
+        if not refs or row.get("radius_type") != "asymmetric":
+            continue
+        chain = bool(row.get("tangent_chain", True))
+        sides = fillet_sets.asymmetric_faces(info, refs, chain, bool(row.get("flip")))
+        for name, face in sides.items():
+            out.append((name, {"kind": "conic", "row": i, "d1": face}))
+        taken.update(sides)
     for name, i, wanted in fillet_sets._claims(info, rows, groups, taken):
         if wanted:
             rtype = rows[i].get("radius_type", "constant")
             out.append((name, {"kind": "ball", "row": i, "type": rtype}))
     return out
+
+
+ROOM_AT = (0.0, 0.25, 0.5, 0.75, 1.0)  # where along an inside corner its room is measured
+
+
+def _rims(info, face):
+    """[(rim, its bounding box)]: the outside edges of `face`, asked once per face of a part
+    (kept on `info`)."""
+    known = info.__dict__.setdefault("_fission180_rims", [])
+    for other, rims in known:
+        if other.isSame(face):
+            return rims
+    rims = []
+    for boundary in face.Edges:
+        try:
+            name = info.edge_name(boundary)
+            data = info.frame(name) if name else None
+        except Exception:
+            continue
+        if data is not None and data["convex"]:
+            box = boundary.BoundBox
+            box.enlarge(1e-5)
+            rims.append((boundary, box))
+    known.append((face, rims))
+    return rims
+
+
+def _room(info, edge, faces, orientations):
+    """(room on face 0, room on face 1) of an inside corner: how far each flat face goes
+    across from the edge (square to it) before the line across crosses an outside edge of
+    that face (a rim: the ledge's), the least of ROOM_AT places along the edge; infinite on
+    a face without rims, or not flat. A band wider than that runs past the rim (the round
+    on the foot of Luca's prism standing 2 mm inside the cylinder's rim: the exact solid is
+    cut flush by the wall; the picture was not). A rim that passes through the place itself
+    (the side of a plate where a wall's foot ends) does not count. Only the rims are tried,
+    one short distance each (a boolean of each line with the face took 2.5 s for the feet of
+    36 bosses on one plate)."""
+    import Part
+
+    room = [float("inf"), float("inf")]
+    t0, t1 = edge.FirstParameter, edge.LastParameter
+    for k, (face, orientation) in enumerate(zip(faces, orientations)):
+        if face.Surface.__class__.__name__ != "Plane":
+            continue
+        rims = _rims(info, face)
+        if not rims:
+            continue
+        far = face.BoundBox.DiagonalLength * 2.0 + 1.0
+        for fraction in ROOM_AT:
+            t = t0 + (t1 - t0) * fraction
+            try:
+                point = edge.valueAt(t)
+                tangent = edge.tangentAt(t)
+                if tangent.Length < 1e-12:
+                    continue
+                tangent.normalize()
+                u, v = face.Surface.parameter(point)
+                normal = face.normalAt(u, v)
+                normal.normalize()
+                into = blend._into_face(face, point, tangent, normal, orientation)
+                if into is None:
+                    continue
+                ray = Part.makeLine(point, point + into * far)
+                here = Part.Vertex(point)
+            except Exception:
+                continue
+            for rim, box in rims:
+                try:
+                    if not box.intersect(point, into):
+                        continue  # (the line across misses it: a quick test first)
+                    if rim.distToShape(here)[0] < 1e-6:
+                        continue  # (it passes through this place)
+                    gap, pairs, _info = ray.distToShape(rim)
+                except Exception:
+                    continue
+                if gap < 1e-6:
+                    for on_ray, _on_rim in pairs:
+                        room[k] = min(room[k], (on_ray - point).Length)
+    return tuple(room)
 
 
 class _Edge:
@@ -119,7 +212,7 @@ class _Edge:
                 params.append((f, edge.getParameterByLength(f * length)))
             except Exception:
                 params.append((f, t0 + (t1 - t0) * f))
-        steps = ARC_STEPS if size["kind"] == "ball" else 1
+        steps = ARC_STEPS if size["kind"] in ("ball", "conic") else 1
         kinds = set()  # inside (False) / outside (True) corner along the edge
         self.points, self.tangents, self.n0, self.n1 = [], [], [], []
         self.into0, self.into1, self.fractions, self.dirs = [], [], [], []
@@ -150,7 +243,10 @@ class _Edge:
             convex = normals[1].dot(into[0]) < 0
             kinds.add(bool(convex))
             try:
-                dirs = core.ball_dirs(n0, n1, convex, steps) if steps > 1 else None
+                if size["kind"] == "conic":
+                    dirs = core.conic_dirs(n0, n1, _t(into[0]), _t(into[1]), steps)
+                else:
+                    dirs = core.ball_dirs(n0, n1, convex, steps) if steps > 1 else None
             except ValueError:
                 continue  # tangent faces here (a smooth end): nothing to round
             if steps == 1 and core.turn(n0, n1) < 1e-6:
@@ -169,6 +265,16 @@ class _Edge:
         self.convex = kinds.pop() if len(kinds) == 1 else None
         self.planes = []  # (plane, rows it cuts)
         self._end_faces(info, edge, faces)
+        # Asymmetric: which of the two faces (info.faces_of's order) has Distance 1
+        self.d1_index = 0
+        if size["kind"] == "conic" and size.get("d1") is not None:
+            self.d1_index = 1 if faces[1].isSame(size["d1"]) else 0
+        # an inside corner: how far each face goes across from the edge before a rim (an
+        # outside edge: the ledge's rim) cuts it; past that the band would hang in the air
+        # (the exact solid is cut flush there: no picture of it)
+        self.room = None
+        if self.convex is False:
+            self.room = _room(info, edge, faces, orientations)
         if _np is not None:
             self.P = _np.array(self.points, dtype=float)
             self.T = _np.array(self.tangents, dtype=float)
@@ -176,7 +282,10 @@ class _Edge:
             self.I1 = _np.array(self.into1, dtype=float)
             cos = _np.clip(_np.einsum("ij,ij->i", _np.array(self.n0), _np.array(self.n1)), -1, 1)
             self.turn = _np.arccos(cos)
-            if steps > 1:
+            if steps > 1 and size["kind"] == "conic":
+                self.A = _np.array([d[0] for d in self.dirs], dtype=float)  # (rows, cols, 3)
+                self.B = _np.array([d[1] for d in self.dirs], dtype=float)
+            elif steps > 1:
                 self.V = _np.array(self.dirs, dtype=float)  # (rows, cols, 3)
             rev, s0, s1 = size.get("chain", (False, 0.0, 1.0))
             f = _np.array(self.fractions, dtype=float)
@@ -305,11 +414,17 @@ class Picture:
                 raise ValueError("tangent faces")
             r = float(data.get("chord", 1.0)) / (2.0 * half)
         elif kind == "variable":
-            law = fillet_core.variable_points(
+            layout = e.size.get("layout")
+            if layout is None:
+                raise ValueError("the edges of this set cannot be laid out")
+            laws = fillet_core.run_laws(
                 data.get("start", 1.0),
                 data.get("end", 1.0),
-                [tuple(p) for p in data.get("points", [])],
+                [list(p) for p in data.get("points", [])],
+                layout.runs,
+                layout.smooth,
             )
+            law = laws[e.size.get("run", 0)]
             positions, radii = [p for p, _r in law], [x for _p, x in law]
             r = _np.array([core.smooth(positions, radii, x) for x in e.position])
         else:
@@ -345,17 +460,39 @@ class Picture:
             return first, second
         return second, first
 
+    def _conic(self, spec, e):
+        """(distance on face 0, distance on face 1) of an Asymmetric band."""
+        data = self._row(spec, e.size)
+        d1 = float(data.get("distance", 1.0))
+        d2 = float(data.get("distance2", d1))
+        if d1 <= 0 or d2 <= 0:
+            raise ValueError("a distance must be more than 0")
+        return (d1, d2) if e.d1_index == 0 else (d2, d1)
+
     def points(self, spec):
         """(rows*cols) x 3 numpy array of every band's points for the sizes in `spec`, in
-        global coordinates; ValueError when a size cannot make a band (0 or less)."""
+        global coordinates; ValueError when a size cannot make a band (0 or less), or an
+        inside corner's band would run past the rim of a face it stands on (the exact solid
+        is cut flush there, the picture would hang in the air: bug 5)."""
         blocks = []
         for e in self.edges:
             if e.size["kind"] == "ball":
                 r = self._radii(spec, e)
                 pts = e.P[:, None, :] + r[:, None, None] * e.V
+                reach = r * _np.tan(e.turn / 2.0)  # where it meets each face
+                reach = (reach, reach)
+            elif e.size["kind"] == "conic":
+                a, b = self._conic(spec, e)
+                pts = e.P[:, None, :] + a * e.A + b * e.B
+                reach = (a, b)
             else:
                 a, b = self._distances(spec, e)
                 pts = _np.stack([e.P + a[:, None] * e.I0, e.P + b[:, None] * e.I1], axis=1)
+                reach = (a, b)
+            if e.room is not None:
+                for k in (0, 1):
+                    if _np.max(reach[k]) > e.room[k] * (1.0 + 1e-6) + 1e-9:
+                        raise ValueError("an inside corner's band runs past a rim")
             for (origin, normal), rows in e.planes:
                 o = _np.array(origin)
                 m = _np.array(normal)

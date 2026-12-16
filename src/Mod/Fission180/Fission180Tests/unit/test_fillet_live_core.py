@@ -120,6 +120,52 @@ class Sizes(unittest.TestCase):
             self.assertLess(abs(core.smooth(pos, rad, p) - r), 0.1)
 
 
+class Conic(unittest.TestCase):
+    """Asymmetric's band: P + d0 A_j + d1 B_j lies on fillet_core.conic's curve."""
+
+    def test_box_edge_quarter_ellipse(self):
+        # an outside box edge along Y: face 0 the top (normal +Z, into it -X... here +X),
+        # face 1 the side (normal +X, into it -Z)
+        n0, n1 = UP, (1.0, 0.0, 0.0)
+        into0, into1 = (-1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
+        a_dirs, b_dirs = core.conic_dirs(n0, n1, into0, into1, 8)
+        p = (0.0, 5.0, 0.0)
+        d0, d1 = 2.0, 4.0
+        pts = [
+            core.add(core.add(p, core.scale(a, d0)), core.scale(b, d1))
+            for a, b in zip(a_dirs, b_dirs)
+        ]
+        self.assertAlmostEqual(core.norm(core.sub(pts[0], (-2.0, 5.0, 0.0))), 0.0)
+        self.assertAlmostEqual(core.norm(core.sub(pts[-1], (0.0, 5.0, -4.0))), 0.0)
+        for q in pts:  # the ellipse centred (-2, -4) with half axes 2 (X) and 4 (Z)
+            self.assertAlmostEqual(((q[0] + 2.0) / 2.0) ** 2 + ((q[2] + 4.0) / 4.0) ** 2, 1.0)
+            self.assertAlmostEqual(q[1], 5.0)
+
+    def test_equal_distances_are_the_ball(self):
+        # an outside edge along Y: the top (normal +Z) runs off along -X, the other face's
+        # normal leans `degrees` from +Z toward +X and the face runs off along
+        # (cos, 0, -sin): with equal distances the band is the rolling ball's circle
+        for degrees in (40.0, 90.0, 130.0):
+            a = math.radians(degrees)
+            n0, n1 = UP, normal_at(degrees)
+            into0, into1 = (-1.0, 0.0, 0.0), (math.cos(a), 0.0, -math.sin(a))
+            r = 1.5
+            d = r * math.tan(core.turn(n0, n1) / 2.0)  # where the round meets each face
+            a_dirs, b_dirs = core.conic_dirs(n0, n1, into0, into1, 8)
+            p = (0.0, 0.0, 0.0)
+            centre = core.ball_centre(p, n0, n1, True, r)
+            ball = core.ball_dirs(n0, n1, True, 8)
+            points = [core.add(core.scale(u, d), core.scale(v, d)) for u, v in zip(a_dirs, b_dirs)]
+            for q in points:
+                self.assertAlmostEqual(core.norm(core.sub(q, centre)), r)
+            for q, v in ((points[0], ball[0]), (points[4], ball[4]), (points[-1], ball[-1])):
+                self.assertAlmostEqual(core.norm(core.sub(q, core.scale(v, r))), 0.0)
+
+    def test_tangent_faces_refused(self):
+        with self.assertRaises(ValueError):
+            core.conic_dirs(UP, UP, (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0), 4)
+
+
 class Corners(unittest.TestCase):
     def test_mitre_halves_a_square_corner(self):
         # two top edges of a box meeting at the origin: one runs along +X, the other +Y

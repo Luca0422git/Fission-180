@@ -99,6 +99,28 @@ def ball_dirs(n0, n1, convex, steps):
     return [add(w, slerp(u0, u1, j / float(steps))) for j in range(steps + 1)]
 
 
+def conic_dirs(n0, n1, into0, into1, steps):
+    """([A_0 .. A_steps], [B_0 .. B_steps]): an Asymmetric round's points with distance d0
+    on face 0 and d1 on face 1 are P + d0 A_j + d1 B_j, from face 0 (j = 0) to face 1 (j =
+    steps). The round is the rational quadratic Bezier curve from P + d0 into0 over the
+    corner P to P + d1 into1 with the corner's weight w = sin(gamma / 2) = cos(turn / 2)
+    (fillet_core.conic): at t, ((1-t)^2 (P + d0 into0) + 2t(1-t) w P + t^2 (P + d1 into1))
+    / D, D = (1-t)^2 + 2t(1-t) w + t^2, so A = (1-t)^2 into0 / D and B = t^2 into1 / D.
+    Raises ValueError for tangent faces."""
+    angle = turn(n0, n1)
+    if angle < 1e-6:
+        raise ValueError("the faces are tangent")
+    w = math.cos(angle / 2.0)
+    first, second = [], []
+    for j in range(steps + 1):
+        t = j / float(steps)
+        a, c = (1.0 - t) ** 2, t * t
+        total = a + 2.0 * t * (1.0 - t) * w + c
+        first.append(scale(into0, a / total))
+        second.append(scale(into1, c / total))
+    return first, second
+
+
 def ball_centre(p, n0, n1, convex, r):
     """The rolling ball's centre at edge point p (tests)."""
     c = dot(n0, n1)

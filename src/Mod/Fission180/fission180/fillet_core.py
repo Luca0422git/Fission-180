@@ -10,8 +10,12 @@ The step's settings ("spec") are a plain dict, saved as JSON on the step:
   mode          "fillet" | "rule" | "full_round"      (Fusion's Type; chamfer: "fillet")
   corner        "rolling_ball" (fillet) | "chamfer" (chamfer)
   sets          one dict per row of Fusion's selection box (its "+" adds one):
-      fillet     {"count", "radius_type": constant|chord|variable, "radius", "chord",
-                  "start", "end", "points": [[position 0..1, radius], ...],
+      fillet     {"count", "radius_type": constant|chord|variable|asymmetric, "radius",
+                  "chord", "start", "end",
+                  "points": [[position 0..1, radius(, run)], ...]: a radius point on run
+                  `run` of the set (0 when left out; runs(): connected edges),
+                  "distance", "distance2", "flip": Asymmetric's two distances (how far
+                  the round runs onto each face) and which face gets Distance 1,
                   "tangent_chain": True: edges tangent to a picked edge are rounded with
                   it (Fusion's default; a setting of each set, as in Fusion's API)}
       chamfer    {"count", "chamfer_type": equal|two|angle, "distance", "distance2",
@@ -38,6 +42,7 @@ RADIUS_TYPES = (
     ("constant", "Constant"),
     ("chord", "Chord Length"),
     ("variable", "Variable"),
+    ("asymmetric", "Asymmetric"),
 )
 RULES = (("all", "All Edges"), ("between", "Between Faces/Features"))
 CHAMFER_TYPES = ("equal", "two", "angle")
@@ -150,6 +155,206 @@ def split_plan(lengths, points):
     return cuts, pieces
 
 
+# -- Variable radius on several edges: runs of connected edges ------------------------------------
+def point_run(point):
+    """The run (runs()) a radius point is on: [position, radius] is on run 0, [position,
+    radius, k] on run k."""
+    try:
+        return int(point[2]) if len(point) > 2 else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def run_points(points, run):
+    """[(position, radius)] of the radius points on run `run`."""
+    return [(float(p[0]), float(p[1])) for p in points or () if point_run(p) == run]
+
+
+def runs(edges):
+    """A Variable set's edges grouped into runs: edges that follow on end to end, as far as a
+    free end or a corner where the path forks (three or more of the set's edges meet there).
+    `edges`: [(a, b, length)] in the order they were picked, a and b ids of the edge's own
+    first and last vertex (anything hashable). A run is oriented so that its first edge in
+    that order runs its own way (Fusion: position 0 is the start of the picked edge) and
+    starts at the free end behind that edge; a loop (the three top edges of a triangular
+    prism, a slot's rim, a circle) starts at that edge's first vertex and returns to it.
+
+    [{"edges": [(edge index, reversed)], "vertices": [v0, ..., vn] along the run,
+      "bounds": [0, ..., 1] their positions by length, "closed": True for a loop (vn is v0),
+      "length": the run's length}], in the order of their first edge. Raises SetError for a
+    run without length."""
+    adjacent = {}
+    for i, (a, b, _length) in enumerate(edges):
+        adjacent.setdefault(a, []).append(i)
+        adjacent.setdefault(b, []).append(i)
+
+    def after(vertex, current):
+        """The one other edge at `vertex` (None at a free end or a fork)."""
+        around = adjacent.get(vertex, [])
+        if len(around) != 2:
+            return None
+        others = [i for i in around if i != current]
+        return others[0] if others else None
+
+    taken, out = set(), []
+    for first in range(len(edges)):
+        if first in taken:
+            continue
+        taken.add(first)
+        path = [(first, False)]
+        start, at = edges[first][0], edges[first][1]
+        # (an edge that closes on itself, a circle: a loop of one)
+        closed = start == at and len(adjacent.get(start, [])) == 2
+        current = first
+        while not closed:
+            nxt = after(at, current)
+            if nxt is None:
+                break
+            if nxt == first:
+                closed = at == start
+                break
+            if nxt in taken:
+                break
+            a, b = edges[nxt][0], edges[nxt][1]
+            reverse = a != at
+            path.append((nxt, reverse))
+            taken.add(nxt)
+            current, at = nxt, (a if reverse else b)
+        if not closed:
+            current, at = first, start
+            while True:
+                nxt = after(at, current)
+                if nxt is None or nxt in taken:
+                    break
+                a, b = edges[nxt][0], edges[nxt][1]
+                reverse = b != at  # it ends at `at` going the run's way
+                path.insert(0, (nxt, reverse))
+                taken.add(nxt)
+                current, at = nxt, (b if reverse else a)
+        vertices = []
+        for i, reverse in path:
+            a, b = edges[i][0], edges[i][1]
+            if not vertices:
+                vertices.append(b if reverse else a)
+            vertices.append(a if reverse else b)
+        total = float(sum(edges[i][2] for i, _r in path))
+        if total <= TINY:
+            raise SetError("The edge has no length.")
+        bounds, at_length = [0.0], 0.0
+        for i, _reverse in path:
+            at_length += float(edges[i][2])
+            bounds.append(at_length / total)
+        bounds[-1] = 1.0
+        out.append(
+            {
+                "edges": path,
+                "vertices": vertices,
+                "bounds": bounds,
+                "closed": bool(closed),
+                "length": total,
+            }
+        )
+    return out
+
+
+def run_laws(start, end, points, found, smooth=()):
+    """The radius law of each run of a Variable set (variable_points' form): Start Radius at
+    the run's start, End Radius at its end, the run's own radius points between, straight
+    with length between them. Every corner has one radius, so the round never steps at a
+    corner: a run that starts or ends at a fork an earlier run has a radius at already (three
+    picked edges at a box's corner) takes that radius there. A loop returns to its start: at
+    a corner there (the triangle's top) its first and last edge meet with the Start and the
+    End Radius, as rounds of two sets meet; where it goes on smoothly (`smooth`: ids of such
+    vertices; a circle, a slot's rim) a step cannot be built (OpenCASCADE makes the whole
+    loop the Start Radius), so Start and End must be the same there (SetError)."""
+    laws, known = [], {}
+    for k, run in enumerate(found):
+        first, last = run["vertices"][0], run["vertices"][-1]
+        if run["closed"]:
+            r0, r1 = float(start), float(end)
+            if first in smooth and abs(r0 - r1) > 1e-9:
+                raise SetError(
+                    "These edges run all the way round smoothly (a closed loop with no corner "
+                    "where it starts): its start and end are one spot, so the Start and End "
+                    "Radius must be the same. Make them equal (radius points can still change "
+                    "the radius along it), or start at a corner."
+                )
+        else:
+            r0 = known.get(first, float(start))
+            r1 = r0 if last == first else known.get(last, float(end))
+        found_law = variable_points(r0, r1, run_points(points, k))
+        laws.append(found_law)
+        for vertex, position in zip(run["vertices"], run["bounds"]):
+            if vertex not in known:
+                known[vertex] = law(found_law, position)
+    return laws
+
+
+def vertex_radius(found, laws, vertex):
+    """The radius the laws give at a vertex of the runs, or None."""
+    for run, one in zip(found, laws):
+        for v, position in zip(run["vertices"], run["bounds"]):
+            if v == vertex:
+                return law(one, position)
+    return None
+
+
+# -- Asymmetric: which face gets Distance 1 -----------------------------------------------------
+def d1_faces(edges, reference):
+    """The face of each edge of an Asymmetric set that Distance 1 is measured on (Distance 2
+    on the other). `edges`: [(a, b, (face, face))] in the order they were picked (vertex ids,
+    face ids: anything hashable); `reference(i)`: the face edge i takes when nothing else
+    decides (its reference face; with Flip the other one).
+
+    Distance 1 stays on the same side along edges that follow on: next to an edge already
+    decided (a vertex in common) it goes on the face they share when that one has Distance 1
+    there, on the edge's other face when the shared face has Distance 2 (round the top of a
+    triangular prism: all on the top, or all on the sides). An edge apart from those goes on
+    a face an edge decided before has Distance 1 on (two separate top edges of a box: both
+    on the top), else on its reference face. Returns [face id] per edge."""
+    chosen = [None] * len(edges)
+    touching = {}
+    for i, (a, b, _faces) in enumerate(edges):
+        touching.setdefault(a, []).append(i)
+        touching.setdefault(b, []).append(i)
+
+    def other(i, face):
+        x, y = edges[i][2]
+        return y if face == x else x
+
+    def apart(i):
+        faces = edges[i][2]
+        for face in chosen:
+            if face is not None and face in faces:
+                return face
+        for j, face in enumerate(chosen):  # a face an edge before has Distance 2 on
+            if face is not None and other(j, face) in faces:
+                return other(i, other(j, face))
+        return reference(i)
+
+    for seed in range(len(edges)):
+        if chosen[seed] is not None:
+            continue
+        chosen[seed] = apart(seed)
+        todo = [seed]
+        while todo:
+            i = todo.pop(0)
+            a, b, _faces = edges[i]
+            for vertex in (a, b):
+                for j in touching.get(vertex, []):
+                    if chosen[j] is not None:
+                        continue
+                    faces = edges[j][2]
+                    if chosen[i] in faces:
+                        chosen[j] = chosen[i]
+                    elif other(i, chosen[i]) in faces:
+                        chosen[j] = other(j, other(i, chosen[i]))
+                    else:
+                        chosen[j] = apart(j)
+                    todo.append(j)
+    return chosen
+
+
 # -- Rule Fillet --------------------------------------------------------------------------------
 def rule_keeps(convex, rounds=True, fillets=True):
     """Rule Fillet's Rounds / Fillets: rounds are outside (convex) edges, fillets inside
@@ -203,10 +408,12 @@ def section(kind, gamma, size1, size2=None):
     fillet:  radius `size1`: the arc tangent to both faces. It touches each face
              R / tan(gamma / 2) from the corner; its centre is R / sin(gamma / 2) from the
              corner, on the line that halves the wedge.
+    conic:   Asymmetric: the round touches the first face `size1` from the corner and the
+             second `size2` from it, tangent to both (conic()).
 
     {"p1", "p2": where the blend meets the two faces; "middle": the arc's point nearest the
-    corner (fillet); "center" (fillet); "area": what the blend removes or adds per unit of
-    edge length}. fillet_section.py sweeps it along the edge."""
+    corner (fillet, conic); "center" (fillet); "weight" (conic); "area": what the blend
+    removes or adds per unit of edge length}. fillet_section.py sweeps it along the edge."""
     gamma = float(gamma)
     size1 = float(size1)
     size2 = size1 if size2 is None else float(size2)
@@ -215,6 +422,8 @@ def section(kind, gamma, size1, size2=None):
     if size1 <= 0 or size2 <= 0:
         raise SetError("The size must be more than 0 mm.")
     across = (math.cos(gamma), math.sin(gamma))
+    if kind == "conic":
+        return conic(gamma, size1, size2)
     if kind == "chamfer":
         return {
             "p1": (size1, 0.0),
@@ -233,6 +442,80 @@ def section(kind, gamma, size1, size2=None):
         # the kite corner - p1 - centre - p2 less the slice of the disc inside it
         "area": reach * radius - radius * radius * (math.pi - gamma) / 2.0,
     }
+
+
+def conic(gamma, d1, d2):
+    """The cross-section of an Asymmetric round (Fusion's Radius Type Asymmetric: a distance
+    on each face): the corner at (0, 0), the first face along +x, the second at `gamma`.
+
+    OpenCASCADE builds circular rounds only. Which curve meets the faces tangentially at d1
+    and d2 is a choice (a family of conics does): this one is the circular round that meets
+    both faces at the same distance d, stretched along each face to d1 and d2 (an affine
+    map that keeps the corner and both faces). So it is a conic of the same fullness as a
+    round: the rational quadratic Bezier curve p1 - corner - p2 with the middle weight
+    sin(gamma / 2) (a circle's arc for d1 = d2: the same round as a fillet of radius
+    d tan(gamma / 2), radius d on a box edge), and on a 90 degree edge a quarter of the
+    ellipse whose half axes are d1 and d2, its centre at (d1, d2).
+
+    {"p1", "p2", "weight", "middle": the curve's point at t = 1/2, "area": between the
+    corner and the curve, (tan(g/2) - tan(g/2)^2 (pi - g) / 2) d1 d2: the round's area with
+    d1 = d2 = d stretched by d1 d2 / d^2; (1 - pi/4) d1 d2 on a box edge}."""
+    gamma, d1, d2 = float(gamma), float(d1), float(d2)
+    if not TINY < gamma < math.pi - TINY:
+        raise SetError("The two faces do not meet at a corner here.")
+    if d1 <= 0 or d2 <= 0:
+        raise SetError("A distance must be more than 0 mm.")
+    weight = math.sin(gamma / 2.0)
+    p1 = (d1, 0.0)
+    p2 = (d2 * math.cos(gamma), d2 * math.sin(gamma))
+    t = math.tan(gamma / 2.0)
+    return {
+        "p1": p1,
+        "p2": p2,
+        "weight": weight,
+        "middle": conic_point(p1, p2, weight, 0.5),
+        "area": (t - t * t * (math.pi - gamma) / 2.0) * d1 * d2,
+    }
+
+
+def conic_ellipse(gamma, d1, d2):
+    """The ellipse conic() lies on, in the section's frame (corner at (0, 0), face 1 along
+    +x, face 2 at `gamma`): {"center": (x, y), "major": unit (x, y) of its long axis, "a",
+    "b": its half axes (a >= b)}. The circle that meets both faces 1 from the corner (centre
+    (1, R), R = tan(gamma / 2)) under the map L that keeps the corner and stretches face 1 by
+    d1 and face 2 by d2: L = [[d1, (d2 - d1) cot(gamma)], [0, d2]]; its half axes are R times
+    L's singular values. A circle (a = b) when d1 = d2. (A B-spline of the same curve is
+    exact too, but OpenCASCADE integrates the volume of a solid swept from it only to about
+    1e-5: an ellipse's exactly.)"""
+    gamma, d1, d2 = float(gamma), float(d1), float(d2)
+    radius = math.tan(gamma / 2.0)
+    k = (d2 - d1) * math.cos(gamma) / math.sin(gamma)
+    center = (d1 + k * radius, d2 * radius)
+    # L L^T = [[d1^2 + k^2, k d2], [k d2, d2^2]]: its eigenvalues are the singular values^2
+    p, q, r = d1 * d1 + k * k, k * d2, d2 * d2
+    mean, half = (p + r) / 2.0, math.sqrt(((p - r) / 2.0) ** 2 + q * q)
+    big, small = mean + half, max(mean - half, 0.0)
+    if abs(q) > 1e-15:
+        major = (q, big - p)
+    elif p >= r:
+        major = (1.0, 0.0)
+    else:
+        major = (0.0, 1.0)
+    length = math.hypot(*major)
+    return {
+        "center": center,
+        "major": (major[0] / length, major[1] / length),
+        "a": radius * math.sqrt(big),
+        "b": radius * math.sqrt(small),
+    }
+
+
+def conic_point(p1, p2, weight, t, corner=(0.0, 0.0)):
+    """The point at t (0 at p1, 1 at p2) of the rational quadratic Bezier curve p1 - corner -
+    p2 with the corner's weight `weight` (conic()). Works for 2D and 3D tuples."""
+    a, b, c = (1.0 - t) ** 2, 2.0 * t * (1.0 - t) * weight, t * t
+    total = a + b + c
+    return tuple((a * x + b * y + c * z) / total for x, y, z in zip(p1, corner, p2))
 
 
 # -- the settings ------------------------------------------------------------------------------
@@ -258,6 +541,9 @@ def new_set(kind="fillet", mode="fillet", like=None):
             "start": 1.0,
             "end": 1.0,
             "points": [],
+            "distance": 1.0,
+            "distance2": 1.0,
+            "flip": False,
             "tangent_chain": True,
         }
     if like:
