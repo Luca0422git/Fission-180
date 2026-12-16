@@ -13,6 +13,11 @@ radius), said, previewed and kept by OK. OpenCASCADE builds a wall thicker than 
 radius inside out (a 12 mm wall came back as a hole of radius 2 on the other side of the
 axis), and until 2026-12-16 the dialog held 30 at 19.99 mm: a side wall 0.01 mm thick.
 
+Shell, a box with its 4 top edges rounded 3 mm (Fillet), Tangent Chain unticked, the flat top
+taken away, 3 typed inside: refused at once, "exactly as thick as the part's 3 mm rounds", not
+held at a limit (a thicker wall may fit); Cancel. OpenCASCADE never returned there: the window
+froze (2026-12-16).
+
 Draft, a second box, fixed plane XY, the front face: the angle handle turned far stops at
 the steepest angle that works (the preview is the box with that face drafted); 80 typed is
 held there; an angle from a formula (parameter steep = 80°) is not rewritten: the dialog
@@ -31,6 +36,7 @@ from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import shell_draft_steps as sd
+from Fission180Tests.gui import widget_input as w
 
 V = App.Vector
 s = {}
@@ -248,6 +254,117 @@ def cup_made():
     h.check("nothing in the Report view", not sd.report_errors(), sd.report_errors())
 
 
+# -- Shell on a box with rounded top edges: a wall exactly as thick as the rounds -------------
+# OpenCASCADE never returned for a 3 mm inside wall under 3 mm rounds that meet at the box's
+# corners (the window froze; 2026-12-16): refused at once with the reason, not held as a limit.
+ROUND_EDGES = (V(20, 0, 10), V(40, 15, 10), V(20, 30, 10), V(0, 15, 10))
+ROUNDS_TOP = V(20, 15, 10)
+
+
+def rounded_top(r):
+    """The 40 x 30 x 10 box with its 4 top edges rounded r (its upright edges sharp)."""
+    return sd.BOX - 140 * b.spandrel(r) + 4 * b.corner(r)
+
+
+def rounds_fillet_start():
+    Gui.Selection.clearSelection()
+    h.fit()
+    h.press("f")
+
+
+def rounds_pick(index):
+    def pick():
+        p = b.blend_panel()
+        h.check(
+            "Fillet: %d top edges picked" % index,
+            p is not None and len(p.refs) == index,
+            p and p.refs,
+        )
+        h.click_edge(ROUND_EDGES[index])
+
+    pick.__name__ = "rounds_pick_%d" % (index + 1)
+    return pick
+
+
+def rounds_type_3():
+    p = b.blend_panel()
+    h.check("Fillet: the 4 top edges picked", p is not None and len(p.refs) == 4, p and p.refs)
+    if p:
+        b.type_into(p.radius.widget, "3")
+
+
+def rounds_fillet_ok():
+    h.task_button("OK")
+
+
+def rounds_made():
+    h.check("Fillet closed", not Gui.Control.activeDialog())
+    v = h.solid_volume()
+    h.check("the top edges rounded 3 mm", sd.close(v, rounded_top(3)), (v, rounded_top(3)))
+    Gui.Selection.clearSelection()
+    h.ribbon("Shell")
+
+
+def rounds_chain_off():
+    p = sd.shell_panel()
+    h.check("Shell: Tangent Chain on at first", p is not None and p.tangent.isChecked())
+    if p:
+        w.click(p.tangent, QtCore.QPoint(8, p.tangent.height() // 2))
+
+
+def rounds_click_top():
+    p = sd.shell_panel()
+    h.check("Tangent Chain unticked", p is not None and not p.tangent.isChecked())
+    h.fit()
+    h.click(ROUNDS_TOP)
+
+
+def rounds_type_3_inside():
+    p = sd.shell_panel()
+    h.check("Shell: only the flat top taken away", p is not None and len(p.names()) == 1)
+    if p:
+        sd.type_into(p.inside.widget, "3")
+
+
+def rounds_refused():
+    p = sd.shell_panel()
+    text = msg(p)
+    h.check("3 mm: the dialog answers (no freeze)", p is not None and Gui.Control.activeDialog())
+    h.check(
+        "refused at once, with the reason",
+        "exactly as thick as the part's 3 mm rounds" in text,
+        text,
+    )
+    h.check("not held at a limit below it", note(p) == "", note(p))
+    h.check("no Shell made", not sd.shells(), sd.shells())
+    h.shot("4-rounds-refused")
+    h.task_button("Cancel")
+
+
+def rounds_cancelled():
+    h.check("Cancel closed the dialog", sd.shell_panel() is None and not Gui.Control.activeDialog())
+    v = h.solid_volume()
+    h.check("the rounded box as it was", sd.close(v, rounded_top(3)), v)
+    h.check("no Shell step", not sd.shells(), sd.shells())
+
+
+ROUNDS_STEPS = [
+    rounds_fillet_start,
+    rounds_pick(0),
+    rounds_pick(1),
+    rounds_pick(2),
+    rounds_pick(3),
+    rounds_type_3,
+    rounds_fillet_ok,
+    rounds_made,
+    rounds_chain_off,
+    rounds_click_top,
+    rounds_type_3_inside,
+    rounds_refused,
+    rounds_cancelled,
+]
+
+
 # -- Draft -------------------------------------------------------------------------------------
 def draft_start():
     Gui.Selection.clearSelection()
@@ -404,6 +521,8 @@ h.run(
     ]
     + b.box_steps("LimitsCup", height=CUP_H, profile=circle)
     + [cup_start, cup_click_top, cup_picked, cup_type_30, cup_typed_30, cup_made]
+    + b.box_steps("LimitsRounds")
+    + ROUNDS_STEPS
     + sd.box_steps("LimitsDraft")
     + [
         draft_start,

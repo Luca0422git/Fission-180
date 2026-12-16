@@ -27,6 +27,13 @@ Too-thick walls: OpenCASCADE either refuses ("BRep_API: command not done") or qu
 returns a wrong part (a solid box, a broken solid sticking out of the part, or a wall turned
 inside out: thin_spot()). build() checks every result and raises ShellError with a
 plain-language reason, so the dialog can say why and keep the last good preview.
+
+A wall exactly as thick as rounds that meet at a sharp edge (a box's rounded top edges) is
+refused before OpenCASCADE is asked (collapse()): it never returned there, and crashed FreeCAD
+a millionth of a mm off. Everything that builds a shell goes through build(): the dialog's
+preview, OK and limit search, the AI's shell steps and limit search, a shell step's
+recompute. FreeCAD's own Thickness feature recomputes in C++ without it (see
+docs/fission180/dev/lessons.md).
 """
 import json
 import math
@@ -50,6 +57,12 @@ RIM_SPOTS = (0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0.0)  # where an arrow
 ON_SURFACE = 1e-4
 CURVE_SPOTS = (1 / 6.0, 2 / 6.0, 3 / 6.0, 4 / 6.0, 5 / 6.0)  # along a curved edge (a line: 1/2)
 SMOOTH = math.radians(1.0)
+# collapse(): a wall this near (mm) the radius of a round is refused before OpenCASCADE is
+# asked. Measured 2026-12-16 (a box with 3 mm rounds on its top edges, 3 mm inside): exactly
+# the radius never returned, 0.0000003 to 0.000001 mm off it crashed FreeCAD, 0.000002 mm
+# and more was answered at once. The margin is a hundred times that; values typed or dragged
+# (0.01 mm) meet it only at the radius itself.
+COLLAPSE_TOL = 1e-4
 DIRECTIONS = ("inside", "outside", "both")
 SHELL_TYPES = ("sharp", "rounded")
 
@@ -188,7 +201,104 @@ def _unchanged(solid, result):
         return False
 
 
+def as_thick_as_rounds(what, value, radius):
+    """The refusal of a wall as thick as rounds that meet at a sharp edge (collapse()). Not a
+    "too thick" refusal (value_limits.is_limit_error is False): a thicker wall may fit, so the
+    dialog does not hold the value below it, and the AI is not told a largest value."""
+    step = 0.1 if value > 0.5 else 0.01
+    return (
+        "A %g mm %s wall is exactly as thick as the part's %g mm rounds: FreeCAD's geometry "
+        "kernel cannot build a wall of exactly that size here (it would freeze). Use another "
+        "thickness, for example %g or %g mm."
+        % (value, what, radius, round(value - step, 2), round(value + step, 2))
+    )
+
+
+def _collapse_radius(face, offset):
+    """The radius that an offset of `face` by `offset` (mm along the part's outward normal:
+    below 0 inward) shrinks to nothing, or None: a round (cylinder), a ball (sphere) or a
+    torus's tube offset toward its own centre by its radius becomes a line, a point or a
+    circle, no longer a surface (within COLLAPSE_TOL). A convex round (an outside edge's
+    round: the part's side faces its centre) does so with an inside wall, a concave one (an
+    inside corner's round) with an outside wall."""
+    try:
+        surface = face.Surface
+        kind = surface.__class__.__name__
+        if kind not in ("Cylinder", "Sphere", "Toroid"):
+            return None
+        radius = float(surface.MinorRadius if kind == "Toroid" else surface.Radius)
+        if abs(abs(offset) - radius) > max(COLLAPSE_TOL, 1e-5 * radius):
+            return None
+        u0, u1, v0, v1 = face.ParameterRange
+        u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+        point = face.valueAt(u, v)
+        normal = face.normalAt(u, v)  # out of the part
+        if kind == "Sphere":
+            centre = surface.Center
+        else:
+            origin = surface.Center
+            axis = surface.Axis
+            if axis.Length <= 0:
+                return None
+            axis = axis.normalize()
+            along = (point - origin).dot(axis)
+            centre = origin + axis * along  # on a cylinder's axis
+            if kind == "Toroid":
+                # the tube's centre: on the circle of the major radius, beside the point
+                flat = point - centre
+                if flat.Length <= 1e-12:
+                    return None
+                centre = origin + flat.normalize() * float(surface.MajorRadius)
+        outward = (point - centre).dot(normal)  # > 0: the part's side faces the centre
+    except Exception:
+        return None
+    if (outward > 0 and offset < 0) or (outward < 0 and offset > 0):
+        return radius
+    return None
+
+
+def collapse(faces, offset):
+    """(face, other face, radius) when two of `faces` (the faces an offset of `offset` moves)
+    shrink to nothing at that offset (_collapse_radius) and meet at a sharp edge, else None.
+
+    OpenCASCADE then intersects two offsets that are no longer surfaces (two lines where two
+    rounds of a box's top edges meet at its corner) and never returns (gdb: a loop in
+    IntWalk_PWalking), or crashes FreeCAD a millionth of a mm off (2.999999 mm: a segfault in
+    BRepOffset_Tool::Inter3D). Found 2026-12-16 with a 3 mm wall inside a box whose top edges
+    have 3 mm rounds, the top taken away (AI shell, and the Shell dialog with Tangent Chain
+    off), and hollow; the same with the bottom edges rounded, or only two edges that meet.
+    Rounds that meet smoothly (a ball at the corner, a box rounded all round: a sharp box
+    inside, correct) or meet only flat faces are built at that size, quickly: not refused."""
+    shrinking = []
+    for face in faces:
+        radius = _collapse_radius(face, offset)
+        if radius is not None:
+            shrinking.append((face, radius))
+    if len(shrinking) < 2:
+        return None
+    by_edge = {}  # edge hash -> [(face, radius, edge)]
+    for face, radius in shrinking:
+        for edge in face.Edges:
+            by_edge.setdefault(edge.hashCode(), []).append((face, radius, edge))
+    for found in by_edge.values():
+        for i, (face, radius, edge) in enumerate(found):
+            for other, _other_radius, other_edge in found[i + 1 :]:
+                if face.isSame(other) or not edge.isSame(other_edge):
+                    continue
+                if edge_kind.is_degenerate(edge) or smooth_edge(face, other, edge):
+                    continue
+                return face, other, radius
+    return None
+
+
+def _refuse_collapse(faces, offset, what):
+    found = collapse(faces, offset)
+    if found is not None:
+        raise ShellError(as_thick_as_rounds(what, abs(offset), found[2]))
+
+
 def _thick(solid, faces, offset, join, what):
+    _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
     try:
         result = solid.makeThickness(faces, offset, TOL, False, False, 0, join)
     except Exception:
@@ -205,6 +315,7 @@ def _thick(solid, faces, offset, join, what):
 
 
 def _offset(solid, offset, join, what):
+    _refuse_collapse(solid.Faces, offset, what)  # (before OpenCASCADE: see collapse)
     try:
         result = solid.makeOffsetShape(offset, TOL, False, False, 0, join, False)
     except Exception:
