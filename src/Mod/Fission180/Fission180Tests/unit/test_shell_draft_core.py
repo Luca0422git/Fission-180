@@ -76,6 +76,37 @@ class ShellOptionTests(unittest.TestCase):
         self.assertIsNone(shelling.wall_tags(Huge()))
 
 
+class WallAsThickAsRoundsTests(unittest.TestCase):
+    """The refusal of a wall exactly as thick as the part's rounds (shelling.collapse: the
+    geometry is checked in FreeCAD by test_shell_freeze_freecad)."""
+
+    def test_not_a_too_thick_refusal(self):
+        # a thicker wall may fit: the dialog must not hold the value below it (a drag through
+        # 3.00 mm would stop there for good) and the AI is not told a largest value
+        from fission180 import value_limits
+
+        for what in ("inside", "outside"):
+            text = shelling.as_thick_as_rounds(what, 3.0, 3.0)
+            self.assertFalse(value_limits.is_limit_error(text), text)
+            self.assertIn("exactly as thick", text)
+
+    def test_says_the_sizes_and_others_to_try(self):
+        self.assertEqual(
+            shelling.as_thick_as_rounds("inside", 3.0, 3.0),
+            "A 3 mm inside wall is exactly as thick as the part's 3 mm rounds: FreeCAD's "
+            "geometry kernel cannot build a wall of exactly that size here (it would freeze). "
+            "Use another thickness, for example 2.9 or 3.1 mm.",
+        )
+        self.assertIn(
+            "for example 0.19 or 0.21 mm", shelling.as_thick_as_rounds("outside", 0.2, 0.2)
+        )
+
+    def test_margin_far_below_what_a_box_shows(self):
+        # crashes were seen up to 0.000001 mm off the radius; boxes show 0.01 mm
+        self.assertGreaterEqual(shelling.COLLAPSE_TOL, 100 * 1e-6)
+        self.assertLess(shelling.COLLAPSE_TOL, 0.01 / 2)
+
+
 class ShellDraftScaleSchemaTests(unittest.TestCase):
     def test_good_models(self):
         schema.validate(model({"op": "sf_shell", "id": "a", "faces": TOP, "inside": 2}))

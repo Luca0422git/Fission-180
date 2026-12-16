@@ -145,6 +145,21 @@ test there only checks that the border is asked for.
   MakeThickSolid did not return in 10 minutes for a sharp inside wall exactly as thick as the
   rounds on the opening's edge (a box with 3 mm top-edge rounds, 3 mm inside; gdb: a loop in
   `IntWalk_PWalking`): a search that builds such a value freezes.
+- **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
+  a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
+  radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
+  top edges at a corner) MakeThickSolid / MakeOffsetShape (Intersection join) loop. Measured
+  with one FreeCAD per value under `timeout -s KILL`: exactly the radius hung, 0.0000003 to
+  0.000001 mm off crashed (segfault in `BRepOffset_Tool::Inter3D`), 0.000002 mm and more was
+  answered; rounds that meet smoothly, or meet only flat faces, were built. `shelling.collapse`
+  refuses that size before the kernel (within `COLLAPSE_TOL`, 0.0001 mm: a hundred times that),
+  with words that are not a "too thick" refusal (a drag through 3.00 must not be held there).
+  `test_shell_freeze_freecad` runs its check under a time limit and kills FreeCAD's process
+  group (run_tests.sh's FreeCAD command is a script: killing only it leaves FreeCAD spinning).
+  Still open: FreeCAD's own Thickness feature (a shell with faces taken away, Inside or Outside)
+  recomputes in C++ without the check, so a design whose rounds are later changed to the wall's
+  thickness (or a file made elsewhere) can still freeze on recompute; that needs a core patch in
+  `PartDesign/App/FeatureThickness.cpp` and a full build.
 - The `vr_panels` scenario's pretend VR context has **no 3D view until a step sets
   `ctx.view`**; real VR always has one. With no Fission window active (as under xvfb once a
   dialog closed), `vr_keypad` finds the field with the keyboard through the main window of that
