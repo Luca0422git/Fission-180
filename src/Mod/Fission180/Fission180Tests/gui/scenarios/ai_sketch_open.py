@@ -13,6 +13,8 @@ A  A sketch with a 40 x 30 rectangle is open for editing, no tool runs. get_sket
    one Undo step named "AI: ...".
 B  L (Fission 180's Line runs): add_to_sketch is refused, "Fission 180 is busy", naming the
    Line; the sketch is unchanged and the Line still runs. Esc ends the Line: the same call works.
+   sketch_pattern move_copy of the bottom side 30 up, onto the top side: the copy stays (Line,
+   the last command, made its twin rule take it away, 2026-12-16); Ctrl+Z takes it back.
 C  T (Trim, Fission 180's own tool): sketch_constraint is refused naming Trim, Trim still runs;
    Esc; the same call works.
 D  The ribbon's 2-Point Rectangle (FreeCAD's own drawing tool): add_to_sketch is refused; Esc;
@@ -206,6 +208,24 @@ def b_works_again():
     h.check("B: ... the line is there", sk.GeometryCount == count + 1, sk.GeometryCount)
     s["b_line"] = count  # (its index)
     h.check("B: ... the sketch is still open", h.in_sketch() is sk)
+    # Line is still the last command run: a copy the AI puts on a line already there is no line
+    # the tool drew, and stays (2026-12-16: the Line's twin rule took it away at once)
+    count = sk.GeometryCount
+    s["b_count"] = count
+    answer = ai.call(
+        "sketch_pattern",
+        {"sketch": sk.Name, "kind": "move_copy", "curves": [0], "dy": 30, "copy": True},
+    )
+    ok("B: sketch_pattern copies the bottom side 30 up, onto the top side", answer)
+    h.check("B: ... the copy stays (one line more)", sk.GeometryCount == count + 1,
+            sk.GeometryCount - count)
+    h.press("z", QtCore.Qt.ControlModifier)
+
+
+def b_copy_undone():
+    sk = sketch()
+    h.check("B: Ctrl+Z takes the copy back", sk.GeometryCount == s["b_count"],
+            sk.GeometryCount - s["b_count"])
 
 
 # == C: Trim (Fission 180's own tool) running =======================================================
@@ -328,6 +348,7 @@ STEPS = [
     b_line,
     b_refused,
     b_works_again,
+    b_copy_undone,
     c_trim,
     c_refused,
     c_works_again,
