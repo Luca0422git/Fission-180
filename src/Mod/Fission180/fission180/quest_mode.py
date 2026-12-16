@@ -233,6 +233,8 @@ class _Hook:
             show, resize, quit_event = QtCore.QEvent.Show, QtCore.QEvent.Resize, QtCore.QEvent.Quit
             hide, popup, non_modal = QtCore.QEvent.Hide, QtCore.Qt.Popup, QtCore.Qt.NonModal
             application = QtCore.QCoreApplication
+            from .layout_items import is_widget  # (not obj.isWidgetType(): Qt can hand over a
+            # layout item's Python object for a widget, layout_items.py)
 
             class WindowHook(QtCore.QObject):
                 """A window shown goes off the screen; an OpenGL widget never makes its OpenGL
@@ -247,7 +249,7 @@ class _Hook:
                     try:
                         kind = event.type()
                         if kind == show or kind == resize:
-                            if obj.isWidgetType():
+                            if is_widget(obj):
                                 if obj.inherits("QOpenGLWidget"):
                                     return _gl_event(obj, kind == show)
                                 if kind == show and obj.isWindow():
@@ -255,7 +257,7 @@ class _Hook:
                                         _box_shown(obj)  # (before it goes off the screen)
                                     _off_screen(obj)
                         elif kind == hide:
-                            if obj.isWidgetType() and obj.isWindow():
+                            if is_widget(obj) and obj.isWindow():
                                 if obj.windowType() == popup:
                                     _popup_hidden(obj)
                                 else:
@@ -578,8 +580,10 @@ def _hide_freecad_gl(main):
 
 
 def _windows_up_off_screen(app):
+    from .layout_items import is_widget
+
     for widget in app.topLevelWidgets():  # (anything already up: the splash on a PC test)
-        if widget.isVisible():
+        if is_widget(widget) and widget.isVisible():  # (is_widget: layout_items.py)
             _off_screen(widget)
 
 

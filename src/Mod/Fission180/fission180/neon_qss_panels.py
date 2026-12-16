@@ -548,9 +548,12 @@ def colour(widget, text, role=None):
 def restyle_all():
     """Every panel styled through style(), again in the look in use."""
     from .compat import QtWidgets
+    from .layout_items import is_widget
 
     for widget in QtWidgets.QApplication.allWidgets():
         try:
+            if not is_widget(widget):  # (a layout item's Python object: layout_items.py)
+                continue
             part = widget.property(PROP_PART)
             if not part:
                 continue

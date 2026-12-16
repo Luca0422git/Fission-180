@@ -35,6 +35,7 @@ import FreeCADGui as Gui
 
 from . import commands, dialog_enter, log, theme, ui_icon, versions as core, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 # Tests put a function() -> path here instead of the Data Panel's Upload file dialog.
 UPLOAD_PICKER = None
@@ -371,7 +372,7 @@ class SaveDialog(QtWidgets.QDialog):
         row.addWidget(browse)
         row.addWidget(self.new_folder)
         form.addRow("Location", row)
-        layout.addLayout(form)
+        layout_items.add_layout(layout, form)
         # (wave 7) Fusion's Save shows the projects and folders in the dialog itself: click
         # one and the design is saved there (the "..." chooser is for a folder elsewhere)
         self.tree = QtWidgets.QTreeWidget()
@@ -1963,7 +1964,7 @@ class MoveCopyDialog(QtWidgets.QDialog):
         self.new_folder.clicked.connect(self._make_folder)
         row.addWidget(self.new_folder)
         row.addStretch(1)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         buttons = QtWidgets.QDialogButtonBox()
         self.ok = buttons.addButton(verb, QtWidgets.QDialogButtonBox.AcceptRole)
         self.ok.setObjectName("Fission180MoveCopyOk")
@@ -3409,7 +3410,7 @@ class SettingsDialog(QtWidgets.QDialog):
         self.git.setChecked(use_git())
         self.git.setEnabled(core.git_available())
         form.addRow("", self.git)
-        layout.addLayout(form)
+        layout_items.add_layout(layout, form)
         note = QtWidgets.QLabel(
             "Outside the project folder, versions are kept as copies in a <Design>.versions "
             "folder beside the design. Recovery copies go to %s." % recovery_folder()

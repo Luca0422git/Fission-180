@@ -766,9 +766,13 @@ def _restyle_widgets():
     """Every panel Fission 180 styled, in the colours of the look in use."""
     from PySide import QtWidgets
 
+    from .layout_items import is_widget
+
     original = _state["hook"] or QtWidgets.QWidget.setStyleSheet
     for widget in QtWidgets.QApplication.allWidgets():
         try:
+            if not is_widget(widget):  # (a layout item's Python object: layout_items.py)
+                continue
             text = widget.property("fission180Qss")
             if text:
                 original(widget, translate(text))

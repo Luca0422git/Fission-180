@@ -20,6 +20,7 @@ import FreeCADGui as Gui
 from . import appearance, bodies, commands, log, material, ui_icon, ui_icon_path, warn
 from .browser_core import tree_items
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
 LOOK_FAVORITES = "AppearanceFavorites"
@@ -108,7 +109,7 @@ class _Tab(QtWidgets.QWidget):
         self.tree.setHeaderHidden(True)
         self.tree.currentItemChanged.connect(lambda *_: self.browser.guarded(self.show_selected))
         left.addWidget(self.tree, 1)
-        outer.addLayout(left, 1)
+        layout_items.add_layout(outer, left, 1)
         right = QtWidgets.QVBoxLayout()
         self.title = QtWidgets.QLabel("")
         self.title.setObjectName("Fission180MaterialTitle_" + kind)
@@ -117,7 +118,7 @@ class _Tab(QtWidgets.QWidget):
         self.swatch.setFixedSize(120, 60)
         right.addWidget(self.swatch)
         self.details = QtWidgets.QFormLayout()
-        right.addLayout(self.details)
+        layout_items.add_layout(right, self.details)
         self.detail_labels = {}
         if kind == "physical":
             for prop, label, _unit in PHYSICAL_VALUES:
@@ -135,7 +136,7 @@ class _Tab(QtWidgets.QWidget):
         self.assign.clicked.connect(lambda: self.browser.guarded(self.assign_selected))
         row.addWidget(self.star)
         row.addWidget(self.assign)
-        right.addLayout(row)
+        layout_items.add_layout(right, row)
         row2 = QtWidgets.QHBoxLayout()
         self.new_button = QtWidgets.QPushButton(
             "New Material" if kind == "physical" else "New Appearance"
@@ -147,7 +148,7 @@ class _Tab(QtWidgets.QWidget):
         self.delete_button.clicked.connect(lambda: self.browser.guarded(self.delete_selected))
         row2.addWidget(self.new_button)
         row2.addWidget(self.delete_button)
-        right.addLayout(row2)
+        layout_items.add_layout(right, row2)
         self.new_box = QtWidgets.QGroupBox(
             "New Material" if kind == "physical" else "New Appearance"
         )
@@ -173,7 +174,7 @@ class _Tab(QtWidgets.QWidget):
         form.addRow(make)
         self.new_box.setVisible(False)
         right.addWidget(self.new_box)
-        outer.addLayout(right, 1)
+        layout_items.add_layout(outer, right, 1)
 
     # -- New Appearance: the colour ---------------------------------------------------------
     START_COLOUR = "#3a7bd5"
@@ -204,7 +205,7 @@ class _Tab(QtWidgets.QWidget):
         side.addStretch(1)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(self.wheel)
-        row.addLayout(side, 1)
+        layout_items.add_layout(row, side, 1)
         form.addRow(row)
         self.new_value.textChanged.connect(lambda *_: self.browser.guarded(self._code_typed))
         self._show_colour(self.new_colour, write=False)
@@ -522,7 +523,7 @@ class MaterialBrowser(QtWidgets.QDialog):
         close.setObjectName("Fission180MaterialClose")
         close.clicked.connect(self.reject)
         row.addWidget(close)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self.physical.fill()
         self.appearance.fill()
 

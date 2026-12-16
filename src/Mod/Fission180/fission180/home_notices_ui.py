@@ -21,6 +21,7 @@ import shutil
 from . import ROOT, __version__, log, warn
 from . import notices_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 ROOT_OF_MODULE = os.path.dirname(ROOT)  # src/Mod/Fission180 (installed: Mod/Fission180)
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
@@ -245,7 +246,7 @@ class CheatSheet(QtWidgets.QDialog):
         close.setObjectName("Fission180CheatSheetClose")
         close.clicked.connect(self.close)
         row.addWidget(close)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
 
     def _link(self, url):
         try:

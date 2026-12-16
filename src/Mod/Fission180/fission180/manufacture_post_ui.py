@@ -22,6 +22,7 @@ import FreeCADGui as Gui
 from . import commands, log, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from .simulation_dialogs import FocusBack
 
 OPEN = {"dialog": None}
@@ -82,7 +83,7 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
         what.setWordWrap(True)
         layout.addWidget(what)
         form = QtWidgets.QFormLayout()
-        layout.addLayout(form)
+        layout_items.add_layout(layout, form)
         self.post = QtWidgets.QComboBox()
         self.post.setObjectName("Fission180CamPost_post")
         for key, (title, _ext, text) in core.POSTS.items():
@@ -143,7 +144,7 @@ class PostDialog(FocusBack, QtWidgets.QDialog):
         note.setStyleSheet("color: #f2c440;")
         layout.addWidget(note)
         buttons = QtWidgets.QHBoxLayout()
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         buttons.addStretch(1)
         self.go = QtWidgets.QPushButton("Create" if sheet else "Post")
         self.go.setObjectName("Fission180CamPost_go")

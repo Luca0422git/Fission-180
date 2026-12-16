@@ -24,6 +24,7 @@ import FreeCADGui as Gui
 from . import animation, animation_ui as ui, animation_view, commands, log, ui_icon, warn
 from . import animation_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 LABEL_W = 170
 SCRATCH_W = 46
@@ -685,7 +686,7 @@ class TimelinePanel(QtWidgets.QWidget):
 
         neon_qss_panels.style(title, "color: #9aa4b1; font-weight: bold;", "caption")
         top.addWidget(title)
-        outer.addLayout(top)
+        layout_items.add_layout(outer, top)
 
         self.canvas = Canvas()
         self.scroll = QtWidgets.QScrollArea()
@@ -713,7 +714,7 @@ class TimelinePanel(QtWidgets.QWidget):
         self.add.setObjectName("Fission180Animation_new")
         bottom.addWidget(self.add)
         bottom.addStretch(1)
-        outer.addLayout(bottom)
+        layout_items.add_layout(outer, bottom)
 
     def _tool(self, icon, tip, fn):
         button = QtWidgets.QToolButton()

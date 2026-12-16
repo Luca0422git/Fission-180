@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from . import log, parameters, parameters_complete, parameters_core as core
 from . import ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 USER_COLUMNS = ["Name", "Unit", "Expression", "Value", "Comment"]
 MODEL_COLUMNS = ["Parameter", "Name", "Expression", "Value"]
@@ -302,7 +303,7 @@ class ParametersDialog(QtWidgets.QDialog):
         self.remove_button.clicked.connect(lambda *_: self.remove_parameter())
         head.addWidget(self.add_button)
         head.addWidget(self.remove_button)
-        layout.addLayout(head)
+        layout_items.add_layout(layout, head)
 
         self.favorites_label = QtWidgets.QLabel("<b>Favorites</b>")
         layout.addWidget(self.favorites_label)

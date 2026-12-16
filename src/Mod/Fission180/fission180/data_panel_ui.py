@@ -32,6 +32,7 @@ from . import data_panel_core as dp
 from . import versions as core
 from . import versions_ui as vui
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 THUMB = 96  # a card's picture (px)
 SMALL = 32  # a row's picture in the list view
@@ -753,7 +754,7 @@ class DetailsPane(QtWidgets.QFrame):
         self.close_button.setAutoRaise(True)
         self.close_button.clicked.connect(self._close)
         head.addWidget(self.close_button, 0, QtCore.Qt.AlignTop)
-        right.addLayout(head)
+        layout_items.add_layout(right, head)
         self.info = QtWidgets.QLabel("")
         self.info.setObjectName("Fission180DataPanelDetailsInfo")
         self.info.setWordWrap(True)
@@ -779,10 +780,10 @@ class DetailsPane(QtWidgets.QFrame):
         self.delete_button.setToolTip("Move it to the trash folder (after a question)")
         self.delete_button.clicked.connect(lambda *_: self._delete())
         buttons.addWidget(self.delete_button)
-        right.addLayout(buttons)
+        layout_items.add_layout(right, buttons)
         right.addStretch(1)
-        top.addLayout(right, 1)
-        outer.addLayout(top)
+        layout_items.add_layout(top, right, 1)
+        layout_items.add_layout(outer, top)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setObjectName("Fission180DataPanelDetailsTabs")
         self.versions = self._list("Fission180DataPanelVersions", self._open_version)
@@ -1038,7 +1039,7 @@ class DataPanel(QtWidgets.QWidget):
             "Fission180DataPanelFolder",
         )
         bar.addWidget(self.choose)
-        outer.addLayout(bar)
+        layout_items.add_layout(outer, bar)
         actions = QtWidgets.QHBoxLayout()
         actions.setSpacing(4)
         self.upload = QtWidgets.QPushButton("Upload")
@@ -1069,7 +1070,7 @@ class DataPanel(QtWidgets.QWidget):
         self.new_folder.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
         actions.addWidget(self.new_folder)
         actions.addStretch(1)
-        outer.addLayout(actions)
+        layout_items.add_layout(outer, actions)
         find = QtWidgets.QHBoxLayout()
         find.setSpacing(4)
         self.search = QtWidgets.QLineEdit()
@@ -1096,7 +1097,7 @@ class DataPanel(QtWidgets.QWidget):
             "Fission180DataPanelView",
         )
         find.addWidget(self.view_toggle)
-        outer.addLayout(find)
+        layout_items.add_layout(outer, find)
         self._search_soon = QtCore.QTimer(self)
         self._search_soon.setSingleShot(True)
         self._search_soon.setInterval(250)

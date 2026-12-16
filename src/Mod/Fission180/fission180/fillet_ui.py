@@ -39,7 +39,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import blend, commands, fillet_core as core, fillet_sets, log, shape_checks, ui_icon
-from . import ui_icon_path, value_limits, warn
+from . import layout_items, ui_icon_path, value_limits, warn
 from .blend_field import SaveFinishes, ValueField
 from .compat import QtCore, QtGui, QtWidgets
 from . import taskui
@@ -729,7 +729,7 @@ class BlendPanel(Panel):
         buttons.addWidget(self.remove_row_button)
         buttons.addStretch(1)
         line.addWidget(self.rows, 1)
-        line.addLayout(buttons)
+        layout_items.add_layout(line, buttons)
         self.rows_widget = rows
         self.layout.addRow("Sets", rows)
         self.rule_rows()
@@ -3704,10 +3704,12 @@ class FilletPanel(BlendPanel):
             label.hide()
             label.deleteLater()
         self.point_runs = []
-        for i in reversed(range(self.points_layout.count())):
-            item = self.points_layout.itemAt(i)
-            if item is not None and item.layout() is not None:
-                self.points_layout.takeAt(i)
+        # the rows' layouts out (their widgets go above), found as the layout's children: no
+        # itemAt(), whose items PySide would keep after Qt deletes them (layout_items.py)
+        for line in layout_items.sub_layouts(self.points_layout):
+            index = self.points_layout.indexOf(line)
+            if index >= 0:
+                self.points_layout.takeAt(index)
         self.point_rows = []
         for k, point in enumerate(points):
             position, radius = point[0], point[1]
@@ -3735,7 +3737,7 @@ class FilletPanel(BlendPanel):
             line.addWidget(spin)
             line.addWidget(field.widget, 1)
             line.addWidget(button)
-            self.points_layout.insertLayout(self.points_layout.count() - 1, line)
+            layout_items.insert_layout(self.points_layout, self.points_layout.count() - 1, line)
             self.point_rows.append((spin, field, button))
 
     def _remap_points(self):

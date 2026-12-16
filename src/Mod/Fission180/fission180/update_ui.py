@@ -43,6 +43,7 @@ import FreeCADGui as Gui
 
 from . import __version__, home_update_ui, log, program_line as _program_line, update_core as core, version_core, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 START_DELAY_MS = 4000
@@ -859,7 +860,7 @@ class _DownloadDialog(QtWidgets.QDialog):
         self.cancel_button.setObjectName("Fission180UpdateCancel")
         self.cancel_button.clicked.connect(cancel_download)
         buttons.addWidget(self.cancel_button)
-        column.addLayout(buttons)
+        layout_items.add_layout(column, buttons)
 
     def show_progress(self, done, total):
         try:

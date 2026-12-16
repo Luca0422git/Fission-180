@@ -69,10 +69,12 @@ def _is_popup(widget):
     """A menu, a drop-down list, Qt's tooltip, or one of Fission 180's own pop-ups (the
     tooltip card, the parameter names list)."""
     from .compat import QtCore, QtWidgets
+    from .layout_items import is_widget
 
     if isinstance(widget, QtWidgets.QMenu):
         return True
-    if not widget.isWindow():
+    if not is_widget(widget) or not widget.isWindow():  # (allWidgets() can hand over a
+        # layout item's Python object: layout_items.py)
         return False
     name = widget.metaObject().className()
     if name in ("QComboBoxPrivateContainer", "QTipLabel"):
@@ -469,6 +471,7 @@ def _glitch(box):
 # -- the filter -------------------------------------------------------------------------------
 def _make_filter():
     from .compat import QtCore, QtWidgets
+    from .layout_items import is_widget
 
     class PopupFilter(QtCore.QObject):
         def eventFilter(self, obj, event):
@@ -478,7 +481,10 @@ def _make_filter():
                     if not event.spontaneous():
                         _forget_box(obj)
                     return False
-                if kind not in (QtCore.QEvent.Polish, QtCore.QEvent.Show) or not obj.isWidgetType():
+                # is_widget, not obj.isWidgetType(): PySide can hand over a layout item's
+                # Python object for a widget (layout_items.py; CI 2026-12-16 logged "pop-up:
+                # 'QWidgetItem' object has no attribute 'isWidgetType'" here)
+                if kind not in (QtCore.QEvent.Polish, QtCore.QEvent.Show) or not is_widget(obj):
                     return False
                 if _is_popup(obj):
                     _make_see_through(obj)

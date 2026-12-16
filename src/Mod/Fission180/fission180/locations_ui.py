@@ -27,6 +27,7 @@ import FreeCADGui as Gui
 
 from . import commands, dialog_enter, locations_core as core, log, versions, warn
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 BROWSE_PICKER = None  # tests: a function returning the folder Browse... picks
 DETECT = None  # tests: a function returning the wizard's offers (locations_core.detect)
@@ -580,7 +581,7 @@ class ChangedDialog(QtWidgets.QDialog):
         cancel = QtWidgets.QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
         row.addWidget(cancel)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
 
     def _choose(self, choice):
         self.choice = choice
@@ -700,7 +701,7 @@ class OpenElsewhereDialog(QtWidgets.QDialog):
         read_only.setDefault(True)
         read_only.clicked.connect(lambda: self._choose("read_only"))
         row.addWidget(read_only)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
 
     def _choose(self, choice):
         self.choice = choice

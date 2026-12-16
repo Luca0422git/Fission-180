@@ -181,13 +181,36 @@ test there only checks that the border is asked for.
   and 60 % were added (for phones) it failed on both lines, and the phone-pass runs did not
   include it. A change to a list of choices: grep the scenarios for its labels and run them all.
 - **PySide can hand back the Python object of a deleted item for a new object at its address.**
-  (2026-12-15) The Tasks panel's timer walks `children()` and met a `QWidgetItem` (no
-  `isWidgetType`) where a new widget was: PySide returns the wrapper it already has for a C++
-  address without checking its type, and a layout item Qt had deleted (nothing tells PySide)
-  whose Python object was still held somewhere came back. Rare and address-dependent: it showed
-  once in `sketch_move_dialog` and not in 8 more runs. A walk over `children()` must skip a child
-  that is no QObject (`getattr(child, "isWidgetType", None)`), and code should not keep what
-  `itemAt()` / `takeAt()` give.
+  (2026-12-15, holder found 2026-12-16) Code walking Qt objects (`allWidgets()`,
+  `topLevelWidgets()`, `children()`, an application `eventFilter`'s `obj`) got a `QWidgetItem`
+  where a widget was: "'QWidgetItem' object has no attribute 'objectName'" for 30 s in CI's
+  `neon_panels` leave_sketch, Neon Lights' pop-up filter logging "no attribute 'isWidgetType'",
+  `sketch_qa`, `sketch_move_dialog`. PySide converts a C++ address to the Python object it already
+  has registered there, without checking its type. **The holder is PySide itself**: its QLayout
+  glue (`addownership-item-at`, `addLayoutOwnership`) makes the Python object of a layout item a
+  child of its layout's Python object, so it lives as long as the layout's, whenever Python calls
+  `layout.itemAt(i)` / `itemAtPosition()`, or `addLayout()` / `insertLayout()` a layout that
+  already holds widgets into one that already belongs to a widget (one object per item, made
+  inside PySide). Qt deletes an item on its own when its widget goes (nothing tells PySide; a
+  deleted C++-made layout does not release its items' objects either), the object stays
+  registered, and the next C++-made widget at that address comes back as it. Found by listing
+  the live wrappers after each scenario step (`gc.collect()`, `Shiboken.getAllValidWrappers()`
+  filtered to non-QObject `QLayoutItem`s; `gc.get_referrers` of each is its layout's wrapper;
+  `layout.indexOf(item)` over the layout's tree tells a live item from a deleted one without
+  touching it: calling a method of a stale one crashed FreeCAD). At leave_sketch one went stale
+  each time: `sketch_panel_buttons._holding` (Measure and the other in-sketch panels float their
+  OK / Cancel) asked FreeCAD's Tasks panel layout for its items; when the sketch closed, the
+  dialog's button box and its item were deleted. Fillet's Variable radius points left their rows'
+  items stale on each rebuild (`insertLayout` of a filled row, then `deleteLater`). 35 more were
+  held from start-up (Home, the ribbon, the Data Panel, the sketch palette: `addLayout`).
+  The rule (`fission180/layout_items.py`): `layout_items.add_layout` / `insert_layout` (they
+  `release()` what PySide made: `Shiboken.invalidate`, the object stays an empty shell, no longer
+  registered), `holding()` / `sub_layouts()` walk a layout through its QObject children, and
+  `is_widget(obj)` before calling a widget method on anything a Qt walk or a filter gives.
+  `test_layout_items_source` keeps the raw calls out; the `layout_items_released` scenario checks
+  none is left after real use. Do not monkeypatch PySide's `itemAt` to trace it: patching a
+  virtual method makes it a Python override, Qt's own layout passes then go through Python and
+  make (and keep) item objects by the hundred.
 - **An exception inside a Python `eventFilter` crashes FreeCAD** (SIGSEGV in shiboken's
   `storePythonOverrideErrorOrPrint`, the scenario "did not end cleanly" after a few dozen
   checks). A test's event filter catches everything. PySide6's flags are not ints:

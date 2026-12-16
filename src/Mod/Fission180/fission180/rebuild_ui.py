@@ -24,6 +24,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, rebuild, rebuild_core, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from .neon_scene_core import Live
 
 GHOST = Live((0.55, 0.68, 0.85), "ghost")  # a faint blue-grey: the original, under the rebuild
@@ -504,7 +505,7 @@ class NoChatDialog(QtWidgets.QDialog):
         self.close_button.setDefault(True)
         self.close_button.clicked.connect(self.accept)
         row.addWidget(self.close_button)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
         self.copy(quiet=True)
 
     def copy(self, quiet=False):
@@ -585,7 +586,7 @@ class CompareDialog(QtWidgets.QDialog):
         self.close_button.setObjectName("Fission180RebuildCompareClose")
         self.close_button.clicked.connect(self.reject)
         row.addWidget(self.close_button)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
         self.finished.connect(self._closed)
         self.refresh()
 

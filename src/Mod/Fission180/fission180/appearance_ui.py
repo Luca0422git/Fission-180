@@ -35,6 +35,7 @@ from . import appearance, appearance_library, appearance_textures, bodies, bodie
 from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from . import pointer
 
 APPLY_TO = [("Bodies/Components", "bodies"), ("Faces", "faces")]
@@ -735,7 +736,7 @@ class AppearancePanel(BodyPanel):
             )
             line.addWidget(button)
             self.ask_buttons[text] = button
-        box.addLayout(line)
+        layout_items.add_layout(box, line)
         self.layout.addRow(self.ask_row)
         self.ask_row.hide()
 

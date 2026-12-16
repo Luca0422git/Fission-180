@@ -27,7 +27,7 @@ No-op (install returns False) when this Qt has no touch support. Never lets an e
 of a timer or event handler: one report line, Fission goes on.
 """
 
-from . import log, warn
+from . import layout_items, log, warn
 from . import touch_input_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -288,7 +288,12 @@ def _windows():
     app = QtWidgets.QApplication.instance()
     if app is None:
         return []
-    return [w for w in app.topLevelWidgets() if w.isVisible() or w is _state["window"]]
+    # (is_widget: Qt can hand over a layout item's Python object for a window, layout_items.py)
+    return [
+        w
+        for w in app.topLevelWidgets()
+        if layout_items.is_widget(w) and (w.isVisible() or w is _state["window"])
+    ]
 
 
 def scan():
@@ -331,6 +336,8 @@ def _unscroll_all():
         return
     for window in app.topLevelWidgets():
         try:
+            if not layout_items.is_widget(window):
+                continue
             for area in window.findChildren(QtWidgets.QAbstractScrollArea):
                 if area.property(SCROLLED) != "yes":
                     if area.property(SCROLLED):

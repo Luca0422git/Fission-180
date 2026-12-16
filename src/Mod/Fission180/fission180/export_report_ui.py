@@ -163,6 +163,7 @@ def _widget():
 
 
 def _make_notice(window):
+    from . import layout_items
     from .compat import QtCore, QtWidgets
 
     class Notice(QtWidgets.QFrame):
@@ -194,7 +195,7 @@ def _make_notice(window):
             self.close_button.clicked.connect(self._close_clicked)
             top.addWidget(self.title, 1)
             top.addWidget(self.close_button, 0, QtCore.Qt.AlignTop)
-            outer.addLayout(top)
+            layout_items.add_layout(outer, top)
             self.lead = QtWidgets.QLabel("")
             self.lead.setObjectName("Fission180NoticeLead")
             outer.addWidget(self.lead)

@@ -19,6 +19,7 @@ import FreeCADGui as Gui
 
 from . import log, neon_qss_panels, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 TITLE = "AI"
 _state = {"dock": None}
@@ -250,7 +251,7 @@ class AIPanel(QtWidgets.QWidget):
         self.add_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, _add_ai))
         row.addWidget(self.add_button)
         row.addStretch(1)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setObjectName("Fission180AITabs")
         from . import ai_ui

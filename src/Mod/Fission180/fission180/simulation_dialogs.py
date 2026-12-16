@@ -17,6 +17,7 @@ from . import bodies, log, ui_icon, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from .compat import QtCore, QtWidgets
+from . import layout_items
 from .taskui import Panel
 
 OPEN = {"new_study": None, "dialogs": []}  # the open windows (tests, and to keep them alive)
@@ -240,7 +241,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         self.setWindowModality(QtCore.Qt.ApplicationModal)
         outer = QtWidgets.QVBoxLayout(self)
         row = QtWidgets.QHBoxLayout()
-        outer.addLayout(row, 1)
+        layout_items.add_layout(outer, row, 1)
         self.types = QtWidgets.QListWidget()
         self.types.setObjectName("Fission180SimStudyTypes")
         self.types.setViewMode(QtWidgets.QListView.IconMode)
@@ -275,7 +276,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         self.gear.setToolTip("Study Settings (mesh, contacts) for the new study")
         self.gear.clicked.connect(self._settings)
         head.addWidget(self.gear, 0, QtCore.Qt.AlignTop)
-        side.addLayout(head)
+        layout_items.add_layout(side, head)
         self.title = QtWidgets.QLabel()
         self.title.setStyleSheet("font-size: 15px; font-weight: bold;")
         side.addWidget(self.title)
@@ -284,7 +285,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         side.addWidget(self.text)
         side.addWidget(_note(score.LIMITS))
         side.addStretch(1)
-        row.addLayout(side, 1)
+        layout_items.add_layout(row, side, 1)
         buttons = QtWidgets.QHBoxLayout()
         self.message = _note("", ERROR_STYLE)
         buttons.addWidget(self.message, 1)
@@ -297,7 +298,7 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
         cancel.clicked.connect(self.reject)
         buttons.addWidget(self.create_button)
         buttons.addWidget(cancel)
-        outer.addLayout(buttons)
+        layout_items.add_layout(outer, buttons)
         self.resize(760, 430)
         self.types.setCurrentRow(0)
         self._picked()
@@ -1350,7 +1351,7 @@ class PrecheckDialog(FocusBack, QtWidgets.QDialog):
         title.setObjectName("Fission180SimPrecheckTitle")
         title.setStyleSheet("font-weight: bold;")
         head.addWidget(title, 1)
-        layout.addLayout(head)
+        layout_items.add_layout(layout, head)
         self.list = QtWidgets.QListWidget()
         self.list.setObjectName("Fission180SimPrecheckList")
         for level, text in checks:
@@ -1382,7 +1383,7 @@ class PrecheckDialog(FocusBack, QtWidgets.QDialog):
         close.clicked.connect(self.reject)
         buttons.addWidget(self.solve)
         buttons.addWidget(close)
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         # as tall as its list (one line when nothing is missing)
         self.resize(520, 130 + 34 * min(max(len(checks), 1), 8))
 

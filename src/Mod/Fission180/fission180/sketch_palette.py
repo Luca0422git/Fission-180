@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 
 from . import neon_qss_panels, sketch_mode, theme, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 ROWS = [
     ("grid", "Sketch Grid", "Show the grid on the sketch plane"),
@@ -188,7 +189,7 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         row.addWidget(self.freedom)
         row.addStretch(1)
         row.addWidget(self.finish)
-        outer.addLayout(row)
+        layout_items.add_layout(outer, row)
         self.hidden = []
         self.solver_label = None  # FreeCAD's solver line, hidden (install): read for "failed"
         # Clicking an option must not take the keyboard from the 3D view: with the focus

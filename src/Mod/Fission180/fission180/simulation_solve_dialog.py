@@ -24,6 +24,7 @@ from . import bodies, log, ui_icon, warn
 from . import simulation_core as core
 from . import simulation_setup_core as score
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from .simulation_dialogs import FocusBack, tick_style
 
 RUN = {
@@ -152,7 +153,7 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
         cancel.clicked.connect(self.reject)
         buttons.addWidget(self.go)
         buttons.addWidget(cancel)
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         self.resize(560, 300)
         self._count()
 
@@ -696,7 +697,7 @@ class StatusDialog(FocusBack, QtWidgets.QDialog):
         self.cancel_button.setAutoDefault(False)
         buttons.addWidget(self.cancel_button)
         buttons.addWidget(self.close_button)
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         self.resize(460, 380)
 
 
