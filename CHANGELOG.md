@@ -50,6 +50,17 @@ AppImage), not the small update.
   tied them); the note says what was tied.
 - **Trim of an edge with a second line lying on it keeps that line on the edge** (it could swing
   off it).
+- **Rounds just past the edge of a ledge build.** Rounding the foot of a block standing near the
+  rim of a cylinder, sizes a hair wider than the ledge were refused as "too big" with a limit
+  smaller than sizes that did build, and after one such refusal every size up to 4 mm was refused.
+  Every size builds now, and one refusal never makes later sizes fail. In the Fillet and Chamfer
+  dialog a number typed bigger than a refused one is tried instead of held at the old limit.
+- **Asymmetric fillets next to a Constant set build** at every Constant radius (some sizes between
+  the two distances were refused with a wrong "largest that fits").
+- **Both ends of a modeled thread can be filleted or chamfered** (after one end was chamfered, the
+  other was refused at every size).
+- **No "use a smaller size" when nothing smaller fits.** When no size fits at all, the red message,
+  the greyed OK's tooltip and the AI's answer say so, and why when it is known.
 - **A corner under the Sketch Fillet or Chamfer arrow can be clicked.** On a small shape the blue
   arrow lay over the next corner, and clicking that corner grabbed the arrow instead; the corner
   now wins, and the arrow is still grabbed anywhere else along it.
