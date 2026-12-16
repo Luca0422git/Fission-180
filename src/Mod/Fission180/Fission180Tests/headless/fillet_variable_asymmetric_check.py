@@ -635,6 +635,174 @@ def case_mixed_sets():
     )
 
 
+def _mixed_material(c, top, side, p):
+    """True when `p` is material of the box 40 x 30 x 10 with its upright edges rounded at `c`
+    and its top edges rounded Asymmetric (`top` along the top face, `side` down the side
+    faces: a quarter ellipse), the top rounds mitred at the corners (each the plane halving
+    the corner); worked out here without OpenCASCADE."""
+    x, y, z = p.x, p.y, p.z
+    if not (0.0 < x < 40.0 and 0.0 < y < 30.0 and 0.0 < z < 10.0):
+        return False
+    for cx, cy in ((0.0, 0.0), (40.0, 0.0), (40.0, 30.0), (0.0, 30.0)):
+        dx, dy = abs(x - cx), abs(y - cy)
+        if dx < c and dy < c and (dx - c) ** 2 + (dy - c) ** 2 > c * c:
+            return False  # (a corner the upright round took away)
+    v = 10.0 - z
+    for u, owns in (
+        (y, y <= min(x, 40.0 - x)),
+        (30.0 - y, 30.0 - y <= min(x, 40.0 - x)),
+        (x, x <= min(y, 30.0 - y)),
+        (40.0 - x, 40.0 - x <= min(y, 30.0 - y)),
+    ):
+        if owns and u < top and v < side:
+            if ((u - top) / top) ** 2 + ((v - side) / side) ** 2 > 1.0:
+                return False  # (the top round took it away)
+    return True
+
+
+def _mixed_model(c, top, side, p, near=2e-4):
+    """_mixed_material, or None when `p` lies within `near` of a boundary of it."""
+    found = _mixed_material(c, top, side, p)
+    for d in (
+        V(near, 0, 0),
+        V(-near, 0, 0),
+        V(0, near, 0),
+        V(0, -near, 0),
+        V(0, 0, near),
+        V(0, 0, -near),
+    ):
+        if _mixed_material(c, top, side, p + d) != found:
+            return None
+    return found
+
+
+def case_mixed_corner_sizes():
+    """Asymmetric 1 / 2 on a box's four top edges, Constant on its four upright edges: 0.5 and
+    0.78 built, 0.9 to 1.9 were refused ("Largest radius that fits here: 0.78 mm"), 2 to 3
+    built (the independent verifier, 2026-12-16). OpenCASCADE's booleans gave nothing to cut
+    where an upright round between the two distances touches a top round at a point (both
+    tangent to the side face there): fillet_section.asymmetric tries them again fuzzy. Every
+    size builds a valid solid that is, point by point, the box with both rounds (worked out
+    here), each top round tangent at its distances."""
+    import random
+
+    shape = box()
+    tops = [
+        edge_between(shape, V(0, 0, 10), V(40, 0, 10)),
+        edge_between(shape, V(40, 0, 10), V(40, 30, 10)),
+        edge_between(shape, V(40, 30, 10), V(0, 30, 10)),
+        edge_between(shape, V(0, 30, 10), V(0, 0, 10)),
+    ]
+    uprights = [
+        edge_between(shape, V(x, y, 0), V(x, y, 10))
+        for x, y in ((0, 0), (40, 0), (40, 30), (0, 30))
+    ]
+    asym = {"radius_type": "asymmetric", "distance": 1.0, "distance2": 2.0}
+    alone = build(shape, [asym], [tops])
+    # (measured where the round leaves the face at a tangent: within 1e-3, as the other cases)
+    top = gone_to(alone, V(20, 0, 10), V(0, 1, 0))
+    side = gone_to(alone, V(20, 0, 10), V(0, 0, -1))
+    _print(
+        abs(top + side - 3.0) < 2e-3 and abs(abs(top - side) - 1.0) < 2e-3,
+        "Asymmetric 1 / 2 alone on the top edges: %.6f along the top, %.6f down the side"
+        % (top, side),
+    )
+    top, side = float(round(top)), float(round(side))
+    rng = random.Random(7)
+    points = []
+    for cx, cy in ((0, 0), (40, 0), (40, 30), (0, 30)):
+        for _ in range(110):
+            points.append(
+                V(cx + rng.uniform(-3.5, 3.5), cy + rng.uniform(-3.5, 3.5), rng.uniform(7.0, 10.2))
+            )
+    for _ in range(80):
+        points.append(V(rng.uniform(4, 36), rng.uniform(-0.2, 3.0), rng.uniform(7.0, 10.2)))
+        points.append(V(rng.uniform(-0.2, 3.0), rng.uniform(4, 26), rng.uniform(7.0, 10.2)))
+    for c in (0.5, 0.9, 1.0, 1.25, 1.5, 1.9, 2.5):
+        name = "Asymmetric 1 / 2 on the top edges, Constant %g on the upright ones" % c
+        try:
+            result = build(
+                shape, [asym, {"radius_type": "constant", "radius": c}], [tops, uprights]
+            )
+        except blend.BlendError as exc:
+            _print(False, "%s: built (refused: %s)" % (name, exc))
+            continue
+        bop = True
+        try:
+            result.check(True)
+        except Exception:
+            bop = False
+        _print(
+            result.isValid() and len(result.Solids) == 1 and bop,
+            "%s: one valid solid (BOPCheck too)" % name,
+        )
+        wrong, looked = [], 0
+        for p in points:
+            want = _mixed_model(c, top, side, p)
+            if want is None:
+                continue
+            looked += 1
+            if bool(result.isInside(p, 1e-9, True)) != want:
+                wrong.append(p)
+        _print(
+            looked > 500 and not wrong,
+            "%s: point by point the box with both rounds (%d of %d points wrong%s)"
+            % (name, len(wrong), looked, ": %s" % wrong[:3] if wrong else ""),
+        )
+        # each top round still lands at its own distances, away from the corners
+        landed = [
+            gone_to(result, V(20, 0, 10), V(0, 1, 0)),
+            gone_to(result, V(20, 0, 10), V(0, 0, -1)),
+            gone_to(result, V(0, 15, 10), V(1, 0, 0)),
+            gone_to(result, V(0, 15, 10), V(0, 0, -1)),
+        ]
+        _print(
+            all(abs(a - b) < 1e-3 for a, b in zip(landed, (top, side, top, side))),
+            "%s: the top rounds land at %s" % (name, ["%.6f" % d for d in landed]),
+        )
+
+
+def case_mixed_corner_sizes_ai():
+    """The verifier's call: fillet_sets with the Asymmetric 1 / 2 top set and a Constant 1.25
+    upright set builds (it was refused: "Largest radius that fits here: 0.78 mm")."""
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+    for tool, args in (
+        ("new_design", {"name": "AiMixedCorner"}),
+        ("primitive", {"kind": "box", "plane": "XY", "length": 40, "width": 30, "height": 10}),
+    ):
+        answer = headless.call(tool, args, host)
+        if answer["is_error"]:
+            _print(False, "AI setup %s: %s" % (tool, answer["text"]))
+            return
+    doc = App.ActiveDocument
+    before = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1].Shape.Volume
+    answer = headless.call(
+        "fillet_sets",
+        {
+            "sets": [
+                {
+                    "edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4},
+                    "radius_type": "asymmetric",
+                    "distance": 1,
+                    "distance2": 2,
+                },
+                {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4}, "radius": 1.25},
+            ]
+        },
+        host,
+    )
+    shape = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1].Shape
+    _print(
+        not answer["is_error"] and shape.isValid() and shape.Volume < before - 60.0,
+        "AI: Asymmetric 1 / 2 on the top edges with Constant 1.25 on the upright ones builds: "
+        "%s" % answer["text"][:200],
+    )
+    App.closeDocument(doc.Name)
+
+
 def slot():
     """A slot 30 long, 10 wide (straight sides 20 long, half circles of radius 5), 10 high."""
     z = V(0, 0, 1)
@@ -964,6 +1132,8 @@ def main():
         case_triangle_loop,
         case_asymmetric_refusals,
         case_mixed_sets,
+        case_mixed_corner_sizes,
+        case_mixed_corner_sizes_ai,
         case_slot_tangent_chain,
         case_pocket_corner,
         case_ledge_feet,

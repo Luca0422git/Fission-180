@@ -94,6 +94,20 @@ class Largest(unittest.TestCase):
     def test_no_smaller_value_helps(self):
         self.assertEqual(value_fit.largest("fillet", {"radius": 5}, lambda a: False), "")
 
+    def test_nothing_fits_is_told(self):
+        # (the independent verifier, 2026-12-16: a modeled thread's end, refused at every size,
+        # told the agent to "use a smaller size")
+        found = {}
+        text = value_fit.largest("fillet", {"radius": 0.5}, lambda args: False, found=found)
+        self.assertEqual(text, "")
+        self.assertEqual(found["nothing"], ("radius", "mm", 0.01))
+        found = {}
+        value_fit.largest("chamfer", {"distance": 2, "distance2": 3}, lambda a: False, found=found)
+        self.assertEqual(found["nothing"], ("value", "mm", None))  # (several values: no size)
+        found = {}
+        value_fit.largest("fillet", {"radius": 5}, lambda args: args["radius"] <= 3, found=found)
+        self.assertNotIn("nothing", found)
+
     def test_trial_that_raises_counts_as_no(self):
         def trial(args):
             if args["radius"] > 1:

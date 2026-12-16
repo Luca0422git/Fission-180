@@ -507,6 +507,9 @@ class BlendPanel(Panel):
         # whether its preview is still to come, and the sizes whose preview worked.
         self.limits = value_limits.Limiter()
         self.limits.key_now = self._limit_key_now  # a note goes when its inputs change
+        # a number typed past the size refused when a limit was found is built, not held:
+        # the sizes a fillet builds need not be one interval (value_limits.build_typed_past)
+        self.limits.build_typed_past = True
         self._edit = None
         self._edit_pending = False
         # Every size edited since the last preview that worked ((row, value name) -> "typed" /
@@ -2863,6 +2866,17 @@ class BlendPanel(Panel):
                 which = self._size_name(row, what)
                 self._say("⚠ %s\n%s" % (self.error, "%s: %s" % (which, hint) if which else hint))
                 self._ok_state()  # (a greyed OK's tooltip says it too)
+            elif (
+                limit is None
+                and self.error
+                and self._error_for == self._sizes_key()
+                and self.limits.cached(key, size, good) == (True, None)
+            ):
+                # no smaller size builds either (the search tried down to `good`): the red
+                # text and the greyed OK's tooltip must not say "use a smaller size"
+                words = (self._size_name(row, what) or NAMES.get(what, what)).lower()
+                self._set_error(value_limits.no_smaller(self.error, words, good, self._unit(what)))
+                self.show_status()
         except Exception as exc:
             warn("%s size hint: %s" % (self.title, exc))
 

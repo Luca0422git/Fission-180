@@ -156,7 +156,7 @@ def is_limit(text):
     return value_limits.is_limit_error(text) or any(w in low for w in COMPUTE_FAILED)
 
 
-def largest(tool, args, trial, budget=BUDGET, per_try=0.0, clock=None):
+def largest(tool, args, trial, budget=BUDGET, per_try=0.0, clock=None, found=None):
     """The sentence to add to the refusal of a call whose value does not fit: "Largest radius
     that fits here: 3.47 mm ...", or "" when no smaller value of its limited values works
     (then the refusal is not about a size). `trial(args)` builds the call with these
@@ -164,22 +164,26 @@ def largest(tool, args, trial, budget=BUDGET, per_try=0.0, clock=None):
     `budget` bounds the whole search, every try counted (each try rebuilds the design: on a
     medium design the search took 12-23 s, review X3); `per_try`: how long the refused call
     took, the first estimate of a try. When not even two tries fit in the budget, nothing is
-    tried and the sentence says why (too_slow)."""
-    found = candidates(tool, args)
+    tried and the sentence says why (too_slow). `found` (a dict, optional) gets "nothing":
+    (words, unit, the smallest value tried) when every value was searched and not even the
+    smallest builds: the refusal must then not tell the agent to use a smaller value
+    (value_limits.no_smaller)."""
+    limited = candidates(tool, args)
     return search_sentence(
         [
             (lambda v, p=path: trial(with_value(args, p, v)), words, unit, value, _name(path))
-            for path, words, unit, value in found
+            for path, words, unit, value in limited
         ],
         budget,
         per_try,
         clock,
+        found,
     )
 
 
-def search_sentence(items, budget=BUDGET, per_try=0.0, clock=None):
+def search_sentence(items, budget=BUDGET, per_try=0.0, clock=None, found=None):
     """largest() for [(trial(value), words, unit, value, argument name)]: one time budget
-    for them all (value_limits.search, strict)."""
+    for them all (value_limits.search, strict). `found`: see largest()."""
     clock = clock or time.perf_counter
     begun = clock()
     slowest = [max(float(per_try or 0.0), 0.0)]
@@ -194,6 +198,7 @@ def search_sentence(items, budget=BUDGET, per_try=0.0, clock=None):
 
         return run
 
+    nothing = []  # (words, unit, the smallest value tried) of each value searched in vain
     for try_value, words, unit, value, name in items:
         step = value_limits.step_for(unit)
         good = step if value > 0 else -step
@@ -213,10 +218,13 @@ def search_sentence(items, budget=BUDGET, per_try=0.0, clock=None):
             per_try=slowest[0],
         )
         if limit is None:
+            nothing.append((words, unit, good))
             continue
         if not exact and abs(limit - good) < 1e-12:
             return too_slow(words, unit, value, slowest[0])  # (no try got past the smallest)
         return sentence(words, unit, value, limit, exact, name)
+    if found is not None and nothing and len(nothing) == len(items):
+        found["nothing"] = nothing[0] if len(nothing) == 1 else ("value", nothing[0][1], None)
     return ""
 
 

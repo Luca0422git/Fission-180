@@ -50,7 +50,11 @@ counted: if it ever runs out the answer says `Largest radius found that fits her
 Fission 180 does not search at all and says so
 (`Fission 180 did not search for the largest radius that fits`): try a smaller value yourself.
 For a value that goes the other way (a press pull into the part, a negative angle) it says
-`Furthest ... that fits here`. Use that value or less, or rethink the size. Changing a step
+`Furthest ... that fits here`. Use that value or less, or rethink the size. When not even the
+smallest value builds, the answer says so instead of telling you to go smaller (`No smaller
+radius fits either: Fission 180 tried down to 0.01 mm.`), and where the face next to an edge
+ends right at it the refusal says at once that the edge cannot be rounded at any size: pick
+other edges, or change the part first. Changing a step
 later with `edit_step` answers the same way. A size given as a formula (`expressions`) is
 not searched.
 

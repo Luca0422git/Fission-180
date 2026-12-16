@@ -452,8 +452,10 @@ def _errors(entry):
             "- A size that does not fit%s is refused, never built smaller in its place: the "
             "reason ends with the largest value that fits, found by trying smaller ones "
             "(`Largest radius that fits here: 19.99 mm (30 mm does not; ... give radius "
-            "19.99 or less).`; `Furthest ... that fits here` for a value below 0). A "
-            "value given as a formula is not searched. See "
+            "19.99 or less).`; `Furthest ... that fits here` for a value below 0). When not "
+            "even the smallest value fits, the reason says that instead (`No smaller radius "
+            "fits either: Fission 180 tried down to 0.01 mm.`). A value given as a formula is "
+            "not searched. See "
             "[troubleshooting](fission180://docs/troubleshooting.md#a-size-that-does-not-fit)."
             % which
         )

@@ -181,7 +181,7 @@ def _refusal(kind, shape, items, refused):
 
     error = KernelError(str(refused))
     error.way = fillet_robust.in_the_way(shape, refused.blockers, len(items), kind, refused.why)
-    if refused.why == "tangent":  # no size would do: its own words, not "too big"
+    if refused.why in ("tangent", "nowhere"):  # no size would do: its own words, not "too big"
         error.instead = fillet_robust.refusal_text(shape, refused, len(items), kind, "")
     return error
 
@@ -711,7 +711,16 @@ def _round_fillet_rows(shape, spec, groups):
 
         built, why = fillet_section.asymmetric(shape, asym, onto=result, square=square)
         if built is None:
-            if why in ("size", "failed"):
+            if why == "failed":
+                # OpenCASCADE's booleans gave no sound solid (tried fuzzy too): not a size that
+                # is too big, and a search for the largest one that fits could claim a wrong
+                # one (the independent verifier, 2026-12-16: "0.78 mm", where 0.9 to 1.9 failed
+                # this way and 2 to 3 built)
+                error = KernelError("command not done")
+                error.instead = _asymmetric_refusal(why, asym_rows, groups)
+                error.booleans = True
+                raise error
+            if why == "size":
                 raise KernelError("command not done")  # (_with_rows names the set)
             raise core.SetError(_asymmetric_refusal(why, asym_rows, groups))
         result = built
@@ -721,7 +730,13 @@ def _round_fillet_rows(shape, spec, groups):
 def _asymmetric_refusal(why, asym_rows, groups):
     """Why an Asymmetric round cannot be built here at any size (not "too big": no search for
     the largest size that fits starts)."""
-    if why == "corner":
+    if why == "failed":
+        text = (
+            "OpenCASCADE could not cut the Asymmetric round into the part where it meets the "
+            "other rounds at these sizes: its booleans gave no sound solid (also tried with a "
+            "tolerance). Change a size a little, or give the edges where they meet one set."
+        )
+    elif why == "corner":
         text = (
             "An Asymmetric round cannot make this corner: an outside edge and an inside corner "
             "of the set meet there, or a round would have to run on into the part past the "
@@ -1172,8 +1187,8 @@ def _with_rows(build, shape, spec, groups):
     say which one does not fit (Fusion names the selection set that fails)."""
     try:
         return build(shape, spec, groups)
-    except KernelError:
-        pass
+    except KernelError as exc:
+        together = exc
     filled = [i for i, g in enumerate(groups) if g]
     for i in filled:
         alone = [g if j == i else [] for j, g in enumerate(groups)]
@@ -1185,6 +1200,8 @@ def _with_rows(build, shape, spec, groups):
             raise core.SetError(text if len(filled) == 1 else "Set %d: %s" % (i + 1, text))
         except (core.SetError, blend.BlendError) as exc:
             raise core.SetError("Set %d: %s" % (i + 1, exc))
+    if getattr(together, "booleans", False):
+        raise core.SetError(together.instead)  # (each set builds alone: not a size)
     raise core.SetError("The sets do not fit together where they meet: make one of them smaller.")
 
 

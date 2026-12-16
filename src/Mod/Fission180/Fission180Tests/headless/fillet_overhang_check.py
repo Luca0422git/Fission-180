@@ -588,6 +588,134 @@ def case_body3():
     )
 
 
+# -- a square prism near the rim (the independent verifier, 2026-12-16) -------------------------
+def body4(radius=30.0):
+    """A cylinder 60 across, 10 high; on its top a prism 10 x 10, 15 high, at x 16..26, y -5..5:
+    the ledge beyond its foot at x = 26 is 3.58 mm wide at the foot's ends, 4 mm in its
+    middle."""
+    cylinder = Part.makeCylinder(radius, 10)
+    prism = Part.makeBox(10, 10, 15, V(16, -5, 10))
+    return Part.Solid(cylinder.fuse(prism).removeSplitter().Shells[0])
+
+
+def _body4_foot(shape):
+    return _edge_between(shape, V(26, -5, 10), V(26, 5, 10))
+
+
+def _body4_want(size):
+    """The part with the foot's round: the one run on the part with a wide ledge (the
+    cylinder 120 across), cut back to the cylinder 60 across."""
+    wide = body4(60.0)
+    built = fillet_sets.kernel_once("fillet", wide, [(_body4_foot(wide), size, size)])
+    return built.common(Part.makeCylinder(30.0, 400, V(0, 0, -100)))
+
+
+def _body4_same(name, result, size):
+    """`result` is _body4_want(size): what lies in one and not the other measures nothing (the
+    two solids' own volumes can differ by a few thousandths where removeSplitter merged
+    their faces: the integral over a merged face, not the solid, at 3.585 mm)."""
+    want = _body4_want(size)
+    fill = want.Volume - body4().Volume
+    extra, missing = result.cut(want).Volume, want.cut(result).Volume
+    both = result.common(want).Volume  # (the booleans worked: not an empty answer)
+    return _print(
+        _close(extra, 0.0, fill)
+        and _close(missing, 0.0, fill)
+        and abs(both - want.Volume) <= 1e-6 * want.Volume + 0.01,
+        "%s: the wide ledge's round cut back (it adds %.5f mm3; %.2e more, %.2e less, "
+        "%.4f in both)" % (name, fill, extra, missing, both),
+    )
+
+
+def case_body4_near_the_ledge():
+    """Rounds of the foot just past the ledge's 3.58 mm: 3.589 to 3.595 mm were refused
+    ("Largest radius that fits here: 3.58 mm") while 3.585 and 3.6 mm built (the round meets
+    the cylinder's wall a hair above the ledge: a true edge 1.3e-5 mm high, its two ends
+    overlapping once every tolerance was raised to 1e-5 mm, fillet_section._checked); and after
+    one refusal every size up to 4 mm was refused (a group that failed at a size was taken to
+    fail at every larger one, fillet_robust._by_groups). Every size builds, in any order, and
+    the largest that fits is the prism's height."""
+    shape = body4()
+    foot = "Edge%d" % _body4_foot(shape)
+    sizes = (3.585, 3.589, 3.59, 3.592, 3.595, 3.6, 3.61, 3.8, 3.95, 7.5, 14.9)
+    for size in sizes:
+        name = "Body4 foot %g" % size
+        try:
+            result, route = _trial("fillet", shape, [foot], size)
+        except blend.BlendError as exc:
+            _print(False, "%s: built (refused: %s)" % (name, exc))
+            continue
+        if not _sound(name, result):
+            continue
+        _body4_same("%s (route %s)" % (name, route), result, size)
+    # one size after the other, as an AI or a dialog asks them (nothing is forgotten between)
+    order = (3.59, 3.8, 3.61, 4.0, 3.59, 3.7)
+    built = []
+    for size in order:
+        try:
+            _trial("fillet", shape, [foot], size)
+            built.append(size)
+        except blend.BlendError:
+            pass
+    _print(
+        built == list(order),
+        "Body4 foot: a refusal does not refuse the sizes after it (%s of %s built)"
+        % (built, list(order)),
+    )
+    largest = blend.max_size(
+        "fillet", blend.ShapeInfo(shape), [foot], {"radius": 1.0}, 14.9, budget=120.0
+    )
+    _print(
+        largest is not None and largest > 14.89,
+        "Body4 foot: no limit up to 14.9 mm (largest that fits %s)" % largest,
+    )
+
+
+def case_body4_ai():
+    """The AI's fillet on the foot: 3.59 mm, then 3.8 mm, then 7.5 mm in one session, all
+    built (3.59 was refused with "Largest radius that fits here: 3.58 mm", and 3.8 after it)."""
+    import os
+
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, args):
+        answer = headless.call(tool, args, host)
+        return answer["is_error"], answer["text"]
+
+    for tool, args in (
+        ("new_design", {"name": "AiLedge"}),
+        (
+            "primitive",
+            {"kind": "cylinder", "plane": "XY", "x": 0, "y": 0, "diameter": 60, "height": 10},
+        ),
+        ("create_sketch", {"plane": "XY", "offset": 10, "geometry": [{"rect": [16, -5, 26, 5]}]}),
+        ("extrude", {"profile": "Sketch1", "distance": 15, "operation": "join"}),
+    ):
+        error, text = call(tool, args)
+        if error:
+            _print(False, "AI setup %s: %s" % (tool, text))
+            return
+    foot = {
+        "type": "line",
+        "parallel": [0, 1, 0],
+        "at": [{"axis": "z", "value": 10}, {"axis": "x", "value": 26}],
+        "count": 1,
+    }
+    doc = App.ActiveDocument
+    for size in (3.59, 3.8, 7.5):
+        error, text = call("fillet", {"edges": foot, "radius": size})
+        name = "AI fillet %g on the foot" % size
+        _print(not error, "%s: built: %s" % (name, text[:200]))
+        if not error:
+            body = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1]
+            _body4_same(name, body.Shape, size)
+            call("undo", {})
+    App.closeDocument(doc.Name)
+
+
 # -- Body2 (a chevron on a plate) ---------------------------------------------------------------
 def case_body2():
     shape = body2()
@@ -660,6 +788,8 @@ def main():
         case_body1_step,
         case_body3,
         case_body2,
+        case_body4_near_the_ledge,
+        case_body4_ai,
     ):
         try:
             case()

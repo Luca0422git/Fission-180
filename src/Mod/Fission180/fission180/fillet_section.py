@@ -1230,6 +1230,8 @@ def overhang(kind, shape, items):
 
 
 CLEAN_TOL = 1e-5  # mm: the least tolerance an edge of overhang()'s result keeps
+# ... or, when that makes the two ends of a real, tiny edge overlap, these (CLEAN_TOLS)
+CLEAN_TOLS = (CLEAN_TOL, 3e-6, 1e-6, 1e-7)
 
 
 def _checked(result):
@@ -1237,14 +1239,24 @@ def _checked(result):
     it, else None. Merging the trimmed fill into the cylinder's wall (removeSplitter) left
     edges whose curve on the face strays from the edge by a little more than their tolerance
     (1e-7 mm): a later boolean on the part may go wrong there. Their tolerance is raised to
-    CLEAN_TOL first (OpenCASCADE's own blends leave 1e-4 mm)."""
-    try:
-        result = result.copy()
-        result.limitTolerance(CLEAN_TOL)
-        result.check(True)
-    except Exception:
-        return None
-    return result
+    CLEAN_TOL first (OpenCASCADE's own blends leave 1e-4 mm).
+
+    A round that runs only just past the rim of a ledge meets the wall a hair above the
+    ledge: h = (overhang)^2 / (2 r) (Luca's prism's foot at 3.59 mm, 0.01 mm past the
+    3.58 mm ledge at the edge's ends: a true edge 1.3e-5 mm high on the wall). With every
+    tolerance raised to 1e-5 mm its two ends overlapped, BOPCheck called it "too small" and
+    3.589-3.595 mm were refused while 3.585 and 3.6 mm built (the independent verifier,
+    2026-12-16). So the smaller floors of CLEAN_TOLS are tried next: the first with which
+    BOPCheck finds nothing wrong is kept."""
+    for floor in CLEAN_TOLS:
+        try:
+            tried = result.copy()
+            tried.limitTolerance(floor)
+            tried.check(True)
+        except Exception:
+            continue
+        return tried
+    return None
 
 
 # -- Asymmetric: a round with its own distance on each face ---------------------------------------
@@ -1529,13 +1541,51 @@ def asymmetric(shape, items, onto=None, square=()):
             filler = _trim(shape, [p for p, _s, _pl in inside], filler, reach)
             if filler is None:
                 return None, "size"
+    except Exception:
+        return None, "failed"
+    # OpenCASCADE's booleans can fail without a word where a round touches another set's
+    # round at a point (both tangent to the side face there: a Constant round of a box's
+    # upright edges between the two distances of an Asymmetric set on its top edges gave
+    # nothing to cut, and 0.9 to 1.9 mm were refused as "too big", the independent verifier,
+    # 2026-12-16): the same booleans with a fuzzy value (ASYM_FUZZY) are tried next, and such
+    # a result is kept only when the middle of every outside round is taken away (_spots_ok)
+    why = None
+    for fuzzy in ASYM_FUZZY:
+        built, failed = _asym_apply(target, cutter, filler, fuzzy, made if fuzzy else None)
+        if built is not None:
+            return built, None
+        why = why or failed
+        if failed != "failed":
+            break  # (a size that does not fit: no boolean cures that)
+    return None, why
+
+
+ASYM_FUZZY = (0.0, 1e-6, 1e-5)  # mm: asymmetric()'s booleans, plain first
+
+
+def _asym_apply(target, cutter, filler, fuzzy, made=None):
+    """(solid, None) or (None, "size" / "failed"): `target` with `cutter` (the outside edges'
+    rounds) cut away and `filler` (the inside corners') added, its booleans run with the
+    fuzzy value `fuzzy`, checked as asymmetric() checks its result; `made` (asymmetric()'s
+    (piece, solid, planes)): the middle of each outside edge's round must be cut too."""
+
+    def cut(one, other):
+        return one.cut(other, fuzzy) if fuzzy else one.cut(other)
+
+    def common(one, other):
+        return one.common(other, fuzzy) if fuzzy else one.common(other)
+
+    def fuse(one, other):
+        return one.fuse(other, fuzzy) if fuzzy else one.fuse(other)
+
+    try:
         result, change = target, 0.0
         if cutter is not None:
-            change -= cutter.common(result).Volume
-            result = result.cut(cutter)
+            change -= common(cutter, result).Volume
+            result = cut(result, cutter)
         if filler is not None:
-            change += filler.cut(result).Volume
-            result = result.fuse(filler)
+            change += cut(filler, result).Volume
+            result = fuse(result, filler)
     except Exception:
         return None, "failed"
     if result is None or result.isNull() or len(result.Solids) != len(target.Solids):
@@ -1557,10 +1607,33 @@ def asymmetric(shape, items, onto=None, square=()):
     # boolean that lost a piece, or kept one it should not, does not)
     if abs(grown - change) > 1e-4 * max(abs(change), 1e-9) + 1e-6 or abs(change) <= 1e-12:
         return None, "failed"
+    if made is not None and not _spots_ok(target, result, made):
+        return None, "failed"
     checked = _checked(result)
     if checked is None or not checked.isValid():
         return None, "failed"
     return checked, None
+
+
+def _spots_ok(target, result, made):
+    """True when, in the middle of each outside edge, a point of its round's section (a fifth
+    of the way from the corner toward each landing point: inside any conic section tangent
+    at both, on the corner's side) that was material is gone from `result`. (An inside
+    corner's fill may be trimmed there, at a ledge narrower than it: not asked.)"""
+    for piece, _solid, _planes in made:
+        if not piece.frame["convex"]:
+            continue
+        marks = piece.marks("conic")
+        if marks is None:
+            return False
+        corner = piece.frame["point"]
+        spot = corner + (marks["p1"] - corner) * 0.2 + (marks["p2"] - corner) * 0.2
+        before, after = _inside(target, spot), _inside(result, spot)
+        if before is None or after is None:
+            return False
+        if before and after:
+            return False
+    return True
 
 
 def _apart(one, other):
