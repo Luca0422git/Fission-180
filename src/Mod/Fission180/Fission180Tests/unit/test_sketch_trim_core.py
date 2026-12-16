@@ -225,5 +225,33 @@ class JoinFits(unittest.TestCase):
         self.assertFalse(core.join_fits(9, (0, set()), (-1, set())))
 
 
+class TwinKeptOnItsEdge(unittest.TestCase):
+    """0.1.0-beta.4.4.2's check: a twin held on the edge only by its new end on the line
+    across could swing off the edge after a trim."""
+
+    def test_a_line_is_kept_on_the_other_by_both_ends(self):
+        self.assertEqual(
+            core.hold_ties("line", 4, 0),
+            [con("PointOnObject", 4, S, 0, N), con("PointOnObject", 4, E, 0, N)],
+        )
+
+    def test_an_arc_by_its_centre_ends_and_radius(self):
+        self.assertEqual(
+            [t[0] for t in core.hold_ties("arc", 4, 0)],
+            ["Coincident", "PointOnObject", "PointOnObject", "Equal"],
+        )
+        self.assertEqual(core.hold_ties("arc", 4, 0)[0], con("Coincident", 4, M, 0, M))
+        self.assertEqual(core.hold_ties("circle", 4, 0), [])
+
+    def test_the_fixed_one_is_the_anchor(self):
+        # (key, fixed by the solver, ties to curves not along it)
+        self.assertEqual(core.anchor_first([(4, False, 1), (0, True, 3)]), [0, 4])
+        self.assertEqual(core.anchor_first([(0, False, 1), (4, True, 1)]), [4, 0])
+
+    def test_else_the_one_tied_most_then_the_first(self):
+        self.assertEqual(core.anchor_first([(4, False, 1), (0, False, 4)]), [0, 4])
+        self.assertEqual(core.anchor_first([(4, False, 2), (0, False, 2)]), [0, 4])
+
+
 if __name__ == "__main__":
     unittest.main()

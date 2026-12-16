@@ -595,6 +595,186 @@ def case_partly_redundant_join():
     App.closeDocument(doc.Name)
 
 
+# -- a twin held on the edge stays on it (0.1.0-beta.4.4.2's check) ----------------------------
+# A 100 x 50 rectangle, fully dimensioned, a twin of its bottom, a line upright at x = 30. Trim at
+# (15, 0) cut both lines, but the twin was then held only by its new end on the line across: it
+# could swing off the edge (DOF 2 -> 4; the same trim without the twin 2 -> 3).
+def _edge_sketch(variant, twin=True):
+    """The rectangle (0 bottom, 1 right, 2 top, 3 left; its bottom-left corner on the origin,
+    100 wide, 50 high), a line upright at x = 30 dimensioned from the origin (and one at
+    x = 70 for "middle"), and a twin of the bottom (twin False: none):
+    corners  drawn corner to corner over the edge, its ends tied to both corners;
+    level    Horizontal, its start tied to the first corner (its far end free);
+    part     a shorter one (10..60), its start on the bottom, Horizontal;
+    middle   as corners. Returns (doc, sketch, twin index or None, [lines across])."""
+    doc, sk = _new()
+    _rectangle(sk, [(0, 0), (100, 0), (100, 50), (0, 50)])
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("Coincident", 0, 1, -1, 1),
+            Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 100.0),
+            Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 50.0),
+        ]
+    )
+    tw = None
+    if twin:
+        if variant in ("corners", "middle"):
+            tw = _line(sk, (0, 0), (100, 0))
+            sk.addConstraint(
+                [
+                    Sketcher.Constraint("Coincident", tw, 1, 0, 1),
+                    Sketcher.Constraint("Coincident", tw, 2, 0, 2),
+                ]
+            )
+        elif variant == "level":
+            tw = _line(sk, (0, 0), (100, 0))
+            sk.addConstraint(
+                [
+                    Sketcher.Constraint("Horizontal", tw),
+                    Sketcher.Constraint("Coincident", 0, 1, tw, 1),
+                ]
+            )
+        else:
+            tw = _line(sk, (10, 0), (60, 0))
+            sk.addConstraint(
+                [
+                    Sketcher.Constraint("PointOnObject", tw, 1, 0),
+                    Sketcher.Constraint("Horizontal", tw),
+                ]
+            )
+    across = []
+    for x in (30.0, 70.0) if variant == "middle" else (30.0,):
+        k = _line(sk, (x, -10), (x, 60))
+        sk.addConstraint(
+            [Sketcher.Constraint("Vertical", k), Sketcher.Constraint("DistanceX", -1, 1, k, 1, x)]
+        )
+        across.append(k)
+    doc.recompute()
+    sk.solve()
+    return doc, sk, tw, across
+
+
+def _at_id(sk, gid):
+    """The index of the curve with geometry id `gid` now (a curve cut back keeps its id)."""
+    for i in range(sk.GeometryCount):
+        if mt._geometry_id(sk, i) == gid:
+            return i
+    return None
+
+
+def _on_line_of(sk, geo, other, tol=1e-6):
+    """Both ends of line `geo` lie on the (endless) line of `other`."""
+    g, o = sk.Geometry[geo], sk.Geometry[other]
+    d = o.EndPoint - o.StartPoint
+    for p in (g.StartPoint, g.EndPoint):
+        w = p - o.StartPoint
+        if abs(d.x * w.y - d.y * w.x) / d.Length > tol:
+            return False
+    return True
+
+
+def _tied_together(sk, a, b):
+    """The constraints between curves a and b other than Coincident ends (ties of one onto
+    the other)."""
+    return [
+        (c.Type, c.First, int(c.FirstPos), c.Second, int(c.SecondPos))
+        for c in sk.Constraints
+        if {c.First, c.Second} == {a, b} and c.Type != "Coincident"
+    ]
+
+
+def _edge_trim(variant, how, click):
+    """One trim of _edge_sketch(variant) at `click`: how = "main" (a click of Trim on the
+    rectangle's bottom), "twin" (a click on the twin) or "ai" (the AI's sketch_trim)."""
+    tag = "J (%s twin, %s)" % (variant, {"main": "click on the edge", "twin": "click on the twin",
+                                         "ai": "the AI's sketch_trim"}[how])
+    # the same trim without the twin: what the trim does to the degrees of freedom
+    doc0, sk0, _none, _a = _edge_sketch(variant, twin=False)
+    dof0 = sk0.DoF
+    _trim(sk0, 0, click, tag + " (without the twin)")
+    sk0.solve()
+    gained = sk0.DoF - dof0
+    App.closeDocument(doc0.Name)
+    doc, sk, tw, across = _edge_sketch(variant)
+    _healthy(sk, tag + " before")
+    dof = sk.DoF
+    main_id, twin_id = mt._geometry_id(sk, 0), mt._geometry_id(sk, tw)
+    if how == "ai":
+        from fission180.ai import headless
+
+        answer = headless.call("sketch_trim", {"sketch": sk.Name, "points": [list(click)]})
+        _print(
+            not answer.get("is_error"),
+            "%s: the AI's trim is done %s" % (tag, answer.get("text", "")[:200]),
+        )
+        ok = not answer.get("is_error")
+    else:
+        ok = _trim(sk, 0 if how == "main" else tw, click, tag)
+    if not ok:
+        App.closeDocument(doc.Name)
+        return
+    _healthy(sk, tag)
+    sk.solve()
+    if variant == "part":
+        # its free start slid along the edge; on the line across now it cannot
+        _print(
+            sk.DoF - dof <= gained,
+            "%s: degrees of freedom %d -> %d, no more than the same trim without the twin "
+            "gives (+%d)" % (tag, dof, sk.DoF, gained),
+        )
+    else:
+        _print(
+            sk.DoF - dof == gained,
+            "%s: degrees of freedom %d -> %d, as the same trim without the twin (%+d; it gave "
+            "4 from 2 with the bug)" % (tag, dof, sk.DoF, gained),
+        )
+    _print(not _lines_at(sk, click), "%s: the clicked piece is gone from both lines" % tag)
+    main, twin = _at_id(sk, main_id), _at_id(sk, twin_id)
+    if main is None or twin is None:
+        _print(False, "%s: both lines are still there (%s, %s)" % (tag, main, twin))
+        App.closeDocument(doc.Name)
+        return
+    pos = _end_at(sk, main, 30.0)
+    _print(
+        pos is not None and _tied(sk, main, pos, "PointOnObject", across[0]),
+        "%s: the edge's new end is on the line across" % tag,
+    )
+    _print(
+        not any(c[1] == main and c[2] in (1, 2) for c in _tied_together(sk, main, twin)),
+        "%s: ... and not tied to the twin %s" % (tag, _tied_together(sk, main, twin)),
+    )
+    # the bug: the twin swung off the edge when its new end was dragged up the line across
+    end = _end_at(sk, twin, 30.0)
+    if end is None:
+        _print(False, "%s: the twin ends at the line across" % tag)
+    else:
+        sk.moveGeometry(twin, end, V(30.0, 8.0, 0), False)
+        sk.solve()
+        _print(
+            _on_line_of(sk, twin, main),
+            "%s: the twin stays on the edge when its new end is dragged (twin %s-%s, edge %s-%s)"
+            % (
+                tag,
+                sk.Geometry[twin].StartPoint,
+                sk.Geometry[twin].EndPoint,
+                sk.Geometry[main].StartPoint,
+                sk.Geometry[main].EndPoint,
+            ),
+        )
+        _healthy(sk, tag + " after the drag")
+    App.closeDocument(doc.Name)
+
+
+def case_twin_kept_on_edge():
+    """0.1.0-beta.4.4.2's check: after a trim, a twin that was held on the edge it lies along
+    is still held on it, through a click on either line and the AI, with each kind of twin;
+    a middle piece too (each line then leaves two pieces)."""
+    for variant in ("corners", "level", "part"):
+        for how in ("main", "twin", "ai"):
+            _edge_trim(variant, how, (15.0, 0.0))
+    _edge_trim("middle", "main", (50.0, 0.0))
+
+
 def main():
     for case in (
         case_report,
@@ -606,6 +786,7 @@ def main():
         case_arc_twins,
         case_partly_redundant_join,
         case_arc_across_zero,
+        case_twin_kept_on_edge,
     ):
         try:
             case()
