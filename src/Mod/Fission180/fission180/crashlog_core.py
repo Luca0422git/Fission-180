@@ -39,6 +39,16 @@ def folder_in(user_data):
     return os.path.join(user_data, "Fission180", "crash")
 
 
+def folder_for(user_data, results=None):
+    """Where the crash log goes: <user data>/Fission180/crash, or <results>/crash when a results
+    folder is given (the Quest: FreeCAD's user folder is the app's private storage there, which
+    `adb` cannot read from a release APK; the results folder it can: quest_mode_core.
+    android_results_dir)."""
+    if results:
+        return os.path.join(results, "crash")
+    return folder_in(user_data)
+
+
 def session_id(now, pid):
     """ "20261020-153012-4242": the start time (local) and the process number. Sorts by
     time as text, and two windows started in the same second still differ."""
@@ -302,7 +312,8 @@ def tail(path, lines=TAIL_LINES, max_bytes=400000):
 EMPTY_LOG_TEXT = (
     "(the crash log is empty: Fission 180 wrote nothing when it stopped. A real crash writes its "
     "trace here, so it most likely froze and was closed, or was stopped from outside: the PC "
-    "sleeping or shutting down, Task Manager.)"
+    "sleeping or shutting down, Task Manager. A freeze while VR runs writes every thread's place "
+    "here after 30 seconds.)"
 )
 
 

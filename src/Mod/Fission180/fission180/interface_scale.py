@@ -58,13 +58,53 @@ def environment(value, environ):
     return {"QT_SCALE_FACTOR": ("%.3f" % f).rstrip("0").rstrip("."), MINE: "1"}
 
 
+# A phone's own size, when the person never chose one (2026-12-14, Luca's Moto G: at 100 % Fission
+# had 411 Qt pixels of height, the sketch's Finish button was off the screen; at 60 %, 686 and
+# everything fits). The app's activity gives the screen's shorter side in Android's dp, which are
+# Qt's pixels at 100 % (FissionActivity.describeDevice: F180_SCREEN_DP), and F180_VR_HEADSET=0
+# on a phone or tablet.
+PHONE_HEIGHT = 680  # Qt pixels of height a phone's window gets at least (about)
+
+
+def phone_size(smallest_dp):
+    """The interface size ("60") for a screen whose shorter side is `smallest_dp` dp: the choice
+    nearest the factor that gives PHONE_HEIGHT pixels, from 50 % to 100 % (a big tablet keeps the
+    system's own size); None when the size is not known."""
+    try:
+        dp = float(smallest_dp)
+    except (TypeError, ValueError):
+        return None
+    if dp <= 0:
+        return None
+    wanted = dp / PHONE_HEIGHT
+    sizes = [int(v) for v, _label in CHOICES if 50 <= int(v) <= 100]
+    return str(min(sizes, key=lambda v: (abs(v / 100.0 - wanted), v)))
+
+
+def phone_default(environ):
+    """phone_size for a phone or tablet the app's activity described; None elsewhere (a PC, the
+    Quest, an older APK)."""
+    if str(environ.get("F180_VR_HEADSET", "")).strip() != "0":
+        return None
+    return phone_size(environ.get("F180_SCREEN_DP"))
+
+
 def at_start():
-    """From Init.py, before the window exists: the chosen size for this run."""
+    """From Init.py, before the window exists: the chosen size for this run. On a phone or tablet
+    where none was chosen, its own size is chosen and kept in the settings (Preferences shows it,
+    the person can change it)."""
     import os
 
     import FreeCAD as App
 
-    value = App.ParamGet(PARAMS).GetString(KEY, DEFAULT)
+    group = App.ParamGet(PARAMS)
+    value = group.GetString(KEY, "")
+    if not value:
+        value = phone_default(os.environ) or DEFAULT
+        if value != DEFAULT:
+            group.SetString(KEY, value)
+            App.Console.PrintLog("[Fission 180] interface size %s %% for this phone or tablet (its screen: %s dp)\n"
+                                 % (value, os.environ.get("F180_SCREEN_DP")))
     wanted = environment(value, os.environ)
     for name, text in wanted.items():
         if text is None:

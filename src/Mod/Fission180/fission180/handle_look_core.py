@@ -33,6 +33,9 @@ OUTLINE_PX = 1.5  # the light outline round the arrow and the disc
 GRAB_SLACK_PX = 4.0  # a press this far off the drawn handle still takes it
 # Where a person aims at an arrow (a share of its length from the foot): on the head.
 HEAD_AIM = 0.75
+# The name of the node handle_look.top_root puts in every handle's root: nothing on the desktop,
+# in front of the design in VR (fission180/vr_scene.py)
+ON_TOP_NAME = "Fission180VrOnTop"
 
 # -- the angle handle (pixels) --------------------------------------------------------------
 DISC_RADIUS_PX = 9.5  # a 19 px disc
@@ -176,3 +179,19 @@ def arc_span(radius_mm, mm_per_px, reach_px=ARC_REACH_PX):
 def sign(value):
     """+1 or -1: the way an arrow at `value` points (along its line, or back for a minus)."""
     return -1.0 if float(value) < 0 else 1.0
+
+
+# -- handles switched on or off (VR) --------------------------------------------------------------
+_SHOWN = [0]  # handles switched on or off so far (vr_scene looks for handles again when it changes)
+
+
+def shown_changed():
+    """A handle was switched on or off (a switch above it): VR looks for the handles again at
+    its next picture (it sizes each one it finds; one it has not found is drawn at the desktop's
+    size, 1000 times too small in the headset). Here, not in handle_look, so that vr_scene stays
+    importable without FreeCAD."""
+    _SHOWN[0] += 1
+
+
+def shown_count():
+    return _SHOWN[0]

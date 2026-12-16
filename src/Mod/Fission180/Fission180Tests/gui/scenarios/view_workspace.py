@@ -11,7 +11,8 @@ A  A design: Body1 (a box, shown) with a shown sketch, the origin's planes and a
 B  The workspace menu has View; picking it: the window full screen, no ribbon, browser,
    timeline, navigation bar, panels or ViewCube; the 3D view fills the window, its background
    black; only Body1 drawn (the sketch, the origin and Body2 not: display only, their eyes
-   unchanged); just two buttons (the workspace button and Hologram); the design's keys off;
+   unchanged); just two buttons (the workspace button and Hologram; a build with the VR view
+   adds VR); the design's keys off;
    a click on the body selects nothing; the design not marked modified, no undo step.
 C  Hologram (Dark): Body1 turns into Fission blue glass with glowing edges; off again: the
    normal body, nothing of the hologram left.
@@ -255,9 +256,14 @@ def b_in_view():
         (at.x(), at.y()) == (0, 0) and (gl.width(), gl.height()) == (mw().width(), mw().height()),
         ((at.x(), at.y()), (gl.width(), gl.height()), (mw().width(), mw().height())),
     )
+    from fission180 import vr_view
+
+    wanted = [vu().HOLOGRAM_BUTTON, vu().WORKSPACE_BUTTON]
+    if vr_view.available():  # the build with the VR view (branch experimental-vr): its VR button too
+        wanted.append(vu().VR_BUTTON)
     h.check(
-        "B just two buttons: the workspace button and Hologram",
-        control_buttons() == sorted([vu().HOLOGRAM_BUTTON, vu().WORKSPACE_BUTTON]),
+        "B just the workspace button and Hologram (and VR where it is built)",
+        control_buttons() == sorted(wanted),
         control_buttons(),
     )
     image = picture()

@@ -53,6 +53,10 @@ CANVAS_TYPES = {"Image::ImagePlane"}
 # A drawing of the design (drawing.py): Fusion keeps drawings as files of their own;
 # Fission 180 keeps them in the design, listed in a Drawings folder (double-click opens one).
 DRAWING_TYPES = {"TechDraw::DrawPage"}
+# QUEST HOOK (fission180/quest_shell.py sets it False on the Quest; True on a PC): the first Quest
+# version has no drawings (Luca, 2026-12-14), so there a design keeps its drawings but they are not
+# listed (no Drawings folder) and no right-click menu offers Create Drawing.
+DRAWINGS = True
 ORIGIN_ROLES = ("Origin", "X_Axis", "Y_Axis", "Z_Axis", "XY_Plane", "XZ_Plane", "YZ_Plane")
 ORIGIN_LABELS = {
     "Origin": "O",
@@ -387,7 +391,7 @@ def _folders(objects, active_body, component):
     if decals:
         folders.append(_folder("decals" + suffix, "Decals", decals))
     folders.extend(flat_patterns)
-    if drawings:
+    if drawings and DRAWINGS:
         folders.append(_folder("drawings", "Drawings", drawings))
     return folders
 
@@ -862,6 +866,10 @@ def menu_for(node):
     entries = list(MENUS.get(node["kind"], []))
     if node["kind"] == "folder" and node["visible"] is None:
         entries = []
+    if not DRAWINGS:  # (the Quest: no Create Drawing)
+        from . import quest_shell_core
+
+        entries = quest_shell_core.keep_menu(entries)
     return entries
 
 

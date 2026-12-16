@@ -341,8 +341,10 @@ class Triad(BoxCarrier):
         best = None
         core = handle_look.core
         size = self.size
-        arrow_reach = core.grab_px("arrow", at_least=self.GRAB_PIXELS)
-        disc_reach = core.grab_px("disc", at_least=self.GRAB_PIXELS + 3)
+        # (in VR: the pointer camera's pixels that cover the handle as the headset draws it)
+        stretch = handle_look.reach_px(self.view, self.center, 1.0)
+        arrow_reach = core.grab_px("arrow", at_least=self.GRAB_PIXELS) * stretch
+        disc_reach = core.grab_px("disc", at_least=self.GRAB_PIXELS + 3) * stretch
         for i, (a, b, points, ball) in enumerate(self._screen_handles(size)):
             d = _segment_distance((px, py), a, b)
             if d <= arrow_reach and (best is None or d < best[0]):
@@ -351,7 +353,7 @@ class Triad(BoxCarrier):
                 continue
             for p, q in zip(points, points[1:]):
                 d = _segment_distance((px, py), p, q)
-                if d <= self.GRAB_PIXELS and (best is None or d < best[0]):
+                if d <= self.GRAB_PIXELS * stretch and (best is None or d < best[0]):
                     best = (d, ("turn", i))
             bx, by = ball
             d = math.hypot(px - bx, py - by)

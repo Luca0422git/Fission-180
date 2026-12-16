@@ -4,6 +4,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import config, icon_path, log, registry, warn
+from . import pointer
 
 
 def active_body():
@@ -123,13 +124,15 @@ def preferred(name):
 
 def tell(msg):
     """A short message next to the mouse pointer (and in the log), for when a command
-    cannot start: silence made it look like the keys and buttons were broken."""
+    cannot start: silence made it look like the keys and buttons were broken. In VR, where no
+    tooltip is seen, the same words show in VR's message line (vr_messages wraps this function
+    while VR runs)."""
     log(msg)
     try:
         from .compat import QtCore, QtGui, QtWidgets
 
         def show():
-            QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), msg, Gui.getMainWindow())
+            QtWidgets.QToolTip.showText(pointer.global_pos(), msg, Gui.getMainWindow())
 
         def again():
             try:
@@ -603,6 +606,32 @@ class Diagnostics(_Command):
         diagnostics.show()
 
 
+class VR(_Command):
+    """VR (experimental-vr): the design in front goes into the VR headset, or back out (the
+    same as the View workspace's VR button). VR is a mode of its own: it keeps running in any
+    workspace until this command, Close VR in its menu, or the headset ends it."""
+
+    title = "VR"
+    tip = "Show the design in your VR headset, at true size (start Virtual Desktop or SteamVR first)"
+    icon = "ui/workspace_view.svg"
+
+    def IsActive(self):
+        try:
+            from . import vr_view
+
+            return vr_view.available()
+        except Exception:
+            return False
+
+    def Activated(self):
+        try:
+            from . import vr_view
+
+            vr_view.toggle()
+        except Exception as exc:
+            warn("VR: %s" % exc)
+
+
 class GroupCommand:
     """A toolbar drop-down that holds several existing commands."""
 
@@ -634,6 +663,7 @@ FORGE_COMMANDS = {
     "Fission180_ToggleTimeline": ToggleTimeline,
     "Fission180_ResetShortcuts": ResetShortcuts,
     "Fission180_Diagnostics": Diagnostics,
+    "Fission180_VR": VR,
 }
 
 

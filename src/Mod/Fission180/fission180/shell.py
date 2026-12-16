@@ -157,6 +157,9 @@ def startup():
         _safely(lambda: __import__("fission180.legacy").legacy.repoint_ai_apps())
         # the title says "Fission 180", not FreeCAD's version (window_title.py)
         _safely(lambda: __import__("fission180.window_title").window_title.apply())
+        # a VR session that ended in a crash left Qt's own file dialogs switched on: they are
+        # the user's own choice again from this start, not only from the next VR start
+        _safely(_vr_dialogs_back)
         workbench = Gui.activeWorkbench()
         name = workbench.name() if workbench is not None else ""
         if _state["on"] and config.USE_RIBBON:
@@ -187,6 +190,22 @@ def startup():
             )
     except Exception as exc:
         warn("startup check: %s" % exc)
+
+
+def _vr_dialogs_back():
+    """VR forces Qt's own file dialogs while it runs (vr_panels.native_dialogs_off) and keeps
+    the user's choice until it ends; after a crash it is given back here, at the next start.
+    Nothing happens (vr_panels is not even loaded) when no VR session left it switched on."""
+    import FreeCAD as App
+
+    # (vr_panels.KEEP_PARAMS: read here without loading VR's modules at every start)
+    keep = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Fission180/VR")
+    if not keep.GetBool("DialogKept", False):
+        return
+    from . import vr_panels
+
+    if vr_panels.native_dialogs_back():
+        log("VR ended unexpectedly last time: the file dialog setting is back as it was before VR")
 
 
 def theme_changed():

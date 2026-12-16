@@ -273,11 +273,17 @@ ENDMACRO(SET_PYTHON_PREFIX_SUFFIX)
 macro(find_pip_package PACKAGE)
 	unset(${PACKAGE}_FOUND)  # Remove from local scope
 	unset(${PACKAGE}_FOUND CACHE)  # Remove from CMake cache (if it exists)
+	# FISSION180: an Android build cannot ask the build machine's pip about the headset's
+	# packages (it would find desktop ones): the paths come from the command line (core-patches.md #23).
+	if(ANDROID)
+		set(FAILURE 1)
+	else()
 	execute_process(
 			COMMAND ${Python3_EXECUTABLE} -m pip show ${PACKAGE}
 			RESULT_VARIABLE FAILURE
 			OUTPUT_VARIABLE PRINT_OUTPUT
 	)
+	endif()
 	if(NOT FAILURE)
 		# Extract Name: and Location: lines and use them to construct the include directory
 		string(REPLACE "\n" ";" PIP_OUTPUT_LINES ${PRINT_OUTPUT})

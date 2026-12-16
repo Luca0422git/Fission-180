@@ -20,6 +20,10 @@ from . import prefs_core as core
 from .compat import QtCore, QtWidgets
 
 BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/PreferencesBackup"
+# PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
+# flat mode; None on a PC): the keyboard shortcuts page lists no command the phone cannot run
+# (Simulation's and Manufacture's, Export DWG).
+LEAVE_OUT = None
 # Shown for an option whose parameter was never set (FreeCAD's own default applies).
 FALLBACK = {
     "anti_aliasing": 0,
@@ -450,6 +454,8 @@ def shortcut_rows():
         command = command_options.command_of(entry)
         if command is None:
             continue
+        if LEAVE_OUT is not None and LEAVE_OUT.left_out_entry(entry):
+            continue  # (a phone: PHONE HOOK)
         own = shortcuts_core.canonical(command, config.SHORTCUTS, config.PREFERRED)
         if own not in rows:
             rows[own] = (entry["label"], command_options.key_for(entry), command)

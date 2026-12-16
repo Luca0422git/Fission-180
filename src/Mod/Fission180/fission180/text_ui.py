@@ -31,6 +31,7 @@ from . import commands, log, sketch_panel_buttons, text, theme, ui_icon_path, wa
 from . import text_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from . import pointer
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchText"
 LINE = Live((0.36, 0.70, 1.0), "sketch_free")  # the sketch's blue for curves that can still move
@@ -562,7 +563,7 @@ class TextLayer(QtCore.QObject):
             return False
         if not event.buttons() & QtCore.Qt.LeftButton:
             if self._resize is not None:
-                if QtWidgets.QApplication.mouseButtons() & QtCore.Qt.LeftButton:
+                if pointer.buttons() & QtCore.Qt.LeftButton:
                     return True  # (xvfb now and then sends a move without the held button)
                 resize, self._resize, self._press = self._resize, None, None
                 return self._released_resize(resize)  # the release never came: keep it
@@ -1022,6 +1023,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
 
         self.height = QtWidgets.QLineEdit()
         self.height.setObjectName("Fission180TextHeight")
+        self.height.setProperty("fission180_pad", "123")  # (VR's pad opens on its numbers)
         self.height.setToolTip("Height of the letters' em box (a capital is about 0.7 of it)")
         self.height.editingFinished.connect(self._changed)
         self.height.textEdited.connect(lambda _t: self._timer.start())
@@ -1029,6 +1031,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
 
         self.angle = QtWidgets.QLineEdit()
         self.angle.setObjectName("Fission180TextAngle")
+        self.angle.setProperty("fission180_pad", "123")
         self.angle.setToolTip("Turn the frame (or drag the round handle next to it)")
         self.angle.editingFinished.connect(self._changed)
         self.angle.textEdited.connect(lambda _t: self._timer.start())

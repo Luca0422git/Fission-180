@@ -211,6 +211,7 @@ class Manipulator(_Planar):
         for name in ("x", "y", "free"):
             self.switches[name].whichChild = on if self.arrows else off
         self.switches["turn"].whichChild = on if self.turns else off
+        handle_look.shown_changed()
 
     def set_center(self, center):
         self.center = (float(center[0]), float(center[1]))

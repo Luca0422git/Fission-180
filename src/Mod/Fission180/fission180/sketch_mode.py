@@ -37,6 +37,7 @@ import FreeCADGui as Gui
 
 from . import log, theme, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 SKETCHER = "User parameter:BaseApp/Preferences/Mod/Sketcher"
 SKETCHER_GENERAL = SKETCHER + "/General"
@@ -586,6 +587,20 @@ def current():
     return session
 
 
+def watch_field(widget):
+    """VR's number pad types into `widget`. When it is one of FreeCAD's on-screen value fields
+    of the open sketch, Fission's keys for it (Enter draws the shape, Esc stops the tool, a name
+    typed...) are put on it, as when it takes the keyboard on the desktop: while no Fission
+    window is the desktop's active one (the headset on), Qt tells nobody that it did. Does
+    nothing for any other widget; never raises."""
+    try:
+        session = current()
+        if session is not None and widget is not None:
+            session._focus_changed(None, widget)
+    except Exception as exc:
+        warn("sketch value field: %s" % exc)
+
+
 def picked_areas(sketch):
     """The areas picked inside the open sketch `sketch` (a point inside each, sketch mm),
     for E / Q to extrude (sketch_areas.profiles turns them into the sketch's areas once
@@ -1070,6 +1085,25 @@ def _is_valid(widget):
             return True
         except Exception:
             return False
+
+
+def labels_unlit():
+    """True while a VR laser event is handled in Quest mode: a dimension's text may not light
+    under the laser then. FreeCAD gives a dimension label (Gui::SoDatumLabel) its clickable
+    area only when it draws it (SoDatumLabel::GLRender sizes the text; generatePrimitives,
+    which picking uses, gives nothing before that), and in Quest mode the 3D view never draws:
+    only VR does, in its own context at its own size (vr_scene), and the pretend headset not at
+    all (the Quest journey's QJ4b: the labels gave no picking shapes, the laser on the 60 mm
+    value lit nothing). A double-click on a dimension's value then finds it by where its text is
+    (double_clicked, sketch_dimension_tool.dimension_at: with the laser's camera, still in place
+    while the event is handled). The desktop, PC VR (the 3D view draws its labels) and flat mode
+    (no laser): False, nothing changes. Never raises."""
+    try:
+        from . import quest_mode
+
+        return pointer.spot() is not None and quest_mode.active()
+    except Exception:
+        return False
 
 
 def label_point(sketch, index):
@@ -1639,7 +1673,7 @@ class SketchSession:
         else:
             centred = False
             if pos is None:
-                pos = self.last_press or self.gl.mapFromGlobal(QtGui.QCursor.pos())
+                pos = self.last_press or self.gl.mapFromGlobal(pointer.global_pos())
         self.editor = DimensionEditor(self, index, pos, centred)
 
     def show_all_if_outside(self):
@@ -1866,7 +1900,7 @@ class SketchSession:
                 return
             if QtWidgets.QApplication.activePopupWidget() is not None:
                 return  # the right-click menu is open: OK or Cancel is coming
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if pointer.buttons() != QtCore.Qt.NoButton:
                 return
             cursor_on = self.gl is not None and self.gl.cursor().shape() != QtCore.Qt.ArrowCursor
             if (
@@ -2313,15 +2347,20 @@ class SketchSession:
             warn("sketch Enter: %s" % exc)
 
     def double_clicked(self, pos):
-        """A double click on a dimension edits it in place (no FreeCAD pop-up)."""
+        """A double click on a dimension edits it in place (no FreeCAD pop-up). In Quest mode
+        the laser on a dimension's text lights nothing (labels_unlit): the dimension is then
+        found by where its text is (sketch_dimension_tool.dimension_at)."""
         try:
             pre = Gui.Selection.getPreselection()
             names = list(getattr(pre, "SubElementNames", []) or [])
             obj = getattr(pre, "Object", None)
         except Exception:
-            return False
+            # (nothing lit: FreeCAD's empty preselection raises "Object already deleted")
+            names, obj = [], None
         if obj is not self.sketch:
-            return False
+            if not labels_unlit():
+                return False
+            names = []  # (what is lit is not the sketch: look for a dimension's text below)
         for name in names:
             short = name.rsplit(".", 1)[-1]
             if short.startswith("Constraint"):

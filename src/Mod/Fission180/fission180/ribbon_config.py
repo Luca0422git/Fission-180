@@ -1022,7 +1022,7 @@ UTIL_FREECAD = group(
 UTIL_UTILITY = group(
     "u_utility",
     "UTILITY",
-    ["Preferences"],
+    ["Preferences", "VR"],
     [
         item(
             "Preferences",
@@ -1049,6 +1049,14 @@ UTIL_UTILITY = group(
             note="Tell us what went wrong; you see the whole report before anything is sent",
         ),
         item("Command Search", "Fission180_CommandSearch", "nav_zoom", "S"),
+        SEP,
+        # experimental-vr: the design in a VR headset (vr_view; also View's VR button)
+        item(
+            "VR",
+            "Fission180_VR",
+            "workspace_view",
+            note="The design in your VR headset at true size; again to end VR",
+        ),
     ],
 )
 

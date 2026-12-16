@@ -1,0 +1,7 @@
+/* Fission 180 (tools/fission180/android/deps/freetype/build.sh): every symbol libfreetype.so exports
+   carries this version, so a library linked against it records "FT_...@F180_FREETYPE_2.14.1" and the
+   Android linker binds it to this library only, never to the FreeType copy inside Qt's
+   libQt6Gui_arm64-v8a.so (which exports FT_* as FT_...@@Qt_6). Hidden symbols stay hidden. */
+F180_FREETYPE_2.14.1 {
+    global: *;
+};

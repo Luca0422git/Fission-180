@@ -256,16 +256,10 @@ def options_menu(parent, entry, context=None):
     label = entry.get("label", "")
     if context is not None:
         tab_id, group_id, built_in = context
-        store = ribbon_pins.load()
-        # any command can come off the toolbar, the group's own icons too (Luca, 2026-11-06)
-        if ribbon_pins.is_pinned(store, tab_id, group_id, label, built_in):
-            menu.addAction("Unpin from Toolbar").triggered.connect(
-                lambda: set_pinned(tab_id, group_id, label, False, built_in)
-            )
-        else:
-            menu.addAction("Pin to Toolbar").triggered.connect(
-                lambda: set_pinned(tab_id, group_id, label, True, built_in)
-            )
+        # any command can come off the toolbar, the group's own icons too (Luca, 2026-11-06);
+        # the rule and the words are ribbon_pins.option's (VR's Y palette offers the same)
+        text, on = ribbon_pins.option(ribbon_pins.load(), tab_id, group_id, label, built_in)
+        menu.addAction(text).triggered.connect(lambda: set_pinned(tab_id, group_id, label, on, built_in))
     command = command_of(entry)
     change = menu.addAction("Change Keyboard Shortcut...")
     if command is None:

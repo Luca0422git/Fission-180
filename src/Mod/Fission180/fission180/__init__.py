@@ -6,6 +6,7 @@ module level except inside the logging helpers.
 """
 
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -115,11 +116,57 @@ RECENT = []
 RECENT_MAX = 200
 
 
+# On Android (a phone, a tablet, the Quest) every line also goes to fission-log.txt in the app's
+# results folder (F180_RESULTS_DIR, which `adb pull` reaches) and, when Fission may write there,
+# to Documents/Fission 180 Logs/fission-log.txt (the phone's Files app opens it): Android's own log
+# wraps within minutes on a busy phone. Never on a PC (the variable is not set there). Never raises.
+_LOG_FILES = {"paths": None}
+
+
+def _log_paths():
+    import os
+
+    paths = []
+    results = os.environ.get("F180_RESULTS_DIR", "")
+    if results:
+        paths.append(os.path.join(results, "fission-log.txt"))
+        documents = os.environ.get("F180_SHARED_DOCUMENTS", "")
+        if documents and os.environ.get("F180_ALL_FILES_ACCESS", "").strip().lower() in ("1", "true", "yes", "on"):
+            folder = os.path.join(documents, "Fission 180 Logs")
+            try:
+                os.makedirs(folder, exist_ok=True)
+                paths.append(os.path.join(folder, "fission-log.txt"))
+            except Exception:
+                pass
+        for path in paths:  # (a new file at each start)
+            try:
+                open(path, "w", encoding="utf-8").close()
+            except Exception:
+                pass
+    return paths
+
+
+def _to_files(line):
+    try:
+        if _LOG_FILES["paths"] is None:
+            _LOG_FILES["paths"] = _log_paths()
+        for path in _LOG_FILES["paths"]:
+            try:
+                with open(path, "a", encoding="utf-8") as handle:
+                    handle.write(line + "\n")
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
 def _remember(kind, msg):
     import time
 
-    RECENT.append("%s %s %s" % (time.strftime("%H:%M:%S"), kind, msg))
+    line = "%s %s %s" % (time.strftime("%H:%M:%S"), kind, msg)
+    RECENT.append(line)
     del RECENT[:-RECENT_MAX]
+    _to_files(line)
 
 
 def _console():
@@ -158,8 +205,11 @@ _MAIN_WINDOW = {"source": None, "window": None}
 
 
 def main_window():
-    """FreeCADGui.getMainWindow(), asked once and kept."""
-    import FreeCADGui
+    """FreeCADGui.getMainWindow(), asked once and kept. (VR asks every frame: no import
+    statement here, each one passes PySide's import hook, a Python call.)"""
+    FreeCADGui = sys.modules.get("FreeCADGui")
+    if FreeCADGui is None:
+        import FreeCADGui
 
     source = FreeCADGui.getMainWindow
     window = _MAIN_WINDOW["window"]
@@ -173,7 +223,9 @@ def main_window():
 def _alive(widget):
     """True while the Qt object behind a wrapper exists (False for anything else)."""
     try:
-        import shiboken6
+        shiboken6 = sys.modules.get("shiboken6")
+        if shiboken6 is None:
+            import shiboken6
 
         return bool(shiboken6.isValid(widget))
     except Exception:

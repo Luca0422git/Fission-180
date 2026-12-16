@@ -5,6 +5,11 @@ import FreeCADGui as Gui
 from . import search_core, warn
 from .compat import QtCore, QtWidgets
 
+# PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
+# flat mode; None on a PC): what the phone cannot do is not found (Simulation's and Manufacture's
+# commands, Export DWG).
+LEAVE_OUT = None
+
 
 def _fission180_keys():
     """{command: key} Fission 180 binds itself (the current map, after Change Keyboard Shortcut):
@@ -32,8 +37,12 @@ def _ribbon_entries(available):
     out, seen = [], set()
     try:
         for tab in cfg.TABS:
+            if LEAVE_OUT is not None and LEAVE_OUT.left_out_tab(tab["id"]):
+                continue  # (a phone: PHONE HOOK)
             for group in tab["groups"]:
                 for item in cfg.iter_items(group["items"]):
+                    if LEAVE_OUT is not None and LEAVE_OUT.left_out_entry(item):
+                        continue
                     resolved = resolve(item.get("command"), available)
                     if resolved is None or resolved[0] == "__menu__" or resolved[1] is not None:
                         continue
@@ -80,6 +89,8 @@ def _build_entries():
     entries += _also_called(available, entries)
     ours = _fission180_keys()
     for name in Gui.listCommands():
+        if LEAVE_OUT is not None and LEAVE_OUT.left_out_command(name):
+            continue  # (a phone: PHONE HOOK)
         text, shortcut = name, ""
         try:
             info = Gui.Command.get(name).getInfo()

@@ -20,8 +20,15 @@ import time
 import FreeCAD as App
 
 from . import handle_look_core as core
+from . import pointer
 
 _RATIO = {"time": 0.0, "value": 1.0}
+
+
+def shown_changed():
+    """A handle was switched on or off (a switch above it): VR looks for the handles again at
+    its next picture (handle_look_core.shown_changed)."""
+    core.shown_changed()
 
 
 def _pixel_ratio():
@@ -43,7 +50,17 @@ def _pixel_ratio():
 def mm_per_px(view, point):
     """Millimetres one screen pixel covers at the 3D `point` of `view`, from its camera, as
     SoShapeScale works it out for the drawing (the view volume's smaller side spans the
-    camera's height, Coin's ADJUST_CAMERA). Falls back to taskui.mm_per_pixel."""
+    camera's height, Coin's ADJUST_CAMERA). Falls back to taskui.mm_per_pixel. In VR (a VR
+    pointer event, or as_seen of one) a handle pixel as the headset draws it (vr_scene): the
+    laser grabs a handle where it is drawn."""
+    vr = pointer.pixel_mm(view, point)
+    if vr:
+        return vr
+    return _camera_mm_per_px(view, point)
+
+
+def _camera_mm_per_px(view, point):
+    """mm_per_px from the view's camera alone (in a VR pointer event: the pointer camera)."""
     try:
         from pivy import coin
 
@@ -110,18 +127,33 @@ def cursor(view=None):
     try:
         from .compat import QtCore, QtGui, QtWidgets
 
-        if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+        if pointer.buttons() != QtCore.Qt.NoButton:
             return None
         gl = _gl_widget()
         if gl is None or not gl.isVisible():
             return None
-        pos = gl.mapFromGlobal(QtGui.QCursor.pos())
+        pos = gl.mapFromGlobal(pointer.global_pos())
         if not gl.rect().contains(pos):
             return None
         ratio = _pixel_ratio()
         return float(pos.x()) * ratio, float(gl.height() - pos.y()) * ratio
     except Exception:
         return None
+
+
+def reach_px(view, point, pixels):
+    """A grab reach of `pixels` handle pixels at the 3D `point`, in the view's camera pixels
+    (what the mouse's position is measured in). On the desktop the same; in a VR pointer event
+    the pointer camera's pixels there that cover the handle pixels as the headset draws them."""
+    vr = pointer.pixel_mm(view, point)
+    if not vr:
+        return float(pixels)
+    try:
+        from . import vr_scene_core
+
+        return float(pixels) * vr_scene_core.stretch(vr, _camera_mm_per_px(view, point))
+    except Exception:
+        return float(pixels)
 
 
 def hovered(view, foot, tip, kind="arrow"):
@@ -132,7 +164,7 @@ def hovered(view, foot, tip, kind="arrow"):
         return False
     try:
         a, b = screen(view, foot), screen(view, tip)
-        return core.segment_distance(point, a, b) <= core.grab_px(kind) * _pixel_ratio()
+        return core.segment_distance(point, a, b) <= reach_px(view, foot, core.grab_px(kind)) * _pixel_ratio()
     except Exception:
         return False
 
@@ -158,7 +190,41 @@ def top_root(coin, place=None, pickable=False):
     pick = coin.SoPickStyle()
     pick.style = coin.SoPickStyle.SHAPE_ON_TOP if pickable else coin.SoPickStyle.UNPICKABLE
     root.addChild(pick)
+    root.addChild(on_top(coin))
     return root
+
+
+# Flat mode (a phone or tablet): the part of the depth buffer the on-top layer is drawn in, set by
+# flat_mode at its start (set_flat_on_top). None on the desktop and in VR.
+FLAT_ON_TOP = {"range": None}
+
+
+def set_flat_on_top(depth_range):
+    """Flat mode: what follows each on_top node is drawn in `depth_range` (lo, hi) of the depth
+    buffer from now on (None: the desktop's way back). The flat screen draws the design with its
+    render manager, which has no on-top pass of its own (View3DInventorViewer::renderScene
+    clears the depth buffer and draws FreeCAD's So3DAnnotation layer after the design): flat
+    mode sets FreeCAD's on-top flag while it draws (So3DAnnotation is drawn where it is) and
+    this keeps the handles in front of the design."""
+    FLAT_ON_TOP["range"] = tuple(depth_range) if depth_range is not None else None
+
+
+def on_top(coin):
+    """A node that does nothing on the desktop (every field ignored); while VR draws, vr_scene
+    makes it put what follows in front of the design (the desktop's own on-top pass). In flat
+    mode it does so always (FLAT_ON_TOP)."""
+    band = coin.SoDepthBuffer()
+    band.setName(core.ON_TOP_NAME)
+    flat = FLAT_ON_TOP["range"]
+    if flat is not None:
+        band.getField("test").setValue(True)  # (getField: pivy's band.write is SoNode.write)
+        band.getField("write").setValue(True)
+        band.getField("function").setValue(coin.SoDepthBuffer.LESS)
+        band.getField("range").setValue(flat[0], flat[1])
+        return band
+    for name in ("test", "write", "function", "range"):
+        band.getField(name).setIgnored(True)
+    return band
 
 
 class PixelScale:

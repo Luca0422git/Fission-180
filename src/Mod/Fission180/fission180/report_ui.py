@@ -236,10 +236,19 @@ def build(parts, what, expected, include_crash, kept=None):
 
 # -- the dialog ---------------------------------------------------------------------------------
 def default_save_path():
-    """Fission180-report-<date>.txt on the Desktop (the home folder when there is no Desktop)."""
+    """Fission180-report-<date>.txt on the Desktop (the home folder when there is no Desktop; on
+    the Quest the app's results folder, which `adb pull` reaches: Qt's Desktop is private
+    storage there)."""
     folder = ""
     try:
-        folder = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DesktopLocation)
+        from . import quest_mode_core
+
+        folder = quest_mode_core.android_results_dir() or ""  # (None on a PC)
+    except Exception:
+        folder = ""
+    try:
+        if not folder:
+            folder = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DesktopLocation)
     except Exception:
         pass
     if not folder or not os.path.isdir(folder):

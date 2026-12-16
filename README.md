@@ -253,7 +253,10 @@ kernel: thank you. Simulation meshes with **[Gmsh](https://gmsh.info)** and solv
 **[CalculiX](http://www.calculix.de)**, which come with FreeCAD. Fission 180 **is not FreeCAD and is
 not endorsed by the FreeCAD project**; please do not report Fission 180 problems to FreeCAD.
 FreeCAD's original README is kept as [README.FreeCAD.md](README.FreeCAD.md), and FreeCAD's
-credits are in Fission 180's Help > About.
+credits are in Fission 180's Help > About. The experimental VR view draws the Meta Quest Touch
+Plus controller model from the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles)
+project (MIT licence, shipped with it); Meta's logo is not used, and Meta does not endorse
+Fission 180.
 The Fission 180 logo (a nucleus splitting in two), its interface icons and the splash picture are original Fission 180 artwork.
 
 Fission 180 is not affiliated with or endorsed by Autodesk. Autodesk and Fusion are trademarks of

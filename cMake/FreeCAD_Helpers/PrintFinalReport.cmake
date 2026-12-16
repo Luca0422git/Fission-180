@@ -117,6 +117,7 @@ macro(PrintFinalReport)
     value(BUILD_ROBOT)
     value(BUILD_SANDBOX)
     value(BUILD_FISSION180)  # FISSION180: docs/fission180/core-patches.md #3
+    value(BUILD_FISSION180_XR)  # FISSION180: the VR view (experimental-vr)
     value(BUILD_SHOW)
     value(BUILD_SKETCHER)
     value(BUILD_SPREADSHEET)

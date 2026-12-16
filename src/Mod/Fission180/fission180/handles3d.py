@@ -19,6 +19,7 @@ Nothing here keeps a FreeCAD-owned Coin node: every node is made and owned here.
 
 import math
 import time
+import weakref
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -46,6 +47,24 @@ def touch():
 # handles, the curve picker's path handle) all start one, so this is the one place that
 # knows "a handle owns this drag": the box selection (selection_ui) must not take it.
 WATCHES = set()
+
+
+# The handles shown now (LinearHandle, PathHandle, the angle handle): on a phone or tablet
+# (flat mode, touch_input.py) a one-finger drag that starts on one of them drags it like the
+# mouse, any other one-finger drag orbits the view.
+SHOWN = weakref.WeakSet()
+
+
+def under(position):
+    """A shown handle whose grab area covers `position` (the 3D view's position as FreeCAD's
+    view callbacks give it: viewport pixels from the bottom left), or None."""
+    for handle in list(SHOWN):
+        try:
+            if handle.hit(position):
+                return handle
+        except Exception:
+            continue
+    return None
 
 
 def dragging():
@@ -296,6 +315,7 @@ class _Handle(BoxCarrier):
         ]
         self._timer.start()
         self._move_poll = taskui.poll_on_move(self._poll)  # dragged: polled on every mouse move
+        SHOWN.add(self)
 
     def _paint(self):
         state = self._hover or self._drag
@@ -400,6 +420,7 @@ class _Handle(BoxCarrier):
             warn("handle drag: %s" % exc)
 
     def remove(self):
+        SHOWN.discard(self)
         stop_watching(self)
         try:
             self._timer.stop()
@@ -428,6 +449,10 @@ def angle_handle(*args, **kwargs):
     # the handle's own (protractor.snap_angle), as for every angle handle.
 
     class WatchedAngleHandle(AngleHandle):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            SHOWN.add(self)
+
         def _button(self, info):
             try:
                 pressed = info.get("Button") == "BUTTON1" and info.get("State") == "DOWN"
@@ -454,6 +479,7 @@ def angle_handle(*args, **kwargs):
                 touch()
 
         def remove(self):
+            SHOWN.discard(self)
             stop_watching(self)
             super().remove()
 
@@ -536,7 +562,9 @@ class LinearHandle(_Handle):
             px, py = float(position[0]), float(position[1])
             ax, ay = _screen(self.view, self.base_point())
             bx, by = _screen(self.view, self.tip_point())
-            reach = handle_look.core.grab_px("arrow", at_least=self.GRAB_PIXELS)
+            reach = handle_look.reach_px(
+                self.view, self.base_point(), handle_look.core.grab_px("arrow", at_least=self.GRAB_PIXELS)
+            )
             return _segment_distance(px, py, ax, ay, bx, by) <= reach
         except Exception:
             return False
@@ -639,7 +667,7 @@ class PathHandle(_Handle):
     def hit(self, position):
         try:
             bx, by = _screen(self.view, self.point())
-            reach = handle_look.core.grab_px("ball", at_least=self.GRAB_PIXELS)
+            reach = handle_look.reach_px(self.view, self.point(), handle_look.core.grab_px("ball", at_least=self.GRAB_PIXELS))
             return math.hypot(float(position[0]) - bx, float(position[1]) - by) <= reach
         except Exception:
             return False
@@ -742,8 +770,11 @@ class PointDots:
             dot[3].emissiveColor.setValue(*[c * 0.6 for c in color])
 
     def set_enabled(self, enabled):
+        changed = bool(enabled) != bool(getattr(self, "enabled", None))
         self.enabled = bool(enabled)
         self.switch.whichChild = self.coin.SO_SWITCH_ALL if enabled else self.coin.SO_SWITCH_NONE
+        if changed:
+            handle_look.shown_changed()
 
     def dot_at(self, position):
         if not self.enabled:

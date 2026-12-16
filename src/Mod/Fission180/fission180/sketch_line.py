@@ -25,6 +25,7 @@ import FreeCADGui as Gui
 
 from . import log, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import pointer
 
 COMMAND = "Sketcher_CreateLine"
 TOLERANCE = 1e-6
@@ -112,11 +113,14 @@ class LineChain:
 
     def committed(self):
         """Something was committed in the sketch (FreeCAD's document signal): look at it
-        later, from a timer."""
+        later, from a timer. A click of the VR pointer committed it: the chain goes on as
+        the pointer saw it (pointer.seen: its camera and spot), not on the desktop's
+        picture, which may not even show the line's end."""
         if self.active:
-            QtCore.QTimer.singleShot(0, self._continue)
+            seen = pointer.seen()
+            QtCore.QTimer.singleShot(0, lambda: self._continue(seen))
 
-    def _continue(self):
+    def _continue(self, seen=None):
         if not self.active or self.session.closed:
             return
         try:
@@ -164,7 +168,10 @@ class LineChain:
                     "Line: this chain ends on the geometry it met. Click to start the next line."
                 )
                 return
-            if self._click_at(end):
+            # (the real mouse: seen is None and nothing changes)
+            with pointer.as_seen(seen):
+                clicked = self._click_at(end)
+            if clicked:
                 self.current = end
                 if self.session.infer is not None:
                     # the chain's point, for a press-and-drag there before any move
@@ -216,7 +223,7 @@ class LineChain:
 
     def _send_click(self, gl, pos):
         pos = self._aim_at_vertex(pos)
-        hand = gl.mapFromGlobal(QtGui.QCursor.pos())
+        hand = gl.mapFromGlobal(pointer.global_pos())
         left, none = QtCore.Qt.LeftButton, QtCore.Qt.NoButton
         mods = QtCore.Qt.NoModifier
         for kind, button, buttons, at in (
