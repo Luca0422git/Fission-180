@@ -19,7 +19,10 @@ operation." The pointer no longer sizes the radius; the tool works as Move/Copy 
 - The radius: it starts at the last fillet's (when it fits) or a fifth of the shorter curve
   of the first corner. A blue arrow on the first corner's arc drags it (the arc follows the
   arrow); a number typed over the sketch goes into the R box by the arrow (Tab or Enter takes
-  it), or type it in the panel. The arcs show (blue) as they will be made.
+  it), or type it in the panel. The arcs show (blue) as they will be made. Where the arrow
+  lies over a corner (a small feature: on a 4 mm tab it points across the tab at the next
+  corner) the corner wins, as in other CAD programs: it lights up and a click picks or drops
+  it (2026-12-16; the click grabbed the arrow before); elsewhere the arrow is grabbed.
 - OK, Enter or OK in the right-click menu makes them, one undo step "Fillet"; Cancel or Esc
   makes nothing. The tool then ends: no preview, arrow or box is left.
 - A radius past what the curves can take stops at the largest that fits (Luca,
@@ -60,7 +63,7 @@ import math
 
 import FreeCAD as App
 
-from . import log, sketch_used_up, value_limits, warn
+from . import handle_look_core, log, sketch_used_up, value_limits, warn
 from . import sketch_draw as draw
 from . import sketch_fillet_core as core
 from .sketch_draw import LENGTH, Field
@@ -809,11 +812,24 @@ class SketchFillet(draw.DrawTool):
         except Exception:
             return None
 
+    def _under(self, snap, view):
+        """(arrow, hover): the arrow a press at the pointer grabs, or what a click there takes
+        (_what_at); one of them is None. A corner under the pointer (picked or not: a click
+        drops a picked one) wins over the arrow lying across it (on a 4 mm tab the arrow of
+        one corner lies over the next); anywhere else on the arrow, the arrow
+        (handle_look_core.arrow_or_target)."""
+        try:
+            hover = self._what_at(snap)
+            corner = hover is not None and hover[0] == "corner"
+            return handle_look_core.arrow_or_target(self._arrow_at(view), hover, corner)
+        except Exception as exc:
+            warn("Fillet: %s" % exc)
+            return None, None
+
     def moved(self, snap):
-        on_arrow = self._arrow_at(self._view_map)
+        on_arrow, self.hover = self._under(snap, self._view_map)
         if self.arrows is not None:
-            self.arrows.light(on_arrow)
-        self.hover = None if on_arrow else self._what_at(snap)
+            self.arrows.light(on_arrow)  # (unlit while a corner under it wins)
         key = None
         if self.hover is not None:
             kind, what = self.hover[0], self.hover[1]
@@ -824,8 +840,9 @@ class SketchFillet(draw.DrawTool):
 
     def pressed(self, snap, view):
         self._grab = None
-        if self._arrow_at(view) == "radius":
-            self._start_grab(view)
+        on_arrow, _hover = self._under(snap, view)
+        if on_arrow == "radius":
+            self._start_grab(view)  # (a corner under it: the release picks or drops it)
 
     def dragged(self, snap, view):
         if self._grab is not None:

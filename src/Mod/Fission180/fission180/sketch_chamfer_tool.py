@@ -21,7 +21,9 @@ the sketch Fillet (sketch_fillet_tool.py) and Move/Copy:
   pointer never sizes them: a blue arrow on the first line drags the (first) distance, one on
   the second line the second distance (Two distances); numbers typed over the sketch go into
   the boxes by the arrows (Tab: the next box, Enter: OK), or type them in the panel. The
-  chamfer shows (blue) as it will be made.
+  chamfer shows (blue) as it will be made. An arrow runs along its line, on a short line over
+  its other corner: there the corner wins (it lights up, a click moves the chamfer to it or
+  drops it; 2026-12-16, the click grabbed the arrow before); elsewhere the arrow is grabbed.
 - OK, Enter or OK in the right-click menu makes it, one undo step "Chamfer"; Cancel or Esc
   makes nothing. The tool then ends.
 
@@ -43,7 +45,7 @@ import math
 
 import FreeCAD as App
 
-from . import log, sketch_used_up, value_limits, warn
+from . import handle_look_core, log, sketch_used_up, value_limits, warn
 from . import sketch_chamfer_core as core
 from . import sketch_draw as draw
 from . import sketch_modify_tools as cut_tools  # (Trim's re-add: name, state, formula)
@@ -484,11 +486,23 @@ class SketchChamfer(draw.DrawTool):
         except Exception:
             return None
 
+    def _under(self, snap, view):
+        """(arrow name, hover): the arrow a press at the pointer grabs, or what a click there
+        takes (_what_at); one of them is None. A corner under the pointer wins over an arrow
+        lying across it (on a short line the arrow runs along it over its other corner);
+        anywhere else on an arrow, the arrow (handle_look_core.arrow_or_target)."""
+        try:
+            hover = self._what_at(snap)
+            corner = hover is not None and hover[0] == "corner"
+            return handle_look_core.arrow_or_target(self._arrow_at(view), hover, corner)
+        except Exception as exc:
+            warn("Chamfer: %s" % exc)
+            return None, None
+
     def moved(self, snap):
-        on_arrow = self._arrow_at(self._view_map)
+        on_arrow, self.hover = self._under(snap, self._view_map)
         if self.arrows is not None:
-            self.arrows.light(on_arrow)
-        self.hover = None if on_arrow else self._what_at(snap)
+            self.arrows.light(on_arrow)  # (unlit while a corner under it wins)
         key = None
         if self.hover is not None:
             what = self.hover[1]
@@ -499,9 +513,9 @@ class SketchChamfer(draw.DrawTool):
 
     def pressed(self, snap, view):
         self._grab = None
-        name = self._arrow_at(view)
+        name, _hover = self._under(snap, view)
         if name:
-            self._start_grab(name, view)
+            self._start_grab(name, view)  # (a corner under it: the release picks or drops it)
 
     def dragged(self, snap, view):
         if self._grab is not None:

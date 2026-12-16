@@ -119,5 +119,47 @@ class Colours(unittest.TestCase):
         self.assertLessEqual(max(d + e for d, e in zip(diffuse, emissive)), 1.2)
 
 
+class ArrowOrTarget(unittest.TestCase):
+    """A press where a drag arrow lies over a click target (arrow_or_target): a corner (a
+    point-sized target) wins; elsewhere along the arrow, the arrow (2026-12-16: on a 4 mm tab
+    at R2 the sketch Fillet's radius arrow lay over the next corner, which could not be
+    picked)."""
+
+    CORNER = ("corner", [3, 4], [(1.0, 2.0), (2.0, 1.0)], (2.0, 2.0))
+    CURVE = ("curve", 3, None, None)
+
+    def test_a_corner_under_the_arrow_wins(self):
+        self.assertEqual(core.arrow_or_target("radius", self.CORNER, True), (None, self.CORNER))
+
+    def test_elsewhere_the_arrow_wins(self):
+        self.assertEqual(core.arrow_or_target("radius", None, False), ("radius", None))
+        # a curve under the arrow: it can still be clicked beside the arrow
+        self.assertEqual(core.arrow_or_target("radius", self.CURVE, False), ("radius", None))
+        # a point a click does nothing with (more than two curves end there): the arrow
+        crowded = ("crowded", None, None, (2.0, 2.0))
+        self.assertEqual(core.arrow_or_target("distance", crowded, False), ("distance", None))
+
+    def test_off_the_arrow_the_target(self):
+        self.assertEqual(core.arrow_or_target(None, self.CORNER, True), (None, self.CORNER))
+        self.assertEqual(core.arrow_or_target(None, self.CURVE, False), (None, self.CURVE))
+        self.assertEqual(core.arrow_or_target(None, None, False), (None, None))
+        self.assertEqual(core.arrow_or_target("", self.CURVE, False), (None, self.CURVE))
+
+    def test_the_tab_case(self):
+        """The tab's arrow on the screen: its foot 2 px from the first corner (0, 0), pointing
+        down the bisector; the next corner 30 px along it, on the head's grab zone. There the
+        corner wins; half way along the arrow, off both corners, the arrow."""
+        k = 2.0 ** -0.5
+        foot = (2.0 * k, -2.0 * k)
+        tip = (foot[0] + core.ARROW_PX * k, foot[1] - core.ARROW_PX * k)
+        corner = (32.0 * k, -32.0 * k)
+        self.assertTrue(core.on_arrow(corner, foot, tip))  # the corner lies under the arrow
+        hit = "radius" if core.on_arrow(corner, foot, tip) else None
+        self.assertEqual(core.arrow_or_target(hit, self.CORNER, True), (None, self.CORNER))
+        middle = (17.0 * k, -17.0 * k)
+        hit = "radius" if core.on_arrow(middle, foot, tip) else None
+        self.assertEqual(core.arrow_or_target(hit, None, False), ("radius", None))
+
+
 if __name__ == "__main__":
     unittest.main()
