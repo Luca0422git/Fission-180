@@ -17,6 +17,7 @@ from . import simulation_core as sim
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 
 def studies_with_results(doc):
@@ -207,7 +208,7 @@ class ProbePanel:
         self.clear_button.clicked.connect(self.clear)
         row.addWidget(self.clear_button)
         row.addStretch(1)
-        box.addLayout(row)
+        layout_items.add_layout(box, row)
         self.callbacks = []
         try:
             view = session.view
@@ -835,7 +836,7 @@ class PointProbePanel:
         row.addWidget(self.remove_button)
         row.addWidget(self.clear_button)
         row.addStretch(1)
-        box.addLayout(row)
+        layout_items.add_layout(box, row)
         self.callbacks = []
         try:
             view = session.view
@@ -1394,7 +1395,7 @@ class DetailsDialog(QtWidgets.QDialog):
         self.bands.setChecked(bool(session.bands))
         targets.addWidget(self.bands)
         targets.addStretch(1)
-        box.addLayout(targets)
+        layout_items.add_layout(box, targets)
         self.lower.valueChanged.connect(self._targets_changed)
         self.upper.valueChanged.connect(self._targets_changed)
         self.bands.toggled.connect(self._targets_changed)
@@ -1447,7 +1448,7 @@ class DetailsDialog(QtWidgets.QDialog):
         close.setAutoDefault(False)  # Enter in a target field takes the value, not Close
         close.clicked.connect(self.close)
         bottom.addWidget(close)
-        box.addLayout(bottom)
+        layout_items.add_layout(box, bottom)
         self.fill()
 
     def fill(self):
@@ -1625,7 +1626,7 @@ class CompareDialog(QtWidgets.QDialog):
         cancel.clicked.connect(self.reject)
         buttons.addWidget(self.go)
         buttons.addWidget(cancel)
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         self._count()
 
     def chosen(self):
@@ -2087,7 +2088,7 @@ class SolverDataDialog(QtWidgets.QDialog):
         close.setObjectName("Fission180SimSolverClose")
         close.clicked.connect(self.close)
         row.addWidget(close)
-        box.addLayout(row)
+        layout_items.add_layout(box, row)
 
     def text(self):
         study = self.session.study
@@ -2416,7 +2417,7 @@ class ConvergenceDialog(QtWidgets.QDialog):
         close.setObjectName("Fission180SimConvergenceClose")
         close.clicked.connect(self.close)
         row.addWidget(close)
-        box.addLayout(row)
+        layout_items.add_layout(box, row)
         self.resize(560, 560)
 
     def closeEvent(self, event):

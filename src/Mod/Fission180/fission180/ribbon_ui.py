@@ -7,6 +7,7 @@ import FreeCADGui as Gui
 
 from . import log, neon_shell_paint as neon_paint, registry, ribbon_config as cfg, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 BIG = 36  # ribbon icon size (Fusion: about 36-40 px at 100% scaling)
 SMALL = 18  # menu / quick-access icon size
@@ -471,7 +472,7 @@ class GroupWidget(QtWidgets.QWidget):
         self.row.setContentsMargins(4, 0, 4, 0)
         self.row.setSpacing(4)
         self.buttons = []
-        outer.addLayout(self.row)
+        layout_items.add_layout(outer, self.row)
 
         self.label = _GroupLabel()
         self.label.setProperty("role", "group")
@@ -668,14 +669,14 @@ class RibbonWidget(QtWidgets.QWidget):
             row.addStretch(1)
             self.page_index[tab["id"]] = self.pages.addWidget(page)
         tabs_row.addStretch(1)
-        right.addLayout(tabs_row)
+        layout_items.add_layout(right, tabs_row)
         # Let the ribbon clip instead of forcing the window wider (Fusion clips too).
         self.pages.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         self.pages.setMinimumWidth(0)
         # ... and each group shows as many of its icons as fit (ribbon_fit)
         self.pages.installEventFilter(self)
         right.addWidget(self.pages)
-        body.addLayout(right, 1)
+        layout_items.add_layout(body, right, 1)
         outer.addWidget(self.command_area)
 
         self.tab_buttons["sketch"].setVisible(False)

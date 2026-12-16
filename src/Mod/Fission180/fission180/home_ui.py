@@ -39,6 +39,7 @@ import FreeCADGui as Gui
 from . import __version__, commands, home_core as core, log, theme, ui_icon, versions, warn
 from . import neon_qss_panels
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 OPTION = ("User parameter:BaseApp/Preferences/Mod/Fission180", "ShowHomeAtStart")
 FREECAD_RECENT = "User parameter:BaseApp/Preferences/RecentFiles"
@@ -482,7 +483,7 @@ class _Row(QtWidgets.QWidget):
                 )
             )
             head.addWidget(self.menu_button)
-        column.addLayout(head)
+        layout_items.add_layout(column, head)
         self.list = _Tiles(row_id)
         self.list.customContextMenuRequested.connect(lambda pos: page._menu(self.list, pos))
         self.list.on_more = page.more_menu
@@ -672,7 +673,7 @@ class HomeView(QtWidgets.QWidget):
         head_line.addWidget(heading)
         head_line.addWidget(self.version_label, 0, QtCore.Qt.AlignBottom)
         head_line.addStretch(1)
-        column.addLayout(head_line)
+        layout_items.add_layout(column, head_line)
         try:  # "Fission 180 X is available" / "Updated to X" (home_update_ui.py, brief R3)
             from . import home_update_ui
 
@@ -718,7 +719,7 @@ class HomeView(QtWidgets.QWidget):
         self.search.textChanged.connect(lambda *_: self.show_rows())
         top.addWidget(self.search)
         top.addSpacing(12)
-        column.addLayout(top)
+        layout_items.add_layout(column, top)
 
         self.banner = QtWidgets.QFrame()
         self.banner.setObjectName("Fission180HomeRecovery")

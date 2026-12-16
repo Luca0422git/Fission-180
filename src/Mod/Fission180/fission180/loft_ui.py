@@ -26,6 +26,7 @@ from . import bodies_row_ui, commands, curve_pick, curves, extrude, extrude_fini
 from . import loft, loft_ends_core
 from . import preview, profile_pick, taskui, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from .hole_common import SelectionField
 from .taskui import DistanceField, Panel
 from . import pointer
@@ -229,7 +230,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         for widget in (self.up, self.down, self.remove):
             buttons.addWidget(widget)
         buttons.addStretch(1)
-        box.addLayout(buttons)
+        layout_items.add_layout(box, buttons)
         form.addRow(row)
         self.guide = curve_pick.combo(GUIDE_LABELS, self.options["guide"])
         self.guide.setObjectName("Fission180Loft_guide")

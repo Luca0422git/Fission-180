@@ -20,6 +20,7 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon_path, warn
 from .ai import bridge, bridge_core, installers
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 OPEN_FILE = None  # tests: a function(path) instead of opening a file with its app
 PYTHON = None  # tests: the Python the MCP server runs with
@@ -248,7 +249,7 @@ class AddAIDialog(QtWidgets.QDialog):
         close = QtWidgets.QPushButton("Close")
         close.clicked.connect(self.accept)
         row.addWidget(close)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
         self.app.currentIndexChanged.connect(self._app_changed)
         self._app_changed()
         self.resize(620, self.sizeHint().height())
@@ -400,7 +401,7 @@ class ActivityPanel(QtWidgets.QWidget):
         self.stop_button.clicked.connect(self._stop)
         row.addWidget(self.stop_button)
         row.addStretch(1)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
         self.working = ""
         self._short = {}  # an activity entry -> its text on one line (_one_line)
         self.refresh()

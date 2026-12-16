@@ -24,6 +24,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, components, log, ui_icon_path, warn
 from . import properties_core as core
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 _STATE = {"dialog": None}
 NUMBER_PROP = "Fission180PartNumber"  # on a component: its Part Number ("" = its name)
@@ -262,7 +263,7 @@ class PropertiesDialog(QtWidgets.QDialog):
         close.clicked.connect(self.close)
         self.close_button = close
         row.addWidget(close)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self.sections = []
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)

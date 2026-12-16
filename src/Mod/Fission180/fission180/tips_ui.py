@@ -26,6 +26,7 @@ from collections import OrderedDict
 
 from . import tips, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from . import pointer
 
 SMALL_MS = 120  # the small tooltip: at once, but not for a pointer only passing over a command
@@ -96,7 +97,7 @@ class Card(QtWidgets.QFrame):
         self.key.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
         head.addWidget(self.title, 1)
         head.addWidget(self.key, 0)
-        layout.addLayout(head)
+        layout_items.add_layout(layout, head)
         self.picture = self._label("Fission180TipPicture")
         self.picture.setFixedSize(*tips.PICTURE_SIZE)
         self.picture.setAlignment(QtCore.Qt.AlignCenter)

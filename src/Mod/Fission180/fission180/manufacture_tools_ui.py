@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
+from . import layout_items
 from .simulation_dialogs import FocusBack
 
 OPEN = {"library": None, "editor": None}
@@ -335,16 +336,16 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         self.shown = []
         outer = QtWidgets.QVBoxLayout(self)
         split = QtWidgets.QHBoxLayout()
-        outer.addLayout(split, 1)
+        layout_items.add_layout(outer, split, 1)
         self.libraries = QtWidgets.QListWidget()
         self.libraries.setObjectName("Fission180CamLibraries")
         self.libraries.setFixedWidth(240)
         self.libraries.currentRowChanged.connect(lambda *_a: self.fill())
         split.addWidget(self.libraries)
         right = QtWidgets.QVBoxLayout()
-        split.addLayout(right, 1)
+        layout_items.add_layout(split, right, 1)
         top = QtWidgets.QHBoxLayout()
-        right.addLayout(top)
+        layout_items.add_layout(right, top)
         self.search = QtWidgets.QLineEdit()
         self.search.setObjectName("Fission180CamToolSearch")
         self.search.setPlaceholderText("Search (name, diameter...)")
@@ -378,7 +379,7 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         self.message.setWordWrap(True)
         outer.addWidget(self.message)
         row = QtWidgets.QHBoxLayout()
-        outer.addLayout(row)
+        layout_items.add_layout(outer, row)
         self.new_type = QtWidgets.QComboBox()
         self.new_type.setObjectName("Fission180CamNewToolType")
         for key, (title, _shape, _type) in core.TOOL_TYPES.items():

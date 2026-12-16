@@ -18,6 +18,7 @@ The data of the page (rows, checks) is neon_prefs_core.py.
 from PySide import QtCore, QtGui, QtWidgets
 
 from . import log, neon_palette, neon_prefs_core as core, neon_settings, theme, warn
+from . import layout_items
 
 _pages = []  # the live pages (theme_changed() brings them up to date)
 _SNAPSHOT_KEYS = tuple(k for k in neon_settings.DEFAULTS if k != "RimLight")
@@ -592,7 +593,7 @@ class NeonPage(QtWidgets.QWidget):
         self.switch_button.clicked.connect(_safely(self.switch_to_neon))
         row.addWidget(self.switch_button)
         row.addStretch(1)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         layout.addStretch(1)
         return page
 
@@ -624,7 +625,7 @@ class NeonPage(QtWidgets.QWidget):
         grid.setColumnStretch(3, 1)
         for i, (role, label, tip) in enumerate(core.COLOUR_ROWS):
             self._colour_row(grid, i, role, label, tip)
-        box.body.addLayout(grid)
+        layout_items.add_layout(box.body, grid)
         self.more_button = QtWidgets.QPushButton("▸ More")
         self.more_button.setObjectName("Fission180NeonMore")
         self.more_button.setProperty("neonRole", "more")
@@ -652,7 +653,7 @@ class NeonPage(QtWidgets.QWidget):
         self.reset_button.setToolTip("Your own colours go; the preset's come back.")
         row.addWidget(self.reset_button)
         row.addStretch(1)
-        box.body.addLayout(row)
+        layout_items.add_layout(box.body, row)
         layout.addWidget(box)
 
         # saved sets
@@ -677,7 +678,7 @@ class NeonPage(QtWidgets.QWidget):
         self.rename_button.setToolTip("The chosen set gets the name typed on the left.")
         for button in (self.save_button, self.rename_button, self.delete_button):
             row.addWidget(button)
-        box.body.addLayout(row)
+        layout_items.add_layout(box.body, row)
         self.confirm = QtWidgets.QWidget()
         self.confirm.setObjectName("Fission180NeonConfirm")
         ask = QtWidgets.QHBoxLayout(self.confirm)
@@ -727,7 +728,7 @@ class NeonPage(QtWidgets.QWidget):
         check = self._switch(None, "ScanBand", "Moving scan band",
                              "A faint bright band that runs down the screen now and then.")
         grid.addWidget(check, i + 1, 0, 1, 3)
-        box.body.addLayout(grid)
+        layout_items.add_layout(box.body, grid)
         self.effect_rows = grid
         layout.addWidget(box)
 
@@ -744,7 +745,7 @@ class NeonPage(QtWidgets.QWidget):
         sound.addWidget(self._switch(None, "Sounds", "UI sounds",
                                      "Short soft sounds for clicks, opening panels and finishing commands."), 0, 0)
         self._strength(sound, 0, "Volume", "Volume")
-        box.body.addLayout(sound)
+        layout_items.add_layout(box.body, sound)
         layout.addWidget(box)
         layout.addStretch(1)
         return page

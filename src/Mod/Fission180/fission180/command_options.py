@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 
 from . import config, log, registry, ribbon_pins, shortcuts, shortcuts_core as core, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 
 # -- the keys ---------------------------------------------------------------------------------
@@ -164,7 +165,7 @@ class KeyDialog(QtWidgets.QDialog):
         row.addStretch(1)
         row.addWidget(self.ok_button)
         row.addWidget(self.cancel_button)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self._changed()
 
     def key(self):

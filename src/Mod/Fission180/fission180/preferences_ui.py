@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 from . import commands, log, theme, ui_icon, ui_icon_path, warn
 from . import prefs_core as core
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/PreferencesBackup"
 # PHONE HOOK (fission180/quest_shell.py sets it to quest_shell_core.PHONE on a phone or tablet,
@@ -513,7 +514,7 @@ class KeyboardPage(QtWidgets.QWidget):
         buttons.addWidget(self.change_button)
         buttons.addStretch(1)
         buttons.addWidget(self.reset_button)
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         self.rows = []
         self.fill()
 
@@ -610,7 +611,7 @@ class PreferencesDialog(QtWidgets.QDialog):
         self.stack = QtWidgets.QStackedWidget()
         body.addWidget(self.pages)
         body.addWidget(self.stack, 1)
-        outer.addLayout(body, 1)
+        layout_items.add_layout(outer, body, 1)
         outer.addWidget(self.restart_note)
 
         buttons = QtWidgets.QHBoxLayout()
@@ -631,7 +632,7 @@ class PreferencesDialog(QtWidgets.QDialog):
         self.apply_button.clicked.connect(self.apply)
         for button in (self.ok_button, self.cancel_button, self.apply_button):
             buttons.addWidget(button)
-        outer.addLayout(buttons)
+        layout_items.add_layout(outer, buttons)
 
         items = {}
         for pid, title, parent in core.pages():

@@ -18,7 +18,7 @@ in the end (one undo step). Library looks are never changed: only the design's c
 
 import math
 
-from . import appearance, appearance_textures, warn
+from . import appearance, appearance_textures, layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 WHEEL = 150
@@ -138,7 +138,7 @@ class LookEditor(QtWidgets.QDialog):
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
         outer = QtWidgets.QVBoxLayout(self)
         form = QtWidgets.QFormLayout()
-        outer.addLayout(form)
+        layout_items.add_layout(outer, form)
         self.name = QtWidgets.QLineEdit(look["label"])
         self.name.setObjectName("Fission180LookName")
         self.name.editingFinished.connect(lambda: self._guarded(self._name_typed))
@@ -167,7 +167,7 @@ class LookEditor(QtWidgets.QDialog):
         self.hex.setFixedWidth(84)
         self.hex.editingFinished.connect(lambda: self._guarded(self._hex_typed))
         side.addRow("#", self.hex)
-        row.addLayout(side)
+        layout_items.add_layout(row, side)
         holder = QtWidgets.QWidget()
         holder.setLayout(row)
         form.addRow("Colour", holder)
@@ -229,6 +229,7 @@ class LookEditor(QtWidgets.QDialog):
         why.setStyleSheet("color: #b8c7d9;")
         adv.addRow(why)
         self._advanced_rows = [adv.itemAt(i).widget() for i in range(adv.count())]
+        layout_items.release(adv)  # (PySide kept the items asked for: layout_items.py)
         self.advanced.toggled.connect(lambda on: self._guarded(lambda: self._show_advanced(on)))
         outer.addWidget(self.advanced)
         self.message = QtWidgets.QLabel("")

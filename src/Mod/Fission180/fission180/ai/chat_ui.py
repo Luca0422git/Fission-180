@@ -23,6 +23,7 @@ import FreeCAD as App
 
 from .. import commands, log, secrets_store, warn
 from ..compat import QtCore, QtGui, QtWidgets
+from .. import layout_items
 from . import bridge, chat_core, providers
 from .chat_prefs import PREFS, key_name, secrets_folder  # noqa: F401 (kept here too)
 
@@ -96,7 +97,7 @@ class ChatPanel(QtWidgets.QWidget):
         self.save_key_button.clicked.connect(self.save_key)
         row.addWidget(self.save_key_button)
         form.addRow("Key", row)
-        column.addLayout(form)
+        layout_items.add_layout(column, form)
         self.note = QtWidgets.QLabel("")
         self.note.setObjectName("Fission180ChatNote")
         self.note.setWordWrap(True)
@@ -131,7 +132,7 @@ class ChatPanel(QtWidgets.QWidget):
         self.new_button.setObjectName("Fission180ChatNew")
         self.new_button.clicked.connect(self.new_chat)
         row.addWidget(self.new_button)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
         # Empties the queues every 50 ms, but only while a worker thread runs or they hold
         # something: send() and list_models() start it, _drain stops it when all is done
         self.timer = QtCore.QTimer(self)

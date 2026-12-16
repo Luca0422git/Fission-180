@@ -18,7 +18,7 @@ shown and hidden with it, deleted with it. Where there is no such place (no Task
 the panel) they stay in the panel.
 """
 
-from . import warn
+from . import layout_items, warn
 from .compat import QtCore, QtWidgets
 
 ROLES = {
@@ -61,17 +61,13 @@ def _scroll_area(widget, view):
 
 
 def _holding(layout, widget):
-    """(the layout inside `layout` that holds `widget`, its index there) or (None, -1)."""
-    if layout is None:
-        return None, -1
-    index = layout.indexOf(widget)
-    if index >= 0:
-        return layout, index
-    for i in range(layout.count()):
-        found = _holding(layout.itemAt(i).layout(), widget)
-        if found[0] is not None:
-            return found
-    return None, -1
+    """(the layout inside `layout` that holds `widget`, its index there) or (None, -1).
+    Through the layouts' children, never itemAt(): PySide keeps the Python object of an item
+    asked for as long as the layout's, here FreeCAD's Tasks panel for the whole session, and
+    the item of a dialog's button box is deleted when the dialog closes. That object then came
+    back for the next widget made at its address (layout_items.py; neon_panels on CI,
+    2026-12-16)."""
+    return layout_items.holding(layout, widget)
 
 
 class _Follow(QtCore.QObject):

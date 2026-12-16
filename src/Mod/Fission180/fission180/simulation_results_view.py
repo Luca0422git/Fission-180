@@ -16,6 +16,7 @@ import FreeCADGui as Gui
 from . import simulation_results_core as core
 from . import warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 
 ROOT_NAME = "Fission180SimResults"
 
@@ -1083,7 +1084,7 @@ class Legend(QtWidgets.QFrame):
         self.grey_action.toggled.connect(lambda on: self._call("grey", on))
         self.options_button.setMenu(menu)
         row.addWidget(self.options_button)
-        box.addLayout(row)
+        layout_items.add_layout(box, row)
         row2 = QtWidgets.QHBoxLayout()
         self.part_box = QtWidgets.QComboBox()
         self.part_box.setObjectName("Fission180SimResultComponent")
@@ -1093,7 +1094,7 @@ class Legend(QtWidgets.QFrame):
         self.unit_box.setObjectName("Fission180SimResultUnit")
         self.unit_box.currentIndexChanged.connect(self._unit_chosen)
         row2.addWidget(self.unit_box)
-        box.addLayout(row2)
+        layout_items.add_layout(box, row2)
         self.max_label = QtWidgets.QLabel("")
         self.max_label.setObjectName("Fission180SimLegendMax")
         box.addWidget(self.max_label)

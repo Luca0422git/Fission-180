@@ -18,6 +18,7 @@ from . import log, sheetmetal, ui_icon, ui_icon_path, warn
 from . import sheetmetal_core as core
 from . import sheetmetal_rules as rules
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 LABELS = {
     "thickness": "Thickness",
@@ -96,7 +97,7 @@ class RulesDialog(QtWidgets.QDialog):
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
         row.addWidget(self.close_button)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self.reload()
 
     # -- the two lists ----------------------------------------------------------------------
@@ -113,7 +114,7 @@ class RulesDialog(QtWidgets.QDialog):
             button.setObjectName("Fission180SheetMetalRules_%s_%s" % (key, text.split()[0].lower()))
             button.clicked.connect(lambda _c=False, f=fn: self._safe(f, key))
             row.addWidget(button)
-        inner.addLayout(row)
+        layout_items.add_layout(inner, row)
         return box, widget
 
     def _lists_page(self):
@@ -335,7 +336,7 @@ class RulesDialog(QtWidgets.QDialog):
         self.back_button.clicked.connect(self.close_editor)
         row.addWidget(self.save_button)
         row.addWidget(self.back_button)
-        outer.addLayout(row)
+        layout_items.add_layout(outer, row)
         return page
 
     def _placement_rule(self, *_):

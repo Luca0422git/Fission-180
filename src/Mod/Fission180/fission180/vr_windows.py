@@ -27,7 +27,7 @@
 
 import FreeCADGui as Gui
 
-from . import main_window
+from . import layout_items, main_window
 from . import vr_home
 from . import vr_math as m
 from . import vr_panels as vp
@@ -321,7 +321,9 @@ def shown_windows(skip=()):
     found = []
     for widget in QtWidgets.QApplication.topLevelWidgets():
         try:
-            if widget is main or not widget.isVisible() or not widget.isWindow():
+            if widget is main or not layout_items.is_widget(widget):  # (layout_items.py)
+                continue
+            if not widget.isVisible() or not widget.isWindow():
                 continue
             if any(widget is other for other in skip):
                 continue

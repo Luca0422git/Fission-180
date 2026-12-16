@@ -53,6 +53,9 @@ def place_rows():
     if page is None:
         return []
     order = [page.rows_layout.itemAt(i).widget() for i in range(page.rows_layout.count())]
+    from fission180 import layout_items  # (no item objects kept: layout_items.py)
+
+    layout_items.release(page.rows_layout)
     return [w.title.text() for w in order if getattr(w, "row_id", "recent") != "recent"]
 
 

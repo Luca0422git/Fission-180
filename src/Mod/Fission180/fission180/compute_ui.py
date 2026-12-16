@@ -13,6 +13,7 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon, ui_icon_path, warn
 from .compute_core import ordered, summary_words
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 _state = {"dialog": None}
 
@@ -124,7 +125,7 @@ class SummaryDialog(QtWidgets.QDialog):
         row.addWidget(self.find_button)
         row.addStretch(1)
         row.addWidget(close)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         if self.list.topLevelItemCount():
             self.list.setCurrentItem(self.list.topLevelItem(0))
 

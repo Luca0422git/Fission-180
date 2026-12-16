@@ -382,7 +382,9 @@ def _event(obj, event):
         return False
     if kind not in (k["show"], k["resize"], k["paint"], k["hide"]):
         return False
-    if not obj.isWidgetType():
+    from .layout_items import is_widget
+
+    if not is_widget(obj):  # (not obj.isWidgetType(): a layout item's object, layout_items.py)
         return False
     if kind == k["show"] and obj is STATE.get("main"):
         _soon_full_screen()
@@ -1142,7 +1144,8 @@ def _open_dialog():
     if active is not None and active is not main and active.isVisible() and isinstance(active, QtWidgets.QDialog):
         return active
     for widget in app.topLevelWidgets():
-        if widget is not main and widget.isVisible() and isinstance(widget, QtWidgets.QDialog):
+        # (the type first: Qt can hand over a layout item's Python object, layout_items.py)
+        if isinstance(widget, QtWidgets.QDialog) and widget is not main and widget.isVisible():
             return widget
     return None
 

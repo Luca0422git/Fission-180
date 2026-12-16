@@ -18,6 +18,7 @@ import FreeCADGui as Gui
 from . import commands, log, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
+from . import layout_items
 from .simulation_dialogs import FocusBack
 
 OPEN = {"player": None}
@@ -63,7 +64,7 @@ class Player(FocusBack, QtWidgets.QDialog):
         what.setWordWrap(True)
         layout.addWidget(what)
         row = QtWidgets.QHBoxLayout()
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self.buttons = {}
         for key, text, tip, slot in (
             ("restart", "Restart", "Back to the start: the whole stock again", self.restart),
@@ -79,7 +80,7 @@ class Player(FocusBack, QtWidgets.QDialog):
             row.addWidget(button)
             self.buttons[key] = button
         form = QtWidgets.QFormLayout()
-        layout.addLayout(form)
+        layout_items.add_layout(layout, form)
         self.position = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.position.setObjectName("Fission180CamSim_position")
         self.position.setRange(0, 1000)

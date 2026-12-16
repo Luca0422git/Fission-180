@@ -25,6 +25,7 @@ import time
 
 from . import RECENT, __version__, commands, log, warn
 from .compat import QtCore, QtGui, QtWidgets
+from . import layout_items
 from . import report_core as core
 
 OPEN_URL = None
@@ -334,7 +335,7 @@ class ReportDialog(QtWidgets.QDialog):
         row.addWidget(self.copy_button)
         row.addStretch(1)
         row.addWidget(self.close_button)
-        column.addLayout(row)
+        layout_items.add_layout(column, row)
 
         self.what.textChanged.connect(self.update)
         self.expected.textChanged.connect(self.update)

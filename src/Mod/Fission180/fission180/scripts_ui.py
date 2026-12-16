@@ -26,6 +26,7 @@ import FreeCADGui as Gui
 from . import commands, log, ui_icon, ui_icon_path, warn
 from . import scripts_core as core
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/Preferences"
 STARTUP_KEY = "RunOnStartup"
@@ -371,7 +372,7 @@ class ScriptsDialog(QtWidgets.QDialog):
         self.add_button.clicked.connect(lambda _=False: self._guarded(self._add))
         top.addWidget(self.filter, 1)
         top.addWidget(self.add_button)
-        layout.addLayout(top)
+        layout_items.add_layout(layout, top)
         self.list = QtWidgets.QTreeWidget()
         self.list.setObjectName("Fission180ScriptsList")
         self.list.setColumnCount(len(self.COLUMNS))
@@ -407,7 +408,7 @@ class ScriptsDialog(QtWidgets.QDialog):
         row.addWidget(self.get_button)
         close = self._button("Close", "Fission180ScriptsClose", self.reject)
         row.addWidget(close)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self._loading = False
         self.refresh()
 

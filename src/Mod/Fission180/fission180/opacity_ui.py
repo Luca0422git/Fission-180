@@ -10,6 +10,7 @@ from . import commands, log, warn
 from . import opacity
 from . import opacity_core as core
 from .compat import QtCore, QtWidgets
+from . import layout_items
 
 MENU_TEXT = "Opacity Control"
 CUSTOM_TEXT = "Custom Opacity..."
@@ -105,7 +106,7 @@ class CustomOpacityDialog(QtWidgets.QDialog):
         self.value.setValue(start)
         row.addWidget(self.slider, 1)
         row.addWidget(self.value)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         )
