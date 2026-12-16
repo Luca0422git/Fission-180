@@ -455,6 +455,172 @@ def case_mirror_half():
     App.closeDocument(doc.Name)
 
 
+# -- Mirror onto curves there already: tied, not only "no copy" (0.1.0-beta.4.4.2's check) ------
+# The left side of a rectangle mirrored about its centre line made no copy (the right side is
+# its image) but tied nothing: DoF 6 stayed 6, the answer was just "Done", and dragging the left
+# side left the right one where it was. On an outline with a level top and bottom 1 tie of 3 was
+# kept: the corners on the level lines moved without their mirrors.
+def _flagged_any(sk):
+    return {
+        name: list(getattr(sk, name, []) or [])
+        for name in (
+            "RedundantConstraints",
+            "ConflictingConstraints",
+            "MalformedConstraints",
+            "PartiallyRedundantConstraints",
+        )
+        if list(getattr(sk, name, []) or [])
+    }
+
+
+def _centre_line(sk, top=30.0):
+    """A construction line upright on the Y axis (Vertical, its start on the origin's
+    vertical: PointOnObject of the origin on it)."""
+    axis = sk.addGeometry(Part.LineSegment(V(0, -5, 0), V(0, top, 0)), True)
+    sk.addConstraint(
+        [Sketcher.Constraint("Vertical", axis), Sketcher.Constraint("PointOnObject", -1, 1, axis)]
+    )
+    return axis
+
+
+def _note(tool):
+    """The Mirror's note on the curves that were there already ("" from a Mirror that has
+    none: the checks after it still run)."""
+    say = getattr(tool, "landed_note", None)
+    return say(numbers=True) if say is not None else ""
+
+
+def _drag_keeps_mirror(sk, tag, geo, pos, to, mate, mate_pos):
+    """Drag point (geo, pos) to `to`: it gets there and (mate, mate_pos) is its mirror image
+    about the Y axis."""
+    sk.moveGeometry(geo, pos, V(to[0], to[1], 0), False)
+    sk.solve()
+    p, q = sk.getPoint(geo, pos), sk.getPoint(mate, mate_pos)
+    _print(
+        abs(p.x - to[0]) < 1e-6 and abs(p.y - to[1]) < 1e-6,
+        "%s: corner %d.%d dragged to (%g, %g) gets there (%.6g, %.6g)"
+        % (tag, geo, pos, to[0], to[1], p.x, p.y),
+    )
+    _print(
+        abs(p.x + q.x) < 1e-6 and abs(p.y - q.y) < 1e-6,
+        "%s: ... and its mirror image %d.%d follows (%.6g, %.6g)" % (tag, mate, mate_pos, q.x, q.y),
+    )
+
+
+def case_mirror_onto_rectangle():
+    """The check's own case: a 60 x 20 rectangle (Horizontal / Vertical), a centre line on the
+    Y axis; the left side mirrored about it by the AI (sketch_pattern kind mirror: the tool's
+    own build and add_checked). No copy; the right side tied symmetric (DoF 6 -> 5: the
+    right side's x is the left side's mirrored), nothing redundant, the answer says so, and
+    dragging the left side moves the right one."""
+    from fission180.ai import headless
+
+    tag = "mirror onto the rectangle's other side"
+    doc, sk = _new("TwinsMirrorRect")
+    _polyline(sk, [(-30, 0), (30, 0), (30, 20), (-30, 20)])  # 0 bottom, 1 right, 2 top, 3 left
+    axis = _centre_line(sk)
+    doc.recompute()
+    before = _dof(sk)
+    count = sk.GeometryCount
+    answer = headless.call(
+        "sketch_pattern", {"sketch": sk.Name, "kind": "mirror", "curves": [3], "line": axis}
+    )
+    text = answer.get("text", "")
+    _print(not answer.get("is_error"), "%s: done (%s)" % (tag, text[:300]))
+    _print(sk.GeometryCount == count, "%s: no copy (%d curves)" % (tag, sk.GeometryCount))
+    _print(_dof(sk) == before - 1, "%s: degrees of freedom %d -> %d (5)" % (tag, before, _dof(sk)))
+    _print(not _flagged_any(sk), "%s: nothing flagged %s" % (tag, _flagged_any(sk)))
+    _print(
+        "already there" in text and "tied symmetric" in text,
+        "%s: the answer says the right side was there and is tied symmetric" % tag,
+    )
+    _healthy(sk, tag, before)
+    _drag_keeps_mirror(sk, tag, 3, 1, (-40, 20), 1, 2)
+    _drag_keeps_mirror(sk, tag, 3, 2, (-35, 5), 1, 1)
+    App.closeDocument(doc.Name)
+
+
+def case_mirror_onto_outline():
+    """The check's second case: an outline with a level top and bottom (only those two
+    Horizontal), symmetric about the Y axis; its left half (two lines) mirrored by the tool's
+    own build. Every corner of the left half is tied to its image: DoF 12 -> 8 (the right
+    half's three corners follow the left half's, their heights on the level lines being
+    said already), nothing redundant, and dragging any left corner moves its mirror."""
+    tag = "mirror onto an outline's other half"
+    doc, sk = _new("TwinsMirrorOutline")
+    pts = [(-30, 0), (30, 0), (30, 20), (10, 40), (-10, 40), (-30, 20)]
+    for k in range(6):
+        a, b = pts[k], pts[(k + 1) % 6]
+        sk.addGeometry(Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)), False)
+    sk.addConstraint([Sketcher.Constraint("Coincident", k, 2, (k + 1) % 6, 1) for k in range(6)])
+    sk.addConstraint([Sketcher.Constraint("Horizontal", 0), Sketcher.Constraint("Horizontal", 3)])
+    axis = _centre_line(sk, 50.0)
+    before = _dof(sk)
+    tool = _mirror(sk, [4, 5], axis)
+    note = _note(tool)
+    _print(tool.made == [] and sk.GeometryCount == 7, "%s: no copy (%s)" % (tag, tool.made))
+    _print(_dof(sk) == before - 4, "%s: degrees of freedom %d -> %d (8)" % (tag, before, _dof(sk)))
+    _print(not _flagged_any(sk), "%s: nothing flagged %s" % (tag, _flagged_any(sk)))
+    _print(
+        "Curves 1, 2 were already there" in note and "tied symmetric" in note,
+        "%s: the note says so (%s)" % (tag, note),
+    )
+    _healthy(sk, tag, before)
+    _drag_keeps_mirror(sk, tag, 4, 1, (-15, 40), 2, 2)  # on the level top
+    _drag_keeps_mirror(sk, tag, 5, 2, (-35, 0), 1, 1)  # on the level bottom
+    _drag_keeps_mirror(sk, tag, 4, 2, (-34, 22), 2, 1)
+    App.closeDocument(doc.Name)
+
+
+def case_mirror_already_held():
+    """A rectangle whose sides are dimensioned from the origin, 30 each way: its left side
+    mirrored about the Y axis lands on the right side, which the dimensions already hold
+    there: nothing is added, and the note says why."""
+    tag = "mirror onto a side the dimensions already hold"
+    doc, sk = _new("TwinsMirrorHeld")
+    _polyline(sk, [(-30, 0), (30, 0), (30, 20), (-30, 20)])
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("DistanceX", 3, 1, -1, 1, 30.0),
+            Sketcher.Constraint("DistanceX", -1, 1, 1, 1, 30.0),
+        ]
+    )
+    before, cons = _dof(sk), len(sk.Constraints)
+    tool = _mirror(sk, [3], -2)
+    note = _note(tool)
+    _print(len(sk.Constraints) == cons and _dof(sk) == before, "%s: nothing added" % tag)
+    _print("already held symmetric" in note, "%s: the note says so (%s)" % (tag, note))
+    App.closeDocument(doc.Name)
+
+
+def case_mirror_cannot_tie():
+    """Two upright lines whose ends' heights are dimensioned from the origin: a Symmetric of
+    their ends would say those heights twice, an Equal of two lines along the mirror line
+    holds nothing across it, and a dimension is never taken out: nothing is tied, no
+    redundant constraint is left, and the note says that it could not be tied."""
+    tag = "mirror that cannot be tied"
+    doc, sk = _new("TwinsMirrorCannot")
+    left = sk.addGeometry(Part.LineSegment(V(-30, 0, 0), V(-30, 20, 0)), False)
+    right = sk.addGeometry(Part.LineSegment(V(30, 0, 0), V(30, 20, 0)), False)
+    cons = [Sketcher.Constraint("Vertical", left), Sketcher.Constraint("Vertical", right)]
+    for geo in (left, right):
+        cons += [
+            Sketcher.Constraint("DistanceY", -1, 1, geo, 1, 0.0),
+            Sketcher.Constraint("DistanceY", -1, 1, geo, 2, 20.0),
+        ]
+    sk.addConstraint(cons)
+    before, count = _dof(sk), len(sk.Constraints)
+    tool = _mirror(sk, [left], -2)
+    note = _note(tool)
+    _print(not _flagged_any(sk), "%s: nothing flagged %s" % (tag, _flagged_any(sk)))
+    _print(
+        len(sk.Constraints) == count and _dof(sk) == before,
+        "%s: nothing added (%d -> %d constraints)" % (tag, count, len(sk.Constraints)),
+    )
+    _print("could not be tied" in note, "%s: the note says so (%s)" % (tag, note))
+    App.closeDocument(doc.Name)
+
+
 def case_offset_of_a_fixed_level_line():
     tag = "offset of a fixed level line"
     doc, sk = _new("TwinsOffset")
@@ -521,6 +687,10 @@ def main():
         case_three_point_rectangle,
         case_mirror_symmetric,
         case_mirror_half,
+        case_mirror_onto_rectangle,
+        case_mirror_onto_outline,
+        case_mirror_already_held,
+        case_mirror_cannot_tie,
         case_offset_of_a_fixed_level_line,
         case_luca,
     )

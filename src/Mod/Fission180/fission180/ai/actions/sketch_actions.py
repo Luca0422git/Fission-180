@@ -1496,6 +1496,9 @@ def sketch_pattern(ctx, args):
             )
             ties = tools.SketchMirror.build(tool, False)
             sketch_explain.add_checked(sketch, ties)
+            landed = tools.SketchMirror.landed_note(tool, numbers=True)
+            if landed:  # what was tied to the curves there already (or that nothing could be)
+                note = " " + landed
         elif kind == "move_copy":
             from ... import sketch_move_tool as tools
 

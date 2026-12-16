@@ -189,6 +189,123 @@ def twin_of(shape, a, b, others):
     return None
 
 
+# -- tying a curve to the curve its mirror image lands on (sketch_mirror_link.py) -----------------
+# 0.1.0-beta.4.4.2's check: the left side of a rectangle mirrored about its centre line made no
+# copy (the right side is its image) but tied nothing: a Symmetric of two corners on a level
+# line says the line is level a second time (redundant beside its Horizontal), and was dropped.
+MIN_SLANT = 0.05  # sine of the angle (about 3 degrees) a line must make with the mirror line
+
+
+def slant(p, q, a, b):
+    """|sine| of the angle between the line p-q and the mirror line a-b (0: parallel)."""
+    ux, uy = q[0] - p[0], q[1] - p[1]
+    vx, vy = b[0] - a[0], b[1] - a[1]
+    nu, nv = math.hypot(ux, uy), math.hypot(vx, vy)
+    if nu < 1e-12 or nv < 1e-12:
+        return 0.0
+    return abs(ux * vy - uy * vx) / (nu * nv)
+
+
+def alternatives(kind, orig, there, aligned=False, slanted=1.0):
+    """Ties tried after the Symmetric ones of a curve whose mirror image is another curve
+    already there (orig != there): they hold what a Symmetric that does not fit would have
+    held. A line: Equal (its length: with one pair of ends Symmetric and the other two on a
+    line square to the mirror line, the other pair is mirrored too). Not for a line along
+    the mirror line (`slanted`: slant() of the line under MIN_SLANT): there an Equal holds
+    nothing across the line (a line twice as far off is as long), and FreeCAD's solver
+    still counts it as a tie (0.1.0-beta.4.4.2's outline: one degree of freedom too many
+    went). Arcs and circles have their Equal in ties() already."""
+    if kind == LINE and orig != there and not aligned and slanted >= MIN_SLANT:
+        return [("Equal", orig, 0, there, 0)]
+    return []
+
+
+SUBSTITUTABLE = ("Horizontal", "Vertical", "Parallel", "Perpendicular")
+
+
+def substitution_order(candidates):
+    """The order in which constraints are tried to make room for a Symmetric that says
+    part of what they say (FreeCAD's constraint substitution): candidates are (index, kind,
+    joins_both, on_line) with joins_both True for a constraint on a curve that runs between
+    the two mirrored points (a rectangle's top for its two top corners), on_line True for one
+    on the mirror line itself. Only SUBSTITUTABLE kinds, never one on the mirror line (the
+    line the user drew stays as drawn); those joining both points first, then by index."""
+    usable = [c for c in candidates if c[1] in SUBSTITUTABLE and not c[3]]
+    return [c[0] for c in sorted(usable, key=lambda c: (not c[2], c[0]))]
+
+
+def link_words(before, target, after, kept, replaced):
+    """What tying the curves that were already there did, in words (no curve numbers: the
+    caller says which curves): before / target / after are the sketch's degrees of freedom
+    before, with every tie (redundant ones counted once) and now; kept: the kinds of the
+    ties kept; replaced: the kinds of the constraints a tie took the place of."""
+    if target is None or before is None or after is None:
+        return "nothing to tie"
+    if target >= before:
+        return "already held symmetric by the sketch's own constraints (nothing to tie)"
+    if after >= before:
+        return "could not be tied: every tie would repeat or fight what the sketch says"
+    counts = {}
+    for kind in kept:
+        counts[kind] = counts.get(kind, 0) + 1
+    shown = []
+    for kind in ("Symmetric", "Equal", "Coincident", "PointOnObject"):
+        if counts.get(kind):
+            shown.append(kind if counts[kind] == 1 else "%s x%d" % (kind, counts[kind]))
+    text = "tied symmetric"
+    if shown:
+        text += " (%s)" % ", ".join(shown)
+    if replaced:
+        names = sorted(set(replaced))
+        text += "; %s that would now say the same twice %s taken out" % (
+            " and ".join("a %s" % n for n in names) if len(replaced) == 1 else
+            "%d constraints (%s)" % (len(replaced), ", ".join(names)),
+            "was" if len(replaced) == 1 else "were",
+        )
+    if after > target:
+        text += "; %d degree(s) of freedom of the mirror could not be tied" % (after - target)
+    return text
+
+
+def _numbers(curves):
+    curves = sorted(curves)
+    return "%s %s" % ("curve" if len(curves) == 1 else "curves", ", ".join(str(g) for g in curves))
+
+
+def landed_text(landed, words, numbers=False):
+    """The note on the curves whose mirror image was there already ({curve: the curve its
+    image is}, itself for a curve that is its own image) and what tying them did (`words`,
+    link_words). With the curve numbers (from 0, as the AI's get_sketch gives them) for the
+    AI; without them (the user sees no numbers) for the note by the pointer."""
+    others = sorted((g, t) for g, t in landed.items() if g != t)
+    selves = sorted(g for g, t in landed.items() if g == t)
+    parts = []
+    if others:
+        if numbers:
+            parts.append(
+                "%s already there (the mirror image%s of %s)"
+                % (
+                    _numbers([t for _g, t in others]) + (" was" if len(others) == 1 else " were"),
+                    "" if len(others) == 1 else "s",
+                    _numbers([g for g, _t in others]),
+                )
+            )
+        else:
+            parts.append(
+                "the mirror image of %d curve%s was already there"
+                % (len(others), "" if len(others) == 1 else "s")
+            )
+    if selves:
+        own = "is its own mirror image" if len(selves) == 1 else "are their own mirror images"
+        if numbers:
+            parts.append("%s %s" % (_numbers(selves), own))
+        else:
+            parts.append("%d curve%s %s" % (len(selves), "" if len(selves) == 1 else "s", own))
+    head = " and ".join(parts)
+    head = head[:1].upper() + head[1:]
+    return "%s, so no copy was made: %s." % (head, words)
+
+
 KEPT = ("InternalAlignment", "Coincident")
 
 

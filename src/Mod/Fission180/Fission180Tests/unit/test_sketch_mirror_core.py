@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The maths of the sketch Mirror panel (fission180/sketch_mirror_core.py)."""
 
+import math
 import os
 import sys
 import unittest
@@ -88,6 +89,73 @@ class Box(unittest.TestCase):
 
     def test_a_curve_partly_off_the_view_is_not_fully_inside(self):
         self.assertEqual(mc.boxed({0: [(10, 10), None]}, (5, 5), (40, 30)), [])
+
+
+class TiesToCurvesThereAlready(unittest.TestCase):
+    """0.1.0-beta.4.4.2's check: the left side of a rectangle mirrored onto its right side
+    made no copy and tied nothing (a Symmetric of two corners on a level line is redundant
+    beside its Horizontal and was dropped). sketch_mirror_link tries these in its place."""
+
+    def test_an_equal_stands_in_for_a_line(self):
+        self.assertEqual(mc.alternatives(mc.LINE, 4, 2), [("Equal", 4, 0, 2, 0)])
+
+    def test_no_equal_for_a_line_along_the_mirror_line(self):
+        # a line twice as far off is as long: an Equal holds nothing across the mirror line
+        along = mc.slant((-30.0, 20.0), (-30.0, 0.0), (0.0, 0.0), (0.0, 1.0))
+        self.assertLess(along, mc.MIN_SLANT)
+        self.assertEqual(mc.alternatives(mc.LINE, 5, 1, slanted=along), [])
+        slanted = mc.slant((-10.0, 40.0), (-30.0, 20.0), (0.0, 0.0), (0.0, 1.0))
+        self.assertAlmostEqual(slanted, math.sqrt(0.5))
+        self.assertEqual(mc.alternatives(mc.LINE, 4, 2, slanted=slanted), [("Equal", 4, 0, 2, 0)])
+
+    def test_none_for_itself_arcs_or_helpers(self):
+        self.assertEqual(mc.alternatives(mc.LINE, 4, 4), [])
+        self.assertEqual(mc.alternatives("Part::GeomArcOfCircle", 4, 2), [])
+        self.assertEqual(mc.alternatives(mc.LINE, 4, 2, aligned=True), [])
+
+    def test_what_a_symmetric_may_take_the_place_of(self):
+        # (index, kind, runs between the two points, on the mirror line)
+        candidates = [
+            (3, "Vertical", False, False),
+            (9, "Vertical", False, True),  # the mirror line's own: never
+            (5, "Horizontal", True, False),  # the line between the two corners: first
+            (7, "DistanceX", True, False),  # a dimension: never
+            (2, "Perpendicular", False, False),
+        ]
+        self.assertEqual(mc.substitution_order(candidates), [5, 2, 3])
+
+    def test_words(self):
+        self.assertIn("nothing to tie", mc.link_words(6, 6, 6, [], []))
+        self.assertIn("already held symmetric", mc.link_words(6, 6, 6, [], []))
+        self.assertIn("could not be tied", mc.link_words(6, 5, 6, [], []))
+        text = mc.link_words(6, 5, 5, ["Symmetric"], ["Horizontal"])
+        self.assertTrue(text.startswith("tied symmetric (Symmetric)"), text)
+        self.assertIn("a Horizontal that would now say the same twice was taken out", text)
+        text = mc.link_words(12, 8, 8, ["Symmetric", "Equal", "Symmetric"], [])
+        self.assertEqual(text, "tied symmetric (Symmetric x2, Equal)")
+        self.assertIn("1 degree(s) of freedom", mc.link_words(12, 8, 9, ["Symmetric"], []))
+        self.assertEqual(mc.link_words(None, None, None, [], []), "nothing to tie")
+
+    def test_the_note(self):
+        words = "tied symmetric (Symmetric)"
+        self.assertEqual(
+            mc.landed_text({3: 1}, words, numbers=True),
+            "Curve 1 was already there (the mirror image of curve 3), so no copy was made: "
+            "tied symmetric (Symmetric).",
+        )
+        self.assertEqual(
+            mc.landed_text({4: 2, 5: 1}, words, numbers=True),
+            "Curves 1, 2 were already there (the mirror images of curves 4, 5), so no copy "
+            "was made: tied symmetric (Symmetric).",
+        )
+        self.assertEqual(
+            mc.landed_text({3: 1, 0: 0}, words),
+            "The mirror image of 1 curve was already there and 1 curve is its own mirror "
+            "image, so no copy was made: tied symmetric (Symmetric).",
+        )
+        self.assertIn(
+            "Curves 0, 2 are their own mirror images,", mc.landed_text({0: 0, 2: 2}, words, True)
+        )
 
 
 if __name__ == "__main__":
