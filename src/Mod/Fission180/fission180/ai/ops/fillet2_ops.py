@@ -11,7 +11,7 @@ core.Builder when the package is imported.
       Fusion's selection sets: one row each, one step. Variable: connected edges are one
       run (start radius at its start, end radius at its end), a separate edge a run of its
       own; a point's third number is its run. Asymmetric: "distance" on one face,
-      "distance2" on the other ("flip" swaps them). Chamfer rows take "chamfer_type"
+      "distance2" on the other, both required ("flip" swaps them). Chamfer rows take "chamfer_type"
       (equal / two / angle), "distance", "distance2", "angle", "flip".
   {"op": "rule_fillet", "id": "r1", "radius": 1, "rule": "all" | "between",
    "faces": sel, "features": [step ids], "faces2": sel, "features2": [step ids],
@@ -81,6 +81,16 @@ def op_fillet_sets(self, step):
     spec["sets"] = []
     groups = []
     for item in step["sets"]:
+        if (
+            kind == "fillet"
+            and item.get("radius_type") == "asymmetric"
+            and not ("distance" in item and "distance2" in item)
+        ):
+            # both distances, never the new row's 1 mm in place of one
+            raise BuildError(
+                "fillet_sets %r: an asymmetric set needs both distances (distance and "
+                "distance2)" % step["id"]
+            )
         row = core.new_set(kind)
         if kind == "fillet":  # the step's Tangent Chain, unless the set says otherwise
             row["tangent_chain"] = bool(step.get("tangent_chain", True))

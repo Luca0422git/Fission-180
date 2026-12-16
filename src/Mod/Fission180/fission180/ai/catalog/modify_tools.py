@@ -120,8 +120,17 @@ def _extra_fillet_sets(args, problems):
                 problems.append("%s: radius_type variable needs start / end (and points)" % where)
             if rtype == "constant" and "radius" not in row:
                 problems.append("%s: radius is missing" % where)
-            if rtype == "asymmetric" and "distance" not in row:
-                problems.append("%s: radius_type asymmetric needs distance (and distance2)" % where)
+            if rtype == "asymmetric":
+                missing = [k for k in ("distance", "distance2") if k not in row]
+                if missing:
+                    # both, never a guess (the verifier, 2026-12-16: a row without distance2
+                    # was built with 1 mm on the second face)
+                    problems.append(
+                        "%s: radius_type asymmetric needs both distances, distance (on one "
+                        "face) and distance2 (on the other); %s missing. Give both (equal "
+                        "values make the constant round of that size)"
+                        % (where, " and ".join(missing) + (" is" if len(missing) == 1 else " are"))
+                    )
             chamfer_only = ("chamfer_type", "angle")
             if rtype != "asymmetric":
                 chamfer_only += ("distance", "distance2", "flip")
@@ -153,8 +162,10 @@ _SET_ROW = obj(
             "first picked edge, 1 = the next...)], ...]",
         ),
         "chamfer_type": enum(["equal", "two", "angle"], default="equal"),
-        "distance": positive("mm (chamfer; fillet asymmetric: Distance 1)"),
-        "distance2": positive("mm (chamfer two distances; fillet asymmetric: Distance 2)"),
+        "distance": positive("mm (chamfer; fillet asymmetric: Distance 1, required)"),
+        "distance2": positive(
+            "mm (chamfer two distances; fillet asymmetric: Distance 2, required)"
+        ),
         "angle": number("degrees", above=0, maximum=89),
         "flip": boolean("swap the faces distance and distance2 are measured on"),
     },
@@ -170,7 +181,9 @@ define(
     "radius, radius_type constant | chord (chord) | variable (start, end, points [[position "
     "0..1, radius(, run)]]: any number of edges; connected edges are one run from start to "
     "end, one radius at every corner; each separate edge is a run of its own) | asymmetric "
-    "(distance on one face, distance2 on the other, flip swaps them: an elliptical round), "
+    "(distance on one face and distance2 on the other, both required, flip swaps them: an "
+    "elliptical round; equal distances are the constant round; where three of its edges meet "
+    "at a box's or a pocket's corner the rounds meet in creases), "
     "tangent_chain. Chamfer rows (kind chamfer): chamfer_type equal | two | angle, distance, "
     "distance2, angle, flip. tangent_chain (the step's, default true). " + UNITS,
     schema(

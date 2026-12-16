@@ -44,7 +44,7 @@ import FreeCAD as App
 from . import blend, bodies, fillet_core as core
 
 TYPE = "PartDesign::FeaturePython"
-OWN_LAW = ("variable", "asymmetric")  # radius types a set builds on its own (not _claims)
+EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept)
 FISSION180_TYPES = {"fillet": "FilletSets", "chamfer": "ChamferSets"}
 KIND_BY_TYPE = {v: k for k, v in FISSION180_TYPES.items()}
 SPEC = "Fission180Blend"
@@ -400,24 +400,59 @@ def _expand(info, refs, chain=True):
     return out
 
 
+def distances(row):
+    """(Distance 1, Distance 2) of an Asymmetric row (Distance 2 is Distance 1 when the row
+    has none: a row the dialog makes always has both)."""
+    d1 = float(row.get("distance", 1.0))
+    return d1, float(row.get("distance2", d1))
+
+
+def _swept(row):
+    """True for a row whose rounds are swept from their cross-section
+    (fillet_section.asymmetric): Asymmetric with two different distances. With equal
+    distances the Asymmetric round is the circular round of radius d tan(gamma / 2) (radius
+    d on a 90 degree edge, fillet_core.conic): it is built as a Constant row is, by
+    OpenCASCADE's own fillet, spherical corners, Tangent Chain off and all (the verifier,
+    2026-12-16: 2 / 2 on a box's 12 edges was refused where Constant 2 builds)."""
+    if row.get("radius_type") != "asymmetric":
+        return False
+    d1, d2 = distances(row)
+    return abs(d1 - d2) > EQUAL
+
+
+def _own_law(row):
+    """True for a row _claims leaves alone: Variable and swept Asymmetric rows build their
+    edges on their own."""
+    return row.get("radius_type") == "variable" or _swept(row)
+
+
 def _edge_item(info, row, name):
-    """(edge index, r1, r2) of edge `name` in a Constant or Chord Length row: its radius at its
-    first and last vertex."""
+    """(edge index, r1, r2) of edge `name` in a Constant, Chord Length or equal-distance
+    Asymmetric row: its radius at its first and last vertex."""
     rtype = row.get("radius_type", "constant")
     if rtype == "constant":
         r = float(row.get("radius", 1.0))
         if r <= 0:
             raise core.SetError("The radius must be more than 0 mm.")
         return _index(name), r, r
-    if rtype == "chord":
-        chord = float(row.get("chord", 1.0))
+    if rtype in ("chord", "asymmetric"):
+        if rtype == "chord":
+            size = float(row.get("chord", 1.0))
+        else:
+            size = distances(row)[0]
+            if size <= 0:
+                raise core.SetError("A distance must be more than 0 mm.")
         edge = blend.element(info.shape, name)
         ends = []
         for t in (edge.FirstParameter, edge.LastParameter):
             found = turn_at(info, name, t)
             if found is None:
                 raise core.SetError("An edge of this set has no corner to round.")
-            ends.append(core.chord_radius(chord, found[0]))
+            if rtype == "chord":
+                ends.append(core.chord_radius(size, found[0]))
+            else:
+                # the round that meets each face `size` from the edge: d tan(gamma / 2)
+                ends.append(core.equal_distance_radius(size, found[1]))
         return _index(name), ends[0], ends[1]
     raise core.SetError("unknown radius type %r" % (rtype,))
 
@@ -439,7 +474,7 @@ def _claims(info, rows, groups, taken):
     usable = [
         (i, row, refs)
         for i, (row, refs) in enumerate(zip(rows, groups))
-        if refs and row.get("radius_type") not in OWN_LAW
+        if refs and not _own_law(row)
     ]
     for faces in (False, True):
         for i, _row, refs in usable:
@@ -604,7 +639,7 @@ def _round_fillet_rows(shape, spec, groups):
             # its edges (and their chain) belong to the variable set: other sets skip them
             for name in blend.blended_edges(info, refs):
                 taken.update(info.chain(name))
-        elif refs and row.get("radius_type") == "asymmetric":
+        elif refs and _swept(row):
             chain = bool(row.get("tangent_chain", True))
             found, ends = asymmetric_items(info, row, refs, chain)
             known = {item[0] for item in asym}
@@ -658,7 +693,7 @@ def _round_fillet_rows(shape, spec, groups):
     else:
         result = kernel("fillet", work, items, tag=shape.Tag)
     if items and any(
-        refs and not row.get("tangent_chain", True) and row.get("radius_type") != "asymmetric"
+        refs and not row.get("tangent_chain", True) and not _swept(row)
         for row, refs in zip(rows, groups)
     ):
         try:
@@ -687,10 +722,11 @@ def _asymmetric_refusal(why, asym_rows, groups):
     the largest size that fits starts)."""
     if why == "corner":
         text = (
-            "An Asymmetric round cannot make this corner: where an outside edge and an inside "
-            "corner of the set meet, three of its edges meet at one point, or two of its "
-            "rounds would meet with a step. Put those edges in sets of their own (+), or use "
-            "Constant here."
+            "An Asymmetric round cannot make this corner: an outside edge and an inside corner "
+            "of the set meet there, or a round would have to run on into the part past the "
+            "corner (rounds of two sizes at an inner corner of the outline). Give those edges "
+            "a set of their own (+) with Constant or equal distances, or the same distances "
+            "where they meet."
         )
     else:
         text = (
@@ -754,8 +790,7 @@ def asymmetric_items(info, row, refs, chain=True):
     of an Asymmetric row for fillet_section.asymmetric (the faces in blend.faces_of's order,
     as it reads them); the points are the ends where an unpicked edge goes on smoothly
     (Tangent Chain off: the round is cut square there). Raises SetError."""
-    d1 = float(row.get("distance", 1.0))
-    d2 = float(row.get("distance2", d1))
+    d1, d2 = distances(row)
     if d1 <= 0 or d2 <= 0:
         raise core.SetError("A distance must be more than 0 mm.")
     sides = asymmetric_faces(info, refs, chain, bool(row.get("flip")))
