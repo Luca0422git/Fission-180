@@ -355,7 +355,12 @@ jobs:
         run: |
           conf="$(cygpath -u "${ALLUSERSPROFILE:-C:\ProgramData}")/ccache"
           mkdir -p "$conf"
-          printf 'cache_dir = D:/ccache\nmax_size = 4G\n' > "$conf/ccache.conf"
+          # compiler_check = content: the compiler is told by its contents, not by its file time.
+          # A cache entry's key includes the compiler's identity; with ccache's default (mtime) a
+          # runner whose cl.exe has another file time misses every lookup (run 49829013696
+          # restored run 49780979087's cache, same C++, image, packages and folders: 0 of 2600
+          # direct hits; the same as compiler_check on Luca's home server, 2026-12-12).
+          printf 'cache_dir = D:/ccache\nmax_size = 4G\ncompiler_check = content\n' > "$conf/ccache.conf"
           # (diagnosis: every compile's hash inputs and log, written under D:/ccache-debug)
           if [ "${CCACHE_DEBUG_RUN}" = "true" ]; then
             printf 'debug = true\ndebug_dir = D:/ccache-debug\n' >> "$conf/ccache.conf"
@@ -380,8 +385,12 @@ jobs:
         shell: bash
         run: |
           pixi exec --spec ccache -- ccache --zero-stats
-          pixi exec --spec ccache -- ccache --show-config | grep -E "cache_dir|max_size" || true
+          pixi exec --spec ccache -- ccache --show-config | grep -E "cache_dir|max_size|compiler_check" || true
           du -sh /d/ccache 2>/dev/null || echo "[Fission 180] no compile cache yet (this build fills it)"
+          # the compiler this runner has (a cache made on a runner whose cl.exe differs cannot be used)
+          for cl in "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/"*/bin/Hostx64/x64/cl.exe; do
+            echo "[Fission 180] cl.exe: ${cl} $(stat -c '%s bytes, modified %y' "${cl}" 2>/dev/null) sha256 $(sha256sum "${cl}" 2>/dev/null | cut -c1-16)"
+          done
 
       # ---- Linux: the same compile cache (until 2026-12-11 it was Windows only, so every Linux
       # build compiled all ~2,300 C++ files from nothing, about 2.5 hours, and the GUI scenarios
@@ -486,8 +495,8 @@ jobs:
             [ -n "${found}" ] || continue
             head -c 30000 "${found}"
             log="${found%.ccache-input-text}.ccache-log"
-            echo "-------------------- its ccache log"
-            [ -f "${log}" ] && head -c 8000 "${log}"
+            echo "-------------------- its ccache log (without the settings)"
+            [ -f "${log}" ] && grep -v ' Config: ' "${log}" | head -c 12000
           done
           echo "[Fission 180] diagnosis run: stopping here (nothing is packaged)"
           exit 1
