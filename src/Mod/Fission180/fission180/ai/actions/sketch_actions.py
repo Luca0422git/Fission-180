@@ -1245,6 +1245,7 @@ def _chamfer(sketch, args, construction):
                 typed={k: True for k in values},
                 limits=None,
             )
+            tool.corner_hint = (float(p[0]), float(p[1]))  # (a D shape: the corner asked for)
             now = tool._compute()
             if not now.get("ok"):
                 raise UserError(

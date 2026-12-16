@@ -228,7 +228,9 @@ class SketchChamfer(draw.DrawTool):
             line_first = g1.TypeId == LINE
             line, arc = (g1, g2) if line_first else (g2, g1)
             keep_line, keep_arc = keeps if line_first else keeps[::-1]
-            return core.line_arc_corner(_ends(line), _arc(arc), keep_line, keep_arc)
+            # (the corner asked for, where the AI names it: a D shape has two joints)
+            near = getattr(self, "corner_hint", None)
+            return core.line_arc_corner(_ends(line), _arc(arc), keep_line, keep_arc, near)
         return core.corner(_ends(g1), _ends(g2), keeps[0], keeps[1])
 
     def _is_line(self, geo):

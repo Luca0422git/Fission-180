@@ -163,6 +163,32 @@ LINE = ((0.0, 0.0), (40.0, 0.0))
 ARC = ((55.0, 0.0), 15.0, math.pi / 2, math.pi)
 
 
+class DShapeCorner(unittest.TestCase):
+    """A line and an arc joined at both ends (a "D"): the corner is the one asked for
+    (2026-12-15: the last joint found was taken, so the AI's chamfer cut the other corner)."""
+
+    LINE = ((-10.0, 0.0), (10.0, 0.0))
+    ARC = ((0.0, 0.0), 10.0, 0.0, math.pi)  # upper half: starts at (10, 0), ends at (-10, 0)
+
+    def corner(self, **kw):
+        return core.line_arc_corner(self.LINE, self.ARC, **kw)["point"]
+
+    def test_near_picks_that_joint(self):
+        for want in ((-10.0, 0.0), (10.0, 0.0)):
+            got = self.corner(near=want)
+            self.assertAlmostEqual(got[0], want[0])
+            self.assertAlmostEqual(got[1], want[1])
+
+    def test_clicks_pick_the_nearer_joint(self):
+        got = self.corner(keep_line=(-6.0, 0.0), keep_arc=(-8.0, 6.0))
+        self.assertAlmostEqual(got[0], -10.0)
+
+    def test_one_joint_is_unchanged(self):
+        line = ((-10.0, 0.0), (0.0, -5.0))  # joined only at (-10, 0)
+        got = core.line_arc_corner(line, self.ARC, near=(10.0, 0.0))["point"]
+        self.assertAlmostEqual(got[0], -10.0)
+
+
 class LineAndArc(unittest.TestCase):
     def setUp(self):
         self.data = core.line_arc_corner(LINE, ARC)

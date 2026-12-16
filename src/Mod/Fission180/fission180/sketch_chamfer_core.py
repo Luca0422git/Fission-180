@@ -238,21 +238,35 @@ def _line_circle(a, b, c, r):
     return [_add(a, _scale(d, -k - root)), _add(a, _scale(d, -k + root))]
 
 
-def line_arc_corner(line, arc, keep_line=None, keep_arc=None):
+def line_arc_corner(line, arc, keep_line=None, keep_arc=None, near=None):
     """The corner of a line and an arc: a dict with the corner point, the line's direction
     from it along the part that stays (u1) and how far it reaches, the arc's tangent there
     towards its part that stays (u2), sigma (+1: that way is anticlockwise), how far round
-    the arc that part reaches (radians), and the angle between u1 and u2."""
+    the arc that part reaches (radians), and the angle between u1 and u2.
+
+    Where the two are joined at both ends (a D shape), the corner is the joint nearest `near`
+    (the corner asked for: the AI's point), else nearest the clicks on the parts that stay.
+    (2026-12-15: it took the last joint found, so the AI's chamfer at (-10, 0) of a D cut the
+    corner at (10, 0).)"""
     c, r, _s, _e = arc
     if r <= EPS:
         raise ChamferError("The arc has no size.")
     start, end = arc_ends(arc)
     a, b = line
-    point = None
+    joints = []
     for p in (a, b):
         for q in (start, end):
-            if _length(_sub(p, q)) <= 1e-7:
-                point = p
+            if _length(_sub(p, q)) <= 1e-7 and p not in joints:
+                joints.append(p)
+    point = None
+    if len(joints) == 1:
+        point = joints[0]
+    elif joints:
+        refs = [near] if near is not None else [p for p in (keep_line, keep_arc) if p is not None]
+        if refs:
+            point = min(joints, key=lambda j: sum(_length(_sub(j, q)) for q in refs))
+        else:
+            point = joints[-1]  # (no hint: as before)
     if point is None:
         hits = _line_circle(a, b, c, r)
         if not hits:
