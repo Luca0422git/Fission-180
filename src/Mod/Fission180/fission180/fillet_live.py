@@ -106,19 +106,47 @@ def plan(info, spec, groups, refs2=(), features=(), features2=()):
 ROOM_AT = (0.0, 0.25, 0.5, 0.75, 1.0)  # where along an inside corner its room is measured
 
 
+def _rims(info, face):
+    """[(rim, its bounding box)]: the outside edges of `face`, asked once per face of a part
+    (kept on `info`)."""
+    known = info.__dict__.setdefault("_fission180_rims", [])
+    for other, rims in known:
+        if other.isSame(face):
+            return rims
+    rims = []
+    for boundary in face.Edges:
+        try:
+            name = info.edge_name(boundary)
+            data = info.frame(name) if name else None
+        except Exception:
+            continue
+        if data is not None and data["convex"]:
+            box = boundary.BoundBox
+            box.enlarge(1e-5)
+            rims.append((boundary, box))
+    known.append((face, rims))
+    return rims
+
+
 def _room(info, edge, faces, orientations):
     """(room on face 0, room on face 1) of an inside corner: how far each flat face goes
-    across from the edge (square to it) before an outside edge of that face (a rim) ends it,
-    the least of ROOM_AT places along the edge; infinite on a face that ends in a wall, or
-    is not flat. A band wider than that runs past the rim (the round on the foot of Luca's
-    prism standing 2 mm inside the cylinder's rim: the exact solid is cut flush by the
-    wall; the picture was not)."""
+    across from the edge (square to it) before the line across crosses an outside edge of
+    that face (a rim: the ledge's), the least of ROOM_AT places along the edge; infinite on
+    a face without rims, or not flat. A band wider than that runs past the rim (the round
+    on the foot of Luca's prism standing 2 mm inside the cylinder's rim: the exact solid is
+    cut flush by the wall; the picture was not). A rim that passes through the place itself
+    (the side of a plate where a wall's foot ends) does not count. Only the rims are tried,
+    one short distance each (a boolean of each line with the face took 2.5 s for the feet of
+    36 bosses on one plate)."""
     import Part
 
     room = [float("inf"), float("inf")]
     t0, t1 = edge.FirstParameter, edge.LastParameter
     for k, (face, orientation) in enumerate(zip(faces, orientations)):
         if face.Surface.__class__.__name__ != "Plane":
+            continue
+        rims = _rims(info, face)
+        if not rims:
             continue
         far = face.BoundBox.DiagonalLength * 2.0 + 1.0
         for fraction in ROOM_AT:
@@ -135,28 +163,22 @@ def _room(info, edge, faces, orientations):
                 into = blend._into_face(face, point, tangent, normal, orientation)
                 if into is None:
                     continue
-                ray = Part.makeLine(point + into * 1e-6, point + into * far)
-                inside = face.common(ray).Edges
+                ray = Part.makeLine(point, point + into * far)
+                here = Part.Vertex(point)
             except Exception:
                 continue
-            if not inside:
-                continue
-            probe = Part.Vertex(point)
-            first = min(inside, key=lambda piece: piece.distToShape(probe)[0])
-            ends = [first.valueAt(first.FirstParameter), first.valueAt(first.LastParameter)]
-            exit_point = max(ends, key=lambda p: (p - point).Length)
-            out = Part.Vertex(exit_point)
-            for boundary in face.Edges:
+            for rim, box in rims:
                 try:
-                    if boundary.distToShape(out)[0] >= 1e-6:
-                        continue
-                    name = info.edge_name(boundary)
-                    data = info.frame(name) if name else None
+                    if not box.intersect(point, into):
+                        continue  # (the line across misses it: a quick test first)
+                    if rim.distToShape(here)[0] < 1e-6:
+                        continue  # (it passes through this place)
+                    gap, pairs, _info = ray.distToShape(rim)
                 except Exception:
                     continue
-                if data is not None and data["convex"]:
-                    room[k] = min(room[k], (exit_point - point).Length)
-                    break
+                if gap < 1e-6:
+                    for on_ray, _on_rim in pairs:
+                        room[k] = min(room[k], (on_ray - point).Length)
     return tuple(room)
 
 

@@ -241,10 +241,11 @@ mm, triangle 1 mm, inside corner 2 mm, volumes within 1e-9.
 **Bug 5's open note**: the live picture of rounds on the foot of Luca's prism (feet only, no
 upright edge) was mitred at the prism's corners but not trimmed at the cylinder's wall, so
 while dragging it hung past the rim until the value rested. Now an inside corner's band is
-not drawn once it runs past the rim of a face it stands on (`fillet_live._room`: how far each
-flat face goes across from the edge before an outside edge of it, at both ends, a quarter, the
-middle; 3.59 mm at the prism's corners): the exact solid, cut flush, shows when the value
-rests.
+not drawn once it runs past the rim of a face it stands on (`fillet_live._room`: how far the
+line square to the edge goes across each flat face before it crosses an outside edge of that
+face, at both ends, the quarters and the middle; 3.59 mm at the prism's corners; on an L
+bracket 25 on the base and 15 up a wall 15 high): the exact solid, cut flush, shows when the
+value rests. Worked out once per set of picks (0.3 s for the feet of 36 bosses on a plate).
 
 ## What the user does (and what Fission 180 does)
 

@@ -863,6 +863,34 @@ def case_live_feet_on_ledge():
     )
 
 
+def case_live_bracket():
+    """An L bracket's inside corner (a base 40 x 30 x 5, a wall 5 thick and 20 high at its
+    back): the base's and the wall's side rims pass through the ends of the corner edge (they
+    do not count); the room is 25 on the base (to its front rim) and 15 up the wall (to its
+    top): the band is drawn up to 14.9, not past the wall's top."""
+    shape = Part.makeBox(40, 30, 5).fuse(Part.makeBox(40, 5, 20, V(0, 25, 0))).removeSplitter()
+    corner = edge_between(shape, V(0, 25, 5), V(40, 25, 5))
+    info = blend.ShapeInfo(shape)
+    spec, _flat = spec_of([{"radius": 1.0}], [[corner]])
+    picture = fillet_live.Picture(info, spec, [[corner]])
+    shown = []
+    for r in (1.0, 10.0, 14.9, 24.0, 26.0):
+        spec["sets"][0]["radius"] = r
+        try:
+            picture.points(spec)
+            shown.append(r)
+        except ValueError:
+            pass
+    rooms = [e.room for e in picture.edges]
+    _print(
+        shown == [1.0, 10.0, 14.9]
+        and len(rooms) == 1
+        and sorted(round(x, 9) for x in rooms[0]) == [15.0, 25.0],
+        "an L bracket's corner: room 25 on the base, 15 up the wall (%s); drawn up to 14.9, "
+        "not at 24, 26 (%s)" % (rooms, shown),
+    )
+
+
 # -- the AI tool (fillet_sets) ---------------------------------------------------------------------
 def case_ai_tool():
     """The AI's fillet_sets tool takes the new options: its catalogue example (Variable round the
@@ -938,6 +966,7 @@ def main():
         case_ledge_feet,
         case_document_step,
         case_live_feet_on_ledge,
+        case_live_bracket,
         case_ai_tool,
     ):
         try:
