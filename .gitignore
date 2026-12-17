@@ -70,3 +70,6 @@ files_to_translate.txt
 # pixi environments
 .pixi
 *.egg-info
+
+# FISSION180: the log aqtinstall writes where the Android Qt step runs (tools/fission180/android/deps/qt-pyside)
+aqtinstall.log
