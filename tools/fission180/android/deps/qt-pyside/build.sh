@@ -416,7 +416,7 @@ strip_tree() {
 # ---------------------------------------------------------------------------------------------
 # Checks: aarch64 + Android (the NDK's .note.android.ident: API level, NDK), NEEDED, RUNPATH.
 check_android_libs() {
-    local f n bad=0 others="" py_pending="" rp
+    local f n bad=0 others="" py_pending="" rp unused_parts=0
     local -a files
     mapfile -t files < <(android_files "${QT_A}" "${SITE}")
     f180_log "checking ${#files[@]} Android shared libraries"
@@ -473,6 +473,13 @@ EOF
                 [[ " ${others} " == *" ${n} "* ]] || others="${others} ${n}"
             elif [ "${n}" = "libpython${PY_VER}.so" ]; then
                 py_pending="yes"
+            elif [[ "${n}" == libQt6* ]] && { [[ "${f}" == "${SITE}/PySide6/"* ]] || [[ "${f}" == "${QT_A}/plugins/designer/"* ]]; }; then
+                # A PySide6 module or a Qt Designer plugin for a Qt part Fission does not install
+                # (3D, Qml, Charts, Bluetooth ...): nothing loads them. check_pyside_modules names
+                # them and makes it a PROBLEM when a module FreeCAD / Fission needs lacks its Qt.
+                # (Until 2026-12-17 each of them was a PROBLEM: 54 lines, and this step failed on
+                # every run, also on the build machine that made the APKs.)
+                unused_parts=$((unused_parts + 1))
             else
                 problem "$(basename "${f}") needs ${n}, which is neither an Android system library nor installed"
             fi
@@ -486,6 +493,7 @@ EOF
         fi
     done
     [ -z "${others}" ] || f180_log "  other Android system libraries needed (NDK stubs for API ${F180_API}):${others}"
+    [ "${unused_parts}" -eq 0 ] || f180_log "  ${unused_parts} Qt libraries not installed are needed only by PySide6 modules and Designer plugins for Qt parts Fission does not use (below)"
     if [ -n "${py_pending}" ]; then
         if [ -f "${F180_PREFIX}/lib/libpython${PY_VER}.so" ]; then
             f180_log "  libpython${PY_VER}.so: found in the prefix"
