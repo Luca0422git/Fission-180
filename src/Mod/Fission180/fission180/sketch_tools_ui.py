@@ -4,7 +4,12 @@
 - Finish Sketch: always closes the sketch, also with a drawing tool running.
 - Circumscribed / Inscribed Polygon: 6 sides, no "how many sides?" pop-up; the
   number of sides is changed in the panel on the right (or U / J) while drawing.
-- Include 3D Geometry: brings part edges into the sketch as reference curves.
+- Include 3D Geometry: brings edges, corners and faces (their edges) of the part into the
+  sketch as reference curves, at their place in space (Fusion): what lies in the sketch
+  plane through FreeCAD's tool, as before (the sketch's own reference curves); a click on
+  something that leaves the plane is taken before FreeCAD's tool sees it (it would flatten
+  it) and kept where it is, in the sketch's Included Curves (_Include3DClicks,
+  sketch_include3d.py). No 3D Sketch box needed; with it, 3D lines snap to their points.
 - Project, Include 3D Geometry and Intersect run FreeCAD's own tools; a small panel at the
   top of the sketch panel says what to click and has Done, which ends the tool (Luca,
   2026-11-10: "there should be a button to finish that operation"). Esc still ends it; the
@@ -329,9 +334,9 @@ class SketchProject(_SketchCommand):
 class SketchInclude3D(_SketchCommand):
     title = "Include 3D Geometry"
     tip = (
-        "Bring edges or points of the part into the sketch as reference curves "
-        "(they do not make profiles). Fission 180 sketches are flat, so edges that are "
-        "not in the sketch plane are projected onto it."
+        "Bring edges, corners or faces of the part into the sketch as reference curves, "
+        "where they are in space (they follow the part and make no profiles). With 3D Sketch "
+        "on, 3D lines and splines snap to their points"
     )
     icon = "sk_project"
 
@@ -348,17 +353,31 @@ class SketchInclude3D(_SketchCommand):
         finally:
             group.SetBool("AlwaysExtGeoReference", before)
         commands.tell(
-            "Include 3D Geometry: click edges or points of the part. Done (or Esc) when finished."
+            "Include 3D Geometry: click edges, corners or faces of the part. Done (or Esc) "
+            "when finished."
         )
         show_done(
             self.title,
             "INCLUDE 3D GEOMETRY",
-            "Click edges or points of the part: they come into the sketch as reference curves.",
+            "Click edges, corners or faces of the part: they come into the sketch as reference "
+            "curves, where they are in space (purple, they follow the part).",
         )
         from . import sketch_project_across  # (wave 7) other bodies and components too
 
         sketch_project_across.watch(self.title, defining=False)
-        _through_glyphs(False)
+        glyphs = _through_glyphs(False)
+        tool = watched_tool()
+        session = sketch_mode.current()
+        if tool is not None and session is not None and session.gl is not None:
+            # installed last, so it sees a click first (Qt asks the newest filter first)
+            clicks = _Include3DClicks(session, self.title)
+
+            def after():
+                clicks.stop()
+                if glyphs is not None:
+                    glyphs.stop()
+
+            tool.after = after
 
 
 class SketchIntersect(_SketchCommand):
@@ -393,11 +412,148 @@ PLANE_TYPES = ("PartDesign::Plane", "Part::DatumPlane", "App::Plane")
 def _through_glyphs(defining):
     """While Project (P) or Include 3D Geometry runs: a click on an origin or construction
     plane or axis drawn over the part reaches the face, edge or corner behind it
-    (_GlyphClicks)."""
+    (_GlyphClicks). Returns it (None when no tool runs)."""
     tool = watched_tool()
     session = sketch_mode.current()
     if tool is not None and session is not None and session.gl is not None:
-        tool.after = _GlyphClicks(session, defining).stop
+        glyphs = _GlyphClicks(session, defining)
+        tool.after = glyphs.stop
+        return glyphs
+    return None
+
+
+class _Include3DClicks(QtCore.QObject):
+    """While Include 3D Geometry runs: a click on an edge, corner or face of the design that
+    leaves the sketch plane brings it in at its place in space (sketch_include3d.include:
+    the sketch's Included Curves), as Fusion's Include 3D Geometry does. FreeCAD's tool
+    would flatten it onto the plane, so the click is taken before FreeCAD's tool sees it (a
+    double-click too). A click on something in the plane goes on to FreeCAD's tool as
+    before. Qt's own events only (an event filter on the 3D view's widget)."""
+
+    DRAG_PIXELS = 4
+
+    def __init__(self, session, title):
+        super().__init__()
+        self.session = session
+        self.title = title
+        self.gl = session.gl
+        self.press = None
+        self.count = 0  # edges and corners brought in (tests)
+        self.gl.installEventFilter(self)
+
+    def stop(self):
+        try:
+            self.gl.removeEventFilter(self)
+        except Exception:
+            pass
+
+    OWN = "own"  # a click on the sketch's own 3D curves or included curves
+
+    def _off_plane(self, pos):
+        """(object, element) under the widget pixel `pos` when it leaves the sketch plane;
+        OWN on a curve the sketch keeps beside it (its 3D, included or projected curves: in
+        the sketch already; FreeCAD's tool refuses them and Project's watch would flatten
+        them); else None (nothing there, the sketch's own curves, or it lies in the plane:
+        FreeCAD's tool takes it)."""
+        from . import sketch_companions, sketch_include3d, sketch_project_across
+
+        found = sketch_project_across.element_at(self.session.view, self.gl, pos)
+        if found is None:
+            return None
+        obj, sub = found
+        sketch = self.session.sketch
+        if obj is sketch:
+            return None
+        if sketch_companions.owner(obj) is sketch:
+            return self.OWN
+        if sketch_include3d.leaves_plane(sketch, obj, sub) is not True:
+            return None
+        return found
+
+    def _runs(self):
+        """Include 3D Geometry (FreeCAD's tool under it) still runs: not after Esc or Done,
+        nor under another tool started meanwhile (the Done panel notices a moment later)."""
+        session = self.session
+        if session.closed or sketch_mode.current() is not session:
+            return False
+        tool = watched_tool()
+        if tool is None or tool.title != self.title:
+            return False
+        own = getattr(session, "tool", None)
+        line = getattr(session, "line", None)
+        if (own is not None and own.active) or (line is not None and line.active):
+            return False
+        return bool(session.drawing_cursor())
+
+    def eventFilter(self, obj, event):
+        try:
+            kind = event.type()
+            presses = (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick)
+            if kind not in presses and kind != QtCore.QEvent.MouseButtonRelease:
+                return False
+            if event.button() != QtCore.Qt.LeftButton:
+                return False
+            if kind in presses:
+                if not self._runs():
+                    self.press = None
+                    return False
+                found = self._off_plane(event.pos())
+                self.press = (QtCore.QPoint(event.pos()), found) if found is not None else None
+                return found is not None
+            if self.press is not None:
+                (at, found), self.press = self.press, None
+                if (event.pos() - at).manhattanLength() <= self.DRAG_PIXELS:
+                    QtCore.QTimer.singleShot(0, lambda: self._include(found))
+                return True
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+        return False
+
+    def _include(self, found):
+        """Bring the clicked element in (from a Qt timer: nothing gets out). One undo step."""
+        session = self.session
+        try:
+            if session.closed or sketch_mode.current() is not session:
+                return
+            if found == self.OWN:
+                commands.tell("%s: that is in the sketch already." % self.title)
+                return
+            from . import sketch_include3d, sketch_project_across
+
+            obj, sub = found
+            doc = session.sketch.Document
+            doc.openTransaction(self.title)
+            try:
+                added = sketch_include3d.include(session.sketch, obj, sub)
+            except ValueError as exc:
+                sketch_project_across._close(doc, abort=True)
+                commands.tell("%s: %s" % (self.title, exc))
+                return
+            except Exception:
+                sketch_project_across._close(doc, abort=True)
+                raise
+            # (no clearSelection: the click never reached FreeCAD, so nothing is selected,
+            # and clearing it puts the arrow on the view: the Done panel took that for the
+            # end of FreeCAD's tool)
+            sketch_project_across._close(doc, abort=not added)
+            self.count += added
+            if added:
+                what = "corner" if sub.startswith("Vertex") else "curve"
+                commands.tell(
+                    "%s: %d %s%s of %s, where %s in space. Click more, or Done."
+                    % (
+                        self.title,
+                        added,
+                        what,
+                        "" if added == 1 else "s",
+                        obj.Label,
+                        "it is" if added == 1 else "they are",
+                    )
+                )
+            else:
+                commands.tell("%s: that is in the sketch already." % self.title)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
 
 class _GlyphClicks(QtCore.QObject):

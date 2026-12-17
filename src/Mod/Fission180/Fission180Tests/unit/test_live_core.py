@@ -92,10 +92,66 @@ class ExtrudeEnds(unittest.TestCase):
     def test_two_sides(self):
         self.assertEqual(core.extrude_ends("two_sides", 8.0, 3.0), [(-3.0, 3.0), (8.0, 8.0)])
 
-    def test_taper_inset(self):
-        self.assertAlmostEqual(core.taper_inset(10.0, 45.0), 10.0)
-        self.assertAlmostEqual(core.taper_inset(10.0, 0.0), 0.0)
-        self.assertAlmostEqual(core.taper_inset(4.0, 10.0), 4.0 * math.tan(math.radians(10.0)))
+    def test_taper_offset(self):
+        self.assertAlmostEqual(core.taper_offset(10.0, 45.0), 10.0)
+        self.assertAlmostEqual(core.taper_offset(10.0, 0.0), 0.0)
+        self.assertAlmostEqual(core.taper_offset(4.0, 10.0), 4.0 * math.tan(math.radians(10.0)))
+
+    def test_a_positive_taper_widens(self):
+        """Luca, 2026-12-17: +15.7 degrees over 19.41 mm widened the extrusion, the picture
+        narrowed. The outline moves away from what it encloses for a positive taper."""
+        self.assertAlmostEqual(core.taper_offset(19.41, 15.7), 5.4559049414, places=8)
+        self.assertLess(core.taper_offset(19.41, -15.7), 0.0)
+        # a square's corner moves out along its bisector: both sides move by the offset
+        w = core.scale(core.in_plane_move([X, Y], Z), core.taper_offset(10.0, 45.0))
+        self.assertTrue(close(w, (10.0, 10.0, 0.0)))
+
+
+class Kink(unittest.TestCase):
+    def test_one_side_is_straight(self):
+        self.assertFalse(core.kinked([(0.0, 0.0), (10.0, 3.0)], 0.0))
+
+    def test_a_taper_on_both_sides_turns_at_the_profile(self):
+        # Symmetric: both ends widen; Two Sides with tapers of the same sign
+        self.assertTrue(core.kinked([(-5.0, 0.4), (5.0, 0.4)], 0.0))
+        self.assertTrue(core.kinked([(-3.0, 0.5), (8.0, 0.8)], 0.0))
+
+    def test_opposite_tapers_go_straight_through(self):
+        # Two Sides: +t over 8 and -t over 3 lie on one line through the profile's plane
+        t = math.tan(math.radians(6.0))
+        self.assertFalse(core.kinked([(-3.0, -3.0 * t), (8.0, 8.0 * t)], 0.0))
+        self.assertFalse(core.kinked([(2.0, 0.0), (12.0, 0.0)], 2.0))  # no taper, offset start
+
+    def test_no_length(self):
+        self.assertFalse(core.kinked([(1.0, 0.0), (1.0, 0.0)], 1.0))
+
+
+class TurnOver(unittest.TestCase):
+    def test_a_rectangles_short_side_shrinks_to_nothing(self):
+        # a 30 x 20 rectangle: the 20 mm side's corners move out along their bisectors,
+        # (-1, -1) and (-1, +1) per unit of offset, so narrowing (a negative offset) takes 2
+        # off it per unit and it is gone at -10; widening never turns it over
+        side = ((0.0, 20.0, 0.0), (0.0, 2.0, 0.0))
+        lo, hi = core.turn_over_range([side, ((30.0, 0.0, 0.0), (2.0, 0.0, 0.0))])
+        self.assertAlmostEqual(lo, -10.0)
+        self.assertEqual(hi, math.inf)
+
+    def test_a_circle_at_its_radius(self):
+        # a piece of a circle of radius 5 grows with it: (r + b) / r
+        s = (1.0, 0.0, 0.0)
+        self.assertAlmostEqual(core.turn_over_range([(s, core.scale(s, 1.0 / 5.0))])[0], -5.0)
+
+    def test_an_inward_corner_shrinks_when_widening(self):
+        # the side between an inward and an outward corner gets shorter as the outline widens
+        lo, hi = core.turn_over_range([((8.0, 0.0, 0.0), (-1.0, 0.0, 0.0))])
+        self.assertAlmostEqual(hi, 8.0)
+        self.assertEqual(lo, -math.inf)
+
+    def test_nothing_moves(self):
+        self.assertEqual(core.turn_over_range([]), (-math.inf, math.inf))
+        self.assertEqual(
+            core.turn_over_range([((1.0, 0.0, 0.0), (0.0, 0.0, 0.0))]), (-math.inf, math.inf)
+        )
 
 
 class Quads(unittest.TestCase):

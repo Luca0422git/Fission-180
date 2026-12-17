@@ -100,6 +100,8 @@ jobs:
       base_appimage: ${{ steps.base.outputs.base_appimage }}
       new_portable: ${{ steps.base.outputs.new_portable }}
       new_appimage: ${{ steps.base.outputs.new_appimage }}
+      base_apk: ${{ steps.base.outputs.base_apk }}
+      new_apk: ${{ steps.base.outputs.new_apk }}
       mode: ${{ steps.mode.outputs.mode }}
       tools: ${{ steps.mode.outputs.tools }}
       build_tag: ${{ steps.built.outputs.build_tag }}
@@ -418,15 +420,164 @@ jobs:
           path: test-output/
           retention-days: 14
 
+  # The Quest and Android app (docs/fission180/quest-native/apk-releases.md): the base release's APK
+  # with the new module. This job finds the base APK: the base release's, else (a release from
+  # before APKs went out with releases, like 0.1.0-beta.4.5.0) the APK of the newest green full
+  # build of the line's branch whose module says the same core (its compiled part is the base's),
+  # else none: the patch then goes out without an APK and says so here. Only when started by
+  # hand: the next job runs on Luca's home server, which takes workflow_dispatch jobs only.
+  android-base:
+    needs: prepare
+    if: needs.prepare.outputs.mode == 'patch' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_TAG: ${{ needs.prepare.outputs.base_tag }}
+      BASE_APK: ${{ needs.prepare.outputs.base_apk }}
+      CORE: ${{ needs.prepare.outputs.core }}
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - name: Checkout (the tool)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 1
+          submodules: false
+          sparse-checkout: tools/fission180/android/app/repack_apk.py
+          sparse-checkout-cone-mode: false
+
+      - name: The base APK
+        id: find
+        run: |
+          mkdir -p base
+          found=""
+          if [ -n "${BASE_APK}" ]; then
+            gh release download "${BASE_TAG}" --repo "$GITHUB_REPOSITORY" --pattern "${BASE_APK}" --dir base
+            found="base/${BASE_APK}"
+            echo "[Fission 180] the base APK: ${BASE_APK} of ${BASE_TAG}"
+          else
+            echo "[Fission 180] ${BASE_TAG} has no APK: the newest green full build's with core ${CORE}"
+            tried=0
+            for run in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/fission180-build.yml/runs?branch=${BRANCH}&status=success&per_page=30" --jq '.workflow_runs[].id'); do
+              name="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}/artifacts?per_page=100" \
+                --jq '[.artifacts[] | select((.name | startswith("Fission180-Android-")) and (.expired | not)) | .name][0] // ""')"
+              [ -n "${name}" ] || continue
+              rm -rf cand
+              gh run download "${run}" --repo "$GITHUB_REPOSITORY" --name "${name}" --dir cand
+              apk="$(find cand -name '*.apk' | head -1)"
+              core="$(python3 -I tools/fission180/android/app/repack_apk.py info --apk "${apk}" | python3 -c 'import json, sys; print(json.load(sys.stdin)["core"])')"
+              if [ -n "${core}" ] && { [[ "${core}" == "${CORE}"* ]] || [[ "${CORE}" == "${core}"* ]]; }; then
+                mv "${apk}" base/
+                found="base/$(basename "${apk}")"
+                echo "[Fission 180] the base APK: build run ${run}'s ${name} (core ${core})"
+                break
+              fi
+              echo "[Fission 180] build run ${run}: its APK has core ${core:-unknown}, not ${CORE}"
+              tried=$((tried + 1))
+              [ "${tried}" -lt 3 ] || break
+            done
+          fi
+          if [ -z "${found}" ]; then
+            msg="No APK to build this patch's on (${BASE_TAG} has none and no full build with core ${CORE} has one any more): this patch goes out without the Quest and Android app. The next full release has one."
+            echo "::warning::${msg}"
+            echo "${msg}" >> "$GITHUB_STEP_SUMMARY"
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 -I tools/fission180/android/app/repack_apk.py info --apk "${found}"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the base APK
+        if: steps.find.outputs.found == 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: patch-android-base
+          path: base/*.apk
+          retention-days: 3
+          compression-level: 0
+
+  # The APK itself, on Luca's home server (Android's tools and the emulator roots are there): the
+  # base APK with the new module, signed, then the full build's APK checks and the run on Android 14
+  # and 10 under qemu (tools/fission180/android/patch_apk.sh). The signing key comes from GitHub
+  # secrets into a temporary folder that is deleted at the end: the server never keeps it.
+  android:
+    needs: [prepare, android-base]
+    if: needs.android-base.outputs.found == 'true'
+    runs-on: [self-hosted, fission180-build]
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    env:
+      F180_ANDROID: /android-cache
+      VERSION: ${{ needs.prepare.outputs.version }}
+      NEW_APK: ${{ needs.prepare.outputs.new_apk }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 1
+          submodules: false
+
+      - name: The new module and the base APK
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          pattern: patch-{module,android-base}
+          path: in
+
+      - name: The signing key (from GitHub secrets, for this job only)
+        env:
+          KEYSTORE_B64: ${{ secrets.FISSION180_ANDROID_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.FISSION180_ANDROID_KEYSTORE_PASS }}
+        run: |
+          keys="${RUNNER_TEMP}/f180-keys"
+          rm -rf "${keys}"
+          mkdir -m 700 "${keys}"
+          if [ -z "${KEYSTORE_B64}" ] || [ -z "${KEYSTORE_PASS}" ]; then
+            echo "::error::The secrets FISSION180_ANDROID_KEYSTORE and FISSION180_ANDROID_KEYSTORE_PASS are not set: the APK cannot be signed (docs/fission180/quest-native/apk-releases.md, \"The signing key\")."
+            exit 1
+          fi
+          printf '%s' "${KEYSTORE_B64}" | base64 -d > "${keys}/fission180-debug.keystore"
+          printf '%s\n' "${KEYSTORE_PASS}" > "${keys}/fission180-debug.pass"
+          chmod 600 "${keys}"/*
+          echo "F180_KEYS=${keys}" >> "$GITHUB_ENV"
+
+      - name: The base APK with the new module, signed and checked
+        run: |
+          base="$(find in/patch-android-base -name '*.apk' | head -1)"
+          tools/fission180/android/patch_apk.sh --base "${base}" --module in/patch-module/quick/Fission180 \
+            --version "${VERSION}" --out "out/${NEW_APK}"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/f180-keys"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: patch-android
+          path: out/*.apk
+          retention-days: 7
+          compression-level: 0
+
   # The release: notes, fission180-release.json, checksums; then (publish only) the tag, the
   # GitHub Release and Release moved to the commit. The only job that may write.
   release:
-    needs: [prepare, windows, linux]
-    # a patch needs its two jobs; a full release from a tested build skips them
+    needs: [prepare, windows, linux, android-base, android]
+    # a patch needs its two jobs, and its APK when there is a base APK (android-base found one:
+    # android ran); a full release from a tested build skips them all
     if: >-
       ${{ !cancelled() && needs.prepare.result == 'success'
       && (needs.prepare.outputs.mode == 'build'
-          || (needs.windows.result == 'success' && needs.linux.result == 'success')) }}
+          || (needs.windows.result == 'success' && needs.linux.result == 'success'
+              && (needs.android-base.result == 'success' || needs.android-base.result == 'skipped')
+              && (needs.android.result == 'success' || needs.android.result == 'skipped'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -444,6 +595,7 @@ jobs:
       BUILD_TAG: ${{ needs.prepare.outputs.build_tag }}
       RELEASE_FILES: ${{ needs.prepare.outputs.release_files }}
       TAG_EXISTS: ${{ needs.prepare.outputs.tag_exists }}
+      ANDROID: ${{ needs.android.result }}
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -483,7 +635,10 @@ jobs:
             python3 develop-tools/tools/fission180/tested_build.py rename --dir assets/built \
               --build-tag "$BUILD_TAG" --version "$VERSION"
           else
-            for name in patch-module patch-windows patch-linux; do
+            names="patch-module patch-windows patch-linux"
+            # the APK, when job android made one
+            if [ "${ANDROID}" = "success" ]; then names="${names} patch-android"; fi
+            for name in ${names}; do
               gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "assets/$name"
             done
             rm -rf assets/patch-module/quick

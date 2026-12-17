@@ -439,6 +439,8 @@ test there only checks that the border is asked for.
   99 %. With `content`, diagnosis runs 49902950141 -> 49906423965 on runners of the two kinds: 283 of
   the 285 files hit. Every Windows build prints its cl.exe (size, time, hash); the build workflow's
   input `ccache_debug` (12 minutes of compiling with ccache's debug files, printed) found it.
+  Confirmed on a full build (run 50120258000, 2026-12-17): 2558 of 2600 hits (98.4 %), Windows
+  38 minutes instead of 3 h 27 min.
 
 ## Building for the Quest (Android) (2026-12-14)
 

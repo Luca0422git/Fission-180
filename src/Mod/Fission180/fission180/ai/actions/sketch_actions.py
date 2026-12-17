@@ -1610,12 +1610,22 @@ def sketch_project(ctx, args):
                 None,
             )
         if kind in ("project", "include_3d", "intersect"):
+            from ... import sketch_include3d
+
             picks, _body = _model_picks(ctx, sketch, args, faces_for_body=kind == "intersect")
             defining = kind != "include_3d"
             failed = []
+            in_space = 0  # include_3d: edges / corners kept at their place in space
             for obj, sub in picks:
                 try:
-                    if kind != "intersect" and sketch_external.needs_reference(sketch, obj):
+                    if (
+                        kind == "include_3d"
+                        and sketch_include3d.leaves_plane(sketch, obj, sub) is True
+                    ):
+                        # (Fusion: off the sketch plane it stays where it is, not flattened;
+                        # the sketch's Included Curves, sketch_include3d.py)
+                        in_space += sketch_include3d.include(sketch, obj, sub)
+                    elif kind != "intersect" and sketch_external.needs_reference(sketch, obj):
                         # (another body or component: Project's reference, wave 7)
                         sketch_external.project_across(sketch, obj, sub, defining=defining)
                     else:
@@ -1626,18 +1636,19 @@ def sketch_project(ctx, args):
                 # (a whole body: the faces the plane does not cut are passed over)
                 raise UserError("%s: could not come in: %s." % (kind, "; ".join(failed[:5])))
             doc.recompute()
-            if len(sketch.ExternalGeo) <= count:
+            added = len(sketch.ExternalGeo) - count + in_space
+            if added <= 0:
                 raise UserError(
                     "%s: nothing came into %s (projected already?)." % (kind, sketch.Name)
                 )
-            return (
-                "%d curve%s"
-                % (
-                    len(sketch.ExternalGeo) - count,
-                    "" if len(sketch.ExternalGeo) - count == 1 else "s",
-                ),
-                None,
-            )
+            words = "%d curve%s" % (added, "" if added == 1 else "s")
+            if in_space:
+                words += " (%d off the sketch plane kept where %s in space, in its %s)" % (
+                    in_space,
+                    "it is" if in_space == 1 else "they are",
+                    sketch_include3d.LABEL,
+                )
+            return words, sketch_include3d.curves_of(sketch) if in_space else None
         picks, _body = _model_picks(
             ctx, sketch, {k: args[k] for k in ("faces", "of") if k in args}, ("faces",)
         )

@@ -813,7 +813,9 @@ define(
     "Bring model geometry into a sketch; it follows the model. project: edges / faces (their "
     "outline) / body (every edge) of body of (default: the sketch's body; another body or "
     "component works too) flattened onto the sketch (purple, they make profiles); "
-    "include_3d: the same as reference curves (no profiles); intersect: where the sketch "
+    "include_3d: the same as reference curves (no profiles) kept where they are in space "
+    "(what leaves the sketch plane goes into the sketch's Included Curves, 3D curves that "
+    "follow the model; 3D Sketch lines snap to their points); intersect: where the sketch "
     "plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) "
     "landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves "
     "of one face (direction, fraction 0..1 or count spread evenly). Answers what came in.",

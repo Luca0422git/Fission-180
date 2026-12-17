@@ -25,6 +25,8 @@ than half the part, a taper wider than the profile): the picture stops at the fu
 it can still show (Mesh.trouble, live_stop.py) while the value goes on to the exact limit.
 """
 
+import math
+
 from . import live_core as core
 from . import live_stop, log, warn
 from .neon_scene_core import Live as LiveColour
@@ -117,6 +119,11 @@ class Mesh:
     # -- moving ---------------------------------------------------------------------------------
     def coefficients(self, values):
         raise NotImplementedError
+
+    def fits(self, values):
+        """False for values this picture cannot show exactly (Live.show then shows none and
+        the dialog's exact preview follows on pauses)."""
+        return True
 
     def _table(self, values):
         coef = self.coefficients(values)
@@ -558,10 +565,21 @@ class ShellPicture(Mesh):
 # -- Extrude ------------------------------------------------------------------------------------------
 class ExtrudePicture(Mesh):
     """The extrusion of flat profile faces (global coordinates) along `normal`: each face's
-    triangles at both ends, quads along its outline between them, and the outline's corners
-    as lines. A taper moves the outline inward in the profile's plane (live_core)."""
+    triangles at both ends, quads along its outline from each end to the profile's plane, and
+    the outline's corners as lines. A taper moves each loop of the outline in the profile's
+    plane, away from what the loop encloses for a positive taper (the extrusion widens: the
+    outer loop out, a hole's loop out into the material, as FreeCAD's Pad and Fission 180's
+    own feature build it), towards it for a negative one (live_core.taper_offset).
 
-    END0, END1 = 0, 1
+    What it cannot draw exactly it does not draw (fits(values) False: the dialog's exact
+    preview follows on pauses instead): a taper on an outline with a sharp corner at a curved
+    edge, or with curves other than lines and arcs (OpenCASCADE meets the moved curves where
+    they cross, which is not where the corner's straight move goes, and its ruled side faces
+    then lean differently); an offset past the point where a piece of the outline shrinks to
+    nothing (`reach`)."""
+
+    END0, END1, MID, MIDLINE = 0, 1, 2, 3
+    TANGENT = 1e-6  # |sin| of the angle between two edges that meet smoothly
 
     def __init__(self, faces, normal):
         import Part
@@ -571,12 +589,17 @@ class ExtrudePicture(Mesh):
         if not faces:
             raise ValueError("no profile")
         self.normal = core.unit(_tuple(normal))
+        self.taper_exact = True  # (_face: False for an outline a taper is not drawn exactly on)
+        self._segments = []  # (segment, change per unit offset) of every outline polyline
         for face in faces:
             self._face(face)
+        self.reach = core.turn_over_range(self._segments)
+        self._segments = None
         self.compile()
 
-    def _outward(self, face, edge):
-        """A function p -> the outline's in-plane outward normal at p on this edge."""
+    def _outward(self, face, edge, hole=False):
+        """A function p -> the in-plane normal at p on this edge pointing away from what its
+        loop encloses: out of the face on its outer loop, into the face on a hole's loop."""
         import FreeCAD as App
 
         n = self.normal
@@ -600,10 +623,54 @@ class ExtrudePicture(Mesh):
                 sign = -1.0
         except Exception:
             pass
+        if hole:
+            sign = -sign
         return lambda p: core.scale(raw(p), sign)
+
+    def _check_corners(self, edges):
+        """taper_exact False when an edge is neither a line nor an arc, or two edges meet in
+        a sharp corner where one of them is curved."""
+        from . import edge_kind
+
+        ends = []  # (point, unit tangent, straight)
+        for edge in edges:
+            straight = edge_kind.is_line(edge)
+            if not straight and not edge_kind.is_circle(edge):
+                self.taper_exact = False
+                return
+            try:
+                for u in (edge.FirstParameter, edge.LastParameter):
+                    ends.append(
+                        (_tuple(edge.valueAt(u)), core.unit(_tuple(edge.tangentAt(u))), straight)
+                    )
+            except Exception:
+                self.taper_exact = False
+                return
+        near = max(self.tol * 100.0, 1e-6)
+        cells = {}  # the ends by a grid of cells `near` wide (each end against its neighbours)
+        for p, t, straight in ends:
+            cell = tuple(int(math.floor(c / near)) for c in p)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        for q, u, other in cells.get(
+                            (cell[0] + dx, cell[1] + dy, cell[2] + dz), ()
+                        ):
+                            if straight and other:
+                                continue
+                            if core.norm(core.sub(p, q)) > near:
+                                continue
+                            if core.norm(core.cross(t, u)) > self.TANGENT:
+                                self.taper_exact = False
+                                return
+            cells.setdefault(cell, []).append((p, t, straight))
 
     def _face(self, face):
         n = self.normal
+        try:
+            outer = {e.hashCode() for e in face.OuterWire.Edges}  # (the same for isSame edges)
+        except Exception:
+            outer = None
         edges = []
         for edge in face.Edges:
             try:
@@ -612,13 +679,15 @@ class ExtrudePicture(Mesh):
                 continue
             if len(line) < 2:
                 continue
+            hole = outer is not None and edge.hashCode() not in outer
             box = edge.BoundBox
             box.enlarge(self.deflection * 2.0 + self.tol * 10.0)
             ends = [_tuple(v.Point) for v in edge.Vertexes]
-            edges.append((edge, line, box, ends, self._outward(face, edge)))
+            edges.append((edge, line, box, ends, self._outward(face, edge, hole)))
+        self._check_corners([e[0] for e in edges])
         reach = self.deflection * 1.5 + self.tol * 10.0
 
-        def inset(p):
+        def move(p):
             import FreeCAD as App
 
             ms = []
@@ -635,7 +704,7 @@ class ExtrudePicture(Mesh):
 
         pts, tris = face.tessellate(self.deflection)
         pts = [_tuple(q) for q in pts]
-        moves = [inset(p) for p in pts]
+        moves = [move(p) for p in pts]
         # the ends: the second one's triangles turned (both face outward)
         for group, flip in ((self.END0, True), (self.END1, False)):
             base = len(self.points)
@@ -646,29 +715,63 @@ class ExtrudePicture(Mesh):
                     (a + base, c + base, b + base) if flip else (a + base, b + base, c + base)
                 )
         for edge, line, _box, _ends, _outward in edges:
-            moves = [inset(p) for p in line]
-            first0 = len(self.points)
-            for p, w in zip(line, moves):
-                self.add_point(p, n, w, self.END0)
-            first1 = len(self.points)
-            for p, w in zip(line, moves):
-                self.add_point(p, n, w, self.END1)
-            self.triangles += core.strip(len(line), first0, first1)
-            self.add_line([(p, n, w, self.END0) for p, w in zip(line, moves)])
-            self.add_line([(p, n, w, self.END1) for p, w in zip(line, moves)])
+            moves = [move(p) for p in line]
+            for (p, w), (q, v) in zip(zip(line, moves), zip(line[1:], moves[1:])):
+                self._segments.append((core.sub(q, p), core.sub(v, w)))
+            rows = []
+            for group in (self.END0, self.MID, self.END1):
+                rows.append(len(self.points))
+                for p, w in zip(line, moves):
+                    self.add_point(p, n, w, group)
+            self.triangles += core.strip(len(line), rows[0], rows[1])
+            self.triangles += core.strip(len(line), rows[1], rows[2])
+            for group in (self.END0, self.END1, self.MIDLINE):
+                self.add_line([(p, n, w, group) for p, w in zip(line, moves)])
             p, w = line[0], moves[0]
-            self.add_line([(p, n, w, self.END0), (p, n, w, self.END1)])
+            self.add_line([(p, n, w, g) for g in (self.END0, self.MID, self.END1)])
+
+    @staticmethod
+    def _ends(values):
+        (a0, o0), (a1, o1) = values["ends"]
+        return (float(a0), float(o0)), (float(a1), float(o1)), float(values.get("start", a0))
 
     def coefficients(self, values):
-        """values: {"ends": [(position, inset), (position, inset)]} (ExtrudePanel._live_values):
-        the position of each end along the normal and how far its outline moves inward."""
-        (a0, i0), (a1, i1) = values["ends"]
-        return {self.END0: (a0, -i0), self.END1: (a1, -i1)}
+        """values: {"ends": [(position, offset), (position, offset)], "start": position}
+        (extrude_values): each end's position along the normal and how far its outline moves
+        away from what each loop encloses (taper_offset), and the profile's plane, where the
+        outline is as drawn. Its line shows only where the sides turn (a taper on both
+        sides); elsewhere it lies on the first end's."""
+        (a0, o0), (a1, o1), start = self._ends(values)
+        mid = (start, 0.0)
+        if "start" not in values:
+            mid = (a0, o0)  # (the first end is the profile's plane: one side)
+        kink = "start" in values and core.kinked([(a0, o0), (a1, o1)], start)
+        return {
+            self.END0: (a0, o0),
+            self.END1: (a1, o1),
+            self.MID: mid,
+            self.MIDLINE: mid if kink else (a0, o0),
+        }
+
+    def fits(self, values):
+        """True when the picture shows these values exactly (see the class text)."""
+        try:
+            (_a0, o0), (_a1, o1), _start = self._ends(values)
+        except Exception:
+            return False
+        if abs(o0) < 1e-12 and abs(o1) < 1e-12:
+            return True
+        if not self.taper_exact:
+            return False
+        lo, hi = self.reach
+        return all(lo < o < hi for o in (o0, o1))
 
 
 def extrude_ends(options, start=0.0):
-    """[(position, inset)] of the two ends of an extrude with these (built) options, along the
-    profile's normal times sign (see ExtrudePanel._live_picture)."""
+    """[(position, offset)] of the two ends of an extrude with these (built) options, along the
+    profile's normal times sign (see ExtrudePanel.live_make): offset is how far the outline
+    moves away from what each of its loops encloses there (live_core.taper_offset: positive
+    tapers widen)."""
     direction = options["direction"]
     ends = core.extrude_ends(
         direction,
@@ -689,7 +792,39 @@ def extrude_ends(options, start=0.0):
         # picture's normal)
         p1 = abs(p1)
         p0 = -abs(p0)
-    return [(start + p0, core.taper_inset(l0, t0)), (start + p1, core.taper_inset(l1, t1))]
+    return [(start + p0, core.taper_offset(l0, t0)), (start + p1, core.taper_offset(l1, t1))]
+
+
+def extrude_values(options, start=0.0):
+    """The values of ExtrudePicture for an extrude with these (built) options starting at
+    `start` along the profile's normal times sign."""
+    return {"ends": extrude_ends(options, start), "start": float(start)}
+
+
+def extrude_picture(profiles, options, merged=False):
+    """(ExtrudePicture, its values) of an extrude of `profiles` with these (built, complete)
+    options, as ExtrudePanel shows it; `merged`: profiles that touch as one outline (a taper,
+    no thin wall: extrude.tapers_as_one)."""
+    from . import extrude
+
+    profiles = extrude.normalize(profiles)
+    sign = extrude._sign1(profiles, options)
+    faces = extrude.section_faces(profiles, options)
+    if merged and len(faces) > 1:
+        from . import extrude_prism
+
+        faces = extrude_prism.merged_faces(faces)
+    picture = ExtrudePicture(faces, extrude.profile_normal(profiles) * sign)
+    return picture, extrude_picture_values(profiles, options)
+
+
+def extrude_picture_values(profiles, options):
+    """The values of extrude_picture's picture for these options."""
+    from . import extrude
+
+    profiles = extrude.normalize(profiles)
+    sign = extrude._sign1(profiles, options)
+    return extrude_values(options, extrude.start_offset_of(profiles, options) * sign)
 
 
 # -- in the 3D view ------------------------------------------------------------------------------------
@@ -768,7 +903,7 @@ class Live:
         if line is not None:
             kwargs["line"] = line
         overlay = self.prepare(key, make, **kwargs)
-        if overlay is None:
+        if overlay is None or not all(_fits(p, values) for p in overlay.pictures):
             self.hide()
             return False
         overlay.show(values)
@@ -842,6 +977,12 @@ class Live:
         self.hide()
         self.overlay = None
         self.key = None
+
+
+def _fits(picture, values):
+    """picture.fits(values) (Mesh.fits); True for a picture without it."""
+    fits = getattr(picture, "fits", None)
+    return True if fits is None else bool(fits(values))
 
 
 def _name(obj):

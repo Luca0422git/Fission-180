@@ -23,9 +23,14 @@ meet in a sharp corner (w . n1 = w . n2 = 1), what Press Pull and a sharp Shell 
 that continue each other smoothly count once.
 
 Extrude: the profile's triangles at the start and at the end of each side, and quads along
-its outline between them; a taper moves the outline inward square to it in the profile's
-plane by L * tan(taper) (in_plane_move: the shortest in-plane vector w with w . m_i = 1 for
-the outline's in-plane outward normals m_i at the point: a corner moves along its bisector).
+its outline between them (from each end to the profile's plane, where a taper on two sides
+makes a kink); a taper moves each loop of the outline square to itself in the profile's
+plane by L * tan(taper) (taper_offset), away from what the loop encloses for a positive taper
+(the extrusion widens, as extrude.py builds it: Fusion's "outward"; a hole's loop widens with
+it, FreeCAD's "same as outer") and towards it for a negative one (in_plane_move: the shortest
+in-plane vector w with w . m_i = 1 for the loop's in-plane outward normals m_i at the point:
+a corner moves along its bisector). Up to 0.1.0-beta.4.5.0 the picture moved the outline the
+other way: it narrowed while the built extrusion widened (Luca, 2026-12-17).
 """
 
 import math
@@ -166,10 +171,43 @@ def extrude_ends(direction, distance, distance2=0.0, measurement="whole", start=
     return [(start, 0.0), (start + d, abs(d))]
 
 
-def taper_inset(length, taper_deg):
-    """How far the outline moves inward at the end of a side of this length with this taper
-    (positive taper: the extrusion gets narrower away from the profile)."""
+def taper_offset(length, taper_deg):
+    """How far each loop of the outline moves away from what it encloses at the end of a side
+    of this length with this taper: positive tapers widen the extrusion away from the profile
+    (Fusion's "outward", what extrude.build makes), negative ones narrow it."""
     return float(length) * math.tan(math.radians(float(taper_deg)))
+
+
+def kinked(ends, start, tol=1e-9):
+    """True when the outline offsets of the two ends [(position, offset), (position, offset)]
+    do not lie on one straight line through the profile's plane (`start`, offset 0): a taper
+    on both sides then makes the side faces turn there (Symmetric, Two Sides)."""
+    (a0, o0), (a1, o1) = ends
+    span = float(a1) - float(a0)
+    if abs(span) < EPS:
+        return False
+    at_start = float(o0) + (float(o1) - float(o0)) * (float(start) - float(a0)) / span
+    return abs(at_start) > tol
+
+
+def turn_over_range(segments):
+    """(lo, hi): the outline offsets b for which no segment of a moved outline turns over.
+    segments: [(s, ds)], a segment's vector s at offset 0 and how it changes per unit of offset
+    (the difference of its two ends' moves): at b it is s + b * ds, which keeps its direction
+    while s . (s + b * ds) > 0. Past that a piece of the outline has shrunk to nothing (a
+    rectangle's short side under a narrowing taper, a circle at its radius), and OpenCASCADE's
+    offset is no longer the moved outline (it drops the piece, or fails)."""
+    lo, hi = -math.inf, math.inf
+    for s, ds in segments:
+        ss = dot(s, s)
+        if ss < EPS:
+            continue
+        k = dot(s, ds)
+        if k < -EPS:
+            hi = min(hi, ss / -k)
+        elif k > EPS:
+            lo = max(lo, -ss / k)
+    return lo, hi
 
 
 # -- quads -------------------------------------------------------------------------------------

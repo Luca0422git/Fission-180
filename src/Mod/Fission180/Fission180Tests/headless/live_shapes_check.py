@@ -143,11 +143,10 @@ def extrude_cases():
         feat = extrude.build(profiles, opts, hide=False)
         doc.recompute()
         o = extrude.options_with_defaults(opts)
-        sign = extrude._sign1(profiles, o)
-        start = extrude.start_offset_of(profiles, o) * sign
-        faces = extrude.section_faces(profiles, o)
-        pic = ls.ExtrudePicture(faces, extrude.profile_normal(profiles) * sign)
-        n += _report("extrude %s" % label, pic, {"ends": ls.extrude_ends(o, start)}, feat.Shape)
+        # (as the dialog shows it; the tapers against the solid's faces and edges, not only
+        # the solid: extrude_taper_picture_check)
+        pic, values = ls.extrude_picture(profiles, o)
+        n += _report("extrude %s" % label, pic, values, feat.Shape)
         extrude.remove(feat)
         doc.recompute()
     App.closeDocument(doc.Name)

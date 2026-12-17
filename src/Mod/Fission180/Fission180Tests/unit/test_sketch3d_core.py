@@ -94,5 +94,54 @@ class Stored(unittest.TestCase):
         self.assertAlmostEqual(math.sqrt(core.dot((1, 2, 2), (1, 2, 2))), 3.0)
 
 
+class Include3D(unittest.TestCase):
+    """Include 3D Geometry (sketch_include3d.py): what stays in space, where a 3D point
+    snaps on an included edge, and the tie that keeps it there."""
+
+    def test_leaves_plane(self):
+        flat = [(0.0, 0.0, 0.0), (30.0, 0.0, 0.0), (30.0, 20.0, 1e-9)]
+        self.assertFalse(core.leaves_plane(flat))
+        self.assertTrue(core.leaves_plane(flat + [(30.0, 20.0, 10.0)]))
+        # model geometry a hair off the plane (OpenCASCADE's tolerance) lies in it
+        self.assertFalse(core.leaves_plane([(1.0, 2.0, 5e-7)]))
+        self.assertTrue(core.leaves_plane([(1.0, 2.0, 2e-6)]))
+        self.assertTrue(core.leaves_plane([(1.0, 2.0, -3.0)]))
+        self.assertIsNone(core.leaves_plane([]))
+
+    def test_spots_of_an_open_edge(self):
+        found = dict(core.edge_spots((0, 0, 0), (10, 0, 5), (5, 0, 2.5)))
+        self.assertEqual(set(found), {"s", "e", "m"})
+        self.assertEqual(found["e"], (10, 0, 5))
+
+    def test_spots_of_an_arc_and_a_circle(self):
+        arc = dict(core.edge_spots((5, 0, 3), (0, 5, 3), (3.5, 3.5, 3), centre=(0, 0, 3)))
+        self.assertEqual(set(arc), {"s", "e", "m", "c"})
+        # a closed curve: one end, no middle (its start is its end), its centre
+        circle = core.edge_spots((5, 0, 3), (5, 0, 3), (-5, 0, 3), centre=(0, 0, 3))
+        self.assertEqual([s for s, _p in circle], ["s", "c"])
+
+    def test_tie_round_trip(self):
+        tie = core.include_tie("IncludedCurves001", 3, 2, "m", "Chamfer")
+        self.assertEqual(tie, "i:IncludedCurves001:3:2:m:Chamfer")
+        self.assertEqual(core.parse_include_tie(tie), ("IncludedCurves001", 3, 2, "m", "Chamfer"))
+        self.assertTrue(core.is_include_tie(tie))
+        # no source name: still a tie (the check is skipped)
+        self.assertEqual(core.parse_include_tie("i:Inc:0:0:s:"), ("Inc", 0, 0, "s", ""))
+
+    def test_other_ties_are_not_include_ties(self):
+        for tie in (
+            "",
+            None,
+            "v:12:1",
+            "i:Inc:0:0:x:Pad",  # no such spot
+            "i::0:0:s:Pad",  # no object
+            "i:Inc:a:0:s:Pad",
+            "i:Inc:-1:0:s:Pad",
+            "i:Inc:0:0:s",  # a part missing
+        ):
+            self.assertIsNone(core.parse_include_tie(tie), tie)
+            self.assertFalse(core.is_include_tie(tie), tie)
+
+
 if __name__ == "__main__":
     unittest.main()

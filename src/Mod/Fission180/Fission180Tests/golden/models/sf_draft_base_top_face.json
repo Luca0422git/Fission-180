@@ -1,0 +1,121 @@
+{
+  "id": "sf_draft_base_top_face",
+  "title": "The same part, the base's top face as the fixed plane (Luca's working case): the sides turn about their bottom edges",
+  "tags": [
+    "draft",
+    "fission180-draft",
+    "fixed-plane"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "segments": [
+            {
+              "arc": [
+                0,
+                0,
+                20,
+                0,
+                180
+              ]
+            },
+            {
+              "line": [
+                -20,
+                0,
+                20,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 3
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "face": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1
+      },
+      "geometry": [
+        {
+          "polyline": [
+            [
+              -3,
+              14
+            ],
+            [
+              3,
+              14
+            ],
+            [
+              0,
+              20
+            ]
+          ]
+        }
+      ],
+      "comment": "the prism's tip on the base's rim"
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 60
+    },
+    {
+      "op": "sf_draft",
+      "id": "d1",
+      "plane": {
+        "face": {
+          "normal": [
+            0,
+            0,
+            1
+          ],
+          "at": {
+            "axis": "z",
+            "value": "min"
+          },
+          "count": 1
+        }
+      },
+      "faces": {
+        "type": "plane",
+        "along": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 3
+      },
+      "angle": 1
+    }
+  ],
+  "expect": {
+    "volume": 2469.7723509658217,
+    "faces": 8,
+    "solids": 1,
+    "source": "analytic",
+    "note": "600 pi + 18 * integral from 3 to 63 of (1 - (z - 3) tan1 / r)^2 dz"
+  }
+}

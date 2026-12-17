@@ -135,6 +135,7 @@ later steps move over to the new one.
 | Then the Faces box takes the clicks; click a picked face again to drop it; Tangent Chain | Same. Faces that cannot be tilted (parallel to the plane, faces that do not run along the pull direction such as a sphere or a round face lying across it) do not light up |
 | Curved and free-form walls are drafted too: the side of an extruded spline or ellipse, round walls, and tangent chains mixing flat, round and spline walls (Luca confirmed in Fusion, 2026-10-20) | Same (2026-10-20, branch `experimental`): every face that runs along the pull direction lights up and is drafted. A tangent chain stays tangent (a rounded rectangle keeps its 10 faces); a free-form wall's corner with a face that is not drafted is finished like a flat one (that face is extended or trimmed to meet it) |
 | Angle field and an angle handle; positive angles make the part narrower toward the pull direction | Same; the curved blue handle sits on the drafted face's continuation beyond the plane, outside the part, so it can always be grabbed |
+| Any plane is the fixed plane: a face of the part, an origin plane, a construction plane; the faces turn about the line where they meet it, extended when the plane does not reach them | Same (2026-12-17, Luca: the XY plane "refuses to draft" a prism standing on a base, the base's top face worked): an origin or construction plane gives the same solid as a flat face in the same plane (the XY plane under a base = the base's bottom face with the pull flipped). Where a corner of the drafted faces sits on another face's edge (the prism's corner on the base's rim), turning about a line away from it moves the corner off the rim: OpenCASCADE's draft cannot add the edge that needs, so Fission 180 drafts the part slab by slab (cut across the pull at the faces' corners, each slab drafted, joined again) and the step is its `DraftFeature` |
 | An impossible draft is explained in the dialog | Same ("cannot be tilted this far"); FreeCAD's Draft often fails without any text, or skips a face silently (both caught) |
 | Works on any body | Same: the first click on another body moves the dialog there |
 | Edit from the timeline, Cancel, Esc, Ctrl+Z | Same |
@@ -157,6 +158,18 @@ pull direction), and every group of pieces that turns about the same line is dra
 FreeCAD's own Draft in a hidden throw-away document. Changing the Type or Draft Sides in an
 edit switches between the two features; later steps and the hidden steps in other bodies
 move over.
+
+OpenCASCADE's draft only moves the edges a part has; it never adds one. When a corner of the
+drafted faces that the draft moves (it is off the fixed plane) is shared by more than three
+faces (a prism's corner on the rim of the base it stands on), `drafting._native_breaks` tries
+OpenCASCADE's draft of the whole part once; if that fails or gives a broken solid, the step is a
+`DraftFeature`, which drafts the part slab by slab (`drafting._sliced`): the part is cut across
+the pull direction at the height of every corner of the drafted faces, each slab holding pieces
+of them is drafted by OpenCASCADE about the same line (inside a slab no corner is left between
+its two cuts), and the slabs are joined and refined; the join makes the edges the corners need
+(the sliver of the base's top the prism no longer covers). The same second try serves Two Side,
+Symmetric and Parting Line. The dialog's steepest-angle search builds each angle the way the
+step will (`drafting.trial`).
 
 ## Scale (MODIFY > Scale)
 

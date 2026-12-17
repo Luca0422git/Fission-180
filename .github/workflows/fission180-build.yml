@@ -674,9 +674,14 @@ jobs:
   # (docs/fission180/quest-native/apk-releases.md). The runner has no sudo; tools are in its image.
   android:
     needs: [tested, core]
+    # A tag build that compiles (no tested build of its commit: tested.run empty) makes one too,
+    # so a release always carries the APK; a tag build that publishes a tested build takes that
+    # build's APK and compiles nothing here.
     if: >-
-      ${{ github.event_name == 'workflow_dispatch'
-      && (github.event.inputs.android == 'also' || github.event.inputs.android == 'only') }}
+      ${{ (github.event_name == 'workflow_dispatch'
+      && (github.event.inputs.android == 'also' || github.event.inputs.android == 'only'))
+      || (github.event_name == 'push' && needs.tested.outputs.released != 'true'
+      && needs.tested.outputs.run == '') }}
     runs-on: [self-hosted, fission180-build]
     timeout-minutes: 720
     permissions:
