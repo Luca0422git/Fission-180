@@ -28,6 +28,16 @@ OpenCASCADE's draft (FreeCAD's Draft) only tilts planes and round faces about th
 direction; every other wall (the side of an extruded spline or ellipse...) is drafted by
 Fission 180's draft_walls.py, in _scratch(), and its step is always a DraftFeature.
 
+OpenCASCADE's draft also never adds or removes an edge: it only moves the ones there are.
+Where a corner of the drafted faces sits on the edge of another face (a prism standing on a
+base with its corner on the base's rim) and the fixed plane is not at that corner (the XY
+plane under the base), the corner moves off the rim and the base's face needs a new edge
+there: OpenCASCADE gives up or makes a broken solid (Luca, 2026-12-17: the XY plane "refuses
+to draft", the base's own top face worked). Fission 180 then drafts the part slab by slab
+(_sliced: cut across the pull direction at the heights of the faces' corners, each slab
+drafted by OpenCASCADE, the slabs joined again), and the step is a DraftFeature
+(needs_own_feature asks _native_breaks).
+
 FreeCAD's Draft is silent about some failures (a face it cannot tilt is just skipped,
 with a message in the Report view only), so check() refuses such faces first and
 undrafted() finds any face the result left untouched.
@@ -336,11 +346,100 @@ def solid_base(body):
 
 def needs_own_feature(options, shape=None, plane_ref=None, names=None):
     """True when FreeCAD's Draft cannot make it: a Parting Line draft, Two Side / Symmetric
-    (both split the faces at a line first), or a face only draft_walls can tilt (a free-form
-    side wall; give the base shape, plane and faces to check that)."""
+    (both split the faces at a line first), a face only draft_walls can tilt (a free-form
+    side wall), or faces whose corners must leave the edge of another face (_native_breaks).
+    Give the base shape, plane and faces to check the last two."""
     if options.get("draft_type", "fixed") == "parting" or options.get("sides", "one") != "one":
         return True
-    return needs_engine(shape, plane_ref, names, options)
+    if needs_engine(shape, plane_ref, names, options):
+        return True
+    return _native_breaks(shape, plane_ref, names, options)
+
+
+def _native_breaks(shape, plane_ref, names, options):
+    """True when FreeCAD's Draft (OpenCASCADE's draft of the whole part) cannot make this
+    draft and Fission 180's own draft is to try: some corner of the faces that moves (it is
+    off the fixed plane) is shared by more than three faces (_risky), and a trial build of
+    OpenCASCADE's draft fails there. The trial is kept (_occ_direct), so the DraftFeature does
+    not build it again; a part with no such corner costs no trial."""
+    if shape is None or plane_ref is None or not names:
+        return False
+    try:
+        spec = build_spec(plane_ref, options)
+        if not _risky(shape, list(names), spec["plane"]):
+            return False
+        native_shape(shape, list(names), spec)
+        return False
+    except DraftError:
+        return True
+    except Exception:
+        return False
+
+
+def _risky(shape, names, hinge):
+    """True when a corner of the faces `names` that the draft moves (it is not on the hinge
+    plane) is shared by more than three faces of the part: moving it needs a new edge in one of
+    them, which OpenCASCADE's draft never makes. Kept for the last shapes asked."""
+    origin, normal = hinge
+    normal = _unit(normal)
+    key = (shape_key(shape), tuple(names), _vec_key(origin), _vec_key(normal))
+    for k, kept, answer in _RISKY:
+        if k == key and kept.isSame(shape):
+            return answer
+    around = _corners(shape)
+    answer = False
+    for name in names:
+        try:
+            face = shape.getElement(name)
+        except Exception:
+            continue
+        for vertex in face.Vertexes:
+            if abs((vertex.Point - origin).dot(normal)) < 1e-7:
+                continue  # on the hinge: it stays where it is
+            for other, faces in around.get(vertex.hashCode(), []):
+                if other.isSame(vertex) and len(faces) > 3:
+                    answer = True
+                    break
+            if answer:
+                break
+        if answer:
+            break
+    _RISKY.append((key, shape, answer))
+    del _RISKY[:-8]
+    return answer
+
+
+_RISKY = []  # [(key, shape, answer)], newest last
+
+
+def _corners(shape):
+    """{a corner's hash: [(the corner, the faces of the part it is on)]} of `shape`, kept for
+    the last shapes asked (picking faces one by one asks again for the same part: ~25 ms on a
+    part of 180 faces)."""
+    key = shape_key(shape)
+    for k, kept, around in _CORNERS:
+        if k == key and kept.isSame(shape):
+            return around
+    around = {}
+    for index, face in enumerate(shape.Faces):
+        for vertex in face.Vertexes:
+            entries = around.setdefault(vertex.hashCode(), [])
+            for entry in entries:
+                if entry[0].isSame(vertex):
+                    entry[1].add(index)
+                    break
+            else:
+                entries.append((vertex, {index}))
+    _CORNERS.append((key, shape, around))
+    del _CORNERS[:-4]
+    return around
+
+
+_CORNERS = []  # [(shape key, shape, its corners)], newest last
+
+
+def _vec_key(v):
+    return (round(v.x, 9), round(v.y, 9), round(v.z, 9))
 
 
 def is_own(obj):
@@ -525,13 +624,28 @@ def angle_free(reason):
 def friendly(text):
     """FreeCAD's error text for a failed Draft (often empty), in plain words."""
     low = (text or "").lower()
-    if not low or "failed" in low or "command not done" in low or "null" in low:
+    if (
+        not low
+        or "failed" in low
+        or "command not done" in low
+        or "null" in low
+        or _kernel_words(text)
+    ):
         return "The faces cannot be tilted this far: try a smaller angle, or draft fewer faces."
     if "multiple solids" in low:
         return "This draft would cut the part into pieces. Try a smaller angle."
     if "neutral plane" in low and "planar" in low:
         return "The fixed plane must be flat: pick a flat face or a plane."
     return text
+
+
+def _kernel_words(text):
+    """True for an OpenCASCADE exception's own name given as the error ("NCollection_Sequence::
+    Value", "Standard_OutOfRange", "StdFail_NotDone"...): words for programmers, not people."""
+    import re
+
+    pattern = r"^\s*(Standard|StdFail|NCollection|BRep\w*|Geom\w*|TopoDS)\w*(::\w+)?\s*$"
+    return bool(re.match(pattern, text or ""))
 
 
 def to_degrees(radians):
@@ -838,6 +952,31 @@ def draft_shape(shape, names, spec):
     return result
 
 
+def native_shape(shape, names, spec):
+    """What FreeCAD's own Draft (PartDesign::Draft: Fixed Plane, One Side) makes of the faces
+    `names` of `shape` (body coordinates), or DraftError: OpenCASCADE's draft of the whole
+    part, with no slab-by-slab second try (that is Fission 180's DraftFeature's)."""
+    _check_spec(spec)
+    pull = _unit(spec["pull"])
+    for name in names:
+        reason = why_not(shape, name, pull)
+        if reason:
+            raise DraftError("%s (%s)" % (reason, name))
+    return _occ_direct(shape, list(names), spec["plane"], pull, spec["angle"])
+
+
+def trial(shape, plane_ref, names, options, target=None):
+    """The solid the Draft step would make with these options, built the way the step builds
+    it (FreeCAD's Draft where it can, else Fission 180's own: needs_own_feature), or
+    DraftError. The dialog's search of the steepest angle that fits builds these: built
+    another way, an angle the step cannot make would be taken for one it can."""
+    check(shape, plane_ref, names, options)
+    spec = build_spec(plane_ref, options, target)
+    if needs_own_feature(options, shape, plane_ref, names):
+        return draft_shape(shape, names, spec)
+    return native_shape(shape, names, spec)
+
+
 _RESULTS = []  # [(key, base shape, result or DraftError)], newest last
 _KEEP_RESULTS = 8
 
@@ -1032,6 +1171,144 @@ def _scratch(shape, points, hinge, pull, angle):
 
 
 def _occ_draft(shape, names, hinge, pull, angle):
+    """FreeCAD's own Draft of the faces `names` of `shape`, run in a hidden throw-away
+    document. Where it cannot (a corner of the faces must leave the edge of another face: the
+    module's notes) the part is drafted slab by slab (_sliced); when that fails too, the first
+    refusal is raised (its words are the ones the steepest-angle search knows)."""
+    try:
+        return _occ_direct(shape, names, hinge, pull, angle)
+    except DraftError as exc:
+        first = exc
+    try:
+        return _sliced(shape, names, hinge, pull, angle)
+    except Exception:
+        raise first
+
+
+def _occ_direct(shape, names, hinge, pull, angle, keep=True):
+    """OpenCASCADE's draft of the whole of `shape` (FreeCAD's own Draft in the throw-away
+    document), or DraftError. Results and refusals are kept for the last few shapes (`keep`):
+    the trial of _native_breaks is the first try of the DraftFeature that follows it."""
+    key = None
+    if keep:
+        try:
+            key = (
+                shape_key(shape),
+                tuple(names),
+                _vec_key(hinge[0]),
+                _vec_key(_unit(hinge[1])),
+                _vec_key(_unit(pull)),
+                round(float(angle), 9),
+            )
+        except Exception:
+            key = None
+    if key is not None:
+        for k, kept, result in _DIRECT:
+            if k == key and kept.isSame(shape):
+                if isinstance(result, DraftError):
+                    raise DraftError(str(result))
+                return result
+    try:
+        result = _occ_build(shape, names, hinge, pull, angle)
+    except DraftError as exc:
+        if key is not None:
+            _DIRECT.append((key, shape, DraftError(str(exc))))
+            del _DIRECT[:-8]
+        raise
+    if key is not None:
+        _DIRECT.append((key, shape, result))
+        del _DIRECT[:-8]
+    return result
+
+
+_DIRECT = []  # [(key, shape, result or DraftError)], newest last
+
+
+def slice_levels(heights, low, high, tol=1e-7):
+    """The heights (along the pull direction) to cut the part at for _sliced: each height of
+    a corner of the drafted faces once (closer than `tol` are one), in order, only those inside
+    the part (strictly between its lowest `low` and highest `high` points: a cut at its very
+    bottom or top cuts nothing)."""
+    levels = []
+    for h in sorted(float(x) for x in heights):
+        scale = tol * max(1.0, abs(h))
+        if levels and abs(h - levels[-1]) <= scale:
+            continue
+        levels.append(h)
+    bottom = low + tol * max(1.0, abs(low))
+    top = high - tol * max(1.0, abs(high))
+    return [h for h in levels if bottom < h < top]
+
+
+MAX_SLICES = 64  # more cuts than this: the slab-by-slab draft is not tried (too slow)
+
+
+def _sliced(shape, names, hinge, pull, angle):
+    """The faces `names` of `shape` drafted slab by slab, where OpenCASCADE's draft of the whole
+    part cannot move a corner off another face's edge. The part is cut across the pull
+    direction at the height of every corner of the faces; inside a slab no corner of the faces
+    is left between its two cuts, so each slab holding pieces of the faces is drafted by
+    OpenCASCADE (about the same hinge, by the same angle), and the slabs are joined again.
+    The cut faces lie across the pull and are not drafted: two neighbouring slabs meet in the
+    same outline, drafted alike from both sides, so the joined slabs are the part drafted as a
+    whole, with the edges the corners need (the join makes them)."""
+    import Part
+
+    pull = _unit(pull)
+    faces = [shape.getElement(name) for name in names]
+    heights = [v.Point.dot(pull) for face in faces for v in face.Vertexes]
+    part = [v.Point.dot(pull) for v in shape.Vertexes]
+    if not heights or not part:
+        raise DraftError("Nothing to cut the part at.")
+    levels = slice_levels(heights, min(part), max(part))
+    if not levels or len(levels) > MAX_SLICES:
+        raise DraftError("Nothing to cut the part at.")
+    tools = [_big_plane(pull * h, pull, shape) for h in levels]
+    split, _map = shape.generalFuse(tools)
+    slabs = []
+    for solid in split.Solids:
+        if solid.Volume <= 1e-12:
+            continue
+        try:
+            # the cut and the face it lies on as one face again (the base's top under a
+            # prism): a corner shared by four faces would stop OpenCASCADE again
+            refined = solid.removeSplitter()
+            if refined.isValid() and len(refined.Solids) == 1:
+                solid = refined.Solids[0]
+        except Exception:
+            pass
+        slabs.append(solid)
+    if len(slabs) < 2:
+        raise DraftError("Nothing to cut the part at.")
+    done = []
+    for slab in slabs:
+        found = _pieces(slab, faces)
+        if not found:
+            done.append(slab)
+            continue
+        slab_names = [
+            "Face%d" % i
+            for i, face in enumerate(slab.Faces, start=1)
+            if any(face.isSame(piece) for piece in found)
+        ]
+        done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
+    joined = done[0].fuse(done[1:])
+    try:
+        refined = joined.removeSplitter()  # each drafted face in one piece again
+        if refined.isValid():
+            joined = refined
+    except Exception:
+        pass
+    solids = [s for s in joined.Solids if s.Volume > 1e-9]
+    if not solids or len(solids) != len(shape.Solids):
+        raise DraftError("This draft would cut the part into pieces. Try a smaller angle.")
+    out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+    if not out.isValid():
+        raise DraftError(friendly(""))
+    return out
+
+
+def _occ_build(shape, names, hinge, pull, angle):
     """FreeCAD's own Draft run on `shape` in a hidden throw-away document."""
     import FreeCAD as App
 
@@ -1069,7 +1346,10 @@ def _occ_draft(shape, names, hinge, pull, angle):
         _release_scratch(doc)
     if status or out.isNull() or not out.Solids or not out.isValid():
         raise DraftError(friendly(status))
-    if abs(out.Volume - _volume(shape)) < 1e-9:
+    # The same volume: the faces were left as they were (FreeCAD skips a face it cannot tilt)
+    # or they turn about their middle (a fixed plane across them: as much goes as comes).
+    # Only the first is a refusal: compare the faces.
+    if abs(out.Volume - _volume(shape)) < 1e-9 and undrafted(shape, out, names):
         raise DraftError(
             "The faces could not be tilted with this plane and angle. Try another angle or "
             "pick other faces."
@@ -1143,6 +1423,9 @@ def forget():
     del _RESULTS[:]
     del _UNPLACED[:]
     del _VOLUMES[:]
+    del _DIRECT[:]
+    del _RISKY[:]
+    del _CORNERS[:]
     from . import draft_walls
 
     draft_walls.forget()

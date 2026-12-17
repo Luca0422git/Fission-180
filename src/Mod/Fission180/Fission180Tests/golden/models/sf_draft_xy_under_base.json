@@ -1,0 +1,108 @@
+{
+  "id": "sf_draft_xy_under_base",
+  "title": "Luca's prism on a D-shaped base (its tip on the base's rim), Draft of its 3 sides 1 degree about the XY plane under the base (2026-12-17: refused before)",
+  "tags": [
+    "draft",
+    "fission180-draft",
+    "fixed-plane"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "segments": [
+            {
+              "arc": [
+                0,
+                0,
+                20,
+                0,
+                180
+              ]
+            },
+            {
+              "line": [
+                -20,
+                0,
+                20,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 3
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "face": {
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1
+      },
+      "geometry": [
+        {
+          "polyline": [
+            [
+              -3,
+              14
+            ],
+            [
+              3,
+              14
+            ],
+            [
+              0,
+              20
+            ]
+          ]
+        }
+      ],
+      "comment": "the prism's tip on the base's rim"
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 60
+    },
+    {
+      "op": "sf_draft",
+      "id": "d1",
+      "plane": "XY",
+      "faces": {
+        "type": "plane",
+        "along": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 3
+      },
+      "angle": 1
+    }
+  ],
+  "expect": {
+    "volume": 2426.858657784181,
+    "faces": 8,
+    "solids": 1,
+    "source": "analytic",
+    "note": "The sides turn about where they meet z = 0 (below them): at height z each lies z tan1 inside, so the triangle (area 18, inradius r = 36 / (6 + 2 sqrt45)) shrinks about its incentre: V = 600 pi (the base, untouched) + 18 * integral from 3 to 63 of (1 - z tan1 / r)^2 dz. The tip leaves the rim: the base's top gets a new edge there (OpenCASCADE's draft of the whole part cannot; the slab-by-slab draft does)"
+  }
+}

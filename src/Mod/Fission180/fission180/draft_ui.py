@@ -859,8 +859,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         def works(value):
             trial = dict(options)
             trial[what] = value
-            drafting.check(base.Shape, plane_ref, names, trial)
-            drafting.draft_shape(base.Shape, names, drafting.build_spec(plane_ref, trial, base))
+            # built the way the step builds it (FreeCAD's Draft or Fission 180's own)
+            drafting.trial(base.Shape, plane_ref, names, trial, base)
             for member_base, member_names in members:
                 if member_names:
                     spec = drafting.build_spec(plane_ref, trial, member_base)
