@@ -11,10 +11,13 @@ tell me what buttons to press. You have access to put out quick updates." With h
 version (in chat), start the workflow yourself; do not send him to the Actions tab.
 
 - Patch release / quick update of the normal line (always takes `develop`'s newest commit;
-  `ref` is the branch whose copy of the workflow runs: `Release`, the default branch):
+  `ref` is the branch whose copy of the workflow runs: `develop`, whose copy is the newest.
+  `Release` holds the copy of the last release, which can lack steps added since: on 2026-12-17
+  its copy had no APK jobs, so a patch started with `ref=Release` would have gone out without the
+  Quest app):
 
       gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-patch-release.yml/dispatches \
-        -f ref=Release -f 'inputs[publish]=true'
+        -f ref=develop -f 'inputs[publish]=true'
 
 - Full release (the compiled part changed): Claude publishes it too, no tag pushed by Luca. Start
   the test build on `develop`'s release commit with the Linux half on Luca's server, and when it

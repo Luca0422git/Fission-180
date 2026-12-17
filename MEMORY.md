@@ -4,6 +4,25 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-17 (evening): patch releases update the APK too (Luca: "Build APK patches now").** A patch
+release puts the new module into the base release's APK like the PC files: `tools/fission180/android/app/repack_apk.py`
+(new fission.zip laid out as stage.py does: byte for byte the full build's from the same module, checked on
+4.5.0's APK; new install-plan stamp, so the app unpacks the new files at its next start, into a fresh folder;
+versionCode/versionName raised in the compiled manifest: new string appended to the pool, code patched in
+place) and `tools/fission180/android/patch_apk.sh` (zipalign, apksigner with the key, check_apk.sh, qemu Android
+14 and 10; the pinned QEMU now in qemu_pinned.sh, shared with build_all.sh). Locally: 4.5.0's APK repacked as
+4.5.1 passed check_apk and 46/46 on both roots. Workflow (4d0b8f1651): job android-base (GitHub: the base
+release's APK, `patch_release.py` output base_apk, else the newest green full build's APK artifact with the same
+core, else none: the patch goes out without one and says so) and job android (grid-server, dispatch only,
+key from secrets in a temp folder); the release waits for it. Unit tests test_repack_apk.py (15) and
+test_patch_release.py (base APK). Dispatch patches with `ref=develop` now (lessons.md: Release's copy of the
+workflow had no APK jobs). [x] Trial run 50147487191 (publish=false, ref=develop) ALL GREEN: android-base took build #39's APK (4.5.0's
+page has none; core 7222acf2bd matched), android on grid-server 8 min (check_apk, qemu 46/46 on 14 and 10),
+windows, linux (44 min), release lists Fission180_v0.1.0-beta.4.5.0-Android-arm64.apk with the 4 PC files.
+Full unit suite 5921 OK here. [ ] The first real patch: check its APK on the release page. Build #39's APK
+artifact expires after 30 days (2027-01-16): until a full release carries an APK, patches on 4.5.0 need it or
+the 4.5.0 page's APK (Luca can drag the one he has).
+
 **2026-12-17: the APK goes out with releases (Luca: "I want apk to go out with releases. eventually, i want to
 put the APK on the quest store").** Until now every APK was built by hand in a session and sent in the chat (c10,
 2026-12-15, older than 4.4.2). 0.1.0-beta.4.5.0's APK built here from 02eebfcdf2 (main checkout detached there;
