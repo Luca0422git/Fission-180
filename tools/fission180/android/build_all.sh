@@ -49,28 +49,28 @@ step() {
 mkdir -p "${F180_ANDROID}"
 say "kept in ${F180_ANDROID} ($(df -h "${F180_ANDROID}" | awk 'NR==2 {print $4}') free), ${JOBS} jobs"
 
-step "Android SDK and NDK" "${HERE}/get_android_sdk.sh"
-step "Qt and PySide for Android" "${HERE}/deps/qt-pyside/build.sh"
+step "Android SDK and NDK" bash "${HERE}/get_android_sdk.sh"
+step "Qt and PySide for Android" bash "${HERE}/deps/qt-pyside/build.sh"
 # (F180_QEMU_TEST=1: also the Android 10 root the APK's qemu check runs on)
-step "Python for Android" env F180_QEMU_TEST=1 "${HERE}/deps/python/build.sh"
+step "Python for Android" env F180_QEMU_TEST=1 bash "${HERE}/deps/python/build.sh"
 for dep in fmt-yaml-eigen freetype icu boost xerces-c openxr-loader occt coin-gl4es pivy qt-android-plugin; do
-    step "${dep}" "${HERE}/deps/${dep}/build.sh"
+    step "${dep}" bash "${HERE}/deps/${dep}/build.sh"
 done
-step "FreeCAD for Android" "${HERE}/freecad/build.sh"
-step "the APK" "${HERE}/app/build_apk.sh" fission release
+step "FreeCAD for Android" bash "${HERE}/freecad/build.sh"
+step "the APK" bash "${HERE}/app/build_apk.sh" fission release
 
 APK="${F180_ANDROID}/apk/fission180-fission.apk"
 ROOT34="${F180_ANDROID}/build/qemu-root-34"
 if [ -d "${ROOT34}" ] && [ -n "$(ls -A "${ROOT34}" 2>/dev/null)" ]; then
     say "Android 14 root: already made (${ROOT34})"
 else
-    step "Android 14 root" "${HERE}/app/qemu_root_34.sh"
+    step "Android 14 root" bash "${HERE}/app/qemu_root_34.sh"
 fi
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/f180-qemu.XXXXXX")"
 trap 'rm -rf "${WORK}"' EXIT
 step "the APK on Android 14 (qemu)" env F180_QEMU_ROOT="${ROOT34}" F180_QEMU_WORK="${WORK}/34" \
-    "${HERE}/app/qemu_check.sh" "${APK}"
-step "the APK on Android 10 (qemu)" env F180_QEMU_WORK="${WORK}/29" "${HERE}/app/qemu_check.sh" "${APK}"
+    bash "${HERE}/app/qemu_check.sh" "${APK}"
+step "the APK on Android 10 (qemu)" env F180_QEMU_WORK="${WORK}/29" bash "${HERE}/app/qemu_check.sh" "${APK}"
 
 if [ -n "${OUT}" ]; then
     mkdir -p "$(dirname "${OUT}")"
