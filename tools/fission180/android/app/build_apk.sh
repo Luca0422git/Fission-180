@@ -252,6 +252,8 @@ if [ "${FLAVOR}" = "fission" ]; then
         XR_SO="${FC_INSTALL}/lib/Fission180XR.so"
     else
         f180_log "build_apk: Fission180XR for Android (log ${F180_ANDROID}/app-shell/fission180xr/android_check.log)"
+        # (the folder for its log: a new build machine has none yet, the home server's first APK)
+        mkdir -p "${F180_ANDROID}/app-shell/fission180xr"
         F180_OPENXR_ANDROID="${OPENXR_DIR}" heavy "${F180_REPO}/src/Mod/Fission180XR/tests/android_check.sh" \
             "${F180_ANDROID}/app-shell/fission180xr" > "${F180_ANDROID}/app-shell/fission180xr/android_check.log" 2>&1 \
             || { tail -20 "${F180_ANDROID}/app-shell/fission180xr/android_check.log"; die "Fission180XR for Android failed (above)"; }
