@@ -86,14 +86,15 @@ def refusal(part):
         from . import instances
 
         around = instances.instance_around(part)
-        if around is not None:
-            # (wave 7, components-2) a part inside a copy of a subassembly stands where
-            # the original's part stands: moved there, it moves in every copy
+        if around is not None and not instances.moves_on_its_own(part):
+            # (wave 7, components-2) a part inside a pattern's or a Mirror's copy of a
+            # subassembly stands where the original's part stands. A part inside a pasted
+            # copy moves on its own (0.1.0-beta.4.5.1: Fusion's subassemblies are flexible)
             original = instances.nested_source(part)
-            return "%s is part of the copy %s: move %s in the original (every copy follows)." % (
-                part.Label,
-                around.Label,
-                original.Label if original is not None else "it",
+            return (
+                "%s is part of %s, which a pattern places: move %s in the original (every "
+                "copy follows)."
+                % (part.Label, around.Label, original.Label if original is not None else "it")
             )
         pattern = instances.pattern_of(part)
         if pattern is not None:

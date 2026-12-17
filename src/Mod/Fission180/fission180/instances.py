@@ -255,6 +255,18 @@ def instance_around(part):
     return current if current is not part and is_instance(current) else None
 
 
+def moves_on_its_own(part):
+    """True for a part inside a pasted copy of a subassembly (a holder of an instance that
+    no pattern or Mirror places): it can be moved on its own in that copy, as in Fusion
+    where every occurrence of a subassembly is flexible. Its Placement is then an offset
+    inside the copy, on top of where the original's part stands (InstanceCopy builds the
+    copy in the source component's frame; the holders' Placements place it), so a move of
+    the part in the original still shows in the copy. A pattern's or a Mirror's copies are
+    placed by their step: their parts move with the original's."""
+    around = instance_around(part)
+    return around is not None and pattern_of(around) is None
+
+
 def keeps_structure(part):
     return bool(getattr(part, NESTED, False)) if is_instance(part) else False
 
@@ -263,8 +275,9 @@ def _holder_for(part, body, source):
     """The component inside the instance ``part`` that the copy of ``body`` goes into: the
     instance itself for a body directly in ``source``, else a holder per nested component
     on the way down to the body, named like it, nested like it, made when missing. A
-    holder's Placement stays none: the copy features place the solids (so a part moved
-    inside the original moves in every copy)."""
+    holder's Placement starts as none: the copy features place the solids (so a part moved
+    inside the original moves in every copy); a part moved on its own in a pasted copy
+    (moves_on_its_own) keeps that move in its holder's Placement."""
     if not keeps_structure(part):
         return part
     chain = []
