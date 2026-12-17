@@ -25,13 +25,30 @@ of the release:
 | Step | Who | State |
 |---|---|---|
 | Releases carry an APK when one is given (`make_release_files.py`, role `apk`, optional) | Claude | done 2026-12-17 |
-| 0.1.0-beta.4.5.0's APK built in a session from the release commit and attached to its release | Claude | 2026-12-17 |
+| 0.1.0-beta.4.5.0's APK built in a session from the release commit (02eebfcdf2): check_apk, qemu Android 14 and 10 46/46 each; sha256 c2db8dfd...5ffc6f, versionCode 263510152. A session cannot upload it (its network passes only JSON to GitHub): sent to Luca, who attaches it to the release page | Claude, Luca | 2026-12-17 |
 | The signing key as two GitHub Actions secrets | Luca | waiting |
 | The home server set up for the Android build (below) | Master Control | waiting |
 | Job `android` in `fission180-build.yml` (home server only) | Claude | after the server |
 | `tested_build.py` and the release from a tested build take the APK | Claude | with the job |
 | The patch release repacks the base release's APK (new `fission.zip`, `zipalign`, `apksigner`) on GitHub's Ubuntu runner (it has Java and Android's build-tools) | Claude | after the secrets |
 | The update check on Android offers the APK (`update_core` layout `android`, the app's install intent: `REQUEST_INSTALL_PACKAGES`, a `FileProvider`) | Claude, then a headset test by Luca | later |
+
+## The Meta Horizon Store (later; Luca has a developer account)
+
+Luca (2026-12-17): "eventually, i want to put the APK on the quest store". What that means now:
+
+- **One key for everything.** The store needs every update signed with the same key, forever. The
+  key below (self-made, CN "Fission 180 debug", RSA, SHA384withRSA, valid until 2054; not Android's
+  shared debug certificate, which stores refuse) signs the GitHub APKs and will sign the store's:
+  people who installed from GitHub can then move to the store version without uninstalling.
+  Never make a new key (`build_apk.sh` refuses to; `F180_NEW_SIGNING_KEY=1` only for a new app).
+- **Store installs update through the store**, so on the Quest the store becomes the update route;
+  the GitHub APK and the in-app update are for phones, tablets and sideloading.
+- **To look at before a submission:** the app asks for all-files access
+  (`MANAGE_EXTERNAL_STORAGE`, so designs go to the shared Documents folder: Luca's choice,
+  2026-12-14); stores review that permission closely, and Meta's current rules decide whether designs
+  must move to the app's own folder. Also Meta's VR checks (frame rate, controllers, the manifest's
+  `com.oculus.*` entries, which the app has).
 
 ## The signing key (Luca, once)
 

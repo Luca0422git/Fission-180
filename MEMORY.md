@@ -4,6 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-17: the APK goes out with releases (Luca: "I want apk to go out with releases. eventually, i want to
+put the APK on the quest store").** Until now every APK was built by hand in a session and sent in the chat (c10,
+2026-12-15, older than 4.4.2). 0.1.0-beta.4.5.0's APK built here from 02eebfcdf2 (main checkout detached there;
+FreeCAD for Android: only SketchObject.cpp + the Gui files the old checkout differed in; check_apk passed, qemu
+Android 14 and 10 46/46 each; sha256 c2db8dfd...5ffc6f, versionCode 263510152, same key c8a9a1ef...); this session
+cannot upload release files (its proxy passes only JSON bodies to GitHub), so it was sent to Luca to attach to the
+release page. Plan and state: docs/fission180/quest-native/apk-releases.md (releases carry role `apk`,
+make_release_files 27f6f079ed; the home server builds it with every full release; patch releases repack it; the
+store later, one key for both). [ ] Luca: attach the APK to the 4.5.0 release; then Claude adds its line to the
+release notes (REST PATCH works). [ ] Luca: the two secrets (FISSION180_ANDROID_KEYSTORE base64,
+FISSION180_ANDROID_KEYSTORE_PASS). [ ] Master Control (Luca's computer was offline; a cloud session may not message
+it): the server setup, prompt given to Luca. [ ] Then the job `android`. Windows cache: full build 49905607651 filled
+it (Windows 3 h 27 min cold, Linux on grid-server 1 h).
+
 **2026-12-16 20:00 UTC: 0.1.0-beta.4.5.0 PUBLISHED, from its tested build (no second compile; Luca pushed no
 tag).** Test build run 49829013696 on develop 02eebfcdf2 (both platforms, all 9 scenario parts green, tests run
 49828960787 green); published by Fission 180 patch release run 49890535418 (`build=49829013696`, from develop):
