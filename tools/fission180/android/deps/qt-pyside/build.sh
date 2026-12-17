@@ -125,6 +125,29 @@ CORE_SYSTEM_LIBS=" libc.so libm.so libdl.so liblog.so libandroid.so libz.so libE
 
 PROBLEMS=0
 problem() { f180_log "PROBLEM: $*"; PROBLEMS=$((PROBLEMS + 1)); }
+
+# The PySide6 headers of the Android wheel that are not the same as conda-forge's Linux 6.8.3 ones,
+# by design (both inputs are pinned, so this list is fixed; measured 2026-12-17): QtGui's and
+# QtOpenGL's type tables (SBK_..._IDX numbers: the Linux build wraps a few X11 classes the Android
+# one has not, so the numbers after them shift; FreeCAD for Android compiles with the wheel's own
+# headers), and the modules only the Android wheel has. Any other difference is a PROBLEM.
+PYSIDE_HEADERS_OWN_TO_ANDROID=(
+    QtGui/pyside6_qtgui_python.h QtOpenGL/pyside6_qtopengl_python.h
+    QtBluetooth/pyside6_qtbluetooth_python.h QtHttpServer/pyside6_qthttpserver_python.h
+    QtLocation/pyside6_qtlocation_python.h QtNetworkAuth/pyside6_qtnetworkauth_python.h
+    QtNfc/pyside6_qtnfc_python.h QtPositioning/pyside6_qtpositioning_python.h
+    QtRemoteObjects/pyside6_qtremoteobjects_python.h QtScxml/pyside6_qtscxml_python.h
+    QtSensors/pyside6_qtsensors_python.h QtSerialBus/pyside6_qtserialbus_python.h
+    QtSerialPort/pyside6_qtserialport_python.h QtStateMachine/pyside6_qtstatemachine_python.h
+    QtTextToSpeech/pyside6_qttexttospeech_python.h
+)
+unexpected_header_differences() {
+    local h out=""
+    for h in $1; do
+        [[ " ${PYSIDE_HEADERS_OWN_TO_ANDROID[*]} " == *" ${h} "* ]] || out="${out}${out:+ }${h}"
+    done
+    printf '%s' "${out}"
+}
 first_file() { local f; for f in "$@"; do [ -f "${f}" ] && { echo "${f}"; return 0; }; done; return 0; }
 
 # Stamps: Qt is downloaded again only when its pins change, the wheels only when theirs (or Qt)
@@ -318,14 +341,20 @@ for root, _, files in os.walk(wheel):
         else:
             diff.append(rel)
 print(same, len(diff), len(missing), " ".join(sorted(diff + missing)[:10]))
+print(" ".join(sorted(diff + missing)))
 EOF
 )"
+    local hdr_all
+    hdr_all="$(sed -n 2p <<<"${hdr}")"
+    hdr="$(sed -n 1p <<<"${hdr}")"
     local h_same h_diff h_missing h_list
     read -r h_same h_diff h_missing h_list <<<"${hdr}"
     if [ "${h_same}" -gt 0 ] && [ "${h_diff}" -eq 0 ] && [ "${h_missing}" -eq 0 ]; then
         f180_log "PySide6 headers: all ${h_same} in the Android wheel equal conda-forge 6.8.3's (so its shiboken6 headers fit)"
+    elif [ "${h_same}" -gt 0 ] && [ -z "$(unexpected_header_differences "${hdr_all}")" ]; then
+        f180_log "PySide6 headers: ${h_same} equal; the ${h_diff} that differ and the ${h_missing} only in the Android wheel are the expected ones (PYSIDE_HEADERS_OWN_TO_ANDROID: type tables, Android-only modules)"
     else
-        problem "PySide6 headers: ${h_same} equal, ${h_diff} differ, ${h_missing} only in the Android wheel (${h_list})"
+        problem "PySide6 headers: ${h_same} equal, ${h_diff} differ, ${h_missing} only in the Android wheel; unexpected: $(unexpected_header_differences "${hdr_all}")"
     fi
 
     # PySide6's bundled Qt vs the Android Qt.
