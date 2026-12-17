@@ -117,14 +117,19 @@ def steps_in(label):
     return sorted(found)
 
 
+def item_names():
+    """Names of every step of the design's timeline."""
+    return [i.name for i in t.tl().items()]
+
+
 def in_a_timeline(tag, names):
-    """The steps ``names`` (made in B's bodies with A active) are A's: A's timeline shows
-    them, B's would not (assembly context, as in Fusion)."""
+    """The new timeline steps ``names`` (made on B's bodies with A active) are A's: A's
+    timeline shows them, B's would not (assembly context, as in Fusion)."""
     from fission180 import components, timeline_ops
 
     w = t.tl()
     shown = [i.name for i in w.items() if i.name not in w._hidden]
-    lead = [n for n in names if not timeline_ops.is_follower(k.doc().getObject(n))]
+    lead = list(names)
     h.check("%s: the step shows in A's timeline" % tag,
             bool(lead) and all(n in shown for n in lead), (lead, shown))
     a, b = k.part("A"), k.part("B")  # noqa
@@ -151,6 +156,7 @@ def group(tag, start, pick, value, expect, said=True, target="b", undone=None, e
         h.check("%s: A active before the command" % tag, k.active_label() == "A", k.active_label())
         state["before_a"] = steps_in("A")
         state["before_b"] = steps_in("B")
+        state["before_items"] = item_names()
         state["v0"] = vol(target)
         forget_told()
         Gui.Selection.clearSelection()
@@ -204,7 +210,7 @@ def group(tag, start, pick, value, expect, said=True, target="b", undone=None, e
         else:
             h.check("%s: said next to the mouse where the body went" % tag, said in d.told(),
                     d.told())
-        in_a_timeline(tag, sorted(set(steps_in("B")) - set(state["before_b"])))
+        in_a_timeline(tag, [n for n in item_names() if n not in state["before_items"]])
         k.no_empty_invalid_bodies("%s: no invalid body" % tag)
         t.undo()
 

@@ -176,9 +176,9 @@ def claim(obj, component):
 
 
 def claim_steps(doc, since_id, active):
-    """Steps made after object id ``since_id`` (a dialog's) in a body that is not directly
-    in ``active`` (the active component, None: the design) become ``active``'s steps, as in
-    Fusion. A design without components has one timeline: nothing to do. Returns the steps
+    """Steps made after object id ``since_id`` (a dialog's) in a body (or, outside the
+    bodies, a place in the tree) that is not directly in ``active`` (the active component,
+    None: the design) become ``active``'s steps, as in Fusion. A design without components has one timeline: nothing to do. Returns the steps
     claimed."""
     claimed = []
     if doc is None or since_id is None:
@@ -189,9 +189,11 @@ def claim_steps(doc, since_id, active):
         from . import timeline_ops
 
         for obj, body in timeline_ops.steps(doc):
-            if body is None or obj.ID <= since_id or is_component(obj):
+            if obj.ID <= since_id or is_component(obj):
                 continue
-            home = container_of(body)
+            # (a step outside the bodies, a Mirror or pattern of bodies, a captured move:
+            # where it stands in the tree)
+            home = container_of(body if body is not None else obj)
             if home is active or is_claimed(obj):
                 continue
             if any(c.ID > since_id for c in ([home] + ancestors(home) if home is not None else [])):

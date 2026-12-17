@@ -503,7 +503,7 @@ itself). A holder is a browser row and nothing more.
 
 | Fusion | Fission 180 before | Fission 180 now |
 |---|---|---|
-| The step is in A's timeline (40): shown with A active, not with B active, ordered, rolled back, edited, suppressed and deleted there; the body keeps its place in B | in B's timeline; a note on OK said so | the same as Fusion. The step (still in B's body) remembers A (`components.OWNER`, `Fission180StepOwner`: A's Name, "/" for the design) from the dialog's OK, inside its undo step (`taskui._claim_new_steps` -> `components.claim_steps`): steps made by that dialog in a body whose component is not the active one, unless the command made that component (New Component, Paste New). The timeline lists and hides it by that (`components.step_home`, `timeline_ops.hidden_for`); its tooltip says "In component: A"; Find in Timeline on A selects it; editing it from the timeline keeps A active (`components.keep_active`); no note on OK |
+| The step is in A's timeline (40): shown with A active, not with B active, ordered, rolled back, edited, suppressed and deleted there; the body keeps its place in B | in B's timeline; a note on OK said so | the same as Fusion. The step (still in B's body) remembers A (`components.OWNER`, `Fission180StepOwner`: A's Name, "/" for the design) from the dialog's OK, inside its undo step (`taskui._claim_new_steps` -> `components.claim_steps`): steps made by that dialog in a body whose component is not the active one (or, outside the bodies, a Mirror or pattern of bodies, a captured move, standing elsewhere in the tree), unless the command made that component (New Component, Paste New). The timeline lists and hides it by that (`components.step_home`, `timeline_ops.hidden_for`); its tooltip says "In component: A"; Find in Timeline on A selects it; editing it from the timeline keeps A active (`components.keep_active`); no note on OK |
 | With the design active, a step on a body of B is the design's | listed under B | the design's: hidden when B is activated |
 | A design saved before | - | steps without an owner stay in their body's component's timeline (which component was active when they were made was not saved: moving them would be a guess) |
 | The marker dropped just before a step of A that comes after B's steps | (B's steps were never between two of A's) | the marker stands right before that step: B's hidden steps before it stay done (`timeline_ui._slot_at`: the next shown step's slot; a step drag likewise) |
@@ -537,8 +537,7 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   before 0.1.0-beta.4.5.1 stays in its body's component's timeline (which component was
   active then was not saved); deleting the component whose timeline lists such a step
   keeps the step (it goes back to its body's component's timeline), where Fusion would
-  delete it with the component's features; captured moves and patterns of components
-  (steps outside the bodies) are not claimed.
+  delete it with the component's features.
 - Wave 7 (components-2): one Fillet / Chamfer step rounds edges of one body (Fusion's takes
   edges of several bodies); a click on a second body says so.
 - Wave 7 (components-2): "First component Ground to Parent" grounds the first component
