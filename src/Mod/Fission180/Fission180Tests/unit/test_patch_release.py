@@ -77,6 +77,27 @@ class PatchReleaseTest(unittest.TestCase):
         releases, manifests = self.fixtures(partial, other)
         self.assertIsNone(self.tool.choose_base(releases, manifests, "fd4a018"))
 
+    def test_the_base_apk(self):
+        # none on the release: no APK for the patch (job android finds another or skips)
+        releases, manifests = self.fixtures(release("0.1.0-beta.4.5.0"))
+        self.assertIsNone(self.tool.choose_base(releases, manifests, "fd4a018")[2]["apk"])
+        # the one its fission180-release.json names
+        entry, manifest = release("0.1.0-beta.4.6.0")
+        apk = "Fission180_v0.1.0-beta.4.6.0-Android-arm64.apk"
+        entry["assets"].append({"name": apk, "browser_download_url": "https://example.invalid/" + apk})
+        manifest["assets"]["apk"] = apk
+        releases, manifests = self.fixtures((entry, manifest))
+        self.assertEqual(self.tool.choose_base(releases, manifests, "fd4a018")[2]["apk"], apk)
+        # one put on the page by hand after it was published (not in its fission180-release.json)
+        entry, manifest = release("0.1.0-beta.4.5.0")
+        entry["assets"].append({"name": "fission180-fission-4.5.0.apk", "browser_download_url": "https://x.invalid/a"})
+        releases, manifests = self.fixtures((entry, manifest))
+        self.assertEqual(self.tool.choose_base(releases, manifests, "fd4a018")[2]["apk"], "fission180-fission-4.5.0.apk")
+        # two by hand: which one is unclear, so none
+        entry["assets"].append({"name": "other.apk", "browser_download_url": "https://x.invalid/b"})
+        releases, manifests = self.fixtures((entry, manifest))
+        self.assertIsNone(self.tool.choose_base(releases, manifests, "fd4a018")[2]["apk"])
+
     def test_drafts_and_other_tags_are_left_out(self):
         draft = release("0.1.0-beta.3", draft=True)
         junk = ({"tag_name": "weeklies", "assets": []}, None)
@@ -133,6 +154,8 @@ class PatchReleaseTest(unittest.TestCase):
         self.assertEqual(out["base_tag"], "fission180-v0.1.0-beta.2")
         self.assertEqual(out["new_portable"], "Fission180_v0.1.0-beta.2.1-Windows-x86_64-py311")
         self.assertEqual(out["new_appimage"], "Fission180_v0.1.0-beta.2.1-Linux-x86_64-py311.AppImage")
+        self.assertEqual(out["base_apk"], "")
+        self.assertEqual(out["new_apk"], "Fission180_v0.1.0-beta.2.1-Android-arm64.apk")
 
     def test_main_refuses_a_released_version_except_in_a_trial_run(self):
         entries = [release("0.1.0-beta.2")]
