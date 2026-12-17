@@ -6,6 +6,40 @@ Source: Fusion's documented behaviour and everyday use. Not yet checked against 
 screen captures (outline 2.4). Implemented in `src/Mod/Fission180/fission180/sketch_*.py` on top of
 FreeCAD 1.1.4's Sketcher. Status: **first pass + QA pass, not yet signed off**.
 
+## Include 3D Geometry keeps its place in space (Luca, 2026-12-17)
+
+Luca: "when I'm making a 3D sketch, it would be cool to be able to project a surface that's
+outside the original sketch plane. That way I can connect two faces together in a sketch."
+Reproduced in FreeCAD 1.1.4 without Fission 180: a sketch on XY, FreeCAD's Project tool (what
+Include 3D Geometry ran, as reference curves) on a top edge 10 mm up and on a slanted chamfer
+face: the edge came in at z = 0, the face as its flat shadow. Sources: Fusion's documented
+Project / Include menu (research notes: "Include 3D Geometry (edges, work geometry, sketch
+curves brought in as 3D)") and its 3D Sketch box ("lines and splines take points off the
+sketch plane by snapping to body vertices"). **Guess** where marked.
+
+| Fusion | Fission 180 before | Fission 180 now |
+|---|---|---|
+| Include 3D Geometry brings picked edges and vertices into the sketch where they are in space, linked (purple, they follow the model), no profile; Project flattens onto the sketch plane | Both flattened: Include 3D Geometry ran FreeCAD's Project tool with reference curves | A click on an edge, a corner or a face (its edges; **Guess** that Fusion takes a face) that leaves the sketch plane is taken before FreeCAD's tool sees it (`sketch_tools_ui._Include3DClicks`) and kept where it is, in the sketch's **Included Curves** (`sketch_include3d.py`): a companion of the sketch like Project to Surface's Projected Curves (listed under the sketch, shown, hidden and deleted with it, part of its timeline step, hidden by Show Projected Geometries, saved and opened again), a parametric feature linking the picked elements, drawn in the projected purple a hair in front of the part so it shows over the edge it came from. Faces, edges and corners of other bodies and components too (linked directly). One undo step per click; the same element again adds nothing. A face gives its outline (no seam line, no pole). Project (P) still flattens |
+| (Geometry in the sketch plane) | Reference curves of the sketch (FreeCAD's external geometry) | Unchanged: FreeCAD's tool takes the click, the sketch's own reference curves, no profile (**Guess**: Fusion may let included curves in the plane make profiles; Fission 180 kept what it did) |
+| Include 3D Geometry needs no 3D Sketch box (the box is for the line and spline tools) | (no 3D) | Same: works with the box off. With 3D Sketch on, 3D Line and 3D Spline snap to the included curves' ends, middles and centres, and to their edges; a point placed on an included point is tied to it (`sketch3d_core.include_tie`; the 3D curves link the Included Curves, so they recompute after them): a 3D line joins a point of one face to a point of another and follows them when the part changes |
+| Included geometry follows the model | FreeCAD's naming loses some elements when a part changes, for its own projections too (an upright edge or a top corner of a pad made taller: "?Edge5", see Known gaps) | An element whose name FreeCAD lost is found again by its old number when the element there is of the same kind and gives as many edges of the same kinds (a change of size keeps the numbers); otherwise its curves stay where they were (as FreeCAD keeps a lost projection), with a line in the Report view; picked again, it is linked again in its place (ties kept) |
+| The AI tool (`sketch_project`, kind `include_3d`) | Flattened | The same rule: what leaves the sketch plane comes in at its place (the answer says how many, "in its Included Curves") |
+
+Not built: Break Link and deleting one included curve (delete the Included Curves row to drop
+them all); work geometry (construction planes, axes, points are looked through, as by
+Project); dimensions and constraints to included curves (FreeCAD's solver is flat).
+
+Tests (real FreeCAD 1.1.4): headless `sketch_include3d_check` (unit
+`test_sketch_include3d_freecad`, 59 checks: in or out of the plane, every curve exactly where its
+source edge is in a moved and turned component, a pocket built on the sketch refused, a 3D
+line tied to two included points, the part made taller and the file reopened: curves and line
+follow, lost names found again or kept, the AI tool, an older design opens as it was); unit
+`test_sketch3d_core.Include3D`; scenarios `sketch3d_include` (real clicks: two faces of two
+bodies at 10 and 25 mm, 3D Sketch off; an edge in the plane still the sketch's reference
+curve; 3D Line from a corner of one to a corner of the other, tied; browser, eye, the purple
+showing over the part's edges; the part made taller and Ctrl+Z) and `sketch_options` (the
+upright edge, Show Projected Geometries).
+
 ## Wave 7, sketch-c: the merged sketch area and what was left open (branch `sf/book-sketch-c`, 2026-11-11)
 
 Sources: **Autodesk** (help, blog, API reference, a community manager on the forum),
@@ -689,6 +723,7 @@ Fission 180's Trim and P Fission 180's Project (`config.PREFERRED`).
 | A typed line angle measured from the previous line, if a newer Fusion does that (the forum threads found are from 2016 to 2020 and say: from the X axis) | Fission 180 measures it from the X axis, as those threads describe |
 | Chamfer and Fillet: a drag arrow on the corner | The pointer gives the size as it moves (no arrow to drag); a line and an arc work since sketch-2 |
 | Project to Surface: the projected curves inside the sketch itself | FreeCAD sketches are flat: the curves are a "Projected Curves" object that belongs to the sketch (sketch-2: listed under it, shown, hidden and deleted with it, part of its step); they cannot be dimensioned or constrained from the sketch, and Break Link is not built |
+| Include 3D Geometry off the sketch plane: the curves inside the sketch itself, Break Link, one included curve deleted, work geometry | An "Included Curves" object of the sketch (section "Include 3D Geometry keeps its place in space"); not dimensioned or constrained from the sketch; Break Link and deleting one curve are not built; construction planes, axes and points are looked through |
 | Conic: dragging the rho handle of a finished conic, rho shown as rho | After the click the curve keeps FreeCAD's Weight constraint (w = rho / (1 - rho)) on the apex pole; its pole circles show while the sketch is open |
 | Curvature (G2) between a spline and an arc, circle or other spline | FreeCAD's solver has no curvature constraint: those get Tangent (G1) and a note; G2 only with a line |
 | 2-Tangent / 3-Tangent Circle tangent to arcs and circles | Lines only (Fusion's 3-Tangent Circle is lines only too: Forum) |

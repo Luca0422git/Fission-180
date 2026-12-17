@@ -157,3 +157,63 @@ def join_index(points, point, tol=1e-9):
         if length(sub(q, point)) <= tol:
             return i
     return None
+
+
+# -- Include 3D Geometry (sketch_include3d.py) -----------------------------------------------
+PLANE_TOL = 1e-6  # mm: model geometry this close to the sketch plane lies in it
+SPOTS = ("s", "e", "m", "c")  # an included edge's start, end, middle, centre
+INCLUDE_PREFIX = "i:"
+
+
+def leaves_plane(points, tol=PLANE_TOL):
+    """True when some of the points (sketch coordinates) lie off the sketch plane: Include 3D
+    Geometry keeps such an element at its place in space; one that lies in the plane comes
+    in as the sketch's own reference curves. None for no points (nothing to judge)."""
+    points = list(points)
+    if not points:
+        return None
+    return not on_sketch_plane(points, tol)
+
+
+def edge_spots(start, end, middle=None, centre=None, tol=1e-9):
+    """[(spot, point)] where a 3D point snaps on an included edge: its ends ("s", "e"; a
+    closed curve has one), its middle ("m", an open edge) and its centre ("c", a circle or
+    an arc)."""
+    closed = length(sub(end, start)) <= tol
+    out = [("s", tuple(start))]
+    if not closed:
+        out.append(("e", tuple(end)))
+        if middle is not None:
+            out.append(("m", tuple(middle)))
+    if centre is not None:
+        out.append(("c", tuple(centre)))
+    return out
+
+
+def include_tie(name, link, piece, spot, source=""):
+    """The stored tie of a 3D point to a point of included geometry:
+    "i:<object>:<link>:<piece>:<spot>:<source>": the Included Curves object, the number of
+    the picked element in it, the edge of that element (a face has several), which point of
+    the edge (SPOTS), and the name of the object the element is on (a check: a tie whose
+    element was taken away is not read as another one's)."""
+    return "%s%s:%d:%d:%s:%s" % (INCLUDE_PREFIX, name, int(link), int(piece), spot, source)
+
+
+def parse_include_tie(tie):
+    """(object name, link, piece, spot, source) of an include tie, or None."""
+    if not tie or not tie.startswith(INCLUDE_PREFIX):
+        return None
+    parts = tie[len(INCLUDE_PREFIX) :].split(":")
+    if len(parts) != 5 or not parts[0] or parts[3] not in SPOTS:
+        return None
+    try:
+        link, piece = int(parts[1]), int(parts[2])
+    except ValueError:
+        return None
+    if link < 0 or piece < 0:
+        return None
+    return parts[0], link, piece, parts[3], parts[4]
+
+
+def is_include_tie(tie):
+    return parse_include_tie(tie) is not None

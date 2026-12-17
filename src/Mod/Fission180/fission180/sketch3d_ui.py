@@ -10,7 +10,10 @@ splines"; forum answers; parity/sketch.md "Sketch, part 2"):
   planes; the next point lands on the active plane through that point (the sketch's own
   plane to begin with); a click on one of the manipulator's planes makes it the active
   one. A click on a corner of the design (or on a point already drawn) puts the point
-  there; Ctrl places it exactly under the pointer on the plane, without snapping.
+  there; Ctrl places it exactly under the pointer on the plane, without snapping. A point
+  of the sketch's included geometry (Include 3D Geometry, sketch_include3d.py: the ends,
+  middle and centre of an included edge, an included corner) takes it too, tied: the 3D
+  line then joins two faces of the part, wherever they are, and follows them.
 - A point of a 3D curve, clicked with no tool running, shows a triad (three arrows along
   the sketch's X, Y and Z): dragging an arrow moves the point along it; typing a distance
   and Enter moves it that far from where it was (one undo step either way).
@@ -607,6 +610,7 @@ class Line3D(draw.DrawTool):
         self.manipulator = Manipulator(session)
         self.made = []  # (object, edge number) of the curves made (tests)
         self.flat = []  # geometry numbers of the sketch lines made on its plane (tests)
+        self._included = None  # [(point, tie)] of the included geometry, read once
 
     # -- life cycle ---------------------------------------------------------------------
     def start(self):
@@ -679,6 +683,7 @@ class Line3D(draw.DrawTool):
         if obj is not None:
             candidates += [(p, "", None) for p in sketch3d.resolved_points(obj, self.sketch)]
         candidates += [(p, "", None) for p, _t in self.chain]
+        candidates += [(p, tie, None) for p, tie in self.included_spots()]
         geometry = self.geometry()
         for key, (x, y) in geometry.verts:
             candidates.append(((x, y, 0.0), _VERTEX_TIE, key))
@@ -695,6 +700,19 @@ class Line3D(draw.DrawTool):
             # a sketch vertex's tie, read for the one that is taken only (S12-16)
             tie = sketch3d.ref_of(self.sketch, key[0], key[1]) if key[0] >= 0 else ""
         return Snap3D(best[1], tie, "point", vertex=key)
+
+    def included_spots(self):
+        """[(point, tie)] where a point snaps on the sketch's included geometry (read once
+        per tool: nothing can be included while it runs; an undo reads them again)."""
+        if self._included is None:
+            try:
+                from . import sketch_include3d
+
+                self._included = sketch_include3d.spots(self.sketch)
+            except Exception as exc:
+                warn("3D Sketch: %s" % exc)
+                self._included = []
+        return self._included
 
     def _on_design(self, v, pos):
         """A corner (or an edge) of a body under the pointer: the point lands on it."""
@@ -848,6 +866,7 @@ class Line3D(draw.DrawTool):
     def undone(self):
         super().undone()
         self.chain = []
+        self._included = None
         self._show_manipulator()
 
     def state(self):

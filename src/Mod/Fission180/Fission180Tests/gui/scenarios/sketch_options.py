@@ -5,8 +5,9 @@ A block is made by clicks. Create Sketch, then Cancel (and Esc): no sketch is ma
 Create Sketch on the top face; a circle and its dimension. Every palette option is
 clicked off and on again and must change what is shown: Sketch Grid, Slice, Show
 Profile, Show Dimensions, Show Constraints, Show Points, Show Projected Geometries.
-Include 3D Geometry on a vertical edge adds a reference (not a profile). Look At
-turns the camera back to the sketch. Linetype turns the selected circle into
+Include 3D Geometry on a vertical edge brings it in where it is in space (Fusion: not
+flattened onto the sketch plane; the sketch's Included Curves, no profile), and Show Projected
+Geometries hides and shows it. Look At turns the camera back to the sketch. Linetype turns the selected circle into
 construction. Every option ends as it started (they are remembered).
 """
 
@@ -262,26 +263,43 @@ def include_edge():
     si.click(V(40, 0, s["top"] / 2.0), V(0.0, -1.0, 0))  # a vertical edge of the block
 
 
+def _included():
+    from fission180 import sketch_include3d
+
+    return sketch_include3d.curves_of(s["sk"])
+
+
 def included():
     h.press(QtCore.Qt.Key_Escape)
     sk = s["sk"]
-    added = len(sk.ExternalGeo) - s["ext"]
-    h.check("Include 3D Geometry added the edge", added >= 1, added)
-    if added >= 1:
-        import Sketcher
-
-        facade = Sketcher.ExternalGeometryFacade(sk.ExternalGeo[-1])
-        h.check("included geometry is a reference (no profile)", not facade.testFlag("Defining"))
+    obj = _included()
+    h.check("Include 3D Geometry added the edge", obj is not None and len(obj.Shape.Edges) == 1)
+    if obj is not None and obj.Shape.Edges:
+        ends = sorted(tuple(round(c, 6) for c in v.Point) for v in obj.Shape.Edges[0].Vertexes)
+        h.check(
+            "...where it is in space (upright, not flattened onto the sketch)",
+            ends == [(40.0, 0.0, 0.0), (40.0, 0.0, round(s["top"], 6))],
+            ends,
+        )
+    h.check(
+        "...not as a curve of the sketch's own (no profile)",
+        len(sk.ExternalGeo) == s["ext"],
+        len(sk.ExternalGeo) - s["ext"],
+    )
     si.palette_click("Fission180Palette_projected")
 
 
 def projected_check():
     h.check("Show Projected Geometries off hides them", _style("CurvesExternalDrawStyle") is True)
+    obj = _included()
+    h.check("...the included curves too", obj is not None and not obj.ViewObject.Visibility)
     si.palette_click("Fission180Palette_projected")
 
 
 def projected_on():
     h.check("Show Projected Geometries on shows them", _style("CurvesExternalDrawStyle") is False)
+    obj = _included()
+    h.check("...the included curves too", obj is not None and obj.ViewObject.Visibility)
     direction = h.view().getViewDirection()
     h.check("the view was turned (precondition)", not si.vnear(direction, V(0, 0, -1), 1e-3))
     si.palette_click("Fission180PaletteLookAt")

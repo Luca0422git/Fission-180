@@ -8,8 +8,11 @@ so the 3D curves of a sketch live in a companion object of it, "3D Curves"
 browser, shown and hidden with it, part of its timeline step, deleted with it. Its points
 are kept in the sketch's own coordinates, so the curves move with the sketch (a sketch on
 a face that moves takes them along). A point placed on a point of the flat sketch is tied
-to it (it follows when that point moves); the others are where they were put (Fusion's
-3D points keep their place unless constrained).
+to it (it follows when that point moves); so is a point placed on a point of the
+sketch's included geometry (Include 3D Geometry, sketch_include3d.py: an end, the middle
+or the centre of an included edge, or an included corner), which then follows the model;
+the others are where they were put (Fusion's 3D points keep their place unless
+constrained).
 
 The shape: one edge per line (in the order drawn), then one per spline (a curve through
 its points): edges of a sketch can be a path (Sweep picks "EdgeN" of it).
@@ -22,6 +25,7 @@ from . import sketch3d_core as core
 
 KIND = "Sketch3DCurves"
 LABEL = "3D Curves"
+TIED = "TiedTo"  # the Included Curves its points are tied to (made when first needed)
 BLUE = (0.36, 0.70, 1.0)  # the sketch's blue for curves that can still move
 
 
@@ -75,7 +79,12 @@ def ref_of(sketch, geo, pos):
 
 def resolve(sketch, ref, indexes=None):
     """The sketch point a tie names (sketch coordinates), or None. indexes: geo_indexes()
-    of the sketch, when many ties are resolved at once."""
+    of the sketch, when many ties are resolved at once. A tie to included geometry
+    ("i:...", sketch_include3d) names a point of it where it is now."""
+    if ref and ref.startswith(core.INCLUDE_PREFIX):
+        from . import sketch_include3d
+
+        return sketch_include3d.tie_point(sketch, ref)
     if not ref or not ref.startswith("v:"):
         return None
     try:
@@ -219,12 +228,46 @@ def ensure(sketch):
     return obj
 
 
+def _depend(obj, tie):
+    """A point of the 3D curves `obj` tied to included geometry: they link its Included
+    Curves object, so they are recomputed after it and follow the model. False (the point is
+    then not tied) when that would be a loop: the included element is built on these curves
+    (a sweep along them)."""
+    from . import sketch_companions, sketch_include3d
+
+    sketch = sketch_companions.owner(obj)
+    target = sketch_include3d.owner_of_tie(sketch, tie) if sketch is not None else None
+    if target is None:
+        return False
+    try:
+        if obj in target.OutListRecursive:
+            log("3D Sketch: not tied to %s (it is built on these curves)" % target.Label)
+            return False
+        if TIED not in obj.PropertiesList:
+            obj.addProperty(
+                "App::PropertyLinkListGlobal",
+                TIED,
+                "3D Sketch",
+                "Included curves its points are tied to (they follow them)",
+            )
+            obj.setEditorMode(TIED, 2)
+        linked = list(getattr(obj, TIED))
+        if target not in linked:
+            setattr(obj, TIED, linked + [target])
+        return True
+    except Exception as exc:
+        warn("3D Sketch: %s" % exc)
+        return False
+
+
 def _store_point(obj, point, tie=""):
     """The index of `point` (a stored point there is shared), adding it if new."""
     points = [_tuple(p) for p in obj.Points]
     index = core.join_index(points, point)
     if index is not None:
         return index
+    if tie and core.is_include_tie(tie) and not _depend(obj, tie):
+        tie = ""
     ties = list(obj.PointTies) + [""] * (len(points) - len(obj.PointTies))
     points.append(tuple(point))
     ties.append(tie)
@@ -268,6 +311,8 @@ def tie_point(sketch, point, tie):
         return
     ties = list(obj.PointTies) + [""] * (len(obj.Points) - len(obj.PointTies))
     if ties[index]:
+        return
+    if core.is_include_tie(tie) and not _depend(obj, tie):
         return
     ties[index] = tie
     obj.PointTies = ties
