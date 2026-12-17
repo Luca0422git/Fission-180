@@ -287,3 +287,20 @@ Ctrl+Z / Ctrl+Y, the browser's "Sketch 1" / "Sketch 2", Enter renames nothing, p
 
 Scenario `book_modifyc_delete_component_steps` (31 checks). Insert of another design was not
 walked in this pass.
+
+## A step made in one component on another component's body (0.1.0-beta.4.5.1)
+
+Fusion lists a feature in the timeline of the component that was active when it was made,
+also when it changes a body of another component (an assembly-context step). Fission 180
+did list it in the body's component's timeline (a note on OK said so). Now:
+
+| With component A active, a step on a body of B | Fission 180 |
+|---|---|
+| Listed | in A's timeline (and the design's); B's timeline hides it; its tooltip says "In component: A" |
+| Roll back, reorder | the marker or a step dropped just before a shown step lands right before it: steps of other components hidden there that stand before it stay done (`timeline_ui._slot_at`) |
+| Edit (double-click) | A stays the active component while it is edited and after |
+| Suppress, Delete, Undo, save and reopen | as any step of A |
+| Designs saved before | their steps stay where they were listed (which component was active was not saved) |
+
+Details and sources: [components.md](components.md), Part 5. Scenario
+`component_timeline_owner` (49 checks).
