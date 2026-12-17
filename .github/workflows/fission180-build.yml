@@ -67,7 +67,7 @@ on:
           The app for the Quest and Android phones (APK), built on Luca's home server: no, also
           (with the PC builds), or only (the APK alone)
         type: choice
-        default: "no"
+        default: also
         options: ["no", also, only]
       ccache_debug:
         description: >-
@@ -795,11 +795,14 @@ jobs:
   # step also runs on a manual run on a branch, as a dry run that prints the notes and the
   # json. The only job that may write to the repository.
   release:
-    needs: [tested, core, matrix, build]
-    # this run's build, or (a tag push) a tested build of the same commit; never a released tag
+    needs: [tested, core, matrix, build, android]
+    # this run's build, or (a tag push) a tested build of the same commit; never a released tag.
+    # It waits for the APK when this run builds one (android: also) and takes it with the PC
+    # files ("Get the built files": Fission180-*); a failed APK build stops the release.
     if: >-
       ${{ !cancelled() && needs.core.result == 'success' && needs.tested.outputs.released != 'true'
-      && (needs.build.result == 'success' || needs.tested.outputs.run != '') }}
+      && (needs.build.result == 'success' || needs.tested.outputs.run != '')
+      && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
