@@ -118,6 +118,107 @@ def component_of(obj):
     return container_of(obj)
 
 
+# -- whose timeline a step is in (assembly context) --------------------------------------------
+# Fusion makes every feature in the ACTIVE component's timeline, also one that changes a
+# body of another component (a Fillet, a Hole, a Cut on B's part made with A active): the
+# step is listed, ordered, rolled back, edited, suppressed and deleted as A's. FreeCAD keeps
+# a step inside its body, so the geometry stays in B's body; the step remembers the component
+# that was active when it was made (OWNER: that component's Name, ROOT_OWNER for the design
+# itself). A step without it (made in its own component, or saved before 0.1.0-beta.4.5.1)
+# is its body's component's, as before.
+OWNER = "Fission180StepOwner"
+ROOT_OWNER = "/"
+
+
+def step_home(obj, body=None):
+    """The component whose timeline lists ``obj`` (None: the design's own). ``body``: the
+    body the step is in, when known. An owner that is gone (deleted) gives the step back
+    to its body's component."""
+    try:
+        owner = getattr(obj, OWNER, "") or ""
+    except Exception:
+        owner = ""
+    if owner == ROOT_OWNER:
+        return None
+    if owner:
+        try:
+            part = obj.Document.getObject(owner)
+        except Exception:
+            part = None
+        if part is not None and is_component(part) and alive(part):
+            return part
+    return container_of(body if body is not None else obj)
+
+
+def is_claimed(obj):
+    """True when the step was made in the timeline of a component it is not in."""
+    try:
+        return bool(getattr(obj, OWNER, ""))
+    except Exception:
+        return False
+
+
+def claim(obj, component):
+    """Make ``obj`` a step of ``component``'s timeline (None: the design's). Inside the
+    caller's undo step; the step is not touched (nothing to recompute)."""
+    value = ROOT_OWNER if component is None else component.Name
+    touched = "Touched" in list(getattr(obj, "State", []))
+    if OWNER not in obj.PropertiesList:
+        # Prop_Hidden | Prop_Output: not in the property view, changing it touches nothing
+        obj.addProperty("App::PropertyString", OWNER, "Fission180", "", 4 | 8)
+    if getattr(obj, OWNER) != value:
+        setattr(obj, OWNER, value)
+    if not touched:
+        try:
+            obj.purgeTouched()
+        except Exception:
+            pass
+
+
+def claim_steps(doc, since_id, active):
+    """Steps made after object id ``since_id`` (a dialog's) in a body that is not directly
+    in ``active`` (the active component, None: the design) become ``active``'s steps, as in
+    Fusion. A design without components has one timeline: nothing to do. Returns the steps
+    claimed."""
+    claimed = []
+    if doc is None or since_id is None:
+        return claimed
+    try:
+        if not list_components(doc):
+            return claimed
+        from . import timeline_ops
+
+        for obj, body in timeline_ops.steps(doc):
+            if body is None or obj.ID <= since_id or is_component(obj):
+                continue
+            home = container_of(body)
+            if home is active or is_claimed(obj):
+                continue
+            if any(c.ID > since_id for c in ([home] + ancestors(home) if home is not None else [])):
+                continue  # a component the command made (New Component, Paste New): its own
+            claim(obj, active)
+            claimed.append(obj)
+        if claimed:
+            log(
+                "%s made in the timeline of %s"
+                % (
+                    ", ".join(o.Label for o in claimed),
+                    active.Label if active is not None else "the design",
+                )
+            )
+    except Exception as exc:
+        warn("could not list the step in the active component's timeline: %s" % exc)
+    return claimed
+
+
+def last_id(doc):
+    """The highest object id in ``doc`` (a dialog's start: steps made after it are new)."""
+    try:
+        return max((o.ID for o in doc.Objects), default=0)
+    except Exception:
+        return None
+
+
 def ancestors(obj):
     """Containers of obj, nearest first."""
     found = []
@@ -935,6 +1036,14 @@ def _choose(doc, component):
         pass
 
 
+def keep_active(doc, component):
+    """Make ``component`` (None: the design) the active component again while the active
+    body stays where a command needs it (editing a step listed in that component's
+    timeline whose body is in another component); the dialog's close gives the component
+    its own body back (settle_active)."""
+    _choose(doc, component)
+
+
 def working_elsewhere(doc=None):
     """The active body when it is NOT in the active component: a command made the body it
     was aimed at the active one (Shell, Hole, Thread, a Cut of another component's part).
@@ -995,11 +1104,11 @@ def settle_active(doc=None, say=False, before=None):
     """After a command (called when a dialog closes, and before the next command starts):
     give the active component its own body back as the active body when the command made a
     body of another component its work body, and, with ``say`` (the step was kept), tell
-    next to the mouse that a body which is not in the active component was changed
-    (``before``: outside_tips() from the dialog's start, so commands that never touch the
-    active body are told too: Combine, Split Body, Mirror, Press Pull). The step of such a
-    change is in that body's component here, so it does not show in the active
-    component's timeline: never silent. Returns the body named, or None."""
+    next to the mouse where a NEW body made beside a body of another component went
+    (``before``: outside_tips() from the dialog's start: Split Body, Mirror). A step that
+    changed a body of another component is listed in the active component's timeline
+    (claim_steps), as in Fusion, so it needs no note (it had one before 0.1.0-beta.4.5.1).
+    Returns the body found, or None."""
     doc = doc or App.ActiveDocument
     body = working_elsewhere(doc)
     component = active_component(doc) if body is not None else None
@@ -1032,9 +1141,9 @@ def settle_active(doc=None, say=False, before=None):
                     % (body.Label, home.Label if home is not None else "the design", active.Label)
                 )
         else:
-            text = outside_note(body, "step", doc)
-            if text:
-                text += " Activate it there to see the step in its timeline."
+            # (assembly context) the step is listed in the active component's timeline, as
+            # in Fusion (claim_steps): nothing to say about where it went
+            text = ""
         if text:
             commands.tell(text)
     except Exception:
@@ -1189,8 +1298,9 @@ def activate_result(body, feature=None):
     it is in becomes the active body when that body is in the active component (New Body)
     or was made by this feature (New Component: the new component becomes active with it).
     A feature that went into an existing body of ANOTHER component (a Cut through that
-    component's part) leaves the active component alone, as in Fusion, and says where the
-    step is (wave 7, components-2: such a Cut silently made the other component active).
+    component's part) leaves the active component alone, as in Fusion, and is listed in its
+    timeline (claim_steps; wave 7, components-2: such a Cut silently made the other
+    component active).
     Returns True when the body was activated."""
     if not is_body(body):
         return False
@@ -1205,11 +1315,8 @@ def activate_result(body, feature=None):
         if not App.GuiUp or in_active(body) or fresh:
             activate_body(body)
             return True
-        from . import commands
-
-        text = outside_note(body, "step")
-        if text:
-            commands.tell(text + " Activate it there to see the step in its timeline.")
+        # (assembly context) the step is listed in the active component's timeline
+        # (claim_steps), as in Fusion: the active component stays, nothing to say
     except Exception as exc:
         warn("could not activate %s: %s" % (getattr(body, "Label", "the body"), exc))
     return False

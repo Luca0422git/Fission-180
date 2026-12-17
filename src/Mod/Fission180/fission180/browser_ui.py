@@ -2891,11 +2891,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             target = self._object(node)
             if node["kind"] == "body":
                 names = [o.Name for o, b in ops.steps(self._doc) if b is target]
-            else:  # the component's own step and every step inside it
+            else:  # the component's own step and every step of its timeline (a step it
+                # made on a body of another component too: components.step_home)
                 names = [
                     o.Name
                     for o, b in ops.steps(self._doc)
-                    if o is target or components.is_inside(b if b is not None else o, target)
+                    if o is target
+                    or (
+                        not ops.is_component(o)
+                        and components.is_inside(components.step_home(o, b), target)
+                        and components.step_home(o, b) is not None
+                    )
+                    or (ops.is_component(o) and components.is_inside(o, target))
                 ]
             w = timeline_ui.widget()
             if w is not None and names:
