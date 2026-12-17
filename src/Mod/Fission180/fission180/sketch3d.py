@@ -333,6 +333,27 @@ def move_point(obj, index, point):
     obj.recompute()
 
 
+def delete_curves(obj, lines=(), splines=(), point=None):
+    """Delete 3D lines and splines (their numbers: lines first pair 0, splines 0...) or, with
+    `point`, every curve through that point; points no curve uses any more go too (their
+    ties with them). No transaction here. Returns how many curves went."""
+    count = len(obj.Points)
+    before = len(obj.Lines) // 2 + len(obj.Splines)
+    kept, new_lines, new_splines = core.without_curves(
+        count, list(obj.Lines), list(obj.Splines), lines, splines, point
+    )
+    points = [_tuple(p) for p in obj.Points]
+    ties = list(obj.PointTies) + [""] * (count - len(obj.PointTies))
+    obj.Points = [_vec(points[i]) for i in range(count) if kept[i] is not None]
+    obj.PointTies = [ties[i] for i in range(count) if kept[i] is not None]
+    obj.Lines = new_lines
+    obj.Splines = new_splines
+    obj.recompute()
+    gone = before - (len(new_lines) // 2 + len(new_splines))
+    log("3D Sketch: %d curve%s deleted" % (gone, "" if gone == 1 else "s"))
+    return gone
+
+
 def global_points(obj):
     """The points in the coordinates of the 3D view (global)."""
     from . import sketch_companions

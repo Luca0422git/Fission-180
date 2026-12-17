@@ -94,6 +94,48 @@ class Stored(unittest.TestCase):
         self.assertAlmostEqual(math.sqrt(core.dot((1, 2, 2), (1, 2, 2))), 3.0)
 
 
+class DeleteCurves(unittest.TestCase):
+    """A picked 3D line, spline or point goes with Delete (without_curves)."""
+
+    def test_line_goes_its_lone_end_too(self):
+        # two lines joined at point 1: 0-1, 1-2; the second goes, point 2 with it
+        kept, lines, splines = core.without_curves(3, [0, 1, 1, 2], [], drop_lines=[1])
+        self.assertEqual(kept, [0, 1, None])
+        self.assertEqual(lines, [0, 1])
+        self.assertEqual(splines, [])
+
+    def test_first_line_goes_others_renumbered(self):
+        kept, lines, splines = core.without_curves(4, [0, 1, 1, 2, 2, 3], ["3,1"], drop_lines=[0])
+        self.assertEqual(kept, [None, 0, 1, 2])
+        self.assertEqual(lines, [0, 1, 1, 2])
+        self.assertEqual(splines, ["2,0"])
+
+    def test_spline_goes(self):
+        kept, lines, splines = core.without_curves(5, [0, 1], ["1,2,3,4"], drop_splines=[0])
+        self.assertEqual(kept, [0, 1, None, None, None])
+        self.assertEqual(lines, [0, 1])
+        self.assertEqual(splines, [])
+
+    def test_point_takes_every_curve_through_it(self):
+        # 0-1, 1-2, 2-3 and a spline 3,4,5: point 1 takes the first two lines
+        kept, lines, splines = core.without_curves(
+            6, [0, 1, 1, 2, 2, 3], ["3,4,5"], drop_point=1
+        )
+        self.assertEqual(kept, [None, None, 0, 1, 2, 3])
+        self.assertEqual(lines, [0, 1])
+        self.assertEqual(splines, ["1,2,3"])
+
+    def test_nothing_dropped_keeps_all(self):
+        kept, lines, splines = core.without_curves(3, [0, 1, 1, 2], [])
+        self.assertEqual(kept, [0, 1, 2])
+        self.assertEqual(lines, [0, 1, 1, 2])
+
+    def test_everything_goes(self):
+        kept, lines, splines = core.without_curves(2, [0, 1], [], drop_lines=[0])
+        self.assertEqual(kept, [None, None])
+        self.assertEqual((lines, splines), ([], []))
+
+
 class Include3D(unittest.TestCase):
     """Include 3D Geometry (sketch_include3d.py): what stays in space, where a 3D point
     snaps on an included edge, and the tie that keeps it there."""
