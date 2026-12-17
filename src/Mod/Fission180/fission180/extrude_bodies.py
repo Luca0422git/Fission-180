@@ -1092,7 +1092,7 @@ def tool_prism(profiles, options, reach=()):
     way Fission 180's own extrude feature ends there. Raises ExtrudeError when it cannot be
     built here."""
     from . import extrude_prism
-    from .extrude import global_wires, thin_spec
+    from .extrude import global_wires, hole_mode, thin_spec
 
     profiles = normalize(profiles)
     options = options_with_defaults(options)
@@ -1141,6 +1141,7 @@ def tool_prism(profiles, options, reach=()):
         "extend2": extend_of(options, 2),
         "offset2": float(options.get("object_offset2") or 0.0),
         "thin": thin_spec(options),
+        "holes": hole_mode(options),
     }
     try:
         return extrude_prism.build(faces, normal, spec, reach=list(reach), wires=wires)

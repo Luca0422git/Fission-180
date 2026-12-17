@@ -573,21 +573,25 @@ class ExtrudePicture(Mesh):
     """The extrusion of flat profile faces (global coordinates) along `normal`: each face's
     triangles at both ends, quads along its outline from each end to the profile's plane, and
     the outline's corners as lines. A taper moves each loop of the outline in the profile's
-    plane, away from what the loop encloses for a positive taper (the extrusion widens: the
-    outer loop out, a hole's loop out into the material, as FreeCAD's Pad and Fission 180's
-    own feature build it), towards it for a negative one (live_core.taper_offset).
+    plane as extrude_prism builds it (`holes`, its HOLES): "fusion" every wall leans away
+    from the material (a positive taper moves the outline out and the holes in: they narrow;
+    a thin wall's band moves with the loop it follows, `bands`: per face None, or True for the
+    band of a hole's loop), "outer" every loop with the outline (FreeCAD's Pad: an extrude
+    made before 2026-12-17), "legacy" each loop as OpenCASCADE's offset goes (raw_sign).
 
-    What it cannot draw exactly it does not draw (fits(values) False: the dialog's exact
-    preview follows on pauses instead): a taper on an outline with a sharp corner at a curved
-    edge, or with curves other than lines and arcs (OpenCASCADE meets the moved curves where
-    they cross, which is not where the corner's straight move goes, and its ruled side faces
-    then lean differently); an offset past the point where a piece of the outline shrinks to
-    nothing (`reach`)."""
+    What it cannot draw exactly it does not draw. No picture at all (shows() False: the
+    dialog's exact preview follows on pauses) for a taper on an outline with a sharp corner at
+    a curved edge, or with curves other than lines and arcs (OpenCASCADE meets the moved curves
+    where they cross, which is not where the corner's straight move goes, and its ruled side
+    faces then lean differently). The overlay stops the picture (live_stop.Stop) where an
+    offset passes the point where a piece of the outline shrinks to nothing (fits(), `reach`:
+    a hole that closes, a side that vanishes), or where far-apart parts of one face's outline
+    grow into each other (trouble(): a mouth that shuts, two holes that meet)."""
 
     END0, END1, MID, MIDLINE = 0, 1, 2, 3
     TANGENT = 1e-6  # |sin| of the angle between two edges that meet smoothly
 
-    def __init__(self, faces, normal):
+    def __init__(self, faces, normal, holes="fusion", bands=None):
         import Part
 
         size = Part.makeCompound(faces).BoundBox.DiagonalLength if faces else 1.0
@@ -595,10 +599,13 @@ class ExtrudePicture(Mesh):
         if not faces:
             raise ValueError("no profile")
         self.normal = core.unit(_tuple(normal))
+        self.holes = holes
         self.taper_exact = True  # (_face: False for an outline a taper is not drawn exactly on)
         self._segments = []  # (segment, change per unit offset) of every outline polyline
-        for face in faces:
-            self._face(face)
+        self._rims = []  # (end, first line point, count, face) of the ends' outline polylines
+        bands = list(bands) if bands is not None else [None] * len(faces)
+        for index, face in enumerate(faces):
+            self._face(face, bands[index] if index < len(bands) else None, index)
         self.reach = core.turn_over_range(self._segments)
         self._segments = None
         self.compile()
@@ -671,25 +678,45 @@ class ExtrudePicture(Mesh):
                                 return
             cells.setdefault(cell, []).append((p, t, straight))
 
-    def _face(self, face):
+    def _loop_sign(self, wire, hole, band):
+        """+1 / -1: which way a positive taper moves this loop (away from / towards what it
+        encloses), as extrude_prism.tapered does with `holes`."""
+        from . import extrude_prism
+
+        if self.holes == "legacy":
+            sign = extrude_prism.raw_sign(wire)
+            if sign == 0:
+                self.taper_exact = False  # (cannot be told: no taper drawn)
+                return 1
+            return sign
+        if self.holes == "fusion":
+            return extrude_prism.loop_sign(hole, band)
+        return 1
+
+    def _face(self, face, band=None, index=0):
         n = self.normal
         try:
-            outer = {e.hashCode() for e in face.OuterWire.Edges}  # (the same for isSame edges)
+            outer = face.OuterWire
+            wires = list(face.Wires)
         except Exception:
-            outer = None
+            outer, wires = None, []
         edges = []
-        for edge in face.Edges:
-            try:
-                line = [_tuple(q) for q in edge.discretize(Deflection=self.deflection)]
-            except Exception:
-                continue
-            if len(line) < 2:
-                continue
-            hole = outer is not None and edge.hashCode() not in outer
-            box = edge.BoundBox
-            box.enlarge(self.deflection * 2.0 + self.tol * 10.0)
-            ends = [_tuple(v.Point) for v in edge.Vertexes]
-            edges.append((edge, line, box, ends, self._outward(face, edge, hole)))
+        for wire in wires:
+            hole = not wire.isSame(outer)
+            sign = self._loop_sign(wire, hole, band)
+            for edge in wire.Edges:
+                try:
+                    line = [_tuple(q) for q in edge.discretize(Deflection=self.deflection)]
+                except Exception:
+                    continue
+                if len(line) < 2:
+                    continue
+                box = edge.BoundBox
+                box.enlarge(self.deflection * 2.0 + self.tol * 10.0)
+                ends = [_tuple(v.Point) for v in edge.Vertexes]
+                away = self._outward(face, edge, hole)
+                outward = (lambda f, k: lambda p: core.scale(f(p), k))(away, float(sign))
+                edges.append((edge, line, box, ends, outward))
         self._check_corners([e[0] for e in edges])
         reach = self.deflection * 1.5 + self.tol * 10.0
 
@@ -732,6 +759,8 @@ class ExtrudePicture(Mesh):
             self.triangles += core.strip(len(line), rows[0], rows[1])
             self.triangles += core.strip(len(line), rows[1], rows[2])
             for group in (self.END0, self.END1, self.MIDLINE):
+                if group != self.MIDLINE:
+                    self._rims.append((group, len(self.line_points), len(line), index))
                 self.add_line([(p, n, w, group) for p, w in zip(line, moves)])
             p, w = line[0], moves[0]
             self.add_line([(p, n, w, g) for g in (self.END0, self.MID, self.END1)])
@@ -758,6 +787,57 @@ class ExtrudePicture(Mesh):
             self.MID: mid,
             self.MIDLINE: mid if kink else (a0, o0),
         }
+
+    def trouble(self, values, _unused=None):
+        """Mesh.trouble, and two pieces of one face's outline at an end meeting: far-apart
+        parts of the profile grown into each other (a U's arms, a waist, a hole widened into
+        the outline or into another hole), where the solid is no longer the moved outline."""
+        found = super().trouble(values, _unused)
+        if found is not None or self._arrays is None:
+            return found
+        try:
+            (_a0, o0), (_a1, o1), _start = self._ends(values)
+        except Exception:
+            return None
+        _faces, lines = self._raw(*self._table(values))
+        for group, offset in ((self.END0, o0), (self.END1, o1)):
+            if abs(offset) < 1e-12:
+                continue  # (the outline as drawn: nothing grew into anything)
+            rim = self._rim(group)
+            if rim is None:
+                continue
+            index, pairs, faces, ref = rim
+            flat = lines[index] @ self._plane
+            if live_stop.meeting(flat, ref, pairs, faces, self.tol * 10.0):
+                return "parts of the outline grow into each other"
+        return None
+
+    def _rim(self, group):
+        """(line point indices, pieces by position in them, their face, those points as drawn
+        in the plane) of an end's outline polylines, made once."""
+        kept = self.__dict__.setdefault("_rim_arrays", {})
+        if group in kept:
+            return kept[group]
+        found = None
+        rims = [(start, count, face) for g, start, count, face in self._rims if g == group]
+        if rims:
+            index, pairs, faces = [], [], []
+            for start, count, face in rims:
+                base = len(index)
+                index += range(start, start + count)
+                pairs += [(base + k, base + k + 1) for k in range(count - 1)]
+                faces += [face] * (count - 1)
+            n = self.normal
+            u = core.unit(core.cross(n, (1.0, 0.0, 0.0)))
+            if core.norm(u) < 0.5:
+                u = core.unit(core.cross(n, (0.0, 1.0, 0.0)))
+            v = core.cross(n, u)
+            self._plane = _np.array([u, v], dtype=float).T
+            index = _np.array(index, dtype=int)
+            ref = self._arrays[1][0][index] @ self._plane  # (the outline as drawn)
+            found = (index, _np.array(pairs, dtype=int), _np.array(faces), ref)
+        kept[group] = found
+        return found
 
     def fits(self, values):
         """True when the picture shows these values exactly (see the class text)."""
@@ -825,12 +905,16 @@ def extrude_picture(profiles, options, merged=False):
 
     profiles = extrude.normalize(profiles)
     sign = extrude._sign1(profiles, options)
-    faces = extrude.section_faces(profiles, options)
+    sections = extrude.section_walls(profiles, options)
+    faces = [face for face, _band in sections]
+    bands = [band for _face, band in sections]
     if merged and len(faces) > 1:
         from . import extrude_prism
 
         faces = extrude_prism.merged_faces(faces)
-    picture = ExtrudePicture(faces, extrude.profile_normal(profiles) * sign)
+        bands = [None] * len(faces)
+    holes = extrude.hole_mode(dict(options, merge_profiles=bool(merged)))
+    picture = ExtrudePicture(faces, extrude.profile_normal(profiles) * sign, holes, bands)
     return picture, extrude_picture_values(profiles, options)
 
 
