@@ -8,7 +8,9 @@ points on the exact round at the picture's size (Part's makeFillet / blend.trial
 Box 40 x 30 x 10 (real input), then:
   Fillet, front top edge   picked: the picture is made while nothing happens; drag the arrow
                            out: the picture shows during the moves at the dialog's radius and
-                           lies on the exact round; no exact rebuild between the moves; let
+                           lies on the exact round (the drag ends a little past the largest
+                           radius: there the picture stops at it, the radius goes on until the
+                           mouse rests, live_stop.py); no exact rebuild between the moves; let
                            go: the picture goes, the exact round (its volume) is shown
   past the largest radius  dragged far: held at the limit (just under 10 mm), no picture at
                            the end; 6 typed, dragged far again (the limit known): the
@@ -145,7 +147,7 @@ def held_drag(along, label, index=0, moves=30, hold_ms=500):
     s["drag"].run()
 
 
-def dragged(label, check_builds=True):
+def dragged(label, check_builds=True, limit=None):
     rec = s.get("rec") or {}
     p = panel()
     if p is not None:
@@ -162,10 +164,19 @@ def dragged(label, check_builds=True):
         len(shown) >= 0.6 * max(1, len(moving)),
         "%d of %d" % (len(shown), len(moving)),
     )
+    # (a size past the largest that fits, `limit` once known: the picture stops there, at
+    # most a few hundredths over, and the size goes on until the mouse rests: live_stop.py)
+    within = [x for x in shown if limit is None or x["value"] <= limit + 1e-9]
+    past = [x for x in shown if limit is not None and x["value"] > limit + 1e-9]
     h.check(
         "%s: at the dialog's size" % label,
-        all(abs(x["live"] - x["value"]) < 1e-9 for x in shown),
-        [(x["live"], x["value"]) for x in shown if abs(x["live"] - x["value"]) >= 1e-9][:4],
+        all(abs(x["live"] - x["value"]) < 1e-9 for x in within),
+        [(x["live"], x["value"]) for x in within if abs(x["live"] - x["value"]) >= 1e-9][:4],
+    )
+    h.check(
+        "%s: past the largest size that fits, the picture stopped at it" % label,
+        all(x["live"] <= limit + 0.04 for x in past),
+        [(x["live"], x["value"]) for x in past if x["live"] > limit + 0.04][:4],
     )
     values = [x["value"] for x in moving]
     h.check(
@@ -221,9 +232,11 @@ def drag_out():
 
 
 def dragged_out():
-    dragged("fillet drag")
     p = panel()
     r = p.radius.value() if p else 0.0
+    # (4 mm along the diagonal arrow ends a little past the largest radius, just under
+    # 10 mm: held there when the mouse rested)
+    dragged("fillet drag", limit=r)
     s["r"] = r
     h.check("the radius grew", r > 1.5, r)
     exact_shown("fillet let go", one_edge(r))
