@@ -512,12 +512,14 @@ def global_wires(profiles):
 
 def section_faces(profiles, options):
     """The faces the extrusion starts from (global): the profile's areas and faces, or the
-    walls of a thin extrude (side one's)."""
-    faces = global_faces(profiles)
-    if not options.get("thin"):
-        return faces
+    walls of a thin extrude (side one's). A face whose outline passes through a corner twice
+    (a whole sketch whose loops share a side) is its areas, as Fission 180's own extrude
+    feature builds it (extrude_prism.unpinched)."""
     from . import extrude_prism
 
+    faces = extrude_prism.unpinched(global_faces(profiles))
+    if not options.get("thin"):
+        return faces
     try:
         walls = extrude_prism.thin_walls(
             faces,
@@ -960,7 +962,9 @@ def own_feature_needed(options):
 def tapers_as_one(profiles, options):
     """True when the extrude has a taper and some of its profiles touch: Fusion tapers them
     as one outline (extrude_prism.merged_faces), which FreeCAD's Pad and Pocket cannot (they
-    lean every face by itself), so Fission 180's own extrude feature builds it."""
+    lean every face by itself), so Fission 180's own extrude feature builds it. A whole sketch
+    whose loops share a side comes as one face that passes through a corner twice: its areas
+    count (extrude_prism.unpinched), as they are what the feature builds."""
     tapers = [options.get("taper", 0.0)]
     if options.get("direction") == "two_sides":
         tapers.append(options.get("taper2", 0.0))
@@ -969,7 +973,7 @@ def tapers_as_one(profiles, options):
     try:
         from . import extrude_prism
 
-        faces = global_faces(profiles)
+        faces = extrude_prism.unpinched(global_faces(profiles))
         return len(faces) > 1 and len(extrude_prism.merged_faces(faces)) < len(faces)
     except Exception:
         return False

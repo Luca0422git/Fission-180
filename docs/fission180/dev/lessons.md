@@ -123,6 +123,17 @@ test there only checks that the border is asked for.
   new steps on the old code (a `git worktree add --detach` of the base commit, the new steps
   copied in) showed it; the check now compares with the pose the pretend headset was told
   (`vr_drive`'s script).
+- **Reproduce a geometry fault on what the feature itself gets, not on shapes you rebuild.**
+  (2026-12-17, a taper on two touching sketches: "too steep") The first diagnosis ("the joined
+  outline keeps the split where the pieces met; the sharp-corner offset returns nothing") came
+  from faces made by hand from the two sketches: those joined into a clean 4-edge outline, and
+  the offset copes with split straight sides anyway. The feature never saw them: several
+  whole sketches reach Fission 180's extrude through a hidden SubShapeBinder, whose MakeFace
+  chains the lines of every sketch it carries into one outline first, so the face ran up the
+  shared side and back down it. `isValid()` accepts such a face; `check(True)` says
+  "SelfIntersect", `isInside` is wrong for half of it, `makeOffset2D` returns nothing.
+  Wrapping the function the feature calls (log what it receives) inside a real `recompute`
+  found it in one run. `extrude_prism.unpinched` splits such faces into their areas.
 - **VR eye pictures in xr_check are 256 x 256 (0.41 degrees a pixel).** Text in them is a few
   pixels high and one pixel thin: a check on it makes the text big on purpose (S5: a 96-pixel
   sketch font) and compares it with Qt's own drawing of the same text (and its mirror image),

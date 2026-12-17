@@ -231,6 +231,21 @@ Fission 180 tapered each profile by itself (FreeCAD's Pad does) and so held -11 
 (`extrude.tapers_as_one`). Profiles that do not touch stay separate. Scenario
 `book_extrude_taper` (22 checks).
 
+Touching profiles from **different sketches** do the same, exactly as if they were drawn in
+one sketch (2026-12-17). Two whole sketches extruded together (a design step's
+`more_profiles`, a script) failed with "taper angle too steep": FreeCAD's hidden profile
+binder joins the lines of every sketch it carries before it makes the face, so two
+rectangles sharing a side became one face whose outline ran up the shared side and back down
+it, which OpenCASCADE cannot offset; a thin wall and Intersect failed on it too. Such a face
+is now split back into its areas first (`extrude_prism.unpinched`), also for one whole sketch
+whose own loops share a side. The dialog was not affected (it takes a sketch's areas). Checks:
+`extrude_taper_picture_check` (two sketches against one, taper +/-5, One Side / Symmetric /
+Two Sides / Join / Cut / thin), goldens `extrude_taper_two_sketches` and
+`extrude_taper_two_sketches_cut`, scenario `extrude_taper_two_sketches`. Still open: an
+**untapered** extrude of such whole sketches is FreeCAD's own Pad, which extrudes the binder's
+face as it is (a solid with a doubled inside wall that OpenCASCADE's check calls
+self-intersecting; three sketches in an L: not valid).
+
 ## Values past what fits stop at the limit (Luca's decision, 2026-10-21)
 
 **This deliberately differs from Fusion.** Fusion refuses a value that does not fit (a

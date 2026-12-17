@@ -720,6 +720,15 @@ class ExtrudePicture(Mesh):
                 self.triangles.append(
                     (a + base, c + base, b + base) if flip else (a + base, b + base, c + base)
                 )
+        corners, last = [], []
+
+        def side_line(p, w):
+            """The line along the side at a corner of the outline, once per corner."""
+            if any(core.norm(core.sub(p, q)) <= self.tol * 100.0 for q in corners):
+                return
+            corners.append(p)
+            self.add_line([(p, n, w, g) for g in (self.END0, self.MID, self.END1)])
+
         for edge, line, _box, _ends, _outward in edges:
             moves = [move(p) for p in line]
             for (p, w), (q, v) in zip(zip(line, moves), zip(line[1:], moves[1:])):
@@ -733,8 +742,14 @@ class ExtrudePicture(Mesh):
             self.triangles += core.strip(len(line), rows[1], rows[2])
             for group in (self.END0, self.END1, self.MIDLINE):
                 self.add_line([(p, n, w, group) for p, w in zip(line, moves)])
-            p, w = line[0], moves[0]
-            self.add_line([(p, n, w, g) for g in (self.END0, self.MID, self.END1)])
+            side_line(line[0], moves[0])
+            last.append((line[-1], moves[-1]))
+        # An edge that runs against its loop (FreeCAD's sketch areas have them) starts where
+        # the edge before it starts: until 2026-12-17 that corner had two lines and the
+        # corner at its other end none (an area of one sketch against the same area drawn in
+        # a sketch of its own, extrude_taper_picture_check). Every corner gets its line.
+        for p, w in last:
+            side_line(p, w)
 
     @staticmethod
     def _ends(values):
