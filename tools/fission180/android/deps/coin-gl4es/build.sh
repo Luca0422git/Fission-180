@@ -331,6 +331,7 @@ build_locked() {
         -DOPENGL_INCLUDE_DIR="${STAGE}/include/gl4es" \
         -DOPENGL_gl_LIBRARY="${STAGE}/lib/libgl4es_f180.so" \
         -DOPENGL_glu_LIBRARY="${STAGE}/lib/libGLU_f180.so" \
+        -DOPENGL_GLU_INCLUDE_DIR="${STAGE}/include/gl4es" \
         -DOpenGL_GLU_FOUND=TRUE \
         > "${LOGS}/coin.configure.log" 2>&1 || { tail -40 "${LOGS}/coin.configure.log"; fail "Coin configure failed"; }
     local cfg="${B}/coin/src/config.h"

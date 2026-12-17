@@ -20,6 +20,11 @@ set(OPENGL_gl_LIBRARY "${_f180_p}/lib/libgl4es_f180.so" CACHE FILEPATH
     "[Fission 180] gl4es, exporting only f180_gl* names")
 set(OPENGL_glu_LIBRARY "${_f180_p}/lib/libGLU_f180.so" CACHE FILEPATH
     "[Fission 180] GLU on gl4es, exporting only f180_glu* names")
+# CMake 3.29 and later count GLU as found only with its header folder too (FindOpenGL: GLU needs
+# OPENGL_GLU_INCLUDE_DIR; it cannot search for it under the Android toolchain): without this line
+# FreeCAD's SetupOpenGL stops with "GLU library not found" (the home server's CMake 3.31, 2026-12-17).
+set(OPENGL_GLU_INCLUDE_DIR "${_f180_p}/include/gl4es" CACHE PATH
+    "[Fission 180] gl4es' GL/glu.h")
 set(FISSION180_GL4ES_FLAGS
     "-include ${_f180_p}/include/f180_gl_names.h -idirafter ${_f180_p}/include/gl4es -DF180_GL4ES"
     CACHE STRING "[Fission 180] compile flags every file of a GL-calling library needs")
