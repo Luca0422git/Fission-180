@@ -121,8 +121,14 @@ class Mesh:
         raise NotImplementedError
 
     def fits(self, values):
-        """False for values this picture cannot show exactly (Live.show then shows none and
-        the dialog's exact preview follows on pauses)."""
+        """False for values this picture cannot show exactly (the overlay then stops it at the
+        furthest values on the way that it can: live_stop.Stop)."""
+        return True
+
+    def shows(self, values):
+        """False when the picture cannot show values of this kind at all, whatever their size
+        (Live.show then shows none and the dialog's exact preview follows on pauses); values
+        it can show only up to a point are fits()'s."""
         return True
 
     def _table(self, values):
@@ -766,6 +772,16 @@ class ExtrudePicture(Mesh):
         lo, hi = self.reach
         return all(lo < o < hi for o in (o0, o1))
 
+    def shows(self, values):
+        """False for a taper on an outline it is not drawn exactly on (taper_exact): no
+        picture. An offset past `reach` (a piece of the outline shrinks to nothing: past what
+        the profile can take) is shown stopped at it (fits, live_stop.Stop)."""
+        try:
+            (_a0, o0), (_a1, o1), _start = self._ends(values)
+        except Exception:
+            return False
+        return self.taper_exact or (abs(o0) < 1e-12 and abs(o1) < 1e-12)
+
 
 def extrude_ends(options, start=0.0):
     """[(position, offset)] of the two ends of an extrude with these (built) options, along the
@@ -980,9 +996,11 @@ class Live:
 
 
 def _fits(picture, values):
-    """picture.fits(values) (Mesh.fits); True for a picture without it."""
-    fits = getattr(picture, "fits", None)
-    return True if fits is None else bool(fits(values))
+    """picture.shows(values) (Mesh.shows: a picture that cannot show values of this kind at
+    all), else picture.fits(values); True for a picture without them. (Values it can show only
+    up to a point are stopped there by the overlay: draft_live.Overlay, live_stop.Stop.)"""
+    shows = getattr(picture, "shows", None) or getattr(picture, "fits", None)
+    return True if shows is None else bool(shows(values))
 
 
 def _name(obj):

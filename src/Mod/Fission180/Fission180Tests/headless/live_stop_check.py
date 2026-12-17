@@ -18,8 +18,9 @@ trouble()), and is compared with the exact result at the limit:
 how far the picture the dialogs drew before (at the far value) lies outside the exact result
 at the limit (mm); `shown`: the same for the picture drawn now; `short`: why the picture would
 stop at a value the exact step builds (a little below the limit: "-" when it does not).
-Extrude's taper is checked on the picture alone (its sign is being fixed separately): `limit`
-is where the profile closes up, `raw` how far the end lies outside the profile's box. A
+Extrude's taper is checked on the picture alone (against the exact extrusion:
+extrude_taper_picture_check): `limit` is where the profile closes up, `raw` how far the end
+lies outside the profile's box. A
 cylinder drafted past its point: the exact draft (drafting.draft_shape) builds an hourglass,
 two cones meeting at a point, that OpenCASCADE calls valid; `limit` is the angle of the point
 there (where a real solid ends), and the line adds "(step builds to <v>)". At the end:
@@ -247,8 +248,9 @@ def shell_cases():
 
 
 def extrude_cases():
-    """The taper's picture alone: the end of a 10 mm square drawn in by more than 5 mm turns
-    inside out (its corners cross to the other side)."""
+    """The taper's picture alone: the end of a 10 mm square drawn in (a negative taper: its
+    outline moves towards what it encloses) by more than 5 mm turns inside out (its corners
+    cross to the other side). What the overlay draws: no trouble() and within fits()."""
     from fission180 import live_shapes as ls
     from fission180 import live_stop
 
@@ -258,20 +260,23 @@ def extrude_cases():
     room = Part.makeBox(10, 10, 20)  # where the profile's extrusion can lie when drawn in
     picture = ls.ExtrudePicture([square], V(0, 0, 1))
 
-    def ends(inset):
-        return {"ends": [(0.0, 0.0), (20.0, inset)]}
+    def ends(offset):
+        return {"ends": [(0.0, 0.0), (20.0, offset)]}
+
+    def trouble(values):
+        return picture.trouble(values) or (None if picture.fits(values) else "past its reach")
 
     stop = live_stop.Stop()
-    drawn = _shown(stop, picture.trouble, ends(1.0), ends(16.78))
-    raw = _outside(picture.points_at(ends(16.78))[0], room)
+    drawn = _shown(stop, trouble, ends(-1.0), ends(-16.78))
+    raw = _outside(picture.points_at(ends(-16.78))[0], room)
     shown = _outside(picture.points_at(drawn)[0], room)
     return _report(
-        "extrude: a taper wider than the profile",
-        5.0,
+        "extrude: a taper narrower than the profile",
+        -5.0,
         drawn["ends"][1][1],
         raw,
         shown,
-        picture.trouble(ends(4.98)),
+        trouble(ends(-4.98)),
     )
 
 

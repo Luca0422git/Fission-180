@@ -17,8 +17,11 @@ after every move the size the picture draws, its points, and the dialog's own va
   Press Pull    a box 40 x 30 x 10, its top pushed 25 mm down (through its bottom)
   Shell         the same box, its top taken away, the inside wall dragged 40 mm (the bottom)
   Draft         the same box, fixed plane XY, its front face turned to 85 deg (past its back)
-(Extrude's taper is checked on its picture alone, headless: its sign is being fixed apart.)
+  Extrude       a 20 x 20 square, 10 mm, the taper disc turned in to -80 deg (the end closes
+                up at -45 deg); the size drawn is the far end's taper
 """
+
+import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -56,7 +59,10 @@ def fresh(name, steps):
     doc = App.newDocument(name)
     S["b"] = parts.build(doc, steps)
     S["doc"] = doc
-    S["base_box"] = S["b"].body.Tip.Shape.copy(False, False).BoundBox
+    try:
+        S["base_box"] = S["b"].body.Tip.Shape.copy(False, False).BoundBox
+    except Exception:
+        S["base_box"] = None  # (a sketch alone: the case gives its own)
     h.fit()
 
 
@@ -396,6 +402,78 @@ def draft_turned():
     h.task_button("Cancel")
 
 
+# -- Extrude: a taper that closes the profile up ------------------------------------------------
+SQUARE = [{"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 20, 20]}]}]
+
+
+def x_panel():
+    from fission180 import extrude_ui
+
+    p = extrude_ui.ExtrudePanel.last
+    return p if p is not None and not p._closed else None
+
+
+def x_build():
+    fresh("PastLimitExtrude", SQUARE)
+    sketch = [o for o in S["doc"].Objects if o.TypeId == "Sketcher::SketchObject"][0]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(sketch)
+    h.press("e")
+
+
+x_build.done = lambda: x_panel() is not None
+x_build.done_what = "the Extrude dialog is open"
+
+
+def x_distance():
+    p = x_panel()
+    if h.check("Extrude open", p is not None):
+        p.distance.set_value(10.0)
+
+
+x_distance.done = lambda: x_panel() is not None and x_panel().draggers.get("taper") is not None
+x_distance.done_what = "the taper disc is there"
+
+
+def x_drag():
+    h.fit()
+    p = x_panel()
+    disc = p.draggers.get("taper") if p is not None else None
+    if not h.check("Extrude: the taper disc", disc is not None):
+        return
+
+    def drawn():
+        q = x_panel()
+        live = live_view_of(q)
+        if live is None or not live.shown or not live.values:
+            return None
+        offset = float(live.values["ends"][1][1])
+        return math.degrees(math.atan2(offset, float(q.options["distance"])))
+
+    here, there = disc.screen_points(-80.0)
+    held(
+        p,
+        h.screen_point(here),
+        h.screen_point(there),
+        lambda: x_panel().options["taper"],
+        drawn,
+        lambda: shapes_points(x_panel()),
+    )
+
+
+def x_dragged():
+    p = x_panel()
+    if not h.check("Extrude still open", p is not None and p.target is not None):
+        return
+    t = float(p.options["taper"])
+    h.check(
+        "the taper is held at the steepest that works (-45 deg closes it)", -45.0 < t < -40.0, t
+    )
+    S["base_box"] = App.BoundBox(0, 0, 0, 20, 20, 10)  # (drawn in, inside the square's prism)
+    judged("Extrude taper", t, global_of(p.target), sign=-1.0, unit="deg")
+    h.task_button("Cancel")
+
+
 def closed():
     h.check("nothing left open", not Gui.Control.activeDialog())
 
@@ -420,6 +498,10 @@ h.run(
         draft_click_front,
         draft_turn,
         draft_turned,
+        x_build,
+        x_distance,
+        x_drag,
+        x_dragged,
         closed,
     ],
     paced_by="state",

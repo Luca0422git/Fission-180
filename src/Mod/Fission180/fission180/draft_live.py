@@ -632,8 +632,13 @@ class Overlay:
         self.angles = None
 
     def _possible(self, values):
+        """No picture is past what it can show: its trouble() (what no solid can look like)
+        finds nothing, and a Live Shape's fits() (live_shapes.Mesh) holds."""
         angle, angle2 = values
         for pic in self.pictures:
+            fits = getattr(pic, "fits", None)
+            if fits is not None and angle2 is None and not fits(angle):
+                return False
             trouble = getattr(pic, "trouble", None)
             if trouble is not None and trouble(angle, angle2) is not None:
                 return False
