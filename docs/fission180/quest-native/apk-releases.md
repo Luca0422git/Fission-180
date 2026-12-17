@@ -1,0 +1,83 @@
+# The Quest and Android app in every release
+
+## In plain words (for Luca)
+
+Until 2026-12-16 the app for the Quest and Android phones and tablets (the APK) was built by hand in a
+Claude session and sent to you in the chat; it was on no download page, and the Android tools that
+build it (about 19 GB) lived only on that session's machine. From 0.1.0-beta.4.5.0 on, the APK is part
+of the release:
+
+1. **Where it is:** on the release's GitHub page, next to the Windows and Linux files
+   (`Fission180_v<version>-Android-arm64.apk`). Its notes say how to install it.
+2. **How it is made (the goal):** the test build of a full release also builds the APK on your home
+   server (job `android` of `fission180-build.yml`), and the release from that tested build publishes it
+   with the PC files. A patch release (Fission's own files only) puts the new Fission files into the
+   last full release's APK and signs it again, in minutes, the same way it does for the PC files.
+3. **How you install it:** the same as before: on the Quest `adb install -r <file>` from the PC; on a
+   phone or tablet, open the file. It installs over the earlier app and keeps your designs, because
+   every APK is signed with the same key.
+4. **Later:** Fission's own update check on the headset and the phone offers the new APK ("Update
+   now"); Android then asks you to confirm the install (it does that for every app that is not from a
+   store). Until then the app's Check for Updates says to install the new APK by hand.
+
+## The steps, and where each stands
+
+| Step | Who | State |
+|---|---|---|
+| Releases carry an APK when one is given (`make_release_files.py`, role `apk`, optional) | Claude | done 2026-12-17 |
+| 0.1.0-beta.4.5.0's APK built in a session from the release commit and attached to its release | Claude | 2026-12-17 |
+| The signing key as two GitHub Actions secrets | Luca | waiting |
+| The home server set up for the Android build (below) | Master Control | waiting |
+| Job `android` in `fission180-build.yml` (home server only) | Claude | after the server |
+| `tested_build.py` and the release from a tested build take the APK | Claude | with the job |
+| The patch release repacks the base release's APK (new `fission.zip`, `zipalign`, `apksigner`) on GitHub's Ubuntu runner (it has Java and Android's build-tools) | Claude | after the secrets |
+| The update check on Android offers the APK (`update_core` layout `android`, the app's install intent: `REQUEST_INSTALL_PACKAGES`, a `FileProvider`) | Claude, then a headset test by Luca | later |
+
+## The signing key (Luca, once)
+
+Every APK must be signed with the same key, or Android refuses to install it over the earlier one
+(and an uninstall would delete the app's settings). The key is the two files you were sent on
+2026-12-14: `fission180-debug.keystore` and `fission180-debug.pass`. A Claude session cannot write
+GitHub's secrets (its network refuses that page), so they go in by hand:
+
+GitHub > the Fission-180 repository > **Settings** > **Secrets and variables** > **Actions** >
+**New repository secret**, twice:
+
+- `FISSION180_ANDROID_KEYSTORE`: the keystore file as base64 text. On Windows (PowerShell, in the
+  folder with the file): `[Convert]::ToBase64String([IO.File]::ReadAllBytes("fission180-debug.keystore")) | Set-Clipboard`,
+  then paste.
+- `FISSION180_ANDROID_KEYSTORE_PASS`: the one line inside `fission180-debug.pass`.
+
+## The home server (for the Master Control session)
+
+The runner `grid-server` (Docker, Ubuntu 22.04, user uid 2401 without sudo, 8 threads, 18 GB; see
+`docs/fission180/self-hosted-runner.md`) builds the Linux half of every build today. For the APK the
+same runner needs, under the owner's rule (only `workflow_dispatch` and `fission180-v*` tag jobs; never
+a pull request):
+
+1. **A persistent folder for the Android build**, about 40 GB, owned by uid 2401, mounted at
+   `/android-cache` (the toolchain, Qt and PySide for Android, the libraries built for Android, the
+   FreeCAD Android build tree; kept between builds like `/ccache`, so a build only compiles what
+   changed: 2026-12-17 one changed C++ file rebuilt in minutes). The job sets
+   `F180_ANDROID=/android-cache` (`tools/fission180/android/deps/common.sh`).
+2. **In the image** (what this sandbox has and the scripts use): `openjdk-17-jdk-headless` (or 21:
+   `java`, `keytool`; Gradle for Qt's packaging), `python3.11` (+ `python3.11-venv`; the .pyc files
+   and FreeCAD's code generators must be 3.11), `cmake` 3.28 or newer, `ninja-build`, `qemu-user`
+   (`qemu-aarch64`, for the APK's checks under emulation), `zip`, `unzip`, `xz-utils`, `patch`,
+   `pkg-config`, `autoconf`, `make`, `gcc`/`g++`, `perl`, `git`, `curl`.
+3. **Network:** `dl.google.com` (Android's NDK and SDK), `download.qt.io` (Qt for Android, PySide6's
+   Android wheels), `github.com` and `conda.anaconda.org` (sources, SWIG): the runner already has the
+   open internet.
+4. **First build:** the job runs `tools/fission180/android/get_android_sdk.sh`, the `deps/*/build.sh`
+   scripts, `freecad/build.sh` and `app/build_apk.sh fission`; the first one builds every Android
+   library (several hours on 8 threads), later ones only what changed.
+
+## For Claude
+
+- Rebuild by hand (while a session still has the toolchain): `docs/fission180/quest-native/fission-apk.md`
+  section 3. Build from the release's commit (`git checkout --detach <commit>`): `build_apk.sh`
+  refuses an install whose Fission files are older than the source.
+- Name in a release: `Fission180_v<version>-Android-arm64.apk` (`make_release_files.classify`: a
+  `Fission180*.apk` is role `apk`; installed updaters read only the roles they know, so the new role
+  is safe for every Fission 180 out there: test_make_release_files).
+- The headset's update check stays off until the in-app update exists (`quest_shell._update_ui`).

@@ -109,6 +109,37 @@ class Files(Fixture):
         found = self.tool.find_assets(self.assets)
         self.assertEqual(sorted(found), ["appimage", "installer", "module", "portable"])
 
+    def test_the_android_app_is_an_optional_role(self):
+        c = self.tool.classify
+        self.assertEqual(c("Fission180_v0.1.0-beta.4.5.0-Android-arm64.apk"), "apk")
+        self.assertEqual(c("fission180-fission.apk"), "")  # (the build machine's own name)
+        self.assertEqual(c("Fission180_v0.1.0-beta.4.5.0-Android-arm64.apk-SHA256.txt"), "")
+        self.assertIn("apk", self.tool.ROLES)
+        self.assertNotIn("apk", self.tool.REQUIRED_ROLES)
+        # a release from a tag without the app: nothing missing (require_all)
+        made = self.build()
+        self.assertNotIn("apk", json.loads(made["fission180-release.json"])["assets"])
+        self.assertNotIn(".apk", made["release-notes.md"])
+
+    def test_a_release_with_the_android_app(self):
+        os.makedirs(os.path.join(self.assets, "e"))
+        name = "Fission180_v0.1.0-beta-Android-arm64.apk"
+        with open(os.path.join(self.assets, "e", name), "wb") as handle:
+            handle.write(b"apk bytes")
+        made = self.build()
+        data = json.loads(made["fission180-release.json"])
+        self.assertEqual(data["assets"]["apk"], name)
+        self.assertEqual(data["sha256"][name], hashlib.sha256(b"apk bytes").hexdigest())
+        self.assertIn(name, made["SHA256SUMS.txt"])
+        notes = made["release-notes.md"]
+        self.assertIn("**Meta Quest, Android phones and tablets:** `%s`" % name, notes)
+        self.assertIn("adb install -r %s" % name, notes)
+        self.assertIn("does not update itself yet", notes)
+        # what an installed Fission 180's updater reads of it: the roles it knows, the app left out
+        read = uc.parse_manifest(made["fission180-release.json"].encode())
+        self.assertEqual(sorted(read["assets"]), ["appimage", "installer", "module", "portable"])
+        self.assertEqual(read["version"], "0.1.0-beta")
+
     def test_two_files_of_one_role_is_an_error(self):
         with open(os.path.join(self.assets, "a", "other-installer.exe"), "wb") as handle:
             handle.write(b"x")

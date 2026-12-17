@@ -12,7 +12,10 @@
 # One big build at a time: f180_locked runs a command under .fission180-cache/android/build.lock.
 
 F180_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
-F180_ANDROID="${F180_REPO}/.fission180-cache/android"
+# F180_ANDROID: where the Android build keeps everything; a build machine that checks the
+# repository out fresh for every job keeps it outside (the home server: /android-cache,
+# docs/fission180/quest-native/apk-releases.md)
+F180_ANDROID="${F180_ANDROID:-${F180_REPO}/.fission180-cache/android}"
 export ANDROID_HOME="${F180_ANDROID}/sdk"
 export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/26.1.10909125"
 F180_ABI="arm64-v8a"

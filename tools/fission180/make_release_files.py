@@ -14,9 +14,11 @@
       [--patch-of VERSION]   (a patch release: its notes start by saying so)
 
 --assets is searched (all sub-folders) for the installer (*-installer.exe), the portable build
-(*.7z), the AppImage (*.AppImage) and the quick update (Fission180-quick-update-*.zip).
---require-all: all four must be there (a release from a tag); without it a missing one is just
-left out (a manual dry run of one platform).
+(*.7z), the AppImage (*.AppImage), the quick update (Fission180-quick-update-*.zip) and, when there
+is one, the app for the Quest and Android phones and tablets (Fission180*.apk).
+--require-all: the first four must be there (a release from a tag); without it a missing one is
+just left out (a manual dry run of one platform). The app is never required: a release has it
+when its build made one (docs/fission180/quest-native/apk-releases.md).
 
 The functions are pure (text in, text out) and unit tested with temp-folder fixtures
 (Fission180Tests/unit/test_make_release_files.py). The command line fails with a clear message
@@ -38,7 +40,10 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "src", "Mod", "Fission180"))
 from fission180 import version_core  # noqa: E402  (pure Python, no FreeCAD)
 
 DEFAULT_REPO = "Luca0422git/Fission-180"
-ROLES = ("installer", "portable", "appimage", "module")
+# the roles a release from a tag must have, and the optional ones (the Android app); updaters
+# in the field read only the roles they know (update_core.ROLES), so a new role is safe
+REQUIRED_ROLES = ("installer", "portable", "appimage", "module")
+ROLES = REQUIRED_ROLES + ("apk",)
 CHANGELOG = os.path.join(REPO_ROOT, "CHANGELOG.md")
 SMARTSCREEN = os.path.join(REPO_ROOT, "docs", "fission180", "smartscreen.md")
 
@@ -58,6 +63,8 @@ def classify(name):
         return "appimage"
     if name.startswith("Fission180-quick-update-") and name.endswith(".zip"):
         return "module"
+    if name.startswith("Fission180") and name.endswith(".apk"):
+        return "apk"
     return ""
 
 
@@ -181,6 +188,13 @@ def release_notes(version, tag, section, smartscreen, names, hashes, repo=DEFAUL
         parts.append(
             "- **Linux:** `%s` (make it executable with `chmod +x`, then run it)." % names["appimage"]
         )
+    if "apk" in names:
+        parts.append(
+            "- **Meta Quest, Android phones and tablets:** `%s`. On the Quest, from a PC with the "
+            "headset on USB: `adb install -r %s`. On a phone or tablet: open the file and allow "
+            "installing it. It installs over an earlier Fission 180 app and keeps your designs."
+            % (names["apk"], names["apk"])
+        )
     parts.append(
         "- You do not need the other files: `fission180-release.json` and the quick update"
         + (" (`%s`)" % names["module"] if "module" in names else "")
@@ -196,6 +210,12 @@ def release_notes(version, tag, section, smartscreen, names, hashes, repo=DEFAUL
         "You can also download the new installer from this page and run it over the old one.",
         "",
     ]
+    if "apk" in names:
+        parts += [
+            "The Quest and Android app does not update itself yet: install the new `.apk` from this "
+            "page the same way as the first time.",
+            "",
+        ]
     if "module" in names:
         parts += [
             "The quick update (`%s`) only swaps Fission 180's own files: unzip it and double-click "
@@ -233,7 +253,7 @@ def build_all(tag, core, date, repo, files, changelog, smartscreen, require_all=
         raise ReleaseFilesError("the core id is empty (tools/fission180/core_id.sh makes it)")
     if not files:
         raise ReleaseFilesError("no release files found")
-    missing = [role for role in ROLES if role not in files]
+    missing = [role for role in REQUIRED_ROLES if role not in files]
     if require_all and missing:
         raise ReleaseFilesError("missing release files: %s" % ", ".join(missing))
     if changelog is None:

@@ -12,7 +12,7 @@
 # Prints the paths to export: ANDROID_HOME, ANDROID_NDK_HOME.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-TARGET="${1:-${REPO}/.fission180-cache/android/sdk}"
+TARGET="${1:-${F180_ANDROID:-${REPO}/.fission180-cache/android}/sdk}"
 NDK_VERSION="26.1.10909125"
 NDK_ZIP="android-ndk-r26b-linux.zip"
 TOOLS_ZIP="commandlinetools-linux-11076708_latest.zip"
