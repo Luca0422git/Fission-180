@@ -104,8 +104,20 @@ def choose_base(releases, manifests, core):
         if not all(roles.get(role) in assets for role in FULL_ROLES):
             continue
         if best is None or version_core.newer(version, best[0]):
-            best = (version, tag, {role: roles[role] for role in FULL_ROLES})
+            names = {role: roles[role] for role in FULL_ROLES}
+            names["apk"] = apk_of(roles, assets)
+            best = (version, tag, names)
     return best
+
+
+def apk_of(roles, assets):
+    """The base release's APK (the Quest and Android app), or None: the one its
+    fission180-release.json names (role apk), else the one .apk file on its page (an APK put
+    there by hand after it was published, as 0.1.0-beta.4.5.0's)."""
+    if roles.get("apk") in assets:
+        return roles["apk"]
+    apks = sorted(name for name in assets if name.lower().endswith(".apk"))
+    return apks[0] if len(apks) == 1 else None
 
 
 def renamed(name, base_version, version, suffix):
@@ -183,6 +195,9 @@ def main(argv=None):
         "base_appimage": names["appimage"],
         "new_portable": renamed(names["portable"], base_version, version, ".7z"),
         "new_appimage": renamed(names["appimage"], base_version, version, ".AppImage") + ".AppImage",
+        # the Quest and Android app: the base's APK with the new module (job android), when it has one
+        "base_apk": names.get("apk") or "",
+        "new_apk": "Fission180_v%s-Android-arm64.apk" % version,
     }
     print("[Fission 180] patch %s on %s (same compiled part, core %s)" % (version, base_tag, args.core))
     for key, value in outputs.items():

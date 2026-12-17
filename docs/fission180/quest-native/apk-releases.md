@@ -12,7 +12,8 @@ of the release:
 2. **How it is made (the goal):** the test build of a full release also builds the APK on your home
    server (job `android` of `fission180-build.yml`), and the release from that tested build publishes it
    with the PC files. A patch release (Fission's own files only) puts the new Fission files into the
-   last full release's APK and signs it again, in minutes, the same way it does for the PC files.
+   last full release's APK, gives it the new version number and signs it again, in minutes, the
+   same way it does for the PC files; your home server checks it before it goes out.
 3. **How you install it:** the same as before: on the Quest `adb install -r <file>` from the PC; on a
    phone or tablet, open the file. It installs over the earlier app and keeps your designs, because
    every APK is signed with the same key.
@@ -28,9 +29,11 @@ of the release:
 | 0.1.0-beta.4.5.0's APK built in a session from the release commit (02eebfcdf2): check_apk, qemu Android 14 and 10 46/46 each; sha256 c2db8dfd...5ffc6f, versionCode 263510152. A session cannot upload it (its network passes only JSON to GitHub): sent to Luca, who attaches it to the release page | Claude, Luca | 2026-12-17 |
 | The signing key as two GitHub Actions secrets | Luca | done 2026-12-17 |
 | The home server set up for the Android build (below) | Master Control | done 2026-12-16 |
-| Job `android` in `fission180-build.yml` (home server only; `tools/fission180/android/build_all.sh`), on by default (`android: also`); the release step waits for it and attaches the APK | Claude | done 2026-12-17: run #38 (50118841607), signed, check_apk, qemu Android 14 and 10 46/46, 6 minutes |
+| Job `android` in `fission180-build.yml` (home server only; `tools/fission180/android/build_all.sh`), on by default (`android: also`); the release step waits for it and attaches the APK | Claude | done 2026-12-17: run #38 (50118841607), signed, check_apk, qemu Android 14 and 10 46/46, 6 minutes; full build #39 (50120258000) green with it, the dry-run release lists the APK |
+| A tag build that compiles itself (no tested build of its commit) builds the APK too (`android` also runs on a tag push when `tested` found no build) | Claude | done 2026-12-17 |
 | `tested_build.py` and the release from a tested build take the APK (its artifact Fission180-Android-*, renamed; a failed `android` job refuses the build) | Claude | done |
-| The patch release repacks the base release's APK (new `fission.zip`, `zipalign`, `apksigner`) on GitHub's Ubuntu runner (it has Java and Android's build-tools) | Claude | after the secrets |
+| The patch release puts the new module into the base release's APK (`tools/fission180/android/patch_apk.sh` + `app/repack_apk.py`: new `fission.zip` laid out as `stage.py` lays it out, a new install-plan stamp so the app unpacks the new files at its next start, versionCode and versionName raised in the compiled manifest, `zipalign`, `apksigner`), then `check_apk.sh` and the qemu runs on Android 14 and 10, on the home server (job `android` of `fission180-patch-release.yml`; the APK's checks and emulator roots are there). No APK on the base release: a green full build's APK with the same core; none: the patch goes out without one | Claude | done 2026-12-17: on 0.1.0-beta.4.5.0's APK here, the repacked `fission.zip` is byte for byte the full build's from the same module; repacked as 4.5.1: check_apk passed, qemu 46/46 on Android 14 and 10 |
+| Changes to the app shell or its libraries (`tools/fission180/android/`) reach the APK only with a full release (a patch changes Fission's module only) | - | rule |
 | The update check on Android offers the APK (`update_core` layout `android`, the app's install intent: `REQUEST_INSTALL_PACKAGES`, a `FileProvider`) | Claude, then a headset test by Luca | later |
 
 ## The Meta Horizon Store (later; Luca has a developer account)
