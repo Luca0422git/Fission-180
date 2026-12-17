@@ -215,7 +215,11 @@ cmake_args() {
     # -gline-tables-only replaces the NDK's default -g: file and line for a crash report from the
     # headset (the build tree keeps unstripped libraries), without full debug info, which would
     # make FreeCAD's objects several GB and its links slow and memory-hungry on this machine.
-    local flags="-gline-tables-only -ffile-prefix-map=${SRC_DIR}/=src/ -ffile-prefix-map=${BUILD_DIR}/=build/"
+    # The Android folder first (headers of the prefix, Qt, PySide; on the home server it is
+    # /android-cache, outside the repository, so the repository's rule did not cover it: 2026-12-17,
+    # four libraries carried /android-cache), then the more specific source and build folders.
+    local flags="-gline-tables-only -ffile-prefix-map=${F180_ANDROID}/=android/"
+    flags+=" -ffile-prefix-map=${SRC_DIR}/=src/ -ffile-prefix-map=${BUILD_DIR}/=build/"
     ARGS=(
         -S "${SRC_DIR}" -B "${BUILD_DIR}" -G Ninja
         # Qt's own toolchain file, chained to the NDK's (as Qt for Android's CMake expects).

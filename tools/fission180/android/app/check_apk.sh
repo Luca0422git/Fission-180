@@ -60,7 +60,7 @@ else
     echo "apksigner verify: FAILED" >> "${TMP}/verify.txt"
 fi
 
-"${HOST_PY}" -I - "${APK}" "${FLAVOR}" "${TMP}" "${F180_LLVM}" "${F180_TRIPLE}" "${F180_REPO}" "${EXPECT_VARIANT}" <<'EOF'
+F180_ANDROID="${F180_ANDROID}" "${HOST_PY}" -I - "${APK}" "${FLAVOR}" "${TMP}" "${F180_LLVM}" "${F180_TRIPLE}" "${F180_REPO}" "${EXPECT_VARIANT}" <<'EOF'
 import os, re, subprocess, sys, zipfile
 apk, flavor, tmp, llvm, triple, repo, expect_variant = sys.argv[1:8]
 readelf, nm = os.path.join(llvm, "bin", "llvm-readelf"), os.path.join(llvm, "bin", "llvm-nm")
@@ -244,7 +244,9 @@ for base in sorted(own):
         else:
             bad("%s calls EGL itself: %s" % (base, " ".join(egl[:8])))
     data = open(p, "rb").read()
-    for needle in (repo.encode(), b"/.fission180-cache/"):
+    # (the Android folder too: a build machine may keep it outside the repository, the home
+    # server's /android-cache)
+    for needle in (repo.encode(), b"/.fission180-cache/") + ((os.environ["F180_ANDROID"].encode(),) if os.environ.get("F180_ANDROID") else ()):
         if needle in data:
             host_paths.append("%s contains %s" % (base, needle.decode()))
             break
