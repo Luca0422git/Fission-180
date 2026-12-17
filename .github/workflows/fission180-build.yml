@@ -62,6 +62,13 @@ on:
           workflow from"); on a branch nothing is published whatever this says.
         type: boolean
         default: false
+      android:
+        description: >-
+          The app for the Quest and Android phones (APK), built on Luca's home server: no, also
+          (with the PC builds), or only (the APK alone)
+        type: choice
+        default: "no"
+        options: ["no", also, only]
       ccache_debug:
         description: >-
           Windows compile cache diagnosis: compile for 12 minutes with ccache's debug files, print
@@ -74,7 +81,7 @@ on:
 # One build per branch and platform choice: a Windows-only build does not cancel a
 # running build of both.
 concurrency:
-  group: fission180-build-${{ github.ref }}-${{ github.event.inputs.platforms || 'both' }}
+  group: fission180-build-${{ github.ref }}-${{ github.event.inputs.platforms || 'both' }}-${{ github.event.inputs.android || 'no' }}
   cancel-in-progress: true
 
 permissions:
@@ -261,6 +268,7 @@ jobs:
 
   build:
     needs: [matrix, core]
+    if: github.event.inputs.android != 'only'
     strategy:
       fail-fast: false
       matrix:
@@ -659,12 +667,83 @@ jobs:
   # so a scenario green there is green here unless the compiled program differs. A failed part
   # can be run again on its own (Re-run failed jobs): it downloads this run's AppImage again,
   # nothing is compiled (docs/fission180/dev/gui-tests.md).
+  # The app for the Quest and Android phones and tablets (APK): Luca's home server only (its
+  # /android-cache keeps the toolchain and every Android library between builds; the first build
+  # makes them all, several hours; later ones only what changed). The signing key comes from two
+  # GitHub secrets into a temporary folder that is deleted at the end: the server never keeps it
+  # (docs/fission180/quest-native/apk-releases.md). The runner has no sudo; tools are in its image.
+  android:
+    needs: [tested, core]
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch'
+      && (github.event.inputs.android == 'also' || github.event.inputs.android == 'only') }}
+    runs-on: [self-hosted, fission180-build]
+    timeout-minutes: 720
+    permissions:
+      contents: read
+    env:
+      F180_ANDROID: /android-cache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Build name
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#fission180-}"
+          else
+            tag="$(date -u +%Y%m%d)-${GITHUB_SHA::8}"
+          fi
+          echo "BUILD_TAG=${tag}" >> "$GITHUB_ENV"
+
+      - name: Write the build ids into the Fission 180 module
+        env:
+          CORE_ID: ${{ needs.core.outputs.core }}
+        run: bash tools/fission180/write_build_info.sh --module src/Mod/Fission180 --commit "$GITHUB_SHA" --date "$(date -u +%Y-%m-%d)" --core "$CORE_ID"
+
+      - name: The signing key (from GitHub secrets, for this job only)
+        env:
+          KEYSTORE_B64: ${{ secrets.FISSION180_ANDROID_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.FISSION180_ANDROID_KEYSTORE_PASS }}
+        run: |
+          keys="${RUNNER_TEMP}/f180-keys"
+          rm -rf "${keys}"
+          mkdir -m 700 "${keys}"
+          if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEYSTORE_PASS}" ]; then
+            printf '%s' "${KEYSTORE_B64}" | base64 -d > "${keys}/fission180-debug.keystore"
+            printf '%s\n' "${KEYSTORE_PASS}" > "${keys}/fission180-debug.pass"
+            chmod 600 "${keys}"/*
+            echo "[Fission 180] signing key: from the repository's secrets"
+          else
+            echo "::warning::The secrets FISSION180_ANDROID_KEYSTORE and FISSION180_ANDROID_KEYSTORE_PASS are not set: everything is built, but the APK step stops (it signs only with the kept key). docs/fission180/quest-native/apk-releases.md, \"The signing key\"."
+          fi
+          echo "F180_KEYS=${keys}" >> "$GITHUB_ENV"
+
+      - name: Build and check the APK
+        run: tools/fission180/android/build_all.sh --out "out/Fission180_${BUILD_TAG}-Android-arm64.apk"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/f180-keys"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: Fission180-Android-${{ env.BUILD_TAG }}
+          path: out/*.apk
+          retention-days: 30
+          compression-level: 0
+          overwrite: true
+
   scenarios:
     needs: [matrix, build]
     # skip_scenarios (a build-machine test) never applies to tag builds (they have no inputs)
     if: >-
       ${{ !cancelled() && contains(needs.matrix.outputs.include, 'linux-64')
-      && github.event.inputs.skip_scenarios != 'true' }}
+      && github.event.inputs.skip_scenarios != 'true' && github.event.inputs.android != 'only' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:

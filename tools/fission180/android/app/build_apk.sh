@@ -82,7 +82,9 @@ QPA_PLUGIN_NAME="libplugins_platforms_qtforandroid_${F180_ABI}.so"
 QPA_PLUGIN="${F180_PREFIX}/plugins/platforms/${QPA_PLUGIN_NAME}"
 HOST_PY="${F180_HOST_PYTHON:-$(command -v python3.11 || true)}"
 OUT_DIR="${F180_ANDROID}/apk"
-KEYS="${F180_ANDROID}/keys"
+# (F180_KEYS: a build machine that must not keep the key gives it in a temporary folder; the
+# home server: from GitHub secrets, docs/fission180/quest-native/apk-releases.md)
+KEYS="${F180_KEYS:-${F180_ANDROID}/keys}"
 # The kept key (its file name says "debug" from the first builds; it signs both variants).
 KEYSTORE="${KEYS}/fission180-debug.keystore"
 KEYPASS="${KEYS}/fission180-debug.pass"
