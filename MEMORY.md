@@ -14,8 +14,13 @@ release page. Plan and state: docs/fission180/quest-native/apk-releases.md (rele
 make_release_files 27f6f079ed; the home server builds it with every full release; patch releases repack it; the
 store later, one key for both). [ ] Luca: attach the APK to the 4.5.0 release; then Claude adds its line to the
 release notes (REST PATCH works). [ ] Luca: the two secrets (FISSION180_ANDROID_KEYSTORE base64,
-FISSION180_ANDROID_KEYSTORE_PASS). [ ] Master Control (Luca's computer was offline; a cloud session may not message
-it): the server setup, prompt given to Luca. [ ] Then the job `android`. Windows cache: full build 49905607651 filled
+FISSION180_ANDROID_KEYSTORE_PASS). [x] Master Control set up grid-server (JDK 17, python3.11 + dev headers,
+cmake 3.31, ninja, qemu-user, /android-cache). [x] Job `android` (fission180-build.yml input android no/also/only;
+tools/fission180/android/build_all.sh): runs #31-#35 on grid-server found and fixed the Qt check's false alarms
+(unused PySide parts, by-design header differences), boost/build.sh not executable, GLU under CMake 3.29+
+(OPENGL_GLU_INCLUDE_DIR), /android-cache in FreeCAD's libraries (-ffile-prefix-map for F180_ANDROID); run #35 built
+everything (FreeCAD for Android 19 min) and stopped only at signing: the secrets are not set (values sent to Luca as
+two files 2026-12-17). [ ] Then android=only once more (signed APK, qemu checks), then default `also`. Windows cache: full build 49905607651 filled
 it (Windows 3 h 27 min cold, Linux on grid-server 1 h).
 
 **2026-12-16 20:00 UTC: 0.1.0-beta.4.5.0 PUBLISHED, from its tested build (no second compile; Luca pushed no
