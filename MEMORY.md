@@ -52,8 +52,10 @@ workflow job `tested` (a tag of a released version builds nothing; a tag with a 
 cl.exe with different file times and ccache keyed on it (compiler_check = mtime), so a cache from the other kind
 of runner missed everything. Now compiler_check = content (396283006b): diagnosis runs 49902950141 -> 49906423965,
 runners of the two kinds, 283 of 285 hits. Full build 49905607651 (Linux on grid-server) fills it; [ ] the next
-full build must show ~98 % Windows hits. [ ] Core patch 29 (FeatureThickness recompute freeze at a round's radius). [ ] An `xr` job in CI.
-[ ] First tag run with job `tested` (next patch release): it must build nothing.
+full build must show ~98 % Windows hits: [x] it did (run 50120258000: 98.4 %, Windows 38 min). [ ] Core patch 29 (FeatureThickness recompute freeze at a round's radius). [ ] An `xr` job in CI.
+[ ] First tag run with job `tested` (next patch release): it must build nothing. [ ] Bug-fix patch releases
+do not update the APK yet (only full releases build one): the Quest keeps the last full release's APK until the
+patch repack exists (apk-releases.md).
 
 **2026-12-16: VR merged into develop as VR (beta); 0.1.0-beta.4.5.0 prepared (full build, core `cac9877a23`;
 NOT published: Luca pushes the tag).** Luca: "release 4.4.2 when the tests pass. once those are done, lets merge.
