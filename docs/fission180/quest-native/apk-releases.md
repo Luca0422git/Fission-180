@@ -81,7 +81,10 @@ a pull request):
    `java`, `keytool`; Gradle for Qt's packaging), `python3.11` (+ `python3.11-venv`; the .pyc files
    and FreeCAD's code generators must be 3.11), `cmake` 3.28 or newer, `ninja-build`, `qemu-user`
    (`qemu-aarch64`, for the APK's checks under emulation), `zip`, `unzip`, `xz-utils`, `patch`,
-   `pkg-config`, `autoconf`, `make`, `gcc`/`g++`, `perl`, `git`, `curl`.
+   `pkg-config`, `autoconf`, `make`, `gcc`/`g++`, `perl`, `git`, `curl`, `file`; and for the
+   build-machine Python 3.11.14 that deps/python compiles first (it must import zlib and ssl:
+   the server's first build stopped there, 2026-12-17): `zlib1g-dev`, `libssl-dev`, `libffi-dev`,
+   `libbz2-dev`, `liblzma-dev`, `libsqlite3-dev`, plus `automake`, `libtool`, `m4`.
 3. **Network:** `dl.google.com` (Android's NDK and SDK), `download.qt.io` (Qt for Android, PySide6's
    Android wheels), `github.com` and `conda.anaconda.org` (sources, SWIG): the runner already has the
    open internet.
