@@ -15,12 +15,17 @@ heights: what the exact draft makes of side walls between flat tops and bottoms 
 draft for flat and round faces, draft_walls.py for the others). Where the exact draft does
 something else (a wall ending on a slanted face) the picture is close, and the exact solid
 replaces it as soon as the mouse rests.
+
+An angle steeper than the part can take (a boss's top drawn in to less than nothing): the
+picture stops at the steepest angle it can still show (Picture.trouble, live_stop.py) while
+the angle goes on to the exact limit. Overlay does that for every picture it draws, Press
+Pull's, Shell's and Extrude's too (live_shapes.py).
 """
 
 import math
 
 from . import draft_live_core as core
-from . import edge_kind
+from . import edge_kind, live_stop
 
 try:  # FreeCAD ships numpy; the plain loop is the fallback
     import numpy as _np
@@ -76,6 +81,15 @@ class Picture:
         self.slants, self.line_slants = [], []
         self._prepare(shape)
         self._compile()
+        # what no draft can look like (trouble): the edges' pieces, the walls facing each
+        # other, the part's box (a wall drawn into the part stays inside it); once per picture
+        self.box, self.margin = live_stop.part_box(shape, 2e-4 * diag + 10.0 * self.tol)
+        self._outline = self._walls = None
+        if self._arrays is not None:
+            self._outline = live_stop.Outline(
+                self.line_points, live_stop.pairs_of(self.lines), self.tol
+            )
+            self._walls = self._prepare_walls()
 
     # -- heights and normals ------------------------------------------------------------------
     def height(self, p):
@@ -240,6 +254,9 @@ class Picture:
 
     def _prepare(self, shape):
         done_edges = []
+        # each drafted face's points and triangles, its outward normal when flat, and the
+        # faces beside it that are not drafted (its caps): _prepare_walls
+        self._faces_at = []
         for face in self.drafted:
             neighbours = self._neighbours(shape, face)
             # edges where the face meets a slanted face that is not drafted (its points slide
@@ -278,7 +295,19 @@ class Picture:
                     self.points.append(core.lerp(self.points[base + i], self.points[base + j], t))
                     self.heights.append(0.0)  # on the hinge: it does not move
                     self.terms.append([])
+            first_triangle = len(self.triangles)
             self.triangles += [(a + base, b + base, c + base) for a, b, c in tris]
+            beside = [o for _e, others in neighbours for o in others if not self._is_drafted(o)]
+            self._faces_at.append(
+                (
+                    base,
+                    len(self.points),
+                    first_triangle,
+                    len(self.triangles),
+                    self._flat_normal(face),
+                    beside,
+                )
+            )
             # the face's edges (each once)
             for edge, others in neighbours:
                 if any(edge.isSame(e) for e in done_edges):
@@ -385,14 +414,93 @@ class Picture:
             out.append((p[0] + dx, p[1] + dy, p[2] + dz))
         return out
 
+    def _moved(self, angle, angle2):
+        """(face points, line points) at the angles, numpy, not placed; the last ones are kept
+        (trouble() looks at the points the draw then takes)."""
+        key = (float(angle), None if angle2 is None else float(angle2))
+        memo = getattr(self, "_moved_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
+        faces = self._move_np(self._arrays[0], angle, angle2)
+        lines = self._move_np(self._arrays[1], angle, angle2)
+        self._slide(faces, self.points, self.heights, self.slants, angle, angle2)
+        self._slide(lines, self.line_points, self.line_heights, self.line_slants, angle, angle2)
+        self._moved_memo = (key, (faces, lines))
+        return faces, lines
+
+    def _prepare_walls(self):
+        """[(three points spanning flat face A on one side of the hinge, its outward normal,
+        the points of face B on that side)] for each two flat drafted faces that face each
+        other across a face beside both that is not drafted (a block's front and back under
+        its top): B's points that lie inside the part behind A when nothing is drafted. Drawn
+        in past each other, the top between them would be less than nothing."""
+        walls = []
+        pts = _np.array(self.points, dtype=float).reshape(-1, 3)
+        heights = _np.array(self.heights, dtype=float)
+        flat = []  # (points, outward normal, [best triangle above, below], its caps' hashes)
+        for a0, a1, t0, t1, normal, beside in getattr(self, "_faces_at", []):
+            if normal is None or not beside or t1 <= t0:
+                continue
+            tris = _np.array(self.triangles[t0:t1], dtype=int).reshape(-1, 3)
+            h = heights[tris]
+            area = _np.linalg.norm(
+                _np.cross(pts[tris[:, 1]] - pts[tris[:, 0]], pts[tris[:, 2]] - pts[tris[:, 0]]),
+                axis=1,
+            )
+            best = []
+            for side in ((h >= -self.tol).all(axis=1), (h <= self.tol).all(axis=1)):
+                best.append(tris[_np.argmax(_np.where(side, area, -1.0))] if side.any() else None)
+            hashes = {f.hashCode() for f in beside}
+            flat.append(((a0, a1), _np.array(core.unit(normal)), best, hashes, beside))
+        for ia, (span_a, na, best_a, hashes_a, beside_a) in enumerate(flat):
+            for ib, (span_b, nb, _best_b, hashes_b, beside_b) in enumerate(flat):
+                if ib == ia or float(na @ nb) > -0.5 or not hashes_a & hashes_b:
+                    continue
+                if not any(c.isSame(d) for c in beside_a for d in beside_b):
+                    continue
+                b0, b1 = span_b
+                behind = ((pts[b0:b1] - pts[span_a[0]]) @ na) < -self.tol * 10.0
+                for best, side in zip(best_a, (heights[b0:b1] >= 0.0, heights[b0:b1] < 0.0)):
+                    chosen = _np.nonzero(behind & side)[0] + b0
+                    if best is not None and len(chosen):
+                        walls.append((best, na, chosen))
+        return walls
+
+    def trouble(self, angle, angle2=None):
+        """Why no draft can look like the picture at these angles (None: one can): an edge of
+        a drafted face that turned back on itself (the top of a boss, or of four walls, drawn
+        in to less than nothing), two walls facing each other drawn in past each other, or a
+        wall drawn into the part past the face across (live_stop.py)."""
+        if self._arrays is None or self._outline is None:
+            return None
+        faces, lines = self._moved(angle, angle2)
+        if len(lines) and self._outline.turned(lines):
+            return "an edge turns back on itself"
+        for anchors, normal, others in self._walls or ():
+            a, b, c = faces[anchors]
+            n = _np.cross(b - a, c - a)
+            size = _np.linalg.norm(n)
+            if size < 1e-15:
+                continue
+            n = n / size if float(n @ normal) > 0.0 else -n / size
+            if (((faces[others] - a) @ n) > self.tol * 10.0).any():
+                return "two walls pass through each other"
+        if self.box is not None:
+            # (a flat wall's points that move into the part: the material taken away lies
+            # in the part; past the face across, they come out on the other side)
+            for a0, a1, _t0, _t1, normal, _beside in getattr(self, "_faces_at", []):
+                if normal is None or a1 <= a0:
+                    continue
+                into = ((faces[a0:a1] - self._arrays[0]["p"][a0:a1]) @ _np.array(normal)) < 0.0
+                if into.any() and live_stop.outside_box(faces[a0:a1][into], self.box, self.margin):
+                    return "a wall leaves the part"
+        return None
+
     def points_at(self, angle, angle2=None):
         """(face points, line points) at the angles, in global coordinates, as lists of
         (x, y, z)."""
         if self._arrays is not None:
-            faces = self._move_np(self._arrays[0], angle, angle2)
-            lines = self._move_np(self._arrays[1], angle, angle2)
-            self._slide(faces, self.points, self.heights, self.slants, angle, angle2)
-            self._slide(lines, self.line_points, self.line_heights, self.line_slants, angle, angle2)
+            faces, lines = self._moved(angle, angle2)
             faces, lines = self._place_np(faces), self._place_np(lines)
             return faces.tolist(), lines.tolist()
         faces = self._move_py(self.points, self.heights, self.terms, angle, angle2)
@@ -502,10 +610,12 @@ class Overlay:
         self.root.addChild(lines)
         self.lines = lines
         self.shown = False
-        self.angles = None
+        self.angles = None  # what is drawn (held where the picture stops: live_stop.Stop)
+        self.stop = live_stop.Stop()
 
     def set_pictures(self, pictures):
         """The pictures to draw (their triangles and lines; the points come with show())."""
+        self.stop = live_stop.Stop()
         self.pictures = list(pictures)
         index, counts, base = [], [], 0
         for pic in self.pictures:
@@ -521,8 +631,25 @@ class Overlay:
             self.line_set.numVertices.setValues(0, len(counts), counts)
         self.angles = None
 
+    def _possible(self, values):
+        angle, angle2 = values
+        for pic in self.pictures:
+            trouble = getattr(pic, "trouble", None)
+            if trouble is not None and trouble(angle, angle2) is not None:
+                return False
+        return True
+
     def show(self, angle, angle2=None):
-        """Draw the pictures at the angles (adds the node to the view the first time)."""
+        """Draw the pictures at the angles (adds the node to the view the first time). Live
+        Shapes give the values dict as `angle`. Past what the part can take the pictures stop
+        at the furthest values they can show (live_stop.Stop); `angles` says what is drawn."""
+        shape, numbers = live_stop.flatten((angle, angle2))
+        start = live_stop.rebuild(shape, [0.0] * len(numbers))  # (no change: always possible)
+        drawn = self.stop.at((angle, angle2), self._possible, start)
+        if drawn is not None:
+            angle, angle2 = drawn
+        if self.shown and self.angles == (angle, angle2):
+            return  # (held where the picture stops: it is drawn already)
         faces, lines = [], []
         for pic in self.pictures:
             f, l = pic.points_at(angle, angle2)

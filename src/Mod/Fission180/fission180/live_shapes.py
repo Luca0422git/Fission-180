@@ -19,10 +19,14 @@ Every picture is drawn by draft_live.Overlay (the part's colour with dark edges,
 picked, nodes the dialog owns). Live (below) keeps one per dialog: it hides the preview solid
 while the picture shows, shows the part before the step see-through, and puts everything
 back when the exact solid comes, at OK / Cancel / Undo, or when the value is refused.
+
+A value past what the part can take (a face pushed through the opposite one, a wall thicker
+than half the part, a taper wider than the profile): the picture stops at the furthest value
+it can still show (Mesh.trouble, live_stop.py) while the value goes on to the exact limit.
 """
 
 from . import live_core as core
-from . import log, warn
+from . import live_stop, log, warn
 from .neon_scene_core import Live as LiveColour
 
 try:  # FreeCAD ships numpy; the plain loop is the fallback
@@ -50,6 +54,14 @@ class Mesh:
         self.lines = []  # point counts per polyline
         self._arrays = None
         self._moves = {}  # (_offset_move) rows -> core.offset_move(rows), while building
+        # what no solid can have (trouble): the part's box (unplaced; None: the picture may
+        # leave it) and how far a point may lie outside it (live_stop.part_box), the outlines'
+        # pieces
+        self.size = diag
+        self.box = None
+        self.margin = self.tol
+        self._outline = None
+        self._raw_memo = None  # (coefficient table, unplaced points): trouble() then the draw
 
     def _offset_move(self, rows):
         """core.offset_move(rows), worked out once per set of rows while the picture is built
@@ -83,6 +95,10 @@ class Mesh:
     def compile(self):
         if _np is None:
             return
+        # (the outlines' pieces, for trouble(): once per picture)
+        self._outline = live_stop.Outline(
+            self.line_points, live_stop.pairs_of(self.lines), self.tol
+        )
         self._arrays = [
             (
                 _np.array(self.points, dtype=float).reshape(-1, 3),
@@ -110,19 +126,47 @@ class Mesh:
             ta[g], tb[g] = float(a), float(b)
         return ta, tb
 
+    def _raw(self, ta, tb):
+        """[face points, line points] (numpy, unplaced) for a coefficient table; the last one
+        is kept (trouble() looks at the points the draw then takes)."""
+        key = (tuple(ta), tuple(tb))
+        if self._raw_memo is not None and self._raw_memo[0] == key:
+            return self._raw_memo[1]
+        out = []
+        ca, cb = _np.array(ta), _np.array(tb)
+        for p, a, b, g in self._arrays:
+            if len(p) == 0:
+                out.append(p)
+                continue
+            out.append(p + ca[g][:, None] * a + cb[g][:, None] * b)
+        self._raw_memo = (key, out)
+        return out
+
+    def inside(self, values):
+        """The groups whose points must stay inside the part at these values (box)."""
+        return ()
+
+    def trouble(self, values, _unused=None):
+        """Why no solid can look like the picture at these values (None: it can): an outline
+        that turned back on itself (a face shrank through nothing), or a point that left the
+        part where the picture must stay inside it (live_stop.py)."""
+        if self._arrays is None or self._outline is None:
+            return None
+        faces, lines = self._raw(*self._table(values))
+        if len(lines) and self._outline.turned(lines):
+            return "an outline turns back on itself"
+        groups = self.inside(values)
+        if self.box is not None and groups and len(faces):
+            mask = _np.isin(self._arrays[0][3], list(groups))
+            if mask.any() and live_stop.outside_box(faces[mask], self.box, self.margin):
+                return "it leaves the part"
+        return None
+
     def points_at(self, values, _unused=None):
         """(face points, line points) for the values, in global coordinates (lists)."""
         ta, tb = self._table(values)
         if self._arrays is not None:
-            out = []
-            ca, cb = _np.array(ta), _np.array(tb)
-            for p, a, b, g in self._arrays:
-                if len(p) == 0:
-                    out.append([])
-                    continue
-                q = p + ca[g][:, None] * a + cb[g][:, None] * b
-                out.append(self._place_np(q).tolist())
-            return out[0], out[1]
+            return tuple(self._place_np(q).tolist() if len(q) else [] for q in self._raw(ta, tb))
         faces = self._move_py(self.points, self.pa, self.pb, self.pg, ta, tb)
         lines = self._move_py(self.line_points, self.la, self.lb, self.lg, ta, tb)
         return self._place_py(faces), self._place_py(lines)
@@ -326,6 +370,14 @@ class OffsetPicture(Mesh):
         self._build()
         self._moves, self.info._keys = {}, {}  # (only for the build)
         self.compile()
+        self.box, self.margin = live_stop.part_box(shape, 2e-4 * self.size + 10.0 * self.tol)
+
+    def inside(self, values):
+        """Pushed in, the faces move into the part: they stay inside it (pushed further than
+        the face across, they would come out on the other side)."""
+        if float(values["distance"]) < 0.0:
+            return (self.MOVE, self.POS, self.NEG, self.NEVER)
+        return ()
 
     def _is_moved(self, face):
         return face.hashCode() in self._moved_hashes and any(face.isSame(f) for f in self.moved)
@@ -444,6 +496,11 @@ class ShellPicture(Mesh):
         self._build()
         self._moves, self.info._keys = {}, {}  # (only for the build)
         self.compile()
+        self.box, self.margin = live_stop.part_box(shape, 2e-4 * self.size + 10.0 * self.tol)
+
+    def inside(self, values):
+        """The inside wall lies within the part."""
+        return (self.INNER,)
 
     def _is_opened(self, face):
         return face.hashCode() in self._opened_hashes and any(face.isSame(f) for f in self.opened)
@@ -715,7 +772,9 @@ class Live:
             self.hide()
             return False
         overlay.show(values)
-        self.values = values
+        # (what is drawn: past what the part can take, the furthest values the picture can
+        # show, draft_live.Overlay)
+        self.values = overlay.angles[0] if overlay.angles else values
         self._out_of_the_way(hide, ghost, solid)
         return True
 
@@ -928,7 +987,7 @@ class LivePanel:
                 self.live_solid_objects(),
             ):
                 return False
-            self.live_shown(values)
+            self.live_shown(live.values)  # (held where the picture stops, if past it)
             return True
         except Exception as exc:
             self.live_drop()

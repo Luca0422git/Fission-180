@@ -5,8 +5,9 @@ its lines' points) must lie on the solid the dialog builds for the same value.
 
     freecadcmd -c "from Fission180Tests.headless import live_shapes_check; live_shapes_check.main()"
 
-Prints one line per case: "[Fission 180] live check <label>: worst <mm> over <n> points" and at
-the end "[Fission 180] live check done <cases>". Fission180Tests/unit/test_live_shapes_freecad.py
+Prints one line per case: "[Fission 180] live check <label>: worst <mm> over <n> points" (and
+"[Fission 180] live check stops short <label>: <why>" when the picture would stop before that
+value, which builds: live_stop.py) and at the end "[Fission 180] live check done <cases>". Fission180Tests/unit/test_live_shapes_freecad.py
 runs it when it finds FreeCAD (run_tests.sh gives FISSION180_FC_CMD) and checks the lines.
 """
 
@@ -21,6 +22,10 @@ def _report(label, pic, values, exact):
     pts = faces + lines
     worst = max([exact.distToShape(Part.Vertex(V(*q)))[0] for q in pts] or [1e9])
     print("[Fission 180] live check %s: worst %.9f over %d points" % (label, worst, len(pts)))
+    # a value that builds: the picture must not stop short of it (live_stop.py)
+    trouble = pic.trouble(values)
+    if trouble is not None:
+        print("[Fission 180] live check stops short %s: %s" % (label, trouble))
     return 1
 
 

@@ -3174,7 +3174,8 @@ class BlendPanel(Panel):
         hidden behind the see-through part until the exact one is built. True when shown.
         A size the picture cannot draw (0, a bevel that never reaches the other face), a
         formula that does not work, or a size past the largest that fits (held there before
-        this) shows nothing."""
+        this) shows nothing. A size past what the picture can show before that limit is
+        known stops the picture (not the size) at the largest it can show (fillet_live)."""
         if self._closed or self.formula_error:
             self._hide_live()
             return False
@@ -3183,12 +3184,12 @@ class BlendPanel(Panel):
             if overlay is None:
                 return False
             try:
-                overlay.show(self.spec)
+                overlay.show(self.spec, self._spec_ok)
             except ValueError:
                 self._hide_live()
                 return False
             self._hide_results()
-            self.live_shown(self.spec)
+            self.live_shown(overlay.spec)
             return True
         except Exception as exc:
             self._drop_live()

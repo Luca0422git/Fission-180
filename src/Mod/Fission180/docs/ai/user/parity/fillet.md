@@ -328,6 +328,20 @@ face, at both ends, the quarters and the middle; 3.59 mm at the prism's corners;
 bracket 25 on the base and 15 up a wall 15 high): the exact solid, cut flush, shows when the
 value rests. Worked out once per set of picks (0.3 s for the feet of 36 bosses on a plate).
 
+**Dragged past the largest size** (2026-12-17, Luca: "When trying to fillet past its maximum,
+the live preview overshoots and has strange geometry"): the largest size is found by building
+the step, so on the first drag past it nothing knew it yet and the picture followed the arrow:
+19.64 mm on the four top edges of a 20 mm square prism drew the bands crossing each other, up
+to 51 mm out of the part. Now the picture stops at the largest size it can show
+(`fillet_live.Picture.trouble`, `live_stop.Stop`, found once by bisection over the picture
+alone): a band cut at both its corners into less than nothing (the prism: 10 mm), a band's line
+that turns back (a round on a circle's edge wider than the circle), two rounds of outside edges
+on one face running into each other (a bar's two top edges: half its width), a band leaving
+the part. Only the picture stops: the size, the arrow and OK follow the exact limit as before
+(value_limits), which holds the size when the mouse rests. Rounds of inside corners may overlap
+(two bosses' feet rounded into each other build): not a stop. Chamfer, Press Pull, Shell,
+Extrude's taper and Draft do the same (`live_stop.py`).
+
 ## What the user does (and what Fission 180 does)
 
 | Fusion | Fission 180 |

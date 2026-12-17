@@ -6,7 +6,8 @@ while a size arrow is dragged (fission180/fillet_live.py) for the step's picks a
 point of it compared with the exact result the step built: no point may be farther than `tol`
 (default 0.005 mm) from the result's faces. `sizes` (optional) first changes the step's
 sizes ({"radius": 3} on its first set, {"sets": [{"radius": 2}, ...]}) and rebuilds it, so
-the check also runs at a size the step was not made with.
+the check also runs at a size the step was not made with. The picture must not stop short of
+the step's sizes either (fillet_live.Picture.trouble: a size that builds is one it can show).
 """
 
 import FreeCAD as App
@@ -44,6 +45,13 @@ def op_live_blend_expect(self, step):
     if "Invalid" in list(feature.State) or feature.Shape.isNull():
         raise BuildError("live_blend_expect: %s did not build" % feature.Label)
     picture, spec = fillet_live.picture_of(feature)
+    # a size the step built: the picture must not stop short of it (fillet_live.trouble:
+    # the picture of a size past what fits stops at what it can show, never before)
+    trouble = picture.trouble(spec)
+    if trouble is not None:
+        raise BuildError(
+            "live_blend_expect: the live picture stops short of a size that builds (%s)" % trouble
+        )
     points = picture.points(spec)
     if len(points) < int(step.get("min_points", 4)):
         raise BuildError("live_blend_expect: only %d points" % len(points))

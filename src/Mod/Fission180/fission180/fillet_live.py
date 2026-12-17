@@ -16,11 +16,18 @@ square to the edge at each sample, cut where two picked edges meet: exact for fl
 for a flat face meeting a cylinder, a cone or an extruded wall (the usual cases), close
 elsewhere (a round's corner patch where three rounded edges meet is not drawn); the exact
 solid replaces it as soon as the mouse rests.
+
+A size past what the part can take (Luca, 2026-12-17: 19.64 mm on the top edges of a 20 mm
+square prism drew the bands crossing each other in a pyramid poking out of the top): the
+picture stops at the largest size it can still show (Picture.trouble: a band cut at both its
+corners into less than nothing, a band whose far line turns back on itself, two bands on one
+face running into each other, a band leaving the part; live_stop.Stop) while the size goes on
+to the exact limit (value_limits).
 """
 
 import math
 
-from . import blend, edge_kind, fillet_core, fillet_sets
+from . import blend, edge_kind, fillet_core, fillet_sets, live_stop
 from . import fillet_live_core as core
 
 try:  # FreeCAD ships numpy
@@ -261,6 +268,7 @@ class _Edge:
             self.dirs.append(dirs)
         if len(self.points) < 2:
             raise ValueError("%s: no corner to round" % name)
+        self.faces = faces  # (info.faces_of's order: face 0, face 1)
         self.cols = steps + 1
         self.convex = kinds.pop() if len(kinds) == 1 else None
         self.planes = []  # (plane, rows it cuts)
@@ -336,7 +344,7 @@ class Picture:
             raise ValueError("numpy is not available")
         self.kind = spec.get("kind", "fillet")
         self.placement = placement
-        diag = max(info.shape.BoundBox.DiagonalLength, 1e-3)
+        diag = self.diag = max(info.shape.BoundBox.DiagonalLength, 1e-3)
         self.deflection = max(0.002 * diag, 0.01)
         self.tol = max(1e-5, 1e-6 * diag)
         self.edges = []
@@ -349,6 +357,12 @@ class Picture:
             raise ValueError("nothing to draw")
         self._mitres()
         self._index()
+        # what no solid can have (trouble): the part's box (live_stop.part_box), the bands'
+        # rails along their edges, where each band's line across a flat face meets another's
+        self.box, self.margin = live_stop.part_box(info.shape, 2e-4 * diag + 10.0 * self.tol)
+        self._memo = None
+        self._prepare_checks()
+        self._hits = self._crossings()
 
     def _mitres(self):
         """Where two drawn edges meet, each band is cut at the plane halving the corner.
@@ -469,12 +483,34 @@ class Picture:
             raise ValueError("a distance must be more than 0")
         return (d1, d2) if e.d1_index == 0 else (d2, d1)
 
-    def points(self, spec):
-        """(rows*cols) x 3 numpy array of every band's points for the sizes in `spec`, in
-        global coordinates; ValueError when a size cannot make a band (0 or less), or an
-        inside corner's band would run past the rim of a face it stands on (the exact solid
-        is cut flush there, the picture would hang in the air: bug 5)."""
-        blocks = []
+    @staticmethod
+    def _cut(e, pts):
+        """The band's points past the planes that end it slid back onto them, along the edge
+        (in place); returns which points moved (rows, cols)."""
+        moved = _np.zeros(pts.shape[:2], dtype=bool)
+        for (origin, normal), rows in e.planes:
+            o = _np.array(origin)
+            m = _np.array(normal)
+            sub = pts[rows]
+            d = (sub - o) @ m
+            along = e.T[rows] @ m
+            ok = _np.abs(along) > 1e-9
+            safe = _np.where(ok, along, 1.0)[:, None]
+            past = (d < 0) & ok[:, None]
+            shift = _np.where(past, d / safe, 0.0)
+            pts[rows] = sub - shift[:, :, None] * e.T[rows][:, None, :]
+            moved[rows] |= past
+        return moved
+
+    def _bands(self, spec):
+        """[(points (rows, cols, 3), which were slid back by a plane, (reach on face 0, on
+        face 1) per row)] of every edge for the sizes in `spec`, not placed; the last ones are
+        kept (trouble() looks at the points the draw then takes). ValueError as points()."""
+        shape, numbers = live_stop.flatten(spec)
+        key = (shape, tuple(numbers))
+        if self._memo is not None and self._memo[0] == key:
+            return self._memo[1]
+        bands = []
         for e in self.edges:
             if e.size["kind"] == "ball":
                 r = self._radii(spec, e)
@@ -484,7 +520,8 @@ class Picture:
             elif e.size["kind"] == "conic":
                 a, b = self._conic(spec, e)
                 pts = e.P[:, None, :] + a * e.A + b * e.B
-                reach = (a, b)
+                n = len(e.points)
+                reach = (_np.full(n, float(a)), _np.full(n, float(b)))
             else:
                 a, b = self._distances(spec, e)
                 pts = _np.stack([e.P + a[:, None] * e.I0, e.P + b[:, None] * e.I1], axis=1)
@@ -493,19 +530,204 @@ class Picture:
                 for k in (0, 1):
                     if _np.max(reach[k]) > e.room[k] * (1.0 + 1e-6) + 1e-9:
                         raise ValueError("an inside corner's band runs past a rim")
-            for (origin, normal), rows in e.planes:
-                o = _np.array(origin)
-                m = _np.array(normal)
-                sub = pts[rows]
-                d = (sub - o) @ m
-                along = e.T[rows] @ m
-                ok = _np.abs(along) > 1e-9
-                safe = _np.where(ok, along, 1.0)[:, None]
-                shift = _np.where((d < 0) & ok[:, None], d / safe, 0.0)
-                pts[rows] = sub - shift[:, :, None] * e.T[rows][:, None, :]
-            blocks.append(pts.reshape(-1, 3))
-        out = _np.concatenate(blocks, axis=0)
+            moved = self._cut(e, pts)
+            bands.append((pts, moved, reach))
+        self._memo = (key, bands)
+        return bands
+
+    def points(self, spec):
+        """(rows*cols) x 3 numpy array of every band's points for the sizes in `spec`, in
+        global coordinates; ValueError when a size cannot make a band (0 or less), or an
+        inside corner's band would run past the rim of a face it stands on (the exact solid
+        is cut flush there, the picture would hang in the air: bug 5)."""
+        out = _np.concatenate([pts.reshape(-1, 3) for pts, _m, _r in self._bands(spec)], axis=0)
         return self._place(out)
+
+    # -- what no solid can have ------------------------------------------------------------------
+    def _prepare_checks(self):
+        """Once per picture: each band at a tiny size (its shape without the size), the
+        points of each band on the kept side of the planes cutting its other end there, and
+        its rails along the edge (live_stop.Outline over the band at size 0)."""
+        tiny = max(1e-4 * self.diag, self.tol * 10.0)
+        where, origins, normals = [], [], []  # (each kept point and its plane, flat)
+        for e, start in zip(self.edges, self._starts()):
+            if e.size["kind"] == "ball":
+                ref = e.P[:, None, :] + tiny * e.V
+            elif e.size["kind"] == "conic":
+                ref = e.P[:, None, :] + tiny * (e.A + e.B)
+            else:
+                ref = _np.stack([e.P + tiny * e.I0, e.P + tiny * e.I1], axis=1)
+            self._cut(e, ref)
+            for (origin, normal), rows in e.planes:
+                o, m = _np.array(origin), _np.array(normal)
+                kept = ((ref - o) @ m) >= -self.tol
+                kept[rows] = False  # (the rows it cuts lie on it)
+                index = _np.nonzero(kept.reshape(-1))[0]
+                if len(index):
+                    where.append(start + index)
+                    origins.append(_np.repeat(o[None, :], len(index), axis=0))
+                    normals.append(_np.repeat(m[None, :], len(index), axis=0))
+        self._keeps = None
+        if where:
+            self._keeps = (
+                _np.concatenate(where),
+                _np.concatenate(origins),
+                _np.concatenate(normals),
+            )
+        flat = _np.concatenate(
+            [_np.repeat(e.P[:, None, :], e.cols, axis=1).reshape(-1, 3) for e in self.edges],
+            axis=0,
+        )
+        pairs = []
+        for e, start in zip(self.edges, self._starts()):
+            rows, cols = len(e.points), e.cols
+            pairs += [
+                (start + i * cols + j, start + (i + 1) * cols + j)
+                for i in range(rows - 1)
+                for j in range(cols)
+            ]
+        self._rails = live_stop.Outline(flat, pairs, self.tol)
+
+    def _starts(self):
+        out, base = [], 0
+        for e in self.edges:
+            out.append(base)
+            base += len(e.points) * e.cols
+        return out
+
+    CROSSING_BUDGET = 5000000  # line-segment pairs looked at once per picture (~50 ms)
+
+    def _reach_at(self):
+        """Where each band's reach on each face lies in trouble()'s flat array: edge i, face
+        k, row r at start[i] + k * rows + r."""
+        out, base = [], 0
+        for e in self.edges:
+            out.append(base)
+            base += 2 * len(e.points)
+        return out
+
+    def _crossings(self):
+        """Where the line across a flat face from each sample of an outside edge first meets
+        another picked outside edge whose band lies on that face too (or its own, across a
+        round face): arrays (mine, theirs at the segment's start, at its end, fraction along
+        it, distance) into trouble()'s flat reaches. Two rounds that take away more together
+        than that run into each other (a bar's two top edges rounded by more than half its
+        width: refused); nothing else shows it (their lines do not turn back, nothing leaves
+        the part). Not for inside corners: rounds that add material may overlap (two bosses'
+        feet on a plate, 10 mm apart, rounded by 9 mm: the step builds it, and the picture lay
+        on it). Worked out face by face, all its bands' segments at once."""
+        empty = (_np.zeros(0, dtype=int),) * 3 + (_np.zeros(0), _np.zeros(0))
+        at = self._reach_at()
+        groups = {}  # a flat face's hashCode -> [(edge index, its face k, the face)]
+        for ie, e in enumerate(self.edges):
+            if e.convex is not True:
+                continue
+            for k in (0, 1):
+                face = e.faces[k]
+                try:
+                    if face.Surface.__class__.__name__ != "Plane":
+                        continue
+                    key = face.hashCode()
+                except Exception:
+                    continue
+                groups.setdefault(key, []).append((ie, k, face))
+        near = max(self.tol * 100.0, 1e-6)
+        budget = self.CROSSING_BUDGET
+        found = []
+        for members in groups.values():
+            first = members[0][2]
+            members = [m for m in members if m[2].isSame(first)]
+            try:
+                normal = _np.array(_t(first.Surface.Axis), dtype=float)
+            except Exception:
+                continue
+            normal = normal / max(_np.linalg.norm(normal), 1e-12)
+            u = _np.cross(normal, [1.0, 0.0, 0.0])
+            if _np.linalg.norm(u) < 0.1:
+                u = _np.cross(normal, [0.0, 1.0, 0.0])
+            u = u / _np.linalg.norm(u)
+            basis = _np.stack([u, _np.cross(normal, u)], axis=1)  # 3 x 2
+            # every segment of every band on this face: start, way along, where its band
+            # goes (into the face), and its reaches' places
+            starts, ways, backs, lo, hi = [], [], [], [], []
+            for io, ko, _f in members:
+                o = self.edges[io]
+                if len(o.points) < 2:
+                    continue
+                into = (o.I0 if ko == 0 else o.I1) @ basis
+                starts.append(o.P[:-1] @ basis)
+                ways.append((o.P[1:] - o.P[:-1]) @ basis)
+                backs.append(0.5 * (into[:-1] + into[1:]))
+                rows = _np.arange(len(o.points) - 1)
+                lo.append(at[io] + ko * len(o.points) + rows)
+                hi.append(at[io] + ko * len(o.points) + rows + 1)
+            if not starts:
+                continue
+            a, seg, back = _np.concatenate(starts), _np.concatenate(ways), _np.concatenate(backs)
+            lo, hi = _np.concatenate(lo), _np.concatenate(hi)
+            for ie, k, _f in members:
+                e = self.edges[ie]
+                origin = e.P @ basis
+                way = (e.I0 if k == 0 else e.I1) @ basis
+                n = len(origin)
+                budget -= n * len(a)
+                if budget < 0:
+                    break
+                den = way[:, None, 0] * seg[None, :, 1] - way[:, None, 1] * seg[None, :, 0]
+                w = a[None, :, :] - origin[:, None, :]
+                ok = _np.abs(den) > 1e-12
+                den = _np.where(ok, den, 1.0)
+                dist = (w[..., 0] * seg[None, :, 1] - w[..., 1] * seg[None, :, 0]) / den
+                frac = (w[..., 0] * way[:, None, 1] - w[..., 1] * way[:, None, 0]) / den
+                facing = (way @ back.T) < 0.0  # (its band comes this way: the line leaves)
+                ok &= (dist > near) & (frac >= -1e-9) & (frac <= 1.0 + 1e-9) & facing
+                dist = _np.where(ok, dist, _np.inf)
+                j = _np.argmin(dist, axis=1)
+                rows = _np.arange(n)
+                hit = dist[rows, j]
+                keep = _np.isfinite(hit)
+                if keep.any():
+                    found.append(
+                        (
+                            at[ie] + k * n + rows[keep],
+                            lo[j[keep]],
+                            hi[j[keep]],
+                            _np.clip(frac[rows[keep], j[keep]], 0.0, 1.0),
+                            hit[keep],
+                        )
+                    )
+            if budget < 0:
+                break
+        if not found:
+            return empty
+        return tuple(_np.concatenate([f[i] for f in found]) for i in range(5))
+
+    def trouble(self, spec):
+        """Why no solid can look like the picture at the sizes in `spec` (None: one can): a
+        band cut at its corners into less than nothing (each corner's plane past the other
+        end: the prism's four top edges rounded by more than half its width), a rail that
+        turns back (a round on a circle's edge wider than the circle), two rounds of outside
+        edges on one face running into each other, or a point outside the part. ValueError
+        as points()."""
+        bands = self._bands(spec)
+        flat = _np.concatenate([pts.reshape(-1, 3) for pts, _m, _r in bands], axis=0)
+        if self._keeps is not None:
+            where, origins, normals = self._keeps
+            side = _np.einsum("ij,ij->i", flat[where] - origins, normals)
+            if (side < -self.tol * 10.0).any():
+                return "a band is cut into less than nothing at its corners"
+        moved = _np.concatenate([mv.reshape(-1) for _p, mv, _r in bands], axis=0)
+        if self._rails.turned(flat, skip=moved):
+            return "a band's line turns back on itself"
+        mine, lo, hi, frac, dist = self._hits
+        if len(mine):
+            reach = _np.concatenate([r[k] for _p, _m, r in bands for k in (0, 1)])
+            theirs = reach[lo] * (1.0 - frac) + reach[hi] * frac
+            if (reach[mine] + theirs > dist * (1.0 + 1e-6) + self.tol * 10.0).any():
+                return "two bands run into each other"
+        if live_stop.outside_box(flat, self.box, self.margin):
+            return "a band leaves the part"
+        return None
 
     def _place(self, pts):
         if self.placement is None:
@@ -588,10 +810,12 @@ class Overlay:
         lines.addChild(self.line_set)
         self.root.addChild(lines)
         self.shown = False
-        self.spec = None
+        self.spec = None  # the sizes drawn (held where the picture stops: live_stop.Stop)
+        self.stop = live_stop.Stop()
 
     def set_picture(self, picture):
         self.picture = picture
+        self.stop = live_stop.Stop()
         index = []
         for a, b, c in picture.triangles:
             index += [a, b, c, -1]
@@ -606,9 +830,21 @@ class Overlay:
             self.line_set.coordIndex.setValues(0, len(lines), lines)
         self.spec = None
 
-    def show(self, spec):
+    def _possible(self, spec):
+        return self.picture.trouble(spec) is None
+
+    def show(self, spec, start=None):
         """Draw the bands for the sizes in `spec` (adds the node to the view the first time).
-        ValueError when a size makes no band (the caller hides the picture)."""
+        Past what the part can take they stop at the largest sizes on the way there that they
+        can show (live_stop.Stop: from the sizes drawn last, or from `start`, the sizes of the
+        last preview that worked); `spec` then says what is drawn. ValueError when a size
+        makes no band, or nothing on the way can be drawn (the caller hides the picture)."""
+        drawn = self.stop.at(spec, self._possible, start)
+        if drawn is None:
+            raise ValueError("no size on the way can be drawn")
+        if self.shown and self.spec is not None and drawn is not spec and drawn == self.spec:
+            return  # (held where the picture stops: it is drawn already)
+        spec = drawn
         pts = self.picture.points(spec).tolist()
         self.coords.point.setNum(len(pts))
         if pts:

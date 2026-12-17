@@ -146,6 +146,13 @@ test there only checks that the border is asked for.
   The rule now tells where the cut is: past the edge's end, within the round, is its end;
   beside the edge it ran off (`_round_end`). Before merging such a rule, run the scenarios
   named fillet*, chamfer*, limits_* and the book_* ones with a fillet or chamfer.
+- **A live picture's idea of "impossible": check it against what the step really builds.**
+  (2026-12-17, the pictures dragged past the limit, `live_stop.py`) Two rounds of inside
+  corners that overlap (two bosses' feet 10 mm apart, rounded 9 mm) build, so "two bands on one
+  face must not cross" holds only for outside edges; OpenCASCADE drafts a cylinder past its
+  point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept.
+  Every picture's `trouble()` is also run at sizes the step built (golden `live_blend_expect`,
+  `live_shapes_check`, `live_stop_check`'s "short"): a picture may stop late, never early.
 - **OpenCASCADE's offsets turn a round wall inside out and call the result valid.**
   (2026-12-16, Shell) An inside wall thicker than a round's radius is offset through the axis
   and out the other side: a 12 mm wall in a cylinder of radius 10 came back as a hole of radius

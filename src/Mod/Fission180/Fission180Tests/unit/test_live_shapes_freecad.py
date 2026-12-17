@@ -40,6 +40,12 @@ class LivePicturesOnExactSolids(unittest.TestCase):
         self.assertIsNotNone(done, self.output[-2000:])
         self.assertGreaterEqual(int(done.group(1)), 40)
 
+    def test_no_picture_stops_short_of_a_value_that_builds(self):
+        """A picture stops where no solid can look like it (live_stop.py): never before a
+        value the exact solid is built for."""
+        short = re.findall(r"live check stops short (.+?): ([^\n]+)", self.output)
+        self.assertEqual(short, [])
+
     def test_every_picture_lies_on_its_solid(self):
         found = re.findall(r"live check (.+?): worst ([0-9.e+-]+) over (\d+) points", self.output)
         self.assertGreaterEqual(len(found), 40, self.output[-2000:])
