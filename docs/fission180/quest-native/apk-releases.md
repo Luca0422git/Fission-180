@@ -28,9 +28,10 @@ of the release:
 | 0.1.0-beta.4.5.0's APK built in a session from the release commit (02eebfcdf2): check_apk, qemu Android 14 and 10 46/46 each; sha256 c2db8dfd...5ffc6f, versionCode 263510152. A session cannot upload it (its network passes only JSON to GitHub): sent to Luca, who attaches it to the release page | Claude, Luca | 2026-12-17 |
 | The signing key as two GitHub Actions secrets | Luca | done 2026-12-17 |
 | The home server set up for the Android build (below) | Master Control | done 2026-12-16 |
-| Job `android` in `fission180-build.yml` (home server only; `tools/fission180/android/build_all.sh`), on by default (`android: also`); the release step waits for it and attaches the APK | Claude | done 2026-12-17: run #38 (50118841607), signed, check_apk, qemu Android 14 and 10 46/46, 6 minutes |
+| Job `android` in `fission180-build.yml` (home server only; `tools/fission180/android/build_all.sh`), on by default (`android: also`); the release step waits for it and attaches the APK | Claude | done 2026-12-17: run #38 (50118841607), signed, check_apk, qemu Android 14 and 10 46/46, 6 minutes; full build #39 (50120258000) green with it, the dry-run release lists the APK |
+| A tag build that compiles itself (no tested build of its commit) builds the APK too (`android` also runs on a tag push when `tested` found no build) | Claude | done 2026-12-17 |
 | `tested_build.py` and the release from a tested build take the APK (its artifact Fission180-Android-*, renamed; a failed `android` job refuses the build) | Claude | done |
-| The patch release repacks the base release's APK (new `fission.zip`, `zipalign`, `apksigner`) on GitHub's Ubuntu runner (it has Java and Android's build-tools) | Claude | after the secrets |
+| The patch release repacks the base release's APK (new `fission.zip`, `zipalign`, `apksigner`) on GitHub's Ubuntu runner (it has Java and Android's build-tools) | Claude | next |
 | The update check on Android offers the APK (`update_core` layout `android`, the app's install intent: `REQUEST_INSTALL_PACKAGES`, a `FileProvider`) | Claude, then a headset test by Luca | later |
 
 ## The Meta Horizon Store (later; Luca has a developer account)

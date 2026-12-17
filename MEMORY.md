@@ -12,16 +12,25 @@ Android 14 and 10 46/46 each; sha256 c2db8dfd...5ffc6f, versionCode 263510152, s
 cannot upload release files (its proxy passes only JSON bodies to GitHub), so it was sent to Luca to attach to the
 release page. Plan and state: docs/fission180/quest-native/apk-releases.md (releases carry role `apk`,
 make_release_files 27f6f079ed; the home server builds it with every full release; patch releases repack it; the
-store later, one key for both). [ ] Luca: attach the APK to the 4.5.0 release; then Claude adds its line to the
-release notes (REST PATCH works). [ ] Luca: the two secrets (FISSION180_ANDROID_KEYSTORE base64,
-FISSION180_ANDROID_KEYSTORE_PASS). [x] Master Control set up grid-server (JDK 17, python3.11 + dev headers,
+store later, one key for both). [ ] Luca (optional): attach the APK to the 4.5.0 release; then Claude adds its
+line to the release notes (REST PATCH works). [x] Master Control set up grid-server (JDK 17, python3.11 + dev headers,
 cmake 3.31, ninja, qemu-user, /android-cache). [x] Job `android` (fission180-build.yml input android no/also/only;
 tools/fission180/android/build_all.sh): runs #31-#35 on grid-server found and fixed the Qt check's false alarms
 (unused PySide parts, by-design header differences), boost/build.sh not executable, GLU under CMake 3.29+
 (OPENGL_GLU_INCLUDE_DIR), /android-cache in FreeCAD's libraries (-ffile-prefix-map for F180_ANDROID); run #35 built
-everything (FreeCAD for Android 19 min) and stopped only at signing: the secrets are not set (values sent to Luca as
-two files 2026-12-17). [ ] Then android=only once more (signed APK, qemu checks), then default `also`. Windows cache: full build 49905607651 filled
-it (Windows 3 h 27 min cold, Linux on grid-server 1 h).
+everything (FreeCAD for Android 19 min) and stopped only at signing: the secrets were not set yet. [x] Luca added
+the secrets. #36: Fission180XR's log folder missing (fixed); #37: the Android 14 qemu check failed with the
+server's QEMU 6.2 (libicu not found through APEX; reproduced here with Ubuntu 22.04's static 6.2, passes with 8.2.2):
+build_all.sh now fetches a pinned static QEMU 8.2.2 (sha256-checked) into /android-cache/tools (a7010343b6).
+[x] #38 (50118841607) GREEN in 6 min: signed (c8a9a1ef...), check_apk, qemu 14 and 10 46/46. [x] Default
+`android: also` (3e65ea2f73); the release job waits for it. [x] Full build #39 (50120258000, develop 3e65ea2f73)
+ALL GREEN: android on grid-server 6 min, Linux on grid-server 47 min, Windows 38 min (was 3 h 27 min cold:
+ccache 2558/2600 = 98.4 % hits with compiler_check=content, on another runner image date than the one that filled
+it), 9/9 scenario parts, dry-run release lists the APK with the installer, portable, AppImage and quick update;
+whole run 1 h 46 min. Release from a tested build takes it too (gh run download 'Fission180-*', renamed
+Fission180_v<version>-Android-arm64.apk). A tag build that compiles (no tested build) now builds the APK as well
+(android job also on push when tested.run is empty). [ ] Patch releases repack the base APK; in-app update on
+Android; store prep (apk-releases.md).
 
 **2026-12-16 20:00 UTC: 0.1.0-beta.4.5.0 PUBLISHED, from its tested build (no second compile; Luca pushed no
 tag).** Test build run 49829013696 on develop 02eebfcdf2 (both platforms, all 9 scenario parts green, tests run
