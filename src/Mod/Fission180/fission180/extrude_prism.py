@@ -64,7 +64,7 @@ def tapered(face, vec, taper_deg):
 
     def drafted(wire):
         try:
-            top = wire.makeOffset2D(delta, 2, False, False, False)
+            top = _loop_offset(wire, delta)
         except Exception:
             raise PrismError(
                 "The taper angle is too steep for this profile over %.4g mm: the profile "
@@ -79,6 +79,26 @@ def tapered(face, vec, taper_deg):
             continue
         solid = solid.cut(drafted(wire))
     return solid
+
+
+def _loop_offset(wire, distance):
+    """The closed loop `wire` moved `distance` away from what it encloses (negative: towards
+    it), sharp corners kept. OpenCASCADE's offset of a lone wire of one edge (a circle) goes
+    by which way the wire runs, and a hole's circle runs the other way: it shrank under a
+    widening taper, so a thin wall around a circle lost its thickness and a narrowing one
+    broke it (2026-12-17, found with the live picture's check). The way it went is checked by
+    the area the loop encloses, as _offset_region does for faces."""
+    top = wire.makeOffset2D(distance, JOIN, False, False, False)
+    if abs(distance) < TOL:
+        return top
+    try:
+        before = abs(Part.Face(wire).Area)
+        after = abs(Part.Face(top if top.ShapeType == "Wire" else Part.Wire(top.Edges)).Area)
+    except Exception:
+        return top
+    if (after > before) != (distance > 0):
+        top = wire.makeOffset2D(-distance, JOIN, False, False, False)
+    return top
 
 
 def merged_faces(faces):

@@ -2282,8 +2282,14 @@ class ExtrudePanel(
 
     # -- the live picture (live_shapes.ExtrudePicture) --------------------------------------------
     def _live_options(self):
-        """The options the preview is built with, when the picture can show them (distances,
-        no taper widening the extrusion, no taper on a thin wall), else None."""
+        """The options the preview is built with, when the picture can show them (distances;
+        a thin wall the same on both sides; no taper on a thin wall along open curves, which
+        leans sideways instead of growing), else None. What the picture cannot show exactly
+        for some values (a taper on an outline with a sharp corner at a curve, past where a
+        piece of it shrinks to nothing) it says itself (live_shapes.ExtrudePicture.fits).
+        Until 0.1.0-beta.4.5.0 a negative taper had no picture and a positive one was drawn
+        narrowing (Luca, 2026-12-17: "The live view of dragging the angle on an extrude is
+        reversed to the actual end product")."""
         if not self.profiles or self._closed:
             return None
         if self.formula_error:
@@ -2295,9 +2301,14 @@ class ExtrudePanel(
         two = o["direction"] == "two_sides"
         if o["extent"] != "distance" or (two and o["extent2"] != "distance"):
             return None
+        if o["thin"] and two:
+            first = (o["wall_location"], float(o["wall_thickness"]))
+            if first != (o["wall_location2"], float(o["wall_thickness2"])):
+                return None  # (the picture draws side one's wall on both sides)
         tapers = [float(o["taper"])] + ([float(o["taper2"])] if two else [])
-        if any(t < 0.0 for t in tapers) or (o["thin"] and any(abs(t) > 1e-12 for t in tapers)):
-            return None  # FreeCAD's widening taper is not the offset outline the picture draws
+        if o["thin"] and any(abs(t) > 1e-12 for t in tapers):
+            if any(extrude.is_curve(p) for p in extrude.normalize(self.profiles)):
+                return None
         if o["start"] == "object" and not o.get("start_object"):
             return None
         return o
@@ -2308,7 +2319,7 @@ class ExtrudePanel(
             return None
         profiles = extrude.normalize(self.profiles)
         sign = extrude._sign1(profiles, o)
-        return value_limits.make_key(
+        key = value_limits.make_key(
             "extrude-live",
             [(obj.Name, sub, obj.Shape) for obj, sub in profiles],
             o["direction"],
@@ -2317,22 +2328,35 @@ class ExtrudePanel(
             [o.get(k) for k in ("wall_location", "wall_thickness")],
             o["operation"] == "cut",
         )
+        if self._live_merges(o) and self._live_pieces(key, profiles, o) > 1:
+            key = key + ("merged",)  # (live_make: profiles that touch, as one outline)
+        return key
+
+    @staticmethod
+    def _live_merges(o):
+        """True when profiles that touch are tapered as one outline (extrude.tapers_as_one):
+        a taper, no thin wall."""
+        if o["thin"]:
+            return False
+        tapers = [o["taper"]] + ([o["taper2"]] if o["direction"] == "two_sides" else [])
+        return any(abs(float(t)) > 1e-12 for t in tapers)
+
+    def _live_pieces(self, key, profiles, o):
+        """How many faces the profile has (kept per key: asked on every mouse move)."""
+        kept = self.__dict__.get("_live_pieces_of")
+        if kept is None or kept[0] != key:
+            kept = self._live_pieces_of = (key, len(extrude.section_faces(profiles, o)))
+        return kept[1]
 
     def live_make(self):
         o = self._live_options()
-        profiles = extrude.normalize(self.profiles)
-        sign = extrude._sign1(profiles, o)
-        faces = extrude.section_faces(profiles, o)
-        return [live_shapes.ExtrudePicture(faces, extrude.profile_normal(profiles) * sign)]
+        return [live_shapes.extrude_picture(self.profiles, o, self._live_merges(o))[0]]
 
     def live_values(self):
         o = self._live_options()
         if o is None:
             return {}
-        profiles = extrude.normalize(self.profiles)
-        sign = extrude._sign1(profiles, o)
-        start = extrude.start_offset_of(profiles, o) * sign
-        return {"ends": live_shapes.extrude_ends(o, start)}
+        return live_shapes.extrude_picture_values(self.profiles, o)
 
     def live_hide_objects(self):
         return [self.target] if self.target is not None else []
