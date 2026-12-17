@@ -155,13 +155,18 @@ def settle(doc):
 
 def _follow_counts(doc):
     """A pattern of bodies whose quantity follows a parameter gets as many copy bodies as
-    its count is now (pattern.follow_counts). True when bodies were added or removed."""
+    its count is now (pattern.follow_counts); a pattern of components as many copies, and a
+    captured move of a component with a parameter in its values puts the component where
+    the move now takes it (pattern._follow_components). True when anything changed."""
+    changed = False
     try:
         from . import pattern
 
-        return pattern.follow_counts(doc)
+        changed = pattern._follow_components(doc) or changed
+        changed = pattern.follow_counts(doc) or changed
     except Exception:
-        return False
+        pass
+    return changed
 
 
 def _keep_splits(doc):

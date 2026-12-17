@@ -160,8 +160,6 @@ time you start it, but treat that as a safety net, not a plan.
   ("Width=5mm"; a name there must start with "="). Fission 180's own tools (slots, polygons,
   arcs, 2-Point Circle) and Sketch Dimension take it. *Workaround:* make the parameter first,
   or type it into the dimension afterwards.
-- **Rectangular Pattern takes its second direction from the Direction 2 box only** (Fusion takes
-  two edges in a row). *Workaround:* click the Direction 2 box, then the second edge.
 - **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
 - **Duplicate With Joints refuses a screw put in by Hardware.** *Workaround:* put the other
   screws in with Hardware too ("All holes like it"), or joint the screw by hand (J) first.
@@ -174,8 +172,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **A step made on a body of another component** is listed in that component's timeline, not
   the active one's as in Fusion (a note says so on OK). *Workaround:* activate that component,
   or the design's top row, to see the step.
-- **The Move dialog and a pattern of components take a parameter's value once** and do not
-  follow it later. *Workaround:* type the parameter again after changing it.
 - **Hardware**: a nut or washer cannot be clicked onto a screw, a sketch point is no place for a
   part, and there is no preview under the pointer. *Workaround:* click the face or the round
   edge the part sits on, or press OK without a place and move the part.

@@ -23,7 +23,11 @@ What is built (one step per body, all sharing a MoveId, so the dialog edits them
          at that point of the timeline (later steps of the original do not change the copy;
          edits to earlier ones do) and moves the copy; a new body starts from it.
 The movement itself is stored as numbers (a placement), like Fusion's Move feature: it does
-not follow the points or axis picked when it was made.
+not follow the points or axis picked when it was made. A value typed as a parameter or a
+formula ("width", "width * 2") does follow it, as in Fusion: the formula is kept on the step
+as an expression on a property of its own (FORMULA_PROPS), so FreeCAD recomputes the step
+when the parameter changes, and the step works its movement out again from the dialog's
+choices with the values the formulas give now (follow_formulas).
 """
 
 import math
@@ -63,6 +67,20 @@ DEFAULTS = {
 }
 NUMBERS = ("dx", "dy", "dz", "rx", "ry", "rz", "angle", "px", "py", "pz")
 POINTS = ("pivot", "axis_point", "axis_dir", "from_point", "to_point")
+# A value given as a parameter or formula: the property of the step that carries it as an
+# expression (made only for the values that have one)
+FORMULA_PROPS = {
+    "dx": ("FormulaDx", "App::PropertyDistance"),
+    "dy": ("FormulaDy", "App::PropertyDistance"),
+    "dz": ("FormulaDz", "App::PropertyDistance"),
+    "rx": ("FormulaRx", "App::PropertyAngle"),
+    "ry": ("FormulaRy", "App::PropertyAngle"),
+    "rz": ("FormulaRz", "App::PropertyAngle"),
+    "angle": ("FormulaAngle", "App::PropertyAngle"),
+    "px": ("FormulaPx", "App::PropertyDistance"),
+    "py": ("FormulaPy", "App::PropertyDistance"),
+    "pz": ("FormulaPz", "App::PropertyDistance"),
+}
 
 
 class MoveError(ValueError):
@@ -77,6 +95,10 @@ def with_defaults(options):
     merged = dict(DEFAULTS)
     merged.update(options or {})
     merged["bodies"] = list(merged.get("bodies") or [])
+    # value key -> the parameter or formula typed for it (the value then follows it)
+    merged["expressions"] = {
+        k: v for k, v in dict(merged.get("expressions") or {}).items() if (v or "").strip()
+    }
     return merged
 
 
@@ -233,6 +255,7 @@ class MoveFeature:
             raise
 
     def _build(self, obj):
+        follow_formulas(obj)
         base = obj.BaseFeature
         shape = base.Shape if base is not None else None
         # (faces counted, not listed: 0.15 s for 8,500 faces on every rebuild)
@@ -270,6 +293,7 @@ class CopyFeature:
         _properties(obj, "Move")
 
     def execute(self, obj):
+        follow_formulas(obj)
         source = obj.Source
         if source is None:
             return  # the original was deleted: the copy keeps its shape, as in Fusion
@@ -320,9 +344,8 @@ def copy_body(step):
     return None
 
 
-def read(step):
-    """Dialog options of a Move/Copy (all its steps), and the steps."""
-    steps = steps_of(getattr(step, "MoveId", ""), step.Document) or [step]
+def _options_of(step):
+    """The dialog's choices a step was built with (its numbers as the formulas give them now)."""
     meta = bodies.load_meta(step, META)
     options = with_defaults({})
     for key in ("move_type", "axis_label", "from_label", "to_label") + NUMBERS:
@@ -331,6 +354,63 @@ def read(step):
     for key in POINTS:
         if meta.get(key) is not None:
             options[key] = list(meta[key])
+    options["expressions"] = {
+        k: v for k, v in dict(meta.get("expressions") or {}).items() if k in NUMBERS and v
+    }
+    for key, prop in formula_values(step).items():
+        options[key] = prop
+    return options
+
+
+def formula_values(step):
+    """{value key: its value now} for the values of `step` that follow a parameter or formula."""
+    found = {}
+    try:
+        engine = dict(step.ExpressionEngine)
+        names = step.PropertiesList
+    except Exception:
+        return found
+    for key, (prop, _kind) in FORMULA_PROPS.items():
+        if prop in names and prop in engine:
+            value = getattr(step, prop)
+            found[key] = float(getattr(value, "Value", value))
+    return found
+
+
+def follow_formulas(obj):
+    """A step with a value that follows a parameter or formula: its movement worked out again
+    from the dialog's choices with the values the formulas give now (FreeCAD evaluated the
+    expressions just before this recompute). Nothing for a step of plain numbers."""
+    if not formula_values(obj):
+        return
+    place = transform(_options_of(obj))
+    if not obj.Movement.isSame(place, 1e-12):
+        obj.Movement = place
+
+
+def _bind_formulas(step, options):
+    """Each value typed as a parameter or formula goes on the step as an expression (on a
+    property of its own); a value that became a plain number loses its expression."""
+    from . import preview
+
+    exprs = options.get("expressions") or {}
+    engine = dict(step.ExpressionEngine)
+    for key, (prop, kind) in FORMULA_PROPS.items():
+        text = (exprs.get(key) or "").strip()
+        if text:
+            if prop not in step.PropertiesList:
+                step.addProperty(kind, prop, "Move", "The %s value, following its formula" % key)
+            if prop not in engine:
+                setattr(step, prop, float(options[key]))
+            preview.set_formula(step, prop, text)
+        elif prop in step.PropertiesList and prop in engine:
+            step.setExpression(prop, None)
+
+
+def read(step):
+    """Dialog options of a Move/Copy (all its steps), and the steps."""
+    steps = steps_of(getattr(step, "MoveId", ""), step.Document) or [step]
+    options = _options_of(step)
     options["copy"] = is_copy(step)
     found = []
     for s in steps:
@@ -363,6 +443,9 @@ def _meta(options):
     for key in POINTS:
         value = options[key]
         meta[key] = [float(c) for c in value] if value is not None else None
+    exprs = {k: v for k, v in (options.get("expressions") or {}).items() if k in NUMBERS and v}
+    if exprs:
+        meta["expressions"] = exprs
     return meta
 
 
@@ -403,6 +486,7 @@ def build(options, steps=None, move_id=None, name="Move"):
         if step.MoveId != move_id:
             step.MoveId = move_id
         bodies.save_meta(step, META, meta)
+        _bind_formulas(step, options)
         result.append(step)
     return result
 

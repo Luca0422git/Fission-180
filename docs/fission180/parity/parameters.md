@@ -107,8 +107,10 @@ reserved.
   parameter stays).
 - A pattern of bodies takes a plain number as its quantity (FreeCAD cannot add bodies while
   it rebuilds; the modify builder's item).
-- The Move dialog, Joint offsets and other fields without a stored formula take a
-  parameter's value when it is typed and do not follow it afterwards.
+- Joint offsets and other fields without a stored formula take a parameter's value when it
+  is typed and do not follow it afterwards. (The Move dialog's values follow it since the
+  known-issues pass of 2026-12-17, for bodies, copies and captured moves of components; a
+  Move of faces still takes the value once.)
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10

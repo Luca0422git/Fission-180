@@ -946,6 +946,9 @@ class SketchRectangularPattern(_PatternTool):
             "direction_type2": "one",
         }
         self.directions = {DIRECTION: -1, DIRECTION2: -2}  # the sketch's X and Y
+        # Fusion takes two lines in a row for the directions: after Direction 1 the next line
+        # is Direction 2, until a line was picked for Direction 2 (its x puts it back)
+        self.direction2_chosen = False
 
     def prompt(self):
         if not self.objects:
@@ -991,15 +994,27 @@ class SketchRectangularPattern(_PatternTool):
                 self.say("the two directions run the same way: pick another line.")
         except Exception:
             pass
-        self.field = OBJECTS
+        if name == DIRECTION2:
+            self.direction2_chosen = True
+        self.field = self.field_after(name)
         self._default_values()
         self._changed()
+
+    def field_after(self, name):
+        """The box the next click goes to once `name` took a line: Direction 2 right after
+        Direction 1 (Fusion's Directions box takes two edges in a row), unless Direction 2
+        was picked already or there is nothing to repeat yet (then the Objects)."""
+        if name == DIRECTION and self.objects and not self.direction2_chosen:
+            return DIRECTION2
+        return OBJECTS
 
     def reset_direction(self, name):
         """The x beside a direction: back to the sketch's axis."""
         self.directions[name] = -1 if name == DIRECTION else -2
         if name == DIRECTION and self.directions.get(DIRECTION2) == PERPENDICULAR:
             self.directions[DIRECTION2] = -2
+        if name == DIRECTION2:
+            self.direction2_chosen = False
         self.field = OBJECTS
         self._default_values()
         self._changed()
