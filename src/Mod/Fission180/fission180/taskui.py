@@ -635,6 +635,16 @@ def box_click_taken(seconds=0.5):
     return time.time() - BOX_TAKEN["time"] < seconds
 
 
+def _doc_alive(doc):
+    """The document is still open (a closed one raises on any attribute)."""
+    if doc is None:
+        return True  # (a panel with no document: nothing to check)
+    try:
+        return doc.Name in App.listDocuments()
+    except Exception:
+        return False
+
+
 def _alive(widget):
     """False once Qt deleted the widget (its 3D view closed with the document)."""
     try:
@@ -2223,8 +2233,33 @@ class Panel:
 
     def finish(self):
         """Another command is starting: keep this edit if it is valid, else drop it."""
+        if not _doc_alive(getattr(self, "doc", None)):
+            self._drop_with_design()
+            return
         if not self.accept():
             self.reject()
+
+    def _drop_with_design(self):
+        """The design was closed under the dialog (a drawing's Table dialog open, the design
+        closed): there is nothing to keep or rebuild, the panel only goes. Accepting it
+        recomputed the deleted design ("Cannot access attribute 'Label' of deleted object",
+        bug hunt round 7)."""
+        for step in (
+            lambda: self._timer.stop(),
+            self.cleanup,
+            self._remove_typing,
+        ):
+            try:
+                step()
+            except Exception:
+                pass
+        if _OPEN["dialog"] is self:
+            _OPEN["dialog"] = None
+        try:
+            Gui.Control.closeDialog()
+        except Exception:
+            pass
+        log("%s closed with its design" % getattr(self, "title", "dialog"))
 
     def _close(self):
         if _OPEN["dialog"] is self:

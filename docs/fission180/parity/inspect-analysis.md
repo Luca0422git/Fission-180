@@ -118,7 +118,7 @@ pictures were copied.
 | Fusion | Source | Fission 180 |
 |---|---|---|
 | Each component's bodies in a colour of their own; Shift+N again: their appearances | Autodesk (shortcut), Forum | Same, display only (nothing in the design or the undo history); the INSPECT entry is ticked while on. Bodies under an analysis keep the analysis. |
-| Right-click a component > Cycle Component Color | Forum | Not built. |
+| Right-click a component > Cycle Component Color | Forum | Same: the next colour no other component has, one undo step; a copy shows its original's colour and cycles with it (see appearance.md, row 18). |
 
 ## How it maps onto FreeCAD
 
@@ -147,7 +147,7 @@ pictures were copied.
 - **Stripe look.** Fusion draws its stripes from an environment picture on the GPU;
   Fission 180's striped ball is a model of it (Guess), worked out per point on the CPU, so on
   very coarse triangles the stripes can look slightly stepped (High Quality helps).
-- **Cycle Component Color** (right-click) not built. Include Sharp Curves draws the sharp
+- Include Sharp Curves draws the sharp
   inner edges as red lines; Fusion may colour the faces next to them instead (not found).
 - Isocurve lines and comb teeth are drawn on the surface, not lifted towards the camera:
   on a face seen almost edge-on a line can dip behind it.
