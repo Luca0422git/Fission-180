@@ -67,10 +67,6 @@ time you start it, but treat that as a safety net, not a plan.
   seconds, with no progress note.
 - **Seam lines** show on round faces and where the halves of the Saturn V's thruster cones meet;
   a click on such a line while sketching projects it. *Workaround:* click a little beside it.
-- **A construction plane cannot be resized by dragging it** (Fusion can). A plane made on a
-  face is drawn about the size of that face; one made from an origin plane keeps its own size.
-  *Workaround:* hide the planes (the Construction folder's eye) when one is in the way.
-
 - **Convert Mesh (Prismatic) merges flat faces only**: round areas (holes, bosses, domes) stay
   made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
   just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and

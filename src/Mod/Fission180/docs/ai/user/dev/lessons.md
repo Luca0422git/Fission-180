@@ -427,9 +427,11 @@ test there only checks that the border is asked for.
   shown again after opening) FreeCAD 1.1.4's `App.addDocumentObserver` knows no
   `slotFinishRestoreDocument` (`src/App/DocumentObserverPython.cpp` lists the slots it calls):
   a method of that name is never run (`undo_fast._Watch` and `joints._DeleteWatch` have one).
-  For "a design was opened": `slotCreatedDocument` marks it, `slotActivateDocument` (the end of
-  `openDocuments`) acts, plus a `QTimer.singleShot(0)` for what FreeCAD's window side does after
-  (`hidden_helpers.py`, `plane_size.py`, `legacy.py`). FreeCAD's restore also switches a hidden
+  For "a design was opened or reverted" use `doc_opened.on_opened(callback)`: an opening is
+  `slotCreatedDocument`, then `slotActivateDocument` at the end of `openDocuments` (plus a
+  moment later for what FreeCAD's window side does after); a Revert (`doc.restore()`, no new
+  design, no activation) is objects made while `doc.Restoring`, and the callback waits for the
+  flag to go off (FreeCAD runs Qt's events while it reads a file). FreeCAD's restore also switches a hidden
   `Part2DObjectPython` helper back on with no Python on the stack (Visibility saved false in
   both XML files): hide it again there, and keep the design unmarked (`Gui` document's
   `Modified`).
