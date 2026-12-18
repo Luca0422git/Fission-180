@@ -509,6 +509,12 @@ class SurfacePanel(BodyPanel):
         """What a click on (obj, short) means for box `name`, or None (with a word why)."""
         _n, _label, _role, accepts, _empty = self._box_spec(name)
         short = _short(short)
+        if short.startswith("Vertex") and "point" not in accepts and set(accepts) & set(
+            ("curve", "sketch_curve", "edge", "free_edge")
+        ):
+            # a closed curve's seam point (FreeCAD puts one on every circle, at 0 degrees;
+            # Fusion's circles have none): a click there means the curve
+            short = _closed_curve_at(obj, short) or short
         if (
             ("curve" in accepts or "sketch_curve" in accepts)
             and point is not None
@@ -1126,6 +1132,24 @@ class SurfacePanel(BodyPanel):
         return bodies.active_body(self.doc) or (found[0] if found else None)
 
 
+def _closed_curve_at(obj, short):
+    """"EdgeN" of the one closed curve whose seam point is `short` ("VertexM") on `obj`, or
+    None (a corner of two curves, a sketch point)."""
+    try:
+        shape = obj.Shape
+        vertex = shape.Vertexes[int(short[6:]) - 1]
+        using = [
+            i
+            for i, edge in enumerate(shape.Edges)
+            if any(v.isSame(vertex) for v in edge.Vertexes)
+        ]
+        if len(using) == 1 and shape.Edges[using[0]].isClosed():
+            return "Edge%d" % (using[0] + 1)
+    except Exception:
+        pass
+    return None
+
+
 def _planar(obj, short):
     try:
         return obj.Shape.getElement(short).Surface.TypeId == "Part::GeomPlane"
@@ -1153,8 +1177,187 @@ def _centre(shapes):
 
 
 # -- CREATE: Extrude -------------------------------------------------------------------------------
-class ExtrudePanel(SurfacePanel):
+class _HeldNumber(value_limits.LimitedValues):
+    """A number dragged or typed past what the picks can take stops at the furthest one that
+    works and the dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py); a
+    number from a formula is explained, with that limit. Thicken (the thickness), Offset and
+    Extend (the distance) share it: `limited` names the option, `limited_box` the picks it
+    depends on, `limit_works` builds a value."""
+
+    limited = "distance"  # the option held (or a tuple of them)
+    limited_box = "faces"
+    limited_label = "Distance"  # (or {option: label})
+    limited_units = {}  # {option: "deg"}; "mm" otherwise
+
+    def _limited(self):
+        return self.limited if isinstance(self.limited, tuple) else (self.limited,)
+
+    def build_form(self):
+        self.limit_init()
+        super().build_form()
+
+    def finish_layout(self):
+        super().finish_layout()
+        self.limit_label = value_limits.note_label()  # "Largest that fits here: ..."
+        self.layout.addRow(self.limit_label)
+
+    # -- a number past what fits (value_limits.LimitedValues) ---------------------------------------
+    def limit_key(self, what):
+        options = {k: v for k, v in self.options.items() if k != what}
+        picks = [(o, sub) for o, sub in self.picks.get(self.limited_box) or []]
+        # the picked objects' shapes as they are (faces_of() makes new copies every call:
+        # the key would change on every drag step and the limit be searched again)
+        shapes = [getattr(o, "Shape", None) for o, _sub in picks]
+        return value_limits.make_key(self.kind, picks, shapes, options, what)
+
+    def limit_works(self, what):
+        raise NotImplementedError
+
+    def limit_value(self, what):
+        return float(self.options.get(what, 0.0))
+
+    def limit_name(self, what):
+        if isinstance(self.limited_label, dict):
+            return self.limited_label.get(what, what)
+        return self.limited_label
+
+    def limit_unit(self, what):
+        return self.limited_units.get(what, "mm")
+
+    def limit_set(self, what, value):
+        self.options[what] = float(value)
+        field = self.number_fields.get(what)
+        if isinstance(field, taskui.DistanceField):
+            value_limits.show_held(self.limit_shower, what, field, field.value(), value)
+        handle = self.handles.get(what)
+        if handle is not None:
+            try:
+                handle.set_distance(self._arrow_of(value))
+            except Exception:
+                pass
+        self.dirty = True
+
+    def _arrow_of(self, value):
+        return value
+
+    def _number(self, key, value):
+        if key in self._limited() and not self._closed:
+            source = "formula" if self.formulas.get(key) else "typed"
+            held = self.limit_edit(key, float(value), source)
+            if held != value:
+                field = self.number_fields.get(key)
+                if isinstance(field, taskui.DistanceField):
+                    value_limits.show_held(self.limit_shower, key, field, value, held)
+                value = held
+        super()._number(key, value)
+
+    def _dragged(self, key, value):
+        if key in self._limited() and not self._closed:
+            try:
+                wanted = self.handle_value(key, value)
+                held = self.limit_edit(key, wanted, "dragged")
+                if held != wanted:
+                    handle = self.handles.get(key)
+                    if handle is not None:
+                        handle.set_distance(self._arrow_of(held))  # stops at the limit
+                    if abs(float(self.options.get(key, 0.0)) - held) < 1e-12:
+                        self.show_status()  # held there: nothing to rebuild
+                        return
+                    value = self._arrow_of(held)
+            except Exception as exc:
+                warn("%s limit: %s" % (self.title, exc))
+        super()._dragged(key, value)
+
+    def _recompute(self):
+        if self.limit_waits():
+            return  # the search of the furthest that fits rebuilds when it ends
+        super()._recompute()
+        if self._closed:
+            return
+        try:
+            for _ in range(3):
+                text = self.error or (self.failure() if not self.waiting else "")
+                held = self.limit_refuse(text) if text else None
+                if held != "again":
+                    break
+                super()._recompute()  # held at the furthest that fits: rebuild with it
+                if self._closed:
+                    return
+            if held == "later":
+                self.dirty = True  # looked for one trial per event-loop turn; built when found
+            elif not text and not self.waiting and self.step is not None:
+                self.limit_good()
+        except Exception as exc:
+            warn("%s limit: %s" % (self.title, exc))
+
+    def accept(self):
+        self.limit_accept()  # a limit search still running ends now
+        try:
+            if not self._closed and self.dirty:
+                self._timer.stop()
+                self._recompute()  # a number past what fits is held at the limit here
+            return super().accept()
+        finally:
+            self.limit_accepted()
+
+    def cleanup(self):
+        self.limit_cancel()
+        value_limits.busy(self, False)
+        super().cleanup()
+
+    def show_status(self):
+        try:
+            self._show_status_now()
+        finally:
+            self.limit_ok_state()  # OK greyed while a refusal no value can cure stays
+
+    def _show_status_now(self):
+        super().show_status()
+        try:
+            if self.limit_searching():
+                # the refused value is about to be held at the limit: say what happens
+                self.message.setText("")
+                value_limits.show_note(getattr(self, "limit_label", None), self.limits.note)
+                return
+            text = self.message.text()
+            if text.startswith("⚠ "):
+                hinted = self.limit_hint(text[2:])
+                if hinted != text[2:]:
+                    self.message.setText("⚠ " + hinted)
+            value_limits.show_note(
+                getattr(self, "limit_label", None), "" if text else self.limits.note
+            )
+        except Exception as exc:
+            warn("%s note: %s" % (self.title, exc))
+
+    def picks_changed(self, name):
+        if getattr(self, "limits", None) is not None:
+            self.limits.note = ""  # a limit found for the old picks no longer applies
+        super().picks_changed(name)
+
+
+class ExtrudePanel(_HeldNumber, SurfacePanel):
+    """Extrude. A taper angle past what the profile can take (it would shrink a curve past
+    its centre, or the whole profile to nothing) stops at the furthest one that works
+    (_HeldNumber)."""
+
     kind = "extrude"
+    limited = ("taper", "taper2")
+    limited_box = "profile"
+    limited_label = {"taper": "Taper Angle", "taper2": "Taper Angle Two"}
+    limited_units = {"taper": "deg", "taper2": "deg"}
+
+    def limit_works(self, what):
+        refs = self.refs()
+        lists = [list(surface._flat(refs.get(k))) for k in ("refs", "refs2", "refs3")]
+        base = dict(self.options)
+
+        def works(value):
+            options = core.with_defaults("extrude", dict(base, **{what: float(value)}))
+            return surface._c_extrude(None, None, options, lists) is not None
+
+        return works
+
     boxes = (
         ("profile", "Profiles", "refs", ("curve", "sketch", "planar_face"), "Select profiles"),
         (
@@ -1541,8 +1744,27 @@ def _radial(edge, point, axis):
 
 
 # -- CREATE: Sweep --------------------------------------------------------------------------------
-class SweepPanel(SurfacePanel):
+class SweepPanel(_HeldNumber, SurfacePanel):
+    """Sweep. A Taper Angle past what the profile can take (it would shrink to nothing before
+    the end of the path) stops at the furthest one that works (_HeldNumber)."""
+
     kind = "sweep"
+    limited = ("taper",)
+    limited_box = "profile"
+    limited_label = {"taper": "Taper Angle"}
+    limited_units = {"taper": "deg"}
+
+    def limit_works(self, what):
+        refs = self.refs()
+        lists = [list(surface._flat(refs.get(k))) for k in ("refs", "refs2", "refs3")]
+        base = dict(self.options)
+
+        def works(value):
+            options = core.with_defaults("sweep", dict(base, **{what: float(value)}))
+            return surface._c_sweep(None, None, options, lists) is not None
+
+        return works
+
     boxes = (
         ("profile", "Profile", "refs", ("curve", "sketch"), "Select curves"),
         ("path", "Path", "refs2", ("curve", "sketch"), "Select the path"),
@@ -2006,7 +2228,10 @@ class PatchPanel(SurfacePanel):
 
 
 # -- CREATE: Ruled ---------------------------------------------------------------------------------
-class RuledPanel(SurfacePanel):
+class RuledPanel(_HeldNumber, SurfacePanel):
+    """Ruled. A distance past what the edges can take (a band into a round edge past its
+    centre) stops at the furthest one that works (_HeldNumber)."""
+
     kind = "ruled"
     boxes = (
         ("edges", "Edges", "refs", ("curve", "sketch"), "Select edges"),
@@ -2015,6 +2240,18 @@ class RuledPanel(SurfacePanel):
     single = ("direction",)
     chain_boxes = ("edges",)
     default_box = "distance"
+    limited_box = "edges"
+
+    def limit_works(self, what):
+        refs = self.refs()
+        lists = [list(surface._flat(refs.get(k))) for k in ("refs", "refs2", "refs3")]
+        base = dict(self.options)
+
+        def works(value):
+            options = core.with_defaults("ruled", dict(base, **{what: float(value)}))
+            return surface._c_ruled(None, None, options, lists) is not None
+
+        return works
 
     def build_rows(self):
         self.box("edges")
@@ -2109,11 +2346,21 @@ class RuledPanel(SurfacePanel):
 
 
 # -- CREATE: Offset --------------------------------------------------------------------------------
-class OffsetPanel(SurfacePanel):
+class OffsetPanel(_HeldNumber, SurfacePanel):
+    """Offset. A distance past what the faces can take (a round face offset towards its
+    centre past its radius) stops at the furthest one that works (_HeldNumber)."""
+
     kind = "offset"
     boxes = (("faces", "Faces", "refs", ("face",), "Select faces"),)
     chain_boxes = ("faces",)
     default_box = "distance"
+
+    def limit_works(self, what):
+        from . import surface_geom as g
+
+        faces = self.faces("faces")
+        kind = self.options.get("offset_type", "sharp")
+        return lambda value: g.offset_faces(faces, value, kind) is not None
 
     def build_rows(self):
         self.box("faces")
@@ -2148,33 +2395,16 @@ class OffsetPanel(SurfacePanel):
 
 
 # -- CREATE: Thicken -------------------------------------------------------------------------------
-class ThickenPanel(SurfacePanel, value_limits.LimitedValues):
+class ThickenPanel(_HeldNumber, SurfacePanel):
     """Thicken. A thickness dragged or typed past what the faces can take stops at the
-    thickest one that works and the dialog says so (Luca, 2026-10-21; Fusion refuses it:
-    value_limits.py); a thickness from a formula is explained, with that limit."""
+    thickest one that works and the dialog says so (_HeldNumber)."""
 
     kind = "thicken"
     boxes = (("faces", "Faces", "refs", ("face",), "Select faces"),)
     chain_boxes = ("faces",)
     default_box = "thickness"
-
-    def build_form(self):
-        self.limit_init()
-        super().build_form()
-
-    def finish_layout(self):
-        super().finish_layout()
-        self.limit_label = value_limits.note_label()  # "Largest that fits here: ..."
-        self.layout.addRow(self.limit_label)
-
-    # -- a thickness past what fits (value_limits.LimitedValues) ------------------------------------
-    def limit_key(self, what):
-        options = {k: v for k, v in self.options.items() if k != what}
-        picks = [(o, sub) for o, sub in self.picks.get("faces") or []]
-        # the picked objects' shapes as they are (faces_of() makes new copies every call:
-        # the key would change on every drag step and the limit be searched again)
-        shapes = [getattr(o, "Shape", None) for o, _sub in picks]
-        return value_limits.make_key("thicken", picks, shapes, options, what)
+    limited = "thickness"
+    limited_label = "Thickness"
 
     def limit_works(self, what):
         from . import surface_geom as g
@@ -2184,122 +2414,8 @@ class ThickenPanel(SurfacePanel, value_limits.LimitedValues):
         kind = self.options.get("thicken_type", "sharp")
         return lambda value: g.thicken(faces, value, direction, kind) is not None
 
-    def limit_value(self, what):
-        return float(self.options.get(what, 0.0))
-
-    def limit_name(self, what):
-        return "Thickness"
-
-    def limit_set(self, what, value):
-        self.options[what] = float(value)
-        field = self.number_fields.get(what)
-        if isinstance(field, taskui.DistanceField):
-            value_limits.show_held(self.limit_shower, what, field, field.value(), value)
-        handle = self.handles.get(what)
-        if handle is not None:
-            try:
-                handle.set_distance(self._arrow_of(value))
-            except Exception:
-                pass
-        self.dirty = True
-
     def _arrow_of(self, value):
         return value / 2.0 if self.options.get("direction") == "symmetric" else value
-
-    def _number(self, key, value):
-        if key == "thickness" and not self._closed:
-            source = "formula" if self.formulas.get(key) else "typed"
-            held = self.limit_edit(key, float(value), source)
-            if held != value:
-                field = self.number_fields.get(key)
-                if isinstance(field, taskui.DistanceField):
-                    value_limits.show_held(self.limit_shower, key, field, value, held)
-                value = held
-        super()._number(key, value)
-
-    def _dragged(self, key, value):
-        if key == "thickness" and not self._closed:
-            try:
-                wanted = self.handle_value(key, value)
-                held = self.limit_edit(key, wanted, "dragged")
-                if held != wanted:
-                    handle = self.handles.get(key)
-                    if handle is not None:
-                        handle.set_distance(self._arrow_of(held))  # stops at the limit
-                    if abs(float(self.options.get(key, 0.0)) - held) < 1e-12:
-                        self.show_status()  # held there: nothing to rebuild
-                        return
-                    value = self._arrow_of(held)
-            except Exception as exc:
-                warn("%s limit: %s" % (self.title, exc))
-        super()._dragged(key, value)
-
-    def _recompute(self):
-        if self.limit_waits():
-            return  # the search of the thickest that fits rebuilds when it ends
-        super()._recompute()
-        if self._closed:
-            return
-        try:
-            for _ in range(3):
-                text = self.error or (self.failure() if not self.waiting else "")
-                held = self.limit_refuse(text) if text else None
-                if held != "again":
-                    break
-                super()._recompute()  # held at the thickest that fits: rebuild with it
-                if self._closed:
-                    return
-            if held == "later":
-                self.dirty = True  # looked for one trial per event-loop turn; built when found
-            elif not text and not self.waiting and self.step is not None:
-                self.limit_good()
-        except Exception as exc:
-            warn("%s limit: %s" % (self.title, exc))
-
-    def accept(self):
-        self.limit_accept()  # a limit search still running ends now
-        try:
-            if not self._closed and self.dirty:
-                self._timer.stop()
-                self._recompute()  # a thickness past what fits is held at the limit here
-            return super().accept()
-        finally:
-            self.limit_accepted()
-
-    def cleanup(self):
-        self.limit_cancel()
-        value_limits.busy(self, False)
-        super().cleanup()
-
-    def show_status(self):
-        try:
-            self._show_status_now()
-        finally:
-            self.limit_ok_state()  # OK greyed while a refusal no thickness can cure stays
-
-    def _show_status_now(self):
-        super().show_status()
-        try:
-            if self.limit_searching():
-                # the refused thickness is about to be held at the limit: say what happens
-                self.message.setText("")
-                value_limits.show_note(getattr(self, "limit_label", None), self.limits.note)
-                return
-            text = self.message.text()
-            if text.startswith("⚠ "):
-                hinted = self.limit_hint(text[2:])
-                if hinted != text[2:]:
-                    self.message.setText("⚠ " + hinted)
-            value_limits.show_note(
-                getattr(self, "limit_label", None), "" if text else self.limits.note
-            )
-        except Exception as exc:
-            warn("%s note: %s" % (self.title, exc))
-
-    def picks_changed(self, name):
-        if getattr(self, "limits", None) is not None:
-            self.limits.note = ""  # a limit found for the old faces no longer applies
-        super().picks_changed(name)
 
     def build_rows(self):
         self.box("faces")
@@ -2432,12 +2548,34 @@ class UntrimPanel(SurfacePanel):
 
 
 # -- MODIFY: Extend --------------------------------------------------------------------------------
-class ExtendPanel(SurfacePanel):
+class ExtendPanel(_HeldNumber, SurfacePanel):
+    """Extend. A distance past what the face can take (a round face carried on round onto
+    itself) stops at the furthest one that works (_HeldNumber)."""
+
     kind = "extend"
     boxes = (("edges", "Edges", "refs", ("free_edge",), "Select edges"),)
     chain_boxes = ("edges",)
     chain_label = "Enable Chaining"
     default_box = "distance"
+    limited_box = "edges"
+
+    def limit_works(self, what):
+        from . import surface_geom as g
+
+        picks = list(self.picks.get("edges") or [])
+        kind = self.options.get("extend_type", "natural")
+        alignment = self.options.get("alignment", "free")
+        if not picks:
+            return lambda value: True
+        obj = picks[0][0]
+        target = surface.whole_shape(obj) if not hasattr(obj, "Shape") else obj.Shape
+        edges = [surface._matching(target, surface.element_of(o, sub), "Edge")
+                 for o, sub in picks]
+
+        def works(value):
+            return g.extend(target, edges, value, kind, alignment) is not None
+
+        return works
 
     def build_rows(self):
         self.box("edges")
