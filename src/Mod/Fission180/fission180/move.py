@@ -6,6 +6,10 @@ Options (dict, see DEFAULTS):
   bodies       the bodies to move (Move Object: Bodies)
   move_type    free | translate | rotate | point_to_point | point_to_position
   dx, dy, dz   distances along the design's X, Y, Z (free, translate)
+  direction    translate: "design" (Fusion's Design XYZ: dx, dy, dz) or "pick" (Fusion's Pick
+               Direction: `distance` along `dir_vec`, the edge or axis picked; dir_label
+               names it). Positive goes along the arrow drawn (direction_of: an axis's own
+               way; an edge the way it rises along the design axis it runs most along)
   rx, ry, rz   angles about X, Y, Z through the pivot, in degrees (free); turned about X
                first, then Y, then Z
   pivot        [x, y, z] the point free rotations turn about (the middle of the bodies)
@@ -63,10 +67,17 @@ DEFAULTS = {
     "px": 0.0,
     "py": 0.0,
     "pz": 0.0,
+    "direction": "design",
+    "dir_vec": None,
+    "dir_label": "",
+    "distance": 0.0,
     "copy": False,
 }
-NUMBERS = ("dx", "dy", "dz", "rx", "ry", "rz", "angle", "px", "py", "pz")
-POINTS = ("pivot", "axis_point", "axis_dir", "from_point", "to_point")
+DIRECTIONS = ("design", "pick")
+NUMBERS = ("dx", "dy", "dz", "rx", "ry", "rz", "angle", "px", "py", "pz", "distance")
+POINTS = ("pivot", "axis_point", "axis_dir", "from_point", "to_point", "dir_vec")
+# the choices kept as text on a step (its meta), with the numbers and the points
+TEXTS = ("move_type", "axis_label", "from_label", "to_label", "direction", "dir_label")
 # A value given as a parameter or formula: the property of the step that carries it as an
 # expression (made only for the values that have one)
 FORMULA_PROPS = {
@@ -80,11 +91,12 @@ FORMULA_PROPS = {
     "px": ("FormulaPx", "App::PropertyDistance"),
     "py": ("FormulaPy", "App::PropertyDistance"),
     "pz": ("FormulaPz", "App::PropertyDistance"),
+    "distance": ("FormulaDistance", "App::PropertyDistance"),
 }
 # The values each move type uses (a formula left in a field of another type is not kept)
 USED = {
     "free": ("dx", "dy", "dz", "rx", "ry", "rz"),
-    "translate": ("dx", "dy", "dz"),
+    "translate": ("dx", "dy", "dz", "distance"),
     "rotate": ("angle",),
     "point_to_point": (),
     "point_to_position": ("px", "py", "pz"),
@@ -147,6 +159,15 @@ def transform(options):
     """The movement as a placement in design coordinates (applied to the whole body)."""
     options = with_defaults(options)
     kind = options["move_type"]
+    if kind == "translate" and options.get("direction") == "pick":
+        way = _vec(options.get("dir_vec"))
+        if way is None:
+            raise NeedsPick("Select the edge or axis to move along.")
+        if way.Length < 1e-12:
+            raise MoveError("That direction has no length.")
+        return App.Placement(
+            App.Vector(way).normalize() * float(options["distance"]), App.Rotation()
+        )
     if kind == "translate":
         return App.Placement(
             App.Vector(options["dx"], options["dy"], options["dz"]), App.Rotation()
@@ -366,7 +387,7 @@ def _options_of(step):
     """The dialog's choices a step was built with (its numbers as the formulas give them now)."""
     meta = bodies.load_meta(step, META)
     options = with_defaults({})
-    for key in ("move_type", "axis_label", "from_label", "to_label") + NUMBERS:
+    for key in TEXTS + NUMBERS:
         if key in meta:
             options[key] = meta[key]
     for key in POINTS:
@@ -454,7 +475,7 @@ def check(options):
 
 def _meta(options):
     meta = {"v": 1}
-    for key in ("move_type", "axis_label", "from_label", "to_label"):
+    for key in TEXTS:
         meta[key] = options[key]
     for key in NUMBERS:
         meta[key] = float(options[key])
@@ -703,6 +724,42 @@ def axis_of(obj, sub):
         if hasattr(surface, "Axis") and hasattr(surface, "Center"):
             return App.Vector(surface.Center), App.Vector(surface.Axis).normalize()
     return None
+
+
+def positive_way(direction):
+    """`direction` (normalized) turned, if need be, so that it rises along the design axis it
+    runs most along: an edge along X moves towards +X for a positive Distance, as the X
+    arrow of Design XYZ does, whichever end the kernel starts the edge at. Ties go to X,
+    then Y. (Fusion's own rule for an edge is not documented: its arrow shows the way; so
+    does Fission 180's.)"""
+    way = App.Vector(direction)
+    if way.Length < 1e-12:
+        return way
+    way.normalize()
+    parts = (way.x, way.y, way.z)
+    biggest = max(abs(c) for c in parts)
+    for c in parts:
+        if abs(c) >= biggest - 1e-9:
+            return way if c > 0 else way * -1.0
+    return way
+
+
+def direction_of(obj, sub):
+    """The way Pick Direction moves along: an origin or construction axis its own way, a
+    straight edge (of a body or a sketch) along it, a round edge or face along its axis
+    (positive_way). Design coordinates, normalized, or None."""
+    if obj is None:
+        return None
+    found = axis_of(obj, sub)
+    if found is None:
+        return None
+    way = App.Vector(found[1])
+    if way.Length < 1e-12:
+        return None
+    way.normalize()
+    if obj.TypeId in ("App::Line", "PartDesign::Line", "Part::DatumLine") and not sub:
+        return way  # an axis has a way of its own (+X, +Y, +Z for the origin's)
+    return positive_way(way)
 
 
 def angle_between(a, b):

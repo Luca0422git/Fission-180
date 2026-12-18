@@ -3040,7 +3040,7 @@ def exportable(doc, names=None, shown_only=True):
     for obj in mesh_bodies(doc):
         if names is not None and obj.Name not in names:
             continue
-        if names is None and shown_only and not bodies.is_shown(obj):
+        if names is None and shown_only and not bodies.on_screen(obj):
             continue
         if obj.Mesh.CountFacets:
             found.append(obj)

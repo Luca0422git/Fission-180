@@ -216,7 +216,7 @@ def exportable_bodies(doc, selected_only=False, names=None, meshes=True):
     for body in bodies.present_bodies(doc):  # (a Combine's used-up tools are not exported)
         if names is not None and body.Name not in names:
             continue
-        if names is None and not bodies.is_shown(body):
+        if names is None and not bodies.on_screen(body):  # (also not in a hidden component)
             continue
         if bodies.has_solid(body):
             found.append(body)

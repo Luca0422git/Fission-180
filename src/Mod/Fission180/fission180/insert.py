@@ -1329,15 +1329,22 @@ def plane_frame(target):
     obj, short = target
     if not short:
         return obj.getGlobalPlacement()
-    face = obj.Shape.getElement(short)
+    face = obj.Shape.getElement(short).copy()
+    try:
+        # A step's shape is in its body's coordinates: a body in a moved or turned component
+        # put the canvas where the face would be with the component at the origin (insert /
+        # export hunt, 2026-12-18); the canvas stands in the design's coordinates.
+        parent = obj.getParentGeoFeatureGroup()
+        if parent is not None:
+            face.transformShape(parent.getGlobalPlacement().toMatrix(), True)
+    except Exception as exc:
+        warn("canvas: the face's component was not taken into account (%s)" % exc)
     surface = face.Surface
     rotation = surface.Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
         rotation = rotation.multiply(App.Rotation(App.Vector(1, 0, 0), 180))
-    # Shapes of a body's step are in design coordinates already (PartDesign bodies have
-    # no placement of their own in Fission 180), so the face's centre is the frame's origin.
     return App.Placement(face.CenterOfMass, rotation)
 
 
@@ -1360,10 +1367,13 @@ CANVAS_PROPS = (
 )
 
 
-def make_canvas(doc, path, pixels, frame, size, label=None):
-    """A canvas: an image plane on `frame` (a Placement), `size` = (width, height) mm at scale
-    1. The image file is copied into the design (ImageData), so the design opens with its
-    canvas on another machine or after the picture was moved."""
+def make_canvas(doc, path, pixels, frame, size, label=None, container=None):
+    """A canvas: an image plane on `frame` (a Placement, design coordinates), `size` = (width,
+    height) mm at scale 1. The image file is copied into the design (ImageData), so the design
+    opens with its canvas on another machine or after the picture was moved. `container`: the
+    component the canvas belongs to (Fusion lists canvases in their component's Canvases
+    folder and moves them with it): it goes in there, its frame in the component's own
+    coordinates."""
     if not path or not os.path.isfile(path):
         raise InsertError("The image was not found: %s" % (path or "(no file)"))
     if os.path.splitext(path)[1].lower() not in IMAGE_EXTENSIONS:
@@ -1385,9 +1395,27 @@ def make_canvas(doc, path, pixels, frame, size, label=None):
     obj.ScaleX = obj.ScaleY = 1.0
     obj.CanvasOpacity = 50
     obj.DisplayThrough = True
+    if container is not None:
+        container.addObject(obj)
+        frame = container.getGlobalPlacement().inverse().multiply(frame)
     obj.PlaneFrame = frame
     apply_canvas(obj)
     return obj
+
+
+def canvas_frame(obj):
+    """The plane a canvas sits on, in design coordinates (its PlaneFrame is in its component's
+    own coordinates when it belongs to one)."""
+    import FreeCAD as App
+
+    frame = App.Placement(obj.PlaneFrame)
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+        if parent is not None:
+            return parent.getGlobalPlacement().multiply(frame)
+    except Exception as exc:
+        warn("canvas: its component's place was not read (%s)" % exc)
+    return frame
 
 
 def _image_kept_in_file(obj):
@@ -1510,7 +1538,7 @@ def canvas_point(obj, point):
     """A design point projected onto the canvas's plane (where a click landed on it)."""
     import FreeCAD as App
 
-    placement = obj.Placement
+    placement = obj.getGlobalPlacement()
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     delta = App.Vector(*point) - placement.Base
     return App.Vector(*point) - normal * delta.dot(normal)

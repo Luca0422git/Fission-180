@@ -50,8 +50,11 @@ MOVE_TYPES = [
 # Fusion's Move Object: bodies here, components in component_move_ui.ComponentMovePanel
 # (the dialog switches between the two when the choice changes).
 MOVE_OBJECTS = [("Bodies", "bodies"), ("Components", "components"), ("Faces", "faces")]
+# Fusion's Translate > Direction: Design XYZ (the X / Y / Z Distances) or Pick Direction (an
+# edge or axis, then one Distance along it). Fusion's third, Component XYZ, is not built.
+DIRECTIONS = [("Design XYZ", "design"), ("Pick Direction", "pick")]
 # The values that stay when Move Object changes (Fusion keeps the move type and values).
-CARRIED = ("move_type",) + move.NUMBERS
+CARRIED = ("move_type", "direction") + move.NUMBERS
 AXES = (App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(0, 0, 1))
 COLORS = ((0.90, 0.30, 0.30), (0.35, 0.80, 0.35), (0.30, 0.55, 1.0))
 HOVER = Live((1.0, 0.85, 0.35), "hot")
@@ -698,6 +701,7 @@ class MovePanel(BodyPanel):
             self.options.update(carry)  # the move type and values kept from Move Object
         self.triad = None
         self.turn_handle = None
+        self.dir_handle = None  # Pick Direction's arrow (handles3d.LinearHandle)
         self.axis_picker = None
         # The value box beside the handle in use (Fusion): one per field, made once.
         self.value_boxes = ValueBoxes(self)
@@ -764,6 +768,15 @@ class MovePanel(BodyPanel):
         self.move_type, _ = self.combo(
             "Move Type", MOVE_TYPES, self.options["move_type"], self._type_changed
         )
+        self.direction, self.direction_caption = self.combo(
+            "Direction", DIRECTIONS, self.options["direction"], self._direction_changed
+        )
+        self.selection_box("dir", "Edge / Axis")
+        self.distance = DistanceField(
+            self.options["distance"], on_change=lambda v: self._field("distance", v)
+        )
+        self.distance_caption = QtWidgets.QLabel("Distance")
+        self.layout.addRow(self.distance_caption, self.distance.widget)
         self._pivot_form()
         self.distance_fields = []
         self.distance_captions = []
@@ -811,6 +824,7 @@ class MovePanel(BodyPanel):
             zip(("dx", "dy", "dz"), self.distance_fields),
             **dict(zip(("rx", "ry", "rz"), self.angle_fields)),
             angle=self.angle,
+            distance=self.distance,
             **dict(zip(("px", "py", "pz"), self.position_fields)),
         )
         from . import preview
@@ -828,6 +842,8 @@ class MovePanel(BodyPanel):
             from . import hole_common
 
             hole_common.set_combo(self.move_type, self.options["move_type"])
+            hole_common.set_combo(self.direction, self.options["direction"])
+            self.distance.set_value(self.options["distance"])
             for field, key in zip(self.distance_fields, ("dx", "dy", "dz")):
                 field.set_value(self.options[key])
             for field, key in zip(self.angle_fields, ("rx", "ry", "rz")):
@@ -854,6 +870,7 @@ class MovePanel(BodyPanel):
         "px": "X",
         "py": "Y",
         "pz": "Z",
+        "distance": "Distance",
     }
 
     def _expressions(self):
@@ -916,8 +933,13 @@ class MovePanel(BodyPanel):
         self.pivot_done.setVisible(pivoting)
         for field, caption in zip(self.pivot_fields, self.pivot_captions):
             self.show_row(field.widget, caption, pivoting)
+        picking = kind == "translate" and self.options["direction"] == "pick"
+        self.show_row(self.direction, self.direction_caption, kind == "translate")
+        self.show_row(self.fields["dir"].widget, self.captions["dir"], picking)
+        self.show_row(self.distance.widget, self.distance_caption, picking)
         for field, caption in zip(self.distance_fields, self.distance_captions):
-            self.show_row(field.widget, caption, kind in ("free", "translate"))
+            shown = kind == "free" or (kind == "translate" and not picking)
+            self.show_row(field.widget, caption, shown)
         for field, caption in zip(self.angle_fields, self.angle_captions):
             self.show_row(field.widget, caption, kind == "free")
         self.show_row(self.fields["axis"].widget, self.captions["axis"], kind == "rotate")
@@ -991,6 +1013,7 @@ class MovePanel(BodyPanel):
         self.fields["to_point"].set_text(
             self.options["to_label"] if self.options["to_point"] else ""
         )
+        self.fields["dir"].set_text(self.options["dir_label"] if self.options["dir_vec"] else "")
 
     def _field(self, key, value):
         self._guarded(lambda: self._typed(key, value))
@@ -1001,6 +1024,18 @@ class MovePanel(BodyPanel):
         self.options[key] = float(value)
         self.changed()
         self._place_handles()
+
+    def _direction_changed(self):
+        """Translate's Direction: Design XYZ or Pick Direction (then the edge or axis box
+        waits for its click once the objects are picked)."""
+        self.options["direction"] = self.direction.currentData() or "design"
+        self._update_visibility()
+        if self._moving() and self._next_box():
+            self.activate(self._next_box())
+        elif self.active not in self._boxes():
+            self.activate("objects")
+        self._make_handles()
+        self.changed()
 
     def _type_changed(self):
         self.options["move_type"] = self.move_type.currentData()
@@ -1168,6 +1203,12 @@ class MovePanel(BodyPanel):
         kind = self.options["move_type"]
         if kind == "rotate" and self.options["axis_dir"] is None:
             return "axis"
+        if (
+            kind == "translate"
+            and self.options["direction"] == "pick"
+            and self.options["dir_vec"] is None
+        ):
+            return "dir"
         if kind in ("point_to_point", "point_to_position") and self.options["from_point"] is None:
             return "from_point"
         if kind == "point_to_point" and self.options["to_point"] is None:
@@ -1179,6 +1220,8 @@ class MovePanel(BodyPanel):
         boxes = ["objects"]
         if kind == "rotate":
             boxes.append("axis")
+        if kind == "translate" and self.options["direction"] == "pick":
+            boxes.append("dir")
         if kind == "point_to_point":
             boxes += ["from_point", "to_point"]
         if kind == "point_to_position":
@@ -1197,6 +1240,9 @@ class MovePanel(BodyPanel):
         elif name == "axis":
             self.options["axis_point"] = self.options["axis_dir"] = None
             self.options["axis_label"] = ""
+        elif name == "dir":
+            self.options["dir_vec"] = None
+            self.options["dir_label"] = ""
         else:
             self.options[name] = None
             self.options[name.replace("point", "label")] = ""
@@ -1234,6 +1280,13 @@ class MovePanel(BodyPanel):
                 self.activate(self._next_box())
             self._make_handles()
             self.changed()
+            return
+        if self.active == "dir":
+            step = self._step_of(bodies.body_of(obj))
+            back = None
+            if step is not None and not move.is_copy(step):
+                back = step.Movement.inverse()  # an edge of the moved preview: as it was
+            self._direction_picked(obj, short, back)
             return
         if self.active == "axis":
             found = move.axis_of(obj, short)
@@ -1420,12 +1473,36 @@ class MovePanel(BodyPanel):
         self._make_handles()
         self.changed()
 
+    def _direction_picked(self, obj, short, back=None):
+        """Pick Direction's click: an edge or axis to move along (move.direction_of says
+        which way positive goes; the arrow shows it). `back`: the movement back to where a
+        clicked thing was before this move (a click on the moved preview)."""
+        way = move.direction_of(obj, short)
+        if way is not None and back is not None:
+            way = back.Rotation.multVec(way)
+        if way is None:
+            self.message.setText(
+                "Pick a direction: a straight edge, an origin or construction axis, or a "
+                "round edge or face (its axis)."
+            )
+            return
+        self._set_direction(way, _ref_text(obj, short))
+
+    def _set_direction(self, way, label):
+        self.options["dir_vec"] = [round(c, 12) + 0.0 for c in way]
+        self.options["dir_label"] = label
+        self._show_picks()
+        self.message.setText("")
+        self.activate("objects")
+        self._make_handles()
+        self.changed()
+
     def _axis_frame(self):
         """Whose origin axes are drawn while the Axis box waits."""
         return self._first_body() or bodies.find_body(self.doc)
 
     def _update_axis_picker(self):
-        wants = self.active == "axis" and not self._closed
+        wants = self.active in ("axis", "dir") and not self._closed
         body = self._axis_frame()
         if wants and self.axis_picker is None and body is not None:
             try:
@@ -1448,6 +1525,11 @@ class MovePanel(BodyPanel):
         if self._closed:
             return
         try:
+            if self.active == "dir":
+                way = move.direction_of(axis, "")
+                if way is not None:
+                    self._set_direction(way, axis.Label)
+                return
             found = move.axis_of(axis, "")
             if found is not None:
                 self._set_axis(found, axis.Label)
@@ -1522,7 +1604,7 @@ class MovePanel(BodyPanel):
 
     def _handles_busy(self, now=None):
         """A handle was in use at `now` (a click's time; default: now)."""
-        for handle in (self.triad, self.turn_handle):
+        for handle in (self.triad, self.turn_handle, self.dir_handle):
             if handle is None:
                 continue
             try:
@@ -1539,7 +1621,10 @@ class MovePanel(BodyPanel):
             return
         kind = self.options["move_type"]
         try:
-            if kind in ("free", "translate"):
+            if kind == "translate" and self.options["direction"] == "pick":
+                if self.options["dir_vec"] is not None:
+                    self._make_direction_handle()
+            elif kind in ("free", "translate"):
                 self.triad = Triad(
                     self.view,
                     self._triad_center(),
@@ -1609,6 +1694,36 @@ class MovePanel(BodyPanel):
         o = self.options
         return self._pivot() + App.Vector(o["dx"], o["dy"], o["dz"])
 
+    def _make_direction_handle(self):
+        """Pick Direction's arrow at the middle of the objects, pointing the way a positive
+        Distance moves them; dragging it changes the Distance, its box takes a typed one."""
+        from . import handles3d
+
+        self.dir_handle = handles3d.LinearHandle(
+            self._pivot(),
+            App.Vector(*self.options["dir_vec"]),
+            self.options["distance"],
+            self._size() * 0.6,
+            on_drag=self._distance_dragged,
+            on_release=lambda _v: self._released(),
+        )
+        field = self.distance
+        self.value_boxes.attach(
+            self.dir_handle,
+            "distance",
+            lambda: field.widget.text(),
+            lambda text: self._box_typed(field, text),
+        )
+
+    def _distance_dragged(self, value):
+        if self._closed:
+            return
+        self.busy()
+        self.options["distance"] = float(value)
+        self.drop_formula("distance")  # dragged: a number from now on (Fusion)
+        self.distance.set_value(value)
+        self._follow_drag()
+
     def _make_turn_handle(self):
         from .revolve_ui import AngleHandle
 
@@ -1642,6 +1757,11 @@ class MovePanel(BodyPanel):
     def _place_handles(self):
         if self.triad is not None:
             self.triad.set_center(self._triad_center())
+        if (
+            self.dir_handle is not None
+            and abs(self.dir_handle.value() - self.options["distance"]) > 1e-9
+        ):
+            self.dir_handle.set_value(self.options["distance"])
         if (
             self.turn_handle is not None
             and abs(self.turn_handle.angle() - self.options["angle"]) > 1e-9
@@ -1749,7 +1869,9 @@ class MovePanel(BodyPanel):
             except Exception:
                 pass
             self.marks = None
-        for name in ("triad", "turn_handle") + (() if keep_picker else ("axis_picker",)):
+        for name in ("triad", "turn_handle", "dir_handle") + (
+            () if keep_picker else ("axis_picker",)
+        ):
             handle = getattr(self, name, None)
             if handle is not None:
                 try:
