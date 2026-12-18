@@ -1769,7 +1769,12 @@ def engine_plan(kind, options, env):
                     "StepOver": over,
                     "StepDown": down,
                     "CutMode": "Climb" if climb else "Conventional",
-                    "ExtraOffset": float(passes.get("pass_extension") or 0.0),
+                    # FreeCAD keeps the whole tool inside the stock's outline, so its
+                    # corners (and, with a tool near the stock's width, its sides) were left
+                    # uncut and a wider tool gave no toolpath. As Fusion, the tool's middle
+                    # runs out to the stock's edge: the outline grows by the tool's radius,
+                    # plus the Pass Extension
+                    "ExtraOffset": d / 2.0 + float(passes.get("pass_extension") or 0.0),
                 },
                 source,
             )

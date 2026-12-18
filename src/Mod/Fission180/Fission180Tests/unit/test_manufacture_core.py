@@ -320,6 +320,12 @@ class Operations(unittest.TestCase):
         self.assertEqual(props["KeepToolDownRatio"], 0.0)
         self.assertEqual(props["StockToLeave"], 0.5)
 
+    def test_face_runs_the_tool_out_to_the_stock_edge(self):
+        # FreeCAD keeps the whole tool inside the outline: the outline grows by the radius
+        options = self.options("face", "face", 50.0, passes={"pass_extension": 2.0})
+        props = core.engine_plan("face", options, self.env())[0]["props"]
+        self.assertEqual(props["ExtraOffset"], 27.0)
+
     def test_drill_cycles(self):
         part = [{"locations": [[1, 2], [3, 4]], "top": -1.0, "bottom": -11.0, "diameter": 6.0}]
         plain = core.engine_plan("drill", self.options("drill", "drill"), self.env(part))[0]

@@ -98,7 +98,7 @@ fingerprint of the model, the setup and the options.
 
 | Fusion operation | FreeCAD | Notes |
 |---|---|---|
-| Face | `Path.Op.MillFace` (BoundaryShape Stock, ZigZag or Line) on the model's top faces | The tool's edge reaches the stock's edge; Pass Extension = ExtraOffset |
+| Face | `Path.Op.MillFace` (BoundaryShape Stock, ZigZag or Line) on the model's top faces | The tool's middle runs out to the stock's edge, as Fusion's passes do: ExtraOffset = the tool's radius + Pass Extension (FreeCAD keeps the whole tool inside the outline; with the edge only reaching the stock's edge its corners stayed uncut over the part, and a face mill as wide as the stock gave no toolpath: found by the beginner's run through, 2026-12-18). Saved Face toolpaths need regenerating |
 | 2D Adaptive Clearing | `Path.Op.Adaptive` (Clearing, Inside) | Optimal Load = StepOver %; Keep Tool Down off = KeepToolDownRatio 0 (every link retracts) |
 | 2D Pocket | `Path.Op.PocketShape` (Offset pattern) + RampEntry dress-up | |
 | 2D Contour | `Path.Op.Profile` + `Dressup.Tags` (tabs) + RampEntry + LeadInOut | One Profile per loop, each with its side |

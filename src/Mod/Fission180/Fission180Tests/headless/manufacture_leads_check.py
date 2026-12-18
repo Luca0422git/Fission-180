@@ -517,6 +517,51 @@ def _more_checks(cam, core, leads):
     for kind in ("bore", "circular"):
         _no_gouge(cam, b.objects["s1"], [b.objects[kind]], kind + " under 1 mm of stock")
 
+    # -- Face: the whole stock top, with any face mill (FreeCAD kept the tool inside the
+    # stock's outline: its corners stayed uncut over the part, and a 50 mm face mill on a 42 mm
+    # wide stock was refused) -------------------------------------------------------------------
+    import numpy as _np
+
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {"op": "cam_setup", "id": "s1"},
+        ]
+    )
+    for d in (10, 25, 50, 63):
+        b.run(
+            {
+                "op": "cam_operation",
+                "id": "f%d" % d,
+                "setup": "s1",
+                "kind": "face",
+                "tool": core.make_tool("face", float(d)),
+            }
+        )
+        face = b.objects["f%d" % d]
+        _print(cam.state(face) == "valid", "face, %d mm face mill: a toolpath" % d)
+        if cam.state(face) != "valid":
+            continue
+        play = cam.playback(b.objects["s1"], [face])
+        play.finish()
+        left = int((play.stock.heights > play.stock.heights.min() + 0.01).sum())
+        _print(
+            left == 0 and play.statistics()["collisions"] == 0,
+            "face, %d mm face mill: the whole stock top faced, no rapid into it" % d,
+            (left, play.collisions[:2], float(_np.max(play.stock.heights))),
+        )
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [

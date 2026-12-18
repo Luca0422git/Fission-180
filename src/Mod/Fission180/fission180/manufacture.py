@@ -1225,14 +1225,6 @@ def plan(op, fr=None):
                     "The tool (%s mm) does not fit into the %s mm hole: pick a smaller tool."
                     % (core.fmt(tool["diameter"]), core.fmt(part["diameter"]))
                 )
-    if kind == "face":
-        narrow = min(fr.stock_box[3] - fr.stock_box[0], fr.stock_box[4] - fr.stock_box[1])
-        if tool["diameter"] >= narrow - 1e-6:
-            raise CamError(
-                "The tool (%s mm) is as wide as the stock (%s mm): FreeCAD's facing needs a "
-                "narrower tool. Pick a smaller one."
-                % (core.fmt(tool["diameter"]), core.fmt(narrow))
-            )
     depth = heights["top"] - heights["bottom"]
     if kind not in ("drill", "chamfer2d") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
@@ -1437,7 +1429,7 @@ ENGINE_VERSION = 2
 # contour2d 2: the patch after 0.1.0-beta.4.5.0, Fission 180's own leads (with tabs too; G41 / G42).
 # bore / circular 2: no rapid move below the Feed Height (FreeCAD's Helix rapids down to the
 # hole's top and across: into the stock above it).
-KIND_VERSIONS = {"contour3d": 2, "contour2d": 2, "bore": 2, "circular": 2}
+KIND_VERSIONS = {"contour3d": 2, "contour2d": 2, "bore": 2, "circular": 2, "face": 2}
 
 
 def result(op):

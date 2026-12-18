@@ -123,8 +123,8 @@ def face_tool():
 def face_too_wide():
     text = cam.message()
     h.check(
-        "a tool as wide as the stock is refused with what to do",
-        "is as wide as the stock (12 mm)" in text and "smaller" in text,
+        "a tool wider than the 12 mm stock is fine: its middle runs out to the stock's edge",
+        "as wide as the stock" not in text and "no toolpath" not in text,
         text,
     )
     h.check(
