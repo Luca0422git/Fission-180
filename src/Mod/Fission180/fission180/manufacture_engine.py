@@ -121,7 +121,19 @@ def _set(obj, name, value):
 
 def _has_cut(path):
     for command in path.Commands:
-        if command.Name in ("G1", "G01", "G2", "G02", "G3", "G03", "G73", "G81", "G82", "G83"):
+        if command.Name in (
+            "G1",
+            "G01",
+            "G2",
+            "G02",
+            "G3",
+            "G03",
+            "G73",
+            "G81",
+            "G82",
+            "G83",
+            "G85",
+        ):
             return True
     return False
 

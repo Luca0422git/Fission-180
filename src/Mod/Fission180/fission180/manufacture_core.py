@@ -971,9 +971,14 @@ DRILL_CYCLES = (
     ("chip_breaking", "Chip breaking - partial retract", True),
     ("deep_drilling", "Deep drilling - full retract", True),
     ("tapping", "Tapping", False),
-    ("reaming", "Reaming - feed out", False),
+    ("reaming", "Reaming - feed out", True),
     ("boring", "Boring - dwell and feed out", False),
 )
+# why the cycles that are not built are not (FreeCAD 1.1.4's drilling: G81, G82, G83, G73, G85)
+DRILL_CYCLE_WHY = {
+    "tapping": "FreeCAD's tapping needs a tap with its pitch, and the Tool Library has no taps yet.",
+    "boring": "FreeCAD's drilling has no dwell before feeding out (G89).",
+}
 DIRECTIONS = (("climb", "Left (climb milling)"), ("conventional", "Right (conventional milling)"))
 RAMPS = (("plunge", "Plunge"), ("helix", "Helix"), ("profile", "Profile"), ("zigzag", "Zig-zag"))
 TAB_SHAPES = (("rectangular", "Rectangular"), ("triangular", "Triangular"))
@@ -1365,7 +1370,11 @@ def op_problems(kind, options, picks=None):
             cycle = [c for c in DRILL_CYCLES if c[0] == passes["cycle"]][0]
             if not cycle[2]:
                 out.append(
-                    "%s is not in Fission 180 yet: FreeCAD's drilling has no such cycle." % cycle[1]
+                    "%s is not in Fission 180 yet: %s"
+                    % (
+                        cycle[1],
+                        DRILL_CYCLE_WHY.get(cycle[0], "FreeCAD's drilling has no such cycle."),
+                    )
                 )
         out += lead_problems(kind, options)
         out += comp_problems(kind, options)
@@ -1706,6 +1715,8 @@ def engine_plan(kind, options, env):
                 "chipBreakEnabled": cycle == "chip_breaking",
                 "PeckDepth": max(0.05, peck),
                 "DwellEnabled": cycle == "counterboring",
+                # reaming: G85, the tool fed back out (FreeCAD's feedRetractEnabled)
+                "feedRetractEnabled": cycle == "reaming",
                 "DwellTime": float(passes.get("dwell") or 0.0),
                 "RetractHeight": h["feed"],
                 "RetractMode": "G98",
@@ -1843,7 +1854,7 @@ def iter_gcode(text):
 
 
 MOTION = ("G0", "G1", "G2", "G3")
-CYCLES = ("G73", "G81", "G82", "G83")
+CYCLES = ("G73", "G81", "G82", "G83", "G85")
 
 
 def _arc_points(p0, p1, centre, clockwise, tol=0.02):
@@ -1981,8 +1992,14 @@ def moves(commands, feed_scale=1.0, start=None):
             else:
                 dwell = params.get("P", 0.0) if command == "G82" else 0.0
                 add("plunge", [[x, y, r], [x, y, z]], feed, line, dwell)
+            if command == "G85":  # (reaming: fed back out to the R plane)
+                add("lead", [[x, y, z], [x, y, r]], feed, line)
+                bottom = r
+            else:
+                bottom = z
             up = cycle_z if retract_initial else r
-            add("rapid", [[x, y, z], [x, y, up]], None, line)
+            if up != bottom:
+                add("rapid", [[x, y, bottom], [x, y, up]], None, line)
             pos = [x, y, up]
     return out
 
@@ -2117,6 +2134,91 @@ def time_text(seconds):
     if hours:
         return "%d:%02d:%02d" % (hours, minutes, secs)
     return "%d:%02d" % (minutes, secs)
+
+
+# Posts for controllers without the canned cycles G73 and G85 (Grbl, Marlin: FreeCAD's posts
+# turn G81 - G83 into moves themselves, not these; Smoothieware knows G81 - G83 only;
+# RepRapFirmware none): Fission 180 writes those as plain moves first (expand_cycles)
+EXPAND_CYCLES_POSTS = ("grbl", "marlin", "smoothie", "rrf")
+EXPANDED_CYCLES = ("G73", "G85")
+CHIP_BREAK_RETRACT = 0.5  # mm a chip-breaking peck backs off (as moves() reads G73)
+
+
+def expand_cycles(gcode, which=EXPANDED_CYCLES):
+    """A toolpath (FreeCAD's G-code, one command a line) with the drilling cycles `which`
+    written as the G0 / G1 moves the machine would make: to the hole at the height the tool
+    is at, down to the R plane at rapid speed, then G85 (reaming) fed to the bottom and fed
+    back out to R, G73 (chip breaking) fed down a peck (Q) at a time backing off
+    CHIP_BREAK_RETRACT between; then up to the height before the cycle (G98) or R (G99)."""
+    out = []
+    pos = [None, None, None]
+    initial = None
+    retract_initial = True
+    mode = None
+    feed = None
+    for raw in str(gcode).splitlines():
+        found = list(iter_gcode(raw))
+        cmd = None
+        params = {}
+        for c, prm, _n in found:
+            params = prm
+            if c in MOTION or c in CYCLES or c in ("G80", "G98", "G99"):
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if "F" in params and params["F"] > 0:
+            feed = params["F"]
+        if cmd == "G98":
+            retract_initial = True
+        elif cmd == "G99":
+            retract_initial = False
+        if cmd in which:
+            mode = cmd
+            x, y = params.get("X", pos[0]), params.get("Y", pos[1])
+            if initial is None:
+                initial = pos[2]
+            r = params.get("R", initial)
+            zb = params.get("Z", r)
+            f = feed or 1.0
+            at = pos[2] if pos[2] is not None else r
+            out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, at))
+            if abs(at - r) > 1e-9:
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, r))
+            if cmd == "G85":
+                out.append("G1 F%.6f X%.6f Y%.6f Z%.6f" % (f, x, y, zb))
+                out.append("G1 F%.6f X%.6f Y%.6f Z%.6f" % (f, x, y, r))
+            else:
+                q = float(params.get("Q") or 0.0)
+                z = r
+                while True:
+                    nxt = zb if q <= EPS else max(z - q, zb)
+                    out.append("G1 F%.6f X%.6f Y%.6f Z%.6f" % (f, x, y, nxt))
+                    if nxt <= zb + 1e-9:
+                        break
+                    back = min(r, nxt + CHIP_BREAK_RETRACT)
+                    out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, back))
+                    z = nxt
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, r))
+            up = initial if retract_initial and initial is not None else r
+            if abs(up - r) > 1e-9:
+                out.append("G0 X%.6f Y%.6f Z%.6f" % (x, y, up))
+            pos = [x, y, up]
+            continue
+        if cmd == "G80":
+            initial = None
+            if mode in which:
+                mode = None
+                continue
+            mode = None
+        elif cmd is not None and cmd not in ("G98", "G99"):
+            mode = cmd
+            if cmd in CYCLES:
+                initial = pos[2] if initial is None else initial
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd not in CYCLES:
+                pos[i] = params[letter]
+        out.append(raw)
+    return "\n".join(out)
 
 
 def with_clearance(gcode, clearance, retract):
