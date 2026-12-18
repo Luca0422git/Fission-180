@@ -521,6 +521,37 @@ p_leader = _annotation(
     lambda c, v: (c.circle(v, HOLE1, R), (-23.0, -14.0), (-60.0, -36.0)),
     {"lines": ["2 HOLES"]},
 )
+
+
+def p_hole_note(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_holenote
+
+    anchor = c.anchor(view, c.circle(view, HOLE1, R), (-23.0, -14.0))
+    drawing_holenote.add_note(c.page, view, anchor, c.at(view, -60.0, -36.0))
+    c.doc.recompute()
+    yield
+
+
+def p_revision_table(c):
+    c.base()
+    yield
+    from fission180 import drawing_revisions
+
+    table = drawing_revisions.add_revision_table(c.page)
+    drawing_revisions.add_revision(table, "Holes moved 5 mm", by="LS", date="2026-12-18")
+    x0, y0, x1, y1 = drawing_revisions.rect_of(table)
+    c.region = (x0 - 12.0, y0 - 40.0, x1 + 4.0, y1 + 4.0)  # (the sheet's top right corner)
+    c.doc.recompute()
+    yield
+
+
+p_welding_symbol = _annotation(
+    "weld",
+    lambda c, v: (c.circle(v, HOLE2, R), (23.0, 14.0), (50.0, 36.0)),
+    {"weld": {"type": "fillet", "side": "both", "size": "5", "length": "40", "all_around": True}},
+)
 p_feature_control_frame = _annotation(
     "fcf",
     lambda c, v: (c.circle(v, HOLE2, R), (25.0, 10.0), (46.0, 36.0)),
@@ -776,6 +807,9 @@ PICTURES = {
     "Fission180_DrawingEditDimension": ("plate", p_edit_dimension),
     "Fission180_DrawingText": ("plate", p_text),
     "Fission180_DrawingLeader": ("plate", p_leader),
+    "Fission180_DrawingHoleNote": ("plate", p_hole_note),
+    "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
+    "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),
     "Fission180_DrawingBendNote": ("flat", p_bend_note),
     "Fission180_DrawingSurfaceTexture": ("plate", p_surface_texture),
     "Fission180_DrawingFeatureControlFrame": ("plate", p_feature_control_frame),

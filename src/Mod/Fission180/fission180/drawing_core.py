@@ -130,6 +130,30 @@ def projection_of(standard):
     return PROJECTION.get(standard, "First angle")
 
 
+def same_size_in(standard, sheet, other):
+    """The size of the standard `other` that stands where `sheet` of `standard` does in its
+    list (A4 <-> A, A3 <-> B, A2 <-> C, A1 <-> D, A0 <-> E): a sheet whose standard is
+    changed keeps about its size. The other standard's default when `sheet` is unknown."""
+    names = sheet_names(standard)
+    others = sheet_names(other)
+    if sheet in others:
+        return sheet
+    if sheet in names and names.index(sheet) < len(others):
+        return others[names.index(sheet)]
+    return DEFAULT_SHEET.get(other, others[0])
+
+
+def off_sheet(rects, standard, sheet, margin=0.0):
+    """The indexes of the rectangles (x0, y0, x1, y1, page mm) not wholly inside a sheet's
+    frame: what has to be moved after the sheet was made smaller."""
+    left, bottom, right, top = frame_rect(standard, sheet)
+    out = []
+    for i, (x0, y0, x1, y1) in enumerate(rects):
+        if x0 < left - margin or y0 < bottom - margin or x1 > right + margin or y1 > top + margin:
+            out.append(i)
+    return out
+
+
 def format_scale(value):
     """0.5 -> "1:2", 2 -> "2:1", 1 -> "1:1", 0.4 -> "1:2.5"."""
     if value is None or value <= 0:
@@ -1005,6 +1029,42 @@ def parts_rows(components):
         by_name[name] = row
         rows.append(row)
     return rows
+
+
+# A revision table's columns (drawing_revisions.py) and revision letters: A, B, C ... without
+# I, O, Q, S, X and Z (they read like numbers; ASME Y14.35), then AA, AB ...
+REVISION_COLUMNS = (
+    ("Rev", "REV", 12.0),
+    ("Description", "DESCRIPTION", 70.0),
+    ("Date", "DATE", 24.0),
+    ("By", "BY", 20.0),
+)
+REVISION_LETTERS = [c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in "IOQSXZ"]
+
+
+def next_revision(revs):
+    """The revision after the latest of `revs` (none: "A"): B after A, H after G (no I), AA
+    after Y, AB after AA; numbered revisions count on (3 after 2)."""
+    letters = REVISION_LETTERS
+    revs = [str(r or "").strip().upper() for r in revs or []]
+    revs = [r for r in revs if r]
+    if not revs:
+        return letters[0]
+    if all(r.isdigit() for r in revs):
+        return str(max(int(r) for r in revs) + 1)
+    lettered = [r for r in revs if all(c in letters for c in r)]
+    if not lettered:
+        return letters[0]
+    latest = max(lettered, key=lambda r: (len(r), r))
+    digits = [letters.index(c) for c in latest]
+    i = len(digits) - 1
+    while i >= 0:
+        if digits[i] + 1 < len(letters):
+            digits[i] += 1
+            return "".join(letters[d] for d in digits)
+        digits[i] = 0
+        i -= 1
+    return letters[0] + "".join(letters[d] for d in digits)
 
 
 TABLE_CHAR = 0.6  # a letter's width, as a share of the text height (the sheet's sans font)

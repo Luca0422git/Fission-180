@@ -487,6 +487,144 @@ def surface_texture(anchor, place, data, standard="ISO", s=TEXT):
     return out
 
 
+# ------------------------------------------------------------------ welding symbols
+# Fusion's Welding Symbol (SYMBOLS > Welding Symbol): AWS A2.4 / ISO 2553 (system A) shapes.
+WELD_TYPES = (
+    ("fillet", "Fillet"),
+    ("square", "Square groove"),
+    ("v", "V groove"),
+    ("bevel", "Bevel groove"),
+    ("u", "U groove"),
+    ("plug", "Plug / slot"),
+    ("spot", "Spot"),
+)
+WELD_SIDES = (("arrow", "Arrow side"), ("other", "Other side"), ("both", "Both sides"))
+REFERENCE_LENGTH = 24.0  # mm: the reference line
+
+
+def _weld_shape(kind, xm, y, up, s):
+    """The weld type's symbol on the reference line at x `xm`, on the side `up` (+1 above:
+    the other side; -1 below: the arrow side)."""
+    h = s * 1.2 * up  # how far the symbol stands from the line
+    w = s * 0.7
+    if kind == "fillet":  # a right triangle, its upright leg on the left
+        return [("poly", [(xm - w, y), (xm - w, y + h), (xm + w, y)], False, LINE)]
+    if kind == "square":
+        return [
+            ("line", xm - w * 0.45, y, xm - w * 0.45, y + h, LINE),
+            ("line", xm + w * 0.45, y, xm + w * 0.45, y + h, LINE),
+        ]
+    if kind == "v":
+        return [
+            ("line", xm - w, y + h, xm, y, LINE),
+            ("line", xm, y, xm + w, y + h, LINE),
+        ]
+    if kind == "bevel":
+        return [
+            ("line", xm - w * 0.5, y, xm - w * 0.5, y + h, LINE),
+            ("line", xm - w * 0.5, y, xm + w, y + h, LINE),
+        ]
+    if kind == "u":
+        r = w * 0.6
+        start, end = (180.0, 360.0) if up > 0 else (0.0, 180.0)
+        cy = y + h * 0.55
+        return [
+            ("line", xm, y, xm, cy - (r if up > 0 else -r), LINE),
+            ("arc", xm, cy, r, start, end, LINE),
+        ]
+    if kind == "plug":
+        return [
+            ("line", xm - w, y, xm - w, y + h * 0.8, LINE),
+            ("line", xm - w, y + h * 0.8, xm + w, y + h * 0.8, LINE),
+            ("line", xm + w, y + h * 0.8, xm + w, y, LINE),
+        ]
+    return []
+
+
+def weld_symbol(anchor, place, data, s=TEXT):
+    """A welding symbol: an arrow on the joint (`anchor`), its leader to the start of the
+    reference line at `place`, the reference line, the weld type's symbol below it (arrow
+    side), above it (other side) or both, the size left of the symbol and the length right
+    of it on the same side, an all-around circle and a field-weld flag where leader and
+    reference line meet, and a tail with the process or a note at the far end.
+    data: {"type", "side", "size", "length", "all_around", "field", "tail"}."""
+    kind = data.get("type") or "fillet"
+    side = data.get("side") or "arrow"
+    right = anchor is None or place[0] >= anchor[0]
+    d = 1.0 if right else -1.0
+    x0, y = place
+    x1 = x0 + d * REFERENCE_LENGTH
+    out = [("line", x0, y, x1, y, LINE)]
+    if anchor is not None and math.hypot(anchor[0] - x0, anchor[1] - y) > 0.5:
+        out.append(("line", anchor[0], anchor[1], x0, y, LINE))
+        out.append(arrow(anchor, (anchor[0] - x0, anchor[1] - y)))
+    xm = x0 + d * REFERENCE_LENGTH * 0.45
+    size = str(data.get("size") or "").strip()
+    length = str(data.get("length") or "").strip()
+    if kind == "spot":  # on the line itself
+        out.append(("circle", xm, y, s * 0.6, LINE))
+        ups = [1.0]
+    else:
+        ups = {"arrow": [-1.0], "other": [1.0], "both": [-1.0, 1.0]}.get(side, [-1.0])
+        for up in ups:
+            out += _weld_shape(kind, xm, y, up, s)
+    for up in ups:
+        ty = y + (s * 0.5 if up > 0 else -s * 1.25)
+        if size:
+            out.append(("text", xm - s * 1.2, ty, s * 0.85, size, "end", 0.0))
+        if length:
+            out.append(("text", xm + s * 1.2, ty, s * 0.85, length, "start", 0.0))
+    if data.get("all_around"):
+        out.append(("circle", x0, y, s * 0.4, LINE))
+    if data.get("field"):
+        top = y + s * 1.6
+        out.append(("line", x0, y, x0, top, LINE))
+        out.append(
+            (
+                "poly",
+                [(x0, top), (x0 + d * s * 0.9, top - s * 0.3), (x0, top - s * 0.6)],
+                True,
+                LINE,
+            )
+        )
+    tail = str(data.get("tail") or "").strip()
+    if tail:
+        t = s * 0.8
+        out.append(("line", x1, y, x1 + d * t, y + t, LINE))
+        out.append(("line", x1, y, x1 + d * t, y - t, LINE))
+        out.append(
+            (
+                "text",
+                x1 + d * (t + 1.0),
+                y - s * 0.3,
+                s * 0.85,
+                tail,
+                "start" if right else "end",
+                0.0,
+            )
+        )
+    return out
+
+
+def weld_text(data):
+    names = dict(WELD_TYPES)
+    sides = dict(WELD_SIDES)
+    parts = [
+        names.get(data.get("type") or "fillet", ""),
+        sides.get(data.get("side") or "arrow", ""),
+    ]
+    for key, label in (("size", "size"), ("length", "length")):
+        if str(data.get(key) or "").strip():
+            parts.append("%s %s" % (label, str(data[key]).strip()))
+    if data.get("all_around"):
+        parts.append("all around")
+    if data.get("field"):
+        parts.append("field weld")
+    if str(data.get("tail") or "").strip():
+        parts.append("tail %s" % str(data["tail"]).strip())
+    return ", ".join(p for p in parts if p)
+
+
 def surface_text(data):
     names = dict(SURFACE_KINDS)
     parts = [names.get(data.get("kind") or "removal", "")]

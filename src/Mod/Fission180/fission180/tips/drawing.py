@@ -396,6 +396,55 @@ TIPS = {
         ],
         "picture": "drawing_text.png",
     },
+    "Fission180_DrawingWeldingSymbol": {
+        "summary": "Show how a joint is welded.",
+        "what": "Draws the standard welding symbol on a joint: an arrow to the joint, a "
+        "reference line with the weld's shape (fillet, groove, plug, spot), on the arrow "
+        "side, the other side or both, its size and length, and marks for all around, a "
+        "weld made on site and a note in the tail.",
+        "steps": [
+            "Click the edge of the joint the arrow points at.",
+            "Click where the reference line starts.",
+            "Choose the weld and the side, type the size and length, click OK.",
+        ],
+        "tips": [
+            "Arrow side is drawn below the line, other side above it.",
+            "Double-click the symbol to change it.",
+        ],
+        "picture": "drawing_welding_symbol.png",
+    },
+    "Fission180_DrawingRevisionTable": {
+        "summary": "Keep a list of the changes made to the drawing.",
+        "what": "Puts a revision table in the sheet's top right corner: one row per change, "
+        "with its letter, what changed, the date and who made it. The newest letter also goes "
+        "into the title block's REV field.",
+        "steps": [
+            "Click Revision Table: the table appears with its first row.",
+            "Type into the rows, or click Add Revision for the next change.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Double-click the table on the sheet to add or change a row later.",
+            "Move takes the table elsewhere on the sheet.",
+        ],
+        "picture": "drawing_revision_table.png",
+    },
+    "Fission180_DrawingHoleNote": {
+        "summary": "Add a note that says what a hole or thread is.",
+        "what": "Points at the edge of a hole and writes its size, how deep it goes (or THRU), "
+        "its counterbore or countersink, its thread and how many holes the same Hole made "
+        "(such as 4x). The note changes when you change the hole.",
+        "steps": [
+            "Click the edge of a hole (a circle) on a view.",
+            "Click where the note goes.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Use a view that looks straight into the hole, such as the Top view of a plate.",
+            "Drag the note to move it; the arrow stays on the hole.",
+        ],
+        "picture": "drawing_hole_note.png",
+    },
     "Fission180_DrawingLeader": {
         "summary": "Add a note with an arrow that points at an edge.",
         "what": "Draws an arrow on an edge with a line to your text. Use it to say something "

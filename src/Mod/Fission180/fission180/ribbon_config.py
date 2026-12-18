@@ -1377,6 +1377,12 @@ DRAWING_TEXT = group(
             note="Click an edge, then where the text goes; type the text.",
         ),
         item(
+            "Hole and Thread Note",
+            "Fission180_DrawingHoleNote",
+            "dw_text",
+            note="Click a hole's edge, then where the note goes: size, depth, thread, count.",
+        ),
+        item(
             "Bend Note",
             "Fission180_DrawingBendNote",
             "dw_text",
@@ -1397,6 +1403,12 @@ DRAWING_SYMBOLS = group(
             note="GD&T: characteristic, tolerance and datums; click an edge, then the place.",
         ),
         item("Datum Identifier", "Fission180_DrawingDatumIdentifier", "dw_symbol"),
+        item(
+            "Welding Symbol",
+            "Fission180_DrawingWeldingSymbol",
+            "dw_symbol",
+            note="Click the joint's edge, then the line's start: type, side, size, length.",
+        ),
     ],
 )
 DRAWING_TABLES = group(
@@ -1422,6 +1434,12 @@ DRAWING_TABLES = group(
             "dw_table",
             note="The bends of a flat pattern view, with their identifiers.",
         ),  # owner: sm-flat
+        item(
+            "Revision Table",
+            "Fission180_DrawingRevisionTable",
+            "dw_table",
+            note="The sheet's revisions in its top right corner: type what changed, when, by whom.",
+        ),
         item(
             "Balloon",
             "Fission180_DrawingBalloon",

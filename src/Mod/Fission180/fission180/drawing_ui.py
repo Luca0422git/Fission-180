@@ -915,6 +915,13 @@ def default_double_click(page, point):
     except Exception as exc:
         warn("edit: %s" % exc)
     try:
+        from . import drawing_revisions_ui
+
+        if drawing_revisions_ui.edit_at(page, point):
+            return True
+    except Exception as exc:
+        warn("revision table: %s" % exc)
+    try:
         from . import drawing_breakout_ui
 
         if drawing_breakout_ui.edit_at(page, point):
