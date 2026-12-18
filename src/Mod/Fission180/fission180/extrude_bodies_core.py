@@ -148,6 +148,61 @@ def mostly_inside(shared, volume, share=OTHERS_SHARE):
         return False
 
 
+INTO_SHARE = 0.5  # "mostly inside": more than half of the new solid
+
+
+def operation_into(volume, shared, joinable, share=INTO_SHARE):
+    """The operation Revolve, Sweep, Loft, Coil, Pipe, Box, Cylinder, Sphere, Torus and Gear
+    propose until the person picks one: (operation, the bodies it acts on). Extrude's rule
+    (parity/extrude-presspull.md, "The Operation rule", rows 1b, 4 and 5) for a solid that is
+    not pushed out of a profile:
+
+      volume    the new solid's volume
+      shared    [(body, volume the new solid shares with it)] for every shown body it goes
+                into, of ANY component (oldest first)
+      joinable  the bodies of the active component it overlaps or touches (oldest first)
+
+    More than half of the new solid inside those bodies together -> ("cut", the bodies it
+    goes into, most shared first): pushed into another body, it cuts that body (until
+    2026-12-17 only the tool's own body counted, so a revolve or a box pushed into the
+    block beside stayed a New Body or a Join). Otherwise it overlaps or touches a body
+    of the active component -> ("join", those bodies); else ("new_body", []). The tolerance
+    is the one the tools used for their own body ("inside > outside")."""
+    try:
+        volume = float(volume)
+        found = [(b, float(v)) for b, v in shared or [] if float(v) > 0.0]
+    except Exception:
+        volume, found = 0.0, []
+    total = sum(v for _b, v in found)
+    if volume > 0.0 and total > share * volume + 0.5e-6 * max(1.0, volume):
+        order = sorted(range(len(found)), key=lambda i: (-found[i][1], i))
+        return "cut", [found[i][0] for i in order]
+    joinable = list(joinable or [])
+    if joinable:
+        return "join", joinable
+    return "new_body", []
+
+
+def one_body(operation, home, cut, joinable):
+    """The body a one-step tool (Box, Cylinder, Sphere, Torus, Coil, Pipe, Gear: one step in
+    one body) acts on. Revolve, Sweep and Loft list every body in their Bodies to Cut row
+    instead. home: the plane's or path's body; cut / joinable: operation_into's lists.
+
+      Cut, Intersect  the body it goes into most (home when it goes into none)
+      Join            home when it touches home, else the first body of the active
+                      component it touches ("Join to the nearest one"), else home (the
+                      build then makes a new body: it touches nothing)
+      New Body ...    home"""
+    if operation in ("cut", "intersect"):
+        return cut[0] if cut else home
+    if operation == "join":
+        joinable = list(joinable or [])
+        if home in joinable or not joinable:
+            return home
+        return joinable[0]
+    return home
+
+
 def scope(names_inside, names_direct, through, touching):
     """What of the bodies in the extrusion's way counts for the automatic operation:
     (overlaps, touches). An automatic Cut looks at the bodies inside the active component

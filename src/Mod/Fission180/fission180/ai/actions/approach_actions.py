@@ -199,7 +199,7 @@ def design_facts(doc, host):
         warn("AI: plan_approach meshes: %s" % exc)
         facts["meshes"] = []
     solids = []
-    for i, body in enumerate(bodies.list_bodies(doc)):
+    for i, body in enumerate(bodies.present_bodies(doc)):  # (not a Combine's used-up tools)
         try:
             if getattr(body, "Fission180Type", "") == "RebuildReference":
                 continue

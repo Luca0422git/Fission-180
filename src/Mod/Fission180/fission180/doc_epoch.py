@@ -77,9 +77,8 @@ _APP_SLOTS = (
     "slotRecomputedObject",
     "slotAppendDynamicProperty",
     "slotRemoveDynamicProperty",
-    "slotFinishRestoreDocument",
     "slotFinishSaveDocument",
-)
+)  # (no slotFinishRestoreDocument: FreeCAD has no such Python slot; doc_opened instead)
 # No slotCreatedObject / slotChangedObject here: FreeCAD calls them with the view provider
 # while it is still being built, and asking for its Python object then fixes that object's
 # type for good as a plain one (PartDesign's makeTemporaryVisible was gone: "Fillet could not
@@ -109,6 +108,10 @@ def install():
         if _observers["app"] is None:
             _observers["app"] = _watcher(_APP_SLOTS)
             App.addDocumentObserver(_observers["app"])
+            if App.GuiUp:
+                from . import doc_opened
+
+                doc_opened.on_opened(bump)
     except Exception as exc:
         _info("design change watch: %s" % exc)
     try:

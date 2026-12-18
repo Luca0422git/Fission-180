@@ -31,7 +31,12 @@ Options (dict, see DEFAULTS):
                it leaves it); "" = the default for the object; extend2 for side two
   object_offset  mm past the object along the extrusion (negative: stops short of it);
                object_offset2 for side two (Guess: Fusion measures it along the extrusion)
-  taper        degrees, positive widens (Fusion: outward)
+  taper        degrees, positive widens (Fusion: outward). Every wall leans away from the
+               material, like a mold's draft: the holes of the profile narrow under a
+               widening taper and widen under a narrowing one (Fusion)
+  hole_taper   "fusion" (that rule: every extrude made since 2026-12-17) or "legacy" (the
+               holes as they went before: FreeCAD's Pad tapers them "same as outer"); read()
+               gives an old extrude "legacy", so editing it keeps its shape
   distance2 / extent2 / extent_object2 / taper2   the second side (two_sides)
   flip         extent "all": go against the profile normal
   thin         Fusion's Thin Extrude: a wall along the profile's outline (closed areas,
@@ -119,7 +124,11 @@ DEFAULTS = {
     "wall_thickness": 1.0,
     "wall_location2": "side1",
     "wall_thickness2": 1.0,
+    "hole_taper": "fusion",
 }
+HOLE_TAPERS = ("fusion", "legacy")
+# Fission 180's own feature's HoleTaper property (a file without it: "Legacy")
+HOLE_TAPER_NAMES = {"legacy": "Legacy", "fusion": "Fusion"}
 
 META = "Fission180Extrude"
 ROLE = "Fission180Role"
@@ -515,11 +524,17 @@ def section_faces(profiles, options):
     walls of a thin extrude (side one's). A face whose outline passes through a corner twice
     (a whole sketch whose loops share a side) is its areas, as Fission 180's own extrude
     feature builds it (extrude_prism.unpinched)."""
+    return [face for face, _band in section_walls(profiles, options)]
+
+
+def section_walls(profiles, options):
+    """[(face, band)] of section_faces: band None for a profile's face, else whether the thin
+    wall follows a hole's loop (True) or not (False: the outline, an open curve)."""
     from . import extrude_prism
 
     faces = extrude_prism.unpinched(global_faces(profiles))
     if not options.get("thin"):
-        return faces
+        return [(face, None) for face in faces]
     try:
         walls = extrude_prism.thin_walls(
             faces,
@@ -530,7 +545,7 @@ def section_faces(profiles, options):
         )
     except extrude_prism.PrismError as exc:
         raise ExtrudeError(str(exc))
-    return [w.face for w in walls]
+    return [(w.face, bool(w.hole) and w.curve is None) for w in walls]
 
 
 def profile_point(profiles):
@@ -827,6 +842,8 @@ def options_with_defaults(options):
             raise ExtrudeError("unknown extend %r" % merged[name])
     for name in ("object_offset", "object_offset2"):
         merged[name] = float(merged.get(name) or 0.0)
+    if merged.get("hole_taper") not in HOLE_TAPERS:
+        raise ExtrudeError("unknown hole_taper %r" % merged.get("hole_taper"))
     return merged
 
 
@@ -940,6 +957,8 @@ def own_feature_needed(options):
         return True
     if options.get("merge_profiles"):
         return True  # touching profiles tapered as one outline (tapers_as_one)
+    if options.get("taper_holes"):
+        return True  # holes against the outline's taper (tapers_holes): Pad cannot
     sides = [("extent", "taper", 1)]
     if options["direction"] == "two_sides":
         sides.append(("extent2", "taper2", 2))
@@ -957,6 +976,23 @@ def own_feature_needed(options):
             if abs(float(options.get("object_offset" + suffix) or 0.0)) > 1e-9:
                 return True
     return False
+
+
+def tapers_holes(profiles, options):
+    """True when the extrude has (or may get, by a formula) a taper, follows Fusion's rule
+    for holes (hole_taper "fusion": every wall leans away from the material) and a profile
+    has a hole: FreeCAD's Pad and Pocket taper a hole the same way as the outline ("same as
+    outer"), so Fission 180's own feature builds it. A thin wall is that feature already."""
+    if options.get("thin") or options.get("hole_taper", "fusion") != "fusion":
+        return False
+    keys = ["taper"] + (["taper2"] if options.get("direction") == "two_sides" else [])
+    formulas = options.get("expressions") or {}
+    if not any(abs(float(options.get(k) or 0.0)) > 1e-9 or formulas.get(k) for k in keys):
+        return False
+    try:
+        return any(len(face.Wires) > 1 for face in global_faces(profiles))
+    except Exception:
+        return False
 
 
 def tapers_as_one(profiles, options):
@@ -1136,6 +1172,24 @@ def _sign1(profiles, options):
 
 
 # -- meta --------------------------------------------------------------------------------
+def hole_mode(options):
+    """The prism builder's HOLES for an extrude with these options: "fusion", or for an
+    extrude made before 2026-12-17 (hole_taper "legacy") what built it: Fission 180's own
+    feature "legacy", FreeCAD's Pad / Pocket "outer" (same as outer)."""
+    if options.get("hole_taper", "fusion") == "fusion":
+        return "fusion"
+    try:
+        return "legacy" if own_feature_needed(options_with_defaults(options)) else "outer"
+    except Exception:
+        return "outer"
+
+
+def hole_rule(feature):
+    """The prism builder's HOLES of Fission 180's own feature: "fusion" or "legacy" (made
+    before 2026-12-17, or no such property)."""
+    return "fusion" if getattr(feature, "HoleTaper", "Legacy") == "Fusion" else "legacy"
+
+
 def _ref_json(ref):
     if not ref:
         return None
@@ -1353,6 +1407,17 @@ class ExtrudeFeature:
                 setattr(obj, "WallLocation" + suffix, [WALL_NAMES[k] for k in WALL_LOCATIONS])
             if add("App::PropertyLength", "WallThickness" + suffix, "Wall thickness", "Thin"):
                 setattr(obj, "WallThickness" + suffix, 1.0)
+        # How a taper moves the profile's holes: "Fusion" (every wall leans away from the
+        # material: a widening taper narrows the holes), set on every extrude made since
+        # 2026-12-17; a file made before has none: "Legacy", as it was built (the first
+        # value is the one a restored feature gets)
+        if add(
+            "App::PropertyEnumeration",
+            "HoleTaper",
+            "How a taper moves the profile's holes (Fusion: against the outline)",
+        ):
+            obj.HoleTaper = [HOLE_TAPER_NAMES[k] for k in ("legacy", "fusion")]
+            obj.setEditorMode("HoleTaper", 2)  # (hidden: the dialog's rule, not a choice)
         if "Fission180Type" not in obj.PropertiesList:
             obj.addProperty("App::PropertyString", "Fission180Type", "Base", "", 4)
             obj.Fission180Type = "Extrude"
@@ -1418,6 +1483,7 @@ class ExtrudeFeature:
             "target2": target(obj.UpToFace2, "2"),
             "extend2": extend("2"),
             "offset2": offset("2"),
+            "holes": hole_rule(obj),
         }
         if thin:
             names = {v: k for k, v in WALL_NAMES.items()}
@@ -1831,6 +1897,11 @@ def _apply(feature, body, profiles, options, refs):
     if is_intersect(feature):
         feature.Operation = OWN_OPERATIONS[options["operation"]]
         feature.SideType = side_type
+        if "HoleTaper" not in feature.PropertiesList:
+            ExtrudeFeature.ensure_properties(feature)
+        rule = HOLE_TAPER_NAMES[options.get("hole_taper", "fusion")]
+        if feature.HoleTaper != rule:
+            feature.HoleTaper = rule
         feature.Reversed = sign < 0
         feature.StartOffset = 0.0  # a start offset travels with the profile's binder
         _fp_side(
@@ -2140,6 +2211,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     profiles = check_profiles(profiles, thin=options["thin"])
     check_options(options)
     options["merge_profiles"] = tapers_as_one(profiles, options)
+    options["taper_holes"] = tapers_holes(profiles, options)
     participants = participants_for(feature, profiles, options)
     if participants is not None and not participants:
         if options["operation"] == "join":
@@ -2363,6 +2435,7 @@ def _update(feature, body, profiles, options, hide=True):
             "object_offset2": float(options.get("object_offset2") or 0.0),
             "helpers": [h.Name for h in helpers],
             "normal": list(body.getGlobalPlacement().Rotation.inverted().multVec(normal)),
+            "hole_taper": options.get("hole_taper", "fusion"),
         }
     )
     _save_meta(feature, meta)
@@ -2529,6 +2602,12 @@ def read(feature):
     options["extent2"] = extent_of(feature.Type2)
     options["taper"] = feature.TaperAngle.Value
     options["taper2"] = feature.TaperAngle2.Value
+    # the rule its holes were tapered by: an extrude made before 2026-12-17 keeps "legacy"
+    if intersect:
+        options["hole_taper"] = hole_rule(feature)
+    else:
+        rule = meta.get("hole_taper")
+        options["hole_taper"] = rule if rule in HOLE_TAPERS else "legacy"
     if intersect and bool(getattr(feature, "Thin", False)):
         names = {v: k for k, v in WALL_NAMES.items()}
         options["thin"] = True
@@ -2580,7 +2659,24 @@ def read(feature):
     from .extrude_bodies import stored_bodies
 
     options["bodies"] = stored_bodies(feature)
+    if options["hole_taper"] == "legacy" and not _hole_rule_matters(profiles, options):
+        options["hole_taper"] = "fusion"  # (nothing it built depends on it: the rule now)
     return profiles, options
+
+
+def _hole_rule_matters(profiles, options):
+    """True when an extrude's shape depends on how its taper moves holes: a taper (or a
+    formula for one) and a profile with a hole, or a thin wall's bands."""
+    keys = ["taper"] + (["taper2"] if options.get("direction") == "two_sides" else [])
+    formulas = options.get("expressions") or {}
+    if not any(abs(float(options.get(k) or 0.0)) > 1e-9 or formulas.get(k) for k in keys):
+        return False
+    if options.get("thin"):
+        return True
+    try:
+        return any(len(face.Wires) > 1 for face in global_faces(profiles))
+    except Exception:
+        return True
 
 
 def _link_ref(feature, suffix):

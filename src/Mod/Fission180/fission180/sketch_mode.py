@@ -671,8 +671,19 @@ class _AppObserver:
                 obj.Name == session.name and obj.Document.Name == session.doc_name
             ):
                 session.changed(prop)
+            else:
+                return
         except Exception:
-            pass
+            return
+        try:
+            if prop == "Geometry" and getattr(obj.Document, "HasPendingTransaction", False):
+                # the stored places of 3D points tied to the sketch's points, in the same
+                # undo step as the change that moved them (sketch3d.sync_ties)
+                from . import sketch3d
+
+                sketch3d.sync_ties(obj)
+        except Exception as exc:
+            warn("3D Sketch: %s" % exc)
 
     def _settled(self, doc, kind):
         session = _state["session"]

@@ -50,7 +50,11 @@ PASS_FIELDS = {
     "compensation": (
         "Compensation Type",
         tuple((k, t, b) for k, t, b in core.COMPENSATIONS),
-        "In computer: the toolpath is already moved by the tool's radius",
+        "In computer: the toolpath is already moved by the tool's radius. In control: the "
+        "program follows the part's edge and the machine moves the tool out by the radius in "
+        "its D register (G41 / G42; LinuxCNC, Mach3 / Mach4, Fanuc). Wear / Inverse wear: the "
+        "toolpath is moved by the radius and the machine takes off only the wear in its D "
+        "register",
     ),
     "stepover": ("Maximum Stepover", "mm", "How far the passes are apart"),
     "optimal_load": ("Optimal Load", "mm", "The width of cut the adaptive passes keep"),
@@ -93,6 +97,13 @@ LINK_FIELDS = {
     "lead_in": ("Lead-In (Entry)", "tick", "Come onto the contour along an arc"),
     "lead_out": ("Lead-Out (Exit)", "tick", "Leave the contour along an arc"),
     "lead_radius": ("Lead Radius", "mm", "The radius of the lead arcs"),
+    "lead_sweep": ("Lead Sweep", "deg", "How far round the lead arcs turn (90: a quarter circle)"),
+    "lead_linear": (
+        "Linear Lead-In Distance",
+        "mm",
+        "A straight move before the lead-in arc and after the lead-out arc (with compensation "
+        "in the control the machine moves the tool out along it: at least the tool's radius)",
+    ),
     "ramp": ("Ramp Type", core.RAMPS, "How the tool goes down into the material"),
     "ramp_angle": ("Ramping Angle", "deg", "How steep the ramp or helix is"),
     "helix_diameter": (
@@ -139,7 +150,15 @@ LINKING = {
     "face": [],
     "adaptive2d": ["ramp_angle", "helix_diameter", "keep_down"],
     "pocket2d": ["ramp", "ramp_angle", "keep_down"],
-    "contour2d": ["lead_in", "lead_out", "lead_radius", "ramp", "ramp_angle"],
+    "contour2d": [
+        "lead_in",
+        "lead_out",
+        "lead_radius",
+        "lead_sweep",
+        "lead_linear",
+        "ramp",
+        "ramp_angle",
+    ],
     "slot": [],
     "trace": [],
     "engrave": [],
@@ -470,7 +489,9 @@ class OpPanel(panels.CamPanel):
             "stepdown": cutting.get("stepdown") or 0.5 * d,
             "peck_depth": d,
             "pitch": cutting.get("stepdown") or 0.5 * d,
-            "lead_radius": d / 2.0,
+            "lead_radius": d if self._comp() == "control" else d / 2.0,
+            "lead_linear": d if self._comp() in core.MACHINE_COMP else 0.0,
+            "lead_sweep": 90.0,
             "helix_diameter": round(0.95 * d, 3),
         }.get(key, 0.0)
 
@@ -573,7 +594,12 @@ class OpPanel(panels.CamPanel):
                 label, widget = self.rows[key]
                 label.setVisible(show)
                 widget.setVisible(show)
-        for key, show in (("lead_radius", "lead_in"), ("ramp_angle", "ramp")):
+        for key, show in (
+            ("lead_radius", "lead_in"),
+            ("lead_sweep", "lead_in"),
+            ("lead_linear", "lead_in"),
+            ("ramp_angle", "ramp"),
+        ):
             if key in self.rows and show in self.inputs:
                 value = self.value(show)
                 on = bool(value) if show == "lead_in" else value != "plunge"
@@ -626,8 +652,42 @@ class OpPanel(panels.CamPanel):
         widget = getattr(box, "widget", box)
         return "" if widget.isEnabled() else widget.toolTip()
 
+    def _comp(self):
+        if "compensation" in getattr(self, "inputs", {}):
+            return self.value("compensation")
+        return self.options["passes"].get("compensation")
+
     def fields_changed(self, key):
+        if key == "compensation":
+            self._comp_leads()
         self._show_rows()
+
+    def _comp_leads(self):
+        """Compensation in the control needs both leads, a straight lead at least the tool's
+        radius long and (In control) a lead arc wider than the tool: picking it puts the
+        leads' fields where it works, as Fusion's defaults do."""
+        try:
+            comp = self.value("compensation")
+            if comp not in core.MACHINE_COMP:
+                return
+            d = float((self.tool or core.tool())["diameter"])
+            for key in ("lead_in", "lead_out"):
+                if key in self.inputs and not self.value(key):
+                    self.put(key, True)
+            if "lead_linear" in self.inputs and float(self.value("lead_linear") or 0) < d / 2.0:
+                self.put("lead_linear", d)
+            if (
+                comp == "control"
+                and "lead_radius" in self.inputs
+                and float(self.value("lead_radius") or 0) <= d / 2.0
+            ):
+                self.put("lead_radius", d)
+            if "ramp" in self.inputs and self.value("ramp") != "plunge":
+                self.put("ramp", "plunge")
+            if "finishing_passes" in self.inputs and int(self.value("finishing_passes") or 0):
+                self.put("finishing_passes", 0)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def _tab_changed(self, index):
         try:  # the Geometry tab's box takes the clicks while that tab shows

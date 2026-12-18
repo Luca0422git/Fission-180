@@ -165,6 +165,20 @@ test there only checks that the border is asked for.
   point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept.
   Every picture's `trouble()` is also run at sizes the step built (golden `live_blend_expect`,
   `live_shapes_check`, `live_stop_check`'s "short"): a picture may stop late, never early.
+- **After booleans of your own on a part, merge faces with OpenCASCADE's UnifySameDomain,
+  not FreeCAD's `removeSplitter`, and judge the result by its faces, not its volume.**
+  (2026-12-18, the Tesla Turbine's inlet round, `fillet_runout.py`) On the housing as its body
+  holds it, `removeSplitter` merged the longer tube's faces wrongly (the tube's edge gone, 19,500
+  mm3 added) and called the solid valid; on the same part built clean it left edges off their
+  faces, and the next boolean with the part found no overlap at all. `Part.ShapeUpgrade.
+  UnifySameDomain(shape, True, True, False)` merged the same faces cleanly. Keep a merge only
+  when every edge it took away lay between two faces on one surface (`fillet_runout._refined`).
+  OpenCASCADE's `Volume` of that housing is up to 6 % apart for one solid (B-spline faces, a part
+  that is not clean): measure a blend as the boolean difference with the part on a fine mesh
+  (`MeshPart.meshFromShape(..., LinearDeflection=0.001)`), and check it against something
+  OpenCASCADE builds itself (the same tube passed right through: half of that round). And a
+  document's step blends its body's copy of the base (`step.BaseFeature`, the body's
+  coordinates), not `base.Shape` (the placement the file gave it): compare with that one.
 - **OpenCASCADE's offsets turn a round wall inside out and call the result valid.**
   (2026-12-16, Shell) An inside wall thicker than a round's radius is offset through the axis
   and out the other side: a 12 mm wall in a cylinder of radius 10 came back as a hole of radius
@@ -177,6 +191,16 @@ test there only checks that the border is asked for.
   MakeThickSolid did not return in 10 minutes for a sharp inside wall exactly as thick as the
   rounds on the opening's edge (a box with 3 mm top-edge rounds, 3 mm inside; gdb: a loop in
   `IntWalk_PWalking`): a search that builds such a value freezes.
+- **Hunt bugs on everyday sequences across tools, not one tool at a time.** (2026-12-17 bug
+  hunt) Every tool had hundreds of checks, yet a box with rounded top edges could not be
+  shelled at all (every wall "too thick", even 0.5 mm): OpenCASCADE's thick solid gives up
+  where the opening meets a round smoothly, and no test made a fillet before a shell. Two
+  tests had even written the bug down as expected ("on this part no inside wall fits at all,
+  an older and separate matter"; "no Shell made"): when a test says a refusal is expected,
+  ask whether Fusion refuses it. `shelling._rim` now cuts the walls out of the part where that
+  is exact; a sharp inside wall on a part with no inside corner is built with the rounded join
+  (the same solid). A step whose walls FreeCAD's own Thickness cannot rebuild must be
+  Fission 180's own step (`needs_own_feature(..., shape)`), or the preview and the file differ.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
@@ -300,6 +324,24 @@ test there only checks that the border is asked for.
   new headless check's "the Post moved" passed at first only because the code under test
   wrote a balloon, which touched the view: a later move of the same kind failed. Check a
   drawing change on the view's own lines (`getVisibleEdges`), and know what touched it.
+- **FreeCAD's `Mesh.hasSelfIntersections()` reports thin slivers, not only real crossings.**
+  (2026-12-18, MESH > Combine's exact booleans) 14 "crossing" facet pairs in a sphere Join
+  were pieces whose cut points lay within 0.00001 mm of a chord; an exact test found no
+  crossing even after rounding to single precision. Delaunay flips inside each cut triangle
+  removed them. Check a mesh result with an exact test before believing that check, and
+  compare a volume with the geometry the test really made (a sphere moved by (8, 0.7, 0.3) is
+  8.036 away, not 8: the "0.7 % error" was the test's own).
+
+- **What only shows the design must not count as a change of the design.** (2026-12-17,
+  `undo_fast`) A drawing brings its balloons, centre marks and leaders up to date after a
+  recompute, outside any transaction: `undo_fast` counted each of those writes as a script
+  change, and the balloon left "Touched" made the next transaction start "not up to date",
+  so every Undo / Redo in a design with such a drawing rebuilt the whole design. TechDraw
+  objects and a drawing's hidden copies are `undo_fast.derived` now (not counted, drawn
+  again after a fast Undo). The same check found Undo of a component's move always rebuilt
+  ("Component001 has no shape to put back"): an `App::Part` holds only values. Measure such
+  a path with `FISSION180_UNDO_DEBUG=1` (it prints every outside change and each decision),
+  as `Fission180Tests/headless/undo_drawing_check.py` does.
 
 ## A freeze or a slow command
 
@@ -407,9 +449,11 @@ test there only checks that the border is asked for.
   shown again after opening) FreeCAD 1.1.4's `App.addDocumentObserver` knows no
   `slotFinishRestoreDocument` (`src/App/DocumentObserverPython.cpp` lists the slots it calls):
   a method of that name is never run (`undo_fast._Watch` and `joints._DeleteWatch` have one).
-  For "a design was opened": `slotCreatedDocument` marks it, `slotActivateDocument` (the end of
-  `openDocuments`) acts, plus a `QTimer.singleShot(0)` for what FreeCAD's window side does after
-  (`hidden_helpers.py`, `plane_size.py`, `legacy.py`). FreeCAD's restore also switches a hidden
+  For "a design was opened or reverted" use `doc_opened.on_opened(callback)`: an opening is
+  `slotCreatedDocument`, then `slotActivateDocument` at the end of `openDocuments` (plus a
+  moment later for what FreeCAD's window side does after); a Revert (`doc.restore()`, no new
+  design, no activation) is objects made while `doc.Restoring`, and the callback waits for the
+  flag to go off (FreeCAD runs Qt's events while it reads a file). FreeCAD's restore also switches a hidden
   `Part2DObjectPython` helper back on with no Python on the stack (Visibility saved false in
   both XML files): hide it again there, and keep the design unmarked (`Gui` document's
   `Modified`).
@@ -420,6 +464,13 @@ test there only checks that the border is asked for.
   parameter is made from a formula (headless `parameters_check.name_equals_formula`). Read a
   value back only after a recompute of its object (`obj.recompute()`), or compute the formula
   itself (`parameters.compute`).
+
+- **A lambda connected to a menu entry reads its variables when it is clicked, not when it
+  is made.** (2026-12-18) A command's options menu set `text, on` for Pin to Toolbar, connected
+  `lambda: set_pinned(..., on, ...)`, then set `text, on` again for the new Pin to Shortcuts:
+  Unpin from Toolbar pinned (it read the second `on`); `ribbon_customize` and
+  `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
+  default arguments, `lambda on=on: ...`).
 
 ## Helpers (subagents)
 

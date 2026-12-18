@@ -56,7 +56,7 @@ choice.
 | Auto Explode: All Levels | Explodes every level: subassemblies come apart too. | Autodesk (Explode all levels of the model) |
 | (both) | After the click a small toolbar shows: **Explosion Scale** slider (left: closer, right: further apart), **One-Step Explosion** (all at once) or **Sequential Explosion** (one after another), **Trail Line Visibility**, a green check (OK) and a cancel. The actions start at 0 and end at the playhead. | Autodesk Learn (Create an exploded view), Autodesk blog, Tutorial (LinkedIn Learning) |
 | Manual Explode | Pick a component, then pick the axis it explodes along; repeat for each component; Explosion Scale, One-Step / Sequential, green check. | Autodesk (Explode the model manually) |
-| Show/Hide | Select components, TRANSFORM > Show/Hide (or right-click > Show/Hide, or the light bulb in the browser): a visibility action (a light bulb) is added at the playhead. Right-click it > Edit Action: Instant, or a Duration (a fade). | Autodesk (help), Forum |
+| Show/Hide | Select components, TRANSFORM > Show/Hide (or right-click > Show/Hide, or the light bulb in the browser): a visibility action (a light bulb) is added at the playhead. Right-click it > Edit Action: Instant, or a Duration (a fade). Visibility belongs to the storyboard: in the scratch zone it sets how the storyboard starts, and a hidden component can be switched on partway through. | Autodesk (help), Autodesk (Fusion Animation tutorial: a hidden component switched on partway), Inventor's storyboard help (scratch zone visibility), Forum |
 | The directions Auto Explode chooses, and its distances | Not documented. | Guess: see "How Fission 180 does it" |
 
 ### ANNOTATION, VIEW, PUBLISH
@@ -152,20 +152,35 @@ workspace), `ai/ops/animation_ops.py` (steps for golden models and, later, AI to
   zone the view is only stored once the storyboard has views. Scrubbing and playing turn
   the camera between the views (the point looked at moves in a line, the direction slerps).
 - **Publish Video**: frames are rendered from the 3D view off screen, one per 1/fps of each
-  storyboard, both ends included. FreeCAD's AppImage has no ffmpeg program and no Qt
-  Multimedia; it has VTK's `vtkIOFFMPEG` (with libx264 / openh264 beside it), whose
-  `vtkFFMPEGWriter` only writes AVI, which Fission 180 writes itself. The Windows build is
-  made from the same conda recipe (`package/rattler-build/recipe.yaml`: `qt6-main`, `vtk`);
-  conda-forge builds `vtk-io-ffmpeg` for Linux and macOS only, so it has no FFmpeg library
-  at all (read from the recipe, workspaces-2; not looked at on a Windows machine). So the
-  default file is an **AVI with Motion JPEG** written by Fission 180 itself (`AviWriter`:
-  plays in VLC, mpv, Windows' players, ffmpeg). When an `ffmpeg` program is found on the
-  computer (the PATH, `C:\ffmpeg\bin`, `C:\Program Files\ffmpeg\bin`, winget's links
-  folder, Homebrew's) the dialog also offers **MP4 (H.264)**; without it that entry is
-  greyed and its tip tells where to get ffmpeg for each system
-  (`animation_video.FFMPEG_HELP`; the refusal and the AI tool say the same). A
-  **PNG image sequence** is always offered. Frame rate: 12 / 24 / 30 / 60 (Fusion: 24, no
-  choice). Cancel stops it and leaves no file.
+  storyboard, both ends included. No encoder comes with FreeCAD on Windows: the Windows build
+  is made from the conda recipe (`package/rattler-build/recipe.yaml`: `qt6-main`, `vtk`),
+  conda-forge builds `vtk-io-ffmpeg` for Linux and macOS only, and Qt Multimedia is not in it
+  (read from the recipe; the Linux AppImage has VTK's libavcodec / libx264 / openh264, which
+  Windows has not). What both have is Python with **numpy** (a run requirement of the
+  recipe). So Fission 180 writes the video itself (ANIMATION, ki-animation):
+  **MP4 (H.264)**, the default as in Fusion, by `mp4_h264_core.Mp4Writer` (plain Python and
+  numpy: H.264 Constrained Baseline, CAVLC, no deblocking; key frames every 2 s are Intra
+  16x16 DC, the others skip what did not change and code the rest against the frame before
+  with motion 0; a frame the same as the one before is coded 12 QP steps finer, which takes
+  away the coarse step's faint edges at once; the MP4 has the index at the end). It needs no
+  install and is the same on every computer. Tested by decoding with ffmpeg, bit for bit
+  the writer's own pictures, with every coeff_token table entry used. At most 4096 x 2304
+  pixels (Windows' own H.264 decoder, Media Foundation, plays up to that; larger is refused
+  with AVI / PNG as the way). About 0.1 s a frame at 1280 x 720. **AVI with Motion JPEG**
+  (`AviWriter`: VLC, mpv, Windows' players) and a **PNG image sequence** are offered too.
+  Frame rate: 12 / 24 / 30 / 60 (Fusion: 24, no choice). Cancel stops it and leaves no
+  file. (Until 0.1.0-beta.4.5 MP4 needed the ffmpeg program installed.)
+- **Visibility** (ki-animation): a storyboard starts with the design's eyes, and its Show/Hide
+  (or a component's eye in the browser) can show a component hidden in the design, or hide
+  one the design shows; the design keeps its own eyes. The Design eye of a component hides
+  what is inside it too (and remembers it): a part inside a component hidden that way keeps
+  its own eye on in the storyboard (Fusion's light bulbs), and showing the component draws
+  its bodies as the Design eye would show them again (`animation.design_visible`,
+  `animation.hidden_with`). It is drawn by switching the views' displays on
+  (`SwitchNode`), never by changing `Visibility`; leaving the workspace switches them back.
+- **A design of plain bodies**: an animation moves components, as in Fusion. Entering the
+  workspace (or a command that needs components) offers **Create Components from Bodies**
+  in one click (one step in the design's timeline, undone in Design).
 
 ### The contract for the Drawing workspace (builder drawings uses it)
 
@@ -203,19 +218,22 @@ workspace ever having been entered. An unknown storyboard name raises
 | Callout text shows only on hover in the web viewer and not in the video | The text is drawn in the view and in the video | Forum users ask for exactly that |
 | Storyboard tab: Copy, Paste | Duplicate (one entry: a copy named "... (copy)") | One step instead of two |
 | Publish Video: cloud save option | Local file only | No cloud |
-| Publish Video: .mp4 | AVI (Motion JPEG) unless ffmpeg is installed | No encoder is bundled with FreeCAD |
-| A storyboard shows and hides components whatever the design shows | A component hidden in the design stays hidden (Show/Hide and its eye say so) | Hiding a component in Design also hides what is in it; a storyboard cannot take that back on the view alone |
+| Publish Video: .mp4 | The same (H.264, written by Fission 180 itself), at most 4096 x 2304; AVI and PNG pictures too | What Windows plays |
+| A design of plain bodies: nothing can be picked in Animation | It offers Create Components from Bodies in one click | No silent dead end |
 | Undo in Animation stays in Animation | The same, on the design's one undo history: an Undo that would take back a step of the design is put back at once and says to go to Design for it (steps the workspace made in this session are known by name; after a reopen there is no history anyway) | FreeCAD has one undo history per design |
 | Space plays from anywhere | The same (workspaces-2): Space plays and pauses whenever the workspace is in front, unless a dialog, a menu or another window is open or a box a person types in has the keyboard (`animation_ui.space_plays`) | An application event filter takes the key before FreeCAD's own Space (Toggle Visibility, which hid what was selected) |
 
 ## 4. Tests
 
-Unit: `Fission180Tests/unit/test_animation_core.py` (61 tests: quaternions and slerp, poses,
-the state at a time, cameras, timeline edits, storyboards, reverse, the explode maths, frame
-times, the AVI writer, the golden steps' format).
+Unit: `Fission180Tests/unit/test_animation_core.py` (quaternions and slerp, poses, the state
+at a time, visibility from the design's eyes, cameras, timeline edits, storyboards, reverse,
+the explode maths, frame times, the AVI writer, the golden steps' format);
+`test_mp4_h264_core.py` (the MP4 writer: codes, tables, the file, and with ffmpeg on the
+machine every frame decoded bit for bit).
 Golden: `anim_auto_explode_one_level`, `anim_sequential_transform_reverse` (hand numbers).
 Scenarios (real input): `book_animation_workspace`, `_transform`, `_storyboards`, `_explode`,
-`_publish`, `_playback`, `_switching`.
+`_publish`, `_playback`, `_switching`, `_bodies_visibility` (plain bodies, storyboard
+visibility, an MP4 checked frame by frame).
 
 ## Gaps
 
@@ -227,9 +245,8 @@ Scenarios (real input): `book_animation_workspace`, `_transform`, `_storyboards`
   View actions (the camera).
 - **File > New Drawing > From Animation / Base View of a storyboard** is the drawings
   builder's (the contract above is what it needs).
-- **A component hidden in the design** stays hidden in every storyboard: its browser row's
-  tip says so and where to show it (also for a part inside a hidden subassembly); its eye
-  and Show/Hide refuse with the same words.
+- **A component shown by a storyboard while the design hides it** may not take clicks in
+  the 3D view (FreeCAD's picking follows the design's eye); its browser row does.
 - **Trails** are on or off per component (the dialogs' Trail Line Visibility, or
   right-click the row's name); Fusion can also show and hide single trail lines.
 - **Fades** are one see-through amount for the whole component (a material in front of

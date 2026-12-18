@@ -297,7 +297,7 @@ def _bodies_of_scope(doc, scope, target):
     if scope == "component":
         found = components.bodies_in(doc, target, recursive=True)
     else:
-        found = bodies.list_bodies(doc)
+        found = bodies.present_bodies(doc)  # (a Combine's used-up tools are not exported)
     return [b for b in found if bodies.has_solid(b) and bodies.is_shown(b)]
 
 

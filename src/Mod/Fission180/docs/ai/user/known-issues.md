@@ -21,9 +21,13 @@ time you start it, but treat that as a safety net, not a plan.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
-  are not there yet (for example weld corner reliefs, and a flat pattern for a Brake Form
-  lofted flange), and Design Advice is slow on big parts. The details are in
-  [parity/sheet-metal.md](parity/sheet-metal.md) and [parity/plastic.md](parity/plastic.md).
+  are not there yet (for example a Round or Square corner relief at a Flange's mitred corner is
+  cut into the flat pattern but not shown in the folded part, and a closed Brake Form lofted
+  flange needs a Rip before it lays flat). Design Advice takes a few seconds on a big part
+  (about 5 s for a plate with 400 holes) and runs again after each change to a checked body.
+  The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
+  [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
+  [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
   second study for another load case), and bodies that touch are glued together (no sliding or
   separating contacts). Its numbers are checked against hand calculations, but they are only as
@@ -34,17 +38,18 @@ time you start it, but treat that as a safety net, not a plan.
   can stop answering for about 3 seconds; the solve itself runs in the background.
   *Workaround:* start coarse, then refine where the colours change most (Local Mesh Control)
   and compare.
-- **The ANIMATION workspace is new in this beta.** It moves components only (a design of plain
-  bodies has nothing to animate), and a component hidden in Design stays hidden in every
-  storyboard. Publish Video writes AVI (plays in VLC and Windows' players): MP4 stays greyed
-  until the free ffmpeg program is installed (the entry's tip says where to get it).
-  *Workaround:* in Design, right-click the bodies > Create Components from Bodies, and show
-  what should be seen; use AVI or PNG pictures, or install ffmpeg.
-- **The MANUFACTURE workspace is new in this beta** and mills only. With holding tabs, 2D
-  Contour has no lead-in or lead-out; "In control" compensation (G41 / G42) is not offered;
-  Stock From preceding setup is the whole block (safe, a little slower); 3D Adaptive Clearing
-  uses a FreeCAD feature FreeCAD itself calls experimental. *Workaround:* cut the tabs' contour
-  as a second operation without tabs; simulate 3D Adaptive before running it.
+- **The ANIMATION workspace is new in this beta.** As in Fusion it moves components (a design
+  of plain bodies is offered Create Components from Bodies in one click). Publish Video's MP4
+  is at most 4096 x 2304 pixels (what Windows' players play). *Workaround:* for a larger
+  video choose AVI or PNG pictures.
+- **The MANUFACTURE workspace is new in this beta** and mills only. 3D Adaptive Clearing uses
+  a FreeCAD feature FreeCAD itself calls experimental (its dialog says so). Compensation "In
+  control", "Wear" and "Inverse wear" (G41 / G42) are written by the LinuxCNC, Mach3 / Mach4
+  and Fanuc post processors only (Grbl, Marlin, Smoothieware and RepRapFirmware have no cutter
+  compensation; FreeCAD's Centroid and Masso G3 posts leave out its D register), and need
+  Ramp Type Plunge and no finishing passes. Stock From preceding setup is what that setup's
+  simulation leaves, a little rounded up (never less material than there is). *Workaround:*
+  simulate 3D Adaptive before running it; for the other posts use compensation In computer.
 - **Auto Timeline needs an AI** (Fission 180's chat with your own key, or an AI app connected to
   Fission 180), and it reads blocks, plates, turned parts, holes, pockets, bosses, fillets and
   chamfers. Free-form shapes (lofts, sweeps, sculpted surfaces) and threads are listed as "not
@@ -60,12 +65,6 @@ time you start it, but treat that as a safety net, not a plan.
   20 to 50 seconds to build when you press OK, up to a few minutes on a busy computer, with a
   progress window and Cancel; dragging a modeled thread before its chamfer takes 10 to 25
   seconds, with no progress note.
-- **Seam lines** show on round faces and where the halves of the Saturn V's thruster cones meet;
-  a click on such a line while sketching projects it. *Workaround:* click a little beside it.
-- **A construction plane cannot be resized by dragging it** (Fusion can). A plane made on a
-  face is drawn about the size of that face; one made from an origin plane keeps its own size.
-  *Workaround:* hide the planes (the Construction folder's eye) when one is in the way.
-
 - **Convert Mesh (Prismatic) merges flat faces only**: round areas (holes, bosses, domes) stay
   made of many small flat faces; Fusion fits cylinders there. The result is a correct solid,
   just heavier. *Workaround:* for an editable part, rebuild the main shapes with sketches and
@@ -125,6 +124,11 @@ time you start it, but treat that as a safety net, not a plan.
 - **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
   tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
   another stage, make a storyboard that ends at that stage.)
+- **A drawing dimension on a part that moves** (Drive Joints, a joint, a drag) can end up on
+  another edge of the view (it reads 0 or a wrong size): the view is redrawn with the part
+  where it is now, and the dimension keeps the number of the edge it was put on, which is now
+  another edge. Undo brings it back. *Workaround:* put the parts where you want them before
+  dimensioning, or delete the dimension and place it again.
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
@@ -133,11 +137,10 @@ time you start it, but treat that as a safety net, not a plan.
 
 ## Where Fission 180 still works differently from Fusion
 
-- **A few of the book's rounds cannot be built**: where a tube leaves a round housing almost
-  tangent (the Tesla Turbine's inlet; it sometimes builds after the design is reopened), and a
-  small round on a face that ends at modeled threads (the Pizza Cutter's Wheel Bracket), on the
-  edges the threads run out through. *Workaround:* move the tube a little or try a smaller
-  round; leave the edges next to the threads out, or make the round before the threads.
+- **One of the book's rounds cannot be built**: a small round on a face that ends at modeled
+  threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
+  *Workaround:* leave the edges next to the threads out, or make the round before the threads.
+  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
 - **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
   flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
   Press Pull take the whole thread with one click.
@@ -152,17 +155,21 @@ time you start it, but treat that as a safety net, not a plan.
   Grid does), and the grid that adapts to the zoom can draw its lines up to 75 pixels apart, so
   a click can move by up to half that. Fusion's grid may be finer on the screen (not confirmed).
   *Workaround:* zoom in (the grid gets finer) or untick Snap.
-- **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
-- **Revolve, Sweep, Loft, Coil and the primitives** look only at their own body to choose Cut,
-  so pushed into another body they stay New Body or Join. A Gear on the Front plane still grows
-  towards the front, and so do the AI tools' steps there. *Workaround:* pick Cut in the
-  Operation list; type a negative thickness for the Gear.
+- **A Box, Cylinder, Sphere, Torus, Coil, Pipe or Gear that goes into two bodies cuts only the
+  one it goes into most** (Revolve, Sweep, Loft and Extrude cut every body in their way).
+  *Workaround:* make a second one for the other body, or use Extrude.
+- **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
+  positive distance goes along -Y there), and their automatic operation looks only at the body
+  they work in. The dialogs go away from you and look at every shown body. *Workaround:* ask
+  the AI for the side you want ("towards the back", or a negative distance), or name the
+  operation (Cut).
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.
-- **Appearances are drawn, not rendered**: patterns show light and dark only, wood grain can
-  show seams on a free-form face, and Texture Map Controls has no handles in the 3D view.
-  *Workaround:* type the offset, rotation and scale (try Cylindrical or Planar against seams).
+- **Appearances are drawn, not rendered**: the 3D view shows a look's colour, shine and pattern
+  (in its colours), but no relief, reflections or open holes in a mesh; a pattern other than
+  wood can still show a seam where two faces meet at an edge (Fusion's Box and Automatic do
+  too). *Workaround:* Texture Map Controls: drag its handles, or try Cylindrical or Planar.
 - **Joint limits' Flip** puts the limits on the other side of the joint's zero; Autodesk's help
   only says it "swaps" them. If Fusion does something else with two limits on, tell us.
 
@@ -192,13 +199,6 @@ time you start it, but treat that as a safety net, not a plan.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do
   nothing, check the folder for a file ending in `.FCStd.` and a long code (a half-finished
   save) and tell us which backup program you use.
-- **Fusion's "Pin to Shortcuts" is not built** (a command's "..." menu has Pin to Toolbar
-  only). *Workaround:* pin it to the toolbar, or find it with S.
-- **MESH > Combine on big bodies** (more than 5,000 faces in all) that share a flat face is
-  refused, and FreeCAD's mesh booleans sometimes give a body with holes on big round bodies
-  (two crossing spheres of 10,000 faces each), so Combine refuses those too.
-  *Workaround:* MESH > Reduce both bodies first, move one body slightly so the faces no longer
-  line up, or use Merge (which keeps both bodies as they are).
 - **Updating by "Update now"** is the part least tested on other people's computers. If an
   update fails, Fission 180 keeps a backup of your previous version
   (see [quick-update.md](quick-update.md)) and the manual way (download the new installer)

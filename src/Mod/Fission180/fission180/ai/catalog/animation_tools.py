@@ -249,9 +249,9 @@ define(
     "ANIMATION > TRANSFORM > Show/Hide",
     "Show or hide components from a moment of a storyboard on (Fusion's Show/Hide: the "
     "light-bulb action on the timeline). show true | false (left out: each is toggled). "
-    "at: the moment (seconds; 0: the storyboard starts that way). A component hidden in the "
-    "design itself cannot be shown by a storyboard (the answer says so: show it in Design, "
-    "show_hide). " + OF_HELP + " " + BOARD_HELP + BASICS,
+    "at: the moment (seconds; 0: the storyboard starts that way). A storyboard starts with "
+    "the design's eyes; a component hidden in the design can be shown by it (and one shown "
+    "hidden), the design itself keeps its eyes. " + OF_HELP + " " + BOARD_HELP + BASICS,
     schema(
         {
             "storyboard": _board(),
@@ -365,10 +365,9 @@ define(
     "Render storyboards to a video file, frame by frame from the 3D view (Fusion's Publish "
     "Video). scope current (the storyboard named, or the active one; default) | all (every "
     "storyboard, one after another). path: the file (a full path; the format's extension is "
-    "added; png: numbered pictures in a folder of that name). format avi (Motion JPEG, "
-    "written by Fission 180 itself: always works; default) | mp4 (only when the ffmpeg "
-    "program is installed on the computer: the answer says where to get it otherwise) | "
-    "png. width / height in pixels (default: the 3D view's size), fps frames a second "
+    "added; png: numbered pictures in a folder of that name). format mp4 (H.264, written "
+    "by Fission 180 itself, nothing to install; at most 4096 x 2304) | avi (Motion JPEG) | "
+    "png; without format the path's extension decides, else mp4. width / height in pixels (default: the 3D view's size), fps frames a second "
     "(default 24). It renders the view as it is (camera moves recorded on the storyboard "
     "are followed). Needs the Fission 180 window. Answers the file, its frames, size and "
     "length. A file that exists is not replaced unless the person agrees.",
@@ -377,7 +376,7 @@ define(
             "path": string("the video file to write (a full path)"),
             "scope": enum(("current", "all"), "which storyboards", default="current"),
             "storyboard": _board(),
-            "format": enum(FORMATS, "the file type", default="avi"),
+            "format": enum(FORMATS, "the file type (default: the path's extension, else mp4)"),
             "width": integer("pixels (default: the view's width)", minimum=16, maximum=8192),
             "height": integer("pixels (default: the view's height)", minimum=16, maximum=8192),
             "fps": integer("frames a second", default=24, minimum=1, maximum=120),

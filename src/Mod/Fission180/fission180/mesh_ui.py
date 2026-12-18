@@ -15,9 +15,11 @@ dialog and keeps it open."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, insert_ui, log, mesh, warn
+from . import bodies, commands, hole_common, insert_ui, log, mesh, mesh_progress, warn
 from . import mesh_core as core
 from .compat import QtCore, QtWidgets
+
+mesh_progress.install()  # a long Combine shows how far it is, with Cancel
 
 INFO_STYLE = "color: #9fb3c8;"
 

@@ -399,6 +399,8 @@ def signed_volume(points, facets):
 # Join / Cut / Intersect: 4 crashes, 13 wrong bodies or false refusals; OpenCASCADE's solid
 # booleans got all 30 right. So Combine looks for touching first (touching below) and
 # combines touching bodies as solids (mesh.py _exact_boolean); see docs/fission180/parity/mesh.md.
+# Since 2026-12-18 the exact mesh booleans (mesh_boolean_core.py) come first, at any size;
+# touching and the ways above are used when they give no answer.
 CONTACT_TOLERANCE = 1e-5  # of the two bodies' size (the diagonal of both together)
 # A corner or an edge on the other's face counts within a tenth of that: on dense meshes
 # (two spheres of 35,000 faces crossing) a corner lies that close to the other surface by

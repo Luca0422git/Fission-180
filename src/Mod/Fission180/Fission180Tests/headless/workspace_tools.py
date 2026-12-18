@@ -486,13 +486,14 @@ CAM = [
         "contains": ["1 setup, 3 operations"],
         "check": _body_unchanged,
     },
-    # the other side: the stock From preceding setup is Setup1's block, turned over (the top
-    # is 2 mm above the plate by now: 104 x 64 x 12, the plate's underside flush with it)
+    # the other side: the stock From preceding setup is what Setup1 left, turned over: its
+    # Face took the 2 mm above the plate (104 x 64 x 10, not the 12 mm block), the plate's
+    # underside flush with it
     {
         "tool": "cam_setup",
         "args": {"stock": {"mode": "preceding"}, "wcs": {"flip_z": True}},
-        "contains": ["'Setup2'", "104 x 64 x 12"],
-        "check": setup_boxes([-52, -32, -12, 52, 32, 0], [-50, -30, -10, 50, 30, 0], [50, 30, 0]),
+        "contains": ["'Setup2'", "104 x 64 x 10"],
+        "check": setup_boxes([-52, -32, -10, 52, 32, 0], [-50, -30, -10, 50, 30, 0], [50, 30, 0]),
     },
     {"tool": "cam_delete", "args": {"target": "Setup2"}, "contains": ["Setup2 deleted"]},
     # tabs at points: on the plate's outline (y = 0 and x = 100), and one that is not

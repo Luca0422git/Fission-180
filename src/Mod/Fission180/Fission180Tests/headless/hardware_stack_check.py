@@ -77,13 +77,15 @@ def _design(name):
     return doc, top, top_base, bottom, screw
 
 
-def _onto(doc, screw, standard):
-    """A nut or a washer put onto the screw as a click on it does (the dialog's rules)."""
-    from fission180 import hardware
+def _onto(doc, screw, standard, stack="tip", similar=False):
+    """A nut or a washer put onto the screw as a click on it does (the dialog's rules):
+    stack "head" is a click on the screw's head."""
+    from fission180 import hardware, hardware_place
 
-    place = hardware.spot(screw, "Face1", None)
+    place = hardware.spot(screw, "Face1", None, stack=stack)
     options = hardware.fit_to_place({"standard": standard, "size": "8"}, place)
-    part = hardware.make(doc, (screw, "Face1", V(place["center"])), options)
+    more = hardware_place.similar_screws(screw, place) if similar else None
+    part = hardware.make(doc, (screw, "Face1", V(place["center"])), options, more=more)
     doc.recompute()
     made = hardware.join(part)
     doc.recompute()
@@ -338,6 +340,377 @@ def check_only_nuts_and_washers_go_onto_a_screw():
     except core.HardwareError as exc:
         refused = str(exc)
     _out("a screw onto a screw is refused with the reason", "nut or a washer" in refused, refused)
+    App.closeDocument(doc.Name)
+
+
+# -- a washer under the head (Fusion's top stack) -------------------------------------------------
+def check_washer_under_the_head_moves_the_screw_out():
+    from fission180 import hardware, joints
+
+    doc, _top, _tb, _bottom, screw = _design("HwHead1")
+    before = _zrange(screw)
+    washer, made = _onto(doc, screw, "iso7089", stack="head")
+    w, after = _zrange(washer), _zrange(screw)
+    _out(
+        "the washer goes under the head, on the plate (M3: 0.5 thick)",
+        w == (5.0, 5.5, 10.0, 10.0),
+        w,
+    )
+    _out(
+        "the screw moves out by the washer's thickness",
+        after[0] == round(before[0] + 0.5, 4) and after[1] == round(before[1] + 0.5, 4),
+        (before, after),
+    )
+    _out(
+        "the washer is jointed to the screw, the screw still to the plate",
+        len(made) == 1 and all(joints.satisfied(j) for j in joints.joints(doc)),
+        [(j.Label, joints.satisfied(j)) for j in joints.joints(doc)],
+    )
+    nut, _ = _onto(doc, screw, "iso4032")
+    _out(
+        "a nut after it still goes past the plates", _zrange(nut)[:2] == (-5.4, -3.0), _zrange(nut)
+    )
+    second, _ = _onto(doc, screw, "iso7089", stack="head")
+    joints.solve(doc)
+    doc.recompute()
+    _out(
+        "a second washer right under the head: the screw out again, the first washer and the "
+        "nut where they were",
+        _zrange(second)[:2] == (5.5, 6.0)
+        and _zrange(screw)[1] == round(before[1] + 1.0, 4)
+        and _zrange(nut)[:2] == (-5.4, -3.0)
+        and _zrange(washer)[:2] == (5.0, 5.5),
+        (_zrange(second), _zrange(screw), _zrange(nut), _zrange(washer)),
+    )
+    hardware.remove(second)
+    doc.recompute()
+    hardware.update(washer, options={})
+    doc.recompute()
+    _out(
+        "a change of the washer leaves both where they are",
+        _zrange(washer) == w and _zrange(screw) == after,
+        (_zrange(washer), _zrange(screw)),
+    )
+    hardware.update(washer, options={"stack": "tip"})
+    doc.recompute()
+    _out(
+        "the washer moved to the end: the screw goes back in",
+        _zrange(screw) == before and _zrange(washer)[1] < -5.0,
+        (_zrange(screw), _zrange(washer)),
+    )
+    hardware.update(washer, options={"stack": "head"})
+    doc.recompute()
+    hardware.remove(washer)
+    doc.recompute()
+    _out("the washer deleted: the screw goes back in", _zrange(screw) == before, _zrange(screw))
+    App.closeDocument(doc.Name)
+
+
+def _gone(doc, washer, how):
+    """Take the washer away one way: as the timeline's Delete, the browser's Delete of its
+    component, Remove, the AI's delete_step, FreeCAD's own delete of its objects (Cut / a
+    script), or the undo of its insert."""
+    from fission180 import hardware, timeline_ops
+
+    part = hardware.component_of(washer)
+    if how == "timeline Delete":
+        timeline_ops.delete(doc, [washer.Name])
+    elif how == "browser Delete":
+        timeline_ops.delete(doc, [part.Name])
+    elif how == "Remove":
+        hardware.remove(washer)  # (its own undo step)
+    elif how == "the AI's delete_step":
+        answer = _ai("delete_step", {"steps": [washer.Name]})
+        if answer["is_error"]:
+            raise AssertionError(answer["text"])
+    elif how == "FreeCAD's own delete (Cut)":
+        body = hardware.body_of(washer)
+        doc.openTransaction("Cut")
+        for name in (washer.Name, body.Name, part.Name):
+            if doc.getObject(name) is not None:
+                doc.removeObject(name)
+        doc.commitTransaction()
+    elif how == "undo of its insert":
+        doc.undo()
+    doc.recompute()
+
+
+def check_washer_gone_any_way_puts_the_screw_back():
+    """However the washer under the head goes, the screw goes back in, in the same undo
+    step: one undo brings both back, redo takes both away again."""
+    for how in (
+        "timeline Delete",
+        "browser Delete",
+        "Remove",
+        "the AI's delete_step",
+        "FreeCAD's own delete (Cut)",
+        "undo of its insert",
+    ):
+        doc, _top, _tb, _bottom, screw = _design("HwGone")
+        doc.UndoMode = 1
+        before = _zrange(screw)
+        doc.openTransaction("Hardware")
+        washer, _ = _onto(doc, screw, "iso7089", stack="head")
+        doc.commitTransaction()
+        doc.recompute()
+        out = _zrange(screw)
+        name = washer.Name
+        _gone(doc, washer, how)
+        back = _zrange(screw)
+        doc.undo() if how != "undo of its insert" else doc.redo()
+        doc.recompute()
+        again = _zrange(screw)
+        there = doc.getObject(name) is not None
+        doc.redo() if how != "undo of its insert" else doc.undo()
+        doc.recompute()
+        last = _zrange(screw)
+        _out(
+            "%s: the screw goes back in; undo (redo) both back, redo (undo) both away" % how,
+            out[1] == round(before[1] + 0.5, 4)
+            and back == before
+            and again == out
+            and there
+            and last == before
+            and doc.getObject(name) is None,
+            (before, out, back, again, there, last),
+        )
+        App.closeDocument(doc.Name)
+
+
+def check_washer_under_every_head_of_an_insert():
+    from fission180 import hardware, hardware_place, instances
+
+    doc, top, top_base, _bottom, _screw = _design("HwHead2")
+    for step in hardware.steps(doc):
+        hardware.remove(step)
+    doc.recompute()
+    pick = (top_base, _rim(top_base, 10, 5), V(10, 10, 5))
+    place = hardware.spot(*pick)
+    more = [(top_base, sub, c) for sub, c in hardware_place.similar(top_base, place)]
+    options = hardware.fit_to_place({"standard": "iso4762", "length": 12}, place)
+    screw = hardware.make(doc, pick, options, more=more)
+    doc.recompute()
+    hardware.join(screw)
+    doc.recompute()
+    washer, _ = _onto(doc, screw, "iso7089", stack="head", similar=True)
+    copies = [hardware.component_of(washer)] + list(
+        instances.instances_of(hardware.component_of(washer))
+    )
+    boxes = sorted(
+        (round(_box(c).ZMin, 4), round(_box(c).ZMax, 4)) for c in copies if c is not None
+    )
+    screws = [hardware.component_of(screw)] + list(
+        instances.instances_of(hardware.component_of(screw))
+    )
+    lifted = sorted(round(_box(c).ZMax, 4) for c in screws)
+    _out(
+        "a washer under each of the three heads, every screw moved out",
+        len(copies) == 3 and lifted == [8.5, 8.5, 8.5] and all(b == (5.0, 5.5) for b in boxes),
+        (boxes, lifted),
+    )
+    App.closeDocument(doc.Name)
+
+
+def check_no_washer_under_a_countersunk_head():
+    from fission180 import hardware, hardware_core as core
+
+    doc, _top, top_base, _bottom, _screw = _design("HwHead3")
+    flat = hardware.make(
+        doc,
+        (top_base, "Face1", None),
+        {"standard": "iso10642", "size": "3", "length": 12, "make_hole": False},
+    )
+    doc.recompute()
+    place = hardware.spot(flat, "Face1", None, stack="head")
+    try:
+        hardware.fit_to_place({"standard": "iso7089"}, place)
+        refused = ""
+    except core.HardwareError as exc:
+        refused = str(exc)
+    _out(
+        "a washer under a countersunk head is refused with the reason",
+        "countersunk" in refused,
+        refused,
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- the preview on a big part ---------------------------------------------------------------------
+def check_preview_reads_a_hole_wall_once():
+    """The see-through part under the pointer on a hole's wall: on a plate with 400 holes
+    reading the hole took tens of milliseconds and was done again on every move of the
+    pointer (30 ms apart); now both openings are read once per wall."""
+    import time
+
+    import Part
+
+    from fission180 import hardware_place, hardware_preview
+
+    doc = App.newDocument("HwPreview")
+    body = doc.addObject("PartDesign::Body", "Plate")
+    holes = [
+        Part.makeCylinder(1.7, 6, V(5 + 10 * i, 5 + 10 * j, 0))
+        for i in range(20)
+        for j in range(20)
+    ]
+    plate = Part.makeBox(200, 200, 6).cut(Part.makeCompound(holes))
+    source = doc.addObject("Part::Feature", "PlateShape")
+    source.Shape = plate
+    base = body.newObject("PartDesign::FeatureBase", "BaseFeature")
+    base.BaseFeature = source
+    doc.recompute()
+    wall = None
+    for i, face in enumerate(base.Shape.Faces):
+        if face.Surface.TypeId == "Part::GeomCylinder":
+            centre = face.Surface.Center
+            if abs(centre.x - 105) < 1e-6 and abs(centre.y - 105) < 1e-6:
+                wall = "Face%d" % (i + 1)
+
+    class Panel:
+        options = {"standard": "iso4762", "size": "3", "length": 10}
+
+        @staticmethod
+        def _own_parts():
+            return []
+
+    preview = hardware_preview.PointerPreview.__new__(hardware_preview.PointerPreview)
+    preview.panel = Panel()
+    preview.places = {}
+    calls = [0]
+    real = hardware_place._hole_place
+
+    def counted(*args, **kwargs):
+        calls[0] += 1
+        return real(*args, **kwargs)
+
+    hardware_place._hole_place = counted
+    try:
+        start = time.perf_counter()
+        first = preview._place(base, wall, V(106.7, 105, 5.5))
+        first_s = time.perf_counter() - start
+        reads = calls[0]
+        start = time.perf_counter()
+        places = []
+        for k in range(30):  # the pointer down the wall, past the middle
+            places.append(preview._place(base, wall, V(106.7, 105, 5.8 - 0.18 * k)))
+        moves_s = time.perf_counter() - start
+    finally:
+        hardware_place._hole_place = real
+    print(
+        "hwstack note: 400-hole plate, first read %.1f ms (%d hole reads), 30 moves %.1f ms"
+        % (first_s * 1000, reads, moves_s * 1000),
+        flush=True,
+    )
+    _out(
+        "30 moves on one hole's wall read the hole no more (both openings read once)",
+        calls[0] == reads <= 3,
+        (reads, calls[0]),
+    )
+    tops = [p for p in places[:10]]
+    bottoms = [p for p in places[-10:]]
+    _out(
+        "the place is the opening nearer the pointer: the top, then the bottom",
+        all(abs(p["center"].z - 6) < 1e-6 for p in tops)
+        and all(abs(p["center"].z) < 1e-6 for p in bottoms)
+        and abs(first["center"].z - 6) < 1e-6,
+        [round(p["center"].z, 3) for p in places],
+    )
+    App.closeDocument(doc.Name)
+
+
+# -- the AI's insert_hardware and duplicate_with_joints --------------------------------------------
+def _ai(tool, args):
+    from fission180.ai import headless
+
+    answer = headless.call(tool, args)
+    return answer
+
+
+def check_ai_puts_nut_and_washer_onto_a_screw():
+    from fission180 import hardware
+
+    doc, _top, _tb, _bottom, screw = _design("HwAi1")
+    label = hardware.component_of(screw).Label
+    washer = _ai("insert_hardware", {"onto": label, "standard": "iso7089", "stack": "head"})
+    nut = _ai("insert_hardware", {"onto": label, "standard": "iso4032", "size": "8"})
+    kinds = {}
+    for step in hardware.steps(doc):
+        kinds[hardware.load_meta(step)["options"]["kind"]] = step
+    ok = not washer["is_error"] and not nut["is_error"] and "washer" in kinds and "nut" in kinds
+    _out("insert_hardware onto: a washer and a nut", ok, (washer["text"][:300], nut["text"][:300]))
+    if ok:
+        _out(
+            "the AI's washer under the head, its nut past the plates, in the screw's size",
+            _zrange(kinds["washer"]) == (5.0, 5.5, 10.0, 10.0)
+            and _zrange(kinds["nut"])[:2] == (-5.4, -3.0)
+            and hardware.load_meta(kinds["nut"])["options"]["size"] == "3"
+            and hardware.joints_of(kinds["nut"]),
+            (_zrange(kinds["washer"]), _zrange(kinds["nut"])),
+        )
+    bad = _ai("insert_hardware", {"onto": "Top", "standard": "iso4032"})
+    _out(
+        "onto something that is no screw: refused with the reason",
+        bad["is_error"] and "screw" in bad["text"],
+        bad["text"][:300],
+    )
+    App.closeDocument(doc.Name)
+
+
+def check_ai_puts_a_part_on_a_sketch_point():
+    from fission180 import hardware, joints
+
+    doc, top, _tb, _bottom, _screw = _design("HwAi2")
+    _sketch(doc, top, 40, 12, 5)
+    answer = _ai(
+        "insert_hardware",
+        {"sketch": "Sketch", "point": [40, 12], "standard": "iso4762", "size": "3", "length": 10},
+    )
+    steps = [s for s in hardware.steps(doc) if hardware.pick_of(s)[0].Name == "Sketch"]
+    ok = not answer["is_error"] and len(steps) == 1
+    _out("insert_hardware on a sketch point", ok, answer["text"][:300])
+    if ok:
+        part = hardware.component_of(steps[0])
+        made = hardware.joints_of(steps[0])
+        record = joints._json(made[0], joints.PROPS["snap2"]) if made else {}
+        _out(
+            "on the point, its hole made, jointed to the point",
+            (part.getGlobalPlacement().Base - V(40, 12, 5)).Length < 1e-6
+            and hardware.hole_of(steps[0]) is not None
+            and record.get("kind") == "vertex",
+            (part.getGlobalPlacement(), record),
+        )
+    App.closeDocument(doc.Name)
+
+
+def check_ai_duplicates_a_hardware_screw():
+    from fission180 import hardware, instances
+
+    doc, _top, _tb, _bottom, screw = _design("HwAi3")
+    part = hardware.component_of(screw)
+    edge = {
+        "type": "circle",
+        "at": [
+            {"axis": "x", "value": 30},
+            {"axis": "y", "value": 10},
+            {"axis": "z", "value": "max"},
+        ],
+        "count": 1,
+    }
+    answer = _ai(
+        "duplicate_with_joints",
+        {"components": [part.Label], "at": [{"component": "Top", "edge": edge, "snap": "circle"}]},
+    )
+    copies = instances.instances_of(part)
+    box = _box(copies[0]) if copies else None
+    _out(
+        "duplicate_with_joints copies a Hardware screw into the next hole",
+        not answer["is_error"]
+        and len(copies) == 1
+        and box is not None
+        and abs(box.Center.x - 30) < 1e-6
+        and abs(box.ZMax - _box(part).ZMax) < 1e-6,
+        (answer["text"][:300], box),
+    )
     App.closeDocument(doc.Name)
 
 

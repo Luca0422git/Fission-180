@@ -14,12 +14,13 @@ The stand-in is a plate with a subassembly on it: Plate, and Clamp holding Jaw a
 3. Transform Components at 4 s, the part picked by clicks: the first click on the Jaw takes
    the Clamp (a subassembly moves as one), the dialog says that the same click again takes
    the Jaw itself, the second click does, a third lets go; the Jaw alone is moved 10 mm.
-4. A component hidden in the design: its browser row's tip says so and where to show it,
-   also for a part inside a hidden subassembly; its eye and Show/Hide say the same.
+4. A component hidden in the design: the storyboard starts with it hidden (its row's tip says
+   so; a part inside it says it is inside a hidden one); its eye at 4 s shows it there (a
+   Show action, as in Fusion), the design keeps it hidden.
 5. Create Callout on the Screw, its text typed (with spaces: the storyboard does not play).
 6. The storyboard's tab: Duplicate, then Reverse the copy: it assembles.
-7. Publish Video of all storyboards as an AVI: the frames are counted; the MP4 entry, when
-   there is no ffmpeg, is greyed and its tip tells where to get it.
+7. Publish Video of all storyboards as an AVI: the frames are counted; the MP4 entry is
+   offered with nothing installed.
 The design's components were never moved."""
 
 import os
@@ -234,26 +235,28 @@ def hidden_tips():
     jaw, _node = tip_of("Jaw")
     plate, _node = tip_of("Plate")
     h.check(
-        "the Clamp's row says it is hidden in the design, and where to show it",
-        "Hidden in the design" in clamp and "Design workspace" in clamp,
+        "the Clamp's row says it is hidden in the design, so the storyboard starts so",
+        "Hidden in the design: this storyboard starts with it hidden" in clamp,
         clamp,
     )
     h.check(
-        "the Jaw's row says it is inside the hidden Clamp",
-        "inside Clamp, which is hidden there" in jaw,
+        "the Jaw's row says it is inside the Clamp, hidden at the playhead",
+        "inside Clamp, hidden at the playhead" in jaw,
         jaw,
     )
     h.check("the Plate's row says nothing of the kind", "Hidden" not in plate, plate)
-    a.eye("Jaw")
+    h.check("the Clamp is not drawn", a.drawn_hidden("Clamp"))
+    a.eye("Clamp")
 
 
 def hidden_eye():
     h.check(
-        "the Jaw's eye says why it cannot be shown",
-        "Jaw is hidden in the design (it is inside Clamp, hidden there)" in a.told(),
-        a.told(),
+        "the Clamp's eye made a Show action at 4 s",
+        [(x["start"], x["end"], x["show"]) for x in a.actions("visibility")] == [(4.0, 4.0, True)],
+        a.actions("visibility"),
     )
-    h.check("no Show/Hide action was made", a.actions("visibility") == [])
+    h.check("the Clamp is drawn now", not a.drawn_hidden("Clamp"))
+    h.check("the design still hides it", a.comp("Clamp").ViewObject.Visibility is False)
     a.comp("Clamp").ViewObject.Visibility = True
 
 
@@ -378,17 +381,14 @@ def publish_settings():
     a.choose("fps", "12 frames a second")
     s["avi"] = os.path.join(h.OUT_DIR, "book-animation.avi")
     a.type_text("path", s["avi"])
-    item = a.field("format").model().item(1)
-    if animation_video.ffmpeg() is None:
-        tip = item.toolTip()
-        h.check("without ffmpeg the MP4 entry is greyed", not item.isEnabled(), item.text())
-        h.check(
-            "and its tip tells where to get ffmpeg",
-            "ffmpeg.org/download.html" in tip and "winget install ffmpeg" in tip,
-            tip,
-        )
-    else:
-        h.check("with ffmpeg on the machine MP4 is offered", item.isEnabled(), item.text())
+    item = a.field("format").model().item(0)
+    h.check(
+        "MP4 is offered with nothing installed",
+        item.isEnabled() and animation_video.mp4_problem() is None,
+        item.text(),
+    )
+    a.choose("format", "AVI video (Motion JPEG)")
+    a.type_text("path", s["avi"])
 
 
 def publish_go():

@@ -164,8 +164,8 @@ TIPS = {
     "Fission180_AnimPublishVideo": {
         "summary": "Save the storyboard (or all of them) as a video file.",
         "what": (
-            "Plays the animation off screen and writes it to a video: AVI on every computer, "
-            "MP4 when ffmpeg is installed, or a series of PNG pictures. Choose the storyboards, "
+            "Plays the animation off screen and writes it to a video: MP4 or AVI, with nothing "
+            "to install, or a series of PNG pictures. Choose the storyboards, "
             "the size and the frame rate."
         ),
         "steps": [

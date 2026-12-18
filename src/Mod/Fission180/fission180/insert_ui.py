@@ -356,7 +356,7 @@ class _PlanePick:
 
 
 def _any_body(doc):
-    found = bodies.list_bodies(doc)
+    found = bodies.present_bodies(doc)  # (not a body a Combine used up)
     return found[0] if found else None
 
 
