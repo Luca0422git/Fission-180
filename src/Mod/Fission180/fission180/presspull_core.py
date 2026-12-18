@@ -261,6 +261,18 @@ def _middle(face):
 
 def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     """New shape: `base` with `faces` (Part.Face objects of base) moved by `distance` mm.
+    (_press_pull does it; faces left on one freeform surface in two pieces, a side wall that
+    was continued upward, are merged back into one: face_merge.py.)"""
+    result = _press_pull(base, faces, distance, refine, report, pieces)
+    if not refine or abs(distance) < TOL:
+        return result
+    from . import face_merge
+
+    return face_merge.merge(result)
+
+
+def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
+    """New shape: `base` with `faces` (Part.Face objects of base) moved by `distance` mm.
 
     Like Fusion, the faces next to the moved ones are extended (or trimmed) to meet them:
     a sloped side keeps its slope, two pulled faces that share an edge meet in a filled
@@ -750,8 +762,20 @@ def _on_unmoved(candidate, point, unmoved_info):
     """True if `candidate` lies on the surface of a face that stays put (it continues it)."""
     for info in unmoved_info:
         face = info[-1] if len(info) > 4 else None
-        if face is not None and _lies_on(candidate, point, face):
-            return True
+        if face is None:
+            continue
+        # on its surface, not only inside its edges (a column's side going on up a side wall
+        # extruded from the same curve continues it, as a plane's does: it is no step)
+        try:
+            u, v = face.Surface.parameter(point)
+            if (face.Surface.value(u, v) - point).Length > 1e-5:
+                continue
+            cu, cv = candidate.Surface.parameter(point)
+            if abs(face.normalAt(u, v).dot(candidate.normalAt(cu, cv))) > 0.999:
+                return True
+        except Exception:
+            if _lies_on(candidate, point, face):
+                return True
     return False
 
 
