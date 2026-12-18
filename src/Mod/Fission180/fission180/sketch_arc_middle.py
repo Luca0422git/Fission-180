@@ -18,12 +18,15 @@ circle; the point follows a dragged arc end and a changed radius):
 (The first form, the arc's ends Symmetric about the spoke, is redundant on a half circle,
 whose chord's middle is the centre, already on the spoke: the solver refused it there.)
 
-The sketch shows one constraint: the PointOnObject, at the point; the others work unseen
-(the sketch's virtual space). They and the helpers are one thing for Delete: selecting the
-shown constraint, the point, the arc or the arc's centre and pressing Delete takes all of
-it in the one undo step of the delete (sketch_mode.delete_in_sketch: delete_also). Nothing
-is stored besides the sketch itself: a group is recognised from its constraints (groups),
-so it survives save and reopen.
+FreeCAD draws none of it: every constraint of the group is in the sketch's virtual space.
+Fission 180 draws Fusion's midpoint glyph, a small triangle beside the point
+(sketch_right_angles.RightAngleMarks, with the right-angle marks: the constraint glyphs'
+colour, hidden with Show Constraints); a click on it selects the group (its point-on-arc
+constraint, `shown`: sketch_select), drawn in the selection colour then. The group and
+its helpers are one thing for Delete: the triangle, the point, the arc or the arc's
+centre selected and Delete takes all of it in the one undo step of the delete
+(sketch_mode.delete_in_sketch: delete_also). Nothing is stored besides the sketch itself:
+a group is recognised from its constraints (groups), so it survives save and reopen.
 
 Used by the snap of the drawing tools (sketch_draw.DrawTool, sketch_infer) and by the
 Midpoint constraint tool (sketch_constrain_tools.Midpoint). Never raises.
@@ -37,8 +40,8 @@ TOLERANCE = 1e-6  # mm: the constraints must be met this well, else everything i
 
 class Held:
     """One point held at the middle of an arc: `line` the hidden spoke, `chord` the hidden
-    chord, `arc`, `point` (geo, pos), `shown` the index of the PointOnObject (the one drawn),
-    `constraints` every index of the group."""
+    chord, `arc`, `point` (geo, pos), `shown` the index of the PointOnObject (the one a click
+    on the triangle selects), `constraints` every index of the group."""
 
     def __init__(self, line, chord, arc, point, shown, constraints):
         self.line = line
@@ -211,6 +214,7 @@ def _hold(sketch, point, arc, move):
     centre = App.Vector(g.Center.x, g.Center.y, 0)
     if (where - centre).Length < TOLERANCE:
         return []
+    code_before = sketch.solve()  # (a sketch that fails already: only ours are judged)
     first_geo = len(sketch.Geometry)
     first = len(sketch.Constraints)
     line = sketch.addGeometry(Part.LineSegment(centre, App.Vector(where.x, where.y, 0)), True)
@@ -237,7 +241,7 @@ def _hold(sketch, point, arc, move):
     bad = {i - 1 for i in getattr(sketch, "ConflictingConstraints", ())}
     bad |= {i - 1 for i in getattr(sketch, "RedundantConstraints", ())}
     unmet = any(abs(sketch.calculateConstraintError(i)) > TOLERANCE for i in added)
-    if code != 0 or unmet or bad & set(added):
+    if (code != 0 and code_before == 0) or unmet or bad & set(added):
         # everything taken back: ours, then the helpers
         for i in reversed(added):
             if i < len(sketch.Constraints):
@@ -256,8 +260,8 @@ def _hold(sketch, point, arc, move):
 
 
 def _unseen(sketch, lines, point, arc):
-    """The helper lines on the hidden layer; every constraint of the group but the
-    PointOnObject (the one shown, at the point) in the virtual space."""
+    """The helper lines on the hidden layer; every constraint of the group in the virtual
+    space (Fission 180 draws the triangle: sketch_right_angles)."""
     from . import sketch_helpers
 
     try:
@@ -267,9 +271,8 @@ def _unseen(sketch, lines, point, arc):
     found = held_at(sketch, point, arc)
     if found is None:
         return
-    hidden = [i for i in found.constraints if i != found.shown]
     try:
-        sketch.setVirtualSpace(hidden, True)
+        sketch.setVirtualSpace(list(found.constraints), True)
     except Exception as exc:
         warn("sketch: the arc middle's constraints stay visible (%s)" % exc)
     _install()
@@ -329,3 +332,203 @@ def delete_also(sketch, names):
     except Exception as exc:
         warn("sketch: arc middles not looked at for Delete: %s" % exc)
         return []
+
+
+# -- edits that cut, split or grow an arc ---------------------------------------------------------
+def release(sketch, arcs):
+    """Before an edit that cuts, splits or grows the arcs `arcs` (Trim, Break, Extend, also
+    the AI's): the points held at their middles are let go. Their helper lines go (with
+    the constraints on them); each point stays where it is, on the arc (its point-on-arc
+    constraint is shown again). The arcs' own indices do not change (the helpers always
+    come after their arc). Returns what rehold() needs, after the edit. Never raises."""
+    try:
+        arcs = set(arcs)
+        found = [g for g in groups(sketch) if g.arc in arcs]
+        if not found:
+            return []
+        ids = [f.Id for f in sketch.GeometryFacadeList]
+        records = []
+        for g in found:
+            curve = _geometry(sketch, g.arc)
+            records.append(
+                {
+                    "point": (ids[g.point[0]], g.point[1]) if g.point[0] >= 0 else None,
+                    "centre": (curve.Center.x, curve.Center.y),
+                    "radius": curve.Radius,
+                }
+            )
+        sketch.delGeometries(sorted({h for g in found for h in g.helpers}))
+        index = {f.Id: i for i, f in enumerate(sketch.GeometryFacadeList)}
+        for r in records:
+            if r["point"] is None or r["point"][0] not in index:
+                continue
+            key = (index[r["point"][0]], r["point"][1])
+            for i, c in enumerate(sketch.Constraints):
+                if (
+                    c.Type == "PointOnObject"
+                    and (c.First, _pos(c.FirstPos)) == key
+                    and c.InVirtualSpace
+                ):
+                    sketch.setVirtualSpace(i, False)
+        log("sketch: %d arc middle(s) let go for the edit" % len(records))
+        return records
+    except Exception as exc:
+        warn("sketch: arc middles not let go: %s" % exc)
+        return []
+
+
+def rehold(sketch, records):
+    """After the edit: each point release() let go is held again at the middle of an arc of
+    the same circle whose middle it still is (an edit that left the middle where it was),
+    else it stays where it is, on the arc. Inside the edit's undo step. Returns how many
+    were held again. Never raises."""
+    if not records:
+        return 0
+    held = 0
+    try:
+        sketch.solve()
+        index = {f.Id: i for i, f in enumerate(sketch.GeometryFacadeList)}
+        geometry = sketch.Geometry
+        for r in records:
+            if r["point"] is None or r["point"][0] not in index:
+                continue
+            key = (index[r["point"][0]], r["point"][1])
+            where = sketch.getPoint(*key)
+            for i, g in enumerate(geometry):
+                if g.TypeId != ARC or i == key[0]:
+                    continue
+                if abs(g.Radius - r["radius"]) > TOLERANCE:
+                    continue
+                if abs(g.Center.x - r["centre"][0]) + abs(g.Center.y - r["centre"][1]) > TOLERANCE:
+                    continue
+                if (middle(sketch, i) - where).Length > TOLERANCE:
+                    continue
+                if hold(sketch, key, i, move=False):
+                    held += 1
+                break
+    except Exception as exc:
+        warn("sketch: arc middles not held again: %s" % exc)
+    return held
+
+
+# -- designs made before: a visible construction line and four constraints --------------------
+def old_groups(sketch):
+    """Midpoints the Midpoint tool made on arcs before 0.1.0-beta.4.5.x: a visible
+    construction line from the arc's centre to the point, the arc's ends Symmetric about it,
+    the point on the arc. [(line, arc, point)]."""
+    from . import sketch_helpers
+
+    try:
+        constraints = list(sketch.Constraints)
+        hidden = sketch_helpers.hidden(sketch)
+    except Exception:
+        return []
+    out = []
+    for c in constraints:
+        try:
+            if c.Type != "Symmetric" or c.First != c.Second or _pos(c.ThirdPos) != 0:
+                continue
+            if {_pos(c.FirstPos), _pos(c.SecondPos)} != {1, 2}:
+                continue
+            arc, line = c.First, c.Third
+            if line < 0 or line in hidden or _type_of(sketch, arc) != ARC:
+                continue
+            if _type_of(sketch, line) != "Part::GeomLineSegment":
+                continue
+            if not sketch.getConstruction(line):
+                continue
+            centre = any(_joins(d, (line, 1), (arc, 3)) for d in constraints)
+            point = None
+            for d in constraints:
+                if d.Type != "Coincident":
+                    continue
+                if (d.First, _pos(d.FirstPos)) == (line, 2) and d.Second != line:
+                    point = (d.Second, _pos(d.SecondPos))
+                elif (d.Second, _pos(d.SecondPos)) == (line, 2) and d.First != line:
+                    point = (d.First, _pos(d.FirstPos))
+            if not centre or point is None:
+                continue
+            on_arc = any(
+                d.Type == "PointOnObject"
+                and (d.First, _pos(d.FirstPos)) == point
+                and d.Second == arc
+                for d in constraints
+            )
+            if on_arc:
+                out.append((line, arc, point))
+        except Exception:
+            continue
+    return out
+
+
+def upgrade(sketch):
+    """A sketch opened for editing: midpoints of the old form (old_groups) become today's
+    (the visible construction line and its constraints go, the point is held by hidden
+    helpers: hold), the geometry stays where it is; one undo step "Update midpoints".
+    Returns how many were changed. Never raises."""
+    found = old_groups(sketch)
+    if not found:
+        return 0
+    doc = sketch.Document
+    done = 0
+    doc.openTransaction("Update midpoints")
+    try:
+        ids = [f.Id for f in sketch.GeometryFacadeList]
+        keep = [
+            (ids[point[0]] if point[0] >= 0 else None, point[1], ids[arc] if arc >= 0 else arc)
+            for _line, arc, point in found
+        ]
+        sketch.delGeometries(sorted({line for line, _arc, _point in found}))
+        index = {f.Id: i for i, f in enumerate(sketch.GeometryFacadeList)}
+        for point_id, pos, arc_id in keep:
+            arc = index.get(arc_id) if arc_id is not None and arc_id >= 0 else arc_id
+            if point_id is None or point_id not in index or arc is None:
+                continue
+            if hold(sketch, (index[point_id], pos), arc, move=False):
+                done += 1
+        sketch.solve()
+    except Exception as exc:
+        doc.abortTransaction()
+        warn("sketch: the older midpoints were not updated: %s" % exc)
+        return 0
+    doc.commitTransaction()
+    log("sketch %s: %d older midpoint(s) updated" % (sketch.Label, done))
+    return done
+
+
+# -- the glyph -------------------------------------------------------------------------------------
+GLYPH_OFF_PX = 11.0  # the triangle's centre this far beside the point, away from the centre
+GLYPH_PX = 4.5  # its half width on the screen
+
+
+def glyphs(sketch):
+    """[(point (x, y), outward unit (x, y), the name a click on it selects)] of the
+    sketch's held arc middles: where sketch_right_angles draws Fusion's midpoint triangle."""
+    out = []
+    for g in groups(sketch):
+        try:
+            p = sketch.getPoint(*g.point)
+            c = _geometry(sketch, g.arc).Center
+            d = (p.x - c.x, p.y - c.y)
+            n = (d[0] ** 2 + d[1] ** 2) ** 0.5
+            u = (d[0] / n, d[1] / n) if n > 1e-12 else (0.0, 1.0)
+            out.append(((p.x, p.y), u, "Constraint%d" % (g.shown + 1)))
+        except Exception:
+            continue
+    return out
+
+
+def glyph_centre(point, outward, px):
+    return (point[0] + outward[0] * GLYPH_OFF_PX * px, point[1] + outward[1] * GLYPH_OFF_PX * px)
+
+
+def glyph_at(sketch, raw, px):
+    """The selection name of the triangle under sketch point `raw` (`px`: mm per screen
+    pixel), or None."""
+    best = None
+    for point, outward, name in glyphs(sketch):
+        c = glyph_centre(point, outward, px)
+        d = ((raw[0] - c[0]) ** 2 + (raw[1] - c[1]) ** 2) ** 0.5
+        if d <= (GLYPH_PX + 2.0) * px and (best is None or d < best[0]):
+            best = (d, name)
+    return best[1] if best is not None else None

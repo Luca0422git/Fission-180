@@ -327,6 +327,15 @@ test there only checks that the border is asked for.
   For a stack at such a crash: `gdb -batch -ex run -ex bt --args .../usr/bin/freecad script.py`
   (give the AppImage's PYTHONHOME to the program with `-ex "set environment ..."`, not to gdb).
 
+- **FreeCAD's sketch tools guess tangency with a tolerance that grows with the zoom.**
+  (2026-12-18) `DrawSketchHandler::seekTangentAutoConstraint` takes `0.1 * getScaleFactor()`:
+  zoomed out, a line started on a solid arc toward any point came out tied to the arc at both
+  ends (a Tangent and a PointOnObject); the solve failed, and the next solve (after those were
+  deleted) still shrank the free arc, from the solver's state. Undo such constraints and then
+  put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
+  `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
+  a test with one small arc fitted to the window did not reproduce it.
+
 ## Changing files
 
 - **Agents' edits can turn a FreeCAD file's CRLF line endings into LF** (2026-12-14: Mesher.cpp,

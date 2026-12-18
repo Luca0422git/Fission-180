@@ -800,6 +800,17 @@ def sketch_delete(ctx, args):
     for index in constraints:
         if index >= len(sketch.Constraints):
             raise UserError("%s has no constraint %d." % (sketch.Name, index))
+    # a point held at an arc's middle goes as one constraint, its hidden helpers with it
+    # (sketch_arc_middle.delete_also, as Delete in the window)
+    from ... import sketch_arc_middle
+
+    names = ["Edge%d" % (i + 1) for i in curves] + ["Constraint%d" % (i + 1) for i in constraints]
+    extra = sketch_arc_middle.delete_also(sketch, names)
+    curves = sorted(set(curves) | {int(n[4:]) - 1 for n in extra if n.startswith("Edge")})
+    constraints = sorted(
+        set(constraints) | {int(n[10:]) - 1 for n in extra if n.startswith("Constraint")},
+        reverse=True,
+    )
 
     def work():
         for index in constraints:
