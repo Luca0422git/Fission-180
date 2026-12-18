@@ -112,13 +112,9 @@ time you start it, but treat that as a safety net, not a plan.
   place" is the folder your own cloud app keeps in sync. *Workaround:* install the cloud app and
   pick its folder under Home > Connect a cloud or NAS.
 - **Components.** External components (a component in a file of its own) and Create Selection
-  Set are not built. A part inside a pasted copy of a subassembly can be moved and jointed on
-  its own; a part inside a pattern's copy moves with the pattern (as in Fusion, whose component
-  patterns are always instances: use Paste New for a copy of its own); a
-  mirrored component cannot be edited on its own (in Fusion it is a component of its own).
-  *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
-  change the original, and every copy and mirror follows. Details:
-  [parity/components.md](parity/components.md).
+  Set are not built. (A part inside a pattern's copy moves with the pattern, as in Fusion,
+  whose component patterns are always instances: use Paste New for a copy of its own.)
+  Details: [parity/components.md](parity/components.md).
 - **Some sketch patterns made before 0.1.0-beta.4.5.1 cannot be edited**, and no older sketch
   Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
   exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both

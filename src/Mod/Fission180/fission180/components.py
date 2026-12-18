@@ -1274,6 +1274,11 @@ def editable(component):
     try:
         from . import instances
 
+        if _in_mirror(component):
+            # a mirrored component is a component of its own (Fusion: the Mirror of
+            # components makes a new component, edited on its own): its features go on top
+            # of the mirrored shape, which still follows the original (bug hunt round 6)
+            return component
         if instances.is_instance(component):
             source = instances.source_of(component)
             if source is not None:
@@ -1288,6 +1293,21 @@ def editable(component):
     return component
 
 
+def _in_mirror(component):
+    """True for a Mirror's copy of a component, or a component inside it."""
+    try:
+        from . import instances
+
+        if component is None:
+            return False
+        if instances.is_instance(component):
+            return instances.is_mirrored(component)
+        around = instances.instance_around(component)
+        return around is not None and instances.is_mirrored(around)
+    except Exception:
+        return False
+
+
 def activate_body(body):
     """Make a body the active one; its component becomes the active component with it
     (the active body always lies in the active component). A copy body of an instance
@@ -1298,7 +1318,7 @@ def activate_body(body):
         from . import instances
 
         source = instances.source_body(body)
-        if source is not None:
+        if source is not None and not _in_mirror(container_of(body)):
             body = source
     except Exception:
         pass
