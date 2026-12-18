@@ -2614,6 +2614,7 @@ class SketchSession:
             parts.append(self.sketch3d)
         if getattr(self, "picks", None) is not None:
             parts.append(self.picks)
+        parts.append(getattr(self, "_tangent_handles", None))  # (sketch_spline_handle_ui)
         for part in parts:
             try:
                 if part is not None:

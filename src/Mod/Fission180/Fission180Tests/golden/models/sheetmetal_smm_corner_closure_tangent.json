@@ -98,7 +98,7 @@
     }
   ],
   "expect": {
-    "volume": 9036.44026,
+    "volume": 9034.81922,
     "bbox": [
       -0.0,
       -0.0,
@@ -108,9 +108,9 @@
       21.0
     ],
     "solids": 1,
-    "faces": 32,
+    "faces": 30,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4: the Round relief at the Tangent placement (touching the far side of both bend zones, 0.01 mm past them), folded back. Checked through the flat: the circle takes 6.60565 mm2 from the closed corner's flat and the result laid flat has lost 6.60552. Re-measured 2026-12-18: before, only 0.80692 of the circle was cut (9036.33465, 34 faces), and with the cut made whole the exact touch could not be laid flat",
+    "note": "Re-measured 2026-12-18 (round 3): cut straight into the folded corner. Checked by hand on the flat: a 4 mm circle centred BA - 1.99 past both bends' start lines (touching the far side of both zones, 0.01 past) takes 9.32651 mm2 x 1 mm from the closed corner's flat; the result laid flat has lost 9.32642. Earlier: measured with FreeCAD 1.1.4: the Round relief at the Tangent placement (touching the far side of both bend zones, 0.01 mm past them), folded back. Checked through the flat: the circle takes 6.60565 mm2 from the closed corner's flat and the result laid flat has lost 6.60552. Re-measured 2026-12-18: before, only 0.80692 of the circle was cut (9036.33465, 34 faces), and with the cut made whole the exact touch could not be laid flat",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

@@ -14,8 +14,10 @@ E  MODIFY > Direct Edit at the marker: paint the middle of the front side, Del, 
    step goes in at the marker (before Combine Face Groups 1, which stays rolled back).
 F  The marker dragged to the end: Combine Face Groups 1 now builds on the Direct Edit: the
    body has its hole and six face groups.
-G  Undo: the Direct Edit is gone, Combine Face Groups 1 reads Create Face Group 1 again (no
-   hole); Redo: the hole is back.
+G  Undo: the marker drag is undone first (Combine Face Groups 1 rolled back again, as in
+   Fusion, where moving the marker is an undo step); Undo again: the Direct Edit is gone,
+   Combine Face Groups 1 reads Create Face Group 1 again (no hole); Redo: the hole is back;
+   Redo: the marker at the end again.
 H  Saved, closed, opened again: one mesh body, the hole, six face groups, the steps in order.
 """
 
@@ -276,6 +278,18 @@ def f_end():
 
 
 # -- G ----------------------------------------------------------------------------------------
+def g_marker_back():
+    states = t.states()
+    h.check(
+        "Undo: the marker drag undone (Combine Face Groups 1 rolled back)",
+        states.get("Combine Face Groups 1", ("",))[0] == "rolled_back",
+        states,
+    )
+    h.check("the Direct Edit still there", len(m.steps("MeshDirectEdit")) == 1)
+    h.check("the body at the marker has the hole", holes(body()) == 1, holes(body()))
+    s.undo()
+
+
 def g_undone():
     h.check("Undo: no Direct Edit", m.steps("MeshDirectEdit") == [], m.steps("MeshDirectEdit"))
     combine = last("MeshCombineFaceGroups")
@@ -285,13 +299,27 @@ def g_undone():
         combine and combine.Source,
     )
     h.check("no hole", holes(body()) == 0, holes(body()))
-    h.check("six face groups", groups_of(body()) == 6, groups_of(body()))
+    h.check(
+        "the body as Create Face Group 1 left it (seven groups)",
+        groups_of(body()) == 7,
+        groups_of(body()),
+    )
     s.redo()
 
 
 def g_redone():
     h.check("Redo: the Direct Edit is back", len(m.steps("MeshDirectEdit")) == 1)
     h.check("the hole is back", holes(body()) == 1, holes(body()))
+    s.redo()
+
+
+def g_marker_end():
+    states = t.states()
+    h.check("Redo: the marker at the end again", all(v[0] == "done" for v in states.values()),
+            states)
+    h.check("the body is Combine Face Groups 1", body() is last("MeshCombineFaceGroups"))
+    h.check("with the hole", holes(body()) == 1, holes(body()))
+    h.check("and six face groups", groups_of(body()) == 6, groups_of(body()))
 
 
 # -- H ----------------------------------------------------------------------------------------
@@ -334,7 +362,7 @@ h.run(
     + [c_patch, c_right, c_refused, c_waits, c_dropped, c_combined, c_done]
     + [d_rolled]
     + [e_paint, e_delete, e_finish, e_placed]
-    + [f_end, g_undone, g_redone]
+    + [f_end, g_marker_back, g_undone, g_redone, g_marker_end]
     + [h_save_reopen, h_check],
     paced_by="state",
 )

@@ -29,6 +29,7 @@ from . import bodies, components, curves, log, warn
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal, sheetmetal_flat
 from . import sheetmetal_unfold as unfolder
+from . import merge_faces
 
 FP_KIND = "FlatPattern"
 FINE = 1e-3  # mm: how close a DXF curve stays when no conversion to polylines is asked for
@@ -337,7 +338,7 @@ def with_corner_reliefs(flat, bends, body, thickness, folded=None):
     if not tools:
         return flat
     try:
-        cut = flat.cut(tools).removeSplitter()
+        cut = merge_faces.refined(flat.cut(tools))
     except Exception as exc:
         warn("corner reliefs not cut: %s" % exc)
         return flat

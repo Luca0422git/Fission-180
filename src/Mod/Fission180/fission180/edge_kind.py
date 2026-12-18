@@ -202,6 +202,31 @@ def is_line(edge):
     return curve_name(edge) in LINE_NAMES
 
 
+def is_straight(edge, tol=1e-7):
+    """True for a straight edge, whatever curve OpenCASCADE gave it: a line, or a B-spline
+    (Bezier) curve whose poles lie on one line (the upright edges of a tapered extrude or a
+    ruled loft, flat_faces)."""
+    if is_line(edge):
+        return True
+    found = curve(edge)
+    if type(found).__name__ not in ("BSplineCurve", "BezierCurve"):
+        return False
+    try:
+        poles = found.getPoles()
+        a, b = poles[0], poles[-1]
+        along = b - a
+        if along.Length < 1e-12:
+            return False
+        along.normalize()
+        for p in poles:
+            d = p - a
+            if (d - along * d.dot(along)).Length > tol:
+                return False
+        return True
+    except Exception:
+        return False
+
+
 def is_circle(edge):
     return curve_name(edge) in CIRCLE_NAMES
 

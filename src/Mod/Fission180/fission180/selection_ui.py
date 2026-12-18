@@ -80,6 +80,8 @@ _state = {
     "lit": None,  # (document, object, sub) of the whole body the hover lit, or None
     "behind": None,  # (document, object, sub) the hover lit behind a plane (_behind_hover)
     "lit_watch": None,  # QTimer: puts the lit body out when it should not stay lit
+    "tab_doc": None,  # the design in front (_tab_changed)
+    "kept": {},  # design name -> its selection when it went to the back: [(object, sub)]
 }
 LIT_WATCH_MS = 120  # how often a lit body is looked at (only while one is lit)
 
@@ -2838,9 +2840,50 @@ def enable():
         area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
         if area is not None and _state["area"] is None:
             area.subWindowActivated.connect(lambda *_: _state["on"] and _install())
+            area.subWindowActivated.connect(lambda *_: _safely(_tab_changed))
             _state["area"] = area
     except Exception as exc:
         warn("selection: %s" % exc)
+
+
+# -- each design keeps its selection ------------------------------------------------------------
+def _selection_of(doc_name):
+    """[(object name, sub name)] selected in design `doc_name`."""
+    out = []
+    for sel in Gui.Selection.getSelectionEx(doc_name, 0):
+        subs = list(sel.SubElementNames) or [""]
+        out += [(sel.ObjectName, sub) for sub in subs]
+    return out
+
+
+def _tab_changed():
+    """Another design came to the front. Each design keeps its own selection, as Fusion's
+    tabs do (hunt_navigation_2 F): FreeCAD's click clears what is selected in EVERY open
+    design, so picking in one tab emptied the selection of the others. The design going to
+    the back has its selection kept; one coming to the front with nothing selected (lost
+    that way) gets its kept selection back."""
+    if not _state["on"]:
+        return
+    doc = App.ActiveDocument
+    name = doc.Name if doc is not None else None
+    last = _state["tab_doc"]
+    if name == last:
+        return
+    _state["tab_doc"] = name
+    if last is not None and last in App.listDocuments():
+        _state["kept"][last] = _selection_of(last)
+    for gone in [k for k in _state["kept"] if k not in App.listDocuments()]:
+        _state["kept"].pop(gone, None)
+    kept = _state["kept"].pop(name, None) if name is not None else None
+    if not kept or _selection_of(name):
+        return
+    for obj_name, sub in kept:
+        try:
+            if doc.getObject(obj_name) is not None:
+                Gui.Selection.addSelection(name, obj_name, sub)
+        except Exception:
+            continue  # (an element that is gone: the rest still comes back)
+    log("selection: %d of %s's kept again (its tab is in front)" % (len(kept), doc.Label))
 
 
 def disable():

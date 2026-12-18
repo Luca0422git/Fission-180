@@ -73,16 +73,26 @@ again) runs in the docs runner.
   meshes across a gap; not built.
 - **Contacts other than Bonded need the Gmsh mesh**: when Gmsh fails and Netgen meshes the
   model, the mesh has no groups telling the bodies' elements apart, so every contact is solved
-  as Bonded, with a note. Where three bodies meet along one edge and only one pair is not
-  Bonded, the third body stays joined to the first body's side there.
+  as Bonded, with a note. The cut goes between a contact's first body (with the bodies glued
+  to it) and its second (with the bodies glued to that one), so where three bodies meet along
+  an edge the third stays with its own side (engine check "three bodies along one edge").
+- **Penetration Type** (Separation, Rough): Symmetric (default, two CalculiX node-to-face
+  pairs) or Unsymmetric (one), per pair in the Contact Manager; pressed blocks 39 989 N and
+  39 979 N against 40 000 N.
+- **Held through a contact**: Bonded, Rough and Separation with friction make one piece of
+  the two bodies; Sliding and Separation without friction hold a neighbour only along the
+  contact's normal (from a piece held completely), so the pre-check names a body that could
+  still slide off and DOF View shows how (engine check "held only through a frictionless
+  contact").
 - **Contact pressure results** are not shown (CalculiX's contact output is not requested).
-- **Load cases** (0.1.0-beta.4.5.1): a study holds several; each its own constraints and
-  loads, sharing the bodies, materials, contacts and mesh; solved one after the other on the
-  same mesh (an input and a CalculiX run each), a result object and a summary per case
-  (`summary(study, case)`, `result_object(study, case)`); the pre-check checks every case and
-  names the one at fault. Gravity is the study's (on in every case; Fusion keeps it per load
-  case). Adaptive refinement judges the active case. Engine check "several load cases in one
-  study": a cantilever's two cases against beam theory, 0.3 % each.
+- **Load cases** (0.1.0-beta.4.5.1): a study holds several; each its own constraints, loads
+  and gravity (a New Load Case starts without gravity, Clone copies it; a study saved before
+  keeps its gravity in its first case), sharing the bodies, materials, contacts and mesh;
+  solved one after the other on the same mesh, a result object and a summary per case; the
+  pre-check checks every case and names the one at fault; the Report has a part per case.
+  Adaptive refinement judges the active case. Engine checks: a cantilever's two cases
+  against beam theory (0.3 % each), gravity per case (rho g L in one case, only the pull in
+  the other), a report with both cases' loads and reactions.
 - **Hydrostatic pressure, Remote Moment, Linear / Angular Global Load, Point Mass, Remote
   constraint, bolt connectors**: not built (research 9.1 "Later"). A remote moment is the same
   as a Moment on the faces for a deformable link.

@@ -396,15 +396,16 @@ class Preview:
         self.dot.clear()
         self._drawn = {}
 
-    def show_dot(self, point, px):
-        """The snap dot at sketch point `point` (None: no dot)."""
+    def show_dot(self, point, px, facing=None):
+        """The snap dot at sketch point `point` (None: no dot); facing: SnapDot.show's (a
+        3D Sketch point)."""
         if point is None:
             self.dot.clear()
             return
         placement = self.session.sketch.getGlobalPlacement()
         self.transform.translation.setValue(*placement.Base)
         self.transform.rotation.setValue(*placement.Rotation.Q)
-        self.dot.show(point, px)
+        self.dot.show(point, px, facing=facing)
         self._attach()
 
     def drawn(self):

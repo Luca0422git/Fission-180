@@ -157,10 +157,17 @@ def _targets(obj):
     picked = [o for o in obj.Bodies if o is not None]
     if not all_bodies(obj):
         return picked
+    from . import bodies as body_tools
+
     found = []
     for o in bodies(obj.Document):
         try:
             if o.ViewObject is not None and not o.ViewObject.Visibility:
+                continue
+            if body_tools.is_body(o) and not body_tools.has_solid(o):
+                # (no solid to weigh: the empty body that holds the design's Origin, an
+                # occurrence's copy of a part suppressed away, a body rolled back; every
+                # visible body's Center of Mass stopped at it: "... has no solid")
                 continue
         except Exception:
             pass

@@ -42,6 +42,7 @@ import math
 import FreeCAD as App
 
 from . import blend, bodies, fillet_core as core
+from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 EQUAL = 1e-9  # mm: an Asymmetric set's two distances this close are one (_swept)
@@ -186,13 +187,46 @@ def _refusal(kind, shape, items, refused):
     return error
 
 
+_FAILED = []  # (shape, kind, items, message): the kernel's last few refused runs, newest first
+_KEEP_FAILED = 16
+
+
+def _failed_before(kind, shape, items):
+    """The words of this very run's refusal a moment ago, or None. A refused run can take the
+    kernel seconds (11 s on one part), and a dialog asks for the same blend for its check, its
+    preview and the step it makes (with another tag, which only names faces: not part of the
+    key)."""
+    for i, (known, known_kind, known_items, message) in enumerate(_FAILED):
+        try:
+            if known_kind == kind and known_items == items and known.isSame(shape):
+                _FAILED.insert(0, _FAILED.pop(i))
+                return message
+        except Exception:
+            continue
+    return None
+
+
 def kernel_once(kind, shape, items, tag=None):
     """`shape` blended along each (edge index, size 1, size 2) of `items` in one OpenCASCADE
     run. Fillet: radius 1 at the edge's first vertex, radius 2 at its last (a straight law in
     between, smoothed through every edge). Chamfer: distance 1 on the edge's first face,
-    distance 2 on the other. Raises blend.BlendError."""
+    distance 2 on the other. Raises blend.BlendError. A run refused a moment ago is refused
+    again at once (_failed_before)."""
     if not items:
         raise blend.BlendError("Select the edges to %s." % ("round" if kind == "fillet" else kind))
+    key = tuple((int(i), round(float(a), 12), round(float(b), 12)) for i, a, b in items)
+    message = _failed_before(kind, shape, key)
+    if message is not None:
+        raise KernelError(message)
+    try:
+        return _kernel_once(kind, shape, items, tag)
+    except KernelError as exc:
+        _FAILED.insert(0, (shape, kind, key, str(exc) or "command not done"))
+        del _FAILED[_KEEP_FAILED:]
+        raise
+
+
+def _kernel_once(kind, shape, items, tag=None):
     sizes = {(round(a, 12), round(b, 12)) for _i, a, b in items}
     every = shape.Edges  # (FreeCAD builds this list anew at every `shape.Edges`)
     edges = [every[i - 1] for i, _a, _b in items]
@@ -745,11 +779,16 @@ def _asymmetric_refusal(why, asym_rows, groups):
             "where they meet."
         )
     else:
+        # (what stops it, fillet_section._Piece.why / _end_words: Luca's tapered prism, whose
+        # flat walls OpenCASCADE's loft makes B-spline surfaces, was told only "of another
+        # kind", 2026-12-18)
+        detail = getattr(why, "detail", None)
         text = (
             "An Asymmetric round is built from its cross-section swept along the edge: on "
             "straight edges between flat faces, and on circular edges between flat, "
             "cylindrical or conical faces round one axis, ending on flat faces. An edge of "
-            "this set is of another kind. Use Constant or Chord Length for it."
+            "this set is of another kind%s. Use Constant or Chord Length for it."
+            % (": " + detail if detail else "")
         )
     filled = [i for i, g in enumerate(groups) if g]
     if len(filled) > 1 and len(asym_rows) == 1:
@@ -950,7 +989,9 @@ def rule_edges(info, spec, faces, features, faces2=(), features2=()):
 
 # -- Full Round -----------------------------------------------------------------------------
 def _plane_normal(face):
-    if type(face.Surface).__name__ != "Plane":
+    from . import flat_faces
+
+    if not flat_faces.flat(face):  # (a loft's or tapered extrude's B-spline wall is flat too)
         return None
     u0, u1, v0, v1 = face.ParameterRange
     n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
@@ -1435,7 +1476,7 @@ class FilletSetsFeature:
             result = compute(base.Shape, spec, refs, refs2, features, features2)
         if obj.Refine:
             try:
-                refined = result.removeSplitter()
+                refined = merge_faces.refined(result)
                 if refined.isValid() and refined.Solids:
                     result = refined
             except Exception:

@@ -58,6 +58,7 @@ import json
 import FreeCAD as App
 
 from . import extrude
+from . import merge_faces
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 TYPES = ("angle", "to", "full")
@@ -165,6 +166,29 @@ def _sketch_axis_points(sketch, sub):
 
 
 def is_line_edge(edge):
+    """True for a straight edge, whatever curve it has (a tapered extrude's upright edges
+    are straight B-spline curves: edge_kind.is_straight)."""
+    try:
+        from . import edge_kind
+
+        return edge_kind.is_straight(edge)
+    except Exception:
+        return False
+
+
+def _bent_line(obj, sub):
+    """True for an edge that is straight but not a Line (a B-spline): FreeCAD's Revolution
+    cannot turn about it, a hidden AxisLink (a Line) stands in for it."""
+    try:
+        if not sub.startswith("Edge"):
+            return False
+        edge = obj.Shape.getElement(sub)
+        return is_line_edge(edge) and not _literal_line(edge)
+    except Exception:
+        return False
+
+
+def _literal_line(edge):
     try:
         return edge.Curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment")
     except Exception:
@@ -215,8 +239,12 @@ def axis_line(ref, local=False):
             raise RevolveError("The axis edge no longer exists. Pick the axis again.")
         if not is_line_edge(edge):
             raise RevolveError("The axis must be straight. Pick a straight line or edge.")
-        point = App.Vector(edge.Curve.Location)
-        direction = App.Vector(edge.Curve.Direction)
+        if _literal_line(edge):
+            point = App.Vector(edge.Curve.Location)
+            direction = App.Vector(edge.Curve.Direction)
+        else:  # (a straight B-spline: from its ends)
+            point = edge.valueAt(edge.FirstParameter)
+            direction = edge.valueAt(edge.LastParameter) - point
         if not local:
             placement = _body_placement(obj)
             point = placement.multVec(point)
@@ -912,7 +940,7 @@ class RevolveFeature:
         tool = revolve_faces(faces, point, direction, options)
         result = base.Shape.common(tool)
         if obj.Refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < TOL:
             raise RevolveError(
                 "The revolve does not overlap the body, so Intersect would leave nothing."
@@ -1270,7 +1298,8 @@ def _local_axis(body, feature, axis, helpers, old):
     """An axis reference FreeCAD may link from `feature` (inside `body`); otherwise a
     hidden helper (re-used from the last update when there is one)."""
     obj, sub = axis
-    if owner_body(obj) is body:
+    bent = _bent_line(obj, sub)
+    if owner_body(obj) is body and not bent:
         return (obj, sub)
     if obj.TypeId == "App::Line":
         # The same origin axis of this body when both bodies sit at the same place.
@@ -1279,7 +1308,9 @@ def _local_axis(body, feature, axis, helpers, old):
         if role in mine and _body_placement(obj).isSame(body.getGlobalPlacement(), 1e-9):
             return (mine[role], "")
     existing = old.pop(0) if old else None
-    if sub.startswith("Edge"):
+    if sub.startswith("Edge") and not bent:
+        # (a straight edge that is not a Line, a B-spline, takes the AxisLink below: FreeCAD's
+        # Revolution and Groove turn only about a Line)
         if existing is not None and existing.TypeId != "PartDesign::SubShapeBinder":
             _delete(existing)
             existing = None

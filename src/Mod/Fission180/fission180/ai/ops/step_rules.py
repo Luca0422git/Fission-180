@@ -17,13 +17,29 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
      the body it goes into too, as their dialogs do for an operation the person picked
      (extrude_bodies_core.one_body): a box cut into the plate while another body was the
      current one cut nothing (2026-12-18, the AI hunt). Rules 2 acted on the current body.
+  4  a step stays in the component it works in (the AI's active component), with or without
+     the window, as the dialogs do:
+       - the automatic operation (and a Join given) of sf_primitive, sf_coil, sf_pipe,
+         sf_revolve, sf_sweep and sf_loft joins only bodies of that component (in_component;
+         components.may_change does it in the window). Without the window (the headless AI
+         host: the command line, the MCP server's --headless) a box made in a new, empty
+         component beside another component's plate was joined to that plate.
+       - after a step that cut, joined or intersected a body of ANOTHER component (a Cut by
+         itself of a part it lies mostly inside, Extrude's row 1b), the AI goes on working
+         in its own body (works_in), as the dialogs' OK leaves the active component alone
+         (components.activate_result). Rules 3 made the other component's body the one
+         worked in: the next sketch or box went into that component, and in the window it
+         became the active component (2026-12-18, CI scenario ai_plan_approach).
+     A Cut by itself still goes into another component's part the new solid lies mostly
+     inside (parity/extrude-presspull.md, row 1b): the answer names that part's component.
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 3  # what the AI tools' calls are built with
+RULES = 4  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
+OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
 
 
 def of(step):
@@ -55,12 +71,94 @@ def picked_into(step):
     return of(step) >= PICKED_INTO and (step or {}).get("operation") in ("join", "cut", "intersect")
 
 
-def picked_body(found, home, options):
+def own_component(step):
+    """True when the step stays in the component it works in (rules >= 4): it joins only
+    bodies of that component, and a body of another component it changed does not become
+    the one the AI works in."""
+    return of(step) >= OWN_COMPONENT
+
+
+def same_component(body, home):
+    """True when `body` lies directly in the component of `home` (a body; the root counts as
+    a component). True when it cannot be told."""
+    try:
+        from fission180 import components
+
+        return components.container_of(body) is components.container_of(home)
+    except Exception:
+        return True
+
+
+def in_component(found, home, step):
+    """choose()'s answer (operation, into, joinable) for a step that stays in its component
+    (own_component): only bodies of `home`'s component may be joined, so a Join that touched
+    nothing else becomes a New Body; a Cut (more than half inside shown bodies, of any
+    component: parity row 1b) is kept. Other steps (rules < 4), or no `home`: `found` as it is.
+    In the window choose() already keeps the active component's bodies only
+    (components.may_change); without it every body counted."""
+    if home is None or not own_component(step):
+        return found
+    operation, into, joinable = found
+    keep = [b for b in joinable or () if same_component(b, home)]
+    if operation == "join" and not keep:
+        operation = "new_body"
+    return operation, into, keep
+
+
+def _made_by(body, feature):
+    """True when no solid of `body` is older than `feature` (the step made the body: New
+    Body, New Component; a hidden step it added after itself, such as the pieces of an
+    extrude of separate solids, is newer), as components.activate_result tells it."""
+    first = getattr(feature, "ID", None)
+    if first is None:
+        return False
+    older = list(getattr(body, "Group", ()))
+    base = getattr(body, "BaseFeature", None)  # (a body made from a solid brought in)
+    if base is not None:
+        older.append(base)
+    for obj in older:
+        if obj is feature:
+            continue
+        try:
+            if obj.ID >= first:
+                continue
+            shape = getattr(obj, "Shape", None)
+            if shape is not None and not shape.isNull() and shape.Solids:
+                return False
+        except Exception:
+            continue
+    return True
+
+
+def works_in(before, body, feature, step):
+    """The body the AI works in after `step` put `feature` into `body` (`before`: the body it
+    worked in): `body` (Fusion: a new body becomes the one you work on), except, for a step
+    that stays in its component (own_component), an existing body of ANOTHER component the
+    step cut, joined or intersected: then `before`, as the dialogs' OK leaves the active
+    component alone (components.activate_result)."""
+    if body is None:
+        return before
+    if before is None or body is before or not own_component(step):
+        return body
+    try:
+        from fission180 import components
+
+        if not components.alive(before) or same_component(body, before):
+            return body
+        if _made_by(body, feature):
+            return body
+    except Exception:
+        return body
+    return before
+
+
+def picked_body(found, home, options, step=None):
     """For the one-step tools with an operation given (picked_into): options["into"] set to
-    the body it acts on when that is not `home`, as choose_one_body does for "auto"."""
+    the body it acts on when that is not `home`, as choose_one_body does for "auto". A Join
+    given joins only bodies of `home`'s component when the step stays there (in_component)."""
     from fission180 import extrude_bodies_core as core
 
-    _operation, into, joinable = found
+    _operation, into, joinable = in_component(found, home, step)
     body = core.one_body(options["operation"], home, into, joinable)
     if body is not None and body is not home:
         options["into"] = body.Name
@@ -103,7 +201,26 @@ def _and(labels):
     return "%s and %s" % (", ".join(labels[:-1]), labels[-1])
 
 
-def _say(notes, operation, bodies, doc=None):
+def _named(body, home):
+    """How the answer names a body: its label, with its component when that is not the one
+    of `home` (the body the step works in): "Body1 of component Base", "Body1 at the
+    design's top level" (every component has a Body1: a Cut of another component's part
+    read as a Cut of the active component's own)."""
+    label = getattr(body, "Label", None)
+    if not label or home is None or same_component(body, home):
+        return label
+    try:
+        from fission180 import components
+
+        container = components.container_of(body)
+    except Exception:
+        return label
+    if container is None:
+        return "%s at the design's top level" % label
+    return "%s of component %s" % (label, container.Label)
+
+
+def _say(notes, operation, bodies, doc=None, home=None):
     if notes is None:
         return
     if operation == "new_body" and doc is not None:
@@ -113,37 +230,57 @@ def _say(notes, operation, bodies, doc=None):
             return  # (the design's first solid: there was nothing to join or cut)
     labels = []
     for body in bodies or ():
-        label = getattr(body, "Label", None)
+        label = _named(body, home)
         if label and label not in labels:
             labels.append(label)
     notes.append(chosen(operation, labels))
 
 
-def choose_bodies(doc, tool, options, notes=None):
+def _joined_in_component(doc, tool, home):
+    """A Join's Bodies row for a Revolve, Sweep or Loft that stays in `home`'s component:
+    "auto" (every body it touches, as the dialog lists them) when they all lie there, else
+    the list of those that do (without the window "auto" lists every component's)."""
+    from fission180 import extrude_bodies
+
+    try:
+        touching = extrude_bodies.bodies_in_way(doc, tool)[1]
+    except Exception:
+        return "auto"
+    keep = [b for b in touching if same_component(b, home)]
+    return "auto" if len(keep) == len(touching) else keep
+
+
+def choose_bodies(doc, tool, options, notes=None, home=None, step=None):
     """For Revolve, Sweep and Loft: options["operation"] as the dialog proposes it, and
     their Bodies to Cut row as the dialog fills it ("auto": every body in the way) when the
-    step names none. Returns the operation. notes: the answer's notes get which one."""
-    operation, into, joinable = choose(doc, tool)
+    step names none. Returns the operation. notes: the answer's notes get which one. home:
+    the body the step works in; with `step` (rules 4: in_component) a Join stays in its
+    component."""
+    operation, into, joinable = in_component(choose(doc, tool), home, step)
     options["operation"] = operation
     if operation in ("join", "cut") and options.get("bodies") is None:
         options["bodies"] = "auto"
+        if operation == "join" and home is not None and own_component(step):
+            options["bodies"] = _joined_in_component(doc, tool, home)
     _say(
         notes,
         operation,
         into if operation == "cut" else joinable if operation == "join" else (),
         doc,
+        home,
     )
     return operation
 
 
-def choose_one_body(found, home, options, notes=None):
+def choose_one_body(found, home, options, notes=None, step=None):
     """For the one-step tools (Box, Cylinder, Sphere, Torus, Coil, Pipe): `found` is
     choose()'s answer; options["operation"] is set to it and options["into"] to the body
     the step acts on when that is not `home` (extrude_bodies_core.one_body). Returns the
-    operation. notes: the answer's notes get which one."""
+    operation. notes: the answer's notes get which one. With `step` (rules 4: in_component)
+    a Join stays in `home`'s component."""
     from fission180 import extrude_bodies_core as core
 
-    operation, into, joinable = found
+    operation, into, joinable = in_component(found, home, step)
     options["operation"] = operation
     body = core.one_body(operation, home, into, joinable)
     if body is not None and body is not home:
@@ -151,5 +288,11 @@ def choose_one_body(found, home, options, notes=None):
     else:
         options.pop("into", None)
     doc = getattr(home, "Document", None)
-    _say(notes, operation, [body] if operation in ("join", "cut") and body is not None else (), doc)
+    _say(
+        notes,
+        operation,
+        [body] if operation in ("join", "cut") and body is not None else (),
+        doc,
+        home,
+    )
     return operation

@@ -213,7 +213,8 @@ def _original_shown(shown):
 def _kept(answer, run):
     doc = run.doc()
     labels = sorted(o.Label for o in doc.Objects if o.TypeId == "PartDesign::Body")
-    if "Body001 (original)" not in labels or "Body001" not in labels:
+    # (Body1: the imported body's name, as the window gives it; Body001 is its id)
+    if "Body1 (original)" not in labels or "Body1" not in labels:
         return "bodies after finish: %s" % labels
     return None
 
@@ -265,7 +266,7 @@ RUNNER_SESSION = [
     # undo takes the start back and shows the original again; redo hides it again
     {"tool": "undo", "args": {}, "contains": ["Start rebuild"], "check": _original_shown(True)},
     {"tool": "redo", "args": {}, "check": _original_shown(False)},
-    {"tool": "describe_reference", "args": {}, "contains": ['"plan"', "Body001"]},
+    {"tool": "describe_reference", "args": {}, "contains": ['"plan"', "Body1"]},
     {"tool": "describe_reference", "args": {"detail": "summary"}, "contains": ['"summary"']},
     {"tool": "compare_to_reference", "args": {}, "contains": ["still empty"]},
     {"tool": "finish_rebuild", "args": {}, "expect": "error", "contains": ["Not finished"]},

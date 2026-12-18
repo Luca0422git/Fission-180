@@ -179,6 +179,9 @@ def jointed(agent, folder):
     at_60 = App.Placement(arm_part.Placement)
     agent.call("drive_joint", {"joint": "Joint", "angle": 30})
     at_30 = App.Placement(arm_part.Placement)
+    # (the original's name: Body1 in its component, as the window names it; Body001 before
+    # the AI tools named bodies the window's way without it)
+    original_label = doc.getObject("Body001").Label
     result = rebuild_through_tools(agent, "Body001")
     if not agent.check("jointed: the arm is rebuilt (done)", result.get("done"), result):
         return
@@ -189,7 +192,7 @@ def jointed(agent, folder):
     ok = (
         len(found) == 1
         and rebuilt is not None
-        and rebuilt.Label == "Body001"
+        and rebuilt.Label == original_label
         and all("Body003." in s for s in found[0].Reference1[1])
     )
     agent.check(
@@ -1236,6 +1239,7 @@ def linked_source(agent, folder):
     agent.call("close_design", {})
     # the part rebuilt in its own design, then changed (a second hole) and saved
     App.setActiveDocument(part_doc.Name)
+    original_label = part_doc.getObject("Body001").Label  # (the rebuilt body takes it)
     result = rebuild_through_tools(agent, "Body001")
     text, error = agent.call("finish_rebuild", {"even_if_different": True})
     sketch = agent.call(
@@ -1246,7 +1250,11 @@ def linked_source(agent, folder):
     agent.call("hole", {"sketch": e2e.made_id(sketch), "diameter": 6, "through_all": True})
     agent.call("save", {})
     rebuilt = [
-        b for b in part_doc.Objects if b.TypeId == "PartDesign::Body" and b.Label == "Body001"
+        b
+        for b in part_doc.Objects
+        if b.TypeId == "PartDesign::Body"
+        and b.Label == original_label
+        and not b.Shape.isNull()  # (the new design's empty Body1 has that name too)
     ]
     wanted = rebuilt[0].Shape.Volume if rebuilt else None
     agent.call("close_design", {})

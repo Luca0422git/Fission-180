@@ -68,15 +68,32 @@ def _item_row(item, lost, units=None):
     }
 
 
+def _gravity_text(gravity, units):
+    return "Gravity %s along (%s)" % (
+        score.format_quantity(gravity["g"], "acceleration", 4, units["acceleration"]),
+        ", ".join(core.fmt(c, 3) for c in gravity.get("direction") or []),
+    )
+
+
 def _study_row(study, units=None):
     sim = _sim()
     units = units or _units(study.Document)
     lost = {i.Name for i in sim.lost_items(study)}
     constraints, loads, local = [], [], []
     active = sim.active_case(study)
-    cases = [
-        dict(c, active=c["id"] == active, constraints=[], loads=[]) for c in sim.load_cases(study)
-    ]
+    cases = []
+    for c in sim.load_cases(study):
+        g = sim.case_gravity(study, c["id"])
+        cases.append(
+            dict(
+                c,
+                active=c["id"] == active,
+                constraints=[],
+                loads=[],
+                gravity=bool(g.get("on")),
+                gravity_text=_gravity_text(g, units),
+            )
+        )
     by_id = {c["id"]: c for c in cases}
     for item in sim.items(study):
         row = _item_row(item, lost, units)
@@ -548,8 +565,10 @@ def handlers(widget, node):
         "Edit Local Mesh Control": lambda: simulation_panels.edit_item(obj),
         "Suppress": lambda: suppress(doc, obj),
         "Unsuppress": lambda: suppress(doc, obj),
-        "Edit Gravity": lambda: simulation_panels.open_gravity(study),
-        "Toggle Gravity Off": lambda: simulation_dialogs.toggle_gravity(study),
+        "Edit Gravity": lambda: _in_case(doc, study, node, simulation_panels.open_gravity, study),
+        "Toggle Gravity Off": lambda: _in_case(
+            doc, study, node, simulation_dialogs.toggle_gravity, study
+        ),
         "Automatic Contacts": lambda: simulation_dialogs.open_contacts(study),
         "Contact Manager": lambda: simulation_dialogs.open_contact_manager(study),
         "Generate Mesh": lambda: simulation_solve_dialog.generate_mesh(study),
@@ -565,7 +584,7 @@ def handlers(widget, node):
 def _in_case(doc, study, node, fn, *args):
     """A load case row's command: that load case made active first (the SETUP commands add to
     the active one)."""
-    if node.get("kind") == "sim_loadcase" and node.get("case") and study is not None:
+    if node.get("kind") in ("sim_loadcase", "sim_gravity") and node.get("case") and study:
         if _sim().active_case(study) != node["case"]:
             load_case(doc, study, "activate", node["case"])
     return fn(*args)
@@ -630,7 +649,7 @@ def double_clicked(widget, node):
     elif kind == "sim_materials":
         _later(simulation_dialogs.open_materials, study)
     elif kind == "sim_gravity":
-        _later(simulation_panels.open_gravity, study)
+        _later(_in_case, doc, study, node, simulation_panels.open_gravity, study)
     elif kind == "sim_contacts":
         _later(simulation_dialogs.open_contact_manager, study)
     elif kind == "sim_mesh":
