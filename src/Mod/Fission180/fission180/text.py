@@ -34,6 +34,7 @@ import FreeCAD as App
 
 from . import fonts, log, sketch_geometry, warn
 from . import text_core as core
+from . import merge_faces
 
 TYPE = "Part::Part2DObjectPython"
 KIND = "SketchText"
@@ -475,7 +476,7 @@ def _merge_overlaps(faces):
             out.append(group[0])
             continue
         try:
-            fused = group[0].fuse(group[1:]).removeSplitter()
+            fused = merge_faces.refined(group[0].fuse(group[1:]))
             out += list(fused.Faces)
         except Exception as exc:
             warn("text: could not merge overlapping letters: %s" % exc)

@@ -423,9 +423,13 @@ def components_of(sources):
     a body inside a component counts as that component; a body at the root as itself."""
     from . import components, material
 
+    from . import bodies
+
     found = []
     index = {}
     for body in sources:
+        if bodies.is_bare(body):
+            continue  # (the empty body that holds the design's Origin is no part)
         comp = components.component_of(body)
         unit = comp if comp is not None else body
         key = unit.Name
@@ -512,12 +516,34 @@ def template_folder():
     return path
 
 
-def template_file(standard, sheet, title_block=True):
-    """The SVG of a Fission 180 sheet (written once per size; TechDraw keeps a copy inside
-    the design file, so the drawing opens anywhere)."""
-    name = "Fission180_%s_%s%s.svg" % (standard, sheet, "" if title_block else "_blank")
+LAYOUT_PROP = "Fission180TitleLayout"  # JSON: the sheet's own title block layout ("": ours)
+
+
+def layout_of(page):
+    """The title block layout a sheet was given (drawing_core.default_layout's form), or None
+    for Fission 180's own title block."""
+    text = _get(page, LAYOUT_PROP, "") or ""
+    if not text:
+        return None
+    try:
+        return core.clean_layout(json.loads(text))
+    except (ValueError, TypeError) as exc:
+        warn("title block layout of %s: %s" % (getattr(page, "Label", "?"), exc))
+        return None
+
+
+def template_file(standard, sheet, title_block=True, layout=None):
+    """The SVG of a Fission 180 sheet (written once per size and layout; TechDraw keeps a copy
+    inside the design file, so the drawing opens anywhere)."""
+    suffix = ""
+    if layout is not None and title_block:
+        import zlib
+
+        key = json.dumps(layout, sort_keys=True).encode("utf-8")
+        suffix = "_%08x" % zlib.crc32(key)
+    name = "Fission180_%s_%s%s%s.svg" % (standard, sheet, "" if title_block else "_blank", suffix)
     path = os.path.join(template_folder(), name)
-    text = core.template_svg(standard, sheet, {}, title_block)
+    text = core.template_svg(standard, sheet, {}, title_block, layout)
     try:
         with open(path, "r", encoding="utf-8") as handle:
             if handle.read() == text:
@@ -549,6 +575,7 @@ def create_drawing(
     title_block=True,
     label=None,
     contents="",
+    layout=None,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
@@ -566,7 +593,9 @@ def create_drawing(
     page = doc.addObject(PAGE, "Drawing")
     page.Label = label or next_drawing_label(doc)
     template = doc.addObject("TechDraw::DrawSVGTemplate", "Sheet")
-    template.Template = template_file(standard, sheet, title_block)
+    if layout is not None:
+        layout = core.clean_layout(layout)
+    template.Template = template_file(standard, sheet, title_block, layout)
     page.Template = template
     page.ProjectionType = core.projection_of(standard)
     page.KeepUpdated = True
@@ -580,6 +609,7 @@ def create_drawing(
     _add(page, "App::PropertyLinkListGlobal", "Fission180Sources", sources)
     _add(page, "App::PropertyStringList", "Fission180TitleEdits", [])
     _add(page, "App::PropertyString", "Fission180Contents", contents or "")
+    _add(page, "App::PropertyString", LAYOUT_PROP, json.dumps(layout) if layout else "")
     date = datetime.date.today().isoformat()
     values = core.title_values(
         design=doc.Label,
@@ -595,6 +625,27 @@ def create_drawing(
         set_title(page, values, by_hand=False)
     log("drawing %s: %s %s %s" % (page.Label, standard, sheet, units))
     return page
+
+
+def set_layout(page, layout):
+    """Give a sheet another title block layout (None: Fission 180's own). The fields keep
+    what they say where the new layout has them. Raises DrawingError with what is wrong."""
+    try:
+        layout = core.clean_layout(layout) if layout is not None else None
+    except ValueError as exc:
+        raise DrawingError(str(exc))
+    texts = title(page)
+    template = title_template(page) or _get(page, "Template", None)
+    title_block = bool(_get(page, "Fission180TitleBlock", True))
+    _add(page, "App::PropertyString", LAYOUT_PROP)
+    page.Fission180TitleLayout = json.dumps(layout) if layout else ""
+    if template is not None:
+        template.Template = template_file(standard_of(page), sheet_of(page), title_block, layout)
+    if texts:
+        set_title(page, texts, by_hand=False)
+    refresh_title(page)
+    log("title block layout of %s: %s" % (page.Label, "own" if layout else "Fission 180's"))
+    return layout
 
 
 def title_template(page):
@@ -619,8 +670,9 @@ def set_title(page, values, by_hand=True):
     texts = dict(template.EditableTexts)
     changed = False
     edits = list(_get(page, "Fission180TitleEdits", []) or [])
+    own = layout_of(page) is not None  # (a layout of its own: only its fields)
     for key, value in values.items():
-        if key not in texts and key not in core.TITLE_KEYS:
+        if key not in texts and (own or key not in core.TITLE_KEYS):
             continue
         value = str(value if value is not None else "")
         if texts.get(key) != value:
@@ -754,7 +806,7 @@ def automatic_scale(page, sources, orientation="Front"):
     direction, xdir = orientation_axes(orientation)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
-    x0, y0, x1, y1 = core.drawing_area(standard_of(page), sheet_of(page))
+    x0, y0, x1, y1 = core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page))
     gap = 0.12
     return core.fit_scale(
         (width + depth) * (1 + gap), (height + depth) * (1 + gap), x1 - x0, y1 - y0
@@ -774,7 +826,7 @@ def automatic_plan(page, sources, orientation="Front"):
         (width, depth),
         (depth, height),
         (iso_w, iso_h),
-        core.drawing_area(standard_of(page), sheet_of(page)),
+        core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
     )
 
@@ -1035,14 +1087,53 @@ def _kind_label(kind):
     return names.get(kind, kind)
 
 
-def used_labels(page):
+def _drawing_sheets(page):
+    try:
+        from . import drawing_sheets
+
+        return drawing_sheets.sheets(page) or [page]
+    except Exception:
+        return [page]
+
+
+def used_labels(page, but=None):
+    """The section and detail letters a drawing uses, on every sheet (a section on sheet 2
+    was lettered A again beside sheet 1's SECTION A-A). `but`: a view left out."""
     labels = []
-    for view in all_views(page):
-        for prop in ("SectionSymbol", "Reference"):
-            value = _get(view, prop, "")
-            if value:
-                labels.append(value)
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                value = _get(view, prop, "")
+                if value:
+                    labels.append(value)
     return labels
+
+
+def _free_label(page, label=None):
+    """The letter a new section or detail gets: `label` when no view of the drawing has it
+    (else refused), the next free one without it."""
+    if not label:
+        return core.next_label(used_labels(page))
+    owner = label_owner(page, label)
+    if owner:
+        raise DrawingError("%s already has the letter %s: choose another." % (owner, label))
+    return str(label).strip().upper()
+
+
+def label_owner(page, text, but=None):
+    """The caption of the view of the drawing that already has the letter `text` (another
+    than `but`), or None."""
+    text = str(text or "").strip().upper()
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                if str(_get(view, prop, "") or "").strip().upper() == text:
+                    return view.Label
+    return None
 
 
 def add_section(parent, p1, p2, side, position, label=None, scale=None, points=None, depth=None):
@@ -1068,8 +1159,15 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     axes = axes_of(parent)
     direction, xdir, normal = core.section_axes(axes, line)
     mid = line["mid"]
-    origin = core.to_model(axes, centre_of(parent), mid[0], mid[1])
-    label = label or core.next_label(used_labels(page))
+    middle = centre_of(parent)
+    origin = core.to_model(axes, middle, mid[0], mid[1])
+    if not _line_cuts(parent, pts, axes, middle):
+        # (an empty section view was made: TechDraw had nothing to draw)
+        raise DrawingError(
+            "The cut line does not cross the part: draw it across the part (a section view "
+            "shows what the line cuts)."
+        )
+    label = _free_label(page, label)
     complex_cut = len(pts) > 2
     if depth is not None and depth[0] != "Full":
         # (refused before anything is made)
@@ -1117,6 +1215,38 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     if depth is not None and depth[0] != "Full":
         set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     return section
+
+
+def _line_cuts(parent, pts, axes, middle):
+    """True when a section line (parent view coordinates) cuts a part the view shows: the
+    plane through one of its segments, along the view's direction, meets a part."""
+    shapes = []
+    from . import bodies
+
+    for src in _view_sources(parent):
+        try:
+            shape = bodies.global_shape(src)
+        except Exception:
+            shape = getattr(src, "Shape", None)
+        if shape is not None and not shape.isNull():
+            shapes.append(shape)
+    if not shapes:
+        return True  # (nothing to tell: TechDraw decides)
+    d = V(*axes[2])
+    for a, b in zip(pts, pts[1:]):
+        pa = V(*core.to_model(axes, middle, a[0], a[1]))
+        pb = V(*core.to_model(axes, middle, b[0], b[1]))
+        n = (pb - pa).cross(d)
+        if n.Length < 1e-12:
+            continue
+        n.normalize()
+        for shape in shapes:
+            try:
+                if shape.slice(n, n.dot(pa)):
+                    return True
+            except Exception:
+                return True  # (cannot tell: let TechDraw cut)
+    return False
 
 
 def section_points(section):
@@ -1302,7 +1432,10 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     doc = parent.Document
     if radius <= 1e-6:
         raise DrawingError("Make the circle bigger: drag away from its centre.")
-    label = label or core.next_label(used_labels(page))
+    if not _circle_shows_part(parent, centre, radius):
+        # (TechDraw made an invalid detail view: an error in the Report view, a red view)
+        raise DrawingError("The circle shows nothing of the part: put it over the part's lines.")
+    label = _free_label(page, label)
     detail = doc.addObject(DETAIL, "Detail")
     detail.Source = _view_sources(parent)
     detail.Direction = parent.Direction
@@ -1321,6 +1454,25 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     detail.Label = detail_caption(detail)
     apply_caption(detail)
     return detail
+
+
+def _circle_shows_part(parent, centre, radius):
+    """True when a detail circle (parent view coordinates, unscaled) holds some of what the
+    view draws: one of its lines comes inside the circle, or the part is under its centre."""
+    import Part
+
+    s = scale_of(parent) or 1.0
+    edges = _visible_edges_local(parent)
+    if not edges:
+        return True  # (not drawn yet: nothing to tell)
+    tip = Part.Vertex(V(centre[0] * s, centre[1] * s, 0.0))
+    for edge in edges:
+        try:
+            if edge.distToShape(tip)[0] < radius * s:
+                return True
+        except Exception:
+            return True
+    return component_at(parent, centre) is not None
 
 
 def add_break(view, a, b, gap=None):
@@ -1467,6 +1619,9 @@ def add_dimension(view, refs, dim_type, position):
     page.addView(dim)
     place_dimension(dim, position)
     _mark(dim, "Dimension")
+    from . import drawing_track  # what it measures, so it follows the part
+
+    drawing_track.record_dimension(dim)
     return dim
 
 
@@ -2471,7 +2626,7 @@ def add_row_balloons(view, rows):
     except Exception:
         pass
     if _get(page, "Fission180TitleBlock", False):
-        blocked.append(core.title_block_rect(standard_of(page), sheet_of(page)))
+        blocked.append(core.title_block_rect(standard_of(page), sheet_of(page), layout_of(page)))
     area = core.frame_rect(standard_of(page), sheet_of(page))
     spots = core.balloon_layout(view_rect(view), [anchor for _row, anchor in found], blocked, area)
     return [
@@ -2911,6 +3066,12 @@ def refresh(page):
         except Exception as exc:
             warn("parts list: %s" % exc)
     try:
+        from . import drawing_holetable  # hole tables follow their holes
+
+        changed |= drawing_holetable.refresh(page)
+    except Exception as exc:
+        warn("hole tables: %s" % exc)
+    try:
         # (arrows on their parts; with the window, while TechDraw still draws, or for a view
         # still to be drawn again, a later look does it: the lines are the old ones until
         # then, drawing_ui._follow_when_drawn)
@@ -2936,6 +3097,12 @@ def refresh(page):
             changed |= follow_center_marks(view)
         except Exception as exc:
             warn("centre marks of %s: %s" % (view.Label, exc))
+        try:
+            from . import drawing_holenote  # a cosmetic thread's own circle, seen end on
+
+            changed |= drawing_holenote.sync_thread_marks(view)
+        except Exception as exc:
+            warn("threads of %s: %s" % (view.Label, exc))
         try:
             from . import drawing_tools
 
@@ -2975,7 +3142,11 @@ def dependents(obj):
         for user in getattr(current, "InList", []):
             if user.TypeId in (DIMENSION, BALLOON, SECTION, DETAIL, BROKEN, COMPLEX):
                 todo.append(user)
-            elif user.TypeId == SYMBOL and kind(user) in ("PartsList", "DrawingAnnotation"):
+            elif user.TypeId == SYMBOL and kind(user) in (
+                "PartsList",
+                "DrawingAnnotation",
+                "HoleTable",
+            ):
                 todo.append(user)
             elif is_view(user) and same(_get(user, "Fission180Parent", None), current):
                 todo.append(user)
@@ -3102,7 +3273,7 @@ def export_dxf(page, path):
     standard, sheet = standard_of(page), sheet_of(page)
     values = title(page)
     for prim in core.template_primitives(
-        standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True))
+        standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True)), layout_of(page)
     ):
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
@@ -3132,13 +3303,17 @@ def export_dxf(page, path):
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable"):
+            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable", "HoleTable"):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
                 elif kind(obj) == "RevisionTable":
                     from . import drawing_revisions
 
                     layout, corner = drawing_revisions.layout_of(obj)
+                elif kind(obj) == "HoleTable":
+                    from . import drawing_holetable
+
+                    layout, corner = drawing_holetable.layout_of(obj)
                 else:  # a flat pattern's bend table (flatpattern_drawing.py; wave 8: it was
                     # left out of the DXF, so of the AI's picture of the sheet too)
                     from . import flatpattern_drawing
@@ -3203,6 +3378,32 @@ def _dxf_edge(dxf, edge, ox, oy, layer):
     dxf.polyline([(ox + p.x, oy + p.y) for p in points], layer)
 
 
+def _edge_key(edge, digits=4):
+    """What an edge of a view looks like on the paper (kind, ends, centre, radius), rounded:
+    a hidden edge with the key of a visible one lies right under it."""
+    import Part
+
+    def pt(p):
+        return (round(p.x, digits), round(p.y, digits))
+
+    try:
+        curve = edge.Curve
+        ends = tuple(sorted(pt(v.Point) for v in edge.Vertexes))
+        if isinstance(curve, Part.Circle):
+            return ("circle", pt(curve.Center), round(curve.Radius, digits), ends)
+        if curve.__class__.__name__ in ("Line", "LineSegment"):
+            return ("line", ends)
+        box = edge.BoundBox
+        return (
+            "curve",
+            ends,
+            tuple(round(v, digits) for v in (box.XMin, box.YMin, box.XMax, box.YMax)),
+            round(edge.Length, digits),
+        )
+    except Exception:
+        return None
+
+
 def _same_segment(edge, segments):
     try:
         a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -3261,17 +3462,24 @@ def _dxf_view(dxf, view):
         visible = view.getVisibleEdges(True)
     except Exception:
         visible = []
+    drawn = set()
     for edge in visible:
         if _same_segment(edge, marks) or _same_segment(edge, hatch) or deeper(edge):
             continue
         _dxf_edge(dxf, edge, ox, oy, "VISIBLE")
+        drawn.add(_edge_key(edge))
     for p, q in hatch:
         dxf.line(ox + p[0], oy + p[1], ox + q[0], oy + q[1], "HATCH")
     if _get(view, "HardHidden", False):
         try:
             for edge in view.getHiddenEdges(True):
-                if not deeper(edge):
+                # (a hidden edge right under a visible one, a through hole's far end seen
+                # through it, was written a second time on HIDDEN: on the sheet the visible
+                # line covers it, in the DXF it was a duplicate; Fusion leaves it out)
+                key = _edge_key(edge)
+                if not deeper(edge) and (key is None or key not in drawn):
                     _dxf_edge(dxf, edge, ox, oy, "HIDDEN")
+                    drawn.add(key)
         except Exception:
             pass
     label = _get(view, "Caption", "") or ""

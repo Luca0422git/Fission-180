@@ -492,3 +492,108 @@ def add_note(page, view, anchor, place):
         "hole3d": ident,
     }
     return drawing_annot.add_annotation(page, data, view)
+
+
+# -- cosmetic threads drawn on the view ---------------------------------------------------------
+THREAD_TAGS = "Fission180ThreadMarks"
+THREAD_KEY = "Fission180ThreadKey"
+THREAD_WEIGHT = 0.18  # a thin line
+HIDDEN = 2  # TechDraw's dashed line
+
+
+def thread_circles(view):
+    """[(u, v, radius, internal)] of the cosmetic threads (not modeled) a view sees end on,
+    in its own unscaled coordinates: an internal thread at its major diameter (seen from the
+    side it opens to, or through), an external one at its minor diameter."""
+    from . import hole, thread
+
+    if view is None or view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
+        return []
+    axes = drawing.axes_of(view)
+    toward = V(*axes[2])
+    middle = drawing.centre_of(view)
+    found = []
+
+    def add(point, direction, radius, internal):
+        if abs(abs(V(direction).normalize().dot(toward)) - 1.0) > 1e-6:
+            return
+        u, v = core.to_view(axes, middle, (point.x, point.y, point.z))
+        for f in found:
+            if math.hypot(f[0] - u, f[1] - v) < TOL and abs(f[2] - radius) < TOL:
+                return
+        found.append((u, v, radius, internal))
+
+    for body in _bodies(view):
+        if drawing._shown_placement(view, body) is False:
+            continue
+        for feature in _holes_of(body):
+            try:
+                specs = hole.cosmetic_threads(feature)
+                through = feature.DepthType == "ThroughAll"
+            except Exception:
+                continue
+            for spec in specs:
+                p, d = _shown(view, body, V(spec["start"]), V(spec["direction"]))
+                if through or d.dot(toward) < -1e-6:  # (looking into the hole)
+                    add(p, d, float(spec["major"]), True)
+        for step in _thread_steps(body):
+            try:
+                if bool(getattr(step, "Modeled", False)):
+                    continue
+                record = thread.computed(step)
+            except Exception:
+                continue
+            place = body.getGlobalPlacement()
+            for one in record.get("threads", []):
+                major = float(record.get("major") or 0.0) / 2.0
+                internal = bool(one.get("internal"))
+                pitch = float(record.get("pitch") or 0.0)
+                radius = major if internal else major - 1.22687 * pitch / 2.0
+                p = place.multVec(V(*one["base"]))
+                d = place.Rotation.multVec(V(*one["axis"]))
+                p, d = _shown(view, body, p, d)
+                if radius > 0:
+                    add(p, d, radius, internal)
+    return found
+
+
+def sync_thread_marks(view):
+    """Draw the cosmetic threads a view sees end on (ISO 6410: a thin three-quarter circle,
+    its gap up and right; ASME Y14.6: a hidden circle). Before, a tapped hole that was not
+    modeled showed its drill only, so its Hole and Thread Note could not stand on its thread.
+    True when the view's marks changed (it is drawn again)."""
+    if view is None or view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
+        return False
+    page = drawing.page_of(view)
+    standard = drawing.standard_of(page) if page is not None else "ISO"
+    circles = thread_circles(view)
+    key = json.dumps([standard] + [[round(c, 6) for c in circle[:3]] for circle in circles])
+    if drawing._get(view, THREAD_KEY, "") == key:
+        return False
+    for tag in list(drawing._get(view, THREAD_TAGS, []) or []):
+        try:
+            view.removeCosmeticEdge(tag)
+        except Exception:
+            pass
+    tags, complete = [], True
+    for u, v, radius, _internal in circles:
+        try:
+            if standard == "ASME":
+                tag = view.makeCosmeticCircle(V(u, v, 0), radius, HIDDEN, THREAD_WEIGHT)
+            else:
+                tag = view.makeCosmeticCircleArc(V(u, v, 0), radius, 90.0, 360.0, 1, THREAD_WEIGHT)
+        except Exception as exc:
+            log("thread mark on %s: %s" % (view.Label, exc))
+            tag = None
+        if tag:
+            tags.append(str(tag))
+        else:
+            complete = False  # (TechDraw has not made the view ready: the next look draws it)
+    if tags or THREAD_TAGS in view.PropertiesList:
+        drawing._add(view, "App::PropertyStringList", THREAD_TAGS, tags)
+    drawing._add(view, "App::PropertyString", THREAD_KEY, key if complete else "")
+    try:
+        view.recompute()  # (TechDraw draws a view's cosmetic lines from its last recompute)
+    except Exception as exc:
+        log("thread marks of %s: %s" % (view.Label, exc))
+    return True

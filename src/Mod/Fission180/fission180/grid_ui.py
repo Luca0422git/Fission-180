@@ -362,7 +362,16 @@ def _tick():
             bool(get("ReferenceNumbers")),
             editing_sketch() is not None,
         )
-        if sig != _LAST["sig"]:
+        # (a design closed and opened again keeps its name and, opened where it was saved,
+        # its camera: the same signature, so it never got its grid until the view moved,
+        # hunt_navigation_2 B. A design with no grid drawn while one should be gets it.)
+        missing = (
+            get("LayoutGrid")
+            and doc.Name not in _STATE["nodes"]
+            and not _STATE["held"]
+            and not sig[-1]
+        )
+        if sig != _LAST["sig"] or missing:
             _LAST["sig"] = sig
             draw(doc, view)
     except Exception as exc:

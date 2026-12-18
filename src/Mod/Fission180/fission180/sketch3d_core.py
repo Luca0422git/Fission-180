@@ -129,6 +129,29 @@ def segment_distance(p, a, b):
     return math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy))
 
 
+def segment_nearest(p, a, b):
+    """(screen distance, t) from p to the segment a-b ((x, y) tuples): t in 0..1 along it."""
+    ax, ay = a
+    dx, dy = b[0] - ax, b[1] - ay
+    den = dx * dx + dy * dy
+    if den <= EPS:
+        return math.hypot(p[0] - ax, p[1] - ay), 0.0
+    t = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / den))
+    return math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy)), t
+
+
+def polyline_nearest(p, poly, screen):
+    """(screen distance, 3D point) of the polyline `poly` (3D points) nearest to screen
+    point p, its points seen at `screen` ((x, y) each): the 3D point where the pointer is
+    over it, or None for fewer than two points."""
+    best = None
+    for i in range(len(poly) - 1):
+        d, t = segment_nearest(p, screen[i], screen[i + 1])
+        if best is None or d < best[0]:
+            best = (d, add(poly[i], mul(sub(poly[i + 1], poly[i]), t)))
+    return best
+
+
 def next_plane(plane):
     """The plane after `plane` (a key cycles them)."""
     return PLANES[(PLANES.index(plane) + 1) % len(PLANES)]
@@ -244,7 +267,8 @@ def without_curves(count, lines, splines, drop_lines=(), drop_splines=(), drop_p
 
 # -- Include 3D Geometry (sketch_include3d.py) -----------------------------------------------
 PLANE_TOL = 1e-6  # mm: model geometry this close to the sketch plane lies in it
-SPOTS = ("s", "e", "m", "c")  # an included edge's start, end, middle, centre
+# an included edge's start, end, middle, centre, and a circle's (or an arc's) quadrants
+SPOTS = ("s", "e", "m", "c", "q0", "q1", "q2", "q3")
 INCLUDE_PREFIX = "i:"
 
 
@@ -258,10 +282,47 @@ def leaves_plane(points, tol=PLANE_TOL):
     return not on_sketch_plane(points, tol)
 
 
-def edge_spots(start, end, middle=None, centre=None, tol=1e-9):
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def unit(a):
+    n = length(a)
+    return mul(a, 1.0 / n) if n > EPS else None
+
+
+def quadrants(centre, radius, axis, x=(1.0, 0.0, 0.0), y=(0.0, 1.0, 0.0), z=(0.0, 0.0, 1.0)):
+    """[(spot, point)] of a circle's four quadrants ("q0" to "q3", a quarter turn apart),
+    as Fusion's sketch shows them: the first along the sketch's X laid onto the circle's
+    plane (its Y, then its Z, when X runs along the circle's axis), the next a quarter turn
+    on about the axis turned toward the sketch's Z (X, Y: a circle standing on edge). x, y,
+    z: the sketch's axes in the circle's coordinates."""
+    n = unit(axis)
+    if n is None or radius <= EPS:
+        return []
+    for ref in (z, x, y):
+        side = dot(n, ref)
+        if abs(side) > 1e-9:
+            if side < 0:
+                n = mul(n, -1.0)
+            break
+    u = None
+    for ref in (x, y, z):
+        flat = sub(ref, mul(n, dot(ref, n)))
+        if length(flat) > 1e-6:
+            u = unit(flat)
+            break
+    if u is None:
+        return []
+    v = cross(n, u)
+    dirs = (u, v, mul(u, -1.0), mul(v, -1.0))
+    return [("q%d" % i, add(centre, mul(d, radius))) for i, d in enumerate(dirs)]
+
+
+def edge_spots(start, end, middle=None, centre=None, tol=1e-9, quadrants=()):
     """[(spot, point)] where a 3D point snaps on an included edge: its ends ("s", "e"; a
-    closed curve has one), its middle ("m", an open edge) and its centre ("c", a circle or
-    an arc)."""
+    closed curve has one), its middle ("m", an open edge), its centre ("c", a circle or
+    an arc) and the quadrants given (quadrants(): those that lie on it)."""
     closed = length(sub(end, start)) <= tol
     out = [("s", tuple(start))]
     if not closed:
@@ -270,6 +331,7 @@ def edge_spots(start, end, middle=None, centre=None, tol=1e-9):
             out.append(("m", tuple(middle)))
     if centre is not None:
         out.append(("c", tuple(centre)))
+    out += [(spot, tuple(p)) for spot, p in quadrants]
     return out
 
 

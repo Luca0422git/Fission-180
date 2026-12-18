@@ -7,9 +7,13 @@ face; leather turned 15 with Planar X, offsets -4 / 6.5, Rotation -40, Scale 120
   A  Open it: both bodies' patterns are drawn exactly where that code drew them (the same
      texture coordinates), and their looks stay unmarked (the first arithmetic).
   B  A new body in it, Oak dropped on it: it takes today's arithmetic (marked).
-  C  Texture Map Controls on the old leather body, Scale typed: from that change on it is
-     drawn with today's arithmetic (marked); the untouched oak body still as it was.
-  D  Save, close, reopen: the oak body still exactly as in the old file.
+  C  Texture Map Controls on the old leather body (Planar X): Scale 60, then 120 again: it is
+     drawn with today's arithmetic from the first change (marked), and back at 120 its pattern
+     lies exactly where the old code drew it (the map was converted, nothing jumped); the
+     untouched oak body still as it was. OK.
+  D  Appearance, Faces, "Leather, black" on the oak body's front face: the body takes today's
+     arithmetic, and its carbon top (the side it shows most) does not move. OK.
+  E  Save, close, reopen: the leather body exactly as in the old file, marked.
 """
 
 import json
@@ -111,42 +115,86 @@ def c_click():
 def c_scale():
     p = s.panel()
     if h.check("Texture Map Controls on the leather body", p is not None and getattr(p, "body", None) is by_name("Body001")):
+        h.check("Scale shows 120", abs(p.scale.value() - 120.0) < 1e-6, p.scale.value())
         k.type_field(p.scale, "60")
 
 
-def c_ok():
-    h.task_button("OK")
-
-
-def c_marked():
+def c_back():
     from fission180 import appearance_mapping
 
     d = data("Body001")
     h.check("changed: today's arithmetic", d.get("mapping") == appearance_mapping.VERSION and d["map"].get("scale") == 60.0, d)
+    k.type_field(s.panel().scale, "120")
+
+
+def c_same():
+    ok, off = same("Body001")
+    h.check("back at 120: exactly where the old code drew it", ok, off)
     ok, _off = same("Body")
     h.check("the untouched oak body still as it was", ok)
+    h.task_button("OK")
 
 
-def d_save():
+def d_open():
+    from fission180 import appearance_draw
+
+    want = [tuple(p) for p in state["want"]["Body"]]
+    state["top_ok"] = lambda: all(
+        any(abs(uv[0] - w[0]) < 1e-5 and abs(uv[1] - w[1]) < 1e-5 for w in want)
+        for point, uv, layer, _a in appearance_draw.drawn_points(by_name("Body").Tip)
+        if abs(point[2] - 10.0) < 1e-6 and layer == 0  # (the carbon: "carbon" < "wood_oak")
+    )
+    h.check("before: the carbon top as the old code drew it", state["top_ok"]())
+    h.click_empty()
+    k.open_appearance()
+
+
+def d_faces():
+    from Fission180Tests.gui import blend_steps as b
+
+    b.choose(k.panel().apply_to, "Faces")
+
+
+def d_drop():
+    k.drop_look("Leather, black", V(20, 0, 5))
+
+
+def d_ok():
+    h.task_button("OK")
+
+
+def d_kept():
+    from fission180 import appearance_mapping
+
+    h.check("the oak body takes today's arithmetic", data("Body").get("mapping") == appearance_mapping.VERSION, data("Body"))
+    from fission180 import appearance
+
+    h.check("its carbon top did not move", state["top_ok"](), appearance.get_map(by_name("Body")))
+
+
+def e_save():
     App.ActiveDocument.save()
     App.closeDocument(App.ActiveDocument.Name)
 
 
-def d_reopen():
+def e_reopen():
     App.openDocument(state["path"])
     h.fit()
 
 
-def d_same():
-    ok, off = same("Body")
-    h.check("reopened: the oak body exactly as in the old file", ok, off)
-    h.check("still unmarked", "mapping" not in data("Body"))
+def e_same():
+    from fission180 import appearance_mapping
+
+    ok, off = same("Body001")
+    h.check("reopened: the leather body exactly as in the old file", ok, off)
+    h.check("marked", data("Body001").get("mapping") == appearance_mapping.VERSION)
 
 
 h.run(
     "appearance_texture_old_designs",
     [a_open, a_same]
     + b_new_body_steps()
-    + [b_open, b_drop, b_ok, b_marked, c_open, c_click, c_scale, c_ok, c_marked, d_save, d_reopen, d_same],
+    + [b_open, b_drop, b_ok, b_marked, c_open, c_click, c_scale, c_back, c_same]
+    + [d_open, d_faces, d_drop, d_ok, d_kept, e_save, e_reopen, e_same],
     paced_by="state",
 )

@@ -2,9 +2,9 @@
 """The ANIMATION workspace on a design of plain bodies, storyboard visibility, and an MP4 with
 nothing installed (known issue ANIMATION of 0.1.0-beta.4.5), with real input.
 
-1. A design of two bodies and no component: entering Animation asks to make components
-   (an animation moves components, as in Fusion) with one button, Create Components from
-   Bodies; the click makes them, one step of the design.
+1. A design of two bodies and no component: entering Animation shows a note (an animation
+   moves components, as in Fusion; nothing blocks the window) with one button, Create
+   Components from Bodies; the click makes them, one step of the design, and the note goes.
 2. In Design the person hides the component Pin with its eye. Back in Animation the
    storyboard starts with it hidden (the design's eyes), and its eye in the scratch zone
    shows it from the start (Fusion: visibility is part of the storyboard); the design keeps
@@ -54,29 +54,25 @@ def enter():
     a.enter()
 
 
-enter.done = lambda: a.ui_module().offer_box() is not None
-enter.done_what = "the Create Components offer is shown"
+enter.done = lambda: a.ui_module().components_note() is not None
+enter.done_what = "the Create Components note is shown"
 
 
 def offered():
-    box = a.ui_module().offer_box()
+    note = a.ui_module().components_note()
+    text = note.findChild(QtWidgets.QLabel, "Fission180Animation_components_text").text()
     h.check(
         "it says why (components, as in Fusion) and how many bodies",
-        "moves components" in box.text() and "2 bodies" in box.text(),
-        box.text(),
+        "moves components" in text and "2 bodies" in text,
+        text,
     )
-    buttons = {b.text(): b for b in box.buttons()}
-    h.check(
-        "with one button for it, and Not Now",
-        "Create Components from Bodies" in buttons and "Not Now" in buttons,
-        list(buttons),
-    )
+    h.check("in a note: nothing blocks the window", h.popups() == [], h.popups())
     s["undo"] = a.doc().UndoCount
-    w.click(buttons["Create Components from Bodies"])
+    w.click(note.findChild(QtWidgets.QPushButton, "Fission180Animation_make_components"))
 
 
-offered.done = lambda: a.ui_module().offer_box() is None and len(a.anim().movables(a.doc())) == 2
-offered.done_what = "the two components are made"
+offered.done = lambda: a.ui_module().components_note() is None and len(a.anim().movables(a.doc())) == 2
+offered.done_what = "the two components are made and the note is gone"
 
 
 def made():

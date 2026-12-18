@@ -608,9 +608,21 @@ def case_asymmetric_refusals():
         solid, [{"radius_type": "asymmetric", "distance": 1.0, "distance2": 0.5}], [curve_top]
     )
     _print(
-        text is not None and not value_limits.is_limit_error(text) and "another kind" in text,
-        "a B-spline edge: refused with the reason, not as too big (%s)" % text,
+        text is not None
+        and not value_limits.is_limit_error(text)
+        and "another kind: it is a freeform (spline) curve" in text,
+        "a B-spline edge: refused with the reason, what the edge is, not as too big (%s)" % text,
     )
+    # no live picture of a round the exact solid refuses at every size (Luca, 2026-12-18)
+    spec, _flat = spec_of(
+        [{"radius_type": "asymmetric", "distance": 1.0, "distance2": 0.5}], [curve_top]
+    )
+    try:
+        fillet_live.Picture(blend.ShapeInfo(solid), spec, [curve_top])
+        hidden = False
+    except ValueError:
+        hidden = True
+    _print(hidden, "a B-spline edge: no live picture of the Asymmetric round")
 
 
 def case_mixed_sets():

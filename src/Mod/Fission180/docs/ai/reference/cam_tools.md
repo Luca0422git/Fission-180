@@ -13,7 +13,7 @@ Read the Tool Library. Without library: the libraries (key, title, how many tool
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `library` | string |  |  |  | a library's key (default: list the libraries) |
-| `type` | `flat` \| `ball` \| `bull` \| `face` \| `chamfer` \| `drill` \| `spot` |  |  |  | only tools of this type |
+| `type` | `flat` \| `ball` \| `bull` \| `face` \| `chamfer` \| `drill` \| `spot` \| `tap` |  |  |  | only tools of this type |
 | `diameter` | number | mm |  | > 0 | only tools of this diameter (mm) |
 
 ## Answer

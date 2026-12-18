@@ -1851,6 +1851,60 @@ VERIFY_SESSION = [
         "args": {"target": 1.5},
         "check": _json_check(_sim_cantilever),
     },
+    {
+        "tool": "load_case",
+        "args": {"action": "new", "name": "Lifted"},
+        "check": _json_check(
+            lambda d, r: None
+            if [c["load_case"] for c in d["load_cases"]] == ["Load Case 1", "Lifted"]
+            and d["load_cases"][1]["active"]
+            else "%s" % d
+        ),
+    },
+    {
+        "tool": "add_constraint",
+        "args": {"kind": "fixed", "on": [{"face": {"normal": [1, 0, 0], "count": 1}}]},
+        "contains": ["Fixed"],
+    },
+    {
+        "tool": "add_load",
+        "args": {
+            "kind": "force",
+            "on": [{"face": {"normal": [-1, 0, 0], "count": 1}}],
+            "magnitude": 50,
+            "direction": "vector",
+            "vector": [0, 0, 1],
+        },
+        "contains": ["Force 50 N"],
+    },
+    {"tool": "load_case", "args": {"action": "rename", "name": "Up"}, "contains": ["'Up'"]},
+    {"tool": "load_case", "args": {"action": "delete", "load_case": "Nope"}, "expect": "error"},
+    {"tool": "solve_study", "args": {}, "contains": ["Lowest safety factor"]},
+    {
+        "tool": "study_results",
+        "args": {"load_case": "Up"},
+        "check": _json_check(
+            lambda d, r: None
+            if d["load_case"] == "Up" and d["load_cases"] == ["Load Case 1", "Up"]
+            else "%s" % d
+        ),
+    },
+    {
+        "tool": "load_case",
+        "args": {"action": "activate", "load_case": "Load Case 1"},
+        "contains": ["'Load Case 1' is the active"],
+    },
+    {
+        "tool": "study_results",
+        "args": {"target": 1.5},
+        "check": _json_check(_sim_cantilever),
+    },
+    {"tool": "load_case", "args": {"action": "delete", "load_case": "Up"}, "contains": ["deleted"]},
+    {
+        "tool": "load_case",
+        "args": {"action": "list"},
+        "check": _json_check(lambda d, r: None if len(d["load_cases"]) == 1 else "%s" % d),
+    },
     {"tool": "create_study", "args": {}, "save": "sim_study2"},
     {
         "tool": "study_results",

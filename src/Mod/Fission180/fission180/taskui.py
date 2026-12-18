@@ -218,6 +218,24 @@ def plain_value(number, unit="mm"):
         return float(number)
 
 
+_MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+
+
+def _exact_text(value, unit):
+    """`value` (mm, deg) as a box's text, exact and in the design's units ("0.375 in")."""
+    if unit == "mm":
+        try:
+            from . import design_units
+
+            shown = design_units.length_unit()
+        except Exception:
+            shown = "mm"
+        return "%.12g %s" % (value / _MM_PER.get(shown, 1.0), shown if shown in _MM_PER else "mm")
+    if unit == "deg":
+        return "%.12g deg" % value
+    return "%.12g" % value
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
@@ -351,6 +369,8 @@ class DistanceField:
         in degrees). Only a value FreeCAD read in another unit is corrected; nothing is done
         while the dialog closes (leaving the box then also "finishes" it, after the value
         was taken)."""
+        if self._settle_fraction():
+            return
         raw = self._typed if self._formula_typed() else None
         typed, self._typed = self._bare(), None
         if raw is not None:
@@ -375,6 +395,40 @@ class DistanceField:
                 self._on_change(typed)
         except Exception as exc:
             warn("value box: %s" % exc)
+
+    def _settle_fraction(self):
+        """An inch design's fraction typed ("1 1/2", "3/4 in"): FreeCAD's box reads only part
+        of it ("1 1/2" as 1), so the box takes the value Fission 180 reads. True when done."""
+        typed = self._typed
+        if not typed:
+            return False
+        from .parameters_core import fractions
+
+        if fractions(typed) == typed:
+            return False
+        self._typed = None
+        try:
+            if not self.widget.isVisible():
+                return True
+            value = self._read(typed).value
+            # The box gets the exact value as text, as if it had been typed ("0.375 in" for
+            # "3/8 in"). Setting the value made the box show it rounded ("0.37 in": 9.525 / 25.4
+            # is 0.37499...), and FreeCAD read that text back when the focus left the box: a
+            # 3/8 in hole came out 0.37 in deep (fix/ki-animation 6db1353f, this part only).
+            edit = self.widget.findChild(QtWidgets.QLineEdit)
+            if edit is not None:
+                edit.setText(_exact_text(value, self.unit))
+            if edit is None or abs(float(self.widget.property("rawValue")) - value) > 1e-9:
+                self.set_value(value)
+            owner = getattr(self._on_change, "__self__", None)
+            if self._on_change is not None and not getattr(owner, "_closed", False):
+                self._on_change(value)
+        except RuntimeError:
+            pass  # (the box went with its dialog)
+        except Exception as exc:
+            self.refused = str(exc)
+            warn("value box: %s" % exc)
+        return True
 
     def _changed(self, *_):
         if not self._quiet and self._on_change:
@@ -1844,6 +1898,9 @@ class Panel:
     # (a value of 0) says nothing of one during the drag (review finding DRAFT-2-F2: the
     # first move of a drag froze the handle for 0.5-1.3 s)
     HEAVY_FACES = 120
+    # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
+    # labels show them in the design's units (design_units.follow_in_labels)
+    DESIGN_UNIT_TEXTS = False
 
     def __init__(self, doc, transaction):
         from . import ui_icon
@@ -1898,6 +1955,13 @@ class Panel:
 
     def finish_layout(self):
         self.layout.addRow(self.message)
+        if self.DESIGN_UNIT_TEXTS:
+            try:  # the dialog's messages say lengths in the design's units
+                from . import design_units
+
+                design_units.follow_in_labels(self.form, self.doc)
+            except Exception as exc:
+                warn("dialog texts in the design's units: %s" % exc)
 
     # -- a number typed over the 3D view --------------------------------------------------
     def typing_box(self):

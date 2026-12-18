@@ -12,8 +12,8 @@
   Pattern of components. As-built Slider of the Power Side Wall; Motion Link of the two
   sliders, 1 and -1: the walls come off together. Rigid Group of the four screws picked in
   the window (zoomed in: the joints' symbols cover the heads at the whole design's zoom).
-  Duplicate With Joints: a screw, then a hole of the Steam Side Wall: refused with the reason
-  (known open: Hardware's joint is not made on a face of the screw). CREATE > Rectangular
+  Duplicate With Joints: a screw, then a hole of the Steam Side Wall: a copy joined there, OK
+  keeps it (Esc would take it back). CREATE > Rectangular
   Pattern, Pattern Type Components: a click on a screw (inside the Stator Subassembly) picks
   the screw, not the subassembly (report: picked the whole subassembly and OK made nothing);
   Esc. Appearance: search "anodized", Aluminium anodized blue on the Steam Side Wall.
@@ -462,11 +462,24 @@ def duplicate_hover():
         ([m.Label for m in p.members], p.chosen()),
     )
     # the report's way: hover the face next to the hole, move into the hole (its centre
-    # stays lit), click
+    # lights up: from there the face's nearest dot was its edge's middle), click. Through
+    # the hole the gasket is under the pointer; the hole is the wall's, the nearest along
+    # the view (until fix/known-bugs-1 the gasket's centre was lit and taken: the copy
+    # stood on the turbine's axis, jointed to the gasket)
     bj.hover_point(STEAM_SCREW_HOLE + V(0.3 * IN, 0, 0.2 * IN))
     bj.hover_point(STEAM_SCREW_HOLE + V(0.05 * IN, 0, 0.02 * IN))
     hov = getattr(dup_panel(), "hover", None)
-    h.check("the hole's centre is lit", hov is not None and hov.hot is not None, hov and hov.hot)
+    hot = hov.hot if hov is not None else None
+    lit = hot is not None and hov.pick is not None
+    h.check(
+        "the Steam Side Wall's hole is lit",
+        lit
+        and hov.pick.part.Label == STEAM
+        and bool(hot.get("radius"))
+        and abs(hot["point"].x - STEAM_SCREW_HOLE.x) < 0.01
+        and abs(hot["point"].z - STEAM_SCREW_HOLE.z) < 0.01,
+        (hov.pick.part.Label, hot) if lit else hot,
+    )
 
 
 def duplicate_click():
@@ -477,20 +490,14 @@ def duplicate_made():
     p = dup_panel()
     made = len(p.copies) if p is not None else 0
     said = p.message.text() if p is not None else ""
-    if made == 1:
-        h.check("one copy made", True)
-    else:
-        # KNOWN OPEN (replay-e): a screw put in by Hardware is held by a joint that is not
-        # made on one of its faces or edges (Hardware stores where it sits), and Duplicate
-        # With Joints needs one that is. The dialog says so; the book's bolt was jointed by
-        # hand. What it would take: Hardware making its joint on the head's bearing edge.
-        h.check(
-            "known open: Duplicate With Joints says why it cannot copy a Hardware screw",
-            made == 0 and "Duplicate With Joints needs one that is" in said,
-            (made, said),
-        )
+    # (until 0.1.0-beta.4.5: known open, a Hardware screw's joint was not made on its own
+    # geometry and Duplicate With Joints refused it; fix/ki-hardware made it take one)
+    h.check("one copy made", made == 1, (made, said))
+    joined = [jm().part1(x).Label + " / " + jm().part2(x).Label for x in (p.made_joints if p else [])[:1]]
+    h.check("the copy is jointed to the Steam Side Wall", any(STEAM in x for x in joined), joined)
     S["duplicated"] = made
-    h.press(QtCore.Qt.Key_Escape)
+    # OK keeps the copy (Esc is Cancel: it takes the copies back, as in Fusion)
+    h.task_button("OK")
 
 
 duplicate_made.done = lambda: dup_panel() is None
@@ -501,9 +508,10 @@ def duplicated():
     found = screws()
     want = 4 + S.get("duplicated", 0)
     h.check("%d screws" % want, len(found) == want, [x.Label for x in found])
-    on_steam = [spot for spot in screw_spots() if spot[2] < 0]
+    # in the hole clicked, 4.5 in out on X (not on the turbine's axis)
+    on_steam = [spot for spot in screw_spots() if spot[2] < 0 and spot[:2] == (4.5, 0.0)]
     h.check(
-        "one in the Steam Side Wall when a copy was made",
+        "one in the Steam Side Wall's hole when a copy was made",
         len(on_steam) == S.get("duplicated", 0),
         screw_spots(),
     )

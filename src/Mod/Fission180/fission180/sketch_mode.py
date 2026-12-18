@@ -978,7 +978,20 @@ def _show_finished(doc_name, name):
     shown before; a sketch that was hidden then for a reason that is over (opened hidden
     after an Undo and Redo of its making; its only feature deleted since) stayed hidden
     after Finish Sketch, with an empty view (the book parity report: "the sketch had
-    become hidden; right-click > Show"). From a timer, after FreeCAD closed the sketch."""
+    become hidden; right-click > Show"). From a timer, after FreeCAD closed the sketch.
+    A sketch only looked at leaves the design as it was saved (sketch_ui.still_saved)."""
+    try:
+        _show_sketch_finished(doc_name, name)
+    finally:
+        try:
+            from . import sketch_ui
+
+            sketch_ui.still_saved(doc_name, name)
+        except Exception as exc:
+            warn("sketch mode: %s" % exc)
+
+
+def _show_sketch_finished(doc_name, name):
     try:
         doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
         sketch = doc.getObject(name) if doc is not None else None
@@ -1357,6 +1370,10 @@ class SketchSession:
             self.right_angles.update()
         if self.pattern_glyphs is not None:
             self.pattern_glyphs.update()
+        # each dimension's name kept before a delete can renumber it (d6 stays d6)
+        from . import sketch_dimension_names
+
+        sketch_dimension_names.keep(self.sketch)
 
     def settled(self, kind, count):
         """A sketch operation was committed, aborted or undone (called by FreeCAD's
@@ -2597,6 +2614,7 @@ class SketchSession:
             parts.append(self.sketch3d)
         if getattr(self, "picks", None) is not None:
             parts.append(self.picks)
+        parts.append(getattr(self, "_tangent_handles", None))  # (sketch_spline_handle_ui)
         for part in parts:
             try:
                 if part is not None:
@@ -2996,9 +3014,45 @@ def delete_in_sketch():
         if _delete_projected():
             return  # (only projected curves were selected: done)
         _whole_arc_middles()
+        refused = _dimensions_in_use()
+        if refused:
+            from . import commands
+
+            commands.tell("Delete: %s" % refused)
+            return
         Gui.runCommand("Std_Delete")
     except Exception as exc:
         warn("Delete: %s" % exc)
+
+
+def _dimensions_in_use():
+    """Why the selection cannot be deleted: a dimension it takes (picked, or on a picked
+    curve) is named in a formula (d6 * 2), as a used parameter cannot be deleted; or ""."""
+    from . import parameters, sketch_dimension_names
+
+    sketch = editing_sketch()
+    if sketch is None:
+        return ""
+    picked, curves = set(), set()
+    for sel in Gui.Selection.getSelectionEx():
+        if sel.Object is not sketch:
+            continue
+        for name in sel.SubElementNames:
+            short = name.rsplit(".", 1)[-1]
+            try:
+                if short.startswith("Constraint"):
+                    picked.add(int(short[len("Constraint") :]) - 1)
+                elif short.startswith("Edge"):
+                    curves.add(int(short[len("Edge") :]) - 1)
+            except ValueError:
+                continue
+    gone = []
+    for i, c in enumerate(sketch.Constraints):
+        if c.Type not in sketch_dimension_names.DIMENSION_TYPES:
+            continue
+        if i in picked or {c.First, c.Second, c.Third} & curves:
+            gone.append(i)
+    return parameters.refuse_dimension_delete(sketch, gone) if gone else ""
 
 
 def _whole_arc_middles():
@@ -3369,7 +3423,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 # FreeCAD's "=Parameters.Arm_Length": book parity report, Drone)
                 from . import parameters_core
 
-                return parameters_core.from_freecad(expressions[path])
+                return parameters_core.from_freecad(expressions[path], self.sketch.Name)
             q = self.sketch.getDatum(self.index)
             if self.is_angle():
                 return "%g deg" % round(q.getValueAs("deg").Value, 6)

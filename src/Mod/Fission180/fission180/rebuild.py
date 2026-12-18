@@ -63,6 +63,7 @@ import FreeCAD as App
 from . import bodies, kernel_outside, log, warn
 from . import rebuild_core as core
 from .ai import progress
+from . import merge_faces
 
 
 class RebuildError(ValueError):
@@ -483,7 +484,9 @@ def _same_size(solid, mesh):
         ):
             if abs(x - y) > tol:
                 return False
-        volume = abs(float(mesh.Volume))
+        from . import mesh as mesh_steps
+
+        volume = mesh_steps.volume(mesh)
         return volume <= 0 or abs(solid.Volume - volume) <= 0.01 * volume
     except Exception:
         return True
@@ -1179,7 +1182,7 @@ def _merge(pairs):
             continue
         solids = [pairs[j][0] for j in g]
         try:
-            fused = solids[0].fuse(solids[1:]).removeSplitter()
+            fused = merge_faces.refined(solids[0].fuse(solids[1:]))
             if fused.Solids:
                 out.extend((s, s.Volume) for s in fused.Solids)
             else:

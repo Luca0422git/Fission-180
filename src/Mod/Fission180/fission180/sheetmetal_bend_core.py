@@ -432,6 +432,12 @@ CLOSURE_PLACEMENT_LABELS = {
 }
 
 
+# a Tangent relief runs this far (mm) past the far side of both bend zones: a circle exactly
+# touching the zones' end lines leaves the bends a boundary touching itself in one point,
+# which cannot be laid flat ("Wire is not closed"); 0.01 mm is far below any cutter's kerf
+TANGENT_OVERRUN = 0.01
+
+
 def relief_centre(placement, bend_a, bend_b, size, shape="round"):
     """Where a 2-bend corner relief is centred in the flat state (2D).
 
@@ -442,7 +448,7 @@ def relief_centre(placement, bend_a, bend_b, size, shape="round"):
     * intersection: where the two centre lines cross;
     * vertex: where the bends start on the stationary side (the inner corner);
     * tangent (Round only): the circle (diameter `size`) touches the far side of both bend
-      zones, so it clears their whole crossing.
+      zones (running TANGENT_OVERRUN past them), so it clears their whole crossing.
     Raises ValueError with the reason."""
     if placement not in CLOSURE_PLACEMENTS:
         raise ValueError("Relief Placement must be Intersection, Tangent or Vertex.")
@@ -457,7 +463,7 @@ def relief_centre(placement, bend_a, bend_b, size, shape="round"):
         elif placement == "vertex":
             offsets.append(-half)
         else:
-            offsets.append(half - size / 2.0)
+            offsets.append(half - size / 2.0 + TANGENT_OVERRUN)
     return _offset_meet(bend_a, offsets[0], bend_b, offsets[1])
 
 

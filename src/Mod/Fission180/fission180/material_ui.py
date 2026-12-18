@@ -222,6 +222,14 @@ class MaterialPanel(BodyPanel):
         self._copy_enter = _EnterStays()
         self.copy_name.installEventFilter(self._copy_enter)
         self.copy_density.installEventFilter(self._copy_enter)
+        # (Fusion's material editor: the strength and stiffness Simulation uses)
+        self.copy_values = {}
+        for prop, _unit, label, _low, _high in material.COPY_VALUES:
+            box = QtWidgets.QLineEdit()
+            box.setObjectName("Fission180MaterialCopy" + prop)
+            box.installEventFilter(self._copy_enter)
+            form.addRow(label, box)
+            self.copy_values[prop] = box
         row = QtWidgets.QHBoxLayout()
         self.copy_create = QtWidgets.QPushButton("Create")
         self.copy_create.setObjectName("Fission180MaterialCopyCreate")
@@ -336,11 +344,14 @@ class MaterialPanel(BodyPanel):
         self.copy_name.setText(name)
         rho = material.density_of(key)
         self.copy_density.setText("%.4g" % (rho * 1e6) if rho is not None else "")
+        for prop, unit, _label, _low, _high in material.COPY_VALUES:
+            value = material.value_of(key, prop, unit)
+            self.copy_values[prop].setText("%.6g" % value if value is not None else "")
         self.copy_box.setVisible(True)
         self.message.setText("")
         self.info.setText(
-            "Library materials cannot be changed. Give the copy a name and a density, then "
-            "Create."
+            "Library materials cannot be changed. Give the copy a name, a density and, for "
+            "Simulation, its stiffness and strength, then Create."
         )
         self.copy_density.setFocus()
         self.copy_density.selectAll()
@@ -354,7 +365,10 @@ class MaterialPanel(BodyPanel):
             base = row.get("base") or material.DEFAULT_KEY
         try:
             key = material.create_user_material(
-                self.copy_name.text(), base, self.copy_density.text().replace(",", ".")
+                self.copy_name.text(),
+                base,
+                self.copy_density.text().replace(",", "."),
+                {prop: box.text() for prop, box in self.copy_values.items()},
             )
         except material.MaterialError as exc:
             self.message.setText("⚠ %s" % exc)

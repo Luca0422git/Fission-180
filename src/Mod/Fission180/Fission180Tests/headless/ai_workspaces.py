@@ -636,7 +636,10 @@ def _tray_rule(rule, thickness):
         from fission180 import bodies
 
         found = [b for b in bodies.solid_bodies(run.doc())]
-        box = found[0].Shape.BoundBox
+        # measured on the real geometry: FreeCAD's quick BoundBox encloses the control points
+        # of the corner reliefs' B-spline faces through the bends, 0.02 + 0.05 T past the sheet
+        # (sheetmetal_plastic_tools.bbox)
+        box = found[0].Shape.optimalBoundingBox(False, False)
         # (the 50 x 30 floor of the rule's thickness, its 15 mm walls standing on it)
         if not _near(box.ZLength, 15.0 + thickness, 1e-6) or not _near(box.XLength, 50.0, 1e-6):
             return "the tray is %s for a %s mm rule" % (box, thickness)

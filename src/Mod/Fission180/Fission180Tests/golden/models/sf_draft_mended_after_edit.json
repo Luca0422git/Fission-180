@@ -1,0 +1,104 @@
+{
+  "id": "sf_draft_mended_after_edit",
+  "title": "A prism in a 3 mm base, 1 mm from its rim, drafted out 12 degrees about XY (FreeCAD's Draft builds it); then the base made 5 thick, so the foot passes the rim: the step becomes Fission 180's own draft and builds",
+  "tags": [
+    "draft",
+    "fission180-draft",
+    "fixed-plane",
+    "edit"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            40
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 3
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            29,
+            15,
+            39,
+            25
+          ]
+        }
+      ],
+      "comment": "the prism from the bottom up, 1 mm from the rim"
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 15
+    },
+    {
+      "op": "sf_draft",
+      "id": "d1",
+      "plane": "XY",
+      "faces": {
+        "type": "plane",
+        "along": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 4
+      },
+      "angle": -12
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 7119.929169496191,
+        "source": "analytic",
+        "note": "before the edit: the foot (z = 3) 3 tan12 = 0.64 mm out, inside the rim"
+      }
+    },
+    {
+      "op": "edit",
+      "target": "e1",
+      "set": {
+        "distance": 5
+      }
+    }
+  ],
+  "expect": {
+    "volume": 10046.007511619011,
+    "faces": 12,
+    "solids": 1,
+    "bbox": [
+      0,
+      0,
+      0,
+      42.18834842505033,
+      40,
+      15
+    ],
+    "source": "analytic",
+    "note": "After the edit the base is 5 thick: V = 40*40*5 + integral from 5 to 15 of (10 + 2 z tan12)^2 dz (as sf_draft_xy_past_rim). FreeCAD's Draft gave a broken solid there without a word (isValid() False); drafting.mend turns the step into Fission 180's own draft, which builds it slab by slab."
+  }
+}

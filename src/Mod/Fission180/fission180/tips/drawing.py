@@ -134,6 +134,22 @@ TIPS = {
         ],
         "picture": "drawing_edit_view.png",
     },
+    "Fission180_DrawingTitleBlockLayout": {
+        "summary": "Lay out the title block your way and keep it as a template.",
+        "what": "Lists the title block's fields with where each one sits and how big it is: "
+        "change them, add your own (such as a project number) or delete some, and the "
+        "sheet follows. Save as Template keeps the layout for new drawings.",
+        "steps": [
+            "Change a field's place or size, or click Add Field.",
+            "Type a name and click Save as Template to use it again.",
+            "Click OK. New drawings offer it in Create Drawing's Template list.",
+        ],
+        "tips": [
+            "Fission 180's puts the original title block back.",
+            "Double-click the title block to type what its fields say.",
+        ],
+        "picture": "drawing_title_block_layout.png",
+    },
     "Fission180_DrawingTitleBlock": {
         "summary": "Fill in the title block: title, part number, drawn by, and more.",
         "what": "The title block fills itself from the design (name, material, scale, date). "
@@ -412,6 +428,50 @@ TIPS = {
             "Double-click the symbol to change it.",
         ],
         "picture": "drawing_welding_symbol.png",
+    },
+    "Fission180_DrawingHoleTable": {
+        "summary": "List the holes of a view with their places and sizes.",
+        "what": "Tags every hole a view looks into (A1, A2 for one size, B1 for the next) and "
+        "lists them in a table: each tag with its X and Y from an origin you pick and what the "
+        "hole is (size, depth, counterbore, thread). The table changes when the holes do.",
+        "steps": [
+            "Click the view that looks straight into the holes.",
+            "Click the origin, such as a corner of the part.",
+            "Click where the table goes, then OK.",
+        ],
+        "tips": [
+            "Holes of the same size share a letter.",
+            "Move takes the table elsewhere; Export CSV writes it to a file.",
+        ],
+        "picture": "drawing_hole_table.png",
+    },
+    "Fission180_DrawingRevisionMarker": {
+        "summary": "Mark where the drawing changed.",
+        "what": "Puts a small triangle with a revision letter next to what changed, so the "
+        "change can be found from the revision table's row with the same letter.",
+        "steps": [
+            "Click where the marker goes.",
+            "Choose the revision (the newest is chosen), then OK.",
+        ],
+        "tips": [
+            "The letters come from the sheet's revision table: add the revision there first.",
+            "Drag the marker to move it.",
+        ],
+        "picture": "drawing_revision_marker.png",
+    },
+    "Fission180_DrawingRevisionCloud": {
+        "summary": "Draw a cloud round what changed.",
+        "what": "Draws a scalloped cloud round an area of the sheet, with the revision's "
+        "letter in a triangle at its corner, so a change is easy to see.",
+        "steps": [
+            "Click one corner of the area.",
+            "Click the opposite corner.",
+            "Choose the revision, then OK.",
+        ],
+        "tips": [
+            "Drag the cloud to move it; double-click it to change its revision.",
+        ],
+        "picture": "drawing_revision_cloud.png",
     },
     "Fission180_DrawingRevisionTable": {
         "summary": "Keep a list of the changes made to the drawing.",

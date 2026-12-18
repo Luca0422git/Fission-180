@@ -32,6 +32,8 @@ from the sandbox.
 | 14 | Model Parameters are grouped by component, then by feature / sketch, and shown in the document's units | Autodesk (help "Parameters reference") + Book (report 1657: an inch design should list inches) |
 | 15 | The design's units are set per design (Document Settings > Units > Change Active Units, "Set as Default") and never change by themselves | Autodesk (help), Book (bug 2) |
 | 16 | In an inch design the thread type offered first is an inch one (ANSI Unified) | Book (report 1674, 1991). Not checked against Autodesk's help |
+| 17 | Every dimension and feature value is a model parameter named d1, d2... once, across the whole design (never reused, never renumbered); the name can be typed in any value box and in Change Parameters (`d6 * 2`) | Luca's brief (2026-12-18); Autodesk's help on model parameters (not readable from the sandbox, **Guess** for the details) |
+| 18 | Opening a sketch and finishing it without a change does not ask to save | Luca's brief (2026-12-18); everyday use |
 
 ## Where the report was wrong
 
@@ -77,6 +79,12 @@ from the sandbox.
 | 11 | Delete in use | Refused in red with what uses it (other parameters, steps by their timeline names) | `book_params_dialog` G |
 | 12 | Rename | Type over the name; every formula follows (`renameProperty`), the row keeps its place | `book_params_dialog` F |
 | 13 | Modal | Modal, one undo step, Cancel puts everything back | `book_params_dialog` I |
+| 3b | A unit changed while the parameter is used | A unit of the same kind (mm to in) only rewrites it; another kind (a length made an angle or a number) while a step or another parameter uses it is refused in red, naming what uses it, as Delete is (2026-12-18: the dialog took it and the Extrude using it broke without a word; **Guess**: Fusion's exact refusal text) | `book_params_dialog` G; headless `inspect_construct_hunt_check` B |
+| 2b | A starred sketch dimension keeps its star | Favorites remember what a starred dimension is (its type and the curves it holds), so a constraint deleted before it no longer moves the star onto the next number (2026-12-18) | headless `inspect_construct_hunt_check` D |
+| 14c | Model parameter names stay (Fusion's d-names) | A sketch's dimensions keep their names (d5, d6) when an earlier one is deleted (they went by place: d6 became d5); kept with the sketch (`sketch_dimension_names`: a hidden map against the dimension's type and curves), written when the sketch is opened and after each change in it, when Change Parameters opens and before the AI deletes constraints. A new dimension gets the design's next number (one more than the highest d-number of any sketch, as Fusion numbers across the design); a sketch made before names were kept (an "old" sketch) keeps the names it showed (d + its place), so nothing anyone saw or typed is renamed. A dimension made again on the same curves gets its old name back (**Guess**) | scenario `measure_round_dimension_names` B, headless `inspect_construct_hunt_check` G, H |
+| 17 | d-names in formulas | See "Sketch dimensions named in formulas" below: `d6 * 2` in every value box, in Change Parameters (user parameters and model parameters) and in the sketch's dimension boxes; shown back as `d6 * 2`; a name two old sketches share is shown and typed `d6 (Sketch 2)`; deleting a dimension a formula names is refused | scenario `dimension_names_formulas` B-E, headless `inspect_construct_hunt_check` H |
+| 18 | A sketch only looked at | Finish Sketch puts back the design's "saved" state when nothing of it changed: FreeCAD counts opening a sketch as a change (it turns its own display settings: Show support, the grid, what it hides while the sketch is open), and keeping the dimension names did too, so closing the design asked to save (2026-12-18). `sketch_ui.open_sketch` notes the design as it is (its undo steps, its objects and bodies' tips, the sketch's curves, dimensions, place and eye) when it has nothing unsaved; `still_saved`, after Finish Sketch, takes the mark off only when all of that is the same (FreeCAD's own "Sketch recompute" step aside) | scenario `dimension_names_formulas` A |
+| 11b | What uses a parameter | Named as the timeline names it: a construction plane's formula lives on its hidden helper ("Plane1 frame"), the refusals now say "Plane 1" | headless `inspect_construct_hunt_check` E |
 | 14 | Model parameters | Grouped by step, in the design's units, including Offset Plane, Coil, Thread, Hole, patterns, primitives (every number a step shows) | `book_params_units` F; `parameters_check.py` |
 | 14b | An inch design is inch everywhere | Sketch grid and snap from 1 in, drag steps 0.1 in, the adaptive layout grid in round inches, tooltips "Type a value (in)", limit notes in inches | `book_params_units` B, J; `test_design_units_core.py` |
 | 15 | Units stay | `design_units.py` holds each design to its units | `book_params_units` (156 checks; fails without the guard) |
@@ -87,15 +95,57 @@ watt, henry, tesla, hour, tonne...; such a parameter is kept in a property calle
 that the person never sees). mm, cm, m, in, ft, deg, rad, pi and the function names stay
 reserved.
 
+## Sketch dimensions named in formulas (2026-12-18)
+
+What a formula holds. FreeCAD has no name for an unnamed sketch dimension, only its place:
+`d6` is written into the formula as `Sketch.Constraints[5]` (`parameters.dimension_entries`
+gives every dimension's name, its sketch and that spelling; `parameters_core.with_dimensions`
+swaps the names for it before the formula is read, so units and kinds work as for a user
+parameter). FreeCAD renumbers that reference in every formula of the design when a
+constraint before it is deleted (checked: `Base.Constraints[5]` became `[4]`), so the formula
+keeps naming the same dimension, and undo puts it back. A dimension that was given a name
+(FreeCAD's constraint name: Change Parameters lists it by it) is typed by that name and also
+spelled by its place (FreeCAD reads `Sketch.Constraints.h` as hours); FreeCAD rewrites the
+reference to the name itself when a dimension is renamed. Shown back the other way
+(`parameters_core.from_freecad`, with the formula's owner for a sketch's references to its
+own dimensions): `Sketch.Constraints[5] / 3` reads `d6 / 3`. Saved and opened: the
+reference is in the file, the names are kept with each sketch (14c), so both come back.
+
+Which d6. New dimensions get numbers no other sketch uses (14c), so a name is the design's
+own, as in Fusion. Sketches made before names were kept keep the names they showed, and two
+of them can both show d6: then Change Parameters lists `d6 (Sketch 1)` and `d6 (Sketch 2)`
+(the sketch as the timeline names it), a formula that says bare `d6` is refused in red with
+the choices ("d6 is the name of a dimension in 2 sketches: type d6 (Sketch 1) or d6 (Sketch
+2)."), and `d6 (Sketch 2)` is taken (with or without the space; the sketch's own label or
+object name are accepted too). A formula written while d6 was the only one shows the
+qualified form once a second d6 exists. A user parameter of the same name wins over a
+dimension. Only formulas that hold a d-number or a word that is no parameter, unit or
+function look the dimensions up (typing `10 mm` costs nothing).
+
+Refusals. A dimension a formula names (a feature's value, a user parameter, another sketch's
+dimension, another dimension of the same sketch) cannot be deleted: the sketch's Delete and
+the AI's delete say "d6 is used by: Extrude 1, the parameter Area_Side. Change those first."
+and delete nothing (as deleting a used parameter is refused, 11), also when the dimension
+would go with a picked curve. A dimension worked out from itself (`d6` typed into d6's own
+box, or through another value) is refused: "d6 cannot be worked out from itself, not even
+through another value." (FreeCAD said "Constraints[5] reference creates a cyclic dependency").
+
 ## Still different from Fusion
 
 - `Name = value` makes a user parameter, not a named model parameter (see above). Since
   sketch-c (wave 7) the sketch dimension that made the name keeps being it: a number or
   formula typed into it later sets the parameter (`sketch_named_dimensions.py`).
 - The `fx` mark is "(ƒx)" after the value, not "fx:" before it (FreeCAD's C++ draws it).
-- Model parameters have no names of their own (d1, d2...) that a formula could use; a sketch
-  dimension can be named in FreeCAD's way (`Sketch.Constraints.name`), a feature's value as
-  `Pad.Length`. Fusion's `d12` style is not built.
+- (Closed 2026-12-18 for sketch dimensions.) A sketch dimension's d-name works in formulas
+  (`d6 * 2`, above). A feature's own value (an Extrude's distance) has no d-name: it is typed
+  as `Pad.Length` (FreeCAD's way). Two sketches made before names were kept can share a
+  d-name, which Fusion never does: the formula must say which (`d6 (Sketch 2)`).
+- A dimension a formula names is refused only by the sketch's Delete and the AI's delete:
+  a curve Trim, Break or another tool takes away (with its dimensions) is not checked; the
+  formulas that named it then show FreeCAD's reference and the step using it reports the
+  error, as before.
+- A model parameter cannot be renamed in Change Parameters (Fusion's Name cell): a dimension
+  gets a name by `Name = value` in its box (a user parameter, 9) or FreeCAD's constraint name.
 - (Closed by sketch-c, wave 7.) Every drawing box takes a bare parameter name or a
   formula: Fission 180's own boxes, and FreeCAD's Line / Circle / Rectangle boxes through
   a text box over them (`sketch_field_names.py`). (Closed 2026-12-18.) Any letter typed
@@ -121,16 +171,23 @@ reserved.
   `parameters_check.name_equals_in_a_dialog`, scenario `params_dialog_made` (Fillet, Shell).
 - Units Fusion also offers for a parameter (mass, time, area...) are not offered: mm, cm, m,
   in, ft, deg, rad and No Units are.
-- A starred sketch dimension is remembered by its place in the sketch's list: delete a
-  dimension before it and the star sits on the next one (a starred feature size or user
-  parameter stays).
-- A pattern of bodies takes a plain number as its quantity (FreeCAD cannot add bodies while
-  it rebuilds; the modify builder's item).
-- Joint offsets and other fields without a stored formula take a parameter's value when it
-  is typed and do not follow it afterwards. (The Move dialog's values follow it since the
-  known-issues pass of 2026-12-17, for bodies, copies, faces and captured moves of
-  components. A move of components without Capture Position is no timeline step, in Fusion
-  either: it takes the value once and its dialog lists no formula.)
+- (Closed 2026-12-18, 2b.) A starred sketch dimension was remembered by its place in the
+  sketch's list: a dimension deleted before it moved the star onto the next one.
+- Values that follow a parameter after OK: the quantity of a pattern of bodies or components
+  (wave 7; components 2026-12-17); the Move dialog's values (2026-12-17: bodies, copies, faces
+  and captured moves of components); a joint's or joint origin's Offset X / Y / Z and Angle
+  (2026-12-18: after a change the part is put where the offsets now take it, as an edit of
+  the offset does); a joint's limits, Minimum, Maximum and Rest (2026-12-18; Autodesk help,
+  "Joint Motion Limits": each change to joint limits has a parameter; Minimum and Maximum are
+  expressions on FreeCAD's own limit properties, which the solver reads; a joint standing
+  outside limits a parameter moved goes to the nearest one, **Guess**: Fusion keeps a joint
+  inside its limits). The dialogs list the formulas.
+- Values that take a parameter's value once, as in Fusion: Drive Joints (a move of the
+  components, no timeline step: Autodesk forum, "Component moves (whether by dragging, Align,
+  Drive Joint, Animate Model, etc) do not generate timeline entries"; Capture Position keeps
+  the place); a move of components without Capture Position (no timeline step either: its
+  dialog lists no formula); a Motion Study's points (**Guess**: a motion study is no timeline
+  feature and nothing says its values follow a parameter; for Luca to check in Fusion).
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10

@@ -43,7 +43,9 @@ def bend_table(page=None):
         )
         return None
     doc = page.Document
-    x0, _y0, _x1, y1 = core.drawing_area(drawing.standard_of(page), drawing.sheet_of(page))
+    x0, _y0, _x1, y1 = core.drawing_area(
+        drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+    )
     doc.openTransaction("Bend Table")
     try:
         table, balloons = fpd.add_bend_table(page, view, (x0 + 4.0, y1 - 4.0))

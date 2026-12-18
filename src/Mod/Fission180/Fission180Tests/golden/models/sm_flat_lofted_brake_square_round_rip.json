@@ -1,0 +1,91 @@
+{
+  "id": "sm_flat_lofted_brake_square_round_rip",
+  "title": "A closed Brake Form lofted flange (square to round) ripped along a fold, then laid flat",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "sm-more",
+    "lofted",
+    "rip"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            -20,
+            -20,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 30,
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_sm_lofted_flange",
+      "id": "l1",
+      "profile1": "s1",
+      "profile2": "s2",
+      "rule": "Steel (mm)",
+      "options": {
+        "forming": "brake",
+        "control": "facet_number",
+        "value": 4
+      }
+    },
+    {
+      "op": "sf_rip",
+      "id": "r1",
+      "type": "edge",
+      "edge": {
+        "type": "line",
+        "parallel": [
+          -5,
+          20,
+          30
+        ],
+        "count": 1
+      },
+      "gap": 0.5
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          -6,
+          -1
+        ],
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 4060.46396,
+    "solids": 1,
+    "rel_tol": 1e-06,
+    "abs_tol": 0.001,
+    "source": "baseline-freecad-1.1.4",
+    "note": "measured with FreeCAD 1.1.4, laid out from the front facet's inside face: eight facets, seven folds laid out as bends of R 1, K 0.44 (sheetmetal_core.sharp_fold_allowance; hand-worked on the L-angle and the three chords in sm_flat_lofted_brake_*). The Rip along the fold cuts from the fold's line on the inside skin to its line on the outside skin (the facets fan out, so the two are not parallel). Before 2026-12-18 the rip was a slot around the inside line only: a bridge of sheet was left near the fold's ends, the part stayed closed, the outside face was refused ('closes on itself') and this flat counted the bridge (4069.72168)"
+  }
+}

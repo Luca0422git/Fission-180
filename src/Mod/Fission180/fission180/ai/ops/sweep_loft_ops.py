@@ -37,9 +37,13 @@ the package is imported.
 
   {"op": "sf_rib", "id": "r1", "curves": <curves>, "kind": "rib" | "web", "thickness": 2,
    "thickness_side": "symmetric" | "one_side", "flip_side": false,
-   "depth_type": "to_next" | "depth", "depth": 10, "flip": false, "extend": true}
+   "depth_type": "to_next" | "depth", "depth": 10, "flip": false, "extend": true,
+   "draft_angle": 0, "pull": "XY" | {"face": selector}, "flip_pull": false,
+   "thickness_at": "bottom" | "top", "fillet": 0}
       a Rib (one open curve, grows in the sketch plane) or a Web (open curves, grows out of
-      the sketch plane); always joins the part.
+      the sketch plane); always joins the part. Draft tilts the sides along the pull (an
+      origin plane or a face of the part; none: from the part to the curves), Fillet rounds
+      where it meets the part.
 
   {"op": "sf_rib_edit", "target": "r1", "set": {"thickness": 3, ...}}
 """
@@ -168,7 +172,9 @@ def _settle(builder, step, feature, owner_body):
     builder.ops[step["id"]] = step["op"]
     body = owner_body(feature)
     if body is not None and body is not builder.body:
-        builder.body = body  # Fusion: a new body becomes the one you work on
+        # Fusion: a new body becomes the one you work on; a body of another component the
+        # step cut or joined does not (rules 4: step_rules.works_in)
+        builder.body = step_rules.works_in(builder.body, body, feature, step)
     builder._recompute(step, feature)
     return feature
 
@@ -199,7 +205,7 @@ def op_sf_sweep(self, step):
             tool = sweep.tool_shape(profiles, path, rail, dict(options, operation="join"))
         except (sweep.SweepError, curves.CurveError) as exc:
             raise BuildError("%s: %s" % (where, exc))
-        step_rules.choose_bodies(self.doc, tool, options)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes, self.body, step)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
@@ -287,7 +293,7 @@ def op_sf_loft(self, step):
             tool = loft.tool_shape(profiles, rails, line, dict(options, operation="join"))
         except (loft.LoftError, curves.CurveError) as exc:
             raise BuildError("%s: %s" % (where, exc))
-        step_rules.choose_bodies(self.doc, tool, options)
+        step_rules.choose_bodies(self.doc, tool, options, self.notes, self.body, step)
     elif options.get("operation", "auto") == "auto":
         tip = self.body.Tip
         base = None
@@ -316,7 +322,24 @@ RIB_KEYS = (
     "depth",
     "flip",
     "extend",
+    "draft_angle",
+    "flip_pull",
+    "thickness_at",
+    "fillet",
 )
+
+
+def _rib_pull(builder, pull, where):
+    """The pull direction reference: an origin plane name, or {"face": selector} on the part."""
+    if pull is None:
+        return None
+    if isinstance(pull, str):
+        return (builder._origin(_PLANE_ROLE[pull]), "")
+    base = builder._tip()
+    names = selectors.select(base.Shape, pull["face"], "faces")
+    if len(names) != 1:
+        raise BuildError("%s: the pull selector must pick one face" % where)
+    return (base, names[0])
 
 
 def op_sf_rib(self, step):
@@ -325,6 +348,8 @@ def op_sf_rib(self, step):
     where = "sf_rib %r" % step["id"]
     refs = curves_of(self, step["curves"], where)
     options = {k: step[k] for k in RIB_KEYS if k in step}
+    if "pull" in step:
+        options["pull"] = _rib_pull(self, step["pull"], where)
     try:
         feature = rib.make(refs, options, step["id"])
     except (rib.RibError, curves.CurveError) as exc:

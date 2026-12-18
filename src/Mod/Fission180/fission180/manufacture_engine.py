@@ -133,6 +133,8 @@ def _has_cut(path):
             "G82",
             "G83",
             "G85",
+            "G84",
+            "G74",
         ):
             return True
     return False
@@ -243,7 +245,7 @@ class Engine:
         obj.Tool = tool
         obj.ToolNumber = int(spec.get("number", 1))
         obj.SpindleSpeed = float(spec.get("spindle", 10000.0))
-        obj.SpindleDir = "Forward"
+        obj.SpindleDir = spec.get("spindle_dir") or "Forward"
         obj.HorizFeed = "%.6f mm/min" % float(spec.get("hfeed", 600.0))
         obj.VertFeed = "%.6f mm/min" % float(spec.get("vfeed", 200.0))
         obj.HorizRapid = "%.6f mm/min" % float(spec.get("rapid", 5000.0))

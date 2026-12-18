@@ -575,7 +575,159 @@ def case_still_refused():
     )
 
 
-# -- 6. the AI ---------------------------------------------------------------------------------
+# -- 6. a tapered prism: flat walls that are B-spline surfaces -------------------------------------
+TAPER_R, TAPER_H, TAPER_DEG = 30.0, 100.0, -5.0
+
+
+def tapered_prism():
+    """Luca's part (2026-12-18): a triangle (corners 30 mm from the axis, inradius 15) extruded
+    100 mm with a -5 degree taper (Fission 180's own extrude, extrude_prism.tapered): its three
+    walls are OpenCASCADE loft's B-spline surfaces, flat; the top a triangle of inradius
+    15 - 100 tan 5 = 6.2511 mm."""
+    from fission180 import extrude_prism
+
+    pts = [
+        V(
+            TAPER_R * math.cos(math.radians(90 + 120 * k)),
+            TAPER_R * math.sin(math.radians(90 + 120 * k)),
+            0,
+        )
+        for k in range(3)
+    ]
+    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    return extrude_prism.tapered(face, V(0, 0, TAPER_H), TAPER_DEG, holes="fusion")
+
+
+def _round_meets(rounds, a, b, face_point, normal):
+    """(distance from the old edge a-b, point) where one of the `rounds` meets the flat face
+    through `face_point` across `normal`: its edge in that plane, along a-b, nearest the old
+    edge (read at its middle), or None."""
+    along = b - a
+    along.normalize()
+    best = None
+    for face in rounds:
+        for edge in face.Edges:
+            ends = [edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)]
+            mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+            if any(abs((p - face_point).dot(normal)) > 1e-7 for p in ends + [mid]):
+                continue
+            run = ends[1] - ends[0]
+            if run.Length < 1e-6 or abs(abs(run.normalize().dot(along)) - 1.0) > 1e-9:
+                continue
+            offset = mid - a
+            distance = (offset - along * offset.dot(along)).Length
+            if best is None or distance < best[0]:
+                best = (distance, mid, face)
+    return best
+
+
+def case_tapered_prism():
+    """Luca's tapered prism (2026-12-18): Asymmetric 26.87 / 3.66 on the top's three edges
+    (Tangent Chain on, one loop) was refused at every size, "An edge of this set is of another
+    kind", the walls being B-spline surfaces (flat: fillet_section._plane_of); the live picture
+    showed rounds that never came. Now: built (one sound solid), each round meeting each face
+    at its distance and tangent to it (read off the round faces' edges), the live picture on
+    the result (fillet_live.Picture: every point on its faces), and the largest sizes that fit
+    the real ones: Distance 2 across the top up to its inradius (the three rounds then meet
+    at one point, the tip), Distance 1 down the walls up to their height."""
+    from fission180 import fillet_live, fillet_section, value_limits
+
+    shape = tapered_prism()
+    walls = [f for f in shape.Faces if f.Surface.__class__.__name__ == "BSplineSurface"]
+    _print(
+        len(walls) == 3 and all(fillet_section.flat(f) for f in walls),
+        "tapered prism: its 3 walls are B-spline surfaces, flat (%d)" % len(walls),
+    )
+    z = shape.BoundBox.ZMax
+    top = [
+        "Edge%d" % i
+        for i, e in enumerate(shape.Edges, start=1)
+        if all(abs(v.Point.z - z) < 1e-9 for v in e.Vertexes)
+    ]
+    inradius = TAPER_R / 2.0 + TAPER_H * math.tan(math.radians(TAPER_DEG))
+    for d1, d2 in ((26.87, 3.66), (24.18, 3.66), (26.87, inradius - 1e-4)):
+        label = "tapered prism top, %g / %g" % (d1, d2)
+        row = asym(d1, d2, tangent_chain=True)
+        try:
+            result = build(shape, [row], [top])
+        except blend.BlendError as exc:
+            _print(False, "%s: refused (%s)" % (label, exc))
+            continue
+        _print(sound(result), "%s: one valid solid, its booleans checked" % label)
+        rounds = [f for f in result.Faces if not fillet_section.flat(f)]
+        worst = []
+        on_walls = []
+        for edge, s1, s2 in sides(shape, row, top):
+            a = edge.valueAt(edge.FirstParameter)
+            b = edge.valueAt(edge.LastParameter)
+            for face, distance in (s1, s2):
+                normal = _plane(face, (a + b) * 0.5)
+                found = _round_meets(rounds, a, b, a, normal)
+                if found is None:
+                    worst.append("no edge of a round on the face across %s" % normal)
+                    continue
+                gap, point, round_face = found
+                u, v = round_face.Surface.parameter(point)
+                n = round_face.normalAt(u, v)
+                angle = min(n.getAngle(normal), n.getAngle(normal * -1.0))
+                if abs(gap - distance) > 1e-6 or angle > 1e-6:
+                    worst.append("%.7f (%g), %.2g rad" % (gap, distance, angle))
+                if abs(normal.z) < 0.5:
+                    on_walls.append(distance)
+        _print(
+            not worst and len(on_walls) == 3 and max(on_walls) == d1,
+            "%s: every round meets the top and its wall at its distances (%g down the walls), "
+            "tangent%s"
+            % (label, max(on_walls or [0]), (": " + "; ".join(worst[:3])) if worst else ""),
+        )
+        spec, _flat = spec_of([row], [top])
+        picture = fillet_live.Picture(blend.ShapeInfo(shape), spec, [list(top)])
+        trouble = picture.trouble(spec)
+        faces = Part.Compound(result.Faces)
+        far = max(faces.distToShape(Part.Vertex(V(*p)))[0] for p in picture.points(spec))
+        _print(
+            trouble is None and far < 1e-5,
+            "%s: the live picture is the result (%s, farthest point %.2g mm off)"
+            % (label, trouble, far),
+        )
+
+    # the largest sizes that fit: the dialog's search (fillet_ui: Limiter.find)
+    for what, big, other, expect in (
+        ("distance2", 10.0, 26.87, inradius),
+        ("distance", 150.0, 3.66, TAPER_H / math.cos(math.radians(TAPER_DEG))),
+    ):
+
+        def works(value, what=what, other=other):
+            row = asym(other, value) if what == "distance2" else asym(value, other)
+            build(shape, [row], [top])
+            return True
+
+        try:
+            works(big)
+            text = None
+        except blend.BlendError as exc:
+            text = str(exc)
+        _print(
+            text is not None and value_limits.is_limit_error(text),
+            "tapered prism, %s %g: too big, a limit (%s)" % (what, big, text),
+        )
+        limits = value_limits.Limiter()
+        limits.build_typed_past = True
+        limits.gap_refusals = value_limits.GAP_REFUSALS
+        found = limits.find(value_limits.make_key("tapered prism", what), works, big, 0.1)
+        _print(
+            found is not None and expect - 0.011 < found <= expect + 1e-9,
+            "tapered prism, %s: the largest that fits %r (the part's %.4f)" % (what, found, expect),
+        )
+
+
+def spec_of(rows, groups):
+    from Fission180Tests.headless.fillet_variable_asymmetric_check import spec_of as of
+
+    return of(rows, groups)
+
+
+# -- 7. the AI ---------------------------------------------------------------------------------
 def case_ai_needs_both():
     """The AI's fillet_sets: an asymmetric set with only one of its distances is refused, saying
     both are needed (it was built with 1 mm on the other face); with both it builds."""
@@ -639,6 +791,7 @@ def main():
         case_two_asymmetric_sets,
         case_pocket_corner,
         case_still_refused,
+        case_tapered_prism,
         case_ai_needs_both,
     ):
         try:

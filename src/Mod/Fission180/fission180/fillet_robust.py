@@ -77,6 +77,7 @@ import math
 import time
 
 from . import blend, fillet_section
+from . import merge_faces
 
 TOL = 1e-6
 ON_TOL = 1e-5  # an edge lies on another one when its points are this near
@@ -973,7 +974,16 @@ def thread_twin(feature):
             blank = thread.blank(one, blank)
         if blank.isNull() or not blank.Solids:
             return None
-        grooves = _grooves_of(blank, shape, tools)
+        if any(thread.one_face_of(one) for one in chain):
+            # A thread with one face per flank (thread.OneFacePerSide): "blank minus threaded
+            # part" passed the volume check but put the grooves wrong under a fillet 1.5 at
+            # the bottom of a thread chamfered at its top (13 of 90 points, 2026-12-18); the
+            # threads' own cutting solids (one face per turn) cut them right.
+            import Part
+
+            grooves = tools[0] if len(tools) == 1 else Part.makeCompound(tools)
+        else:
+            grooves = _grooves_of(blank, shape, tools)
         if grooves is None:
             return None
     except Exception:
@@ -1180,7 +1190,7 @@ def _refined_shape(shape):
             continue
     result = None
     try:
-        refined = shape.removeSplitter()
+        refined = merge_faces.refined(shape)
         if (
             not refined.isNull()
             and refined.Solids

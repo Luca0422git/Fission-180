@@ -609,6 +609,41 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
     that changed is put back (`presspull_local.py`; a piece whose change reaches its cut sends
     the whole part the plain way). What is left is one boolean of the plate with the 100
     changed bits (about 1.6 s): OpenCASCADE's own time.
+  Third pass (same branch, 2026-12-18):
+  - **No seam on continued freeform walls:** faces next to each other on one freeform surface
+    (compared by sampled points and normals, both ways) are made again as one face from their
+    outer edges and sewn back (`face_merge.py`; the wavy block pulled: 10 faces -> 6). Used
+    after every Press Pull and Replace Face.
+  - **Drag steps under 1 s** (100 rounded holes: 1.8 s -> 0.9 s): the part is put together
+    from its faces instead of a boolean: the faces outside the pieces (the plate's top and
+    bottom cut round the pieces once per drag) and the new pieces' own faces, sewn; the fuse
+    stays as the fallback. The first exact preview is 2.9 s (cutting the pieces out).
+  - **Replace Face and Move Face**, bug hunt on the same shapes: flat faces onto a parallel
+    plane are now a Press Pull by the distance between the planes (rounds kept: a rounded
+    box's top replaced or moved had 30 faces and up to 2.4 cm^3 off; golden
+    `modify_move_face_rounded_top_up`, `..._down`); a curved face replaced by a plane is swept
+    along the plane's normal (a dome was swept sideways and kept a piece of the ball: 4581
+    instead of 4712 mm^3); a column side that goes on up a freeform wall is no step (a wavy
+    top replaced by a plane above it kept a step). Delete Face on one round of a network of
+    rounds, on a dome's ball or on a slot's round end is refused with the reason, as Fusion
+    cannot close those gaps either (checked, left as is).
+  Fourth pass (same branch, 2026-12-18):
+  - **Delete Face heals more** (`delete_heal.py`, after defeaturing): one round of a network of
+    rounds is made sharp and the others are made again (the same as Fillet on the other edges);
+    a gap whose edges lie in one plane gets a flat cap (a dome's ball deleted: a flat-topped
+    cylinder); a gap whose straight edges lie in one plane is cut there (a slot's round end
+    deleted: a flat end). Fusion assumption: it heals these too (Guess). The refusal stays where
+    none of these closes the gap into a valid solid.
+  - **First exact preview with 100 rounded holes: 2.8 s -> 2.2 s.** When every piece holds the
+    same thing, one piece is cut out and moved to the others; a flat face crossed by the pieces
+    is built from its outline and their rectangles (no boolean). Not reached: 1.5 s (what is
+    left is OpenCASCADE's: the face with 100 holes, the sewing, the validity check).
+  - **The live picture is shown only where it is exact**: its points move in step with the
+    distance, so a tangent neighbour (sqrt((r+d)^2 - r^2)), rounds whose radius changes and a
+    freeform face's edge sliding along its neighbours were off by up to the whole distance.
+    There it is not shown now and the exact preview follows on pauses; where it is shown (a
+    cone, a box with rounds along the face, 20 rounded holes) every point lies on the exact
+    solid.
   Still open: whether Fusion's Offset Face (not Press Pull) on a fillet face also changes the
   radius is a guess.
 

@@ -28,6 +28,7 @@ from Fission180Tests.gui import plane_input as pl
 from Fission180Tests.gui import inspect_steps as s
 
 V = App.Vector
+s_ = {}  # (what one step measured for the next)
 st = {}
 R2 = 1.0 / math.sqrt(2.0)
 
@@ -159,14 +160,33 @@ def tangent_click_boss():
     h.click(V(15, 10, 15))
 
 
+def _click_reach():
+    """How far (mm) the click can land from where it was aimed: harness.screen_point gives a
+    whole pixel (it drops the fraction), so up to 1.5 pixels at the boss. The tangent plane
+    is where the click hit the boss, so its normal can turn by that over the radius (5):
+    with a 1e-6 tolerance the check passed only while the fitted view happened to put the
+    aimed point on a whole pixel (it failed on develop once planes were drawn face-sized
+    and the fitted view changed, 2026-12-18)."""
+    a = h.screen_point(V(15, 10, 15))
+    b = h.screen_point(V(25, 10, 15))
+    pixels = max(1.0, math.hypot(a.x() - b.x(), a.y() - b.y()))
+    return 1.5 * 10.0 / pixels
+
+
 def tangent_preview():
     d = new_datum()
     h.check("tangent plane shown", d is not None)
     if d is None:
         return
+    reach = _click_reach()
+    s_["reach"] = reach
     n = s.normal_of(d)
-    h.check("touches the boss where clicked: normal +X", s.near(n, V(1, 0, 0), 1e-6), n)
-    h.check("at x = 15", s.close(gp().Base.x, 15.0), gp())
+    h.check(
+        "touches the boss where clicked: normal +X (within the click's pixel)",
+        s.near(n, V(1, 0, 0), reach / 5.0),
+        (n, reach),
+    )
+    h.check("at x = 15", s.close(gp().Base.x, 15.0, reach), gp())
     p = s.construct_panel()
     s.type_into(p.angle.widget, "90")
 
@@ -174,8 +194,16 @@ def tangent_preview():
 def tangent_turned():
     d = new_datum()
     n = s.normal_of(d)
-    h.check("turned 90 about the boss axis", abs(abs(n.y) - 1) < 1e-6, n)
-    h.check("still touching it", s.close(abs(gp().Base.y - 10), 5.0) and s.close(gp().Base.x, 10.0))
+    reach = s_["reach"]
+    h.check("turned 90 about the boss axis", abs(abs(n.y) - 1) < (reach / 5.0) ** 2, n)
+    base = gp().Base
+    h.check(
+        "still touching it (on the boss, a quarter turn round from the click)",
+        s.close(math.hypot(base.x - 10, base.y - 10), 5.0, 1e-6)
+        and s.close(base.x, 10.0, reach)
+        and s.close(abs(base.y - 10), 5.0, reach),
+        gp(),
+    )
     h.shot("2-tangent-plane")
     h.task_button("OK")
 

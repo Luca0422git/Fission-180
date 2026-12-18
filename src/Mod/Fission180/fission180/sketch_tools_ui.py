@@ -193,6 +193,44 @@ class WatchedTool:
         self.panel = None
         self.timer = None
         self.cursor = None
+        self.tool_cursor = None  # FreeCAD's tool's own pointer (put back after a pick)
+        self.refs = 0  # the sketch's reference curves (ExternalGeo) last seen
+        self._took = False  # FreeCAD's tool took a pick since its pointer was last seen
+        self._picks = None  # _PickWatch on the view while the panel is up
+
+    def _refs(self):
+        try:
+            return len(self.session.sketch.ExternalGeo)
+        except Exception:
+            return self.refs
+
+    def _keep_cursor(self, key):
+        """FreeCAD's tool took a pick (a reference curve came in: its handler stays for the
+        next one) and left the arrow on the view until the pointer is over something it can
+        take: its pointer goes back and True (it still runs). Read as the tool's end, that
+        arrow closed the panel and Include 3D Geometry's own clicks, so the next edge off the
+        sketch plane went to FreeCAD's tool and came in flattened (found 2026-12-18)."""
+        refs = self._refs()
+        if refs > self.refs:
+            self._took = True
+        self.refs = refs
+        if key == self.cursor:
+            self._took = False
+            return False
+        if not self._took or key[0] != QtCore.Qt.ArrowCursor or self.tool_cursor is None:
+            return False
+        self._took = False
+        self.session.gl.setCursor(self.tool_cursor)
+        self.cursor = self._cursor_key()
+        return True
+
+    def _after_pick(self):
+        """Just after a click FreeCAD's tool had (a Qt timer: nothing gets out)."""
+        try:
+            if self.active and not self.session.closed:
+                self._keep_cursor(self._cursor_key())
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def _cursor_key(self):
         gl = self.session.gl
@@ -209,7 +247,16 @@ class WatchedTool:
         if not self.session.tool_running():
             return False
         self.cursor = self._cursor_key()
+        try:
+            from .compat import QtGui
+
+            self.tool_cursor = QtGui.QCursor(self.session.gl.cursor())
+        except Exception:
+            self.tool_cursor = None
+        self.refs = self._refs()
         self.active = True
+        if self.session.gl is not None:
+            self._picks = _PickWatch(self.session.gl, self._after_pick)
         self.panel = sketch_modify_tools.done_panel(self)
         self.timer = QtCore.QTimer(self.panel)
         self.timer.setInterval(WATCH_MS)
@@ -230,6 +277,8 @@ class WatchedTool:
             if pointer.buttons() != QtCore.Qt.NoButton:
                 return  # panning or orbiting: FreeCAD shows another pointer meanwhile
             key = self._cursor_key()
+            if self._keep_cursor(key):
+                return  # (FreeCAD's tool took a pick and still runs)
             if key[0] == QtCore.Qt.ForbiddenCursor:
                 # (wave 7) FreeCAD's no-entry pointer after a click on something its tool
                 # does not take (another body or component: sketch_project_across projects
@@ -273,6 +322,9 @@ class WatchedTool:
                 timer.stop()
             except RuntimeError:
                 pass
+        picks, self._picks = self._picks, None
+        if picks is not None:
+            picks.stop()
         panel, self.panel = self.panel, None
         if panel is not None:
             panel.close_box()
@@ -281,6 +333,34 @@ class WatchedTool:
 
     def say(self, text):
         commands.tell(text)
+
+
+class _PickWatch(QtCore.QObject):
+    """A left click's release on the 3D view (never eaten): `then` runs just after FreeCAD's
+    tool has had it."""
+
+    def __init__(self, gl, then):
+        super().__init__()
+        self.gl = gl
+        self.then = then
+        gl.installEventFilter(self)
+
+    def stop(self):
+        try:
+            self.gl.removeEventFilter(self)
+        except Exception:
+            pass
+
+    def eventFilter(self, obj, event):
+        try:
+            if (
+                event.type() == QtCore.QEvent.MouseButtonRelease
+                and event.button() == QtCore.Qt.LeftButton
+            ):
+                QtCore.QTimer.singleShot(0, self.then)
+        except Exception as exc:
+            warn("sketch tool panel: %s" % exc)
+        return False
 
 
 def close_watched():

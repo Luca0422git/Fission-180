@@ -87,13 +87,43 @@ def _refs(ctx, picks, bodies_too=False):
     return refs
 
 
+def _case(study, name):
+    """A load case's id from its name or id (None: the active one)."""
+    sim = _sim()
+    if not name:
+        return sim.active_case(study)
+    for c in sim.load_cases(study):
+        if name in (c["label"], c["id"]):
+            return c["id"]
+    raise UserError(
+        "%s has no load case %r: it has %s."
+        % (study.Label, name, ", ".join(c["label"] for c in sim.load_cases(study)))
+    )
+
+
+def _cases_rows(study):
+    sim = _sim()
+    active = sim.active_case(study)
+    return [
+        {
+            "load_case": c["label"],
+            "id": c["id"],
+            "active": c["id"] == active,
+            "constraints": [i.Label for i in sim.items(study, "constraint", c["id"])],
+            "loads": [i.Label for i in sim.items(study, "load", c["id"])],
+        }
+        for c in sim.load_cases(study)
+    ]
+
+
 def _add(ctx, args, category, kind, opts, bodies_too=False):
     sim = _sim()
     study = _study(ctx, args.get("study"))
     refs = _refs(ctx, args.get("on"), bodies_too)
+    case = _case(study, args.get("load_case")) if category != "mesh" else None
 
     def work():
-        return sim.add_item(study, category, kind, refs, opts, args.get("label"))
+        return sim.add_item(study, category, kind, refs, opts, args.get("label"), case)
 
     try:
         item = ctx.change(work)
@@ -284,14 +314,14 @@ def study_settings(ctx, args):
             raise UserError(
                 "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
             )
-        pairs.append((a, b, kind, row.get("friction")))
+        pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
     if change or pairs:
 
         def work():
             if change:
                 sim.set_settings(study, change)
-            for a, b, kind, friction in pairs:
-                sim.set_contact(study, a, b, kind, friction)
+            for a, b, kind, friction, penetration in pairs:
+                sim.set_contact(study, a, b, kind, friction, penetration)
 
         try:
             ctx.change(work)
@@ -329,11 +359,55 @@ def study_settings(ctx, args):
     return json_result(out, text)
 
 
+@action("load_case")
+def load_case(ctx, args):
+    sim = _sim()
+    study = _study(ctx, args.get("study"))
+    action_name = args["action"]
+    if action_name == "list":
+        rows = _cases_rows(study)
+        return json_result(
+            {"study": study.Label, "load_cases": rows},
+            "%s has %d load case%s." % (study.Label, len(rows), "" if len(rows) == 1 else "s"),
+        )
+    case = None if action_name == "new" else _case(study, args.get("load_case"))
+
+    def work():
+        if action_name in ("new", "clone"):
+            return sim.add_load_case(
+                study, args.get("name"), copy_from=case if action_name == "clone" else None
+            )
+        if action_name == "rename":
+            if not args.get("name"):
+                raise UserError("rename needs name: the load case's new name.")
+            sim.rename_load_case(study, case, args["name"])
+        elif action_name == "delete":
+            sim.delete_load_case(study, case)
+        elif action_name == "activate":
+            sim.set_active_case(study, case)
+        return case
+
+    try:
+        done = ctx.change(work)
+    except _core().SimulationError as exc:
+        raise UserError(str(exc))
+    rows = _cases_rows(study)
+    texts = {
+        "new": "Done: new load case %r, active: add_constraint and add_load go into it.",
+        "clone": "Done: load case %r, a copy with its constraints and loads, active.",
+        "rename": "Done: the load case is now %r.",
+        "delete": "Done: deleted; %r is active.",
+        "activate": "Done: %r is the active load case.",
+    }
+    shown = sim.case_label(study, done if action_name != "delete" else sim.active_case(study))
+    return json_result({"study": study.Label, "load_cases": rows}, texts[action_name] % shown)
+
+
 @action("precheck_study")
 def precheck_study(ctx, args):
     sim = _sim()
     study = _study(ctx, args.get("study"))
-    checks = sim.precheck(study)
+    checks = sim.precheck(study, "every")
     levels = [level for level, _text in checks]
     verdict = "cannot solve" if "error" in levels else ("caution" if levels else "ready")
     out = {
@@ -504,7 +578,7 @@ def study_results(ctx, args):
             {"studies": rows}, "The design has %d studies: give study for its results." % len(rows)
         )
     study = _study(ctx, args.get("study"))
-    summary = sim.summary(study)
+    summary = sim.summary(study, _case(study, args.get("load_case")))
     if not summary:
         raise UserError("%s has not been solved yet: call solve_study first." % study.Label)
     target = float(args.get("target", 2.0))
@@ -538,6 +612,9 @@ def study_results(ctx, args):
         "notes": summary.get("notes", []),
         "units": "mm, N, MPa",
     }
+    if summary.get("cases"):
+        out["load_case"] = sim.case_label(study, summary.get("case"))
+        out["load_cases"] = list(summary["cases"].values())
     # (wave 8, ai-workspaces: RESULTS > Solver Data and Convergence Plot as numbers; the
     # Solve section's clock times are solve_seconds, the notes are notes)
     rcore = _results_core()
@@ -1047,6 +1124,8 @@ def study_setup(ctx, args):
         row["status"] = (
             "suppressed" if item.Suppressed else ("lost its faces" if item.Name in lost else "ok")
         )
+        if sim.item_data(item).get("category") in ("constraint", "load"):
+            row["load_case"] = sim.case_label(study, sim.case_of(item))
         rows.append(row)
     found = sim.study_bodies(study)
     materials = []
@@ -1085,6 +1164,7 @@ def study_setup(ctx, args):
         "bodies": [b.Label for b in found],
         "materials": materials,
         "items": rows,
+        "load_cases": _cases_rows(study),
         "gravity": {"on": bool(gravity["on"]), "direction": gravity["direction"]},
         "contact_tolerance_mm": tolerance,
         "contacts": contacts,

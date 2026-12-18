@@ -40,7 +40,7 @@ POSTS = (
     "rrf",
     "refactored_masso_g3",
 )
-TOOL_TYPES = ("flat", "ball", "bull", "face", "chamfer", "drill", "spot")
+TOOL_TYPES = ("flat", "ball", "bull", "face", "chamfer", "drill", "spot", "tap")
 
 SAFETY = (
     " A program must be checked before it runs on a machine: simulate it, read the G-code, "
@@ -52,7 +52,10 @@ STOCK_HELP = (
     "sides_top_bottom with side / top / bottom (mm) | all_sides with all {xn, xp, yn, yp, zn, "
     'zp}; round_up) | "fixed" (width, depth, height along X, Y, Z of the setup; x_position / '
     "y_position / z_position min | center | max with x_offset / y_offset / z_offset) | "
-    '"solid" (stock_body: the id of the body that is the stock) | "preceding" (what the setup '
+    '"solid" (stock_body: the id of the body that is the stock) | "rel_cylinder" (round stock '
+    'round the model: side / top / bottom; axis z | x | y) | "fix_cylinder" (diameter, height, '
+    '<axis>_position / _offset, axis) | "fix_tube" (fix_cylinder with inner_diameter) | '
+    '"preceding" (what the setup '
     "before this one leaves: its stock, for the second side of a part)}."
 )
 WCS_HELP = (
@@ -66,8 +69,9 @@ WCS_HELP = (
 TOOL_HELP = (
     'tool: either a tool of a library, {"library": "sample:mm" | "sample:in" | "local:<name>" '
     '| "document", "id": its id (cam_tools lists them)}, or one described here, {"type": flat '
-    '| ball | bull | face | chamfer | drill | spot, "diameter": mm} with anything else to '
-    "set (number, flutes, corner_radius, flute_length, cutting {spindle_speed rpm, "
+    '| ball | bull | face | chamfer | drill | spot | tap, "diameter": mm} with anything else to '
+    "set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with "
+    "passes.cycle tapping), cutting {spindle_speed rpm, "
     "cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); "
     "sizes left out follow from the diameter, speeds and feeds from the tool's size."
 )

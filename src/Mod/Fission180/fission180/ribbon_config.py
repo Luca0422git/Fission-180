@@ -714,13 +714,19 @@ SHEET_METAL_MODIFY = group(
 FLAT_PATTERN_EXPORT = group(
     "fp_export",
     "EXPORT",
-    ["Export DXF"],
+    ["Export DXF", "Export STEP"],
     [
         item(
             "Export DXF",
             "Fission180_FlatPatternExportDXF",
             "fp_export_dxf",
             note="The flat pattern as DXF for a laser or water-jet cutter, bend lines on layers.",
+        ),
+        item(
+            "Export STEP",
+            "Fission180_FlatPatternExportSTEP",
+            "fp_export_step",
+            note="The flat pattern as a STEP solid at full size, for CAM or another CAD.",
         ),
     ],
 )
@@ -1280,6 +1286,12 @@ DRAWING_MODIFY = group(
             "dw_title_block",
             note="Or double-click the title block",
         ),
+        item(
+            "Title Block Layout",
+            "Fission180_DrawingTitleBlockLayout",
+            "dw_title_block",
+            note="The title block's fields: where they are, how big; save it as a template.",
+        ),
         SEP,
         item(
             "Move",
@@ -1409,6 +1421,18 @@ DRAWING_SYMBOLS = group(
             "dw_symbol",
             note="Click the joint's edge, then the line's start: type, side, size, length.",
         ),
+        item(
+            "Revision Marker",
+            "Fission180_DrawingRevisionMarker",
+            "dw_symbol",
+            note="Click next to what changed: a triangle with the revision's letter.",
+        ),
+        item(
+            "Revision Cloud",
+            "Fission180_DrawingRevisionCloud",
+            "dw_symbol",
+            note="Click two corners round what changed: a cloud with the revision's letter.",
+        ),
     ],
 )
 DRAWING_TABLES = group(
@@ -1434,6 +1458,12 @@ DRAWING_TABLES = group(
             "dw_table",
             note="The bends of a flat pattern view, with their identifiers.",
         ),  # owner: sm-flat
+        item(
+            "Hole Table",
+            "Fission180_DrawingHoleTable",
+            "dw_table",
+            note="Click a view, the origin, then the place: every hole with a tag, X, Y, size.",
+        ),
         item(
             "Revision Table",
             "Fission180_DrawingRevisionTable",
@@ -1666,7 +1696,7 @@ SIM_MARKING_LIST = [
     item("Hide", "Std_HideSelection", "nav_display"),
     item("Show All", ("Fission180_ShowAll", "Std_ShowObjects"), "nav_display"),
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
-    item("Look At", "Std_AlignToSelection", "nav_lookat"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
@@ -1702,7 +1732,7 @@ SIMR_MARKING_LIST = [
     ),
     SEP,
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
-    item("Look At", "Std_AlignToSelection", "nav_lookat"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
@@ -2094,7 +2124,7 @@ CAM_MARKING_LIST = [
     item("Tool Library", "Fission180_CamToolLibrary", "cam_tools"),
     SEP,
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
-    item("Look At", "Std_AlignToSelection", "nav_lookat"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
@@ -2192,7 +2222,7 @@ ANIM_MARKING_LIST = [
     item("New Storyboard", "Fission180_AnimNewStoryboard", "anim_storyboard"),
     SEP,
     item("Fit", "Std_ViewFitAll", "nav_fit", "F6"),
-    item("Look At", "Std_AlignToSelection", "nav_lookat"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
@@ -2306,7 +2336,7 @@ NAV_BAR = [
         "nav_orbit",
         note="Shift + middle mouse button",
     ),
-    item("Look At", "Std_AlignToSelection", "nav_lookat"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     item("Pan", "Fission180_Pan", "nav_pan", note="Drag to move the view (or the middle button)"),
     sub(
         "Zoom",
@@ -2605,7 +2635,7 @@ MARKING_LIST = [
     item("Hide", "Std_HideSelection", "nav_display"),
     item("Show All", ("Fission180_ShowAll", "Std_ShowObjects"), "nav_display"),
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
-    item("Look At", "Std_AlignToSelection", "nav_lookat"),
+    item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
