@@ -637,6 +637,57 @@ def _more_checks(cam, core, leads):
         "tube: a bore that cuts into the part says so",
         fr.warnings,
     )
+    b.run({"op": "cam_edit", "target": "s1", "stock": {"inner_diameter": 30}})
+    fr = cam.Frame(setup)
+    _print(
+        any("touches the tube's bore" in w for w in fr.warnings),
+        "tube: a bore the part only touches (the ring's own 30 mm) says so too",
+        fr.warnings,
+    )
+    b.run({"op": "cam_edit", "target": "s1", "stock": {"inner_diameter": 29.9}})
+    fr = cam.Frame(setup)
+    _print(
+        fr.warnings == [],
+        "tube: a bore 0.05 mm clear of the part says nothing",
+        fr.warnings,
+    )
+
+    # -- round stock round a curved part: from its exact surface, never its edges' points ----
+    # (a sphere's widest circle lies on none of its edges; a ball lying along X likewise)
+    for axis in ("z", "x"):
+        b = _build(
+            [
+                {
+                    "op": "sf_primitive",
+                    "id": "ball",
+                    "kind": "sphere",
+                    "plane": "XY",
+                    "x": 0,
+                    "y": 0,
+                    "diameter": 40,
+                    "operation": "new_body",
+                },
+                {
+                    "op": "cam_setup",
+                    "id": "s1",
+                    "stock": {
+                        "mode": "rel_cylinder",
+                        "axis": axis,
+                        "side": 0,
+                        "top": 0,
+                        "bottom": 0,
+                    },
+                },
+            ]
+        )
+        fr = cam.Frame(b.objects["s1"])
+        out = sum(s.cut(fr.stock_solid).Volume for s in fr.shapes)
+        _print(
+            out < 1e-3 and abs(fr.stock_box[4] - fr.stock_box[1] - 40.0) < 1e-3,
+            "round stock along %s with no side offset round a 40 mm ball: nothing of the "
+            "ball outside it, 40 mm across" % axis.upper(),
+            (out, fr.stock_box),
+        )
 
     # -- round stock (Relative size cylinder) round a round part ------------------------------
 

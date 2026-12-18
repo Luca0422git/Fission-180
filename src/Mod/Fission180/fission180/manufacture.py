@@ -438,11 +438,17 @@ class Frame:
             for shape in oriented:
                 points = [v.Point for v in shape.Vertexes]
                 for edge in shape.Edges:
-                    points += edge.discretize(24)
+                    if edge.Degenerated:  # a sphere's or a cone's pole: a point, no curve
+                        continue
+                    try:
+                        points += edge.discretize(24)
+                    except Exception:
+                        points += [edge.Vertexes[0].Point] if edge.Vertexes else []
                 for q in points:
                     reach = max(reach, math.hypot(*[q[i] - mid[i] for i in others]))
-            rs = core.round_stock(model_box, stock, reach)
             direction = V(*[1.0 if i == axis else 0.0 for i in range(3)])
+            reach = max(reach, _reach_from_axis(oriented, model_box, axis, mid, reach))
+            rs = core.round_stock(model_box, stock, reach)
             base = V(*[rs["lo"] if i == axis else rs["centre"][i] for i in range(3)])
             length = rs["hi"] - rs["lo"]
             self.stock_solid = Part.makeCylinder(rs["radius"], length, base, direction)
@@ -460,6 +466,18 @@ class Frame:
                         "The model reaches into the tube's bore (%s mm3 of it): make the "
                         "Inner Diameter smaller." % core.fmt(into, 1)
                     )
+                else:
+                    # touching the bore (a ring as wide inside as the tube): nothing is left
+                    # there to finish, and the smallest error cuts air or the part
+                    try:
+                        gap = min(s.distToShape(bore)[0] for s in oriented)
+                    except Exception:
+                        gap = None
+                    if gap is not None and gap < BORE_TOUCH:
+                        self.bore_note = (
+                            "The model touches the tube's bore: nothing is left there to "
+                            "machine. Make the Inner Diameter a little smaller."
+                        )
             stock_box = core.round_box(rs)
         elif stock["mode"] == "solid":
             solid = getattr(setup, "CamStockSolid", None)
@@ -1243,6 +1261,36 @@ def plan(op, fr=None):
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
     return {"parts": core.engine_plan(kind, options, env), "heights": heights, "warnings": warnings}
+
+
+BORE_TOUCH = 0.01  # mm: a part this close to a tube stock's bore touches it
+
+
+def _reach_from_axis(shapes, model_box, axis, mid, guess):
+    """How far `shapes` reach from the line along `axis` (0 / 1 / 2) through `mid`, from
+    their exact surfaces (a sphere's or a slanted cylinder's widest point lies on no edge):
+    a round face well outside them, round that line, less the shapes' distance to it. 0 when
+    that cannot be measured (the caller keeps what its points gave)."""
+    import Part
+
+    try:
+        big = 2.0 * guess + 10.0
+        direction = App.Vector(*[1.0 if i == axis else 0.0 for i in range(3)])
+        lo = model_box[axis] - big
+        length = model_box[axis + 3] - model_box[axis] + 2.0 * big
+        base = App.Vector(*[lo if i == axis else mid[i] for i in range(3)])
+        solid = Part.makeCylinder(big, length, base, direction)
+        face = [f for f in solid.Faces if "Cylinder" in type(f.Surface).__name__][0]
+        reach = 0.0
+        for shape in shapes:
+            reach = max(reach, big - shape.distToShape(face)[0])
+        return reach
+    except Exception as exc:
+        warn(
+            "round stock: the model's reach from the axis was measured from its edges only (%s)"
+            % exc
+        )
+        return 0.0
 
 
 def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
