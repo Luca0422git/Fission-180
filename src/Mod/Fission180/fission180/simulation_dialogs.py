@@ -676,6 +676,19 @@ class SettingsForm(QtWidgets.QTabWidget):
             0.05,
         )
         form.addRow("Contact Detection Tolerance", self.tolerance)
+        self.search = LengthSpin(
+            "Fission180SimOffsetSearch",
+            0.0,
+            100.0,
+            self.base.get("offset_search", 1.0),
+            self.length_unit,
+            0.1,
+        )
+        self.search.setToolTip(
+            "Offset Bonded: bodies farther apart than the tolerance but within this distance "
+            "can be glued across their gap"
+        )
+        form.addRow("Offset Bonded Search Distance", self.search)
         self.addTab(page, "Contacts")
         self._fit_narrow()
 
@@ -739,6 +752,8 @@ class SettingsForm(QtWidgets.QTabWidget):
         if "aspect_ratio" in out["mesh"]:
             out["mesh"]["aspect_ratio"] = float(self.aspect.value())
         out["contact_tolerance"] = self.tolerance.mm()
+        if "offset_search" in out:
+            out["offset_search"] = self.search.mm()
         if "contacts" in out and core.contact_type_available(self.contact_kind.currentData()):
             out["contacts"] = self.contact_kind.currentData()
         if "remove_rigid" in out:
@@ -1269,6 +1284,15 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         length = design_units(study.Document)["length"]
         self.pairs = contact_pairs(study)
+        # (then the pairs with a gap within Offset Bonded's search distance: they do not
+        # touch, only Offset Bonded glues them)
+        self.gap_rows = set()
+        try:
+            for a, b, gap in sim.near_pairs(study):
+                self.gap_rows.add(len(self.pairs))
+                self.pairs.append((a, b, gap))
+        except Exception as exc:
+            warn("contact manager: the pairs with a gap: %s" % exc)
         self.table = QtWidgets.QTableWidget(len(self.pairs), 6)
         self.table.setObjectName("Fission180SimContactManagerTable")
         self.table.setHorizontalHeaderLabels(
@@ -1305,6 +1329,17 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                 with_automatic=True,
             )
             kind.setItemText(0, "Automatic (%s)" % core.contact_title(automatic))
+            if row in self.gap_rows:
+                if automatic not in core.GAP_CONTACT_TYPES:
+                    kind.setItemText(0, "Automatic (none: a gap)")
+                for i in range(1, kind.count()):
+                    if kind.itemData(i) not in core.GAP_CONTACT_TYPES:
+                        item = kind.model().item(i)
+                        item.setEnabled(False)
+                        item.setToolTip(
+                            "These bodies do not touch (a gap): only Offset Bonded acts "
+                            "across it."
+                        )
             friction = QtWidgets.QDoubleSpinBox()
             friction.setObjectName("Fission180SimContactManagerFriction%d" % row)
             friction.setRange(0.0, 10.0)
@@ -1342,7 +1377,8 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
             _note(
                 "Bonded: glued. Separation: may open and slide. Sliding: slides but never "
                 "opens. Rough: may open but never slides. No Contact: no force between them. "
-                "Separation and Rough take longer to solve (in steps)."
+                "Offset Bonded: glued across a gap (bodies within the search distance, Study "
+                "Settings > Contacts). Separation and Rough take longer to solve (in steps)."
                 + ("" if self.pairs else " No bodies of this study touch.")
             )
         )
@@ -1367,7 +1403,8 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                 self.penetrations[row].setEnabled(kind in core.CONTACT_NONLINEAR)
             item = self.table.item(row, 2)
             if item is not None:
-                item.setText(core.contact_title(kind))
+                gap = row in self.gap_rows and kind not in core.GAP_CONTACT_TYPES
+                item.setText("None (a gap)" if gap else core.contact_title(kind))
         except Exception as exc:
             warn("contact manager: %s" % exc)
 

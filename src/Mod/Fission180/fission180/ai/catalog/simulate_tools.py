@@ -28,6 +28,7 @@ RESULT_KEYS = (
     "dy",
     "dz",
     "strain",
+    "contact_pressure",
 )
 
 PICKS_HELP = (
@@ -390,9 +391,12 @@ define(
     "balance (off by default); contact_tolerance: bodies closer than this (mm, default 0.1) "
     "touch; contact_type: the contact touching bodies get (Fusion's automatic contacts: "
     "bonded = glued, the default; separation = may open and slide; sliding = slides, never "
-    "opens; rough = may open, never slides; no_contact = no force between them); contacts: "
+    "opens; rough = may open, never slides; no_contact = no force between them; "
+    "offset_bonded = glued, and bodies with a gap up to offset_search glued across it); "
+    "offset_search: Offset Bonded's search distance (mm, default 1); contacts: "
     "a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; "
-    "automatic = back to contact_type; friction for separation only); thin_walls: elements at "
+    "automatic = back to contact_type; friction for separation only; offset_bonded also for "
+    "two bodies with a gap within offset_search); thin_walls: elements at "
     "most twice a thin wall's thickness (on); safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
@@ -414,8 +418,14 @@ define(
                 "bodies closer than this touch (mm)", minimum=0, maximum=10
             ),
             "contact_type": enum(
-                ("bonded", "separation", "sliding", "rough", "no_contact"),
+                ("bonded", "separation", "sliding", "rough", "no_contact", "offset_bonded"),
                 "the contact touching bodies get",
+            ),
+            "offset_search": number(
+                "Offset Bonded's search distance: bodies with a gap up to this are glued "
+                "across it (mm)",
+                minimum=0,
+                maximum=100,
             ),
             "contacts": {
                 "type": "array",
@@ -437,6 +447,7 @@ define(
                                 "sliding",
                                 "rough",
                                 "no_contact",
+                                "offset_bonded",
                             ],
                         },
                         "friction": {

@@ -12,6 +12,9 @@ D  CONTACTS > Automatic Contacts: Contact Type Rough; Generate: the pair keeps i
 E  Contact Manager: "Automatic (Rough)" chosen for the pair; OK: the pair is Rough.
 F  A Fixed on a side of the base, 500 N down on the top block's top; Solve: done (the solver is
    told it works in steps), a result for each body, the reactions take the 500 N.
+G  The results' drop-down offers Contact Pressure (CalculiX's contact output, which FreeCAD's
+   reader skips); chosen, it is drawn: at least 500 N / 400 mm2 = 1.25 MPa somewhere under the
+   top block, nothing far from it.
 """
 
 import FreeCAD as App
@@ -20,6 +23,7 @@ from PySide import QtWidgets
 
 from Fission180Tests.gui import dialog_input as ui
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import simres_steps as rs
 from Fission180Tests.gui import simsetup_steps as s
 
 state = {}
@@ -78,7 +82,7 @@ def b_separation():
         titles,
     )
     offset = kind.model().item(titles.index("Offset Bonded"))
-    h.check("Offset Bonded greyed, with why", not offset.isEnabled() and offset.toolTip(), None)
+    h.check("Offset Bonded offered (glued: these bodies touch)", offset.isEnabled(), None)
     ui.choose(kind, "Separation")
     h.check("friction for separation", friction.isEnabled())
     h.check(
@@ -223,6 +227,28 @@ def f_check():
     s.close_popup("Fission180SimJobStatus")
 
 
+# -- G ------------------------------------------------------------------------------------------
+def g_pressure():
+    box = rs.legend_widget("Fission180SimResultGroup", QtWidgets.QComboBox)
+    if not h.check("G the results' drop-down", box is not None):
+        return
+    items = [box.itemText(i) for i in range(box.count())]
+    h.check("G it offers Contact Pressure", "Contact Pressure" in items, items)
+    if "Contact Pressure" in items:
+        ui.choose(box, "Contact Pressure")
+
+
+def g_check():
+    session = rs.session()
+    h.check("G Contact Pressure drawn", session is not None and session.result == "contact_pressure", session and session.result)
+    st = rs.stats("contact_pressure")
+    top = st.get("max_at") or (0, 0, 0)
+    h.check("G at least 1.25 MPa, under the top block (%s at %s)" % (st.get("max"), top), (st.get("max") or 0) >= 1.25 and 10 - 1e-6 <= top[0] <= 30 + 1e-6 and abs(top[2] - 10) < 1e-6, st)
+    res = s.sim().Results(s.sim().result_object(s.active_study()))
+    far = [v for v, p in zip(res.values("contact_pressure"), res.points) if p is not None and p.z < 5]
+    h.check("G nothing far from the contact", max(far or [0.0]) == 0.0, max(far or [0.0]))
+
+
 h.run(
     "sim_contacts",
     [
@@ -250,6 +276,8 @@ h.run(
         f_go,
         s.wait_solved(),
         f_check,
+        g_pressure,
+        g_check,
     ],
     paced_by="state",
 )

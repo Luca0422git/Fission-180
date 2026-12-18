@@ -31,9 +31,10 @@ time you start it, but treat that as a safety net, not a plan.
 - **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick
-  another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
-  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet, and
-  contact pressure is not shown as a result. Separation and Rough take longer to solve (the
+  another contact type: Separation, Sliding, Rough, No Contact and Offset Bonded (glued across a
+  gap of up to the search distance, 1 mm by default) work (Automatic Contacts for every pair,
+  Contact Manager for one pair); Contact Pressure is a result type for Separation and Rough
+  contacts. Separation and Rough take longer to solve (the
   solver works in steps); the pre-check names a body that only a frictionless contact holds
   (it could still slide off). Its numbers are checked
   against hand calculations, but they are only as good as the setup and the mesh: the default

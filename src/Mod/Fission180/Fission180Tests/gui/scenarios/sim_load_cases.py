@@ -168,6 +168,9 @@ def e_shown():
     items = [box.itemText(i) for i in range(box.count())]
     h.check("E it lists both", items == ["Load Case 1", "Lifted"], items)
     h.check("E it shows the active one", box.currentText() == "Lifted", box.currentText())
+    group = rs.legend_widget("Fission180SimResultGroup", QtWidgets.QComboBox)
+    groups = [group.itemText(i) for i in range(group.count())] if group is not None else []
+    h.check("E no Contact Pressure without a contact", groups and "Contact Pressure" not in groups, groups)
     state["lifted"] = rs.stats("displacement").get("max")
     ui.choose(box, "Load Case 1")
 
