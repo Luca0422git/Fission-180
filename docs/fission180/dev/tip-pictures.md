@@ -1,8 +1,10 @@
 # Tooltip pictures: how to make them (wave 8)
 
 Every ribbon command's expanded tooltip (fission180/tips_ui.py) shows a 320 x 200 picture from
-`src/Mod/Fission180/fission180/icons/tips/`. The pictures are made by scripts in the real Fission
-180, never by hand, and the PNGs are committed (a build does not make them).
+`src/Mod/Fission180/fission180/icons/tips/`. The files are made at twice that, **640 x 400**: a
+screen at 200 % display scaling shows them pixel for pixel (sharp), smaller scalings get them
+scaled down smoothly. The pictures are made by scripts in the real Fission 180, never by hand,
+and the PNGs are committed (a build does not make them).
 
 - Data: `fission180/tips/<module>.py`, `TIPS = {"<command id>": {"summary", "what", "steps",
   "tips", "picture"}}` (the rules are at the top of `fission180/tips/__init__.py`).
@@ -13,7 +15,11 @@ Every ribbon command's expanded tooltip (fission180/tips_ui.py) shows a 320 x 20
   on a virtual screen (Xvfb, the sandbox FreeCAD of the main checkout; `--freecad DIR` for
   another), makes each picture, writes the PNGs and
   `.fission180-cache/tip-pictures/<module>-report.json` (and the FreeCAD log beside it), and
-  quits. A picture that fails is reported; the others are still made. About 2 s a picture.
+  quits. A picture that fails is reported; the others are still made. About 5 s a picture
+  (more on a busy machine). `--scale K` makes them K times 320 x 200 (default 2; the files in
+  icons/tips are made at 2, `fission180/tips` PICTURE_SCALE). The PNGs are then shrunk without
+  changing a pixel by oxipng when it is there (`pip install pyoxipng` for the `python3` first on
+  PATH, or the `oxipng` program): about 15 % smaller.
 - Check: `python3 -m unittest Fission180Tests.unit.test_tips.Coverage.test_module_<module>`
   (from `src/Mod/Fission180`): every command of the module's tabs has a complete entry and a
   picture of the right size. **Look at every picture** before you commit it (open the PNG).
@@ -53,13 +59,22 @@ def fillet():
 ```
 
 `tools/fission180/make_tip_pictures.sh solid fillet` writes `fission180/icons/tips/fillet.png`
-(about 10 KB) and the data entry names it: `"picture": "fillet.png"`.
+(about 30 KB) and the data entry names it: `"picture": "fillet.png"`.
 
 ## The helpers (`import tip_pictures as tp`)
 
 Each picture is a function decorated with `@tp.picture("<name>.png")` that returns a Pillow
-image of 320 x 200 (or a `Shot`, framed as the whole picture). The runner closes every design
-and dialog before each one.
+image of `tp.SIZE` (640 x 400; or a `Shot`, framed as the whole picture). The runner closes
+every design and dialog before each one.
+
+**Sizes are in points of the 320 x 200 picture, pixels are K times that** (`tp.K`, 2). The
+helpers take points (a text's `px`, an arrow's width, `with_dialog`'s width) and do the rest. A
+script that places things itself works in the file's pixels: `tp.SIZE`, and `tp.px(points)` for
+a margin, an offset or a line's width (`tp.px(6)`, never a bare 6). A widget grab is K times the
+widget too (its text drawn at that size, not enlarged): a widget's own coordinate or size (from
+`mapTo`, `geometry()`, `height()`) cut out of a grab is `tp.widget_px(value)`. Forgetting one
+shows at once: compare a new picture, scaled down to 320 x 200, with the picture before (the
+layout is the same, only sharper).
 
 Designs and models
 - `new_design(name)`: a new design as File > New Design makes it (Body1, the Home view).
@@ -101,17 +116,20 @@ Camera and renders
 Dialogs
 - `wait_for_panel()`: once a command's dialog is open, its widget (FreeCAD's task panel with
   its title and OK / Cancel); `task_panel()` returns it or None.
-- `grab(widget)`: a widget as drawn now, as a Pillow image.
+- `grab(widget)`: a widget as drawn now, as a Pillow image, K times its size (drawn at that
+  size: `widget.render` into an image of device pixel ratio K).
 - `grab_modal(open_it)`: for a command that opens a modal window (Export, Preferences):
   runs `open_it()`, grabs the window once shown, closes it.
-- `dialog_picture(image, area=None, scale=None)`: a grab as the picture: `area` (x, y, w, h)
-  cut out first, scaled to fit (never enlarged; a tall dialog keeps its width and fades out at
-  the bottom), on the view's dark grey.
+- `dialog_picture(image, area=None, scale=None)`: a grab as the picture: `area` (x, y, w, h,
+  pixels of the grab: `tp.widget_px` of the widget's points) cut out first, scaled to fit
+  (never enlarged; a tall dialog keeps its width and fades out at the bottom), on the view's
+  dark grey.
 - `with_dialog(shot, dialog_image)`: the model with the top of the dialog beside it.
 
 Saving
 - `save(image, name)` / `encode(image)`: what the runner does with the returned image: PNG,
-  optimised, reduced to 256 (or fewer) colours only when that is what keeps it under 45 KB.
+  optimised, reduced to 256 (or fewer) colours only when that is what keeps it under 180 KB
+  (45 KB per 320 x 200 pixels).
 
 ## Traps
 

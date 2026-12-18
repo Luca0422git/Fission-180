@@ -803,7 +803,7 @@ class GravityCommand(_SetupCommand):
 
 class AutoContactsCommand(_SetupCommand):
     TEXT = "Automatic Contacts"
-    TIP = "Find the bodies that touch: they are bonded (glued) when the study solves"
+    TIP = "Find the bodies that touch and choose how they act on each other (Bonded: glued)"
     ICON = "sim_contacts"
 
     def run(self):
@@ -816,7 +816,7 @@ class AutoContactsCommand(_SetupCommand):
 
 class ContactManagerCommand(_SetupCommand):
     TEXT = "Contact Manager"
-    TIP = "The list of the bodies bonded together in this study"
+    TIP = "Every pair of touching bodies, with a contact type per pair"
     ICON = "sim_contact_manager"
 
     def run(self):

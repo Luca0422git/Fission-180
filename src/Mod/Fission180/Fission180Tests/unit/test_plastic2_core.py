@@ -285,6 +285,67 @@ class AdviceChecks(unittest.TestCase):
             if e[0] is not None:
                 self.assertAlmostEqual(g[0], e[0])
 
+    @unittest.skipUnless(HAVE_NUMPY, "numpy")
+    def test_all_rays_at_once_match_one_ray_at_a_time(self):
+        """RayGrid.cast walks all rays together, a few cubes at a time (cast_many): it must
+        find the very triangle the old one-ray-at-a-time walk (_first) finds, at the same
+        distance, near (a wall's thickness) and far (across the part), with a per-ray near."""
+        import random
+
+        rnd = random.Random(7)
+        tri = []
+        for _k in range(400):  # a cloud of small triangles in a 40 mm box
+            a = (rnd.uniform(0, 40), rnd.uniform(0, 40), rnd.uniform(0, 40))
+            tri.append(
+                (a, tuple(x + rnd.uniform(-3, 3) for x in a), tuple(x + rnd.uniform(-3, 3) for x in a))
+            )
+        grid = advice.RayGrid(tri, cells=12)
+        origins, directions, nears = [], [], []
+        for _k in range(600):
+            origins.append(tuple(rnd.uniform(-5, 45) for _i in range(3)))
+            directions.append(tuple(rnd.uniform(-1, 1) for _i in range(3)))
+            nears.append(rnd.choice((1e-6, 0.5, 3.0)))
+        found = grid.cast(origins, directions, nears, True)
+        hits = 0
+        for (o, d, near), got in zip(zip(origins, directions, nears), found):
+            np = grid.np
+            o2, d2 = np.asarray(o, float), np.asarray(d, float)
+            length = float(np.sqrt((d2 * d2).sum()))
+            t, k = grid._first(o2, d2 / length, near * length)
+            want = (None, None) if t is None else (t / length, k)
+            self.assertEqual(got[1], want[1])
+            if want[0] is None:
+                self.assertIsNone(got[0])
+            else:
+                hits += 1
+                self.assertAlmostEqual(got[0], want[0], places=9)
+        self.assertGreater(hits, 40)
+
+    @unittest.skipUnless(HAVE_NUMPY, "numpy")
+    def test_nearest_of_many_points_matches_one_at_a_time(self):
+        import random
+
+        rnd = random.Random(3)
+        tri = []
+        for _k in range(300):
+            a = (rnd.uniform(0, 30), rnd.uniform(0, 30), rnd.uniform(0, 30))
+            tri.append(
+                (a, tuple(x + rnd.uniform(-2, 2) for x in a), tuple(x + rnd.uniform(-2, 2) for x in a))
+            )
+        grid = advice.RayGrid(tri, cells=10)
+        points = [tuple(rnd.uniform(-3, 33) for _i in range(3)) for _k in range(400)]
+        radii = [rnd.choice((0.2, 1.0, 4.0, 25.0)) for _k in range(400)]
+        many = grid.nearest_many(points, radii)
+        found = 0
+        for p, r, got in zip(points, radii, many):
+            want = grid.nearest(p, r)
+            self.assertEqual(got is None, want is None)
+            if want is not None:
+                found += 1
+                self.assertAlmostEqual(got[0], want[0], places=9)
+                self.assertEqual(got[1], want[1])
+        self.assertGreater(found, 100)
+
     def test_rows_and_summary(self):
         results = {
             "bodies": [

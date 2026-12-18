@@ -359,6 +359,8 @@ def _enable():
     # Touchscreen: one finger orbits, two pan, a pinch zooms, taps click (touch_ui).
     _safely(lambda: __import__("fission180.touch_ui").touch_ui.enable())
     _safely(lambda: __import__("fission180.selection_ui").selection_ui.enable())
+    # No seam lines on round faces (Fusion has none): not drawn, so not picked (seam_view).
+    _safely(lambda: __import__("fission180.seam_view").seam_view.enable())
     _safely(_sketch_mode_on)
     _safely(lambda: __import__("fission180.text_ui").text_ui.enable())  # sketch text
     # Drawings: the DRAWING ribbon while a drawing's tab is active, clicks on its sheet.
@@ -407,6 +409,7 @@ def _disable():
         lambda: __import__("fission180.drawing_ui").drawing_ui.disable(),
         lambda: __import__("fission180.versions_ui").versions_ui.disable(),
         lambda: __import__("fission180.selection_ui").selection_ui.disable(),
+        lambda: __import__("fission180.seam_view").seam_view.disable(),
         lambda: __import__("fission180.touchpad_ui").touchpad_ui.disable(),
         lambda: __import__("fission180.touch_ui").touch_ui.disable(),
         lambda: __import__("fission180.orbit_ui").orbit_ui.disable(),

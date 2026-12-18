@@ -1707,8 +1707,29 @@ class Recovery:
     def key_of(self, doc):
         return _recovered.get(doc.Name) or core.recovery_key(doc.Name, doc.FileName)
 
-    def save_copy(self, doc):
+    def _own_key(self, key):
+        """`key` with this session's mark: where a design's copy goes while another
+        session's copy (a crash's) has its plain key."""
+        return "%s-%s" % (key, core.clean_name(self.session).replace(" ", "_"))
+
+    def copy_key(self, doc):
+        """The key this session writes `doc`'s copy under: its plain key, unless another
+        session's copy (a crash's, not recovered into this design) is there; then this
+        session's own beside it. A copy is named after its design ("unsaved-Unnamed" for
+        every new design), so the first autosave of a new design wrote over the unsaved
+        work a crash had left under the same name (files bug hunt, 2026-12-18)."""
         key = core.recovery_key(doc.Name, doc.FileName)
+        if key == _recovered.get(doc.Name):
+            return key  # (recovered from that copy: it is this design's now)
+        copy, _side = core.recovery_paths(self.folder, key)
+        if not os.path.isfile(copy):
+            return key
+        if core.recovery_session(self.folder, key) in ("", self.session):
+            return key
+        return self._own_key(key)
+
+    def save_copy(self, doc):
+        key = self.copy_key(doc)
         copy, _side = core.recovery_paths(self.folder, key)
         tmp = copy[: -len(core.DESIGN_SUFFIX)] + ".tmp" + core.DESIGN_SUFFIX
         try:
@@ -1749,11 +1770,8 @@ class Recovery:
         if self.kept:
             return
         recovered_from = _recovered.get(doc.Name)
-        keys = {
-            core.recovery_key(doc.Name, doc.FileName),
-            core.recovery_key(doc.Name, ""),
-            recovered_from,
-        }
+        plain = {core.recovery_key(doc.Name, doc.FileName), core.recovery_key(doc.Name, "")}
+        keys = plain | {self._own_key(key) for key in plain} | {recovered_from}
         for key in keys:
             if not key:
                 continue

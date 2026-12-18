@@ -1,0 +1,134 @@
+{
+  "id": "sm_flat_corner_closure_linear_weld",
+  "title": "Corner Closure with a Linear Weld relief: the closed corner's seams straight on the flat",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "corner-closure",
+    "weld"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              0
+            ],
+            [
+              100,
+              0
+            ],
+            [
+              100,
+              55
+            ],
+            [
+              95,
+              55
+            ],
+            [
+              95,
+              60
+            ],
+            [
+              0,
+              60
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          100,
+          20,
+          1
+        ]
+      ],
+      "options": {
+        "height": 20
+      }
+    },
+    {
+      "op": "sf_flange",
+      "id": "f3",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          60,
+          1
+        ]
+      ],
+      "options": {
+        "height": 20
+      }
+    },
+    {
+      "op": "sf_sm_corner_closure",
+      "id": "c1",
+      "dominant": [
+        100,
+        55,
+        12
+      ],
+      "submissive": [
+        95,
+        60,
+        12
+      ],
+      "options": {
+        "alignment": "symmetric",
+        "gap": 1.0,
+        "relief": "linear_weld"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "min"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 9007.31406,
+    "bbox": [
+      0,
+      0,
+      -1,
+      119.26195,
+      79.26195,
+      0
+    ],
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "sm_flat_corner_closure's part (a 100 x 60 plate with a 5 x 5 notch, flanges 20 high, Gap 1) with Linear Weld: walls 19, BA 2.26195; the seams run straight from 0.70711 short of the start lines' corner (98, 58) to 0.29289 past it on the end lines, so the outline is the polygon (0,0) (119.26195,0) (119.26195,58.29289) (100.26195,58.29289) (98,57.29289) (95.70711,55) (95,55) (95,55.70711) (97.29289,58) (98.29289,60.26195) (98.29289,79.26195) (0,79.26195): shoelace area x T 1"
+  }
+}

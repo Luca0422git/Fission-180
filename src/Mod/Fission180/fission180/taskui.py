@@ -64,6 +64,11 @@ def set_current(dialog):
             from . import components
 
             dialog._outside_tips_at_open = components.outside_tips(dialog.doc)
+            # (assembly context) the steps this command makes are the active component's,
+            # also on a body of another component: _end_transaction claims them
+            active = components.active_component(dialog.doc)
+            dialog._active_at_open = active
+            dialog._last_id_at_open = components.last_id(dialog.doc)
         except Exception:
             pass
         try:  # Fusion: starting a command stops the timeline's playback
@@ -1761,6 +1766,24 @@ class _WidthGuard(QtCore.QObject):
                 continue
 
 
+def _claim_new_steps(doc):
+    """Fusion lists a feature in the timeline of the component that was active when it was
+    made, also when it changes a body of another component: the open dialog's new steps
+    in such a body remember that component (components.claim_steps)."""
+    try:
+        dialog = _OPEN.get("dialog")
+        if dialog is None or getattr(dialog, "doc", None) is not doc:
+            return
+        since = getattr(dialog, "_last_id_at_open", None)
+        if since is None:
+            return
+        from . import components
+
+        components.claim_steps(doc, since, getattr(dialog, "_active_at_open", None))
+    except Exception as exc:
+        warn("timeline owner of the new step: %s" % exc)
+
+
 def _end_transaction(doc, abort=False):
     """Close a dialog's undo step. doc.commitTransaction()/abortTransaction() only close a
     step that holds changes: a dialog OK'd or cancelled without a change left its step name
@@ -1770,6 +1793,7 @@ def _end_transaction(doc, abort=False):
     from . import edit_rollback, preview
 
     if not abort:
+        preview._parameters_ended(doc, ok=True)  # an unused one it made goes, in this step
         edit_rollback.restore(doc)  # the marker back after an edit, in this undo step
         preview.catch_up(doc)  # the steps after the marker waited: rebuilt in this undo step
         if preview._bakes(doc):
@@ -1778,7 +1802,9 @@ def _end_transaction(doc, abort=False):
         edit_rollback.drop(doc)
         preview.release(doc)
         doc.abortTransaction()
+        preview._parameters_ended(doc, ok=False)  # every one it made goes
     else:
+        _claim_new_steps(doc)  # in this undo step
         doc.commitTransaction()
     try:
         App.closeActiveTransaction(abort)
@@ -1846,6 +1872,12 @@ class Panel:
         except Exception as exc:
             warn("undo step watch: %s" % exc)
         doc.openTransaction(transaction)
+        try:  # nothing made by this dialog's boxes yet (parameters.read_in_dialog)
+            from . import parameters
+
+            parameters.dialog_started(doc)
+        except Exception as exc:
+            warn("parameters made in the dialog: %s" % exc)
         self._closed = False
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after

@@ -559,7 +559,28 @@ def extend_plan(sketch, geo, point):
 
 def extend_curve(sketch, geo, plan):
     """Carry out extend_plan's plan: the end grows and stays on the curve it met (a
-    PointOnObject constraint). Returns True when the curve changed."""
+    PointOnObject constraint). Returns True when the curve changed. A point held at the
+    middle of the arc is let go first and held again only where it is still at the middle
+    (sketch_arc_middle: the point keeps its place)."""
+    from . import sketch_arc_middle
+
+    pos, _point, other, increment = plan
+    try:
+        other_id = sketch.GeometryFacadeList[other].Id if other >= 0 else None
+    except Exception:
+        other_id = None
+    records = sketch_arc_middle.release(sketch, [geo])
+    if records and other_id is not None:
+        # (the helper lines that went may have come before the curve met)
+        now = [f.Id for f in sketch.GeometryFacadeList]
+        if other_id in now:
+            other = now.index(other_id)
+    changed = _extend_curve(sketch, geo, (pos, _point, other, increment))
+    sketch_arc_middle.rehold(sketch, records)
+    return changed
+
+
+def _extend_curve(sketch, geo, plan):
     pos, _point, other, increment = plan
     if sketch.extend(geo, float(increment), int(pos)) not in (None, 0):
         return False
@@ -572,6 +593,17 @@ def extend_curve(sketch, geo, plan):
 
 # -- Break ---------------------------------------------------------------------------------------
 def break_curve(sketch, geo, point):
+    """_break_curve, with a point held at the middle of the arc being broken let go first
+    and held again only where it is still at a piece's middle (sketch_arc_middle)."""
+    from . import sketch_arc_middle
+
+    records = sketch_arc_middle.release(sketch, [geo])
+    cuts = _break_curve(sketch, geo, point)
+    sketch_arc_middle.rehold(sketch, records)
+    return cuts
+
+
+def _break_curve(sketch, geo, point):
     """Fusion's Break: split curve `geo` at the intersections nearest to `point` on each
     side (2 or 3 pieces; on a closed curve two arcs). The pieces stay joined (FreeCAD's
     split puts a Coincident at each cut). Returns the number of cuts made (0: no

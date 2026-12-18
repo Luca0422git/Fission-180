@@ -106,9 +106,12 @@ def broken(doc):
 
 
 def source_bodies(other):
-    """The bodies of another design that come in (those with a solid)."""
+    """The bodies of another design that come in (those with a solid; not the ones a Combine
+    of that design used up: they are not in it, as in Fusion)."""
     found = [o for o in other.Objects if o.TypeId == "PartDesign::Body"]
-    return sorted([b for b in found if bodies.has_solid(b)], key=lambda b: b.ID)
+    gone = bodies.consumed(other)
+    found = [b for b in found if bodies.has_solid(b) and b.Name not in gone]
+    return sorted(found, key=lambda b: b.ID)
 
 
 def design_name(path):

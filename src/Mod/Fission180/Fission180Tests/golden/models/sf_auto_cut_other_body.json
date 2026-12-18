@@ -1,0 +1,152 @@
+{
+  "id": "sf_auto_cut_other_body",
+  "title": "Automatic operation, rules 2: a box and a revolve drawn on the first body's planes inside the second body cut the second body",
+  "tags": [
+    "primitives",
+    "revolve",
+    "bodies",
+    "cut",
+    "auto"
+  ],
+  "rules": 2,
+  "comment": "rules 2 (fission180/ai/ops/step_rules.py, what the AI tools build with since 2026-12-17): operation auto looks at every shown body, as the dialogs do. Without rules the same steps make two new bodies (Fission180Tests/headless/auto_operation_check.py, ai_steps).",
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            10,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            30,
+            -10,
+            50,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 20,
+      "operation": "new_body"
+    },
+    {
+      "op": "use_body",
+      "step": "e1",
+      "comment": "the box and the sketch belong to the cube's body"
+    },
+    {
+      "op": "sf_primitive",
+      "id": "b1",
+      "kind": "box",
+      "plane": "XY",
+      "x": 32,
+      "y": -8,
+      "length": 4,
+      "width": 4,
+      "height": 4,
+      "comment": "operation auto (the default): wholly inside the block, so a Cut of the block"
+    },
+    {
+      "op": "use_body",
+      "step": "e1"
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "rect": [
+            42,
+            5,
+            46,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_revolve",
+      "id": "r1",
+      "profile": "s3",
+      "type": "full",
+      "axis": {
+        "sketch": "s3",
+        "construction": [
+          [
+            40,
+            0
+          ],
+          [
+            40,
+            20
+          ]
+        ]
+      },
+      "comment": "a ring r 2..6, z 5..9 round x 40: wholly inside the block, a Cut of it"
+    },
+    {
+      "op": "expect_bodies",
+      "bodies": {
+        "e1": {
+          "volume": 1000,
+          "solids": 1
+        },
+        "e2": {
+          "volume": 7533.876140340506,
+          "solids": 1
+        }
+      },
+      "steps": {
+        "b1": 1,
+        "r1": 1
+      }
+    },
+    {
+      "op": "measure_bodies",
+      "steps": [
+        "e1",
+        "e2"
+      ]
+    }
+  ],
+  "expect": {
+    "volume": 8533.876140340506,
+    "solids": 2,
+    "bbox": [
+      0,
+      -10,
+      0,
+      50,
+      10,
+      20
+    ],
+    "source": "analytic",
+    "note": "the cube 10^3 = 1000 untouched; the block 20 x 20 x 20 = 8000 less the box 4^3 = 64 and the ring pi (6^2 - 2^2) 4 = 128 pi"
+  }
+}

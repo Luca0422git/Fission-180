@@ -64,7 +64,13 @@ def same_picture(label, path):
     pixmap = label.pixmap()
     if pixmap is None or pixmap.isNull() or not label.isVisible():
         return False
+    from fission180 import tips
+
     want = QtGui.QImage(path).convertToFormat(QtGui.QImage.Format_RGB32)
+    if (want.width(), want.height()) != tuple(tips.PICTURE_FILE_SIZE):
+        return False  # (the files are made at 640 x 400)
+    # as the tooltip shows it on this 100 % screen: scaled down smoothly to 320 x 200
+    want = want.scaled(320, 200, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation)
     shown = pixmap.toImage().convertToFormat(QtGui.QImage.Format_RGB32)
     top = label.mapToGlobal(QtCore.QPoint(0, 0))
     screen = (

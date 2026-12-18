@@ -169,6 +169,7 @@ def vertex_point(geo, pos):
 
 
 class Inference:
+    _arc_middles = ()  # ((geo, pos), arc): points snapped onto an arc's middle (_transaction)
     """One per sketch session (sketch_mode.SketchSession.infer)."""
 
     def __init__(self, session):
@@ -831,6 +832,8 @@ class Inference:
             return
         if step == 0:
             self.current = {"points": []}
+            if self.kind == "line":  # (_spurious_ties: only FreeCAD's Line tool)
+                self.current["before"] = _snapshot(self.session.sketch)
             self.placed = []
         if self.kind == "spline":
             # FreeCAD adds the point (or control circle) at the click and makes the curve
@@ -838,8 +841,6 @@ class Inference:
             if result is not None and not ctrl:
                 self._spline_pending = (result, self.session.sketch.GeometryCount, px)
                 QtCore.QTimer.singleShot(0, self._spline_exact)
-        elif step is not None:
-            self.current["points"].append((result, px))
         point = None
         if result is not None:
             point = result.point
@@ -850,6 +851,10 @@ class Inference:
                 hit = core.nearest_vertex(view.raw, verts, snap_pixels(view.ratio) * view.px)
                 if hit is not None:
                     point = hit[1]
+        if self.kind != "spline" and step is not None:
+            self.current["points"].append((result, px))
+            # where the click put the point (_spurious_ties)
+            self.current.setdefault("at", []).append(point)
         if point is not None:
             self.placed.append(point)
 
@@ -1192,6 +1197,7 @@ class Inference:
         snaps, self._spline_snaps = self._spline_snaps, []
         g = geos[spline]
         constraints, drops = [], set()
+        self._arc_middles = []
         sketch = self.session.sketch
         # the spline's own helpers at its ends (its first / last control circle's centre,
         # its end knot points): FreeCAD joins those to what was clicked
@@ -1218,9 +1224,10 @@ class Inference:
                 constraints += [c for c in add if c is not None]
                 drops |= drop
                 break
-        if not constraints and not drops:
+        middles, self._arc_middles = list(self._arc_middles), []
+        if not constraints and not drops and not middles:
             return
-        names = self._transaction(INFER_STEP, [], constraints, (), drops)
+        names = self._transaction(INFER_STEP, [], constraints, (), drops, middles)
         if names:
             log("sketch: %s added to the spline's ends (snapped)" % ", ".join(names))
 
@@ -1262,13 +1269,15 @@ class Inference:
         import Sketcher
 
         sketch = self.session.sketch
+        drops, moves, geos, spurious, restore = self._spurious_ties(new, geos, record)
         verts = []
         for i in new:
             for pos in VERTEX_POSITIONS.get(geos[i].TypeId, ()):
                 point = vertex_point(geos[i], pos)
                 if point is not None:
                     verts.append(((i, pos), point))
-        moves, constraints, drops = [], [], set()
+        constraints = list(spurious)
+        self._arc_middles = []
         held = set()  # the curves the clicks snapped to: they stay put meanwhile
         start_exact = None  # the direction's start after its own exact move
         for step, (result, px) in enumerate(record["points"]):
@@ -1337,18 +1346,135 @@ class Inference:
                 elif result.kind == core.DIAGONAL and setting("DiagonalConstraint"):
                     constraints.append(diagonal_constraint(geos[line], line))
         constraints = [c for c in constraints if c is not None]
-        if not moves and not constraints and not drops:
+        middles, self._arc_middles = list(self._arc_middles), []
+        if not moves and not constraints and not drops and not middles and not restore:
             return
         # the curves our constraints refer to (a hovered line's point, the line a slot
         # stands on) stay put while the shape is made exact
         pinned = held | {c.Second for c in constraints if c.Second >= 0}
         pinned |= {c.First for c in constraints if c.First not in new and c.First >= 0}
-        names = self._transaction(INFER_STEP, moves, constraints, pinned - set(new), drops)
+        names = self._transaction(
+            INFER_STEP, moves, constraints, pinned - set(new), drops, middles, restore
+        )
         if names:
             log(
                 "sketch: %s added to %s (inferred)"
                 % (", ".join(names), ", ".join("curve %d" % (i + 1) for i in new))
             )
+
+    def _spurious_ties(self, new, geos, record):
+        """FreeCAD's own constraints on the ends of a new line (FreeCAD's Line tool) that tie
+        an end to a curve its click was not on, nor the line tangent to. Seen in FreeCAD
+        1.1.4 (2026-12-18): a line started on a solid arc got its far end put on that arc
+        too, wherever the second click was (the line shrank to a chord of it), or turned
+        tangent to it so that the sketch could not be solved. (drops, moves, geos,
+        constraints): FreeCAD's constraints to delete, both ends put back where they were
+        clicked, the line as clicked (for the matching of the clicks that follows), a
+        point-on-curve in place of an end tangency whose point was right."""
+        import math
+
+        import Part
+        import Sketcher
+
+        from . import sketch_build as build
+
+        none = (set(), [], geos, [], [])
+        try:
+            if self.kind != "line" or len(new) != 1 or record.get("typed") is not None:
+                return none  # (a typed length puts the end off the pointer)
+            line = new[0]
+            if geos[line].TypeId != "Part::GeomLineSegment":
+                return none
+            at = record.get("at") or []
+            points = record.get("points") or []
+            if len(at) < 2 or len(points) < 2 or at[0] is None or at[1] is None:
+                return none
+            px = max([p for _r, p in points[:2] if p] or [0.0])
+            if not px:
+                return none
+            reach = 1.5 * snap_pixels() * px
+            clicks = {1: at[0], 2: at[1]}
+            sketch = self.session.sketch
+            drops, keep = set(), []
+
+            def far(point, other, other_pos=0):
+                """Is the click further than `reach` from the point (other, other_pos), or
+                from the whole line / circle `other` lies on (FreeCAD's PointOnObject: the
+                axes and a line's extension count, a circle's whole round)?"""
+                where = App.Vector(point[0], point[1], 0)
+                if other_pos:
+                    return (sketch.getPoint(other, other_pos) - where).Length > reach
+                if other == -1:
+                    return abs(point[1]) > reach
+                if other == -2:
+                    return abs(point[0]) > reach
+                g = build.geometry(sketch, other)
+                if g.TypeId == "Part::GeomLineSegment":
+                    d = g.EndPoint - g.StartPoint
+                    if d.Length < 1e-12:
+                        return (where - g.StartPoint).Length > reach
+                    return (where - g.StartPoint).cross(d).Length / d.Length > reach
+                if hasattr(g, "Center") and hasattr(g, "Radius"):
+                    c = App.Vector(g.Center.x, g.Center.y, 0)
+                    return abs((where - c).Length - g.Radius) > reach
+                return g.toShape().distToShape(Part.Vertex(where))[0] > reach
+
+            def tangent(other):
+                g = build.geometry(sketch, other)
+                if not hasattr(g, "Center") or not hasattr(g, "Radius"):
+                    return True  # (only circles and arcs are judged)
+                d = core.sub(clicks[2], clicks[1])
+                n = math.hypot(d[0], d[1])
+                if n < 1e-9:
+                    return True
+                c = (g.Center.x - clicks[1][0], g.Center.y - clicks[1][1])
+                return abs(abs(c[0] * d[1] - c[1] * d[0]) / n - g.Radius) <= reach
+
+            tied = set()  # the curves FreeCAD tied the line to wrongly
+            for i, c in enumerate(sketch.Constraints):
+                if c.Type not in ("PointOnObject", "Tangent", "Coincident"):
+                    continue
+                if c.First == line:
+                    pos, other, other_pos = int(c.FirstPos), c.Second, int(c.SecondPos)
+                elif c.Second == line and c.Type != "PointOnObject":
+                    pos, other, other_pos = int(c.SecondPos), c.First, int(c.FirstPos)
+                else:
+                    continue
+                if other in new or other == -2000:
+                    continue
+                if c.Type == "Tangent":
+                    if tangent(other):
+                        continue
+                    drops.add(i)
+                    tied.add(other)
+                    if pos in clicks and not far(clicks[pos], other):
+                        keep.append(Sketcher.Constraint("PointOnObject", line, pos, other))
+                    continue
+                if pos not in clicks:
+                    continue
+                if far(clicks[pos], other, other_pos if c.Type == "Coincident" else 0):
+                    drops.add(i)
+                    tied.add(other)
+            if not drops:
+                return none
+            v = App.Vector
+            moves = [((line, pos), clicks[pos]) for pos in (1, 2)]
+            geos = list(geos)
+            geos[line] = Part.LineSegment(
+                v(clicks[1][0], clicks[1][1], 0), v(clicks[2][0], clicks[2][1], 0)
+            )
+            # FreeCAD solved with them (and the solver's state still holds them): the next
+            # solve shrank the free arc it had tied the line to. Those curves are put back
+            # where they were before the clicks, after that solve (_transaction)
+            restore = _restore_moves(sketch, record.get("before"), set(new), tied)
+            log(
+                "sketch: %d constraint(s) FreeCAD put on the new line's ends where they were "
+                "not clicked left out (%d curve point(s) put back)" % (len(drops), len(restore))
+            )
+            return drops, moves, geos, keep, restore
+        except Exception as exc:
+            warn("sketch inference: %s" % exc)
+            return none
 
     def _typed_direction(self, new, geos, result, px, constraints, drops):
         """A line finished with a typed length while the pointer was on a level / upright
@@ -1395,14 +1521,18 @@ class Inference:
                 return i
         return None
 
-    def _transaction(self, name, moves, constraints, pinned=(), drops=()):
+    def _transaction(self, name, moves, constraints, pinned=(), drops=(), middles=(), restore=()):
         """Moves and constraints in one undo step; constraints that turn out redundant
         or conflicting are dropped. The `pinned` curves are held still meanwhile (a
         Block constraint for the duration): a move solves the sketch, and a free line
         the shape touches would otherwise drift by a micron or two as the solver
         spreads the half-pixel correction. `drops`: indices of constraints FreeCAD added
         that ours replace (a point put on a line where it belongs on the line's end).
-        Returns the names of the constraints kept."""
+        `middles`: ((geo, pos), arc) points held at an arc's middle (sketch_arc_middle),
+        after everything else. `restore`: ((geo, pos), point) moves that put curves back
+        where they were (right after the drops, before anything is pinned). Returns the
+        names of the constraints kept.
+        """
         import Sketcher
 
         sketch = self.session.sketch
@@ -1413,6 +1543,11 @@ class Inference:
         try:
             for i in sorted(drops, reverse=True):
                 sketch.delConstraint(i)
+            if restore:
+                sketch.solve()
+                for (geo, pos), point in restore:
+                    sketch.moveGeometry(geo, pos, App.Vector(point[0], point[1], 0), False)
+                sketch.solve()
             pins = 0
             first = len(sketch.Constraints)
             blocks = [Sketcher.Constraint("Block", g) for g in sorted(pinned)]
@@ -1435,6 +1570,12 @@ class Inference:
                 sketch.delConstraint(i)
             if pins:
                 sketch.solve()
+            if middles:
+                from . import sketch_arc_middle
+
+                for key, arc in middles:
+                    if sketch_arc_middle.hold(sketch, key, arc, move=False):
+                        names.append("Midpoint")
         except Exception:
             doc.abortTransaction()
             self._applying = False
@@ -1466,8 +1607,9 @@ class Inference:
         pixel found the line through the corner instead: a PointOnObject on that line, the
         line ending a hair off the corner; Luca: "lines are often not connected because
         it's slightly off the corner"), Fission 180 adds the right one and drops FreeCAD's.
-        An arc's middle, a quadrant and a crossing have no FreeCAD constraint of their
-        own: the point is put exactly there and kept on its curve(s)."""
+        A quadrant and a crossing have no FreeCAD constraint of their own: the point is
+        put exactly there and kept on its curve(s). An arc's middle is kept on the arc
+        and held at its middle afterwards (sketch_arc_middle, via _transaction)."""
         import Sketcher
 
         sketch = self.session.sketch
@@ -1512,6 +1654,16 @@ class Inference:
             return [Sketcher.Constraint("Symmetric", line, 1, line, 2, key[0], key[1])], set(
                 on(line)
             )
+        if (
+            snap.kind == core.MIDDLE
+            and snap.other is None
+            and snap.geo not in new
+            and key[0] != snap.geo
+            and _type_of(sketch, snap.geo) == "Part::GeomArcOfCircle"
+        ):
+            # Fusion's Midpoint on an arc: held there after the rest (_transaction)
+            if isinstance(self._arc_middles, list):
+                self._arc_middles.append((key, snap.geo))
         add = []
         for curve in (snap.geo, snap.other):
             if curve is None or curve in new or on(curve):
@@ -1983,6 +2135,60 @@ def _grid_size(session):
         return size * sub**exponent
     except Exception:
         return None
+
+
+def _snapshot(sketch):
+    """{geometry id: (type, points)} of the sketch's curves (_restore_moves)."""
+    out = {}
+    try:
+        for facade in sketch.GeometryFacadeList:
+            out[facade.Id] = _points_of(facade.Geometry)
+    except Exception:
+        return {}
+    return out
+
+
+def _points_of(g):
+    """(type, [(pos, (x, y))]) of a line's ends, an arc's centre and ends, a circle's centre
+    and a point on its rim (pos 0: the rim)."""
+    t = g.TypeId
+    if t == "Part::GeomLineSegment":
+        return t, [(1, _xy(g.StartPoint)), (2, _xy(g.EndPoint))]
+    if t == "Part::GeomArcOfCircle":
+        return t, [(3, _xy(g.Center)), (1, _xy(g.StartPoint)), (2, _xy(g.EndPoint))]
+    if t == "Part::GeomCircle":
+        return t, [(3, _xy(g.Center)), (0, (g.Center.x + g.Radius, g.Center.y))]
+    if t == "Part::GeomPoint":
+        return t, [(1, (g.X, g.Y))]
+    return t, []
+
+
+def _restore_moves(sketch, before, skip, only=None):
+    """((geo, pos), point) moves that put curves back where they were in `before`
+    (_snapshot): the `only` ones (whether they moved yet or not), else those that moved;
+    never the `skip` ones nor unseen helpers."""
+    if not before:
+        return []
+    from . import sketch_helpers
+
+    hidden = sketch_helpers.hidden(sketch)
+    moves = []
+    try:
+        for i, facade in enumerate(sketch.GeometryFacadeList):
+            if i in skip or i in hidden or facade.Id not in before:
+                continue
+            if only is not None and i not in only:
+                continue
+            kind, old = before[facade.Id]
+            now_kind, now = _points_of(facade.Geometry)
+            if kind != now_kind or not old:
+                continue
+            if only is None and all(core.dist(a[1], b[1]) <= 1e-9 for a, b in zip(old, now)):
+                continue
+            moves += [((i, pos), point) for pos, point in old]
+    except Exception:
+        return []
+    return moves
 
 
 class _ViewMap:

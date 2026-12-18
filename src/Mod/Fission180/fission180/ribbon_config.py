@@ -131,8 +131,7 @@ SOLID_MODIFY = group(
             "Fission180_PressPull",
             "press_pull",
             "Q",
-            note="Faces: push/pull. Edges: fillet. A fillet face: change its radius. "
-            "Work in progress: complex shapes can be slow or give odd results.",
+            note="Faces: push/pull. Edges: fillet. A fillet face: change its radius.",
         ),
         item("Fillet", ("Fission180_Fillet", "PartDesign_Fillet"), "fillet", "F"),
         item("Chamfer", ("Fission180_Chamfer", "PartDesign_Chamfer"), "chamfer"),
@@ -1281,6 +1280,12 @@ DRAWING_MODIFY = group(
             "dw_title_block",
             note="Or double-click the title block",
         ),
+        item(
+            "Title Block Layout",
+            "Fission180_DrawingTitleBlockLayout",
+            "dw_title_block",
+            note="The title block's fields: where they are, how big; save it as a template.",
+        ),
         SEP,
         item(
             "Move",
@@ -1378,6 +1383,12 @@ DRAWING_TEXT = group(
             note="Click an edge, then where the text goes; type the text.",
         ),
         item(
+            "Hole and Thread Note",
+            "Fission180_DrawingHoleNote",
+            "dw_text",
+            note="Click a hole's edge, then where the note goes: size, depth, thread, count.",
+        ),
+        item(
             "Bend Note",
             "Fission180_DrawingBendNote",
             "dw_text",
@@ -1398,6 +1409,24 @@ DRAWING_SYMBOLS = group(
             note="GD&T: characteristic, tolerance and datums; click an edge, then the place.",
         ),
         item("Datum Identifier", "Fission180_DrawingDatumIdentifier", "dw_symbol"),
+        item(
+            "Welding Symbol",
+            "Fission180_DrawingWeldingSymbol",
+            "dw_symbol",
+            note="Click the joint's edge, then the line's start: type, side, size, length.",
+        ),
+        item(
+            "Revision Marker",
+            "Fission180_DrawingRevisionMarker",
+            "dw_symbol",
+            note="Click next to what changed: a triangle with the revision's letter.",
+        ),
+        item(
+            "Revision Cloud",
+            "Fission180_DrawingRevisionCloud",
+            "dw_symbol",
+            note="Click two corners round what changed: a cloud with the revision's letter.",
+        ),
     ],
 )
 DRAWING_TABLES = group(
@@ -1423,6 +1452,18 @@ DRAWING_TABLES = group(
             "dw_table",
             note="The bends of a flat pattern view, with their identifiers.",
         ),  # owner: sm-flat
+        item(
+            "Hole Table",
+            "Fission180_DrawingHoleTable",
+            "dw_table",
+            note="Click a view, the origin, then the place: every hole with a tag, X, Y, size.",
+        ),
+        item(
+            "Revision Table",
+            "Fission180_DrawingRevisionTable",
+            "dw_table",
+            note="The sheet's revisions in its top right corner: type what changed, when, by whom.",
+        ),
         item(
             "Balloon",
             "Fission180_DrawingBalloon",
@@ -1566,7 +1607,8 @@ SIM_CONTACTS = group(
             "Manual Contacts",
             None,
             "sim_manual_contacts",
-            note=_SIM_LATER + ": bodies that touch are bonded, found automatically",
+            note=_SIM_LATER + ": bodies that touch are found automatically; Contact Manager "
+            "gives a pair its type (Bonded, Separation, Sliding, Rough, No Contact)",
         ),
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"
@@ -1646,7 +1688,7 @@ SIM_MARKING_LIST = [
     item("DOF View", "Fission180_SimDOFView", "sim_dof"),
     SEP,
     item("Hide", "Std_HideSelection", "nav_display"),
-    item("Show All", "Std_ShowObjects", "nav_display"),
+    item("Show All", ("Fission180_ShowAll", "Std_ShowObjects"), "nav_display"),
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", "Std_AlignToSelection", "nav_lookat"),
     SEP,
@@ -2585,7 +2627,7 @@ MARKING_LIST = [
     item("Measure", ("Fission180_Measure", "Std_Measure"), "measure", "I"),
     SEP,
     item("Hide", "Std_HideSelection", "nav_display"),
-    item("Show All", "Std_ShowObjects", "nav_display"),
+    item("Show All", ("Fission180_ShowAll", "Std_ShowObjects"), "nav_display"),
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", "Std_AlignToSelection", "nav_lookat"),
     SEP,

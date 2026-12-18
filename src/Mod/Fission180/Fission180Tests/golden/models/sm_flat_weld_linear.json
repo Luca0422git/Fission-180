@@ -1,0 +1,87 @@
+{
+  "id": "sm_flat_weld_linear",
+  "title": "Flat pattern of a corner with the Flange's Linear Weld corner relief: straight seams",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "flange",
+    "weld"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            50,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          15,
+          1
+        ],
+        [
+          25,
+          30,
+          1
+        ]
+      ],
+      "options": {
+        "height": 10,
+        "override_corner_relief": true,
+        "corner_shape": "linear_weld"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "min"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 2204.2431,
+    "bbox": [
+      0,
+      0,
+      -1,
+      59.26195,
+      39.26195,
+      0
+    ],
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "plate 50 x 30 cut back R + T = 2 by both Inside bends (48 x 28), BA = pi/2 (R + K T) = 2.26195, walls 10 - (R + T) = 9 (T 1, R 1, K 0.44, Miter/Rip/Seam Gap 1). Laid out from the top (inside) face: the seams start (g/2) sqrt2 = 0.70711 back from the corner of the two bends' start lines (48, 28) and end where the walls' mitres start, 1 - (g/2) sqrt2 = 0.29289 past 48 (or 28) on the bends' end lines. Linear Weld: each bend's seam is the straight line between those two points, so the outline is the polygon (0,0) (59.26195,0) (59.26195,28.29289) (50.26195,28.29289) (48,27.29289) (48,28) (47.29289,28) (48.29289,30.26195) (48.29289,39.26195) (0,39.26195): shoelace area x T 1"
+  }
+}

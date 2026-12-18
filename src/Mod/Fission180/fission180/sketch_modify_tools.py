@@ -1067,6 +1067,17 @@ def _keep_twins_on(sketch, held, pieces):
 
 
 def trim_piece(sketch, geo, point):
+    """_trim_piece, with a point held at the middle of the arc being cut let go first and
+    held again only where it is still at the middle of what is left (sketch_arc_middle)."""
+    from . import sketch_arc_middle
+
+    records = sketch_arc_middle.release(sketch, [geo])
+    result = _trim_piece(sketch, geo, point)
+    sketch_arc_middle.rehold(sketch, records)
+    return result
+
+
+def _trim_piece(sketch, geo, point):
     """Trim the piece of curve `geo` at `point` as the preview shows it (sketch_build.piece:
     between the nearest real curves on each side; a spline's control circles and other
     helpers never cut: sketch_build.internal_geometry; nor does a curve lying along it). The

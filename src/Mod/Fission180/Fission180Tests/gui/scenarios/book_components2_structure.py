@@ -219,7 +219,7 @@ def b_followed():
     k.box_is("the copy's Housing stayed", rows(copy).get("Housing"), [100, 0, 0, 140, 30, 10])
 
 
-# -- C: a part of the copy cannot be moved on its own ----------------------------------------------
+# -- C: a part of a pattern's copy cannot be moved on its own ---------------------------------
 def c_move():
     h.click_empty()
     h.fit()
@@ -251,7 +251,7 @@ def c_refused():
     text = p.message.text() + " " + p.info.text()
     h.check(
         "a part of the copy is refused, with the reason and what to do",
-        "is part of the copy Stator:2" in text and "in the original" in text,
+        "is part of Stator:2, which a pattern places" in text and "in the original" in text,
         text,
     )
     h.check("nothing is picked", not p.options.get("components"), p.options.get("components"))

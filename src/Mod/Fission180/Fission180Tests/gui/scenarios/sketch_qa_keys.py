@@ -12,8 +12,13 @@ R2 L, click the origin, type 20, Enter (in FreeCAD's field): a 20 mm line, and t
    of a unit stay in the field, M does not start Move).
 R3 Esc right after typing (FreeCAD keeps Esc in its field for two seconds): the tool
    stops, the sketch stays open.
-R4 C, click, type 10, Enter: a circle 10 wide. L while the circle's field has the
-   keyboard: the line tool starts (Fusion switches tools with their keys at any time).
+R4 C, click, type 10, Enter: a circle 10 wide. L while the next circle's field has the
+   keyboard goes into the box as the start of a parameter's name (Fusion: while a value box
+   is shown the keys go to it, letters too; Fission 180's own tools' boxes and, since the
+   known issue "a new parameter cannot be made in the value box" was fixed, FreeCAD's
+   too): the text box for a name opens, the circle tool still runs. Esc closes the text
+   box, a second Esc stops the circle tool (the half circle goes), then L starts the line
+   tool; before its first click (no value box yet) C switches to the circle tool.
 R5 Select a line, M: Move/Copy starts; Esc, Esc. Select a line, Del: it goes; Ctrl+Z.
 R7 Double-click the 12 dimension: the value box has the keyboard; arrow keys and Page Up
    (which the box does not use) do nothing; type 14, Enter: the line is 14 long.
@@ -220,22 +225,64 @@ def r_l_in_field():
     si.key("l")
 
 
-def r_switched():
+def r_name_box():
     session = sketch_session()
+    box = session.names.box if session is not None else None
     h.check(
-        "R4: L in the circle's field starts the line tool",
-        recent_command() == "Fission180_SketchLine",
-        # Failed once, only on a built Fission 180 (GitHub, 2026-10-12): say what L did.
-        "last command %s; keyboard before L: %s, now: %s; the field saw: %r"
+        "R4: L in the circle's field opens the text box for a parameter's name",
+        box is not None and box.isVisible() and box.text() == "l",
+        "box %r; keyboard before L: %s, now: %s; the field saw: %r"
         % (
-            recent_command(),
+            box and box.text(),
             s.get("focus_before_l"),
             si.focus_class(),
             session.last_letter if session is not None else "no sketch",
         ),
     )
-    h.check("R4: a drawing tool runs", si.drawing())
+    h.check("R4: ...and the circle tool still runs", si.drawing())
+    si.key(QtCore.Qt.Key_Escape)
+
+
+def r_name_closed():
+    session = sketch_session()
+    h.check("R4: Esc closes the text box", session is not None and session.names.box is None)
+    h.check("R4: ...and only it: the circle tool still runs", si.drawing())
+    si.key(QtCore.Qt.Key_Escape)
+
+
+def r_circle_stopped():
+    h.check("R4: a second Esc stops the circle tool", not si.drawing())
     h.check("R4: the half circle goes", len(s["sk"].Geometry) == 3, s["sk"].Geometry)
+    si.key("l")
+
+
+def r_switched():
+    h.check(
+        "R4: then L starts the line tool",
+        recent_command() == "Fission180_SketchLine",
+        "last command %s; keyboard: %s" % (recent_command(), si.focus_class()),
+    )
+    h.check("R4: a drawing tool runs", si.drawing())
+    session = sketch_session()
+    if session is not None:
+        session.last_letter = ""
+    s["focus_before_c"] = si.focus_class()
+    si.key("c")
+
+
+def r_key_before_click():
+    session = sketch_session()
+    h.check(
+        "R4: before the first click (no value box yet) C switches to the circle tool",
+        recent_command() == "Sketcher_CreateCircle"
+        and (session is None or session.names.box is None),
+        "last command %s; keyboard before C: %s; the field saw: %r"
+        % (
+            recent_command(),
+            s.get("focus_before_c"),
+            session.last_letter if session is not None else "no sketch",
+        ),
+    )
     si.key(QtCore.Qt.Key_Escape)
 
 
@@ -376,7 +423,11 @@ h.run(
             r_diameter,
             r_circle_check,
             r_l_in_field,
+            r_name_box,
+            r_name_closed,
+            r_circle_stopped,
             r_switched,
+            r_key_before_click,
             r_stopped,
             r_select_first,
             r_move,

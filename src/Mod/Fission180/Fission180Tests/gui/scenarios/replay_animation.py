@@ -391,6 +391,7 @@ def i_settings():
     a.choose("scope", "Current Storyboard")
     a.choose("size", "640 x 360")
     a.choose("fps", "%d frames a second" % FPS)
+    a.choose("format", "AVI video (Motion JPEG)")
     a.type_text("path", S["avi"])
 
 

@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Shells of parts with rounded edges (the 2026-12-17 bug hunt), in real FreeCAD without a
+window: run by Fission180Tests/unit/test_shell_rim_freecad.py. Each check prints
+"shell rim OK|BAD <what>", and the last line "shell rim done <n> checks, <m> bad".
+
+A box 40 x 30 x 10 with rounds r on its 4 top edges has the volume
+Vf = LWH - r^2 (1 - pi/4) 2 (L + W) + 4 r^3 (5/3 - pi/2). Shelled t inside with the flat top
+(or the bottom) taken away it is Vf(40, 30, 10, r) - Vf(40 - 2t, 30 - 2t, 10 - 2t, r - t)
+minus the slab between the opening and the part shrunk by t: (40 - 2r)(30 - 2r) t for the top,
+(40 - 2t)(30 - 2t) t for the bottom. OpenCASCADE's thick solid gave up on both (every wall
+"too thick" or "cannot be made", even 0.5 mm)."""
+
+import math
+
+CHECKS = []
+
+
+def _print(ok, what):
+    CHECKS.append(bool(ok))
+    print("shell rim %s %s" % ("OK" if ok else "BAD", what), flush=True)
+
+
+def _vf(length, width, height, r):
+    spandrel = r * r * (1.0 - math.pi / 4.0)
+    corner = r**3 * (5.0 / 3.0 - math.pi / 2.0)
+    return length * width * height - spandrel * 2 * (length + width) + 4 * corner
+
+
+def _open(t, r, top):
+    slab = (40 - 2 * r) * (30 - 2 * r) * t if top else (40 - 2 * t) * (30 - 2 * t) * t
+    return _vf(40, 30, 10, r) - _vf(40 - 2 * t, 30 - 2 * t, 10 - 2 * t, r - t) - slab
+
+
+def _face(shape, z):
+    """The name of the flat face of `shape` whose normal is (0, 0, z)."""
+    from fission180 import shelling
+
+    for i, face in enumerate(shape.Faces, start=1):
+        normal = shelling._plane_normal(face)
+        if normal is not None and abs(normal.z - z) < 1e-9:
+            return "Face%d" % i
+    return None
+
+
+def _rounded_box(r=2.0):
+    import Part
+
+    box = Part.makeBox(40, 30, 10)
+    return box.makeFillet(r, [e for e in box.Edges if e.BoundBox.ZMin > 9.99])
+
+
+def _try(shape, names, options):
+    from fission180 import shelling
+
+    try:
+        return shelling.trial(shape, names, options), ""
+    except shelling.ShellError as exc:
+        return None, str(exc)
+
+
+def check_open_box():
+    from fission180 import shelling
+
+    part = _rounded_box()
+    for top in (True, False):
+        name = _face(part, 1 if top else -1)
+        where = "top" if top else "bottom"
+        for t in (0.5, 1.0, 1.5, 1.9):
+            for kind in ("sharp", "rounded"):
+                result, why = _try(part, [name], {"inside": t, "shell_type": kind})
+                want = _open(t, 2.0, top)
+                got = result.Volume if result is not None else None
+                _print(
+                    got is not None and abs(got - want) < 1e-6 * want and result.isValid(),
+                    "open %s, %s %g mm: %s (want %.6f) %s" % (where, kind, t, got, want, why),
+                )
+        result, why = _try(part, [name], {"inside": 2.5})
+        _print(
+            result is None and ("too thick" in why or "cannot be made" in why),
+            "open %s, 2.5 mm under 2 mm rounds: refused (%s)" % (where, why),
+        )
+        _print(
+            shelling.needs_own_feature([name], {"direction": "inside", "inside": 1.0}, part),
+            "open %s: Fission 180's own step (FreeCAD's Thickness gives up)" % where,
+        )
+
+
+def check_plain_box():
+    import Part
+
+    from fission180 import shelling
+
+    box = Part.makeBox(40, 30, 10)
+    name = _face(box, 1)
+    result, why = _try(box, [name], {"inside": 2.0})
+    want = 12000 - 36 * 26 * 8
+    _print(result is not None and abs(result.Volume - want) < 1e-6, "plain box: %s" % why)
+    _print(
+        not shelling.needs_own_feature([name], {"direction": "inside", "inside": 2.0}, box),
+        "plain box: FreeCAD's own Thickness, as before",
+    )
+
+
+def check_rounded_all_round():
+    import Part
+
+    box = Part.makeBox(40, 30, 10)
+    part = box.makeFillet(2, box.Edges)
+    name = _face(part, 1)
+    result, why = _try(part, [name], {"inside": 1.0})
+    _print(result is not None and result.isValid(), "rounded all round, open top: %s" % why)
+
+
+def check_inside_corners():
+    """A sharp wall equals the rounded one only on a part with no inside corner."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import shelling
+
+    box = Part.makeBox(40, 30, 10)
+    step = Part.makeBox(40, 30, 10).cut(Part.makeBox(20, 30, 5, App.Vector(20, 0, 5)))
+    _print(not shelling._sharp_edges(box, concave=True), "a box has no inside corner")
+    _print(shelling._sharp_edges(step, concave=True), "a stepped block has one")
+    name = _face(step, -1)
+    sharp, _w1 = _try(step, [name], {"inside": 1.0, "shell_type": "sharp"})
+    rounded, _w2 = _try(step, [name], {"inside": 1.0, "shell_type": "rounded"})
+    _print(
+        sharp is not None and rounded is not None and sharp.Volume - rounded.Volume > 1.0,
+        "stepped block: sharp and rounded inside walls differ (%s, %s)"
+        % (sharp and sharp.Volume, rounded and rounded.Volume),
+    )
+
+
+def check_half_pipe():
+    import FreeCAD as App
+    import Part
+
+    # (the half with x >= 0: its flat side faces -x)
+    arc = Part.ArcOfCircle(Part.Circle(App.Vector(0, 0, 0), App.Vector(0, 1, 0), 20), 0, math.pi)
+    line = Part.LineSegment(arc.EndPoint, arc.StartPoint)
+    face = Part.Face(Part.Wire([arc.toShape(), line.toShape()]))
+    pipe = face.extrude(App.Vector(0, 60, 0))
+    names = []
+    for i, f in enumerate(pipe.Faces, start=1):
+        try:
+            if f.Surface.__class__.__name__ == "Plane" and abs(f.normalAt(0, 0).x) > 0.99:
+                names.append("Face%d" % i)
+        except Exception:
+            pass
+    sharp, why = _try(pipe, names, {"inside": 1.0, "shell_type": "sharp"})
+    want = math.pi * (400 - 19**2) / 2 * 58 + math.pi * 400
+    _print(
+        sharp is not None and abs(sharp.Volume - want) < 1e-6 * want,
+        "half pipe open at its flat side, Sharp: built as the rounded walls (%s, want %.4f) %s"
+        % (sharp and sharp.Volume, want, why),
+    )
+
+
+def check_outside_message():
+    part = _rounded_box()
+    name = _face(part, -1)
+    result, why = _try(part, [name], {"direction": "outside", "outside": 1.0})
+    _print(
+        result is None and "Choose Shell Type Rounded" in why and "thinner" not in why,
+        "outside Sharp on the rounded box open at the bottom: says to choose Rounded (%s)" % why,
+    )
+    result, why = _try(
+        part, [name], {"direction": "outside", "outside": 1.0, "shell_type": "rounded"}
+    )
+    _print(result is not None and result.isValid(), "... and Rounded is built (%s)" % why)
+
+
+def main():
+    for check in (
+        check_open_box,
+        check_plain_box,
+        check_rounded_all_round,
+        check_inside_corners,
+        check_half_pipe,
+        check_outside_message,
+    ):
+        try:
+            check()
+        except Exception as exc:  # a check that cannot run is a failure, named
+            _print(False, "%s raised %r" % (check.__name__, exc))
+    print("shell rim done %d checks, %d bad" % (len(CHECKS), CHECKS.count(False)), flush=True)

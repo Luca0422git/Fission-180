@@ -143,8 +143,18 @@ can give that sort of error". So in Fission 180 (shared helper `fission180/value
 In SURFACE > Thicken (and SOLID's Thicken): the thickness, both ways. Thicken now also
 refuses an inward thickness that would fold a curved face over itself (OpenCASCADE made a
 "valid" solid through the axis: a round wall of radius 10 thickened 50 inward gave 47124
-mm3). Not held yet: Offset, Extend, the surface Extrude's taper (their refusals stay).
-Scenario `limits_thicken`.
+mm3). Scenario `limits_thicken`.
+
+Since the surface bug hunt (2026-12-18) the same holds in Offset (the distance), Extend (the
+distance), Ruled (the distance) and the surface Extrude (Taper Angle and Taper Angle Two;
+`surface_ui._HeldNumber`, shared with Thicken). Each of them also refuses, with the reason,
+what OpenCASCADE built wrong and called valid: a Sharp Offset of a round face towards its
+centre past its radius (a cylinder of radius 10 offset -15 came out of radius 5, -25 of
+radius 15, -10 a face of no area; a sphere of radius 10 offset -12 of radius 2), an open arc
+tapered past its centre (radius 10, 60 degrees over 20 mm: an arc of radius 24.6 on the far
+side), a Ruled band into a round edge past its centre (30 mm into a disc of radius 10: a band
+out to radius 20; exactly 10 gave OpenCASCADE's bare "Standard_ConstructionError"). Scenario
+`limits_offset_extend`, headless `surface_hunt_check`.
 
 ## Part 2: Extrude, Revolve, Sweep and Loft options (wave 5, branch `sf/surface-2`)
 
@@ -262,6 +272,7 @@ is undone or rolled back; the icon follows.
 | Chain Selection / Enable Chaining: one click takes the connected curves (profiles, boundaries) or the tangent ones (paths, faces, edges) | Same: on by default (the API's default `isChainSelection = True`); off: one curve or face per click | A |
 | Origin planes and axes can be clicked where a box takes them | Same: the big origin squares / axis lines are drawn while such a box is blue (the view does not move) | A |
 | A sketch curve lying on a face is picked rather than the face | Same: a click within a few pixels of a shown sketch curve takes the curve (FreeCAD's selection gives the face) | G |
+| A circle is one curve: a click anywhere on it picks it | Same: FreeCAD puts a seam point on every circle (at 0 degrees, on sketch circles and round edges alike); a click on it means the circle where a box takes curves or edges and no points (the surface bug hunt, 2026-12-18: Ruled refused it, "Edges takes sketch curves"; scenario `limits_offset_extend`) | A |
 | Live preview; arrows and angle handles to drag, with a value box | Same: handles drawn on top of the design, a value box beside each (formulas too) | A |
 | A pick or value that cannot work: the dialog says why, OK waits | Same: a hint (blue) for what is missing, a reason (red) with what to try; nothing in the Report view | G |
 | OK, Cancel, Esc, Ctrl+Z; one undo step | Same | A |

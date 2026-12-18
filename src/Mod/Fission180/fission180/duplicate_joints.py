@@ -14,6 +14,16 @@ the occurrence's copy of the open joint's snap to the clicked one (the occurrenc
 component 1 of a Joint does); the other selected components' occurrences keep where they
 were relative to it, and the enclosed joints (and Rigid Groups that hold two or more of the
 selected components together) are made again between the occurrences.
+
+An open joint whose side on the picked components is "as built" (it stores where the
+component stood, not a face, an edge or a corner of it) is duplicated too when its other
+side is on geometry: INSERT > Hardware holds each part with such a joint, as built on the
+part and on the round edge of its hole. Each copy then stands at the clicked place as the
+original stands at that edge (the same way out of the part), held by a new as-built joint
+of the same type on the clicked place (Fusion's Duplicate With Joints takes any component
+with a joint, fasteners from its library included; up to 0.1.0-beta.4.5.0 such a screw was
+refused). Enclosed as-built joints (a nut held to its screw) are made again between the
+copies, where they stand.
 """
 
 import FreeCAD as App
@@ -79,6 +89,8 @@ def check(members, joint, side):
             m.Label for m in members
         )
     record = _record(joint, side)
+    if record.get("kind") == "asbuilt" and _on_geometry(_record(joint, 1 - side)):
+        return ""  # placed where it stands against a face or an edge (a Hardware part)
     if record.get("kind") in ("asbuilt", "origin") or not record:
         return (
             "%s is not made on a face, an edge or a corner of %s (an as-built joint or a "
@@ -86,6 +98,17 @@ def check(members, joint, side):
             % (joint.Label, _part(joint, side).Label)
         )
     return ""
+
+
+def _on_geometry(record):
+    """True for a side stored on a face, an edge or a corner (found again on new geometry)."""
+    return bool(record) and record.get("kind") not in ("asbuilt", "origin")
+
+
+def as_built(joint, side):
+    """True when the joint's side on the picked components is stored as built (where the
+    component stood) and its other side is on geometry: a Hardware part's joint."""
+    return _record(joint, side).get("kind") == "asbuilt" and _on_geometry(_record(joint, 1 - side))
 
 
 def _part(joint, side):
@@ -170,6 +193,86 @@ def duplicate(doc, members, joint, side, pick, snap):
         raise
 
 
+def _copy_limits(source, target):
+    lim = joints.limits(source)
+    try:
+        joints.set_limits(target, angle=lim["angle"], slide=lim["slide"])
+    except Exception:
+        pass
+
+
+def _outward(obj, element, frame):
+    """+1 when the frame's Z points out of the part at the place (the side with no
+    material: hardware_place reads holes, round edges and flat faces), -1 into it, 0 when
+    that cannot be told."""
+    from . import hardware_place
+
+    try:
+        place = hardware_place.spot(obj, element, App.Vector(frame.Base))
+        z = frame.Rotation.multVec(App.Vector(0, 0, 1))
+        dot = z.dot(App.Vector(place["normal"]))
+    except Exception:
+        return 0
+    if abs(dot) < 1e-6:
+        return 0
+    return 1 if dot > 0 else -1
+
+
+def _place_as_built(joint, side, pick, snap):
+    """The move that takes the original's place at its joint origin (on the part outside the
+    selection) to the clicked place: the copies stand there as the original stands at its
+    edge. The clicked place is turned round when its Z points the other way out of the part
+    than the original's (a round edge's Z follows how the edge runs, which differs between
+    holes)."""
+    old = joints.jcs_global(joint, 1 - side)
+    new = joints._snap_frame(pick, snap)
+    ref = joint.Reference2 if side == 0 else joint.Reference1
+    record = _record(joint, 1 - side)
+    owner = joints.shape_owner(ref)
+    element = record.get("element") or joints.element_name(ref[1][0])
+    was = _outward(owner, element, old) if owner is not None else 0
+    now = _outward(pick.obj, pick.element, new)
+    if was * now < 0:
+        new = new.multiply(App.Placement(App.Vector(), App.Rotation(App.Vector(1, 0, 0), 180)))
+    return new.multiply(old.inverse())
+
+
+def _enclosed_copy(doc, enclosed, copies):
+    """The joint between two of the copies that repeats `enclosed` (between two originals)."""
+    kind = joints.fusion_type(enclosed)
+    sides = [_record(enclosed, 0), _record(enclosed, 1)]
+    if any(r.get("kind") == "asbuilt" for r in sides):
+        # as built (a nut held to its screw): the copies already stand as the originals do
+        a = copies[joints.part1(enclosed).Name]
+        b = copies[joints.part2(enclosed).Name]
+        origin = next((i for i in (0, 1) if _on_geometry(sides[i])), None)
+        pick = snap = None
+        if origin is not None:
+            pick, snap = _moved_pick(enclosed, origin, copies)
+            snap = _snap_of(pick, snap)
+        new = joints.create_as_built_joint(doc, kind, a, b, pick, snap)
+        _copy_limits(enclosed, new)
+        return new
+    a = _moved_pick(enclosed, 0, copies)
+    b = _moved_pick(enclosed, 1, copies)
+    new = joints.create_joint(doc, kind, a[0], a[1], b[0], b[1])
+    _copy_settings(enclosed, new)
+    joints.refresh_placements(new)
+    return new
+
+
+def _snap_of(pick, snap):
+    """The snap candidate of `pick` that a stored snap names (with its frame), else the
+    stored snap itself."""
+    try:
+        for found in joints.snap_candidates(pick):
+            if found["kind"] == snap.get("kind") and found.get("at", "") == snap.get("at", ""):
+                return found
+    except Exception:
+        pass
+    return snap
+
+
 def _take_back(doc, copies, made):
     for new in reversed(made):
         try:
@@ -196,26 +299,30 @@ def _duplicate(doc, members, joint, side, pick, snap, copies, made):
         )
     doc.recompute()  # the occurrences' copies take their shapes
     inside = _part(joint, side)
-    pick1, snap1 = _moved_pick(joint, side, copies)
     kind = joints.fusion_type(joint)
-    made.append(joints.create_joint(doc, kind, pick1, snap1, pick, snap))
-    _copy_settings(joint, made[0])
     copy_inside = copies[inside.Name]
-    before = joints.global_placement(copy_inside)
-    joints.align(made[0], first=True)
-    moved = joints.global_placement(copy_inside).multiply(before.inverse())
-    for member in members:  # the others keep where they were, relative to it
-        if member is inside:
-            continue
-        other = copies[member.Name]
-        joints.set_global_placement(other, moved.multiply(joints.global_placement(other)))
+    if as_built(joint, side):
+        moved = _place_as_built(joint, side, pick, snap)
+        for member in members:  # every copy where its original stands, relative to the edge
+            other = copies[member.Name]
+            joints.set_global_placement(other, moved.multiply(joints.global_placement(other)))
+        a, b = (copy_inside, pick.part) if side == 0 else (pick.part, copy_inside)
+        made.append(joints.create_as_built_joint(doc, kind, a, b, pick, snap))
+        _copy_limits(joint, made[0])
+    else:
+        pick1, snap1 = _moved_pick(joint, side, copies)
+        made.append(joints.create_joint(doc, kind, pick1, snap1, pick, snap))
+        _copy_settings(joint, made[0])
+        before = joints.global_placement(copy_inside)
+        joints.align(made[0], first=True)
+        moved = joints.global_placement(copy_inside).multiply(before.inverse())
+        for member in members:  # the others keep where they were, relative to it
+            if member is inside:
+                continue
+            other = copies[member.Name]
+            joints.set_global_placement(other, moved.multiply(joints.global_placement(other)))
     for enclosed in enclosed_joints(members):
-        a = _moved_pick(enclosed, 0, copies)
-        b = _moved_pick(enclosed, 1, copies)
-        new = joints.create_joint(doc, joints.fusion_type(enclosed), a[0], a[1], b[0], b[1])
-        _copy_settings(enclosed, new)
-        joints.refresh_placements(new)
-        made.append(new)
+        made.append(_enclosed_copy(doc, enclosed, copies))
     for group, inside in enclosed_groups(members):
         held = joints.create_rigid_group(
             doc, [copies[m.Name] for m in inside], bool(getattr(group, "IncludeChildren", True))

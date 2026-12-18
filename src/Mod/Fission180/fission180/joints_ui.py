@@ -1540,6 +1540,11 @@ class JointPanel(_JointsPanel):
     icon = "joint"
     needs_pick = (NeedsPick,)
     hover_boxes = ("comp1", "comp2")
+    # Every box takes a snap on a part (a face, edge or corner, a joint origin): a
+    # construction plane or axis drawn in front of a part lets the click and the hover
+    # through to it (planes_aside.py; known issue "Construction geometry can be in the way":
+    # J took the plane as the joint origin)
+    planes_aside = True
     last = None
 
     def __init__(self, doc, feature=None, show_motion=False):
@@ -2268,6 +2273,7 @@ class JointOriginPanel(_JointsPanel):
     icon = "joint_origin"
     needs_pick = (NeedsPick,)
     hover_boxes = ("snap",)
+    planes_aside = True  # its snap is on a part too (see JointPanel)
     last = None
 
     def __init__(self, doc, feature=None):

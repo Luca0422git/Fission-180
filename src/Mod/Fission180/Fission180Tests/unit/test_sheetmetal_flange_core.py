@@ -134,5 +134,33 @@ class RuleListTests(unittest.TestCase):
         self.assertEqual(core.display_value(rule, "bend_radius"), "Thickness")
 
 
+class SharpFoldTests(unittest.TestCase):
+    """A Brake Form lofted flange's sharp folds on the flat pattern
+    (sheetmetal_core.sharp_fold_allowance; golden sm_flat_lofted_brake_*)."""
+
+    def test_a_right_angle_fold_matches_a_bent_l_angle(self):
+        # inside faces 20 + 20: 40 + pi/2 (1 + 0.44) - 2 x 1 x tan 45 = 40.26195
+        d = core.sharp_fold_allowance(math.pi / 2, 1.0, 1.0, 0.44, True)
+        self.assertAlmostEqual(40 + d, 40.26195, places=5)
+        # outside faces 21 + 21 give the same flat (setback (R + T) tan 45 = 2 each)
+        d = core.sharp_fold_allowance(math.pi / 2, 1.0, 1.0, 0.44, False)
+        self.assertAlmostEqual(42 + d, 40.26195, places=5)
+
+    def test_the_k_factor_and_a_zero_radius(self):
+        d = core.sharp_fold_allowance(math.pi / 2, 1.0, 1.0, 0.3, True)
+        self.assertAlmostEqual(40 + d, 40.04204, places=5)
+        # no radius: only the neutral layer's arc, K T x angle
+        d = core.sharp_fold_allowance(math.radians(30), 0.0, 2.0, 0.5, True)
+        self.assertAlmostEqual(d, math.radians(30) * 1.0)
+
+    def test_both_faces_agree_at_any_angle(self):
+        for deg in (5, 30, 60, 120, 170):
+            a = math.radians(deg)
+            inside = core.sharp_fold_allowance(a, 1.5, 2.0, 0.4, True)
+            outside = core.sharp_fold_allowance(a, 1.5, 2.0, 0.4, False)
+            # the outside faces are 2 T tan(a / 2) longer than the inside ones
+            self.assertAlmostEqual(inside, outside + 2 * 2.0 * math.tan(a / 2), places=9)
+
+
 if __name__ == "__main__":
     unittest.main()

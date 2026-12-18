@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 568 / 714 (79.6%)**
+**Fusion commands present: 571 / 714 (80.0%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **568 / 643 (88.3%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **571 / 643 (88.8%)**.
 
 What the number means:
 
@@ -88,14 +88,14 @@ What the number means:
 | | MODIFY | 10 | 10 | 100.0% |
 | | CONSTRAINTS | 13 | 12 | 92.3% |
 | | FINISH SKETCH | 1 | 1 | 100.0% |
-| **DRAWING** | all | **49** | **44** | **89.8%** |
+| **DRAWING** | all | **49** | **47** | **95.9%** |
 | | CREATE | 8 | 7 | 87.5% |
 | | MODIFY | 5 | 5 | 100.0% |
 | | GEOMETRY | 4 | 4 | 100.0% |
 | | DIMENSIONS | 12 | 11 | 91.7% |
-| | TEXT | 3 | 2 | 66.7% |
-| | SYMBOLS | 4 | 3 | 75.0% |
-| | TABLES | 6 | 5 | 83.3% |
+| | TEXT | 3 | 3 | 100.0% |
+| | SYMBOLS | 4 | 4 | 100.0% |
+| | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
 | **SIMULATION SETUP** | all | **24** | **16** | **66.7%** |
@@ -210,13 +210,10 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Project / Include > Intersection Curve (not sure)
 - CONSTRAINTS > AutoConstrain (not sure)
 
-### DRAWING (5)
+### DRAWING (2)
 
 - CREATE > Create Sketch (not sure)
 - DIMENSIONS > Arrange Dimensions
-- TEXT > Hole and Thread Note (not sure)
-- SYMBOLS > Welding Symbol (not sure)
-- TABLES > Hole Table (not sure)
 
 ### SIMULATION SETUP (7)
 
@@ -342,7 +339,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:plastic`: Assign Plastic Rule, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
 - `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
-- `tab:drawing`: Bend Note, Bend Table
+- `tab:drawing`: Title Block Layout, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
 - `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
@@ -351,7 +348,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `quick`: Menu, New, Open
 - `nav`: Theme, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
 - `marking`: Set Orbit Center, Reset Orbit Center
-- `sketch-marking`: Toggle Driven, Aligned, Horizontal, Vertical
+- `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:document`: Create Drawing
 - `browser:sheet_metal_rule`: Sheet Metal Rules
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
@@ -379,4 +376,4 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `timeline:playback`: Timeline settings
 - `viewcube`: Set Current View as Home
 - `workspace`: Drawing, View
-- `sheets`: Move Left, Move Right
+- `sheets`: Sheet Settings..., Move Left, Move Right
