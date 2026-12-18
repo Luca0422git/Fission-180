@@ -67,11 +67,11 @@ Done: 2 toolpaths of Setup1 generated (Face1, 2D Contour1).
    "tool": "#1 - 10 mm flat end mill",
    "state": "valid",
    "toolpath": {
-    "cut_length": 1473.0,
+    "cut_length": 1839.0,
     "rapid_length": 17.0,
-    "time_s": 87.67,
+    "time_s": 109.2,
     "min_cut_z": -2.0,
-    "bounds": [5.0, 5.0, -2.0, 99.0, 59.0, 15.0]
+    "bounds": [0.0, 0.0, -2.0, 104.0, 64.0, 15.0]
    }
   },
   {
