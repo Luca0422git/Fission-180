@@ -611,12 +611,47 @@ def _fall_through(view, gl, pos, refused, radius=None):
             radius = float(App.ParamGet(VIEW_PARAMS).GetFloat("PickRadius", 5.0))
         except Exception:
             radius = 5.0
+    if _is_glyph_info(refused):
+        return _behind_glyphs(view, gl, pos, radius)
     if short.startswith(("Vertex", "Edge")):
         found = _same_object(view, gl, pos, refused, radius)
         if found is not None:
             return found
     if short.startswith(("Vertex", "Edge", "Face")):
         return _sketch_on(view, gl, pos, refused, radius)
+    return None
+
+
+def _is_glyph_info(info):
+    """The pick is an origin or construction plane or axis (drawn over the parts)."""
+    try:
+        from . import profile_pick
+
+        obj = _pick_object(info)
+        return obj is not None and profile_pick.is_glyph(obj)
+    except Exception:
+        return False
+
+
+def _behind_glyphs(view, gl, pos, radius):
+    """_fall_through for a refused origin or construction plane or axis: what the open
+    command takes behind it. Fusion's commands pick only what they take, so a plane or an
+    axis drawn over the part lets the click through to the face, edge or corner behind it
+    (known issue "Construction geometry can be in the way"; Project and Include 3D Geometry
+    do the same in a sketch: sketch_tools_ui._GlyphClicks). Planes and axes are looked
+    through; the first other thing under the mouse decides (a body in front still hides
+    what is behind it): taken, or what the command takes on it (a refused corner's edge)."""
+    for info in _infos_at(view, gl, pos, radius):
+        if not info.get("Object"):
+            continue
+        if _is_glyph_info(info):
+            continue
+        if not info.get("Component"):
+            return None
+        kind = _kind_of_info(info)
+        if _dialog_allows(info) and (kind is None or filters().allows(kind)):
+            return _element_of(info)
+        return _fall_through(view, gl, pos, info, radius)
     return None
 
 
