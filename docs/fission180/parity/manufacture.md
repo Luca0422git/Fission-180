@@ -103,7 +103,7 @@ fingerprint of the model, the setup and the options.
 | Slot | `Path.Op.Slot` | |
 | Trace, Engrave | `Path.Op.Engrave` | Fusion's Engrave is a V-carve of closed shapes; here the tool's centre follows the edges at the Bottom Height |
 | 2D Chamfer | `Path.Op.Deburr` | Width and tip offset; FreeCAD works the depth out itself |
-| Bore, Circular | `Path.Op.Helix` on a circular edge of each hole | Pitch = StepDown; a tool as wide as the hole is refused before FreeCAD is asked |
+| Bore, Circular | `Path.Op.Helix` on a circular edge of each hole | Pitch = StepDown; a tool as wide as the hole is refused before FreeCAD is asked. FreeCAD's Helix goes down to the hole's top and across to the helix's start at rapid speed: under the default 1 mm of stock above the part that was a rapid move into material (found by the beginner's run through, 2026-12-18). Below the Feed Height those moves are fed (`manufacture_core.feeds_below`), as Fusion feeds down from there; saved toolpaths need regenerating |
 | Drill | `Path.Op.Drilling` with `Locations` (one FreeCAD operation per depth group) | G81 / G82 / G73 / G83 |
 | 3D Adaptive Clearing | `Path.Op.Adaptive` with ModelAwareExperiment | FreeCAD marks it experimental: the dialog and the browser say so and point at Simulate (`manufacture_core.EXPERIMENTAL`) |
 | 3D Pocket Clearing | `Path.Op.Pocket` | |

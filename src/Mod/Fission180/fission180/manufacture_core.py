@@ -1941,6 +1941,15 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            # FreeCAD's Helix goes down to the hole's top and across to the helix's start at
+            # rapid speed: with stock above the hole's top (or the top of a blind hole's
+            # material) that was a rapid move into material. Below the Feed Height they are
+            # fed (feeds_below, after the engine), as Fusion feeds down from there
+            parts[-1]["feed_below"] = {
+                "z": h["feed"],
+                "plunge": float(speeds["plunge_feed"]),  # mm/min
+                "cut": float(speeds["cutting_feed"]),
+            }
     elif kind == "drill":
         cycle = passes["cycle"]
         peck = passes.get("peck_depth")
@@ -2442,6 +2451,37 @@ def tap_feeds(gcode, feed):
         cmds = [c for c, _p, _n in iter_gcode(raw)]
         if any(c in ("G84", "G74") for c in cmds):
             raw = _F_WORD.sub("", raw).rstrip() + " F%.6f" % float(feed)
+        out.append(raw)
+    return "\n".join(out)
+
+
+def feeds_below(gcode, z, plunge, cut):
+    """A toolpath (FreeCAD's G-code) with no rapid move below the height `z`: a G0 that goes
+    down below it, or moves there, is fed instead: straight down at `plunge`, otherwise at
+    `cut` (the toolpath's own feed unit)."""
+    out = []
+    pos = [None, None, None]
+    mode = None
+    for raw in str(gcode).splitlines():
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES:
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if cmd is not None:
+            mode = cmd
+        start = list(pos)
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd in MOTION:
+                pos[i] = params[letter]
+        if cmd == "G0" and pos[2] is not None and pos[2] < z - 1e-9 and None not in start:
+            sideways = any(abs(pos[i] - start[i]) > 1e-9 for i in range(2))
+            feed = cut if sideways else plunge
+            raw = "G1 F%.6f X%.6f Y%.6f Z%.6f" % (feed, pos[0], pos[1], pos[2])
+            mode = "G1"
         out.append(raw)
     return "\n".join(out)
 

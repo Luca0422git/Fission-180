@@ -485,6 +485,38 @@ def _more_checks(cam, core, leads):
 
     import Part
 
+    # -- Bore / Circular with stock above the hole (the default 1 mm): no rapid into it -------
+    b = _build(
+        [
+            BLOCK,
+            {
+                "op": "sf_primitive",
+                "id": "big",
+                "kind": "cylinder",
+                "plane": "XY",
+                "x": 20,
+                "y": 20,
+                "diameter": 12,
+                "height": 10,
+                "operation": "cut",
+            },
+            SETUP,
+        ]
+        + [
+            {
+                "op": "cam_operation",
+                "id": kind,
+                "setup": "s1",
+                "kind": kind,
+                "faces": {"type": "cylinder", "radius": 6, "count": 1},
+                "tool": TOOL,
+            }
+            for kind in ("bore", "circular")
+        ]
+    )
+    for kind in ("bore", "circular"):
+        _no_gouge(cam, b.objects["s1"], [b.objects[kind]], kind + " under 1 mm of stock")
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [

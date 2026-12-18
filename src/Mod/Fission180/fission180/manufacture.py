@@ -1387,7 +1387,9 @@ ENGINE_VERSION = 2
 # 0.1.0-beta.4.0.3, the scan round the part, a finer grid and every depth (manufacture_core
 # waterline_margin / waterline_sample; before: none on a tight stock, the whole wall at once).
 # contour2d 2: the patch after 0.1.0-beta.4.5.0, Fission 180's own leads (with tabs too; G41 / G42).
-KIND_VERSIONS = {"contour3d": 2, "contour2d": 2}
+# bore / circular 2: no rapid move below the Feed Height (FreeCAD's Helix rapids down to the
+# hole's top and across: into the stock above it).
+KIND_VERSIONS = {"contour3d": 2, "contour2d": 2, "bore": 2, "circular": 2}
 
 
 def result(op):
@@ -1784,6 +1786,10 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("feed_below"):
+            # (bore, circular: no rapid move below the Feed Height)
+            below = planned["feed_below"]
+            text = core.feeds_below(text, below["z"], below["plunge"] / 60.0, below["cut"] / 60.0)
         if planned.get("tap"):
             # (FreeCAD puts the tool controller's feed on the tapping cycle: one pitch a turn)
             text = core.tap_feeds(text, float(planned["tap"]["feed"]) / 60.0)
