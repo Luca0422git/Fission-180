@@ -328,17 +328,15 @@ class _Watch:
         except Exception:
             pass
 
-    def slotFinishRestoreDocument(self, doc):
-        try:
-            _ledgers[doc.Name] = Ledger()
-        except Exception:
-            pass
-
     def slotDeletedDocument(self, doc):
         try:
             _ledgers.pop(doc.Name, None)
         except Exception:
             pass
+
+
+def _opened(doc):
+    _ledgers[doc.Name] = Ledger()
 
 
 def _info(text):
@@ -362,6 +360,13 @@ def install():
         if _observer["app"] is None:
             _observer["app"] = _Watch()
             App.addDocumentObserver(_observer["app"])
+            if App.GuiUp:
+                from . import doc_opened
+
+                # a design opened or read again from its file (Revert) starts a fresh
+                # ledger: FreeCAD's undo stack starts empty (a slotFinishRestoreDocument
+                # here was never called: FreeCAD has no such Python slot)
+                doc_opened.on_opened(_opened)
     except Exception as exc:
         _info("undo ledger: %s" % exc)
 
