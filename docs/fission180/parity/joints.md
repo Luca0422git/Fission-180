@@ -290,6 +290,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | When either joint moves (drag, Drive Joints, Animate, a motion study) the other follows | Autodesk (16) | Same, both ways; the joints keep where they stand when the link is made (value 2 = ratio x value 1 + what it was) |
 | A step in the timeline and in the Joints folder | Autodesk (16) | Same ("Motion Link 1"); double-click edits it; deleting one of its joints deletes it (same undo step) |
 | A pinion turned once moves its rack one circumference | Autodesk (16) | Same; a turning joint counts whole turns (`Fission180Angle`: a joint driven to 360 reads 360, not 0) |
+| The values take a parameter ("0.394 in" from a lead, a ratio from a gear's teeth) | Forum (a gear ratio worked out in a parameter); **Guess** that Fusion's link follows it | The values take a parameter or formula and follow it (2026-12-18, `joints.LINK_FORMULAS`; the dialog lists them); after a change the link is redefined with both joints where they stand, so the new ratio counts from there (**Guess**) |
 
 ### Contact Sets (ASSEMBLE; wave 4)
 
@@ -308,6 +309,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | A playhead to look at any step | Autodesk (18) | A slider 0..100 |
 | Play, Speed, Mode Loop | Autodesk (18) | Play / Stop, Speed 0.25x..4x, Mode Play Once / Loop / Ping-Pong (**Guess**: the other mode names) |
 | Kept in a Motion Studies folder at the top of the browser | Autodesk (18) | Same (not in the timeline); the parts go back where they were when the dialog closes |
+| A motion study rendered to a video | Autodesk blog *Quick tip: Rendering Motion Studies* (2016) and courses: the Render workspace renders a motion study (cloud rendering, Rendering Gallery); Autodesk forum: no direct export from the study itself | **Save Video...** in the Motion Study dialog writes the study played once at its speed (24 frames a second, the 3D view's size) as MP4, or AVI by the file's name, with Publish Video's writer (no cloud, no rendering: the 3D view as drawn); the parts go back to the playhead's step (2026-12-18) |
 
 ### Nested components (wave 4)
 
