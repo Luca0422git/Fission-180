@@ -181,13 +181,12 @@ def _is_isolate_target(doc, obj):
 
 def _used_up_bodies(doc):
     """Bodies a Combine (without Keep Tools) has used up: Fusion takes them out of the
-    browser. While a body-tool dialog is open they stay, so they can be picked here."""
+    browser. While a body-tool dialog is open, the ones its own steps use up stay, so they
+    can be picked here; those an earlier step used up stay out (bodies.unlisted)."""
     try:
         from . import bodies
 
-        if doc.Name in bodies.PAUSED:
-            return set()
-        return bodies.consumed(doc)
+        return bodies.unlisted(doc)
     except Exception:
         return set()
 
@@ -2849,8 +2848,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         from . import components_ui
 
         types = core.BODY_TYPES if kind == "body" else core.SKETCH_TYPES
+        # a body a Combine used up is not in the design (Fusion): Show All Bodies leaves it
+        gone = _used_up_bodies(self._doc) if kind == "body" and visible else set()
         for obj in self._doc.Objects:
-            if obj.TypeId in types and obj.ViewObject is not None:
+            if obj.TypeId in types and obj.ViewObject is not None and obj.Name not in gone:
                 body_visibility.set_shown(obj, visible)
         if kind == "body":
             components_ui.ISOLATED.pop(self._doc.Name, None)

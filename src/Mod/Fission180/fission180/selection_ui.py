@@ -1029,11 +1029,15 @@ def _candidates(doc):
         objects = list(doc.Objects)
     except Exception:
         return found
+    from . import body_visibility
+
     for obj in objects:
         try:
             if obj.TypeId == core.BODY_TYPE:
                 tip = obj.Tip
-                if tip is None or not obj.ViewObject.Visibility:
+                # by its solid: a body kept on only to draw a sketch of it (a hidden body, a
+                # body a Combine used up) is not taken by a box, even with Select Through
+                if tip is None or not body_visibility.body_shown(obj):
                     continue
                 shape = obj.Shape
                 if shape.isNull():

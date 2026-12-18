@@ -130,7 +130,7 @@ def targets_of_selection(doc):
             if body not in found:
                 found.append(body)
     if not names:
-        return doc.Label, list(bodies.list_bodies(doc))
+        return doc.Label, list(bodies.present_bodies(doc))
     title = names[0] if len(names) == 1 else "%s and %d more" % (names[0], len(names) - 1)
     return title, found
 

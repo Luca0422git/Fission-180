@@ -162,7 +162,6 @@ time you start it, but treat that as a safety net, not a plan.
   or type it into the dimension afterwards.
 - **Rectangular Pattern takes its second direction from the Direction 2 box only** (Fusion takes
   two edges in a row). *Workaround:* click the Direction 2 box, then the second edge.
-- **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
 - **Duplicate With Joints refuses a screw put in by Hardware.** *Workaround:* put the other
   screws in with Hardware too ("All holes like it"), or joint the screw by hand (J) first.
 - **A mirrored component is listed as the same part number** as its original in a drawing's
