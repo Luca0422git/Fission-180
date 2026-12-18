@@ -473,10 +473,14 @@ class NewComponentPanel(taskui.Panel):
         except Exception as exc:
             self.message.setText("⚠ %s" % exc)
             return False
+        # (read before the dialog closes: finished from elsewhere, a timeline drag or another
+        # command, its widgets are gone at once and the component was left inactive with a
+        # "could not close the open dialog" warning)
+        activate = self.activate.isChecked()
         self.cleanup()
         taskui._end_transaction(self.doc)
         self._close()
-        if self.activate.isChecked() and parts:
+        if activate and parts:
             components.set_active(parts[-1], self.doc)
         else:
             body = components.active_body(self.doc)

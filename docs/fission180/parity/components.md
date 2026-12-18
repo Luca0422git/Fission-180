@@ -89,7 +89,7 @@ callers (dialogs, browser) wrap the rest in their own transaction.
 | Component row: eye, icon, name; inside: Origin, Bodies, Sketches, Construction, nested components | Same. The component's Origin folder lists the `App::Part`'s own origin planes and axes (the eye shows and hides them); Create Sketch on one of them puts the sketch on the body's plane of the same role (same place) inside the component. The root's Origin stays the active root body's (as before). |
 | The activate radio button; the active component's name is bold | A ring at the end of every component row and of the design's row, filled blue for the active one; the name is bold. Click the ring (or double-click the row) to activate. Activating a component makes its last active body the active body (bold with a dot) or, with no body yet, none: the next sketch or body is made inside it. |
 | Right-click a component: Activate, New Component, Show/Hide, Isolate / Unisolate, Find in Window, Find in Timeline, Rename, Delete (Fusion also has Ground, Rigid Group, Copy, Paste, Opacity Control, Selectable, Properties...) | Activate (not on the active one), New Component (the new one goes inside this component), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline (selects the component's step and every step inside it), Move to Component (Fission 180: a submenu with the root and the components it may go to), Rename, Delete. Joints entries belong to the Joints work. |
-| Right-click a body: Create Components from Bodies, ... | Activate Body, Create Components from Bodies (every selected body gets a component named after it, where the body was), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline, Move to Component, Rename, Delete. |
+| Right-click a body: Create Components from Bodies, ... | Activate Body, Create Components from Bodies (every selected body gets a component named after it, where the body was: a body inside a component gets one inside that component, as Fusion's API says of BRepBody.createComponent, "within the component that currently owns this body"; the AI's components_from_bodies refuses a body that is already the only one of its component, which would leave that component with nothing of its own, and get_design says which component a nested one is in), Hide / Show, Isolate / Exit Isolate, Find in Window, Find in Timeline, Move to Component, Rename, Delete. |
 | Right-click the root row: New Component, Activate ... | Activate (when a sub-component is active), New Component (at the root), Show All Bodies, Show / Hide All Sketches, Rename. |
 | Drag a body onto a component to move it there (also a component into a component) | Same, with a blue frame on the row it can be dropped on; the design's row is the root. One undo step. A component never goes into itself. Fusion refuses a drag while the timeline has errors; Fission 180 moves anyway (features keep their links; FreeCAD's PartDesign allows cross-component links). |
 | A component's eye hides and shows the component; what is inside keeps its own eyes | Hiding sets the rows under it hidden and remembers which were shown; showing it again shows only those (its origin planes and the sketches its extrudes hid stay hidden; journey_plastic). Without a memory (hidden before a reopen) it shows all but the origin, sketches and construction. |
@@ -526,10 +526,11 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
   components), then snap or dimension to the projected curve. The function to call is
   `sketch_external.project_across(sketch, object, "EdgeN")` (the drawing and dimension tools
   are the sketch builders').
-- Wave 7 (components-2): New Component shows Internal / External with External greyed (an
-  External component is a design of its own on disk, edited in place; Insert into Current
-  Design links a saved design, but cannot start an empty one or edit it in place). Create
-  Selection Set is not built (Fission 180 has no selection sets).
+- Wave 7 (components-2): New Component shows Internal / External with External greyed (it
+  would start an empty component saved as a design of its own). Insert into Current Design
+  gives an external component (linked to its saved design, out of date until Get Latest, not
+  edited in place until Break Link: parity/insert-export.md Part 4, 2026-12-18). Create
+  Selection Set is built (parity/selection.md, Selection Sets, 2026-12-18).
 - Fixed in 0.1.0-beta.4.5.1 (was a wave 7 gap): a step made on a body outside the active
   component is now listed in the active component's timeline (Part 5). Left: a step made
   before 0.1.0-beta.4.5.1 stays in its body's component's timeline (which component was
@@ -551,7 +552,8 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - A component made from bodies that existed before it (Create Components from Bodies) stays
   shown when the marker stands before its step (Fusion puts the body back at the root): hiding
   it would hide the body.
-- Sheet Metal components, External components (a component as its own file), Opacity Control,
+- Sheet Metal components, New Component > External (an empty component started as its own
+  file; Insert into Current Design gives one from a saved design), Opacity Control,
   Selectable, component colour cycling and Properties are not built.
 - A sketch that sits outside every body cannot exist in FreeCAD's PartDesign, so "a sketch at
   the root while the body goes to a component" (Fusion's Create Components from Bodies) is

@@ -213,7 +213,7 @@ def press_pull(base, faces, distance, move):
     if pieces is None:
         return None
     done = {}
-    added, removed = [], []
+    added, removed, new_pieces = [], [], []
     for piece, box, found, key in pieces:
         if key not in done:
             new = move(piece, found, distance)
@@ -225,19 +225,107 @@ def press_pull(base, faces, distance, move):
                     return None  # the change reaches the cut: the whole part it is
             done[key] = (
                 piece,
+                new,
                 grown if grown.Solids and grown.Volume >= TOL else None,
                 shrunk if shrunk.Solids and shrunk.Volume >= TOL else None,
             )
-        ref, grown, shrunk = done[key]
+        ref, new, grown, shrunk = done[key]
         shift = _corner(piece.BoundBox) - _corner(ref.BoundBox)
+        moved = new.copy()
+        moved.translate(shift)
+        new_pieces.append((moved, box))
         for changed, out in ((grown, added), (shrunk, removed)):
             if changed is not None:
-                moved = changed.copy()
-                moved.translate(shift)
-                out.append(moved)
+                bit = changed.copy()
+                bit.translate(shift)
+                out.append(bit)
+    sewn = _sewn(base, faces, distance, new_pieces)
+    if sewn is not None:
+        return sewn
     result = base
     if added:
         result = result.fuse(added)
     if removed:
         result = result.cut(removed)
     return result.removeSplitter()
+
+
+def _outside(base, boxes):
+    """The faces of `base` outside every piece's box, and the parts outside the boxes of the
+    faces that cross one (a plate's top and bottom round 100 holes): kept for the drag (the
+    cut of those big faces was 0.7 s of each step)."""
+    import FreeCAD as App
+    import Part
+
+    keep, cross = [], []
+    for face in base.Faces:
+        fb = face.BoundBox
+        hits = [b for b in boxes if b.intersect(fb)]
+        if not hits:
+            keep.append(face)
+        elif any(b.isInside(fb) for b in hits):
+            continue  # inside a piece: the piece's own faces stand for it
+        else:
+            cross.append(face)
+    if cross:
+        region = Part.Compound(
+            [
+                Part.makeBox(b.XLength, b.YLength, b.ZLength, App.Vector(b.XMin, b.YMin, b.ZMin))
+                for b in boxes
+            ]
+        )
+        for face in cross:
+            keep += face.cut(region).Faces
+    return keep
+
+
+def _on_box_side(face, box, tol=1e-7):
+    """True if `face` lies flat on a side of `box` (a face the piece was cut with)."""
+    fb = face.BoundBox
+    for low, high, side_low, side_high in (
+        (fb.XMin, fb.XMax, box.XMin, box.XMax),
+        (fb.YMin, fb.YMax, box.YMin, box.YMax),
+        (fb.ZMin, fb.ZMax, box.ZMin, box.ZMax),
+    ):
+        if high - low < tol and (abs(low - side_low) < tol or abs(low - side_high) < tol):
+            return True
+    return False
+
+
+def _sewn(base, faces, distance, new_pieces):
+    """The part made again from its faces instead of a boolean: the faces outside the pieces
+    (kept for the drag) and the new pieces' own faces (not those they were cut with), sewn
+    into one closed shell. A fuse of the plate with 100 changed bits was 1.6 s; this is about
+    0.6 s. None when the faces do not close (then the boolean is used)."""
+    import Part
+
+    try:
+        key = (base.hashCode(), tuple(f.hashCode() for f in faces), "outside")
+        kept = _KEPT.get("outside")
+        boxes = [box for _p, box in new_pieces]
+        where = tuple(
+            tuple(round(x, 9) for x in (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax))
+            for b in boxes
+        )
+        if kept is not None and kept[0] == key and kept[1].isSame(base) and kept[2] == where:
+            outside = kept[3]
+        else:
+            outside = _outside(base, boxes)
+            _KEPT["outside"] = (key, base, where, outside)
+        own = []
+        for piece, box in new_pieces:
+            own += [f for f in piece.Faces if not _on_box_side(f, box)]
+        shell = Part.Shell(outside + own)
+        shell.sewShape()
+        shells = [shell] if shell.ShapeType == "Shell" else shell.Shells
+        if len(shells) != 1 or not shells[0].isClosed():
+            return None
+        solid = Part.Solid(shells[0])
+        if solid.Volume < 0:
+            solid.reverse()
+        solid = solid.removeSplitter()
+        if len(solid.Solids) != 1:
+            return None
+        return solid  # (presspull_core.check_result checks it is valid; refused, the boolean)
+    except Exception:
+        return None

@@ -27,6 +27,15 @@ G  Sketch dimensions keep their names (d5, d6) when an earlier one is deleted; u
    redo; a new one gets the next number, never a deleted one's; a named dimension keeps its
    name; an old sketch (no names kept) shows the names it showed before; save and reopen;
    the explanation of a dimension that cannot be 0 uses the kept name.
+H  Sketch dimensions named in formulas, as in Fusion (d6 * 2): a value box and a user
+   parameter take d6 (FreeCAD's Base.Constraints[5]) and show d6 again; the Extrude follows
+   the height; a dimension of the same sketch takes one too; a dimension in its own formula
+   is refused; deleting a used dimension is refused, naming what uses it (also the AI's
+   delete of the line it is on); a constraint
+   before it deleted: FreeCAD renumbers, the formula still reads d6; a named dimension is
+   named by its name; a second old sketch with its own d6: both shown "d6 (Sketch ...)",
+   bare d6 refused with the choices, the qualified form taken; a new dimension gets the
+   design's next number; saved and opened: the same.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -512,6 +521,206 @@ def check_dimension_names():
     App.closeDocument(doc.Name)
 
 
+# -- H --------------------------------------------------------------------------------------------
+def check_dimension_formulas():
+    from fission180 import parameters as P
+    from fission180 import parameters_core as core
+    from fission180 import sketch_dimension_names as N
+
+    doc, body, sk, pad = _block("HuntH")
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 40.0))
+    sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
+    doc.recompute()
+
+    def rows(name="Base"):
+        return {r["label"]: r for r in P.model_parameters(doc) if r["object"] == name}
+
+    def pad_row():
+        return [r for r in P.model_parameters(doc) if r["object"] == "Pad"][0]
+
+    def refused(fn):
+        try:
+            fn()
+        except core.ParameterError as exc:
+            return str(exc)
+        return ""
+
+    got = P.read(doc, "d6 / 3", "length")
+    _print(
+        got.freecad == "Base.Constraints[5] / 3" and abs(got.value - 10) < 1e-9,
+        "H d6 / 3 is the height's constraint (%s = %s)" % (got.freecad, got.value),
+    )
+    _print(got.formula == "d6 / 3", "H ...shown as typed (%r)" % got.formula)
+    _print(
+        core.to_freecad("d6 * 2", P.user_names(doc)) == "Base.Constraints[5] * 2",
+        "H to_freecad spells d6 too (%s)" % core.to_freecad("d6 * 2", P.user_names(doc)),
+    )
+    P.set_model(doc, pad_row(), "d6 / 3")
+    doc.recompute()
+    _print(
+        abs(pad.Length.Value - 10) < 1e-9 and pad_row()["shown"] == "d6 / 3",
+        "H the Extrude typed d6 / 3: 10 mm, listed as d6 / 3 (%s, %r)"
+        % (pad.Length, pad_row()["shown"]),
+    )
+    P.add_user(doc, "Area_Side", "mm", "d6 * 2")
+    doc.recompute()
+    side = [r for r in P.user_parameters(doc) if r["name"] == "Area_Side"][0]
+    _print(
+        abs(side["value"] - 60) < 1e-9 and side["expression"] == "d6 * 2",
+        "H a user parameter d6 * 2: 60 mm (%s)" % side,
+    )
+    sk.setDatum(5, App.Units.Quantity("36 mm"))
+    doc.recompute()
+    side = [r for r in P.user_parameters(doc) if r["name"] == "Area_Side"][0]
+    _print(
+        abs(pad.Length.Value - 12) < 1e-9 and abs(side["value"] - 72) < 1e-9,
+        "H the height 36: the Extrude 12, Area_Side 72 (%s, %s)" % (pad.Length, side["value"]),
+    )
+    P.set_model(doc, rows()["d5"], "d6 + 4")
+    doc.recompute()
+    _print(
+        abs(sk.Constraints[4].Value - 40) < 1e-9 and rows()["d5"]["shown"] == "d6 + 4 mm",
+        "H the width typed d6 + 4 (same sketch): 40 (%s, %r)"
+        % (sk.Constraints[4].Value, rows()["d5"]["shown"]),
+    )
+    said = refused(lambda: P.set_model(doc, rows()["d6"], "d6 * 2"))
+    _print(
+        "d6" in said and "itself" in said and abs(sk.Constraints[5].Value - 36) < 1e-9,
+        "H d6 typed in its own formula: refused (%r)" % said,
+    )
+    said = P.refuse_dimension_delete(sk, [5])
+    _print(
+        said.startswith("d6 is used by: ")
+        and "Area_Side" in said
+        and "d5" not in said.split(":")[0]
+        and any(w in said for w in ("Extrude", "Pad")),
+        "H deleting d6 is refused with what uses it (%r)" % said,
+    )
+    _print(P.refuse_dimension_delete(sk, [0]) == "", "H a tie nothing names: no refusal")
+    from fission180.ai import headless
+
+    App.setActiveDocument(doc.Name)
+    count = len(sk.Constraints)
+    answer = headless.call(
+        "sketch_delete", {"sketch": sk.Name, "curves": [1]}, headless.HeadlessHost()
+    )
+    _print(
+        answer["is_error"] and "d6 is used by" in answer["text"] and len(sk.Constraints) == count,
+        "H the AI deleting the line d6 is on: refused, nothing deleted (%s)" % answer["text"][:160],
+    )
+    P.set_model(doc, rows()["d5"], "40")
+    doc.recompute()
+    _print(P.refuse_dimension_delete(sk, [4]) == "", "H d5 used by nothing: deletable")
+    N.keep(sk)
+    doc.openTransaction("Delete")
+    sk.delConstraint(0)  # (a tie before both dimensions)
+    doc.commitTransaction()
+    doc.recompute()
+    N.keep(sk)
+    _print(
+        pad.ExpressionEngine == [("Length", "Base.Constraints[4] / 3")]
+        and pad_row()["shown"] == "d6 / 3"
+        and abs(pad.Length.Value - 12) < 1e-9,
+        "H a constraint before d6 deleted: FreeCAD renumbered, still d6 / 3 (%s, %r)"
+        % (pad.ExpressionEngine, pad_row()["shown"]),
+    )
+    doc.undo()
+    doc.recompute()
+    _print(
+        pad.ExpressionEngine == [("Length", "Base.Constraints[5] / 3")],
+        "H undo: back to its old place (%s)" % pad.ExpressionEngine,
+    )
+    sk.renameConstraint(4, "Width")
+    doc.recompute()
+    got = P.read(doc, "Width / 4", "length")
+    _print(
+        "Width" in rows()
+        and got.freecad == "Base.Constraints[4] / 4"
+        and got.formula == "Width / 4"
+        and abs(got.value - 10) < 1e-9,
+        "H a named dimension by its name: Width / 4 = 10 (%s, %r)" % (got.freecad, got.formula),
+    )
+    sk.renameConstraint(4, "")
+    doc.recompute()
+
+    other = body.newObject("Sketcher::SketchObject", "Other")
+    other.AttachmentSupport = [(doc.getObject("XZ_Plane"), "")]
+    other.MapMode = "FlatFace"
+    pts = [V(0, 0, 0), V(20, 0, 0), V(20, 30, 0), V(0, 30, 0)]
+    for k in range(4):
+        other.addGeometry(Part.LineSegment(pts[k], pts[(k + 1) % 4]))
+    other.addConstraint([Sketcher.Constraint("Coincident", k, 2, (k + 1) % 4, 1) for k in range(4)])
+    other.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 20.0))
+    other.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
+    doc.recompute()
+    entries = {(e["sketch"], e["name"]): e for e in P.dimension_entries(doc)}
+    mine, theirs = entries.get(("Base", "d6")), entries.get(("Other", "d6"))
+    _print(
+        mine is not None and theirs is not None and mine["ambiguous"] and theirs["ambiguous"],
+        "H a second old sketch with its own d6: both shared (%s)" % sorted(entries),
+    )
+    if mine is None or theirs is None:
+        App.closeDocument(doc.Name)
+        return
+    base_step, other_step = mine["where"][0], theirs["where"][0]
+    labels = set(rows()) | set(rows("Other"))
+    _print(
+        {"d6 (%s)" % base_step, "d6 (%s)" % other_step} <= labels,
+        "H Change Parameters lists d6 (%s) and d6 (%s) (%s)" % (base_step, other_step, labels),
+    )
+    said = refused(lambda: P.read(doc, "d6 + 1", "length"))
+    _print(
+        "d6 (%s) or d6 (%s)" % (base_step, other_step) in said,
+        "H bare d6 refused with the choices (%r)" % said,
+    )
+    got = P.read(doc, "d6 (%s) + 1" % other_step, "length")
+    _print(
+        got.freecad == "Other.Constraints[5] + 1 mm" and abs(got.value - 31) < 1e-9,
+        "H d6 (%s) + 1 taken: 31 (%s)" % (other_step, got.freecad),
+    )
+    got = P.read(doc, "d6(%s)*2" % base_step, "length")
+    _print(abs(got.value - 72) < 1e-9, "H written without spaces too (%s)" % got.value)
+    _print(
+        pad_row()["shown"] == "d6 (%s) / 3" % base_step,
+        "H the Extrude's formula shows which d6 now (%r)" % pad_row()["shown"],
+    )
+
+    new = body.newObject("Sketcher::SketchObject", "Fresh")
+    new.AttachmentSupport = [(doc.getObject("YZ_Plane"), "")]
+    new.MapMode = "FlatFace"
+    doc.recompute()
+    N.keep(new)  # (opened: a sketch with no dimension yet gets the design's numbers)
+    new.addGeometry(Part.LineSegment(V(0, 0, 0), V(15, 0, 0)))
+    new.addConstraint(Sketcher.Constraint("Distance", 0, 15.0))
+    doc.recompute()
+    N.keep(new)
+    fresh = rows("Fresh")
+    _print(
+        list(fresh) == ["d7"],
+        "H a new sketch's first dimension: d7, the design's next (%s)" % list(fresh),
+    )
+    got = P.read(doc, "d7 * 2", "length")
+    _print(abs(got.value - 30) < 1e-9, "H d7 * 2 = 30 (%s)" % got.freecad)
+
+    path = os.path.join(tempfile.mkdtemp(prefix="f180-hunt-"), "h.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    doc.recompute()
+    pad = doc.getObject("Pad")
+    side = [r for r in P.user_parameters(doc) if r["name"] == "Area_Side"][0]
+    _print(
+        pad_row()["shown"] == "d6 (%s) / 3" % base_step
+        and abs(pad.Length.Value - 12) < 1e-9
+        and side["expression"] == "d6 (%s) * 2" % base_step
+        and abs(side["value"] - 72) < 1e-9,
+        "H saved and opened: the formulas read the same, the values too (%r, %s, %r)"
+        % (pad_row()["shown"], pad.Length, side["expression"]),
+    )
+    _print(list(rows("Fresh")) == ["d7"], "H ...and the new sketch's d7 (%s)" % list(rows("Fresh")))
+    App.closeDocument(doc.Name)
+
+
 def main():
     for check in (
         check_constructions,
@@ -521,6 +730,7 @@ def main():
         check_construction_users,
         check_round_faces,
         check_dimension_names,
+        check_dimension_formulas,
     ):
         try:
             check()

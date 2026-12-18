@@ -313,6 +313,21 @@ class SelfCrossing(Base):
         )
 
 
+class Untangle(Base):
+    """mesh_boolean_core.untangle (Convert Mesh, Shell): a closed mesh that cuts itself as
+    the body it encloses."""
+
+    def test_two_crossing_spheres_in_one_body(self):
+        s1, s2 = sphere(0, 0, 0, 5, 30, 16), sphere(4, 0.3, 0.2, 5, 30, 16)
+        points, facets = mb.untangle(*_together(s1, s2))
+        self.assertTrue(mb.is_closed(facets))
+        want = self.combine(s1, s2, "Join")[2]
+        self.assertAlmostEqual(mb.signed_volume(points, facets), want, places=6)
+
+    def test_a_clean_body_is_left_alone(self):
+        self.assertIsNone(mb.untangle(*sphere(0, 0, 0, 5, 20, 11)))
+
+
 class FlatFacets(Base):
     """Facets of no area (corners in a line): the old engine stepped aside for them."""
 

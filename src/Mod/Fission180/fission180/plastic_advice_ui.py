@@ -292,6 +292,7 @@ class ViewProviderDesignAdvice:
 
 # -- the dialog ---------------------------------------------------------------------------------
 class DesignAdvicePanel(Panel):
+    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Design Advice"
     icon = "pl_design_advice"
     last = None
@@ -517,7 +518,10 @@ class DesignAdvicePanel(Panel):
         results = plastic_advice.results(obj)
         self.summary.setText(core.summary_text(results))
         self.issues.clear()
+        from . import design_units
+
         for title, label, element, text, name in core.rows(results):
+            text = design_units.in_design_units(text, self.doc)  # ("Too thin: 0.039 in")
             item = QtWidgets.QTreeWidgetItem([title, "%s %s" % (label, element), text])
             item.setData(0, QtCore.Qt.UserRole, (name, element))
             self.issues.addTopLevelItem(item)

@@ -23,6 +23,8 @@ size it was given: SIZE_PROP holds its square (x0, x1, y0, y1) in its own frame,
 the design and undone like any change; it then comes before the face's size.
 
     rect([(x, y), ...])   the square (x0, x1, y0, y1) round points in the plane's frame
+    square([(x, y, z)])   rect(), or for picks that cross the plane (a path seen end-on), a
+                          square half as wide as they are long, round where they cross it
     wanted(datum)         the square a plane is drawn at: its given size, else its face's
     fit(datum)            draw one plane at that size (True when it did)
     install()             keep every construction plane at that size
@@ -82,7 +84,8 @@ def part_picks(datum):
 
 
 def local_points(datum, picks=None):
-    """Points of the picks' outlines in the plane's own frame (x, y), or []."""
+    """Points of the picks' outlines in the plane's own frame (x, y, z: z off the plane), or
+    []."""
     import FreeCAD as App
 
     from . import construct
@@ -108,7 +111,7 @@ def local_points(datum, picks=None):
                 continue
         for p in points:
             q = to_local.multVec(App.Vector(p))
-            out.append((q.x, q.y))
+            out.append((q.x, q.y, q.z))
     return out
 
 
@@ -142,7 +145,30 @@ def wanted(datum):
     given = stored(datum)
     if given is not None:
         return given
-    return rect(local_points(datum))
+    return square(local_points(datum))
+
+
+CROSSING = 0.25  # picks seen square onto the plane this small against their own size cross it
+
+
+def square(points):
+    """The square a plane is drawn at, from its picks' points (x, y, z) in its own frame:
+    rect() round them as seen square onto the plane; but picks that cross the plane rather
+    than lie on it (a Plane Along Path or a plane at a point of an edge: the path seen
+    end-on is a dot) get a square half as wide as the picks are long, round the point where
+    they cross it (CI 2026-12-18: a plane along a 40 mm line was drawn 2 mm wide, and
+    Create Sketch could not be clicked on it). None without points."""
+    pts = [(float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 0.0) for p in points]
+    if not pts:
+        return None
+    spans = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
+    extent = max(spans)
+    if extent > 0 and max(spans[0], spans[1]) < CROSSING * extent:
+        half = max(extent / 4.0, MIN_SIDE / 2.0)
+        cx = (max(p[0] for p in pts) + min(p[0] for p in pts)) / 2.0
+        cy = (max(p[1] for p in pts) + min(p[1] for p in pts)) / 2.0
+        return cx - half, cx + half, cy - half, cy + half
+    return rect(pts)
 
 
 def _coords(vobj):

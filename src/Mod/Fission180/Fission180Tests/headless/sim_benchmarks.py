@@ -1836,6 +1836,96 @@ def check_contact_settings(doc, out):
     )
 
 
+@engine_check("several load cases in one study")
+def check_load_cases(doc, out):
+    """Fusion's load cases: one study, one mesh, each case its own constraints and loads. A
+    steel cantilever 100 x 10 x 10 mm: Load Case 1 fixed at x = 0 with 100 N down at x = 100;
+    Load Case 2 (New Load Case) fixed at x = 100 with 300 N up at x = 0. Each case against
+    beam theory, F L^3 / 3EI (within 3 %, as the cantilever benchmark), its own reaction, and
+    the results shown follow the active case without making the study out of date; Clone
+    Load Case copies a case's items; deleting a case takes its items with it."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    body = make_body(doc, Part.makeBox(100, 10, 10))
+    study = sim.create_study(doc)
+    end0 = one_face(body, lambda f: near(f.CenterOfMass.x, 0))
+    end1 = one_face(body, lambda f: near(f.CenterOfMass.x, 100))
+    out.append(("one load case to begin with", [c["label"] for c in sim.load_cases(study)] == ["Load Case 1"], sim.load_cases(study)))
+    sim.add_item(study, "constraint", "fixed", [(body, end0)])
+    sim.add_item(study, "load", "force", [(body, end1)], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0})
+    second = sim.add_load_case(study)
+    out.append(("New Load Case: Load Case 2, active", sim.active_case(study) == second and sim.case_label(study, second) == "Load Case 2", sim.load_cases(study)))
+    sim.add_item(study, "constraint", "fixed", [(body, end1)])
+    sim.add_item(study, "load", "force", [(body, end0)], {"direction": "vector", "vector": [0, 0, 1], "magnitude": 300.0})
+    labels = lambda case: [i.Label for i in sim.items(study, case=case)]  # noqa: E731
+    out.append(("each case its own items", labels("1") == ["Fixed 1", "Force 1"] and labels(second) == ["Fixed 2", "Force 2"], (labels("1"), labels(second))))
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    props = material(study, body)
+    E, inertia, L = props["youngs_mpa"], 10.0 * 10.0**3 / 12.0, 100.0
+    for case, force, fixed in (("1", 100.0, "Fixed 1"), (second, 300.0, "Fixed 2")):
+        m = sim.summary(study, case)
+        hand = force * L**3 / (3 * E * inertia)
+        tip = m["stats"]["displacement"]["max"]
+        out.append(
+            (
+                "%s: tip %.4f mm, beam theory %.4f (%.1f %%, within 3 %%)"
+                % (sim.case_label(study, case), tip, hand, (tip / hand - 1) * 100),
+                abs(tip / hand - 1) <= 0.03,
+                m["stats"]["displacement"],
+            )
+        )
+        reaction = m["reactions"].get(fixed, {}).get("total")
+        out.append(("%s: %s takes %.0f N" % (sim.case_label(study, case), fixed, force), reaction is not None and abs(reaction - force) <= 0.01 * force, m["reactions"]))
+    first_result = sim.result_object(study, "1")
+    out.append(("a result object per case", first_result is not None and sim.result_object(study, second) is not first_result, None))
+    sim.set_active_case(study, "1")
+    shown = sim.summary(study)
+    out.append(("Load Case 1 active: its results shown", shown.get("case") == "1" and sim.result_object(study) is first_result, shown.get("case")))
+    out.append(("switching cases leaves the results up to date", not sim.out_of_date(study), None))
+    cloned = sim.add_load_case(study, "Copy", copy_from=second)
+    out.append(("Clone Load Case copies its items", len(sim.items(study, case=cloned)) == 2 and sim.case_label(study, cloned) == "Copy", labels(cloned)))
+    out.append(("a new case makes the results out of date", sim.out_of_date(study), None))
+    sim.delete_load_case(study, cloned)
+    out.append(("deleting a case takes its items", len(sim.items(study)) == 4 and cloned not in [c["id"] for c in sim.load_cases(study)], [i.Label for i in sim.items(study)]))
+    try:
+        sim.delete_load_case(study, "1")
+        sim.delete_load_case(study, second)
+        refused = None
+    except sim.SimulationError as exc:
+        refused = str(exc)
+    out.append(("a study keeps one load case", bool(refused) and len(sim.load_cases(study)) == 1, refused))
+
+
+@engine_check("a load case with nothing to hold it is named by the pre-check")
+def check_load_case_precheck(doc, out):
+    """A second load case with a load but no constraint: the solve's pre-check names that
+    case (the first one is fine)."""
+    import Part
+
+    from fission180 import simulation as sim
+
+    body = make_body(doc, Part.makeBox(100, 10, 10))
+    study = sim.create_study(doc)
+    end0 = one_face(body, lambda f: near(f.CenterOfMass.x, 0))
+    end1 = one_face(body, lambda f: near(f.CenterOfMass.x, 100))
+    sim.add_item(study, "constraint", "fixed", [(body, end0)])
+    sim.add_item(study, "load", "force", [(body, end1)], {"magnitude": 10.0})
+    out.append(("one case: ready", not [t for l, t in sim.precheck(study, "every") if l == "error"], sim.precheck(study, "every")))
+    sim.add_load_case(study, "Lifted")
+    sim.add_item(study, "load", "force", [(body, end1)], {"magnitude": 10.0})
+    errors = [t for l, t in sim.precheck(study, "every") if l == "error"]
+    out.append(("the second case is named", errors and all(t.startswith("Lifted: ") for t in errors), errors))
+    job = sim.Job(study)
+    job.wait(300)
+    out.append(("the solve refuses with it", job.state == "failed" and "Lifted:" in job.message, job.message))
+
+
 @engine_check("a study solved before thin-wall sizing is not out of date")
 def check_old_signature(doc, out):
     """A study saved by a version without "Size elements to thin walls" (its settings have no

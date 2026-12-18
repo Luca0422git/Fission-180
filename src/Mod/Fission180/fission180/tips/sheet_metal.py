@@ -283,6 +283,23 @@ TIPS = {
         ],
         "picture": "fp_export_dxf.png",
     },
+    "Fission180_FlatPatternExportSTEP": {
+        "summary": "Save the open flat pattern as a STEP solid.",
+        "what": (
+            "Writes the open flat pattern's solid to a STEP file at full size in millimetres, "
+            "lying flat: for CAM software or another CAD program. Bend lines are not part of a "
+            "solid: export a DXF for those."
+        ),
+        "steps": [
+            "Open the flat pattern (Create Flat Pattern, or double-click it in the browser).",
+            "Click Export STEP.",
+            "Check the File name (... picks another folder) and click OK.",
+        ],
+        "tips": [
+            "The file follows the flat pattern as it is now: export again after a change.",
+        ],
+        "picture": "fp_export_step.png",
+    },
     "Fission180_FinishFlatPattern": {
         "summary": "Close the flat pattern and go back to the folded part.",
         "what": (

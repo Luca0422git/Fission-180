@@ -2021,7 +2021,9 @@ def _offset_solid(piece, depth):
     solid = piece.makeOffsetShape(depth, 1e-6, False, False, 0, 2, True)
     found = list(solid.Solids)
     if not found:
-        found = [Part.Solid(Part.Shell(solid.Faces))]
+        from .shell_solid import solid_of
+
+        found = [solid_of(Part.Shell(solid.Faces))]
     return found[0] if len(found) == 1 else compound(found)
 
 
@@ -2728,9 +2730,9 @@ def stitch(shapes, tolerance=core.STITCH_TOLERANCE):
     for piece in shells_or_faces(sewn):
         if piece.ShapeType == "Shell" and piece.isClosed():
             try:
-                solid = Part.Solid(piece)
-                if solid.Volume < 0:
-                    solid.reverse()
+                from .shell_solid import solid_of
+
+                solid = solid_of(piece)  # (faces out: Patch faces stitched could face in)
                 if not solid.isValid():
                     fixed = solid.copy()
                     fixed.fix(1e-7, 1e-7, float(tolerance))

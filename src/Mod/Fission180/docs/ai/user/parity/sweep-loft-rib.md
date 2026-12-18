@@ -187,6 +187,7 @@ Cut or New Body, and everything is in one body. Otherwise Fission 180 builds its
 | Ends carried on to the part | Same: a rib drawn short of the walls still meets them |
 | Flip (grow the other way) | Same. Growing away from the part is explained ("does not reach a face ... Flip it, or use Depth") |
 | Edit from the timeline | Same |
+| Draft Angle with a Draft Pull Direction (a plane or face; Flip), thickness measured at the bottom by default (the API's isThicknessFromTop), base Fillet Radius (0 = none; Fusion: plastic tools) | Same (2026-12-18): Draft Angle 0..30 deg tilts both side faces so the rib narrows along the pull, each side by the angle about the rib's middle; Pull Direction is a plane or flat face clicked in its box (empty: from the part to the curve; a face of the part with the rib maps to the same face before it), Flip Pull; Thickness At Bottom (where it meets the part) or Top; a draft that would bring the rib to an edge is refused with the reason, as is a pull across the sketch plane. Fillet Radius rounds the edges where the rib meets the part (too big: refused). In a component with a plastic rule the draft starts at the rule's. Goldens `sf_rib_draft`, `_draft_top`, `_draft_pull_flipped`, `_draft_edit`, `sf_rib_fillet` (hand-worked: 800 -/+ 4000 tan 2 deg, 80 (1 - pi/4)); scenario `plastic_rib_draft` |
 
 ## Web (CREATE > Web)
 
@@ -197,6 +198,7 @@ Cut or New Body, and everything is in one body. Otherwise Fission 180 builds its
 | Depth Options To Next / Depth, Flip | Same. To Next grows out of the sketch plane down to the next faces |
 | Extend Curves | Same: free ends are carried on until they meet the part |
 | Edit from the timeline | Same |
+| Draft Angle, Pull Direction, Thickness At, base Fillet Radius | Same as Rib; a web's pull runs across its sketch plane, each curve's band lofted from its width at the bottom to its width at the far end (lines and arcs). Goldens `sf_web_draft`, `sf_web_fillet` |
 
 Both are Fission 180's `RibFeature` (a `PartDesign::FeaturePython`, timeline types `Fission180::Rib`
 and `Fission180::Web`), because FreeCAD has neither. A rib or web always joins the part.
