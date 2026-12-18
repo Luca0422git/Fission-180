@@ -1,0 +1,128 @@
+{
+  "id": "carabiner_full_round",
+  "title": "The book's Carabiner: an 8 x 8 square swept round the R20 / R12 loop, its underside chamfered 2 mm, its top's edges and the chamfer's top edges rounded 4 mm (half the 8 mm top: a full round; 'cannot be rounded' before 2026-12-18)",
+  "tags": [
+    "fillet",
+    "full-round",
+    "sweep",
+    "chamfer",
+    "book"
+  ],
+  "steps": [
+    {
+      "op": "sf_curves",
+      "id": "p",
+      "plane": "XY",
+      "curves": [
+        {
+          "line": [
+            0,
+            0,
+            0,
+            50
+          ]
+        },
+        {
+          "arc": [
+            12,
+            50,
+            12,
+            18.180553841645,
+            180
+          ]
+        },
+        {
+          "line": [
+            23.400936037441497,
+            53.74414976599064,
+            39.0015600624025,
+            6.240249609984399
+          ]
+        },
+        {
+          "arc": [
+            20,
+            0,
+            20,
+            180,
+            378.180553841645
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "center_rect": [
+            0,
+            0,
+            8,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_sweep",
+      "id": "w1",
+      "profile": "s1",
+      "path": "p"
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 12996.444743030774,
+        "source": "analytic",
+        "note": "the book's 12,996: 8 x 8 x the path"
+      }
+    },
+    {
+      "op": "chamfer",
+      "id": "c1",
+      "distance": 2,
+      "edges": {
+        "at": {
+          "axis": "z",
+          "value": "min"
+        },
+        "count": 8
+      }
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f1",
+      "radius": 4,
+      "edges": {
+        "any_of": [
+          {
+            "at": {
+              "axis": "z",
+              "value": "max"
+            },
+            "count": 8
+          },
+          {
+            "at": {
+              "axis": "z",
+              "value": -2
+            },
+            "count": 8
+          }
+        ],
+        "count": 16
+      }
+    },
+    {
+      "op": "reopen"
+    }
+  ],
+  "expect": {
+    "volume": 10649.830611382627,
+    "solids": 1,
+    "source": "analytic",
+    "note": "the path 203.069 mm (2 x 50 + R20 round 198.2 deg + R12 round 161.8 deg) times the section: 8 x 8, less the chamfer's two 2 x 2 corners (4), the full round's two corners of the 8 x 4 top half (32 - 8 pi), and the two 4 mm rounds on the chamfer's 135 degree edges (16 (tan 22.5 - pi / 8) each); every cut-off pair is symmetric about the path (Pappus)"
+  }
+}
