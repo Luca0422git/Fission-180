@@ -1641,6 +1641,8 @@ def dependents(feature):
     for obj in feature.InList:
         if obj.TypeId in ("PartDesign::Body", "App::Part") or is_helper(obj):
             continue
+        if any(o is obj for o in found):
+            continue  # (InList names an object once per link: "used by Sketch, Sketch")
         skip = ("BaseFeature",)
         if getattr(obj, "BaseFeature", None) is feature and _base_object(obj) is feature:
             skip = ("BaseFeature", "Base")

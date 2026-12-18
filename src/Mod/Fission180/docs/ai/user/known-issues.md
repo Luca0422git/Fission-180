@@ -202,9 +202,15 @@ time you start it, but treat that as a safety net, not a plan.
 - **Linux: AI keys are not encrypted** unless your system's key store is available to Fission 180
   (see [privacy.md](privacy.md)). Fission 180 says so next to the key field. Use a key with a
   spending limit you are comfortable with.
-- **A design file whose faces were renamed by a big edit.** After a large change to an early step,
-  a later step that was attached to a specific face or edge can lose it. Fission 180 says in the
-  timeline which step needs its face picked again. It does not mean the file is damaged.
+- **A design file whose faces were renamed by a big edit.** After a large change to an early step
+  (a sketch made bigger or given a hole, an extrude made taller), FreeCAD can lose the name of a
+  face or edge a later step is attached to. Fission 180 finds it again by what it is and where it
+  was (the same kind of face or edge, facing the same way, with the same kind of faces beside it)
+  and says so in the Report view ("... found again"). When it cannot tell for sure which one it
+  was (the hole under a fillet was taken away, or replaced by two holes), it does not guess: the
+  timeline marks the step and says to pick its face or edge again (for a sketch whose projected
+  edge was lost: to delete that curve and project the edge again). It does not mean the file is
+  damaged.
 - **Designs in a folder that a backup program syncs (for example Documents with OneDrive or
   Google Drive backup).** Some of these folders refuse FreeCAD's normal way of saving a file.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do

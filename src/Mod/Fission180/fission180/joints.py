@@ -1135,7 +1135,11 @@ def _same_kind(shape, element, sig):
 
 
 def find_alike(shape, sig):
-    """The element of `shape` most like what `sig` describes (likeness), or None."""
+    """The element of `shape` most like what `sig` describes (likeness), or None, also when
+    another one is about as alike (refind.clear_best: the joint then says its reference is
+    lost, "pick it again", rather than jump onto the wrong face)."""
+    from . import refind
+
     if not sig:
         return None
     kind = sig.get("type")
@@ -1144,13 +1148,13 @@ def find_alike(shape, sig):
         size = max(float(shape.BoundBox.DiagonalLength), 1e-6)
     except Exception:
         size = None
-    best = None
+    scored = []
     for i in range(1, len(items) + 1):
         name = "%s%d" % (kind, i)
         score = likeness(shape, name, sig, size)
-        if score is not None and (best is None or score < best[0] - 1e-9):
-            best = (score, name)
-    return best[1] if best is not None else None
+        if score is not None:
+            scored.append((score, name))
+    return refind.clear_best(scored)
 
 
 def _record_elements(record):
