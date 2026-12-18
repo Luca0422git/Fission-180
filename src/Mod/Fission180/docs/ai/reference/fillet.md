@@ -7,7 +7,7 @@ It builds the design step(s) `blend_fillet`, `blend_insert` (the golden models' 
 
 ## What it does
 
-Round edges of the current body with a radius (Fission 180's Fillet). Pick them with edges (an edge selector), faces (every sharp edge around the faces a face selector picks) and/or features (the edges earlier steps made, by step id). Errors such as 'the radius is too big for this edge' come back as sentences. For several radii, chord length, variable radius or tangent chain off use fillet_sets; Rule Fillet and Full Round Fillet are their own tools. With the timeline marker rolled back the fillet goes in at the marker and later fillets keep their edges. All lengths are in millimetres (mm) and all angles in degrees.
+Round edges of the current body with a radius (Fission 180's Fillet). Pick them with edges (an edge selector), faces (every sharp edge around the faces a face selector picks) and/or features (the edges earlier steps made, by step id). Errors such as 'the radius is too big for this edge' come back as sentences. For several radii, chord length, variable radius or tangent chain off use fillet_sets; Rule Fillet and Full Round Fillet are their own tools. With the timeline marker rolled back the fillet goes in at the marker and later fillets keep their edges. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -16,7 +16,7 @@ Round edges of the current body with a radius (Fission 180's Fillet). Pick them 
 | `edges` | object |  |  |  | The edges to round. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `faces` | object |  |  |  | Round every sharp edge around these faces. A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `features` | array of strings |  |  | at least 1 item(s) | ids of earlier steps (from get_design's timeline) |
-| `radius` (required) | number | mm |  | > 0 |  |
+| `radius` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 
 ## Answer
 

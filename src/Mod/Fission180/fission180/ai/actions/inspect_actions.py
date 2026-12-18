@@ -20,6 +20,15 @@ def _bbox(box):
     return [_round(v) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)]
 
 
+def _design_units(doc):
+    try:
+        from ... import design_units
+
+        return design_units.length_unit(doc)
+    except Exception:
+        return "mm"
+
+
 @action("get_design")
 def get_design(ctx, args):
     from ... import bodies, parameters
@@ -32,7 +41,9 @@ def get_design(ctx, args):
         "design": doc.Label,
         "id": doc.Name,
         "file": doc.FileName or None,
-        "units": "mm",
+        "units": "mm",  # (every number here and in every tool)
+        # (units hunt) what the person works in: their numbers in the answer, in these units
+        "design_units": _design_units(doc),
         "active_body": active.Name if active is not None else None,
         "bodies": [],
     }

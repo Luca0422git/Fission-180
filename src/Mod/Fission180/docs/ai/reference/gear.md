@@ -7,30 +7,30 @@ It builds the design step(s) `sf_gear` (the golden models' step language).
 
 ## What it does
 
-Make an involute gear (Fission 180's Gear tool): type spur | internal (a ring with teeth inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle (14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric (both sides of the plane), hole (bore diameter, 0 none), plane, x / y. operation join | cut | new_body (default) | new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees.
+Make an involute gear (Fission 180's Gear tool): type spur | internal (a ring with teeth inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle (14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric (both sides of the plane), hole (bore diameter, 0 none), plane, x / y. operation join | cut | new_body (default) | new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body) or {"face": selector} (a flat face of the part, as clicked) |
-| `x` | number | mm | `0` |  | (mm) |
-| `y` | number | mm | `0` |  | (mm) |
+| `x` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `y` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `type` | `spur` \| `internal` \| `rack` |  | `"spur"` |  |  |
 | `standard` | `metric` \| `english` |  | `"metric"` |  |  |
-| `module` | number | mm | `2` | > 0 | mm |
+| `module` | number or string |  | `2` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `diametral_pitch` | number |  | `12` | > 0 | teeth per inch |
 | `teeth` | integer | count | `24` | >= 1, <= 400 |  |
 | `pressure_angle` | number | deg | `20` |  | degrees: 14.5, 20 or 25 |
-| `backlash` | number | mm | `0` | >= 0 | mm |
-| `fillet` | number | mm | `0.5` | >= 0 | root fillet (mm) |
-| `thickness` | number | mm | `10` | > 0 | mm |
+| `backlash` | number or string |  | `0` | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `fillet` | number or string |  | `0.5` | >= 0 | root fillet (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `thickness` | number or string |  | `10` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `symmetric` | boolean |  | `false` |  |  |
-| `hole` | number | mm | `10` | >= 0 | bore diameter (mm, 0: none) |
-| `rim` | number | mm | `5` | > 0 | internal gear: rim (mm) |
+| `hole` | number or string |  | `10` | >= 0 | bore diameter (mm, 0: none) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `rim` | number or string |  | `5` | > 0 | internal gear: rim (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `rack_size` | `teeth` \| `length` |  | `"teeth"` |  |  |
-| `rack_length` | number | mm | `100` | > 0 | mm |
-| `rack_height` | number | mm | `5` | > 0 | mm |
+| `rack_length` | number or string |  | `100` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `rack_height` | number or string |  | `5` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `operation` | `join` \| `cut` \| `new_body` \| `new_component` |  | `"new_body"` |  |  |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |

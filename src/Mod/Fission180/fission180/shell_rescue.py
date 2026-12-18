@@ -64,6 +64,8 @@ def repair(doc):
     _busy.add(name)
     try:
         for obj in broken_native(doc):
+            if _in_dialog(obj):
+                continue  # (the Shell dialog switches its own step: it holds it)
             try:
                 link = obj.Base
                 if any(str(sub).startswith("?") for sub in (link[1] if link else [])):
@@ -90,6 +92,22 @@ def repair(doc):
     finally:
         _busy.discard(name)
     return done
+
+
+def _in_dialog(obj):
+    """True when an open Shell dialog makes or edits `obj`. Switched under it, the dialog's
+    OK then read the step that was gone ("Cannot access attribute 'TypeId' of deleted
+    object") and stayed open (units hunt). Its own update switches the step."""
+    try:
+        from . import shell_ui
+
+        panel = shell_ui.ShellPanel.last
+        if panel is None or getattr(panel, "_closed", True):
+            return False
+        held = [panel.target] + [m.target for m in getattr(panel, "members", [])]
+        return any(t is not None and t is obj for t in held)
+    except Exception:
+        return False
 
 
 # -- in the window: after every recompute -----------------------------------------------------

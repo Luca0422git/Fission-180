@@ -18,7 +18,7 @@ Dimension a drawing view. Without type, as Fusion's Dimension command infers it 
 | `origin` | object |  |  |  | ordinate: the point the values count from |
 | `origin.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `origin.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `origin.radius` | number | mm |  | > 0 | circles / arcs: the radius (model mm) |
+| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `axis` | `x` \| `y` \| `both` |  | `"both"` |  | ordinate: which values |
 | `from` | string |  |  |  | baseline / chain: the dimension to go on from |
 | `at` | array of 2 numbers | mm |  |  | text position (ordinate: the values' lines) [x, y] on the sheet (mm from its bottom left corner) |

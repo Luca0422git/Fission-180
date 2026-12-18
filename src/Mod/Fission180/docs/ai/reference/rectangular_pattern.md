@@ -7,7 +7,7 @@ It builds the design step(s) `rectangular_pattern` (the golden models' step lang
 
 ## What it does
 
-Fusion's Rectangular Pattern dialog: repeat features (step ids), faces or the whole body in rows. direction X | Y | Z, or {"edge": selector} / {"face": selector} (along a straight edge, or a flat face's normal); quantity (copies, the original counted); distance with distribution extent (the whole span) or spacing (between copies); direction_type one | symmetric; a second direction with direction2, quantity2, distance2, direction_type2; suppressed: copies left out. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees.
+Fusion's Rectangular Pattern dialog: repeat features (step ids), faces or the whole body in rows. direction X | Y | Z, or {"edge": selector} / {"face": selector} (along a straight edge, or a flat face's normal); quantity (copies, the original counted); distance with distribution extent (the whole span) or spacing (between copies); direction_type one | symmetric; a second direction with direction2, quantity2, distance2, direction_type2; suppressed: copies left out. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -22,12 +22,12 @@ Fusion's Rectangular Pattern dialog: repeat features (step ids), faces or the wh
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `direction` (required) | string or object |  |  |  | X, Y, Z or a pick |
 | `quantity` | integer | count | `2` | >= 1 |  |
-| `distance` | number | mm | `20` |  | span or spacing (mm) |
+| `distance` | number or string |  | `20` |  | span or spacing (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
 | `direction_type` | `one` \| `symmetric` |  | `"one"` |  |  |
 | `direction2` | string or object |  |  |  | X, Y, Z or a pick |
 | `quantity2` | integer | count |  | >= 1 |  |
-| `distance2` | number | mm |  |  | (mm) |
+| `distance2` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `direction_type2` | `one` \| `symmetric` |  |  |  |  |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 

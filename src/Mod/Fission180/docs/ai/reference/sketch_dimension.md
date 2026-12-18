@@ -15,7 +15,7 @@ Add a driving dimension to a sketch, like Fusion's Sketch Dimension: distance (b
 | `sketch` (required) | string |  |  |  | the sketch |
 | `kind` (required) | `distance` \| `distance_x` \| `distance_y` \| `radius` \| `diameter` \| `angle` |  |  |  |  |
 | `items` (required) | array of objects |  |  | at least 1 item(s), at most 2 item(s) | the curves / points measured |
-| `value` | number | mm or deg |  |  | mm (lengths) or degrees (angles) |
+| `value` | number or string |  |  |  | mm (lengths) or degrees (angles) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `expression` | string |  |  |  | a formula instead of value, e.g. width / 2 |
 | `name` | string |  |  |  | a name, e.g. slot.width |
 

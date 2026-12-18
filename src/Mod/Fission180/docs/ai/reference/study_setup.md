@@ -13,7 +13,7 @@ Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and D
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `contact_tolerance` | number | mm |  | >= 0, <= 10 | try another contact tolerance (mm) |
+| `contact_tolerance` | number or string |  |  | >= 0, <= 10 | try another contact tolerance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 
 ## Answer
 

@@ -388,6 +388,17 @@ def e_followed():
     App.ActiveDocument.recompute()
 
 
+def _blade_back():
+    blade = round_at(exploded_base(), 45.0)
+    return blade is not None and near(blade[0], 70.0)
+
+
+# (the drawing's view follows the recompute when it has drawn again: waited for, not read at
+# once; a real click on OK in the steps before changed the timing and it was read halfway)
+e_followed.done = _blade_back
+e_followed.done_what = "the exploded view shows the Blade back at 70 mm"
+
+
 # -- F ------------------------------------------------------------------------------------------
 def f_double_click():
     blade = round_at(exploded_base(), 45.0)

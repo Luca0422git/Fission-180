@@ -16,9 +16,9 @@ Hold part of the model in a study (Fusion's structural constraints). kind: fixed
 | `load_case` | string |  |  |  | the load case it belongs to (name; default: the study's active one) |
 | `kind` (required) | `fixed` \| `pin` \| `frictionless` \| `displacement` |  |  |  | the kind of constraint |
 | `on` (required) | array of objects |  |  | at least 1 item(s) | where it holds |
-| `x` | boolean or number or null |  |  |  | fixed: held along X (default true); displacement: mm or null |
-| `y` | boolean or number or null |  |  |  | fixed: held along Y (default true); displacement: mm or null |
-| `z` | boolean or number or null |  |  |  | fixed: held along Z (default true); displacement: mm or null |
+| `x` | boolean or number or null or string |  |  |  | fixed: held along X (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `y` | boolean or number or null or string |  |  |  | fixed: held along Y (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `z` | boolean or number or null or string |  |  |  | fixed: held along Z (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `radial` | boolean |  | `true` |  | pin: the hole keeps its size and place |
 | `axial` | boolean |  | `true` |  | pin: no sliding along the pin |
 | `tangential` | boolean |  | `false` |  | pin: no turning about the pin |

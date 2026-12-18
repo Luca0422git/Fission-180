@@ -19,7 +19,7 @@ Fusion's lofted flange: a sheet of the rule's thickness lofted between two profi
 | `operation` | `new_body` \| `join` |  | `"new_body"` |  |  |
 | `forming` | `brake` \| `die` |  | `"brake"` |  |  |
 | `control` | `chord_tolerance` \| `facet_angle` \| `facet_distance` \| `facet_number` |  | `"chord_tolerance"` |  |  |
-| `value` | number | mm or deg |  | > 0 | the facet control's value (mm, degrees or a number of facets) |
+| `value` | number or string |  |  | > 0 | the facet control's value (mm, degrees or a number of facets) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `orientation` | `side1` \| `side2` \| `center` |  | `"side1"` |  |  |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 

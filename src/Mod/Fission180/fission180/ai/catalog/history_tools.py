@@ -309,8 +309,16 @@ define(
     "New design",
     "document",
     "File > New Design",
-    "Start a new, empty design (with one body) and make it the active one. name: its name.",
-    schema({"name": string("the design's name", default="Untitled")}),
+    "Start a new, empty design (with one body) and make it the active one. name: its name. "
+    "units: its length units (mm, cm, m, in, ft; default: Preferences > Default Units), what "
+    "the person sees and what a length given as a text without a unit means; numbers given "
+    "to the tools are still millimetres.",
+    schema(
+        {
+            "name": string("the design's name", default="Untitled"),
+            "units": enum(("mm", "cm", "m", "in", "ft"), "the design's length units"),
+        }
+    ),
     needs=(),
     title_fn=lambda a: "AI: New design",
     examples=[example({"name": "Bracket"}, "a new design called Bracket")],
