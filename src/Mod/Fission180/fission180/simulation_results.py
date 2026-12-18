@@ -29,13 +29,14 @@ class ResultData:
     coordinates, in the result's node order; tets: (m, 4 or 10) node indices of the
     tetrahedra; surface: simulation_results_core.surface() of them; displacement: (n, 3)."""
 
-    def __init__(self, study):
+    def __init__(self, study, case=None):
         import numpy as np
 
-        results = simulation.results(study)
+        results = simulation.results(study, case)
         if results is None:
             raise SimulationError(core.NO_RESULTS)
         self.study = study
+        self.case = case  # (None: the active load case's)
         self.results = results
         self.result = results.result
         self.stamp = stamp(study)
@@ -128,7 +129,7 @@ class ResultData:
         change: a new solve makes a new ResultData)."""
         if key in self._stats:
             return dict(self._stats[key])
-        done = simulation.summary(self.study).get("stats", {}).get(key)
+        done = simulation.summary(self.study, self.case).get("stats", {}).get(key)
         values = self.values(key)
         if done and done.get("count"):
             out = dict(done)
@@ -164,7 +165,7 @@ class ResultData:
             found = []
             try:
                 doc = self.study.Document
-                for key in simulation.summary(self.study).get("bodies") or {}:
+                for key in simulation.summary(self.study, self.case).get("bodies") or {}:
                     body = _body_for_key(doc, key)
                     if body is not None and body not in found:
                         found.append(body)
@@ -282,9 +283,11 @@ def stamp(study):
     )
 
 
-def data(study, fresh=False):
+def data(study, fresh=False, case=None):
     """The study's ResultData (kept until the study is solved again); raises SimulationError
-    when it has no results."""
+    when it has no results. case: a load case's (not kept: the report draws it once)."""
+    if case is not None and case != simulation.active_case(study):
+        return ResultData(study, case)
     key = (study.Document.Name, study.Name)
     current = stamp(study)
     found = _CACHE.get(key)
@@ -670,12 +673,17 @@ def write_report(
     for one, pictures in entries:
         if not has_results(one):
             raise SimulationError("%s: %s" % (one.Label, core.NO_RESULTS))
-        embedded = []
-        for caption, png in pictures:
-            try:
-                embedded.append((caption, image_source(png)))
-            except Exception as exc:
-                warn("report: picture %s left out: %s" % (caption, exc))
+        # pictures: [(caption, png)] of the case shown, or {load case: [(caption, png)]}
+        by_case = pictures if isinstance(pictures, dict) else {None: pictures}
+        embedded_by = {}
+        for case, rows in by_case.items():
+            embedded_by[case] = []
+            for caption, png in rows:
+                try:
+                    embedded_by[case].append((caption, image_source(png)))
+                except Exception as exc:
+                    warn("report: picture %s left out: %s" % (caption, exc))
+        embedded = embedded_by.get(None, [])
         # a study with several load cases: a part per case (its pictures are the case shown)
         shown = simulation.active_case(one)
         solved = list((simulation.summary(one).get("cases") or {shown: ""}).keys())
@@ -685,7 +693,7 @@ def write_report(
                     one,
                     title,
                     author,
-                    embedded if case == shown else [],
+                    embedded_by.get(case, embedded if case == shown else []),
                     lower,
                     upper,
                     unit_of,

@@ -55,6 +55,8 @@ LEGEND = (
             ("ezz", "Normal ZZ"),
         ),
     ),
+    # Fusion's Contact Pressure (a study with a contact that can open: Separation, Rough)
+    ("contact", "Contact Pressure", (("contact_pressure", "Pressure"),)),
 )
 # results Fission 180 works out itself from the solve's strain tensor at each node (the engine lists
 # the equivalent strain): (key, Fusion's name)
@@ -150,6 +152,8 @@ _PER_BASE = {
 def kind_of(result):
     """ "stress" | "displacement" | "safety" | "strain" for a result key."""
     group = group_of(result)
+    if group == "contact":
+        return "stress"  # (a pressure: the stress units)
     return group if group in UNIT_CHOICES else "strain"
 
 

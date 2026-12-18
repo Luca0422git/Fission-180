@@ -588,6 +588,8 @@ class Session:
             )
             try:
                 done = simulation.summary(study)
+                if "contact_pressure" not in (done.get("stats") or {}):
+                    self.legend.drop_group("contact")
                 cases = sorted((done.get("cases") or {}).items(), key=lambda kv: kv[0])
                 self.legend.set_cases(
                     [(c, label) for c, label in cases], simulation.active_case(study)

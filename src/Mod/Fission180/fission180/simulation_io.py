@@ -585,6 +585,62 @@ def contact_cards(contacts, penalty, held=(), in_equations=None):
     return lines, nonlinear
 
 
+def tie_cards(mesh, ties, held=(), in_equations=None):
+    """CalculiX lines (before the step) gluing bodies across a gap (Offset Bonded): for each of
+    `ties` ({"label", "a_faces", "b_faces": model face indexes, "search": mm}) the nodes of the
+    side with more of them on its faces (CalculiX's advice: the finer side) are tied to the
+    other side's element faces (*TIE, POSITION TOLERANCE = the search distance, ADJUST=NO:
+    the nodes stay where they are, the gap is kept and does not change). A node a constraint
+    holds, or one already worked out by an equation, is left out (CalculiX ties every
+    direction of a node: it cannot also be held or in another equation).
+    Returns (lines, [(label, tied node count)])."""
+    if in_equations is None:
+        in_equations = set()
+    skip = set(held) | set(in_equations)
+    lines, counts = [], []
+    for k, tie in enumerate(ties, 1):
+        sides = []
+        for faces in (tie["a_faces"], tie["b_faces"]):
+            elements = []
+            for index in faces:
+                group = mesh.groups.get("Face", {}).get(index)
+                if group:
+                    elements += list(group[0])
+            found = element_faces(mesh, elements)
+            nodes = set()
+            for volume, number in found:
+                vn = mesh.volumes[volume]
+                nodes.update(vn[i] for i in CCX_TET_FACES[number - 1])
+                if len(vn) == 10:
+                    nodes.update(vn[i] for i in _TET10_MIDS[number - 1])
+            sides.append((found, nodes))
+        (a_found, a_nodes), (b_found, b_nodes) = sides
+        if not a_found or not b_found:
+            counts.append((tie.get("label", ""), 0))
+            continue
+        if len(a_nodes) > len(b_nodes):
+            slave, master = a_nodes, b_found
+        else:
+            slave, master = b_nodes, a_found
+        slave = sorted(n for n in slave if n not in skip)
+        if not slave:
+            counts.append((tie.get("label", ""), 0))
+            continue
+        lines.append("** offset bonded %d: %s (glued across the gap)" % (k, tie.get("label", "")))
+        lines.append("*SURFACE, NAME=TIES%d, TYPE=NODE" % k)
+        lines += [str(n) for n in slave]  # (one per line: CalculiX's rule for a surface)
+        lines.append("*SURFACE, NAME=TIEM%d, TYPE=ELEMENT" % k)
+        lines += ["%d,S%d" % (v, f) for v, f in master]
+        lines.append(
+            "*TIE, NAME=TIE%d, POSITION TOLERANCE=%.6g, ADJUST=NO"
+            % (k, max(float(tie.get("search", 1.0)) * 1.01, 1e-6))
+        )
+        lines.append("TIES%d,TIEM%d" % (k, k))
+        in_equations.update(slave)
+        counts.append((tie.get("label", ""), len(slave)))
+    return lines, counts
+
+
 # -- results -----------------------------------------------------------------------------------
 def last_sets(frd):
     """The result sets of a parsed frd (FreeCAD's read_frd_result) that are the end of a step:
@@ -679,6 +735,83 @@ def result_arrays(frd, result_set, cancelled=None):
         "stats": stats,
         "time": result_set.get("time", 1.0),
     }
+
+
+def read_contact(path):
+    """{node: (pressure, shear 1, shear 2)} (MPa) of the last contact block (CalculiX's
+    *CONTACT FILE CDIS, CSTR: COPEN, CSLIP1, CSLIP2, CPRESS, CSHEAR1, CSHEAR2 at the contact's
+    nodes) of an frd file, {} when it has none (FreeCAD's frd reader skips these blocks)."""
+    found = {}
+    current = None
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if line.startswith(" -4") and line[3:].split()[:1] == ["CONTACT"]:
+                current = {}
+                continue
+            if current is None:
+                continue
+            if line.startswith(" -1"):
+                try:
+                    node = int(line[3:13])
+                    values = [float(line[13 + 12 * k : 25 + 12 * k]) for k in range(6)]
+                except ValueError:
+                    continue
+                current[node] = (values[3], values[4], values[5])
+            elif line.startswith(" -3"):
+                found, current = current, None
+    return found
+
+
+# (C3D10's mid-edge nodes, in CalculiX's order, and the corner nodes at the ends of each edge)
+_TET10_EDGES = ((4, 0, 1), (5, 1, 2), (6, 2, 0), (7, 0, 3), (8, 1, 3), (9, 2, 3))
+
+
+def contact_corners(contact, volumes):
+    """The pressures of `contact` (read_contact) with each corner node of a 10-node element
+    given the mean of the mid-edge contact nodes next to it. CalculiX's node-to-surface
+    contact loads a quadratic face mostly through its mid-edge nodes, so its corner nodes read
+    a fraction of the pressure the face carries (a uniform 100 MPa reads 10-40 MPa at
+    corners): the picture would be spotty. Linear elements are left as they are."""
+    near = {}
+    for nodes in volumes.values():
+        if len(nodes) != 10:
+            continue
+        for mid, one, two in _TET10_EDGES:
+            m = nodes[mid]
+            if m not in contact:
+                continue
+            for corner in (nodes[one], nodes[two]):
+                if corner in contact:
+                    near.setdefault(corner, set()).add(m)
+    out = dict(contact)
+    for corner, mids in near.items():
+        values = [contact[m] for m in mids]
+        out[corner] = tuple(sum(v[k] for v in values) / len(values) for k in range(3))
+    return out
+
+
+def contact_array(contact, node_ids, points=None):
+    """Per node of the result (in `node_ids` order): the contact pressure (MPa, 0 where the
+    faces do not press). With `points` ({node: (x, y, z)}) a node and its twin across the
+    contact (the mesh is cut there: two nodes at one place) both show the pressure at that
+    place, the sum of what CalculiX gives each side: a symmetric contact is two contact
+    pairs that each carry part of the load, an unsymmetric one gives only one side's."""
+    import numpy as np
+
+    own = {n: max(v[0], 0.0) for n, v in contact.items()}
+    if not points:
+        return np.array([own.get(n, 0.0) for n in node_ids], dtype=float)
+
+    def place(n):
+        p = points.get(n)
+        return None if p is None else (round(p[0], 6), round(p[1], 6), round(p[2], 6))
+
+    at = {}
+    for n, v in own.items():
+        key = place(n)
+        if key is not None:
+            at[key] = at.get(key, 0.0) + v
+    return np.array([at.get(place(n), own.get(n, 0.0)) for n in node_ids], dtype=float)
 
 
 def equivalent_strain(e):

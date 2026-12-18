@@ -268,6 +268,7 @@ _SETTING_KEYS = {
     "curved_elements": ("mesh", "curved"),
     "remove_rigid_body_modes": (None, "remove_rigid"),
     "contact_tolerance": (None, "contact_tolerance"),
+    "offset_search": (None, "offset_search"),
     "safety_basis": (None, "safety_basis"),
     "keep_results": (None, "keep_results"),
     "contact_type": (None, "contacts"),
@@ -343,6 +344,7 @@ def study_settings(ctx, args):
         "remove_rigid_body_modes": s["remove_rigid"],
         "contact_tolerance": s["contact_tolerance"],
         "contact_type": s["contacts"],
+        "offset_search": s["offset_search"],
         "contacts": [
             dict(
                 {"bodies": [a.Label, b.Label]},

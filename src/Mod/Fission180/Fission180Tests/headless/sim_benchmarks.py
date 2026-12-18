@@ -1819,11 +1819,14 @@ def check_contact_settings(doc, out):
     got = sim.set_contact(study, a, b, "rough", 0.3)
     out.append(("rough has no friction coefficient to set", got["friction"] == 0.0, got))
     try:
-        sim.set_contact(study, a, b, "offset_bonded")
+        sim.set_contact(study, a, b, "glue")
         refused = None
     except sim.SimulationError as exc:
         refused = str(exc)
-    out.append(("offset bonded refused with its sentence", bool(refused) and core.CONTACT_NOT_AVAILABLE in refused, refused))
+    out.append(("an unknown type refused with its sentence", bool(refused) and core.CONTACT_NOT_AVAILABLE in refused, refused))
+    got = sim.set_contact(study, a, b, "offset_bonded")
+    kinds = [k for _p, _q, k in sim.contacts(study)]
+    out.append(("offset bonded on touching bodies: glued (Bonded through the shared mesh)", got["type"] == "offset_bonded" and kinds == ["offset_bonded"] and not sim._contact_plan(study, None, [a, b])[0], (got, kinds)))
     sim.set_contact(study, a, b, None)
     out.append(("None: back to the automatic type", sim.contact_options(study, a, b)["type"] == "sliding", sim.contact_options(study, a, b)))
     checks = sim.precheck(study)
@@ -1931,6 +1934,136 @@ def check_penetration(doc, out):
                     out.append(("%s pulled: %.3g N (lets go)" % (penetration, force), force < 1e-3 * hand, force))
             finally:
                 App.closeDocument(d.Name)
+
+
+@engine_check("contacts: contact pressure")
+def check_contact_pressure(doc, out):
+    """Contact Pressure, read from CalculiX's contact output (*CONTACT FILE: FreeCAD's reader
+    skips it). Two 20 x 20 mm steel blocks pressed 0.01 mm through a Separation contact: hand
+    calculation force / area = (E * 400 * 0.01 / 20) / 400 = E * 0.0005 (about 100 MPa for
+    steel), the same at every node of the contact face, and the force the solve reports over
+    the face area agrees. Bonded blocks have no contact, so no Contact Pressure result."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+
+    study, a, b, E = _stacked(doc, "separation", -0.01)
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("pressed: solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    hand = E * 0.0005
+    force = abs(_top_force(job.summary)[1])
+    res = sim.Results(sim.result_object(study))
+    try:
+        values = res.values("contact_pressure")
+    except Exception as exc:
+        out.append(("pressed: has a Contact Pressure result", False, exc))
+        return
+    face = [v for v, p in zip(values, res.points) if p is not None and abs(p.z - 10.0) < 1e-6]
+    on = sorted(v for v in face if v > 0)
+    mean = sum(on) / len(on) if on else 0.0
+    median = on[len(on) // 2] if on else 0.0
+    out.append(("pressed: pressure on %d of the %d contact-face nodes" % (len(on), len(face)), face and len(on) >= 0.9 * len(face), (len(on), len(face))))
+    out.append(("pressed: median %.2f MPa (hand force / area %.2f, within 2 %%)" % (median, hand), abs(median / hand - 1) <= 0.02, on[:5] + on[-5:]))
+    out.append(("pressed: mean %.2f MPa (within 3 %%; reaction / area %.2f)" % (mean, force / 400.0), abs(mean / hand - 1) <= 0.03 and abs(force / 400.0 / hand - 1) <= 0.01, (mean, force)))
+    away = [v for v, p in zip(values, res.points) if p is not None and abs(p.z - 10.0) > 1.0]
+    out.append(("pressed: none away from the contact", max(away or [0.0]) == 0.0, max(away or [0.0])))
+    stats = job.summary.get("stats", {}).get("contact_pressure") or {}
+    out.append(("pressed: summary max %.2f MPa (within 10 %% of the hand value)" % stats.get("max", 0.0), abs(stats.get("max", 0.0) / hand - 1) <= 0.10, stats))
+    d = App.newDocument("Bonded")
+    try:
+        study, a, b, E = _stacked(d, "bonded", -0.01)
+        job = sim.Job(study)
+        job.wait(600)
+        out.append(("bonded: solved", job.state == "done", job.message))
+        if job.state == "done":
+            out.append(("bonded: no Contact Pressure result", "contact_pressure" not in job.summary.get("stats", {}), list(job.summary.get("stats", {}))))
+    finally:
+        App.closeDocument(d.Name)
+
+
+def _gapped(doc, gap, dz, dx=None):
+    """Steel blocks A (20 x 20 x 10 mm) and B on top of it with a `gap` between them, held as
+    _stacked's (A on a Frictionless base, both on Frictionless x = 0 and y = 0 sides; B's
+    x = 0 side free when dx is given), B's top moved by (dx, dz). Returns (study, A, B, E)."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import simulation as sim
+
+    a = make_body(doc, Part.makeBox(20, 20, 10), "A")
+    b = make_body(doc, Part.makeBox(20, 20, 10, App.Vector(0, 0, 10 + gap)), "B")
+    study = sim.create_study(doc)
+    sim.set_settings(study, {"mesh": {"size_pct": 15.0}})
+    sim.add_item(study, "constraint", "frictionless", [(a, one_face(a, lambda f: near(f.CenterOfMass.z, 0)))])
+    for body in (a, b):
+        if not (body is b and dx is not None):
+            sim.add_item(study, "constraint", "frictionless", [(body, one_face(body, lambda f: near(f.CenterOfMass.x, 0)))])
+        sim.add_item(study, "constraint", "frictionless", [(body, one_face(body, lambda f: near(f.CenterOfMass.y, 0)))])
+    top = 20 + gap
+    sim.add_item(study, "constraint", "displacement", [(b, one_face(b, lambda f: near(f.CenterOfMass.z, top)))], {"x": dx, "y": None, "z": dz})
+    return study, a, b, material(study, a)["youngs_mpa"]
+
+
+@engine_check("contacts: offset bonded")
+def check_offset_bonded(doc, out):
+    """Fusion's Offset Bonded: bodies farther apart than the contact tolerance (0.1 mm) but
+    within the search distance (1 mm by default) glued across their gap (CalculiX *TIE, the
+    gap kept rigid). Hand calculation: two 10 mm steel blocks with a 0.5 mm gap, B's top
+    pushed 0.01 mm: the steel is 20 mm long in all, E * 400 * 0.01 / 20 = 40 000 N, as for
+    Bonded blocks that touch (within 2 %); the gap does not close (A's top moves as B's
+    bottom, within 2 %). Pushed sideways 0.01 mm (x) the tie carries shear too: within 5 %
+    of the same blocks Bonded (touching). Not found:
+    a 2 mm gap (outside the search distance) is not glued."""
+    import FreeCAD as App
+
+    from fission180 import simulation as sim
+
+    study, a, b, E = _gapped(doc, 0.5, -0.01)
+    gaps = [(p.Label, q.Label, round(g, 3)) for p, q, g in sim.near_pairs(study)]
+    out.append(("0.5 mm gap: a pair within the search distance, not touching", gaps == [("A", "B", 0.5)] and not sim.contacts(study), (gaps, sim.contacts(study))))
+    sim.set_contact(study, a, b, "offset_bonded")
+    kinds = [(p.Label, q.Label, k) for p, q, k in sim.contacts(study)]
+    out.append(("glued across it", kinds == [("A", "B", "offset_bonded")], kinds))
+    errors = [t for level, t in sim.precheck(study) if level == "error"]
+    out.append(("the pre-check holds B through A (nothing loose)", not errors, errors))
+    job = sim.Job(study)
+    job.wait(600)
+    out.append(("solved", job.state == "done", job.message))
+    if job.state != "done":
+        return
+    hand = E * 400.0 * 0.01 / 20.0
+    force = abs(_top_force(job.summary)[1])
+    out.append(("pressed 0.01 mm: %.0f N (hand %.0f, within 2 %%)" % (force, hand), abs(force / hand - 1) <= 0.02, job.summary["reactions"]))
+    res = sim.Results(sim.result_object(study))
+    dz = [v for v in res.values("dz")]
+    a_top = [d for d, p in zip(dz, res.points) if p is not None and near(p.z, 10.0)]
+    b_bottom = [d for d, p in zip(dz, res.points) if p is not None and near(p.z, 10.5)]
+    mean = lambda v: sum(v) / len(v) if v else 0.0  # noqa: E731
+    out.append(("the gap does not close: A's top %.5f, B's bottom %.5f mm (hand -0.005)" % (mean(a_top), mean(b_bottom)), a_top and b_bottom and abs(mean(a_top) / -0.005 - 1) <= 0.02 and abs(mean(b_bottom) / mean(a_top) - 1) <= 0.02, (mean(a_top), mean(b_bottom))))
+    side = {}
+    for gap, kind in ((0.0, "bonded"), (0.5, "offset_bonded")):
+        d = App.newDocument("Sideways")
+        try:
+            st, pa, pb, _E = _gapped(d, gap, 0.0, 0.01)
+            sim.set_contact(st, pa, pb, kind)
+            job = sim.Job(st)
+            job.wait(600)
+            side[kind] = abs(_top_force(job.summary)[0]) if job.state == "done" else None
+        finally:
+            App.closeDocument(d.Name)
+    ok = side.get("bonded") and side.get("offset_bonded")
+    out.append(("pushed sideways: %s N against Bonded %s N (within 5 %%)" % (side.get("offset_bonded"), side.get("bonded")), bool(ok) and abs(side["offset_bonded"] / side["bonded"] - 1) <= 0.05, side))
+    d = App.newDocument("FarGap")
+    try:
+        st, pa, pb, _E = _gapped(d, 2.0, -0.01)
+        out.append(("2 mm gap: outside the 1 mm search distance", not sim.near_pairs(st), sim.near_pairs(st)))
+        sim.set_contact(st, pa, pb, "offset_bonded")
+        out.append(("2 mm gap: not glued", not sim.contacts(st), sim.contacts(st)))
+    finally:
+        App.closeDocument(d.Name)
 
 
 @engine_check("contacts: three bodies along one edge")
