@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Convert Mesh, Prismatic: the round areas of a mesh fitted with true surfaces (patch
-0.1.0-beta.4.5.x, known issue "Convert Mesh (Prismatic) merges flat faces only"). No FreeCAD
+0.1.0-beta.4.5.1, known issue "Convert Mesh (Prismatic) merges flat faces only"). No FreeCAD
 (numpy only), unit tested; insert.solid_from_mesh turns the answer into a solid.
 
 Fusion's Prismatic conversion gives a hole one cylindrical face, a countersink one cone, a dome

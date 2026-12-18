@@ -486,7 +486,7 @@ class ConvertMeshFeature:
             "App::PropertyBool",
             "FitRound",
             "Prismatic: round areas fitted with true surfaces (off in designs converted before "
-            "0.1.0-beta.4.5.x, so their faces and the steps that use them stay as they were)",
+            "0.1.0-beta.4.5.1, so their faces and the steps that use them stay as they were)",
         ):
             obj.FitRound = bool(new)
         bodies.mark(obj, TYPE_CONVERT)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Convert Mesh, Prismatic, with true round faces: the solid built from mesh_fit_core's fitted
-surfaces and outlines (patch 0.1.0-beta.4.5.x, known issue "Convert Mesh (Prismatic) merges
+surfaces and outlines (patch 0.1.0-beta.4.5.1, known issue "Convert Mesh (Prismatic) merges
 flat faces only"). Needs FreeCAD; the fitting itself is mesh_fit_core (unit tested without it).
 
     solid(mesh, tolerance, progress) -> (Part.Solid or None, stats)
