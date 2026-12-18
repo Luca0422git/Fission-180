@@ -223,6 +223,15 @@ test there only checks that the border is asked for.
   is exact; a sharp inside wall on a part with no inside corner is built with the rounded join
   (the same solid). A step whose walls FreeCAD's own Thickness cannot rebuild must be
   Fission 180's own step (`needs_own_feature(..., shape)`), or the preview and the file differ.
+- **The same fold in the SURFACE tab: Sharp Offset, a tapered arc, a Ruled band.** (2026-12-18,
+  the surface bug hunt) OpenCASCADE's intersection-join offset (`makeOffsetShape(..., join=2)`)
+  of a cylinder of radius 10 by -15 gave radius 5, by -25 radius 15, by -10 a face of no area,
+  all `isValid()`; the arc join refuses. Fission 180's own curve offsets (the extrude taper's
+  sampled offset of an open arc, the Ruled band's rulings) passed through the centre the same
+  way. A check of an offset measures it: every offset face has area and its middle lies
+  |d| from the source (`surface_geom._folded`); a curve moved towards its centre of curvature
+  by its radius or more is refused (`_check_past_centre`, the inward part only). Grep for
+  every other place a curve or face is moved "sideways" before trusting OpenCASCADE's answer.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
