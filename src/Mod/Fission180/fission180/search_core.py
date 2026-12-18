@@ -96,10 +96,13 @@ WORKSPACE_TABS = {
 # no ribbon tab lists are in every workspace.
 FREECAD_WORKSPACE = {"TechDraw": "drawing", "CAM": "manufacture", "Path": "manufacture", "Fem": "simulation"}
 EVERYWHERE = ("Std", "Fission180")
-# Commands the search never lists: FreeCAD 1.1.4's Std_Expressions crashes FreeCAD when it is
-# asked whether it can run before its menu was ever made (StdCmdExpression::isActive uses its
-# drop-down's actions; Fission 180 hides FreeCAD's menus): choosing it in the search did that.
-UNSAFE = ("Std_Expressions",)
+# Commands never asked whether they can run, never run and never listed: FreeCAD 1.1.4's
+# Std_Expressions crashes FreeCAD when asked before its menu was ever made
+# (StdCmdExpression::isActive uses its drop-down's actions; Fission 180 never builds FreeCAD's
+# menus), and running it asks the same. Every command was asked in every workspace, inside an
+# open sketch (and with its Line tool running) and inside 168 command dialogs of Design,
+# Drawing, Simulation, Manufacture and Animation (2026-12-18): this one alone crashed.
+NEVER_ASK = ("Std_Expressions",)
 
 
 def tab_workspace(tab_id):
@@ -140,7 +143,7 @@ def for_workspace(entries, workspace):
     kept = []
     for entry in entries:
         name = entry.get("name") or ""
-        if name in UNSAFE:
+        if name in NEVER_ASK:
             continue
         if entry.get("ribbon"):
             spaces = entry.get("workspaces")

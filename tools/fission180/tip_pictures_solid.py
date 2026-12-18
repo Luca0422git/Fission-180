@@ -359,7 +359,7 @@ def panel_grab(widget=None):
     widget = widget if widget is not None else tp.wait_for_panel()
     tp.wait(150)
     image = tp.grab(widget)
-    return image.crop((0, panel_top(widget), image.width, image.height))
+    return image.crop((0, tp.widget_px(panel_top(widget)), image.width, image.height))
 
 
 def panel_picture(area=None, focus=None, height=200):
@@ -375,7 +375,8 @@ def panel_picture(area=None, focus=None, height=200):
             child = focus(widget)
             if child is not None:
                 top = max(top, child.mapTo(widget, child.rect().topLeft()).y() - 28)
-        area = (0, top, image.width, min(image.height - top, int(height * 1.25)))
+        top = tp.widget_px(top)
+        area = (0, top, image.width, min(image.height - top, tp.widget_px(height * 1.25)))
     return tp.dialog_picture(image, area=area)
 
 
@@ -677,8 +678,8 @@ def menu_picture(group_id, label, tab="solid"):
     geometry = menu.actionGeometry(lit)
     menu.close()
     # the rows round the lit one, as large as fits
-    top = max(0, geometry.top() - 70)
-    height = min(image.height - top, 175)
+    top = tp.widget_px(max(0, geometry.top() - 70))
+    height = min(image.height - top, tp.widget_px(175))
     return tp.dialog_picture(image, area=(0, top, image.width, height))
 
 
@@ -787,12 +788,12 @@ def strip_over_model(shot, strip):
     from PIL import Image
 
     out = Image.new("RGB", tp.SIZE, tp.BACKGROUND)
-    if strip.width > tp.SIZE[0] - 8:
-        strip = strip.crop((0, 0, tp.SIZE[0] - 8, strip.height))
-    model_h = tp.SIZE[1] - strip.height - 10
+    if strip.width > tp.SIZE[0] - tp.px(8):
+        strip = strip.crop((0, 0, tp.SIZE[0] - tp.px(8), strip.height))
+    model_h = tp.SIZE[1] - strip.height - tp.px(10)
     model = tp._frame(shot, shot.box, (tp.SIZE[0], model_h))
     out.paste(model, (0, tp.SIZE[1] - model_h))
-    out.paste(strip, ((tp.SIZE[0] - strip.width) // 2, 5))
+    out.paste(strip, ((tp.SIZE[0] - strip.width) // 2, tp.px(5)))
     return out
 
 
@@ -805,7 +806,7 @@ def create_base_feature():
     tp.wait(300)
     bar, _button = base_feature_bar()
     image = tp.grab(bar)
-    return strip_over_model(shot, image.crop((0, 0, min(image.width, 312), image.height)))
+    return strip_over_model(shot, image.crop((0, 0, min(image.width, tp.px(312)), image.height)))
 
 
 @picture("solid_finish_base_feature.png")
@@ -816,8 +817,8 @@ def finish_base_feature():
     tp.wait(300)
     bar, button = base_feature_bar()
     image = tp.grab(bar)
-    right = button.mapTo(bar, button.rect().bottomRight()).x() + 8
-    left = max(0, right - 312)
+    right = tp.widget_px(button.mapTo(bar, button.rect().bottomRight()).x() + 8)
+    left = max(0, right - tp.px(312))
     strip = image.crop((left, 0, min(image.width, right), image.height))
     return strip_over_model(tp.render(), strip)
 
@@ -865,7 +866,7 @@ def manage_materials():
     window = new_window(lambda: tp.run_command("Fission180_ManageMaterials"))
     image = tp.grab(window)
     window.close()
-    return tp.dialog_picture(image, area=(0, 0, min(image.width, 420), 250))
+    return tp.dialog_picture(image, area=(0, 0, min(image.width, tp.px(420)), tp.px(250)))
 
 
 @picture("solid_change_parameters.png")
@@ -875,7 +876,7 @@ def change_parameters():
     image = tp.grab(window)
     window.close()
     # the model parameters: every size of the design, by step
-    return tp.dialog_picture(image, area=(0, 255, min(image.width, 440), 200))
+    return tp.dialog_picture(image, area=(0, tp.px(255), min(image.width, tp.px(440)), tp.px(200)))
 
 
 @picture("solid_compute_all.png")
@@ -1175,7 +1176,7 @@ def component_swatch():
     tp.run_command("Fission180_ComponentColorSwatch")
     # rows of 26 px from the design's row at y 178: Document Settings, Units, Named Views,
     # Joints, Rigid 1, then Base (y 334) ... Pin (y 490)
-    return tp.dialog_picture(shot, area=(0, 322, 300, 190), scale=1.0)
+    return tp.dialog_picture(shot, area=tuple(tp.px(v) for v in (0, 322, 300, 190)), scale=1.0)
 
 
 @picture("solid_properties.png")
@@ -1327,7 +1328,7 @@ def faces_near(obj, points):
 
 
 def _frame_point(shot, point):
-    """Where a 3D point lands in finish(shot) (pixels of the 320 x 200 picture)."""
+    """Where a 3D point lands in finish(shot) (pixels of the picture, tp.SIZE)."""
     project = tp._projector(tp.view(), (1.0, 1.0 / tp.ASPECT))
     x, y = project(tp._vec(point))
     left, top, width, height = tp._crop_box(shot.box, tp.SIZE, tp.MARGIN)
@@ -1347,7 +1348,7 @@ def overlay(image, outline, fill=True, closed=True, dashed=False):
     points = outline + ([outline[0]] if closed else [])
     if dashed:
         for a, b in zip(points, points[1:]):
-            steps = max(1, int(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 / 6))
+            steps = max(1, int(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 / tp.px(6)))
             for i in range(0, steps, 2):
                 t0, t1 = i / steps, min(1.0, (i + 1) / steps)
                 draw.line(
@@ -1356,10 +1357,10 @@ def overlay(image, outline, fill=True, closed=True, dashed=False):
                         (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1),
                     ],
                     fill=color + (255,),
-                    width=2,
+                    width=tp.px(2),
                 )
     else:
-        draw.line(points, fill=color + (255,), width=2 if closed else 5, joint="curve")
+        draw.line(points, fill=color + (255,), width=tp.px(2 if closed else 5), joint="curve")
     out = image.convert("RGBA")
     out.alpha_composite(layer)
     return out.convert("RGB")
@@ -1379,13 +1380,14 @@ def selection_picture(highlight, around=None, shape="rect", points=(), fill=True
         return image
     pixels = [_frame_point(shot, p) for p in around]
     xs, ys = [p[0] for p in pixels], [p[1] for p in pixels]
-    pad = 8
+    pad = tp.px(8)
     x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
     if shape == "rect":
         outline = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
         return overlay(image, outline, fill=fill)
     if shape == "lasso":
-        cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 + 4, (y1 - y0) / 2 + 4
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        rx, ry = (x1 - x0) / 2 + tp.px(4), (y1 - y0) / 2 + tp.px(4)
         loop = [
             (
                 cx + rx * math.cos(a / 18.0 * math.pi) * (1 + 0.08 * math.sin(3 * a / 18.0 * 6)),

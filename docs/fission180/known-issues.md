@@ -76,10 +76,6 @@ time you start it, but treat that as a safety net, not a plan.
   what was done or not done; ask the AI to carry on.
 - **A decal on a face with hundreds of holes takes minutes** (the face is meshed twice), by
   hand and for an AI.
-- **Tooltip pictures have only 320 x 200 pixels of detail.** Above 100 % display scaling they
-  are now enlarged once, smoothly, to the screen's own pixels, but they cannot show more
-  detail than they have: crisp ones at 150 % and 200 % need the pictures made again at twice
-  the size.
 - **VR is a beta** (UTILITIES > UTILITY > **VR (beta)**, new in 0.1.0-beta.4.5.0). It has been
   tested with a Meta Quest 3 through Virtual Desktop on Windows only. SteamVR, Quest Link and
   Windows Mixed Reality headsets are not tested yet (they may work: please tell us). On Linux it
