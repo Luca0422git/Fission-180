@@ -708,7 +708,9 @@ def axis_of(obj, sub):
         pass
     if sub.startswith("Edge"):
         curve = element.Curve
-        if curve.TypeId in ("Part::GeomLine", "Part::GeomLineSegment"):
+        from . import edge_kind
+
+        if edge_kind.is_straight(element):  # (a B-spline that is straight too)
             start = element.valueAt(element.FirstParameter)
             end = element.valueAt(element.LastParameter)
             if (end - start).Length < 1e-9:

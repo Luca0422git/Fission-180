@@ -30,6 +30,7 @@ import FreeCAD as App
 from . import primitives
 from . import primitives_core as core
 from .primitives import PrimitiveError
+from . import merge_faces
 
 SECTIONS = core.PIPE_SECTIONS
 OPERATIONS = primitives.OPERATIONS
@@ -519,7 +520,7 @@ class PipeFeature:
         else:
             result = base.Shape.fuse(tool)
         if obj.Refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < 1e-7:
             if operation == "intersect":
                 raise PrimitiveError(

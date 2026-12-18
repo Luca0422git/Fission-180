@@ -26,6 +26,7 @@ it again while it is used up (keep_hidden).
 import json
 
 import FreeCAD as App
+from . import merge_faces
 
 BODY = "PartDesign::Body"
 TOL = 1e-7
@@ -294,6 +295,16 @@ def is_empty(body):
         return False
 
 
+def is_bare(body):
+    """True for a body with nothing in it (is_empty, and not even a sketch): the one that holds
+    the design's Origin (components.keep_root_origin), a new design's first body before its
+    first sketch. It is no part of the design: no parts list or copy of the design takes it."""
+    try:
+        return is_empty(body) and not list(body.Group)
+    except Exception:
+        return False
+
+
 def solid_bodies(doc, visible_only=False):
     """Bodies that hold a solid (optionally only those shown); not the ones a step uses up
     (present_bodies): a drawing, a parts list, a study or the AI's view of the design has no
@@ -450,7 +461,7 @@ def as_result(solids, refine=True):
     shape = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     if refine:
         try:
-            shape = shape.removeSplitter()
+            shape = merge_faces.refined(shape)
         except Exception:
             pass
     return shape
@@ -799,12 +810,61 @@ def unlisted(doc):
 
 def present_bodies(doc):
     """Every body the design has now, as the browser lists it: list_bodies without the bodies
-    a step uses up (unlisted)."""
-    found = list_bodies(doc)
+    a step uses up (unlisted), those that are no body to a person (is_placeholder) and those
+    of a suppressed component."""
+    off = suppressed_components(doc)
+    found = [
+        b for b in list_bodies(doc) if not is_placeholder(b) and not in_suppressed_component(b, off)
+    ]
     if not found:
         return found
     gone = unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
+
+
+def suppressed_components(doc):
+    """{names} of the components whose own step is suppressed (timeline_ops): such a
+    component is not in the design then (Fusion), nor anything in it."""
+    try:
+        return {
+            o.Name
+            for o in doc.findObjects("App::Part")
+            if bool(getattr(o, "Fission180Suppressed", False))
+        }
+    except Exception:
+        return set()
+
+
+def in_suppressed_component(body, off=None):
+    """True for a body inside a suppressed component (``off``: suppressed_components, when
+    known)."""
+    try:
+        off = suppressed_components(body.Document) if off is None else off
+        if not off:
+            return False
+        from . import components
+
+        return any(c.Name in off for c in components.ancestors(body))
+    except Exception:
+        return False
+
+
+def is_placeholder(body):
+    """True for a body that is no body to a person or the AI: a bare body (is_bare: the empty
+    body that holds the design's Origin, components.keep_root_origin; a new design's first
+    body before anything is in it: Fusion has no body yet), and an occurrence's copy of a
+    body that is suppressed away (instances.emptied). The browser does not list them; no
+    list, count, export or offer takes them (2026-12-18: the Origin's body was in the AI's
+    design, the Properties panel's list and Animation's offer to make components from
+    bodies)."""
+    try:
+        if getattr(body, "BaseFeature", None) is not None:
+            from . import instances
+
+            return instances.emptied(body)
+        return is_bare(body)
+    except Exception:
+        return False
 
 
 def keep_hidden(doc):

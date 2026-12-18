@@ -22,7 +22,7 @@ sketch plane by snapping to body vertices"). **Guess** where marked.
 | Include 3D Geometry brings picked edges and vertices into the sketch where they are in space, linked (purple, they follow the model), no profile; Project flattens onto the sketch plane | Both flattened: Include 3D Geometry ran FreeCAD's Project tool with reference curves | A click on an edge, a corner or a face (its edges; **Guess** that Fusion takes a face) that leaves the sketch plane is taken before FreeCAD's tool sees it (`sketch_tools_ui._Include3DClicks`) and kept where it is, in the sketch's **Included Curves** (`sketch_include3d.py`): a companion of the sketch like Project to Surface's Projected Curves (listed under the sketch, shown, hidden and deleted with it, part of its timeline step, hidden by Show Projected Geometries, saved and opened again), a parametric feature linking the picked elements, drawn in the projected purple a hair in front of the part so it shows over the edge it came from. Faces, edges and corners of other bodies and components too (linked directly). One undo step per click; the same element again adds nothing. A face gives its outline (no seam line, no pole). Project (P) still flattens |
 | (Geometry in the sketch plane) | Reference curves of the sketch (FreeCAD's external geometry) | Unchanged: FreeCAD's tool takes the click, the sketch's own reference curves, no profile (**Guess**: Fusion may let included curves in the plane make profiles; Fission 180 kept what it did) |
 | Include 3D Geometry needs no 3D Sketch box (the box is for the line and spline tools) | (no 3D) | Same: works with the box off. With 3D Sketch on, 3D Line and 3D Spline snap to the included curves' ends, middles and centres, and to their edges; a point placed on an included point is tied to it (`sketch3d_core.include_tie`; the 3D curves link the Included Curves, so they recompute after them): a 3D line joins a point of one face to a point of another and follows them when the part changes |
-| Included geometry follows the model | FreeCAD's naming loses some elements when a part changes, for its own projections too (an upright edge or a top corner of a pad made taller: "?Edge5", see Known gaps) | An element whose name FreeCAD lost is found again by its old number when the element there is of the same kind and gives as many edges of the same kinds (a change of size keeps the numbers); otherwise its curves stay where they were (as FreeCAD keeps a lost projection), with a line in the Report view; picked again, it is linked again in its place (ties kept) |
+| Included geometry follows the model | FreeCAD's naming loses some elements when a part changes, for its own projections too (an upright edge or a top corner of a pad made taller: "?Edge5", see Known gaps) | An element whose name FreeCAD lost is found again where it was (since 2026-12-18 by the rule every step uses, `refind.py`: the same kind, facing the same way, and only when there is no doubt which one it is; before, the element at its old number, which after a renumbering could be another one); otherwise its curves stay where they were (as FreeCAD keeps a lost projection), with a line in the Report view; picked again, it is linked again in its place (ties kept) |
 | The AI tool (`sketch_project`, kind `include_3d`) | Flattened | The same rule: what leaves the sketch plane comes in at its place (the answer says how many, "in its Included Curves") |
 
 ### Second round (Luca's rule of 2026-12-17: every gap found gets fixed)
@@ -857,11 +857,13 @@ the handles of a selected fit point spline show as thin blue lines along the tan
 at each end; a press on a dot and a drag makes the handle (if it was not) and moves its end,
 the fit points held still while dragging (temporary Block constraints, taken out before the
 undo step closes), one undo step "Tangent Handle"; right-click a fit point (or with it
-selected) > Tangent Handle makes it. At an end of the spline the handle runs from the end along
-the first (last) pole leg (not centred on the fit point: the end is a pole). Not built: a
-handle's own glyph when the spline is not selected, Fusion's look of a dragged handle's dots
-(Fission's square dots), deleting a handle returning the knot to simple (kept doubled: the
-shape stays).
+selected) > Tangent Handle makes it. At an end of the spline the fit point is the end pole: the
+handle is centred on it as in Fusion (one end joined to the next pole, the line Symmetric about
+the end pole; until 2026-12-18 round 6 it ran from the end along the first pole leg). Deleting a
+handle keeps the curve's shape (the knot stays doubled) (**Guess**: what Fusion does could not
+be confirmed from here). Not built:
+a handle's own glyph when the spline is not selected; Fusion's look of a dragged handle's dots
+(Fission's square dots).
 
 Tests written with it: unit (which poles flank a fit point, from knots and multiplicities);
 scenario with real input: a fit point spline drawn by clicks, its fit point's handle dragged

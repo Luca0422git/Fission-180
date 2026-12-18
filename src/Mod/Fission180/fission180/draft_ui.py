@@ -485,7 +485,9 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
 
     def _flat(self, obj, short):
         try:
-            return obj.Shape.getElement(short).Surface.__class__.__name__ == "Plane"
+            from . import flat_faces
+
+            return flat_faces.flat(obj.Shape.getElement(short))
         except Exception:
             return False
 

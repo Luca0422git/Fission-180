@@ -253,6 +253,7 @@ def run(tool, args, host, call_id=None):
     redo = _redo_names()
     token = progress.begin(tool, call_id, catalog.is_read_only(tool))
     undo_before = _undo_names()
+    labels_were = _window_labels()
     try:
         answer = _run(tool, args, host)
     except progress.Stopped as stop:
@@ -260,10 +261,46 @@ def run(tool, args, host, call_id=None):
             raise  # (the outer call answers it)
         answer = _stopped(tool, args, stop, token, undo_before)
     finally:
+        _labels_back(labels_were)
         progress.end(token)
     if answer.get("is_error") and redo:
         answer = _redo_note(answer, redo)
     return answer
+
+
+LABELS_GROUP = "User parameter:BaseApp/Preferences/Document"
+
+
+def _window_labels():
+    """Labels as the window gives them, also without it (the command line, the MCP server's
+    headless mode, the docs' examples): every component has its own Body1. The window turns
+    FreeCAD's DuplicateLabels on (theme.py); without it FreeCAD made the second component's
+    Body1 "Body001". On for the call only; returns what to put back (_labels_back)."""
+    try:
+        group = App.ParamGet(LABELS_GROUP)
+        if group.GetBool("DuplicateLabels", False):
+            return None
+        had = "DuplicateLabels" in group.GetBools()
+        group.SetBool("DuplicateLabels", True)
+        return (group, had)
+    except Exception as exc:
+        warn("AI: labels: %s" % exc)
+        return None
+
+
+def _labels_back(were):
+    """The person's own DuplicateLabels again after a call (nothing of the call's kept in
+    their settings)."""
+    if were is None:
+        return
+    group, had = were
+    try:
+        if had:
+            group.SetBool("DuplicateLabels", False)
+        else:
+            group.RemBool("DuplicateLabels")
+    except Exception as exc:
+        warn("AI: labels: %s" % exc)
 
 
 def _undo_names():

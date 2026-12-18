@@ -37,7 +37,8 @@ import math
 import FreeCAD as App
 
 from . import emboss_core as core
-from . import extrude, warn
+from . import extrude, flat_faces, warn
+from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Emboss"
@@ -113,14 +114,15 @@ def face_normal_at_middle(face):
 # -- the faces to emboss on ------------------------------------------------------------------------
 def surface_kind(face):
     try:
-        return core.kind_of(face.Surface.TypeId)
+        # "plane" for every flat face: a tapered extrude's B-spline wall too (flat_faces)
+        return core.kind_of(flat_faces.type_id(face))
     except Exception:
         return "other"
 
 
 def _same_surface(a, b, tol=1e-6):
     """True if two faces lie on the same plane / cylinder / cone."""
-    sa, sb = a.Surface, b.Surface
+    sa, sb = flat_faces.surface(a), flat_faces.surface(b)
     kind = core.kind_of(sa.TypeId)
     if kind != core.kind_of(sb.TypeId):
         return False
@@ -213,10 +215,11 @@ class Wrap:
         self.angle = float(options.get("angle", 0.0))
         self.note = ""
         self.anchor, self.face = self._anchor()
-        self.surface = self.face.Surface
+        self.surface = flat_faces.surface(self.face)  # (a flat B-spline face: its plane)
         self.kind = core.kind_of(self.surface.TypeId)
         self.u0, self.v0 = self.surface.parameter(self.anchor)
-        self.face_normal = App.Vector(self.face.normalAt(self.u0, self.v0))
+        fu, fv = self.face.Surface.parameter(self.anchor)  # (the face's own parameters)
+        self.face_normal = App.Vector(self.face.normalAt(fu, fv))
         self.face_normal.normalize()
         du = App.Vector(self.surface.getDN(self.u0, self.v0, 1, 0))
         dv = App.Vector(self.surface.getDN(self.u0, self.v0, 0, 1))
@@ -641,7 +644,7 @@ def build(base_shape, profiles, targets, options, body=None):
             result = base_shape.fuse(tool)
         else:
             result = base_shape.cut(tool)
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception as exc:
         raise EmbossError("The emboss could not be joined to the part: %s" % exc)
     if result.isNull() or not result.Solids:
@@ -663,7 +666,7 @@ def signature(face):
     (an earlier step edited)."""
     kind = surface_kind(face)
     data = {"kind": kind, "area": face.Area, "center": list(face.CenterOfMass)}
-    s = face.Surface
+    s = flat_faces.surface(face)
     try:
         if kind == "plane":
             data.update(axis=list(face.normalAt(0, 0)), position=list(s.Position))
@@ -698,9 +701,9 @@ def find_face(shape, name, sig):
 
 def _matches(face, sig, loose=False):
     kind = sig.get("kind")
-    if surface_kind(face) != kind:
-        return False
-    s = face.Surface
+    if surface_kind(face) != kind and not (kind == "other" and flat_faces.flat(face)):
+        return False  # (an emboss saved before 2026-12-18 noted a flat B-spline face "other")
+    s = flat_faces.surface(face)
     try:
         if kind == "plane":
             axis = App.Vector(*sig["axis"])

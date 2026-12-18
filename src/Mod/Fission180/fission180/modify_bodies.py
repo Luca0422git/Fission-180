@@ -24,6 +24,7 @@ keep the names and the properties.
 import FreeCAD as App
 
 from . import bodies
+from . import merge_faces
 
 ROLE_PROP = "Fission180Role"
 ROLE = "ModifyFollower"
@@ -317,7 +318,7 @@ class _Follower:
             raise FollowerError("%s cannot be applied to %s: %s" % (lead.Label, label, exc))
         if bool(getattr(obj, "Refine", True)):
             try:
-                shape = shape.removeSplitter()
+                shape = merge_faces.refined(shape)
             except Exception:
                 pass
         obj.Shape = shape

@@ -47,6 +47,51 @@ class RulesOfAStep(unittest.TestCase):
         self.assertGreaterEqual(step_rules.RULES, step_rules.AUTO_INTO)
 
 
+class Rules4StayInTheirComponent(unittest.TestCase):
+    """Rules 4: a Join (by itself or given) joins only bodies of the component the step works
+    in; a Cut by itself of another component's part it lies mostly inside stays (Extrude's
+    row 1b). The bodies here are names; their component is looked up in COMPONENT."""
+
+    COMPONENT = {"wheel": "Wheel", "plate": "Base", "base_lid": "Base", "hub": "Wheel"}
+
+    def setUp(self):
+        self._same = step_rules.same_component
+        step_rules.same_component = lambda body, home: (
+            self.COMPONENT[body] == self.COMPONENT[home]
+        )
+
+    def tearDown(self):
+        step_rules.same_component = self._same
+
+    def test_rules_4_is_the_newest_and_stays_in_its_component(self):
+        self.assertEqual(step_rules.RULES, 4)
+        self.assertTrue(step_rules.own_component({"rules": 4}))
+        self.assertFalse(step_rules.own_component({"rules": 3}))
+        self.assertFalse(step_rules.own_component({}))
+
+    def test_a_join_with_another_components_body_only_is_a_new_body(self):
+        found = ("join", [], ["plate"])
+        self.assertEqual(
+            step_rules.in_component(found, "wheel", {"rules": 4}), ("new_body", [], [])
+        )
+
+    def test_a_join_keeps_the_bodies_of_its_own_component(self):
+        found = ("join", [], ["plate", "hub"])
+        self.assertEqual(
+            step_rules.in_component(found, "wheel", {"rules": 4}), ("join", [], ["hub"])
+        )
+
+    def test_a_cut_of_another_components_part_stays(self):
+        found = ("cut", ["plate"], [])
+        self.assertEqual(step_rules.in_component(found, "wheel", {"rules": 4}), found)
+
+    def test_older_steps_join_what_they_joined(self):
+        found = ("join", [], ["plate"])
+        for step in ({"rules": 3}, {"rules": 2}, {}):
+            self.assertEqual(step_rules.in_component(found, "wheel", step), found, step)
+        self.assertEqual(step_rules.in_component(found, None, {"rules": 4}), found)
+
+
 class GoldenModelsKeepTheirRules(unittest.TestCase):
     def test_the_schema_knows_the_newest_rules(self):
         self.assertEqual(schema.RULES_MAX, step_rules.RULES)

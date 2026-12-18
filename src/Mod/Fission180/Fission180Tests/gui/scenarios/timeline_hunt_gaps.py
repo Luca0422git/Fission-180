@@ -12,8 +12,8 @@ real input for what is tested.
      components (made through the modules, as before this fix) opened: its Origin is there,
      the design not marked as changed, nothing left to recompute.
   S  A Hardware part (an M3 screw in a plate's three holes, set-up through the modules):
-     Suppress Features is greyed on its component's step, and pointing at it says why (its
-     Hardware step takes the part out); that entry of the Hardware step itself suppresses
+     Suppress Features is offered on its component's step (it was greyed without a word;
+     what it does: timeline_hunt_round3 P); that entry of the Hardware step itself suppresses
      the screws, all three (the two in the other holes stayed: an occurrence kept its last
      shape when its original's steps were suppressed); Undo, Redo; Unsuppress brings them
      back.
@@ -30,7 +30,6 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtGui, QtWidgets
 
 from Fission180Tests.gui import book_components_steps as k
 from Fission180Tests.gui import harness as h
@@ -258,29 +257,14 @@ def s_menu():
     h.check("S the steps", t.titles()[-5:-3] == [SCREW, "Hardware 1"], t.titles())
     h.check("S two more places", len(S["more"]) == 2, S["more"])
     h.check("S the screws shown", screws() == (True, [True, True], True), screws())
-    seen = {}
-
-    def read(menu):
-        from Fission180Tests.gui import widget_input as wi
-
-        action = wi._menu_action(menu, "Suppress Features")
-        seen["enabled"] = action.isEnabled() if action is not None else None
-        if action is None:
-            return
-        seen["tip"] = action.toolTip() if action.toolTip() != action.text() else ""
-        # pointing at the entry: the menu shows its tip (what a hover sends it)
-        point = menu.actionGeometry(action).center()
-        event = QtGui.QHelpEvent(QtCore.QEvent.ToolTip, point, menu.mapToGlobal(point))
-        QtWidgets.QApplication.sendEvent(menu, event)
-        seen["shown"] = QtWidgets.QToolTip.text() if QtWidgets.QToolTip.isVisible() else ""
-        QtWidgets.QToolTip.hideText()
-
-    b = t.button(SCREW)
-    h.choose_from(lambda: w._open_menu(b, w.center(b)), [], "the step's menu", read=read)
-    h.check("S Suppress Features greyed on the part's component step", seen.get("enabled") is False)
-    tip = seen.get("tip") or ""
-    h.check("S ...and it says why", "Hardware 1" in tip and "suppress" in tip, tip)
-    h.check("S ...when pointed at", seen.get("shown") == tip and bool(tip), seen.get("shown"))
+    # (round 2 said why it was greyed; round 3: it is offered, Fusion suppresses a component
+    # through the step that made it: timeline_hunt_round3 P)
+    entries = dict(t.menu_entries(SCREW))
+    h.check(
+        "S Suppress Features offered on the part's component step",
+        entries.get("Suppress Features") is True,
+        entries,
+    )
     t.menu("Hardware 1", "Suppress Features")
 
 

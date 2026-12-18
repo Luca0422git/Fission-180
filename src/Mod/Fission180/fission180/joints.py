@@ -24,7 +24,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, joints_core as core, log, motion_core, warn
+from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -188,10 +188,16 @@ def is_part(obj):
             return False
         if obj.TypeId == "App::Part":
             # (wave 7, components-2) a row inside a copy of a subassembly is no part of
-            # its own: the copy moves as one, as it did when it held its bodies flat
+            # its own: the copy moves as one, as it did when it held its bodies flat;
+            # except inside a PASTED copy, where it moves on its own (Fusion: every
+            # occurrence of a subassembly is flexible) and so is jointed on its own too
             from . import components
 
-            return not components.is_holder(obj)
+            if not components.is_holder(obj):
+                return True
+            from . import instances
+
+            return instances.moves_on_its_own(obj)
         if obj.getParentGeoFeatureGroup() is not None:
             return False
         if obj.TypeId == "PartDesign::Body":
@@ -465,10 +471,10 @@ def planar_face_ref(pick):
     shape = pick.obj.Shape
     if pick.element.startswith("Face"):
         face = shape.getElement(pick.element)
-        if face is not None and face.Surface.TypeId == "Part::GeomPlane":
+        if face is not None and flat_faces.flat(face):
             return pick.ref
     for i, face in enumerate(shape.Faces):
-        if face.Surface.TypeId == "Part::GeomPlane":
+        if flat_faces.flat(face):
             return reference(pick.part, pick.obj, "Face%d" % (i + 1))
     raise JointError(
         "%s has no flat face: a Planar or Pin-Slot joint needs one on each component."
@@ -479,7 +485,7 @@ def planar_face_ref(pick):
 # -- snap points -----------------------------------------------------------------------------------
 def _face_frame(face):
     """(point, Z, X hint) of a face's centre snap in shape coordinates."""
-    surface = face.Surface
+    surface = flat_faces.surface(face)  # (a B-spline wall that is flat: its plane)
     kind = surface.TypeId
     if kind == "Part::GeomPlane":
         centre = face.CenterOfMass
@@ -525,7 +531,7 @@ def _longest_edge_direction(face):
         edges = face.Edges
     else:
         edges = list(wires[0].Edges)
-        best = max((e.Length for e in edges if e.Curve.TypeId == "Part::GeomLine"), default=0.0)
+        best = max((e.Length for e in edges if edge_kind.is_straight(e)), default=0.0)
         for wire in wires[1:]:
             try:
                 if wire.BoundBox.DiagonalLength >= best - 1e-9:
@@ -534,7 +540,7 @@ def _longest_edge_direction(face):
                 edges.extend(wire.Edges)
     best = None
     for edge in edges:
-        if edge.Curve.TypeId == "Part::GeomLine" and (best is None or edge.Length > best.Length):
+        if edge_kind.is_straight(edge) and (best is None or edge.Length > best.Length):
             best = edge
     if best is None:
         return None
@@ -731,7 +737,7 @@ def _true_loop(shape, snap):
                     centre, radius = c, r
                 elif (c - centre).Length > 1e-6 or abs(r - radius) > 1e-6:
                     return snap  # arcs of different circles (a slot): the centre of area
-            elif kind in ("Part::GeomLine", "Part::GeomLineSegment"):
+            elif kind in ("Part::GeomLine", "Part::GeomLineSegment") or edge_kind.is_straight(edge):
                 return snap
             else:
                 other = True
@@ -1135,7 +1141,11 @@ def _same_kind(shape, element, sig):
 
 
 def find_alike(shape, sig):
-    """The element of `shape` most like what `sig` describes (likeness), or None."""
+    """The element of `shape` most like what `sig` describes (likeness), or None, also when
+    another one is about as alike (refind.clear_best: the joint then says its reference is
+    lost, "pick it again", rather than jump onto the wrong face)."""
+    from . import refind
+
     if not sig:
         return None
     kind = sig.get("type")
@@ -1144,13 +1154,52 @@ def find_alike(shape, sig):
         size = max(float(shape.BoundBox.DiagonalLength), 1e-6)
     except Exception:
         size = None
-    best = None
+    scored = []
     for i in range(1, len(items) + 1):
         name = "%s%d" % (kind, i)
         score = likeness(shape, name, sig, size)
-        if score is not None and (best is None or score < best[0] - 1e-9):
-            best = (score, name)
-    return best[1] if best is not None else None
+        if score is not None:
+            scored.append((score, name))
+    return refind.clear_best(_one_per_axis(shape, scored))
+
+
+AXIS_TOL = 1e-3  # (mm) round elements whose axes are this close share one axis line
+
+
+def _axis_line(shape, name):
+    """(a point, direction) of the axis of a round element (a circle, a cylinder, a cone),
+    or None."""
+    sig = element_signature(shape, name)
+    if not sig or "axis" not in sig or "centre" not in sig:
+        return None
+    return _vec(sig["centre"]), _vec(sig["axis"])
+
+
+def _same_line(one, other):
+    (c1, a1), (c2, a2) = one, other
+    if abs(a1.dot(a2)) < 1.0 - 1e-6:
+        return False
+    off = c2 - c1
+    return (off - a1 * off.dot(a1)).Length <= AXIS_TOL
+
+
+def _one_per_axis(shape, scored):
+    """[(score, name)] with only the most alike of the round elements on one axis line: the
+    rims of one hole or one counterbore are one place, not rivals, so refind.clear_best weighs
+    places (two holes, two faces) against each other. Without this a hole moved 6.7 mm in a
+    10 mm plate lost its screw's joint: its top rim 6.7 mm away, its counterbore floor 7.5."""
+    kept, lines = [], []
+    for score, name in sorted(scored, key=lambda pair: pair[0]):
+        try:
+            line = _axis_line(shape, name)
+        except Exception:
+            line = None
+        if line is not None:
+            if any(_same_line(line, other) for other in lines):
+                continue
+            lines.append(line)
+        kept.append((score, name))
+    return kept
 
 
 def _record_elements(record):
@@ -1407,7 +1456,7 @@ def note_lost(doc):
 # -- position modes: Between Two Faces, Two Edge Intersection -------------------------------------
 def _plane_of(shape, element):
     face = shape.getElement(element) if element.startswith("Face") else None
-    if face is None or face.Surface.TypeId != "Part::GeomPlane":
+    if face is None or not flat_faces.flat(face):
         raise JointError("Between Two Faces needs flat faces: pick a flat face.")
     centre = face.CenterOfMass
     u, v = face.Surface.parameter(centre)
@@ -1444,7 +1493,7 @@ def _shared_face_normal(shape, e1, e2):
     try:
         a, b = shape.getElement(e1), shape.getElement(e2)
         for face in shape.Faces:
-            if face.Surface.TypeId != "Part::GeomPlane":
+            if not flat_faces.flat(face):
                 continue
             names = [x for x in face.Edges]
             if any(x.isSame(a) for x in names) and any(x.isSame(b) for x in names):
@@ -3020,9 +3069,131 @@ def value(joint):
     return angle, slide
 
 
+# Joint limits typed as a parameter or formula (Fusion: "each change you make to joint limits
+# has a parameter associated with it"): Minimum / Maximum are expressions on FreeCAD's own
+# AngleMin / AngleMax / LengthMin / LengthMax (the solver reads those), Rest one on a property
+# of its own; follow_limit_formulas keeps the joint inside limits that a parameter moved.
+LIMIT_PROPS = {
+    ("angle", "min"): "AngleMin",
+    ("angle", "max"): "AngleMax",
+    ("slide", "min"): "LengthMin",
+    ("slide", "max"): "LengthMax",
+}
+REST_FORMULAS = {
+    "angle": ("Fission180FormulaAngleRest", "App::PropertyAngle"),
+    "slide": ("Fission180FormulaSlideRest", "App::PropertyDistance"),
+}
+
+
+def _limit_prop(kind, key):
+    if key == "rest":
+        return REST_FORMULAS[kind][0]
+    return LIMIT_PROPS[(kind, key)]
+
+
+def limit_formulas(joint):
+    """{"angle": {key: formula}, "slide": {...}} of the limits that follow a parameter."""
+    from . import preview
+
+    out = {"angle": {}, "slide": {}}
+    try:
+        engine = dict(joint.ExpressionEngine)
+    except Exception:
+        return out
+    for kind in ("angle", "slide"):
+        for key in ("min", "max", "rest"):
+            prop = _limit_prop(kind, key)
+            if prop in engine and prop in joint.PropertiesList:
+                text = preview.formula_of(joint, prop)
+                if text:
+                    out[kind][key] = text
+    return out
+
+
+def set_limit_formulas(joint, angle=None, slide=None):
+    """Bind the limits typed as a parameter or formula (each {key: text}; None leaves that
+    kind as it is); a limit without one (a number, or switched off) loses its expression."""
+    from . import preview
+
+    any_formula = False
+    for kind, formulas in (("angle", angle), ("slide", slide)):
+        if formulas is None:
+            continue
+        lim = limits(joint)[kind]
+        engine = dict(joint.ExpressionEngine)
+        for key in ("min", "max", "rest"):
+            prop = _limit_prop(kind, key)
+            text = (formulas.get(key) or "").strip() if lim[key] is not None else ""
+            if text:
+                any_formula = True
+                if key == "rest" and prop not in joint.PropertiesList:
+                    joint.addProperty(
+                        REST_FORMULAS[kind][1], prop, "Fission180", "Rest, following its formula"
+                    )
+                    setattr(joint, prop, float(lim["rest"]))
+                preview.set_formula(joint, prop, text)
+            elif prop in joint.PropertiesList and prop in engine:
+                joint.setExpression(prop, None)
+    if any_formula:
+        try:  # (without the GUI nothing else looks after a recompute)
+            from . import pattern
+
+            pattern.install_count_watch()
+        except Exception:
+            pass
+
+
+def _rest_formula_value(joint, kind):
+    prop = REST_FORMULAS[kind][0]
+    try:
+        if prop in joint.PropertiesList and prop in dict(joint.ExpressionEngine):
+            value = getattr(joint, prop)
+            return float(getattr(value, "Value", value))
+    except Exception:
+        pass
+    return None
+
+
+def follow_limit_formulas(doc):
+    """Joints whose limits follow a parameter: one standing outside the limits a parameter
+    change gave goes to the nearest one (as Fusion keeps a joint inside its limits). True
+    when a part moved (the caller recomputes). Never raises."""
+    moved_any = False
+    before = None
+    for joint in joints(doc):
+        try:
+            found = limit_formulas(joint)
+            if not (found["angle"] or found["slide"]):
+                continue
+            if bool(getattr(joint, "Suppressed", False)) or rolled_back(joint):
+                continue
+            if before is None:
+                before = {p.Name: App.Placement(p.Placement) for p in parts(doc)}
+            if keep_in_limits(joint):
+                log("%s stays inside its limits (a parameter changed them)" % joint.Label)
+                moved_any = True
+        except Exception as exc:
+            warn("%s: could not follow its limits: %s" % (getattr(joint, "Label", "joint"), exc))
+    if moved_any and before:
+        try:  # (a change of the model, as an edit of the limits: no pending move)
+            accept_places(
+                doc,
+                [p for p in parts(doc) if p.Name in before
+                 and not p.Placement.isSame(before[p.Name], 1e-9)],
+            )
+        except Exception as exc:
+            warn("joint limits: %s" % exc)
+    return moved_any
+
+
 def limits(joint):
     """{"angle": {"min", "max", "rest"}, "slide": {...}} with None for an unset value."""
-    rest = _json(joint, PROPS["rest"], {"angle": None, "slide": None})
+    rest = dict(_json(joint, PROPS["rest"], {"angle": None, "slide": None}))
+    for kind in ("angle", "slide"):  # a Rest that follows a parameter: as it is now
+        if rest.get(kind) is not None:
+            follows = _rest_formula_value(joint, kind)
+            if follows is not None:
+                rest[kind] = follows
     return {
         "angle": {
             "min": joint.AngleMin.Value if joint.EnableAngleMin else None,
@@ -3342,6 +3513,99 @@ def default_motion(joint):
         return "slide"
     motions = motions_of(joint)
     return motions[0] if motions else ""
+
+
+# A Motion Link's two values typed as a parameter or formula (a ratio from a gear's teeth or
+# a pinion's circumference): an expression on a property of its own on the link, its type
+# the motion's (an angle or a distance); follow_link_formulas redefines the link with the
+# values the formulas give now, the joints staying where they stand (as an edit does).
+LINK_FORMULAS = {"value1": "Fission180FormulaValue1", "value2": "Fission180FormulaValue2"}
+_LINK_KINDS = {"angle": "App::PropertyAngle", "slide": "App::PropertyDistance"}
+
+
+def link_formula_values(link):
+    """{"value1" / "value2": the value its formula gives now} of the values that follow one."""
+    found = {}
+    try:
+        engine = dict(link.ExpressionEngine)
+        names = link.PropertiesList
+    except Exception:
+        return found
+    for key, prop in LINK_FORMULAS.items():
+        if prop in names and prop in engine:
+            value = getattr(link, prop)
+            found[key] = float(getattr(value, "Value", value))
+    return found
+
+
+def link_formulas(link):
+    from . import preview
+
+    out = {}
+    for key in link_formula_values(link):
+        text = preview.formula_of(link, LINK_FORMULAS[key])
+        if text:
+            out[key] = text
+    return out
+
+
+def set_link_formulas(link, formulas):
+    """Bind the link's values typed as a parameter or formula ({"value1": text, ...}); a value
+    that is a number again loses its expression. A property of the other motion's kind (the
+    joint's motion changed) is made again."""
+    from . import preview
+
+    data = _json(link, LINK_PROP)
+    any_formula = False
+    for index, (key, prop) in enumerate(sorted(LINK_FORMULAS.items()), start=1):
+        text = ((formulas or {}).get(key) or "").strip()
+        kind = _LINK_KINDS.get(data.get("motion%d" % index) or "angle", "App::PropertyAngle")
+        if prop in link.PropertiesList and (
+            not text or link.getTypeIdOfProperty(prop) != kind
+        ):
+            if prop in dict(link.ExpressionEngine):
+                link.setExpression(prop, None)
+            if text:
+                link.removeProperty(prop)
+        if not text:
+            continue
+        any_formula = True
+        if prop not in link.PropertiesList:
+            link.addProperty(kind, prop, "Fission180", "Joint %d's value, following its formula" % index)
+            setattr(link, prop, float(data.get(key, 0.0)))
+        preview.set_formula(link, prop, text)
+    if any_formula:
+        try:  # (without the GUI nothing else looks after a recompute)
+            from . import pattern
+
+            pattern.install_count_watch()
+        except Exception:
+            pass
+
+
+def follow_link_formulas(doc):
+    """Motion links whose values follow a parameter: where a parameter changed them, the link
+    is redefined with the new values, both joints staying where they stand (as an edit of
+    the link does: the new ratio counts from here). True when a link changed."""
+    changed = False
+    for link in motion_links(doc):
+        try:
+            values = link_formula_values(link)
+            if not values:
+                continue
+            data = link_data(link)
+            if all(abs(v - data[k]) < 1e-9 for k, v in values.items()):
+                continue
+            new = dict(data, **values)
+            set_motion_link(
+                link, link.Joint1, link.Joint2, new["value1"], new["value2"],
+                new["reverse"], new["motion1"], new["motion2"],
+            )
+            log("%s follows its values: %g : %g" % (link.Label, new["value1"], new["value2"]))
+            changed = True
+        except Exception as exc:
+            warn("%s: could not follow its values: %s" % (getattr(link, "Label", "link"), exc))
+    return changed
 
 
 def link_data(link):

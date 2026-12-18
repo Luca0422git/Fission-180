@@ -16,6 +16,9 @@ time you start it, but treat that as a safety net, not a plan.
   part stays where you dropped it meanwhile. Most of the wait is FreeCAD drawing a hidden copy
   of the body again after every change; removing it needs a change inside FreeCAD and a full
   build, so it is planned for a full release, not a patch.
+- **A design without components shows no Origin in the browser after its only body is
+  deleted** (until you make the next body). A design with components keeps its Origin.
+  *Workaround:* Undo the Delete, or start the next sketch: its body brings the Origin back.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
@@ -120,13 +123,9 @@ time you start it, but treat that as a safety net, not a plan.
   pick its folder under Home > Connect a cloud or NAS.
 - **Components.** New Component cannot start an External component (an empty one saved as its
   own design): save a design and use INSERT > Insert into Current Design, which links it (Get
-  Latest brings its changes; Break Link makes it part of this design). A part inside a copy of
-  a subassembly can be moved on its own (Move), but not jointed on its own; a part inside a
-  pattern's copy cannot be moved on its own; a mirrored component cannot be edited on its own
-  (in Fusion it is a component of its own).
-  *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
-  change the original, and every copy and mirror follows. Details:
-  [parity/components.md](parity/components.md).
+  Latest brings its changes; Break Link makes it part of this design). A part inside a pattern's
+  copy moves with the pattern, as in Fusion, whose component patterns are always instances: use
+  Paste New for a copy of its own. Details: [parity/components.md](parity/components.md).
 - **Some sketch patterns made before 0.1.0-beta.4.5.1 cannot be edited**, and no older sketch
   Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
   exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both
@@ -200,9 +199,15 @@ time you start it, but treat that as a safety net, not a plan.
 - **Linux: AI keys are not encrypted** unless your system's key store is available to Fission 180
   (see [privacy.md](privacy.md)). Fission 180 says so next to the key field. Use a key with a
   spending limit you are comfortable with.
-- **A design file whose faces were renamed by a big edit.** After a large change to an early step,
-  a later step that was attached to a specific face or edge can lose it. Fission 180 says in the
-  timeline which step needs its face picked again. It does not mean the file is damaged.
+- **A design file whose faces were renamed by a big edit.** After a large change to an early step
+  (a sketch made bigger or given a hole, an extrude made taller), FreeCAD can lose the name of a
+  face or edge a later step is attached to. Fission 180 finds it again by what it is and where it
+  was (the same kind of face or edge, facing the same way, with the same kind of faces beside it)
+  and says so in the Report view ("... found again"). When it cannot tell for sure which one it
+  was (the hole under a fillet was taken away, or replaced by two holes), it does not guess: the
+  timeline marks the step and says to pick its face or edge again (for a sketch whose projected
+  edge was lost: to delete that curve and project the edge again). It does not mean the file is
+  damaged.
 - **Designs in a folder that a backup program syncs (for example Documents with OneDrive or
   Google Drive backup).** Some of these folders refuse FreeCAD's normal way of saving a file.
   Fission 180 works around it by saving directly in those folders. If a save ever seems to do

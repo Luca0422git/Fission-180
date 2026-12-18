@@ -377,7 +377,11 @@ class Builder:
         self.ops[step["id"]] = "extrude"
         body = extrude.owner_body(feature)
         if body is not None and body is not self.body:
-            self.body = body  # Fusion: a new body becomes the one you work on
+            from . import step_rules
+
+            # Fusion: a new body becomes the one you work on; a body of another component
+            # the extrude cut or joined does not (rules 4: step_rules.works_in)
+            self.body = step_rules.works_in(self.body, body, feature, step)
         self._recompute(step, feature)
         return feature
 

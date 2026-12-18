@@ -14,7 +14,7 @@ Esc / Cancel leaves without creating anything.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import body_visibility, commands, log, taskui, ui_icon, warn
+from . import body_visibility, commands, flat_faces, log, taskui, ui_icon, warn
 from .compat import QtCore, QtWidgets
 
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane")
@@ -672,7 +672,7 @@ def sketch_target(selection=None):
                     face = obj.Shape.getElement(short)
                 except Exception:
                     continue
-                if face.Surface.TypeId == "Part::GeomPlane":
+                if flat_faces.flat(face):  # (a tapered extrude's B-spline wall too)
                     return (obj, short)
     return None
 
@@ -853,7 +853,7 @@ def _face_point(target):
         return None
     try:
         face = obj.Shape.getElement(name)
-        if face.Surface.TypeId != "Part::GeomPlane":
+        if not flat_faces.flat(face):
             return None
         return _point_on(face)
     except Exception:

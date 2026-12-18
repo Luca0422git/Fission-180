@@ -61,6 +61,13 @@ UNITS = [
     ("Foot", 304.8),
 ]
 UNIT_NAMES = [name for name, _ in UNITS]
+_UNIT_OF_DESIGN = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
+
+
+def unit_name_for(length_unit):
+    """The Unit Type a mesh export starts at: the design's own length unit (an inch design's
+    file counts in inches), Millimeter when the unit is not one of the choices."""
+    return _UNIT_OF_DESIGN.get(str(length_unit or "").strip().lower(), "Millimeter")
 
 EXPORT_FOLDER_SUFFIX = "-export"
 PREF_PATH = "User parameter:BaseApp/Preferences/Mod/Fission180"

@@ -45,6 +45,7 @@ undrafted() finds any face the result left untouched.
 
 import json
 import math
+from . import flat_faces, merge_faces
 
 NATIVE = "PartDesign::Draft"
 OWN_TYPE = "PartDesign::FeaturePython"
@@ -114,9 +115,10 @@ def plane_frame(ref):
         face = obj.Shape.getElement(sub)
     except Exception:
         raise DraftError("The fixed plane %s no longer exists. Pick it again." % sub)
-    if face.Surface.__class__.__name__ != "Plane":
+    plane = flat_faces.plane_of(face)  # (a tapered extrude's B-spline wall is flat too)
+    if plane is None:
         raise DraftError("The fixed plane must be flat: pick a flat face or a plane.")
-    axis = _unit(face.Surface.Axis)
+    axis = _unit(plane.Axis)
     point = face.CenterOfMass
     u, v = face.Surface.parameter(point)
     outward = _unit(face.normalAt(u, v))  # points out of the solid (feature guide #4)
@@ -356,9 +358,25 @@ def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=Fal
     (update() of a step that is Fission 180's own already)."""
     if options.get("draft_type", "fixed") == "parting" or options.get("sides", "one") != "one":
         return True
+    if _plane_not_native(plane_ref):
+        return True
     if needs_engine(shape, plane_ref, names, options):
         return True
     return _native_breaks(shape, plane_ref, names, options, probe)
+
+
+def _plane_not_native(plane_ref):
+    """True for a fixed plane FreeCAD's Draft refuses: a flat face whose surface is not a Plane
+    (a tapered extrude's B-spline wall, flat_faces: "Neutral plane reference face must be
+    planar")."""
+    try:
+        obj, sub = plane_ref
+        if not sub or not sub.startswith("Face"):
+            return False
+        face = obj.Shape.getElement(sub)
+        return face.Surface.TypeId != "Part::GeomPlane" and flat_faces.flat(face)
+    except Exception:
+        return False
 
 
 def _native_breaks(shape, plane_ref, names, options, probe=False):
@@ -1321,6 +1339,9 @@ def _result_key(shape, names, spec):
 def _draft_shape(shape, names, spec):
     import Part
 
+    # flat B-spline faces (a loft's walls) on their planes first: OpenCASCADE's draft cannot
+    # carry a B-spline neighbour on past its edge (flat_faces.as_planes)
+    shape = flat_faces.as_planes(shape) or shape
     faces = []
     for name in names:
         try:
@@ -1651,7 +1672,7 @@ def _sliced(shape, names, hinge, pull, angle):
         try:
             # the cut and the face it lies on as one face again (the base's top under a
             # prism): a corner shared by four faces would stop OpenCASCADE again
-            refined = solid.removeSplitter()
+            refined = merge_faces.refined(solid)
             if refined.isValid() and len(refined.Solids) == 1:
                 solid = refined.Solids[0]
         except Exception:
@@ -1673,7 +1694,7 @@ def _sliced(shape, names, hinge, pull, angle):
         done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
     joined = done[0].fuse(done[1:])
     try:
-        refined = joined.removeSplitter()  # each drafted face in one piece again
+        refined = merge_faces.refined(joined)  # each drafted face in one piece again
         if refined.isValid():
             joined = refined
     except Exception:
@@ -2048,7 +2069,7 @@ class DraftFeature:
             result = draft_shape(base.Shape, names, spec)
             if obj.Refine:
                 try:
-                    result = result.removeSplitter()
+                    result = merge_faces.refined(result)
                 except Exception:
                     pass
         except DraftError:

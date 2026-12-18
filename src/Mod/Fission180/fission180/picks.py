@@ -8,11 +8,19 @@ extrude under a fillet turned the fillet red, after a save and reopen too). Fusi
 step on its edge. So does Fission 180: where each picked element is gets remembered after every
 good compute of the step (the hidden property Fission180Picks, saved in the file), and the
 moment FreeCAD marks a name lost, the step is pointed at the element found again there
-(curves.refind: the same kind of edge or face, facing about the same way, nearest to where
-it was relative to the part's bounding box, within a quarter of its size), before the step
-itself is computed in that same recompute. Only a name lost by that recompute is looked
-for: a step whose edge was really removed (its step deleted or suppressed: the timeline
-decides those, picks are paused meanwhile) stays red, like in Fusion.
+(curves.refind with refind.py's rule: the same kind of edge or face, facing about the same
+way, with the same kind of faces beside it, and only when there is no doubt which one it is),
+before the step itself is computed in that same recompute (nothing new to undo). Only a name
+lost by that recompute is looked for: a step whose edge was really removed (its step
+deleted or suppressed: the timeline decides those, picks are paused meanwhile; a hole taken
+away from the sketch: no new edge like it) stays red, like in Fusion, and so does one whose
+element cannot be told from another (the timeline says to pick it again).
+
+A sketch's projected curves (ExternalGeometry) cannot be renamed from Python (FreeCAD 1.1.4:
+read-only); when one is lost, the edge found again is projected anew, the constraints on the
+lost curve move to the new one and the lost (frozen) curve goes (_refind_projected). Until
+2026-12-18 a lost projected curve stayed frozen where it was, silently: a hole constrained to
+the edge of a part made wider stayed behind.
 
 Steps that remember their picks in their own code (Sweep, Loft, Press Pull, the
 constructions: curves.MEMORY) are left to it. No GUI code: the golden-model builder installs
@@ -24,6 +32,7 @@ import FreeCAD as App
 from . import curves, log
 
 PICKS = "Fission180Picks"
+PROJECTED = "Fission180PickedCurves"  # a sketch's projected curves: their FreeCAD references
 _PAUSED = [0]  # > 0 while a timeline operation that keeps references itself runs
 CHAIN = {"BaseFeature", "_Body", "Origin", "Tip", "Group", "ExpressionEngine"}
 # Properties that change on every recompute and never hold picks: skipped at once.
@@ -128,6 +137,109 @@ def remember(obj):
     if not props or any(_lost(_picks(obj, p)) for p in props):
         return  # nothing picked, or a pick is lost (its old place must stay remembered)
     curves.remember(obj, props, memory=PICKS)
+    if curves.is_sketch(obj) and "ExternalGeometry" in props:
+        _remember_projected(obj)
+
+
+def _remember_projected(sketch):
+    """{"object.EdgeN": [FreeCAD's references of the curves projected from it]}: which
+    curves of the sketch a projected element made (to find them when its name is lost)."""
+    import json
+
+    try:
+        import Sketcher
+
+        data = {}
+        shapes = {}  # (one shape per part, not one per curve)
+        for geo in list(sketch.ExternalGeo)[2:]:
+            ref = Sketcher.ExternalGeometryFacade(geo).Ref
+            if not ref or "." not in ref:
+                continue
+            owner, sub = ref.split(".", 1)
+            if owner not in shapes:
+                linked = sketch.Document.getObject(owner)
+                shapes[owner] = linked.Shape if linked is not None else None
+            if shapes[owner] is None:
+                continue
+            if sub.startswith(";") or ":" in sub:
+                sub = shapes[owner].getElementName(sub, 0)  # the mapped name: "Edge4" now
+            plain = curves._element(sub)
+            if plain and plain == sub:
+                data.setdefault("%s.%s" % (owner, plain), []).append(ref)
+        text = json.dumps(data, sort_keys=True)
+        if PROJECTED not in sketch.PropertiesList:
+            sketch.addProperty("App::PropertyString", PROJECTED, "Fission180", "Projected", 28)
+        if getattr(sketch, PROJECTED) != text:
+            setattr(sketch, PROJECTED, text)
+    except Exception as exc:
+        log("%s: projected curves not remembered: %s" % (sketch.Label, exc))
+
+
+def _resolves(doc, ref):
+    """True when FreeCAD's reference of a projected curve ("Pad.;#14:5;...,E") names an
+    element of its object's shape now."""
+    if not ref or "." not in ref:
+        return False
+    owner, sub = ref.split(".", 1)
+    obj = doc.getObject(owner)
+    if obj is None:
+        return False
+    try:
+        shape = obj.Shape
+        name = shape.getElementName(sub, 0) if (sub.startswith(";") or ":" in sub) else sub
+        if not curves._element(name) or name != curves._element(name):
+            return False
+        element = shape.getElement(name)
+        return element is not None and not element.isNull()
+    except Exception:
+        return False
+
+
+def lost_projected(sketch):
+    """["Edge15 of Pad"] for the projected curves of `sketch` FreeCAD keeps frozen where they
+    were because their element is lost and was not found again for sure (their "Missing"
+    flag; FreeCAD drops the reference itself, so no "?" name tells it): the timeline's
+    warning on the sketch ("project it again"). [] when there are none.
+
+    A curve whose reference names an element now is not lost: Undo can bring back a
+    "Missing" flag set during the undone edit with the part as it was (seen after an Extrude
+    edited from the timeline and Ctrl+Z: the references name their elements, the sketch's
+    next compute clears the flag; lost_references_edit, L2)."""
+    import json
+
+    try:
+        import Sketcher
+
+        geos = list(sketch.ExternalGeo)[2:]
+    except Exception:
+        return []
+    names = []
+    refs = None
+    for geo in geos:
+        try:
+            facade = Sketcher.ExternalGeometryFacade(geo)
+            if not facade.testFlag("Missing"):
+                continue
+            ref = facade.Ref
+        except Exception:
+            continue
+        if _resolves(sketch.Document, ref):
+            continue
+        if refs is None:
+            try:
+                saved = json.loads(getattr(sketch, PROJECTED, "") or "{}")
+                refs = {r: key for key, rows in saved.items() for r in rows}
+            except Exception:
+                refs = {}
+        name = "a projected curve"
+        key = refs.get(ref)
+        if key and "." in key:
+            owner, plain = key.split(".", 1)
+            linked = sketch.Document.getObject(owner)
+            name = "%s of %s" % (plain, linked.Label if linked is not None else owner)
+        if name not in names:
+            names.append(name)
+    return names
 
 
 def refind(obj, props=None):
@@ -138,14 +250,84 @@ def refind(obj, props=None):
     lost = [p for p in props if _lost(_picks(obj, p))]
     if not lost:
         return False
-    changed = curves.refind(obj, lost, memory=PICKS)
-    if changed:
-        found = ", ".join("%s %s" % (n, new) for (n, _old), new in changed.items())
-        log(
-            "%s: FreeCAD lost the name of what it was built on; found again where it was (%s)"
-            % (obj.Label, found)
-        )
-    return bool(changed)
+    projected = False
+    if curves.is_sketch(obj) and "ExternalGeometry" in lost:
+        lost.remove("ExternalGeometry")  # (read-only: projected again instead)
+        projected = _refind_projected(obj)
+    changed = curves.refind(obj, lost, memory=PICKS) if lost else {}
+    return bool(changed) or projected
+
+
+def _refind_projected(sketch):
+    """The projected curves of `sketch` whose element FreeCAD lost, projected again from the
+    element found again (refind.find_again); the constraints on each lost curve move to its
+    new copy and the lost curve goes. True when one was."""
+    import json
+
+    from . import refind as finder
+
+    try:
+        import Sketcher
+
+        memory = json.loads(getattr(sketch, PICKS, "") or "{}").get("ExternalGeometry") or []
+        refs = json.loads(getattr(sketch, PROJECTED, "") or "{}")
+        geos = list(sketch.ExternalGeo)
+        types = list(getattr(sketch, "ExternalTypes", []) or [])
+        entries = curves._items(sketch.ExternalGeometry)
+    except Exception:
+        return False
+    done = False
+    k = -1
+    for linked, subs in entries:
+        taken = {curves._element(s) for s in subs if not s.startswith("?")}
+        for sub in subs:
+            k += 1
+            if not sub.startswith("?") or linked is None:
+                continue
+            short = curves._element(sub)
+            rec = next((r for n, s, r in memory if n == linked.Name and s == short), None)
+            if rec is None:
+                continue
+            result = finder.find_again(finder.pool_of(linked.Shape), rec, taken)
+            finder.tell(sketch, linked, short, result)
+            if result.name is None:
+                continue
+            mine = set(refs.get("%s.%s" % (linked.Name, short)) or [])
+            old = [
+                -(i + 1)
+                for i, geo in enumerate(geos)
+                if i >= 2 and Sketcher.ExternalGeometryFacade(geo).Ref in mine
+            ]
+            if not old:
+                continue  # (its curves cannot be told: they stay as they are)
+            try:
+                facade = Sketcher.ExternalGeometryFacade(geos[-old[0] - 1])
+                defining = bool(facade.testFlag("Defining"))
+                intersection = k < len(types) and types[k] == 1
+                before = len(sketch.ExternalGeo)
+                sketch.addExternal(linked.Name, result.name, defining, bool(intersection))
+                made = len(sketch.ExternalGeo) - before
+                if made <= 0:
+                    continue
+                remap = {g: -(before + j + 1) for j, g in enumerate(old[:made])}
+                moved = []
+                for constraint in sketch.Constraints:
+                    for attr in ("First", "Second", "Third"):
+                        value = getattr(constraint, attr)
+                        if value in remap:
+                            setattr(constraint, attr, remap[value])
+                    moved.append(constraint)
+                sketch.Constraints = moved
+                sketch.delExternal(max(old))  # (FreeCAD deletes every curve of the link)
+                taken.add(result.name)
+                geos = list(sketch.ExternalGeo)
+                done = True
+            except Exception as exc:
+                log(
+                    "%s: %s of %s not projected again: %s"
+                    % (sketch.Label, short, linked.Label, exc)
+                )
+    return done
 
 
 class Keeper:
@@ -185,7 +367,14 @@ class Keeper:
         except Exception:
             pass
 
-    slotDeletedDocument = slotRecomputedDocument
+    def slotDeletedDocument(self, doc):
+        try:
+            self.slotRecomputedDocument(doc)
+            from . import refind as finder
+
+            finder.forget(doc.Name)
+        except Exception:
+            pass
 
     def _fix(self, doc, just_computed=None):
         mine = [p for p in self._pending if p[0] == doc.Name]

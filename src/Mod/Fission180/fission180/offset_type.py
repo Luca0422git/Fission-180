@@ -20,7 +20,7 @@ create a timeline feature in Fusion"; Community answers):
 
 import FreeCAD as App
 
-from . import bodies
+from . import bodies, flat_faces
 
 TYPES = ("automatic", "modify", "new")
 LABELS = {
@@ -67,7 +67,7 @@ def _extrude_cap(feature, face):
         return None  # a thin extrude's wall: no single end face
     if spec.get("side_type", "One side") != "One side" or spec.get("type") != "Length":
         return None
-    if face.Surface.TypeId != "Part::GeomPlane":
+    if not flat_faces.flat(face):
         return None
     direction = App.Vector(normal).normalize() * (-1.0 if spec.get("reversed") else 1.0)
     n = _normal(face)
@@ -91,7 +91,7 @@ def _offset_cap(feature, face):
     one of its faces (pushing it further out makes that step's distance bigger); else None."""
     from . import presspull
 
-    if not presspull.is_press_pull(feature) or face.Surface.TypeId != "Part::GeomPlane":
+    if not presspull.is_press_pull(feature) or not flat_faces.flat(face):
         return None
     link = getattr(feature, "Faces", None)
     if not link or not link[1]:
@@ -104,7 +104,7 @@ def _offset_cap(feature, face):
             moved = link[0].Shape.getElement(name)
         except Exception:
             continue
-        if moved.Surface.TypeId != "Part::GeomPlane":
+        if not flat_faces.flat(moved):
             continue
         n0 = _normal(moved)
         if n.dot(n0) < 1.0 - 1e-9:

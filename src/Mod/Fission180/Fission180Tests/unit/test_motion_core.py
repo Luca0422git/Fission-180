@@ -334,5 +334,24 @@ class LinkNote(unittest.TestCase):
         self.assertEqual(text, "Slider 1 moves 0.01111 in for each deg Revolute 1 moves.")
 
 
+class StudyVideoTests(unittest.TestCase):
+    """Save Video of a Motion Study: one Play Once at its speed, a frame every 1/fps second."""
+
+    def test_one_play_at_speed_one(self):
+        steps = mc.video_steps(25, 1.0)
+        # 25 steps a second at speed 1: 100 steps take 4 s, 100 frames + the last one
+        self.assertEqual(len(steps), 101)
+        self.assertEqual(steps[0], 0.0)
+        self.assertEqual(steps[-1], 100.0)
+        self.assertAlmostEqual(steps[1], 1.0)
+
+    def test_faster_is_shorter(self):
+        self.assertEqual(len(mc.video_steps(24, 2.0)), 49)
+        self.assertEqual(mc.video_steps(24, 2.0)[-1], 100.0)
+
+    def test_never_past_the_end(self):
+        self.assertTrue(all(0.0 <= s <= 100.0 for s in mc.video_steps(30, 0.7)))
+
+
 if __name__ == "__main__":
     unittest.main()
