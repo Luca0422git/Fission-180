@@ -264,6 +264,14 @@ class StateAtATime(unittest.TestCase):
         with self.assertRaises(core.AnimationError):
             core.set_trail_line(board, core.record_callout(board, "", (0, 0, 0), "x", 1.0)["id"], True)
 
+    def test_playback_speed(self):
+        self.assertEqual(core.play_time(1.0, 2.0), 3.0)
+        self.assertEqual(core.play_time(1.0, 2.0, 0.5), 2.0)
+        self.assertEqual(core.play_time(1.0, 2.0, 2.0), 5.0)
+        self.assertEqual(core.play_time(1.0, -3.0, 2.0), 1.0)  # (a clock going back)
+        self.assertIn(1.0, core.PLAY_SPEEDS)
+        self.assertEqual([core.speed_text(v) for v in core.PLAY_SPEEDS], ["0.25x", "0.5x", "1x", "2x"])
+
     def test_callouts_show_from_their_start(self):
         board = core.new_storyboard("S")
         act = core.record_callout(board, "A", (1, 2, 3), " Lid ", 2.0)

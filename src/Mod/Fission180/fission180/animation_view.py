@@ -29,6 +29,7 @@ FADE_NAME = "Fission180AnimationFade"
 TRAIL = Live((0.20, 0.55, 0.95), "pick")
 PIN_ON = (0.20, 0.75, 0.30)  # a callout tied to a component (Fusion: green pin)
 PIN_FREE = (0.90, 0.25, 0.20)  # a callout in space (red pin)
+LEADER_PX = (36.0, 28.0)  # a callout's text: this far right and up of its pin, on the screen
 
 _STATE = {}  # document name -> _Shown
 
@@ -45,6 +46,7 @@ class _Shown:
         self.overlay = None
         self.overlay_key = None
         self.callouts = []  # [(action id, text, point)] drawn now (tests)
+        self.leaders = []  # [(action id, pin, text point)] the callouts' leader lines (tests)
         self.trails = 0
         self.homes = (None, {})  # (doc_epoch count, {component name: _key(its Placement)})
 
@@ -333,6 +335,7 @@ def _overlay(doc, state, board, t):
         ),
         _trail_key(doc, board) if trails else None,
         _zoom(view),
+        _turn(view) if callouts else None,  # (the leaders point up and right on the screen)
     )
     if key == state.overlay_key:
         return
@@ -353,11 +356,31 @@ def _overlay(doc, state, board, t):
             overlay.polyline(points, TRAIL, 2.0)
             state.trails += 1
     colour = _text_colour()
+    right, up = _screen_axes(view)
+    state.leaders = []
     for act, point in callouts:
         size = taskui.mm_per_pixel(view, point)
-        overlay.dot(point, 5.0 * size, PIN_ON if act.get("target") else PIN_FREE)
-        overlay.text(point, "   " + act["text"], colour)
+        pin = PIN_ON if act.get("target") else PIN_FREE
+        overlay.dot(point, 5.0 * size, pin)
+        # Fusion's callout: the pin, a leader line up and out, the text at its end
+        label = V(point) + right * (LEADER_PX[0] * size) + up * (LEADER_PX[1] * size)
+        overlay.polyline([V(point), label], pin, 1.5)
+        overlay.text(label, " " + act["text"], colour)
+        state.leaders.append((act["id"], V(point), label))
         state.callouts.append((act["id"], act["text"], V(point)))
+
+
+def _screen_axes(view):
+    """(right, up) unit vectors of the screen in design coordinates."""
+    try:
+        direction = V(*view.getViewDirection())
+        up = V(*view.getUpDirection())
+        right = direction.cross(up)
+        if right.Length > 1e-9 and up.Length > 1e-9:
+            return right.normalize(), up.normalize()
+    except Exception:
+        pass
+    return V(1, 0, 0), V(0, 0, 1)
 
 
 def _trail_key(doc, board):
@@ -379,6 +402,14 @@ def _zoom(view):
         return round(float(cam.focalDistance.getValue()), 3)
     except Exception:
         return 0.0
+
+
+def _turn(view):
+    try:
+        q = view.getCameraNode().orientation.getValue().getValue()
+        return tuple(round(float(c), 3) for c in q)
+    except Exception:
+        return None
 
 
 def _drop_overlay(state):
@@ -510,6 +541,12 @@ def fade_of(doc, name):
 def drawn_callouts(doc):
     state = _STATE.get(doc.Name) if doc is not None else None
     return list(state.callouts) if state is not None else []
+
+
+def drawn_leaders(doc):
+    """[(action id, pin, text point)] of the callouts' leader lines drawn now (tests)."""
+    state = _STATE.get(doc.Name) if doc is not None else None
+    return list(state.leaders) if state is not None else []
 
 
 def drawn_trails(doc):

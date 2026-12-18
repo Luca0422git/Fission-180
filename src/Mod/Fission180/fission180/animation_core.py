@@ -780,6 +780,20 @@ def set_span(storyboard, action_id, start, end):
     return act
 
 
+PLAY_SPEEDS = (0.25, 0.5, 1.0, 2.0)  # playback speeds offered (1: real time, as published)
+
+
+def play_time(start, elapsed, speed=1.0):
+    """The storyboard's time `elapsed` seconds of the clock after playing began at `start`, at
+    `speed` (0.5: half as fast). Never before `start`."""
+    return float(start) + max(0.0, float(elapsed)) * max(0.01, float(speed))
+
+
+def speed_text(speed):
+    """0.25x, 0.5x, 1x, 2x."""
+    return ("%g" % float(speed)) + "x"
+
+
 def move_actions(storyboard, action_ids, shift):
     """Drag several selected bars together (Fusion: the selected actions move as one): each
     starts `shift` seconds later (earlier when negative), their spacing kept; the earliest

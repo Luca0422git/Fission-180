@@ -756,6 +756,17 @@ class TimelinePanel(QtWidgets.QWidget):
         self.loop.setCheckable(True)
         self.loop.toggled.connect(lambda on: ui.set_loop(on))
         top.addWidget(self.loop)
+        self.speed = QtWidgets.QComboBox()
+        self.speed.setObjectName("Fission180Animation_speed")
+        self.speed.setToolTip("Playback speed (a published video is always real time)")
+        self.speed.setFocusPolicy(QtCore.Qt.NoFocus)
+        for value in core.PLAY_SPEEDS:
+            self.speed.addItem(core.speed_text(value), value)
+        self.speed.setCurrentIndex(core.PLAY_SPEEDS.index(1.0))
+        self.speed.currentIndexChanged.connect(
+            lambda i: ui.set_speed(self.speed.itemData(i)) if i >= 0 else None
+        )
+        top.addWidget(self.speed)
         top.addSpacing(10)
         self.time = QtWidgets.QLabel("0.0 s")
         self.time.setObjectName("Fission180Animation_time")
@@ -861,6 +872,11 @@ class TimelinePanel(QtWidgets.QWidget):
         icon = ui_icon("anim_pause" if ui.playing() else "anim_play")
         if self.buttons["play"].icon().cacheKey() != icon.cacheKey():
             self.buttons["play"].setIcon(icon)
+        want = core.PLAY_SPEEDS.index(ui.STATE["speed"]) if ui.STATE["speed"] in core.PLAY_SPEEDS else 2
+        if self.speed.currentIndex() != want:
+            self.speed.blockSignals(True)
+            self.speed.setCurrentIndex(want)
+            self.speed.blockSignals(False)
         if self.loop.isChecked() != bool(ui.STATE["loop"]):
             self.loop.blockSignals(True)
             self.loop.setChecked(bool(ui.STATE["loop"]))
