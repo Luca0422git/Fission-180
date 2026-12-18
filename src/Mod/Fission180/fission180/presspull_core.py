@@ -106,7 +106,18 @@ def _cylinder_slab(face, distance):
     sweep = math.degrees(u1 - u0)
     if sweep >= 360.0 - 1e-6:
         sweep = 360.0
-    return profile.revolve(center, axis, sweep)
+    ring = profile.revolve(center, axis, sweep)
+    if sweep < 360.0:
+        # The ring must lie over the face: the middle of the face moved half way. Turned the
+        # wrong way round (seen with a cylinder whose axis points down: a slot's round end
+        # pulled out got the ring on the inside half, inside the part) it is turned back.
+        normal = face.normalAt(um, vm)
+        probe = point + normal * (distance / 2.0)
+        if not ring.isInside(probe, 1e-6, True):
+            other = profile.revolve(center, axis, -sweep)
+            if other.isInside(probe, 1e-6, True):
+                ring = other
+    return ring
 
 
 def _whole_sphere(face):
@@ -226,8 +237,7 @@ def _sphere_patch_slab(face, distance):
             if normal.dot(inside - circle.Center) < 0:
                 normal = -normal
             # a box on the piece's side of the circle's plane
-            box = Part.makeBox(2 * size, 2 * size, size)
-            box.translate(App.Vector(-size, -size, 0))
+            box = Part.makeBox(2 * size, 2 * size, size, App.Vector(-size, -size, 0))
             box.Placement = App.Placement(circle.Center, App.Rotation(App.Vector(0, 0, 1), normal))
             solid = solid.common(box)
         if solid.isNull() or not solid.Solids:
@@ -269,6 +279,7 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
             out.Placement = type(place)()
             out.transformShape(place.toMatrix(), True)
         return out
+    base, faces = _baked(base, faces)
     from . import presspull_blends
 
     try:
@@ -280,6 +291,31 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     if rerounded is not None:
         check_result(base, rerounded, distance)
         return rerounded
+
+    # many faces in separate places: piece by piece (presspull_local.py; a piece that needs a
+    # note or cannot be done sends the whole part the plain way)
+    from . import presspull_local
+
+    try:
+        local = presspull_local.press_pull(
+            base,
+            faces,
+            distance,
+            lambda shape, moved, value: press_pull(shape, moved, value, refine),
+        )
+    except PressPullError:
+        local = None
+    except Exception:
+        local = None
+    if local is not None:
+        try:
+            check_result(base, local, distance)
+            if pieces is not None:  # the material moved, for the dialog's red preview
+                slabs = [slab(face, distance) for face in faces]
+                pieces.append(slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:]))
+            return local
+        except PressPullError:
+            pass
 
     def move(shape, moved, value):
         return _move(shape, moved, value, refine, None, pieces)
@@ -301,6 +337,30 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     return _move(base, faces, distance, refine, report, pieces)
 
 
+def _baked(base, faces):
+    """`base` with its own placement put into the geometry (a revolve of a sketch on the Front
+    plane comes turned), and the same faces of it. OpenCASCADE's offset of a face that carries
+    a turn failed ("BRepOffsetAPI_MakeOffsetShape not done": a dome made by Revolve could not
+    be pulled); the result of a boolean is in this form anyway."""
+    place = base.Placement
+    if place.isIdentity():
+        return base, faces
+    all_faces = base.Faces
+    where = []
+    for face in faces:
+        for i, f in enumerate(all_faces):
+            if f.isSame(face):
+                where.append(i)
+                break
+        else:
+            return base, faces  # a face not of this shape: left as it was
+    baked = base.copy()
+    baked.Placement = type(place)()
+    baked.transformShape(place.toMatrix(), True)
+    moved = baked.Faces
+    return baked, [moved[i] for i in where]
+
+
 def _move(base, faces, distance, refine=True, report=None, pieces=None):
     """press_pull without the rounds along the faces: slabs, then the steps removed."""
     slabs = [slab(face, distance) for face in faces]
@@ -313,20 +373,140 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
             result = result.removeSplitter()
     except Exception as exc:
         raise PressPullError("The kernel could not combine the result: %s" % exc)
+    if abs(result.Volume - base.Volume) < 1e-3 * abs(tool.Volume):
+        # The boolean came back with (almost) nothing added or taken: OpenCASCADE lost its way
+        # on the surface the slab shares with the face (a wavy B-spline top pushed 2 mm in:
+        # +0.003 mm^3, and that passed for a result). Freeform faces are cut by their moved
+        # surface instead; otherwise it is an error, never a silent no-op.
+        split = _split_off(base, faces, slabs, distance, refine) if distance < 0 else None
+        if split is None and distance > 0:
+            split = _add_clipped(base, faces, distance, refine)
+        if split is None:
+            raise PressPullError(
+                "The kernel could not move these faces by %g mm. Try another distance." % distance
+            )
+        result = split
     steps = step_faces(base, faces, slabs, result)
+    smooth = _tangent_neighbours(base, faces)
     if steps:
         healed = extend_neighbours(result, steps, refine)
         if healed is None and distance < 0:
             healed = _split_off(base, faces, slabs, distance, refine)
+        if healed is None and distance > 0:
+            healed = _add_clipped(base, faces, distance, refine)
         if healed is not None:
             result = healed
-        elif report is not None:
-            report.append(
-                "The faces next to the moved ones could not be extended to meet them; "
-                "the result keeps a step there."
-            )
+            steps = []
+        elif smooth and distance < 0:
+            raise PressPullError(_TANGENT_PUSH % abs(distance))
+    if smooth and distance > 0:
+        result = _keep_inside_neighbours(base, result, faces, smooth, refine)
+        if steps:  # the neighbour going on along its surface may have closed the step
+            steps = step_faces(base, faces, slabs, result)
+    if steps and report is not None:
+        report.append(
+            "The faces next to the moved ones could not be extended to meet them; "
+            "the result keeps a step there."
+        )
     check_result(base, result, distance)
     return result
+
+
+_TANGENT_PUSH = (
+    "A face next to this one runs smoothly into it and cannot reach it once it is pushed in "
+    "by %g mm (it would have to grow back into the part). Turn on Tangent Chain to push "
+    "them together, or pull instead."
+)
+
+
+def _tangent_neighbours(base, faces):
+    """[(moved face, neighbour)] for every face that stays put and meets a moved face smoothly
+    (tangent) along an edge: a cylinder under a dome, a flat side running into a round end."""
+    from . import presspull_blends
+
+    out = []
+    try:
+        index = presspull_blends._Index(base)
+        moved = [index.which(f) for f in faces]
+        if None in moved:
+            return out
+        for i in moved:
+            for j, edge in index.neighbours(i):
+                if j in moved or any(n is index.faces[j] for _f, n in out):
+                    continue
+                if presspull_blends.smooth(index.faces[i], index.faces[j], edge):
+                    out.append((index.faces[i], index.faces[j]))
+    except Exception:
+        return []
+    return out
+
+
+def _inside_of(face, size):
+    """The material side of `face`'s whole surface, as a solid `size` across (planes,
+    cylinders, spheres), or None for other surfaces."""
+    import FreeCAD as App
+    import Part
+
+    surf = face.Surface
+    kind = type(surf).__name__
+    u, v = _middle(face)
+    point = face.valueAt(u, v)
+    normal = face.normalAt(u, v)
+    big = Part.makeBox(2 * size, 2 * size, 2 * size, point - App.Vector(size, size, size))
+    if kind == "Plane":
+        # (made where it goes: translate() only sets the Placement, which the next line set)
+        box = Part.makeBox(2 * size, 2 * size, size, App.Vector(-size, -size, -size))
+        box.Placement = App.Placement(point, App.Rotation(App.Vector(0, 0, 1), normal))
+        return box
+    if kind == "Cylinder":
+        axis = App.Vector(surf.Axis).normalize()
+        foot = surf.Center + axis * axis.dot(point - surf.Center)
+        solid = Part.makeCylinder(surf.Radius, 2 * size, foot - axis * size, axis)
+        inside = normal.dot(point - foot) > 0  # normal away from the axis: material inside
+        return solid if inside else big.cut(solid)
+    if kind == "Sphere":
+        ball = Part.makeSphere(surf.Radius, surf.Center)
+        return ball if normal.dot(point - surf.Center) > 0 else big.cut(ball)
+    return None
+
+
+def _keep_inside_neighbours(base, result, faces, smooth, refine=True):
+    """A pulled face with a neighbour tangent to it (a dome on a cylinder): the neighbour goes
+    on along its own surface until it meets the moved face, as Fusion extends a face it keeps
+    (the cylinder grows taller, the dome is a smaller cap of the larger ball). OpenCASCADE could
+    take the other meeting point instead, the moved face grown back over its neighbour (the
+    larger ball bulging past the cylinder). The material added next to each such neighbour is
+    kept on the neighbour's side of its surface."""
+    size = 2.0 * max(1.0, result.BoundBox.DiagonalLength)
+    try:
+        added = result.cut(base)
+    except Exception:
+        return result
+    over = []
+    for moved, neighbour in smooth:
+        inside = _inside_of(neighbour, size)
+        if inside is None:
+            continue
+        for piece in added.Solids:
+            if piece.distToShape(moved)[0] > 1e-4:
+                continue  # material added at another face
+            try:
+                extra = piece.cut(inside)
+            except Exception:
+                continue
+            if not extra.isNull() and extra.Volume > TOL:
+                over.append(extra)
+    if not over:
+        return result
+    try:
+        trimmed = result.cut(over[0].multiFuse(over[1:]) if len(over) > 1 else over[0])
+        if refine:
+            trimmed = trimmed.removeSplitter()
+    except Exception:
+        return result
+    if trimmed.isNull() or not trimmed.isValid() or len(trimmed.Solids) != len(result.Solids):
+        return result
+    return trimmed
 
 
 def _combine(base, tool, distance):
@@ -552,6 +732,23 @@ def _inner_point(face):
             p = face.valueAt(u0 + (u1 - u0) * i / 8.0, v0 + (v1 - v0) * j / 8.0)
             if _on_face(face, p):
                 return p
+    # a thin ring or strip the grid misses (a 0.5 mm ledge round a dome): the middle of the
+    # largest triangle of the face's own mesh, projected onto the face
+    try:
+        points, triangles = face.tessellate(0.05 * max(1e-3, face.BoundBox.DiagonalLength))
+        best = None
+        for a, b, c in triangles:
+            pa, pb, pc = points[a], points[b], points[c]
+            area = (pb - pa).cross(pc - pa).Length
+            if best is None or area > best[0]:
+                best = (area, (pa + pb + pc) * (1.0 / 3.0))
+        if best is not None:
+            u, v = face.Surface.parameter(best[1])
+            p = face.valueAt(u, v)
+            if _on_face(face, p):
+                return p
+    except Exception:
+        pass
     return center
 
 
@@ -579,9 +776,24 @@ def extend_neighbours(shape, steps, refine=True):
 
 def _extended_offset_sheet(face, distance, grow=0.5, count=24):
     """A sheet on `face`'s surface moved `distance` along its normal, reaching past the face's
-    edges by `grow` of its size each way (an interpolated B-spline through the moved points;
-    OpenCASCADE evaluates a bounded surface past its bounds by continuing its end spans)."""
+    edges by `grow` of its size each way. Exact where the surface can be continued exactly (a
+    B-spline surface, a B-spline extruded or turned: surface_extend.py): the offset surface of
+    the continued surface, the very offset of the face inside its edges. Otherwise an
+    interpolated B-spline through the moved points (1e-7 of the volume)."""
     import Part
+
+    from . import surface_extend
+
+    extended = surface_extend.extended_face(face, grow)
+    if extended is not None:
+        try:
+            flip = -1.0 if face.Orientation == "Reversed" else 1.0
+            offset = Part.OffsetSurface(extended.Surface, distance * flip)
+            sheet = offset.toShape(*extended.ParameterRange)
+            if sheet.isValid() and sheet.Area > TOL:
+                return sheet
+        except Exception:
+            pass
 
     surf = face.Surface
     u0, u1, v0, v1 = face.ParameterRange
@@ -639,6 +851,79 @@ def _split_off(base, faces, slabs, distance, refine=True):
     except Exception:
         return None
     if result.isNull() or not result.isValid() or len(result.Solids) != len(base.Solids):
+        return None
+    return result
+
+
+def _add_clipped(base, faces, distance, refine=True):
+    """A pull of freeform faces whose neighbours cannot be extended to meet them (the moved
+    face would have to grow past its edge, a bounded B-spline cannot): the slab is made from
+    the face continued past its edges (surface_extend: exactly), added, and what sticks out
+    past the neighbours' surfaces (continued the same way) is cut away. None when a surface
+    cannot be continued or the result is not believable."""
+    from BOPTools import SplitAPI
+
+    from . import presspull_blends, surface_extend
+
+    if any(type(f.Surface).__name__ in _ANALYTIC for f in faces):
+        return None
+    try:
+        index = presspull_blends._Index(base)
+        moved = [index.which(f) for f in faces]
+        if None in moved:
+            return None
+        neighbours = []
+        for i in moved:
+            for j, _edge in index.neighbours(i):
+                if j not in moved and j not in neighbours:
+                    neighbours.append(j)
+        sheets = []
+        for j in neighbours:
+            sheet = surface_extend.neighbour_sheet(index.faces[j], 1.0)
+            if sheet is None:
+                return None
+            sheets.append(sheet)
+        big = []
+        for face in faces:
+            extended = surface_extend.extended_face(face, 0.5)
+            if extended is None:
+                return None
+            # (the continued face is the bare surface, always forward: a reversed face's
+            # outside is the other way)
+            flip = -1.0 if face.Orientation == "Reversed" else 1.0
+            big.append(
+                _closed_solid(
+                    extended.makeOffsetShape(distance * flip, TOL, False, False, 0, 0, True)
+                )
+            )
+        grown = base.fuse(big)
+        pieces = SplitAPI.slice(grown, sheets, "Split").Solids
+    except Exception:
+        return None
+    kept = []
+    for piece in pieces:
+        try:
+            inside = piece.common(base)
+        except Exception:
+            return None
+        # the part and the slab over the face are one piece; what stuck out past a neighbour
+        # is a piece of slab alone (it touches the face's edge, but holds none of the part)
+        if not inside.isNull() and inside.Volume > TOL:
+            kept.append(piece)
+    if not kept:
+        return None
+    try:
+        result = kept[0].multiFuse(kept[1:]) if len(kept) > 1 else kept[0]
+        if refine:
+            result = result.removeSplitter()
+    except Exception:
+        return None
+    if result.isNull() or not result.isValid() or len(result.Solids) != len(base.Solids):
+        return None
+    slab_volume = sum(abs(slab(f, distance).Volume) for f in faces)
+    added = result.Volume - base.Volume
+    area = sum(f.Area for f in faces)
+    if not (0.5 * slab_volume < added < slab_volume + 0.5 * abs(distance) * area):
         return None
     return result
 

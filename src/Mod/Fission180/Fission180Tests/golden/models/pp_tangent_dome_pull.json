@@ -1,0 +1,74 @@
+{
+  "id": "pp_tangent_dome_pull",
+  "title": "Press Pull: a dome on a cylinder (tangent to it) pulled +2: the cylinder goes on up to meet the larger ball",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "segments": [
+            {
+              "line": [
+                0,
+                0,
+                10,
+                0
+              ]
+            },
+            {
+              "line": [
+                10,
+                0,
+                10,
+                10
+              ]
+            },
+            {
+              "arc": [
+                0,
+                10,
+                10,
+                0,
+                90
+              ]
+            },
+            {
+              "line": [
+                0,
+                20,
+                0,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "revolve",
+      "id": "r1",
+      "profile": "s1",
+      "axis": "Z"
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": 2,
+      "faces": {
+        "type": "sphere",
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 6149.430991394369,
+    "faces": 3,
+    "source": "analytic",
+    "note": "Cylinder r10 h10 with a half ball r10 on top. The ball becomes r12 (same centre, z=10); the cylinder, tangent to the ball, goes on along its own surface until it meets it, at z = 10 + sqrt(12^2-10^2): V = pi*10^2*h + the cap of the r12 ball above h (height 22-h: pi*c^2*(3*12-c)/3). Fusion assumption: a kept face is extended along its own surface. Before: OpenCASCADE took the other meeting point, the r12 ball bulging down over the cylinder (7372.0)."
+  }
+}
