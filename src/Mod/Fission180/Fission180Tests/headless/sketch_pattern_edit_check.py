@@ -161,6 +161,10 @@ def _copies(sk, record_index=0):
     return records.resolve(sk, record)["instances"]
 
 
+def _ids(sk):
+    return {k: [sk.getGeometryId(g) for g in geos] for k, geos in _copies(sk).items()}
+
+
 def _start(sk, geo):
     p = sk.Geometry[geo].StartPoint
     return (p.x, p.y)
@@ -408,21 +412,267 @@ def saved_and_reopened():
     App.closeDocument(doc.Name)
 
 
-def old_design_unchanged():
-    """A pattern saved before patterns were kept: nothing to edit, the copies as they were."""
+def _forget(sk):
+    sk.removeProperty(records.PROPERTY)  # (as a design saved by 0.1.0-beta.4.5.0 is)
+
+
+def old_design_recognised():
+    """A pattern saved before patterns were kept is recognised from its ties (nothing is
+    written to the sketch until it is edited), and can be edited; one with a spline (its
+    copies were not tied then) is not offered: it stays as it is."""
     doc, sk = _new("PatternEditOld")
     square, _dim = _square(sk, 0.0, 0.0, 10.0)
     values = dict(_defaults(tools.SketchRectangularPattern).values, quantity=3, distance=40.0)
     _make(tools.SketchRectangularPattern, sk, objects=list(square), values=values)
-    sk.removeProperty(records.PROPERTY)  # (as a design saved by 0.1.0-beta.4.4.2 is)
-    geometry = [g.copy() for g in sk.Geometry]
-    count = len(sk.Constraints)
-    copy = len(square)
-    _print(records.record_at(sk, copy) is None, "old: a copy has no pattern to edit")
-    _print(not tools.editable(sk, copy), "old: Edit Pattern does not offer it")
+    _forget(sk)
+    count, constraints = len(sk.Geometry), len(sk.Constraints)
+    found = records.record_at(sk, len(square))
+    ok = found is not None and found[0] is None
+    _print(ok, "old: a copy belongs to a recognised pattern")
+    if ok:
+        got = found[1]["values"]
+        _print(got["quantity"] == 3 and abs(got["distance"] - 20.0) < 1e-9,
+               "old: Quantity 3, 20 mm (%s)" % got)
+    _print(records.PROPERTY not in sk.PropertiesList, "old: nothing written to the sketch")
+    same = (len(sk.Geometry), len(sk.Constraints)) == (count, constraints)
+    _print(same, "old: the sketch as it was")
+    _edit(tools.SketchRectangularPattern, sk, len(square), quantity=5)
+    copies = _copies(sk)
+    _print(sorted(copies) == [0, 1, 2, 3], "old: edited to 5: 4 copies")
+    ok = all(_near(_start(sk, copies[k][0]), (20.0 * (k + 1), 0.0)) for k in copies)
+    _print(ok, "old: 20 mm apart")
+    _print(len(sk.Geometry) == 4 + 16, "old: no copy twice (%d curves)" % len(sk.Geometry))
+    _clean(sk, "old: edited")
+    App.closeDocument(doc.Name)
+
+    # a triangle (its third side tied through the others), turned about the origin
+    doc, sk = _new("PatternEditOldTri")
+    a = _line(sk, (20, 0), (30, 0))
+    b = _line(sk, (30, 0), (25, 8))
+    c = _line(sk, (25, 8), (20, 0))
+    sk.addConstraint([Sketcher.Constraint("Coincident", a, 2, b, 1),
+                      Sketcher.Constraint("Coincident", b, 2, c, 1),
+                      Sketcher.Constraint("Coincident", c, 2, a, 1)])
+    values = dict(_defaults(_Circular).values, quantity=4)
+    _make(_Circular, sk, objects=[a, b, c], values=values, center=(-1, 1))
+    _forget(sk)
+    found = records.legacy(sk)
+    ok = len(found) == 1 and found[0]["kind"] == "circular"
+    _print(ok, "old circular: recognised (%d)" % len(found))
+    if ok:
+        _print(len(found[0]["objects"]) == 3, "old circular: all three sides (the third joined)")
+        _print(found[0]["values"]["circular_type"] == "full" and found[0]["values"]["quantity"] == 4,
+               "old circular: Full, 4 (%s)" % found[0]["values"])
+    _edit(_Circular, sk, 3, quantity=6)
+    _print(sorted(_copies(sk)) == [0, 1, 2, 3, 4], "old circular: edited to 6")
+    triangles = [g for g in sk.Geometry if g.TypeId == "Part::GeomLineSegment"]
+    _print(len(triangles) - len(records.resolve(sk, records.records(sk)[0])["spokes"]) == 18,
+           "old circular: 6 triangles, no side left behind")
+    _clean(sk, "old circular: edited")
+    App.closeDocument(doc.Name)
+
+    # a spline in the pattern (its copies were not tied before): not offered
+    doc, sk = _new("PatternEditOldSpline")
+    square, _dim = _square(sk, 0.0, 0.0, 10.0)
+    s = _spline(sk, [(0, 20), (5, 28), (12, 17), (18, 24)])
+    values = dict(_defaults(tools.SketchRectangularPattern).values, quantity=3, distance=60.0)
+    _make(tools.SketchRectangularPattern, sk, objects=list(square) + [s], values=values)
+    _forget(sk)
+    _print(not records.legacy(sk), "old with a spline: not offered (it stays as it is)")
+    App.closeDocument(doc.Name)
+
+
+def mirror_edit():
+    """Mirror kept and edited: the copies of Objects that stay keep their curves; one taken
+    out loses its copy; one put in is mirrored; another Mirror Line mirrors them all again."""
+    from fission180 import sketch_mirror_tool as mt
+
+    doc, sk = _new("PatternEditMirror")
+    square, _dim = _square(sk, -30.0, 0.0, 10.0)
+    circle = sk.addGeometry(Part.Circle(V(-20, 20, 0), V(0, 0, 1), 3.0), False)
+    tool = sa._tool(mt.SketchMirror, sk, mirror_line=-2, objects=list(square), landed={},
+                    linked=None, pairs=[], edit=None)
+    doc.openTransaction("Mirror")
+    sketch_explain.add_checked(sk, mt.SketchMirror.build(tool, False) or [])
     sk.solve()
-    same = len(sk.Geometry) == len(geometry) and len(sk.Constraints) == count
-    _print(same, "old: the sketch is as it was")
+    doc.commitTransaction()
+    items = records.records(sk)
+    _print(len(items) == 1 and items[0]["kind"] == "mirror", "mirror: kept with the sketch")
+    copies = records.resolve(sk, items[0])["instances"][0]
+    ids = [sk.getGeometryId(g) for g in copies]
+    _print(len(copies) == 4 and all(g is not None for g in copies), "mirror: 4 copies")
+    found = records.record_at(sk, copies[0])
+    _print(found is not None and found[1]["kind"] == "mirror", "mirror: a copy finds its mirror")
+    _clean(sk, "mirror")
+
+    def edit(objects, line):
+        found = records.record_at(sk, records.resolve(sk, records.records(sk)[0])["instances"][0][1])
+        t = sa._tool(mt.SketchMirror, sk, landed={}, linked=None, pairs=[], edit=None,
+                     objects=[], mirror_line=None)
+        mt.SketchMirror._load(t, *found)
+        t.objects, t.mirror_line = objects, line
+        doc.openTransaction("Edit Mirror")
+        sketch_explain.add_checked(sk, mt.SketchMirror.build(t, False) or [])
+        sk.solve()
+        doc.commitTransaction()
+
+    edit([square[1], square[2], square[3], circle], -2)
+    rec = records.records(sk)
+    _print(len(rec) == 1, "mirror: still one mirror")
+    now = records.resolve(sk, rec[0])["instances"][0]
+    kept = [sk.getGeometryId(g) for g in now[:3]] == ids[1:]
+    _print(kept, "mirror: the copies of the sides that stay are the same curves")
+    circles = [g for g in sk.Geometry if g.TypeId == "Part::GeomCircle"]
+    _print(len(circles) == 2 and any(abs(g.Center.x - 20) < TOL for g in circles),
+           "mirror: the circle mirrored to x 20")
+    lines = [g for g in sk.Geometry if g.TypeId == "Part::GeomLineSegment"]
+    _print(len(lines) == 4 + 3, "mirror: the side taken out lost its copy (%d lines)" % len(lines))
+    _clean(sk, "mirror: edited")
+    edit([square[0], square[1], square[2], square[3]], -1)
+    now = records.resolve(sk, records.records(sk)[0])["instances"][0]
+    ys = sorted(round(sk.Geometry[g].StartPoint.y, 6) for g in now)
+    _print(ys == sorted([0.0, 0.0, -10.0, -10.0]) or all(y <= 0 for y in ys),
+           "mirror: about the X axis now (%s)" % ys)
+    circles = [g for g in sk.Geometry if g.TypeId == "Part::GeomCircle"]
+    _print(len(circles) == 1, "mirror: the circle's copy gone with it")
+    _clean(sk, "mirror: other line")
+    doc.undo()
+    sk.solve()
+    _print(len([g for g in sk.Geometry if g.TypeId == "Part::GeomCircle"]) == 2,
+           "mirror: Ctrl+Z takes the edit back")
+    App.closeDocument(doc.Name)
+
+
+def _line(sk, a, b, construction=False):
+    return sk.addGeometry(Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)), construction)
+
+
+def direction_line_turns():
+    """Rectangular Pattern along a slanted line: turning the line later turns the copies
+    (they were tied by X and Y distances: they stayed)."""
+    doc, sk = _new("PatternEditDirection")
+    square, _dim = _square(sk, 0.0, 0.0, 10.0)
+    line = _line(sk, (0, -30), (40, -10), True)
+    sk.addConstraint(
+        [
+            Sketcher.Constraint("DistanceX", -1, 1, line, 1, 0.0),
+            Sketcher.Constraint("DistanceY", -1, 1, line, 1, -30.0),
+            Sketcher.Constraint("Distance", line, 50.0),
+        ]
+    )
+    dof0 = _dof(sk)
+    values = dict(_defaults(tools.SketchRectangularPattern).values, quantity=3, distance=20.0,
+                  distribution="spacing")
+    directions = {tools.DIRECTION: line, tools.DIRECTION2: tools.PERPENDICULAR}
+    _make(tools.SketchRectangularPattern, sk, objects=list(square), values=values,
+          directions=directions)
+    _print(_dof(sk) == dof0, "direction: DoF stays %d (%d)" % (dof0, _dof(sk)))
+    _clean(sk, "direction")
+
+    def along():
+        g = sk.Geometry[line]
+        d = g.EndPoint - g.StartPoint
+        return (d.x / d.Length, d.y / d.Length)
+
+    def at_places(what):
+        u = along()
+        copies = _copies(sk)
+        ok = all(
+            _near(_start(sk, copies[k][0]), (20.0 * (k + 1) * u[0], 20.0 * (k + 1) * u[1]), 1e-6)
+            for k in copies
+        )
+        _print(ok, "direction: %s: the copies 20 mm apart along the line" % what)
+
+    at_places("made")
+    sk.addConstraint(Sketcher.Constraint("Angle", -1, 1, line, 1, math.radians(60.0)))
+    sk.solve()
+    turned = math.degrees(math.atan2(along()[1], along()[0]))
+    _print(abs(turned - 60.0) < 1e-6, "direction: the line turned to 60 deg")
+    at_places("line turned")
+    _clean(sk, "direction: line turned")
+    _edit(tools.SketchRectangularPattern, sk, _copies(sk)[0][0], quantity=4)
+    at_places("edited to 4")
+    _print(sorted(_copies(sk)) == [0, 1, 2], "direction: 3 copies after the edit")
+    _clean(sk, "direction: edited")
+    App.closeDocument(doc.Name)
+
+
+def objects_change():
+    """Edit the Objects: the square's copies stay the same curves (a line joined to one stays
+    joined), the circle's copies go, a point put in gets copies."""
+    doc, sk = _new("PatternEditObjects")
+    square, _dim = _square(sk, 0.0, 0.0, 10.0)
+    circle = sk.addGeometry(Part.Circle(V(5, 20, 0), V(0, 0, 1), 2.0), False)
+    point = sk.addGeometry(Part.Point(V(5, -5, 0)), False)
+    values = dict(_defaults(tools.SketchRectangularPattern).values, quantity=3, distance=40.0)
+    _make(tools.SketchRectangularPattern, sk, objects=list(square) + [circle], values=values)
+    ids = _ids(sk)
+    corner = _copies(sk)[1][0]
+    p = sk.Geometry[corner].StartPoint
+    user = _line(sk, (p.x, p.y), (p.x, p.y - 12))
+    sk.addConstraint(Sketcher.Constraint("Coincident", user, 1, corner, 1))
+    user_id = sk.getGeometryId(user)
+    found = records.record_at(sk, corner)
+    tool = _tool(tools.SketchRectangularPattern, sk)
+    tool._load(*found)
+    tool.objects = list(square) + [point]
+    _ok(tool, "Edit")
+    copies = _copies(sk)
+    now = _ids(sk)
+    kept = all(now[k][:4] == ids[k][:4] for k in (0, 1))
+    _print(kept, "objects: the square's copies are the same curves")
+    circles = [g for g in sk.Geometry if g.TypeId == "Part::GeomCircle"]
+    _print(len(circles) == 1, "objects: the circle's copies are gone (%d circles)" % len(circles))
+    points = [g for g in sk.Geometry if g.TypeId == "Part::GeomPoint"]
+    _print(len(points) == 3, "objects: the point has 2 copies (%d points)" % len(points))
+    user = records.index_by_id(sk)[user_id]  # (the circle's copies before it went)
+    end = sk.Geometry[user].StartPoint
+    corner_now = sk.Geometry[copies[1][0]].StartPoint
+    _print((end - corner_now).Length < TOL, "objects: the user's line still on its copy's corner")
+    _print(any(c.Type == "Coincident" and user in (c.First, c.Second) for c in sk.Constraints),
+           "objects: its Coincident is still there")
+    _clean(sk, "objects")
+    App.closeDocument(doc.Name)
+
+
+def trimmed_copy():
+    """A copy trimmed by hand: kept as trimmed where its instance stays; made again whole,
+    without the trim's pieces, where the instance moves."""
+    doc, sk = _new("PatternEditTrim")
+    base = _line(sk, (0, 0), (10, 0))
+    sk.addConstraint([Sketcher.Constraint("Horizontal", base),
+                      Sketcher.Constraint("DistanceX", base, 1, base, 2, 10.0),
+                      Sketcher.Constraint("DistanceX", -1, 1, base, 1, 0.0),
+                      Sketcher.Constraint("DistanceY", -1, 1, base, 1, 0.0)])
+    values = dict(_defaults(tools.SketchRectangularPattern).values, quantity=3, distance=20.0,
+                  distribution="spacing")
+    _make(tools.SketchRectangularPattern, sk, objects=[base], values=values)
+    # two upright lines across copy 1 (x 20 to 30), its middle trimmed out
+    cut1 = _line(sk, (23, -5), (23, 5))
+    cut2 = _line(sk, (27, -5), (27, 5))
+    copy = _copies(sk)[0][0]
+    count = len(sk.Geometry)
+    sk.trim(copy, V(25, 0, 0))
+    sk.solve()
+    pieces = len(sk.Geometry) - count
+    _print(pieces == 1, "trim: the copy's middle cut out (one piece more: %d)" % pieces)
+    length = sk.Geometry[copy].length()
+    _edit(tools.SketchRectangularPattern, sk, _copies(sk)[1][0], quantity=4)
+    copies = _copies(sk)
+    _print(sorted(copies) == [0, 1, 2], "trim: 4 instances")
+    _print(abs(sk.Geometry[copies[0][0]].length() - length) < TOL,
+           "trim: the trimmed copy is kept as trimmed (its instance stays)")
+    _print(len(sk.Geometry) == count + pieces + 1, "trim: its piece is kept too")
+    _clean(sk, "trim: kept")
+    _edit(tools.SketchRectangularPattern, sk, _copies(sk)[1][0], distance=30.0)
+    copies = _copies(sk)
+    lines = [g for g in sk.Geometry if g.TypeId == "Part::GeomLineSegment"]
+    _print(len(lines) == 1 + 3 + 2, "trim: moved: made again, no piece left (%d lines)" % len(lines))
+    ok = all(abs(sk.Geometry[copies[k][0]].length() - 10.0) < TOL for k in copies)
+    _print(ok, "trim: moved: every copy whole")
+    ok = all(_near(_start(sk, copies[k][0]), (30.0 * (k + 1), 0.0)) for k in copies)
+    _print(ok, "trim: moved: 30 mm apart")
+    _clean(sk, "trim: moved")
     App.closeDocument(doc.Name)
 
 
@@ -433,7 +683,11 @@ def main():
         spline_follows,
         ellipse_follows,
         saved_and_reopened,
-        old_design_unchanged,
+        old_design_recognised,
+        mirror_edit,
+        direction_line_turns,
+        objects_change,
+        trimmed_copy,
     ):
         try:
             case()

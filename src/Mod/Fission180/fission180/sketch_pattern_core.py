@@ -632,6 +632,160 @@ def edit_plan(old, new_keys, same_objects=True):
     return keep, sorted(set(drop)), add
 
 
+def object_plan(old, old_objects, new_objects, new_keys, broken=()):
+    """edit_plan copy by copy: what an edited pattern does with each copy it made, when its
+    Objects may have changed too. old {instance key: [copy, or None for one that is gone]}
+    in the order of old_objects (the originals, by id); new_objects: the Objects now (ids);
+    new_keys: the instances made now; broken: copies to make again (the user changed them
+    and their instance moves). Returns (keep {key: {original: copy}}, drop [copy],
+    add {key: [original]}): a copy stays while its original is still an Object and its
+    instance is still made, so what was tied to it stays tied; the copies of an original
+    taken out of the Objects go; an original put in gets a copy in every instance."""
+    wanted = set(new_keys)
+    objects = list(new_objects)
+    keep, drop = {}, []
+    for key in sorted(old):
+        copies = list(old[key])
+        if key not in wanted:
+            drop.extend(c for c in copies if c is not None)
+            continue
+        kept = {}
+        for original, copy in zip(old_objects, copies):
+            if copy is None:
+                continue
+            if original in objects and copy not in broken and original not in kept:
+                kept[original] = copy
+            else:
+                drop.append(copy)
+        if kept:
+            keep[key] = kept
+    add = {}
+    for key in new_keys:
+        have = keep.get(key, {})
+        missing = [o for o in objects if o not in have]
+        if missing:
+            add[key] = missing
+    return keep, sorted(set(drop)), add
+
+
+def offset_parts(offset, u1, u2):
+    """(a, b) with offset = a * u1 + b * u2 (the two directions of a rectangular pattern;
+    a direction alone when they run the same way)."""
+    det = u1[0] * u2[1] - u1[1] * u2[0]
+    if abs(det) < 1e-12:
+        return dot(offset, u1), 0.0
+    a = (offset[0] * u2[1] - offset[1] * u2[0]) / det
+    b = (u1[0] * offset[1] - u1[1] * offset[0]) / det
+    return a, b
+
+
+# -- recognising a pattern made before patterns were kept -------------------------------------
+def _levels(values, tol):
+    """The steps a set of offsets (0 included) is made of: (step, [k...]) with every value
+    k * step (step signed: the side most of them are on), or None when they are not."""
+    vals = sorted({round(v / tol) * tol for v in values} | {0.0})
+    gaps = [b - a for a, b in zip(vals, vals[1:]) if b - a > tol]
+    if not gaps:
+        return 0.0, [0]
+    step = min(gaps)
+    ks = []
+    for v in vals:
+        k = round(v / step)
+        if abs(k * step - v) > tol * 10:
+            return None
+        ks.append(int(k))
+    if sum(1 for k in ks if k < 0) > sum(1 for k in ks if k > 0):
+        step, ks = -step, [-k for k in ks]
+    return step, ks
+
+
+def recognise_rect(offsets, tol=1e-6):
+    """The Rectangular Pattern (along the sketch's X and Y, Distance Type Spacing, One
+    Direction) whose copies are at `offsets` [(dx, dy)], with Suppression for the places
+    left out: (values, {offset index: instance key}, suppressed) or None when no such
+    pattern gives exactly these places (a pattern made before patterns were kept: its
+    copies are tied by distances along X and Y)."""
+    if not offsets:
+        return None
+    xs = _levels([o[0] for o in offsets], tol)
+    ys = _levels([o[1] for o in offsets], tol)
+    if xs is None or ys is None:
+        return None
+    (sx, kx), (sy, ky) = xs, ys
+    if min(kx) < 0 or min(ky) < 0:
+        return None  # copies on both sides: not One Direction
+    q1, q2 = max(kx) + 1, max(ky) + 1
+    values = {
+        "distribution": "spacing",
+        "quantity": q1,
+        "distance": sx if q1 > 1 else 20.0,
+        "direction_type": "one",
+        "quantity2": q2,
+        "distance2": sy if q2 > 1 else 20.0,
+        "direction_type2": "one",
+    }
+    try:
+        moves = unique_moves(
+            rect_moves((1.0, 0.0), q1, values["distance"], (0.0, 1.0), q2, values["distance2"],
+                       "spacing", "one", "one")
+        )
+    except Exception:
+        return None
+    return _match(offsets, [m[1] for m in moves], values, tol)
+
+
+def _match(places, wanted, values, tol):
+    keys = {}
+    for i, place in enumerate(places):
+        found = [
+            k for k, w in enumerate(wanted)
+            if abs(w[0] - place[0]) <= tol * 10 and abs(w[1] - place[1]) <= tol * 10
+        ]
+        if len(found) != 1 or found[0] in keys.values():
+            return None
+        keys[i] = found[0]
+    suppressed = sorted(set(range(len(wanted))) - set(keys.values()))
+    return values, keys, suppressed
+
+
+def recognise_circular(angles, tol=1e-6):
+    """The Circular Pattern whose copies are turned by `angles` (degrees, any turn): Full
+    when they are steps of a whole turn shared evenly, else Angle (from the original to the
+    last copy, either way round), with Suppression for the places left out:
+    (values, {angle index: instance key}, suppressed) or None."""
+    if not angles:
+        return None
+    turns = [float(a) % 360.0 for a in angles]
+    places = [(t, 0.0) for t in turns]
+    if min(min(t, 360.0 - t) for t in turns) <= 1e-9:
+        return None  # a copy on its original
+    found = []
+    smallest = min(min(t, 360.0 - t) for t in turns)
+    count = 360.0 / smallest
+    if abs(count - round(count)) < 1e-6 and round(count) >= 2:
+        n = int(round(count))
+        values = {"circular_type": "full", "quantity": n, "angle": 360.0}
+        wanted = [(float(a) % 360.0, 0.0) for a in circular_angles(n, 360.0, "full")[1:]]
+        found.append(_match(places, wanted, values, tol))
+    for sign in (1.0, -1.0):
+        signed = [t if sign > 0 else t - 360.0 for t in turns]
+        levels = _levels(signed, tol)
+        if levels is None:
+            continue
+        step, ks = levels
+        q = max(ks) + 1
+        total = step * (q - 1)
+        if min(ks) < 0 or q < 2 or abs(total) > 360.0 + 1e-9:
+            continue
+        values = {"circular_type": "angle", "quantity": q, "angle": total}
+        wanted = [(float(a) % 360.0, 0.0) for a in circular_angles(q, total, "angle")[1:]]
+        found.append(_match(places, wanted, values, tol))
+    found = [f for f in found if f is not None]
+    if not found:
+        return None
+    return min(found, key=lambda f: len(f[2]))  # (the first of the fewest left out)
+
+
 def wrap_turn(degrees):
     """A turn as the angle FreeCAD's Angle constraint takes: radians in (-pi, pi]."""
     d = (float(degrees) + 180.0) % 360.0 - 180.0

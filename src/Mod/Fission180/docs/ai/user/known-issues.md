@@ -118,10 +118,10 @@ time you start it, but treat that as a safety net, not a plan.
   *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
   change the original, and every copy and mirror follows. Details:
   [parity/components.md](parity/components.md).
-- **A sketch pattern made before 0.1.0-beta.4.5.1 cannot be edited.** Patterns made since are
-  edited by a double-click on a copy (or right-click > Edit Pattern); the glyph Fusion shows next
-  to the original is not drawn. *Workaround:* for an old pattern, delete its copies and pattern
-  again.
+- **Some sketch patterns made before 0.1.0-beta.4.5.1 cannot be edited**, and no older sketch
+  Mirror can. An older pattern gets its glyph (double-click it to edit) when Fission 180 can tell
+  exactly what it was; one with a spline or ellipse, along a slanted line or with copies to both
+  sides of the original stays as it is. *Workaround:* delete its copies and pattern again.
 - **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
   tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
   another stage, make a storyboard that ends at that stage.)
