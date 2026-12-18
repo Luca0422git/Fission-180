@@ -329,9 +329,9 @@ def _solid(mesh, tolerance, progress):
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(faces):
         stats["why"] = "the fitted faces do not close into one shell (%d shells)" % len(shells)
         return None, stats
-    out = Part.Solid(shells[0])
-    if out.Volume < 0:
-        out.reverse()
+    from .shell_solid import solid_of
+
+    out = solid_of(shells[0])
     if not out.isValid():
         out.fix(1e-7, 1e-7, max(10.0 * tol, 1e-5))
     if not out.isValid() or len(out.Solids) != 1:

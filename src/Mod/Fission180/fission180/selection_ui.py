@@ -493,6 +493,104 @@ def _hidden_info(info):
         return False
 
 
+def _seam_curve_info(info):
+    """The pick of the closed curve when `info` is the seam point of one (the one point of a
+    circle, an ellipse, a closed spline; on a round edge, where its face's hidden seam meets
+    it), else None. Fusion's closed curves have no point: a click there picks the curve
+    (the surface bug hunt, 2026-12-18: Ruled refused "Vertex1" of a circle clicked at 0
+    degrees). Not in an object being edited (a sketch's own points)."""
+    try:
+        short = str(info.get("Component", ""))
+        if not short.startswith("Vertex"):
+            return None
+        obj = _pick_object(info)
+        if obj is None or not hasattr(obj, "Shape"):
+            return None
+        try:
+            gdoc = Gui.getDocument(obj.Document.Name)
+            editing = gdoc.getInEdit() if gdoc is not None else None
+            if editing is not None and getattr(editing, "Object", None) is obj:
+                return None
+        except Exception:
+            pass
+        edge = seam_curve(obj, short)
+        if edge is None:
+            return None
+        out = dict(info)
+        out["Component"] = edge
+        sub = str(info.get("SubName", "") or "")
+        if sub.endswith(short):
+            out["SubName"] = sub[: -len(short)] + edge
+        return out
+    except Exception:
+        return None
+
+
+def _seam_click(view, gl, pos, info):
+    """_seam_curve_info for what FreeCAD's click selects here. FreeCAD's click picks within its
+    pick radius and points win there, while getObjectInfo at the pixel (even with that radius)
+    gives the edge or face under it: a seam point of the object picked within the pick radius
+    on the screen is what the click would select (a click right beside a circle's seam point
+    selected the point, measured)."""
+    if not info:
+        return None
+    curve = _seam_curve_info(info)
+    if curve is not None:
+        return curve
+    try:
+        short = str(info.get("Component", ""))
+        if not short.startswith(("Edge", "Face")):
+            return None
+        obj = _pick_object(info)
+        if obj is None or not hasattr(obj, "Shape"):
+            return None
+        x, y = _coin_pixel(gl, pos)
+        reach = _pick_radius() * max(gl.devicePixelRatioF(), 1.0)
+        outer = obj.getGlobalPlacement().multiply(obj.Placement.inverse())
+        for i, vertex in enumerate(obj.Shape.Vertexes):
+            spot = view.getPointOnViewport(outer.multVec(vertex.Point))
+            if math.hypot(spot[0] - x, spot[1] - y) > reach:
+                continue
+            found = dict(info)
+            name = "Vertex%d" % (i + 1)
+            sub = str(info.get("SubName", "") or "")
+            found["Component"] = name
+            if sub.endswith(short):
+                found["SubName"] = sub[: -len(short)] + name
+            curve = _seam_curve_info(found)
+            if curve is not None:
+                return curve
+    except Exception:
+        return None
+    return None
+
+
+def seam_curve(obj, short):
+    """"EdgeN" of the one closed curve whose seam point `short` ("VertexM") is on `obj`
+    (edges FreeCAD does not draw, a round face's seam, left out), or None: a corner of two
+    curves, a sketch point, a cone's tip."""
+    try:
+        shape = obj.Shape
+        vertex = shape.Vertexes[int(short[6:]) - 1]
+        try:
+            from . import seam_edges
+
+            unseen = set(seam_edges.hidden_of(obj, shape))
+        except Exception:
+            unseen = set()
+        using = []
+        for i, edge in enumerate(shape.Edges):
+            if (i + 1) in unseen or edge.Length <= 1e-9:
+                continue
+            if any(v.isSame(vertex) for v in edge.Vertexes):
+                using.append(i)
+        if len(using) == 1 and shape.Edges[using[0]].isClosed():
+            return "Edge%d" % (using[0] + 1)
+    except Exception:
+        pass
+    return None
+
+
 def _pick_target(info):
     """(document name, object name, sub name) to select for a pick dictionary of
     getObjectInfo: the Body with "Pad.Face6" when the element belongs to a body."""
@@ -2097,6 +2195,23 @@ class _ViewFilter(QtCore.QObject):
             if plan != "keep":
                 QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
             return True
+        curve = _seam_click(view, gl, pos, info)
+        if curve is not None:
+            # a closed curve's seam point (FreeCAD gives every circle one, at 0 degrees, and a
+            # round edge one where its face's seam meets it; Fusion's circles have none):
+            # a click there is a click on the curve, in every command and outside them
+            if (
+                press.in_dialog
+                and _state["inner"] is not None
+                and not _dialog_allows(curve)
+            ):
+                if self._take_instead(view, gl, pos, curve, shift, ctrl, press.in_dialog):
+                    return True
+                return False
+            self._take_instead(
+                view, gl, pos, curve, shift, ctrl, press.in_dialog, other=_element_of(curve)
+            )
+            return True  # FreeCAD must not select the seam point
         raw = _info_at(view, gl, pos, raw=True)
         if raw and _hidden_info(raw):
             # FreeCAD's own pick met an invisible line (a seam is shrunk to one spot: it can

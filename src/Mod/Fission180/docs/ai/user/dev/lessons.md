@@ -236,6 +236,13 @@ test there only checks that the border is asked for.
   |d| from the source (`surface_geom._folded`); a curve moved towards its centre of curvature
   by its radius or more is refused (`_check_past_centre`, the inward part only). Grep for
   every other place a curve or face is moved "sideways" before trusting OpenCASCADE's answer.
+- **`if solid.Volume < 0: solid.reverse()` after `Part.Solid(shell)` never fires.** (2026-12-18,
+  the surface bug hunt) FreeCAD's Part.Solid of a shell whose faces face in marks the shell
+  Reversed inside the solid and reports a positive volume; OpenCASCADE's later work on it goes
+  wrong (a 2 mm fillet on a stitched box: invalid, -5496.58 instead of 5974.25). The shell's own
+  Volume is signed: turn the shell over first (`shell_solid.solid_of`, used by every place that
+  makes a solid of a sewn shell). A check of a solid made from faces fillets or cuts it, not
+  only reads its volume.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
