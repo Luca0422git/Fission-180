@@ -3,26 +3,32 @@
 "A sketch pattern cannot be edited after OK. Its copies stay tied to the original, but there is
 no pattern to double-click and change").
 
-Fusion: double-click a copy of a sketch Rectangular / Circular Pattern (or right-click > Edit
-Pattern) and its dialog opens again with its objects and values; change them, OK: the copies
-follow, one undo step.
+Fusion: a sketch Rectangular / Circular Pattern shows a glyph next to the original; double-click
+it (or right-click > Edit Pattern) and its dialog opens again with its objects and values;
+change them, OK: the copies follow, one undo step. A double-click on a copy selects its chain,
+as on any curve.
 
 The double-clicks go through the X server (x_input: XTEST), as a person's mouse does.
 
 A sketch on the XY plane: a 10 mm square, fully constrained, at (-60, -10).
   A  Rectangular Pattern with the square selected: Quantity 4, Distance 60 (Extent), OK:
-     three copies 20 mm apart, the sketch still fully constrained
-  B  a double-click on a line of the second copy: the pattern's panel opens again with the
-     square as its Objects, Quantity 4 and Distance 60 (no chain selection)
+     three copies 20 mm apart, the sketch still fully constrained; the pattern's glyph shows
+     beside the square's lower left corner
+  B  a double-click on the glyph: the pattern's panel opens again with the square as its
+     Objects, Quantity 4 and Distance 60
   C  Quantity 6, OK: five copies 12 mm apart; the three there before are the same curves
   D  Ctrl+Z: the edit is one undo step (three copies 20 mm apart again); Ctrl+Y: five
-  E  a copy selected, Edit Pattern (the right-click menu's command): the panel again;
-     Cancel leaves the pattern as it was
+  E  a right-click on the glyph: the menu has Edit Pattern; it opens the panel; Cancel leaves
+     the pattern as it was
+  F  a double-click on a copy selects its chain (the copy's four sides), no panel
+  G  a Mirror of a circle about the Y axis: its glyph on the axis; a double-click on it
+     opens the MIRROR panel with the circle and the axis; Cancel
 """
 
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import sketch_input as si
@@ -178,23 +184,42 @@ class _Doubles(QtCore.QObject):
         return False
 
 
-def b_double():
+def _glyph(kind):
+    """The sketch point at the middle of the drawn glyph of the first pattern of `kind`."""
+    glyphs = getattr(st.session(), "pattern_glyphs", None)
+    for _index, record, drawn_kind, centre in (glyphs.drawn if glyphs is not None else []):
+        if drawn_kind == kind:
+            return V(centre[0], centre[1], 0)
+    return None
+
+
+def _real_double(point, what):
+    """A real double-click on the sketch point; again (at most twice) only when Qt made no
+    double-click of the two clicks (_Doubles). Returns how many Qt saw."""
     widget = h.gl_widget()
-    seen = s["doubles"] = _Doubles()
+    seen = _Doubles()
     widget.installEventFilter(seen)
     try:
-        # the bottom line of the second copy (instance 1): from (X0 + 40, Y0), 10 long
         for attempt in range(3):
-            Gui.Selection.clearSelection()
-            x.double_click(px(V(X0 + 45, Y0, 0)))
+            x.double_click(px(point))
             if seen.count:
                 break
-            # (only when Qt made no double-click of the two clicks: see _Doubles)
-            h.note("timing", "attempt %d: Qt saw two single clicks, not a double-click"
-                   % (attempt + 1))
+            h.note("timing", "%s, attempt %d: Qt saw two single clicks, not a double-click"
+                   % (what, attempt + 1))
+            Gui.Selection.clearSelection()
     finally:
         widget.removeEventFilter(seen)
-    h.check("B Qt saw a double-click on the copy", seen.count >= 1, seen.count)
+    h.check("%s: Qt saw a double-click" % what, seen.count >= 1, seen.count)
+    return seen.count
+
+
+def b_double():
+    where = _glyph("rectangular")
+    if not h.check("A the pattern's glyph is drawn", where is not None):
+        return
+    h.check("A beside the square's lower left corner", where.x < X0 and where.y < Y0, where)
+    Gui.Selection.clearSelection()
+    _real_double(where, "B the glyph")
     h.wait_for(lambda: _box() is not None and _box().isVisible(), "the pattern panel again")
 
 
@@ -211,8 +236,8 @@ def b_dialog():
             quantity and quantity.value())
     h.check("B Distance 60", t is not None and abs(float(t.values["distance"]) - 60.0) < 1e-9,
             t and t.values)
-    selected = [e.SubElementNames for e in Gui.Selection.getSelectionEx()]
-    h.check("B no chain selected (the double-click opened the pattern)", not selected, selected)
+    h.check("B the glyph steps aside while the panel is open",
+            not st.session().pattern_glyphs.drawn)
     h.check("B nothing changed yet", len(s["sk"].Geometry) == s["count"])
     h.shot("B-edit-pattern")
 
@@ -261,12 +286,33 @@ def d_redo():
 
 
 # -- E ------------------------------------------------------------------------------------------
-def e_command():
-    sk = s["sk"]
+def e_menu():
+    h.wait_for(lambda: _glyph("rectangular") is not None, "the glyph back after the panel")
     Gui.Selection.clearSelection()
-    copy = _copies()[3][0]
-    Gui.Selection.addSelection(sk.Document.Name, sk.Name, "Edge%d" % (copy + 1))
-    Gui.runCommand("Fission180_SketchEditPattern")
+    pos = px(_glyph("rectangular"))
+    h.move(pos)
+    QtTest.QTest.mouseClick(h.gl_widget(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, pos)
+
+
+e_menu.done = lambda: si.marking_menu() is not None
+e_menu.done_what = "the sketch's right-click menu is open"
+
+
+def e_choose():
+    menu = si.marking_menu()
+    listing = menu.findChild(QtWidgets.QListWidget, "Fission180MarkingList")
+    rows = [listing.item(i).text() for i in range(listing.count())]
+    h.check("E the right-click menu on the glyph has Edit Pattern",
+            any("Edit Pattern" in r for r in rows), rows)
+    for i in range(listing.count()):
+        if "Edit Pattern" in listing.item(i).text():
+            rect = listing.visualItemRect(listing.item(i))
+            h.pointer_to(listing.viewport(), rect.center())
+            QtTest.QTest.mouseClick(
+                listing.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, rect.center()
+            )
+            break
+    QtWidgets.QApplication.processEvents()
     h.wait_for(lambda: _box() is not None and _box().isVisible(), "the pattern panel")
     t = st.tool()
     h.check("E Edit Pattern opens it", t is not None and getattr(t, "edit", None) is not None)
@@ -280,6 +326,66 @@ def e_cancelled():
     h.wait_for(lambda: _box() is None or not _box().isVisible(), "the panel to close")
     h.check("E Cancel: nothing changed", len(s["sk"].Geometry) == s["count"])
     h.check("E five copies", sorted(_copies()) == [0, 1, 2, 3, 4])
+
+
+# -- F ------------------------------------------------------------------------------------------
+def f_chain():
+    Gui.Selection.clearSelection()
+    copy = _copies()[1]
+    # the bottom line of the second copy: from (X0 + 24, Y0), 10 long
+    _real_double(V(X0 + 29, Y0, 0), "F a copy")
+    h.settle("the double-click")
+    names = set()
+    for sel in Gui.Selection.getSelectionEx():
+        names.update(n.rsplit(".", 1)[-1] for n in sel.SubElementNames)
+    want = {"Edge%d" % (g + 1) for g in copy}
+    h.check("F a double-click on a copy selects its chain", names == want, sorted(names))
+    h.check("F and opens no panel", _box() is None or not _box().isVisible())
+    Gui.Selection.clearSelection()
+
+
+# -- G ------------------------------------------------------------------------------------------
+def g_mirror():
+    import Part
+
+    from fission180 import sketch_explain
+    from fission180 import sketch_mirror_tool as mt
+    from fission180.ai.actions import sketch_actions as sa
+
+    sk = s["sk"]
+    doc = sk.Document
+    doc.openTransaction("Mirror")
+    circle = sk.addGeometry(Part.Circle(V(-30, 30, 0), V(0, 0, 1), 4.0), False)
+    tool = sa._tool(mt.SketchMirror, sk, mirror_line=-2, objects=[circle], landed={},
+                    linked=None, pairs=[], edit=None)
+    sketch_explain.add_checked(sk, mt.SketchMirror.build(tool, False) or [])
+    doc.commitTransaction()
+    sk.solve()
+    s["circle"] = circle
+    s["count"] = len(sk.Geometry)
+    h.wait_for(lambda: _glyph("mirror") is not None, "the mirror's glyph")
+    where = _glyph("mirror")
+    h.check("G the mirror's glyph is on the Y axis", abs(where.x) < 1e-6, where)
+    h.view_drawn()
+    h.shot("G-glyphs")
+
+
+def g_double():
+    _real_double(_glyph("mirror"), "G the mirror's glyph")
+    h.wait_for(lambda: st.tool_title() == "Mirror", "the MIRROR panel")
+    t = st.tool()
+    h.check("G the Mirror edits the mirror", t is not None and getattr(t, "edit", None) is not None)
+    h.check("G its Objects: the circle", t is not None and t.objects == [s["circle"]],
+            t and t.objects)
+    h.check("G its Mirror Line: the Y axis", t is not None and t.mirror_line == -2,
+            t and t.mirror_line)
+    h.shot("G-edit-mirror")
+    st.esc()
+
+
+def g_cancelled():
+    h.wait_for(lambda: st.tool() is None or not st.tool().active, "the Mirror to end")
+    h.check("G Esc: nothing changed", len(s["sk"].Geometry) == s["count"])
 
 
 def done():
@@ -301,8 +407,13 @@ h.run(
         c_made,
         d_undo,
         d_redo,
-        e_command,
+        e_menu,
+        e_choose,
         e_cancelled,
+        f_chain,
+        g_mirror,
+        g_double,
+        g_cancelled,
         done,
     ],
     paced_by="state",

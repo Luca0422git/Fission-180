@@ -1,0 +1,18 @@
+{
+  "id": "shell_rounded_box_open_bottom",
+  "title": "A box with rounded top edges shelled 1.5 mm, open at the bottom (OpenCASCADE's thick solid gives up where the opening meets a round smoothly)",
+  "tags": ["shell", "fillet", "enclosure"],
+  "steps": [
+    {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 40, 30], "name": "base"}]},
+    {"op": "extrude", "id": "e1", "profile": "s1", "distance": 10},
+    {"op": "fillet", "id": "f1", "radius": 2, "edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}},
+    {"op": "shell", "id": "sh1", "thickness": 1.5, "faces": {"normal": [0, 0, -1], "count": 1}},
+    {"op": "reopen"}
+  ],
+  "expect": {
+    "volume": 3398.210146,
+    "bbox": [0, 0, 0, 40, 30, 10],
+    "source": "analytic",
+    "note": "V = Vf(40,30,10,2) - Vf(37,27,7,0.5) - 37*27*1.5, Vf(L,W,H,r) = LWH - r^2(1-pi/4)*2(L+W) + 4 r^3(5/3-pi/2)"
+  }
+}

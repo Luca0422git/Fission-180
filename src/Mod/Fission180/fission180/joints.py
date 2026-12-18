@@ -4402,9 +4402,6 @@ class _DeleteWatch:
     def slotRedoDocument(self, doc):
         forget_marker(doc)
 
-    def slotFinishRestoreDocument(self, doc):
-        forget_marker(doc)
-
     def slotChangedDocument(self, doc, prop):
         if prop == "Meta":
             forget_marker(doc)
@@ -4455,6 +4452,12 @@ def install_delete_watch():
     if _DELETE_WATCH["observer"] is None:
         _DELETE_WATCH["observer"] = _DeleteWatch()
         App.addDocumentObserver(_DELETE_WATCH["observer"])
+        if App.GuiUp:
+            from . import doc_opened
+
+            # (a file opened or reverted: look again. The slotFinishRestoreDocument this
+            # watch had never ran: FreeCAD has no such Python slot)
+            doc_opened.on_opened(forget_marker)
 
 
 def tidy(doc):

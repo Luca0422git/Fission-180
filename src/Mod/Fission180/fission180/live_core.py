@@ -25,12 +25,14 @@ that continue each other smoothly count once.
 Extrude: the profile's triangles at the start and at the end of each side, and quads along
 its outline between them (from each end to the profile's plane, where a taper on two sides
 makes a kink); a taper moves each loop of the outline square to itself in the profile's
-plane by L * tan(taper) (taper_offset), away from what the loop encloses for a positive taper
-(the extrusion widens, as extrude.py builds it: Fusion's "outward"; a hole's loop widens with
-it, FreeCAD's "same as outer") and towards it for a negative one (in_plane_move: the shortest
-in-plane vector w with w . m_i = 1 for the loop's in-plane outward normals m_i at the point:
-a corner moves along its bisector). Up to 0.1.0-beta.4.5.0 the picture moved the outline the
-other way: it narrowed while the built extrusion widened (Luca, 2026-12-17).
+plane by L * tan(taper) (taper_offset): a positive taper widens the extrusion, as extrude.py
+builds it (Fusion's "outward"), every wall leaning away from the material, so a hole's loop
+moves the other way and narrows (Fusion's draft; an extrude made before 2026-12-17 keeps its
+holes with the outline, FreeCAD's "same as outer"): live_shapes.ExtrudePicture gives each
+loop its way (in_plane_move: the shortest in-plane vector w with w . m_i = 1 for the loop's
+in-plane normals m_i at the point: a corner moves along its bisector). Up to 0.1.0-beta.4.5.0
+the picture moved the outline the other way: it narrowed while the built extrusion widened
+(Luca, 2026-12-17).
 """
 
 import math

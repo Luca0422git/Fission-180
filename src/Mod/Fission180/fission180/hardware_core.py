@@ -241,7 +241,9 @@ DEFAULTS = {
     "clearance": MAGNET_CLEARANCE,
     "joint": True,  # hold the part to what it was placed on (a rigid joint)
     "similar": True,  # fill every hole like the one clicked on that face
+    "stack": "auto",  # a washer on a screw: "head" (under its head) or "tip"; auto: by the click
 }
+STACK_SIDES = ("auto", "head", "tip")
 DEFAULT_SIZES = {
     "magnet": "6x3",
     "as568": "012",
@@ -641,6 +643,8 @@ def with_defaults(options=None):
     if o["seat"] is not None:
         o["seat"] = float(o["seat"])
     o["thread"] = str(o["thread"] or "")
+    if o["stack"] not in STACK_SIDES:
+        o["stack"] = "auto"
     return o
 
 
@@ -1030,6 +1034,30 @@ def standard_for_place(standard, is_hole):
 # -- a nut or a washer put onto a screw (Fusion's Insert Fastener: "another fastener") -----------
 STACK_KINDS = ("nut", "washer")  # what goes onto a screw
 SHANK_KINDS = ("screw", "shoulder")  # what a nut or a washer goes onto
+
+
+def stack_side(options, side):
+    """Where on a screw a part goes: a nut always past the parts the screw holds ("tip"); a
+    washer under the head ("head") or there, as the person chose (options["stack"]) or, left
+    on auto, as the click says (`side`: "head" for a click on the head)."""
+    o = with_defaults(options)
+    if o["kind"] != "washer":
+        return "tip"
+    if o["stack"] in ("head", "tip"):
+        return o["stack"]
+    return "head" if side == "head" else "tip"
+
+
+def under_head_problem(fastener):
+    """Why no washer goes under this screw's head ("" when one does): a countersunk head
+    sits in its countersink."""
+    f = with_defaults(fastener)
+    if f["kind"] == "screw" and dims(f["standard"], f["size"])["head"] == "flat":
+        return (
+            "A countersunk head sits in its countersink: no washer goes under it. Put the "
+            "washer at the end (On the screw: At the end)."
+        )
+    return ""
 
 
 def fit_to_fastener(options, fastener):

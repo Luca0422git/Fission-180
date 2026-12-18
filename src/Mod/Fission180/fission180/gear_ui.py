@@ -68,7 +68,11 @@ class GearPanel(PlacedPanel):
         return gear.build(self.ref, self.options, feature=self.target)
 
     def _tool(self):
-        return None
+        """The gear's solid (design coordinates) for the operation proposed, or None."""
+        try:
+            return gear._tool_shape(self.ref, self.options)
+        except Exception:
+            return None
 
     def limit_check(self, options):
         gear.check(gear.with_defaults(options))
@@ -91,6 +95,11 @@ class GearPanel(PlacedPanel):
             # again when it closes (wave 7, replay-f).
             self._sample_to_root(args[0] if args else kwargs.get("doc"))
         super().__init__(*args, **kwargs)
+
+    def _defaults_for_new(self):
+        """A new gear counts its thickness Fusion's way on the Front plane (+Y:
+        gear.thickness_sign); one being edited keeps what it was made with."""
+        self.options[gear.FRONT_KEY] = True
 
     def _sample_to_root(self, doc):
         try:
@@ -121,10 +130,14 @@ class GearPanel(PlacedPanel):
         self._restore_active()
         return done
 
-    def _auto(self, base):
+    def _auto(self, wanted):
+        """A gear pushed mostly into a body cuts it (the rule every tool follows:
+        extrude_bodies_core.operation_into; it stayed a New Body before 2026-12-17);
+        otherwise it is a part of its own: New Body (never a Join guessed from what it
+        touches). Started as Fusion's SpurGear sample: always a New Component."""
         if getattr(self, "from_sample", False):
             return "new_component"
-        return "new_body"  # never a guess from what is under the gear
+        return "cut" if wanted == "cut" else "new_body"
 
     # -- form -------------------------------------------------------------------------------------
     def _build_form(self):
@@ -354,7 +367,7 @@ class GearPanel(PlacedPanel):
     def _handle_specs(self):
         o = self.options
         frame = gear.primitives.global_frame(self.ref)
-        n = frame.Rotation.multVec(App.Vector(0, 0, 1))
+        n = frame.Rotation.multVec(App.Vector(0, 0, gear.thickness_sign(self.ref, o)))
         center = frame.multVec(App.Vector(float(o["x"]), float(o["y"]), 0))
         scale = 0.5 if o.get("symmetric") else 1.0
         return [("thickness", center, n, float(o["thickness"]), scale, self._thickness_dragged)]

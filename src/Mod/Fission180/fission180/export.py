@@ -206,7 +206,7 @@ def exportable_bodies(doc, selected_only=False, names=None, meshes=True):
     """The bodies that have a solid, then the mesh bodies (MESH tab; Fusion's 3D Print and
     Save As Mesh take them too): all shown ones of the design, or the chosen ones."""
     found = []
-    for body in bodies.list_bodies(doc):
+    for body in bodies.present_bodies(doc):  # (a Combine's used-up tools are not exported)
         if names is not None and body.Name not in names:
             continue
         if names is None and not bodies.is_shown(body):

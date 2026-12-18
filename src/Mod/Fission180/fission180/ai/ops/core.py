@@ -439,6 +439,15 @@ class Builder:
             )
         except shelling.ShellError as exc:
             raise BuildError("shell %r: %s" % (step["id"], exc))
+        options = {"direction": direction, direction: step["thickness"], "shell_type": "sharp"}
+        if shelling.needs_own_feature(faces, options, base.Shape):
+            # FreeCAD's Thickness gives up on these walls (a rounded box open where a round
+            # meets the opening): Fission 180's own shell step builds them, as the dialog does.
+            feature = shelling.make(self.body, base, faces, options, name=step["id"])
+            self.objects[step["id"]] = feature
+            self.ops[step["id"]] = step["op"]
+            self._recompute(step, feature)
+            return feature
         feature = self._add(step, "PartDesign::Thickness")
         feature.Base = (base, faces)
         feature.Value = step["thickness"]

@@ -194,6 +194,7 @@ as it was drawn (its hidden copy keeps the moves).
 | Export DWG (wave 7) | EXPORT > Export DWG: with a DWG converter on the computer (LibreDWG's dxf2dwg, the ODA File Converter or QCAD: the ones FreeCAD's Preferences > Import-Export > DWG knows, as File > Export uses for the design) each sheet's DXF is converted to name.dwg; a converter that writes nothing is said in the dialog. Without one the dialog says a DWG needs a converter, names the three, and its button reads **Export DXF instead**: it writes the DXF (never a renamed DXF) |
 | Export DXF | EXPORT > Export DXF: the same dialog (*Open afterwards* not ticked); All Sheets writes one DXF per sheet named after it ("name - Sheet 1.dxf"). The DXF (R12, the sheet in millimetres, dimension values as written on the sheet, tolerances on one line) has layers SHEET (frame, title block), VISIBLE, HIDDEN, CENTER (centre marks, automated ones, centre lines, section lines with their bends), HATCH, DIMENSIONS (lines, arrows, values as on the sheet, ordinates, arc lengths), TEXT (notes, captions, balloons, leaders), SYMBOLS (feature control frames, datums, surface texture) and TABLE (the parts list) |
 | The drawing follows the design | Immediately: the views, dimensions (their values), centre marks, title block, parts list and balloons update when the design changes (an edit in the timeline, Undo in the design, a component moved: since 2026-12-17 a view draws a moved component where it stands, also after Undo of the move), also after the design was saved and opened again |
+| The drawing follows a component that moved (Drive Joints, a joint, a drag, Move, Undo of those) | The views showing that component's bodies are drawn again at once (`drawing.views_inside`, `drawing_ui._Observer._component_moved`), and so the exported PDF / DXF. Before (bug hunt 2026-12-18) they kept the old pose, "Up-to-date", even after a recompute: a view links its bodies, not their component, and moving a component changes only the component. Scenario `drawing_driven_assembly` |
 | Undo / redo | Every command is one undo step on the design's undo list (Ctrl+Z / Ctrl+Y on the sheet or the quick-access buttons) |
 | Drawings are files of their own | Drawings are saved inside the design's file and listed in the browser's **Drawings** folder: double-click (or right-click > Open Drawing) opens one, Rename, Delete (one undo step; its tab closes). Opening a drawing does not mark the design as changed |
 
@@ -368,6 +369,14 @@ Wave 7 (2026-11-11):
   on its body in the body's own coordinates (`Fission180BalloonAt`) and projected again with
   `centre_of` / `to_view`, which match TechDraw's own centring exactly, so an arrow still on
   its edge lands on TechDraw's line to 1e-3 mm.
+- (2026-12-17) What follows the design on a drawing (balloons, centre marks, leaders, the
+  parts list) is written outside any transaction, after the recompute. `undo_fast` takes
+  TechDraw objects and the drawing's hidden copies as derived data (`undo_fast.derived`):
+  those writes do not stop a later Undo / Redo from skipping the design's rebuild (they did:
+  every Undo in a design with such a drawing rebuilt it), and after a fast Undo the
+  drawing's objects left out of date are drawn again; `drawing_ui` also refreshes the
+  drawings on Undo / Redo themselves (a fast Undo recomputes nothing). Checked by
+  `Fission180Tests/headless/undo_drawing_check.py` (`test_undo_drawing_freecad.py`).
 - **`DrawViewPart.execute()` does nothing while its last hidden-line removal still runs**
   (already known for breakouts). A view whose source changed outside a document recompute
   (an exploded view following its storyboard), or was changed twice in a row from a dialog,

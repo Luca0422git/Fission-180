@@ -890,13 +890,19 @@ _HARDWARE_STANDARDS = (
 
 
 def _extra_hardware(args, problems):
-    places = [key for key in ("face", "edge", "wall") if key in args]
+    places = [key for key in ("face", "edge", "wall", "onto", "sketch") if key in args]
     if len(places) != 1:
         problems.append(
             "give one place: face + at (a click on a flat face), edge (a round edge: a "
-            "hole's rim, the edge of a countersink, a shaft's end) or wall (a hole's wall, "
-            "its countersink or chamfer, a shaft's side)"
+            "hole's rim, the edge of a countersink, a shaft's end), wall (a hole's wall, "
+            "its countersink or chamfer, a shaft's side), onto (a screw put in by "
+            "insert_hardware: a nut or a washer goes onto it) or sketch + point (a sketch's "
+            "point)"
         )
+    if "sketch" in args and "point" not in args:
+        problems.append("sketch needs point: [x, y] of the sketch's point, in the sketch")
+    if "stack" in args and "onto" not in args:
+        problems.append("stack is for a washer put onto a screw (onto)")
     if "face" in args:
         if "at" not in args:
             problems.append("face needs at: the clicked point [x, y, z]")
@@ -927,7 +933,13 @@ define(
     "coordinates; the hole it needs is made too), or into a hole that is there: any part of "
     "it, as in the dialog: edge (its rim, the edge of its countersink, a shaft's end) or "
     "wall (its wall, its countersink or chamfer, a shaft's side; at says where when the hole "
-    "is open at both ends). On a hole the part takes its size from the hole unless size is "
+    "is open at both ends); onto (a screw put in by insert_hardware: its step id or its "
+    "component's name): a nut or a washer goes onto it, at its end past the parts it holds and "
+    "the washers on it, or a washer with stack: head under its head (the screw moves out by "
+    "the washer's thickness), in the screw's size, jointed to it, similar: true on every screw "
+    "of that insert; sketch + point ([x, y] in the sketch): on that sketch point along the "
+    "sketch's normal (flip turns it round), its hole made when the point is on a face, "
+    "jointed to the point. On a hole the part takes its size from the hole unless size is "
     "given, no second hole is made, the head sits in the counterbore or countersink, similar: "
     "true fills every hole like it on that face, and a rigid joint holds the part to what it "
     "is on (joint: false for none). standard: metric screws iso4762 (socket head cap), "
@@ -955,6 +967,13 @@ define(
             "at": kit.point3("where on it"),
             "edge": kit.selector("instead: a round edge (a hole's rim)", "edges"),
             "wall": kit.selector("instead: a hole's wall, countersink or chamfer; a shaft"),
+            "onto": string(
+                "instead: a screw put in by insert_hardware (its step id or component name): "
+                "a nut or a washer goes onto it"
+            ),
+            "stack": enum(["tip", "head"], "a washer onto a screw: at its end, or under its head"),
+            "sketch": string("instead: the id of a sketch with the point the part stands on"),
+            "point": kit.point2("with sketch: [x, y] of the sketch's point, in the sketch"),
             "similar": boolean("fill every hole like the one given on that face", default=False),
             "joint": boolean("a rigid joint to what it is placed on", default=True),
             "auto": boolean(

@@ -122,7 +122,7 @@ def frame_object(doc):
                 return part
         except Exception:
             continue
-    found = bodies.list_bodies(doc)
+    found = bodies.present_bodies(doc)  # (not a body a Combine used up)
     return found[0] if found else None
 
 

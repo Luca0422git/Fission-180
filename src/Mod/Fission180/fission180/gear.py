@@ -189,10 +189,31 @@ def is_gear(obj):
     )
 
 
+FRONT_KEY = "front_side"
+
+
+def thickness_sign(ref, options):
+    """-1.0 for a gear whose thickness counts Fusion's way on the Front plane: plus goes to
+    +Y, away from someone looking at the front, as a positive Extrude, Box, Cylinder or Coil
+    there does (parity/extrude-presspull.md, "One rule on the Front plane for every
+    command"). Only a gear made in its dialog from 2026-12-17 on notes it
+    (options["front_side"]); one made before, by the AI tools or by a script keeps
+    FreeCAD's way (-Y), so a saved design does not change. Only the side the gear grows to
+    turns round: the gear lies where it was clicked, its teeth as before. Else 1.0."""
+    try:
+        if options and options.get(FRONT_KEY):
+            if primitives.front_turned(ref, {"front": True}):
+                return -1.0
+    except Exception:
+        pass
+    return 1.0
+
+
 def _tool_shape(ref, options):
-    """The gear as a solid in global coordinates (for the Join-touches-nothing test)."""
+    """The gear as a solid in global coordinates (for the Join-touches-nothing test and the
+    operation the dialog proposes)."""
     face = tool_face(options)
-    t = float(options["thickness"])
+    t = float(options["thickness"]) * thickness_sign(ref, options)
     if options.get("symmetric"):
         face.translate(App.Vector(0, 0, -abs(t) / 2.0))
         t = abs(t)
@@ -228,7 +249,7 @@ def build(ref, options, feature=None, name="Gear"):
         raise PrimitiveError("A gear can Join, Cut, make a New Body or a New Component.")
     check(options)
     ref = primitives.check_ref(ref)
-    src = primitives.owner_body(ref[0])
+    src = primitives.work_body(primitives.owner_body(ref[0]), options, ref[0].Document)
     if feature is not None and ref[0] is feature:
         raise PrimitiveError("That face belongs to this gear itself. Pick another plane.")
     if options["operation"] == "join" and _joins_nothing(src, feature, ref, options):
@@ -268,7 +289,7 @@ def _update(feature, body, ref, options):
     profile.recompute()
     if feature.Profile is None or feature.Profile[0] is not profile:
         feature.Profile = (profile, [""])
-    _apply(feature, options)
+    _apply(feature, options, thickness_sign(ref, options))
     meta.update(
         {
             "v": 1,
@@ -308,8 +329,8 @@ def _set_profile(profile, options):
         _set(profile, PROFILE_PROPS[key], max(0.0, float(options[key])))
 
 
-def _apply(feature, options):
-    t = float(options["thickness"])
+def _apply(feature, options, sign=1.0):
+    t = float(options["thickness"]) * sign  # (along FreeCAD's normal of the plane)
     _set(feature, "Type", "Length")
     _set(feature, "Length", abs(t))
     _set(feature, "SideType", "Symmetric" if options.get("symmetric") else "One side")
@@ -372,7 +393,7 @@ def read(feature):
         saved = meta.get("options", {}).get("operation")
         options["operation"] = saved if saved in ("new_body", "new_component") else "join"
         sign = -1.0 if feature.Reversed else 1.0
-    options["thickness"] = sign * feature.Length.Value
+    options["thickness"] = sign * feature.Length.Value * thickness_sign(ref, options)
     options["symmetric"] = getattr(feature, "SideType", "One side") == "Symmetric"
     profile = profile_of(feature)
     if profile is not None:

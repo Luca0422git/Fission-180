@@ -10,6 +10,11 @@ then a 3D line up from its corner (10, -20), tied to it), then:
      distance from the origin (10); 4 typed: the corner goes to x = 4, and the 3D line's
      lower end is drawn there at once (its shape, not only its stored point); its upper end
      (not tied) stays; Ctrl+Z: the corner goes back to x = 10 and the 3D line with it
+  K  Ctrl+Y: the corner at x = 4 again, and the 3D point's STORED place with it (in the
+     same undo step); a click on the sketch line the 3D line is tied to, Delete: the line
+     goes, the 3D line's end stays at x = 4 (it jumped back to x = 10, where it was first
+     drawn); Ctrl+Z: the line is back, the end at 4; Ctrl+Z: the dimension's step, the end
+     at 10 (stored too); Ctrl+Y, Ctrl+Y: the line deleted again, the end at 4
 """
 
 import FreeCAD as App
@@ -358,6 +363,87 @@ def j_undone():
     )
 
 
+def tied_index():
+    obj = curves()
+    for i, t in enumerate(obj.PointTies):
+        if t.startswith("v:"):
+            return i, t
+    return None, ""
+
+
+def stored():
+    obj = curves()
+    i, _t = tied_index()
+    p = obj.Points[i]
+    return (p.x, p.y, p.z)
+
+
+def k_redo():
+    st.redo()
+
+
+def k_redone():
+    c = corner()
+    h.check("K Ctrl+Y: the corner at x = 4 again", vnear((c.x, c.y, 0), (4, -20, 0), 1e-6), c)
+    h.check("K ...the 3D point's stored place too", vnear(stored(), (4, -20, 0), 1e-6), stored())
+    from fission180 import sketch3d
+
+    _i, tie = tied_index()
+    geo = sketch3d.geo_index(s["sk3d"], int(tie.split(":")[1]))
+    s["tied_geo"] = geo
+    g = s["sk3d"].Geometry[geo]
+    s["tied_mid"] = (g.StartPoint + g.EndPoint) * 0.5
+    s["geo_count"] = s["sk3d"].GeometryCount
+    Gui.Selection.clearSelection()
+    st.click(s["tied_mid"])
+
+
+def k_delete():
+    sel = Gui.Selection.getSelectionEx()
+    names = [n for o in sel for n in o.SubElementNames]
+    h.check("K the tied sketch line is selected", "Edge%d" % (s["tied_geo"] + 1) in names, names)
+    QtTest.QTest.keyClick(h.gl_widget(), QtCore.Qt.Key_Delete)
+    QtWidgets.QApplication.processEvents()
+
+
+def end_at(where, x):
+    h.check("%s: the 3D end is stored at x = %g" % (where, x), vnear(stored(), (x, -20, 0), 1e-6), stored())
+    h.check(
+        "%s: ...and drawn there" % where,
+        any(vnear(v, (x, -20, 0), 1e-4) for v in drawn_ends()),
+        drawn_ends(),
+    )
+
+
+def k_deleted():
+    h.check("K the line is gone", s["sk3d"].GeometryCount == s["geo_count"] - 1, s["sk3d"].GeometryCount)
+    end_at("K after the delete", 4)
+    st.undo()
+
+
+def k_undo1():
+    h.check("K Ctrl+Z: the line is back", s["sk3d"].GeometryCount == s["geo_count"], s["sk3d"].GeometryCount)
+    end_at("K after Ctrl+Z", 4)
+    st.undo()
+
+
+def k_undo2():
+    c = corner()
+    h.check("K Ctrl+Z again: the corner at x = 10", vnear((c.x, c.y, 0), (10, -20, 0), 1e-6), c)
+    end_at("K after the second Ctrl+Z", 10)
+    st.redo()
+
+
+def k_redo1():
+    end_at("K Ctrl+Y", 4)
+    st.redo()
+
+
+def k_redo2():
+    h.check("K Ctrl+Y again: the line deleted", s["sk3d"].GeometryCount == s["geo_count"] - 1)
+    end_at("K the second Ctrl+Y", 4)
+
+
 def done():
     h.ribbon("Finish Sketch")
 
@@ -367,6 +453,7 @@ h.run(
     st.start_steps("Sketch3DFollow")
     + [setup_view, palette_3d, palette_3d_on, a_origin, a_plane_zx, a_up, a_plane_xy, a_along, a_check,
        i_line, i_plane, i_a, i_b, i_c, i_close, i_check, i_corner, i_up, i_up_check,
-       j_esc, j_d, j_corner, j_place, j_type, j_check, j_undone, done],
+       j_esc, j_d, j_corner, j_place, j_type, j_check, j_undone,
+       k_redo, k_redone, k_delete, k_deleted, k_undo1, k_undo2, k_redo1, k_redo2, done],
     paced_by="state",
 )

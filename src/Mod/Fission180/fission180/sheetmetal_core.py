@@ -262,6 +262,19 @@ def bend_allowance(angle_deg, inner_radius, thickness, k_factor):
     return math.radians(abs(angle_deg)) * neutral_radius(inner_radius, thickness, k_factor)
 
 
+def sharp_fold_allowance(angle_rad, inner_radius, thickness, k_factor, inside):
+    """How much longer (mm; negative: shorter) a flat pattern is across a sharp fold of
+    angle_rad (the fold's own angle) than the two walls' faces measured to the fold's line,
+    when a press brake bends it with the inside radius `inner_radius` (sm-more's Brake Form
+    lofted flange): the bend allowance angle (R + K T) less the setback the bend takes from
+    each wall, R tan(angle / 2) on the inside faces, (R + T) tan(angle / 2) on the outside
+    faces. Both give the same flat: the outside faces are 2 T tan(angle / 2) longer."""
+    side = inner_radius if inside else inner_radius + thickness
+    return angle_rad * neutral_radius(inner_radius, thickness, k_factor) - 2.0 * side * math.tan(
+        angle_rad / 2.0
+    )
+
+
 def outside_setback(angle_deg, inner_radius, thickness):
     """Distance from the tangent line of a bend to the virtual sharp (outer mould line):
     (R + T) * tan(angle / 2)."""

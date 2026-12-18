@@ -257,6 +257,7 @@ class BodiesRow:
         next click), as Extrude does. Hiding resumes when the dialog closes."""
         try:
             on = False
+            self._lead = lead
             if lead is not None and extrude_bodies._alive(lead):
                 followers = extrude_bodies.followers_of(lead)
                 on = any(extrude_bodies.is_merge(f) for f in followers)
@@ -265,10 +266,18 @@ class BodiesRow:
         except Exception as exc:
             warn("%s bodies: %s" % (self.what, exc))
 
+    def _own_steps(self):
+        """The step and the hidden steps it drives in other bodies: the bodies they use up
+        stay listed in the browser while the dialog is open."""
+        lead = getattr(self, "_lead", None)
+        if lead is None or not extrude_bodies._alive(lead):
+            return []
+        return [lead] + extrude_bodies.followers_of(lead)
+
     def _pause(self, on):
         doc = self.panel.doc
         if on and not self.paused:
-            bodies.pause(doc)
+            bodies.pause(doc, own=self._own_steps)
             self.paused = True
         elif not on and self.paused:
             bodies.resume(doc)

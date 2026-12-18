@@ -10,7 +10,7 @@ switches it back on, inside App.openDocument with no Python involved (seen with 
 observer: Visibility false, then true; replay-d, known issue "Construction geometry can be
 in the way"). Seen in GUI scenario construction_coil_reopen.
 
-Here: once a design has been opened (made the active design at the end of opening, and once
+Here: once a design has been opened or reverted (doc_opened: at the end of opening, and once
 more a moment later), the helpers a step hid that show again are hidden. A helper is
 recognised by what primitives.hide left on it: a Fission 180 role (Fission180Role) and no
 row in the browser (ShowInTree off), which the restore keeps. A design that was not marked
@@ -83,58 +83,12 @@ def _gui_doc(doc):
         return None
 
 
-def _later(name):
-    try:
-        doc = App.listDocuments().get(name)
-        if doc is not None:
-            hide_again(doc)
-    except Exception as exc:
-        warn("hidden helpers: %s" % exc)
-
-
-class _Watch:
-    """An opened design is made (slotCreatedDocument), filled from its file, then made the
-    active one (App/Application.cpp, openDocuments); Python observers have no "restore
-    finished" call (legacy.py). Its helpers are hidden when it is activated, and once more
-    a moment later (what FreeCAD's window side switches on after)."""
-
-    def __init__(self):
-        self.fresh = set()
-
-    def slotCreatedDocument(self, doc):
-        try:
-            self.fresh.add(doc.Name)
-        except Exception:
-            pass
-
-    def slotDeletedDocument(self, doc):
-        try:
-            self.fresh.discard(doc.Name)
-        except Exception:
-            pass
-
-    def slotActivateDocument(self, doc):
-        try:
-            if not self.fresh:
-                return
-            names, self.fresh = list(self.fresh), set()
-            from .compat import QtCore
-
-            for name in names:
-                _later(name)
-                QtCore.QTimer.singleShot(0, lambda n=name: _later(n))
-        except Exception as exc:
-            warn("hidden helpers: %s" % exc)
-
-
-_observer = {"app": None}
-
-
 def install():
-    """Watch every design that is opened (once). Never raises."""
+    """Hide them again in every design opened or reverted (once). Never raises."""
     try:
-        if _observer["app"] is None and App.GuiUp:
-            _observer["app"] = _Watch()
-            App.addDocumentObserver(_observer["app"])
+        if App.GuiUp:
+            from . import doc_opened
+
+            doc_opened.on_opened(hide_again)  # (adds it once)
     except Exception as exc:
         warn("hidden helpers: %s" % exc)

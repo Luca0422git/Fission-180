@@ -18,7 +18,7 @@ R4 C, click, type 10, Enter: a circle 10 wide. L while the next circle's field h
    known issue "a new parameter cannot be made in the value box" was fixed, FreeCAD's
    too): the text box for a name opens, the circle tool still runs. Esc closes the text
    box, a second Esc stops the circle tool (the half circle goes), then L starts the line
-   tool.
+   tool; before its first click (no value box yet) C switches to the circle tool.
 R5 Select a line, M: Move/Copy starts; Esc, Esc. Select a line, Del: it goes; Ctrl+Z.
 R7 Double-click the 12 dimension: the value box has the keyboard; arrow keys and Page Up
    (which the box does not use) do nothing; type 14, Enter: the line is 14 long.
@@ -263,6 +263,26 @@ def r_switched():
         "last command %s; keyboard: %s" % (recent_command(), si.focus_class()),
     )
     h.check("R4: a drawing tool runs", si.drawing())
+    session = sketch_session()
+    if session is not None:
+        session.last_letter = ""
+    s["focus_before_c"] = si.focus_class()
+    si.key("c")
+
+
+def r_key_before_click():
+    session = sketch_session()
+    h.check(
+        "R4: before the first click (no value box yet) C switches to the circle tool",
+        recent_command() == "Sketcher_CreateCircle"
+        and (session is None or session.names.box is None),
+        "last command %s; keyboard before C: %s; the field saw: %r"
+        % (
+            recent_command(),
+            s.get("focus_before_c"),
+            session.last_letter if session is not None else "no sketch",
+        ),
+    )
     si.key(QtCore.Qt.Key_Escape)
 
 
@@ -407,6 +427,7 @@ h.run(
             r_name_closed,
             r_circle_stopped,
             r_switched,
+            r_key_before_click,
             r_stopped,
             r_select_first,
             r_move,

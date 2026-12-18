@@ -90,6 +90,7 @@ The answer:
    "wall_thickness": 1.0,
    "wall_location2": "side1",
    "wall_thickness2": 1.0,
+   "hole_taper": "fusion",
    "expressions": {}
   }
  },

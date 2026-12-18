@@ -88,7 +88,8 @@ from the 3D view, so it needs the Fission 180 window (it is not run by the tests
 {"tool": "anim_publish_video", "args": {"path": "/home/me/videos/explode.avi", "width": 1280, "height": 720, "fps": 24}}
 ```
 
-It answers the file, its frames, size and length; `format: "mp4"` needs the ffmpeg program,
+It answers the file, its frames, size and length; without `format` the path's extension
+decides (`.avi` here), else MP4 (H.264, written by Fission 180 itself, nothing to install);
 `"png"` writes numbered pictures. A video of a few seconds at 720p takes tens of seconds.
 
 ## Variations
