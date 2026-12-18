@@ -700,6 +700,7 @@ MENUS = {
         "Physical Material",
         "Appearance",
         "Remove Appearance Override",
+        "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
         "Break Link",
         "-",
@@ -715,6 +716,7 @@ MENUS = {
         "-",
         "Ground",
         "-",
+        "Move/Copy",  # (as on a component's row: Move opens on the body)
         "Copy",
         "Paste",
         "-",
@@ -729,6 +731,7 @@ MENUS = {
         "Physical Material",
         "Appearance",
         "Remove Appearance Override",  # (its Appearance and face looks: the material's shows)
+        "Texture Map Controls",  # (how its pattern lies on it)
         "Save As Mesh",
         "Properties",  # (wave 7, looks: Fission180_Properties on this body)
         "-",

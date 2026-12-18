@@ -14,7 +14,7 @@ Body1 = box 0..40 x 0..30 x 10; Body2 = box 60..90 x 0..20 x 15.
      look shows). Ctrl+Z: both back.
   M  Physical Material, right-click Steel > Edit a Copy: the copy's Young's Modulus, Poisson's
      Ratio, Yield and Ultimate Tensile Strength are offered with Steel's values. "Steel Stiff",
-     150 GPa, yield 300, ultimate 250: refused (below the yield); ultimate 400: made. Its card
+     Young's -150: refused; 150 GPa, yield 300, ultimate 400: made. Its card
      holds them, and Simulation reads 150 000 MPa and 300 MPa from it. Cancel.
 """
 
@@ -183,16 +183,16 @@ def m_fields():
         (young, boxes and boxes["YoungsModulus"].text()),
     )
     k.type_field(p.copy_name, "Steel Stiff")
-    k.type_field(boxes["YoungsModulus"], "150")
+    k.type_field(boxes["YoungsModulus"], "-150")
     k.type_field(boxes["YieldStrength"], "300")
-    k.type_field(boxes["UltimateTensileStrength"], "250")
+    k.type_field(boxes["UltimateTensileStrength"], "400")
     w.click(p.copy_create)
 
 
 def m_refused():
     p = material_panel()
-    h.check("an ultimate below the yield is refused", "below the Yield" in p.message.text(), p.message.text())
-    k.type_field(p.copy_values["UltimateTensileStrength"], "400")
+    h.check("a Young's Modulus below 0 is refused", "Young's Modulus" in p.message.text(), p.message.text())
+    k.type_field(p.copy_values["YoungsModulus"], "150")
     w.click(p.copy_create)
 
 

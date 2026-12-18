@@ -133,10 +133,31 @@ class Watch:
         self._later(doc)
 
     def slotUndoDocument(self, doc):
+        self._undone(doc)
         self._later(doc)
 
     def slotRedoDocument(self, doc):
+        self._undone(doc)
         self._later(doc)
+
+    def _undone(self, doc):
+        """After an undo or redo, a material of the user's own follows the design
+        (material.cards_follow_undo: an Edit Material undone)."""
+        try:
+            name = doc.Name
+        except Exception:
+            return
+
+        def run():
+            try:
+                if name in App.listDocuments():
+                    from . import material
+
+                    material.cards_follow_undo(App.getDocument(name))
+            except Exception as exc:
+                warn("materials after undo: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, run)
 
     def slotChangedObject(self, obj, prop):
         """A body (or a mesh body) shown: one a Combine used up is hidden again a moment later

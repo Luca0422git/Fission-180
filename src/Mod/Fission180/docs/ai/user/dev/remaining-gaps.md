@@ -50,7 +50,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 17 | G-21 | drawings | No hole notes (Hole and Thread note) | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
-| 19 | G-23 | browser | Right-click menus of bodies and components lack Physical Material, Appearance, Properties, Opacity Control, Selectable/Unselectable, Create Selection Set, Cut, Move/Copy, Texture Map Controls; a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
+| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
 | 20 | G-07 | timeline | An edit opened by a double-click in the 3D view does not roll the design back to the step (the view providers' `doubleClicked` opens the dialog directly, not through `taskui.edit_object`); it nearly always opens the last step, where nothing is rolled away. Edits from the timeline and the browser roll back, patterns included (narrowed 2026-10-22, `gaps_edit_rollback.py`) | Low | S |
 | 21 | G-24 | drawings | One sheet size per drawing (no per-sheet size) | Low | S |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |

@@ -507,7 +507,16 @@ class LookMenus(unittest.TestCase):
     def test_body_and_component_menus(self):
         for kind in ("body", "component"):
             entries = core.MENUS[kind]
-            for name in ("Physical Material", "Appearance", "Remove Appearance Override"):
+            for name in (
+                "Physical Material",
+                "Appearance",
+                "Remove Appearance Override",
+                "Texture Map Controls",
+                "Move/Copy",
+                "Opacity Control",
+                "Selectable/Unselectable",
+                "Properties",
+            ):
                 self.assertIn(name, entries, kind)
             self.assertEqual(
                 entries.index("Remove Appearance Override"), entries.index("Appearance") + 1, kind
