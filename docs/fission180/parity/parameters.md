@@ -34,6 +34,8 @@ from the sandbox.
 | 16 | In an inch design the thread type offered first is an inch one (ANSI Unified) | Book (report 1674, 1991). Not checked against Autodesk's help |
 | 17 | Every dimension and feature value is a model parameter named d1, d2... once, across the whole design (never reused, never renumbered); the name can be typed in any value box and in Change Parameters (`d6 * 2`) | Luca's brief (2026-12-18); Autodesk's help on model parameters (not readable from the sandbox, **Guess** for the details) |
 | 18 | Opening a sketch and finishing it without a change does not ask to save | Luca's brief (2026-12-18); everyday use |
+| 19 | A model parameter is renamed in Change Parameters by typing over its name; the formulas that use it follow. The dialog's model rows show what the size is (Parameter: Distance) and its name (Name: d7) | Luca's brief (2026-12-18); **Guess** for the column words |
+| 20 | A Trim, Break or other change that would take away a dimension a formula uses is refused (or asked about) | Luca's brief (2026-12-18); **Guess**: whether Fusion refuses or asks, and its words |
 
 ## Where the report was wrong
 
@@ -81,9 +83,11 @@ from the sandbox.
 | 13 | Modal | Modal, one undo step, Cancel puts everything back | `book_params_dialog` I |
 | 3b | A unit changed while the parameter is used | A unit of the same kind (mm to in) only rewrites it; another kind (a length made an angle or a number) while a step or another parameter uses it is refused in red, naming what uses it, as Delete is (2026-12-18: the dialog took it and the Extrude using it broke without a word; **Guess**: Fusion's exact refusal text) | `book_params_dialog` G; headless `inspect_construct_hunt_check` B |
 | 2b | A starred sketch dimension keeps its star | Favorites remember what a starred dimension is (its type and the curves it holds), so a constraint deleted before it no longer moves the star onto the next number (2026-12-18) | headless `inspect_construct_hunt_check` D |
-| 14c | Model parameter names stay (Fusion's d-names) | A sketch's dimensions keep their names (d5, d6) when an earlier one is deleted (they went by place: d6 became d5); kept with the sketch (`sketch_dimension_names`: a hidden map against the dimension's type and curves), written when the sketch is opened and after each change in it, when Change Parameters opens and before the AI deletes constraints. A new dimension gets the design's next number (one more than the highest d-number of any sketch, as Fusion numbers across the design); a sketch made before names were kept (an "old" sketch) keeps the names it showed (d + its place), so nothing anyone saw or typed is renamed. A dimension made again on the same curves gets its old name back (**Guess**) | scenario `measure_round_dimension_names` B, headless `inspect_construct_hunt_check` G, H |
-| 17 | d-names in formulas | See "Sketch dimensions named in formulas" below: `d6 * 2` in every value box, in Change Parameters (user parameters and model parameters) and in the sketch's dimension boxes; shown back as `d6 * 2`; a name two old sketches share is shown and typed `d6 (Sketch 2)`; deleting a dimension a formula names is refused | scenario `dimension_names_formulas` B-E, headless `inspect_construct_hunt_check` H |
-| 18 | A sketch only looked at | Finish Sketch puts back the design's "saved" state when nothing of it changed: FreeCAD counts opening a sketch as a change (it turns its own display settings: Show support, the grid, what it hides while the sketch is open), and keeping the dimension names did too, so closing the design asked to save (2026-12-18). `sketch_ui.open_sketch` notes the design as it is (its undo steps, its objects and bodies' tips, the sketch's curves, dimensions, place and eye) when it has nothing unsaved; `still_saved`, after Finish Sketch, takes the mark off only when all of that is the same (FreeCAD's own "Sketch recompute" step aside) | scenario `dimension_names_formulas` A |
+| 14c | Model parameter names stay (Fusion's d-names) | Every model parameter has a d-name that stays: a sketch's dimensions (`sketch_dimension_names`: a hidden map against the dimension's type and curves) and every size of a step, an Extrude's distance, a fillet's radius, a pattern's quantity... (`model_names`: a hidden map on the object, by property). All numbers come from one counter for the design: one more than every number in use and every number of a deleted parameter (kept in the design's Meta), so none is given twice. The names are kept when a design is opened (an older design is not marked as changed for it), after each finished step, when a sketch opens and after each change in it, when Change Parameters opens and before the AI changes a sketch. A sketch of a design saved before names were kept keeps the names it showed (d + its place); its steps get the next numbers. A dimension made again on the same curves gets its old name back (**Guess**) | scenarios `measure_round_dimension_names` B, `dimension_names_steps` A, headless `inspect_construct_hunt_check` G, H, I |
+| 17 | d-names in formulas | See "Model parameters named in formulas" below: `d6 * 2` and `d7 * 2` (an Extrude's distance) in every value box, in Change Parameters (user parameters and model parameters) and in the sketch's dimension boxes; shown back as typed; `Extrude.Length` typed FreeCAD's way still works and shows `d7`; a name two old sketches share is shown and typed `d6 (Sketch 2)`; deleting a dimension a formula names is refused | scenarios `dimension_names_formulas` B-E, `dimension_names_steps` B, headless `inspect_construct_hunt_check` H, I |
+| 18 | A sketch only looked at | Finish Sketch puts back the design's "saved" state when nothing of it changed: FreeCAD counts opening a sketch as a change (it turns its own display settings: Show support, the grid, what it hides while the sketch is open), and keeping the dimension names did too, so closing the design asked to save (2026-12-18). The design is noted as it is (its undo steps, its objects and bodies' tips, the sketch's curves, dimensions, place and eye) when it has nothing unsaved, just before FreeCAD opens the sketch, when Fission 180's browser or timeline opens it (`sketch_ui.open_sketch`). A sketch opened by FreeCAD's own commands (the tree's double-click, Sketcher's Edit Sketch) still marks the design as changed: noting it from a view observer (`slotBeforeChangeObject`, as FreeCAD gives the sketch its TempoVis) was tried and taken out, it made FreeCAD fix every new view's Python type and Chamfer / Fillet lost `makeTemporaryVisible` (2026-12-18). `still_saved`, after the sketch closes (Finish Sketch or FreeCAD's Close), takes the mark off only when all of that is the same (FreeCAD's own "Sketch recompute" step aside) | scenario `dimension_names_formulas` A; `dimension_names_steps` D, E (the design's tab closed: no question, nothing written) |
+| 19 | Rename a model parameter | Change Parameters' model rows: Parameter says what the size is (Distance, Vertical Dimension), Name its name (d7). Typing over the name renames it (`model_names.rename`): a name in use by another model parameter or by a user parameter, a unit or function name or a word that is no name is refused in red. Formulas hold where the value is (`Extrude.Length`, `Sketch.Constraints[5]`), so every formula that uses it shows the new name at once; Cancel takes it back | scenario `dimension_names_steps` B, headless `inspect_construct_hunt_check` I |
+| 20 | Trim, Break and other tools | Every step made in an open sketch (Fission 180's tools and FreeCAD's) is looked at as it is committed (`sketch_mode.SketchSession._taken_away`): when it took away a dimension a formula uses, it is undone and the words say what uses it, as Delete says ("Trim: d1 is used by: the parameter Uses. Change those first."). FreeCAD often keeps a dimension on the curves left (a side deleted, a line broken, a circle trimmed into an arc): that is fine, and the dimension keeps its name (`parameters.carry_names`). The AI's sketch changes do the same | scenario `dimension_names_steps` C, headless `inspect_construct_hunt_check` I |
 | 11b | What uses a parameter | Named as the timeline names it: a construction plane's formula lives on its hidden helper ("Plane1 frame"), the refusals now say "Plane 1" | headless `inspect_construct_hunt_check` E |
 | 14 | Model parameters | Grouped by step, in the design's units, including Offset Plane, Coil, Thread, Hole, patterns, primitives (every number a step shows) | `book_params_units` F; `parameters_check.py` |
 | 14b | An inch design is inch everywhere | Sketch grid and snap from 1 in, drag steps 0.1 in, the adaptive layout grid in round inches, tooltips "Type a value (in)", limit notes in inches | `book_params_units` B, J; `test_design_units_core.py` |
@@ -95,7 +99,7 @@ watt, henry, tesla, hour, tonne...; such a parameter is kept in a property calle
 that the person never sees). mm, cm, m, in, ft, deg, rad, pi and the function names stay
 reserved.
 
-## Sketch dimensions named in formulas (2026-12-18)
+## Model parameters named in formulas (2026-12-18)
 
 What a formula holds. FreeCAD has no name for an unnamed sketch dimension, only its place:
 `d6` is written into the formula as `Sketch.Constraints[5]` (`parameters.dimension_entries`
@@ -111,7 +115,13 @@ reference to the name itself when a dimension is renamed. Shown back the other w
 own dimensions): `Sketch.Constraints[5] / 3` reads `d6 / 3`. Saved and opened: the
 reference is in the file, the names are kept with each sketch (14c), so both come back.
 
-Which d6. New dimensions get numbers no other sketch uses (14c), so a name is the design's
+A step's size (an Extrude's distance d7, a fillet's radius, a pattern's quantity...) is
+written into the formula as FreeCAD's own spelling of it (`Extrude.Length`; an offset plane's
+`DatumPlane.AttachmentOffset.Base.z`; a coil's size as the property that holds it), and shown
+back by its name. `Extrude.Length` typed FreeCAD's way is the same formula, so it keeps working
+and shows `d7`. A coil's size outside Change Parameters is shown in FreeCAD's spelling.
+
+Which d6. New parameters get numbers nothing else uses (14c), so a name is the design's
 own, as in Fusion. Sketches made before names were kept keep the names they showed, and two
 of them can both show d6: then Change Parameters lists `d6 (Sketch 1)` and `d6 (Sketch 2)`
 (the sketch as the timeline names it), a formula that says bare `d6` is refused in red with
@@ -129,6 +139,10 @@ and delete nothing (as deleting a used parameter is refused, 11), also when the 
 would go with a picked curve. A dimension worked out from itself (`d6` typed into d6's own
 box, or through another value) is refused: "d6 cannot be worked out from itself, not even
 through another value." (FreeCAD said "Constraints[5] reference creates a cyclic dependency").
+A tool that takes a used dimension away with its curve is refused the same way (20): FreeCAD
+alone points the formula at the next dimension without a word (checked: a parameter that used
+the middle one of three dimensions took the third one's value) or leaves it broken.
+"d6 (Sketch 3)" where Sketch 3 has no d6 says where d6 is.
 
 ## Still different from Fusion
 
@@ -136,16 +150,19 @@ through another value." (FreeCAD said "Constraints[5] reference creates a cyclic
   sketch-c (wave 7) the sketch dimension that made the name keeps being it: a number or
   formula typed into it later sets the parameter (`sketch_named_dimensions.py`).
 - The `fx` mark is "(ƒx)" after the value, not "fx:" before it (FreeCAD's C++ draws it).
-- (Closed 2026-12-18 for sketch dimensions.) A sketch dimension's d-name works in formulas
-  (`d6 * 2`, above). A feature's own value (an Extrude's distance) has no d-name: it is typed
-  as `Pad.Length` (FreeCAD's way). Two sketches made before names were kept can share a
+- (Closed 2026-12-18.) Every model parameter's d-name works in formulas (`d6 * 2`, `d7 * 2`
+  for an Extrude's distance, above). Two sketches made before names were kept can share a
   d-name, which Fusion never does: the formula must say which (`d6 (Sketch 2)`).
-- A dimension a formula names is refused only by the sketch's Delete and the AI's delete:
-  a curve Trim, Break or another tool takes away (with its dimensions) is not checked; the
-  formulas that named it then show FreeCAD's reference and the step using it reports the
-  error, as before.
-- A model parameter cannot be renamed in Change Parameters (Fusion's Name cell): a dimension
-  gets a name by `Name = value` in its box (a user parameter, 9) or FreeCAD's constraint name.
+- (Closed 2026-12-18, 20.) Trim, Break and the other tools that take a dimension away with
+  its curve are refused when a formula uses it, as Delete is. Only while the sketch is open
+  in Fission 180 (or through the AI): a script, or FreeCAD's sketch editing with Fission 180's
+  interface off, is not checked.
+- (Closed 2026-12-18, 19.) Model parameters are renamed in Change Parameters.
+- Deleting a whole step whose size a formula uses (an Extrude, a fillet) is FreeCAD's and
+  Fission 180's step deletion as before, not this check.
+- A sketch only looked at stays saved when it was opened with Fission 180's interface on
+  (18); FreeCAD's own sketch editing with the interface off marks the design as changed, as
+  in FreeCAD.
 - (Closed by sketch-c, wave 7.) Every drawing box takes a bare parameter name or a
   formula: Fission 180's own boxes, and FreeCAD's Line / Circle / Rectangle boxes through
   a text box over them (`sketch_field_names.py`). (Closed 2026-12-18.) Any letter typed

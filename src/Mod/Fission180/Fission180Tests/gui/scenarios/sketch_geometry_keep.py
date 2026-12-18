@@ -534,7 +534,13 @@ def p_type():
     d = _dialog()
     if not h.check("P: Change Parameters opened", d is not None):
         return
-    label = "d%d" % (s["p_w"] + 1)
+    from fission180 import parameters
+
+    sk = s["p_sk"]
+    label = None  # (the name Change Parameters shows for the width: the design's next number)
+    for row in parameters.model_parameters(sk.Document):
+        if row["object"] == sk.Name and row["path"] == ".Constraints[%d]" % s["p_w"]:
+            label = row["name"]
     item = None
     for i in range(d.model.topLevelItemCount()):
         group = d.model.topLevelItem(i)

@@ -250,7 +250,8 @@ define(
     "List the design's parameters, as Change Parameters shows them: user parameters (name, "
     "unit, formula, value, comment), parameters brought in by a Derive (read-only), and "
     "model parameters: every dimension in the design (each step's values and each sketch "
-    "dimension: the step id, its label, value, unit and formula).",
+    "dimension: the step id, its label, its name (d7: a formula can use it), value, unit and "
+    "formula).",
     schema({"model": boolean("include the model parameters", default=True)}),
     changes=False,
     examples=[example({}, "every parameter and dimension")],

@@ -1449,6 +1449,10 @@ def sketch_modify(ctx, args):
     if args.get("curves"):
         _check_items(sketch, [{"curve": g} for g in args["curves"]])
     kind = args["kind"]
+    from ... import parameters, sketch_dimension_names
+
+    sketch_dimension_names.keep(sketch)  # (names kept first: none moves with a change)
+    uses = parameters.dimension_uses(sketch)  # (a dimension a formula uses may not go)
 
     def work():
         first = len(sketch.Geometry)
@@ -1471,6 +1475,10 @@ def sketch_modify(ctx, args):
                 "offset": _offset,
             }[kind](sketch, args, False)
         sketch.solve()
+        refused = parameters.taken_away(sketch, uses)
+        if refused:
+            raise UserError("Not done: %s" % refused)
+        parameters.carry_names(sketch, uses)  # (a dimension FreeCAD moved keeps its name)
         doc.recompute()
         if "Invalid" in list(sketch.State):
             raise UserError(_invalid(sketch))

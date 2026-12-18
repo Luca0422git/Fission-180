@@ -24,8 +24,9 @@ F  Measure on round faces: a whole ball shows its radius and diameter and no "Pe
    a cone's side its half angle and the radius at each end (one end for a cone to a point);
    a half ball (cut) keeps its perimeter.
 G  Sketch dimensions keep their names (d5, d6) when an earlier one is deleted; undo and
-   redo; a new one gets the next number, never a deleted one's; a named dimension keeps its
-   name; an old sketch (no names kept) shows the names it showed before; save and reopen;
+   redo; a new one gets the design's next number (after the Extrude's), never a deleted
+   one's; a named dimension keeps its name; an old sketch (no names kept, in a design as it
+   is opened) shows the names it showed before; save and reopen;
    the explanation of a dimension that cannot be 0 uses the kept name.
 H  Sketch dimensions named in formulas, as in Fusion (d6 * 2): a value box and a user
    parameter take d6 (FreeCAD's Base.Constraints[5]) and show d6 again; the Extrude follows
@@ -36,6 +37,19 @@ H  Sketch dimensions named in formulas, as in Fusion (d6 * 2): a value box and a
    named by its name; a second old sketch with its own d6: both shown "d6 (Sketch ...)",
    bare d6 refused with the choices, the qualified form taken; a new dimension gets the
    design's next number; saved and opened: the same.
+I  Every step size has a d-name from the design's counter, as in Fusion: an older design
+   opened keeps its sketch's d5, d6 and gives the Extrude d7, d8 (Change Parameters'
+   Parameter column says what each is: Distance, Vertical Dimension); a new Fillet gets d9;
+   d7 typed in a formula is the Extrude's distance, Pad.Length typed the old way still works
+   and shows d7; renamed (Extrude's d7 -> Depth, the sketch's d6 -> Height) every formula
+   shows the new name, a name in use / a user parameter's / a unit is refused (and a user
+   parameter may not take a model parameter's name), saved and
+   opened: the same; the Fillet deleted: its number is not given again; a change that
+   takes away a used dimension (an arc deleted with its radius; the dimension itself:
+   FreeCAD would point the formula at the next dimension) is refused with Delete's words,
+   also the AI's delete; a change after which FreeCAD keeps the dimension on the curves
+   left (a side deleted, the AI's Break, a Trim that makes a circle an arc) is fine and the
+   dimension keeps its name; the AI's list_parameters gives the names.
 Prints "hunt check OK|BAD <what>" per check and "hunt check done <n>".
 """
 
@@ -72,6 +86,18 @@ def _block(name, length=10.0):
     pad.Length = length
     doc.recompute()
     return doc, body, sk, pad
+
+
+def _reopened(doc):
+    """`doc` saved, closed and opened again (as a person opens a saved design)."""
+    path = os.path.join(tempfile.mkdtemp(prefix="f180-hunt-"), "%s.FCStd" % doc.Name)
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    doc.UndoMode = 1
+    App.setActiveDocument(doc.Name)
+    doc.recompute()
+    return doc
 
 
 # -- A --------------------------------------------------------------------------------------------
@@ -465,6 +491,8 @@ def check_dimension_names():
     sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 40.0))
     sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
     doc.recompute()
+    doc = _reopened(doc)  # (a design saved before names were kept)
+    sk = doc.getObject("Base")
 
     def labels():
         return [
@@ -481,7 +509,10 @@ def check_dimension_names():
         N.keep(sk)  # (as the open sketch does after each change)
 
     _print(labels() == [("d5", 40.0), ("d6", 30.0)], "G an old sketch: d5 and d6 (%s)" % labels())
-    _print(N.keep(sk), "G names kept")
+    _print(
+        sorted((N._stored(sk) or {}).values()) == ["d5", "d6"],
+        "G names kept as the design was opened (%s)" % N._stored(sk),
+    )
     step("Delete", lambda: sk.delConstraint(4))
     _print(labels() == [("d6", 30.0)], "G the width deleted: the height stays d6 (%s)" % labels())
     info = sketch_explain.constraint_info(sk, 4)
@@ -498,12 +529,12 @@ def check_dimension_names():
     _print(labels() == [("d6", 30.0)], "G redo: the height d6 (%s)" % labels())
     step("Dimension", lambda: sk.addConstraint(Sketcher.Constraint("DistanceY", 3, 1, 3, 2, -30.0)))
     _print(
-        labels() == [("d6", 30.0), ("d7", -30.0)] or labels() == [("d6", 30.0), ("d7", 30.0)],
-        "G a new dimension: d7, not the deleted d5 (%s)" % labels(),
+        labels() == [("d6", 30.0), ("d9", -30.0)] or labels() == [("d6", 30.0), ("d9", 30.0)],
+        "G a new dimension: d9 (the Extrude has d7, d8), not the deleted d5 (%s)" % labels(),
     )
     step("Name", lambda: sk.renameConstraint(4, "Height"))
     _print(
-        [n for n, _v in labels()] == ["Height", "d7"],
+        [n for n, _v in labels()] == ["Height", "d9"],
         "G a named one keeps its name (%s)" % labels(),
     )
     path = os.path.join(tempfile.mkdtemp(prefix="f180-hunt-"), "g.FCStd")
@@ -513,11 +544,11 @@ def check_dimension_names():
     doc.recompute()
     sk = doc.getObject("Base")
     _print(
-        [n for n, _v in labels()] == ["Height", "d7"],
+        [n for n, _v in labels()] == ["Height", "d9"],
         "G saved and opened: the same (%s)" % labels(),
     )
     step("Delete", lambda: sk.delConstraint(4))
-    _print([n for n, _v in labels()] == ["d7"], "G the named one deleted: d7 stays (%s)" % labels())
+    _print([n for n, _v in labels()] == ["d9"], "G the named one deleted: d9 stays (%s)" % labels())
     App.closeDocument(doc.Name)
 
 
@@ -531,6 +562,10 @@ def check_dimension_formulas():
     sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 40.0))
     sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
     doc.recompute()
+    # a design saved before names were kept (none kept by the script): opened, its sketch
+    # keeps the names it showed (d5, d6), the Extrude gets the next ones (d7, d8)
+    doc = _reopened(doc)
+    body, sk, pad = doc.getObject("Body"), doc.getObject("Base"), doc.getObject("Pad")
 
     def rows(name="Base"):
         return {r["label"]: r for r in P.model_parameters(doc) if r["object"] == name}
@@ -652,8 +687,12 @@ def check_dimension_formulas():
     other.addConstraint([Sketcher.Constraint("Coincident", k, 2, (k + 1) % 4, 1) for k in range(4)])
     other.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 20.0))
     other.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
+    if N.PROP in other.PropertiesList:
+        other.removeProperty(N.PROP)
     doc.recompute()
-    entries = {(e["sketch"], e["name"]): e for e in P.dimension_entries(doc)}
+    doc = _reopened(doc)  # (Other as a sketch of an older design: its names d5, d6 too)
+    body, sk, pad = doc.getObject("Body"), doc.getObject("Base"), doc.getObject("Pad")
+    entries = {(e["sketch"], e["name"]): e for e in P.dimension_entries(doc) if e["sketch"]}
     mine, theirs = entries.get(("Base", "d6")), entries.get(("Other", "d6"))
     _print(
         mine is not None and theirs is not None and mine["ambiguous"] and theirs["ambiguous"],
@@ -696,11 +735,12 @@ def check_dimension_formulas():
     N.keep(new)
     fresh = rows("Fresh")
     _print(
-        list(fresh) == ["d7"],
-        "H a new sketch's first dimension: d7, the design's next (%s)" % list(fresh),
+        list(fresh) == ["d9"],
+        "H a new sketch's first dimension: d9, the design's next after the Extrude's d7, d8 "
+        "(%s)" % list(fresh),
     )
-    got = P.read(doc, "d7 * 2", "length")
-    _print(abs(got.value - 30) < 1e-9, "H d7 * 2 = 30 (%s)" % got.freecad)
+    got = P.read(doc, "d9 * 2", "length")
+    _print(abs(got.value - 30) < 1e-9, "H d9 * 2 = 30 (%s)" % got.freecad)
 
     path = os.path.join(tempfile.mkdtemp(prefix="f180-hunt-"), "h.FCStd")
     doc.saveAs(path)
@@ -717,7 +757,255 @@ def check_dimension_formulas():
         "H saved and opened: the formulas read the same, the values too (%r, %s, %r)"
         % (pad_row()["shown"], pad.Length, side["expression"]),
     )
-    _print(list(rows("Fresh")) == ["d7"], "H ...and the new sketch's d7 (%s)" % list(rows("Fresh")))
+    _print(list(rows("Fresh")) == ["d9"], "H ...and the new sketch's d9 (%s)" % list(rows("Fresh")))
+    App.closeDocument(doc.Name)
+
+
+# -- I --------------------------------------------------------------------------------------------
+def check_step_names():
+    from fission180 import model_names as M
+    from fission180 import parameters as P
+    from fission180 import parameters_core as core
+    from fission180 import sketch_dimension_names as N
+
+    doc, _body, sk, _pad = _block("HuntI")
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 40.0))
+    sk.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 30.0))
+    doc.recompute()
+    doc = _reopened(doc)
+    body, sk, pad = doc.getObject("Body"), doc.getObject("Base"), doc.getObject("Pad")
+
+    def rows():
+        return [r for r in P.model_parameters(doc)]
+
+    def named(obj, path):
+        found = [r for r in rows() if r["object"] == obj and r["path"] == path]
+        return found[0] if found else {}
+
+    listed = [(r["owner"], r["parameter"], r["name"]) for r in rows()]
+    _print(
+        listed
+        == [
+            ("Base", "Horizontal Dimension", "d5"),
+            ("Base", "Vertical Dimension", "d6"),
+            ("Pad", "Distance", "d7"),
+            ("Pad", "Taper", "d8"),
+        ],
+        "I an older design opened: sketch d5, d6, the Extrude d7, d8 (%s)" % listed,
+    )
+    _print(
+        M.stored(pad) == {"Length": "d7", "TaperAngle": "d8"},
+        "I ...kept with the Extrude as it opened (%s)" % M.stored(pad),
+    )
+    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base = (pad, ["Edge1"])
+    fillet.Radius = 2
+    doc.recompute()
+    M.keep_all(doc)  # (as after the step that made it)
+    _print(named("Fillet", "Radius").get("name") == "d9", "I a new Fillet's radius: d9")
+    got = P.read(doc, "d9 * 2", "length")
+    _print(
+        got.freecad == "Fillet.Radius * 2" and abs(got.value - 4) < 1e-9 and got.formula == "d9 * 2",
+        "I d9 * 2 is the fillet's radius twice (%s = %s, %r)" % (got.freecad, got.value, got.formula),
+    )
+    P.add_user(doc, "Twice", "mm", "d7 * 2")
+    doc.recompute()
+
+    def user(name):
+        return [r for r in P.user_parameters(doc) if r["name"] == name][0]
+
+    _print(
+        user("Twice")["expression"] == "d7 * 2" and abs(user("Twice")["value"] - 20) < 1e-9,
+        "I a user parameter d7 * 2: 20 (%s)" % user("Twice"),
+    )
+    got = P.read(doc, "Pad.Length + 1", "length")
+    _print(
+        abs(got.value - 11) < 1e-9 and got.formula == "d7 + 1 mm",
+        "I Pad.Length typed the old way: 11, shown d7 + 1 mm (%r)" % got.formula,
+    )
+    P.rename_model(doc, named("Pad", "Length"), "Depth")
+    _print(
+        named("Pad", "Length").get("name") == "Depth" and user("Twice")["expression"] == "Depth * 2",
+        "I the Extrude's d7 renamed Depth: Twice reads Depth * 2 (%r)" % user("Twice")["expression"],
+    )
+    height = [r for r in rows() if r["object"] == "Base" and r["name"] == "d6"][0]
+    P.rename_model(doc, height, "Height")
+    P.set_model(doc, named("Pad", "Length"), "Height / 3")
+    doc.recompute()
+    _print(
+        named("Pad", "Length")["shown"] == "Height / 3" and abs(pad.Length.Value - 10) < 1e-9,
+        "I the sketch's d6 renamed Height: the Extrude typed Height / 3 = 10 (%r)"
+        % named("Pad", "Length")["shown"],
+    )
+    for bad, why in (
+        ("Depth", "another model parameter"),
+        ("Twice", "user parameter"),
+        ("mm", "unit"),
+        ("h", "unit"),
+        ("2x", "not a valid name"),
+    ):
+        said = ""
+        try:
+            P.rename_model(doc, named("Fillet", "Radius"), bad)
+        except core.ParameterError as exc:
+            said = str(exc)
+        _print(why in said, "I renaming to %s refused: %r" % (bad, said))
+    _print(named("Fillet", "Radius")["name"] == "d9", "I ...the radius is still d9")
+    for what, fn in (
+        ("a new user parameter d9", lambda: P.add_user(doc, "d9", "mm", "1")),
+        ("Twice renamed Depth", lambda: P.rename_user(doc, "Twice", "Depth")),
+    ):
+        said = ""
+        try:
+            fn()
+        except core.ParameterError as exc:
+            said = str(exc)
+        _print(
+            "name of a model parameter" in said,
+            "I %s: refused, a model parameter has the name (%r)" % (what, said),
+        )
+    doc = _reopened(doc)
+    body, sk, pad = doc.getObject("Body"), doc.getObject("Base"), doc.getObject("Pad")
+    _print(
+        named("Pad", "Length").get("name") == "Depth"
+        and named("Pad", "Length")["shown"] == "Height / 3"
+        and user("Twice")["expression"] == "Depth * 2"
+        and abs(pad.Length.Value - 10) < 1e-9,
+        "I saved and opened: Depth, Height / 3, Depth * 2 (%r)" % user("Twice")["expression"],
+    )
+
+    # a step that takes away a dimension a formula uses (Trim, Break, a curve deleted...)
+    uses = P.dimension_uses(sk)
+    _print(
+        sorted(uses) == ["Height"] and "Extrude" in " ".join(uses["Height"]["who"]),
+        "I what formulas use of the sketch: Height, by the Extrude (%s)" % uses,
+    )
+    doc.openTransaction("Delete curve")
+    sk.delGeometry(1)  # (the right side: FreeCAD keeps its height on the curves left)
+    doc.commitTransaction()
+    said = P.taken_away(sk, uses)
+    carried = P.carry_names(sk, uses)
+    _print(
+        said == "" and carried == 1 and "Height" in N.names(sk).values(),
+        "I the side Height is on deleted: FreeCAD kept the height, so it is fine and keeps "
+        "its name (%r, %s)" % (said, N.names(sk)),
+    )
+    doc.undo()
+    doc.recompute()
+    width = [i for i, c in enumerate(sk.Constraints) if c.Type == "DistanceX"][0]
+    P.set_model(doc, named("Pad", "Length"), "")  # (the Extrude a plain 10 again)
+    holder = P.container(doc)
+    P.set_user(doc, "Twice", "Height * 1")
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 2, 1, 2, 2, -40.0))  # (a third one)
+    doc.recompute()
+    N.keep(sk)
+    uses = P.dimension_uses(sk)
+    value = holder.Twice.Value
+    doc.openTransaction("Delete")
+    sk.delConstraint(width)  # (a dimension before Height, nothing uses it)
+    doc.commitTransaction()
+    doc.recompute()
+    _print(
+        P.taken_away(sk, uses) == "" and abs(holder.Twice.Value - value) < 1e-9,
+        "I a dimension nothing uses deleted: fine, Twice still %s" % holder.Twice,
+    )
+    doc.undo()
+    doc.recompute()
+    uses = P.dimension_uses(sk)
+    index = [i for i, n in N.names(sk).items() if n == "Height"][0]
+    doc.openTransaction("Delete")
+    sk.delConstraint(index)
+    doc.commitTransaction()
+    doc.recompute()
+    said = P.taken_away(sk, uses)
+    _print(
+        said.startswith("Height is used by: the parameter Twice"),
+        "I Height itself taken away (FreeCAD pointed Twice at the next dimension: %s): "
+        "refused (%r)" % (holder.Twice, said),
+    )
+    doc.undo()
+    doc.recompute()
+
+    circle = doc.addObject("Sketcher::SketchObject", "Round")
+    circle.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 10))
+    circle.addConstraint(Sketcher.Constraint("Radius", 0, 10.0))
+    circle.addGeometry(Part.LineSegment(V(-20, 0, 0), V(20, 0, 0)))
+    doc.recompute()
+    N.keep(circle)
+    radius = N.names(circle)[0]
+    P.set_user(doc, "Twice", "%s * 2" % radius)
+    doc.recompute()
+    uses = P.dimension_uses(circle)
+    doc.openTransaction("Trim")
+    circle.trim(0, V(0, 10, 0))
+    doc.commitTransaction()
+    doc.recompute()
+    _print(
+        P.taken_away(circle, uses) == "" and abs(holder.Twice.Value - 20) < 1e-9,
+        "I a Trim that keeps the radius (the circle made an arc): fine (%s)" % holder.Twice,
+    )
+    uses = P.dimension_uses(circle)
+    doc.openTransaction("Delete curve")
+    circle.delGeometry(0)  # (the arc: its radius goes with it)
+    doc.commitTransaction()
+    said = P.taken_away(circle, uses)
+    _print(
+        said == "%s is used by: the parameter Twice. Change those first." % radius,
+        "I the arc deleted with its radius: refused in Delete's words (%r)" % said,
+    )
+    doc.undo()
+    doc.recompute()
+
+    from fission180.ai import headless
+
+    App.setActiveDocument(doc.Name)
+    P.set_user(doc, "Twice", "Height * 1")
+    sk.addGeometry(Part.LineSegment(V(30, 15, 0), V(50, 15, 0)))  # (across the right side)
+    doc.recompute()
+    answer = headless.call(
+        "sketch_modify",
+        {"sketch": sk.Name, "kind": "break", "points": [[40, 5]]},
+        headless.HeadlessHost(),
+    )
+    _print(
+        not answer["is_error"]
+        and "Height" in N.names(sk).values()
+        and abs(holder.Twice.Value - 30) < 1e-9,
+        "I the AI's Break of the side Height is on: FreeCAD keeps the height on the pieces, "
+        "it keeps its name, Twice 30 (%s; %s)" % (answer["text"][:80], N.names(sk)),
+    )
+    doc.undo()
+    doc.recompute()
+    App.setActiveDocument(doc.Name)
+    P.set_user(doc, "Twice", "%s * 2" % radius)
+    doc.recompute()
+    answer = headless.call(
+        "sketch_delete", {"sketch": circle.Name, "curves": [0]}, headless.HeadlessHost()
+    )
+    _print(
+        answer["is_error"] and "%s is used by" % radius in answer["text"],
+        "I the AI deleting the arc with the radius Twice uses: refused (%s)" % answer["text"][:120],
+    )
+    answer = headless.call("list_parameters", {}, headless.HeadlessHost())
+    _print(
+        '"name": "Depth"' in answer["text"] and '"name": "d9"' in answer["text"],
+        "I the AI's list_parameters gives the names (Depth, d9)",
+    )
+
+    numbers = N.counter(doc)
+    doc.removeObject("Fillet")
+    doc.recompute()
+    _print(N.counter(doc) >= 9 > numbers, "I the Fillet deleted: d9 is not given again")
+    more = body.newObject("PartDesign::Fillet", "Fillet2")
+    more.Base = (pad, ["Edge2"])
+    more.Radius = 1
+    doc.recompute()
+    M.keep_all(doc)
+    _print(
+        named("Fillet2", "Radius").get("name") == "d12",
+        "I ...a new Fillet gets d12 (d10: the third dimension, d11: the circle's radius), "
+        "not d9 (%s)" % named("Fillet2", "Radius").get("name"),
+    )
     App.closeDocument(doc.Name)
 
 
@@ -731,6 +1019,7 @@ def main():
         check_round_faces,
         check_dimension_names,
         check_dimension_formulas,
+        check_step_names,
     ):
         try:
             check()
