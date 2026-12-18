@@ -29,12 +29,13 @@ time you start it, but treat that as a safety net, not a plan.
   [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
   [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
-  (right-click a Load Case in the browser: New Load Case); gravity, when on, acts in every
-  load case. Bodies that touch are glued (Bonded) unless you pick
+  (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
+  that touch are glued (Bonded) unless you pick
   another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
-  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet.
-  Separation and Rough take longer to solve (the solver works in steps), and a body held only
-  through such a contact needs a constraint that stops it sliding off. Its numbers are checked
+  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet, and
+  contact pressure is not shown as a result. Separation and Rough take longer to solve (the
+  solver works in steps); the pre-check names a body that only a frictionless contact holds
+  (it could still slide off). Its numbers are checked
   against hand calculations, but they are only as good as the setup and the mesh: the default
   mesh now makes a thin-walled body's elements about twice as big as its walls are thick (a
   thin plate is about 2 % off plate theory), but a big thin part stops at about 120,000 nodes and
