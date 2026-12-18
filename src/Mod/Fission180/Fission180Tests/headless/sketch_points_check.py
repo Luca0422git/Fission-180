@@ -24,6 +24,7 @@ F  The AI's sketch_delete of the arc, or of the midpoint's constraint: the whole
    goes, no hidden helper left.
 G  A midpoint of the old form (a visible construction line and four constraints, as the
    Midpoint tool made it before) becomes today's (upgrade); the point stays; one undo step.
+K  FILLET where a line meets a held arc's end: the hold goes cleanly, the point stays.
 I  A face whose bottom edge was deleted alone: a taller block projects nothing again; a
    chamfer before the sketch (the face's corner cut: five edges) projects the face again
    without the deleted edge; the line on the corner stays joined.
@@ -371,6 +372,54 @@ def check_trim():
     App.closeDocument(doc.Name)
 
 
+def check_fillet():
+    """FILLET where a line meets a held arc's end: the arc is cut back, its middle moves, so
+    the hold goes cleanly; the point stays where it was."""
+    from fission180 import sketch_arc_middle as am
+    from fission180 import sketch_fillet_tool as ft
+    from fission180 import value_limits
+    from fission180.ai.actions import sketch_actions as sa
+
+    doc, sk, arc, point = _arc_sketch("PointsK")
+    sk.addConstraint(Sketcher.Constraint("Radius", arc, 10.0))
+    end = sk.Geometry[arc].StartPoint  # (at 20 degrees)
+    line = sk.addGeometry(Part.LineSegment(V(end.x, end.y, 0), V(end.x, end.y - 10, 0)))
+    sk.addConstraint(Sketcher.Constraint("Coincident", line, 1, arc, 1))
+    sk.addConstraint(Sketcher.Constraint("Vertical", line))
+    doc.recompute()
+    am.hold(sk, (point, 1), arc)
+    doc.recompute()
+    before = sk.getPoint(point, 1)
+    corner = (end.x, end.y)
+    picks = sa._corner(sk, corner, "fillet")
+    tool = sa._tool(
+        ft.SketchFillet,
+        sk,
+        corners=[(picks, [ft.middle(sk.Geometry[g]) for g in picks])],
+        radius=1.0,
+        typed=True,
+        chosen=True,
+        limits=value_limits.Limiter(),
+        _largest={},
+        note="",
+    )
+    tool._make_radius = tool.held()
+    doc.openTransaction("Fillet")
+    ft.SketchFillet.build(tool, False)
+    sk.solve()
+    doc.commitTransaction()
+    doc.recompute()
+    fillets = [
+        g for g in sk.Geometry if g.TypeId == "Part::GeomArcOfCircle" and abs(g.Radius - 1.0) < 1e-6
+    ]
+    _print(len(fillets) == 1, "K a fillet of R1 at the arc's end (%d)" % len(fillets))
+    _print(am.groups(sk) == [], "K the hold goes with the arc cut back (%s)" % am.groups(sk))
+    _print(_hidden_left(sk) == [], "K ...no hidden helper left (%s)" % _hidden_left(sk))
+    _print((sk.getPoint(point, 1) - before).Length < 1e-7, "K ...the point stays where it was")
+    _print(sk.solve() == 0 and not sk.ConflictingConstraints, "K ...the sketch solves")
+    App.closeDocument(doc.Name)
+
+
 # -- F: the AI's sketch_delete ---------------------------------------------------------------------
 def check_ai_delete():
     from fission180 import sketch_arc_middle as am
@@ -647,6 +696,7 @@ def main():
         check_slot_snap,
         check_midpoint_tool,
         check_trim,
+        check_fillet,
         check_ai_delete,
         check_upgrade,
         check_projected,
