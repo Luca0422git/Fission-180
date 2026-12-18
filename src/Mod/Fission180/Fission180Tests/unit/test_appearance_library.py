@@ -284,9 +284,10 @@ class Mapping(unittest.TestCase):
         self.assertAlmostEqual(both[1][1], 4.0, 6)
 
     def test_offset_moves_the_pattern(self):
+        # the pattern moves the way the offset arrows point: what was at (0, 0) is at (5, -10)
         uvs = mapping.triangle_uvs(self.TOP, {"offset_u": 5.0, "offset_v": -10.0}, 10.0)
-        self.assertAlmostEqual(uvs[0][0], 0.5)
-        self.assertAlmostEqual(uvs[0][1], -1.0)
+        self.assertAlmostEqual(uvs[0][0], -0.5)
+        self.assertAlmostEqual(uvs[0][1], 1.0)
 
     def test_a_pattern_is_never_mirrored(self):
         """Seen from outside, u runs to the right on every side of a box."""

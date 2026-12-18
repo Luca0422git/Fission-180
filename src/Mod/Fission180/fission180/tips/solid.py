@@ -814,10 +814,13 @@ TIPS = {
         "steps": [
             "Give the body a textured look with Appearance first.",
             "Click Texture Map Controls and click the body.",
-            "Change Projection, Rotation or Scale until it looks right.",
+            "Drag the handles: the arrows slide the pattern, the ring turns it, the diagonal "
+            "arrow sizes it.",
             "Click OK (Reset goes back to the start).",
         ],
-        "tips": [],
+        "tips": [
+            "A wood grain is one solid block of wood under Automatic: it meets itself at every edge.",
+        ],
         "picture": "solid_texture_map.png",
     },
     "Fission180_ManageMaterials": {

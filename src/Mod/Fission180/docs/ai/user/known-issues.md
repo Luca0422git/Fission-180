@@ -179,9 +179,10 @@ time you start it, but treat that as a safety net, not a plan.
 - **Hardware**: a nut or washer cannot be clicked onto a screw, a sketch point is no place for a
   part, and there is no preview under the pointer. *Workaround:* click the face or the round
   edge the part sits on, or press OK without a place and move the part.
-- **Appearances are drawn, not rendered**: patterns show light and dark only, wood grain can
-  show seams on a free-form face, and Texture Map Controls has no handles in the 3D view.
-  *Workaround:* type the offset, rotation and scale (try Cylindrical or Planar against seams).
+- **Appearances are drawn, not rendered**: the 3D view shows a look's colour, shine and pattern
+  (in its colours), but no relief, reflections or open holes in a mesh; a pattern other than
+  wood can still show a seam where two faces meet at an edge (Fusion's Box and Automatic do
+  too). *Workaround:* Texture Map Controls: drag its handles, or try Cylindrical or Planar.
 - **Joint limits' Flip** puts the limits on the other side of the joint's zero; Autodesk's help
   only says it "swaps" them. If Fusion does something else with two limits on, tell us.
 
