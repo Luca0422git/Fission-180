@@ -892,8 +892,24 @@ def _start(sketch):
             sketch_helpers.opened(_state["session"])  # hidden helper lines stay unseen
         except Exception as exc:
             warn("sketch helper lines: %s" % exc)
+        # midpoints on arcs made before 0.1.0-beta.4.5.1 get today's form (one undo step),
+        # once FreeCAD has finished opening the sketch
+        QtCore.QTimer.singleShot(0, lambda: _upgrade_midpoints(sketch))
     except Exception as exc:
         warn("sketch mode: %s" % exc)
+
+
+def _upgrade_midpoints(sketch):
+    """sketch_arc_middle.upgrade on the sketch just opened, while it is still the one open."""
+    try:
+        session = current()
+        if session is None or session.closed or session.sketch is not sketch:
+            return
+        from . import sketch_arc_middle
+
+        sketch_arc_middle.upgrade(sketch)
+    except Exception as exc:
+        warn("sketch midpoints: %s" % exc)
 
 
 def _end_if_closed():
