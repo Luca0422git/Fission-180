@@ -11,16 +11,18 @@ by Hardware on the first hole, with its rigid joint; a sketch on Top's face with
 A  Hardware...: the pointer over Top's face shows a see-through screw standing there, which
    follows the pointer; over the second hole's rim it stands on the hole's axis (M3, the
    hole's size); off the plates it goes. Cancel: nothing made.
-B  Hardware..., Washer, the pointer over the screw's head: the washer shows under the bottom
-   plate; a click on the head puts an M3 washer there (z -3.5..-3, on the screw's axis),
-   jointed to the screw. OK.
-C  Hardware..., Nut, a click on the head: the nut goes against the washer (z -5.9..-3.5).
-   OK. One Undo takes the nut away, Redo brings it back.
+B  Hardware..., Washer, the pointer over the screw's head: the washer shows under the head; a
+   click on the head puts an M3 washer there (z 5..5.5) and the screw moves out 0.5 mm (Fusion's
+   top stack); On the screw > At the end takes it past the plates (z -3.5..-3), the screw back
+   in. OK: jointed to the screw.
+C  Hardware..., Nut, a click on the head: the nut goes against the washer (z -5.9..-3.5). OK.
+   One Undo takes the nut away, Redo brings it back. Hardware..., Washer, a click on the head:
+   a second washer under the head, the screw out again, the nut where it was. OK.
 D  Hardware..., Screw, a click on the sketch point: the screw stands on it with its hole
    made, jointed to the point. OK.
-E  The screw, washer and nut picked in the browser, ASSEMBLE > Duplicate With Joints, a click
-   beside the second hole: a copy of each, at the second hole as the originals at the first,
-   three joints. OK.
+E  The screw, its two washers and the nut picked in the browser, ASSEMBLE > Duplicate With
+   Joints, a click beside the second hole: a copy of each, at the second hole as the originals
+   at the first, a joint for each. OK.
 F  Saved, closed and opened again: the parts and joints as they were.
 """
 
@@ -276,10 +278,14 @@ def b_hover():
 
 def b_shown():
     s = shown()
-    ok = s is not None and (s[0].Base - V(10, 10, -3)).Length < 1e-6
-    ok = ok and (s[0].Rotation.multVec(V(0, 0, 1)) - V(0, 0, -1)).Length < 1e-6
-    h.check("over the screw: the washer shows under the bottom plate", ok, s and s[0])
+    ok = s is not None and (s[0].Base - V(10, 10, 5)).Length < 1e-6
+    ok = ok and (s[0].Rotation.multVec(V(0, 0, 1)) - V(0, 0, 1)).Length < 1e-6
+    h.check("over the screw's head: the washer shows under the head", ok, s and s[0])
     h.click(HEAD)
+
+
+def screw_top():
+    return zrange(S["screw"])[3]
 
 
 def b_placed():
@@ -288,16 +294,33 @@ def b_placed():
     h.check("a washer made at once", p is not None and len(washers) == 1, len(washers))
     if washers:
         h.check(
-            "M3, on the screw's axis, against the plate",
-            zrange(washers[0]) == [10, 10, -3.5, -3.0],
+            "M3, under the head, on the plate (0.5 thick)",
+            zrange(washers[0]) == [10, 10, 5.0, 5.5],
             zrange(washers[0]),
         )
+        h.check("the screw moved out by the washer's thickness", screw_top() == 8.5, screw_top())
         h.check("no hole made", p is not None and not p.make_hole.isChecked())
         h.check(
             "Place on says the screw",
             p is not None and p._place_text().startswith("Screw"),
             p and p._place_text(),
         )
+        h.check(
+            "On the screw: Under the head",
+            p is not None and p.side.isVisible() and p.side.currentData() == "head",
+            p and (p.side.isVisible(), p.side.currentData()),
+        )
+        h.check("At the end", ui.choose(p.side, "At the end"))
+
+
+def b_at_end():
+    washers = steps_of("washer")
+    h.check(
+        "At the end: the washer against the bottom plate",
+        bool(washers) and zrange(washers[0]) == [10, 10, -3.5, -3.0],
+        washers and zrange(washers[0]),
+    )
+    h.check("the screw back in", screw_top() == 8.0, screw_top())
     h.shot("B-washer")
     vx.ok()
 
@@ -355,6 +378,29 @@ def c_redone():
     h.check("Redo: the nut is back", len(nuts) == 1 and zrange(nuts[0]) == [10, 10, -5.9, -3.5])
     h.check("Redo: its joint too", len(vx.joints_list()) == S["joints"])
     open_hardware()
+
+
+def c_washer_again():
+    p = panel()
+    if p is not None:
+        h.check("Washer again", ui.choose(p.kind, "Washer"))
+
+
+def c_head_click():
+    h.click(HEAD)
+
+
+def c_under_head():
+    washers = steps_of("washer")
+    top = [w for w in washers if zrange(w)[2] >= 5.0]
+    h.check(
+        "a second washer under the head",
+        len(washers) == 2 and len(top) == 1,
+        [zrange(w) for w in washers],
+    )
+    h.check("the screw moved out", screw_top() == 8.5, screw_top())
+    h.check("the nut stays on the plates", zrange(steps_of("nut")[0]) == [10, 10, -5.9, -3.5])
+    vx.ok()
 
 
 # -- D: a sketch point ----------------------------------------------------------------------------
@@ -435,10 +481,9 @@ def e_pick():
     from fission180 import hardware
 
     Gui.Selection.clearSelection()
-    labels = [
-        hardware.component_of(s[0]).Label
-        for s in (steps_of("screw")[:1], steps_of("washer"), steps_of("nut"))
-    ]
+    steps = steps_of("screw")[:1] + steps_of("washer") + steps_of("nut")
+    S["originals"] = [hardware.component_of(st) for st in steps]
+    labels = [part.Label for part in S["originals"]]
     S["members"] = labels
     bs.click_browser_row(labels[0])
     for label in labels[1:]:
@@ -459,7 +504,7 @@ def e_ready():
     if p is None:
         return
     h.check(
-        "the screw, washer and nut picked",
+        "the screw, its washers and nut picked",
         sorted(m.Label for m in p.members) == sorted(S["members"]),
         [m.Label for m in p.members],
     )
@@ -484,21 +529,20 @@ def e_click():
 
 
 def e_copies():
-    from fission180 import hardware, instances
+    from fission180 import instances
 
     p = dup_panel()
     msg = p.info.text() if p is not None else ""
-    for kind, want in (
-        ("screw", [30, 10, -7.0, 8.0]),
-        ("washer", [30, 10, -3.5, -3.0]),
-        ("nut", [30, 10, -5.9, -3.5]),
-    ):
-        part = hardware.component_of(steps_of(kind)[0])
-        copies = instances.instances_of(part)
-        boxes = [part_box(c) for c in copies]
-        h.check("a copy of the %s at the second hole" % kind, boxes == [want], (boxes, msg))
+    for part in S["originals"]:
+        first = part_box(part)
+        want = [first[0] + 20, first[1], first[2], first[3]]
+        boxes = [part_box(c) for c in instances.instances_of(part)]
+        h.check("a copy of %s at the second hole" % part.Label, boxes == [want], (boxes, want, msg))
+    n = len(S["originals"])
     h.check(
-        "three joints made", len(vx.joints_list()) == S["joints"] + 3, (len(vx.joints_list()), msg)
+        "a joint made for each copy",
+        len(vx.joints_list()) == S["joints"] + n,
+        (len(vx.joints_list()), n, msg),
     )
     h.shot("E-duplicate")
     vx.ok()
@@ -553,6 +597,7 @@ h.run(
         b_hover,
         b_shown,
         b_placed,
+        b_at_end,
         b_joint,
         c_nut,
         c_click,
@@ -560,6 +605,10 @@ h.run(
         c_undo,
         c_undone,
         c_redone,
+        c_washer_again,
+        c_head_click,
+        c_under_head,
+        open_hardware,
         d_screw,
         d_hover,
         d_click,
