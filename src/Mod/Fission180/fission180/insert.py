@@ -314,7 +314,7 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     """A solid from a watertight mesh. Faceted keeps one flat face per triangle; Prismatic
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
     fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
-    face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 4.5.x).
+    face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
     fit=False keeps the round areas as thin flat faces (the reading of a mesh for a rebuild,
     recognize_mesh, works on those); None: fit for Prismatic.
 
