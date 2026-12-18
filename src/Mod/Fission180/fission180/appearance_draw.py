@@ -4,14 +4,20 @@ faces. GUI only (Coin through pivy), no Qt.
 
 FreeCAD's own face drawing takes no texture coordinates (a texture put before it shows as
 one flat tint), so the pattern is drawn by a second, plain face set on the very same
-triangles, a hair in front of the faces: black or white with the pattern's strength as its
-alpha, unlit, never picked. The faces below keep their colour, their light and the
-highlight of a hovered or selected face, which all show through the pattern. The node sits
-inside the step's own display (its "FlatRoot"), so it follows the step's eye, its place, its
-display mode and the copies of its component.
+triangles, a hair in front of the faces, never picked: the pattern in its colours
+(appearance_textures.inks: a wood's grain a deeper, warmer brown of the look's colour, or the
+look's own Pattern colour) with its strength as alpha, lit by the same light as the faces
+(the step's own normals), so a grain line on a face in shadow is in shadow too. The faces
+below keep their colour, their shine and the highlight of a hovered or selected face, which
+all show through the pattern. The node sits inside the step's own display (its "FlatRoot"),
+so it follows the step's eye, its place, its display mode and the copies of its component.
 
-Honest limits: the 3D view shows a pattern's light and dark only. Bumps, roughness maps,
-reflections and cut-outs (a mesh's holes are drawn dark, not open) belong to rendering.
+Where the pattern lands is appearance_mapping.py: under Automatic a wood grain is cut from one
+solid block (no seam where faces meet) and a free-form face is mapped on one plane (no seam
+inside it).
+
+Honest limits: bumps, roughness maps, reflections and cut-outs (a mesh's holes are drawn
+dark, not open) belong to rendering.
 """
 
 from . import appearance_mapping as mapping
@@ -33,7 +39,8 @@ _STAMPS = {}  # (document, step) -> what the step's pattern was last built from
 # no look whether it has one needs no walk through its Coin nodes (after every recompute that
 # walk ran for every step of every body with a look: 0.5 s for 40 bodies)
 _DRAWN = set()
-_TEXTURES = {}  # pattern name -> its Coin texture node (shared by every step that shows it)
+_TEXTURES = {}  # (pattern, dark, light) -> its Coin texture node (shared by the steps showing it)
+_TEXTURES_KEPT = 48
 
 
 def _named(node, name):
@@ -63,6 +70,16 @@ def _flat_root(vobj):
         return _named(vobj.RootNode, "FlatRoot")
     except Exception:
         return None
+
+
+def _normals(flat):
+    """The normals FreeCAD lights the step's faces with (one per point of the faces, in the
+    order of the coordinates), or None."""
+    for index in range(flat.getNumChildren()):
+        child = flat.getChild(index)
+        if _type(child) == "Normal":
+            return child
+    return None
 
 
 def _display_nodes(vobj, flat):
@@ -141,13 +158,25 @@ def _turned(face, surface, name):
     return ("cylinder", (origin.x, origin.y, origin.z), (axis.x, axis.y, axis.z), float(radius))
 
 
-def _texture(name):
+def inks(group):
+    """(dark, light) colours a group's pattern is drawn in (appearance_textures.inks)."""
+    return textures.inks(
+        group["texture"], group.get("color") or (0.5, 0.5, 0.5), group.get("pattern_color")
+    )
+
+
+def _texture(name, dark, light):
     from pivy import coin
 
-    node = _TEXTURES.get(name)
+    key = (
+        name,
+        tuple(int(round(c * 255)) for c in dark),
+        tuple(int(round(c * 255)) for c in light),
+    )
+    node = _TEXTURES.get(key)
     if node is not None:
         return node
-    data = textures.pixels(name)
+    data = textures.colored_pixels(name, dark, light)
     if data is None:
         return None
     node = coin.SoTexture2()
@@ -156,16 +185,44 @@ def _texture(name):
     node.wrapS = coin.SoTexture2.REPEAT
     node.wrapT = coin.SoTexture2.REPEAT
     node.ref()  # ours: kept while steps come and go
-    _TEXTURES[name] = node
+    if len(_TEXTURES) >= _TEXTURES_KEPT:  # (a step still showing a dropped one keeps it)
+        _TEXTURES.pop(next(iter(_TEXTURES))).unref()
+    _TEXTURES[key] = node
     return node
 
 
-def _group(coin, group, display, kinds, box):
-    """The Coin nodes of one pattern on some faces of a step, or None (nothing to draw)."""
+def _face_planes(display, kinds, wanted):
+    """For Automatic: how each face that is not round or a ring is mapped (one plane, or a
+    wrap round its axis, for the whole face: appearance_mapping.face_projection), by face
+    number."""
     points, corners, parts = display
-    texture = _texture(group["texture"])
-    if texture is None:
-        return None
+    planes = {}
+    corner = 0
+    for face_index, count in enumerate(parts):
+        todo = (wanted is None or face_index in wanted) and (
+            face_index >= len(kinds) or kinds[face_index] is None
+        )
+        if todo:
+            tris = []
+            for t in range(count):
+                at = corner + 4 * t
+                try:
+                    tris.append(tuple(points[corners[at + i]] for i in range(3)))
+                except IndexError:
+                    break
+            plane = mapping.face_projection(tris)
+            if plane is not None:
+                planes[face_index] = plane
+        corner += 4 * count
+    return planes
+
+
+def mapped(group, display, kinds, box, normals=None):
+    """(points, (u, v)s, normals) of every triangle corner one pattern is drawn on, three
+    per triangle: where the pattern lands (appearance_mapping) on the faces of `display`
+    ((points, corner indices, triangles per face) as FreeCAD draws a step). No Coin: the
+    headless checks run it on real solids (texture_seams_check.py)."""
+    points, corners, parts = display
     wanted = group.get("faces")  # None: every face
     size = mapping.repeat_mm(
         textures.tile_mm(group["texture"]),
@@ -174,8 +231,11 @@ def _group(coin, group, display, kinds, box):
     )
     options = mapping.with_defaults(group.get("map"))
     rotation = float(group.get("rotation", 0.0) or 0.0)
-    middle, reach = box
-    out_points, out_uvs = [], []
+    middle, reach, extent = box
+    automatic = options["projection"] == "automatic"
+    solid = mapping.solid_axes(extent) if automatic and textures.is_solid(group["texture"]) else None
+    planes = _face_planes(display, kinds, wanted) if automatic and solid is None else {}
+    out_points, out_uvs, out_normals = [], [], []
     corner = 0
     for face_index, count in enumerate(parts):
         take = wanted is None or face_index in wanted
@@ -190,23 +250,46 @@ def _group(coin, group, display, kinds, box):
                     tri = None
                 if tri is not None:
                     face = kind
-                    if face is None and options["projection"] == "automatic":
-                        face = ("plane", mapping.triangle_normal(*tri))
-                    uvs = mapping.triangle_uvs(tri, options, size, rotation, face, middle, reach)
+                    if face is None and automatic:
+                        face = planes.get(face_index) or ("box",)
+                    uvs = mapping.triangle_uvs(
+                        tri, options, size, rotation, face, middle, reach, solid=solid
+                    )
                     out_points.extend(tri)
                     out_uvs.extend(uvs)
+                    out_normals.extend(_corner_normals(normals, corners, corner, tri))
             corner += 4  # three corners and the -1 that ends a triangle
+    return out_points, out_uvs, out_normals
+
+
+def _group(coin, group, display, kinds, box, normals=None):
+    """The Coin nodes of one pattern on some faces of a step, or None (nothing to draw).
+    box: (middle, reach, extent) of the step's solid; normals: FreeCAD's normals of the
+    step's points (the pattern is lit as the faces are), or None."""
+    texture = _texture(group["texture"], *inks(group))
+    if texture is None:
+        return None
+    out_points, out_uvs, out_normals = mapped(group, display, kinds, box, normals)
     if not out_points:
         return None
     sep = coin.SoSeparator()
-    material = coin.SoMaterial()
+    material = coin.SoMaterial()  # lit as the faces are (appearance.material_of): no shine
     material.diffuseColor.setValue(1.0, 1.0, 1.0)
+    material.ambientColor.setValue(0.25, 0.25, 0.25)
+    material.specularColor.setValue(0.0, 0.0, 0.0)
+    material.emissiveColor.setValue(0.0, 0.0, 0.0)
     material.transparency.setValue(max(0.0, min(1.0, float(group.get("transparency", 0.0)))))
     sep.addChild(material)
     sep.addChild(texture)
     uv = coin.SoTextureCoordinate2()
     uv.point.setValues(0, len(out_uvs), out_uvs)
     sep.addChild(uv)
+    normal = coin.SoNormal()
+    normal.vector.setValues(0, len(out_normals), out_normals)
+    sep.addChild(normal)
+    nbind = coin.SoNormalBinding()
+    nbind.value = coin.SoNormalBinding.PER_VERTEX_INDEXED
+    sep.addChild(nbind)
     binding = coin.SoTextureCoordinateBinding()
     binding.value = coin.SoTextureCoordinateBinding.PER_VERTEX_INDEXED
     sep.addChild(binding)
@@ -220,6 +303,26 @@ def _group(coin, group, display, kinds, box):
     faces.coordIndex.setValues(0, len(index), index)
     sep.addChild(faces)
     return sep
+
+
+def _corner_normals(normals, corners, corner, tri):
+    """The normals of one triangle's three corners: FreeCAD's own (smooth on a curved face)
+    where it has them, else the triangle's."""
+    out = []
+    flat = None
+    for i in range(3):
+        n = None
+        if normals is not None:
+            try:
+                n = normals[corners[corner + i]]
+            except IndexError:
+                n = None
+        if n is None or abs(n[0]) + abs(n[1]) + abs(n[2]) < 1e-9:
+            if flat is None:
+                flat = mapping.triangle_normal(*tri)
+            n = flat
+        out.append(n)
+    return out
 
 
 def _holder(coin):
@@ -236,17 +339,11 @@ def _holder(coin):
     hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
     holder.addChild(hints)
     light = coin.SoLightModel()
-    light.model = coin.SoLightModel.BASE_COLOR  # the pattern is not lit: the face below is
+    light.model = coin.SoLightModel.PHONG  # lit like the faces below (by their normals)
     holder.addChild(light)
     bind = coin.SoMaterialBinding()
     bind.value = coin.SoMaterialBinding.OVERALL
     holder.addChild(bind)
-    normal = coin.SoNormal()
-    normal.vector.setValue(0.0, 0.0, 1.0)
-    holder.addChild(normal)
-    nbind = coin.SoNormalBinding()
-    nbind.value = coin.SoNormalBinding.OVERALL
-    holder.addChild(nbind)
     return holder
 
 
@@ -319,16 +416,21 @@ def update(step, groups, stamp, now=False):
     try:
         shape = step.Shape
         kinds = _face_kinds(shape)
-        box = shape.BoundBox
-        middle = (box.Center.x, box.Center.y, box.Center.z)
-        reach = max(1e-6, box.DiagonalLength / 2.0)
+        middle, reach, extent = body_box(shape)
     except Exception:
-        kinds, middle, reach = [], (0.0, 0.0, 0.0), 1.0
+        kinds, middle, reach, extent = [], (0.0, 0.0, 0.0), 1.0, (1.0, 1.0, 1.0)
+    normals = None
+    try:
+        found = _normals(flat)
+        if found is not None:
+            normals = [n.getValue() for n in found.vector.getValues()]
+    except Exception:
+        normals = None
     holder = _holder(coin)
     drawn = 0
     for group in groups:
         try:
-            node = _group(coin, group, display, kinds, (middle, reach))
+            node = _group(coin, group, display, kinds, (middle, reach, extent), normals)
         except Exception as exc:
             warn("look texture %s: %s" % (group.get("texture"), exc))
             node = None
@@ -345,6 +447,16 @@ def update(step, groups, stamp, now=False):
     _DRAWN.add(key)
     _STAMPS[key] = stamp
     return True
+
+
+def body_box(shape):
+    """(middle, reach, extent) of a solid's box: its middle, half its diagonal and its x, y,
+    z lengths (where patterns are measured from; Texture Map Controls' handles too)."""
+    box = shape.BoundBox
+    middle = (box.Center.x, box.Center.y, box.Center.z)
+    reach = max(1e-6, box.DiagonalLength / 2.0)
+    extent = (box.XLength, box.YLength, box.ZLength)
+    return middle, reach, extent
 
 
 def _update_later(key, groups, stamp):
@@ -412,6 +524,22 @@ def _groups(step):
         return [node for node in found if _type(node) == "Separator"]
     except Exception:
         return []
+
+
+def drawn_points(step):
+    """[(point, (u, v))] of every corner a pattern is drawn on, all patterns (tests: the same
+    point on two faces that meet shows the same spot of the pattern, or not)."""
+    out = []
+    for group in _groups(step):
+        points, coords = [], []
+        for i in range(group.getNumChildren()):
+            node = group.getChild(i)
+            if _type(node) == "TextureCoordinate2":
+                coords = [tuple(p.getValue()) for p in node.point.getValues()]
+            elif _type(node) == "Coordinate3":
+                points = [tuple(p.getValue()) for p in node.point.getValues()]
+        out += list(zip(points, coords))
+    return out
 
 
 def uvs(step):

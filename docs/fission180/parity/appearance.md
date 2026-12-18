@@ -16,12 +16,12 @@ Code (all in `src/Mod/Fission180/fission180/`):
 |---|---|
 | `appearance.py` | the stored looks (a JSON property of each body), the design's own looks, favourites, putting them on screen |
 | `appearance_library.py` | the library: 200 looks in 12 categories, search |
-| `appearance_textures.py` | 18 patterns computed by arithmetic (no image file) |
+| `appearance_textures.py` | 18 patterns computed by arithmetic (no image file), in their colours (`inks`) |
 | `appearance_mapping.py` | where a pattern lands on a body (Texture Map Controls' arithmetic) |
 | `appearance_draw.py` | a pattern in the 3D view (Coin) |
 | `appearance_ui.py` | the Appearance dialog; the watch that keeps looks on screen |
 | `appearance_edit_ui.py` | the look editor |
-| `appearance_map_ui.py` | Texture Map Controls |
+| `appearance_map_ui.py` | Texture Map Controls and its handles in the 3D view |
 | `material.py`, `material_ui.py`, `materials_ui.py` | physical materials, the Physical Material dialog, Manage Materials |
 | `properties_core.py`, `properties_ui.py` | Properties |
 | `properties_readout_ui.py` | the selection read-out |
@@ -37,13 +37,13 @@ Code (all in `src/Mod/Fission180/fission180/`):
 | 4 | With Apply To Faces only faces can be hit | **Guess** (Fusion's selection filter) | A drop or click that lands on an edge or corner takes the face next to the pointer (the pixels round it are looked at, nearest first, on the same body); with no face there it says so and changes nothing. It never colours the body (bug 17). |
 | 5 | Removing an override: "Remove Appearance Override" on the body or face | **Forum** / **Autodesk** Configurations page (search excerpts) | The dialog's Remove button: a click then takes a face's own look away (the body's shows), or with Apply To Bodies the body's Appearance (its material's look shows). Not in the browser's right-click menu. |
 | 6 | "In This Design" lists the design's appearances from the start (the default material's, Steel - Satin) | **Book** (Classic Donut) | It starts with "Steel, satin (default)": the look every body shows until it is given one, and **exactly the library's Steel, satin**: a new body is drawn in it (FreeCAD's part colour preferences are set to the look at start: `appearance.use_default_look`; until 2026-11-11 a new body was FreeCAD's lighter grey and the swatch showed that grey). Bodies of older designs saved in that grey take the default look on opening (`adopt_default`); a body with a look is never touched; the theme (dark / light) changes nothing of it. Editing the default look changes every body still on it, and bodies made later. |
-| 7 | Double-click an appearance under In This Design (or right-click > Edit): a small editor with the colour (sliders or RGB), the texture's Scale and Rotation; Advanced opens the material editor (reflectance, roughness, relief pattern (bump), cut-outs...) | **Autodesk** blog "Making it look good: apply and edit materials", help "Edit appearances using the Material Editor" | The look editor: Name, a colour wheel + Brightness + R G B + #RRGGBB, Pattern, Scale %, Rotation, and Advanced: Shine, See-through, Glow. Relief pattern, roughness map and cut-outs are listed greyed with the reason (only a renderer shows them). Every change shows at once on everything that has the look. |
+| 7 | Double-click an appearance under In This Design (or right-click > Edit): a small editor with the colour (sliders or RGB), the texture's Scale and Rotation; Advanced opens the material editor (reflectance, roughness, relief pattern (bump), cut-outs...) | **Autodesk** blog "Making it look good: apply and edit materials", help "Edit appearances using the Material Editor" | The look editor: Name, a colour wheel + Brightness + R G B + #RRGGBB, Pattern, Scale %, Rotation, Pattern colour (#RRGGBB: the colour of the pattern's dark parts; empty: a deeper shade of the look's colour; Fusion's textures are pictures with colours of their own: **Guess** at the closest without pictures), and Advanced: Shine, See-through, Glow. Relief pattern, roughness map and cut-outs are listed greyed with the reason (only a renderer shows them). Every change shows at once on everything that has the look. |
 | 8 | Right-click an appearance: Edit, Duplicate, Delete, Select Objects Applied To, Add to Favorites ... | **Autodesk** (Duplicate: "right-click the appearance you want to duplicate"), the rest **Guess** | Edit, Duplicate, Rename (the editor on the name), Delete, Select Objects Applied To, Add to Favorites. Delete takes the look off what has it; refused for the default look and for a look bodies get from their physical material (it says why). |
 | 9 | The libraries are read-only; an edited appearance lives in the design; favourites and "My Appearances" are the user's | **Autodesk** "Manage materials in a design" (search excerpt) | Library looks are never changed. A library look dropped into a design that holds an edited look of the same origin comes in beside it as "Name (1)". Add to Favorites of an edited look keeps it under My Appearances. |
 | 10 | A search box over the library | **Book** ("Search Anodized") | A search box (every word typed must be in the name or the category) and a category list: All, Favorites, My Appearances and the 12 categories. The list shows the names. |
 | 11 | Categories such as Metal, Paint, Wood, Fabric, Glass, Plastic... | **Autodesk** blog / tutorials (Metal, Paint, Wood, Fabric, Glass confirmed) | Metal, Plastic, Wood, Paint, Glass, Leather and Cloth, Rubber, Ceramic, Carbon Fibre, Stone, Emissive, Other. Generic material names; none of Autodesk's own wording where it is distinctive. |
-| 12 | Textured appearances (wood, leather, brushed metal, carbon fibre, mesh with cut-outs) | **Book** | 18 patterns: wood grain (4), leather (2), cloth, brushed (2), carbon weave (2), mesh (2), knurled, foam beads, mottled, speckled, metallic flake. The 3D view shows a pattern's light and dark over the look's colour. It shows no relief, no roughness map, no reflection of surroundings, and a mesh's holes are drawn dark, not open: those belong to rendering (out of scope). |
-| 13 | Texture Map Controls: pick a body, a projection (Automatic, Box, Cylindrical, Planar, Spherical; 3D Texture for solid woods), an Axis (not for Automatic and Box), and drag handles that move, turn and size the map | **Autodesk** "Adjust texture mapping" | MODIFY > Texture Map Controls: Body, Projection (the five; no 3D Texture), Axis, Offset U / V, Rotation, Scale, Reset. No drag handles: the numbers are typed. The map belongs to the body (all its textured looks). |
+| 12 | Textured appearances (wood, leather, brushed metal, carbon fibre, mesh with cut-outs) | **Book** | 18 patterns: wood grain (4), leather (2), cloth, brushed (2), carbon weave (2), mesh (2), knurled, foam beads, mottled, speckled, metallic flake. The 3D view draws a pattern in its colours over the look's colour (since 0.1.0-beta.4.5.x; before: light and dark only): a wood's grain a deeper, warmer brown of the look's colour, a leather's creases likewise, the others the look's colour as dark and as light as the pattern makes it, or the look's own Pattern colour (row 7). Lit like the faces (a grain in shadow is in shadow). It shows no relief, no roughness map, no reflection of surroundings, and a mesh's holes are drawn dark, not open: those belong to rendering (out of scope). |
+| 13 | Texture Map Controls: pick a body, a projection (Automatic, Box, Cylindrical, Planar, Spherical; 3D Texture for solid woods), an Axis (not for Automatic and Box), and drag handles that move, turn and size the map | **Autodesk** "Adjust texture mapping" | MODIFY > Texture Map Controls: Body, Projection (the five; no "3D Texture" entry: under Automatic a wood grain is a solid block already, see "Seams" below), Axis, Offset U / V, Rotation, Scale, Reset; and **handles in the 3D view** where the pattern is: an arrow along U and one along V (slide it), a ring with a disc (turn it), a diagonal arrow (size it), each with a value box (type over the view). The pattern and the dialog's fields follow while a handle is dragged; the handles go to the pattern's new place when it is let go. The pattern turns and grows about the handles (the body's middle moved by the offset), and moves the way the arrows point. Planar's handles stand on the side its Axis looks out of, Automatic's and Box's on the top, a wood's on the side its rings are seen across, Cylindrical's and Spherical's on the wrapped surface. The look of the handles is **Guess** (Fusion's own: arrows, a ring; not confirmed in detail). The map belongs to the body (all its textured looks). |
 | 14 | Physical Material: drag a material onto a body or component (canvas or browser); libraries read-only; a material is edited as a copy (Favorites) | **Autodesk** "Manage materials in a design" (search excerpt), **Forum** "Autodesk Physical Materials Locked?" | Click a material then bodies, or drag it onto a body in the 3D view or onto a body's / component's row of the browser. Double-click (or right-click > Edit a Copy) a material: a copy with its own name and density under My Materials. Only the density of the copy can be set; its other values are those of the material it copies. |
 | 15 | A physical material brings its appearance unless the body has one of its own | **Guess** (everyday use), **Book** | The same: `material.assign` stores the material's look under the body's Appearance. |
 | 16 | Properties (right-click a component or body): Area, Density, Mass, Volume, Physical Material and more (centre of mass, moments of inertia) | **Forum** / third-party tips (search excerpts): Mass, Area, Volume, Physical Material, centre of mass, moments of inertia. Bounding Box and Copy to Clipboard: **Guess**. A component's Properties carries its part number (**Autodesk** "Properties", ASM-PROPERTIES: right-click a component > Properties, shared part numbers; the API's `Component.partNumber`, `.name`, `.description`); the three labels: **Guess** | **General**: Part Number, Part Name, Description of the one component selected, typed in the dialog (Enter), stored on the component (an occurrence: on its original), one undo step each; the Part Number starts as the name; the drawing's parts list shows the Part Number and the Description (`drawing._part_name`, `Label2`: the properties the parts list read already). Then Area, Density, Mass, Volume, Physical Material, Appearance; Bounding Box (Length X, Width Y, Height Z); Center of Mass; Moment of Inertia at Center of Mass and at Origin; Copy to Clipboard (the General lines too). It follows the selection; nothing selected: the whole design (its name shown, greyed). |
@@ -85,13 +85,40 @@ has no attribute 'makeTemporaryVisible'"); reading such a view's `Object` crashe
 
 FreeCAD's face drawing (`SoBrepFaceSet`) sends no texture coordinates: a texture put before it
 shows as one flat tint. So a pattern is a second, plain face set on the very same triangles
-(read from the step's own display), a hair in front, unlit, never picked: black or white with
-the pattern's strength as alpha. The face below keeps its colour, its light and the highlight
-of a hovered or selected face, which show through. The node sits inside the step's display, so
+(read from the step's own display), a hair in front, never picked: the pattern in its two
+colours (`appearance_textures.inks`: dark and light, row 12) with its strength as alpha, lit by
+the faces' own normals (FreeCAD's `SoNormal` in the step's display; until 0.1.0-beta.4.5.x it was
+unlit black or white, which only darkened or lightened, and a coloured unlit grain would have
+glowed on a face in shadow). The face below keeps its colour, its shine and the highlight of a
+hovered or selected face, which show through. The node sits inside the step's display, so
 it follows the step's eye, place, display mode (it is off under an analysis or component
 colours, which switch the faces off) and the copies of its component. It is as see-through as
 the body (Opacity Control). It is rebuilt when the step's solid changes and is not saved in
 the file (drawn again when a design opens).
+
+## Seams
+
+Where a pattern lands is `appearance_mapping.py` (unit tests `test_appearance_mapping.py`,
+real solids in `Fission180Tests/headless/texture_seams_check.py`). Under Automatic (the
+default):
+
+- **A wood grain is cut from one solid block of wood** (`solid_axes`): the grain runs along the
+  body's longest side, the rings across it, slanted 30 degrees from the second longest side so
+  every side of a board shows them (lines along the broad face and the edge, slanted across the
+  end). The pattern at a point depends on the point only, so every two faces meet in the same
+  wood: no seam at any edge, on any face, flat, round or free-form. (Fusion's solid woods are a
+  "3D Texture"; Fission 180 has no such texture, so its woods are a 2D grain swept through the
+  body, which is what a plank cut from a straight-grained board looks like.)
+- **Any other pattern** is mapped face by face: a flat face on its plane, a round face round its
+  axis, a free-form face on **one** plane for the whole face (the way it faces on average), or,
+  when it faces every way round (a lofted tube), wrapped round its own axis like a cylinder.
+  Until 0.1.0-beta.4.5.x each triangle of a free-form face was mapped on its own plane: a seam
+  along every triangle (half a repeat apart on a test bump; none now). Two faces that meet at
+  an edge can still show a seam (Fusion's Automatic and Box: the same).
+- Every projection is measured from the body's middle (until 0.1.0-beta.4.5.x from the design's
+  origin), so the pattern turns and grows about the body. A typed Offset now moves the pattern
+  the way its arrow points (before: the other way); a design saved with an offset shows its
+  pattern moved accordingly (a pattern has no mark to tell where it was).
 
 ## Physical materials
 
@@ -106,8 +133,7 @@ computer where one is missing gets it made again.
 ## Missing / not built
 
 - "Remove Appearance Override" in the browser's menu (the dialog's Remove button does it).
-- Texture Map Controls' drag handles in the 3D view (the numbers are typed); the "3D Texture"
-  projection.
+- The "3D Texture" projection as an entry (woods are solid under Automatic already).
 - Relief (bump), roughness maps, cut-outs, image files as textures, reflections: rendering.
 - The look editor cannot load a picture as a pattern (the patterns are the built-in ones).
 - Editing a material of your own in place (make another copy), and values other than the

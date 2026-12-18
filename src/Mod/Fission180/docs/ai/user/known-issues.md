@@ -170,9 +170,10 @@ time you start it, but treat that as a safety net, not a plan.
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.
-- **Appearances are drawn, not rendered**: patterns show light and dark only, wood grain can
-  show seams on a free-form face, and Texture Map Controls has no handles in the 3D view.
-  *Workaround:* type the offset, rotation and scale (try Cylindrical or Planar against seams).
+- **Appearances are drawn, not rendered**: the 3D view shows a look's colour, shine and pattern
+  (in its colours), but no relief, reflections or open holes in a mesh; a pattern other than
+  wood can still show a seam where two faces meet at an edge (Fusion's Box and Automatic do
+  too). *Workaround:* Texture Map Controls: drag its handles, or try Cylindrical or Planar.
 - **Joint limits' Flip** puts the limits on the other side of the joint's zero; Autodesk's help
   only says it "swaps" them. If Fusion does something else with two limits on, tell us.
 
