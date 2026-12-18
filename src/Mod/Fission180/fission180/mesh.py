@@ -179,6 +179,8 @@ def volume_and_area(mesh):
 
     if mesh is None or mesh.CountFacets == 0:
         return 0.0, 0.0
+    if not hasattr(mesh, "Topology"):  # (a stand-in that only knows its numbers)
+        return float(mesh.Volume), float(getattr(mesh, "Area", 0.0))
     points, facets = mesh.Topology
     p = np.array([(v.x, v.y, v.z) for v in points], dtype=float).reshape(-1, 3)
     f = np.array(facets, dtype=np.int64).reshape(-1, 3)
