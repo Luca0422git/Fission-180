@@ -152,16 +152,28 @@ def get(body):
     return data
 
 
-def _put(body, data, version="keep"):
+def _put(body, data, version="keep", convert=True):
     """Store the body's looks. version: "new" (a look, a map or a material given now: its
     patterns are drawn with today's arithmetic from now on), "keep" (as the body had it; a
-    body that had no looks stored starts with today's)."""
+    body that had no looks stored starts with today's). An old body moved to today's
+    arithmetic gets the map that keeps its pattern where it was (converted_map), unless
+    `convert` is False (set_map: the map given is today's already)."""
     from . import appearance_mapping
 
     try:
         before = getattr(body, PROP, "") if PROP in body.PropertiesList else ""
     except Exception:
         before = ""
+    if version == "new" and before and data.get("mapping") != appearance_mapping.VERSION:
+        try:
+            was = json.loads(before)
+        except Exception:
+            was = {}
+        if convert and legacy(was):
+            # an old body moving to today's arithmetic: its pattern stays where it was
+            moved = converted_map(body, was)
+            if moved is not None:
+                data["map"] = moved
     if version == "new" or (not before and "mapping" not in data):
         data["mapping"] = appearance_mapping.VERSION
     if not any((data.get("body"), data.get("material"), data.get("faces"), data.get("map"))):
@@ -243,7 +255,59 @@ def get_map(body):
 def set_map(body, options):
     data = get(body)
     data["map"] = dict(options or {})
-    _put(body, data, "new")
+    _put(body, data, "new", convert=False)
+
+
+def converted_map(body, data=None):
+    """The map in today's arithmetic that draws an old body's pattern where the first
+    arithmetic drew it (appearance_mapping.converted_v1, measured on the body's solid), or
+    None when it has no pattern to keep in place."""
+    from . import appearance_mapping, appearance_textures
+
+    data = get(body) if data is None else data
+    whole = data.get("body") or data.get("material")
+    looks = [whole] + [f.get("look") for f in data.get("faces") or []]
+    textured = [look for look in looks if look and look.get("texture")]
+    if not textured and not data.get("map"):
+        return None
+    try:
+        shape = body.Tip.Shape
+        box = shape.BoundBox
+    except Exception:
+        return None
+    middle = (box.Center.x, box.Center.y, box.Center.z)
+    extent = (box.XLength, box.YLength, box.ZLength)
+    facing = _facing(shape)
+    options = appearance_mapping.with_defaults(data.get("map"))
+    # a wood grain (a solid block now) can only be matched at one spot; any other pattern
+    # exactly on the side the body shows most: when the body has both, the other one wins
+    solid = None
+    woods = [appearance_textures.is_solid(look["texture"]) for look in textured]
+    if options["projection"] == "automatic" and woods and all(woods):
+        solid = appearance_mapping.solid_axes(extent)
+    return appearance_mapping.converted_v1(options, middle, extent, facing, solid)
+
+
+def _facing(shape):
+    """The design axis (signed) the solid's faces look along most, by area."""
+    totals = {}
+    for face in shape.Faces:
+        try:
+            u0, u1, v0, v1 = face.ParameterRange
+            n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            index = max(range(3), key=lambda i: abs(n[i]))
+            key = (index, 1 if n[index] >= 0 else -1)
+            totals[key] = totals.get(key, 0.0) + face.Area
+        except Exception:
+            continue
+    if not totals:
+        return (0.0, 0.0, 1.0)
+    # (ties: +Z first, the top a person looks at)
+    order = [(2, 1), (2, -1), (1, -1), (0, 1), (1, 1), (0, -1)]
+    index, sign = max(totals, key=lambda k: (round(totals[k], 6), -order.index(k)))
+    out = [0.0, 0.0, 0.0]
+    out[index] = float(sign)
+    return tuple(out)
 
 
 def legacy(data):
@@ -568,6 +632,40 @@ def replace_look(doc, key, new):
         fresh["key"] = DEFAULT_KEY
         _store_set(doc, "DefaultLook", fresh)
     return changed
+
+
+def replace_everywhere(doc, key, look):
+    """Fusion's Replace (a look dragged onto one under In This Design): every body and face
+    that shows the design's look `key` shows `look` instead: the body's or face's own look,
+    and a body that shows it from its physical material (or as the design's default look)
+    gets `look` as its Appearance, its material untouched. Returns (bodies, faces) changed."""
+    look = dict(look)
+    changed_bodies = changed_faces = 0
+    for body in bodies.list_bodies(doc):
+        data = get(body)
+        hit = False
+        if data.get("body") and data["body"].get("key") == key:
+            data["body"] = dict(look)
+            hit = True
+        elif not data.get("body"):
+            shown = data.get("material")
+            if shown is not None and shown.get("key") == key:
+                data["body"] = dict(look)
+                hit = True
+            elif shown is None and key == DEFAULT_KEY:
+                data["body"] = dict(look)
+                hit = True
+        for face in data["faces"]:
+            if (face.get("look") or {}).get("key") == key:
+                face["look"] = dict(look)
+                changed_faces += 1
+                hit = True
+        if hit:
+            _put(body, data, "new")
+            changed_bodies += 1
+    if any(item.get("key") == key for item in extra_looks(doc)) and key != look.get("key"):
+        drop_kept(doc, key)
+    return changed_bodies, changed_faces
 
 
 def duplicate(doc, key):

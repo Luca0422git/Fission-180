@@ -254,3 +254,42 @@ def install():
         _record(doc)
     _state["observer"] = _Watch()
     App.addDocumentObserver(_state["observer"])
+
+
+def in_design_units(text, doc=None):
+    """A message's "<number> mm" lengths in the design's units (design_units_core.mm_texts_in).
+    Never raises: the text as it is when anything goes wrong."""
+    try:
+        from . import design_units_core
+
+        return design_units_core.mm_texts_in(text, length_unit(doc))
+    except Exception:
+        return text
+
+
+def follow_in_labels(widget, doc):
+    """Every label of a dialog (`widget` and the labels inside it) shows the lengths of the
+    texts it is given in the design's units: its setText converts them (in_design_units).
+    For the dialogs whose messages are written in mm (the PLASTIC tools)."""
+    from .compat import QtWidgets
+
+    labels = [widget] if isinstance(widget, QtWidgets.QLabel) else []
+    try:
+        labels += list(widget.findChildren(QtWidgets.QLabel))
+    except Exception:
+        pass
+    for label in labels:
+        try:
+            if getattr(label, "_fission180_units", False):
+                continue
+            plain = label.setText
+
+            def converted(text, _plain=plain):
+                _plain(in_design_units(text, doc))
+
+            label.setText = converted
+            label._fission180_units = True
+            label.setText(label.text())  # (what it shows already)
+        except Exception:
+            continue
+

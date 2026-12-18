@@ -1,0 +1,89 @@
+{
+  "id": "sf_draft_xy_past_rim",
+  "title": "A 10 x 10 prism standing 1 mm from its base's rim, its 4 walls drafted out 12 degrees about XY: the foot overhangs the rim (FreeCAD's Draft refuses; Fission 180's own draft builds it, as Fusion does)",
+  "tags": [
+    "draft",
+    "fission180-draft",
+    "fixed-plane"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            40
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 5
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 5,
+      "geometry": [
+        {
+          "rect": [
+            29,
+            15,
+            39,
+            25
+          ]
+        }
+      ],
+      "comment": "1 mm from the rim at x = 40"
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 10
+    },
+    {
+      "op": "sf_draft",
+      "id": "d1",
+      "plane": "XY",
+      "faces": {
+        "type": "plane",
+        "along": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 4
+      },
+      "angle": -12
+    }
+  ],
+  "expect": {
+    "volume": 10046.007511619011,
+    "faces": 12,
+    "solids": 1,
+    "bbox": [
+      0,
+      0,
+      0,
+      42.18834842505033,
+      40,
+      15
+    ],
+    "source": "analytic",
+    "note": "The walls turn out about z = 0: at height z the prism's square is 10 + 2 z tan12 wide, so V = 40*40*5 + integral from 5 to 15 of (10 + 2 z tan12)^2 dz. Its foot (z = 5) lies 5 tan12 = 1.06 mm out: 0.06 mm past the rim, overhanging it (nothing is added under it). Faces: the base's bottom, 4 sides, top; the prism's 4 walls and top; the overhang's underside."
+  }
+}

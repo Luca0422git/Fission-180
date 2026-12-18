@@ -40,6 +40,8 @@ STATE = {
     "timer": None,
     "recording": True,  # VIEW > View: view changes are recorded (Fusion: on by default)
     "loop": False,
+    "speed": 1.0,  # playback speed (core.PLAY_SPEEDS); a published video is always real time
+    "clock": time.monotonic,  # (tests drive their own clock)
     "play": None,  # {"doc", "from", "t0"} while playing
     "play_timer": None,
     "camera": None,  # the view as last seen (to notice the person changing it)
@@ -404,7 +406,7 @@ def play():
     start = playhead(doc)
     if start >= length - 1e-6:
         start = 0.0
-    STATE["play"] = {"doc": doc.Name, "from": start, "t0": time.monotonic()}
+    STATE["play"] = {"doc": doc.Name, "from": start, "t0": STATE["clock"]()}
     if STATE["play_timer"] is None:
         timer = QtCore.QTimer()
         timer.setInterval(PLAY_MS)
@@ -508,6 +510,24 @@ def set_loop(on):
     _timeline_update()
 
 
+def set_speed(speed):
+    """Playback speed (0.25x to 2x); while playing it changes from the moment shown on."""
+    try:
+        speed = float(speed)
+        if speed not in core.PLAY_SPEEDS:
+            raise ValueError(speed)
+        run = STATE["play"]
+        if run is not None:  # (no jump: go on from where the playhead is now)
+            now = STATE["clock"]()
+            run["from"] = core.play_time(run["from"], now - run["t0"], STATE["speed"])
+            run["t0"] = now
+        STATE["speed"] = speed
+        log("animation: playback speed %s" % core.speed_text(speed))
+        _timeline_update()
+    except Exception as exc:
+        warn("animation playback speed: %s" % exc)
+
+
 def _play_tick():
     try:
         run = STATE["play"]
@@ -516,10 +536,10 @@ def _play_tick():
             pause()
             return
         length = duration(doc)
-        t = run["from"] + (time.monotonic() - run["t0"])
+        t = core.play_time(run["from"], STATE["clock"]() - run["t0"], STATE["speed"])
         if t >= length:
             if STATE["loop"] and length > 0:
-                run["from"], run["t0"] = 0.0, time.monotonic()
+                run["from"], run["t0"] = 0.0, STATE["clock"]()
                 set_playhead(0.0, camera=True)
                 return
             set_playhead(length, camera=True)
@@ -993,61 +1013,38 @@ def _with_components(doc):
         return False
 
 
-OFFER_NAME = "Fission180AnimationMakeComponents"
-_OFFER = {"box": None}
-
-
 def offer_components(doc):
-    """A design of plain bodies: an animation moves components (as in Fusion), so the
-    workspace offers Create Components from Bodies in one click. Returns the question box
-    (tests click it), or None when there are no bodies (then it says so)."""
+    """A design of plain bodies: an animation moves components (as in Fusion). The ANIMATION
+    TIMELINE shows a note with Create Components from Bodies (one click); here it is said
+    once next to the pointer too. Nothing modal: a workspace switch never stops on a
+    question."""
     try:
-        bodies = animation.loose_bodies(doc)
-        if not bodies:
-            commands.tell(animation.no_components_text(doc))
-            return None
-        old = _OFFER["box"]
-        if old is not None:
-            try:
-                if old.isVisible():
-                    return old
-            except Exception:
-                pass
-        box = QtWidgets.QMessageBox(Gui.getMainWindow())
-        box.setObjectName(OFFER_NAME)
-        box.setWindowTitle("Nothing to animate yet")
-        box.setIcon(QtWidgets.QMessageBox.Question)
-        box.setText(animation.no_components_text(doc))
-        make = box.addButton("Create Components from Bodies", QtWidgets.QMessageBox.AcceptRole)
-        box.addButton("Not Now", QtWidgets.QMessageBox.RejectRole)
-        box.setDefaultButton(make)
-        box.setAttribute(QtCore.Qt.WA_DeleteOnClose, False)
-        name = doc.Name
-
-        def answered(button):
-            try:
-                if button is make:
-                    _make_components(name)
-            except Exception as exc:
-                warn("Create Components from Bodies: %s" % exc)
-            finally:
-                _OFFER["box"] = None
-                box.hide()
-                box.deleteLater()
-
-        box.buttonClicked.connect(answered)
-        _OFFER["box"] = box
-        box.setModal(True)
-        box.show()
-        return box
+        commands.tell(animation.no_components_text(doc))
+        refresh()
     except Exception as exc:
         warn("animation workspace: %s" % exc)
+
+
+def components_note():
+    """The note with Create Components from Bodies (tests), or None when not shown."""
+    try:
+        from . import animation_timeline_ui
+
+        panel = animation_timeline_ui.widget()
+        bar = getattr(panel, "components_bar", None)
+        return bar if bar is not None and bar.isVisible() else None
+    except Exception:
         return None
 
 
-def offer_box():
-    """The Create Components offer on screen (tests), or None."""
-    return _OFFER["box"]
+def make_components(doc_name=None):
+    """Create Components from Bodies for the design in the workspace (the note's button)."""
+    try:
+        doc = App.getDocument(doc_name) if doc_name else _doc()
+        if doc is not None:
+            _make_components(doc.Name)
+    except Exception as exc:
+        warn("Create Components from Bodies: %s" % exc)
 
 
 def _make_components(doc_name):

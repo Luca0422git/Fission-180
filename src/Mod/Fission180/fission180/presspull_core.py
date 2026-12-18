@@ -158,7 +158,9 @@ def _closed_solid(shape):
         shells = [s for s in shape.Shells if s.isClosed()]
         if len(shells) != 1:
             return shape
-        shape = Part.Solid(shells[0])
+        from .shell_solid import solid_of
+
+        shape = solid_of(shells[0])
     elif len(shape.Solids) == 1:
         shape = shape.Solids[0]
     if shape.Volume < 0:
@@ -259,6 +261,18 @@ def _middle(face):
 
 def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     """New shape: `base` with `faces` (Part.Face objects of base) moved by `distance` mm.
+    (_press_pull does it; faces left on one freeform surface in two pieces, a side wall that
+    was continued upward, are merged back into one: face_merge.py.)"""
+    result = _press_pull(base, faces, distance, refine, report, pieces)
+    if not refine or abs(distance) < TOL:
+        return result
+    from . import face_merge
+
+    return face_merge.merge(result)
+
+
+def _press_pull(base, faces, distance, refine=True, report=None, pieces=None):
+    """New shape: `base` with `faces` (Part.Face objects of base) moved by `distance` mm.
 
     Like Fusion, the faces next to the moved ones are extended (or trimmed) to meet them:
     a sloped side keeps its slope, two pulled faces that share an edge meet in a filled
@@ -280,6 +294,8 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
             out.transformShape(place.toMatrix(), True)
         return out
     base, faces = _baked(base, faces)
+    if distance < 0:
+        check_through(base, faces, distance)
     from . import presspull_blends
 
     try:
@@ -335,6 +351,35 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
         if pieces:
             del pieces[:]
     return _move(base, faces, distance, refine, report, pieces)
+
+
+def check_through(base, faces, distance):
+    """A flat face pushed in as deep as the part reaches behind it, or deeper, goes through
+    the whole part: refused (Fusion refuses it too). The cut by its slab left whatever stood
+    outside the face's outline (a drafted side's wedge: a plate pushed 500 mm down came back
+    as a 0.9 mm sliver, "done"). How deep the part reaches is read off its bounding box (at
+    least as deep as the part: only a push that surely goes through is refused)."""
+    import itertools
+
+    box = base.BoundBox
+    corners = [
+        (x, y, z)
+        for x, y, z in itertools.product(
+            (box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax)
+        )
+    ]
+    for face in faces:
+        if type(face.Surface).__name__ != "Plane" or not face.Vertexes:
+            continue
+        n = face_normal(face)
+        p = face.Vertexes[0].Point
+        depth = max((p.x - x) * n.x + (p.y - y) * n.y + (p.z - z) * n.z for x, y, z in corners)
+        if -distance >= depth - 1e-7:
+            raise PressPullError(
+                "Pushing this face in by %g mm goes through the whole part: it is %.4g mm deep "
+                "behind the face. Use a smaller distance, between -%.4g and 0."
+                % (-distance, depth, depth)
+            )
 
 
 def _baked(base, faces):
@@ -717,8 +762,20 @@ def _on_unmoved(candidate, point, unmoved_info):
     """True if `candidate` lies on the surface of a face that stays put (it continues it)."""
     for info in unmoved_info:
         face = info[-1] if len(info) > 4 else None
-        if face is not None and _lies_on(candidate, point, face):
-            return True
+        if face is None:
+            continue
+        # on its surface, not only inside its edges (a column's side going on up a side wall
+        # extruded from the same curve continues it, as a plane's does: it is no step)
+        try:
+            u, v = face.Surface.parameter(point)
+            if (face.Surface.value(u, v) - point).Length > 1e-5:
+                continue
+            cu, cv = candidate.Surface.parameter(point)
+            if abs(face.normalAt(u, v).dot(candidate.normalAt(cu, cv))) > 0.999:
+                return True
+        except Exception:
+            if _lies_on(candidate, point, face):
+                return True
     return False
 
 

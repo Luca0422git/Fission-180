@@ -419,6 +419,11 @@ class _Gate:
     everything else does not even light up under the mouse. Rule Fillet and Full Round take
     faces only."""
 
+    # A click on a plane or axis drawn over the part is looked through by the dialog itself
+    # (BlendPanel._behind_glyph: the edge near the pointer first): selection_ui's own
+    # fall-through behind planes stays out, or the face behind was picked too
+    looks_through = True
+
     def __init__(self, panel):
         self.panel = panel
 

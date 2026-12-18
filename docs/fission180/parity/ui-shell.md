@@ -326,6 +326,51 @@ Gaps (not built, and why):
 - Environment names other than Theme, Photo Booth and Dark Sky, the grid colours, the 1-2-5
   spacing steps and the increments' defaults need a look at real Fusion.
 
+## Nothing stays held (bug hunt with real input, 2026-12-18)
+
+`hunt_navigation` drives the view through the X server (`x_input`), as a person's mouse and
+keys arrive, and checks after each case that nothing is left behind (the plain arrow, no
+button or key down, no popup) and that the view works as at the start (a middle-drag pans,
+Shift + middle-drag orbits, a click replaces the selection). Fixed on the way: a dialog that
+opens in the middle of a middle-drag, a selection box, or a Pan / Zoom Window drag takes the
+mouse and the release never reaches the view; the drag now ends at the next move with the
+button really up, and FreeCAD gets the release it missed (before: moves were swallowed and
+FreeCAD's pan pointer stayed; or FreeCAD went on holding the left button and middle-drags did
+nothing; or Pan's closed hand and Zoom Window's box stayed on the screen). Found fine: the
+wheel zooms about the pointer; Ctrl held over the marking menu and Shift over the ViewCube's
+menu, both let go while the menu is open; a pan and a selection box ended outside the window
+or over the browser; Ctrl let go in another window; a ViewCube drag ended outside the window;
+Named Views kept through save and open. `select_other_then_project` covers the Select Other
+list (the same kind of bug, fixed the same day).
+
+### Second pass (2026-12-18, `hunt_navigation_2`, real input)
+
+Checked with the real pointer and fine: the ViewCube's faces, edges, corners, the four
+triangles and two curved arrows at FRONT, the house; Section Analysis (a middle-drag pans and
+Shift + middle-drag orbits while the cut shows, Esc leaves no cut); the VIEW workspace's full
+screen (navigation works, Esc gives the window back as it was); fine wheel steps (eight
+eighth-notches zoom as one notch, a step at a time) and a touchpad's small scrolls (pan in
+small even steps); display settings through save, close and open (they are Fission 180's
+preferences, not the design's; Object Visibility holds for the session); the camera a design
+was saved with comes back when it is opened (FreeCAD keeps it in the file).
+
+Fixed on the way:
+- **Look At** with nothing selected did nothing (FreeCAD's Align to Selection); it now waits
+  for a click: a face or a plane, and the view turns straight onto it (the click selects
+  nothing); in a sketch a click on nothing turns the view onto the sketch (`look_at_ui.py`).
+  **Guess**: Fusion's Look At asks for a face when nothing is selected; the click on nothing
+  in a sketch is Fission 180's own.
+- **Each design tab keeps its selection**: FreeCAD's click clears the selection of every open
+  design, so picking in one tab emptied the others. A design going to the back keeps its
+  selection; coming to the front with it lost, it gets it back (`selection_ui._tab_changed`).
+- **The Layout Grid on a design opened again**: it was not drawn until the view moved (the
+  design kept its name and its saved camera: the grid's watch saw nothing new).
+
+For Luca to check in Fusion: whether Go to View (a named view) restores the camera type
+(Fission 180 restores the saved camera, perspective or orthographic, whatever the Camera
+setting says); whether Fusion opens a design at the camera it was saved with (Fission 180
+does, as FreeCAD); whether Fusion keeps the display settings per design or for the app.
+
 ## Look, FreeCAD's own tools (2026-10-19, Luca's list on `sf/home-cloud-ai`)
 
 | Fusion | Fission 180 |

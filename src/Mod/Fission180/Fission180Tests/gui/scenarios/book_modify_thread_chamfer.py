@@ -166,6 +166,16 @@ def c_moved():
         top.BoundBox.XLength,
     )
     h.check("no refusal shown", t.tl().refusal() == "", t.tl().refusal())
+    # the drag builds the chamfer again on the part under the thread (it took 10 to 25 s in
+    # the book run with no note): the status bar said so while it ran
+    from fission180 import timeline_ui
+
+    notes = timeline_ui.moving_notes()
+    h.check(
+        "the status bar said the steps after Thread 1 are built again",
+        any(n.startswith("Moving Thread 1:") for n in notes),
+        notes,
+    )
     h.shot("C-thread-through-chamfer")
 
 

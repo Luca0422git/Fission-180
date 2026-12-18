@@ -505,6 +505,84 @@ def break_link(component=None):
     return made
 
 
+# -- Get Latest -------------------------------------------------------------------------------
+def get_latest(component=None):
+    """Right-click a linked component > Get Latest (Fusion): its other design read again from
+    the saved file. Says what happened."""
+    from . import design_insert
+
+    if component is None:
+        for sel in _selected():
+            comp = components.component_of(sel.Object)
+            if design_insert.is_linked(comp):
+                component = comp
+                break
+    if component is None or not design_insert.is_linked(component):
+        commands.tell("Select a component inserted from another design first.")
+        return None
+    if not commands.finish_open_dialog():
+        return None
+    try:
+        changed = design_insert.get_latest(component)
+    except ValueError as exc:
+        commands.tell(str(exc))
+        return None
+    except Exception as exc:
+        warn("Get Latest failed: %s" % exc)
+        commands.tell("%s could not be brought up to date: %s" % (component.Label, exc))
+        return None
+    _refresh_browser()
+    commands.tell(
+        "%s %s"
+        % (
+            component.Label,
+            "is up to date with its design now." if changed else "was up to date already.",
+        )
+    )
+    return changed
+
+
+def open_linked(component):
+    """Right-click a linked component > Open (Fusion): its own design opens in a tab of its
+    own, to be changed there (then Get Latest here)."""
+    from . import design_insert, versions_ui
+
+    if component is None or not design_insert.is_linked(component):
+        return None
+    path = design_insert.source_path(component)
+    if not path or not os.path.isfile(path):
+        commands.tell(
+            "%s is not found (%s): put it back in the project folder, or Break Link."
+            % (
+                design_insert.design_name(getattr(component, design_insert.LINKED_FILE, "")),
+                getattr(component, design_insert.LINKED_FILE, ""),
+            )
+        )
+        return None
+    if not commands.finish_open_dialog():
+        return None
+    return versions_ui.open_design(path)
+
+
+class GetLatestCommand:
+    def GetResources(self):
+        return {
+            "MenuText": "Get Latest",
+            "ToolTip": "Bring a component inserted from another design up to date with that "
+            "design's saved file",
+            "Pixmap": ui_icon_path("update_available"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            get_latest()
+        except Exception as exc:
+            warn("Get Latest failed: %s" % exc)
+
+
 class BreakLinkCommand:
     def GetResources(self):
         return {
@@ -528,6 +606,7 @@ COMMANDS = {
     "Fission180_SaveAsDXF": SaveAsDXFCommand,
     "Fission180_SaveAsMesh": SaveAsMeshCommand,
     "Fission180_BreakLink": BreakLinkCommand,
+    "Fission180_GetLatest": GetLatestCommand,
 }
 
 try:

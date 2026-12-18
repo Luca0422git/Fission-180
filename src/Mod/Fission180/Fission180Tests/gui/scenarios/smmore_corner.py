@@ -2,7 +2,8 @@
 """SHEET METAL > MODIFY > Corner Closure the way a Fusion user does it, only real input: a
 notched plate with two edge flanges (an open corner), the MODIFY menu's Corner Closure, click
 the dominant flange's corner edge then the submissive one's: both are taken in line to half the
-rule's gap short of the corner's bisector (Symmetric Gap), Trim To Bend; Tear; Round and
+rule's gap short of the corner's bisector (Symmetric Gap) with Use Rule Defaults (the rule's
+Round relief), then Use Rule Defaults off: Trim To Bend; Tear; Round and
 Square corner reliefs; Relief Placement Tangent (refused for a Square, cuts more for a Round)
 and Vertex; Overlap with a relief refused with its reason, then Trim To Bend with a 0 gap (the
 dominant runs over the other's end); OK; the timeline's Corner Closure 1; Ctrl+Z / Ctrl+Y;
@@ -61,7 +62,10 @@ def waiting():
     h.check(
         "Round relief offered", item is not None and item.isEnabled() and item.text() == "Round"
     )
-    h.check("Trim To Bend by default", p is not None and p.value("relief") == "trim_to_bend")
+    h.check(
+        "Use Rule Defaults on (Fusion's default): the relief is the rule's, its row hidden",
+        p is not None and p.value("rule_defaults") and not p.rows["relief"][0].isVisible(),
+    )
 
 
 def click_dominant():
@@ -75,9 +79,19 @@ def click_submissive():
     h.click_edge(SUBMISSIVE)
 
 
+def rule_round():
+    """With Use Rule Defaults the closure takes the rule's Round 4 mm relief at Intersection."""
+    p = panel()
+    st.settle(p, 15000)
+    s["rule_round"] = st.volume(s["body"])
+    h.check("no message (rule defaults)", st.message(p) == "", st.message(p))
+    st.toggle(p, "rule_defaults")
+
+
 def closed():
     p = panel()
     st.settle(p)
+    h.check("own relief: Trim To Bend first", p is not None and p.value("relief") == "trim_to_bend")
     h.check(
         "submissive edge picked", p is not None and len(p.picks["submissive"]) == 1, p and p.picks
     )
@@ -121,6 +135,11 @@ def round_cut():
         "Round relief cut where the bends meet",
         s["tear"] - 40 < v < s["tear"] - 0.5,
         (v, s["tear"]),
+    )
+    h.check(
+        "the same as Use Rule Defaults (the rule's Round 4 mm at Intersection)",
+        st.close(v, s["rule_round"]),
+        (v, s["rule_round"]),
     )
     h.check(
         "relief size rows shown (rule size)",
@@ -287,8 +306,11 @@ def edit_symmetric():
         and len(p.picks["submissive"]) == 1,
     )
     h.check(
-        "Overlap and the 0 gap are back",
-        p is not None and p.value("alignment") == "overlap" and not p.value("use_rule_gap"),
+        "Overlap and the 0 gap are back, its own relief",
+        p is not None
+        and p.value("alignment") == "overlap"
+        and not p.value("use_rule_gap")
+        and not p.value("rule_defaults"),
     )
     if p:
         st.choose(p, "alignment", "Symmetric Gap")
@@ -331,6 +353,7 @@ h.run(
         waiting,
         click_dominant,
         click_submissive,
+        rule_round,
         closed,
         choose_tear,
         tear_result,

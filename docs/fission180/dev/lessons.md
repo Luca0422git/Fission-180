@@ -150,6 +150,17 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **Every filter that keeps a press must end it when the button is really up.** (2026-12-18,
+  hunt_navigation D, E, Z, real X input) A dialog that opens in the middle of a drag takes the
+  mouse: the 3D view never gets the release. The middle-drag filter (`orbit_ui`) kept its press
+  and swallowed every move after it (nothing lit up under the mouse, FreeCAD's pan pointer
+  stayed); a selection box (`selection_ui`) dropped its press but FreeCAD's navigation, which
+  had the press, still held the left button (its pointing hand stayed, a middle-drag neither
+  panned nor orbited); Pan and Zoom Window (`navigate_ui`) left the closed hand and the box on
+  the screen. A move whose buttons lack the drag's button is not enough (Qt makes up such
+  moves when a widget appears under the pointer, CI #145): ask `pointer.buttons()` (Qt's own
+  record of the real buttons), and when it is up end the drag and hand FreeCAD the release it
+  missed if it saw the press, then a move with no button and no key.
 - **A press that opens a popup never gets its release, and a release sent with Ctrl leaves
   Ctrl "held".** (2026-12-18, select_other_then_project) Select Other opens its list while the
   button is held: a person's release goes to the list (a popup takes the mouse), not to the
@@ -184,7 +195,9 @@ test there only checks that the border is asked for.
   (2026-12-17, the pictures dragged past the limit, `live_stop.py`) Two rounds of inside
   corners that overlap (two bosses' feet 10 mm apart, rounded 9 mm) build, so "two bands on one
   face must not cross" holds only for outside edges; OpenCASCADE drafts a cylinder past its
-  point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept.
+  point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept
+  (`drafting.past_point` refuses it in every way a draft is built since that day: a face whose
+  cone radius changes sign between its two ends).
   Every picture's `trouble()` is also run at sizes the step built (golden `live_blend_expect`,
   `live_shapes_check`, `live_stop_check`'s "short"): a picture may stop late, never early.
 - **After booleans of your own on a part, merge faces with OpenCASCADE's UnifySameDomain,
@@ -232,6 +245,13 @@ test there only checks that the border is asked for.
   |d| from the source (`surface_geom._folded`); a curve moved towards its centre of curvature
   by its radius or more is refused (`_check_past_centre`, the inward part only). Grep for
   every other place a curve or face is moved "sideways" before trusting OpenCASCADE's answer.
+- **`if solid.Volume < 0: solid.reverse()` after `Part.Solid(shell)` never fires.** (2026-12-18,
+  the surface bug hunt) FreeCAD's Part.Solid of a shell whose faces face in marks the shell
+  Reversed inside the solid and reports a positive volume; OpenCASCADE's later work on it goes
+  wrong (a 2 mm fillet on a stitched box: invalid, -5496.58 instead of 5974.25). The shell's own
+  Volume is signed: turn the shell over first (`shell_solid.solid_of`, used by every place that
+  makes a solid of a sewn shell). A check of a solid made from faces fillets or cuts it, not
+  only reads its volume.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
@@ -355,6 +375,17 @@ test there only checks that the border is asked for.
   or `.replace("\r", "\n")` and `re.findall`, as the unit tests do); mark progress in a file of
   your own; `strace -f -e trace=exit_group,kill` says where a process really ends
   (`Fission180Tests/headless/limit_searches_check.py` keeps many searches in one process tested).
+- **A long helical face fools OpenCASCADE three ways** (2026-12-18, threads with one face per
+  flank, `thread.py`). (1) Booleans: a face of many turns cut against a coaxial cylinder lost
+  the whole groove (M33, M36) or came out a few tenths of a percent off; faces of one turn each,
+  starting on the cylinder's seam, do not. (2) `Shape.Volume` (and so mass): FreeCAD measures
+  with at most 61 sample points along each edge and across each face's u; an edge of 40 turns
+  read 13 % off, an edge of 10 turns 1.6 %, while the shape was right (check a thread's volume
+  against `thread_core.class_removed_volume`, not against the mesh: a mesh is too coarse for an
+  M3). (3) Sewing faces that share one surface object gave a shell that "cannot be oriented";
+  sewing a `copy()` of them did not. What works: one face per turn on one shared surface for
+  the booleans, then `Part.ShapeUpgrade.UnifySameDomain` with the vertices kept
+  (`keepShapes`), so faces join and edges stay a turn long.
 
 - **A TechDraw view is drawn again only when a body it links changes.** (2026-12-17, balloons
   following their parts) Moving a component (its `App::Part` Placement) touched no body, so
@@ -410,6 +441,20 @@ test there only checks that the border is asked for.
   scenario from the replay's checkpoint (`FISSION180_REPLAY_CHECKPOINTS` / `_FROM`) wrapping
   the routes with timed log lines found it in one run; the part written with `exportBrep`
   gave the same builds headless (`fillet_search_builds_check`, counts, not seconds).
+- **OpenCASCADE's draft can loop where two drafted surfaces meet.** (2026-12-17) A cylinder
+  drafted Symmetric about its middle never came back at 2.5, 3.5, 13, 27, 40 deg... (gdb:
+  `Draft_Modification::Perform` in `IntPatch_ImpImpIntersection`, two cones mirrored about the
+  plane), while 3, 39, 42 deg took 0.1 s: a freeze at scattered values that a few spot checks
+  miss. Found by sweeping the value (90 angles, one FreeCAD per batch, a watchdog that kills it
+  and goes on after the value that hung); fixed by never asking for that intersection (each
+  side drafted on its own half of the part, `drafting._by_halves`). A watchdog must kill
+  FreeCAD's whole process group: `setsid cmd &` can fork, so `$!` is not FreeCAD and the
+  "timed out" FreeCAD keeps spinning (16 of them slowed every other test here); Python's
+  `Popen(..., start_new_session=True)` and `os.killpg` do it right.
+- **FreeCAD's Draft can give a broken solid and say "Up-to-date".** (2026-12-17) A prism's foot
+  drafted out past the rim of its base: `State` Up-to-date, the volume even right,
+  `isValid()` False. A check of a step that FreeCAD made must look at its shape, not only its
+  state (`drafting._broken`, the Draft dialog's `_sound`).
 - A profiler stopped by `signal.alarm` must raise a **BaseException**: the code under test
   catches `Exception` everywhere, swallowed the stop and ran on.
 - OpenCASCADE costs to know: `Shape.isInside` builds a classifier of the whole solid on **every
@@ -507,6 +552,16 @@ test there only checks that the border is asked for.
   (`git diff <c>^ <c> -- <files> | git apply --index`, a message naming the source commit), then
   grep the ported files for `pointer`, `vr_`, `quest_`, `flat_mode` and `touch_input`: none may be
   imported or called on the PC (2026-12-15, the port for 0.1.0-beta.4.4.0).
+- **FreeCAD's sketch trim and split do not look after a curve's helpers** (2026-12-18, the
+  sketch bug hunt). A spline's control circles and knot points and an ellipse's axes and focus
+  points are curves of their own, tied by InternalAlignment: `sketch.trim` deletes them with
+  the curve (and the dimensions on them), `sketch.split` of an ellipse leaves its axes as loose
+  construction lines, and the trim also stops at those helpers (an ellipse's axis ends). Code
+  that changes a spline or ellipse must leave its helpers out of any "did something else move"
+  check and give the pieces their helpers back (`sketch_modify_tools._helpers_before` /
+  `_helpers_after`). After a change taken back by abortTransaction a helper's own mark of its
+  role can read "None": read the role from its InternalAlignment constraint
+  (`sketch_draw_helpers.aligned_to`).
 - **Never read `edge.Curve` (or `face.Surface`) bare on edges you did not pick yourself.**
   (2026-12-15, Luca's Body1) A degenerated edge (a sphere's pole, where a revolved round runs
   into its axis) and an edge with no 3D curve raise TypeError "undefined curve type", so one
@@ -584,6 +639,11 @@ test there only checks that the border is asked for.
   named after their design ("unsaved-Unnamed" for every new design): the first autosave of a
   new design wrote over the copy a crash had left. Before writing a file keyed by a name, check
   who wrote what is there (`Recovery.copy_key`: the sidecar's session).
+
+- **`Document.Meta` is not undone.** (2026-12-18) Where the timeline's marker stands before a
+  sketch or a component was a Meta note: Ctrl+Z put the bodies' Tips back but not the note,
+  and the marker came back somewhere else. State that must follow Undo / Redo is a property of
+  an object (the design's settings object, `direct.settings`), changed inside the undo step.
 
 ## Helpers (subagents)
 

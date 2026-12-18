@@ -112,6 +112,19 @@ def _upstream(body):
     return seen
 
 
+def _roughness(points, facets):
+    """The mesh's roughness for the time estimates (mesh_fit_core.roughness), 0 when it
+    cannot be worked out."""
+    if points is None:
+        return 0.0
+    try:
+        from ... import mesh_fit_core
+
+        return mesh_fit_core.roughness(points, facets)
+    except Exception:
+        return 0.0
+
+
 def _facts(body):
     """A mesh body's numbers: triangles, size, closed or its problems, volume."""
     mesh = _mesh()
@@ -197,11 +210,15 @@ def inspect_mesh(ctx, args):
     points, facets = mesh.topology(m) if count <= core.BIG else (None, None)
     if points is not None:
         data["overview"] = core.overview(points, facets)
+    rough = _roughness(points, facets)
     data["estimates"] = {
-        "convert_prismatic_s": round(core.estimate_seconds(count, "prismatic"), 1),
+        "convert_prismatic_s": round(core.estimate_seconds(count, "prismatic", rough), 1),
+        "convert_organic_s": round(core.estimate_seconds(count, "organic", rough), 1),
         "convert_faceted_s": round(core.estimate_seconds(count, "faceted"), 1),
     }
-    data["advice"] = core.advice(info, count, body.Label)
+    if rough >= 0.25:
+        data["estimates"]["noisy"] = True
+    data["advice"] = core.advice(info, count, body.Label, rough)
     if args.get("detail") == "groups" and points is not None:
         data["groups"] = _group_rows(points, facets, groups)
     words = "%s. %s %s" % (
@@ -284,7 +301,10 @@ def convert_mesh(ctx, args):
         )
     method = args.get("method", "prismatic")
     count = facts["triangles"]
-    estimate = core.estimate_seconds(count, method)
+    rough = 0.0
+    if method != "faceted" and count <= core.BIG:
+        rough = _roughness(*_mesh().topology(m))
+    estimate = core.estimate_seconds(count, method, rough)
     if estimate > core.SLOW and not args.get("allow_slow"):
         raise UserError(
             "Not done: converting %s triangles (%s) takes %s, and Fission 180's window waits "
@@ -295,7 +315,7 @@ def convert_mesh(ctx, args):
                 _thousands(count),
                 method,
                 core.seconds_words(estimate),
-                _thousands(core.triangles_for(15.0, method)),
+                _thousands(core.triangles_for(15.0, method, rough)),
                 core.seconds_words(15.0),
             )
         )
@@ -306,7 +326,10 @@ def convert_mesh(ctx, args):
 
     def work():
         body, step = insert.convert_mesh(
-            source, "Faceted" if method == "faceted" else "Prismatic", parametric, label=name
+            source,
+            {"faceted": "Faceted", "organic": "Organic"}.get(method, "Prismatic"),
+            parametric,
+            label=name,
         )
         doc.recompute()
         shape = step.Shape
@@ -339,7 +362,7 @@ def convert_mesh(ctx, args):
     small = len(faces) - round_faces - flat
     text = (
         "Done: %s. The solid body %r (id %r): %s faces from %s triangles (%s; %d big flat "
-        "faces, %d round faces fitted, %d small flat facets of free-form or unfitted areas), "
+        "faces, %d round or smooth faces fitted, %d small flat facets of unfitted areas), "
         "%s mm3 against the mesh's %s mm3 (%s %% apart: fitted round faces follow the true "
         "surface, not the triangles cutting across it). The mesh body %s is hidden and "
         "kept%s. Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine "
@@ -351,9 +374,10 @@ def convert_mesh(ctx, args):
             body.Name,
             _thousands(len(faces)),
             _thousands(count),
-            "flat faces merged, round areas fitted"
-            if method == "prismatic"
-            else "one face per triangle",
+            {
+                "prismatic": "flat faces merged, round areas fitted",
+                "organic": "flat faces merged, round areas fitted, free-form areas smooth",
+            }.get(method, "one face per triangle"),
             flat,
             round_faces,
             small,

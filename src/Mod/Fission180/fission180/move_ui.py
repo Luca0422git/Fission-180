@@ -69,13 +69,29 @@ class Triad(BoxCarrier):
     being dragged, the angle of the turn handle): the triad carries one value box
     (taskui.BoxCarrier) and moves it to the handle last dragged or under the mouse;
     on_handle((kind, index)) tells the dialog which one that is, so it gives the box that
-    handle's field (X / Y / Z Distance or Angle)."""
+    handle's field (X / Y / Z Distance or Angle).
+
+    planes=True (the ANIMATION workspace's Transform Components) adds Fusion's plane
+    handles: a square between each two arrows, in the colour of the axis it faces;
+    dragging it moves in that plane: on_drag("plane", index, (du, dv)) with mm along the
+    plane's two axes (AXES[(index + 1) % 3], AXES[(index + 2) % 3]) since the press."""
+
+    PLANE_SPAN = (0.10, 0.28)  # a plane square from/to these parts of an arrow's length (inside
+    # the turn handles' arcs and discs, clear of the arrows)
 
     POLL_MS = 30
     GRAB_PIXELS = 9.0
 
     def __init__(
-        self, view, center, size, turns=True, on_drag=None, on_release=None, on_handle=None
+        self,
+        view,
+        center,
+        size,
+        turns=True,
+        on_drag=None,
+        on_release=None,
+        on_handle=None,
+        planes=False,
     ):
         from pivy import coin
 
@@ -87,6 +103,7 @@ class Triad(BoxCarrier):
         # no longer used; self.size is that length in mm now.
         self.size_hint = float(size)
         self.turns = turns
+        self.planes = planes
         self.on_drag = on_drag
         self.on_release = on_release
         self.on_handle = on_handle
@@ -121,6 +138,8 @@ class Triad(BoxCarrier):
             self.materials[("move", i)] = self._arrow(coin, i)
             if turns:
                 self.materials[("turn", i)] = self._turn_handle(coin, i)
+            if planes:
+                self.materials[("plane", i)] = self._plane_square(coin, i)
         self._paint()
         self.set_center(self.center)
         view.getSceneGraph().addChild(self.root)
@@ -206,6 +225,34 @@ class Triad(BoxCarrier):
         self.shapes.addChild(sep)
         return _TurnPaint(arc, disc_paint, COLORS[index])
 
+    def square_corners(self, index, size=None):
+        """A plane handle's four corners relative to the centre (mm; `size`: another
+        length for an arrow, e.g. pixels)."""
+        u, v = self._frame(index)
+        r = self.size if size is None else size
+        a, b = self.PLANE_SPAN
+        return [u * (r * x) + v * (r * y) for x, y in ((a, a), (b, a), (b, b), (a, b))]
+
+    def _plane_square(self, coin, index):
+        """Plane handle `index` (the plane facing axis `index`): a see-through square in its
+        axis colour (pixels)."""
+        sep = coin.SoSeparator()
+        material = coin.SoMaterial()
+        material.transparency.setValue(0.45)
+        sep.addChild(material)
+        hints = coin.SoShapeHints()
+        hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING  # (both sides lit)
+        sep.addChild(hints)
+        coords = coin.SoCoordinate3()
+        corners = self.square_corners(index, handle_look.core.TRIAD_PX)
+        coords.point.setValues(0, 4, [(p.x, p.y, p.z) for p in corners])
+        sep.addChild(coords)
+        face = coin.SoFaceSet()
+        face.numVertices.setValue(4)
+        sep.addChild(face)
+        self.shapes.addChild(sep)
+        return _SquarePaint(material, COLORS[index])
+
     def ball(self, index, radius=None):
         """Where a turn handle's disc is, relative to the centre (mm)."""
         u, v = self._frame(index)
@@ -266,6 +313,8 @@ class Triad(BoxCarrier):
     def use(self, handle):
         """Make `handle` ((kind, index)) the one the value box sits beside."""
         if not handle or handle == self.in_use:
+            return
+        if handle[0] == "plane":  # (two values: the box stays beside the arrow it was at)
             return
         if handle[0] == "turn" and not self.turns:
             return
@@ -359,7 +408,28 @@ class Triad(BoxCarrier):
             d = math.hypot(px - bx, py - by)
             if d <= disc_reach and (best is None or d < best[0]):
                 best = (d, ("turn", i))
+        if self.planes:
+            for i in range(3):
+                square = [self._screen(self.center + p) for p in self.square_corners(i)]
+                if _inside((px, py), square):
+                    d = self.GRAB_PIXELS * 0.5  # (an arrow right at the mouse still wins)
+                    if best is None or d < best[0]:
+                        best = (d, ("plane", i))
         return best[1] if best else None
+
+    def _in_plane(self, position, index):
+        """(mm along the plane's two axes) where the mouse ray meets plane handle `index`'s
+        plane through the centre, or None when the plane is edge-on."""
+        axis = AXES[index]
+        _, direction = profile_pick.mouse_ray(self.view, tuple(position))
+        if abs(direction.dot(axis)) < 0.15:
+            return None
+        hit = profile_pick.ray_plane(self.view, tuple(position), self._origin(), axis)
+        if hit is None:
+            return None
+        w = hit[0] - self._origin()
+        u, v = self._frame(index)
+        return (w.dot(u), w.dot(v))
 
     def _along(self, position, index):
         """mm along axis `index` (from the centre) closest to the mouse ray, or None when the
@@ -406,9 +476,14 @@ class Triad(BoxCarrier):
                     return
                 self._drag_center = App.Vector(self.center)
                 kind, index = handle
-                start = (
-                    self._along(position, index) if kind == "move" else self._angle(position, index)
-                )
+                if kind == "plane":
+                    start = self._in_plane(position, index)
+                else:
+                    start = (
+                        self._along(position, index)
+                        if kind == "move"
+                        else self._angle(position, index)
+                    )
                 if start is None:
                     return
                 self._drag = handle
@@ -449,7 +524,18 @@ class Triad(BoxCarrier):
                 return
             self._last_event = time.time()
             kind, index = self._drag
-            if kind == "move":
+            if kind == "plane":
+                value = self._in_plane(position, index)
+                if value is not None:
+                    self._pending = (
+                        kind,
+                        index,
+                        (
+                            increments.linear(value[0] - self._start[0]),
+                            increments.linear(value[1] - self._start[1]),
+                        ),
+                    )
+            elif kind == "move":
                 value = self._along(position, index)
                 if value is not None:
                     # Incremental Move (navigation bar): in steps of the increment
@@ -537,6 +623,31 @@ class Triad(BoxCarrier):
         except Exception:
             pass
         self.drop_box()
+
+
+class _SquarePaint:
+    """A plane handle's paint: its axis colour, the hover colour while hot."""
+
+    def __init__(self, material, colour):
+        self.material = material
+        self.colour = colour
+        self.set(False)
+
+    def set(self, hot):
+        rgb = tuple(HOVER if hot else self.colour)
+        self.material.diffuseColor.setValue(*rgb)
+        self.material.emissiveColor.setValue(*[c * 0.6 for c in rgb])
+
+
+def _inside(point, polygon):
+    """Whether a screen point lies inside a (convex or not) polygon."""
+    x, y = point
+    inside = False
+    for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y1 > y) != (y2 > y):
+            if x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+    return inside
 
 
 class _TurnPaint:

@@ -90,7 +90,7 @@ def aligned_to(sketch, main):
     roles = {}
     try:
         helpers = {
-            c.First
+            c.First: _role_of(c)
             for c in sketch.Constraints
             if c.Type == "InternalAlignment" and c.Second == main and c.First >= 0
         }
@@ -99,10 +99,27 @@ def aligned_to(sketch, main):
         facades = sketch.GeometryFacadeList
         for i in sorted(helpers):
             role = str(getattr(facades[i], "InternalType", "") or "")
+            if role in ("", "None"):
+                # (a curve's own mark can be lost where its constraint still says it: after a
+                # trim taken back, the sketch bug hunt, 2026-12-18)
+                role = helpers[i] or role
             roles.setdefault(role, []).append(i)
     except Exception as exc:
         warn("sketch helpers: %s" % exc)
     return roles
+
+
+def _role_of(constraint):
+    """The role an InternalAlignment constraint gives its curve ("EllipseMajorDiameter",
+    "BSplineControlPoint"...), from FreeCAD's own name of it ("<Constraint
+    'InternalAlignment:EllipseMajorDiameter'>"), or ""."""
+    try:
+        text = repr(constraint)
+        if "InternalAlignment:" not in text:
+            return ""
+        return text.split("InternalAlignment:", 1)[1].split("'", 1)[0].strip()
+    except Exception:
+        return ""
 
 
 # -- changing ---------------------------------------------------------------------------------

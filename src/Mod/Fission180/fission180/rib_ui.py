@@ -7,7 +7,10 @@ Side) and fills, in the sketch plane, from the curve to the part (Depth Options 
 the Depth. Web: click open sketch curves (a network); each is the Thickness thick in the
 sketch plane and grows down to the next faces or the Depth; Extend Curves carries free ends
 on to the part. Flip Direction turns the growing side round. The blue arrows set the
-thickness and (with Depth) the depth by dragging. Problems are shown in the dialog.
+thickness and (with Depth) the depth by dragging. Draft Angle tilts the sides along the
+Pull Direction (a plane or flat face clicked in its box; empty: from the part to the curve),
+Thickness At says where the Thickness is measured, Fillet Radius rounds where the rib
+meets the part. Problems are shown in the dialog.
 """
 
 import FreeCAD as App
@@ -24,6 +27,36 @@ safe = curve_pick.safe("rib")
 
 SIDE_LABELS = [("Symmetric", "symmetric"), ("One Side", "one_side")]
 DEPTH_LABELS = [("To Next", "to_next"), ("Depth", "depth")]
+AT_LABELS = [("Bottom", "bottom"), ("Top", "top")]
+
+
+def _face_before(feature, short):
+    """The same flat face on the part before the rib (the step's own faces show the part
+    with the rib, and a step cannot depend on itself): (base feature, face name) or
+    (None, "")."""
+    base = feature.BaseFeature
+    try:
+        face = feature.Shape.getElement(short)
+        if base is None or face.Surface.__class__.__name__ != "Plane":
+            return None, ""
+        normal = face.normalAt(*face.Surface.parameter(face.CenterOfMass))
+        point = face.CenterOfMass
+        for i, other in enumerate(base.Shape.Faces):
+            if other.Surface.__class__.__name__ != "Plane":
+                continue
+            n = other.normalAt(*other.Surface.parameter(other.CenterOfMass))
+            if n.getAngle(normal) < 1e-6 and abs((point - other.CenterOfMass).dot(n)) < 1e-6:
+                return base, "Face%d" % (i + 1)
+    except Exception:
+        pass
+    return None, ""
+
+
+def _pull_text(ref):
+    if not ref or ref[0] is None:
+        return ""
+    obj, sub = ref
+    return "%s (%s)" % (sub, obj.Label) if sub else obj.Label
 
 
 def selected():
@@ -74,6 +107,7 @@ class RibPanel(Panel):
         self.observer = None
         self._quiet = False
         self._shown = []
+        self.active = "curves"
         if feature is not None:
             try:
                 self.refs, read = rib.read(feature)
@@ -153,12 +187,38 @@ class RibPanel(Panel):
         self.extend.setObjectName("Fission180Rib_extend")
         self.extend.setToolTip("Carry the free ends of the curves on until they meet the part")
         form.addRow("", self.extend)
+        # plastic: draft and base fillet (Fusion's Rib / Web with the plastic tools)
+        self.draft = DistanceField(self.options["draft_angle"], unit="deg", on_change=self._value_typed)
+        self.draft.widget.setObjectName("Fission180Rib_draft")
+        form.addRow("Draft Angle", self.draft.widget)
+        self.pull = SelectionField(self, "pull", "From the part to the curve")
+        self.pull.button.setObjectName("Fission180Rib_pull")
+        self.pull.clear.setObjectName("Fission180Rib_clear_pull")
+        self.pull.button.setToolTip(
+            "The way the mould comes off: click this box, then a plane or a flat face"
+        )
+        self.pull_label = QtWidgets.QLabel("Pull Direction")
+        form.addRow(self.pull_label, self.pull.widget)
+        self.flip_pull = curve_pick.checkbox("Flip Pull", self.options["flip_pull"])
+        self.flip_pull.setObjectName("Fission180Rib_flip_pull")
+        form.addRow("", self.flip_pull)
+        self.thickness_at = curve_pick.combo(AT_LABELS, self.options["thickness_at"])
+        self.thickness_at.setObjectName("Fission180Rib_thickness_at")
+        self.thickness_at.setToolTip(
+            "Where the Thickness is measured: at the bottom (where it meets the part) or the top"
+        )
+        self.at_label = QtWidgets.QLabel("Thickness At")
+        form.addRow(self.at_label, self.thickness_at)
+        self.fillet = DistanceField(self.options["fillet"], on_change=self._value_typed)
+        self.fillet.widget.setObjectName("Fission180Rib_fillet")
+        form.addRow("Fillet Radius", self.fillet.widget)
         self.finish_layout()
         lines = self.message.fontMetrics().lineSpacing()
         self.message.setMinimumHeight(lines * 3 + 4)
         self.side.currentIndexChanged.connect(self._value_typed)
         self.depth_type.currentIndexChanged.connect(self._value_typed)
-        for box in (self.flip_side, self.flip, self.extend):
+        self.thickness_at.currentIndexChanged.connect(self._value_typed)
+        for box in (self.flip_side, self.flip, self.extend, self.flip_pull):
             box.toggled.connect(self._value_typed)
 
     def _show_options(self):
@@ -172,17 +232,28 @@ class RibPanel(Panel):
             self.flip.setChecked(self.options["flip"])
             self.extend.setChecked(self.options["extend"])
             self.chain.setChecked(self.options["chain"])
+            self.draft.set_value(self.options["draft_angle"])
+            self.flip_pull.setChecked(self.options["flip_pull"])
+            curve_pick.set_combo(self.thickness_at, self.options["thickness_at"])
+            self.fillet.set_value(self.options["fillet"])
+            self.pull.set_text(_pull_text(self.options.get("pull")))
         finally:
             self._quiet = False
         self._update_visibility()
 
     def _update_visibility(self):
         depth = self.depth_type.currentData() == "depth"
+        drafted = float(self.draft.value()) > 0
         for widget, show in (
             (self.flip_side, self.side.currentData() == "one_side"),
             (self.depth_label, depth),
             (self.depth.widget, depth),
             (self.extend, self.kind == "web"),
+            (self.pull_label, drafted),
+            (self.pull.widget, drafted),
+            (self.flip_pull, drafted),
+            (self.at_label, drafted),
+            (self.thickness_at, drafted),
         ):
             widget.setVisible(show)
 
@@ -196,14 +267,47 @@ class RibPanel(Panel):
         self.options["extend"] = bool(self.extend.isChecked())
         self.options["chain"] = bool(self.chain.isChecked())
         self.options["kind"] = self.kind
+        self.options["draft_angle"] = float(self.draft.value())
+        self.options["flip_pull"] = bool(self.flip_pull.isChecked())
+        self.options["thickness_at"] = self.thickness_at.currentData()
+        self.options["fillet"] = float(self.fillet.value())
 
     # -- the selection box -------------------------------------------------------------------------
     def activate(self, name):
-        self.field.set_active(True)
+        self.active = name
+        self.field.set_active(name == "curves")
+        self.pull.set_active(name == "pull")
 
     def clear_field(self, name):
+        if name == "pull":
+            self.options["pull"] = None
+            self.pull.set_text("")
+            self.activate("curves")
+            self._changed(new_geometry=True)
+            return
         self.refs = []
         self._picks_changed()
+
+    def _pull_picked(self, obj, short):
+        """A click while the Pull Direction box takes them: a plane, or a flat face."""
+        from . import drafting
+
+        if short and not short.startswith("Face"):
+            return
+        if short and self.target is not None and obj is self.target:
+            obj, short = _face_before(self.target, short)
+            if obj is None:
+                self.message.setText("⚠ Pull direction: pick a flat face of the part, or a plane.")
+                return
+        try:
+            drafting.plane_frame((obj, short))
+        except drafting.DraftError as exc:
+            self.message.setText("⚠ Pull direction: %s" % exc)
+            return
+        self.options["pull"] = (obj, short)
+        self.pull.set_text(_pull_text(self.options["pull"]))
+        self.activate("curves")
+        self._changed(new_geometry=True)
 
     # -- start --------------------------------------------------------------------------------------------
     def _start(self):
@@ -255,6 +359,9 @@ class RibPanel(Panel):
             if any(_dragging(a) for a in self.arrows.values()):
                 return
             for obj, short in picks:
+                if self.active == "pull":
+                    self._pull_picked(obj, short)
+                    break
                 self._picked(obj, short)
         except Exception as exc:
             warn("%s pick: %s" % (self.title, exc))

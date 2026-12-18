@@ -178,6 +178,10 @@ def catch_up(doc):
     if _HELD.pop(name, None) is None:
         return False
     recompute(doc)
+    from . import timeline_ops
+
+    if timeline_ops.mend_drafts(doc):  # a Draft the change broke: mended in this undo step
+        recompute(doc)
     return True
 
 
