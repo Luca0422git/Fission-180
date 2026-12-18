@@ -25,6 +25,7 @@ HOVER_MS = 30  # the pointer's moves are looked at this often at most
 COLOUR = (0.55, 0.72, 0.95)
 TRANSPARENCY = 0.55
 _NODES_KEPT = 8
+FAR = 1.0e6  # mm: "beyond the end of the axis" for any part
 
 
 def start(panel):
@@ -153,18 +154,51 @@ class PointerPreview:
             at = hole.snap_to_face(face, point)
             return dict(kept[2], center=App.Vector(at), face_point=App.Vector(at))
         if kept[0] == "round":
-            # a hole's wall or a shaft: the opening or end nearest the pointer
-            return hardware.spot(obj, short, point, skip=self.panel._own_parts())
+            # a hole's wall or a shaft's side: the opening or end nearer the pointer along
+            # the axis (what a click takes); both were read once
+            axis = kept[2]
+            return min(kept[1], key=lambda p: abs((point - p["center"]).dot(axis)))
         return kept[1]
 
     def _read(self, obj, short, point):
+        """What a place on (obj, short) needs, read once: a flat face (the place follows the
+        pointer on it); a hole's wall or a shaft's side (its place at each of its two
+        openings or ends: reading a hole on a part with hundreds of them takes a while, and
+        the pointer moves every few milliseconds); anything else (a round edge, a screw, a
+        sketch point) is one place."""
+        ends = hardware_place.hole_ends(obj, short) if short.startswith("Face") else []
+        if ends:  # a hole's wall: read once for its two openings
+            return ("round", ends, App.Vector(ends[0]["normal"]))
         place = hardware.spot(obj, short, point, skip=self.panel._own_parts())
         if short.startswith("Face") and not place.get("rim") and not place.get("sketch"):
             face = hardware_place.global_shape(obj).getElement(short)
             return ("flat", face, place)
         if short.startswith("Face") and place.get("rim") and not place.get("fastener"):
-            return ("round", None, place)
+            return ("round", self._ends(obj, short, place), App.Vector(place["normal"]))
         return ("fixed", place, None)
+
+    def _ends(self, obj, short, place):
+        """The places of a hole's wall (or a shaft's side) at its two openings (ends): the
+        one read, and the other read once with the pointer far beyond the other end of the
+        axis (a hole's place faces out of its opening: the other one lies behind it)."""
+        axis = App.Vector(place["normal"])
+        centre = App.Vector(place["center"])
+        if place.get("is_hole"):
+            found = hardware_place.hole_ends(obj, short)  # the hole read once for both
+            if found:
+                return found
+        ends = [place]
+        for sign in (-1.0, 1.0):
+            try:
+                other = hardware.spot(
+                    obj, short, centre + axis * (sign * FAR), skip=self.panel._own_parts()
+                )
+            except core.HardwareError:
+                continue
+            if (other["center"] - centre).Length > 1e-9:
+                ends.append(other)
+                break
+        return ends
 
     def options_for(self, place):
         """The options the part would have at `place` (what a click there would set)."""

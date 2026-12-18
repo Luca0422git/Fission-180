@@ -898,6 +898,30 @@ class OntoScrewTests(unittest.TestCase):
         # the countersink leaves no material right under the head: the plate starts lower
         self.assertAlmostEqual(core.stack_end([(1.2, 6.0)]), 6.0)
 
+    def test_a_washer_goes_where_the_click_says_unless_chosen(self):
+        washer = {"standard": "iso7089"}
+        self.assertEqual(core.stack_side(washer, "head"), "head")
+        self.assertEqual(core.stack_side(washer, "tip"), "tip")
+        self.assertEqual(core.stack_side(washer, None), "tip")
+        self.assertEqual(core.stack_side(dict(washer, stack="head"), "tip"), "head")
+        self.assertEqual(core.stack_side(dict(washer, stack="tip"), "head"), "tip")
+
+    def test_a_nut_always_goes_at_the_end(self):
+        for stack in ("auto", "head", "tip"):
+            nut = {"standard": "iso4032", "stack": stack}
+            self.assertEqual(core.stack_side(nut, "head"), "tip")
+
+    def test_no_washer_under_a_countersunk_head(self):
+        self.assertIn("countersunk", core.under_head_problem({"standard": "iso10642"}))
+        self.assertIn("countersunk", core.under_head_problem({"standard": "asme_fhcs"}))
+        for standard in ("iso4762", "iso7380", "iso4017", "iso7045", "iso7379"):
+            self.assertEqual(core.under_head_problem({"standard": standard}), "", standard)
+
+    def test_a_washer_s_side_is_kept_with_its_options(self):
+        self.assertEqual(core.with_defaults({"stack": "head"})["stack"], "head")
+        self.assertEqual(core.with_defaults({"stack": "sideways"})["stack"], "auto")
+        self.assertEqual(core.with_defaults({})["stack"], "auto")
+
     def test_nothing_around_the_shank_puts_it_under_the_head(self):
         self.assertEqual(core.stack_end([]), 0.0)
         self.assertEqual(core.stack_end([(-4.0, 0.0)]), 0.0)  # all of it above the head

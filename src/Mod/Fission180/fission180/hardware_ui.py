@@ -49,7 +49,8 @@ WAITING = hardware_place.WAITING
 SKETCH_POINT_PX = 6  # a click this near the sketch point shown under the pointer takes it
 AT_ORIGIN = "Nothing clicked yet: OK puts it at the origin and opens Move."
 # start fresh on every insert
-NOT_KEPT = ("flip", "make_hole", "sink_head", "seat", "offset", "manual_sink")
+NOT_KEPT = ("flip", "make_hole", "sink_head", "seat", "offset", "manual_sink", "stack")
+SIDES = (("Under the head", "head"), ("At the end", "tip"))  # a washer on a screw
 
 
 def _safe(method):
@@ -248,6 +249,14 @@ class HardwarePanel(Panel):
         self.similar.setObjectName("Fission180Hardware_similar")
         self.similar.setToolTip("Fill every hole of the same size that opens on the same face")
         form.addRow("", self.similar)
+        self.side = common.combo(SIDES, "tip")
+        self.side.setObjectName("Fission180Hardware_side")
+        self.side.setToolTip(
+            "Where on the screw the washer goes: under its head (the screw moves out by the "
+            "washer's thickness) or at its end, past the parts it holds"
+        )
+        self.side_label = QtWidgets.QLabel("On the screw")
+        form.addRow(self.side_label, self.side)
         self.flip = QtWidgets.QCheckBox("Flip")
         self.flip.setObjectName("Fission180Hardware_flip")
         self.flip.setToolTip("Turn the part round on its axis")
@@ -313,6 +322,7 @@ class HardwarePanel(Panel):
         for box in (self.flip, self.modeled, self.joint):
             box.toggled.connect(self._changed)
         self.make_hole.toggled.connect(self._hole_toggled)
+        self.side.currentIndexChanged.connect(self._side_changed)
         self.sink.toggled.connect(self._sink_toggled)
         self.similar.toggled.connect(self._similar_toggled)
 
@@ -356,6 +366,7 @@ class HardwarePanel(Panel):
             common.set_combo(self.hole_depth, o["hole_depth"])
             self.clearance.set_value(float(o["clearance"]))
             self.joint.setChecked(bool(o["joint"]))
+            common.set_combo(self.side, "head" if o["stack"] == "head" else "tip")
         finally:
             self._quiet = False
         self._update_visibility()
@@ -378,6 +389,7 @@ class HardwarePanel(Panel):
             (self.hole_depth, self.hole_depth_label): hole_on and screw,
             (self.clearance.widget, self.clearance_label): hole_on and kind == "magnet",
             (self.hint,): not self.picks and not self.editing,
+            (self.side, self.side_label): kind == "washer" and self._on_screw(),
         }
         for widgets, visible in shown.items():
             for widget in widgets:
@@ -566,6 +578,22 @@ class HardwarePanel(Panel):
             self._add_similar(self.picks[0][0], self.place0)
         elif not on and len(self.picks) > 1:
             self.picks = self.picks[:1]  # only the one clicked
+        self._rebuild()
+
+    def _on_screw(self):
+        return self.place0 is not None and bool(self.place0.get("fastener"))
+
+    @_safe
+    def _side_changed(self, *_):
+        if self._quiet:
+            return
+        self.options["stack"] = self.side.currentData()
+        if self.options["stack"] == "head" and self._on_screw():
+            problem = core.under_head_problem(self.place0["fastener"])
+            if problem:
+                self.options["stack"] = "tip"
+                self.note = problem
+                self._show_options()
         self._rebuild()
 
     @_safe
@@ -807,8 +835,14 @@ class HardwarePanel(Panel):
         )
 
     def _add_similar(self, obj, place):
-        """Fusion's Select Similar: the other holes like this one on the same face."""
+        """Fusion's Select Similar: the other holes like this one on the same face; on a
+        screw, every other screw of that insert (Fusion's fastener group)."""
         try:
+            if place.get("fastener"):
+                for pick in hardware_place.similar_screws(obj, place):
+                    if not any(self._same_place(p, pick) for p in self.picks):
+                        self.picks.append(pick)
+                return
             for sub, centre in hardware_place.similar(obj, place):
                 pick = (obj, sub, App.Vector(centre))
                 if not any(self._same_place(p, pick) for p in self.picks):
@@ -826,6 +860,12 @@ class HardwarePanel(Panel):
             self.note = ""
             try:
                 self.options = core.fit_to_fastener(o, place["fastener"])
+                # the click decides (on the head: under it); the choice can change it after
+                side = core.stack_side(dict(self.options, stack="auto"), place.get("side"))
+                problem = core.under_head_problem(place["fastener"]) if side == "head" else ""
+                if problem:
+                    side, self.note = "tip", problem
+                self.options["stack"] = side
             except core.HardwareError as exc:
                 self.note = str(exc)
             if place.get("too_short"):
@@ -923,6 +963,8 @@ class HardwarePanel(Panel):
         obj, short, _point = self.picks[0]
         owner = hole.owner_body(obj) if obj.TypeId != "PartDesign::Body" else obj
         where = owner.Label if owner is not None else obj.Label
+        if len(self.picks) > 1 and self._on_screw():
+            return "%d screws" % len(self.picks)
         if len(self.picks) > 1:
             return "%d holes (%s)" % (len(self.picks), where)
         if self.place0 is not None and self.place0.get("fastener"):

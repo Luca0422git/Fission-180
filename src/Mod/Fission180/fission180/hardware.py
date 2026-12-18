@@ -55,10 +55,23 @@ RUBBER = ("Rubber (NBR)", "nylon", 1.2)  # name, the library material it is made
 raw_solid = hardware_shapes.raw_solid
 
 
-def spot(obj, sub, point=None, skip=()):
+def spot(obj, sub, point=None, skip=(), stack="auto", lifted=None):
     """Where a click puts a part (hardware_place.spot); `skip`: the part's own components,
-    left out of a screw's stack when a nut or a washer goes onto it."""
-    return hardware_place.spot(obj, sub, point, skip)
+    left out of a screw's stack when a nut or a washer goes onto it; `stack`: the side of a
+    screw a washer goes on; `lifted`: how far this part moved screws out ({step: mm})."""
+    return hardware_place.spot(obj, sub, point, skip, stack, lifted)
+
+
+def _stack(options):
+    """The side of a screw the part goes on: a washer's choice ("auto": by the click), "tip"
+    for everything else (a nut never goes under the head)."""
+    o = core.with_defaults(options)
+    return o["stack"] if o["kind"] == "washer" else "tip"
+
+
+def _lifted(meta):
+    lift = meta.get("lift") or {}
+    return {lift["screw"]: float(lift.get("by", 0.0))} if lift.get("screw") else {}
 
 
 # -- the solids ------------------------------------------------------------------------------------
@@ -394,10 +407,14 @@ def fit_to_place(options, place, given=()):
     (kept as they are). A flat face changes nothing."""
     o = core.with_defaults(options)
     if place.get("fastener"):
-        # onto a screw: the screw's thread size, no hole, nothing sunk
+        # onto a screw: the screw's thread size (whatever size was asked: it must fit the
+        # thread), no hole, nothing sunk; a washer under its head or at its end
         fitted = core.fit_to_fastener(o, place["fastener"])
-        if "size" in given and o["size"] in core.sizes(fitted["standard"]):
-            fitted["size"] = o["size"]
+        fitted["stack"] = core.stack_side(fitted, place.get("side"))
+        if fitted["stack"] == "head":
+            problem = core.under_head_problem(place["fastener"])
+            if problem:
+                raise HardwareError(problem)
         return core.check(fitted)
     if not place.get("rim"):
         return o
@@ -433,6 +450,57 @@ def fit_to_place(options, place, given=()):
             },
         )
     return core.check(o)
+
+
+# -- a washer under a screw's head (Fusion's top stack) ------------------------------------------
+# The washer goes where the underside of the head was and the screw moves out along its axis
+# by the washer's thickness (its Offset: every occurrence of the screw is the same part, so
+# each one moves out and the washer goes under each head: "All holes like it" puts it on all
+# of them). The washer remembers it ("lift": the screw's step and how far), so a change of
+# its place or size, Cancel (the dialog's undo step) or deleting it puts the screw back.
+def _lift_wanted(place, options):
+    """(the screw's step name, mm) a part at `place` moves a screw out by, or (None, 0)."""
+    o = core.with_defaults(options)
+    if place is None or place.get("side") != "head" or not place.get("screw"):
+        return None, 0.0
+    if o["kind"] != "washer":
+        return None, 0.0
+    return place["screw"], float(core.extent(o)[1])
+
+
+def _lift(doc, name, by):
+    screw = doc.getObject(name or "")
+    if screw is None or not is_hardware(screw) or abs(by) < 1e-12:
+        return
+    meta = load_meta(screw)
+    options = dict(meta.get("options", {}))
+    options["offset"] = round(float(options.get("offset", 0.0) or 0.0) + by, 9)
+    meta["options"] = options
+    _save_meta(screw, meta)
+    screw.touch()
+    mark_threads(screw)
+    part = component_of(screw)
+    log(
+        "hardware: %s moved %s by %g mm (a washer under its head)"
+        % (part.Label if part is not None else screw.Label, "out" if by > 0 else "back", abs(by))
+    )
+
+
+def _set_lift(feature, meta, place, options):
+    """Move the screw a washer goes under the head of out by its thickness (and a screw it
+    left back in). Changes meta["lift"]."""
+    doc = feature.Document
+    screw, by = _lift_wanted(place, options)
+    old = meta.get("lift") or {}
+    was = float(old.get("by", 0.0) or 0.0)
+    if old.get("screw") == screw and abs(was - by) < 1e-9:
+        return
+    if old.get("screw"):
+        _lift(doc, old["screw"], -was)
+    meta["lift"] = None
+    if screw:
+        _lift(doc, screw, by)
+        meta["lift"] = {"screw": screw, "by": by}
 
 
 # -- the hole --------------------------------------------------------------------------------------
@@ -584,9 +652,10 @@ def _set_more(feature, meta, picks, options):
     wanted = core.hole_options(options)
     kept = []
     own = occurrences(feature)
+    lifted = _lifted(meta)
     try:
         for i, pick in enumerate(picks):
-            place = spot(*pick, skip=own)
+            place = spot(*pick, skip=own, stack=_stack(options), lifted=lifted)
             record = have[i] if i < len(have) else {}
             part = _named(doc, record.get("part"), components.is_component)
             if part is None:
@@ -616,7 +685,12 @@ def make(doc, pick, options, more=None):
     if pick is None:
         # no hole, no counterbore to sit in: the part's own frame stands at the origin
         options = core.check(dict(options, make_hole=False, sink_head=False, seat=None))
-    place = spot(*pick) if pick is not None else None
+    place = spot(*pick, stack=_stack(options)) if pick is not None else None
+    if place is not None and place.get("fastener"):
+        # the side the click chose is kept: the screw moves when a washer goes under its head
+        options = core.check(dict(options, stack=core.stack_side(options, place["side"])))
+        if options["stack"] == "head" and core.under_head_problem(place["fastener"]):
+            raise HardwareError(core.under_head_problem(place["fastener"]))
     body_target = place["body"] if place is not None else None
     parent = _parent_for_new(doc, body_target)
     label = _unique_label(doc, core.name(options))
@@ -646,6 +720,7 @@ def make(doc, pick, options, more=None):
         meta["hole"] = made.Name if made is not None else None
         if more:
             _set_more(feature, meta, more, options)
+        _set_lift(feature, meta, place, options)
         _save_meta(feature, meta)
     _material(body, options)
     _look(body, options)
@@ -676,7 +751,13 @@ def update(feature, pick=None, options=None, more=None):
         pick = pick_of(feature)
         if pick is None and not at_origin(feature):
             raise HardwareError("The face it was placed on is gone. Click a new place.")
-    place = spot(*pick, skip=occurrences(feature)) if pick is not None else None
+    own = occurrences(feature)
+    stack, lifted = _stack(merged), _lifted(meta)
+    place = spot(*pick, skip=own, stack=stack, lifted=lifted) if pick is not None else None
+    if place is not None and place.get("side") == "head" and place.get("fastener"):
+        problem = core.under_head_problem(place["fastener"])
+        if problem:
+            raise HardwareError(problem)
     component = component_of(feature)
     old_hole = hole_of(feature)
     made = _place_hole(place, core.hole_options(merged), old_hole)
@@ -699,6 +780,7 @@ def update(feature, pick=None, options=None, more=None):
     if place is None:
         more = []
     _set_more(feature, meta, more, merged)
+    _set_lift(feature, meta, place, merged)
     try:
         _drop_moved_joints(feature, meta)
     except Exception as exc:
@@ -736,6 +818,10 @@ def remove(feature, own_step=True):
     doc = feature.Document
     meta = load_meta(feature)
     _drop_joints(feature, meta, keep=())
+    try:
+        _set_lift(feature, meta, None, meta.get("options", {}))  # its screw back in
+    except Exception as exc:
+        warn("hardware: %s" % exc)
     for record in meta.get("more", []):
         _drop_occurrence(doc, record)
     made = hole_of(feature)
@@ -824,12 +910,16 @@ def _point_origin(target, pick, place):
 
 def _edge_origin(target, place, pick=None):
     """(pick, snap) of the joint origin on the holed part: the centre of the place's round
-    edge (a screw's, for a nut or a washer on it); on a sketch point, the point;
-    (None, None) when it has none."""
+    edge; on a sketch point, the point; (None, None) when it has none (and on a screw)."""
     from . import joints
 
     if pick is not None and hardware_place.is_sketch_point(pick[0], pick[1]):
         return _point_origin(target, pick, place)
+    if place.get("fastener"):
+        # on a screw: as built to the screw's component, not on an edge of its solid (a
+        # washer put under its head moves the solid out: a joint on its edge would pull the
+        # nut along)
+        return None, None
     found = hole_edge(place)
     if found is None:
         return None, None
@@ -908,11 +998,13 @@ def _places(feature):
     found = []
     picks = [pick_of(feature)] + more_of(feature)
     own = occurrences(feature)
+    meta = load_meta(feature)
+    stack, lifted = _stack(meta.get("options", {})), _lifted(meta)
     for part, pick in zip(own, picks):
         if pick is None:
             continue
         try:
-            found.append((part, pick, spot(*pick, skip=own)))
+            found.append((part, pick, spot(*pick, skip=own, stack=stack, lifted=lifted)))
         except Exception as exc:
             log("hardware: a place of %s cannot be read (%s)" % (part.Label, exc))
             found.append((part, pick, None))
