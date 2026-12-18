@@ -2015,6 +2015,7 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            parts[-1]["wall_steps"] = max(0.2, min(1.0, d / 6.0))
     elif kind == "contour3d":
         for source in given:
             part(
@@ -2488,6 +2489,83 @@ def feeds_below(gcode, z, plunge, cut):
             raw = "G1 F%.6f X%.6f Y%.6f Z%.6f" % (feed, pos[0], pos[1], pos[2])
             mode = "G1"
         out.append(raw)
+    return "\n".join(out)
+
+
+WALL_SLOPE = 4.0  # a move between two samples this steep (dz / dxy) is a wall's edge
+WALL_JUMP = 2.0  # ... or this many times steeper than the moves before and after it
+
+
+def wall_steps(gcode, sample):
+    """Parallel's toolpath (FreeCAD's 3D Surface, a drop cutter) with no straight cut across a
+    wall's edge. The cutter's height is found every `sample` mm and the cut goes straight from
+    one to the next: where a wall lies between them (a pocket's edge, a step) that straight
+    line went down (or up) through the top of the wall, up to the wall's whole height deep. A
+    cut between two samples that is very steep, or much steeper than the cuts before and after
+    it (a smooth slope changes gently), now stays at the higher of its two heights: across
+    first and then straight down, or straight up first and then across. Longer cuts (FreeCAD
+    joins the samples of a flat slope into one) are left as they are."""
+    lines = str(gcode).splitlines()
+    pos = [None, None, None]
+    mode = None
+    moves = []  # (line index, start, end, feed) of each G1
+    for index, raw in enumerate(lines):
+        cmd = None
+        params = {}
+        for c, prm, _n in iter_gcode(raw):
+            params = prm
+            if c in MOTION or c in CYCLES:
+                cmd = c
+            elif c == "" and mode is not None:
+                cmd = mode
+        if cmd is not None:
+            mode = cmd
+        start = list(pos)
+        for i, letter in enumerate("XYZ"):
+            if letter in params and cmd in MOTION:
+                pos[i] = params[letter]
+        if cmd == "G1" and None not in start and None not in pos:
+            moves.append((index, start, list(pos), params.get("F")))
+        elif cmd is not None:
+            moves.append(None)  # (anything else breaks a run of cuts)
+
+    def slope(m):
+        if m is None:
+            return None
+        dxy = math.hypot(m[2][0] - m[1][0], m[2][1] - m[1][1])
+        dz = abs(m[2][2] - m[1][2])
+        if dxy < 1e-9:
+            return None
+        return dz / dxy, dxy, dz
+
+    reach = 1.5 * float(sample)
+    replace = {}
+    for k, m in enumerate(moves):
+        here = slope(m)
+        if here is None:
+            continue
+        steep, dxy, dz = here
+        if dxy > reach or dz < 0.01:
+            continue
+        near = [slope(moves[j]) for j in (k - 1, k + 1) if 0 <= j < len(moves)]
+        near = [n[0] for n in near if n is not None]
+        if steep < WALL_SLOPE and not (steep > 0.3 and steep > WALL_JUMP * max(near or [0.0])):
+            continue
+        index, a, b, feed = m
+        f = (" F%.6f" % feed) if feed is not None else ""
+        if b[2] < a[2]:  # down: across at the start's height, then down
+            corner = (b[0], b[1], a[2])
+        else:  # up: up first, then across
+            corner = (a[0], a[1], b[2])
+        replace[index] = [
+            "G1%s X%.6f Y%.6f Z%.6f" % (f, corner[0], corner[1], corner[2]),
+            "G1%s X%.6f Y%.6f Z%.6f" % (f, b[0], b[1], b[2]),
+        ]
+    if not replace:
+        return str(gcode)
+    out = []
+    for index, raw in enumerate(lines):
+        out.extend(replace.get(index, [raw]))
     return "\n".join(out)
 
 

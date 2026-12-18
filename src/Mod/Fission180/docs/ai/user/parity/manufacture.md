@@ -109,7 +109,7 @@ fingerprint of the model, the setup and the options.
 | Drill | `Path.Op.Drilling` with `Locations` (one FreeCAD operation per depth group) | G81 / G82 / G73 / G83 |
 | 3D Adaptive Clearing | `Path.Op.Adaptive` with ModelAwareExperiment | FreeCAD marks it experimental: the dialog and the browser say so and point at Simulate (`manufacture_core.EXPERIMENTAL`) |
 | 3D Pocket Clearing | `Path.Op.Pocket` | |
-| 3D Parallel | `Path.Op.Surface` (OpenCAMLib, in the AppImage as `opencamlib`) | |
+| 3D Parallel | `Path.Op.Surface` (OpenCAMLib, in the AppImage as `opencamlib`) | FreeCAD's drop cutter finds the tool's height every Sample Interval and cuts straight from one to the next: beside a pocket that straight line went down through the top of the wall (4 to 6 mm into a 60 x 40 block's wall with the sample 6 mm mills: found by the beginner's run through, 2026-12-18). A cut between two samples that is very steep, or much steeper than the cuts round it, stays at the higher of its two heights (across, then down; up, then across: `manufacture_core.wall_steps`); smooth slopes and the long cuts FreeCAD makes of a flat slope are kept. Saved Parallel toolpaths need regenerating |
 | 3D Contour | `Path.Op.Waterline` (OCL Dropcutter, BoundBox Stock, LayerMode Multi-pass with Multiple Depths) | The engine scans 1.5 x the tool's diameter + 2 mm round the part where the stock is narrower (`waterline_margin`; for its computing only, the stock put back after); grid step = the tool's diameter / 24, 0.1 to 0.5 mm (`waterline_sample`): the passes stand at most that far outside the walls |
 | Thread, Scallop, Pencil, Spiral, Radial | none | Listed greyed with the reason |
 

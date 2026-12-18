@@ -562,6 +562,61 @@ def _more_checks(cam, core, leads):
             (left, play.collisions[:2], float(_np.max(play.stock.heights))),
         )
 
+    # -- Parallel beside a pocket: no straight cut across the wall's edge (FreeCAD's drop
+    # cutter cut straight from one sample to the next, 4 to 6 mm into the top of the wall) ---
+    b = _build(
+        [
+            {
+                "op": "sf_primitive",
+                "id": "blk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 0,
+                "y": 0,
+                "length": 60,
+                "width": 40,
+                "height": 20,
+                "operation": "new_body",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "pk",
+                "kind": "box",
+                "plane": "XY",
+                "x": 10,
+                "y": 2,
+                "length": 40,
+                "width": 36,
+                "height": 20,
+                "operation": "cut",
+            },
+            {
+                "op": "sf_primitive",
+                "id": "fl",
+                "kind": "box",
+                "plane": "XY",
+                "x": 10,
+                "y": 2,
+                "length": 40,
+                "width": 36,
+                "height": 8,
+                "operation": "join",
+            },
+            {"op": "cam_setup", "id": "s1"},
+        ]
+    )
+    for tool_type in ("flat", "ball"):
+        b.run(
+            {
+                "op": "cam_operation",
+                "id": "par_" + tool_type,
+                "setup": "s1",
+                "kind": "parallel",
+                "tool": core.make_tool(tool_type, 6.0),
+            }
+        )
+        _no_gouge(cam, b.objects["s1"], [b.objects["par_" + tool_type]], "parallel, " + tool_type)
+
     # -- round stock along X, and a tube --------------------------------------------------------
     b = _build(
         [
