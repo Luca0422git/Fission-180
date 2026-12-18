@@ -280,7 +280,7 @@ class ShapeIndex:
                 if axis.dot(z) < 0:
                     axis = axis * -1  # a face's round edge turns with the face's normal
                 out.append(_snap("circle", name, App.Vector(edge.Curve.Center), axis, hint))
-            elif kind in LINE_TYPES:
+            elif kind in LINE_TYPES or edge_kind.is_straight(edge):
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
                 out.append(_snap("midpoint", name, mid, z, hint))
         if flat_faces.flat(face):
@@ -575,7 +575,7 @@ def _loop(wire, normal, hint, index):
         kind = e.Curve.TypeId
         a = _t(e.valueAt(e.FirstParameter))
         b = _t(e.valueAt(e.LastParameter))
-        if kind in LINE_TYPES:
+        if kind in LINE_TYPES or edge_kind.is_straight(e):
             sides.append((a, b))
             continue
         if kind == "Part::GeomCircle" and exact:

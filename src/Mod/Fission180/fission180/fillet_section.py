@@ -68,7 +68,7 @@ Fission 180 holds at the largest size that fits (Luca's decision, scenario limit
 
 import math
 
-from . import blend, fillet_core, flat_faces
+from . import blend, edge_kind, fillet_core, flat_faces
 from . import merge_faces
 
 TOL = 1e-6
@@ -177,6 +177,8 @@ class _Piece:
             return
         curve = self.edge.Curve
         name = curve.__class__.__name__
+        if name != "Line" and edge_kind.is_straight(self.edge):
+            name = "Line"  # (a straight B-spline: a tapered extrude's upright edge)
         first, last = self.edge.FirstParameter, self.edge.LastParameter
         self.start, self.end = self.edge.valueAt(first), self.edge.valueAt(last)
         self.closed = False
