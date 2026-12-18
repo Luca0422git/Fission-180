@@ -617,8 +617,9 @@ ESSENTIALS = (
     "until they are named. Errors are plain sentences: fix the arguments and call again. "
     'Selectors pick faces and edges by geometry, never by names like "Edge7": {"type", '
     '"normal", "parallel", "along", "radius", "on_faces", "at": {"axis": "z", "value": '
-    '"max"}, "count"}, always with count. Origin planes: XY (normal +Z), XZ (normal -Y), YZ '
-    "(normal +X). The full rules: get_help topics selectors, picks, sketches, curves, "
+    '"max"}, "count"}, always with count. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is '
+    "+Y), YZ (Right, plus is +X). The full rules: get_help topics selectors, picks, sketches, "
+    "curves, "
     "expressions; the documentation: docs_search, docs_read, examples_search (tested recipes)."
 )
 INSTRUCTIONS = (

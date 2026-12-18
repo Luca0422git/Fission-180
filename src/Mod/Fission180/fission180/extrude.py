@@ -678,10 +678,9 @@ def fusion_side(sketch):
     return 1.0
 
 
-def adopt_fusion_side(sketch, lead=None):
-    """Mark a sketch on the Front plane that no step uses yet (`lead`: the extrude or rib
-    being made does not count): its extrudes, and the One Side of its ribs and webs, go
-    Fusion's way from now on. True when marked."""
+def adoptable(sketch, lead=None):
+    """True when adopt_fusion_side would mark `sketch` now: a sketch on the Front plane, not
+    marked yet, that no extrude, rib or web uses (`lead` does not count)."""
     try:
         if not is_sketch(sketch) or FRONT in sketch.PropertiesList:
             return False
@@ -694,6 +693,27 @@ def adopt_fusion_side(sketch, lead=None):
                 return False  # an extrude (or its helper) already counts on its direction
             if getattr(user, "Fission180Type", "") in ("Rib", "Web"):
                 return False  # a rib's One Side counts on it too (rib.plane_of)
+        return True
+    except Exception:
+        return False
+
+
+def new_extrude_side(sketch):
+    """-1.0 when a positive distance of a NEW extrude of `sketch` (the dialog's, or an AI
+    step of rules 6) goes against the sketch's own normal: a sketch on the Front plane that
+    counts Fusion's way, or will once extruded (adoptable); else 1.0."""
+    if fusion_side(sketch) < 0 or adoptable(sketch):
+        return -1.0
+    return 1.0
+
+
+def adopt_fusion_side(sketch, lead=None):
+    """Mark a sketch on the Front plane that no step uses yet (`lead`: the extrude or rib
+    being made does not count): its extrudes, and the One Side of its ribs and webs, go
+    Fusion's way from now on. True when marked."""
+    try:
+        if not adoptable(sketch, lead):
+            return False
         sketch.addProperty(
             "App::PropertyBool", FRONT, "Fission180", "Plus is away from the front, as in Fusion", 0
         )

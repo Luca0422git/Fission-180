@@ -19,7 +19,7 @@ from Fission180Tests.golden import schema  # noqa: E402
 MODELS = os.path.join(MODULE, "Fission180Tests", "golden", "models")
 # Golden models written for newer rules (each new one is listed here on purpose: a model
 # made before must never be switched to newer rules, it would build something else).
-NEWER_RULES = {"sf_auto_cut_other_body": 2}
+NEWER_RULES = {"sf_auto_cut_other_body": 2, "sf_front_plane_rules6": 6}
 
 
 class RulesOfAStep(unittest.TestCase):
@@ -47,6 +47,25 @@ class RulesOfAStep(unittest.TestCase):
         self.assertGreaterEqual(step_rules.RULES, step_rules.AUTO_INTO)
 
 
+class Rules6FrontPlaneAway(unittest.TestCase):
+    """Rules 6: on the Front plane (XZ) a plus goes to +Y, away from the viewer, as the
+    dialogs count; rules 1 to 5 keep FreeCAD's normal of XZ, -Y (5 is reserved)."""
+
+    def test_rules_6_is_the_newest_and_counts_the_front_plane_away(self):
+        self.assertEqual(step_rules.RULES, 6)
+        self.assertEqual(step_rules.FRONT_AWAY, 6)
+        self.assertTrue(step_rules.front({"rules": 6}))
+        for rules in (5, 4, 3):
+            self.assertFalse(step_rules.front({"rules": rules}))
+        self.assertFalse(step_rules.front({}))
+
+    def test_an_offset_from_xz_goes_away_only_with_rules_6(self):
+        self.assertEqual(step_rules.offset_along({"rules": 6}, "XZ", 5), -5.0)
+        self.assertEqual(step_rules.offset_along({"rules": 4}, "XZ", 5), 5.0)
+        self.assertEqual(step_rules.offset_along({}, "XZ", 5), 5.0)
+        self.assertEqual(step_rules.offset_along({"rules": 6}, "XY", 5), 5.0)
+
+
 class Rules4StayInTheirComponent(unittest.TestCase):
     """Rules 4: a Join (by itself or given) joins only bodies of the component the step works
     in; a Cut by itself of another component's part it lies mostly inside stays (Extrude's
@@ -63,8 +82,9 @@ class Rules4StayInTheirComponent(unittest.TestCase):
     def tearDown(self):
         step_rules.same_component = self._same
 
-    def test_rules_4_is_the_newest_and_stays_in_its_component(self):
-        self.assertEqual(step_rules.RULES, 4)
+    def test_rules_4_stays_in_its_component(self):
+        self.assertGreaterEqual(step_rules.RULES, step_rules.OWN_COMPONENT)
+        self.assertEqual(step_rules.OWN_COMPONENT, 4)
         self.assertTrue(step_rules.own_component({"rules": 4}))
         self.assertFalse(step_rules.own_component({"rules": 3}))
         self.assertFalse(step_rules.own_component({}))

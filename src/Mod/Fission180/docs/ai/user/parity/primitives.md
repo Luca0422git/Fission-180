@@ -36,7 +36,9 @@ On the Front plane a new Box, Cylinder or Coil counts its Height Fusion's way: p
 away from the front viewer, the same way a positive Extrude distance and a positive Offset
 Plane distance go (wave 7 follow-up, `sf/book-extrude-2`: `primitives.front_turned`, the
 note `"front": true` in the step's options; `parity/extrude-presspull.md`, "One rule on the
-Front plane for every command"). A step made before, or by the AI tools, keeps its side.
+Front plane for every command"). A step made before keeps its side. The AI tools' Box,
+Cylinder and Coil count the same way since 2026-12-18 (step rules 6; their x / y stay the
+plane's X / Z).
 A new Gear counts its Thickness the same way since 2026-12-17 (`gear.thickness_sign`, the
 note `"front_side": true`): only the side it grows to turns, the gear lies where it was
 clicked with its teeth as before (`parity/gear.md`).

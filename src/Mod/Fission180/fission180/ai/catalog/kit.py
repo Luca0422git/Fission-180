@@ -76,13 +76,16 @@ SELECTOR_HELP = "\n".join(
 )
 
 SKETCH_HELP = (
-    "Sketch planes are the origin planes: XY (normal +Z, sketch x/y are X/Y), XZ (normal -Y, "
-    "sketch x/y are X/Z) and YZ (normal +X, sketch x/y are Y/Z). offset moves the sketch along "
-    "that normal, and a positive extrude distance, primitive height or plane offset given to "
-    "these tools goes along it too: on XZ that is towards -Y, always. (The app's own dialogs "
-    "count the Front plane the way Fusion does, plus is +Y, so a number a person typed there "
-    "for a step on XZ has the other sign; trust get_design's sizes and positions, not the "
-    "sign.) Instead of a plane you can give face, a selector that picks exactly one flat "
+    "Sketch planes are the origin planes: XY (Top: plus is +Z, sketch x/y are X/Y), XZ (Front: "
+    "plus is +Y, away from someone looking at the front, sketch x/y are X/Z) and YZ (Right: "
+    "plus is +X, sketch x/y are Y/Z), as in Fusion and in Fission 180's dialogs. offset moves "
+    "the sketch that way, and a positive extrude distance, box / cylinder / coil height, gear "
+    "thickness, rib One Side or plane offset goes that way too (on a sketch an older step "
+    "already extruded the other way, the extrude keeps that way, as in the dialog; "
+    "get_sketch's extrudes_toward tells). A sketch's own normal (get_sketch placement) is "
+    "FreeCAD's: -Y on XZ; holes drill into the part, and the tools that cut or split with a "
+    "plane, or grow a boss's sides from it, use that normal, as their dialogs do. Instead "
+    "of a plane you can give face, a selector that picks exactly one flat "
     "face of the part; the sketch's x/y axes are then the ones Fission 180 gives that face. "
     "Sketch on the face when the sketch must follow it (holes in a top face whose height may "
     "change); an origin plane with an offset gives plain coordinates and stays where it is."

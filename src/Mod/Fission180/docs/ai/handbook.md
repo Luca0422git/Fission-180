@@ -196,14 +196,18 @@ right, Y away from you, Z up; the Home (iso) view looks from the front-right-top
 
 The three origin planes and their sketch coordinates:
 
-| Plane | Normal (extrude direction) | Sketch x is | Sketch y is | `offset` d puts the plane at |
+| Plane | Plus goes (extrude, offset, height) | Sketch x is | Sketch y is | `offset` d puts the plane at |
 |---|---|---|---|---|
-| XY | +Z | X | Y | z = d |
-| XZ | -Y | X | Z | y = -d |
-| YZ | +X | Y | Z | x = d |
+| XY (Top) | +Z | X | Y | z = d |
+| XZ (Front) | +Y, away from you | X | Z | y = d |
+| YZ (Right) | +X | Y | Z | x = d |
 
-So an extrude from an XZ sketch goes toward -Y, and on XZ a positive offset moves the sketch
-to negative Y. A sketch on a flat face of the part (`create_sketch` with `face`) has its own
+So an extrude from an XZ sketch goes toward +Y and on XZ a positive offset moves the sketch
+to positive Y, as Fusion's Front plane and Fission 180's dialogs count; a box, cylinder or
+coil height, a gear thickness and a rib's One Side go the same way. A sketch's own normal
+(`get_sketch`'s `placement.normal`) is FreeCAD's, -Y on XZ (x is X, y is Z, so the normal is
+X x Z); `extrudes_toward` says where a new extrude of it goes. Holes drill into the part
+whatever the normal. A sketch on a flat face of the part (`create_sketch` with `face`) has its own
 x / y axes; on a face that faces +Z (a top face) they are the design's X and Y, and
 `get_sketch` always tells (its `placement`: origin, normal, x axis).
 
@@ -213,13 +217,13 @@ x / y axes; on a face that faces +Z (a top face) they are the design's X and Y, 
   {"tool": "create_sketch", "args": {"plane": "XZ", "geometry": [{"rect": [0, 0, 20, 10]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 5}},
   {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"bodies.0.bbox_mm.min": [0.0, -5.0, 0.0],
-     "bodies.0.bbox_mm.max": [20.0, 0.0, 10.0]}}},
+   "expect": {"json": {"bodies.0.bbox_mm.min": [0.0, 0.0, 0.0],
+     "bodies.0.bbox_mm.max": [20.0, 5.0, 10.0]}}},
   {"tool": "create_curve_sketch", "args": {"plane": "XZ", "offset": 10,
     "curves": [{"point": [0, 0]}]}},
   {"tool": "get_sketch", "args": {"sketch": "Sketch2"},
-   "expect": {"json": {"placement.origin": [0.0, -10.0, 0.0],
-     "placement.normal": [0.0, -1.0, 0.0]}}},
+   "expect": {"json": {"placement.origin": [0.0, 10.0, 0.0],
+     "placement.normal": [0.0, -1.0, 0.0], "extrudes_toward": [0.0, 1.0, 0.0]}}},
   {"tool": "create_sketch", "args": {"plane": "YZ", "geometry": [{"rect": [0, 0, 20, 10]}]}},
   {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 5, "operation": "new_body"}},
   {"tool": "inspect_design", "args": {"bodies": ["Extrude2"]},

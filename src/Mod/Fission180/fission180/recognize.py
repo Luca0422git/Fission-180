@@ -782,6 +782,10 @@ class _Reader:
         explained.update(threaded)
         for f in features:
             f.pop("_faces", None)
+        # (the AI tools count XZ +Y since their step rules 6: recognize_core.front_plan)
+        out["base"] = core.front_offsets(base["public"])
+        out["features"] = core.front_offsets(features)
+        out["plan"] = core.front_plan(plan.steps)
         missing = [
             f.index for f in self.facts if f.index not in explained and f.index not in self.listed
         ]
@@ -804,7 +808,7 @@ class _Reader:
             base.get("volume_error", self.shape.Volume),
             self.shape.Volume,
         )
-        problems = self.check_plan(plan.steps)
+        problems = self.check_plan(out["plan"])
         if problems:
             out["confidence"] = round(out["confidence"] * 0.5, 3)
         out["notes"] = self.notes + problems

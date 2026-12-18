@@ -158,16 +158,18 @@ FreeCAD's way; edited in its dialog it keeps its side (the scenario's last three
 older box on the Front plane lies from -10 to 0, its arrow points to -Y, a new height of 15
 gives -15 to 0).
 
-**The AI tools** (`ai/ops/core.py`, also the language of the golden models) keep their own
-documented convention: "XZ (normal -Y)", a positive distance, height or offset goes along
-that normal. Chosen because the same step list must build the same solid as before (golden
-models, saved scripts, an AI's earlier calls), and their documentation states the normal with
-every plane. Two things were done so that this stays true next to the dialogs: the extrude
-op turns its options round on a sketch that a person's Extrude marked Fusion's way
-(`_along_plane_normal`: the step still goes to -Y), and the tools' help text says that a
-number typed in a dialog for a step on XZ has the other sign. The Gear dialog counts its
-thickness Fusion's way since 2026-12-17 (the table above); a gear the AI tools make still
-counts FreeCAD's way.
+**The AI tools** count the Front plane as the dialogs do since 2026-12-18 (Luca: "Yes match
+the dialogs"): their calls are built with the step language's rules 6
+(`ai/ops/step_rules.py`): a sketch's or plane's offset from XZ, an extrude of a sketch on XZ
+(the sketch marked as the Extrude dialog marks it), a Box, Cylinder or Coil height (the
+`"front"` note; the call's x / y stay X / Z), a Gear thickness and a Rib's One Side go to +Y.
+`get_sketch` reports a sketch's own normal as saved (FreeCAD's, -Y on XZ) and, beside it,
+`extrudes_toward`: where a new extrude goes. Auto Timeline hands out plans in the same way
+(`recognize_core.front_plan`). A step that does not say which rules it follows (every golden
+model, every step list written before) still counts along FreeCAD's normal, -Y, so it builds
+what it always built (`_along_plane_normal` keeps turning its options on a marked sketch).
+Checked: `Fission180Tests/headless/ai_front_plane_check.py` (every rules 6 step against the
+dialog's build), golden `sf_front_plane_rules6`.
 
 The report's two other sign cases: "Cylinder Height -8 came out going +8 into the first
 body" was the typed -8 landing in the box of another arrow (the one the mouse rested on);

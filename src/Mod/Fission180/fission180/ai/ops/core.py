@@ -13,9 +13,11 @@ Conventions (documented for model authors in Fission180Tests/golden/README.md):
   * Extrude "distance" goes along the sketch normal; "flip": true goes the
     other way. That holds for both join and cut. (The app's own dialogs count
     the Front plane Fusion's way, plus is +Y, for sketches first extruded there
-    since wave 7: fission180/extrude.py, FRONT. A step built here always counts
-    along the normals above, also on such a sketch: _along_plane_normal. The
-    same step list builds the same solid as it always did.)
+    since wave 7: fission180/extrude.py, FRONT. A step of rules 1 to 5 always
+    counts along the normals above, also on such a sketch: _along_plane_normal,
+    so the same step list builds the same solid as it always did. A step of
+    rules 6, what the AI tools build with, counts the Front plane as the dialogs
+    do: step_rules.py, _plane_side.)
   * Every feature gets Refine = True, because Fusion never leaves the extra
     seam faces FreeCAD keeps by default (face counts are compared exactly).
 """
@@ -26,7 +28,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 
-from . import selectors
+from . import selectors, step_rules
 
 
 class BuildError(RuntimeError):
@@ -211,9 +213,9 @@ class Builder:
             if not sketch_auto_project.auto_project(sketch, target):
                 raise BuildError("sketch %r: the face's edges were not projected" % step["id"])
         if step.get("offset") and not ("face" in step and "plane" in step):
-            sketch.AttachmentOffset = App.Placement(
-                App.Vector(0, 0, step["offset"]), App.Rotation()
-            )
+            # (rules 6: a plus on XZ goes to +Y, as an Offset Plane in the dialog: step_rules)
+            offset = step_rules.offset_along(step, step.get("plane"), step["offset"])
+            sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
         draw(sketch, step["geometry"], notes=getattr(self, "notes", None))
         self.objects[step["id"]] = sketch
         self.ops[step["id"]] = "sketch"
@@ -230,9 +232,8 @@ class Builder:
         face is not found, or does not lie in the plane at that offset, the sketch goes on
         the plane at the offset as without face."""
         origin = self._origin(_PLANE_ROLE[step["plane"]])
-        wanted = origin.Placement.multiply(
-            App.Placement(App.Vector(0, 0, step.get("offset") or 0.0), App.Rotation())
-        )
+        along = step_rules.offset_along(step, step["plane"], step.get("offset"))
+        wanted = origin.Placement.multiply(App.Placement(App.Vector(0, 0, along), App.Rotation()))
         tip = self._tip()
         names = []
         if tip is not None:
@@ -255,9 +256,7 @@ class Builder:
                 pass
         sketch.AttachmentSupport = (origin, [""])
         sketch.MapMode = "FlatFace"
-        sketch.AttachmentOffset = App.Placement(
-            App.Vector(0, 0, step.get("offset") or 0.0), App.Rotation()
-        )
+        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, along), App.Rotation())
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""
@@ -305,7 +304,7 @@ class Builder:
             if "profile" in step and "regions" in step:
                 sketch = self.objects[step["profile"]]
                 curves += [self._region(step, [sketch], p) for p in step["regions"]]
-            options = self._along_plane_normal(curves, options)
+            options = self._plane_side(step, curves, options)
             try:
                 feature = extrude.make(self.body, curves, options, step["id"])
             except extrude.ExtrudeError as exc:
@@ -326,12 +325,32 @@ class Builder:
                 profile = [(sketch, "") for sketch in sketches]
             else:
                 profile = sketches[0]
-            options = self._along_plane_normal(sketches, options)
+            options = self._plane_side(step, sketches, options)
         try:
             feature = extrude.make(self.body, profile, options, step["id"])
         except extrude.ExtrudeError as exc:
             raise BuildError("extrude %r: %s" % (step["id"], exc))
         return self._extruded(step, feature)
+
+    @classmethod
+    def _plane_side(cls, step, profiles, options):
+        """The extrude's options for the side its numbers count from. Rules 6 (step_rules):
+        a sketch on the Front plane counts Fusion's way, as in the dialog: one no step uses
+        yet is marked so (extrude.adopt_fusion_side), and the numbers go as they are (one an
+        older step already extruded keeps FreeCAD's way, as it does in the dialog). Rules 1
+        and 2: along the sketch plane's own normal (_along_plane_normal)."""
+        if not step_rules.front(step):
+            return cls._along_plane_normal(profiles, options)
+        from fission180 import extrude
+
+        try:
+            first = profiles[0]
+            sketch = first[0] if isinstance(first, (tuple, list)) else first
+            if extrude.is_sketch(sketch):
+                extrude.adopt_fusion_side(sketch)
+        except Exception:
+            pass
+        return options
 
     @staticmethod
     def _along_plane_normal(profiles, options):
