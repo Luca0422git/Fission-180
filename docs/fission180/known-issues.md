@@ -19,9 +19,13 @@ time you start it, but treat that as a safety net, not a plan.
 - **English only.** Fission 180's own screens, menus and messages are in English; there are no
   translations yet.
 - **The SHEET METAL and PLASTIC tabs** are still the least used so far. A few of Fusion's options
-  are not there yet (for example weld corner reliefs, and a flat pattern for a Brake Form
-  lofted flange), and Design Advice is slow on big parts. The details are in
-  [parity/sheet-metal.md](parity/sheet-metal.md) and [parity/plastic.md](parity/plastic.md).
+  are not there yet (for example a Round or Square corner relief at a Flange's mitred corner is
+  cut into the flat pattern but not shown in the folded part, and a closed Brake Form lofted
+  flange needs a Rip before it lays flat). Design Advice takes a few seconds on a big part
+  (about 5 s for a plate with 400 holes) and runs again after each change to a checked body.
+  The details are in [parity/sheet-metal.md](parity/sheet-metal.md),
+  [parity/sheet-metal-flat.md](parity/sheet-metal-flat.md) and
+  [parity/plastic-2.md](parity/plastic-2.md).
 - **Simulation has Fusion's Static Stress study only**, one set of loads per study (make a
   second study for another load case), and bodies that touch are glued together (no sliding or
   separating contacts). Its numbers are checked against hand calculations, but they are only as

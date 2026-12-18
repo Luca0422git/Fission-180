@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Design Advice on big parts (PLASTIC > INSPECT), real FreeCAD without a window:
+Fission180Tests/unit/test_plastic_advice_freecad.py runs it.
+
+Two parts known-issues.md called slow: a 200 x 200 x 2 mm plate with 400 small holes (406
+faces) and a 1.5 mm tray with 121 square holes (495 faces). For each:
+
+* the check's results are the same as with the rays cast and the nearest faces found one at a
+  time (the way before 0.1.0-beta.4.5.x: plastic_advice_core.RayGrid._first and nearest), to
+  1e-9 mm;
+* measuring the same body again with nothing changed does not check it again (the analysis of
+  several bodies re-checks only the one that changed), and a changed one is checked.
+
+The times are printed (not checked: a timed test fails on a busy machine). Prints
+"advice check OK|BAD <what>", "advice check time <part> <seconds>" and "advice check done <n>".
+"""
+
+import json
+import time
+
+DONE = []
+
+
+def _print(ok, what):
+    DONE.append(ok)
+    print("advice check %s %s" % ("OK" if ok else "BAD", what))
+
+
+def _plate():
+    import FreeCAD as App
+    import Part
+
+    plate = Part.makeBox(200, 200, 2)
+    holes = []
+    for i in range(20):
+        for j in range(20):
+            holes.append(
+                Part.makeCylinder(1.5, 4, App.Vector(10 + i * 180.0 / 19, 10 + j * 180.0 / 19, -1))
+            )
+    return plate.cut(Part.makeCompound(holes))
+
+
+def _tray():
+    import FreeCAD as App
+    import Part
+
+    t = 1.5
+    outer = Part.makeBox(200, 150, 20)
+    inner = Part.makeBox(200 - 2 * t, 150 - 2 * t, 20, App.Vector(t, t, t))
+    holes = [
+        Part.makeBox(5, 5, 4, App.Vector(10 + i * 17, 10 + j * 12, -1))
+        for i in range(11)
+        for j in range(11)
+    ]
+    return outer.cut(inner).cut(Part.makeCompound(holes))
+
+
+def _differences(a, b, path=""):
+    if isinstance(a, dict):
+        if set(a) != set(b):
+            return ["%s: keys %s" % (path, sorted(set(a) ^ set(b))[:4])]
+        out = []
+        for k in a:
+            out += _differences(a[k], b[k], path + "/" + k)
+        return out
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return ["%s: %d vs %d items" % (path, len(a), len(b))]
+        out = []
+        for i, (x, y) in enumerate(zip(a, b)):
+            out += _differences(x, y, "%s[%d]" % (path, i))
+        return out
+    if isinstance(a, float) and isinstance(b, float):
+        return [] if abs(a - b) <= 1e-9 else ["%s: %r vs %r" % (path, a, b)]
+    return [] if a == b else ["%s: %r vs %r" % (path, a, b)]
+
+
+def _one_at_a_time(core):
+    """Swap the batched grid methods for the old one-ray / one-point ones (in place)."""
+    grid = core.RayGrid
+    saved = (grid.cast, grid.nearest_many)
+
+    def cast(self, origins, directions, near=1e-6, index=False):
+        np = self.np
+        out = []
+        nears = near if isinstance(near, (list, tuple)) else [near] * len(origins)
+        for o, d, n in zip(origins, directions, nears):
+            o2, d2 = np.asarray(o, dtype=float), np.asarray(d, dtype=float)
+            length = float(np.sqrt((d2 * d2).sum()))
+            if length < 1e-15:
+                out.append((None, None) if index else None)
+                continue
+            t, k = self._first(o2, d2 / length, n * length)
+            hit = (None, None) if t is None else (t / length, k)
+            out.append(hit if index else hit[0])
+        return out
+
+    def nearest_many(self, points, radii):
+        return [self.nearest(p, r) for p, r in zip(points, radii)]
+
+    grid.cast, grid.nearest_many = cast, nearest_many
+    return saved
+
+
+def main():
+    import FreeCAD as App
+
+    from fission180 import plastic_advice as pa
+    from fission180 import plastic_advice_core as core
+    from fission180 import plastic_core as pc
+
+    rule = pc.evaluated(pc.library_rule(pc.DEFAULT_RULE))
+    checks = ("thickness", "variation", "draft", "knife", "undercut")
+    pull = App.Vector(0, 0, 1)
+    for name, make in (("plate with 400 holes", _plate), ("tray with 121 holes", _tray)):
+        shape = make()
+        start = time.time()
+        now = pa.measure_shape(shape, rule, pull, checks)
+        print("advice check time %s %.2f s (%d faces)" % (name, time.time() - start, len(shape.Faces)))
+        saved = _one_at_a_time(core)
+        try:
+            start = time.time()
+            old = pa.measure_shape(shape, rule, pull, checks)
+            print("advice check time %s one ray at a time %.2f s" % (name, time.time() - start))
+        finally:
+            core.RayGrid.cast, core.RayGrid.nearest_many = saved
+        diff = _differences(json.loads(json.dumps(old)), json.loads(json.dumps(now)))
+        _print(not diff, "%s: the same results as one ray at a time %s" % (name, diff[:3]))
+        _print(len(now["faces"]) > 100, "%s: %d faces measured" % (name, len(now["faces"])))
+
+    # only what changed is checked again
+    doc = App.newDocument("advice_check")
+    body = doc.addObject("PartDesign::Body", "Body")
+    calls = []
+    real = pa.measure_shape
+
+    def counted(*args, **kw):
+        calls.append(1)
+        return real(*args, **kw)
+
+    pa.measure_shape = counted
+    try:
+        shape = _tray()
+        first = pa.measure_cached(body, shape, rule, pull, checks)
+        again = pa.measure_cached(body, shape.copy(), rule, pull, checks)
+        _print(len(calls) == 1 and first == again, "an unchanged body is not checked again")
+        moved = shape.copy()
+        moved.translate(App.Vector(0, 0, 5))
+        pa.measure_cached(body, moved, rule, pull, checks)
+        _print(len(calls) == 2, "a moved body is checked again")
+        thin = dict(rule, minimum_thickness=1.6)
+        pa.measure_cached(body, moved, thin, pull, checks)
+        _print(len(calls) == 3, "a changed rule checks the body again")
+        pa.measure_cached(body, moved, thin, pull, checks[:2])
+        _print(len(calls) == 4, "other checks check the body again")
+    finally:
+        pa.measure_shape = real
+        pa.forget(doc)
+        App.closeDocument(doc.Name)
+    print("advice check done %d" % len(DONE))

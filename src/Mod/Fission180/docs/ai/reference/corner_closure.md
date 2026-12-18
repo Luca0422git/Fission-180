@@ -68,5 +68,5 @@ Done: AI: Corner closure. Its id is 'CornerClosure1'. Bodies now: Body1: 9041.44
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned`, `sheetmetal_smm_corner_closure_overlap`, `sheetmetal_smm_corner_closure_round`, `sheetmetal_smm_corner_closure_tangent`, `sheetmetal_smm_corner_closure_tear`, `sheetmetal_smm_corner_closure_vertex`, `sm_flat_corner_closure`, `sm_flat_corner_closure_tangent`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sheetmetal_smm_corner_closure`, `sheetmetal_smm_corner_closure_60`, `sheetmetal_smm_corner_closure_mitred`, `sheetmetal_smm_corner_closure_mitred_square`, `sheetmetal_smm_corner_closure_not_aligned`, `sheetmetal_smm_corner_closure_overlap`, `sheetmetal_smm_corner_closure_round`, `sheetmetal_smm_corner_closure_tangent`, `sheetmetal_smm_corner_closure_tear`, `sheetmetal_smm_corner_closure_vertex`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` and 1 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

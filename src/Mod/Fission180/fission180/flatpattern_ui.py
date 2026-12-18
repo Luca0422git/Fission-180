@@ -20,7 +20,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, flatpattern, log, taskui, ui_icon_path, warn
+from . import commands, flatpattern, log, sheetmetal_flat, taskui, ui_icon_path, warn
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
 from .compat import QtCore, QtWidgets
@@ -378,7 +378,12 @@ class CreateFlatPatternPanel(SheetPanel):
             return
         try:
             flatpattern.check_folded(self.body)
-            result = unfolder.unfold(self.base.Shape, face, _k(self.body))
+            result = unfolder.unfold(
+                self.base.Shape,
+                face,
+                _k(self.body),
+                sharp_radius=sheetmetal_flat.sharp_folds(self.body),
+            )
         except (unfolder.UnfoldError, flatpattern.FlatPatternError) as exc:
             self.say("⚠ %s" % exc)
             return
