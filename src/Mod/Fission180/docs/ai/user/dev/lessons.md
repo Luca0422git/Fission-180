@@ -378,6 +378,17 @@ test there only checks that the border is asked for.
   `self._limit_next`: "'NoneType' object is not callable", every refused wall left red; only
   `primitives_qa_pipe` showed it. `test_value_limits.NoClash` now checks both ways.
 
+- **Python document observers get no "restore finished" call.** (2026-12-18, the coil's section
+  shown again after opening) FreeCAD 1.1.4's `App.addDocumentObserver` knows no
+  `slotFinishRestoreDocument` (`src/App/DocumentObserverPython.cpp` lists the slots it calls):
+  a method of that name is never run (`undo_fast._Watch` and `joints._DeleteWatch` have one).
+  For "a design was opened": `slotCreatedDocument` marks it, `slotActivateDocument` (the end of
+  `openDocuments`) acts, plus a `QTimer.singleShot(0)` for what FreeCAD's window side does after
+  (`hidden_helpers.py`, `plane_size.py`, `legacy.py`). FreeCAD's restore also switches a hidden
+  `Part2DObjectPython` helper back on with no Python on the stack (Visibility saved false in
+  both XML files): hide it again there, and keep the design unmarked (`Gui` document's
+  `Modified`).
+
 ## Helpers (subagents)
 
 - Start them with `isolation: worktree` and tell them to use only basic tools (they got stuck on
