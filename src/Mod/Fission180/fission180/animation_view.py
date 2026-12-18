@@ -4,7 +4,8 @@ workspace, docs/fission180/parity/animation.md).
 
 Nothing of the document changes: a component is *drawn* somewhere else by giving its view
 another transform (ViewObject.setTransformation: the Placement stays), hidden by switching
-its display off (its SwitchNode: Visibility stays), faded with a material of our own in front
+its display off (its SwitchNode: Visibility stays), shown although the design hides it by
+switching that display on (Visibility stays false), faded with a material of our own in front
 of it; callouts and trail lines are nodes of our own over the model. restore() puts every
 view back on its component's Placement and takes our nodes out, so the Design workspace finds
 the design exactly as it left it and the design is not marked as changed.
@@ -36,6 +37,8 @@ class _Shown:
     def __init__(self):
         self.moved = {}  # component name -> the matrix elements its view has now
         self.hidden = {}  # component name -> its switch's child before we hid it
+        self.shown = set()  # components hidden in the design that we draw (switch on)
+        self.inside = {}  # such a component -> [names of what in it we switched on too]
         self.faded = {}  # component name -> our material node
         self.extras = {}  # sketch / plane / joint mark name -> its switch's child before
         self.extras_key = None
@@ -78,14 +81,13 @@ def show(doc, board, t, camera=False):
     try:
         t = float(t)
         local = animation.placements_of(doc, board, t)
-        opacity = core.opacity_at(board, t)
+        opacity = animation.opacity_of(doc, board, t)
         for comp in animation.movables(doc):
             vobj = _vobj(comp)
             if vobj is None:
                 continue
             _place(state, comp, vobj, local[comp.Name])
-            value = opacity.get(comp.Name)
-            _visible(state, comp, vobj, 1.0 if value is None else value)
+            _visible(state, comp, vobj, opacity.get(comp.Name, 1.0))
         _hide_extras(doc, state)
         _overlay(doc, state, board, t)
         if camera:
@@ -196,16 +198,64 @@ def _place(state, comp, vobj, placement):
 
 def _visible(state, comp, vobj, opacity):
     name = comp.Name
+    switch = vobj.SwitchNode
     if opacity <= 0.0:
-        if name not in state.hidden:
-            switch = vobj.SwitchNode
+        if name in state.shown:  # (hidden in the design: back to its own state, off)
+            state.shown.discard(name)
+            switch.whichChild = -1
+            _inside_off(state, comp)
+        elif name not in state.hidden and int(switch.whichChild.getValue()) >= 0:
             state.hidden[name] = int(switch.whichChild.getValue())
             switch.whichChild = -1
         _fade(state, comp, vobj, None)
         return
     if name in state.hidden:
-        vobj.SwitchNode.whichChild = state.hidden.pop(name)
+        switch.whichChild = state.hidden.pop(name)
+    if int(switch.whichChild.getValue()) < 0:
+        # hidden in the design, shown by the storyboard: its display on, its eye unchanged
+        switch.whichChild = _shown_child(vobj)
+        state.shown.add(name)
+    if name in state.shown:  # (and what the design hid along with it: its bodies)
+        _inside_on(state, comp)
     _fade(state, comp, vobj, None if opacity >= 1.0 else opacity)
+
+
+def _inside_on(state, comp):
+    done = state.inside.setdefault(comp.Name, [])
+    for obj in animation.hidden_with(comp):
+        vobj = _vobj(obj)
+        try:
+            if vobj is not None and int(vobj.SwitchNode.whichChild.getValue()) < 0:
+                vobj.SwitchNode.whichChild = _shown_child(vobj)
+                if obj.Name not in done:
+                    done.append(obj.Name)
+        except Exception as exc:
+            warn("animation view: %s" % exc)
+
+
+def _inside_off(state, comp):
+    doc = comp.Document
+    for name in state.inside.pop(comp.Name, []):
+        obj = doc.getObject(name)
+        vobj = _vobj(obj) if obj is not None else None
+        try:
+            if vobj is not None and not vobj.Visibility:
+                vobj.SwitchNode.whichChild = -1
+        except Exception as exc:
+            warn("animation view: %s" % exc)
+
+
+def _shown_child(vobj):
+    """The child of a view's switch that draws it (a component has one: "Group")."""
+    try:
+        switch = vobj.SwitchNode
+        if switch.getNumChildren() > 1:
+            modes = list(vobj.listDisplayModes())
+            if vobj.DisplayMode in modes:
+                return min(modes.index(vobj.DisplayMode), switch.getNumChildren() - 1)
+    except Exception:
+        pass
+    return 0
 
 
 def _fade(state, comp, vobj, opacity):
@@ -313,7 +363,7 @@ def _overlay(doc, state, board, t):
 def _trail_key(doc, board):
     names = tuple(board.get("trails", []))
     acts = tuple(
-        (a["id"], a["start"], a["end"], tuple(a["move"]), a["angle"])
+        (a["id"], a["start"], a["end"], tuple(a["move"]), a["angle"], bool(a.get("trail_hidden")))
         for a in board["actions"]
         if a["kind"] == "transform"
     )
@@ -367,6 +417,16 @@ def restore(doc):
                 vobj.SwitchNode.whichChild = child if vobj.Visibility else -1
         except Exception as exc:
             warn("animation view: %s" % exc)
+    for name in list(state.shown):
+        comp = doc.getObject(name)
+        vobj = _vobj(comp) if comp is not None else None
+        try:
+            if vobj is not None and not vobj.Visibility:
+                vobj.SwitchNode.whichChild = -1
+            if comp is not None:
+                _inside_off(state, comp)
+        except Exception as exc:
+            warn("animation view: %s" % exc)
     for name, node in list(state.faded.items()):
         comp = doc.getObject(name)
         _take_out(_vobj(comp) if comp is not None else None, node)
@@ -398,7 +458,9 @@ def showing(doc):
 def untouched(doc):
     """True when no view of the design is drawn away from its component (tests)."""
     state = _STATE.get(doc.Name) if doc is not None else None
-    return state is None or not (state.moved or state.hidden or state.faded or state.overlay)
+    return state is None or not (
+        state.moved or state.hidden or state.shown or state.faded or state.overlay
+    )
 
 
 # -- reading the view (tests, the dialogs) ---------------------------------------------------

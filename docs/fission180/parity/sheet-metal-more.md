@@ -82,7 +82,7 @@ override's) inner bend radius, so sm-flat's unfolder can lay it flat; the except
 | Extend Aligned (default on) | On: each end is taken in line with its flange; off: square toward the other flange (the same on a 90° corner) | A[R39] |
 | Bend Transition Smooth / Straight Line / Trim To Bend | The row is shown; Trim To Bend is built (the bends meet the relief as cut), the other two are greyed with the reason | A[R39] |
 | Relief Placement Tangent / Intersection / Vertex | All three, shown for Round / Square, default Intersection (the rule's default; Fusion's API default is Tangent). Intersection: centred where the two bends' centre lines cross; Vertex: centred where both bends start on the flat side (the inner corner); Tangent: a Round whose edge touches the far side of both bend zones, so it clears their whole crossing (a Square is refused with the reason, research 4.6) | A[R39], A[R1], G (Vertex, and which side Tangent touches) |
-| Relief Shape Round / Square / Tear / Trim To Bend / Linear Weld / Arc Weld / Laser Weld | Round, Square, Tear, Trim To Bend (default). Tear: no cut, the bends are carried to the mitre with the walls, the Gap between them. Trim To Bend: whatever lies inside both bend zones is cut away, so each bend stops where the other one starts and the corner stays open under the closed walls (in the flat state: the patch between both bends' start and end lines; works with Overlap too). Round (Size = diameter) and Square (Size = side), the rule's 2-bend size or your own: the closed part is laid flat with sm-flat's unfolder, the shape cut at its placement, and the cut folded back onto bends and walls (sm-flat's refold). The result must still lay flat, else it is refused saying to try another placement or size (so is a cut that would split the body). With Overlap a Round or Square relief is refused (the overlapped corner lies over itself when laid flat). The weld shapes are not built | A[R39], A[R22], A[R1], research 4.6 |
+| Relief Shape Round / Square / Tear / Trim To Bend / Linear Weld / Arc Weld / Laser Weld | Round, Square, Tear, Trim To Bend (default). Tear: no cut, the bends are carried to the mitre with the walls, the Gap between them. Trim To Bend: whatever lies inside both bend zones is cut away, so each bend stops where the other one starts and the corner stays open under the closed walls (in the flat state: the patch between both bends' start and end lines; works with Overlap too). Round (Size = diameter) and Square (Size = side), the rule's 2-bend size or your own: the closed part is laid flat with sm-flat's unfolder, the shape cut at its placement, and the cut folded back onto bends and walls (sm-flat's refold). The result must still lay flat, else it is refused saying to try another placement or size (so is a cut that would split the body). With Overlap a Round or Square relief is refused (the overlapped corner lies over itself when laid flat). Weld shapes (2026-12-18, `sheetmetal_weld.py`; Fission 180's reading, G(Inv) except Arc Weld's "two splines separated by the gap", A[R1]): Arc Weld = the Tear's corner (the bends meet on the mitre: laid flat, curved seams); Linear Weld = that, with each bend's seam made straight on the flat (from where its bend starts to where its wall's mitre begins), cut on the flat and folded back; Laser Weld = Linear's seams ending in a round of the gap's diameter where they start. Linear and Laser Weld with Overlap are refused like Round / Square; Arc Weld works with Overlap | A[R39], A[R22], A[R1], research 4.6 |
 
 ### Lofted Flange (Fusion: the Lofted type of the Flange dialog)
 
@@ -149,8 +149,9 @@ override's) inner bend radius, so sm-flat's unfolder can lay it flat; the except
 6. **Hem shapes are Fission 180's reading of Fusion's descriptions** (Teardrop's leg comes back to
    the Gap, Rope = roll + reverse bend + flat run, Double = Z-fold with Setback): Fusion's exact
    sections were not published (research §5 item 5).
-7. **Corner Closure: weld relief shapes (Linear / Arc / Laser Weld), Smooth / Straight Line
-   bend transitions, 3-bend corners, a Round or Square relief with Overlap.** Built: Tear,
+7. **Corner Closure: Smooth / Straight Line bend transitions, 3-bend corners, a Round or
+   Square (or Linear / Laser Weld) relief with Overlap.** The weld relief shapes are built
+   (2026-12-18, see the Relief Shape row). Built: Tear,
    Trim To Bend (both alignments), Round and Square at the Intersection, Vertex and Tangent
    (Round) placements with Symmetric Gap, Extend Aligned on and off; a Round or Square relief
    with Overlap is refused with the reason. "Rule Relief Size" takes only the size from the
@@ -160,8 +161,10 @@ override's) inner bend radius, so sm-flat's unfolder can lay it flat; the except
    fails): the dialog says so and suggests another placement or size.
 8. **Lofted Flange is its own command**, not yet a Type of the Flange dialog (sm-forming owns
    that dialog; one dialog later).
-9. **Lofted Flange, Brake Form: the facets meet in sharp folds**, not in bends of the rule's
-   radius. The facets are laid out like a press-brake transition (each corner of one profile
+9. **Lofted Flange, Brake Form: the facets meet in sharp folds** in the folded model, not in
+   bends of the rule's radius. Since 2026-12-18 the flat pattern lays each fold out as a bend
+   of the rule's radius and K-factor (sheet-metal-flat.md, Known gaps); a closed one needs a
+   Rip first. What follows is the earlier state: The facets are laid out like a press-brake transition (each corner of one profile
    fans out to the part of the other profile in the same direction, one flat facet along each
    side), but sm-flat's unfolder (planar walls + cylindrical bends) refuses sharp folds
    ("edge ... is a sharp corner between two walls, not a bend: fillet it ... or Rip it", checked

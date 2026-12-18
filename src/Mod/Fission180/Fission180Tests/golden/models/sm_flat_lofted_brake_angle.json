@@ -1,0 +1,103 @@
+{
+  "id": "sm_flat_lofted_brake_angle",
+  "title": "Flat pattern of a Brake Form lofted flange: an L-angle's sharp fold unfolds as a bend of the rule's radius",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "sm-more",
+    "lofted"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "line": [
+            0,
+            0,
+            20,
+            0
+          ]
+        },
+        {
+          "line": [
+            20,
+            0,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "offset": 30,
+      "geometry": [
+        {
+          "line": [
+            0,
+            0,
+            20,
+            0
+          ]
+        },
+        {
+          "line": [
+            20,
+            0,
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_sm_lofted_flange",
+      "id": "l1",
+      "profile1": "s1",
+      "profile2": "s2",
+      "rule": "Steel (mm)",
+      "options": {
+        "forming": "brake"
+      }
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 1230.0,
+        "solids": 1,
+        "abs_tol": 0.001,
+        "source": "analytic",
+        "note": "the lofted L: (20 + 21) x 30 x T 1 (the outside leg 21: the corner's outside square)"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "at": {
+          "axis": "y",
+          "value": "min"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 1207.8584,
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "laid out from the inside face of the leg along X (20 x 30): the inside faces 20 + 20 to the fold line, plus the fold bent with the rule's radius R 1 (Steel (mm): T 1, K 0.44): the bend allowance pi/2 (R + K T) = 2.26195 less the setback R tan 45 = 1 from each leg: 40.26195 x 30 x T"
+  }
+}

@@ -656,10 +656,7 @@ def enter_workspace():
         STATE["docs"][doc.Name] = True
         _apply(True)
         if not animation.movables(doc):
-            commands.tell(
-                "This design has no components yet. An animation moves components: in "
-                "Design, right-click the bodies > Create Components from Bodies."
-            )
+            offer_components(doc)
         return True
     except Exception as exc:
         warn("animation workspace: %s" % exc)
@@ -989,8 +986,65 @@ def _with_components(doc):
         animation.need_components(doc)
         return True
     except core.AnimationError as exc:
-        commands.tell(str(exc))
+        if animation.loose_bodies(doc):
+            offer_components(doc)
+        else:
+            commands.tell(str(exc))
         return False
+
+
+def offer_components(doc):
+    """A design of plain bodies: an animation moves components (as in Fusion). The ANIMATION
+    TIMELINE shows a note with Create Components from Bodies (one click); here it is said
+    once next to the pointer too. Nothing modal: a workspace switch never stops on a
+    question."""
+    try:
+        commands.tell(animation.no_components_text(doc))
+        refresh()
+    except Exception as exc:
+        warn("animation workspace: %s" % exc)
+
+
+def components_note():
+    """The note with Create Components from Bodies (tests), or None when not shown."""
+    try:
+        from . import animation_timeline_ui
+
+        panel = animation_timeline_ui.widget()
+        bar = getattr(panel, "components_bar", None)
+        return bar if bar is not None and bar.isVisible() else None
+    except Exception:
+        return None
+
+
+def make_components(doc_name=None):
+    """Create Components from Bodies for the design in the workspace (the note's button)."""
+    try:
+        doc = App.getDocument(doc_name) if doc_name else _doc()
+        if doc is not None:
+            _make_components(doc.Name)
+    except Exception as exc:
+        warn("Create Components from Bodies: %s" % exc)
+
+
+def _make_components(doc_name):
+    from . import components_ui
+
+    doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
+    if doc is None:
+        return
+    bodies = animation.loose_bodies(doc)
+    if not bodies:
+        return
+    parts = components_ui.create_from_bodies(doc, bodies, parent=None)
+    log("made %d components from bodies for the animation" % len(parts))
+    if parts:
+        commands.tell(
+            "%d component%s made: select %s and animate."
+            % (len(parts), "" if len(parts) == 1 else "s", "them" if len(parts) > 1 else "it")
+        )
+    if in_workspace(doc):
+        refresh(camera=False)
 
 
 def new_storyboard_command():

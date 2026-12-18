@@ -26,7 +26,7 @@ Sweep a profile along a path (Fusion's Sweep). profile: a sketch id (its one are
 | `twist` | number | deg | `0` |  | twist angle (degrees) |
 | `orientation` | `perpendicular` \| `parallel` |  | `"perpendicular"` |  |  |
 | `scaling` | `scale` \| `stretch` \| `none` |  | `"scale"` |  | type rail |
-| `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself), join, cut, intersect or new_body |
+| `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `bodies` | string or array |  |  |  | Objects To Cut: "auto" (every body in the way) or a list of step ids |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |

@@ -197,10 +197,11 @@ def _open_menu(widget, pos, _state=None):
     QtWidgets.QApplication.sendEvent(widget, event)
 
 
-def drag(widget, start, end_global, steps=10):
-    """Press on widget at start, move to end_global (screen coordinates), release."""
+def drag(widget, start, end_global, steps=10, modifiers=NONE):
+    """Press on widget at start, move to end_global (screen coordinates), release (with
+    `modifiers` held: Ctrl...)."""
     move(widget, start)
-    QtTest.QTest.mousePress(widget, LEFT, NONE, start)
+    QtTest.QTest.mousePress(widget, LEFT, modifiers, start)
     begin = widget.mapToGlobal(start)
     for i in range(1, steps + 1):
         g = QtCore.QPointF(
@@ -209,7 +210,7 @@ def drag(widget, start, end_global, steps=10):
         )
         local = widget.mapFromGlobal(g.toPoint())
         event = QtGui.QMouseEvent(
-            QtCore.QEvent.MouseMove, QtCore.QPointF(local), g, QtCore.Qt.NoButton, LEFT, NONE
+            QtCore.QEvent.MouseMove, QtCore.QPointF(local), g, QtCore.Qt.NoButton, LEFT, modifiers
         )
         QtWidgets.QApplication.sendEvent(widget, event)
         _process()
@@ -217,7 +218,7 @@ def drag(widget, start, end_global, steps=10):
     # the widget left Qt thinking the button was still down, and the next click anywhere
     # (a browser eye, a row) went to the dragged widget instead.
     local = widget.mapFromGlobal(end_global)
-    QtTest.QTest.mouseRelease(widget, LEFT, NONE, local)
+    QtTest.QTest.mouseRelease(widget, LEFT, modifiers, local)
     _process()
 
 

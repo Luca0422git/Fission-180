@@ -28,6 +28,14 @@ Here:
   symmetric to that curve (sketch_mirror_link: what the solver takes, a level line's
   Horizontal giving way to a Symmetric where nothing else fits), and the note by the pointer
   says what was tied. Cancel or Esc makes nothing.
+- The mirror stays a mirror: OK keeps it with the sketch (sketch_pattern_record, kind
+  "mirror": the Objects, the Mirror Line and each copy, by geometry id); its glyph on the
+  mirror line (sketch_pattern_glyphs), double-clicked, or Edit Pattern in the right-click
+  menu, starts this tool on it again (`edit`). OK then updates it in one undo step
+  (_rebuild): the copies of Objects that stay keep their curves when the line is the same;
+  an Object taken out loses its copy (or its ties to the curve there); one put in gets one;
+  another Mirror Line makes every copy again. (**Guess**: Fusion's help names no edit of a
+  sketch Mirror; it is kept the same way as the patterns.)
 The maths: sketch_mirror_core (unit tested). Never lets an exception out of an event handler.
 """
 
@@ -75,8 +83,9 @@ class SketchMirror(draw.DrawTool):
     repeat = False  # Fusion's Mirror ends with OK
     snap_dot = False  # it picks curves: they light up instead
 
-    def __init__(self, session):
+    def __init__(self, session, edit=None):
         super().__init__(session)
+        self.edit = None  # {"index", "record"}: the mirror being edited
         self.objects = []  # the curves to mirror (geometry indices), in pick order
         self.mirror_line = None  # the line's geometry index (-1 / -2: the axes)
         self.field = OBJECTS  # which selection the clicks go to
@@ -85,6 +94,21 @@ class SketchMirror(draw.DrawTool):
         self.made = []
         self.landed = {}  # {curve picked: the curve its mirror image is} (no copy of it)
         self.linked = None  # what tying those did (sketch_mirror_link.Linked)
+        self.pairs = []  # (original, copy) of what the last build made
+        if edit is not None:
+            self._load(*edit)
+
+    def _load(self, index, record):
+        """Start from the mirror `record`: its Objects and Mirror Line; OK updates it."""
+        from . import sketch_pattern_record as records
+
+        found = records.resolve(self.sketch, record)
+        self.objects = [g for g in found["objects"] if g is not None]
+        self.mirror_line = records.resolve_ref(self.sketch, record.get("line"))
+        self.edit = {"index": None if index is None else int(index), "record": record}
+        self.field = OBJECTS
+        log("Mirror: editing mirror %s (%d curve(s))"
+            % ("?" if index is None else index + 1, len(self.objects)))
 
     # -- life cycle ------------------------------------------------------------------------
     def start(self):
@@ -207,7 +231,15 @@ class SketchMirror(draw.DrawTool):
         self._changed()
 
     def use_selection(self, selection):
-        """Curves selected before the command are the Objects; Mirror Line goes next."""
+        """Curves selected before the command are the Objects; Mirror Line goes next (not
+        when a mirror is edited: its own are)."""
+        if getattr(self, "edit", None) is not None:
+            try:
+                Gui.Selection.clearSelection()
+            except Exception:
+                pass
+            self._changed()
+            return
         helpers = self._helpers()
         picked = []
         for geo, pos in selection:
@@ -394,6 +426,96 @@ class SketchMirror(draw.DrawTool):
             self.say("the sketch did not take the mirror (the report says why).")
 
     def build(self, construction):
+        """Mirror the Objects (the mirror kept with the sketch to be edited later); editing a
+        mirror, update it instead (_rebuild)."""
+        if getattr(self, "edit", None) is not None:
+            return self._rebuild(construction)
+        ties = self._mirror(construction)
+        self._remember(self.objects, {}, None)
+        return ties
+
+    def _remember(self, objects, kept, index):
+        """Keep the mirror with the sketch (sketch_pattern_record, kind "mirror"): objects
+        (indices), kept {original: copy} from before, plus what this build made / tied."""
+        from . import sketch_pattern_record as records
+
+        try:
+            sketch = self.sketch
+            ids = records.geometry_ids(sketch)
+            copy_of = dict(kept)
+            copy_of.update({o: c for o, c in self.pairs if o in objects})
+            copy_of.update({o: t for o, t in (self.landed or {}).items() if o in objects})
+            line = records.ref_of(sketch, self.mirror_line)
+            record = {
+                "kind": "mirror",
+                "objects": [ids[g] for g in objects],
+                "values": {},
+                "suppressed": [],
+                "line": line,
+                "landed": [ids[o] for o in (self.landed or {}) if o in objects]
+                + [ids[o] for o in kept if o in getattr(self, "_kept_landed", ())],
+                "instances": [[0, [ids[copy_of[g]] if g in copy_of else None for g in objects]]],
+                "spokes": [],
+            }
+            records.save(sketch, record, index)
+            log("Mirror: kept with the sketch (%d curve(s))" % len(objects))
+        except Exception as exc:
+            warn("Mirror: the mirror cannot be edited later: %s" % exc)
+
+    def _rebuild(self, construction):
+        """OK on an edited mirror, one undo step: the copies of Objects that stay keep their
+        curves (the Mirror Line the same); an Object taken out loses its copy, or its ties
+        to the curve its image was already; one put in is mirrored; another Mirror Line
+        makes every copy again."""
+        from . import sketch_pattern_record as records
+
+        sketch = self.sketch
+        index, record = self.edit["index"], self.edit["record"]
+        found = records.resolve(sketch, record)
+        old_ids = [int(i) for i in record.get("objects", [])]
+        old_copies = (found["instances"].get(0) or [None] * len(old_ids))
+        landed = {int(i) for i in record.get("landed", [])}
+        same_line = records.resolve_ref(sketch, record.get("line")) == self.mirror_line
+        ids = records.geometry_ids(sketch)
+        objects = [g for g in self.objects if 0 <= g < len(ids)]
+        new_ids = [ids[g] for g in objects]
+        by_id = records.index_by_id(sketch)
+        keep, gone, unlink = {}, [], []
+        for oid, copy in zip(old_ids, old_copies):
+            if copy is None:
+                continue
+            original = by_id.get(oid)
+            if oid in new_ids and same_line:
+                keep[oid] = ids[copy]
+            elif oid in landed:
+                if original is not None:
+                    unlink.append((original, copy))
+            else:
+                gone.append(copy)
+        line_ref = records.ref_of(sketch, self.mirror_line)
+        doomed = []
+        for i, c in enumerate(sketch.Constraints):
+            named = {c.First, c.Second, c.Third}
+            if any(o in named and t in named for o, t in unlink if o != t):
+                doomed.append(i)
+        if doomed:
+            sketch.delConstraints(doomed, False, True)
+        if gone:
+            sketch.delGeometries(sorted(set(gone)), True)
+        by_id = records.index_by_id(sketch)
+        self.mirror_line = records.resolve_ref(sketch, line_ref)
+        objects = [by_id[i] for i in new_ids]
+        self._kept_landed = {by_id[o] for o in keep if o in landed}
+        self.objects = [by_id[i] for i in new_ids if i not in keep]
+        ties = self._mirror(construction) if self.objects else []
+        kept = {by_id[o]: by_id[c] for o, c in keep.items()}
+        self.objects = objects
+        self._remember(objects, kept, index)
+        log("Mirror: edited (%d copies kept, %d curve(s) deleted, %d mirrored)"
+            % (len(keep), len(gone), len(self.pairs)))
+        return ties
+
+    def _mirror(self, construction):
         import Sketcher
 
         sketch = self.sketch
@@ -478,6 +600,7 @@ class SketchMirror(draw.DrawTool):
                     )
                 alternatives += core.alternatives(g.TypeId, orig, new, orig in aligned, slanted)
         self.made = [n for _o, n in pairs]
+        self.pairs = list(pairs)
         self.landed = dict(landed)
         self.joined = joined
         self.linked = None

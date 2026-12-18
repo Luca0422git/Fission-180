@@ -59,7 +59,37 @@ def _body(builder, step_id):
             body = move.copy_body(obj)
     if body is None:
         raise BuildError("step %r is not in a body" % step_id)
+    user = bodies.consumers(builder.doc).get(body.Name)
+    if user is not None:
+        # (Fusion: a body a Combine used up is gone from the design; get_design leaves it out)
+        raise BuildError(
+            "%s (the body of %r) was used up by %s: it is no longer a body of the design "
+            "(get_design lists the bodies there are). Pick another body, or undo or delete %s "
+            "to bring it back (a combine with keep_tools true keeps its tool bodies)"
+            % (body.Label, step_id, user.Label, user.Label)
+        )
     return body
+
+
+def _edit_body(builder, feature, ident):
+    """A body named in an edit of the Combine `feature` (its target or a tool): a step id of
+    this build, else a body's name. The bodies the Combine uses up itself can be named (its
+    own tools, to change them); bodies another step used up are not in the design."""
+    from fission180 import bodies
+
+    body = ident if bodies.is_body(ident) else None
+    obj = builder.objects.get(ident) if isinstance(ident, str) else None
+    if body is None and obj is not None:
+        body = bodies.body_of(obj)
+    if body is not None:
+        step = bodies.used_up_by(body)
+        if step is not None and step.Name != feature.Name:
+            raise BuildError("body_tool_edit: %s" % bodies.used_up_text(body, step))
+        return body
+    found, why = bodies.named(builder.doc, ident, editing=feature)
+    if len(found) != 1:
+        raise BuildError("body_tool_edit: %s" % (why or "no body is called %r" % ident))
+    return found[0]
 
 
 def _origin(body, roles, name):
@@ -83,12 +113,22 @@ def _measure(builder, found):
     builder.measure_bodies = [b.Name for b in found]
 
 
+def _in_design(body):
+    """A body another tool may take: not one a step used up (it is not in the design)."""
+    from fission180 import bodies
+
+    used_by = bodies.used_up_by(body)
+    if used_by is not None:
+        raise BuildError(bodies.used_up_text(body, used_by))
+    return body
+
+
 def op_combine(self, step):
     from fission180 import bodies, combine
 
     options = {
-        "target": _body(self, step["target"]),
-        "tools": [_body(self, t) for t in step["tools"]],
+        "target": _in_design(_body(self, step["target"])),
+        "tools": [_in_design(_body(self, t)) for t in step["tools"]],
         "operation": step.get("operation", "join"),
         "new_body": bool(step.get("new_body", False)),
         "new_component": bool(step.get("new_component", False)),
@@ -231,6 +271,14 @@ def op_body_tool_edit(self, step):
         if op == "combine":
             options = combine.read(target)
             options.update(changes)
+            # bodies named to change them: the Combine's own used-up tools can be named here
+            # (bodies.named editing=), bodies other steps used up cannot
+            if "target" in changes:
+                options["target"] = _edit_body(self, target, changes["target"])
+            if "tools" in changes:
+                tools = changes["tools"]
+                tools = tools if isinstance(tools, (list, tuple)) else [tools]
+                options["tools"] = [_edit_body(self, target, t) for t in tools]
             feature = combine.build(options, target)
             self.body = bodies.body_of(feature)
             _measure(self, [self.body])
@@ -248,6 +296,8 @@ def op_body_tool_edit(self, step):
             for key in MOVE_KEYS:
                 if key in changes:
                     options[key] = changes[key]
+                    # a number given for a value that followed a parameter: it is a number now
+                    options.get("expressions", {}).pop(key, None)
             for key in ("pivot", "from_point", "to_point"):
                 if key in changes:
                     options[key] = list(changes[key])

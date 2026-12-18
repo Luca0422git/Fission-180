@@ -200,6 +200,70 @@ class StateAtATime(unittest.TestCase):
         self.assertEqual(board["actions"], [])
         self.assertEqual(core.hidden_at(board, 0.0), {"A"})
 
+    def test_a_component_hidden_in_the_design_starts_hidden_and_can_be_shown(self):
+        # Fusion: visibility is part of the storyboard; it starts with the design's eyes
+        board = core.new_storyboard("S")
+        eyes = {"A": False, "B": True}
+        self.assertEqual(core.hidden_at(board, 0.0, eyes), {"A"})
+        self.assertFalse(core.visible_at(board, "A", 0.0, False))
+        show = core.record_visibility(board, "A", True, 2.0)
+        self.assertIsNotNone(show)
+        self.assertEqual(core.opacity_at(board, 1.0, eyes)["A"], 0.0)
+        self.assertEqual(core.opacity_at(board, 2.0, eyes)["A"], 1.0)
+        self.assertTrue(core.visible_at(board, "A", 3.0, False))
+        core.set_span(board, show["id"], 2.0, 4.0)  # a fade in from hidden
+        self.assertAlmostEqual(core.opacity_at(board, 3.0, eyes)["A"], 0.5)
+        core.record_visibility(board, "B", False, 5.0)  # one the design shows can be hidden
+        self.assertEqual(core.hidden_at(board, 5.0, eyes), {"B"})
+
+    def test_the_scratch_zone_can_show_a_component_hidden_in_the_design(self):
+        board = core.new_storyboard("S")
+        self.assertIsNone(core.record_visibility(board, "A", True, 0.0))
+        self.assertEqual(core.hidden_at(board, 0.0, {"A": False}), set())
+        self.assertEqual(core.opacity_at(board, 0.0, {"A": False})["A"], 1.0)
+
+    def test_several_selected_actions_move_together(self):
+        board = core.new_storyboard("S")
+        a = core.add_action(board, move("A", 1.0, 2.0, (5, 0, 0)))
+        b = core.add_action(board, move("B", 2.5, 4.0, (0, 5, 0)))
+        c = core.record_callout(board, "", (0, 0, 0), "note", 3.0)
+        self.assertEqual(core.move_actions(board, [a["id"], b["id"], c["id"]], 1.5), 1.5)
+        spans = [(x["start"], x["end"]) for x in (a, b)]
+        self.assertEqual(spans, [(2.5, 3.5), (4.0, 5.5)])
+        self.assertEqual(c["start"], 4.5)
+        # the earliest stops at 0, the spacing stays
+        self.assertEqual(core.move_actions(board, [a["id"], b["id"]], -9.0), -2.5)
+        self.assertEqual([(x["start"], x["end"]) for x in (a, b)], [(0.0, 1.0), (1.5, 3.0)])
+
+    def test_a_selection_box_takes_the_bars_it_touches(self):
+        board = core.new_storyboard("S")
+        a = core.add_action(board, move("A", 1.0, 2.0, (5, 0, 0)))
+        b = core.add_action(board, move("B", 2.5, 4.0, (0, 5, 0)))
+        c = core.add_action(board, move("A", 5.0, 6.0, (5, 0, 0)))
+        self.assertEqual(core.selected_in(board, {"A", "B"}, 1.8, 3.0), [a["id"], b["id"]])
+        self.assertEqual(core.selected_in(board, {"A"}, 3.0, 1.8), [a["id"]])  # either way
+        self.assertEqual(core.selected_in(board, {"B"}, 4.5, 7.0), [])
+        self.assertEqual(core.selected_in(board, {"A", "B"}, 0.0, 9.0), [a["id"], b["id"], c["id"]])
+
+    def test_one_trail_line_can_be_hidden(self):
+        board = core.new_storyboard("S")
+        a = core.add_action(board, move("A", 0.0, 1.0, (5, 0, 0)))
+        b = core.add_action(board, move("A", 1.0, 2.0, (0, 5, 0)))
+        self.assertFalse(core.trail_shown(board, a))
+        core.set_trail_line(board, b["id"], True)  # on: the component's trails, this one only
+        self.assertEqual(board["trails"], ["A"])
+        self.assertEqual((core.trail_shown(board, a), core.trail_shown(board, b)), (False, True))
+        core.set_trail_line(board, a["id"], True)
+        core.set_trail_line(board, b["id"], False)
+        self.assertEqual((core.trail_shown(board, a), core.trail_shown(board, b)), (True, False))
+        # kept through a save
+        data = core.empty()
+        data["storyboards"].append(board)
+        kept = core.normalise(json.loads(json.dumps(data)))["storyboards"][0]
+        self.assertEqual([bool(x.get("trail_hidden")) for x in kept["actions"]], [False, True])
+        with self.assertRaises(core.AnimationError):
+            core.set_trail_line(board, core.record_callout(board, "", (0, 0, 0), "x", 1.0)["id"], True)
+
     def test_callouts_show_from_their_start(self):
         board = core.new_storyboard("S")
         act = core.record_callout(board, "A", (1, 2, 3), " Lid ", 2.0)

@@ -205,7 +205,9 @@ def shape(self):
     import Part
 
     solids = []
-    for body in self.doc.findObjects("PartDesign::Body"):
+    from fission180 import bodies
+
+    for body in bodies.present_bodies(self.doc):  # (not a Combine's used-up tools)
         if not body.Shape.isNull():
             solids.extend(body.Shape.Solids)
     return Part.makeCompound(solids)

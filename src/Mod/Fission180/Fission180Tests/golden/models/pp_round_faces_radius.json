@@ -1,0 +1,60 @@
+{
+  "id": "pp_round_faces_radius",
+  "title": "Press Pull: the four rounds of a box's upright edges (r5) pulled +1 become r4",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            40,
+            30
+          ],
+          "name": "base"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 20
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 5,
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          0,
+          1
+        ],
+        "count": 4
+      }
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": 1,
+      "faces": {
+        "type": "cylinder",
+        "count": 4
+      }
+    }
+  ],
+  "expect": {
+    "volume": 23725.309649148734,
+    "faces": 10,
+    "source": "analytic",
+    "note": "Rounds pulled out (material added) get a smaller radius, as Fusion changes a fillet's radius when its face is pushed or pulled: r 5 -> 4. V = 20*(40*30 - 4*(r^2 - pi r^2/4)). Before: the rounds were offset to r6 around the old axes, creased against the sides (14 faces)."
+  }
+}

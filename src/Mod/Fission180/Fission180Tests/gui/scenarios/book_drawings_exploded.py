@@ -25,7 +25,8 @@ C  Projected View from the exploded view: the Top view shows the exploded parts 
 D  TABLES > Parts List on the exploded view (two base views: the view is clicked first):
    six rows, six balloons, each arrow on its own part where the storyboard puts it, no
    balloon on another.
-E  The storyboard changes (the Blade 100 mm out): the view follows.
+E  The storyboard changes (the Blade 100 mm out): the view follows, and every balloon's
+   arrow stays on its part.
 F  Double-click the view: Representation Storyboard2: the Blade 30 mm out, the Nut gone
    from the view; Cancel puts Storyboard1 back. Again, Representation Model, OK: the view
    shows the design as it is and the hidden copy is gone. Undo: exploded again.
@@ -371,6 +372,18 @@ def e_followed():
         blade is not None and near(blade[0], 100.0),
         blade,
     )
+    from fission180 import drawing
+
+    # (known issue fixed 2026-12-17: a balloon's arrow stayed where it was put, so the
+    # Blade's pointed at the air 30 mm from it)
+    table = drawing.parts_list_of(d.page())
+    by_item = {str(r["Item"]): r["PartNumber"] for r in drawing.table_rows(table)} if table else {}
+    off = [
+        (b.Text, by_item.get(b.Text), pointed_at(b))
+        for b in balloons(exploded_base())
+        if pointed_at(b) != by_item.get(b.Text)
+    ]
+    h.check("every balloon's arrow is still on its part", not off and by_item, off)
     state["stub"].blade_x = 70.0
     App.ActiveDocument.recompute()
 

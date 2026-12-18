@@ -115,6 +115,15 @@ class Builder:
         self.doc.recompute()
         state = list(getattr(obj, "State", []))
         if "Invalid" in state or "Error" in state or obj.Shape.isNull():
+            # the step's own words (a Press Pull that goes through the part says so), not
+            # FreeCAD's state list ("['Touched', 'Invalid']")
+            why = ""
+            try:
+                why = (obj.getStatusString() or "").strip()
+            except Exception:
+                pass
+            if why and why not in ("Touched", "Valid", "Invalid", "Error"):
+                raise BuildError("step %r (%s) failed: %s" % (step.get("id"), step["op"], why))
             raise BuildError(
                 "step %r (%s) failed to compute: %s" % (step.get("id"), step["op"], state)
             )
@@ -439,6 +448,15 @@ class Builder:
             )
         except shelling.ShellError as exc:
             raise BuildError("shell %r: %s" % (step["id"], exc))
+        options = {"direction": direction, direction: step["thickness"], "shell_type": "sharp"}
+        if shelling.needs_own_feature(faces, options, base.Shape):
+            # FreeCAD's Thickness gives up on these walls (a rounded box open where a round
+            # meets the opening): Fission 180's own shell step builds them, as the dialog does.
+            feature = shelling.make(self.body, base, faces, options, name=step["id"])
+            self.objects[step["id"]] = feature
+            self.ops[step["id"]] = step["op"]
+            self._recompute(step, feature)
+            return feature
         feature = self._add(step, "PartDesign::Thickness")
         feature.Base = (base, faces)
         feature.Value = step["thickness"]
@@ -627,6 +645,11 @@ class Builder:
                 raise BuildError("edit %r: cannot set %r on a %s step" % (step["target"], key, op))
             setattr(target, prop, value)
         self.doc.recompute()
+        _rescue_shells(self)
+        from fission180 import timeline_ops
+
+        if timeline_ops.mend_drafts(self.doc):  # a Draft the change broke (drafting.mend)
+            self.doc.recompute()
         broken = [o.Label for o in self.body.Group if "Invalid" in list(getattr(o, "State", []))]
         if broken:
             raise BuildError(
@@ -695,6 +718,7 @@ class Builder:
             tips = timeline_core.tips_for_item(tl, tl.names().index(self._step_name(step["after"])))
         if tips:
             timeline_ops.roll(self.doc, tips)
+            _rescue_shells(self)
 
     def shape(self):
         return self.body.Shape
@@ -728,7 +752,11 @@ class Builder:
                 raise BuildError("%s %r: unknown feature %r" % (kind, step["id"], name))
             refs += blend.feature_edges(self.objects[name], info)
         if not refs:
-            raise BuildError("%s %r: nothing picked" % (kind, step["id"]))
+            raise BuildError(
+                "%s %r: nothing picked: no edge or face of the part matches the selector "
+                "(query_geometry with fewer filters lists the edges and faces there are, with "
+                "their type, size and where they are)" % (kind, step["id"])
+            )
         try:
             # the dialog refuses what fails here; Fission 180's own step where only another
             # route than the kernel's one run builds it (after a modeled thread)
@@ -1052,3 +1080,24 @@ from . import plastic2_ops  # noqa: E402,F401  (PLASTIC: Snap Fit, Lip)
 from . import surface3_ops  # noqa: E402,F401  (SURFACE part 3)
 from . import manufacture_ops  # noqa: E402,F401  (MANUFACTURE: setups, operations, post)
 from . import animation_ops  # noqa: E402,F401  (ANIMATION: storyboards, explode, transform)
+
+
+def _rescue_shells(builder):
+    """FreeCAD Thickness steps an earlier change broke become Fission 180's shell, as in the
+    window (fission180/shell_rescue.py); the steps' ids follow the new objects."""
+    from fission180 import shell_rescue
+
+    labels = {}
+    for key, obj in builder.objects.items():
+        try:
+            labels[key] = obj.Label
+        except Exception:
+            pass
+    for new in shell_rescue.repair(builder.doc):
+        for key, label in labels.items():
+            if label != new.Label:
+                continue
+            try:
+                builder.objects[key].Name
+            except Exception:  # (the old step was removed: the id now names the new one)
+                builder.objects[key] = new

@@ -286,7 +286,7 @@ def op_remove_bodies(self, step):
     except remove.RemoveError as exc:
         raise BuildError("remove_bodies: %s" % exc)
     self.doc.recompute()
-    left = [b for b in bodies.list_bodies(self.doc) if remove.removed(b) is None]
+    left = [b for b in bodies.present_bodies(self.doc) if remove.removed(b) is None]
     _measure(self, left)
 
 

@@ -447,6 +447,7 @@ The repair also runs while another dialog is open (its own joint is left to it).
 | A cylinder's face offers points on its axis | Autodesk (24) | Its middle and the centres of its end circles (the seam line's middle and ends are not offered) |
 | The centre of a threaded hole is on its axis | **Guess** (Fusion snaps to circles) | A hole whose outline is round but for a thread's run-out snaps on the hole's axis, not at the outline's centre of area (`joints._true_loop`) |
 | Click and hold lists what is under the pointer (Select Other) | Autodesk (selection) | Works in the joint dialogs: the part behind is taken from the list (`book_joints_snap` E) |
+| A construction plane or axis drawn in front of a part is not a snap: the hover and the click go through it to the face, edge or corner behind | **Guess** (Fusion's Joint snaps on faces, edges, corners and joint origins; Autodesk's sites cannot be read from here to confirm a plane is never taken) | Joint and Joint Origin make every construction and origin plane and axis unpickable in the 3D view while they are open (`planes_aside`, `JointPanel.planes_aside`; As-Built Joint's Components box already did); a joint origin's own planes and axes stay clickable. Before: J took the plane as the joint origin and the component flew to the plane's origin (known issue "Construction geometry can be in the way"). Scenario `construction_click_through` A |
 
 ### Joint limits (wave 7)
 

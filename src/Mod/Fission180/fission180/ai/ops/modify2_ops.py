@@ -98,7 +98,7 @@ def op_sf_draft2(self, step):
     plane = _ref(self, step["plane"], base, what)[0]
     options = _draft_options(self, step, base, what)
     try:
-        drafting.check(base.Shape, plane, names, options)
+        drafting.trial(base.Shape, plane, names, options, base)  # (the dialog's checks)
         feature = drafting.make(body, base, plane, names, options, name=step["id"])
         if len(members) > 1:
             modify_bodies.sync(
@@ -129,7 +129,7 @@ def op_sf_draft2_edit(self, step):
     options.update(step["set"])
     later = follow.snapshot(self.body, target)
     try:
-        drafting.check(base.Shape, plane, names, options)
+        drafting.trial(base.Shape, plane, names, options, base)  # (the dialog's checks)
         target = drafting.update(target, base, plane, names, options, formula)
     except drafting.DraftError as exc:
         raise BuildError("%s: %s" % (what, exc))

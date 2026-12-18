@@ -55,20 +55,21 @@ def trim_panel(image):
     pixels = image.load()
     back = pixels[image.width - 2, image.height - 2]
     bottom = image.height
-    while bottom > 40:
+    while bottom > tp.px(40):
         row = [pixels[x, bottom - 1] for x in range(0, image.width, 3)]
         if any(sum(abs(a - c) for a, c in zip(p, back)) > 24 for p in row):
             break
         bottom -= 1
-    return image.crop((0, 0, image.width, min(image.height, bottom + 8)))
+    return image.crop((0, 0, image.width, min(image.height, bottom + tp.px(8))))
 
 
 def widget_area(widget, inside):
-    """(x, y, w, h) of `widget` in the pixels of a grab of `inside` (its ancestor)."""
+    """(x, y, w, h) of `widget` in the pixels of a grab of `inside` (its ancestor; a grab is
+    K times the widget's points)."""
     from fission180.compat import QtCore
 
     corner = widget.mapTo(inside, QtCore.QPoint(0, 0))
-    return (corner.x(), corner.y(), widget.width(), widget.height())
+    return tuple(tp.widget_px(v) for v in (corner.x(), corner.y(), widget.width(), widget.height()))
 
 
 def find_top_level(cls):

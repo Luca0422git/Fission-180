@@ -93,9 +93,8 @@ class Setup(unittest.TestCase):
     def test_bad_stock_is_refused_with_a_sentence(self):
         with self.assertRaises(core.CamError):
             core.setup_options({"stock": {"mode": "fixed", "width": 0}})
-        with self.assertRaises(core.CamError) as caught:
-            core.setup_options({"stock": {"mode": "rel_cylinder"}})
-        self.assertIn("turning", str(caught.exception))
+        with self.assertRaises(core.CamError):  # (a round stock of no size)
+            core.setup_options({"stock": {"mode": "fix_cylinder", "diameter": 0}})
         stock = core.setup_options({"stock": {"side": -60}})["stock"]
         with self.assertRaises(core.CamError):
             core.stock_box(MODEL, stock)
@@ -269,11 +268,28 @@ class Operations(unittest.TestCase):
         plan = core.engine_plan("contour2d", options, self.env(parts))
         self.assertEqual([p["props"]["Side"] for p in plan], ["Outside", "Inside"])
         self.assertEqual([p["props"]["Direction"] for p in plan], ["CW", "CCW"])
-        # with tabs the lead-ins are left out (FreeCAD cannot make both); the tabs come first
-        self.assertEqual([d["module"] for d in plan[0]["dressups"]], ["Tags", "RampEntry"])
+        # with tabs and a ramp: the tabs (FreeCAD), then Fission 180's leads with the ramp at
+        # the lead's start (FreeCAD's ramp dress-up is not used under leads)
+        self.assertEqual([d["module"] for d in plan[0]["dressups"]], ["Tags"])
+        self.assertEqual(plan[0]["leads"]["ramp"]["kind"], "profile")
         self.assertEqual(plan[0]["dressups"][0]["tabs"]["count"], 3)
+        no_leads = self.options(
+            "contour2d", linking={"ramp": "profile", "lead_in": False, "lead_out": False}
+        )
+        plain_ramp = core.engine_plan("contour2d", no_leads, self.env(parts[:1]))
+        self.assertEqual([d["module"] for d in plain_ramp[0]["dressups"]], ["RampEntry"])
+        self.assertNotIn("leads", plain_ramp[0])
+        # going straight down Fission 180 makes the leads itself (manufacture_leads), tabs or
+        # not: no FreeCAD lead dress-up, the leads' sizes on the part
         plain = core.engine_plan("contour2d", self.options("contour2d"), self.env(parts[:1]))
-        self.assertEqual([d["module"] for d in plain[0]["dressups"]], ["LeadInOut"])
+        self.assertEqual([d["module"] for d in plain[0]["dressups"]], [])
+        self.assertEqual(plain[0]["leads"]["radius"], 3.0)  # (half the 6 mm tool)
+        self.assertEqual(plain[0]["leads"]["comp"], "computer")
+        tabbed = core.engine_plan(
+            "contour2d", self.options("contour2d", geometry=tabs), self.env(parts[:1])
+        )
+        self.assertEqual([d["module"] for d in tabbed[0]["dressups"]], ["Tags"])
+        self.assertTrue(tabbed[0]["leads"]["lead_in"] and tabbed[0]["leads"]["lead_out"])
         self.assertEqual(plan[0]["props"]["StepDown"], 6.0)
         flipped = self.options(
             "contour2d", geometry={"flip_side": True}, passes={"direction": "conventional"}
@@ -375,7 +391,11 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
         ramped = self.options("contour2d", linking={"ramp": "profile"})
         self.assertEqual(core.unused_fields("contour2d", ramped), {})
         tabs = self.options("contour2d", geometry={"tabs": {"on": True}})
-        self.assertIn("with tabs", core.unused_fields("contour2d", tabs)["leadin_feed"])
+        self.assertNotIn("leadin_feed", core.unused_fields("contour2d", tabs))  # (leads too)
+        tabs_ramp = self.options(
+            "contour2d", geometry={"tabs": {"on": True}}, linking={"ramp": "profile"}
+        )
+        self.assertEqual(core.unused_fields("contour2d", tabs_ramp), {})  # (leads, ramp too)
         off = self.options("contour2d", linking={"lead_in": False})
         self.assertIn("Lead-In is off", core.unused_fields("contour2d", off)["leadin_feed"])
         adaptive = self.options("adaptive2d")
@@ -465,15 +485,16 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
         self.assertEqual(ramp["props"]["RampFeedRate"], "Custom")
         self.assertEqual(ramp["props"]["CustomFeedRate"], "90.000000 mm/min")
         contour = core.engine_plan("contour2d", self.options("contour2d"), self.env())[0]
-        leads = [d for d in contour["dressups"] if d["module"] == "LeadInOut"][0]
-        self.assertEqual(leads["lead_feed"], 150.0)
+        self.assertEqual(contour["leads"]["lead_feed"], 150.0)
         self.assertNotIn("ramp_feed", contour)
         typed = self.options("contour2d", feeds={"leadin_feed": 240})
-        leads = core.engine_plan("contour2d", typed, self.env())[0]["dressups"][-1]
+        leads = core.engine_plan("contour2d", typed, self.env())[0]["leads"]
         self.assertEqual(leads["lead_feed"], 240.0)
-        out_only = self.options("contour2d", linking={"lead_in": False, "lead_out": True})
-        leads = core.engine_plan("contour2d", out_only, self.env())[0]["dressups"][-1]
-        self.assertNotIn("lead_feed", leads)
+        # with a ramp too: the ramp at the lead's start, at the Ramp Feedrate
+        ramped = self.options("contour2d", linking={"ramp": "profile"})
+        part = core.engine_plan("contour2d", ramped, self.env())[0]
+        self.assertEqual(part["dressups"], [])
+        self.assertEqual((part["leads"]["lead_feed"], part["leads"]["ramp"]["feed"]), (150.0, 90.0))
         adaptive = core.engine_plan("adaptive2d", self.options("adaptive2d"), self.env())[0]
         self.assertEqual(adaptive["ramp_feed"], 90.0)
 
@@ -637,9 +658,43 @@ class TabsAtPointsAndPrecedingStock(unittest.TestCase):
         # it has no box of its own: manufacture.Frame takes the preceding setup's block
         with self.assertRaises(core.CamError):
             core.stock_box(MODEL, opts["stock"])
-        with self.assertRaises(core.CamError) as caught:
-            core.setup_options({"stock": {"mode": "rel_cylinder"}})
-        self.assertIn("turning", str(caught.exception))
+
+
+class RoundStock(unittest.TestCase):
+    """Before: Relative / Fixed size cylinder were greyed ("round stock is for turning");
+    Fusion mills round bar stock too."""
+
+    def test_relative_cylinder(self):
+        stock = core.setup_options(
+            {"stock": {"mode": "rel_cylinder", "side": 2, "top": 1, "bottom": 0}}
+        )["stock"]
+        cx, cy, r, z0, z1 = core.stock_cylinder([0, 0, -10, 40, 30, 0], stock)
+        self.assertEqual((cx, cy), (20.0, 15.0))
+        self.assertAlmostEqual(r, 25.0 + 2.0)  # (half the 40 x 30 diagonal, and the side offset)
+        self.assertEqual((z0, z1), (-10.0, 1.0))
+        self.assertEqual(
+            core.stock_box([0, 0, -10, 40, 30, 0], stock), [-7.0, -12.0, -10.0, 47.0, 42.0, 1.0]
+        )
+        # the model's own reach (a round part) instead of its box's corners
+        self.assertAlmostEqual(core.stock_cylinder([0, 0, -10, 40, 30, 0], stock, 20.0)[2], 22.0)
+
+    def test_fixed_cylinder(self):
+        stock = core.setup_options(
+            {
+                "stock": {
+                    "mode": "fix_cylinder",
+                    "diameter": 60,
+                    "height": 14,
+                    "z_position": "max",
+                    "z_offset": 1,
+                }
+            }
+        )["stock"]
+        self.assertEqual(
+            core.stock_cylinder([0, 0, -10, 40, 30, 0], stock), (20.0, 15.0, 30.0, -13.0, 1.0)
+        )
+        modes = {k: built for k, _t, built, _why in core.STOCK_MODES}
+        self.assertTrue(modes["rel_cylinder"] and modes["fix_cylinder"])
 
 
 class Paths(unittest.TestCase):

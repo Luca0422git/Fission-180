@@ -93,6 +93,39 @@ def touching(sk):
 touching.areas = True
 
 
+def ring(sk):  # a circle with a round hole: the hole narrows under a widening taper (Fusion)
+    sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 10))
+    sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 4))
+
+
+def mouth(sk):
+    """A square with a 20 x 20 room open to the left through an 8 mm mouth: widening, the
+    mouth's walls meet at an offset of 4, before any side of the outline shrinks away."""
+    _poly(
+        sk,
+        [
+            (0, 0, 0),
+            (40, 0, 0),
+            (40, 40, 0),
+            (0, 40, 0),
+            (0, 24, 0),
+            (10, 24, 0),
+            (10, 30, 0),
+            (30, 30, 0),
+            (30, 10, 0),
+            (10, 10, 0),
+            (10, 16, 0),
+            (0, 16, 0),
+        ],
+    )
+
+
+def two_holes(sk):  # 8 mm apart: narrowing, they widen into each other at an offset of -4
+    _poly(sk, [(0, 0, 0), (40, 0, 0), (40, 20, 0), (0, 20, 0)])
+    sk.addGeometry(Part.Circle(V(12, 10, 0), V(0, 0, 1), 4))
+    sk.addGeometry(Part.Circle(V(28, 10, 0), V(0, 0, 1), 4))
+
+
 # (label, profile, options, the picture shows it (fits))
 CASES = [
     ("circle +15.7", circle, {"distance": 19.41, "taper": 15.7}, True),
@@ -179,6 +212,53 @@ CASES = [
     ("half disc -10: no picture", half_disc, {"distance": 12, "taper": -10}, False),
     # past where the 20 mm sides meet (10 tan 60 = 17.3 > 10): no picture
     ("rectangle -60: no picture", rectangle, {"distance": 10, "taper": -60}, False),
+    # Fusion's holes (2026-12-17): every wall leans away from the material
+    ("ring +10: the hole narrows", ring, {"distance": 10, "taper": 10}, True),
+    ("ring -10: the hole widens", ring, {"distance": 10, "taper": -10}, True),
+    ("ring +25: the hole would close, no picture", ring, {"distance": 10, "taper": 25}, False),
+    ("ring symmetric +6", ring, {"direction": "symmetric", "distance": 12, "taper": 6}, True),
+    (
+        "ring two sides +6 / -9",
+        ring,
+        {"direction": "two_sides", "distance": 8, "distance2": 5, "taper": 6, "taper2": -9},
+        True,
+    ),
+    ("thin ring side1 +7", ring, {"thin": True, "distance": 6, "taper": 7}, True),
+    (
+        "thin ring centre -7",
+        ring,
+        {"thin": True, "distance": 6, "wall_location": "center", "taper": -7},
+        True,
+    ),
+    # far-apart parts of an outline growing into each other: no picture past where they meet
+    ("mouth +16.7: still open", mouth, {"distance": 10, "taper": 16.7}, True),
+    ("mouth +26.6: shut, no picture", mouth, {"distance": 10, "taper": 26.6}, False),
+    ("two holes -16.7: apart", two_holes, {"distance": 10, "taper": -16.7}, True),
+    (
+        "two holes -26.6: into each other, no picture",
+        two_holes,
+        {"distance": 10, "taper": -26.6},
+        False,
+    ),
+    (
+        "round hole -21.8: into the outline, no picture",
+        round_hole,
+        {"distance": 10, "taper": -21.8},
+        False,
+    ),
+    # an extrude made before 2026-12-17 keeps its rule (FreeCAD's Pad: the hole with the outline)
+    (
+        "ring +10 made before (Pad)",
+        ring,
+        {"distance": 10, "taper": 10, "hole_taper": "legacy"},
+        True,
+    ),
+    (
+        "thin ring +7 made before",
+        ring,
+        {"thin": True, "distance": 6, "taper": 7, "hole_taper": "legacy"},
+        True,
+    ),
 ]
 
 LUCA = ("circle +15.7", "circle +27.1", "circle -15.7", "circle down +10", "circle down -10")
@@ -188,6 +268,7 @@ CUTS = [
     ("cut circle +10", circle, {"distance": -6, "taper": 10}, True),
     ("cut circle -10", circle, {"distance": -6, "taper": -10}, True),
     ("cut round hole -8", round_hole, {"distance": -6, "taper": -8}, True),
+    ("cut ring +10", ring, {"distance": -6, "taper": 10}, True),
 ]
 
 # Two rectangles that share a side, drawn in two sketches (2026-12-17): taken together they
@@ -368,6 +449,8 @@ def check(label, profiles, opts, exact, want):
         corners(label, profiles, opts)
     pic, values = _picture(profiles, opts)
     fits = pic.fits(values) if hasattr(pic, "fits") else True
+    if fits and hasattr(pic, "trouble"):
+        fits = pic.trouble(values) is None  # (what live_stop stops the picture for)
     faces, lines = pic.points_at(values)
     surface = Part.Compound(exact.Faces)
     edges = Part.Compound(exact.Edges)
@@ -449,8 +532,7 @@ def run_cases():
             opts = dict({"operation": "cut"}, **opts)
             feat = extrude.build(profiles, opts, hide=False)
             doc.recompute()
-            exact = feat.AddSubShape.copy()
-            exact.Placement = body.getGlobalPlacement().multiply(exact.Placement)
+            exact = extrude.tool_shape(feat)  # (a Pocket's AddSubShape, or the own feature's)
             check(label + " [%s]" % feat.TypeId.split("::")[-1], profiles, opts, exact, want)
             n += 1
         except Exception as exc:

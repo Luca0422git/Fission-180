@@ -462,7 +462,7 @@ def vr():
         vr_view.XR_MODULE = None
         tp.settle()
     image = tp.finish(shot)
-    scale = min(1.0, (tp.SIZE[0] - 16) / float(buttons.width))
+    scale = min(1.0, (tp.SIZE[0] - tp.px(16)) / float(buttons.width))
     buttons = buttons.resize((int(buttons.width * scale), int(buttons.height * scale)), Image.LANCZOS)
-    image.paste(buttons, (8, 8))
+    image.paste(buttons, (tp.px(8), tp.px(8)))
     return image

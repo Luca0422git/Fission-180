@@ -78,6 +78,7 @@ _state = {
     "hover_views": [],  # [(gl widget, view, callback)]: the whole-body hover
     "gate_restored": 0,  # how often the filters' gate came back after FreeCAD dropped it
     "lit": None,  # (document, object, sub) of the whole body the hover lit, or None
+    "behind": None,  # (document, object, sub) the hover lit behind a plane (_behind_hover)
     "lit_watch": None,  # QTimer: puts the lit body out when it should not stay lit
 }
 LIT_WATCH_MS = 120  # how often a lit body is looked at (only while one is lit)
@@ -441,23 +442,55 @@ def _coin_pixel(gl, pos):
     return pos.x() * ratio, (gl.height() - pos.y()) * ratio
 
 
-def _info_at(view, gl, pos, radius=None):
+def _info_at(view, gl, pos, radius=None, raw=False):
+    """FreeCAD's pick at the widget pixel. An invisible line (a seam, seam_view: Coin can
+    still meet it right at the spot it is shrunk to) is passed over: the next pick there
+    (raw: FreeCAD's own pick as it is)."""
     x, y = _coin_pixel(gl, pos)
     try:
         if radius is None:
-            return view.getObjectInfo((int(round(x)), int(round(y))))
-        return view.getObjectInfo((int(round(x)), int(round(y))), float(radius))
+            info = view.getObjectInfo((int(round(x)), int(round(y))))
+        else:
+            info = view.getObjectInfo((int(round(x)), int(round(y))), float(radius))
     except Exception:
         return None
+    if raw or not _hidden_info(info):
+        return info
+    found = _infos_at(view, gl, pos, _pick_radius() if radius is None else radius)
+    return found[0] if found else None
 
 
 def _infos_at(view, gl, pos, radius):
+    """Every pick at the widget pixel, nearest first, without the invisible lines (seams)."""
     x, y = _coin_pixel(gl, pos)
     try:
         found = view.getObjectsInfo((int(round(x)), int(round(y))), float(radius))
     except Exception:
         found = None
-    return list(found or [])
+    return [info for info in (found or []) if not _hidden_info(info)]
+
+
+def _pick_radius():
+    try:
+        return float(App.ParamGet(VIEW_PARAMS).GetFloat("PickRadius", 5.0))
+    except Exception:
+        return 5.0
+
+
+def _hidden_info(info):
+    """True for a pick of a line the 3D view does not draw (seam_edges: a round face's seam,
+    the join of two faces of one surface): it is no edge, nothing to select."""
+    try:
+        if not info or not str(info.get("Component", "")).startswith("Edge"):
+            return False
+        obj = _pick_object(info)
+        if obj is None:
+            return False
+        from . import seam_edges
+
+        return seam_edges.is_hidden(obj, str(info["Component"]))
+    except Exception:
+        return False
 
 
 def _pick_target(info):
@@ -611,6 +644,8 @@ def _fall_through(view, gl, pos, refused, radius=None):
             radius = float(App.ParamGet(VIEW_PARAMS).GetFloat("PickRadius", 5.0))
         except Exception:
             radius = 5.0
+    if _is_glyph_info(refused):
+        return _behind_glyphs(view, gl, pos, radius)
     if short.startswith(("Vertex", "Edge")):
         found = _same_object(view, gl, pos, refused, radius)
         if found is not None:
@@ -618,6 +653,48 @@ def _fall_through(view, gl, pos, refused, radius=None):
     if short.startswith(("Vertex", "Edge", "Face")):
         return _sketch_on(view, gl, pos, refused, radius)
     return None
+
+
+def _is_glyph_info(info):
+    """The pick is an origin or construction plane or axis (drawn over the parts)."""
+    try:
+        from . import profile_pick
+
+        obj = _pick_object(info)
+        return obj is not None and profile_pick.is_glyph(obj)
+    except Exception:
+        return False
+
+
+def _behind_glyphs(view, gl, pos, radius):
+    """_fall_through for a refused origin or construction plane or axis: what the open
+    command takes behind it. Fusion's commands pick only what they take, so a plane or an
+    axis drawn over the part lets the click through to the face, edge or corner behind it
+    (known issue "Construction geometry can be in the way"; Project and Include 3D Geometry
+    do the same in a sketch: sketch_tools_ui._GlyphClicks). Planes and axes are looked
+    through; the first other thing under the mouse decides (a body in front still hides
+    what is behind it): taken, or what the command takes on it (a refused corner's edge)."""
+    for info in _infos_at(view, gl, pos, radius):
+        if not info.get("Object"):
+            continue
+        if _is_glyph_info(info):
+            continue
+        if not info.get("Component"):
+            return None
+        kind = _kind_of_info(info)
+        if _dialog_allows(info) and (kind is None or filters().allows(kind)):
+            return _element_of(info) + (_point_of(info),)
+        return _fall_through(view, gl, pos, info, radius)
+    return None
+
+
+def _point_of(info):
+    """(x, y, z) where the pick met its element (None when not said): a command that takes
+    the clicked point (Hole) gets it as from FreeCAD's own click."""
+    try:
+        return (float(info["x"]), float(info["y"]), float(info["z"]))
+    except Exception:
+        return None
 
 
 def _same_object(view, gl, pos, refused, radius):
@@ -1029,11 +1106,15 @@ def _candidates(doc):
         objects = list(doc.Objects)
     except Exception:
         return found
+    from . import body_visibility
+
     for obj in objects:
         try:
             if obj.TypeId == core.BODY_TYPE:
                 tip = obj.Tip
-                if tip is None or not obj.ViewObject.Visibility:
+                # by its solid: a body kept on only to draw a sketch of it (a hidden body, a
+                # body a Combine used up) is not taken by a box, even with Select Through
+                if tip is None or not body_visibility.body_shown(obj):
                     continue
                 shape = obj.Shape
                 if shape.isNull():
@@ -1226,7 +1307,12 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
                 el.faces, el.samples = [face], None  # (its samples when asked: sample_points)
                 found.append(el)
         if "edges" in kinds:
+            from . import seam_edges
+
+            seams = seam_edges.hidden_of(feature, shape)  # no edge in Fusion, not drawn
             for i, edge in enumerate(shape.Edges, start=1):
+                if i in seams:
+                    continue
                 short = "Edge%d" % i
                 el = _Element(doc_name, obj.Name, prefix + short, feature, short, "edges")
                 el.points = [to_screen(p) for p in _edge_points(edge)]
@@ -1360,8 +1446,10 @@ def _shown_faces_first(view, gl, elements):
     return shown + hidden
 
 
-def _apply(elements, plan, doc_name=None):
-    """Select the elements as the plan says; returns [(object name, element)] selected."""
+def _apply(elements, plan, doc_name=None, point=None):
+    """Select the elements as the plan says; returns [(object name, element)] selected.
+    `point`: (x, y, z) the click met the (single) element at, kept with the selection as
+    FreeCAD's own click keeps it."""
     picked = []
     if plan == "replace":
         try:
@@ -1377,7 +1465,10 @@ def _apply(elements, plan, doc_name=None):
             if plan == "toggle" and selected:
                 Gui.Selection.removeSelection(el.doc, el.obj, el.sub)
             elif not selected:
-                Gui.Selection.addSelection(el.doc, el.obj, el.sub)
+                if point is not None:
+                    Gui.Selection.addSelection(el.doc, el.obj, el.sub, *point)
+                else:
+                    Gui.Selection.addSelection(el.doc, el.obj, el.sub)
                 picked.append(el.key())
             else:
                 picked.append(el.key())
@@ -1561,6 +1652,7 @@ class SelectOtherMenu(QtWidgets.QMenu):
             Gui.Selection.clearPreselection()
         except Exception:
             pass
+        QtCore.QTimer.singleShot(0, lambda: _safely(_end_listed_press))
 
     def leaveEvent(self, event):
         try:
@@ -1568,6 +1660,30 @@ class SelectOtherMenu(QtWidgets.QMenu):
         except Exception:
             pass
         super().leaveEvent(event)
+
+
+def _end_listed_press():
+    """The Select Other list closed: the press it opened on is over. The list opens while
+    the button is still held, so a person's release goes to the list (a popup takes the
+    mouse), never to the 3D view: FreeCAD's navigation went on thinking the left button was
+    held (its pointing hand stayed). FreeCAD gets the release it missed (one that selects
+    nothing, as after a box), and the press is forgotten."""
+    filt = _state["filter"]
+    press = getattr(filt, "press", None) if filt is not None else None
+    if press is None or not press.listed:
+        return
+    filt.press = None
+    filt.timer.stop()
+    event = QtGui.QMouseEvent(
+        QtCore.QEvent.MouseButtonRelease,
+        press.pos,
+        press.global_pos,
+        LEFT,
+        QtCore.Qt.NoButton,
+        QtCore.Qt.NoModifier,
+    )
+    filt._release_for_freecad(press.gl, event)
+    log("Select Other: the list closed; FreeCAD got the release of its press")
 
 
 def _select_row(row, plan):
@@ -1981,6 +2097,23 @@ class _ViewFilter(QtCore.QObject):
             if plan != "keep":
                 QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
             return True
+        raw = _info_at(view, gl, pos, raw=True)
+        if raw and _hidden_info(raw):
+            # FreeCAD's own pick met an invisible line (a seam is shrunk to one spot: it can
+            # be met right there): it would select it on this release. What is there instead
+            # is selected (the round edge or the corner the seam ends on, else the face).
+            if (
+                info
+                and press.in_dialog
+                and _state["inner"] is not None
+                and not _dialog_allows(info)
+            ):
+                self._take_instead(view, gl, pos, info, shift, ctrl, press.in_dialog)
+            elif info and (_kind_of_info(info) is None or filters().allows(_kind_of_info(info))):
+                self._take_instead(
+                    view, gl, pos, raw, shift, ctrl, press.in_dialog, other=_element_of(info)
+                )
+            return True  # FreeCAD must not select the invisible line
         if info and press.in_dialog and _state["inner"] is not None:
             # The open command does not take what FreeCAD's own pick finds nearest (a corner
             # of a 2 mm edge in Fillet: FreeCAD picks corners first, the command refuses
@@ -2022,13 +2155,14 @@ class _ViewFilter(QtCore.QObject):
             other = _fall_through(view, gl, pos, info)
         if other is None:
             return False
-        el = _Element(*other)
+        point = other[6] if len(other) > 6 else None  # (_behind_glyphs: where it was hit)
+        el = _Element(*other[:6])
         selected = el.is_selected()
         plan = core.click_plan(shift, ctrl, in_dialog, selected)
         if plan == "add" and selected and not shift:
             plan = "toggle"  # a plain click on a pick drops it, as FreeCAD's does
         if plan != "keep":
-            QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
+            QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc, point))
         return True
 
     def _unless_taken(self, view, gl, pos, info, before, shift, ctrl, spot=None):
@@ -2071,6 +2205,30 @@ class _ViewFilter(QtCore.QObject):
                     field.setValue(mode)
                 except Exception as exc:
                     warn("selection: %s" % exc)
+        try:
+            self._forward_move(gl, event)
+        except Exception as exc:
+            warn("selection: %s" % exc)
+
+    def _forward_move(self, gl, event):
+        """A move with no button and no key held, after the release above: that release
+        carries Ctrl, and FreeCAD's navigation takes the Ctrl of an event as held until an
+        event without it comes. It kept the pointing hand of a held button, and a sketch
+        tool started next was not seen running (its pointer never showed): after a Select
+        Other list closed with Esc, Project (P) did nothing (select_other_then_project)."""
+        copy = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            QtCore.QPointF(event.position()),
+            QtCore.QPointF(event.globalPosition()),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+        )
+        self.busy = True
+        try:
+            QtWidgets.QApplication.sendEvent(gl, copy)
+        finally:
+            self.busy = False
 
     def _forward_release(self, gl, event, modifiers):
         copy = QtGui.QMouseEvent(
@@ -2372,6 +2530,8 @@ def _hover_moved(view, info):
         if wanted is None or _sketch_edit() or _only_looking():
             if _state["lit"] is not None:
                 put_out_lit()
+            if wanted is None and not _sketch_edit() and not _only_looking():
+                _behind_hover(view, info)
             return
         if wanted == "dialog":
             found = _preselected_info()
@@ -2384,6 +2544,73 @@ def _hover_moved(view, info):
         _preselect_body(target)
     except Exception as exc:
         warn("selection hover: %s" % exc)
+
+
+def _behind_at(view, spot):
+    """(doc, obj, sub, feature, short, kind) of what a click at the Coin pixel `spot` takes
+    behind an origin or construction plane or axis the open command refuses (as
+    _behind_glyphs: the first other thing under the pointer, when the command takes it),
+    or None."""
+    try:
+        radius = float(App.ParamGet(VIEW_PARAMS).GetFloat("PickRadius", 5.0))
+    except Exception:
+        radius = 5.0
+    try:
+        infos = list(view.getObjectsInfo((int(spot[0]), int(spot[1])), radius) or [])
+    except Exception:
+        return None
+    if not infos or not _is_glyph_info(infos[0]) or _dialog_allows(infos[0]):
+        return None
+    for info in infos:
+        if not info.get("Object") or _is_glyph_info(info):
+            continue
+        if not info.get("Component") or not _dialog_allows(info):
+            return None
+        kind = _kind_of_info(info)
+        if kind is not None and not filters().allows(kind):
+            return None
+        return _element_of(info)
+    return None
+
+
+def _behind_hover(view, info):
+    """In a command whose selection gate refuses the origin or construction plane or axis
+    under the pointer, light the face, edge or corner a click there takes behind it
+    (_behind_glyphs), as FreeCAD lights what is under the pointer (Joint lights it itself:
+    its planes are put aside). Called right after FreeCAD's own preselection of the move,
+    which lit nothing there (its gate refused the plane), so it stays lit until the
+    pointer leaves it."""
+    try:
+        if _state["inner"] is None or not _in_dialog():
+            _state["behind"] = None
+            return
+        pre = Gui.Selection.getPreselection()
+        names = list(getattr(pre, "SubElementNames", []) or [])
+        shown = (getattr(pre, "DocumentName", ""), getattr(pre, "ObjectName", ""))
+        shown += (names[0] if names else "",)
+        if _preselected_info() is not None and shown != _state["behind"]:
+            _state["behind"] = None  # FreeCAD lit something itself
+            return
+        position = info.get("Position")
+        found = _behind_at(view, tuple(position)) if position else None
+        if found is None:
+            if _state["behind"] is not None and shown == _state["behind"]:
+                Gui.Selection.clearPreselection()
+            _state["behind"] = None
+            return
+        doc_name, obj_name, sub = found[:3]
+        if shown != (doc_name, obj_name, sub):
+            root = App.getDocument(doc_name).getObject(obj_name)
+            Gui.Selection.setPreselection(root, sub)
+        _state["behind"] = (doc_name, obj_name, sub)
+    except Exception as exc:
+        _state["behind"] = None
+        warn("selection hover: %s" % exc)
+
+
+def lit_behind():
+    """(document, object, sub) the hover lit behind a plane, or None (tests)."""
+    return _state["behind"]
 
 
 def _watch_hover(gl):
