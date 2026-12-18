@@ -274,6 +274,13 @@ def unpinched(faces):
     return found
 
 
+def unpinch_changes(faces):
+    """True when unpinched(faces) gives other faces than these (one of them passes a corner
+    twice and was split into its areas)."""
+    found = unpinched(faces)
+    return len(found) != len(faces) or any(a is not b for a, b in zip(found, faces))
+
+
 def _corners(wire):
     """The corners of a closed wire in the order it runs (each one once per pass)."""
     points = [v.Point for v in _ordered_vertexes(wire)]

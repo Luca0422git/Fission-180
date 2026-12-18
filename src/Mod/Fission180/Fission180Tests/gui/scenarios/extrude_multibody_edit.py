@@ -40,6 +40,12 @@ from Fission180Tests.gui import timeline_input as t
 
 V = App.Vector
 state = {}
+# E: the work one typed value may take (extrudes made, recomputes, extrude_bodies' contact
+# checks) and a 16-move drag (live pictures between the moves, the exact preview once let go)
+# (measured 2026-12-18: 1, 1 and 43 for a Join, 64 for a Cut; a drag 0, 0 and 57; a rebuild
+# on every move would be 16 extrudes, the freeze of 2026-12-13 thousands of contact checks)
+VALUE_MOST = (1, 1, 150)
+DRAG_MOST = (4, 4, 300)
 
 
 def body1():
@@ -505,14 +511,59 @@ def e_setup():
     doc.recompute()
     state["plate"] = vol(s.bodies()[0])
     h.check("E: the plate has 150 faces", len(s.bodies()[0].Shape.Faces) == 150)
+    _count_work()
     h.click_empty()
     h.fit()
+
+
+_WORK = {"builds": 0, "recomputes": 0}
+
+
+def _count_work():
+    """Count the dialog's costly work from here on: the extrude made again (extrude.build)
+    and the design recomputed (preview.recompute); extrude_bodies counts its own contact
+    checks (WORK). Counts are the same on every machine, seconds are not (the E checks timed
+    the answers until 2026-12-18 and failed on a busy computer: 3.6 s for 2.5)."""
+    from fission180 import extrude, preview
+
+    if "uncount" in state:
+        return
+    build, recompute = extrude.build, preview.recompute
+
+    def counted_build(*args, **kwargs):
+        _WORK["builds"] += 1
+        return build(*args, **kwargs)
+
+    def counted_recompute(*args, **kwargs):
+        _WORK["recomputes"] += 1
+        return recompute(*args, **kwargs)
+
+    extrude.build, preview.recompute = counted_build, counted_recompute
+
+    def uncount():
+        extrude.build, preview.recompute = build, recompute
+
+    state["uncount"] = uncount
+
+
+def _work():
+    """(extrudes made, recomputes, extrude_bodies' contact checks) so far."""
+    from fission180 import extrude_bodies
+
+    return (_WORK["builds"], _WORK["recomputes"], sum(extrude_bodies.WORK.values()))
+
+
+def _spent(before):
+    return tuple(b - a for a, b in zip(before, _work()))
 
 
 def _settled(p):
     """Wait until the dialog's preview is rebuilt; the seconds it took."""
     started = time.monotonic()
-    h.wait_for(lambda: p._closed or (not p.dirty and not p._timer.isActive()), "the Extrude preview to be rebuilt")
+    h.wait_for(
+        lambda: p._closed or (not p.dirty and not p._timer.isActive()),
+        "the Extrude preview to be rebuilt",
+    )
     return time.monotonic() - started
 
 
@@ -549,13 +600,15 @@ def _type_and_time(text):
     widget.setFocus()
     QtTest.QTest.keyClick(widget, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
     QtWidgets.QApplication.processEvents()
+    before = _work()
     started = time.monotonic()
     QtTest.QTest.keyClicks(widget, text)
     typed = time.monotonic() - started
+    keys = _spent(before)  # (what the keys did themselves: the dialog's timers not run yet)
     QtWidgets.QApplication.processEvents()
     QtTest.QTest.keyClick(widget, QtCore.Qt.Key_Tab)
     total = time.monotonic() - started + _settled(p)
-    return typed, total
+    return typed, total, keys, _spent(before)
 
 
 def e_type(text, operation, label):
@@ -569,16 +622,19 @@ def e_type(text, operation, label):
         )
         if got is None:
             return
-        typed, total = got
+        typed, total, keys, spent = got
+        # (counted, not timed: the keys rebuilt the preview each, 3 s a key on this plate)
         h.check(
-            "E: typing %s answers at once (%.2f s; 3 s before)" % (text, typed),
-            typed < 0.3,
-            typed,
+            "E: typing %s answers at once: nothing built or recomputed for the keys "
+            "(%.2f s)" % (text, typed),
+            keys[:2] == (0, 0),
+            "(extrudes, recomputes, contact checks) %s" % (keys,),
         )
         h.check(
-            "E: the preview for %s is rebuilt within 2.5 s (%.2f s; 4 s before)" % (text, total),
-            total < 2.5 * h.SLOWDOWN,
-            total,
+            "E: the preview for %s is rebuilt once: at most %d extrudes, %d recomputes and %d "
+            "contact checks (%.2f s; 4 s before)" % ((text,) + VALUE_MOST + (total,)),
+            all(n <= most for n, most in zip(spent, VALUE_MOST)),
+            "(extrudes, recomputes, contact checks) %s" % (spent,),
         )
 
     step.__name__ = "e_type_" + label
@@ -603,9 +659,11 @@ def e_drag():
     axis = place.rotation.getValue().multVec(arrow.coin.SbVec3f(1, 0, 0)).getValue()
     head = V(*origin) + V(*axis) * (arrow.distance() + arrow.size * 0.9)
     a = h.screen_point(head)
+    before = _work()
     started = time.monotonic()
     h.drag(a, QtCore.QPoint(a.x(), a.y() + 90), steps=16)  # down, into the plate
     state["drag"] = time.monotonic() - started
+    state["drag_work"] = _spent(before)
 
 
 def e_dragged():
@@ -618,10 +676,12 @@ def e_dragged():
         p.operation.currentText() == "Cut" and p.distance.value() < 0,
         (p.operation.currentText(), p.distance.value()),
     )
+    work = state.get("drag_work", (99, 99, 99999))
     h.check(
-        "E: the drag answered quickly (%.2f s for 16 moves)" % state.get("drag", 0.0),
-        state.get("drag", 99.0) < 8.0,
-        state.get("drag"),
+        "E: the drag answered quickly: at most %d extrudes, %d recomputes and %d contact "
+        "checks for 16 moves (%.2f s)" % (DRAG_MOST + (state.get("drag", 0.0),)),
+        all(n <= most for n, most in zip(work, DRAG_MOST)),
+        "(extrudes, recomputes, contact checks) %s" % (work,),
     )
     h.check(
         "E: the cut row lists the plate",
@@ -633,6 +693,8 @@ def e_dragged():
 
 
 def e_closed():
+    if "uncount" in state:
+        state.pop("uncount")()
     h.check("E: Esc closed the dialog", xpanel() is None)
     h.check("E: the plate is as it was", near(vol(s.bodies()[0]), state["plate"]))
 

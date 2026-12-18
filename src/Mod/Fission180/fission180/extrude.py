@@ -165,6 +165,11 @@ def ensure_regions(sketch):
     from . import preview, sketch_area_fill
 
     sketch_area_fill.install()  # the areas FreeCAD cannot make are added after its compute
+    if sketch_area_fill.own_areas(sketch):
+        if sketch.InternalShape.isNull():
+            with preview.quiet():
+                sketch.recompute()  # (Fission 180 makes this sketch's areas: after its compute)
+        return
     if not sketch.MakeInternals:
         sketch.MakeInternals = True
         with preview.quiet():  # a sketch FreeCAD cannot make areas from just has none
@@ -405,7 +410,20 @@ def local_faces(obj, sub):
     shape = obj.getSubObject(sub) if sub else obj.Shape
     if shape is None or shape.isNull():
         return []
+    if not sub and not shape.Faces and getattr(obj, ROLE, "") == "ExtrudeProfile":
+        return _binder_faces(shape)
     return list(shape.Faces)
+
+
+def _binder_faces(shape):
+    """The faces of a profile binder that carries its sketches' own lines (MakeFace off,
+    _binder): made from its closed wires as FreeCAD's Pad makes them (Bullseye)."""
+    import Part
+
+    wires = [w for w in shape.Wires if w.isClosed()]
+    if not wires:
+        return []
+    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
 
 
 def _to_global(shape, obj):
@@ -449,7 +467,10 @@ def local_curves(obj, sub):
     shape = obj.Shape
     if shape.isNull():
         return []
-    taken = [e for f in shape.Faces for e in f.Edges]
+    if shape.Faces:
+        taken = [e for f in shape.Faces for e in f.Edges]
+    else:  # (its sketches' own lines, MakeFace off: the closed loops are its areas)
+        taken = [e for w in shape.Wires if w.isClosed() for e in w.Edges]
     free = [e for e in shape.Edges if not any(e.isSame(t) for t in taken)]
     return [((obj.Name, i), e) for i, e in enumerate(free)]
 
@@ -978,6 +999,8 @@ def own_feature_needed(options):
         return True
     if options.get("merge_profiles"):
         return True  # touching profiles tapered as one outline (tapers_as_one)
+    if options.get("split_profiles"):
+        return True  # a whole sketch whose own loops share a side (split_profiles)
     if options.get("taper_holes"):
         return True  # holes against the outline's taper (tapers_holes): Pad cannot
     sides = [("extent", "taper", 1)]
@@ -1034,6 +1057,27 @@ def tapers_as_one(profiles, options):
         return len(faces) > 1 and len(extrude_prism.merged_faces(faces)) < len(faces)
     except Exception:
         return False
+
+
+def split_profiles(profiles):
+    """True when a whole sketch among the profiles has loops that share a side (two
+    rectangles drawn side by side in it): its lines run as one outline up the shared side
+    and back down it, and FreeCAD's Pad / Pocket extrude the face made of that outline as it
+    is (a solid with a doubled inside wall, self-intersecting; a Pocket of it cut nothing).
+    Fission 180's own extrude feature splits it into its areas (extrude_prism.unpinched),
+    so such an extrude is built by it. Several whole sketches that only touch each other
+    do not count: their binder keeps each sketch's lines apart (_binder)."""
+    try:
+        from . import extrude_prism
+
+        for obj, sub in normalize(profiles):
+            if sub or not is_sketch(obj):
+                continue
+            if extrude_prism.unpinch_changes(_whole_sketch_faces(obj)):
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def curved_face(ref):
@@ -1787,6 +1831,15 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
         body.insertObject(binder, feature, False)
         _mark(binder, role)
         binder.Label = "%s profile" % feature.Label
+    sources = list(sources)
+    if role == "ExtrudeProfile" and any(
+        sub and not sub.startswith("Edge") for _obj, sub in sources
+    ):
+        # A whole sketch beside a face or an area: the binder would hold that face and the
+        # sketch's lines, and FreeCAD's Pad uses the faces of a profile that has any, so the
+        # whole sketch was left out (2026-12-18, a script's extrude of a sketch and another
+        # sketch's area: 1500 mm3 for 2500). It carries the sketch's areas instead.
+        sources = expand_whole(sources)
     grouped = {}
     order = []
     for obj, sub in sources:
@@ -1802,6 +1855,16 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
         _freeze_frame(binder, body, container, container_placement)
     if "Relative" in binder.PropertiesList and binder.Relative == cross:
         binder.Relative = not cross  # before Support: setting Support copies at once
+    # Several whole sketches: the binder keeps each sketch's own lines, and the Pad / Pocket
+    # (or local_faces) makes a face of every loop. With MakeFace on, FreeCAD chains the lines
+    # of all the sketches into wires first, so two sketches that share a side became one face
+    # whose outline ran up that side and back down it: a self-intersecting Pad, a Pocket that
+    # cut nothing, a taper "too steep" (2026-12-17). A binder made before keeps its MakeFace
+    # until its extrude is built again (edited).
+    whole = sum(1 for _obj, subs in support if not subs)
+    if role == "ExtrudeProfile" and "MakeFace" in binder.PropertiesList:
+        if binder.MakeFace != (whole < 2):
+            binder.MakeFace = whole < 2
     binder.Support = support
     shift = App.Vector(offset)
     if cross:
@@ -2238,6 +2301,7 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     profiles = check_profiles(profiles, thin=options["thin"])
     check_options(options)
     options["merge_profiles"] = tapers_as_one(profiles, options)
+    options["split_profiles"] = split_profiles(profiles)
     options["taper_holes"] = tapers_holes(profiles, options)
     participants = participants_for(feature, profiles, options)
     if participants is not None and not participants:

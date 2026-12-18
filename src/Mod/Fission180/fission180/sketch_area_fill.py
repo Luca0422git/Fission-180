@@ -21,6 +21,29 @@ import FreeCAD as App
 
 MAX_EDGES = 400  # larger sketches are left as FreeCAD made them (time)
 TOL = 1e-6
+# A sketch whose areas FreeCAD's area maker could not make at all (its wire joiner gave up:
+# three rectangles drawn side by side in an L, 2026-12-18): Fission 180 makes them all from
+# then on, and FreeCAD is no longer asked (MakeInternals off), so its "Condition failed" and
+# "Failed to make face for sketch" lines are not printed on every recompute of it.
+OWN = "Fission180Areas"
+
+
+def own_areas(sketch):
+    """True when Fission 180 makes all of this sketch's areas itself (OWN)."""
+    return bool(getattr(sketch, OWN, False))
+
+
+def _take_over(sketch):
+    """FreeCAD made none of the sketch's areas and Fission 180 finds some: Fission 180 makes
+    them from now on (OWN on, MakeInternals off). Its numbers stay: when FreeCAD makes none,
+    the areas are Fission 180's, in its order, already."""
+    if OWN not in sketch.PropertiesList:
+        sketch.addProperty(
+            "App::PropertyBool", OWN, "Fission180", "Fission 180 makes this sketch's areas", 0
+        )
+        sketch.setEditorMode(OWN, 2)
+    setattr(sketch, OWN, True)
+    sketch.MakeInternals = False
 
 
 def missing_areas(sketch):
@@ -56,7 +79,8 @@ def complete(sketch):
     were added. The sketch is not marked as changed by it."""
     import Part
 
-    if not getattr(sketch, "MakeInternals", False):
+    own = own_areas(sketch)
+    if not own and not getattr(sketch, "MakeInternals", False):
         return 0
     state = getattr(sketch, "State", [])
     if "Invalid" in state or "Error" in state:
@@ -66,21 +90,86 @@ def complete(sketch):
         return 0
     touched = "Touched" in state
     shape = sketch.InternalShape
+    if not own and (shape.isNull() or not shape.Faces):
+        _take_over(sketch)  # (FreeCAD gave up on all of it: it is not asked again)
     sketch.InternalShape = Part.Compound(([] if shape.isNull() else [shape]) + missing)
     if not touched:
         sketch.purgeTouched()
     return len(missing)
 
 
+def overlapping_lines(sketch):
+    """True when two of the sketch's lines lie over each other along a piece of their length
+    (a side two rectangles share, drawn twice): FreeCAD's area maker gives up on such sketches
+    with an error in red ("Condition failed", then "Failed to make face for sketch"), and
+    Fission 180 makes their areas instead (_take_over, before FreeCAD tries)."""
+    import math
+
+    import Part
+
+    groups = {}
+    for i, geo in enumerate(sketch.Geometry):
+        if not isinstance(geo, Part.LineSegment):
+            continue
+        try:
+            if sketch.getConstruction(i):
+                continue
+        except Exception:
+            pass
+        a, b = geo.StartPoint, geo.EndPoint
+        d = b - a
+        if d.Length < TOL:
+            continue
+        angle = math.atan2(d.y, d.x) % math.pi
+        if angle > math.pi - 1e-9:
+            angle = 0.0  # (a line drawn the other way: the same direction)
+        n = App.Vector(-math.sin(angle), math.cos(angle), 0)
+        u = App.Vector(math.cos(angle), math.sin(angle), 0)
+        key = (round(angle, 6), round(a.dot(n), 5))
+        lo, hi = sorted((a.dot(u), b.dot(u)))
+        groups.setdefault(key, []).append((lo, hi))
+    for spans in groups.values():
+        spans.sort()
+        reach = None
+        for lo, hi in spans:
+            if reach is not None and lo < reach - 1e-5:
+                return True
+            reach = hi if reach is None else max(reach, hi)
+    return False
+
+
 class Filler:
     """Document observer: completes every sketch's areas right after FreeCAD computed it,
-    before the steps that use them are computed."""
+    before the steps that use them are computed; a sketch whose lines lie over each other
+    gets its areas from Fission 180 before FreeCAD tries (overlapping_lines)."""
+
+    def slotChangedObject(self, obj, prop):
+        if prop != "Geometry":
+            return
+        try:
+            if not obj.isDerivedFrom("Sketcher::SketchObject") or own_areas(obj):
+                return
+            if not getattr(obj, "MakeInternals", False) or len(obj.Geometry) > MAX_EDGES:
+                return
+            if overlapping_lines(obj):
+                _take_over(obj)
+                from . import log
+
+                log(
+                    "sketch areas: %s has lines drawn over each other, which FreeCAD's area "
+                    "maker gives up on; Fission 180 makes its areas" % obj.Label
+                )
+        except Exception as exc:
+            from . import warn
+
+            warn("sketch areas of %s: %s" % (getattr(obj, "Label", "?"), exc))
 
     def slotRecomputedObject(self, obj):
         try:
             if obj.isDerivedFrom("Sketcher::SketchObject"):
+                own = own_areas(obj)  # (then it makes all of them on every compute: no word)
                 added = complete(obj)
-                if added:
+                if added and not own:
                     from . import log
 
                     log(
