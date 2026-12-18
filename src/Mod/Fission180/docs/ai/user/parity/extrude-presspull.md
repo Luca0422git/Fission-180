@@ -243,10 +243,26 @@ is now split back into its areas first (`extrude_prism.unpinched`), also for one
 whose own loops share a side. The dialog was not affected (it takes a sketch's areas). Checks:
 `extrude_taper_picture_check` (two sketches against one, taper +/-5, One Side / Symmetric /
 Two Sides / Join / Cut / thin), goldens `extrude_taper_two_sketches` and
-`extrude_taper_two_sketches_cut`, scenario `extrude_taper_two_sketches`. Still open: an
-**untapered** extrude of such whole sketches is FreeCAD's own Pad, which extrudes the binder's
-face as it is (a solid with a doubled inside wall that OpenCASCADE's check calls
-self-intersecting; three sketches in an L: not valid).
+`extrude_taper_two_sketches_cut`, scenario `extrude_taper_two_sketches`.
+
+Without a taper the same whole sketches went into FreeCAD's own Pad / Pocket as that one face:
+a Pad of 10 faces instead of 6 that OpenCASCADE's check calls self-intersecting (Symmetric and
+Two Sides not even valid, an L of three sketches 14 faces), a Pocket that cut nothing. Now a
+binder that carries several whole sketches keeps each sketch's own lines (MakeFace off), so
+the Pad / Pocket make a face of every loop and stay FreeCAD's own extrude; one whole sketch
+whose own loops share a side (its lines are chained when the sketch is made) is built by
+Fission 180's own extrude feature (`extrude.split_profiles`). A design saved before opens and
+recomputes as it was saved (its binder keeps MakeFace until the extrude is built again, e.g.
+OK in the dialog or a design step that edits it; then it is right). Checks:
+`extrude_whole_sketches_check` (two sketches, an L of three, one sketch; New Body, Join, Cut,
+Intersect, Symmetric, Two Sides, taper, thin; the saved design
+`fixtures/extrude_whole_sketches_v1.FCStd`), goldens `extrude_two_sketches_pocket` and
+`extrude_three_sketches_l`, scenario `extrude_whole_sketches`.
+
+The live picture of a thin extrude shows no picture where a taper leans the walls of two
+touching areas into each other (inside +, centre +/-, outside -): the joined solid has no line
+where each wall's own outline is, so the dialog's exact preview follows on pauses instead
+(`ExtrudePicture.crossing`); walls leaning apart are drawn as before.
 
 ## Values past what fits stop at the limit (Luca's decision, 2026-10-21)
 

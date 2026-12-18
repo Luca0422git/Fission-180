@@ -108,6 +108,18 @@ class Fits(unittest.TestCase):
         self.assertFalse(pic.fits(ls.extrude_values(options(taper=-60.0))))  # -17.3
         self.assertTrue(pic.fits(ls.extrude_values(options(taper=80.0))))
 
+    def test_no_picture_where_two_walls_lean_into_each_other(self):
+        """Two touching areas' thin walls that a taper of one sign leans into each other
+        (crossing): no picture of that sign, the other sign as before, no taper always."""
+        pic = bare_picture(True)
+        pic.crossing = {1: True, -1: False}
+        out, back = ls.extrude_values(options(taper=5.0)), ls.extrude_values(options(taper=-5.0))
+        self.assertFalse(pic.shows(out))
+        self.assertFalse(pic.fits(out))
+        self.assertTrue(pic.shows(back))
+        self.assertTrue(pic.fits(back))
+        self.assertTrue(pic.shows(ls.extrude_values(options())))
+
 
 if __name__ == "__main__":
     unittest.main()

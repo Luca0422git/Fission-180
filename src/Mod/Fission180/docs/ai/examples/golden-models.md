@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 661 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 663 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
@@ -92,7 +92,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `sm_flat_unfold_cut_refold`: Unfold an L bracket, cut a slot across the bend, refold [unfold, refold]
 - `sm_flat_unfold_one_bend`: Unfold one bend of a U channel (the other stays folded) [unfold]
 
-### extrude (57)
+### extrude (59)
 
 - `box_basic`: Rectangle 40x20 extruded 10 [basic]
 - `box_symmetric`: Center rectangle 30x30, symmetric extrude 20 [symmetric]
@@ -139,6 +139,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `extrude_thin_taper_center`: Thin Extrude of a rectangle, wall centred (2 mm), widening 5 degrees over 10: the wall keeps its thickness [thin, taper]
 - `extrude_thin_to_cylinder_face`: Thin Extrude (2 mm, Side 1) of a rectangle up To Object the round face of a cylinder above it, joined [thin, to-object]
 - `extrude_thin_tube`: Thin Extrude of a rectangle on a plate: a 2 mm wall inside the outline (Side 1), 10 high, joined [thin]
+- `extrude_three_sketches_l`: Three touching sketches in an L, extruded together, no taper [multi-profile]
 - `extrude_through_body`: Extrude Cut To Object a body, Through Body: through the upper plate only [to_object, extend, bodies]
 - `extrude_to_adjacent_faces`: Extrude To Object, To Adjacent Faces: ends on the face and the slope next to it [to_object, extend]
 - `extrude_to_cylinder_face`: Extrude a rectangle as a new body up To Object the round face of a cylinder in another body above it (a click on a curved face while extruding) [to-object]
@@ -148,6 +149,7 @@ Each model is listed under its first tag; its other tags follow it.
 - `extrude_to_selected_face_extended`: Extrude To Object, To Selected Face: the face's plane, extended past the slope [to_object, extend]
 - `extrude_two_sides_taper`: Two sides: 5 up straight, 3 down tapered -10 degrees [two-sides, taper]
 - `extrude_two_sketches`: Two sketches picked together, joined to the box [multi-profile]
+- `extrude_two_sketches_pocket`: Pocket from two touching sketches: 25 x 10 cut 4 deep into a box, no taper [cut, multi-profile]
 - `hex_prism`: Hexagon (circumradius 10) extruded 10 [polygon]
 - `l_bracket_profile`: L profile on XZ extruded 20 [bracket, polyline]
 - `slot_extrude`: Slot 30 long, 10 wide, extruded 5 [slot]
@@ -856,7 +858,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 452 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `extrude` | `extrude` | 454 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `fillet` | (a test helper) | 23 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
@@ -954,7 +956,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 28 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 562 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 564 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |

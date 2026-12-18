@@ -18,7 +18,8 @@ design step's more_profiles does, or by their areas, as the dialog does), with a
 as the same two areas drawn in one sketch (volume, faces, nothing left over between the two
 solids), and pictured the same. Picked whole, every one failed with "taper angle too steep"
 until 2026-12-17. And every corner of a picture has its line along the side, once (one of an
-area of one sketch had none, another two).
+area of one sketch had none, another two). A thin extrude whose taper leans two touching
+areas' walls into each other has no picture (it drew lines inside the joined solid).
 
 Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
@@ -59,7 +60,7 @@ class TaperPictureOnTheExtrusion(unittest.TestCase):
         self.assertNotIn("taper picture ERROR", self.output)
         done = re.search(r"taper picture done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 36 + 3 * 13)
+        self.assertGreaterEqual(int(done.group(1)), 36 + 3 * 16)
         self.assertEqual(len(self.found), int(done.group(1)), self.output[-2000:])
 
     def test_two_sketches_build_as_one_sketch(self):
@@ -70,7 +71,7 @@ class TaperPictureOnTheExtrusion(unittest.TestCase):
             r"([0-9.e+-]+) faces (\d+) one (\d+) apart ([0-9.e+-]+) picture ([0-9.e+-]+)",
             self.output,
         )
-        self.assertEqual(len(found), 2 * 13, self.output[-2000:])
+        self.assertEqual(len(found), 2 * 16, self.output[-2000:])
         bad = []
         for label, built, volume, one, faces, faces1, apart, picture in found:
             volume, one = float(volume), float(one)
