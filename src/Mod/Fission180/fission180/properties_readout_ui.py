@@ -20,7 +20,14 @@ from .compat import QtCore, QtWidgets
 
 NAME = "Fission180SelectionReadout"
 MANY = 200  # more things than this selected: only counted
-_STATE = {"label": None, "observer": None, "timer": None, "rows": [], "filter": None}
+_STATE = {
+    "label": None,
+    "observer": None,
+    "timer": None,
+    "rows": [],
+    "filter": None,
+    "measured": [],  # [((document, body, shape hash), item)], newest first (_body_item)
+}
 
 
 def rows():
@@ -62,6 +69,26 @@ def _direction(shape):
     return None, None
 
 
+def _body_item(target, shape):
+    """{"kind": "body", volume, area} of a body's solid, measured once per shape: every step
+    of a body selected in the timeline is the same body (the Geocache's 14 steps measured it
+    28 times, a second or more each since its modeled thread has fewer faces, and the app did
+    not answer for over 30 s, 2026-12-18)."""
+    from . import mass_exact
+
+    try:
+        key = (target.Document.Name, target.Name, shape.hashCode())
+    except Exception:
+        key = None
+    for known, item in _STATE["measured"]:
+        if key is not None and known == key:
+            return dict(item)
+    item = {"kind": "body", "volume": mass_exact.volume(shape), "area": mass_exact.area(shape)}
+    if key is not None:
+        _STATE["measured"] = ([(key, item)] + _STATE["measured"])[:8]
+    return dict(item)
+
+
 def _item(obj, short):
     """(item for properties_core.readout, the shape in design coordinates) of one selected
     thing, or (None, None)."""
@@ -74,12 +101,7 @@ def _item(obj, short):
             shape = bodies.global_shape(target, copy=False)
             if shape.isNull() or not shape.Solids:
                 return None, None
-            from . import mass_exact
-
-            return (
-                {"kind": "body", "volume": mass_exact.volume(shape), "area": mass_exact.area(shape)},
-                shape,
-            )
+            return _body_item(target, shape), shape
         except Exception:
             return None, None
     shape = hole_common.global_shape(obj, short)

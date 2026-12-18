@@ -231,6 +231,228 @@ def _sweep(spine, profile):
     return spine.makePipeShell([profile], True, True)
 
 
+# -- one face per side: the thread screwed as a whole (Fusion: one face per flank) ---------------
+# A thread built the old way (a groove swept along Part.makeLongHelix) has one face per turn
+# on each flank and on its root. Now the groove is screwed up the axis (_screw_groove): its
+# sides are ruled surfaces between helices (each side of the groove, turned and lifted
+# together, is a straight line between its corners at every angle: exactly the screwed
+# side), one surface per side for the whole thread. FreeCAD's booleans still get one face per turn of each surface (each starting on
+# the cylinders' seam, as the old faces did): a boolean on faces of many turns proved
+# unreliable (a whole M33 groove lost, 2026-12-18). The faces of one surface are then joined
+# (_join), keeping their edges one turn long: FreeCAD measures a volume with at most 61
+# points along each edge, which is wrong on an edge of many turns (13 % on an M3 thread 40 mm
+# long, 2026-12-18). A thread of more than TURNS_PER_FACE turns gets a few faces per side.
+# The crest stays one face per turn: it is the turned cylinder, cut by its seam once a turn,
+# and FreeCAD joins those pieces only together with their edges (as removeSplitter does),
+# which brings the wrong volumes back. (Screwing the crest with the groove, a profile one
+# pitch long that tiles the thread, gave solids FreeCAD's booleans got wrong, 2026-12-18.)
+HELIX_DEGREE = 11  # the helices: degree 11, two spans per turn, C2 (as FreeCAD's own)
+HELIX_MULTIPLICITY = 9
+SPANS_PER_TURN = 2
+SAMPLES_PER_SPAN = 16
+TURNS_PER_FACE = 24
+_FITS = {}
+
+
+def _basis(knots, degree, x):
+    """(first pole, [degree + 1 values]): the B-spline basis functions not zero at x."""
+    n = len(knots) - degree - 1
+    if x >= knots[n]:
+        span = n - 1
+    else:
+        lo, hi, span = degree, n, degree
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if knots[mid] <= x < knots[mid + 1]:
+                span = mid
+                break
+            if x < knots[mid]:
+                hi = mid - 1
+            else:
+                lo = mid + 1
+    values = [1.0] + [0.0] * degree
+    left = [0.0] * (degree + 1)
+    right = [0.0] * (degree + 1)
+    for j in range(1, degree + 1):
+        left[j] = x - knots[span + 1 - j]
+        right[j] = knots[span + j] - x
+        saved = 0.0
+        for r in range(j):
+            temp = values[r] / (right[r + 1] + left[j - r])
+            values[r] = saved + right[r + 1] * temp
+            saved = left[j - r] * temp
+        values[j] = saved
+    return span - degree, values
+
+
+def _fit(s0, s1, spans):
+    """(samples, solver, knots, multiplicities) of the least-squares fit of a curve on [s0, s1]
+    with `spans` spans (the same for every helix of a thread: their poles line up)."""
+    import numpy
+
+    key = (round(s0, 9), round(s1, 9), spans)
+    if key not in _FITS:
+        degree, mult = HELIX_DEGREE, HELIX_MULTIPLICITY
+        inner = [s0 + (s1 - s0) * k / spans for k in range(1, spans)]
+        knots = [s0] * (degree + 1) + [k for k in inner for _ in range(mult)] + [s1] * (degree + 1)
+        poles = len(knots) - degree - 1
+        count = spans * SAMPLES_PER_SPAN + 1
+        samples = [s0 + (s1 - s0) * i / (count - 1) for i in range(count)]
+        matrix = numpy.zeros((count, poles))
+        for i, x in enumerate(samples):
+            first, values = _basis(knots, degree, x)
+            matrix[i, first : first + degree + 1] = values
+        _FITS[key] = (
+            samples,
+            numpy.linalg.pinv(matrix),
+            [s0] + inner + [s1],
+            [degree + 1] + [mult] * len(inner) + [degree + 1],
+        )
+        if len(_FITS) > 64:
+            _FITS.pop(next(iter(_FITS)))
+    return _FITS[key]
+
+
+def _helices(points, pitch, grow, sign, s0, s1):
+    """The helices of the profile's points (r, z), from turn s0 to s1: one B-spline each, all
+    with the same knots, within about 1e-9 of their radius of the true helix."""
+    import numpy
+    import Part
+
+    spans = max(1, int(round((s1 - s0) * SPANS_PER_TURN)))
+    samples, solver, knots, mults = _fit(s0, s1, spans)
+    out = []
+    for r0, z0 in points:
+        rows = []
+        for s in samples:
+            angle = sign * 2.0 * math.pi * s
+            r = r0 + grow * pitch * s
+            rows.append((r * math.cos(angle), r * math.sin(angle), z0 + pitch * s))
+        poles = solver.dot(numpy.array(rows))
+        curve = Part.BSplineCurve()
+        curve.buildFromPolesMultsKnots(
+            [App.Vector(*p) for p in poles], mults, knots, False, HELIX_DEGREE
+        )
+        out.append(curve)
+    return out
+
+
+def _ruled(first, second):
+    """The surface of straight lines between two helices at equal parameters (a side of the
+    profile screwed along the axis), u across it, v along the helices."""
+    import Part
+
+    surface = Part.BSplineSurface()
+    surface.buildFromPolesMultsKnots(
+        [first.getPoles(), second.getPoles()],
+        [2, 2],
+        first.getMultiplicities(),
+        [0.0, 1.0],
+        first.getKnots(),
+        False,
+        False,
+        1,
+        first.Degree,
+    )
+    return surface
+
+
+def _screw_groove(corners, pitch, turns, grow, left_hand):
+    """The groove (corners: a closed polygon (r, z) at angle 0) screwed `turns` (a whole
+    number) up the z axis, its radii growing `grow` per length (a taper thread): one face per
+    side per turn, each starting at angle 0 (where a cylinder's seam is), the faces of a side
+    (in pieces of at most TURNS_PER_FACE turns) on one surface, so that they can be joined
+    into one face (_join)."""
+    import Part
+
+    sign = -1.0 if left_hand else 1.0
+    pieces = max(1, int(math.ceil(turns / float(TURNS_PER_FACE))))
+    bounds = [int(round(turns * k / float(pieces))) for k in range(pieces + 1)]
+    count = len(corners)
+    faces = []
+    ends = []
+    for k in range(pieces):
+        s0, s1 = bounds[k], bounds[k + 1]
+        helices = _helices(corners, pitch, grow, sign, s0, s1)
+        for i in range(count):
+            surface = _ruled(helices[i], helices[(i + 1) % count])
+            for turn in range(s0, s1):
+                faces.append(surface.toShape(0.0, 1.0, float(turn), float(turn + 1)))
+        if k == 0:
+            ends.append([h.value(float(s0)) for h in helices])
+        if k == pieces - 1:
+            ends.append([h.value(float(s1)) for h in helices])
+    for points in ends:
+        faces.append(Part.Face(Part.makePolygon(points + [points[0]])))
+    shell = Part.makeShell(faces)
+    shell.sewShape(1e-7)
+    shells = [shell] if shell.ShapeType == "Shell" else shell.Shells
+    if len(shells) != 1 or not shells[0].isClosed():
+        raise ThreadError("the screwed groove did not close")
+    solid = Part.Solid(shells[0])
+    if solid.Volume < 0:
+        solid.reverse()
+    if not solid.isValid():
+        raise ThreadError("the screwed groove is not a valid solid")
+    return solid
+
+
+def _join(shape):
+    """The faces of the thread that lie on one surface joined into one face (their edges kept
+    one turn long: see the note above TURNS_PER_FACE); the rest as removeSplitter leaves it."""
+    import Part
+
+    keep = []
+    for face in shape.Faces:
+        if face.Surface.__class__.__name__ == "BSplineSurface":
+            keep.extend(face.Vertexes)
+    unify = Part.ShapeUpgrade.UnifySameDomain(shape, True, True, False)
+    unify.keepShapes(keep)
+    unify.build()
+    return unify.shape()
+
+
+# True: the groove swept along FreeCAD's long helix, one face per turn (how threads were built
+# before 0.1.0-beta.4.5.x). Kept for the tests that compare the two.
+PER_TURN_FACES = False
+
+
+def _per_turn_groove(corners, shift, pitch, height, start_major, designation, left_hand):
+    """The groove swept along Part.makeLongHelix (one edge, so one face per side, per turn)."""
+    import Part
+
+    try:
+        helix = Part.makeLongHelix(pitch, height, start_major, designation.taper, bool(left_hand))
+    except Exception as exc:
+        raise ThreadError("This thread could not be built (%s). Try another size." % exc)
+    profile = Part.makePolygon([App.Vector(r + shift, 0, z) for r, z in corners + [corners[0]]])
+    sweep = _sweep(Part.Wire(helix), profile)
+    if sweep.isNull() or not sweep.Solids:
+        raise ThreadError("This thread could not be built. Try another size or untick Modeled.")
+    return sweep
+
+
+def _wants_one_face(one_face):
+    return (not PER_TURN_FACES) if one_face is None else bool(one_face)
+
+
+def _one_face_tool(corners, pitch, length, grow, left_hand, reach):
+    """The grooves of a thread screwed as a whole (_screw_groove), trimmed to the thread's
+    length, in the build frame of parts(). Raises when they cannot be built."""
+    import Part
+
+    # Start a pitch early and end at least a pitch late, a whole number of turns: inside the
+    # span every turn is complete.
+    turns = int(math.ceil((length + 2.0 * pitch) / pitch - 1e-9))
+    shift = -grow * pitch  # the profile sits where the helix starts, one pitch early
+    solid = _screw_groove([(r + shift, z) for r, z in corners], pitch, turns, grow, left_hand)
+    solid.translate(App.Vector(0, 0, -pitch))
+    tool = solid.common(Part.makeCylinder(reach, length))
+    if tool.isNull() or len(tool.Solids) != 1 or not tool.isValid():
+        raise ThreadError("the trimmed grooves are not one valid solid")
+    return tool.Solids[0]
+
+
 def _round(r0, r1, z0, z1):
     """A solid of revolution around z from z0 to z1: a cylinder (r0 == r1) or a cone."""
     import Part
@@ -268,6 +490,8 @@ def parts(
     from_end=False,
     grooves=True,
     face_offset=0.0,
+    one_face=None,
+    report=None,
 ):
     """(add, cut): what a modeled thread adds to the part and what it removes from it
     (shape coordinates; `add` is None when nothing is added). The thread has its standard
@@ -282,7 +506,10 @@ def parts(
     turned or bored): the part under the thread (blank()). `face_offset`: every face of the
     thread moved that far, square to itself, as Offset Face moves faces (negative: into the
     material, the book's -0.25 mm for a printed thread that turns freely): the crest and
-    the root by it along the radius, the flanks apart."""
+    the root by it along the radius, the flanks apart. `one_face`: one face per side of the
+    thread (None: unless PER_TURN_FACES; False: one face per turn, as threads saved before
+    0.1.0-beta.4.5.1 were built). `report`: a list that gets True when the grooves were
+    built with one face per side, False when one per turn."""
     import Part
 
     if z1 - z0 <= TOL:
@@ -339,24 +566,31 @@ def parts(
                     "The thread's faces cannot be moved in this far: nothing would be left "
                     "between its grooves. Use a smaller offset."
                 )
-        # Start one pitch early and end one late, so inside the span every turn is complete.
-        height = length + 2.0 * pitch
-        start_major = major - grow * pitch
-        try:
-            helix = Part.makeLongHelix(
-                pitch, height, start_major, designation.taper, bool(left_hand)
-            )
-        except Exception as exc:
-            raise ThreadError("This thread could not be built (%s). Try another size." % exc)
-        shift = start_major - major  # the profile sits on the helix's start
-        profile = Part.makePolygon([App.Vector(r + shift, 0, z) for r, z in corners + [corners[0]]])
-        sweep = _sweep(Part.Wire(helix), profile)
-        if sweep.isNull() or not sweep.Solids:
-            raise ThreadError("This thread could not be built. Try another size or untick Modeled.")
-        sweep.translate(App.Vector(0, 0, -pitch))
         h = core.fundamental_height(pitch)
         reach = major + grow * length + h + cylinder.radius + 1.0
-        tool = sweep.common(Part.makeCylinder(reach, length))
+        if _wants_one_face(one_face):
+            try:
+                tool = _one_face_tool(corners, pitch, length, grow, left_hand, reach)
+            except Exception as exc:  # the old way still gives the thread
+                App.Console.PrintLog(
+                    "[Fission 180] thread: one face per side not built (%s); one per turn\n" % exc
+                )
+                tool = None
+        if tool is None:
+            # Start one pitch early and end one late, so inside the span every turn is
+            # complete.
+            height = length + 2.0 * pitch
+            start_major = major - grow * pitch
+            shift = start_major - major  # the profile sits on the helix's start
+            sweep = _per_turn_groove(
+                corners, shift, pitch, height, start_major, designation, left_hand
+            )
+            sweep.translate(App.Vector(0, 0, -pitch))
+            tool = sweep.common(Part.makeCylinder(reach, length))
+            if report is not None:
+                report.append(False)
+        elif report is not None:
+            report.append(True)
 
     def also(more):
         return more if tool is None else tool.fuse(more)
@@ -412,14 +646,28 @@ def build(
     from_end=False,
     grooves=True,
     face_offset=0.0,
+    one_face=None,
 ):
     """base_shape with modeled threads cut (one cylinder and span per face); `thread_class`
     is the class asked for (the right one for a hole or a shaft is used, see
-    thread_class()). `grooves` off: the cylinders at the thread's diameter only."""
-    adds, tools = [], []
+    thread_class()). `grooves` off: the cylinders at the thread's diameter only. `one_face`:
+    see parts()."""
+    adds, tools, kinds = [], [], []
     for c, (z0, z1) in zip(cylinders, z_spans):
         wanted = thread_class_for(designation.standard, thread_class, c.internal)
-        add, tool = parts(c, designation, z0, z1, left_hand, wanted, from_end, grooves, face_offset)
+        add, tool = parts(
+            c,
+            designation,
+            z0,
+            z1,
+            left_hand,
+            wanted,
+            from_end,
+            grooves,
+            face_offset,
+            one_face,
+            kinds,
+        )
         if add is not None:
             adds.append(add)
         if tool is not None:
@@ -431,7 +679,10 @@ def build(
         result = result.cut(tool)
     if refine:
         try:
-            result = result.removeSplitter()
+            if kinds and all(kinds):
+                result = _join(result)
+            else:
+                result = result.removeSplitter()
         except Exception:
             pass
     solids = result.Solids
@@ -449,6 +700,8 @@ class ThreadFeature:
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        obj.OneFacePerSide = True  # a new thread: one face per flank, root and crest
+
 
     @staticmethod
     def ensure_properties(obj):
@@ -480,6 +733,15 @@ class ThreadFeature:
             obj.FromEnd = False
         if add("App::PropertyBool", "Refine", "Merge faces that end up coplanar, like Fusion"):
             obj.Refine = True
+        # Off for threads saved before 0.1.0-beta.4.5.1: they keep their faces (one per turn),
+        # so that the steps after them still find the faces they were made on.
+        if add(
+            "App::PropertyBool",
+            "OneFacePerSide",
+            "A modeled thread with one face per flank, root and crest (off: one per turn, as "
+            "threads saved before 0.1.0-beta.4.5.1)",
+        ):
+            obj.OneFacePerSide = False
         # What execute() found (read by the dialog and the cosmetic drawing; not user input).
         add("App::PropertyString", "Computed", "Where the threads are (JSON)", "Thread (result)")
         obj.setEditorMode("Computed", 1)
@@ -588,6 +850,7 @@ class ThreadFeature:
                 thread_class=obj.ThreadClass,
                 from_end=obj.FromEnd,
                 face_offset=face_offset(obj),
+                one_face=one_face_of(obj),
             )
         else:
             obj.Shape = in_place(base.Shape)
@@ -617,6 +880,14 @@ def in_place(shape):
         out.Placement = App.Placement()
         out.transformShape(plc.toMatrix(), True)  # (a copy of the geometry, moved: no location)
     return out
+
+
+def one_face_of(obj):
+    """True when the Thread step `obj` is built with one face per side (OneFacePerSide)."""
+    try:
+        return bool(obj.OneFacePerSide)
+    except Exception:
+        return False
 
 
 def is_thread(obj):
@@ -672,8 +943,18 @@ def grooves(obj, base_shape=None):
     tools = []
     for c, (z0, z1) in zip(cylinders, spans):
         wanted = thread_class_for(designation.standard, obj.ThreadClass, c.internal)
+        # one face per turn: what fillet_robust cuts again is what it always was
         _add, tool = parts(
-            c, designation, z0, z1, obj.LeftHanded, wanted, obj.FromEnd, True, face_offset(obj)
+            c,
+            designation,
+            z0,
+            z1,
+            obj.LeftHanded,
+            wanted,
+            obj.FromEnd,
+            True,
+            face_offset(obj),
+            one_face=False,
         )
         if tool is not None:
             tools.append(tool)

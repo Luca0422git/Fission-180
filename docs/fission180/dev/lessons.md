@@ -375,6 +375,17 @@ test there only checks that the border is asked for.
   or `.replace("\r", "\n")` and `re.findall`, as the unit tests do); mark progress in a file of
   your own; `strace -f -e trace=exit_group,kill` says where a process really ends
   (`Fission180Tests/headless/limit_searches_check.py` keeps many searches in one process tested).
+- **A long helical face fools OpenCASCADE three ways** (2026-12-18, threads with one face per
+  flank, `thread.py`). (1) Booleans: a face of many turns cut against a coaxial cylinder lost
+  the whole groove (M33, M36) or came out a few tenths of a percent off; faces of one turn each,
+  starting on the cylinder's seam, do not. (2) `Shape.Volume` (and so mass): FreeCAD measures
+  with at most 61 sample points along each edge and across each face's u; an edge of 40 turns
+  read 13 % off, an edge of 10 turns 1.6 %, while the shape was right (check a thread's volume
+  against `thread_core.class_removed_volume`, not against the mesh: a mesh is too coarse for an
+  M3). (3) Sewing faces that share one surface object gave a shell that "cannot be oriented";
+  sewing a `copy()` of them did not. What works: one face per turn on one shared surface for
+  the booleans, then `Part.ShapeUpgrade.UnifySameDomain` with the vertices kept
+  (`keepShapes`), so faces join and edges stay a turn long.
 
 - **A TechDraw view is drawn again only when a body it links changes.** (2026-12-17, balloons
   following their parts) Moving a component (its `App::Part` Placement) touched no body, so

@@ -68,7 +68,9 @@ time you start it, but treat that as a safety net, not a plan.
   about 11 seconds on the test machine when you press OK (it took 18.5 there before; about
   12 to 30 seconds on a home computer, where it took 20 to 50), with a progress window and
   Cancel: almost all of it is one calculation of the geometry kernel, the 50 crossing grooves;
-  dragging a modeled thread before its chamfer takes 10 to 25 seconds, with no progress note.
+  dragging a modeled thread before its chamfer takes 10 to 25 seconds (the chamfer is built
+  again on the shaft under the thread and the grooves cut again), with a wait cursor and a line
+  in the status bar saying so.
 - **Convert Mesh (Prismatic) fits planes, cylinders, cones, spheres and tori only**: free-form
   areas, and round areas too small or too rough (a very noisy scan) to fit well, stay many
   small flat faces. Designs converted before 0.1.0-beta.4.5.1 keep their flat faces (so the
@@ -138,9 +140,13 @@ time you start it, but treat that as a safety net, not a plan.
   threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
   *Workaround:* leave the edges next to the threads out, or make the round before the threads.
   (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
-- **A modeled thread has one face per turn** on each flank (Fusion has one face for the whole
-  flank), so picking "the thread" face by face takes many clicks. *Workaround:* Offset Face and
-  Press Pull take the whole thread with one click.
+- **A modeled thread's crest has one face per turn** (its flanks and its root are one face each,
+  as in Fusion; a thread longer than 24 turns has a few). A thread saved before 0.1.0-beta.4.5.1,
+  a Hole's modeled thread, and a thread rounded or chamfered where it runs out (the blend is
+  built on the shaft under the thread and the grooves cut again) still have one face per turn
+  on each flank. *Workaround:* Offset Face and Press Pull take the whole thread with
+  one click; an old thread gets one face per flank when One Face Per Side is ticked in its
+  properties (steps after it made on its faces may need their faces picked again).
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
