@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 684 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
+Fission 180's golden models are 685 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet.
 
 ## By feature
 
@@ -547,6 +547,27 @@ Each model is listed under its first tag; its other tags follow it.
 - `hole_to_face`: Hole d6 from the top face To the bottom face [single, to]
 - `hole_to_face_follows`: Hole d6 from the top face To the bottom face; the plate made thicker afterwards [single, to, edit]
 
+### shell (18)
+
+- `modify2_shell_two_bodies`: Two boxes shelled in one step: the first opened at the top, the second hollow [multi-body, fusion-dialog]
+- `sf_shell_both`: Box, Shell Both: 2 mm inside, 1 mm outside (top taken away) [fission180-shell]
+- `sf_shell_both_edit_presspull`: Shell Both 2 in / 1 out, Press Pull on its outside front wall, the shell edited to 2 out: the Press Pull keeps its wall [fission180-shell, edit, press-pull, reference-stability]
+- `sf_shell_both_follows_extrude_edit`: Shell Both on the top face, then the extrude edited 10 -> 20 [fission180-shell, reference-stability, edit]
+- `sf_shell_cup`: A cup: cylinder r 10 x 20, Shell taking the top away, 1 mm walls (the part drawn on screen first) [round]
+- `sf_shell_edit_to_both`: Shell inside 2 mm edited to Both with 1 mm outside (FreeCAD's Thickness -> Fission 180's) [fission180-shell, edit]
+- `sf_shell_hollow_body`: Box 40x30x10, Shell on the body (nothing taken away): closed hollow, 2 mm [fission180-shell, hollow]
+- `sf_shell_hollow_both`: Box, Shell on the body, Both: 2 mm inside, 1 mm outside [fission180-shell, hollow]
+- `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell]
+- `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell]
+- `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners [fission180-shell]
+- `sf_shell_swap_presspull_follows`: Shell inside 2 (FreeCAD's Thickness), Press Pull on the front wall, the shell edited to Both 1 out (Fission 180's shell): the Press Pull keeps its wall [fission180-shell, edit, press-pull, reference-stability]
+- `shell_drafted_rounded_open_bottom`: A molded cap: box, sides drafted 3 degrees, top edges rounded 2 mm, shelled 1 mm open at the bottom (OpenCASCADE's sharp join gave up; with no inside corner the rounded join is the same solid) [draft, fillet, enclosure]
+- `shell_filleted_box`: Enclosure: box 60x40x30, vertical edges r5, shell 2 open top [fillet, enclosure]
+- `shell_open_box`: Box 60x40x30 shelled 2 mm inward, top removed [enclosure]
+- `shell_rounded_box_open_bottom`: A box with rounded top edges shelled 1.5 mm, open at the bottom (OpenCASCADE's thick solid gives up where the opening meets a round smoothly) [fillet, enclosure]
+- `shell_rounded_box_open_top`: A box with rounded top edges shelled 1.5 mm, open at the top (OpenCASCADE's thick solid gives up where the opening meets a round smoothly) [fillet, enclosure]
+- `shell_rounded_box_thick_wall`: A box with 2 mm rounds on its top edges shelled 3 mm, open at the top: a wall thicker than the rounds gets sharp inside corners (as in Fusion; refused before 2026-12-18) [fillet, enclosure]
+
 ### sweep (18)
 
 - `sf_sweep_both_sides`: Sweep: the profile inside the path, Distance One 0.5 and Distance Two 0.25 [fusion-sweep]
@@ -567,26 +588,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `sf_sweep_torus_closed`: Sweep: circle r2 round a closed circular path r20 (a torus) [fusion-sweep]
 - `sf_sweep_tube_bend`: Sweep: circle r2 along a line, a bend of radius 10 and a line (a bent tube) [fusion-sweep]
 - `sf_sweep_twist_square`: Sweep: a 10 x 10 square up a straight 50 mm path with a 45 degree twist [fusion-sweep]
-
-### shell (17)
-
-- `modify2_shell_two_bodies`: Two boxes shelled in one step: the first opened at the top, the second hollow [multi-body, fusion-dialog]
-- `sf_shell_both`: Box, Shell Both: 2 mm inside, 1 mm outside (top taken away) [fission180-shell]
-- `sf_shell_both_edit_presspull`: Shell Both 2 in / 1 out, Press Pull on its outside front wall, the shell edited to 2 out: the Press Pull keeps its wall [fission180-shell, edit, press-pull, reference-stability]
-- `sf_shell_both_follows_extrude_edit`: Shell Both on the top face, then the extrude edited 10 -> 20 [fission180-shell, reference-stability, edit]
-- `sf_shell_cup`: A cup: cylinder r 10 x 20, Shell taking the top away, 1 mm walls (the part drawn on screen first) [round]
-- `sf_shell_edit_to_both`: Shell inside 2 mm edited to Both with 1 mm outside (FreeCAD's Thickness -> Fission 180's) [fission180-shell, edit]
-- `sf_shell_hollow_body`: Box 40x30x10, Shell on the body (nothing taken away): closed hollow, 2 mm [fission180-shell, hollow]
-- `sf_shell_hollow_both`: Box, Shell on the body, Both: 2 mm inside, 1 mm outside [fission180-shell, hollow]
-- `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell]
-- `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell]
-- `sf_shell_outside_sharp`: Box, Shell Outside 1 mm (top taken away), sharp corners [fission180-shell]
-- `sf_shell_swap_presspull_follows`: Shell inside 2 (FreeCAD's Thickness), Press Pull on the front wall, the shell edited to Both 1 out (Fission 180's shell): the Press Pull keeps its wall [fission180-shell, edit, press-pull, reference-stability]
-- `shell_drafted_rounded_open_bottom`: A molded cap: box, sides drafted 3 degrees, top edges rounded 2 mm, shelled 1 mm open at the bottom (OpenCASCADE's sharp join gave up; with no inside corner the rounded join is the same solid) [draft, fillet, enclosure]
-- `shell_filleted_box`: Enclosure: box 60x40x30, vertical edges r5, shell 2 open top [fillet, enclosure]
-- `shell_open_box`: Box 60x40x30 shelled 2 mm inward, top removed [enclosure]
-- `shell_rounded_box_open_bottom`: A box with rounded top edges shelled 1.5 mm, open at the bottom (OpenCASCADE's thick solid gives up where the opening meets a round smoothly) [fillet, enclosure]
-- `shell_rounded_box_open_top`: A box with rounded top edges shelled 1.5 mm, open at the top (OpenCASCADE's thick solid gives up where the opening meets a round smoothly) [fillet, enclosure]
 
 ### thread (17)
 
@@ -879,8 +880,8 @@ Each model is listed under its first tag; its other tags follow it.
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 463 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
-| `fillet` | (a test helper) | 30 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
+| `extrude` | `extrude` | 464 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `fillet` | (a test helper) | 31 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
 | `fusion_mirror` | `mirror` | 9 | `mirror_body_join_face`, `mirror_body_new_body`, `mirror_body_new_body_move_after`, `mirror_faces_hole`, `mirror_features_yz_fusion` |
@@ -911,7 +912,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `press_pull_type` | `press_pull` | 4 | `modify2_presspull_modify_extrude`, `modify2_presspull_modify_offset`, `modify2_presspull_modify_pocket`, `modify2_presspull_new_offset` |
 | `rectangular_pattern` | `rectangular_pattern` | 19 | `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope` |
 | `remove_bodies` | `remove_bodies` | 1 | `direct_remove_body` |
-| `reopen` | (a test helper) | 12 | `fillet2_two_sets`, `live_fillet2_two_sets`, `picks_fillet_chamfer_kept_after_reopen`, `sf_coil_old_narrow_upgraded`, `sf_pipe_old_upgraded` |
+| `reopen` | (a test helper) | 13 | `fillet2_two_sets`, `live_fillet2_two_sets`, `picks_fillet_chamfer_kept_after_reopen`, `sf_coil_old_narrow_upgraded`, `sf_pipe_old_upgraded` |
 | `reopen_check` | (a test helper) | 2 | `extrude_multi_cut_reopen`, `surface3_stitch_join` |
 | `replace_face` | `replace_face` | 6 | `direct_replace_face_edit_down`, `direct_replace_face_up_to_body`, `modify2_replace_face_cone`, `surface4_replace_face`, `surface4_replace_face_curved` |
 | `revolve` | (a test helper) | 6 | `groove_ring`, `pp_cone_side_pull`, `pp_cone_side_push`, `revolve_cylinder`, `revolve_quarter` |
@@ -975,9 +976,9 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_sweep` | `sweep` | 18 | `sf_sweep_both_sides`, `sf_sweep_distance_parameter`, `sf_sweep_edit_distance`, `sf_sweep_face_taper`, `sf_sweep_groove_cut` |
 | `sf_sweep_edit` | `edit_step` | 1 | `sf_sweep_edit_distance` |
 | `sf_unfold` | `unfold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_one_bend` |
-| `shell` | `shell` | 31 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
+| `shell` | `shell` | 32 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 585 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 586 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |
