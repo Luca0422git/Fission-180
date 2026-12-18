@@ -2535,6 +2535,13 @@ def open_design(path):
         existing = doc_for_file(path)
         if existing is not None:
             App.setActiveDocument(existing.Name)
+            try:  # its tab comes to the front too: setting the active design alone was undone
+                # by the tab still in front (a linked component's Open showed nothing on CI)
+                from . import drawing_ui
+
+                drawing_ui.show_design(existing)
+            except Exception as exc:
+                warn("could not bring %s to the front: %s" % (existing.Label, exc))
             gd = gui_doc(existing)
             if gd is not None and gd.ActiveView is not None:
                 try:
