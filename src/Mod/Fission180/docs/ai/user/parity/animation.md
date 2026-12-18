@@ -278,7 +278,8 @@ playing, a reopen).
   is out of scope (feature outline, section 0 rule 5 and section 8) and Fission 180 has no
   renderer: it would take a renderer behind Publish Video (FreeCAD's Render / Raytracing
   add-ons drive external programs such as POV-Ray, LuxCore or Cycles), materials and lights
-  per design, and minutes per frame. Not started.
+  per design, and minutes per frame. Not planned: Luca decided on 2026-12-18 that the 3D view
+  is enough for videos.
 - **Joints do not drive the animation** ("Animate Joints" is a Design command): a
   storyboard moves components freely, as in Fusion.
 - **No audio** in a video.
