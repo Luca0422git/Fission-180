@@ -2025,6 +2025,52 @@ def check_contact_held(doc, out):
     out.append(("and it solves", job.state == "done", job.message))
 
 
+@engine_check("a report covering several load cases")
+def check_case_report(doc, out):
+    """RESULT TOOLS > Report on a study with two load cases (a cantilever: 100 N down at the
+    tip, then fixed at the other end with 300 N up): one part per case, each with its own
+    loads and reactions (100 N and 300 N, the hand's statics), the case shown first."""
+    import tempfile
+
+    import Part
+
+    from fission180 import simulation as sim
+    from fission180 import simulation_results as results
+
+    body = make_body(doc, Part.makeBox(100, 10, 10))
+    study = sim.create_study(doc)
+    end0 = one_face(body, lambda f: near(f.CenterOfMass.x, 0))
+    end1 = one_face(body, lambda f: near(f.CenterOfMass.x, 100))
+    sim.add_item(study, "constraint", "fixed", [(body, end0)])
+    sim.add_item(study, "load", "force", [(body, end1)], {"direction": "vector", "vector": [0, 0, -1], "magnitude": 100.0})
+    second = sim.add_load_case(study, "Turned")
+    sim.add_item(study, "constraint", "fixed", [(body, end1)])
+    sim.add_item(study, "load", "force", [(body, end0)], {"direction": "vector", "vector": [0, 0, 1], "magnitude": 300.0})
+    sim.solve(study, timeout=600)
+    sim.set_active_case(study, "1")
+    with tempfile.TemporaryDirectory() as work:
+        path = results.write_report(study, work + "/report.html")
+        text = open(path, encoding="utf-8").read()
+    import re
+
+    one = text.find('<h1 class="study">Study 1 - Static Stress, Load Case 1')
+    two = text.find('<h1 class="study">Study 1 - Static Stress, Turned')
+    out.append(("a part per load case, the one shown first", 0 <= one < two, (one, two)))
+    first, rest = text[one:two], text[two:]
+
+    def reaction(part, label):
+        found = re.search(
+            r"<td>%s</td>(?:<td>[^<]*</td>){3}<td>([^<]*)</td>" % re.escape(label), part
+        )
+        return float(found.group(1)) if found else None
+
+    r1, r2 = reaction(first, "Fixed 1"), reaction(rest, "Fixed 2")
+    out.append(("Load Case 1's part: Force 1 (100 N), Fixed 1 takes %s N" % r1, "Force 100 N" in first and "Force 2" not in first and r1 is not None and abs(r1 - 100.0) < 1.0, r1))
+    out.append(("Turned's part: Force 2 (300 N), Fixed 2 takes %s N" % r2, "Force 300 N" in rest and "Force 1<" not in rest and r2 is not None and abs(r2 - 300.0) < 3.0, r2))
+    out.append(("the contacts line is honest", "No bodies of the study touch." in text, None))
+    del second
+
+
 @engine_check("gravity per load case")
 def check_case_gravity(doc, out):
     """Fusion keeps gravity in each load case. A steel bar 20 x 20 x 200 mm hanging from its
