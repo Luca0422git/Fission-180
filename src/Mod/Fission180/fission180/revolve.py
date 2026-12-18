@@ -58,6 +58,7 @@ import json
 import FreeCAD as App
 
 from . import extrude
+from . import merge_faces
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 TYPES = ("angle", "to", "full")
@@ -912,7 +913,7 @@ class RevolveFeature:
         tool = revolve_faces(faces, point, direction, options)
         result = base.Shape.common(tool)
         if obj.Refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < TOL:
             raise RevolveError(
                 "The revolve does not overlap the body, so Intersect would leave nothing."

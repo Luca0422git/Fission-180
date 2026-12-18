@@ -32,6 +32,7 @@ import math
 
 import FreeCAD as App
 import Part
+from . import merge_faces
 
 LIN_TOL = 1e-4  # mm
 COS_TANGENT = 1.0 - 1e-6
@@ -503,7 +504,7 @@ def unfold(shape, face_name, k_factor, bends=None, thickness=None, check=True, l
         except Exception as exc:
             raise UnfoldError("the laid-flat pieces could not be joined (%s)" % exc)
     try:
-        fused = fused.removeSplitter()
+        fused = merge_faces.refined(fused)
     except Exception:
         pass
     total = sum(s.Volume for s in shapes)
@@ -788,7 +789,7 @@ def refold(folded, result, flat_after, gap=0.02):
     if adds:
         out = out.fuse(adds)
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     return out

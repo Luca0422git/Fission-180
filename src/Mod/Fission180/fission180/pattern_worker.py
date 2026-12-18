@@ -15,6 +15,7 @@ same two booleans as fission180.pattern.combine.
 import json
 import os
 import sys
+from . import merge_faces
 
 
 def _read(folder, name):
@@ -40,7 +41,7 @@ def run(folder):
         result = result.cut(list(cuts.SubShapes))
     if job.get("refine", True):
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     result.exportBrep(os.path.join(folder, "result.brep"))

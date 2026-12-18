@@ -31,6 +31,7 @@ from array import array
 
 import FreeCAD as App
 import Part
+from . import merge_faces
 
 TOL = 1e-7
 LOCATIONS = ("side1", "center", "side2")
@@ -113,7 +114,7 @@ def merged_faces(faces):
     if len(faces) < 2:
         return faces
     try:
-        fused = faces[0].fuse(faces[1:]).removeSplitter()
+        fused = merge_faces.refined(faces[0].fuse(faces[1:]))
         found = list(fused.Faces)
         before = sum(f.Area for f in faces)
         after = sum(f.Area for f in found)
@@ -243,7 +244,7 @@ def _open_band(wire, signed, normal):
     faces = band.Faces
     if len(faces) > 1:
         try:
-            faces = band.removeSplitter().Faces
+            faces = merge_faces.refined(band).Faces
         except Exception:
             pass
     if len(faces) != 1 or band.Area < TOL:
@@ -324,7 +325,7 @@ def _closed_band(wire, outward, inward):
         raise PrismError(TOO_THICK)
     band = outer.cut(inner)
     try:
-        band = band.removeSplitter()
+        band = merge_faces.refined(band)
     except Exception:
         pass
     if (
@@ -568,7 +569,7 @@ def _to_shape(sections, direction, target, run_hint, taper, reach, through=False
             ]
             kept = kept.fuse(inside + gaps)
             try:
-                kept = kept.removeSplitter()
+                kept = merge_faces.refined(kept)
             except Exception:
                 pass
     else:
@@ -737,7 +738,7 @@ def build(faces, normal, spec, reach=(), wires=()):
             )
     prism = parts[0] if len(parts) == 1 else parts[0].fuse(parts[1:])
     try:
-        prism = prism.removeSplitter()
+        prism = merge_faces.refined(prism)
     except Exception:
         pass
     if prism.isNull() or prism.Volume < TOL:

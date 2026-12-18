@@ -24,6 +24,7 @@ import FreeCAD as App
 import Part
 
 from . import sheetmetal_core as core
+from . import merge_faces
 
 V = App.Vector
 TOL = 1e-6
@@ -912,7 +913,7 @@ def mitred_corners(shape, edge_names, rule, options=None):
 
 def _clean(shape):
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     if len(shape.Solids) == 1:

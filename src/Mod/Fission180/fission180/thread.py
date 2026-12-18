@@ -31,6 +31,7 @@ import FreeCAD as App
 
 from . import thread_core as core
 from . import thread_tables as tables
+from . import merge_faces
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Thread"
@@ -431,7 +432,7 @@ def build(
         result = result.cut(tool)
     if refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     solids = result.Solids

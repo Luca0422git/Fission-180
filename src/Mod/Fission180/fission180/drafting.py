@@ -45,6 +45,7 @@ undrafted() finds any face the result left untouched.
 
 import json
 import math
+from . import merge_faces
 
 NATIVE = "PartDesign::Draft"
 OWN_TYPE = "PartDesign::FeaturePython"
@@ -1272,7 +1273,7 @@ def _sliced(shape, names, hinge, pull, angle):
         try:
             # the cut and the face it lies on as one face again (the base's top under a
             # prism): a corner shared by four faces would stop OpenCASCADE again
-            refined = solid.removeSplitter()
+            refined = merge_faces.refined(solid)
             if refined.isValid() and len(refined.Solids) == 1:
                 solid = refined.Solids[0]
         except Exception:
@@ -1294,7 +1295,7 @@ def _sliced(shape, names, hinge, pull, angle):
         done.append(_occ_direct(slab, slab_names, hinge, pull, angle, keep=False))
     joined = done[0].fuse(done[1:])
     try:
-        refined = joined.removeSplitter()  # each drafted face in one piece again
+        refined = merge_faces.refined(joined)  # each drafted face in one piece again
         if refined.isValid():
             joined = refined
     except Exception:
@@ -1610,7 +1611,7 @@ class DraftFeature:
             result = draft_shape(base.Shape, names, spec)
             if obj.Refine:
                 try:
-                    result = result.removeSplitter()
+                    result = merge_faces.refined(result)
                 except Exception:
                     pass
         except DraftError:

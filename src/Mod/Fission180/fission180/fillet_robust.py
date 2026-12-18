@@ -77,6 +77,7 @@ import math
 import time
 
 from . import blend, fillet_section
+from . import merge_faces
 
 TOL = 1e-6
 ON_TOL = 1e-5  # an edge lies on another one when its points are this near
@@ -1180,7 +1181,7 @@ def _refined_shape(shape):
             continue
     result = None
     try:
-        refined = shape.removeSplitter()
+        refined = merge_faces.refined(shape)
         if (
             not refined.isNull()
             and refined.Solids

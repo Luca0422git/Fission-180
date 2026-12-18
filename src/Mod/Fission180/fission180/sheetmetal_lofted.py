@@ -23,6 +23,7 @@ Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.2.4.
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
+from . import merge_faces
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -339,7 +340,7 @@ def _brake(w1, w2, options, thickness, orientation):
     if orientation == "center":
         one = _thick_strip(a, b, closed, thickness / 2.0, 1.0, plane1, plane2)
         two = _thick_strip(a, b, closed, thickness / 2.0, -1.0, plane1, plane2)
-        return one.fuse(two).removeSplitter()
+        return merge_faces.refined(one.fuse(two))
     side = 1.0 if orientation == "side1" else -1.0
     return _thick_strip(a, b, closed, thickness, side, plane1, plane2)
 
@@ -531,7 +532,7 @@ def build(obj):
         local = sb.one_solid(sb.fuse_all(shape, [local], refine=bool(obj.Refine)), "Join")
     elif obj.Refine:
         try:
-            local = local.removeSplitter()
+            local = merge_faces.refined(local)
         except Exception:
             pass
     return local

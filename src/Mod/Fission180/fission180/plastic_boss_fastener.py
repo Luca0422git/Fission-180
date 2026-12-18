@@ -21,6 +21,7 @@ import math
 import FreeCAD as App
 
 from . import bodies, curves, warn
+from . import merge_faces
 
 FP_TYPE = "PartDesign::FeaturePython"
 TYPE = "BossFastener"
@@ -131,7 +132,7 @@ def screw_shapes(pb, options, head_frames, head_base, thread_frames, thread_base
                 head = _hex_prism(frame, seat_point, up, width, height)
             screw = head.fuse(shank)
         try:
-            screw = screw.removeSplitter()
+            screw = merge_faces.refined(screw)
         except Exception:
             pass
         solids += list(screw.Solids)

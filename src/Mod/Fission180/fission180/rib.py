@@ -27,6 +27,7 @@ import json
 import FreeCAD as App
 
 from . import curves, extrude
+from . import merge_faces
 
 KINDS = ("rib", "web")
 SIDES = ("symmetric", "one_side")
@@ -442,7 +443,7 @@ def _web_tool(refs, options, base):
     bands = [_band(e, normal, left, right) for e in pieces]
     region = bands[0] if len(bands) == 1 else bands[0].fuse(bands[1:])
     try:
-        region = region.removeSplitter()
+        region = merge_faces.refined(region)
     except Exception:
         pass
     prism = region.extrude(direction * length)
@@ -469,7 +470,7 @@ def _fuse(solids):
         return solids[0]
     result = solids[0].multiFuse(solids[1:])
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     return result
@@ -580,7 +581,7 @@ class RibFeature:
         result = base.fuse(tool)
         if obj.Refine:
             try:
-                result = result.removeSplitter()
+                result = merge_faces.refined(result)
             except Exception:
                 pass
         body = owner_body(obj)

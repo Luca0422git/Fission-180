@@ -22,6 +22,7 @@ has and gives exact planes (golden models pp_multi_face_corner and
 pp_slanted_neighbours).
 """
 import math
+from . import merge_faces
 
 TOL = 1e-6
 
@@ -164,7 +165,7 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     try:
         result = base.fuse(tool) if distance > 0 else base.cut(tool)
         if refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
     except Exception as exc:
         raise PressPullError("The kernel could not combine the result: %s" % exc)
     steps = step_faces(base, faces, slabs, result)
@@ -328,7 +329,7 @@ def extend_neighbours(shape, steps, refine=True):
     try:
         healed = shape.defeaturing(steps)
         if refine:
-            healed = healed.removeSplitter()
+            healed = merge_faces.refined(healed)
     except Exception:
         return None
     if healed.isNull() or not healed.Solids or not healed.isValid():

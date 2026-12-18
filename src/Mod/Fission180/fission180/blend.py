@@ -894,9 +894,24 @@ def trial(kind, info, refs, options):
             raise BlendError(_refused_text(kind, info, items, refused, too_big(kind, label, size)))
         if early is not None:
             return early
+    failed = None
+    if items:
+        from . import fillet_sets
+
+        key = tuple((int(i), round(float(a), 12), round(float(b), 12)) for i, a, b in items)
+        failed = fillet_sets._failed_before(kind, info.shape, key)
     try:
+        if failed is not None:
+            # (the kernel refused this very run a moment ago: the step's own build and the
+            # dialog's check share it, and a refusal can take it seconds)
+            raise RuntimeError(failed)
         result = _build(kind, info.shape, edges, options)
     except Exception as exc:
+        if items and failed is None:
+            from . import fillet_sets
+
+            fillet_sets._FAILED.insert(0, (info.shape, kind, key, str(exc) or "command not done"))
+            del fillet_sets._FAILED[fillet_sets._KEEP_FAILED :]
         return _another_route(kind, info, names, options, too_big(kind, label, size, exc))
     if result is None:
         return None

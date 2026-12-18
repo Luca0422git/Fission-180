@@ -27,6 +27,7 @@ flat, round and free-form walls stay tangent.
 """
 
 import math
+from . import merge_faces
 
 WALL_TOL = 1e-5  # |normal . pull| below this everywhere: the face runs along the pull
 TOL = 1e-7
@@ -1023,7 +1024,7 @@ def draft(shape, names, hinge, pull, angle):
         raise _err("This draft would cut the part into pieces. Try a smaller angle.")
     out = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     try:
-        refined = out.removeSplitter()  # the slab ends merge into the flat top / bottom
+        refined = merge_faces.refined(out)  # the slab ends merge into the flat top / bottom
         # (OpenCASCADE's volume of B-spline faces is a little off: only a gross change counts)
         if (
             refined.isValid()
