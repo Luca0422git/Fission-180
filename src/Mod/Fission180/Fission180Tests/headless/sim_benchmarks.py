@@ -1819,11 +1819,14 @@ def check_contact_settings(doc, out):
     got = sim.set_contact(study, a, b, "rough", 0.3)
     out.append(("rough has no friction coefficient to set", got["friction"] == 0.0, got))
     try:
-        sim.set_contact(study, a, b, "offset_bonded")
+        sim.set_contact(study, a, b, "glue")
         refused = None
     except sim.SimulationError as exc:
         refused = str(exc)
-    out.append(("offset bonded refused with its sentence", bool(refused) and core.CONTACT_NOT_AVAILABLE in refused, refused))
+    out.append(("an unknown type refused with its sentence", bool(refused) and core.CONTACT_NOT_AVAILABLE in refused, refused))
+    got = sim.set_contact(study, a, b, "offset_bonded")
+    kinds = [k for _p, _q, k in sim.contacts(study)]
+    out.append(("offset bonded on touching bodies: glued (Bonded through the shared mesh)", got["type"] == "offset_bonded" and kinds == ["offset_bonded"] and not sim._contact_plan(study, None, [a, b])[0], (got, kinds)))
     sim.set_contact(study, a, b, None)
     out.append(("None: back to the automatic type", sim.contact_options(study, a, b)["type"] == "sliding", sim.contact_options(study, a, b)))
     checks = sim.precheck(study)
