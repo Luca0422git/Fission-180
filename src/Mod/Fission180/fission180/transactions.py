@@ -17,7 +17,10 @@ early with return), taken back when it raised (a refusal before the first change
 
 import contextlib
 
-import FreeCAD as App
+try:  # (pure-Python tests import modules that import this one: FreeCAD is only needed in a call)
+    import FreeCAD as App
+except ImportError:  # pragma: no cover
+    App = None
 
 
 def close(doc, abort=False):
