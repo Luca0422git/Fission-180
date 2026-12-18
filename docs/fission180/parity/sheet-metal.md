@@ -155,8 +155,13 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   Outside / Tangent (which would take a little sheet away under the bend) it is what the
   flange adds, the part keeps its sheet. Golden `sheetmetal_edge_flange_new_body`, scenario
   `sheetmetal_edge_new_body`.
-- **Contour flange attached to an edge** runs the whole edge: its width types and bend position
-  (Fusion, G) are not offered.
+- (width built 2026-12-18, round 3) **Contour flange attached to an edge**: the Width row
+  (Full Edge, Symmetric, Two Sides, and Two Offsets as distances in from the edge's ends) is
+  offered as for an edge flange, with the rule's bend relief (or the Bend Relief override)
+  where it stops inside the edge (goldens `sheetmetal_contour_flange_on_edge_symmetric` /
+  `_two_sides`, hand-worked; scenario `sheetmetal_contour`). (G) Fusion's contour flange
+  options on an edge were not confirmed. Its bend position is not offered: the sketch fixes
+  where the first corner is (the plate is cut back by the bend's setback under it).
 - **Splines in a contour flange** are refused (only lines and arcs can be bent with the rule's
   radius here); Fusion accepts them.
 - **No flip arrow** on a base flange (the Orientation box only).
