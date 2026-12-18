@@ -169,6 +169,7 @@ def vertex_point(geo, pos):
 
 
 class Inference:
+    _arc_middles = ()  # ((geo, pos), arc): points snapped onto an arc's middle (_transaction)
     """One per sketch session (sketch_mode.SketchSession.infer)."""
 
     def __init__(self, session):
@@ -1192,6 +1193,7 @@ class Inference:
         snaps, self._spline_snaps = self._spline_snaps, []
         g = geos[spline]
         constraints, drops = [], set()
+        self._arc_middles = []
         sketch = self.session.sketch
         # the spline's own helpers at its ends (its first / last control circle's centre,
         # its end knot points): FreeCAD joins those to what was clicked
@@ -1218,9 +1220,10 @@ class Inference:
                 constraints += [c for c in add if c is not None]
                 drops |= drop
                 break
-        if not constraints and not drops:
+        middles, self._arc_middles = list(self._arc_middles), []
+        if not constraints and not drops and not middles:
             return
-        names = self._transaction(INFER_STEP, [], constraints, (), drops)
+        names = self._transaction(INFER_STEP, [], constraints, (), drops, middles)
         if names:
             log("sketch: %s added to the spline's ends (snapped)" % ", ".join(names))
 
@@ -1269,6 +1272,7 @@ class Inference:
                 if point is not None:
                     verts.append(((i, pos), point))
         moves, constraints, drops = [], [], set()
+        self._arc_middles = []
         held = set()  # the curves the clicks snapped to: they stay put meanwhile
         start_exact = None  # the direction's start after its own exact move
         for step, (result, px) in enumerate(record["points"]):
@@ -1337,13 +1341,14 @@ class Inference:
                 elif result.kind == core.DIAGONAL and setting("DiagonalConstraint"):
                     constraints.append(diagonal_constraint(geos[line], line))
         constraints = [c for c in constraints if c is not None]
-        if not moves and not constraints and not drops:
+        middles, self._arc_middles = list(self._arc_middles), []
+        if not moves and not constraints and not drops and not middles:
             return
         # the curves our constraints refer to (a hovered line's point, the line a slot
         # stands on) stay put while the shape is made exact
         pinned = held | {c.Second for c in constraints if c.Second >= 0}
         pinned |= {c.First for c in constraints if c.First not in new and c.First >= 0}
-        names = self._transaction(INFER_STEP, moves, constraints, pinned - set(new), drops)
+        names = self._transaction(INFER_STEP, moves, constraints, pinned - set(new), drops, middles)
         if names:
             log(
                 "sketch: %s added to %s (inferred)"
@@ -1395,14 +1400,15 @@ class Inference:
                 return i
         return None
 
-    def _transaction(self, name, moves, constraints, pinned=(), drops=()):
+    def _transaction(self, name, moves, constraints, pinned=(), drops=(), middles=()):
         """Moves and constraints in one undo step; constraints that turn out redundant
         or conflicting are dropped. The `pinned` curves are held still meanwhile (a
         Block constraint for the duration): a move solves the sketch, and a free line
         the shape touches would otherwise drift by a micron or two as the solver
         spreads the half-pixel correction. `drops`: indices of constraints FreeCAD added
         that ours replace (a point put on a line where it belongs on the line's end).
-        Returns the names of the constraints kept."""
+        `middles`: ((geo, pos), arc) points held at an arc's middle (sketch_arc_middle),
+        after everything else. Returns the names of the constraints kept."""
         import Sketcher
 
         sketch = self.session.sketch
@@ -1435,6 +1441,12 @@ class Inference:
                 sketch.delConstraint(i)
             if pins:
                 sketch.solve()
+            if middles:
+                from . import sketch_arc_middle
+
+                for key, arc in middles:
+                    if sketch_arc_middle.hold(sketch, key, arc, move=False):
+                        names.append("Midpoint")
         except Exception:
             doc.abortTransaction()
             self._applying = False
@@ -1466,8 +1478,9 @@ class Inference:
         pixel found the line through the corner instead: a PointOnObject on that line, the
         line ending a hair off the corner; Luca: "lines are often not connected because
         it's slightly off the corner"), Fission 180 adds the right one and drops FreeCAD's.
-        An arc's middle, a quadrant and a crossing have no FreeCAD constraint of their
-        own: the point is put exactly there and kept on its curve(s)."""
+        A quadrant and a crossing have no FreeCAD constraint of their own: the point is
+        put exactly there and kept on its curve(s). An arc's middle is kept on the arc
+        and held at its middle afterwards (sketch_arc_middle, via _transaction)."""
         import Sketcher
 
         sketch = self.session.sketch
@@ -1512,6 +1525,16 @@ class Inference:
             return [Sketcher.Constraint("Symmetric", line, 1, line, 2, key[0], key[1])], set(
                 on(line)
             )
+        if (
+            snap.kind == core.MIDDLE
+            and snap.other is None
+            and snap.geo not in new
+            and key[0] != snap.geo
+            and _type_of(sketch, snap.geo) == "Part::GeomArcOfCircle"
+        ):
+            # Fusion's Midpoint on an arc: held there after the rest (_transaction)
+            if isinstance(self._arc_middles, list):
+                self._arc_middles.append((key, snap.geo))
         add = []
         for curve in (snap.geo, snap.other):
             if curve is None or curve in new or on(curve):

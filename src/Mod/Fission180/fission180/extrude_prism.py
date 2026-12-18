@@ -101,6 +101,130 @@ def _loop_offset(wire, distance):
     return top
 
 
+PINCH = 1e-6  # mm: two corners of one outline closer than this are the same point
+
+
+def unpinched(faces):
+    """`faces` with every face whose outline passes through one of its corners twice replaced
+    by the areas it holds, as one sketch's areas would be (the smallest pieces its lines
+    enclose); other faces as they are.
+
+    FreeCAD makes such a face where closed loops that share a side have their lines joined
+    into one outline before the face is made: the hidden binder that carries several whole
+    sketches into an extrude (two rectangles side by side, one per sketch, became one face
+    whose outline ran up the shared side and back down it), and a whole sketch whose own
+    loops share a side. OpenCASCADE's check calls that face self-intersecting, a point in one
+    of its areas reads as outside, and its offset (a taper, a thin wall) returns nothing: a
+    taper on two touching sketches failed with "too steep" where the same areas of one sketch
+    built (2026-12-17). On any doubt (the areas found must add up to the face) the face is
+    kept as it is."""
+    found = []
+    for face in faces:
+        pieces = None
+        try:
+            if _pinched(face):
+                pieces = _areas_of(face)
+        except Exception:
+            pieces = None
+        found.extend(pieces or [face])
+    return found
+
+
+def _corners(wire):
+    """The corners of a closed wire in the order it runs (each one once per pass)."""
+    points = [v.Point for v in _ordered_vertexes(wire)]
+    if len(points) > 1 and (points[-1] - points[0]).Length < PINCH:
+        points = points[:-1]
+    return points
+
+
+def _pinched(face):
+    """True when one of the face's loops passes through one of its corners twice."""
+    for wire in face.Wires:
+        points = sorted(_corners(wire), key=lambda p: p.x)
+        for i, p in enumerate(points):
+            for q in points[i + 1 :]:
+                if q.x - p.x > PINCH:
+                    break
+                if (q - p).Length < PINCH:
+                    return True
+    return False
+
+
+def _loops(wire):
+    """The simple loops of a closed wire: its edges in the order it runs, cut where it comes
+    back to a corner it passed ([[edges], ...]; a line run up and back down is a loop of
+    its own, with no area)."""
+    edges = list(wire.OrderedEdges)
+    points = _corners(wire)
+    if len(edges) != len(wire.Edges) or len(points) != len(edges):
+        raise PrismError("the outline could not be followed")
+    loops, path, run = [], [points[0]], []
+    for i, edge in enumerate(edges):
+        end = points[(i + 1) % len(points)]
+        run.append(edge)
+        back = next((k for k, p in enumerate(path) if (p - end).Length < PINCH), None)
+        if back is None:
+            path.append(end)
+            continue
+        loops.append(run[back:])  # path[k] is where run[k] starts
+        del run[back:]
+        del path[back + 1 :]
+    if run:
+        raise PrismError("the outline does not close")
+    return loops
+
+
+def _areas_of(face):
+    """The areas a pinched face holds (see unpinched), turned the way the face is, or None.
+    The pieces come from the planar split of all its lines (sketch_regions.regions, the
+    areas a sketch's curves enclose: the same whichever way OpenCASCADE walks the outline);
+    a piece is kept when it lies inside an odd number of the outline's simple loops (a hole
+    is inside two), which needs no inside test on the pinched face itself (unreliable)."""
+    from . import sketch_regions
+
+    surface = face.Surface
+    if surface.TypeId != "Part::GeomPlane":
+        return None
+    loops = []
+    for wire in face.Wires:
+        for edges in _loops(wire):
+            try:
+                loop = Part.Face(Part.Wire(edges))
+            except Exception:
+                continue  # (a line run up and back down: no area)
+            if loop.Area > TOL:
+                loops.append(loop)
+    # the split is worked out flat (z = 0) and the pieces put back on the face's plane
+    place = App.Placement(
+        App.Vector(surface.Position), App.Rotation(App.Vector(0, 0, 1), surface.Axis)
+    )
+    to_flat = place.inverse()
+    flat = []
+    for edge in face.Edges:
+        edge = edge.copy()
+        edge.Placement = to_flat.multiply(edge.Placement)
+        flat.append(edge)
+    normal = face.normalAt(0, 0)
+    kept = []
+    for piece in sketch_regions.regions(flat):
+        piece.Placement = place.multiply(piece.Placement)
+        point = sketch_regions.inner_point(piece)
+        if point is None:
+            return None
+        if sum(1 for loop in loops if loop.isInside(point, 1e-6, True)) % 2 == 0:
+            continue  # outside the face, or in one of its holes
+        if piece.normalAt(0, 0).dot(normal) < 0:
+            piece.reverse()
+        kept.append(piece)
+    area = sum(p.Area for p in kept)
+    if not kept or abs(area - face.Area) > 1e-6 * max(1.0, face.Area):
+        return None
+    if not all(p.isValid() for p in kept):
+        return None
+    return kept
+
+
 def merged_faces(faces):
     """`faces` (flat, in one plane) with the ones that touch joined into one outline. Fusion
     treats profiles that touch as one region (forum: adjacent squares picked together are
@@ -671,6 +795,7 @@ def build(faces, normal, spec, reach=(), wires=()):
     profile)."""
     normal = App.Vector(normal).normalize()
     offset = float(spec.get("start_offset", 0.0))
+    faces = unpinched(faces)  # (touching whole sketches carried together: one pinched face)
     wires = list(wires or [])
     if abs(offset) > TOL:
         faces = _moved(faces, normal * offset)

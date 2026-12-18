@@ -180,6 +180,68 @@ def join_index(points, point, tol=1e-9):
     return None
 
 
+def without(count, lines, splines, arcs=(), lone=(), drop=()):
+    """The stored 3D curves after some are deleted: the one rule for every delete (a picked
+    3D line, spline or point; one of the kept curves of sketch_curve_picks).
+
+    count: how many points are stored; lines: the flat stored list [a0, b0, a1, b1, ...];
+    splines / arcs: the stored texts ("0,3,4"; CLOSED_MARK kept); lone: the points that stand
+    alone; drop: [(kind, number)] to delete, kind "line" (0 = the first pair), "spline",
+    "arc" or "point" (a point that stands alone, by its place in `lone`).
+    Returns (kept, lines, splines, arcs, lone): kept[i] is the new number of old point i
+    (None: dropped, nothing uses it any more), the rest renumbered."""
+    drop = set(drop)
+    old_lines = pairs(list(lines))
+    left_lines = [ab for k, ab in enumerate(old_lines) if ("line", k) not in drop]
+    left_splines = [s for k, s in enumerate(splines) if ("spline", k) not in drop]
+    left_arcs = [s for k, s in enumerate(arcs) if ("arc", k) not in drop]
+    left_lone = [i for k, i in enumerate(lone) if ("point", k) not in drop]
+    used = set(i for ab in left_lines for i in ab)
+    for text in left_splines + left_arcs:
+        used.update(parse_spline(text))
+    used.update(left_lone)
+    kept, n = [], 0
+    for i in range(count):
+        if i in used:
+            kept.append(n)
+            n += 1
+        else:
+            kept.append(None)
+    mapping = {i: k for i, k in enumerate(kept) if k is not None}
+
+    def text(t):
+        return curve_text([mapping[i] for i in parse_spline(t) if i in mapping], is_closed(t))
+
+    new_lines = []
+    for a, b in left_lines:
+        if a in mapping and b in mapping:
+            new_lines += [mapping[a], mapping[b]]
+    return (
+        kept,
+        new_lines,
+        [text(s) for s in left_splines],
+        [text(s) for s in left_arcs],
+        [mapping[i] for i in left_lone if i in mapping],
+    )
+
+
+def without_curves(count, lines, splines, drop_lines=(), drop_splines=(), drop_point=None):
+    """The stored curves after some are deleted (Fusion: a picked 3D line or spline goes with
+    Delete; a picked 3D point goes with every curve through it).
+
+    count: how many points are stored; lines: the flat stored list [a0, b0, a1, b1, ...];
+    splines: the stored texts ("0,3,4"); drop_lines / drop_splines: the numbers of the lines
+    (0 = the first pair) and splines to delete; drop_point: a point whose curves all go.
+    Returns (kept, lines, splines): kept[i] is the new number of old point i (None: dropped,
+    no curve uses it any more), the lines and splines renumbered (without)."""
+    drop = [("line", k) for k in drop_lines] + [("spline", k) for k in drop_splines]
+    if drop_point is not None:
+        drop += [("line", k) for k, ab in enumerate(pairs(list(lines))) if drop_point in ab]
+        drop += [("spline", k) for k, s in enumerate(splines) if drop_point in parse_spline(s)]
+    kept, new_lines, new_splines, _arcs, _lone = without(count, lines, splines, drop=drop)
+    return kept, new_lines, new_splines
+
+
 # -- Include 3D Geometry (sketch_include3d.py) -----------------------------------------------
 PLANE_TOL = 1e-6  # mm: model geometry this close to the sketch plane lies in it
 SPOTS = ("s", "e", "m", "c")  # an included edge's start, end, middle, centre

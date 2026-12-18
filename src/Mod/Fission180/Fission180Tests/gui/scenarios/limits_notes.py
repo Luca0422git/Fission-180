@@ -3,8 +3,10 @@
 rough ... add a small warning sign on press pull and mark it as a work in progress"; "holes
 on complex shapes is also kinda rough ... call it a limitation").
 
-A  Box 40 x 30 x 10 (real input). Q: the Press Pull dialog shows the yellow work-in-progress
-   note; its ribbon tooltip says it too. Esc.
+A  Box 40 x 30 x 10 (real input). Q: the Press Pull dialog no longer shows a work-in-progress
+   note, nor does its ribbon tooltip (complex shapes are handled since the press-pull-complex
+   fix: rounds kept, freeform faces, many faces; Fission180Tests/headless/
+   presspull_complex_check.py). Esc.
 B  Luca's shape: a body whose solid is a smooth loft from a square to an off-centre hexagon
    (built here as a base feature: the shape, not the loft workflow, is what matters). Hole,
    click a side face of the loft: the hole goes on it and the dialog says the face is
@@ -17,7 +19,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import harness as h
@@ -44,16 +46,15 @@ def a_note_shown():
     p = presspull_ui.PressPullPanel.last
     open_ = p is not None and not getattr(p, "_closed", True)
     h.check("Q opens Press Pull", open_)
-    note = getattr(p, "wip_note", None) if open_ else None
-    h.check("the work-in-progress note is shown", note is not None and note.isVisible())
-    h.check(
-        "it says work in progress and why",
-        note is not None and "Work in progress" in note.text() and "complex" in note.text(),
-        note.text() if note is not None else None,
-    )
+    shown = [
+        w.text()
+        for w in (p.form.findChildren(QtWidgets.QLabel) if open_ else [])
+        if w.isVisible() and "work in progress" in w.text().lower()
+    ]
+    h.check("no work-in-progress note in the dialog", open_ and not shown, shown)
     entry = ribbon_config.find(ribbon_config.SOLID_MODIFY, "Press Pull")
     tip = (entry or {}).get("note", "")
-    h.check("the ribbon tooltip says it too", "Work in progress" in tip, tip)
+    h.check("nor in the ribbon tooltip", entry is not None and "work in progress" not in tip.lower(), tip)
     h.shot("a-presspull-note")
     h.press(QtCore.Qt.Key_Escape)
 

@@ -458,72 +458,12 @@ def at_sketch(sketch, obj, sub):
 
 
 # -- one projected curve taken out, or its link broken (2026-12-17) ---------------------------
-def _same_curve(a, b, tol=1e-6):
-    """(same place, ends swapped) of two sketch curves (Part geometries of the sketch)."""
-    import Part
-
-    if type(a) is not type(b):
-        return False, False
-    if isinstance(a, Part.Point):
-        d = ((a.X - b.X) ** 2 + (a.Y - b.Y) ** 2 + (a.Z - b.Z) ** 2) ** 0.5
-        return d <= tol, False
-    try:
-        ea, eb = a.toShape(), b.toShape()
-    except Exception:
-        return False, False
-    if abs(ea.Length - eb.Length) > tol * max(1.0, ea.Length):
-        return False, False
-    swap = False
-    if hasattr(a, "StartPoint") and hasattr(a, "EndPoint"):
-        a0, a1, b0, b1 = a.StartPoint, a.EndPoint, b.StartPoint, b.EndPoint
-        same = (a0 - b0).Length <= tol and (a1 - b1).Length <= tol
-        swap = (a0 - b1).Length <= tol and (a1 - b0).Length <= tol
-        if not (same or swap):
-            return False, False
-        swap = swap and not same
-    for f in (0.17, 0.5, 0.83):
-        p = ea.valueAt(ea.FirstParameter + (ea.LastParameter - ea.FirstParameter) * f)
-        if eb.distToShape(Part.Vertex(p))[0] > tol:
-            return False, False
-    return True, swap
-
-
-def _source_of(sketch, ref):
-    """(object, plain sub-element) a projected curve's reference ("Pad.Face6", or mapped)
-    names, or (None, None)."""
-    try:
-        for obj, _subs in sketch.ExternalGeometry or []:
-            sub = _sub_of(ref, obj.Name)
-            if sub:
-                return obj, plain_sub(obj, sub)
-    except Exception:
-        pass
-    return None, None
-
-
-def _edge_names(obj, face):
-    """ "EdgeN" of `obj`'s shape for each edge of `face` (a face of obj), in face order."""
-    names = []
-    try:
-        edges = list(obj.Shape.Edges)
-        for e in face.Edges:
-            for i, other in enumerate(edges, start=1):
-                if other.isSame(e):
-                    name = "Edge%d" % i
-                    if name not in names:
-                        names.append(name)
-                    break
-    except Exception:
-        return []
-    return names
-
-
 def take_curves(sketch, indexes, keep_as_own=False):
     """Take projected (purple) curves out of `sketch`, the other curves of the same reference
     staying projected (Fusion deletes one projected curve; FreeCAD's own delete removes the
-    whole reference: every edge of a projected face). indexes: their places in the projected
-    list ("ExternalEdgeN" is N - 1). The other edges of a face that loses some are projected
-    again one edge each, in the same places, their constraints moved over.
+    whole reference: every edge of a projected face; sketch_auto_project.delete_projected
+    splits a face's link into one link per edge first). indexes: their places in the
+    projected list ("ExternalEdgeN" is N - 1).
 
     keep_as_own: Fusion's Break Link: each taken curve stays as the sketch's own curve where
     it is (a construction curve when it made no profile: Include 3D Geometry's reference
@@ -533,111 +473,59 @@ def take_curves(sketch, indexes, keep_as_own=False):
     step of its own."""
     import Sketcher
 
-    ext = list(sketch.ExternalGeo)[2:]
-    take = sorted({j for j in indexes if 0 <= j < len(ext)})
-    if not take:
+    from . import sketch_auto_project as auto
+
+    def ids_now():
+        return [Sketcher.ExternalGeometryFacade(g).Id for g in list(sketch.ExternalGeo)[2:]]
+
+    now = ids_now()
+    ids = {now[j] for j in indexes if 0 <= j < len(now)}
+    if not ids:
         return 0, []
-    facades = [Sketcher.ExternalGeometryFacade(g) for g in ext]
-    groups = {}
-    for j, facade in enumerate(facades):
-        groups.setdefault(facade.Ref, []).append(j)
-    types = _types(sketch)
-    remap, made, drop_ids, ids_map = {}, [], [], {}
-    affected = sorted({facades[j].Ref for j in take}, key=lambda r: groups[r][0])
-    faces = {}
-    for ref in affected:
-        if all(j in take for j in groups[ref]):
-            continue
-        obj, plain = _source_of(sketch, ref)
-        element = None
-        if obj is not None and plain and plain.startswith("Face"):
-            try:
-                element = obj.Shape.getElement(plain)
-            except Exception:
-                element = None
-        if element is None:
-            # no face to take apart (or FreeCAD lost it): the reference's curves go together
-            take = sorted(set(take) | set(groups[ref]))
-            log("sketch %s: %s taken whole (cannot be taken apart)" % (sketch.Label, ref))
-            continue
-        faces[ref] = (obj, plain, element)
+    made = []
     if keep_as_own:
-        for j in take:
-            construction = not facades[j].testFlag("Defining")
-            number = sketch.addGeometry(ext[j].copy(), construction)
+        # each taken curve its own link first (a face's link split), so that it alone goes
+        refs = {}
+        for _index, ident, ref in auto._rows(sketch):
+            refs.setdefault(ref, set()).add(ident)
+        for ref, members in refs.items():
+            taken = members & ids
+            if not taken or taken == members:
+                continue
+            twins = auto.split_link(sketch, ref)
+            if twins is None:
+                ids |= members  # (it cannot be split: all its curves are broken)
+            else:
+                ids = (ids - taken) | {twins[i] for i in taken if i in twins}
+        now = ids_now()
+        geos = list(sketch.ExternalGeo)
+        remap = {}
+        for j, ident in enumerate(now):
+            if ident not in ids:
+                continue
+            geo = geos[j + 2]
+            construction = not Sketcher.ExternalGeometryFacade(geo).testFlag("Defining")
+            number = sketch.addGeometry(geo.copy(), construction)
             # (the copy keeps the projected curve's own construction flag: set it)
             if bool(sketch.getConstruction(number)) != construction:
                 sketch.setConstruction(number, construction)
-            remap[-(j + 3)] = (number, False)
+            remap[-(j + 3)] = number
             made.append(number)
-    for ref in affected:
-        siblings = [j for j in groups[ref] if j not in take]
-        if not siblings or ref not in faces:
-            continue
-        obj, plain, element = faces[ref]
-        defining = facades[siblings[0]].testFlag("Defining")
-        intersection = types.get((obj.Name, plain), 0) == 1
-        before = len(sketch.ExternalGeo)
-        for name in _edge_names(obj, element):
-            try:
-                sketch.addExternal(obj.Name, name, defining, intersection)
-            except Exception as exc:
-                log(
-                    "sketch %s: %s.%s not projected again: %s"
-                    % (sketch.Label, obj.Label, name, exc)
-                )
-        sketch.recompute()
-        new = list(sketch.ExternalGeo)[before:]
-        used = set()
-        for j in siblings:
-            for k, geo in enumerate(new):
-                if k in used:
-                    continue
-                same, swap = _same_curve(ext[j], geo)
-                if same:
-                    remap[-(j + 3)] = (-(before + k + 1), swap)
-                    ids_map[facades[j].Id] = Sketcher.ExternalGeometryFacade(geo).Id
-                    used.add(k)
-                    break
-        drop_ids += [
-            Sketcher.ExternalGeometryFacade(geo).Id for k, geo in enumerate(new) if k not in used
-        ]
-    if remap:
         moved = []
         for constraint in sketch.Constraints:
-            for attr, pos in (
-                ("First", "FirstPos"),
-                ("Second", "SecondPos"),
-                ("Third", "ThirdPos"),
-            ):
+            for attr in ("First", "Second", "Third"):
                 value = getattr(constraint, attr)
                 if value in remap:
-                    geo_id, swap = remap[value]
-                    setattr(constraint, attr, geo_id)
-                    at = getattr(constraint, pos)
-                    if swap and at in (1, 2):
-                        setattr(constraint, pos, 3 - at)
+                    setattr(constraint, attr, remap[value])
             moved.append(constraint)
         sketch.Constraints = moved
-    gone_refs = [ref for ref in affected if ref in groups]
-    wanted = {facades[groups[ref][0]].Id for ref in gone_refs} | set(drop_ids)
-    taken = 0
-    for _ in range(len(wanted) + 1):
-        now = [Sketcher.ExternalGeometryFacade(g).Id for g in list(sketch.ExternalGeo)[2:]]
-        left = [i for i, ident in enumerate(now) if ident in wanted]
-        if not left:
-            break
-        sketch.delExternal(left[-1])
-        wanted.discard(now[left[-1]])
-    for ref in gone_refs:
-        taken += len([j for j in groups[ref] if j in take])
-    _follow_auto_ids(sketch, ids_map)
+    gone = auto.delete_projected(sketch, ids)
     sketch.solve()
     log(
         "sketch %s: %d projected curve(s) %s, the others of their references kept"
-        % (sketch.Label, taken, "made the sketch's own" if keep_as_own else "taken out")
+        % (sketch.Label, gone, "made the sketch's own" if keep_as_own else "taken out")
     )
-    return taken, made
+    return gone, made
 
 
 def external_index(name):

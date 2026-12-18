@@ -376,6 +376,37 @@ class PartsListTests(unittest.TestCase):
         self.assertGreater(x, 130)
 
 
+class BalloonFollowTests(unittest.TestCase):
+    """A balloon's arrow follows its part (drawing.follow_balloons): the pure pieces."""
+
+    def test_box_gap(self):
+        box = (0.0, 0.0, 10.0, 4.0)
+        self.assertEqual(core.box_gap(box, (5.0, 2.0)), 0.0)  # inside
+        self.assertEqual(core.box_gap(box, (13.0, 2.0)), 3.0)  # beside
+        self.assertTrue(close(core.box_gap(box, (13.0, 8.0)), 5.0))  # past a corner
+
+    def test_nearest_first_measures_only_what_can_be_nearer(self):
+        # four "edges" whose distance is their number; their boxes say how near they can be
+        boxes = [((d, 0.0, d + 1.0, 1.0), d) for d in (40.0, 2.0, 30.0, 1.0)]
+        measured = []
+
+        def measure(item):
+            measured.append(item)
+            return item
+
+        found = core.nearest_first(boxes, (0.0, 0.0), measure, count=2)
+        self.assertEqual(found, [(1.0, 1.0), (2.0, 2.0)])
+        self.assertNotIn(40.0, measured)  # (its box is further than the two found)
+        self.assertNotIn(30.0, measured)
+        self.assertEqual(core.nearest_first([], (0.0, 0.0), measure), [])
+
+    def test_moved_by_hand(self):
+        self.assertFalse(core.moved_by_hand([1.0, 2.0], [1.0, 2.0]))
+        self.assertFalse(core.moved_by_hand([1.0, 2.0], [1.0, 2.0 + 1e-9]))
+        self.assertTrue(core.moved_by_hand([1.0, 2.0], [1.5, 2.0]))
+        self.assertFalse(core.moved_by_hand(None, [1.5, 2.0]))  # (never written: not moved)
+
+
 class HatchTests(unittest.TestCase):
     def test_lines_cross_the_box_at_45_degrees_evenly_spaced(self):
         lines = core.hatch_lines((0.0, 0.0, 20.0, 10.0), 4.0)

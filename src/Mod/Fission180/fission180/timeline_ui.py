@@ -20,7 +20,8 @@ timeline_ops.py, the layout logic by timeline_core.py."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, components, doc_epoch, timeline_core as core, undo_fast
+from . import _remember, components, doc_epoch, hidden_helpers, plane_size
+from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets, Signal
@@ -793,6 +794,8 @@ class TimelineWidget(QtWidgets.QWidget):
     def start(self):
         doc_epoch.install()
         undo_fast.install()
+        hidden_helpers.install()  # a coil's section stays hidden in an opened design
+        plane_size.install()  # a construction plane on a face is drawn at the face's size
         try:
             ops.install_guard(_defer)
             if self._undo_watch is None:
@@ -1258,11 +1261,20 @@ class TimelineWidget(QtWidgets.QWidget):
 
     # -- the history marker --------------------------------------------------------
     def _slot_at(self, global_pos):
-        """Number of steps left of a screen point (a closed group counts all its steps)."""
+        """Number of steps left of a screen point (a closed group counts all its steps).
+        Dropped just before a shown step, the slot is right before that step: steps of
+        other components the active one hides that stand before it (in the whole design's
+        order) stay done. A step made with A active on B's part is listed after B's own
+        steps; rolling A's timeline to just before it rolled all of B back."""
         slot = 0
-        for widget, _left, right in self._slots:
+        following = None
+        for widget, left, right in self._slots:
             if widget.mapToGlobal(widget.rect().center()).x() < global_pos.x():
                 slot = max(slot, right)
+            elif following is None or left < following:
+                following = left
+        if following is not None and following > slot:
+            return following
         return slot
 
     def drop_marker(self, global_pos):
@@ -1525,6 +1537,10 @@ class TimelineWidget(QtWidgets.QWidget):
             body = ops.body_of(obj)
             if body is not None:
                 components.activate_body(body)  # and its component
+                if components.is_claimed(obj):
+                    # (assembly context) a step listed in another component's timeline
+                    # than its body's: that component stays the active one, as in Fusion
+                    components.keep_active(obj.Document, components.step_home(obj, body))
         except Exception:
             pass
         from . import taskui
@@ -1878,17 +1894,7 @@ def _menu_extras(obj):
 
 def _hidden_steps(doc, timeline, active):
     """Names of the steps the active component hides (none when the root is active)."""
-    if doc is None or active is None:
-        return set()
-    hidden = set()
-    for item in timeline.items:
-        try:
-            unit = doc.getObject(item.body) if item.body else doc.getObject(item.name)
-            if unit is None or not components.is_inside(unit, active):
-                hidden.add(item.name)
-        except Exception:
-            hidden.add(item.name)
-    return hidden
+    return ops.hidden_for(doc, timeline, active)
 
 
 def _ensure_dock():

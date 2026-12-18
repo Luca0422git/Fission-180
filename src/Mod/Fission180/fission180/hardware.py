@@ -52,8 +52,13 @@ TOL = 1e-6
 LOOKS = core.LOOKS  # (kept: the old name)
 RUBBER = ("Rubber (NBR)", "nylon", 1.2)  # name, the library material it is made from, g/cm3
 
-spot = hardware_place.spot
 raw_solid = hardware_shapes.raw_solid
+
+
+def spot(obj, sub, point=None, skip=()):
+    """Where a click puts a part (hardware_place.spot); `skip`: the part's own components,
+    left out of a screw's stack when a nut or a washer goes onto it."""
+    return hardware_place.spot(obj, sub, point, skip)
 
 
 # -- the solids ------------------------------------------------------------------------------------
@@ -388,6 +393,12 @@ def fit_to_place(options, place, given=()):
     in the hole's counterbore or countersink. `given`: the options the caller set itself
     (kept as they are). A flat face changes nothing."""
     o = core.with_defaults(options)
+    if place.get("fastener"):
+        # onto a screw: the screw's thread size, no hole, nothing sunk
+        fitted = core.fit_to_fastener(o, place["fastener"])
+        if "size" in given and o["size"] in core.sizes(fitted["standard"]):
+            fitted["size"] = o["size"]
+        return core.check(fitted)
     if not place.get("rim"):
         return o
     standard = core.standard_for_place(o["standard"], place["is_hole"])
@@ -572,9 +583,10 @@ def _set_more(feature, meta, picks, options):
     have = list(meta.get("more", []))
     wanted = core.hole_options(options)
     kept = []
+    own = occurrences(feature)
     try:
         for i, pick in enumerate(picks):
-            place = spot(*pick)
+            place = spot(*pick, skip=own)
             record = have[i] if i < len(have) else {}
             part = _named(doc, record.get("part"), components.is_component)
             if part is None:
@@ -664,7 +676,7 @@ def update(feature, pick=None, options=None, more=None):
         pick = pick_of(feature)
         if pick is None and not at_origin(feature):
             raise HardwareError("The face it was placed on is gone. Click a new place.")
-    place = spot(*pick) if pick is not None else None
+    place = spot(*pick, skip=occurrences(feature)) if pick is not None else None
     component = component_of(feature)
     old_hole = hole_of(feature)
     made = _place_hole(place, core.hole_options(merged), old_hole)
@@ -797,11 +809,27 @@ def hole_edge(place):
     return (body, best[1]) if best is not None else None
 
 
-def _edge_origin(target, place):
-    """(pick, snap) of the joint origin on the holed part: the centre of the place's round
-    edge; (None, None) when it has none."""
+def _point_origin(target, pick, place):
+    """(pick, snap) of a joint origin on a sketch point (the part follows the point), or
+    (None, None)."""
     from . import joints
 
+    obj, sub, _point = pick
+    origin = joints.Pick(target, obj, sub, App.Vector(place["center"]))
+    found = joints.snap_candidates(origin)
+    if not found:
+        return None, None
+    return origin, joints.nearest_snap(found, App.Vector(place["center"]))
+
+
+def _edge_origin(target, place, pick=None):
+    """(pick, snap) of the joint origin on the holed part: the centre of the place's round
+    edge (a screw's, for a nut or a washer on it); on a sketch point, the point;
+    (None, None) when it has none."""
+    from . import joints
+
+    if pick is not None and hardware_place.is_sketch_point(pick[0], pick[1]):
+        return _point_origin(target, pick, place)
     found = hole_edge(place)
     if found is None:
         return None, None
@@ -879,11 +907,12 @@ def _places(feature):
     can no longer be read)."""
     found = []
     picks = [pick_of(feature)] + more_of(feature)
-    for part, pick in zip(occurrences(feature), picks):
+    own = occurrences(feature)
+    for part, pick in zip(own, picks):
         if pick is None:
             continue
         try:
-            found.append((part, pick, spot(*pick)))
+            found.append((part, pick, spot(*pick, skip=own)))
         except Exception as exc:
             log("hardware: a place of %s cannot be read (%s)" % (part.Label, exc))
             found.append((part, pick, None))
@@ -908,9 +937,9 @@ def join(feature):
             target = joints.part_of(pick[0])
             if target is None or target is part or components.is_inside(part, target):
                 continue
-            wanted.append((part, target, place))
+            wanted.append((part, target, place, pick))
     keep, todo = [], []
-    for part, target, place in wanted:
+    for part, target, place, pick in wanted:
         match = None
         for record in meta.get("joints", []):
             if record.get("part") != part.Name or record.get("target") != target.Name:
@@ -931,14 +960,14 @@ def join(feature):
         if match is not None:
             keep.append(match)
         else:
-            todo.append((part, target, place))
+            todo.append((part, target, place, pick))
     _drop_joints(feature, meta, keep)
     made = []
-    for part, target, place in todo:
+    for part, target, place, clicked in todo:
         pick = snap = None
         if place is not None:
             try:
-                pick, snap = _edge_origin(target, place)
+                pick, snap = _edge_origin(target, place, clicked)
             except Exception as exc:
                 log("hardware: no round edge for the joint of %s (%s)" % (part.Label, exc))
         try:

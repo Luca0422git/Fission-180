@@ -8,9 +8,10 @@ own. FreeCAD's open sketch selects nothing but its own curves (a click on anothe
 click on empty space: it clears the selection), so these curves could only go all at once,
 with their row in the browser. Here a click on one of them is taken before FreeCAD sees it
 (when nothing of the sketch itself is under the pointer) and selects it through
-Gui.Selection, where Delete (sketch_mode.delete_selected) and Break Link (the sketch's
+Gui.Selection, where Delete (sketch_mode.delete_in_sketch) and Break Link (the sketch's
 marking menu, Fission180_SketchBreakLink) find it. A right-click on an unselected one selects
-it first, as Fusion's right-click does.
+it first, as Fusion's right-click does. With 3D Sketch on, 3D lines, splines and points are
+picked by sketch3d_ui.Layer instead (its highlight; Delete takes the key there).
 
 Picks are worked out on the screen (the curves' points drawn into pixels): the part's own
 edge lies exactly under an included curve and FreeCAD's picking gives that edge first.
@@ -44,10 +45,12 @@ def _segment_distance(p, a, b):
 
 
 # -- what can be picked ----------------------------------------------------------------------
-def candidates(sketch):
+def candidates(sketch, layer_on=False):
     """[(object, element name, kind, global points)] of the curves the sketch keeps beside
     it: kind "edge" (points along it) or "point" (one point). Included curves and corners
-    (sketch_include3d), 3D curves and 3D points that stand alone (sketch3d)."""
+    (sketch_include3d), 3D curves and 3D points that stand alone (sketch3d). With 3D Sketch
+    on (layer_on), 3D lines, splines and points are left to sketch3d_ui.Layer (its own pick
+    and Delete): only arcs and circles of the 3D curves are offered here."""
     from . import sketch3d, sketch_include3d
 
     out = []
@@ -67,9 +70,11 @@ def candidates(sketch):
     if cur is not None:
         try:
             place = sketch.getGlobalPlacement()
-            for n, (edge, _owner) in enumerate(sketch3d.built(cur, sketch, place), start=1):
+            for n, (edge, owner) in enumerate(sketch3d.built(cur, sketch, place), start=1):
+                if layer_on and owner[0] in ("line", "spline"):
+                    continue
                 out.append((cur, "Edge%d" % n) + _points_of(edge))
-            for vertex, owner in sketch3d.lone_points(cur, sketch, place):
+            for vertex, owner in [] if layer_on else sketch3d.lone_points(cur, sketch, place):
                 name = lone_name(cur, sketch, owner[1])
                 if name is not None:
                     out.append((cur, name) + _points_of(vertex))
@@ -124,7 +129,15 @@ def pick(session, pos):
     screen = _Screen(session)
     at = (pos.x(), pos.y())
     best_point = best_edge = None
-    for obj, name, kind, points in candidates(session.sketch):
+    layer_on = False
+    try:
+        from . import sketch3d_ui
+
+        found = sketch3d_ui.layer(session, create=False)
+        layer_on = bool(found is not None and found.on)
+    except Exception:
+        pass
+    for obj, name, kind, points in candidates(session.sketch, layer_on):
         pixels = [screen(p) for p in points]
         if kind == "point":
             d = math.hypot(pixels[0][0] - at[0], pixels[0][1] - at[1])

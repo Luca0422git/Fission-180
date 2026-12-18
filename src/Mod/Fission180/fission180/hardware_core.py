@@ -1027,6 +1027,65 @@ def standard_for_place(standard, is_hole):
     return standard
 
 
+# -- a nut or a washer put onto a screw (Fusion's Insert Fastener: "another fastener") -----------
+STACK_KINDS = ("nut", "washer")  # what goes onto a screw
+SHANK_KINDS = ("screw", "shoulder")  # what a nut or a washer goes onto
+
+
+def fit_to_fastener(options, fastener):
+    """The options of a nut or a washer put onto a screw (`fastener`: the screw's options):
+    the screw's thread size, in the screw's units (an inch screw takes an inch nut: the
+    standard asked for when it is of those units and has the size, else the first of that
+    kind that has it), the screw's fine thread when the nut has it; no hole is made and
+    nothing is sunk. Raises HardwareError for a part that does not go onto a screw, or a
+    screw no nut or washer of the kind fits."""
+    o = with_defaults(options)
+    f = with_defaults(fastener)
+    noun = std(o["standard"])["noun"].lower()
+    if o["kind"] not in STACK_KINDS:
+        raise HardwareError(
+            "Only a nut or a washer goes onto a screw. Click a hole, a round edge or a face "
+            "for a %s." % noun
+        )
+    if f["kind"] not in SHANK_KINDS:
+        raise HardwareError("A nut or a washer goes onto a screw with a head.")
+    size = thread_size(f["standard"], f["size"])
+    system = system_of(f["standard"])
+    choices = [o["standard"]] if system_of(o["standard"]) == system else []
+    choices += [k for k, _label in standards(o["kind"], system) if k not in choices]
+    for standard in choices:
+        if size not in sizes(standard):
+            continue
+        out = change_standard(o, standard) if standard != o["standard"] else dict(o)
+        out["size"] = size
+        fine = f["thread"] if f["kind"] == "screw" else ""
+        threads = [d.label for d in designations(standard, size)]
+        out["thread"] = fine if fine and fine in threads else ""
+        out.update(make_hole=False, sink_head=False, seat=None)
+        return check(out)
+    raise HardwareError(
+        "No %s fits a %s screw: pick another kind." % (noun, size_label(f["standard"], f["size"]))
+    )
+
+
+def stack_end(intervals, tol=1e-3):
+    """Where a nut or a washer put onto a screw sits, as a distance along the screw from
+    under its head towards its tip: past the parts it holds. `intervals`: [(start, end)]
+    along that line of the solids around the shank (the clamped parts, washers already on
+    it; the screw itself not among them). The first one the shank meets below the head and
+    every one that touches it in turn (a stack: plate, plate, washer) count; a gap ends the
+    stack. Nothing around the shank: 0.0 (right under the head)."""
+    below = sorted((a, b) for a, b in intervals if b > tol and b > a)
+    if not below:
+        return 0.0
+    end = below[0][1]
+    for a, b in below[1:]:
+        if a > end + tol:
+            break
+        end = max(end, b)
+    return max(end, 0.0)
+
+
 def size_for_hole(standard, diameter, current=None, is_hole=True):
     """The size of `standard` that goes with a round hole (or, `is_hole` off, a shaft) of
     this diameter, or None. Screws, nuts, washers: a clearance hole (between the screw's

@@ -65,6 +65,15 @@ def end_transaction(doc, abort=False):
         release(doc)
         doc.abortTransaction()
     else:
+        try:  # (assembly context) the open dialog's new steps on another component's
+            # body are the active component's, in this undo step
+            from . import taskui
+
+            taskui._claim_new_steps(doc)
+        except Exception as exc:
+            from . import warn
+
+            warn("timeline owner of the new step: %s" % exc)
         doc.commitTransaction()
     try:
         App.closeActiveTransaction(abort)

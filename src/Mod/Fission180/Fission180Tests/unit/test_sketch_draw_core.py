@@ -321,5 +321,35 @@ class ValueBoxKeys(unittest.TestCase):
             self.assertFalse(core.letter_starts_name(key), key)
 
 
+class FreeCADBoxKeys(unittest.TestCase):
+    """The boxes of FreeCAD's own Line, Rectangle and Circle take a name the same way
+    (known issue: "Width=5mm" could not be typed there; only a letter that starts an
+    EXISTING parameter opened the text box, W ran as a key)."""
+
+    def test_any_letter_starts_a_name_in_an_empty_box(self):
+        # (W, L, C, R, D, T, E: no parameter starts with them in a new design)
+        for key in ("W", "w", "L", "c", "R", "d", "t", "e", "_"):
+            self.assertTrue(core.field_key_starts_name(key, None), key)
+            self.assertTrue(core.field_key_starts_name(key, ""), key)
+            self.assertTrue(core.field_key_starts_name(key, "  "), key)
+
+    def test_equals_starts_a_formula(self):
+        self.assertTrue(core.field_key_starts_name("=", None))
+
+    def test_digits_and_signs_are_the_box_own(self):
+        for key in ("5", "-", ".", " ", "", None, "\t"):
+            self.assertFalse(core.field_key_starts_name(key, None), key)
+
+    def test_a_letter_after_a_number_is_its_unit(self):
+        for typed in ("12", "12 ", "2.5", "-3"):
+            self.assertFalse(core.field_key_starts_name("m", typed), typed)
+            self.assertFalse(core.field_key_starts_name("=", typed), typed)
+
+    def test_after_an_operator_a_formula_goes_on(self):
+        for typed in ("2 *", "2*", "10 +", "3 -", "8/", "("):
+            self.assertTrue(core.field_key_starts_name("W", typed), typed)
+        self.assertFalse(core.field_key_starts_name("5", "2 *"))
+
+
 if __name__ == "__main__":
     unittest.main()
