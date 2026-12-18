@@ -49,6 +49,8 @@ and counted from the clicks.
 Never lets an exception out of an event handler or timer (warn() and carry on).
 """
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -2292,6 +2294,17 @@ DOT_PIXELS = (5.5, 3.5)  # their radii, in screen pixels
 DOT_PIXELS_IN_GLYPH = (2.4, 1.4)
 
 
+def _facing_disc(point, radius, facing, n=20):
+    """A round dot at the 3D point in the plane of the screen (right, up)."""
+    (rx, ry, rz), (ux, uy, uz) = facing
+    x0, y0, z0 = point
+    out = []
+    for i in range(n):
+        c, s = math.cos(2 * math.pi * i / n) * radius, math.sin(2 * math.pi * i / n) * radius
+        out.append((x0 + c * rx + s * ux, y0 + c * ry + s * uy, z0 + c * rz + s * uz))
+    return out
+
+
 class SnapDot:
     """A dot where the point being placed snaps to something (an end, a middle, a centre,
     a crossing, a curve, a corner): a white disc with a dark rim, a few screen pixels wide
@@ -2321,16 +2334,21 @@ class SnapDot:
         self.point = None
         self.clear()
 
-    def show(self, point, px, in_glyph=False):
+    def show(self, point, px, in_glyph=False, facing=None):
         """The dot at sketch point `point`; px: mm per screen pixel there. in_glyph: a snap
-        glyph is drawn round the point: the small dot."""
+        glyph is drawn round the point: the small dot. facing: (right, up), the screen's
+        directions in sketch coordinates: a dot at a 3D point (x, y, z) that faces the
+        viewer (3D Sketch)."""
         self.small = bool(in_glyph)
         for (coords, faces), radius in zip(
             self.parts, DOT_PIXELS_IN_GLYPH if in_glyph else DOT_PIXELS
         ):
-            pts = core.disc(point, radius * px)
+            if facing is None:
+                pts = [(x, y, 0.0) for x, y in core.disc(point, radius * px)]
+            else:
+                pts = _facing_disc(point, radius * px, facing)
             coords.point.setNum(0)
-            coords.point.setValues(0, len(pts), [(x, y, 0.0) for x, y in pts])
+            coords.point.setValues(0, len(pts), pts)
             faces.numVertices.setValues(0, 1, [len(pts)])
         self.point = tuple(point)
 
