@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Bodies a Combine used up are gone from the design, as in Fusion, in real FreeCAD
-(fission180/bodies.py unlisted, present_bodies, solid_bodies, keep_hidden; known issue
-"Combine leaves the bodies it used up in the browser, hidden"): runs
+(fission180/bodies.py unlisted, present_bodies, solid_bodies, keep_hidden, named; show_all.py;
+known issue "Combine leaves the bodies it used up in the browser, hidden"): runs
 Fission180Tests/headless/combine_used_up_check.py without a window. Skipped when FreeCAD is
 not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
@@ -13,7 +13,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 55  # every check of the three cases (a raised case prints one BAD instead)
+CHECKS = 77  # every check of the six cases (a raised case prints one BAD instead)
 
 
 def _command():

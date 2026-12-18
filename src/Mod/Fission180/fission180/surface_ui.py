@@ -1086,7 +1086,7 @@ class SurfacePanel(BodyPanel):
             sketches = profile_pick.candidate_sketches(body, [])
             length = 50.0
             box = None
-            for b in bodies.list_bodies(self.doc):
+            for b in bodies.present_bodies(self.doc):
                 if not b.Shape.isNull():
                     box = b.Shape.BoundBox if box is None else box.united(b.Shape.BoundBox)
             if box is not None:
@@ -1111,7 +1111,8 @@ class SurfacePanel(BodyPanel):
     def _has_shape(self):
         """True when the design shows something (then the camera is the user's)."""
         try:
-            return any(not b.Shape.isNull() and b.Shape.Faces for b in bodies.list_bodies(self.doc))
+            found = bodies.present_bodies(self.doc)
+            return any(not b.Shape.isNull() and b.Shape.Faces for b in found)
         except Exception:
             return False
 
@@ -1122,7 +1123,7 @@ class SurfacePanel(BodyPanel):
                 body = bodies.body_of(obj)
                 if body is not None:
                     return body
-        found = bodies.list_bodies(self.doc)
+        found = bodies.present_bodies(self.doc)
         return bodies.active_body(self.doc) or (found[0] if found else None)
 
 

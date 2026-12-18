@@ -86,7 +86,8 @@ def start_body(preferred=None):
     for body in (preferred, commands.find_body()):
         if body is not None and body not in candidates:
             candidates.append(body)
-    candidates += [b for b in doc.findObjects("PartDesign::Body") if b not in candidates]
+    # (not a body a Combine used up: it is not in the design)
+    candidates += [b for b in bodies.present_bodies(doc) if b not in candidates]
     for body in candidates:
         base = shelling.solid_base(body)
         if base is not None:

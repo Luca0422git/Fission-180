@@ -521,7 +521,7 @@ def local_box(doc, comp, local=None, _seen=None):
         return None
     _seen = _seen | {comp.Name}
     boxes = []
-    for body in components.bodies_in(doc, comp):
+    for body in components.present_bodies_in(doc, comp):  # (not a Combine's used-up tools)
         try:
             shape = body.Shape
             if shape is None or shape.isNull():

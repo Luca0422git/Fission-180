@@ -33,7 +33,7 @@ from .move_ui import OVERLAY_CLICK_S, MovePanel, _ref_text, _snap
 def component_shapes(doc, part):
     """The solids of a component (its bodies, nested ones too), design coordinates."""
     shapes = []
-    for body in components.bodies_in(doc, part, recursive=True):
+    for body in components.present_bodies_in(doc, part, recursive=True):
         try:
             if bodies.has_solid(body):
                 shapes.append(bodies.global_shape(body))

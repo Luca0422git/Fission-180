@@ -524,7 +524,7 @@ class Context:
         body = obj if bodies.is_body(obj) else bodies.body_of(obj)
         if body is None:
             raise UserError("%r is not in a body." % ident)
-        return body
+        return _in_design(body)  # (a step of a used-up body names that body)
 
     def new_id(self, base):
         doc = self.need_doc()
@@ -966,10 +966,10 @@ def resolve(doc, ident, what="step, body or component"):
         raise UserError("Give the id of a %s." % what)
     obj = doc.getObject(ident)
     if obj is not None:
-        return obj
+        return _in_design(obj)
     found = [o for o in doc.Objects if o.Label == ident]
     if len(found) == 1:
-        return found[0]
+        return _in_design(found[0])
     # A body by its name with its component, "Body1 (Bracket)": bodies are numbered per
     # component, so the design's first body and each component's first are all "Body1".
     # The plain "Body1" is the body at the top of the design when there is one.
@@ -991,6 +991,19 @@ def resolve(doc, ident, what="step, body or component"):
     if len(found) > 1:
         raise UserError("Several things are called %r: use the id get_design lists." % ident)
     raise UserError("There is no %s called %r (get_design lists them)." % (what, ident))
+
+
+def _in_design(obj):
+    """`obj`, unless it is a body a step used up (a Combine's tool, Keep Tools off): that body
+    is not in the design (Fusion), so no tool takes it; the answer says which step used it up.
+    A Combine's edit names its own tools through bodies.named(editing=) instead."""
+    from .. import bodies
+
+    if bodies.is_body(obj):
+        step = bodies.used_up_by(obj)
+        if step is not None:
+            raise UserError(bodies.used_up_text(obj, step))
+    return obj
 
 
 # -- what a change answers ------------------------------------------------------------------

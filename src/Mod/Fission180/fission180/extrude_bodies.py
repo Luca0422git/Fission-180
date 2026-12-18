@@ -1272,7 +1272,7 @@ def auto_scope(doc, lead=None):
 
     try:
         names = [
-            b.Name for b in bodies.list_bodies(doc) if components.may_change(b, doc, lead=lead)
+            b.Name for b in bodies.present_bodies(doc) if components.may_change(b, doc, lead=lead)
         ]
         return names, names
     except Exception:
