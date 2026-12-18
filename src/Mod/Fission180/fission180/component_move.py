@@ -199,9 +199,7 @@ def _meta(options):
     for key in move.POINTS:
         value = options.get(key)
         meta[key] = [float(c) for c in value] if value is not None else None
-    exprs = {
-        k: v for k, v in (options.get("expressions") or {}).items() if k in move.NUMBERS and v
-    }
+    exprs = move.kept_formulas(options)
     if exprs:
         meta["expressions"] = exprs
     return meta
@@ -248,7 +246,7 @@ def record(options, befores, existing=None, move_id=None, name="Move"):
             step.MoveId = move_id
         bodies.save_meta(step, META, meta)
         move._bind_formulas(step, options)
-        if options.get("expressions"):
+        if move.kept_formulas(options):
             from . import pattern
 
             pattern.install_count_watch()  # (without the GUI nothing else places it after)

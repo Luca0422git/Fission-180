@@ -81,6 +81,24 @@ FORMULA_PROPS = {
     "py": ("FormulaPy", "App::PropertyDistance"),
     "pz": ("FormulaPz", "App::PropertyDistance"),
 }
+# The values each move type uses (a formula left in a field of another type is not kept)
+USED = {
+    "free": ("dx", "dy", "dz", "rx", "ry", "rz"),
+    "translate": ("dx", "dy", "dz"),
+    "rotate": ("angle",),
+    "point_to_point": (),
+    "point_to_position": ("px", "py", "pz"),
+}
+
+
+def kept_formulas(options):
+    """{value key: formula} of the values the move's type uses that follow a formula."""
+    used = USED.get(options.get("move_type"), NUMBERS)
+    return {
+        k: v.strip()
+        for k, v in (options.get("expressions") or {}).items()
+        if k in used and (v or "").strip()
+    }
 
 
 class MoveError(ValueError):
@@ -393,7 +411,7 @@ def _bind_formulas(step, options):
     property of its own); a value that became a plain number loses its expression."""
     from . import preview
 
-    exprs = options.get("expressions") or {}
+    exprs = kept_formulas(options)
     engine = dict(step.ExpressionEngine)
     for key, (prop, kind) in FORMULA_PROPS.items():
         text = (exprs.get(key) or "").strip()
@@ -443,7 +461,7 @@ def _meta(options):
     for key in POINTS:
         value = options[key]
         meta[key] = [float(c) for c in value] if value is not None else None
-    exprs = {k: v for k, v in (options.get("expressions") or {}).items() if k in NUMBERS and v}
+    exprs = kept_formulas(options)
     if exprs:
         meta["expressions"] = exprs
     return meta

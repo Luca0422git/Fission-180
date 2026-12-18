@@ -11,7 +11,7 @@ User parameters: Shift = 15 mm, Turn = 30 deg, Count = 3, Gap = 25 mm.
   5: the cube at (15, 30, 5). Shift = 20: at (20, 40, 5) (the plain Z stays). The dialog's
   options read back the formulas and the values they give now.
 2 Move (Rotate) about Z of a second cube at x 20..30, Angle "Turn": its centre turned 30 deg;
-  Turn = 90: 90 deg.
+  Turn = 90: 90 deg. A formula left in X Distance (Rotate does not use it) is not kept.
 3 Move with Create Copy of a third cube, X Distance "Shift": the copy follows Shift too.
 4 Rebuilt with a plain number in X: the expression goes, a later change of Shift moves
   nothing.
@@ -149,6 +149,14 @@ def main():
     _print(abs(turned() - 30) < 1e-6, "Rotate: turned 30 deg", turned())
     _set(doc, "Turn", "90")
     _print(abs(turned() - 90) < 1e-6, "Turn = 90: turned 90 deg", turned())
+    options, _steps = move.read(steps_b[0])
+    options["expressions"]["dx"] = "Shift"  # left in a field Rotate does not use
+    move.build(options, steps_b)
+    _print(
+        set(move.formula_values(steps_b[0])) == {"angle"},
+        "a formula in a field the move type does not use is not kept",
+        move.formula_values(steps_b[0]),
+    )
 
     # 3 Create Copy with a formula
     steps_c = move.build(
