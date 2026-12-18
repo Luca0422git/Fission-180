@@ -15369,7 +15369,7 @@
   },
   "note": "a solid body from the mesh, flat faces merged",
   "answer": {
-   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 54 faces from 208 triangles (flat faces merged; 6 big flat faces, the rest are the small flat facets of round or free-form areas), 23498.8 mm3 against the mesh's 23498.8 mm3 (0 % apart). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23498.8 mm3, 60 x 40 x 10 mm.\nTook under a second.",
+   "text": "Done: AI: Convert Mesh. The solid body 'Plate solid' (id 'Body001'): 7 faces from 208 triangles (flat faces merged, round areas fitted; 6 big flat faces, 1 round faces fitted, 0 small flat facets of free-form or unfitted areas), 23497.3 mm3 against the mesh's 23498.8 mm3 (0.0061 % apart: fitted round faces follow the true surface, not the triangles cutting across it). The mesh body plate is hidden and kept (parametric: an edit of the mesh's steps updates the solid). Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine like any body; for a timeline of real features instead (editable sizes), start_rebuild. Bodies now: Plate solid: 23497.3 mm3, 60 x 40 x 10 mm.\nTook under a second.",
    "is_error": false
   }
  },

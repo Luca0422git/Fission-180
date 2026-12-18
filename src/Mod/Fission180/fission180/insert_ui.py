@@ -1053,12 +1053,20 @@ class ConvertMeshPanel(_InsertPanel):
         return self.step if self.step is not None and bodies.alive(self.step) else None
 
     def _recompute(self):
+        from . import mesh_fit
+
+        mesh_fit.STATE["cancelled"] = False
         super()._recompute()
         if self.step is not None and bodies.alive(self.step):
             try:
                 bodies.show_tip(self.body)
             except Exception:
                 pass
+            if mesh_fit.STATE.get("cancelled"):
+                self.say(
+                    "Fitting the round faces was cancelled: they stay many flat faces. OK "
+                    "keeps that; convert again to fit them."
+                )
 
     # -- finishing ----------------------------------------------------------------------
     def accept(self):

@@ -333,11 +333,15 @@ def convert_mesh(ctx, args):
     faces = shape.Faces
     areas = [f.Area for f in faces]  # (each once: shape.Area per face took minutes)
     total = sum(areas)
-    flat = sum(1 for a in areas if a >= 0.005 * total)
+    kinds = [f.Surface.TypeId for f in faces]
+    round_faces = sum(1 for k in kinds if k != "Part::GeomPlane")
+    flat = sum(1 for a, k in zip(areas, kinds) if a >= 0.005 * total and k == "Part::GeomPlane")
+    small = len(faces) - round_faces - flat
     text = (
         "Done: %s. The solid body %r (id %r): %s faces from %s triangles (%s; %d big flat "
-        "faces, the rest are the small flat facets of round or free-form areas), %s mm3 "
-        "against the mesh's %s mm3 (%s %% apart). The mesh body %s is hidden and "
+        "faces, %d round faces fitted, %d small flat facets of free-form or unfitted areas), "
+        "%s mm3 against the mesh's %s mm3 (%s %% apart: fitted round faces follow the true "
+        "surface, not the triangles cutting across it). The mesh body %s is hidden and "
         "kept%s. Next: the solid takes fillet, chamfer, hole, press_pull, shell and combine "
         "like any body; for a timeline of real features instead (editable sizes), "
         "start_rebuild."
@@ -347,8 +351,12 @@ def convert_mesh(ctx, args):
             body.Name,
             _thousands(len(faces)),
             _thousands(count),
-            "flat faces merged" if method == "prismatic" else "one face per triangle",
+            "flat faces merged, round areas fitted"
+            if method == "prismatic"
+            else "one face per triangle",
             flat,
+            round_faces,
+            small,
             _num(volume),
             _num(reference),
             ("%.2g" % apart) if apart >= 1e-4 else "0",
