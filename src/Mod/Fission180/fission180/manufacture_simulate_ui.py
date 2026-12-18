@@ -8,7 +8,8 @@ how much of it has played, the cutting and rapid distances, the volume of stock 
 every rapid move that went into material (a crash on a real machine), listed with its
 operation and the line of its toolpath. The stock is Fission 180's own height-field model
 (manufacture_sim.py); the holder is not checked. Toolpaths that are missing or out of date
-are generated first. Closing the player puts the setup's see-through stock back.
+are generated first. Closing the player puts the setup's see-through stock back; closing
+its design (or quitting) closes the player with it.
 """
 
 import time
@@ -59,6 +60,7 @@ class Player(FocusBack, QtWidgets.QDialog):
         self.playing = False
         self.last_tick = None
         self.dragging = False
+        self.gone = False  # its design was closed (design_gone)
         layout = QtWidgets.QVBoxLayout(self)
         what = QtWidgets.QLabel("Operations: " + ", ".join(labels))
         what.setWordWrap(True)
@@ -155,6 +157,9 @@ class Player(FocusBack, QtWidgets.QDialog):
         return max(self.playback.total / PLAY_SECONDS, 1e-6) * factor
 
     def _tick(self):
+        if self.gone:
+            self.timer.stop()
+            return
         try:
             now = time.time()
             passed = min(now - (self.last_tick or now), 0.5)
@@ -272,9 +277,21 @@ class Player(FocusBack, QtWidgets.QDialog):
             manufacture_view.drop("simulation")
             if OPEN["player"] is self:
                 OPEN["player"] = None
-            _ui().refresh_view(True)
+            if not self.gone:  # (a closed design has no stock to put back)
+                _ui().refresh_view(True)
         except Exception as exc:
             warn("simulate: %s" % exc)
+
+    def design_gone(self):
+        """Its design is being closed: stop at once and close, drawing nothing more (the
+        timer drew the stock into the 3D view of a design that was gone)."""
+        self.gone = True
+        self.playing = False
+        self.timer.stop()
+        try:
+            self.reject()
+        finally:
+            self.deleteLater()
 
 
 def open_simulate(doc, setup=None, ops=None):
@@ -329,6 +346,7 @@ def open_simulate(doc, setup=None, ops=None):
         return None
     player = Player(doc, setup, playback, [o.Label for o in chosen])
     OPEN["player"] = player
+    _watch()
     player.show()
     try:  # at the bottom left of the 3D view, off the part
         main = Gui.getMainWindow()
@@ -341,6 +359,47 @@ def open_simulate(doc, setup=None, ops=None):
         % (setup.Label, len(chosen), core.time_text(playback.total))
     )
     return player
+
+
+class _Watch:
+    """A design closed (also by quitting the program) closes its Simulate player."""
+
+    def slotDeletedDocument(self, doc):
+        try:
+            design_closed(doc)
+        except Exception as exc:
+            warn("simulate: %s" % exc)
+
+
+_WATCH = [None]
+
+
+def _watch():
+    if _WATCH[0] is None:
+        try:
+            import FreeCAD as App
+
+            _WATCH[0] = _Watch()
+            App.addDocumentObserver(_WATCH[0])
+        except Exception as exc:
+            _WATCH[0] = None
+            warn("simulate: closed designs not watched (%s)" % exc)
+
+
+def design_closed(doc):
+    """`doc` is being closed: its player, if one is open, closes with it."""
+    found = OPEN["player"]
+    if found is None or not _alive(found):
+        return
+    try:
+        same = found.doc is doc or found.doc.Name == doc.Name
+    except Exception:
+        same = True  # (its design is gone already)
+    if not same:
+        return
+    OPEN["player"] = None
+    found.design_gone()
+    log("simulate: the player closed with its design")
 
 
 def player():
