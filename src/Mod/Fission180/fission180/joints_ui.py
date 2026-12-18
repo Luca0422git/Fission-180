@@ -2771,6 +2771,28 @@ def toggle_ground(obj):
     return True
 
 
+def _last_id(doc):
+    try:
+        from . import components
+
+        return components.last_id(doc)
+    except Exception:
+        return None
+
+
+def _claim_for_active(doc, since):
+    """(assembly context) A step a command without a dialog made while a component is active
+    is that component's, as the dialogs' are (taskui._claim_new_steps): Capture Position with
+    a subassembly active put "Position 1" in the design's timeline only, so the active
+    component's timeline showed nothing after the click."""
+    try:
+        from . import components
+
+        components.claim_steps(doc, since, components.active_component(doc))
+    except Exception as exc:
+        warn("timeline owner of the new step: %s" % exc)
+
+
 def capture_position(doc):
     if doc is None:
         commands.tell("Open or start a design first.")
@@ -2779,8 +2801,10 @@ def capture_position(doc):
         return None
     doc.openTransaction("Capture Position")
     try:
+        since = _last_id(doc)
         obj = joints.capture_position(doc)
         attach_views(doc)
+        _claim_for_active(doc, since)
         preview.recompute(doc)
     except Exception as exc:
         _close_step(doc, abort=True)
