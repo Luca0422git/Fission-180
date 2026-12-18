@@ -927,7 +927,9 @@ def snapshot(doc, deps=True):
         if not off and not kind and not component:
             # A multi-body extrude is one step: a problem in another body shows on it.
             kind, reason = _follower_problem(obj, extrude_bodies)
-        container = components.container_of(body if body is not None else obj)
+        # (assembly context) the component whose timeline lists the step: the one active
+        # when it was made, also for a step on a body of another component
+        container = components.step_home(obj, body)
         features.append(
             {
                 "name": obj.Name,
@@ -1280,12 +1282,43 @@ def _done_inside(doc, tl, part):
     from . import components
 
     for item in tl.items:
-        if item.body is None or item.state != "done" or not item.component_name:
+        if item.body is None or item.state != "done":
             continue
-        holder = doc.getObject(item.component_name)
+        # where the step's geometry is (its body's component), not whose timeline lists it
+        body = doc.getObject(item.body)
+        holder = components.container_of(body) if body is not None else None
         if holder is not None and components.is_inside(holder, part):
             return True
     return False
+
+
+def hidden_for(doc, tl, active):
+    """Names of the steps of timeline ``tl`` the active component ``active`` hides (none
+    when the design itself is active). Fusion's timeline shows the active component's
+    steps and those of the components inside it; a step belongs to the component that
+    was active when it was made (components.step_home), a component's own step to that
+    component."""
+    from . import components
+
+    if doc is None or active is None:
+        return set()
+    hidden = set()
+    for item in tl.items:
+        try:
+            obj = doc.getObject(item.name)
+            if obj is None:
+                hidden.add(item.name)
+                continue
+            if is_component(obj):
+                home = obj
+            else:
+                body = doc.getObject(item.body) if item.body else None
+                home = components.step_home(obj, body)
+            if home is None or not components.is_inside(home, active):
+                hidden.add(item.name)
+        except Exception:
+            hidden.add(item.name)
+    return hidden
 
 
 def _pattern_parts(doc, step):

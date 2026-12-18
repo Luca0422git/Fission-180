@@ -115,10 +115,12 @@ time you start it, but treat that as a safety net, not a plan.
   place" is the folder your own cloud app keeps in sync. *Workaround:* install the cloud app and
   pick its folder under Home > Connect a cloud or NAS.
 - **Components.** External components (a component in a file of its own) and Create Selection
-  Set are not built. A part inside a copy of a subassembly cannot be moved or jointed on its
-  own, nor a mirrored component edited on its own. *Workaround:* save the part as its own
-  design and use INSERT > Insert into Current Design; change the original, and every copy and
-  mirror follows. Details: [parity/components.md](parity/components.md).
+  Set are not built. A part inside a copy of a subassembly can be moved on its own (Move), but
+  not jointed on its own; a part inside a pattern's copy cannot be moved on its own; a
+  mirrored component cannot be edited on its own (in Fusion it is a component of its own).
+  *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
+  change the original, and every copy and mirror follows. Details:
+  [parity/components.md](parity/components.md).
 - **A sketch pattern cannot be edited after OK.** Its copies stay tied to the original, but
   there is no pattern to double-click and change. Copies of splines and ellipses are placed but
   not tied. *Workaround:* undo the pattern, or delete the copies and pattern again.
@@ -166,9 +168,9 @@ time you start it, but treat that as a safety net, not a plan.
   so pushed into another body they stay New Body or Join. A Gear on the Front plane still grows
   towards the front, and so do the AI tools' steps there. *Workaround:* pick Cut in the
   Operation list; type a negative thickness for the Gear.
-- **A step made on a body of another component** is listed in that component's timeline, not
-  the active one's as in Fusion (a note says so on OK). *Workaround:* activate that component,
-  or the design's top row, to see the step.
+- **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
+  component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
+  activate that component, or the design's top row, to see the step.
 - **The Move dialog and a pattern of components take a parameter's value once** and do not
   follow it later. *Workaround:* type the parameter again after changing it.
 - **Appearances are drawn, not rendered**: patterns show light and dark only, wood grain can
