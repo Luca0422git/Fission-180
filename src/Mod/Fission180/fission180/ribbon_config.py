@@ -131,8 +131,7 @@ SOLID_MODIFY = group(
             "Fission180_PressPull",
             "press_pull",
             "Q",
-            note="Faces: push/pull. Edges: fillet. A fillet face: change its radius. "
-            "Work in progress: complex shapes can be slow or give odd results.",
+            note="Faces: push/pull. Edges: fillet. A fillet face: change its radius.",
         ),
         item("Fillet", ("Fission180_Fillet", "PartDesign_Fillet"), "fillet", "F"),
         item("Chamfer", ("Fission180_Chamfer", "PartDesign_Chamfer"), "chamfer"),

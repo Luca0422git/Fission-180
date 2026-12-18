@@ -11,11 +11,6 @@ time you start it, but treat that as a safety net, not a plan.
 
 ## Things that look or feel unfinished
 
-- **Press Pull is work in progress on complex shapes.** On planes and cylinders it is solid. On
-  curved or freeform faces, or with many faces picked at once, it can be slow and the result can
-  look odd. Fission 180 says so in a small yellow warning on the Press Pull button and in its
-  dialog. *Workaround:* use Fillet, Chamfer, Offset Face or Extrude for those faces, or press
-  Undo (Ctrl+Z) when a result looks wrong.
 - **After you let go of a Move on a big part, the exact result takes a moment** (about 2.5 s
   on a part of 600 faces, about 16 s on a 3,000-face solid). Dragging itself is live, and the
   part stays where you dropped it meanwhile. Most of the wait is FreeCAD drawing a hidden copy

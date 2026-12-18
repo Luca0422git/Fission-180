@@ -49,8 +49,12 @@ def slab(face, distance):
             solid = _cylinder_slab(face, distance)
         elif kind == "Sphere" and _whole_sphere(face):
             solid = _sphere_slab(face, distance)
+        elif kind == "Toroid" and _whole_torus(face):
+            solid = _torus_slab(face, distance)
+        elif kind == "Sphere" and _sphere_patch_slab(face, distance) is not None:
+            solid = _sphere_patch_slab(face, distance)
         else:
-            solid = face.makeOffsetShape(distance, TOL, False, False, 0, 0, True)
+            solid = _closed_solid(face.makeOffsetShape(distance, TOL, False, False, 0, 0, True))
     except PressPullError:
         raise
     except Exception as exc:
@@ -130,6 +134,114 @@ def _sphere_slab(face, distance):
     return Part.makeSphere(r_out, center).cut(Part.makeSphere(r_in, center))
 
 
+def _closed_solid(shape):
+    """OpenCASCADE's offset with fill gives a closed shell, not a solid, for some faces (a
+    piece of a sphere: a dome, a ball-shaped corner of a filleted box), turned inside out when
+    the face's normal points into its sphere: make it a solid with a positive volume (it used
+    to be read as "no material", so a dome or a rounded corner could not be moved)."""
+    import Part
+
+    if shape.isNull():
+        return shape
+    if not shape.Solids:
+        shells = [s for s in shape.Shells if s.isClosed()]
+        if len(shells) != 1:
+            return shape
+        shape = Part.Solid(shells[0])
+    elif len(shape.Solids) == 1:
+        shape = shape.Solids[0]
+    if shape.Volume < 0:
+        shape = shape.copy()
+        shape.reverse()
+    return shape
+
+
+def _whole_torus(face):
+    """True for a whole ring (a torus with no edge but its seams): no offset with fill."""
+    return all(edge.isSeam(face) for edge in face.Edges)
+
+
+def _torus_slab(face, distance):
+    """The shell between a whole ring's surface and the ring `distance` further out (or in)."""
+    import Part
+
+    surf = face.Surface
+    minor = surf.MinorRadius
+    u, v = _middle(face)
+    point = face.valueAt(u, v)
+    axis = surf.Axis
+    to_point = point - surf.Center
+    radial = to_point - axis * axis.dot(to_point)
+    radial.normalize()
+    tube = point - (surf.Center + radial * surf.MajorRadius)
+    outward_grows = face.normalAt(u, v).dot(tube) > 0
+    new_minor = minor + distance if outward_grows else minor - distance
+    if new_minor <= TOL or new_minor >= surf.MajorRadius:
+        raise PressPullError(
+            "Moving this ring by %g mm would make its tube %s. Use a smaller distance."
+            % (distance, "vanish" if new_minor <= TOL else "fill its hole")
+        )
+    r_in, r_out = sorted((minor, new_minor))
+    outer = Part.makeTorus(surf.MajorRadius, r_out, surf.Center, axis)
+    return outer.cut(Part.makeTorus(surf.MajorRadius, r_in, surf.Center, axis))
+
+
+_PATCH = {}  # the last sphere piece and distance -> its slab (slab() asks twice)
+
+
+def _sphere_patch_slab(face, distance):
+    """A piece of a sphere bounded by circles (a dome, the end of a rounded rod, the ball at
+    a rounded corner): the shell between the sphere and the sphere `distance` further out,
+    cut by the plane of each circle on the piece's side. Exact; the offset with fill gives
+    the same volume with B-spline sides, which the boolean could not fuse with a dome on a
+    cylinder ("Null shape"). None when an edge is not a circle or the volumes disagree."""
+    import FreeCAD as App
+    import Part
+
+    key = (face.hashCode(), round(distance, 12))
+    kept = _PATCH.get("last")
+    if kept is not None and kept[0] == key and kept[1].isSame(face):
+        return kept[2]
+    _PATCH["last"] = (key, face, None)
+    surf = face.Surface
+    center = surf.Center
+    radius = surf.Radius
+    u, v = _middle(face)
+    inside = face.valueAt(u, v)
+    outward_grows = face.normalAt(u, v).dot(inside - center) > 0
+    new_radius = radius + distance if outward_grows else radius - distance
+    if new_radius <= TOL:
+        return None
+    r_in, r_out = sorted((radius, new_radius))
+    size = 4.0 * r_out
+    try:
+        solid = Part.makeSphere(r_out, center).cut(Part.makeSphere(r_in, center))
+        for edge in face.Edges:
+            if edge.isSeam(face) or edge.Length < TOL:  # a seam, a pole
+                continue
+            if type(edge.Curve).__name__ != "Circle":
+                return None
+            circle = edge.Curve
+            normal = circle.Axis
+            if normal.dot(inside - circle.Center) < 0:
+                normal = -normal
+            # a box on the piece's side of the circle's plane
+            box = Part.makeBox(2 * size, 2 * size, size)
+            box.translate(App.Vector(-size, -size, 0))
+            box.Placement = App.Placement(circle.Center, App.Rotation(App.Vector(0, 0, 1), normal))
+            solid = solid.common(box)
+        if solid.isNull() or not solid.Solids:
+            return None
+        solid = solid.Solids[0] if len(solid.Solids) == 1 else solid
+        check = _closed_solid(face.makeOffsetShape(distance, TOL, False, False, 0, 0, True))
+        if abs(abs(check.Volume) - solid.Volume) > 1e-4 * max(1.0, solid.Volume):
+            return None
+    except Exception:
+        return None
+    _PATCH["last"] = (key, face, solid)
+    return solid
+
+
 def _middle(face):
     u0, u1, v0, v1 = face.ParameterRange
     return (u0 + u1) / 2.0, (v0 + v1) / 2.0
@@ -157,12 +269,46 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
             out.Placement = type(place)()
             out.transformShape(place.toMatrix(), True)
         return out
+    from . import presspull_blends
+
+    try:
+        rerounded = presspull_blends.change_radius(base, faces, distance, refine)
+    except PressPullError:
+        raise
+    except Exception:
+        rerounded = None
+    if rerounded is not None:
+        check_result(base, rerounded, distance)
+        return rerounded
+
+    def move(shape, moved, value):
+        return _move(shape, moved, value, refine, None, pieces)
+
+    try:
+        rounded = presspull_blends.press_pull(base, faces, distance, move, refine)
+    except PressPullError:
+        rounded = None
+    except Exception:
+        rounded = None
+    if rounded is not None:
+        try:
+            check_result(base, rounded, distance)
+            return rounded
+        except PressPullError:
+            pass
+        if pieces:
+            del pieces[:]
+    return _move(base, faces, distance, refine, report, pieces)
+
+
+def _move(base, faces, distance, refine=True, report=None, pieces=None):
+    """press_pull without the rounds along the faces: slabs, then the steps removed."""
     slabs = [slab(face, distance) for face in faces]
     tool = slabs[0] if len(slabs) == 1 else slabs[0].multiFuse(slabs[1:])
     if pieces is not None:
         pieces.append(tool)
     try:
-        result = base.fuse(tool) if distance > 0 else base.cut(tool)
+        result = _combine(base, tool, distance)
         if refine:
             result = result.removeSplitter()
     except Exception as exc:
@@ -170,6 +316,8 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
     steps = step_faces(base, faces, slabs, result)
     if steps:
         healed = extend_neighbours(result, steps, refine)
+        if healed is None and distance < 0:
+            healed = _split_off(base, faces, slabs, distance, refine)
         if healed is not None:
             result = healed
         elif report is not None:
@@ -179,6 +327,20 @@ def press_pull(base, faces, distance, refine=True, report=None, pieces=None):
             )
     check_result(base, result, distance)
     return result
+
+
+def _combine(base, tool, distance):
+    """base + tool (pulled) or base - tool (pushed). A slab lies on the face it was made
+    from; where that face is curved the plain boolean can fail on the shared surface (a dome
+    pulled out: "Null shape"): it is tried again with a small fuzzy tolerance."""
+    try:
+        result = base.fuse(tool) if distance > 0 else base.cut(tool)
+        if not result.isNull() and result.Solids:
+            return result
+    except Exception:
+        pass
+    fuzzy = 1e-5 * max(1.0, base.BoundBox.DiagonalLength)
+    return base.fuse(tool, fuzzy) if distance > 0 else base.cut(tool, fuzzy)
 
 
 def _same_surface(a, b, tol=1e-6):
@@ -266,9 +428,12 @@ def step_faces(base, moved, slabs, result):
     unmoved, unmoved_info = _unmoved(base, moved)
     sides = []
     for face, solid in zip(moved, slabs):
+        analytic = type(face.Surface).__name__ in _ANALYTIC
         for side in solid.Faces:
-            if _parallel_surface(side, face):
+            if analytic and _parallel_surface(side, face):
                 continue  # the slab's bottom (the face itself) or its top (the moved face)
+            if not analytic and _cap_of(side, face):
+                continue  # the same for a cone, a ring, a freeform face...
             sides.append(side)
     side_info = [_surface_info(side) for side in sides]
     # The unmoved faces by surface kind: a face is only ever on the same surface as one of
@@ -283,10 +448,59 @@ def step_faces(base, moved, slabs, result):
             continue
         point = _inner_point(candidate)
         for side, si in zip(sides, side_info):
-            if _same_info(info, si) and _on_face(side, point):
-                steps.append(candidate)
+            if si[0] in _ANALYTIC:
+                if _same_info(info, si) and _on_face(side, point):
+                    steps.append(candidate)
+                    break
+            elif info[0] not in _ANALYTIC and _lies_on(candidate, point, side):
+                # The side of the slab of a cone, a ring, a freeform face (OpenCASCADE makes
+                # it a B-spline): compared point by point. Before, only planes, cylinders and
+                # spheres were compared, so such a side stayed in the result as a step (a cone
+                # pulled out got a lip at both ends instead of longer neighbours).
+                if not _on_unmoved(candidate, point, unmoved_by_kind.get(info[0], ())):
+                    steps.append(candidate)
                 break
     return steps
+
+
+_ANALYTIC = ("Plane", "Cylinder", "Sphere")
+
+
+def _cap_of(side, face):
+    """True if `side`, a face of the slab of `face`, is its bottom (the face) or its top (the
+    moved face) rather than one of its sides: a cap's normal follows the face's normal, a
+    side (made along the face's normals) is square to it."""
+    try:
+        point = _inner_point(side)
+        u, v = side.Surface.parameter(point)
+        own = side.normalAt(u, v)
+        fu, fv = face.Surface.parameter(point)
+        across = face.Surface.normal(fu, fv)
+    except Exception:
+        return False
+    return abs(own.dot(across)) > 0.7
+
+
+def _lies_on(candidate, point, side, tol=1e-4):
+    """True if `candidate` (a face of the result) lies on `side`: its inner point is on it and
+    the two normals agree there."""
+    if not _on_face(side, point, tol):
+        return False
+    try:
+        u, v = side.Surface.parameter(point)
+        cu, cv = candidate.Surface.parameter(point)
+        return abs(side.Surface.normal(u, v).dot(candidate.Surface.normal(cu, cv))) > 0.999
+    except Exception:
+        return True
+
+
+def _on_unmoved(candidate, point, unmoved_info):
+    """True if `candidate` lies on the surface of a face that stays put (it continues it)."""
+    for info in unmoved_info:
+        face = info[-1] if len(info) > 4 else None
+        if face is not None and _lies_on(candidate, point, face):
+            return True
+    return False
 
 
 _UNMOVED = {}  # the last base and moved faces -> (base, unmoved faces, their surfaces)
@@ -302,8 +516,27 @@ def _unmoved(base, moved):
     kept = _UNMOVED.get("last")
     if key is not None and kept is not None and kept[0] == key and kept[1].isSame(base):
         return kept[2], kept[3]
-    unmoved = [f for f in base.Faces if not any(f.isSame(m) or same_face(f, m) for m in moved)]
+    # a face of the part is matched with isSame first (a pick is a face of this very part);
+    # same_face (kind, area, centre) only for what isSame did not find, each face read once:
+    # with 100 holes picked it compared areas 5,000 times, 2.4 s of every preview
+    hashes = {m.hashCode() for m in moved}
+    by_hash = {}
+    for f in base.Faces:
+        by_hash.setdefault(f.hashCode(), []).append(f)
+    left = [m for m in moved if not any(m.isSame(f) for f in by_hash.get(m.hashCode(), ()))]
+    left_facts = [_Facts(m) for m in left]
+    unmoved = []
+    for f in base.Faces:
+        if f.hashCode() in hashes and any(f.isSame(m) for m in moved):
+            continue
+        if left_facts:
+            facts = _Facts(f)
+            if any(_same_face(facts, m) for m in left_facts):
+                continue
+        unmoved.append(f)
     info = [_surface_info(u) for u in unmoved]
+    # a freeform face also keeps the face itself: it is compared point by point
+    info = [i if i[0] in _ANALYTIC else i + (u,) for i, u in zip(info, unmoved)]
     if key is not None:
         _UNMOVED["last"] = (key, base, unmoved, info)
     return unmoved, info
@@ -333,9 +566,87 @@ def extend_neighbours(shape, steps, refine=True):
         return None
     if healed.isNull() or not healed.Solids or not healed.isValid():
         return None
+    if len(healed.Faces) == len(shape.Faces) and abs(healed.Volume - shape.Volume) < 1e-9 * max(
+        1.0, abs(shape.Volume)
+    ):
+        # Defeaturing can give the shape back unchanged and call it done (a neighbour it
+        # cannot extend: a bounded B-spline); that is no success: the step is still there
+        return None
     if len(healed.Solids) != len(shape.Solids):
         return None
     return healed
+
+
+def _extended_offset_sheet(face, distance, grow=0.5, count=24):
+    """A sheet on `face`'s surface moved `distance` along its normal, reaching past the face's
+    edges by `grow` of its size each way (an interpolated B-spline through the moved points;
+    OpenCASCADE evaluates a bounded surface past its bounds by continuing its end spans)."""
+    import Part
+
+    surf = face.Surface
+    u0, u1, v0, v1 = face.ParameterRange
+    du, dv = (u1 - u0) * grow, (v1 - v0) * grow
+    flip = -1.0 if face.Orientation == "Reversed" else 1.0
+    rows = []
+    for i in range(count + 1):
+        u = u0 - du + (u1 - u0 + 2 * du) * i / count
+        row = []
+        for j in range(count + 1):
+            v = v0 - dv + (v1 - v0 + 2 * dv) * j / count
+            row.append(surf.value(u, v) + surf.normal(u, v) * (distance * flip))
+        rows.append(row)
+    sheet = Part.BSplineSurface()
+    sheet.interpolate(rows)
+    return sheet.toShape()
+
+
+def _split_off(base, faces, slabs, distance, refine=True):
+    """A push into freeform faces (a B-spline, an extruded spline) whose edges lean over
+    their neighbours: the moved face would have to grow past its edge to meet the neighbour,
+    and OpenCASCADE cannot grow a bounded surface, so a sliver stayed under the step (an arch
+    40 mm wide pushed 5 mm in kept 440 mm^3 too much). Instead the part is split by each
+    face's surface moved by `distance` and continued past its edges, and the pieces on the
+    faces are taken away. None when that does not give a believable result (the step then
+    stays, with the note)."""
+    from BOPTools import SplitAPI
+
+    if any(type(f.Surface).__name__ in _ANALYTIC for f in faces):
+        return None  # analytic surfaces are not bounded: they were not the trouble
+    try:
+        sheets = [_extended_offset_sheet(f, distance) for f in faces]
+        pieces = SplitAPI.slice(base, sheets, "Split").Solids
+    except Exception:
+        return None
+    if len(pieces) < 2:
+        return None
+    points = [_vertex(_inner_point(f)) for f in faces]
+    gone, kept = [], []
+    for piece in pieces:
+        touches = any(piece.distToShape(p)[0] < 1e-4 for p in points)
+        (gone if touches else kept).append(piece)
+    if not gone or not kept:
+        return None
+    # what goes is the slab and the slivers beside it, nothing more
+    slab_volume = sum(abs(s.Volume) for s in slabs)
+    gone_volume = sum(p.Volume for p in gone)
+    area = sum(f.Area for f in faces)
+    if not (0.5 * slab_volume < gone_volume < slab_volume + 0.5 * abs(distance) * area):
+        return None
+    try:
+        result = kept[0].multiFuse(kept[1:]) if len(kept) > 1 else kept[0]
+        if refine:
+            result = result.removeSplitter()
+    except Exception:
+        return None
+    if result.isNull() or not result.isValid() or len(result.Solids) != len(base.Solids):
+        return None
+    return result
+
+
+def _vertex(point):
+    import Part
+
+    return Part.Vertex(point)
 
 
 def check_result(base, result, distance):
@@ -351,6 +662,16 @@ def check_result(base, result, distance):
     if not result.isValid():
         raise PressPullError(
             "The result is not a valid solid. Try a smaller distance or fewer faces."
+        )
+    # a pull adds material and a push takes it away: a result the other way round is wrong
+    # (a slab turned inside out, a neighbour extended the wrong way), never shown as right
+    slack = 1e-6 * max(1.0, abs(base.Volume))
+    if (distance > 0 and result.Volume < base.Volume - slack) or (
+        distance < 0 and result.Volume > base.Volume + slack
+    ):
+        raise PressPullError(
+            "Moving these faces by %g mm did not give a sensible solid (it %s material). "
+            "Try a smaller distance or fewer faces." % (distance, "lost" if distance > 0 else "gained")
         )
 
 
