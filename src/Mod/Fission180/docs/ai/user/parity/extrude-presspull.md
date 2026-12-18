@@ -646,6 +646,24 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
     There it is not shown now and the exact preview follows on pauses; where it is shown (a
     cone, a box with rounds along the face, 20 rounded holes) every point lies on the exact
     solid.
+  Fifth pass (same branch, 2026-12-18):
+  - **First exact preview with 100 rounded holes 2.2 s -> 1.4 s, drag steps 1.0 -> 0.7 s**: a
+    face with many holes is made by cutting the holes into its outline (no face maker), the
+    flat faces crossing the pieces are made whole with the pieces' new holes (nothing split,
+    no removeSplitter), one validity check on the whole solid. The result is the very solid of
+    the plain way (volume, faces, edges, every corner: checked).
+  - **Delete Face:** a pocket's floor opens the pocket through (G: Fusion does so) when every
+    wall runs straight back from it; one chamfer of a chain and a boss on a curved face already
+    healed (now tested). Left: one chamfer of a box chamfered on every edge heals with its two
+    corner triangles kept as they were (23372 instead of the 23377.3 of Chamfer on the other
+    11 edges); what Fusion makes of those corners is not known.
+  - **Offset Type Automatic** (known difference, sourced): Fusion's Automatic edits the feature
+    that made the face when it can (an extrude's end face pulled: the extrude is longer, no new
+    step; Autodesk Community "Press pull behavior changed recently", Autodesk support
+    "Press/Pull gives unexpected results in Fusion"). Fission 180's Automatic still adds a
+    Press Pull step there; Modify Existing Feature does what Fusion's Automatic does. Switching
+    was tried and taken back: the Modify path has no limit search, live picture or the same
+    undo, which the Press Pull scenarios rely on (offset_type.py).
   Still open: whether Fusion's Offset Face (not Press Pull) on a fillet face also changes the
   radius is a guess.
 
