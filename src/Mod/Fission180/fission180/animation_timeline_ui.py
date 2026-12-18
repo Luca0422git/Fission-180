@@ -155,12 +155,24 @@ class Canvas(QtWidgets.QWidget):
         return RULER_H + self.rows.index(row) * ROW_H
 
     def _span_of(self, act):
-        if self._drag is not None and self._drag["id"] == act["id"] and self._drag.get("now"):
-            return self._drag["now"]
-        end = act.get("end")
+        start, end = float(act["start"]), act.get("end")
+        drag = self._drag
+        if drag is not None and drag.get("now"):
+            if drag.get("group") and act["id"] in drag["group"]:
+                # (every selected bar follows the one dragged, as they will move)
+                first = min(
+                    float(a["start"])
+                    for a in (core.action(self.board, i) for i in drag["group"])
+                    if a is not None
+                )
+                shift = max(drag["now"][0] - drag["start"], -first)
+                start += shift
+                end = None if end is None else float(end) + shift
+            elif drag["id"] == act["id"]:
+                start, end = drag["now"]
         if end is None:  # a callout shown to the end: its bar runs to the end of the ruler
-            end = max(self.span, float(act["start"]))
-        return float(act["start"]), float(end)
+            end = max(self.span, float(start))
+        return float(start), float(end)
 
     def bar_rect(self, action_id):
         """The rectangle of an action's bar (an instant one is a marker 10 px wide)."""
