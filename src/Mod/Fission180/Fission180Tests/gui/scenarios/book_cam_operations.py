@@ -116,10 +116,10 @@ def face_made():
     )
     stats = cam.stats("Face1")
     # stock 102 x 62 around the plate, origin at its top centre: the 50 mm tool's centre
-    # stays 25 mm inside it
+    # runs out to its edge (as Fusion's), so the whole top is faced
     h.check(
         "it covers the stock",
-        stats.get("bounds") == [-26.0, -6.0, -1.0, 26.0, 6.0, 15.0],
+        stats.get("bounds") == [-51.0, -31.0, -1.0, 51.0, 31.0, 15.0],
         stats.get("bounds"),
     )
     h.check("at the model's top", stats.get("min_cut_z") == -1.0, stats.get("min_cut_z"))
