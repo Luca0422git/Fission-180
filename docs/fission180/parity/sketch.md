@@ -827,11 +827,14 @@ the handles of a selected fit point spline show as thin blue lines along the tan
 at each end; a press on a dot and a drag makes the handle (if it was not) and moves its end,
 the fit points held still while dragging (temporary Block constraints, taken out before the
 undo step closes), one undo step "Tangent Handle"; right-click a fit point (or with it
-selected) > Tangent Handle makes it. At an end of the spline the handle runs from the end along
-the first (last) pole leg (not centred on the fit point: the end is a pole). Not built: a
-handle's own glyph when the spline is not selected, Fusion's look of a dragged handle's dots
-(Fission's square dots), deleting a handle returning the knot to simple (kept doubled: the
-shape stays).
+selected) > Tangent Handle makes it. At an end of the spline the fit point is the end pole: the
+handle is centred on it as in Fusion (one end joined to the next pole, the line Symmetric about
+the end pole; until 2026-12-18 round 6 it ran from the end along the first pole leg). Deleting a
+handle keeps the curve's shape (the knot stays doubled) (**Guess**: not confirmed against
+Fusion from here; Fusion's help says a deactivated handle's fit point goes back to a free
+tangent, which on a doubled knot means the shape is kept until the curve is edited). Not built:
+a handle's own glyph when the spline is not selected; Fusion's look of a dragged handle's dots
+(Fission's square dots).
 
 Tests written with it: unit (which poles flank a fit point, from knots and multiplicities);
 scenario with real input: a fit point spline drawn by clicks, its fit point's handle dragged
