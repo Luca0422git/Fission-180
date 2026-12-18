@@ -7,7 +7,7 @@ It builds the design step(s) `move_bodies`, `move_face`, `component_move` (the g
 
 ## What it does
 
-Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces move, the body follows) or components (component ids). move_type free (dx dy dz and rotations rx ry rz about pivot), translate (dx, dy, dz), rotate (angle about axis X / Y / Z through pivot), point_to_point (from_point to to_point), point_to_position (from_point goes to px, py, pz). copy: move a copy (bodies). capture (components): record the move as a timeline step (Capture Position). All lengths are in millimetres (mm) and all angles in degrees.
+Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces move, the body follows) or components (component ids). move_type free (dx dy dz and rotations rx ry rz about pivot), translate (dx, dy, dz), rotate (angle about axis X / Y / Z through pivot), point_to_point (from_point to to_point), point_to_position (from_point goes to px, py, pz). copy: move a copy (bodies). capture (components): record the move as a timeline step (Capture Position). All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -17,9 +17,9 @@ Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces 
 | `faces` | object |  |  |  | the faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `components` | array of strings |  |  | at least 1 item(s) | the components |
 | `move_type` | `free` \| `translate` \| `rotate` \| `point_to_point` \| `point_to_position` |  |  |  |  |
-| `dx` | number | mm | `0` |  | (mm) |
-| `dy` | number | mm | `0` |  | (mm) |
-| `dz` | number | mm | `0` |  | (mm) |
+| `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dy` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dz` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `rx` | number | deg | `0` |  | (degrees) |
 | `ry` | number | deg | `0` |  | (degrees) |
 | `rz` | number | deg | `0` |  | (degrees) |
@@ -28,9 +28,9 @@ Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces 
 | `pivot` | array of 3 numbers |  |  |  | the point rotations turn about |
 | `from_point` | array of 3 numbers | mm |  |  | [x, y, z] in design coordinates (mm) |
 | `to_point` | array of 3 numbers | mm |  |  | [x, y, z] in design coordinates (mm) |
-| `px` | number | mm |  |  | (mm) |
-| `py` | number | mm |  |  | (mm) |
-| `pz` | number | mm |  |  | (mm) |
+| `px` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `py` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `pz` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `copy` | boolean |  | `false` |  |  |
 | `capture` | boolean |  | `false` |  | components: a Move step in the timeline |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |

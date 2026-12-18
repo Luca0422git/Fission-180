@@ -7,14 +7,14 @@ It builds the design step(s) `sketch` (the golden models' step language).
 
 ## What it does
 
-Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve or hole. It becomes one timeline step; its id is the profile for the next tools. (rules: [sketches](fission180://docs/tools.md#help-sketches)) (rules: [geometry](fission180://docs/tools.md#help-geometry)) on: the id of a construction plane (construct_plane) to sketch on instead. auto_project (with face): the face's edges are projected into the sketch, as Fusion does. All lengths are in millimetres (mm) and all angles in degrees.
+Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve or hole. It becomes one timeline step; its id is the profile for the next tools. (rules: [sketches](fission180://docs/tools.md#help-sketches)) (rules: [geometry](fission180://docs/tools.md#help-geometry)) on: the id of a construction plane (construct_plane) to sketch on instead. auto_project (with face): the face's edges are projected into the sketch, as Fusion does. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `offset` | number | mm | `0` |  | mm along the plane's normal |
+| `offset` | number or string |  | `0` |  | mm along the plane's normal A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: the sketch lies on that face (the face at that offset) in the plane's axes, and follows the face when the part changes (a pocket or a hole on a plate's top stays on top when the plate gets thicker). A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
 | `auto_project` | boolean |  |  |  | with face: project the face's edges into the sketch |

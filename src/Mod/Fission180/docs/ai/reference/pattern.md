@@ -17,10 +17,10 @@ Repeat earlier steps (features: their ids, e.g. a cut or a hole). kind rectangul
 | `features` (required) | array of strings |  |  | at least 1 item(s) | ids of earlier steps (from get_design's timeline) |
 | `direction` | `X` \| `Y` \| `Z` |  |  |  |  |
 | `count` (required) | integer | count |  | >= 2 |  |
-| `spacing` | number | mm |  |  |  |
+| `spacing` | number or string |  |  |  | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `direction2` | `X` \| `Y` \| `Z` |  |  |  |  |
 | `count2` | integer | count |  | >= 2 |  |
-| `spacing2` | number | mm |  |  |  |
+| `spacing2` | number or string |  |  |  | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `axis` | `X` \| `Y` \| `Z` |  |  |  |  |
 | `angle` | number | deg | `360` | > 0, <= 360 |  |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |

@@ -15,12 +15,12 @@ Add to a drawing: kind text (text lines at [x, y], size mm), leader (view, pick:
 | `drawing` | string |  |  |  | the drawing or sheet (default: the view's, or the newest) |
 | `kind` (required) | `text` \| `leader` \| `bend_note` \| `parts_list` \| `bend_table` \| `balloon` \| `center_marks` |  |  |  |  |
 | `text` | string |  |  |  | text (new lines split it) |
-| `size` | number | mm | `3.5` | > 0 | text height (mm) |
+| `size` | number or string |  | `3.5` | > 0 | text height (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `view` | string |  |  |  | the view it belongs to |
 | `pick` | object |  |  |  | leader: the edge the arrow goes on |
 | `pick.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `pick.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `pick.radius` | number | mm |  | > 0 | circles / arcs: the radius (model mm) |
+| `pick.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `component` | string |  |  |  | balloon: a parts-list part number (component name) or body id |
 | `bends` | array of integers |  |  |  | bend_note: bend numbers (B1 = 1) |
 | `at` | array of 2 numbers | mm |  |  | [x, y] on the sheet (mm from its bottom left corner) |

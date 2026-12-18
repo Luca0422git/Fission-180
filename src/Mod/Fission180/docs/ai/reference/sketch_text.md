@@ -14,7 +14,7 @@ Write text in a sketch (Fusion's sketch Text): its letters become areas you can 
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch to write in |
 | `text` (required) | string |  |  |  | the text |
-| `height` | number | mm | `5` | > 0 | letter height (mm) |
+| `height` | number or string |  | `5` | > 0 | letter height (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `corner` | array of 2 numbers | mm |  |  | the frame's top-left corner [x, y] |
 | `font` | string |  |  |  | a font family |
 | `bold` | boolean |  | `false` |  |  |
@@ -22,9 +22,9 @@ Write text in a sketch (Fusion's sketch Text): its letters become areas you can 
 | `angle` | number | deg | `0` |  | degrees |
 | `h_align` | `left` \| `center` \| `right` |  | `"left"` |  |  |
 | `v_align` | `top` \| `middle` \| `bottom` |  | `"top"` |  |  |
-| `width` | number | mm |  | >= 0 | frame width (mm, 0: fits the text) |
-| `frame_height` | number | mm |  | >= 0 | frame height (mm, 0: fits the text) |
-| `spacing` | number | mm |  |  | extra letter spacing |
+| `width` | number or string |  |  | >= 0 | frame width (mm, 0: fits the text) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `frame_height` | number or string |  |  | >= 0 | frame height (mm, 0: fits the text) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `spacing` | number or string |  |  |  | extra letter spacing A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 
 ## Answer
 

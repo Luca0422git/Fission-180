@@ -16,7 +16,7 @@ Change a sketch dimension: by its name (rectangles made by create_sketch with a 
 | `sketch` (required) | string |  |  |  | the sketch |
 | `constraint` | string |  |  |  | the dimension's name, e.g. base.width |
 | `index` | integer |  |  | >= 0 | the constraint's index (get_sketch) |
-| `value` | number | mm or deg |  |  | mm or degrees |
+| `value` | number or string |  |  |  | mm or degrees A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `expression` | string |  |  |  | a formula, e.g. width * 2 |
 
 ## Answer

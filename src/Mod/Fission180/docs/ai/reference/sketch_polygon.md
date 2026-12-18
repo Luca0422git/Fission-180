@@ -7,7 +7,7 @@ It builds the design step(s) `sketch_polygon` (the golden models' step language)
 
 ## What it does
 
-Add a regular polygon to a sketch, Fusion's way: center and point, where point is the middle of an edge (circumscribed, default) or a corner (inscribed). diameter dimensions it (across flats when circumscribed, across corners when inscribed), named <name>.diameter. All lengths are in millimetres (mm) and all angles in degrees.
+Add a regular polygon to a sketch, Fusion's way: center and point, where point is the middle of an edge (circumscribed, default) or a corner (inscribed). diameter dimensions it (across flats when circumscribed, across corners when inscribed), named <name>.diameter. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -18,7 +18,7 @@ Add a regular polygon to a sketch, Fusion's way: center and point, where point i
 | `point` (required) | array of 2 numbers | mm |  |  | the middle of an edge (circumscribed) or a corner (inscribed) |
 | `sides` (required) | integer | count |  | >= 3 | number of sides |
 | `circumscribed` | boolean |  | `true` |  | point is the middle of an edge |
-| `diameter` | number | mm |  | > 0 | across flats / corners, mm |
+| `diameter` | number or string |  |  | > 0 | across flats / corners, mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `name` | string |  |  |  | names its dimension <name>.diameter |
 
 ## Answer

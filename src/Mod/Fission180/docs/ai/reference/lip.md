@@ -19,16 +19,16 @@ Fusion's Lip (Lip, Groove or Lip And Groove): a lip on the rim of one half of a 
 | `type` | `lip_and_groove` \| `lip` \| `groove` |  | `"lip_and_groove"` |  |  |
 | `guide` | `pull` \| `face` |  | `"pull"` |  |  |
 | `swap` | boolean |  | `false` |  |  |
-| `lip_width` | number | mm |  | > 0 | mm |
-| `lip_height` | number | mm |  | > 0 | mm |
-| `clearance` | number | mm |  | >= 0 | mm |
-| `clearance_height` | number | mm |  | >= 0 | mm |
-| `groove_width` | number | mm |  | > 0 | mm |
-| `groove_depth` | number | mm |  | > 0 | mm |
+| `lip_width` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `lip_height` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `clearance` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `clearance_height` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `groove_width` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `groove_depth` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `inner_draft` | number | deg |  | >= 0 | (degrees) |
 | `outer_draft` | number | deg |  | >= 0 | (degrees) |
-| `tip_radius` | number | mm |  | >= 0 | mm |
-| `root_radius` | number | mm |  | >= 0 | mm |
+| `tip_radius` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `root_radius` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 
 ## Answer
 

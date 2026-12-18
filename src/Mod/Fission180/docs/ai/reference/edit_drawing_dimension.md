@@ -18,7 +18,7 @@ Change dimensions' text as the Dimension dialog does: override (text instead of 
 | `suffix` | string |  |  |  | text after the value |
 | `precision` | `Default` \| `0` \| `0.1` \| `0.12` \| `0.123` \| `0.1234` |  |  |  |  |
 | `tolerance` | `none` \| `symmetric` \| `deviation` \| `limits` \| `fit` |  |  |  |  |
-| `upper` | number | mm or deg |  |  | upper tolerance (mm, or degrees on an angle) |
+| `upper` | number or string |  |  |  | upper tolerance (mm, or degrees on an angle) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `lower` | number |  |  |  | lower tolerance |
 | `fit` | string |  |  |  | an ISO 286 fit "H7/g6" or one class "H7" / "g6" |
 | `fit_member` | `hole` \| `shaft` |  |  |  | this dimension is the hole or the shaft |

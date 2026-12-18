@@ -13,14 +13,14 @@ Read or change a study's settings; with none given it answers them all. mesh_siz
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `mesh_size` | number |  |  | >= 0.5, <= 50 | average element size, % of the model size |
-| `mesh_size_mm` | number | mm |  | >= 0 | average element size in mm (0: use mesh_size) |
+| `mesh_size` | number or string |  |  | >= 0.5, <= 50 | average element size, % of the model size A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `mesh_size_mm` | number or string |  |  | >= 0 | average element size in mm (0: use mesh_size) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `element_order` | `parabolic` \| `linear` |  |  |  | element order |
 | `curved_elements` | boolean |  |  |  | parabolic elements follow curved faces |
 | `gravity` | boolean |  |  |  | switch gravity on or off |
 | `gravity_direction` | array of 3 numbers |  |  |  | which way gravity pulls [x, y, z] |
 | `remove_rigid_body_modes` | boolean |  |  |  | hold free pieces whose loads balance |
-| `contact_tolerance` | number | mm |  | >= 0, <= 10 | bodies closer than this touch (mm) |
+| `contact_tolerance` | number or string |  |  | >= 0, <= 10 | bodies closer than this touch (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `contact_type` | `bonded` \| `separation` \| `sliding` \| `rough` \| `no_contact` |  |  |  | the contact touching bodies get |
 | `contacts` | array of objects |  |  |  | a contact type for a pair of bodies (Contact Manager) |
 | `thin_walls` | boolean |  |  |  | elements at most twice a thin wall's thickness |

@@ -6,13 +6,14 @@ Fusion: File > New Design. Category: Designs and files. Changes the open designs
 
 ## What it does
 
-Start a new, empty design (with one body) and make it the active one. name: its name.
+Start a new, empty design (with one body) and make it the active one. name: its name. units: its length units (mm, cm, m, in, ft; default: Preferences > Default Units), what the person sees and what a length given as a text without a unit means; numbers given to the tools are still millimetres.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `name` | string |  | `"Untitled"` |  | the design's name |
+| `units` | `mm` \| `cm` \| `m` \| `in` \| `ft` |  |  |  | the design's length units |
 
 ## Answer
 

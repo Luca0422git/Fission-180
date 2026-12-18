@@ -7,14 +7,14 @@ It builds the design step(s) `sf_curves` (the golden models' step language).
 
 ## What it does
 
-Create a sketch of open curves and points: the paths, rails, guide curves and rib / web curves that sweep, loft, pipe, rib, web, pattern_on_path and split_body use, and points for holes and lofts. Arcs run counter-clockwise from a0 to a1 (degrees); a polyline stays open. Closed shapes (areas) are made with create_sketch. (rules: [sketches](fission180://docs/tools.md#help-sketches)) All lengths are in millimetres (mm) and all angles in degrees.
+Create a sketch of open curves and points: the paths, rails, guide curves and rib / web curves that sweep, loft, pipe, rib, web, pattern_on_path and split_body use, and points for holes and lofts. Arcs run counter-clockwise from a0 to a1 (degrees); a polyline stays open. Closed shapes (areas) are made with create_sketch. (rules: [sketches](fission180://docs/tools.md#help-sketches)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `offset` | number | mm | `0` |  | mm along the plane's normal |
+| `offset` | number or string |  | `0` |  | mm along the plane's normal A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `curves` (required) | array of objects |  |  | at least 1 item(s) | the curves and points |
 | `name` | string |  |  |  | a descriptive name for the new sketch, e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 

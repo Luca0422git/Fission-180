@@ -7,25 +7,25 @@ It builds the design step(s) `sf_coil` (the golden models' step language).
 
 ## What it does
 
-Make a coil (spring, helix) or a flat spiral (Fusion's Coil): plane and x / y of its centre, diameter, type rev_height (revolutions + height), rev_pitch, height_pitch or spiral; revolutions, height, pitch (mm per turn), angle (taper, degrees), clockwise; section circular | square | tri_ext | tri_int, section_position inside | center | outside, section_size (mm). operation auto, join, cut, intersect, new_body. All lengths are in millimetres (mm) and all angles in degrees.
+Make a coil (spring, helix) or a flat spiral (Fusion's Coil): plane and x / y of its centre, diameter, type rev_height (revolutions + height), rev_pitch, height_pitch or spiral; revolutions, height, pitch (mm per turn), angle (taper, degrees), clockwise; section circular | square | tri_ext | tri_int, section_position inside | center | outside, section_size (mm). operation auto, join, cut, intersect, new_body. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body) or {"face": selector} (a flat face of the part, as clicked) |
-| `x` | number | mm | `0` |  | (mm) |
-| `y` | number | mm | `0` |  | (mm) |
-| `diameter` | number | mm | `20` | > 0 | mm |
+| `x` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `y` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `diameter` | number or string |  | `20` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `type` | `rev_height` \| `rev_pitch` \| `height_pitch` \| `spiral` |  | `"rev_height"` |  |  |
 | `revolutions` | number |  | `5` | > 0 |  |
-| `height` | number | mm | `20` |  | (mm) |
-| `pitch` | number | mm | `4` | > 0 | mm per turn |
+| `height` | number or string |  | `20` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `pitch` | number or string |  | `4` | > 0 | mm per turn A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg | `0` |  | taper (degrees) |
 | `clockwise` | boolean |  | `true` |  |  |
 | `section` | `circular` \| `square` \| `tri_ext` \| `tri_int` |  | `"circular"` |  |  |
 | `section_position` | `inside` \| `center` \| `outside` |  | `"inside"` |  |  |
-| `section_size` | number | mm | `2` | > 0 | mm |
+| `section_size` | number or string |  | `2` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |

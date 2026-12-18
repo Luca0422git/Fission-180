@@ -17,7 +17,16 @@ Pure Python: no FreeCAD, no Qt (the MCP server an AI app starts imports it).
 import math
 import re
 
-UNITS = "All lengths are in millimetres (mm) and all angles in degrees."
+UNITS = (
+    "All lengths are in millimetres (mm) and all angles in degrees. A length may also be "
+    "given as a text with its unit, as a person types it (\"1 1/2 in\", \"3/4 in\", "
+    "\"38 mm\"); a text without a unit is in the design's units (get_design: design_units)."
+)
+LENGTH_TEXT = (
+    " A text with its unit is taken too (\"1 1/2 in\", \"3/4 in\", \"38 mm\"); without a "
+    "unit it is in the design's units."
+)
+_MM_WORD = re.compile(r"\bmm\b")
 
 EDGE_TYPES = ("line", "circle", "ellipse", "bspline")
 FACE_TYPES = ("plane", "cylinder", "cone", "sphere", "torus", "bspline", "extrusion")
@@ -700,3 +709,73 @@ def at_most_one(args, keys, problems):
     found = [k for k in keys if k in args]
     if len(found) > 1:
         problems.append("give only one of %s" % ", ".join(keys))
+
+
+# Lengths whose schema has no description to say "mm" (one number each, never a point)
+LENGTH_NAMES = frozenset(
+    (
+        "distance", "distance2", "depth", "diameter", "offset", "radius", "thickness",
+        "spacing", "spacing2", "pull", "miter_gap", "bend_radius", "bend_relief_depth",
+        "bend_relief_width", "bend_relief_remnant", "corner_relief_2bend_size",
+        "corner_relief_3bend_radius", "mesh_size", "min_size",
+    )
+)
+
+
+def is_length(schema_obj, name=None):
+    """A number the catalogue counts in millimetres (its description says mm, or it is one
+    of LENGTH_NAMES)."""
+    kinds = schema_obj.get("type")
+    kinds = kinds if isinstance(kinds, list) else [kinds]
+    if "number" not in kinds:
+        return False
+    return name in LENGTH_NAMES or bool(_MM_WORD.search(schema_obj.get("description") or ""))
+
+
+def lengths_take_text(schema_obj, name=None):
+    """Every length of a tool's schema also takes a text with its unit (in place)."""
+    if not isinstance(schema_obj, dict):
+        return
+    kinds = schema_obj.get("type")
+    kinds = list(kinds) if isinstance(kinds, list) else [kinds]
+    if is_length(schema_obj, name) and "string" not in kinds:
+        schema_obj["type"] = kinds + ["string"]  # (the types it took before, and a text)
+        if LENGTH_TEXT not in schema_obj.get("description", ""):
+            schema_obj["description"] = (schema_obj.get("description", "") + LENGTH_TEXT).strip()
+    for key, item in (schema_obj.get("properties") or {}).items():
+        lengths_take_text(item, key)
+    if isinstance(schema_obj.get("items"), dict):
+        lengths_take_text(schema_obj["items"])
+
+
+def lengths_from_text(schema_obj, value, read, path="", problems=None, name=None):
+    """`value` with every length given as a text ("1 1/2 in") made a number of mm by
+    `read(text)` (which raises ValueError with the reason). Returns (value, problems)."""
+    problems = [] if problems is None else problems
+    if isinstance(value, str) and isinstance(schema_obj, dict) and is_length(schema_obj, name):
+        try:
+            return float(read(value)), problems
+        except Exception as exc:
+            problems.append("%s: '%s' is not a length (%s)" % (path or "the value", value, exc))
+            return value, problems
+    if isinstance(value, dict) and isinstance(schema_obj, dict):
+        props = schema_obj.get("properties") or {}
+        out = {}
+        for key, item in value.items():
+            sub = props.get(key)
+            out[key], _ = (
+                lengths_from_text(
+                    sub, item, read, (path + "." if path else "") + key, problems, key
+                )
+                if sub is not None
+                else (item, problems)
+            )
+        return out, problems
+    if isinstance(value, list) and isinstance(schema_obj, dict) and isinstance(
+        schema_obj.get("items"), dict
+    ):
+        return [
+            lengths_from_text(schema_obj["items"], item, read, "%s[%d]" % (path, i), problems)[0]
+            for i, item in enumerate(value)
+        ], problems
+    return value, problems

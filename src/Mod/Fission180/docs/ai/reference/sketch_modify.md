@@ -16,9 +16,9 @@ The SKETCH tab's MODIFY tools by their own code: fillet / chamfer: points at cor
 | `kind` (required) | `fillet` \| `chamfer` \| `extend` \| `break` \| `offset` \| `toggle_construction` |  |  |  |  |
 | `points` | array of arrays |  |  | at least 1 item(s) | fillet / chamfer: corners; extend / break: on curves |
 | `curves` | array of integers |  |  | at least 1 item(s) | offset / toggle_construction: curve indexes |
-| `radius` | number | mm |  | > 0 | fillet (mm) |
-| `distance` | number | mm |  |  | chamfer setback (mm, above 0); offset (mm, signed) |
-| `distance2` | number | mm |  | > 0 | chamfer: the second setback (mm) |
+| `radius` | number or string |  |  | > 0 | fillet (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | chamfer setback (mm, above 0); offset (mm, signed) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance2` | number or string |  |  | > 0 | chamfer: the second setback (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg |  | > 0, <= 179 | chamfer: the angle from the first line (degrees) |
 | `both_sides` | boolean |  | `false` |  | offset: on both sides |
 
