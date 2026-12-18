@@ -168,6 +168,15 @@ class SketchSelect:
         except Exception as exc:
             warn("sketch chain selection: %s" % exc)
         try:
+            # a copy made by a sketch pattern: the pattern's dialog opens again (Fusion's
+            # Edit Pattern), with its Objects and values
+            from . import sketch_pattern_tool
+
+            if sketch_pattern_tool.edit(session.sketch, geo):
+                return
+        except Exception as exc:
+            warn("sketch pattern edit: %s" % exc)
+        try:
             sketch = session.sketch
             keys = core.chain(curves_of(sketch), geo)
             doc = sketch.Document.Name

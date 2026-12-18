@@ -118,9 +118,10 @@ time you start it, but treat that as a safety net, not a plan.
   *Workaround:* save the part as its own design and use INSERT > Insert into Current Design;
   change the original, and every copy and mirror follows. Details:
   [parity/components.md](parity/components.md).
-- **A sketch pattern cannot be edited after OK.** Its copies stay tied to the original, but
-  there is no pattern to double-click and change. Copies of splines and ellipses are placed but
-  not tied. *Workaround:* undo the pattern, or delete the copies and pattern again.
+- **A sketch pattern made before 0.1.0-beta.4.5.1 cannot be edited.** Patterns made since are
+  edited by a double-click on a copy (or right-click > Edit Pattern); the glyph Fusion shows next
+  to the original is not drawn. *Workaround:* for an old pattern, delete its copies and pattern
+  again.
 - **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
   tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
   another stage, make a storyboard that ends at that stage.)
