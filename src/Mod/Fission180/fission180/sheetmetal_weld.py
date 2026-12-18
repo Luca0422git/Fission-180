@@ -22,6 +22,7 @@ import math
 import FreeCAD as App
 
 from . import log, sheetmetal_bend as sb, sheetmetal_weld_core as core
+from . import merge_faces
 
 V = App.Vector
 RULED = False  # the tool's sides between sections: one smooth surface (6 faces a tool: the cut
@@ -51,9 +52,10 @@ def _bends_near(solid, point, normal, reach):
             continue
         for g_centre, g_axis, faces in groups:
             off = centre - g_centre
-            if abs(abs(axis.dot(g_axis)) - 1.0) < 1e-9 and (
-                off - g_axis * off.dot(g_axis)
-            ).Length < 1e-6:
+            if (
+                abs(abs(axis.dot(g_axis)) - 1.0) < 1e-9
+                and (off - g_axis * off.dot(g_axis)).Length < 1e-6
+            ):
                 faces.append(face)
                 break
         else:
@@ -219,7 +221,7 @@ def weld_corners(solid, corners, thickness, k_factor=None):
     if taken < 1e-9:
         raise WeldError("the seam could not be cut (nothing was taken)")
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     log("weld corners: %d cut, %.4f mm3 taken from the bends" % (len(todo), taken))

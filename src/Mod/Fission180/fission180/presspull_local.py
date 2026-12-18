@@ -349,7 +349,9 @@ def press_pull(base, faces, distance, move):
         result = result.fuse(added)
     if removed:
         result = result.cut(removed)
-    return result.removeSplitter()
+    from . import merge_faces
+
+    return merge_faces.refined(result)
 
 
 def _outside(base, boxes):
@@ -508,7 +510,9 @@ def _sewn(base, faces, distance, new_pieces):
         solid = Part.Solid(shells[0])
         if solid.Volume < 0:
             solid.reverse()
-        solid = solid.removeSplitter()
+        from . import merge_faces
+
+        solid = merge_faces.refined(solid)
         if len(solid.Solids) != 1:
             return None
         return solid  # (presspull_core.check_result checks it is valid; refused, the boolean)

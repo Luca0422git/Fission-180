@@ -491,8 +491,10 @@ def corner_bends(result, normal, plane_point, corner, thickness):
             gap = (point - target).Length
             if best is None or gap < best[0]:
                 best = (gap, point, da, bends[i], bends[j])
-    if not bends or best is None or best[0] > 4.0 * (
-        thickness + max(b.inner_radius for b in result.bends)
+    if (
+        not bends
+        or best is None
+        or best[0] > 4.0 * (thickness + max(b.inner_radius for b in result.bends))
     ):
         raise sb.SheetMetalError("The two flanges' bends do not meet at this corner.")
     return best[1], best[2], best[3], best[4]
@@ -537,7 +539,7 @@ def _direct_relief(solid, corner, line_dir, shape_kind, size, thickness, k_facto
     if taken < 1e-6 or not cut.isValid():
         return None
     try:
-        cut = cut.removeSplitter()
+        cut = merge_faces.refined(cut)
     except Exception:
         pass
     log("corner relief: cut directly, %.4f mm3" % taken)
@@ -563,7 +565,9 @@ def corner_relief(
         raise sb.SheetMetalError(
             "Tangent placement is for a Round relief only; use Intersection or Vertex."
         )
-    direct = _direct_relief(solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement)
+    direct = _direct_relief(
+        solid, corner, line_dir, shape_kind, size, thickness, k_factor, placement
+    )
     if direct is not None:
         return direct
     bases = _flat_bases(solid, line_dir, thickness)
@@ -811,7 +815,7 @@ def _without_flange_reliefs(obj, body, shape, d, s, thickness):
     if not fills:
         return shape, d, s
     try:
-        filled = shape.fuse(fills).removeSplitter()
+        filled = merge_faces.refined(shape.fuse(fills))
         if len(filled.Solids) != 1:
             return shape, d, s
         filled = filled.Solids[0]
@@ -821,7 +825,10 @@ def _without_flange_reliefs(obj, body, shape, d, s, thickness):
     names = [_same_edge(filled, fr["edge"]) for fr in (fd, fs)]
     if not all(names):
         return shape, d, s
-    log("corner closure: the flange's corner relief put back (%.4f mm3)" % (filled.Volume - shape.Volume))
+    log(
+        "corner closure: the flange's corner relief put back (%.4f mm3)"
+        % (filled.Volume - shape.Volume)
+    )
     return filled, (d[0], [names[0]]), (s[0], [names[1]])
 
 

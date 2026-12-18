@@ -32,6 +32,7 @@ import FreeCAD as App
 from . import log, sheetmetal_bend as sb
 from . import sheetmetal_bend_core as bend_core
 from . import sheetmetal_weld as weld
+from . import merge_faces
 
 V = App.Vector
 SHAPES = ("round", "square")
@@ -231,7 +232,9 @@ def corner_tools(solid, corner, thickness, k_factor):
     prism = face.translated(normal * (-side * (thickness + margin))).extrude(
         normal * (side * (2.0 * thickness + 3.0 * margin))
     )
-    plate = prism.common(_half(fa_.start, fa_.e * -1.0, big)).common(_half(fb_.start, fb_.e * -1.0, big))
+    plate = prism.common(_half(fa_.start, fa_.e * -1.0, big)).common(
+        _half(fb_.start, fb_.e * -1.0, big)
+    )
     if plate.Volume > 1e-12:
         tools.append(plate)
     for fr, keep in ((fa_, na * -1.0), (fb_, na)):
@@ -278,7 +281,7 @@ def cut_corners(solid, corners, thickness, k_factor):
         raise ReliefError("the corner relief would split the part into %d pieces" % len(kept))
     out = kept[0]
     try:
-        out = out.removeSplitter()
+        out = merge_faces.refined(out)
     except Exception:
         pass
     log("corner reliefs: %d cut, %.4f mm3" % (len(corners), solid.Volume - out.Volume))
