@@ -397,14 +397,13 @@ def copy_values(values):
         except ValueError:
             raise MaterialError("%s is a number." % label) from None
         if prop == "PoissonRatio":
-            if not low <= number < high:
-                raise MaterialError("Poisson's Ratio is from 0 to less than 0.5.")
+            if not low <= number <= high:
+                raise MaterialError("Poisson's Ratio is from 0 to 0.5.")
         elif not low <= number <= high:
             raise MaterialError("%s must be more than 0." % label)
         out[prop] = number
-    if "YieldStrength" in out and "UltimateTensileStrength" in out:
-        if out["UltimateTensileStrength"] < out["YieldStrength"]:
-            raise MaterialError("The Ultimate Tensile Strength cannot be below the Yield Strength.")
+    # (no rule between yield and ultimate: FreeCAD's own cards have yield above ultimate for PLA
+    # and PET, so such a rule refused Edit a Copy of them with their own values)
     return out
 
 
