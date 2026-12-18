@@ -18,13 +18,19 @@ own coordinates node (pCoords, the 4-point SoCoordinate3 of the plane's view).
 A plane built only on other planes, axes or points keeps FreeCAD's size (Guess: Fusion draws
 those at a size of their own; the known issue is about planes on faces).
 
+A plane resized by dragging its edges (plane_resize.py, Fusion's July 2026 update) keeps the
+size it was given: SIZE_PROP holds its square (x0, x1, y0, y1) in its own frame, saved with
+the design and undone like any change; it then comes before the face's size.
+
     rect([(x, y), ...])   the square (x0, x1, y0, y1) round points in the plane's frame
-    fit(datum)            draw one plane at its face's size (True when it did)
+    wanted(datum)         the square a plane is drawn at: its given size, else its face's
+    fit(datum)            draw one plane at that size (True when it did)
     install()             keep every construction plane at that size
 """
 
 PROP_KEY = "Fission180Construct"  # construct.PROP_KEY: a plane made by CONSTRUCT
 PROP_REFS = "Fission180Refs"  # construct.PROP_REFS: what it is built on
+SIZE_PROP = "Fission180PlaneSize"  # a size given by dragging its edges (plane_resize.py)
 MARGIN = 0.1  # of the larger side, on every side (Guess: Fusion's square is a little larger)
 MIN_MARGIN = 1.0  # mm
 MIN_SIDE = 2.0  # mm: a plane on a point or a tiny edge still gets a square you can click
@@ -106,6 +112,39 @@ def local_points(datum, picks=None):
     return out
 
 
+def stored(datum):
+    """The square (x0, x1, y0, y1) the plane was given by dragging its edges, or None."""
+    try:
+        if SIZE_PROP not in datum.PropertiesList:
+            return None
+        values = [float(v) for v in getattr(datum, SIZE_PROP)]
+        if len(values) != 4 or values[1] <= values[0] or values[3] <= values[2]:
+            return None
+        return tuple(values)
+    except Exception:
+        return None
+
+
+def store(datum, box):
+    """Give the plane the square `box` (x0, x1, y0, y1; None: back to its face's size). The
+    caller opens the undo step."""
+    if SIZE_PROP not in datum.PropertiesList:
+        datum.addProperty(
+            "App::PropertyFloatList", SIZE_PROP, "Fission180", "Drawn size (dragged)", 0
+        )
+        datum.setEditorMode(SIZE_PROP, 2)
+    setattr(datum, SIZE_PROP, [float(v) for v in box] if box is not None else [])
+
+
+def wanted(datum):
+    """The square the plane is drawn at: the size it was given, else its face's; None when
+    FreeCAD's own size stays."""
+    given = stored(datum)
+    if given is not None:
+        return given
+    return rect(local_points(datum))
+
+
 def _coords(vobj):
     """The plane's own SoCoordinate3 (the 4 points of its square), or None."""
     from pivy import coin
@@ -137,30 +176,38 @@ def drawn(datum):
         return None
 
 
+def draw(datum, box):
+    """Draw the plane's square at `box` (x0, x1, y0, y1 in its own frame). False when it has
+    no view."""
+    vobj = datum.ViewObject
+    if vobj is None:
+        return False
+    node = _coords(vobj)
+    if node is None:
+        return False
+    want = corners(box)
+    have = [node.point[i].getValue() for i in range(4)]
+    if all(abs(a - b) < 1e-9 for p, q in zip(want, have) for a, b in zip(p, q)):
+        return True
+    for i, p in enumerate(want):
+        node.point.set1Value(i, *p)
+    return True
+
+
 def fit(datum):
-    """Draw `datum` at the size of the face (edges, corners) it was made on. False when it
-    is not such a plane or has no view. Never raises."""
+    """Draw `datum` at the size it was given, else at the size of the face (edges, corners)
+    it was made on. False when it is not such a plane or has no view. Never raises."""
     try:
         if getattr(datum, "TypeId", "") != "PartDesign::Plane":
             return False
         if getattr(datum, "ResizeMode", "Automatic") != "Automatic":
             return False  # a size typed in FreeCAD's properties is kept
-        vobj = datum.ViewObject
-        if vobj is None:
+        if datum.ViewObject is None:
             return False
-        box = rect(local_points(datum))
+        box = wanted(datum)
         if box is None:
             return False
-        node = _coords(vobj)
-        if node is None:
-            return False
-        want = corners(box)
-        have = [node.point[i].getValue() for i in range(4)]
-        if all(abs(a - b) < 1e-9 for p, q in zip(want, have) for a, b in zip(p, q)):
-            return True
-        for i, p in enumerate(want):
-            node.point.set1Value(i, *p)
-        return True
+        return draw(datum, box)
     except Exception as exc:
         from . import warn
 
@@ -173,7 +220,8 @@ def fit_all(doc):
     count = 0
     for obj in list(getattr(doc, "Objects", []) or []):
         try:
-            if obj.TypeId == "PartDesign::Plane" and PROP_KEY in obj.PropertiesList:
+            props = obj.PropertiesList if obj.TypeId == "PartDesign::Plane" else ()
+            if PROP_KEY in props or SIZE_PROP in props:
                 count += bool(fit(obj))
         except Exception:
             continue
@@ -181,15 +229,14 @@ def fit_all(doc):
 
 
 class _Watch:
-    """Puts the face-sized squares back after FreeCAD drew its own: when a plane moves, after
-    a recompute (the face it was made on may have changed), when a design is opened (made,
-    then activated: legacy.py)."""
+    """Puts the face-sized squares back after FreeCAD drew its own: when a plane moves or
+    is resized, after a recompute (the face it was made on may have changed), an undo or a
+    redo; after a design is opened or reverted (doc_opened)."""
 
     def __init__(self):
         self.pending = set()
-        self.fresh = set()
 
-    def _later(self, doc):
+    def later(self, doc):
         try:
             name = doc.Name
         except Exception:
@@ -209,6 +256,8 @@ class _Watch:
             doc = App.listDocuments().get(name)
             if doc is not None:
                 fit_all(doc)
+                for callback in list(AFTER_FIT):
+                    callback(doc)
         except Exception as exc:
             from . import warn
 
@@ -216,39 +265,31 @@ class _Watch:
 
     def slotChangedObject(self, obj, prop):
         try:
-            if prop == "Placement" and obj.TypeId == "PartDesign::Plane":
-                self._later(obj.Document)
+            if prop in ("Placement", SIZE_PROP) and obj.TypeId == "PartDesign::Plane":
+                self.later(obj.Document)
         except Exception:
             pass
 
     def slotRecomputedDocument(self, doc):
         try:
-            self._later(doc)
+            self.later(doc)
         except Exception:
             pass
 
-    def slotCreatedDocument(self, doc):
-        try:
-            self.fresh.add(doc.Name)
-        except Exception:
-            pass
+    def slotUndoDocument(self, doc):
+        self.slotRecomputedDocument(doc)  # (a size undone: an undo may skip the recompute)
+
+    def slotRedoDocument(self, doc):
+        self.slotRecomputedDocument(doc)
 
     def slotDeletedDocument(self, doc):
         try:
-            self.fresh.discard(doc.Name)
             self.pending.discard(doc.Name)
         except Exception:
             pass
 
-    def slotActivateDocument(self, doc):
-        try:
-            if doc.Name in self.fresh:
-                self.fresh.discard(doc.Name)
-                self._later(doc)
-        except Exception:
-            pass
 
-
+AFTER_FIT = []  # callback(doc) after the planes of `doc` were drawn again (plane_resize)
 _observer = {"app": None}
 
 
@@ -260,6 +301,9 @@ def install():
         if _observer["app"] is None and App.GuiUp:
             _observer["app"] = _Watch()
             App.addDocumentObserver(_observer["app"])
+            from . import doc_opened
+
+            doc_opened.on_opened(_observer["app"].later)
     except Exception as exc:
         from . import warn
 

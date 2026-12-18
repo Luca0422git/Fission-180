@@ -328,9 +328,55 @@ def _dist_to_poly(pt, poly):
     return best
 
 
-def _rotate(loop, z):
-    """The loop started in the middle of its longest straight move at the pass's depth (an
-    arc when it has no straight move): a lead there meets a flat side, never a corner."""
+def _nearest(m, q):
+    """(distance, fraction) of the place on move `m` (XY) nearest the point q."""
+    if m.is_arc():
+        a0 = math.atan2(m.start[1] - m.centre[1], m.start[0] - m.centre[0])
+        a = math.atan2(q[1] - m.centre[1], q[0] - m.centre[0])
+        sweep = m.sweep()
+        d = a - a0
+        if sweep > 0:
+            d = d % (2.0 * math.pi)
+        else:
+            d = -((-d) % (2.0 * math.pi))
+        f = d / sweep if abs(sweep) > 1e-12 else 0.0
+        if not 0.0 <= f <= 1.0:  # (beyond the arc's ends: the nearer end)
+            ends = [(_len(_sub(m.start, q)), 0.0), (_len(_sub(m.end, q)), 1.0)]
+            return min(ends)
+        p = m.point_at(f)
+        return _len(_sub(p, q)), f
+    ab = _sub(m.end, m.start)
+    ll = _dot(ab, ab)
+    f = 0.0 if ll < 1e-18 else max(0.0, min(1.0, _dot(_sub(q, m.start), ab) / ll))
+    return _len(_sub(_add(m.start, ab, f), q)), f
+
+
+def _start_at(loop, index, f):
+    """The loop started a fraction `f` along its move `index`."""
+    if f <= 1e-6:
+        return loop[index:] + loop[:index]
+    if f >= 1.0 - 1e-6:
+        return loop[index + 1 :] + loop[: index + 1]
+    first, second = loop[index].split(f)
+    return [second] + loop[index + 1 :] + loop[:index] + [first]
+
+
+def _rotate(loop, z, entries=None, reach=None):
+    """The loop started where the person asked (Fusion's Entry positions: the place on the
+    loop, at the pass's depth, nearest an entry point within `reach` of it), else in the
+    middle of its longest straight move at that depth (an arc when it has no straight move):
+    a lead there meets a flat side, never a corner."""
+    if entries:
+        found = None
+        for index, m in enumerate(loop):
+            if not m.xy_moves() or abs(m.start[2] - z) > 1e-4 or abs(m.end[2] - z) > 1e-4:
+                continue
+            for q in entries:
+                d, f = _nearest(m, q)
+                if found is None or d < found[0]:
+                    found = (d, index, f)
+        if found is not None and (reach is None or found[0] <= reach):
+            return _start_at(loop, found[1], found[2])
     best = None
     for index, m in enumerate(loop):
         if not m.xy_moves() or abs(m.start[2] - z) > 1e-4 or abs(m.end[2] - z) > 1e-4:
@@ -340,9 +386,7 @@ def _rotate(loop, z):
             best = (score, index)
     if best is None:
         return list(loop)
-    index = best[1]
-    first, second = loop[index].split(0.5)
-    return [second] + loop[index + 1 :] + loop[:index] + [first]
+    return _start_at(loop, best[1], 0.5)
 
 
 # -- leads --------------------------------------------------------------------------------------
@@ -526,6 +570,9 @@ def add_leads(gcode, spec):
             raise LeadError("no contour pass was found to put the compensation on")
         return gcode, None, []
     warnings = []
+    ramp_spec = spec.get("ramp")  # {"kind", "angle", "size", "feed"}: down by a ramp
+    top = spec.get("top")  # where the material starts (the Top Height)
+    cleared = {}  # (x, y) of a lead's start -> the deepest a pass went down there
     path_out = []  # the tool's centre
     prog_out = [] if writes_comp else None  # what the machine is sent
     last = 0
@@ -545,7 +592,7 @@ def add_leads(gcode, spec):
             for seq in (path_out,) + ((prog_out,) if prog_out is not None else ()):
                 seq.extend(head + [plunge] + loop)
             continue
-        loop = _rotate(loop, z)
+        loop = _rotate(loop, z, spec.get("entries"), spec.get("entry_reach"))
         p0 = loop[0].start[:2]
         t = loop[0].tangent()
         if _len(t) < 0.5:
@@ -607,9 +654,20 @@ def add_leads(gcode, spec):
         if not want_out:
             lout = []
         start = lin[0].start if lin else loop[0].start
+        ramp = None
+        if ramp_spec:
+            ramp, said = _ramp_for(ramp_spec, lin, n, start, poly, free_inside, arc_cmd)
+            for sentence in said:
+                if sentence not in warnings:
+                    warnings.append(sentence)
+        key = (round(start[0], 3), round(start[1], 3))
+        done_z = cleared.get(key)
         here = _here(head, plunge, number, lift, path_out)
         # the tool's centre
-        path_out.extend(_pass(head, here, start, z, plunge.feed, lin + loop + lout, lift))
+        path_out.extend(
+            _pass(head, here, start, z, plunge.feed, lin + loop + lout, lift, done_z, ramp, top)
+        )
+        cleared[key] = min(z, done_z) if done_z is not None else z
         if prog_out is None:
             continue
         # the program
@@ -633,12 +691,53 @@ def add_leads(gcode, spec):
         pin[0].extra = "%s D%d" % (word, register)
         pout[-1].extra = "G40"
         here = _here(head, plunge, number, lift, prog_out)
-        prog_out.extend(_pass(head, here, pin[0].start, z, plunge.feed, pin + body + pout, lift))
+        prog_out.extend(
+            _pass(
+                head, here, pin[0].start, z, plunge.feed, pin + body + pout, lift, done_z, ramp, top
+            )
+        )
     tail = items[last:]
     path_out.extend(tail)
     if prog_out is not None:
         prog_out.extend(tail)
     return write(path_out), (write(prog_out) if prog_out is not None else None), warnings
+
+
+def _ramp_for(spec, lin, n, start, poly, free_inside, arc_cmd):
+    """(ramp(z_from, z_to) -> moves, warnings): the pass's ramp down at the lead's start,
+    beside the lead and away from the contour (with compensation in the control before the
+    machine turns it on), made smaller to fit, or None (straight down) when none fits."""
+    if lin and lin[0].cmd == "G1" and lin[0].xy_moves():
+        u = _unit(_sub(lin[0].start, lin[0].end))
+    elif lin:
+        t0 = lin[0].tangent()
+        u = (-t0[0], -t0[1])
+    else:
+        u = tuple(n)
+    kind = spec.get("kind") or "zigzag"
+    size = float(spec.get("size") or 1.0)
+    anchor = tuple(start[:2])
+    for _attempt in range(4):
+        trial = ramp_moves(anchor, u, 1.0, 0.0, kind, 45.0, size, None, arc_cmd)
+        if trial and _fits(trial, poly, free_inside):
+            chosen = size
+
+            def made(z_from, z_to, chosen=chosen):
+                return ramp_moves(
+                    anchor,
+                    u,
+                    z_from,
+                    z_to,
+                    kind,
+                    spec.get("angle") or 2.0,
+                    chosen,
+                    spec.get("feed"),
+                    arc_cmd,
+                )
+
+            return made, []
+        size *= 0.5
+    return None, ["The ramp does not fit beside this contour: the tool goes straight down there."]
 
 
 def _here(head, plunge, number, lift, done):
@@ -651,16 +750,72 @@ def _here(head, plunge, number, lift, done):
     return (end[0], end[1], max(lift, end[2]))
 
 
-def _pass(head, here, start, z, plunge_feed, cut, lift):
+RAPID_GAP = 0.5  # mm: a pass comes down at rapid speed to this far above the cut before it
+
+
+def ramp_moves(anchor, u, z_from, z_to, kind, angle, size, feed, arc_cmd):
+    """The tool going down from z_from to z_to at `anchor` (XY) by a ramp at `angle`
+    degrees, beside the lead (along `u`, away from the contour): "helix" circles of radius
+    `size` round anchor + size * u; "zigzag" / "profile" back and forth over `size` along u.
+    Ends at the anchor, at z_to."""
+    drop = float(z_from) - float(z_to)
+    if drop <= EPS or size <= EPS:
+        return []
+    slope = math.tan(math.radians(max(0.5, min(89.0, float(angle)))))
+    out = []
+    if kind == "helix":
+        c = _add(anchor, u, size)
+        far = _add(anchor, u, 2.0 * size)
+        per_half = math.pi * size * slope
+        n = max(2, int(math.ceil(drop / per_half)))
+        n += n % 2
+        z = float(z_from)
+        here = tuple(anchor)
+        for i in range(n):
+            nxt = far if i % 2 == 0 else tuple(anchor)
+            z1 = float(z_from) - drop * (i + 1) / n
+            out.append(Move(arc_cmd, here + (z,), tuple(nxt) + (z1,), c, feed))
+            here, z = tuple(nxt), z1
+        return out
+    far = _add(anchor, u, size)
+    n = max(2, int(math.ceil(drop / (size * slope))))
+    n += n % 2
+    z = float(z_from)
+    here = tuple(anchor)
+    for i in range(n):
+        nxt = far if i % 2 == 0 else tuple(anchor)
+        z1 = float(z_from) - drop * (i + 1) / n
+        out.append(Move("G1", here + (z,), tuple(nxt) + (z1,), None, feed))
+        here, z = tuple(nxt), z1
+    return out
+
+
+def _pass(head, here, start, z, plunge_feed, cut, lift, cleared=None, ramp=None, top=None):
     """One pass: the engine's own moves before it, sideways at the height the tool is at to
-    above the lead's start, straight down there (the Plunge Feedrate), the lead-in, the
-    loop, the lead-out, and up to the Feed Height."""
+    above the lead's start, down there, the lead-in, the loop, the lead-out, and up to the
+    Feed Height. Going down: at rapid speed to just above `cleared` (the depth a pass
+    before already cut at this very place), then at the Plunge Feedrate, or by the `ramp`
+    (ramp(z_from, z_to) -> moves) from the material's `top` (or just above `cleared`)."""
     seq = list(head)
-    top = (start[0], start[1], here[2])
+    above = (start[0], start[1], here[2])
     if _len(_sub(here, start)) > EPS:
-        seq.append(Move("G0", here, top))
-    if z < here[2] - EPS:
-        seq.append(Move("G1", top, (start[0], start[1], z), None, plunge_feed))
+        seq.append(Move("G0", here, above))
+    at = here[2]
+    if cleared is not None and cleared + RAPID_GAP < at - EPS and cleared > z + EPS:
+        seq.append(Move("G0", (start[0], start[1], at), (start[0], start[1], cleared + RAPID_GAP)))
+        at = cleared + RAPID_GAP
+    if ramp is not None and z < at - EPS:
+        material = cleared + RAPID_GAP if cleared is not None else top
+        begin = min(at, max(float(material), z)) if material is not None else at
+        if begin < at - EPS:
+            seq.append(
+                Move("G1", (start[0], start[1], at), (start[0], start[1], begin), None, plunge_feed)
+            )
+            at = begin
+        seq += ramp(at, z)
+        at = z
+    if z < at - EPS:
+        seq.append(Move("G1", (start[0], start[1], at), (start[0], start[1], z), None, plunge_feed))
     seq += cut
     end = cut[-1].end
     if lift > end[2] + EPS:

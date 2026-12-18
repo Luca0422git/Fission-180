@@ -498,6 +498,7 @@ def inner_cut():
 # -- Fillet 0.25 where the inlet leaves the housing -----------------------------------------------
 def fillet_key():
     S.setdefault("housing", r.vol_in3(NAME))
+    S["before_fillet"] = r.shape_of(NAME).copy()
     Gui.Selection.clearSelection()
     h.fit()
     h.press("f")
@@ -550,7 +551,8 @@ fillet_size.timeout_s = 180
 
 
 def fillet_close():
-    h.task_button("Cancel" if S.get("fillet_said") else "OK")
+    # (the round builds: the dialog says nothing, OK makes the step)
+    h.task_button("OK")
 
 
 fillet_close.done = lambda: not Gui.Control.activeDialog()
@@ -559,18 +561,30 @@ fillet_close.timeout_s = 180
 
 
 def filleted():
+    # The tube starts in the middle of the housing's top, so its junction edge ends on the
+    # tube's end face, a sliver 0.125 high: OpenCASCADE gives up on a 0.25 round there and it
+    # was refused (known issue until 0.1.0-beta.4.5.x). Fission 180 builds it now, ending flush
+    # with that end face as in Fusion (fission180/fillet_runout.py).
+    import MeshPart
+
     got = r.vol_in3(NAME)
-    if S.get("fillet_said"):
-        # KNOWN OPEN (book-modify-b): a round that runs out where two cylinders touch
-        h.check(
-            "known open: the junction round is refused with the reason",
-            "too big" in S["fillet_said"]
-            or "smoothly" in S["fillet_said"]
-            or "cannot" in S["fillet_said"],
-            S["fillet_said"],
+    said = S.get("fillet_said")
+    h.check("the Fillet dialog said nothing against 0.25", not said, said)
+    shape = r.shape_of(NAME)
+    h.check("still one valid solid", shape.isValid() and len(shape.Solids) == 1, len(shape.Solids))
+    # the round adds 2068 mm3 (half the round of the tube passed right through the housing,
+    # which OpenCASCADE builds itself: Fission180Tests/headless/fillet_runout_check), measured
+    # as the difference with the part before it, on a fine mesh (OpenCASCADE's own volume of
+    # this part is a few per cent off)
+    added = shape.cut(S["before_fillet"])
+    mm3 = 0.0
+    if not added.isNull() and added.Solids:
+        mm3 = abs(
+            MeshPart.meshFromShape(
+                Shape=added, LinearDeflection=0.001, AngularDeflection=0.02
+            ).Volume
         )
-    else:
-        h.check("the junction is rounded 0.25", got > S["housing"], (got, S["housing"]))
+    h.check("the junction is rounded 0.25 (2068 mm3)", abs(mm3 - 2068.0) < 15.0, mm3)
     S["housing"] = got
 
 

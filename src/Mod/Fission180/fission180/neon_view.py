@@ -517,6 +517,11 @@ def normal_look(doc=None):
             warn("Neon Lights: back from the normal look: %s" % exc)
 
 
+def _opened(doc):
+    if _state["observer"] is not None:
+        _state["observer"].slotRecomputedDocument(doc)
+
+
 class _Observer:
     """New, opened and recomputed objects get the outline; a save gets the normal look."""
 
@@ -528,9 +533,6 @@ class _Observer:
             warn("Neon Lights: %s" % exc)
 
     def slotCreatedDocument(self, doc):
-        self.slotRecomputedDocument(doc)
-
-    def slotFinishRestoreDocument(self, doc):
         self.slotRecomputedDocument(doc)
 
     def slotActivateDocument(self, doc):
@@ -656,6 +658,11 @@ def enable():
     if _state["observer"] is None:
         _state["observer"] = _Observer()
         App.addDocumentObserver(_state["observer"])
+        from . import doc_opened
+
+        # an opened or reverted design gets the outline (FreeCAD calls no Python
+        # slotFinishRestoreDocument)
+        doc_opened.on_opened(_opened)
     if _state.get("gui_observer") is None:
         _state["gui_observer"] = _GuiObserver()
         Gui.addDocumentObserver(_state["gui_observer"])

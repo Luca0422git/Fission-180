@@ -481,19 +481,60 @@ def body_enter():
     a.enter()
 
 
+body_enter.done = lambda: a.ui_module().offer_box() is not None
+body_enter.done_what = "the Create Components offer is shown"
+
+
+def _answer(text):
+    from Fission180Tests.gui import widget_input as w
+
+    box = a.ui_module().offer_box()
+    buttons = {b.text(): b for b in box.buttons()}
+    w.click(buttons[text])
+
+
 def body_told():
-    h.check("entering says the design has no components", "no components yet" in a.told(), a.told())
+    box = a.ui_module().offer_box()
+    h.check(
+        "entering says an animation moves components and offers to make them",
+        "moves components" in box.text() and "one body" in box.text(),
+        box.text(),
+    )
     h.check(
         "the browser's Components folder is empty",
         "Body" not in a.browser_labels(),
         a.browser_labels(),
     )
+    _answer("Not Now")
+
+
+body_told.done = lambda: a.ui_module().offer_box() is None
+body_told.done_what = "the offer is answered"
+
+
+def body_transform():
+    h.check("Not Now makes nothing", a.anim().movables(a.doc()) == [])
     h.ribbon("Transform Components")
+
+
+body_transform.done = lambda: a.ui_module().offer_box() is not None
+body_transform.done_what = "the offer is shown again"
 
 
 def body_refused():
     h.check("Transform Components opens no dialog", a.panel() is None)
-    h.check("and says how to get components", "Create Components from Bodies" in a.told(), a.told())
+    h.check(
+        "and offers Create Components from Bodies",
+        "Create Components from Bodies" in [b.text() for b in a.ui_module().offer_box().buttons()],
+    )
+    _answer("Not Now")
+
+
+body_refused.done = lambda: a.ui_module().offer_box() is None
+body_refused.done_what = "the offer is answered"
+
+
+def body_leave():
     a.leave()
 
 
@@ -559,7 +600,9 @@ h.run(
         body_only,
         body_enter,
         body_told,
+        body_transform,
         body_refused,
+        body_leave,
         body_left,
     ],
     paced_by="state",

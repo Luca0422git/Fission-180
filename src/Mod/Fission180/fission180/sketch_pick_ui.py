@@ -207,17 +207,18 @@ class SketchRectangularPattern(_SketchPatternCommand):
 
 
 class SketchEditPattern:
-    """Fusion's Edit Pattern (the right-click menu on a pattern's copy; a double-click on a
-    copy does the same): the Rectangular / Circular Pattern dialog again with the pattern's
-    Objects and values; OK updates the copies (sketch_pattern_tool.edit)."""
+    """Fusion's Edit Pattern (the right-click menu on a pattern's glyph or a copy; a
+    double-click on the glyph does the same): the Rectangular / Circular Pattern or Mirror
+    dialog again with the pattern's Objects and values; OK updates the copies
+    (sketch_pattern_tool.edit_record)."""
 
     title = "Edit Pattern"
 
     def GetResources(self):
         return {
             "MenuText": self.title,
-            "ToolTip": "Change the sketch pattern a selected copy belongs to: its quantity, "
-            "distances or angle, and the copies left out",
+            "ToolTip": "Change a sketch pattern or mirror (its glyph right-clicked, or a copy "
+            "selected): its objects, quantity, distances or angle, the copies left out",
             "Pixmap": ui_icon_path("sk_pattern_rect"),
         }
 
@@ -233,15 +234,19 @@ class SketchEditPattern:
             if sketch is None:
                 commands.tell("Edit Pattern works inside a sketch: open the sketch first.")
                 return
-            geo = sketch_pattern_tool.at_hand(sketch)
+            from . import sketch_pattern_record as records
+
+            found = sketch_pattern_tool.at_hand(sketch)
             sketch_pattern_tool.forget_at_hand()
-            if geo is None:
-                picked = selected_curves(sketch) or []
-                geo = next((g for g in picked if sketch_pattern_tool.editable(sketch, g)), None)
-            if geo is None or not sketch_pattern_tool.edit(sketch, geo):
+            if found is None:
+                for g in selected_curves(sketch) or []:
+                    found = records.record_at(sketch, g)
+                    if found is not None:
+                        break
+            if found is None or not sketch_pattern_tool.edit_record(sketch, found):
                 commands.tell(
-                    "Edit Pattern: select a copy made by a sketch Rectangular or Circular "
-                    "Pattern first (patterns made before this version cannot be edited)."
+                    "Edit Pattern: right-click a pattern's glyph, or select one of its "
+                    "copies first (Rectangular / Circular Pattern, Mirror)."
                 )
         except Exception as exc:
             warn("%s failed: %s" % (self.title, exc))

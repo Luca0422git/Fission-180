@@ -2327,6 +2327,7 @@ class ExtrudePanel(
             bool(o["thin"]),
             [o.get(k) for k in ("wall_location", "wall_thickness")],
             o["operation"] == "cut",
+            extrude.hole_mode(o),
         )
         if self._live_merges(o) and self._live_pieces(key, profiles, o) > 1:
             key = key + ("merged",)  # (live_make: profiles that touch, as one outline)

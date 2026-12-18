@@ -514,10 +514,16 @@ def offset_at(storyboard, target, t):
     return offsets_at(storyboard, t).get(target, IDENTITY)
 
 
-def opacity_at(storyboard, t):
+def opacity_at(storyboard, t, base=None):
     """{component: 0..1} for every component whose visibility the storyboard decides at
-    time t (1 shown, 0 hidden, in between while a fade runs)."""
-    out = {name: (1.0 if on else 0.0) for name, on in storyboard["start"]["visible"].items()}
+    time t (1 shown, 0 hidden, in between while a fade runs). `base` {component: bool}: how
+    the design shows them (its eyes), where a storyboard starts unless its scratch zone says
+    otherwise (Fusion: a storyboard can show a component hidden in the design, and hide one
+    the design shows); those components are in the result too."""
+    out = {name: (1.0 if on else 0.0) for name, on in (base or {}).items()}
+    out.update(
+        {name: (1.0 if on else 0.0) for name, on in storyboard["start"]["visible"].items()}
+    )
     for act in ordered(storyboard, "visibility"):
         f = fraction(act, t)
         if f <= 0.0:
@@ -529,8 +535,8 @@ def opacity_at(storyboard, t):
     return out
 
 
-def hidden_at(storyboard, t):
-    return {name for name, value in opacity_at(storyboard, t).items() if value <= 0.0}
+def hidden_at(storyboard, t, base=None):
+    return {name for name, value in opacity_at(storyboard, t, base).items() if value <= 0.0}
 
 
 def camera_lerp(a, b, f):
@@ -676,7 +682,9 @@ def record_home(storyboard, target, playhead):
 
 
 def visible_at(storyboard, target, t, design_visible=True):
-    value = opacity_at(storyboard, t).get(target)
+    """Whether the storyboard shows `target` at time t (`design_visible`: its design eye,
+    where the storyboard starts)."""
+    value = opacity_at(storyboard, t, {target: bool(design_visible)}).get(target)
     return design_visible if value is None else value > 0.0
 
 

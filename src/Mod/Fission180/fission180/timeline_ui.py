@@ -20,7 +20,7 @@ timeline_ops.py, the layout logic by timeline_core.py."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import _remember, components, doc_epoch, hidden_helpers, plane_size
+from . import _remember, components, doc_epoch, hidden_helpers, plane_resize, plane_size
 from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
@@ -796,6 +796,7 @@ class TimelineWidget(QtWidgets.QWidget):
         undo_fast.install()
         hidden_helpers.install()  # a coil's section stays hidden in an opened design
         plane_size.install()  # a construction plane on a face is drawn at the face's size
+        plane_resize.install()  # and a selected one can be resized by dragging its edges
         try:
             ops.install_guard(_defer)
             if self._undo_watch is None:

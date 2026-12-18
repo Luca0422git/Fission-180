@@ -386,11 +386,16 @@ def _hidden_edges(coin, owners):
     material.diffuseColor.setValue(*HIDDEN_EDGE_COLOR)
     for item in (light, depth, style, material):
         sep.addChild(item)
+    from . import seam_edges
+
     for owner in owners:
         group = ui.group_for(coin, owner)
         size = max(1e-3, owner.Shape.BoundBox.DiagonalLength)
         points, counts = [], []
-        for edge in owner.Shape.Edges:
+        seams = seam_edges.hidden_of(owner)  # no seam line here either (seam_view)
+        for number, edge in enumerate(owner.Shape.Edges, start=1):
+            if number in seams:
+                continue
             try:
                 pts = edge.discretize(Deflection=size / 1500.0)
             except Exception:

@@ -8,6 +8,8 @@ right-click > Edit / Rename), as in Fusion.
   Pattern    the look's pattern (wood grain, leather, brushed, carbon weave...) or none
   Scale      how big the pattern is, in per cent (50 % halves it)
   Rotation   the pattern turned, in degrees (90 makes a grain run the other way)
+  Pattern colour   #RRGGBB: the colour of the pattern's dark parts (a grain, veins, the
+             threads between the light ones); empty: a deeper shade of the look's colour
   Advanced   Shine, See-through, Glow; and, greyed with the reason, what only a renderer
              shows (relief, roughness map, cut-outs)
 
@@ -200,6 +202,15 @@ class LookEditor(QtWidgets.QDialog):
         self.rotation.setKeyboardTracking(False)
         self.rotation.valueChanged.connect(lambda *_: self._guarded(self._changed))
         form.addRow("Rotation", self.rotation)
+        self.ink = QtWidgets.QLineEdit()
+        self.ink.setObjectName("Fission180LookPatternColour")
+        self.ink.setPlaceholderText("Automatic (a shade of the colour)")
+        self.ink.setToolTip(
+            "#RRGGBB: the colour of the pattern's dark parts. Empty: a deeper shade of the "
+            "look's own colour."
+        )
+        self.ink.editingFinished.connect(lambda: self._guarded(self._ink_typed))
+        form.addRow("Pattern colour", self.ink)
         self.pattern_note = QtWidgets.QLabel("")
         self.pattern_note.setWordWrap(True)
         self.pattern_note.setStyleSheet("color: #b8c7d9;")
@@ -285,6 +296,12 @@ class LookEditor(QtWidgets.QDialog):
             self.pattern.setCurrentIndex(max(0, index))
             self.scale.setValue(float(look.get("scale", 100.0) or 100.0))
             self.rotation.setValue(float(look.get("rotation", 0.0) or 0.0))
+            ink = look.get("pattern_color")
+            self.ink.setText(
+                "#%02X%02X%02X" % tuple(max(0, min(255, int(round(c * 255)))) for c in ink)
+                if ink
+                else ""
+            )
             self.shine.setValue(int(round(float(look.get("shininess", 0.5)) * 100)))
             self.clear.setValue(int(round(float(look.get("transparency", 0.0)) * 100)))
             self.glow.setValue(int(round(float(look.get("emissive", 0.0) or 0.0) * 100)))
@@ -316,6 +333,7 @@ class LookEditor(QtWidgets.QDialog):
         has = bool(self.pattern.currentData())
         self.scale.setEnabled(has)
         self.rotation.setEnabled(has)
+        self.ink.setEnabled(has)
         self.pattern_note.setText(
             "" if has else "Scale and Rotation turn and size a pattern: this look has none."
         )
@@ -395,6 +413,31 @@ class LookEditor(QtWidgets.QDialog):
             self._push()
         return True
 
+    def _ink_typed(self):
+        """A pattern colour typed (#RRGGBB, or nothing for the automatic shade)."""
+        if self._loading:
+            return
+        text = self.ink.text().strip()
+        if not text:
+            if self.look.pop("pattern_color", None) is not None:
+                self._paint_swatch()
+                self._push()
+            return
+        code = text.lstrip("#")
+        try:
+            if len(code) != 6:
+                raise ValueError(text)
+            color = [round(int(code[i : i + 2], 16) / 255.0, 4) for i in (0, 2, 4)]
+        except ValueError:
+            self.ink.setText("")
+            self.ink.setPlaceholderText("#RRGGBB, or empty for automatic")
+            return
+        self.ink.setText("#" + code.upper())
+        if self.look.get("pattern_color") != color:
+            self.look["pattern_color"] = color
+            self._paint_swatch()
+            self._push()
+
     def _changed(self):
         """Pattern, Scale, Rotation or an Advanced slider moved."""
         look = self.look
@@ -425,6 +468,7 @@ class LookEditor(QtWidgets.QDialog):
         if ok:
             for spin in (self.scale, self.rotation):
                 spin.interpretText()  # a number typed and not yet confirmed counts
+            self._guarded(self._ink_typed)  # (a colour typed and not yet confirmed too)
             if not self._name_typed():
                 return False
         self._done = True

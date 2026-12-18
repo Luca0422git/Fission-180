@@ -225,6 +225,25 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 self._chains[name] = [name]
         return self._chains[name]
 
+    def _chain_note(self, names):
+        """What to add to a refusal when Tangent Chain took faces that were not clicked: on
+        a part with rounded edges it runs on over the rounds to the side walls beyond them
+        (a box with rounded top edges: the top, the rounds and all four sides), which a
+        beginner does not expect and no thinner wall cures."""
+        try:
+            if not self.tangent.isChecked() or self.whole:
+                return ""
+            extra = len(names) - len(self.picked)
+            if extra <= 0:
+                return ""
+            return (
+                " Tangent Chain also takes away the %d face%s that continue the picked face "
+                "smoothly (rounds, and the sides beyond them): turn Tangent Chain off to take "
+                "away only the face you clicked." % (extra, "" if extra == 1 else "s")
+            )
+        except Exception:
+            return ""
+
     def names(self):
         """The faces taken away: the picks with their tangent chains."""
         if self.whole:
@@ -764,7 +783,7 @@ class ShellPanel(pickpanel.PickPanel, value_limits.LimitedValues, live_shapes.Li
                 return
             if held == "later":
                 return  # looked for one trial per event-loop turn; previews when found
-            self.error = str(exc)
+            self.error = str(exc) + self._chain_note(names)
             self.show_status()
             self._hint.start()
             return
