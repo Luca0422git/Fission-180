@@ -238,6 +238,13 @@ test there only checks that the border is asked for.
 - In a sketch, Line is FreeCAD's own tool under the hood (`sketch_line.LineChain`), not
   Fission's `sketch_draw.DrawTool`: a test of the tool prompt beside the pointer (`Hint`) needs
   one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
+- **A key a person types goes to the widget with the keyboard focus; `h.press` does not.**
+  (2026-12-18) `h.press` gives the 3D view the focus and sends the key there, so while a
+  drawing tool's value box had the keyboard (after its first click) no scenario ever typed a
+  letter into it: a change that sends letters into the box passed every key scenario. A test of
+  a key a person types uses `h.keyboard` / `h.keyboard_text` (`si.key` is the same); a tool key
+  is checked both before a drawing tool's first click and after it (`sketch_tool_switch` E,
+  `tool_switch_any` A, `keys`).
 - A right-click (VR's A) a few pixels inside a text box's edge can land on its **frame**, not
   its text area (`viewport()`): Qt's scroll areas open no menu for a mouse context-menu event on
   the frame (2026-12-14, the AI chat's transcript: no menu, the step waited 30 s). Aim at a

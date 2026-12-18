@@ -749,6 +749,83 @@ def _work_out(doc, name):
         obj.recompute()
 
 
+# -- the parameters an open dialog's value boxes made ---------------------------------------------
+# A dialog (taskui.Panel) holds one undo step open while it is open; `Name = value` typed in one
+# of its boxes makes the parameter inside that step (Cancel takes it back with the step, OK keeps
+# it). Two things were left over: a value refused after its parameter was made (a preview that
+# cannot be built: "too big", "must not be 0") kept the parameter, so typing `Name = other` in
+# the box said "already exists" and the box was stuck; and a parameter a box made, then replaced
+# by another value in that box, stayed behind unused after OK. So the dialog remembers what its
+# boxes made and what each box holds now (read_in_dialog), and its end (dialog_ended) removes a
+# parameter it made that no box names any more and nothing uses (OK), or every one it made
+# that is still there (Cancel: one made outside the dialog's undo step too).
+_DIALOG = {}  # document name -> {"made": {name: box}, "texts": {box: text}}
+
+
+def dialog_started(doc):
+    """A dialog opened its undo step: nothing made by its boxes yet."""
+    try:
+        _DIALOG[doc.Name] = {"made": {}, "texts": {}}
+    except Exception:
+        pass
+
+
+def read_in_dialog(doc, text, expect=None, box=None):
+    """read(create=True) for a value box of an open dialog (`box`: the box, any object).
+    `Name = value` makes the parameter inside the dialog's undo step, remembered as this
+    dialog's; typed again in this dialog for a name it made, the parameter takes the new value
+    (its first one was refused, or changed) instead of "already exists"."""
+    state = _DIALOG.setdefault(doc.Name, {"made": {}, "texts": {}})
+    name, rest = core.split_assignment(text)
+    if name is not None and name in state["made"] and name in user_names(doc):
+        read(doc, rest, expect)  # (the new value is checked first: refused, nothing changes)
+        set_user(doc, name, rest)
+        _work_out(doc, name)
+        out = read(doc, name, expect)
+        out.created = name
+    else:
+        out = read(doc, text, expect, create=True)
+        if out.created:
+            state["made"][out.created] = box
+    state["texts"][box] = text
+    return out
+
+
+def dialog_ended(doc, ok):
+    """The dialog closes its undo step (OK: call it before the step is committed, so what it
+    removes is in that step; Cancel: after the step was taken back). OK: a parameter its boxes
+    made that no box names now and nothing uses is removed; the others stay. Cancel: every one
+    it made that is still there is removed. Returns the names removed."""
+    try:
+        state = _DIALOG.pop(doc.Name, None)
+    except Exception:
+        return []
+    if not state or not state["made"]:
+        return []
+    named = set()
+    for text in state["texts"].values():
+        named |= _names_in(text)
+    gone = []
+    for name in state["made"]:
+        try:
+            if name not in user_names(doc):
+                continue  # (taken back with the dialog's undo step)
+            if ok and (name in named or _users_of(doc, name)):
+                continue
+            remove_user(doc, name)
+            gone.append(name)
+        except Exception:
+            continue  # (used after all: it stays)
+    if gone:
+        from . import log
+
+        log(
+            "parameters: %s made in the dialog and %s: removed"
+            % (", ".join(gone), "no longer used" if ok else "the dialog was cancelled")
+        )
+    return gone
+
+
 def read_typed(doc, text, expect=None, check=None):
     """read() for a value box that has no undo step of its own open (a box of a sketch
     drawing tool): `Name = value` makes the parameter in an undo step of its own.
