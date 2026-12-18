@@ -678,6 +678,9 @@ test there only checks that the border is asked for.
   nothing that uses it, even when touched: the copies a pasted occurrence or a Hardware part's
   other places make of it kept their last solid. What must follow such a body is done after
   the recompute, from its state (`instances.follow_suppressed`), not in a feature's `execute`.
+  Hiding such a copy is not enough: a hidden solid is still in drawings, the mass and the
+  AI's lists. Emptying a shape by hand makes FreeCAD check every link to its elements at once
+  ("missing element reference" for a joint on it): do it inside `timeline_ops.quiet()`.
 
 ## Helpers (subagents)
 

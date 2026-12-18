@@ -342,21 +342,31 @@ reopen; a Remove step rolled back, suppressed, deleted, Undo, save and reopen; a
 plane's eye, the marker, Suppress, Rename, save and reopen.
 
 The three differences from Fusion this hunt left were closed the same day (scenario
-`timeline_hunt_gaps`, 77 checks, and `test_timeline_core.HardwarePartTests`; every part fails
+`timeline_hunt_gaps`, 75 checks, and `test_timeline_core.HardwarePartTests`; every part fails
 on the code before):
 
 | Was | Fusion | Fission 180 now |
 |---|---|---|
 | A design whose root has no body (its only body moved into a component, made a component, or deleted; a design saved that way) showed no Origin at the root: the root's Origin is a root body's (see above) | The design's Origin is always at the top of the browser | In a design with components, when the root's last body goes (Move to Component, Create Components from Bodies, New Component from bodies, Delete), an empty body is put at the root in the same undo step to hold the design's Origin (a design without components whose only body is deleted stays empty, as before: known-issues.md). The empty body is no part of the design: a parts list and a copy of the design (Data Panel) leave it out (`bodies.is_bare`); a design opened hidden (for its links, or to be copied in) is not given one. It is not listed (like a new design's first body, `bodies.is_empty`), saved with the design, where new work at the root goes. A design saved before, opened, gets it without being marked as changed (`components.keep_root_origin`, `keep_root_origin_opened`). Only with the window up: a design built without one (golden models, the AI's tests) is left as it was |
-| Suppress Features greyed on a component's own step, without a word | (not documented whether a component's creation can be suppressed from the timeline) | Still greyed; pointing at it says why: a Hardware part's component names its Hardware step ("... holds a Hardware part: suppress its step Hardware 1 to take the part out"), another component's says to suppress the steps inside it or hide it with its eye (`timeline_ops.why_not_suppress`) |
+| Suppress Features greyed on a component's own step, without a word | (not documented whether a component's creation can be suppressed from the timeline) | Still greyed; pointing at it said why (a Hardware part's component named its Hardware step). Replaced in the second round: the component's step is suppressed, with all in it (below) |
 | A Hardware insert is two steps (the part's component, then "Hardware 1"); with the marker between them the screws stayed in their holes | An inserted part is one step | The marker never stands between them (`timeline_core._part_pair`): by the Tips alone (the playback's Previous, an undo) it goes before both, the part and its other places hidden; dropped right after the component's step, or Roll History Marker Here on it, it goes after both |
 
 Found on the way and fixed with them:
 - Suppress Features on a Hardware step took the screw in its own hole away, not the two in its
   other holes. An occurrence's copy of a body is not recomputed while its original is broken,
   and FreeCAD calls a body whose only step is suppressed broken ("Tip shape is empty"): the
-  copies kept their last solid. A copy of a body suppressed away is now hidden with it, and
-  shown again on Unsuppress or Undo (`instances.follow_suppressed`). Fusion: every occurrence
+  copies kept their last solid. A copy of a body suppressed away was hidden with it, and
+  shown again on Unsuppress or Undo (`instances.follow_suppressed`; emptied since, below). Fusion: every occurrence
   of a component is the same.
 - Go to End did nothing with the marker before steps that are not solids at the end (joints,
   a sketch, a plane): the Tips were the end's already. It goes to the end now.
+
+The second round's open points, closed (2026-12-18, scenario `timeline_hunt_round3`, 68 checks,
+and four more `HardwarePartTests`; every part fails on the code before):
+
+| Was | Fusion | Fission 180 now |
+|---|---|---|
+| A copy hidden because its original is suppressed still held its last solid: a Full Assembly drawing, its parts list, the Properties' mass and the AI's design listing took it | Every occurrence of a component is the same: a feature suppressed in it is gone from all of them | The copy is emptied (its feature, its base and its body hold no solid), so no export, drawing, parts list, Properties, Center of Mass, box selection or AI listing takes it; Unsuppress, Undo and Redo build it again from its original, exactly as it was (`instances.follow_suppressed`, quiet: a joint on an emptied copy's vertex finds it again) |
+| The empty body that holds the design's Origin was in the AI's get_design ("empty_or_surface_bodies", its active body), the Properties panel's list, Animation's offer to make components from bodies; Center of Mass of every visible body stopped at it ("... has no solid") | A design has no body until the first solid feature | A bare empty body (and an emptied copy) is no body anywhere (`bodies.is_placeholder`, left out of `present_bodies` / `present_bodies_in`); get_design names no active body then; Center of Mass of all visible bodies leaves out bodies without a solid. Export, drawings, the parts list and a box selection already took only solids |
+| A step could be dragged between a Hardware part's component step and its Hardware step, and either of the two dragged away from the other | One step: nothing goes between its parts (not confirmed for a drag: **Guess**, for Luca) | The two stay together: a step dropped between them goes after the part; either of the two dragged takes the other along (refused with the reason when the part would come before what it uses) (`timeline_core.part_pair_of`, `_plan_pair_move`) |
+| Suppress Features greyed on a component's own step (round two said why) | (G) Fusion suppresses a component through the timeline entry that made it: its API's `Design.setSuppressed` takes an occurrence, and Configurations suppress components from the browser that way. A guess: only search-result snippets of Autodesk's Fusion API reference and Configurations help were read (help.autodesk.com could not be opened from here); not seen in Fusion, for Luca to check | Suppress Features on a component's step suppresses the component and every step in it (its bodies' steps, the components inside it) with what depends on them, one undo step; the component is hidden, its bodies and its occurrences' copies hold nothing and are in no list (`timeline_ops._inside_components`, `bodies.in_suppressed_component`); Unsuppress brings it all back |

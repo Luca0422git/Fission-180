@@ -854,11 +854,15 @@ def plan_move(timeline, name, slot):
     moving = timeline.find(name)
     if moving is None:
         return MovePlan(False, "Unknown step.")
+    pair = part_pair_of(timeline, name)
+    if pair:  # a Hardware part's two steps move as one, like Fusion's one step
+        return _plan_pair_move(timeline, pair, slot)
     old = moving.index
     others = [i for i in items if i.name != name]
     # Slot in the list without the moving step.
     target = slot if slot <= old else slot - 1
     target = max(0, min(target, len(others)))
+    target = _past_pair(others, target)
     new_items = others[:target] + [moving] + others[target:]
     order = tuple(i.name for i in new_items)
     if order == tuple(i.name for i in items):
@@ -946,6 +950,7 @@ def plan_group_move(timeline, gid, slot):
     others = items[:start] + items[end:]
     target = slot if slot <= start else slot - len(block)
     target = max(0, min(target, len(others)))
+    target = _past_pair(others, target)
     if 0 < target < len(others):
         left, right = others[target - 1], others[target]
         if left.group and left.group == right.group:
@@ -955,6 +960,41 @@ def plan_group_move(timeline, gid, slot):
                 % (title, left.group_name or "another group"),
                 name=block[0].name,
             )
+    return _plan_block(timeline, block, others, target, title)
+
+
+def part_pair_of(timeline, name):
+    """[component step, Hardware step] when ``name`` is either step of a Hardware part (one
+    inserted part: Fusion's one step), else []."""
+    items = timeline.items
+    for i in range(len(items) - 1):
+        if _part_pair(items[i], items[i + 1]) and name in (items[i].name, items[i + 1].name):
+            return [items[i], items[i + 1]]
+    return []
+
+
+def _past_pair(others, target):
+    """A drop between a Hardware part's two steps goes after the part (they stay together)."""
+    if 0 < target < len(others) and _part_pair(others[target - 1], others[target]):
+        return target + 1
+    return target
+
+
+def _plan_pair_move(timeline, block, slot):
+    items = list(timeline.items)
+    start, end = block[0].index, block[-1].index + 1
+    if start <= slot <= end:
+        return MovePlan(False, "", tuple(i.name for i in items), name=block[0].name)
+    others = items[:start] + items[end:]
+    target = slot if slot <= start else slot - len(block)
+    target = _past_pair(others, max(0, min(target, len(others))))
+    return _plan_block(timeline, block, others, target, block[0].display)
+
+
+def _plan_block(timeline, block, others, target, title):
+    """The MovePlan for a run of steps (``block``) put at ``target`` of the row without them
+    (``others``): refused when a step would come before something it uses."""
+    items = list(timeline.items)
     new_items = others[:target] + block + others[target:]
     order = tuple(i.name for i in new_items)
     pos = {n: k for k, n in enumerate(order)}

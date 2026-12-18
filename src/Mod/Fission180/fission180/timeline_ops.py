@@ -1252,9 +1252,9 @@ def _follow_root_steps(doc, tl=None):
         from . import _remember
 
         _remember("info", "timeline: component positions: %s" % exc)
+    _copies_follow(doc)
     if not App.GuiUp:
         return
-    _copies_follow(doc)
     try:
         tl = tl or timeline(doc, deps=False)
     except Exception:
@@ -1283,7 +1283,7 @@ def _follow_root_steps(doc, tl=None):
 
 
 def _copies_follow(doc):
-    """An occurrence's copy of a body suppressed away is hidden with it (instances)."""
+    """An occurrence's copy of a body suppressed away is emptied with it (instances)."""
     try:
         from . import instances
 
@@ -1674,31 +1674,42 @@ def _restore_links(doc, snap):
 
 
 def can_suppress(obj):
-    return obj is not None and obj.TypeId not in NOT_STEPS and not is_component(obj)
+    """A step of the timeline, a component's own step too: Fusion suppresses a component
+    through the timeline entry that made it (its API's Design.setSuppressed takes an
+    occurrence; Configurations suppress components from the browser that way), and what is
+    in it goes with it (suppress)."""
+    if obj is None:
+        return False
+    return is_component(obj) or obj.TypeId not in NOT_STEPS
+
+
+def _inside_components(doc, names):
+    """{names} of the steps inside the components among ``names`` (their bodies' steps and
+    the components nested in them): a component's step suppressed takes them along, as the
+    features that depend on a suppressed one in Fusion."""
+    from . import components
+
+    parts = [doc.getObject(n) for n in names]
+    parts = [p for p in parts if p is not None and is_component(p)]
+    found = set()
+    if not parts:
+        return found
+    for obj, body in steps(doc):
+        holder = body if body is not None else obj
+        if obj.Name in names:
+            continue
+        if any(holder is not p and components.is_inside(holder, p) for p in parts):
+            found.add(obj.Name)
+    return found
 
 
 def why_not_suppress(obj, tl=None):
     """Why Suppress Features is greyed for the step ``obj`` ("" when it is not): its menu
-    entry says so (greyed with no word, the reason was left to guess). ``tl``: the timeline,
-    to name a Hardware part's own step. Never raises."""
+    entry says so. (A component's own step was greyed with no word; it is suppressed now,
+    with all in it.) ``tl``: unused, kept for callers. Never raises."""
     try:
         if obj is None or can_suppress(obj):
             return ""
-        if is_component(obj):
-            part = ""
-            for item in getattr(tl, "items", ()) or ():
-                if item.kind == "hardware" and item.component_name == obj.Name:
-                    part = item.display
-                    break
-            if part:
-                return (
-                    "%s holds a Hardware part: suppress its step %s to take the part out."
-                    % (obj.Label, part)
-                )
-            return (
-                "A component's own step cannot be suppressed: suppress the steps inside it, "
-                "or hide %s with its eye in the browser." % obj.Label
-            )
         return "This step cannot be suppressed."
     except Exception:
         return ""
@@ -1760,7 +1771,8 @@ def suppress(doc, names):
     try:
         # A sketch whose projected face comes from a step being suppressed stays on (its
         # face is projected again as it is without the step), as in Fusion.
-        group = set(names) | dependents(doc, names, _soft_links(doc))
+        group = set(names) | _inside_components(doc, names)  # (a component: all in it)
+        group |= dependents(doc, group, _soft_links(doc))
         group |= set(followers(doc, group))  # a multi-body extrude goes off in every body
         with quiet():
             for n in group:

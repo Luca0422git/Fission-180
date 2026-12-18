@@ -1938,7 +1938,7 @@ class TimelineWidget(QtWidgets.QWidget):
                 ops.can_suppress(obj),
             )
         why = ops.why_not_suppress(obj, self._timeline)
-        if why:  # a greyed entry says why (a component's own step)
+        if why:  # a greyed entry says why
             suppress.setToolTip(why)
             suppress.setStatusTip(why)
             menu.setToolTipsVisible(True)
