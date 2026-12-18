@@ -27,7 +27,7 @@ dots near the pointer.
 
 import FreeCAD as App
 
-from . import edge_kind
+from . import edge_kind, flat_faces
 from . import hole_snaps_core as core
 
 _CACHE = []  # [ShapeIndex], most recently used last
@@ -283,7 +283,7 @@ class ShapeIndex:
             elif kind in LINE_TYPES:
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
                 out.append(_snap("midpoint", name, mid, z, hint))
-        if face.Surface.TypeId == PLANE:
+        if flat_faces.flat(face):
             frame = (_t(z), _t(hint) if hint is not None else None)
             for loop in self.face_loops(element, face, frame):
                 out.append(self._loop_snap(loop))
@@ -323,7 +323,7 @@ class ShapeIndex:
         try:
             for face_name in self.faces_of_edge(element, edge):
                 face = self.element(face_name)
-                if face is None or face.Surface.TypeId != PLANE:
+                if face is None or not flat_faces.flat(face):
                     continue
                 _centre, normal, _hint = joints._face_frame(face)
                 along = normal.dot(axis)
@@ -342,7 +342,7 @@ class ShapeIndex:
         face = face if face is not None else self.element(element)
         loops = []
         try:
-            if face is not None and face.Surface.TypeId == PLANE:
+            if face is not None and flat_faces.flat(face):
                 outer = face.OuterWire
                 inner = [w for w in face.Wires if not w.isSame(outer)]
                 if inner:
@@ -498,7 +498,7 @@ class ShapeIndex:
                 faces = self.shape.Faces
                 for i, face in enumerate(faces):
                     try:
-                        if face.Surface.TypeId != PLANE or len(face.Wires) < 2:
+                        if not flat_faces.flat(face) or len(face.Wires) < 2:
                             continue
                     except Exception:
                         continue

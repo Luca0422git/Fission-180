@@ -24,7 +24,7 @@ import math
 
 import FreeCAD as App
 
-from . import bodies, edge_kind, joints_core as core, log, motion_core, warn
+from . import bodies, edge_kind, flat_faces, joints_core as core, log, motion_core, warn
 
 ASSEMBLY_NAME = "Fission180Assembly"
 ASSEMBLY_LABEL = "Assembly"
@@ -471,10 +471,10 @@ def planar_face_ref(pick):
     shape = pick.obj.Shape
     if pick.element.startswith("Face"):
         face = shape.getElement(pick.element)
-        if face is not None and face.Surface.TypeId == "Part::GeomPlane":
+        if face is not None and flat_faces.flat(face):
             return pick.ref
     for i, face in enumerate(shape.Faces):
-        if face.Surface.TypeId == "Part::GeomPlane":
+        if flat_faces.flat(face):
             return reference(pick.part, pick.obj, "Face%d" % (i + 1))
     raise JointError(
         "%s has no flat face: a Planar or Pin-Slot joint needs one on each component."
@@ -485,7 +485,7 @@ def planar_face_ref(pick):
 # -- snap points -----------------------------------------------------------------------------------
 def _face_frame(face):
     """(point, Z, X hint) of a face's centre snap in shape coordinates."""
-    surface = face.Surface
+    surface = flat_faces.surface(face)  # (a B-spline wall that is flat: its plane)
     kind = surface.TypeId
     if kind == "Part::GeomPlane":
         centre = face.CenterOfMass
@@ -1456,7 +1456,7 @@ def note_lost(doc):
 # -- position modes: Between Two Faces, Two Edge Intersection -------------------------------------
 def _plane_of(shape, element):
     face = shape.getElement(element) if element.startswith("Face") else None
-    if face is None or face.Surface.TypeId != "Part::GeomPlane":
+    if face is None or not flat_faces.flat(face):
         raise JointError("Between Two Faces needs flat faces: pick a flat face.")
     centre = face.CenterOfMass
     u, v = face.Surface.parameter(centre)
@@ -1493,7 +1493,7 @@ def _shared_face_normal(shape, e1, e2):
     try:
         a, b = shape.getElement(e1), shape.getElement(e2)
         for face in shape.Faces:
-            if face.Surface.TypeId != "Part::GeomPlane":
+            if not flat_faces.flat(face):
                 continue
             names = [x for x in face.Edges]
             if any(x.isSame(a) for x in names) and any(x.isSame(b) for x in names):

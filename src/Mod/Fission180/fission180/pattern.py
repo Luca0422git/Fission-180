@@ -32,7 +32,7 @@ import re
 import FreeCAD as App
 import Part
 
-from . import edge_kind
+from . import edge_kind, flat_faces
 from . import pattern_core as core
 from .pattern_core import PatternError
 from . import merge_faces
@@ -316,7 +316,7 @@ def direction_of(ref):
             raise PatternError("The direction must be a straight edge. Pick a straight edge.")
         return element.valueAt(element.FirstParameter), _unit(element.tangentAt(0))
     if sub.startswith("Face"):
-        if element.Surface.TypeId != "Part::GeomPlane":
+        if not flat_faces.flat(element):
             raise PatternError("Only a flat face gives a direction (its normal).")
         return element.CenterOfMass, _unit(element.normalAt(0, 0))
     raise PatternError("Pick a straight edge, an axis or a flat face for the direction.")
@@ -352,7 +352,7 @@ def plane_of(ref):
         return _plane_of_datum(obj)
     if sub.startswith("Face"):
         element = _element(obj, sub)
-        if element.Surface.TypeId != "Part::GeomPlane":
+        if not flat_faces.flat(element):
             raise PatternError("The mirror plane must be flat. Pick a flat face or a plane.")
         return element.CenterOfMass, _unit(element.normalAt(0, 0))
     raise PatternError("Pick a plane or a flat face to mirror across.")
@@ -453,11 +453,30 @@ def implementation(kind, options):
     kind_type = options["pattern_type"]
     if kind_type == "faces":
         return "engine"
+    if kind == "mirror" and _flat_not_plane(options.get("plane")):
+        return "engine"  # FreeCAD's Mirrored takes only a Plane surface as its mirror face
+    if kind == "rectangular" and any(
+        _flat_not_plane(options.get(k)) for k in ("direction", "direction2")
+    ):
+        return "engine"  # (and its LinearPattern only a Plane as a direction face)
     if kind_type == "bodies" and _surface_pick(options):
         return "engine"  # FreeCAD's Mirrored needs a solid; Fission 180's stitches (surface-4)
     if kind_type == "features" and not natively_patternable(_features(options)):
         return "engine"
     return "native"
+
+
+def _flat_not_plane(ref):
+    """True for a flat face whose surface is not a Plane (a tapered extrude's B-spline wall:
+    flat_faces), which FreeCAD's own features refuse as a plane."""
+    try:
+        obj, sub = ref
+        if not sub or not sub.startswith("Face"):
+            return False
+        face = obj.Shape.getElement(sub)
+        return face.Surface.TypeId != "Part::GeomPlane" and flat_faces.flat(face)
+    except Exception:
+        return False
 
 
 def _is_surface(body):

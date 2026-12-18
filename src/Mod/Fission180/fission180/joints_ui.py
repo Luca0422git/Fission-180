@@ -1537,7 +1537,7 @@ class PositionSlot:
                     face = pick.obj.Shape.getElement(pick.element)
             except Exception:
                 face = None
-            if face is None or face.Surface.TypeId != "Part::GeomPlane":
+            if face is None or not joints.flat_faces.flat(face):
                 return "Between Two Faces needs a flat face: click one."
         elif not pick.element.startswith("Edge"):
             return "Two Edge Intersection needs an edge: click one."

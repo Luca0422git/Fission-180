@@ -989,7 +989,9 @@ def rule_edges(info, spec, faces, features, faces2=(), features2=()):
 
 # -- Full Round -----------------------------------------------------------------------------
 def _plane_normal(face):
-    if type(face.Surface).__name__ != "Plane":
+    from . import flat_faces
+
+    if not flat_faces.flat(face):  # (a loft's or tapered extrude's B-spline wall is flat too)
         return None
     u0, u1, v0, v1 = face.ParameterRange
     n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
