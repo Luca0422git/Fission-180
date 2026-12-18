@@ -690,6 +690,21 @@ test there only checks that the border is asked for.
 - **Pushing every few minutes cancels every CI run** (2026-12-14: none finished for hours): run
   the unit suite locally (`tools/fission180/run_tests.sh --only unit`) while many agents commit,
   and let CI finish on a quieter branch (develop).
+- **A swarm has no natural end, but Luca's usage does** (2026-12-18). 30 helpers handed a new round each
+  time one finished used half of Luca's weekly allowance in 3.5 hours. Luca had hoped for 80% of the
+  work done by then. Each batch of merges also brought new CI failures (fixes from different helpers
+  interact), so the release kept moving away. So:
+  - Agree a stop point with Luca at the start (a time, or "the release is green").
+  - Hand out new rounds only while the release blockers are clear.
+  - Say how much usage is going.
+- Cloud sessions pushing to helper branches start CI runs that clog the queue: tell them to put
+  `[skip ci]` on its own line in every commit from the start. Messages between sessions can arrive
+  30+ minutes late.
+- Generated files (AI docs, parity-checklist.md) conflict at almost every merge: take develop's side,
+  then run `make_ai_docs.py` / `parity.py`.
+- In tests, measure a part's box with `shape.optimalBoundingBox(False, False)`, never
+  `shape.BoundBox`: the quick box surrounds the control points of curved (B-spline) faces, so a cut
+  made by a loft can "grow" it by a tenth of a millimetre (sheet-metal reliefs, 2026-12-18).
 
 ## Merging two sessions' work on one feature (2026-12-15, VR round 4 into experimental-vr)
 

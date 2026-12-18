@@ -4,6 +4,48 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-17/18: the swarm night, patch 0.1.0-beta.4.5.1 (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca reported 4
+bugs: the Extrude taper preview leaning the wrong way (holes must shrink with a positive taper, as in Fusion),
+Draft refusing the XY plane, live previews overshooting past their limit, and 3D sketches with no Include 3D
+Geometry. All 4 were fixed and green in CI at 1d2b2360e0. Then Luca said "swarm the fuck out of this" and "dont
+leave any stone unturned". About 18 local agents and 14 cloud sessions merged ~130 branches into develop
+(tracker: the CHANGELOG 0.1.0-beta.4.5.1 section). Luca stopped the swarm at about 04:45 UTC on 12-18: it had used
+half his weekly allowance in 3.5 hours.
+- [x] Release blockers fixed after the stop: carabiner / vr_pointer (sketch_infer `_spurious_ties`), AI auto-op
+  across components (step rules 4; Auto Cut across components kept: parity extrude-presspull 1b), golden "used
+  up" errors (694e9a905e), Revolve/Pipe arrow release (fix/revolve-pick-race), PLA/PET Edit a Copy, stale tests
+  (Tesla Esc, pattern and mesh marker undo, plastic rib draft, 5 sheet-metal headless, docs examples, tip
+  picture).
+- [ ] Release 0.1.0-beta.4.5.1. It is a patch: Python only since 4.5.0. Luca gave the go-ahead ("Release what we
+  have") once CI is green.
+- Decisions (Luca, 12-18): the swarm's (G) guesses about Fusion stand; there is no check list for him. There is
+  no render-quality video; the 3D view is enough (parity/animation.md).
+- Not merged, for a later release: each needs its suites run first, and those runs were stopped.
+  - Cloud branches:
+    - fix/ki-manufacture cf8b983d (stock reach, Face covers the stock, Parallel wall gouge, duplicate tool
+      numbers, Tool Library, NC Programs).
+    - fix/ki-press-pull-complex ac5a9bbf (preview 1.4 s, Delete Face pocket floor).
+    - fix/hunt-modeling beaffc07 (a REAL bug: slot-pattern half circles leave DoF; full round in Fillet not
+      built).
+    - fix/ki-appearances 2004200a0a (edit your own material, thermal values).
+    - fix/ki-mesh-combine d119d4de (Remesh volume, Plane Cut root fix).
+    - fix/ki-book-rounds 3a4592bf (raw removeSplitter calls left: sheetmetal_corner/weld/relief, drafting,
+      delete_heal, presspull_core/local; drift-guard test).
+    - fix/ki-sheetmetal-plastic (contour flange rows left).
+    - fix/hunt-sketch-assembly c9dedc76 (Interference after a move, Align in a moved subassembly, copy colours).
+    - fix/ki-simulation 0b379db6 (Offset Bonded, Contact Pressure).
+    - fix/ki-thread-faces (crest one face: started).
+  - Local branches: fix/ai-front-plane f03542bdaf (Luca approved; it needs a step rules number above 4) and
+    feat/external-components-2 8258b7774f (Edit In Place, WIP).
+  - Local branches stopped mid-round (worktrees under .claude/worktrees, which a new session does not have):
+    extrude-whole-sketches, extrude-keeps-profile, primitives-many-bodies, hunt-undo, hunt-video-close,
+    hunt-insert-export, hunt-drawings-2, hunt-sketch-3, hunt-plastic-2, hunt-timeline-3, dimension-names-3,
+    sketch3d-include-3, draft-past-point-2.
+- Found and not fixed:
+  - The vr_gui s5_double check depends on the frame rate (xr_check).
+  - A duplicated Hardware screw is jointed to the gasket behind the wall.
+  - Headless body names differ from the window's (the duplicate-labels setting).
+
 **2026-12-17 (evening): patch releases update the APK too (Luca: "Build APK patches now").** A patch
 release puts the new module into the base release's APK like the PC files: `tools/fission180/android/app/repack_apk.py`
 (new fission.zip laid out as stage.py does: byte for byte the full build's from the same module, checked on
