@@ -59,15 +59,8 @@ def _body(builder, step_id):
             body = move.copy_body(obj)
     if body is None:
         raise BuildError("step %r is not in a body" % step_id)
-    user = bodies.consumers(builder.doc).get(body.Name)
-    if user is not None:
-        # (Fusion: a body a Combine used up is gone from the design; get_design leaves it out)
-        raise BuildError(
-            "%s (the body of %r) was used up by %s: it is no longer a body of the design "
-            "(get_design lists the bodies there are). Pick another body, or undo or delete %s "
-            "to bring it back (a combine with keep_tools true keeps its tool bodies)"
-            % (body.Label, step_id, user.Label, user.Label)
-        )
+    # (a body a step used up is still named here: deleting it, the golden models' checks and
+    # measures take it; the tools that would change it refuse it with _in_design)
     return body
 
 
@@ -171,7 +164,7 @@ def _split_tool(self, step, body):
 def op_split_body(self, step):
     from fission180 import split
 
-    body = _body(self, step["body"])
+    body = _in_design(_body(self, step["body"]))
     if "tools" in step:  # Splitting Tool(s): several at once, one step (components-2)
         tools = [_split_tool(self, dict(step, tool=spec), body) for spec in step["tools"]]
     else:
@@ -224,7 +217,7 @@ def _move_options(self, step, found):
 def op_move_bodies(self, step):
     from fission180 import move
 
-    found = [_body(self, s) for s in step["bodies"]]
+    found = [_in_design(_body(self, s)) for s in step["bodies"]]
     options = _move_options(self, step, found)
     try:
         steps = move.build(options)

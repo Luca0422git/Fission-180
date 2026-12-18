@@ -278,6 +278,10 @@ def repair(doc, records):
         touched = False
         for linked, subs in entries:
             known = list(remembered.get(linked.Name, []))
+            if not known and len(remembered) == 1:
+                # the step now builds on another step (one put in before it, with the marker
+                # rolled back): the faces it used are looked for on that step's shape
+                known = list(next(iter(remembered.values())))
             new_subs = []
             for k, sub in enumerate(subs):
                 plain = _element_name(sub)
@@ -326,4 +330,8 @@ def recompute(doc, records, compute=None, rounds=4):
     for _round in range(rounds):
         if not records or not repair(doc, records):
             break
+        compute()
+    from . import timeline_ops
+
+    if timeline_ops.mend_drafts(doc):  # a Draft step the change broke (drafting.mend)
         compute()

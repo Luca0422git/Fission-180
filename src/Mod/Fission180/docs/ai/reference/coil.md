@@ -69,5 +69,5 @@ Done: AI: Coil. Its id is 'Coil1'. Bodies now: Body1: 710.612 mm3, 20 x 20 x 22 
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven`, `sf_coil_square_spiral`, `sf_coil_taper_height_pitch_param`, `sf_coil_taper_narrow`, `sf_coil_taper_param_driven`, `sf_coil_taper_raised_narrow_down`, `sf_coil_taper_raised_widen`, `sf_coil_taper_rev_pitch_param` and 1 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `sf_coil_basic`, `sf_coil_cut_block`, `sf_coil_edit_turns`, `sf_coil_old_narrow_upgraded`, `sf_coil_param_driven`, `sf_coil_section_inside_outside`, `sf_coil_square_spiral`, `sf_coil_taper_height_pitch_param`, `sf_coil_taper_narrow`, `sf_coil_taper_param_driven`, `sf_coil_taper_raised_narrow_down`, `sf_coil_taper_raised_widen` and 2 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

@@ -69,6 +69,7 @@ Fission 180 holds at the largest size that fits (Luca's decision, scenario limit
 import math
 
 from . import blend, fillet_core
+from . import merge_faces
 
 TOL = 1e-6
 ANGLE_TOL = math.radians(0.05)
@@ -475,7 +476,10 @@ def _splits(shape):
     """True when the part has faces an earlier step left split on purpose or not: then
     nothing is merged here either."""
     try:
-        return len(shape.removeSplitter().Faces) < len(shape.Faces)
+        from . import merge_faces
+
+        # (on a copy: removeSplitter changes the edges its input shares with its result)
+        return len(merge_faces.splitter(shape).Faces) < len(shape.Faces)
     except Exception:
         return True
 
@@ -541,7 +545,7 @@ def build(kind, shape, items):
         return None
     if not convex and not _splits(shape):
         try:
-            tidy = result.removeSplitter()
+            tidy = merge_faces.refined(result)
             if not tidy.isNull() and tidy.Solids and tidy.isValid():
                 result = tidy
         except Exception:
@@ -1109,7 +1113,7 @@ def extension(kind, shape, items):
         wider = shape
         for plate in added:
             wider = wider.fuse(plate)
-        wider = wider.removeSplitter()
+        wider = merge_faces.refined(wider)
         if len(wider.Solids) != 1 or not wider.isValid():
             return None
         wider = wider.Solids[0]
@@ -1130,7 +1134,7 @@ def cut_back(result, away, shape):
         if trimmed.isNull() or len(trimmed.Solids) != 1:
             return None
         if not _splits(shape):
-            tidy = trimmed.removeSplitter()
+            tidy = merge_faces.refined(trimmed)
             if not tidy.isNull() and len(tidy.Solids) == 1 and tidy.isValid():
                 trimmed = tidy
         return _checked(trimmed.Solids[0] if trimmed.ShapeType != "Solid" else trimmed)
@@ -1211,7 +1215,7 @@ def overhang(kind, shape, items):
         return None
     if not _splits(shape):
         try:
-            tidy = result.removeSplitter()
+            tidy = merge_faces.refined(result)
             if not tidy.isNull() and tidy.Solids and tidy.isValid():
                 result = tidy
         except Exception:
@@ -1592,7 +1596,7 @@ def _asym_apply(target, cutter, filler, fuzzy, made=None):
         return None, "size"
     if not _splits(target):
         try:
-            tidy = result.removeSplitter()
+            tidy = merge_faces.refined(result)
             if not tidy.isNull() and len(tidy.Solids) == len(result.Solids) and tidy.isValid():
                 result = tidy
         except Exception:

@@ -338,10 +338,11 @@ def out_of_date(study):
 
 
 # -- what Results Details and the report show ------------------------------------------------------
-def body_rows(study):
+def body_rows(study, case=None):
     """Per body: {"body", "material", "basis", "strength", "von_mises_max", "safety_min",
-    "displacement_max"} (the solve's numbers, and the strength the safety factor divides)."""
-    done = simulation.summary(study)
+    "displacement_max"} (the solve's numbers, and the strength the safety factor divides), of
+    load case `case` (the active one by default)."""
+    done = simulation.summary(study, case)
     basis = done.get("safety_basis") or simulation.settings(study)["safety_basis"]
     per_body = done.get("bodies") or {}
     rows = []
@@ -370,17 +371,17 @@ def body_rows(study):
     return rows
 
 
-def min_safety(study):
-    stats = simulation.summary(study).get("stats", {}).get("safety") or {}
+def min_safety(study, case=None):
+    stats = simulation.summary(study, case).get("stats", {}).get("safety") or {}
     value = stats.get("min")
     return value if isinstance(value, (int, float)) else None
 
 
-def weakest_body(study, rows=None):
+def weakest_body(study, rows=None, case=None):
     """The name of the body with the lowest safety factor when the study has several bodies
     (Results Details and the report say where it is), else None."""
     try:
-        rows = [r for r in (rows or body_rows(study)) if r.get("safety_min") is not None]
+        rows = [r for r in (rows or body_rows(study, case)) if r.get("safety_min") is not None]
     except Exception:
         return None
     if len(rows) < 2:
@@ -388,10 +389,10 @@ def weakest_body(study, rows=None):
     return min(rows, key=lambda r: r["safety_min"])["body"]
 
 
-def reactions(study):
+def reactions(study, case=None):
     """The reaction force at each constraint, {label: (fx, fy, fz)} in N, when the engine
     worked them out at the solve (summary "reactions"); None when it did not."""
-    found = simulation.summary(study).get("reactions")
+    found = simulation.summary(study, case).get("reactions")
     if not found:
         return None
     out = {}
@@ -413,7 +414,7 @@ def reaction_places(study):
     from . import bodies as body_tools
 
     out = {}
-    for item in simulation.items(study):
+    for item in simulation.items(study, case="active"):
         try:
             if simulation.item_data(item).get("category") != "constraint" or item.Suppressed:
                 continue
@@ -460,15 +461,19 @@ def _picks_text(item):
     return "; ".join(parts) or "-"
 
 
-def report_data(study, title=None, author="", images=(), lower=None, upper=None, unit_of=None):
-    """The dict simulation_results_core.report_html() turns into the report. unit_of(result)
-    gives the unit of the results table (the legend's), else Fission 180's own (mm, MPa)."""
+def report_data(
+    study, title=None, author="", images=(), lower=None, upper=None, unit_of=None, case=None
+):
+    """The dict simulation_results_core.report_html() turns into the report, of load case
+    `case` (the active one by default). unit_of(result) gives the unit of the results table
+    (the legend's), else Fission 180's own (mm, MPa)."""
     from . import __version__
 
-    done = simulation.summary(study)
+    case = case or simulation.active_case(study)
+    done = simulation.summary(study, case)
     settings = simulation.settings(study)
     mesh = settings["mesh"]
-    gravity = settings["gravity"]
+    gravity = simulation.case_gravity(study, case)
     basis = settings["safety_basis"]
     rows = [
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
@@ -483,7 +488,14 @@ def report_data(study, title=None, author="", images=(), lower=None, upper=None,
             ),
         ),
         ("Safety factor based on", "Yield strength" if basis == "yield" else "Ultimate strength"),
-        ("Contacts", "Bonded, %s mm tolerance" % core.fmt(settings["contact_tolerance"])),
+        (
+            "Contacts",
+            "%s, %s mm tolerance"
+            % (
+                sim.contact_title(settings.get("contacts", "bonded")),
+                core.fmt(settings["contact_tolerance"]),
+            ),
+        ),
     ]
     materials = []
     for body in simulation.study_bodies(study):
@@ -505,8 +517,10 @@ def report_data(study, title=None, author="", images=(), lower=None, upper=None,
             )
         )
     constraints, loads = [], []
-    for item in simulation.items(study):
+    for item in simulation.items(study, case=case):
         info = simulation.item_data(item)
+        if info.get("category") == "mesh":
+            continue
         try:
             title_kind = sim.kind_info(info["category"], info["kind"])["title"]
             detail = sim.describe(info["category"], info["kind"], info["options"])
@@ -541,7 +555,7 @@ def report_data(study, title=None, author="", images=(), lower=None, upper=None,
     length = unit_of("displacement") if unit_of is not None else None
     length = length if length and core.unit_ok("displacement", length) else "mm"
     bodies_rows = []
-    for row in body_rows(study):
+    for row in body_rows(study, case):
         bodies_rows.append(
             (
                 row["body"],
@@ -553,7 +567,7 @@ def report_data(study, title=None, author="", images=(), lower=None, upper=None,
             )
         )
     reaction_rows = []
-    for label, (fx, fy, fz) in sorted((reactions(study) or {}).items()):
+    for label, (fx, fy, fz) in sorted((reactions(study, case) or {}).items()):
         total = (fx * fx + fy * fy + fz * fz) ** 0.5
         reaction_rows.append((label, core.fmt(fx), core.fmt(fy), core.fmt(fz), core.fmt(total)))
     convergence = None
@@ -579,24 +593,43 @@ def report_data(study, title=None, author="", images=(), lower=None, upper=None,
         "date": time.strftime("%Y-%m-%d %H:%M"),
         "version": __version__,
         "design": study.Document.Label,
-        "study": study.Label,
+        "study": (
+            "%s, %s" % (study.Label, simulation.case_label(study, case))
+            if len(done.get("cases") or {}) > 1
+            else study.Label
+        ),
         "study_type": sim.study_type_title(simulation.study_data(study).get("type")),
         "settings": rows,
         "materials": materials,
         "constraints": constraints,
         "loads": loads,
-        "contacts": "Bodies that touch are bonded (glued) automatically.",
+        "contacts": _contacts_text(study),
         "mesh": mesh_rows,
         "convergence": convergence,
         "results": results,
         "bodies": bodies_rows,
         "body_units": (stress, length),
         "reactions": reaction_rows,
-        "verdict": core.verdict(min_safety(study), lower, upper, weakest_body(study)),
+        "verdict": core.verdict(
+            min_safety(study, case), lower, upper, weakest_body(study, case=case)
+        ),
         "out_of_date": out_of_date(study),
         "images": list(images),
         "notes": notes,
     }
+
+
+def _contacts_text(study):
+    """The report's sentence on the study's contacts: each touching pair with its type."""
+    try:
+        pairs = simulation.contacts(study)
+    except Exception:
+        pairs = []
+    if not pairs:
+        return "No bodies of the study touch."
+    return "Bodies that touch: %s." % "; ".join(
+        "%s and %s, %s" % (a.Label, b.Label, sim.contact_title(kind)) for a, b, kind in pairs
+    )
 
 
 IMAGE_TYPES = {
@@ -643,7 +676,22 @@ def write_report(
                 embedded.append((caption, image_source(png)))
             except Exception as exc:
                 warn("report: picture %s left out: %s" % (caption, exc))
-        studies.append(report_data(one, title, author, embedded, lower, upper, unit_of))
+        # a study with several load cases: a part per case (its pictures are the case shown)
+        shown = simulation.active_case(one)
+        solved = list((simulation.summary(one).get("cases") or {shown: ""}).keys())
+        for case in [shown] + [c for c in solved if c != shown]:
+            studies.append(
+                report_data(
+                    one,
+                    title,
+                    author,
+                    embedded if case == shown else [],
+                    lower,
+                    upper,
+                    unit_of,
+                    case,
+                )
+            )
     data = dict(studies[0])
     data["studies"] = studies
     cover = dict(cover or {})

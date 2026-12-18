@@ -8,6 +8,8 @@ metric (points jumped to 10 mm / 100 mm steps)." The grid's settings are kept in
 inches or feet gets the default of its own units instead (1 in for 10 mm, 0.1 in for 1 mm).
 """
 
+import re
+
 MM_PER_UNIT = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 GRID_DEFAULT_MM = 10.0  # Major Grid Spacing as Fission 180 starts with it
 INCREMENT_DEFAULT_MM = 1.0  # Linear Increment as Fission 180 starts with it
@@ -101,3 +103,30 @@ def store_target(frame, attribute="UnitSystem"):
         return True, found
     except Exception:
         return False, None
+
+
+# -- lengths in a message -------------------------------------------------------------------------
+LENGTH_DIGITS = {"mm": 2, "cm": 3, "m": 4, "in": 3, "ft": 4}  # (browser_core.length_text's)
+_MM_TEXT = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?) mm\b")
+
+
+def length_in(mm, unit):
+    """A length (mm) as a value box of a design in `unit` shows it: "0.394 in", "25.4 mm"."""
+    places = LENGTH_DIGITS.get(unit, 2)
+    text = ("%." + str(places) + "f") % (float(mm) / MM_PER_UNIT.get(unit, 1.0))
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    if text in ("-0", ""):
+        text = "0"
+    return "%s %s" % (text, unit)
+
+
+def mm_texts_in(text, unit):
+    """A message's lengths written in millimetres ("the hole (25.40 mm) must be ...") in the
+    design's unit, as its value boxes show them ("1 in"); unchanged in a millimetre design.
+    The PLASTIC dialogs' cores write their messages in mm (bug hunt 2026-12-18: an inch
+    design's Boss said "25.40 mm" for the 1 in typed)."""
+    if not text or unit == "mm" or unit not in MM_PER_UNIT or " mm" not in text:
+        return text
+    return _MM_TEXT.sub(lambda m: length_in(float(m.group(1)), unit), text)
+

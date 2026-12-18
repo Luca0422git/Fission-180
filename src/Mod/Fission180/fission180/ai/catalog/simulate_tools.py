@@ -42,6 +42,10 @@ def _study():
     return string("the study's id or name (default: the newest study)")
 
 
+def _load_case():
+    return string("the load case it belongs to (name; default: the study's active one)")
+
+
 def _picks(description):
     return array(free_object("a pick on a body (see the tool's description)"), description, 1)
 
@@ -165,6 +169,7 @@ define(
     schema(
         {
             "study": _study(),
+            "load_case": _load_case(),
             "kind": enum(CONSTRAINT_KINDS, "the kind of constraint"),
             "on": _picks("where it holds"),
             "x": {
@@ -239,6 +244,7 @@ define(
     schema(
         {
             "study": _study(),
+            "load_case": _load_case(),
             "kind": enum(LOAD_KINDS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
@@ -439,6 +445,12 @@ define(
                             "maximum": 10,
                             "description": "separation's friction coefficient (0: none)",
                         },
+                        "penetration": {
+                            "type": "string",
+                            "enum": ["symmetric", "unsymmetric"],
+                            "description": "separation / rough: symmetric (default) keeps "
+                            "either body out of the other, unsymmetric only the second",
+                        },
                     },
                     "required": ["bodies", "type"],
                 },
@@ -462,6 +474,37 @@ define(
             {"contacts": [{"bodies": ["Lid", "Box"], "type": "separation"}]},
             "the lid may lift off the box",
         ),
+    ],
+)
+
+define(
+    "load_case",
+    "Load case",
+    "simulate",
+    "SIMULATION > SETUP browser > Load Case (right-click)",
+    "Fusion's load cases: one Static Stress study can hold several sets of constraints and "
+    "loads (load cases) that share its bodies, materials, contacts and mesh; solve_study "
+    "solves every one, study_results answers one at a time. action: list (the cases, which "
+    "is active, their constraints and loads), new (an empty case, made active: add_constraint "
+    "and add_load then go into it), clone (a copy of load_case with its constraints and "
+    "loads), rename (load_case to name), delete (load_case with its items; a study keeps "
+    "one), activate (load_case becomes the active one: the window's setup and results show "
+    "it). " + STUDY_HELP,
+    schema(
+        {
+            "study": _study(),
+            "action": enum(
+                ("list", "new", "clone", "rename", "delete", "activate"), "what to do"
+            ),
+            "load_case": string("the load case (name or id; default: the active one)"),
+            "name": string("new / clone / rename: its name (default: Load Case N)"),
+        },
+        ["action"],
+    ),
+    title_fn=lambda a: "AI: %s load case" % str(a.get("action", "")).capitalize(),
+    examples=[
+        example({"action": "new", "name": "Lifted"}, "a second load case"),
+        example({"action": "list"}, "the load cases"),
     ],
 )
 
@@ -516,11 +559,14 @@ define(
     'target: "lowest safety factor 1.4 at (x, y, z) on Body1: below 2"; below 1 the part '
     "would bend for good), Solver Data (mesh quality, how long the solve took) and, after "
     "adaptive refinement, the Convergence Plot's numbers. out_of_date: changed since the "
-    "solve. results: only these keys. With several studies and none given it lists them. "
+    "solve. results: only these keys. With several studies and none given it lists them. A "
+    "study with several load cases answers the active one's (or load_case's) and lists them "
+    "(load_cases). "
     "study_probe reads values at points, on faces and on a section. " + STUDY_HELP,
     schema(
         {
             "study": _study(),
+            "load_case": string("which load case's results (name; default: the active one)"),
             "target": positive("the safety factor the part should reach", default=2.0),
             "results": array(enum(RESULT_KEYS), "only these results (default: all)", 1),
         }

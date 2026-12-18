@@ -13,6 +13,7 @@ Push on part of the model in a study (Fusion's structural loads). kind: force (N
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
+| `load_case` | string |  |  |  | the load case it belongs to (name; default: the study's active one) |
 | `kind` (required) | `force` \| `pressure` \| `moment` \| `bearing` \| `remote_force` |  |  |  | the kind of load |
 | `on` (required) | array of objects |  |  | at least 1 item(s) | where it pushes |
 | `magnitude` (required) | number | mm |  |  | N (force, bearing, remote_force), MPa (pressure) or N mm (moment) |

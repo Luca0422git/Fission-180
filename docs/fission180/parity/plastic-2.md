@@ -103,7 +103,7 @@ item 11).
 | Rule values (L9) | Lip Width = Thickness / 2, Lip Height = Reveal Height, Clearance and Clearance Height = Clearance, drafts = Draft Angle; they follow the rule until typed. |
 | Manipulators | Arrows with value boxes: Lip Height and Lip Width. |
 | Timeline | One step "Lip N" in the picked edges' body; the other body's change is a hidden follower step. Double-click edits. |
-| Refusals | A lip / groove as wide as the wall or wider ("must be less than the wall (2.00 mm) at the selected edges": no shoulder would be left, and the groove would cut the other body's wall through), edges not on one flat face, edges that do not join, drafts that close the section, Lip And Groove with no touching body ("or use Lip alone"). |
+| Refusals | A Lip Width (or a Groove alone's Groove Width) as wide as the wall or wider leaves no shoulder and its groove would cut the other body's wall through: since the bug hunt of 2026-12-18 it is held at the largest width that fits, drafts included (Luca's rule for values past what fits, `value_limits`: the width arrow stops there, a typed number is set to it, the note says "2.5 mm does not fit: limited to 1.99 mm"); refused only when no width fits ("must be less than the wall (2.00 mm) at the selected edges"). Also refused: edges not on one flat face, edges that do not join, drafts that close the section, Lip And Groove with no touching body ("or use Lip alone"). |
 
 How it is built: the picked chain is offset in the rim's plane (2D offsets with sharp joins)
 to the band of the section, extruded along the pull direction; drafted sides are ruled lofts

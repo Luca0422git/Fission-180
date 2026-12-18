@@ -97,7 +97,7 @@
     }
   ],
   "expect": {
-    "volume": 9041.3072,
+    "volume": 9036.91962,
     "bbox": [
       0.0,
       -0.0,
@@ -109,7 +109,7 @@
     "solids": 1,
     "faces": 24,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4: the closed corner laid flat (sm-flat's unfolder), a 4 mm circle cut where the bends' centre lines cross, folded back",
+    "note": "Re-measured 2026-12-18 (round 3): the relief is now cut straight into the folded corner (sheetmetal_relief, no unfold / refold). Checked by hand on the flat: the closed corner (Tear) laid flat, a 4 mm circle centred where the two bend centre lines cross, (98 + BA/2, 58 + BA/2) with BA = pi/2 (1 + 0.44) = 2.26195, takes 8.29587 mm2 x 1 mm; the result laid flat has lost 8.29587. The earlier refolded cut (9039.36918) took only 3.78837: it was centred on the unfolder's own bend layout, not on the centre lines' crossing. Earlier: measured with FreeCAD 1.1.4: the closed corner laid flat (sm-flat's unfolder), a 4 mm circle cut where the bends' centre lines cross, folded back. Checked through the flat: the circle takes 3.78837 mm2 from the closed corner's flat and the result laid flat has lost 3.78838. Re-measured 2026-12-18: before, the folded-back cut tools failed OpenCASCADE's boolean check and only 0.32890 of the circle was cut (9041.30719, 24 faces)",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

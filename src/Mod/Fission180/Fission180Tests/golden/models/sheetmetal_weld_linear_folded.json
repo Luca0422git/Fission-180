@@ -53,12 +53,12 @@
     {
       "op": "check",
       "expect": {
-        "volume": 2220.66596,
+        "volume": 2220.36688,
         "solids": 1,
         "rel_tol": 1e-06,
         "abs_tol": 0.001,
         "source": "baseline-freecad-1.1.4",
-        "note": "measured with FreeCAD 1.1.4: the Arc Weld corner (2222.67736, the flange's mitred corner) less the slivers between each bend's curved seam and its straight chord, folded back"
+        "note": "measured with FreeCAD 1.1.4: the Arc Weld corner (2222.67736, the flange's mitred corner) less, in each bend, what lies beyond the straight seam (the inner face's chord, cut square through the sheet). Re-measured 2026-12-18 when the cut was built directly in the folded part: the first version (folded back from the flat, 2220.66596) left a sliver on the bends' outside face, which sm_flat_weld_linear_outside (hand-worked) now catches"
       }
     },
     {

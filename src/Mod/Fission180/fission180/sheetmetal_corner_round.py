@@ -14,6 +14,7 @@ import json
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
+from . import merge_faces
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -173,7 +174,7 @@ def build(obj):
     result = round_shape(shape, kind_of(obj), sets_of(obj), thickness)
     if obj.Refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     return result

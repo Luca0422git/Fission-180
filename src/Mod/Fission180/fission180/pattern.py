@@ -35,6 +35,7 @@ import Part
 from . import edge_kind
 from . import pattern_core as core
 from .pattern_core import PatternError
+from . import merge_faces
 
 KINDS = ("rectangular", "circular", "path", "mirror")
 TITLES = {
@@ -1930,7 +1931,7 @@ def combine(base_shape, adds, cuts, refine=True, heavy=False):
         result = result.cut(cuts)
     if refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     return result
@@ -3192,9 +3193,9 @@ class _CountWatch:
 
 
 def _follow_components(doc):
-    """Patterns of components (their count) and captured moves of components that follow a
-    parameter (component_pattern.follow_counts, component_move.follow_formulas). True when
-    something changed."""
+    """Patterns of components (their count), captured moves of components and joint offsets
+    that follow a parameter (component_pattern.follow_counts, component_move.follow_formulas,
+    joints.follow_offset_formulas). True when something changed."""
     changed = False
     try:
         from . import component_pattern
@@ -3208,6 +3209,15 @@ def _follow_components(doc):
         changed = component_move.follow_formulas(doc) or changed
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] component moves not matched: %s\n" % exc)
+    try:  # joints whose offsets follow a parameter: their parts put there again
+        from . import joints
+
+        if joints.assembly(doc) is not None:
+            changed = joints.follow_offset_formulas(doc) or changed
+            changed = joints.follow_limit_formulas(doc) or changed
+            changed = joints.follow_link_formulas(doc) or changed
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] joint offsets not followed: %s\n" % exc)
     return changed
 
 

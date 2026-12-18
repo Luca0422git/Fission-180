@@ -27,6 +27,7 @@ import FreeCAD as App
 from . import bodies, log, modify_bodies, plastic
 from . import plastic_lip_core as core
 from .plastic_snap import assign_shape, follower_execute
+from . import merge_faces
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -229,7 +230,7 @@ def _fused(faces):
         out = faces[0]
         for face in faces[1:]:
             out = out.fuse(face)
-        return _one_face(out.removeSplitter())
+        return _one_face(merge_faces.refined(out))
     except Exception:
         import Part
 
@@ -243,7 +244,7 @@ def _one_face(shape):
             return shape
         faces = shape.Faces
         if len(faces) > 1:
-            faces = shape.removeSplitter().Faces
+            faces = merge_faces.refined(shape).Faces
         if len(faces) == 1:
             return faces[0]
     except Exception:
@@ -718,7 +719,7 @@ def apply(shape, rim, options, made, own):
         note = extra or note
         roles.append(role)
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     r = options.get("root_radius", 0.0)

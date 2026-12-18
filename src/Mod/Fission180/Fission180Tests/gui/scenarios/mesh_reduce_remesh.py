@@ -7,8 +7,8 @@ B  Face Count 300: exactly 300 faces; OK: "Reduce 1" in the timeline, one body.
 C  MESH > Remesh on the reduced body: Density 0.5, Adaptive, Preview: more faces than 300,
    closed, the volume within 2 % of the reduced body's; Uniform: closed, more faces than 300.
    OK: "Remesh 1".
-D  MESH > Smooth: Smoothness 0.5 with Preview: the faces stay, the volume shrinks a little
-   (less than 3 %); OK: "Smooth 1".
+D  MESH > Smooth: Smoothness 0.5 with Preview: the faces stay, the points move, the volume is
+   kept (within 0.5 %: before 2026-12-18 FreeCAD's smoothing shrank it); OK: "Smooth 1".
 E  Timeline double-click Reduce 1: the dialog with Face Count 300; 600, OK: the steps after it
    are worked out again (the remesh and the smooth follow, still closed).
 F  Ctrl+Z: Reduce 1 back at 300 faces; Ctrl+Y: 600.
@@ -182,9 +182,12 @@ def d_check():
     h.check("the faces stay", m.facets(st) == state["faces_before_smooth"], m.facets(st))
     before = state["before_smooth"]
     after = m.volume(st)
-    h.check(
-        "smoothed: a little smaller (under 3 %)", before * 0.97 < after < before, (before, after)
-    )
+    h.check("smoothed: the volume kept (within 0.5 %)", abs(after - before) <= 0.005 * before,
+            (before, after))
+    moved = max(
+        (a.Vector - b.Vector).Length for a, b in zip(st.Mesh.Points, st.Source.Mesh.Points)
+    ) if m.facets(st) == state["faces_before_smooth"] else 0.0
+    h.check("smoothed: the points moved", moved > 1e-3, moved)
     h.task_button("OK")
 
 

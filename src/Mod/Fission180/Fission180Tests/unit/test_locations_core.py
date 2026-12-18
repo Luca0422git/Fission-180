@@ -150,6 +150,32 @@ class Places(unittest.TestCase):
         self.assertIsNone(lc.read_note("not json"))
         self.assertIsNone(lc.read_note('{"user": "x"}'))
 
+    def test_another_window_on_this_computer(self):
+        """A note of this computer blocks when it is another Fission 180 window's that still
+        runs (files bug hunt, 2026-12-18: two windows on one design overwrote each other)."""
+        now = time.time()
+        note = lc.read_note(json.dumps(lc.make_note("LAPTOP", "luca", now - 60, pid=4321)))
+        self.assertEqual(note["pid"], 4321)
+        running = {4321}
+
+        def alive(pid):
+            return pid in running
+
+        self.assertTrue(lc.note_blocks(note, "laptop", now, my_pid=99, alive=alive))
+        self.assertFalse(lc.note_blocks(note, "laptop", now, my_pid=4321, alive=alive))  # mine
+        running.clear()  # that window crashed or closed without its cleanup
+        self.assertFalse(lc.note_blocks(note, "laptop", now, my_pid=99, alive=alive))
+        running.add(4321)
+        self.assertFalse(lc.note_blocks(note, "laptop", now + 13 * 3600, my_pid=99, alive=alive))
+        # a note written before notes named their window: this computer's own, as before
+        old = lc.read_note(json.dumps(lc.make_note("LAPTOP", "luca", now - 60)))
+        self.assertFalse(lc.note_blocks(old, "laptop", now, my_pid=99, alive=alive))
+        # another computer's note blocks whatever its number
+        other = lc.read_note(json.dumps(lc.make_note("DESKTOP", "luca", now - 60, pid=99)))
+        self.assertTrue(lc.note_blocks(other, "laptop", now, my_pid=99, alive=alive))
+        self.assertFalse(lc.same_computer_window(note, None, alive))
+        self.assertFalse(lc.same_computer_window({"pid": "junk"}, 99, alive))
+
     # -- finding the cloud folders
     def test_dropbox(self):
         env = {"APPDATA": r"C:\Users\L\AppData\Roaming", "LOCALAPPDATA": r"C:\L"}

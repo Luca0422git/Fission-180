@@ -2221,6 +2221,12 @@ class SectionPanel(DrawingPanel):
         text = text.strip().upper()
         if self.section is None or not text:
             return
+        owner = drawing.label_owner(self.page, text, but=self.section)
+        if owner:
+            # (two views of one drawing with one letter: which A-A is meant?)
+            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            return
+        self.message.setText("")
         self.section.SectionSymbol = text
         self.section.Label = drawing.section_caption(text)
         drawing.apply_caption(self.section)
@@ -2452,6 +2458,17 @@ class DetailPanel(DrawingPanel):
             if radius < 1e-3:
                 self.message.setText("Move away from the centre to give the circle a size.")
                 return True
+            if not drawing._circle_shows_part(self.parent, self.centre, radius):
+                # (TechDraw made an invalid detail view of such a circle: a red view)
+                self.message.setText(
+                    "The circle shows nothing of the part: click its centre again, over the "
+                    "part's lines."
+                )
+                self.centre = None
+                self.clear_overlay()
+                self.say("Click the centre of the detail circle.")
+                return True
+            self.message.setText("")
             self.radius = radius
             self.clear_overlay()
             self.say("Move the detail view where you want it and click to place it.")
@@ -2493,6 +2510,11 @@ class DetailPanel(DrawingPanel):
         text = text.strip().upper()
         if self.detail is None or not text:
             return
+        owner = drawing.label_owner(self.page, text, but=self.detail)
+        if owner:
+            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            return
+        self.message.setText("")
         self.detail.Reference = text
         self.detail.Label = drawing.detail_caption(self.detail)
         drawing.apply_caption(self.detail)

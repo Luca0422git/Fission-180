@@ -596,9 +596,13 @@ def break_curve(sketch, geo, point):
     """_break_curve, with a point held at the middle of the arc being broken let go first
     and held again only where it is still at a piece's middle (sketch_arc_middle)."""
     from . import sketch_arc_middle
+    from . import sketch_modify_tools
 
     records = sketch_arc_middle.release(sketch, [geo])
-    cuts = _break_curve(sketch, geo, point)
+    # (a spline's or ellipse's pieces keep its fit points, control points or axes)
+    cuts = sketch_modify_tools.keeping_helpers(
+        sketch, geo, lambda: _break_curve(sketch, geo, point)
+    )
     sketch_arc_middle.rehold(sketch, records)
     return cuts
 

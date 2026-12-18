@@ -75,7 +75,7 @@ def formulas(sketch):
             index = int(short[len("Constraints[") : -1])
         except ValueError:
             continue
-        found[index] = parameters_core.from_freecad(expr)
+        found[index] = parameters_core.from_freecad(expr, sketch.Name)
     return found
 
 
