@@ -716,16 +716,15 @@ def _shape_token(shape):
     refused at sizes the old part failed at. The last _KEEP_TOKENS parts are held (so their
     addresses cannot be reused while they are); one that drops out takes its number with it.
     None when the shape gives no hash."""
-    try:
-        code = _hash(shape)
-    except Exception:
+    code = _shape_key(shape)
+    if code is None:
         return None
     tokens = _STATE["tokens"]
     for i, (known_code, known, token) in enumerate(tokens):
         if known_code != code:
             continue
         try:
-            same = known.isSame(shape)
+            same = known is shape or known.isSame(shape)
         except Exception:
             same = False
         if same:

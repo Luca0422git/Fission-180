@@ -15,7 +15,9 @@ number of solids and shells, no more faces than before, makes no new edge shorte
 MICRO (a sliver like the one above), and keeps every crease (an edge between two faces on
 different surfaces: a merge only takes away edges between faces on one surface), each found
 by its middle point among the merged edges (a merge can join a crease with the next piece of
-the same line into one edge), their boxes first, so that it stays quick on big parts.
+the same line into one edge), their boxes first. Only the edges whose middle is gone from the
+merged shape are looked at, and each face's surface key is made once: about 13 ms a merge on
+a plate with 100 rounded holes (206 faces), on top of removeSplitter's own 9 ms.
 
 removeSplitter is only ever run on a copy (splitter()): it changes the edges its input shares
 with its result, and the part it was asked about is often still in use.
@@ -71,22 +73,74 @@ def _faces_by_edge(shape):
     return table
 
 
-def _one_surface(a, b):
-    """True when faces `a` and `b` lie on one surface."""
+def _one_surface(a, b, keys=None):
+    """True when faces `a` and `b` lie on one surface. `keys`: a cache of surface keys."""
     from . import fillet_robust
 
     try:
-        key_a, key_b = fillet_robust._surface_key(a), fillet_robust._surface_key(b)
+        key_a, key_b = _key_of(a, keys), _key_of(b, keys)
         if key_a is None or key_b is None:
+            return False
+        if key_a[0] != key_b[0]:
             return False
         if key_a == key_b and len(key_a) > 1:
             return True
-        if key_a[0] != key_b[0]:
-            return False
-        # (numbers a hair apart past the key's rounding, or a surface the key does not say)
+        # (keys apart: the points of one on the other tell. Not the keys' numbers alone: on
+        # the lofted sheet metal goldens that called merges wrong that removeSplitter had
+        # right, 46 faces for 38)
         return fillet_robust._same_surface(a, b) and fillet_robust._same_surface(b, a)
     except Exception:
         return False
+
+
+def _creases_among(shape, edges):
+    """The creases among `edges` (of `shape`): their faces found in one pass over the part's
+    faces, the surfaces compared only for those."""
+    if not edges:
+        return []
+    wanted = {}
+    for edge in edges:
+        wanted.setdefault(edge.hashCode(), []).append([edge, []])
+    for face in shape.Faces:
+        for edge in face.Edges:
+            for entry in wanted.get(edge.hashCode(), ()):
+                if entry[0].isSame(edge) and not any(f.isSame(face) for f in entry[1]):
+                    entry[1].append(face)
+    found = []
+    keys = {}  # face hash -> [(face, its surface key)]: each face's key made once
+    for bucket in wanted.values():
+        for edge, faces in bucket:
+            if len(faces) == 2 and not _one_surface(faces[0], faces[1], keys):
+                found.append(edge)
+    return found
+
+
+def _key_of(face, keys):
+    from . import fillet_robust
+
+    if keys is None:
+        return fillet_robust._surface_key(face)
+    bucket = keys.setdefault(face.hashCode(), [])
+    for known, key in bucket:
+        if known.isSame(face):
+            return key
+    key = fillet_robust._surface_key(face)
+    bucket.append((face, key))
+    return key
+
+
+def _is_crease(shape, edge):
+    """True when `edge` of `shape` lies between two faces on different surfaces."""
+    import Part
+
+    try:
+        faces = []
+        for face in shape.ancestorsOfType(edge, Part.Face):
+            if not any(face.isSame(f) for f in faces):
+                faces.append(face)
+    except Exception:
+        return True  # (not told: kept as one, so that the merge must keep it)
+    return len(faces) == 2 and not _one_surface(faces[0], faces[1])
 
 
 def creases(shape):
@@ -136,10 +190,10 @@ def _kept(before, after):
             return False
         if len(after.Faces) > len(before.Faces):
             return False
-        old = set()
+        old = {}
         for edge in before.Edges:
             try:
-                old.add(_point_key(_middle(edge)))
+                old.setdefault(_point_key(_middle(edge)), []).append(edge)
             except Exception:
                 continue
         edges = after.Edges
@@ -161,12 +215,20 @@ def _kept(before, after):
                     return False  # (a new sliver of an edge)
             if key is not None:
                 middles.setdefault(key, []).append(edge)
-        needed = creases(before)
+        # only an edge whose middle is not a middle of the merged edges can be a crease that
+        # went (or one joined with the next piece of its line): their faces are looked up,
+        # not every edge's (that made a Press Pull on 100 rounded holes 0.25 s slower)
+        gone = [
+            edge
+            for key, group in old.items()
+            if key not in middles
+            for edge in group
+            if not _degenerated(edge)
+        ]
+        needed = _creases_among(before, gone)
         boxes = None
         for crease in needed:
             point = _middle(crease)
-            if _point_key(point) in middles:
-                continue
             if boxes is None:
                 boxes = []
                 for edge in edges:
