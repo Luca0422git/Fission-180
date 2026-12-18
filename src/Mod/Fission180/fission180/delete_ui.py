@@ -48,7 +48,11 @@ class DeleteCommand:
 
 def run():
     if _in_sketch():
-        Gui.runCommand("Std_Delete")  # sketch curves, with FreeCAD's sketch delete
+        # sketch curves: as Del in the sketch does (one projected curve of a face alone, a
+        # point held at an arc's middle as one constraint), the rest FreeCAD's sketch delete
+        from . import sketch_mode
+
+        sketch_mode.delete_in_sketch()
         return
     doc = App.ActiveDocument
     if doc is None:
