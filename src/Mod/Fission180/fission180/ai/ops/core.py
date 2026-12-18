@@ -627,6 +627,10 @@ class Builder:
                 raise BuildError("edit %r: cannot set %r on a %s step" % (step["target"], key, op))
             setattr(target, prop, value)
         self.doc.recompute()
+        from fission180 import timeline_ops
+
+        if timeline_ops.mend_drafts(self.doc):  # a Draft the change broke (drafting.mend)
+            self.doc.recompute()
         broken = [o.Label for o in self.body.Group if "Invalid" in list(getattr(o, "State", []))]
         if broken:
             raise BuildError(

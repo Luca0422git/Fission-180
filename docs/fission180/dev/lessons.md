@@ -151,7 +151,9 @@ test there only checks that the border is asked for.
   (2026-12-17, the pictures dragged past the limit, `live_stop.py`) Two rounds of inside
   corners that overlap (two bosses' feet 10 mm apart, rounded 9 mm) build, so "two bands on one
   face must not cross" holds only for outside edges; OpenCASCADE drafts a cylinder past its
-  point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept.
+  point into an hourglass (two cones meeting at a point) that `isValid()` and `check()` accept
+  (`drafting.past_point` refuses it in every way a draft is built since that day: a face whose
+  cone radius changes sign between its two ends).
   Every picture's `trouble()` is also run at sizes the step built (golden `live_blend_expect`,
   `live_shapes_check`, `live_stop_check`'s "short"): a picture may stop late, never early.
 - **OpenCASCADE's offsets turn a round wall inside out and call the result valid.**
@@ -299,6 +301,20 @@ test there only checks that the border is asked for.
   scenario from the replay's checkpoint (`FISSION180_REPLAY_CHECKPOINTS` / `_FROM`) wrapping
   the routes with timed log lines found it in one run; the part written with `exportBrep`
   gave the same builds headless (`fillet_search_builds_check`, counts, not seconds).
+- **OpenCASCADE's draft can loop where two drafted surfaces meet.** (2026-12-17) A cylinder
+  drafted Symmetric about its middle never came back at 2.5, 3.5, 13, 27, 40 deg... (gdb:
+  `Draft_Modification::Perform` in `IntPatch_ImpImpIntersection`, two cones mirrored about the
+  plane), while 3, 39, 42 deg took 0.1 s: a freeze at scattered values that a few spot checks
+  miss. Found by sweeping the value (90 angles, one FreeCAD per batch, a watchdog that kills it
+  and goes on after the value that hung); fixed by never asking for that intersection (each
+  side drafted on its own half of the part, `drafting._by_halves`). A watchdog must kill
+  FreeCAD's whole process group: `setsid cmd &` can fork, so `$!` is not FreeCAD and the
+  "timed out" FreeCAD keeps spinning (16 of them slowed every other test here); Python's
+  `Popen(..., start_new_session=True)` and `os.killpg` do it right.
+- **FreeCAD's Draft can give a broken solid and say "Up-to-date".** (2026-12-17) A prism's foot
+  drafted out past the rim of its base: `State` Up-to-date, the volume even right,
+  `isValid()` False. A check of a step that FreeCAD made must look at its shape, not only its
+  state (`drafting._broken`, the Draft dialog's `_sound`).
 - A profiler stopped by `signal.alarm` must raise a **BaseException**: the code under test
   catches `Exception` everywhere, swallowed the stop and ran on.
 - OpenCASCADE costs to know: `Shape.isInside` builds a classifier of the whole solid on **every
