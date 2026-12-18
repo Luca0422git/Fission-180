@@ -35,15 +35,16 @@ on the body's XY plane (z = 0).
 7 Saved and opened again: the included curves and the 3D line are there, still the sketch's,
   and still follow the part (made 12 high).
    FreeCAD 1.1.4 loses the names of a pad's top corner and upright edges when it is made
-  taller (its own projections lose them too): found again by their number (4, 7). Picked
-  again, such an element is linked again in its place (7).
-8 A lost element whose number now names another kind of element keeps its curves where they
-  were; one whose number names the same kind is found again there.
+  taller (its own projections lose them too): found again where they were (refind.py, 4,
+  7), so picking the corner again adds nothing. One not found for sure (nothing remembered
+  about it), picked again, is linked again in its place (7).
+8 A lost element nothing is remembered about (here its number names another kind of element
+  now) keeps its curves where they were; one remembered is found again (the only one like
+  it).
 9 A design saved before (a sketch with an old flattened Include 3D Geometry and 3D curves
   without ties) opens the same: nothing added, no Included Curves made.
 """
 
-import math
 import os
 import tempfile
 
@@ -380,7 +381,7 @@ def check_follow(d, obj, made, height, step):
         "%s the top edge is %g up" % (step, height),
     )
     # FreeCAD 1.1.4 loses the name of the top corner of a pad made taller ("?Vertex10"), for
-    # its own projections too: found again by its number (the same kind of element there)
+    # its own projections too: found again where it was (refind.py)
     corner = inc.element(*n["top_corner"]).Point
     _print(
         abs(corner.z - height) < EXACT
@@ -527,15 +528,37 @@ def check_reopen(d, height):
     d.cyl = doc.getObject("Cyl")
     d.body = d.chamfer.getParentGeoFeatureGroup()
     check_follow(d, obj, made, height, "7")
-    # picked again, an element FreeCAD lost the name of (found again by its number) is
-    # linked again in its place, not brought in twice
+    # the elements FreeCAD lost the names of were found again where they were: picking the
+    # corner again adds nothing
+    from fission180 import curves
+
     n = d.names()
     count = len(obj.Shape.Edges)
+    _print(
+        not any(s.startswith("?") for _k, _o, s in inc.links(obj)),
+        "7 the elements FreeCAD lost the names of: found again where they were",
+        inc.links(obj),
+    )
+    again = inc.include(sk, *n["top_corner"])
+    _print(
+        again == 0 and len(obj.Shape.Edges) == count and len(inc.links(obj)) == 5,
+        "7 the corner picked again: in already",
+        (inc.links(obj), again),
+    )
+    # one not found for sure (nothing remembered about it), picked again: linked again in its
+    # place, not brought in twice
+    corner = inc.links(obj)[2][2]
+    obj.Elements = [(o, "?" + s if k == 2 else s) for k, o, s in inc.links(obj)]
+    setattr(obj, curves.MEMORY, "")
+    obj.recompute()
     lost = [s for _k, _o, s in inc.links(obj) if s.startswith("?")]
     again = inc.include(sk, *n["top_corner"])
     _print(
-        again == 1 and len(obj.Shape.Edges) == count and len(inc.links(obj)) == 5,
-        "7 the corner picked again: linked again in its place",
+        lost == ["?" + corner]
+        and again == 1
+        and len(obj.Shape.Edges) == count
+        and len(inc.links(obj)) == 5,
+        "7 a corner not found for sure, picked again: linked again in its place",
         (lost, inc.links(obj), again),
     )
     _print(
@@ -571,16 +594,16 @@ def check_lost():
     after = obj.Shape.Edges
     _print(
         len(after) == 2 and all(any(_same_edge(a, b) for b in after) for a in before),
-        "8 a lost element whose number names another kind of element now: kept where it was",
+        "8 a lost element nothing is remembered about: kept where it was",
         (len(after), list(obj.Pieces)),
     )
-    # its number names an element like it: found again there
+    # remembered (the only one like it): found again
     obj.Elements = [(cyl, "?" + side)]
     cyl.Height = 12
     doc.recompute()
     _print(
         any(all(abs(v.Point.z - 12) < EXACT for v in e.Vertexes) for e in obj.Shape.Edges),
-        "8 ...one whose number names the same kind of element: found again there",
+        "8 ...one remembered: found again (the only one like it)",
         [_zs(e) for e in obj.Shape.Edges],
     )
     App.closeDocument(doc.Name)

@@ -732,6 +732,20 @@ def problem(obj, broken_before=None):
                 )
         except Exception:
             pass
+        # a projected curve whose edge was lost and not found again for sure (picks.py)
+        # stays frozen where it was: FreeCAD says nothing (the sketch is up to date)
+        try:
+            from . import picks
+
+            frozen = picks.lost_projected(obj)
+        except Exception:
+            frozen = []
+        if frozen:
+            return "warning", (
+                "Lost a reference to %s: its projected curve stays where it was. "
+                "Edit the sketch, delete that curve and project the edge again."
+                % ", ".join(frozen[:3])
+            )
     for prop, kind in _link_props(obj):
         if "Sub" not in kind or prop in CHAIN_PROPS:
             continue

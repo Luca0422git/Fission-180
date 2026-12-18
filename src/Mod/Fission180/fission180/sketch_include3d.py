@@ -128,10 +128,13 @@ class IncludedCurves:
 
     FreeCAD 1.1.4 loses the name of some elements when the part changes, for its own
     projections too (parity/sketch.md: an upright edge or a top corner of a pad made taller
-    becomes "?Edge5"). Fusion follows them. Here an element FreeCAD lost is found again by
-    its old number when the element there now is of the same kind and gives as many edges
-    of the same kinds as before (a change of size keeps the numbers); otherwise its curves
-    stay where they were (as FreeCAD keeps a lost projection) and the Report view says so."""
+    becomes "?Edge5"). Fusion follows them. Here where each picked element is gets remembered
+    after every good compute (curves.remember), and an element FreeCAD lost is found again by
+    refind.py's rule (the same kind, facing the same way, and only when there is no doubt
+    which one it is: curves.refind); otherwise its curves stay where they were (as FreeCAD
+    keeps a lost projection) and the Report view says so. (Until 2026-12-18 the element at
+    the lost name's number was taken when it was of the same kind: after an edit that
+    renumbered them, another edge of the same kind.)"""
 
     def __init__(self, obj):
         obj.Proxy = self
@@ -169,25 +172,20 @@ class IncludedCurves:
     def execute(self, obj):
         import Part
 
-        shapes, counts, lost, renumbered = [], [], [], []
+        from . import curves
+
+        if any(sub.startswith("?") for _k, _o, sub in links(obj)):
+            curves.refind(obj, ("Elements",))  # found again where it was (refind.py)
+        shapes, counts, lost = [], [], []
         to_local = _to_container(obj)
         before = parts(obj) or {}
         for k, linked, sub in links(obj):
             found = _pieces_of(linked, sub, to_local)
-            if found is None and sub.startswith("?"):
-                found = _same_number(linked, sub, to_local, before.get(k))
-                if found is not None:
-                    renumbered.append("%s.%s" % (getattr(linked, "Label", "?"), sub.lstrip("?")))
             if found is None:
                 found = list(before.get(k, []))
                 lost.append("%s.%s" % (getattr(linked, "Label", "?"), sub.lstrip("?")))
             shapes += found
             counts.append(len(found))
-        if renumbered:
-            log(
-                "Include 3D Geometry: FreeCAD lost the name of %s; found again by its number"
-                % ", ".join(renumbered[:5])
-            )
         if lost:
             warn(
                 "Include 3D Geometry: %s not found on the changed part: kept where it was "
@@ -196,6 +194,8 @@ class IncludedCurves:
         if list(getattr(obj, PIECES, []) or []) != counts:
             setattr(obj, PIECES, counts)
         obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
+        if not lost:
+            curves.remember(obj, ("Elements",))  # where each one is, for the next edit
 
 
 def _pieces_of(linked, sub, to_local):
@@ -209,27 +209,6 @@ def _pieces_of(linked, sub, to_local):
     if to_local is not None:
         shape.transformShape(to_local)
     return pieces(shape)
-
-
-def _kind(piece):
-    from . import edge_kind
-
-    if piece.ShapeType == "Vertex":
-        return "vertex"
-    return edge_kind.kind(piece)
-
-
-def _same_number(linked, sub, to_local, old):
-    """The pieces of the element at the number FreeCAD lost ("?Edge5": Edge5 now) when they
-    are like the ones before (as many, the same kinds, in order), else None."""
-    if not old:
-        return None
-    found = _pieces_of(linked, sub.lstrip("?"), to_local)
-    if found is None or len(found) != len(old):
-        return None
-    if [_kind(p) for p in found] != [_kind(p) for p in old]:
-        return None
-    return found
 
 
 def parts(obj):
@@ -431,7 +410,7 @@ def include(sketch, obj, sub):
         and _same_place(built.get(k, []), local)
     ]
     if again:
-        # an element whose name FreeCAD lost (found again by its number), picked again: it
+        # an element whose name FreeCAD lost (not found again for sure), picked again: it
         # is linked again in its place (its number in the list stays: the 3D points tied
         # to it stay tied), not brought in twice
         found.Elements = [(o, sub if k == again[0] else s) for k, o, s in flat]
