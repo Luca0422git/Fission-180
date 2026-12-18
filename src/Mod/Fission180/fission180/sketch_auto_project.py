@@ -130,9 +130,10 @@ def auto_curves_left(sketch):
 
 def missing_edges(sketch, obj, sub):
     """(edges of the part's element `sub` of `obj` ("FaceN": its edges, "EdgeN": itself)
-    that the sketch does not have yet, how many it has). An edge is in the sketch when it
-    is referenced itself or lies on an edge of a projected face or edge (Auto project took
-    the face from an earlier step, sketch_ui._earliest: the same edges under other names).
+    that the sketch does not have yet, how many it has; a seam is neither). An edge is in
+    the sketch when it is referenced itself or lies on an edge of a projected face or edge
+    (Auto project took the face from an earlier step, sketch_ui._earliest: the same edges
+    under other names).
     ([], 0) for anything else."""
     try:
         shape = obj.Shape
@@ -148,6 +149,11 @@ def missing_edges(sketch, obj, sub):
             names = [sub]
         else:
             return [], 0
+        # (no seam: a round face's line where it meets itself is no edge in Fusion; seam_edges)
+        from . import seam_edges
+
+        seams = seam_edges.hidden_of(obj)
+        names = [n for n in names if int(n[4:]) not in seams]
         known = []  # edges the sketch has: (object, edge shape)
         for ref_obj, subs in sketch.ExternalGeometry:
             for ref in subs:
