@@ -11,24 +11,35 @@ takes 21 s at 18,000 faces. This one is exact and takes seconds:
    test below ("which side of this plane", "which way round") is computed exactly with
    Python's integers. Ordinary floating point decides first and the exact sum is only done
    when the floating-point answer is too close to call.
-2. Pairs of triangles whose boxes meet are found on a grid (numpy), most are dropped by a
-   plane-side test, and each pair left is intersected: a segment where the two cross, or,
-   for triangles in one plane, the other's edges inside each. Every new point is an edge of
-   one mesh meeting a plane (or a line) of the other: a fraction of integers, kept exact and
-   looked up by its value, so the same point found from both sides (or found twice in a
-   corner case) is one point.
-3. Each triangle that was cut is split along its segments (a constrained triangulation in
-   its own plane: points inserted, segments forced in by flipping edges), and each mesh edge
-   gets the same new points on both of its triangles, so nothing opens between them.
-4. The pieces of each mesh between cut lines are grouped; one generalized winding number
-   per group says whether it is inside the other body. Pieces in a plane of the other body
-   are kept once (same side) or dropped (opposite sides) as the operation needs.
-5. The result is checked: every edge must have as many triangles going one way as the other
+2. Facets of no area (corners in a line) are taken out first: the facet across their
+   longest side is split at their middle corner, so the body stays closed.
+3. Pairs of triangles whose boxes meet are found on a grid (numpy): one of each body, and two
+   of one body that share no edge (a body that cuts itself, or two shells that touch); most
+   are dropped by plane-side and view tests, and each pair left is intersected: a segment
+   where the two cross, or, for triangles in one plane, the other's edges inside each. Every
+   new point is an edge meeting a plane (or a line): a fraction of integers, kept exact and
+   looked up by its value, so the same point found from both sides is one point. Where two
+   cut lines cross inside a triangle (three surfaces meet) that point is made too and goes
+   into the three triangles.
+4. Each triangle that was cut is split along its segments (a constrained triangulation in
+   its own plane: points inserted, segments forced in by flipping edges, then Delaunay flips
+   against slivers), and each mesh edge gets the same new points on both of its triangles,
+   so nothing opens between them.
+5. Every piece lies between two places; what matters is each body's winding number in front
+   of it and behind it (the "stack": the piece's own triangle and those of either body in
+   its plane over it; behind = in front + how many of each body it crosses, facing which
+   way). A place is inside a body where its winding number is above 0, so a body that
+   overlaps itself counts once and its inner walls go. A piece is kept where the result is
+   inside on one side only (facing out), once per stack. Pieces between cut lines (where
+   surfaces cross) with the same stack are one group, decided once: by generalized winding
+   numbers when there are few groups and the point is clearly away from every surface,
+   else by exact rays (signed crossings), all groups at once through a grid of the
+   triangles seen along the ray.
+6. The result is checked: every edge must have as many triangles going one way as the other
    (a closed body). Anything else raises BooleanError and Combine tries another way.
 
 The surfaces away from the cut keep their triangles and points exactly; the new points are
-rounded to the nearest float only at the end. Bodies that cut themselves are not supported
-(BooleanError). Spec: docs/fission180/parity/mesh.md, Separate, Combine."""
+rounded to the nearest float only at the end. Spec: docs/fission180/parity/mesh.md, Separate, Combine."""
 
 import math
 from collections import deque
@@ -38,13 +49,19 @@ import numpy as np
 
 OPERATIONS = ("Join", "Cut", "Intersect")
 
-OUT, IN, SAME, OPPOSITE = 0, 1, 2, 3
-_KEEP = {
-    # operation: ({labels kept from the target}, {labels kept from the tool}, tool reversed)
-    "Join": ({OUT, SAME}, {OUT}, False),
-    "Intersect": ({IN, SAME}, {IN}, False),
-    "Cut": ({OUT, OPPOSITE}, {IN}, True),
-}
+WINDING_GROUPS = 64  # more groups of pieces than this are told inside or outside by rays
+
+
+def _inside(operation, winding):
+    """Whether a place with these winding numbers (target, tool) is inside the result: a
+    place is inside a body where its winding number is above 0 (a body that overlaps itself
+    counts once)."""
+    a, b = winding[0] > 0, winding[1] > 0
+    if operation == "Join":
+        return a or b
+    if operation == "Intersect":
+        return a and b
+    return a and not b
 
 
 class BooleanError(Exception):
@@ -153,19 +170,29 @@ class _Engine:
         # a facet with two corners in one place (two points of one value) encloses nothing:
         # left out (the body stays closed without it)
         whole = [not (t[0] == t[1] or t[1] == t[2] or t[0] == t[2]) for t in self.T]
-        if not all(whole):
-            keep = np.array(whole, dtype=bool)
-            self.ma = int(keep[: self.ma].sum())
-            self.F = self.F[keep]
-            self.T = [t for t, w in zip(self.T, whole) if w]
-            if not self.ma or self.ma == len(self.T):
-                raise BooleanError("a body has no faces")
+        parts = [
+            [t for t, w in zip(self.T[: self.ma], whole[: self.ma]) if w],
+            [t for t, w in zip(self.T[self.ma :], whole[self.ma :]) if w],
+        ]
+        for part in parts:
+            if not part or not is_closed(np.array(part, dtype=np.int64)):
+                raise BooleanError("a body is not closed")
+        # facets of no area (corners in a line): the facet across their longest side is
+        # split at the middle corner instead, so they go and the body stays closed
+        parts = [self._unflatten(part) for part in parts]
+        self.ma = len(parts[0])
+        self.T = parts[0] + parts[1]
         if not is_closed(np.array(self.T, dtype=np.int64)):
             raise BooleanError("a body is not closed")
+        self.F = np.array(self.T, dtype=np.int64)  # (point numbers from here on)
+        self.P = self._floats()
         self._planes = {}
-        self.cons = {}  # triangle -> [(p, q)] segments to keep as edges
-        self.copl = {}  # triangle -> [triangles of the other mesh in its plane]
+        self.cons = {}  # triangle -> [(p, q, cut)] segments to keep as edges (cut: where
+        # two surfaces cross, not an edge of a triangle in the same plane)
+        self.copl = {}  # triangle -> [triangles in its plane that overlap it]
+        self.crossed = [False, False]  # a mesh cuts itself (or overlaps itself in a plane)
         self.on_edge = {}  # (mesh, lo id, hi id) -> {point ids on that edge}
+        self.extra = {}  # triangle -> {points inside it where two of its cut lines cross}
         self._last = 0.0
 
     # -- bookkeeping --------------------------------------------------------------------
@@ -198,90 +225,139 @@ class _Engine:
             self._planes[t] = found
         return found
 
+    def _flat(self, t):
+        a, b, c = (self.hom[p] for p in t)
+        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+        return uy * vz == uz * vy and uz * vx == ux * vz and ux * vy == uy * vx
+
+    def _unflatten(self, tris):
+        """The facets with their corners in a line removed: (x, y, m), m between x and y,
+        and the facet across x-y, (y, x, w), become (y, m, w) and (m, x, w); the same edges
+        are left open, nothing moves."""
+        for _round in range(64):
+            flat = [i for i, t in enumerate(tris) if self._flat(t)]
+            if not flat:
+                return tris
+            tris = list(tris)
+            alive = [True] * len(tris)
+            edge = {}
+            for i, t in enumerate(tris):
+                for k in range(3):
+                    edge[(t[k], t[(k + 1) % 3])] = i
+            for i in flat:
+                if not alive[i]:
+                    continue
+                x, y, mid = self._ends(tris[i])
+                j = edge.get((y, x))
+                if j is None or j == i or not alive[j]:
+                    continue
+                w = [p for p in tris[j] if p != x and p != y]
+                if len(w) != 1:
+                    continue
+                alive[i] = alive[j] = False
+                for new in ((y, mid, w[0]), (mid, x, w[0])):
+                    if len(set(new)) == 3:
+                        tris.append(new)
+                        alive.append(True)
+                        for k in range(3):
+                            edge[(new[k], new[(k + 1) % 3])] = len(tris) - 1
+            tris = [t for t, a in zip(tris, alive) if a]
+        raise BooleanError("a body has facets of no area that could not be taken out")
+
+    def _ends(self, t):
+        """A facet with its corners in a line turned round to (end, end, middle)."""
+        pts = [self.hom[p] for p in t]
+        axis = max(range(3), key=lambda i: max(q[i] for q in pts) - min(q[i] for q in pts))
+        order = sorted(range(3), key=lambda k: pts[k][axis])
+        m = order[1]
+        return t[(m + 1) % 3], t[(m + 2) % 3], t[m]
+
     # -- 1. pairs of triangles that may meet ---------------------------------------------
     def _pairs(self):
+        """Pairs (i, j) of triangles that may share more than a point: one of each mesh,
+        and two of one mesh that share no edge (a body that cuts itself)."""
         P, F, ma = self.P, self.F, self.ma
-        tri = P[F]  # (n, 3, 3)
+        tri = P[F]
         lo, hi = tri.min(axis=1), tri.max(axis=1)
-        la, ha, lb, hb = lo[:ma], hi[:ma], lo[ma:], hi[ma:]
-        glo = np.maximum(la.min(axis=0), lb.min(axis=0))
-        ghi = np.minimum(ha.max(axis=0), hb.max(axis=0))
-        if np.any(glo > ghi):
-            return np.zeros(0, np.int64), np.zeros(0, np.int64)
-        sa = np.nonzero(np.all(la <= ghi, axis=1) & np.all(ha >= glo, axis=1))[0]
-        sb = np.nonzero(np.all(lb <= ghi, axis=1) & np.all(hb >= glo, axis=1))[0]
-        if not len(sa) or not len(sb):
-            return np.zeros(0, np.int64), np.zeros(0, np.int64)
-        ext = np.concatenate([(ha[sa] - la[sa]).max(axis=1), (hb[sb] - lb[sb]).max(axis=1)])
-        size = float(np.median(ext))
-        span = float((ghi - glo).max())
-        if size <= 0:
-            size = span if span > 0 else 1.0
-        size = max(size, span / 512.0) if span > 0 else size
-        dims = np.maximum(1, np.floor((ghi - glo) / size).astype(np.int64) + 1)
+        a, b = np.arange(ma), np.arange(ma, len(F))
+        found = [_box_pairs(lo, hi, a, b, False)]
+        found.append(_box_pairs(lo, hi, a, a, True))
+        found.append(_box_pairs(lo, hi, b, b, True))
+        ia = np.concatenate([f[0] for f in found])
+        ib = np.concatenate([f[1] for f in found])
+        if not len(ia):
+            return ia, ib
+        def share(ia, ib):
+            Fi, Fj = F[ia], F[ib]
+            si = np.zeros(Fi.shape, dtype=bool)  # corner k of i is a corner of j
+            sj = np.zeros(Fj.shape, dtype=bool)
+            for k in range(3):
+                for m in range(3):
+                    eq = Fi[:, k] == Fj[:, m]
+                    si[:, k] |= eq
+                    sj[:, m] |= eq
+            return si, sj
 
-        def cells(l, h):
-            c0 = np.clip(np.floor((l - glo) / size).astype(np.int64), 0, dims - 1)
-            c1 = np.clip(np.floor((h - glo) / size).astype(np.int64), 0, dims - 1)
-            return c0, c1 - c0 + 1
-
-        def expand(ids, c0, n):
-            count = n[:, 0] * n[:, 1] * n[:, 2]
-            owner = np.repeat(np.arange(len(ids)), count)
-            start = np.repeat(np.cumsum(count) - count, count)
-            local = np.arange(int(count.sum())) - start
-            nx, ny = n[owner, 0], n[owner, 1]
-            dx = local % nx
-            dy = (local // nx) % ny
-            dz = local // (nx * ny)
-            cx, cy, cz = c0[owner, 0] + dx, c0[owner, 1] + dy, c0[owner, 2] + dz
-            return (cx + dims[0] * (cy + dims[1] * cz)), ids[owner]
-
-        c0a, na = cells(la[sa], ha[sa])
-        c0b, nb = cells(lb[sb], hb[sb])
-        big_a = na.prod(axis=1) > 64
-        big_b = nb.prod(axis=1) > 64
-        ka, ta = expand(sa[~big_a], c0a[~big_a], na[~big_a])
-        kb, tb = expand(sb[~big_b], c0b[~big_b], nb[~big_b])
-        found_a, found_b = [], []
-        if len(ka) and len(kb):
-            order = np.argsort(kb, kind="stable")
-            kb, tb = kb[order], tb[order]
-            first = np.searchsorted(kb, ka, side="left")
-            last = np.searchsorted(kb, ka, side="right")
-            count = last - first
-            owner = np.repeat(np.arange(len(ka)), count)
-            idx = np.repeat(first, count) + (
-                np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
+        same_mesh = (ia < ma) == (ib < ma)
+        share_i, share_j = share(ia, ib)
+        shared = share_i.sum(axis=1)
+        keep = np.ones(len(ia), dtype=bool)
+        # two of one mesh along an edge: neighbours, unless the second folds back onto the
+        # first (in its plane, over it: an inner wall of two shells that touch, a face twice)
+        pair = np.nonzero(same_mesh & (shared == 2))[0]
+        if len(pair):
+            ti, tj = tri[ia[pair]], tri[ib[pair]]
+            rows = np.arange(len(pair))
+            fj = tj[rows, np.argmin(share_j[pair], axis=1)]
+            off = _orient3d_sign(ti[:, 0], ti[:, 1], ti[:, 2], fj) != 0
+            apart = _apart_in_view(ti, tj, share_i[pair], share_j[pair])
+            keep[pair[off | apart]] = False
+        ia, ib, same_mesh = ia[keep], ib[keep], same_mesh[keep]
+        share_i, share_j, shared = share_i[keep], share_j[keep], shared[keep]
+        ti, tj = tri[ia], tri[ib]
+        keep = np.ones(len(ia), dtype=bool)
+        across = np.zeros(len(ia), dtype=bool)
+        planes = []
+        for one, other, sh in ((ti, tj, share_i), (tj, ti, share_j)):
+            s = np.stack(
+                [_orient3d_sign(other[:, 0], other[:, 1], other[:, 2], one[:, k]) for k in range(3)],
+                axis=1,
             )
-            found_a.append(ta[owner])
-            found_b.append(tb[idx])
-        # triangles over many cells: against every triangle of the other mesh
-        for i in sa[big_a]:
-            hit = np.nonzero(np.all(lb[sb] <= ha[i], axis=1) & np.all(hb[sb] >= la[i], axis=1))[0]
-            found_a.append(np.full(len(hit), i))
-            found_b.append(sb[hit])
-        for j in sb[big_b]:
-            hit = np.nonzero(np.all(la[sa] <= hb[j], axis=1) & np.all(ha[sa] >= lb[j], axis=1))[0]
-            found_a.append(sa[hit])
-            found_b.append(np.full(len(hit), j))
-        if not found_a:
-            return np.zeros(0, np.int64), np.zeros(0, np.int64)
-        ia = np.concatenate(found_a).astype(np.int64)
-        ib = np.concatenate(found_b).astype(np.int64)
-        code = np.unique(ia * (len(lb) + 1) + ib)
-        ia, ib = code // (len(lb) + 1), code % (len(lb) + 1)
-        keep = np.all(la[ia] <= hb[ib], axis=1) & np.all(lb[ib] <= ha[ia], axis=1)
-        ia, ib = ia[keep], ib[keep]
-        # drop pairs where one triangle is wholly on one side of the other's plane (sure)
+            planes.append(s)
+            # wholly on one side of the other's plane, but for corners they share: no more
+            # than a point in common
+            nfree = (~sh).sum(axis=1)
+            pos = np.all((s > 0) | sh, axis=1)
+            neg = np.all((s < 0) | sh, axis=1)
+            keep &= ~((shared <= 1) & (nfree >= 2) & (pos | neg))
+            s2 = np.where(sh, 0, s)
+            across |= np.any(s2 > 0, axis=1) & np.any(s2 < 0, axis=1)
+        plane_i, plane_j = planes
+        flat_pair = np.all(plane_i == 0, axis=1) & np.all(plane_j == 0, axis=1)
+        # two of one mesh around one corner: only where one surely crosses the other's plane,
+        # or both lie in one plane (as far as floating point tells) and overlap in view
+        corner = np.nonzero(same_mesh & (shared == 1) & ~across & keep)[0]
+        if len(corner):
+            flat = np.all(np.where(share_i[corner], True, plane_i[corner] == 0), axis=1) & np.all(
+                np.where(share_j[corner], True, plane_j[corner] == 0), axis=1
+            )
+            fold = np.zeros(len(corner), dtype=bool)
+            if np.any(flat):
+                at = corner[flat]
+                fold[flat] = ~_apart_in_view(tri[ia[at]], tri[ib[at]], share_i[at], share_j[at])
+            keep[corner[~fold]] = False
+        ia, ib, same_mesh, flat_pair = ia[keep], ib[keep], same_mesh[keep], flat_pair[keep]
+        # apart in the view along the first one's biggest axis (surely): apart; two of one
+        # mesh in one plane that do not overlap (told exactly) need nothing either
         if len(ia):
-            ta3, tb3 = tri[ia], tri[ma + ib]
-            off = np.zeros(len(ia), dtype=bool)
-            for one, other in ((ta3, tb3), (tb3, ta3)):
-                s = [_orient3d_sign(other[:, 0], other[:, 1], other[:, 2], one[:, k]) for k in range(3)]
-                off |= ((s[0] > 0) & (s[1] > 0) & (s[2] > 0)) | ((s[0] < 0) & (s[1] < 0) & (s[2] < 0))
-            ia, ib = ia[~off], ib[~off]
-        return ia, ib + ma
+            near = ~_apart_in_view(tri[ia], tri[ib])
+            for k in np.nonzero(same_mesh & flat_pair & near)[0].tolist():
+                i, j = int(ia[k]), int(ib[k])
+                if not self._flat(self.T[i]) and not self._overlap(i, j):
+                    near[k] = False
+            ia, ib = ia[near], ib[near]
+        return ia, ib
 
     # -- 2. what two triangles have in common ---------------------------------------------
     def _side(self, plane, p):
@@ -339,12 +415,17 @@ class _Engine:
         hi = ra[-1] if along(ra[-1]) <= along(rb[-1]) else rb[-1]
         if lo == hi or along(lo) >= along(hi):
             return  # apart, or touching at one point
-        self.cons.setdefault(ta, []).append((lo, hi))
-        self.cons.setdefault(tb, []).append((lo, hi))
+        self.cons.setdefault(ta, []).append((lo, hi, True, tb))
+        self.cons.setdefault(tb, []).append((lo, hi, True, ta))
+        if self._mesh(ta) == self._mesh(tb):
+            self.crossed[self._mesh(ta)] = True
 
     def _coplanar(self, ta, tb):
-        self.copl.setdefault(ta, []).append(tb)
-        self.copl.setdefault(tb, []).append(ta)
+        if self._overlap(ta, tb):
+            self.copl.setdefault(ta, []).append(tb)
+            self.copl.setdefault(tb, []).append(ta)
+            if self._mesh(ta) == self._mesh(tb):
+                self.crossed[self._mesh(ta)] = True
         for one, other in ((ta, tb), (tb, ta)):
             # the edges of `other` inside `one`, in the plane seen along its biggest axis
             n = self._plane(one)
@@ -382,7 +463,28 @@ class _Engine:
                 a = end0 if isinstance(end0, int) else self._cross_point(*end0)
                 b = end1 if isinstance(end1, int) else self._cross_point(*end1)
                 if a != b:
-                    self.cons.setdefault(one, []).append((a, b))
+                    self.cons.setdefault(one, []).append((a, b, False, other))
+
+    def _overlap(self, ta, tb):
+        """Triangles in one plane cover some area together (not only an edge or a point):
+        no edge of either has the other wholly on its outer side or on it (two convex
+        shapes whose insides do not meet are parted by a line along one of their edges)."""
+        n = self._plane(ta)
+        axis = max(range(3), key=lambda i: abs(n[i]))
+        i, j = (axis + 1) % 3, (axis + 2) % 3
+        pa = [(self.hom[p][i], self.hom[p][j]) for p in self.T[ta]]
+        pb = [(self.hom[p][i], self.hom[p][j]) for p in self.T[tb]]
+        for one, other in ((pa, pb), (pb, pa)):
+            (x0, y0), (x1, y1), (x2, y2) = one
+            turn = 1 if (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) > 0 else -1
+            for e in range(3):
+                (ax, ay), (bx, by) = one[e], one[(e + 1) % 3]
+                if all(
+                    turn * ((bx - ax) * (qy - ay) - (by - ay) * (qx - ax)) <= 0
+                    for qx, qy in other
+                ):
+                    return False
+        return True
 
     # -- 3. splitting the cut triangles ---------------------------------------------------
     def _register_edges(self):
@@ -393,7 +495,7 @@ class _Engine:
             frame = self._frame(t)
             m = self._mesh(t)
             for seg in segs:
-                for p in seg:
+                for p in seg[:2]:
                     if p in ids:
                         continue
                     for k in range(3):
@@ -401,6 +503,75 @@ class _Engine:
                         if frame.orient(a, b, p) == 0:
                             self.on_edge.setdefault((m, min(a, b), max(a, b)), set()).add(p)
                             break
+
+    def _triple_points(self):
+        """Where two cut lines in one triangle cross (three surfaces meet there: a body that
+        cuts itself and the other body), the point is made and goes into the three
+        triangles, so each splits its lines there."""
+        for t, segs in list(self.cons.items()):
+            if len(segs) < 2:
+                continue
+            frame = self._frame(t)
+            lines = {}
+            for a, b, _cut, partner in segs:
+                if a != b:
+                    lines.setdefault((min(a, b), max(a, b)), set()).add(partner)
+            keys = list(lines)
+            for x in range(len(keys)):
+                a1, b1 = keys[x]
+                for y in range(x + 1, len(keys)):
+                    a2, b2 = keys[y]
+                    if len({a1, b1, a2, b2}) < 4:
+                        continue
+                    o1, o2 = frame.orient(a1, b1, a2), frame.orient(a1, b1, b2)
+                    if o1 * o2 >= 0:
+                        continue
+                    o3, o4 = frame.orient(a2, b2, a1), frame.orient(a2, b2, b1)
+                    if o3 * o4 >= 0:
+                        continue
+                    point = self._meet(frame, a1, b1, a2, b2)
+                    for u in {t} | lines[keys[x]] | lines[keys[y]]:
+                        self._put(u, point)
+
+    def _meet(self, frame, a1, b1, a2, b2):
+        """The point where lines a1-b1 and a2-b2 of one plane cross (exact)."""
+        def flat(p):
+            h = self.hom[p]
+            return Fraction(h[frame.i], h[3]), Fraction(h[frame.j], h[3])
+
+        def space(p):
+            h = self.hom[p]
+            return [Fraction(h[k], h[3]) for k in range(3)]
+
+        (px, py), (qx, qy) = flat(a2), flat(b2)
+
+        def orient(r):
+            rx, ry = r
+            return (qx - px) * (ry - py) - (qy - py) * (rx - px)
+
+        s1, s2 = orient(flat(a1)), orient(flat(b1))
+        tau = s1 / (s1 - s2)
+        A, B = space(a1), space(b1)
+        X = [A[k] + tau * (B[k] - A[k]) for k in range(3)]
+        w = 1
+        for v in X:
+            w = w * v.denominator // math.gcd(w, v.denominator)
+        return self._point(tuple(v.numerator * (w // v.denominator) for v in X) + (w,))
+
+    def _put(self, u, point):
+        """A point of triangle u goes on the edge it lies on (for both of the edge's
+        triangles), else inside u."""
+        ids = self.T[u]
+        if point in ids:
+            return
+        frame = self._frame(u)
+        for k in range(3):
+            a, b = ids[k], ids[(k + 1) % 3]
+            if frame.orient(a, b, point) == 0:
+                key = (self._mesh(u), min(a, b), max(a, b))
+                self.on_edge.setdefault(key, set()).add(point)
+                return
+        self.extra.setdefault(u, set()).add(point)
 
     def _frame(self, t):
         n = self._plane(t)
@@ -420,10 +591,12 @@ class _Engine:
         for group in on_edges:
             points.update(group)
         for s in segs:
-            points.update(s)
+            points.update(s[:2])
+        points.update(self.extra.get(t, ()))
         # every segment cut at the points on it, and each piece once
         pieces = set()
-        for a, b in segs:
+        cuts = set()
+        for a, b, cut, _partner in segs:
             inner = [r for r in points if r != a and r != b and frame.between(a, b, r)]
             if inner:
                 chain = [a] + sorted(inner, key=lambda r: frame.param(a, b, r)) + [b]
@@ -431,6 +604,8 @@ class _Engine:
                 chain = [a, b]
             for u, v in zip(chain, chain[1:]):
                 pieces.add((min(u, v), max(u, v)))
+                if cut:
+                    cuts.add((min(u, v), max(u, v)))
         tri = _Triangulation(frame, ids)
         for k in range(3):  # the points on the edges first (each on its edge)
             a, b = ids[k], ids[(k + 1) % 3]
@@ -443,26 +618,35 @@ class _Engine:
             tri.force(u, v)
         if len(tri.tris) > 2:
             tri.improve(pieces, self._floats_scaled())
-        intersection_edges.update(pieces)
+        intersection_edges.update(cuts)
         return tri.triangles()
 
     # -- 4. inside or outside --------------------------------------------------------------
-    def _coplanar_label(self, t, piece):
-        """SAME / OPPOSITE when the piece of t lies on a triangle of the other mesh in its
-        plane, else None."""
+    def _stack(self, t, piece):
+        """The triangles a piece of t lies on: t and those in its plane that cover it."""
         partners = self.copl.get(t)
         if not partners:
-            return None
+            return (t,)
         frame = self._frame(t)
-        cx, cy, w = frame.centroid(piece)
-        n = self._plane(t)
+        q = frame.centroid(piece)
+        found = [t]
         for o in partners:
             a, b, c = self.T[o]
-            if frame.inside_point((cx, cy, w), a, b, c):
-                m = self._plane(o)
-                same = n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0
-                return SAME if same else OPPOSITE
-        return None
+            if frame.inside_point(q, a, b, c):
+                found.append(o)
+        return tuple(sorted(found))
+
+    def _jumps(self, t, stack):
+        """How much each mesh's winding number grows from the front of t (where its normal
+        points) to its back, across the triangles of the stack."""
+        if len(stack) == 1:
+            return (1, 0) if t < self.ma else (0, 1)
+        n = self._plane(t)
+        jump = [0, 0]
+        for o in stack:
+            m = self._plane(o)
+            jump[self._mesh(o)] += 1 if n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0 else -1
+        return tuple(jump)
 
     def run(self):
         self._tick(0.0)
@@ -472,31 +656,33 @@ class _Engine:
         for k, (ta, tb) in enumerate(zip(ia.tolist(), ib.tolist())):
             self._intersect(ta, tb)
             if k % 500 == 499:
-                self._tick(0.1 + 0.4 * k / n)
-        self._tick(0.5)
+                self._tick(0.1 + 0.3 * k / n)
+        self._tick(0.4)
+        self._triple_points()
         self._register_edges()
         touched = set(self.cons) | self._triangles_on_registered_edges()
         touched |= set(self.copl)
         intersection_edges = set()
-        refined = [[], []]  # per mesh: (triangle ids, parent, coplanar label)
+        pieces = []  # (triangle by point numbers, parent, stack)
         n_touched = max(1, len(touched))
         for k, t in enumerate(sorted(touched)):
-            m = self._mesh(t)
             for piece in self._split(t, intersection_edges):
-                refined[m].append((piece, t, self._coplanar_label(t, piece)))
+                pieces.append((piece, t, self._stack(t, piece)))
             if k % 200 == 199:
-                self._tick(0.5 + 0.3 * k / n_touched)
+                self._tick(0.4 + 0.3 * k / n_touched)
         for t in range(len(self.T)):
             if t not in touched:
-                refined[self._mesh(t)].append((self.T[t], t, None))
-        self._tick(0.8)
-        labels = [self._label(refined[m], m, intersection_edges) for m in (0, 1)]
+                pieces.append((self.T[t], t, (t,)))
+        self._tick(0.7)
+        sides = self._sides(pieces, intersection_edges)
         self._tick(0.95)
-        keep_a, keep_b, reverse_b = _KEEP[self.operation]
-        out = [tri for (tri, _t, _c), lab in zip(refined[0], labels[0]) if lab in keep_a]
-        for (tri, _t, _c), lab in zip(refined[1], labels[1]):
-            if lab in keep_b:
-                out.append((tri[0], tri[2], tri[1]) if reverse_b else tri)
+        out = []
+        for (tri, t, stack), (front, back) in zip(pieces, sides):
+            inside_front = _inside(self.operation, front)
+            inside_back = _inside(self.operation, back)
+            if inside_front == inside_back or t != stack[0]:
+                continue  # no boundary here, or another triangle of the stack gives it
+            out.append(tri if inside_back else (tri[0], tri[2], tri[1]))
         return self._result(out)
 
     def _triangles_on_registered_edges(self):
@@ -513,10 +699,9 @@ class _Engine:
                     break
         return found
 
-    def _label(self, pieces, m, intersection_edges):
-        """OUT / IN / SAME / OPPOSITE of each piece of mesh m against the other mesh."""
+    def _sides(self, pieces, intersection_edges):
+        """For each piece ((winding of A, of B) in front, (the same) behind)."""
         count = len(pieces)
-        labels = [None] * count
         parent = list(range(count))
 
         def find(i):
@@ -525,86 +710,167 @@ class _Engine:
                 i = parent[i]
             return i
 
-        # pieces meet along an edge that is no cut line: one group
+        jumps = [self._jumps(t, stack) for _tri, t, stack in pieces]
+        # pieces of one mesh that meet along an edge where no surfaces cross, with the same
+        # triangles on them (none, or as many of each mesh facing the same ways): one group
+        # (an edge of a triangle lying in the same plane changes nothing)
         seen = {}
-        directed = {}
-        for i, (tri, _t, cop) in enumerate(pieces):
+        directed = [{}, {}]
+        for i, (tri, t, _stack) in enumerate(pieces):
+            m = self._mesh(t)
+            d = directed[m]
             for k in range(3):
                 u, v = tri[k], tri[(k + 1) % 3]
-                directed[(u, v)] = directed.get((u, v), 0) + 1
-            if cop is not None:
-                labels[i] = cop
-                continue
-            for k in range(3):
-                u, v = tri[k], tri[(k + 1) % 3]
+                d[(u, v)] = d.get((u, v), 0) + 1
                 key = (min(u, v), max(u, v))
                 if key in intersection_edges:
                     continue
-                other = seen.get(key)
+                other = seen.get((m, key))
                 if other is None:
-                    seen[key] = i
-                else:
+                    seen[(m, key)] = i
+                elif jumps[other] == jumps[i]:
                     ra, rb = find(i), find(other)
                     if ra != rb:
                         parent[ra] = rb
-        for (u, v), c in directed.items():
-            if directed.get((v, u), 0) != c:
-                raise BooleanError("splitting the faces left a gap (a body may cut itself)")
+        for d in directed:
+            for (u, v), c in d.items():
+                if d.get((v, u), 0) != c:
+                    raise BooleanError("splitting the faces left a gap")
         groups = {}
         for i in range(count):
-            if labels[i] is None:
-                groups.setdefault(find(i), []).append(i)
-        if not groups:
-            return labels
-        other = 1 - m
-        lo, hi = (0, self.ma) if other == 0 else (self.ma, len(self.F))
-        ov, of = self.P, self.F[lo:hi]
+            groups.setdefault(find(i), []).append(i)
         fl = self._floats()
-        queries, owners, candidates = [], [], {}
+        decided = {}
+        # a group per query: few groups are decided by winding numbers (floating point,
+        # sure only away from every surface), many (slivers between surfaces that nearly
+        # coincide) by exact rays straight away, through an index
+        use_winding = len(groups) <= WINDING_GROUPS
+        candidates = {}
         for root, members in groups.items():
-            tris = np.array([pieces[i][0] for i in members], dtype=np.int64)
-            pts = fl[tris]
-            area = np.linalg.norm(np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0]), axis=1)
-            best = np.argsort(-area, kind="stable")[:3]
-            candidates[root] = [tuple(tris[b]) for b in best.tolist()]
-            for b in best.tolist():
-                queries.append(pts[b].mean(axis=0))
-                owners.append(root)
-        wn, gap = _winding(np.array(queries), ov, of)
-        # a query closer to the other body than this may be on the wrong side of it once
-        # rounded to floats (two surfaces that nearly coincide): those go to the exact ray
+            if len(members) > 3:
+                tris = np.array([pieces[i][0] for i in members], dtype=np.int64)
+                pts = fl[tris]
+                area = np.linalg.norm(
+                    np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0]), axis=1
+                )
+                best = [members[b] for b in np.argsort(-area, kind="stable")[:3].tolist()]
+            else:
+                best = list(members)
+            candidates[root] = best
+        if use_winding:
+            self._sides_by_winding(pieces, jumps, candidates, decided)
+        self._sides_by_rays(pieces, jumps, candidates, decided)
+        sides = [None] * count
+        for root, members in groups.items():
+            front = decided[root]
+            for i in members:
+                j = jumps[i]
+                sides[i] = (front, (front[0] + j[0], front[1] + j[1]))
+        return sides
+
+    def _known_own(self, t, stack):
+        """The winding number of t's own mesh in front of t when it is known without
+        counting (a mesh that does not cut itself: 0), else None."""
+        m = self._mesh(t)
+        if not self.crossed[m] and all(self._mesh(o) != m or o == t for o in stack):
+            return 0
+        return None
+
+    def _sides_by_winding(self, pieces, jumps, candidates, decided):
+        fl = self._floats()
         size = float(np.abs(self.P).max()) + float(np.ptp(self.P, axis=0).max())
         close = 1e-7 * size
-        verdict = {}
-        for root, w, g in zip(owners, wn.tolist(), gap.tolist()):
-            near = abs(w - round(w)) if g > close else 1.0
-            if root not in verdict or near < verdict[root][0]:
-                verdict[root] = (near, w)
-        for root, members in groups.items():
-            near, w = verdict[root]
-            if near < WINDING_SURE:
-                inside = w > 0.5
-            else:
-                # too close to the other body's surface for floating point (a sliver between
-                # two surfaces that nearly coincide): an exact ray decides
-                inside = self._ray_inside(candidates[root], of)
-            lab = IN if inside else OUT
-            for i in members:
-                labels[i] = lab
-        return labels
+        asks = [[], []]  # per mesh: (root, candidate, point, excluded local triangles)
+        for root, best in candidates.items():
+            for i in best:
+                tri, t, stack = pieces[i]
+                q = fl[list(tri)].mean(axis=0)
+                for m in (0, 1):
+                    if m == self._mesh(t) and self._known_own(t, stack) is not None:
+                        continue
+                    offset = 0 if m == 0 else self.ma
+                    asks[m].append((root, i, q, [o - offset for o in stack if self._mesh(o) == m]))
+        values = {}
+        for m in (0, 1):
+            if not asks[m]:
+                continue
+            facets = self.F[: self.ma] if m == 0 else self.F[self.ma :]
+            wn, gap = _winding(
+                np.array([a[2] for a in asks[m]]), self.P, facets, [a[3] for a in asks[m]]
+            )
+            for (root, i, _q, _x), w, g in zip(asks[m], wn.tolist(), gap.tolist()):
+                values[(i, m)] = (w, g)
+        for root, best in candidates.items():
+            for i in best:
+                tri, t, stack = pieces[i]
+                front = []
+                for m in (0, 1):
+                    if m == self._mesh(t) and self._known_own(t, stack) is not None:
+                        front.append(0)
+                        continue
+                    w, g = values[(i, m)]
+                    w = w - jumps[i][m] / 2.0  # (the average of both sides, made the front's)
+                    if g <= close or abs(w - round(w)) >= WINDING_SURE:
+                        break
+                    front.append(int(round(w)))
+                if len(front) == 2:
+                    decided[root] = tuple(front)
+                    break
 
-    def _ray_inside(self, tris, facets):
-        """Whether a piece (one of `tris`, tried in turn) is inside the closed mesh `facets`
-        (input vertex numbers), by the parity of an exact ray's crossings."""
-        other = [tuple(self.vid[i] for i in f) for f in facets.tolist()]
-        corners = np.array(other, dtype=np.int64)
-        for tri in tris:
-            q = _centroid3(self.hom, tri)
-            for d in _RAY_DIRECTIONS:
-                count = _ray_crossings(self.hom, self._floats_scaled(), corners, other, q, d)
-                if count is not None:
-                    return count % 2 == 1
-        raise BooleanError("a piece could not be told inside or outside")
+    def _sides_by_rays(self, pieces, jumps, candidates, decided):
+        """The winding numbers in front of the groups not decided yet, counted exactly along
+        rays from a piece's centroid (its stack left out), all groups at once; a ray through
+        an edge or a corner is tried again along another direction, or from another piece."""
+        known = {}  # (root, mesh) -> winding number in front
+        points = {}
+        for root, best in candidates.items():
+            if root in decided:
+                continue
+            i = best[0]
+            tri, t, stack = pieces[i]
+            for m in (0, 1):
+                if m == self._mesh(t) and self._known_own(t, stack) is not None:
+                    known[(root, m)] = 0
+        for c in range(3):
+            for k, d in enumerate(_RAY_DIRECTIONS):
+                for m in (0, 1):
+                    asks = []
+                    for root, best in candidates.items():
+                        if root in decided or (root, m) in known or c >= len(best):
+                            continue
+                        i = best[c]
+                        tri, t, stack = pieces[i]
+                        n = self._plane(t)
+                        facing = _sgn(n[0] * d[0] + n[1] * d[1] + n[2] * d[2])
+                        if facing == 0:
+                            continue  # (the ray would run in the piece's plane)
+                        q = points.get(i)
+                        if q is None:
+                            q = points[i] = _centroid3(self.hom, tri)
+                        asks.append((root, i, q, stack, facing))
+                    if not asks:
+                        continue
+                    counts = self._index(m, k).windings(
+                        [a[2] for a in asks], [a[3] for a in asks]
+                    )
+                    for (root, i, _q, _stack, facing), count in zip(asks, counts):
+                        if count is not None:
+                            # the ray counts the side it leaves by: the front or the back
+                            known[(root, m)] = count if facing > 0 else count - jumps[i][m]
+                for root in candidates:
+                    if root not in decided and (root, 0) in known and (root, 1) in known:
+                        decided[root] = (known[(root, 0)], known[(root, 1)])
+        if any(root not in decided for root in candidates):
+            raise BooleanError("a piece could not be told inside or outside")
+
+    def _index(self, m, k):
+        cache = self.__dict__.setdefault("_indexes", {})
+        found = cache.get((m, k))
+        if found is None:
+            lo, hi = (0, self.ma) if m == 0 else (self.ma, len(self.T))
+            found = _RayIndex(self.hom, self._floats_scaled(), self.F, lo, hi, _RAY_DIRECTIONS[k])
+            cache[(m, k)] = found
+        return found
 
     def _floats_scaled(self):
         """Every point as floats in the integer scale (x / w)."""
@@ -629,6 +895,123 @@ class _Engine:
         used, inverse = np.unique(f.reshape(-1), return_inverse=True)
         points = self._floats()[used]
         return points, inverse.reshape(-1, 3)
+
+
+# ----------------------------------------------------------------------------- pairs
+def _box_pairs(lo, hi, sa, sb, same):
+    """Pairs (i, j) of triangles (from sa and sb; i < j when both are from one set) whose
+    boxes meet, found on a grid of cells about one triangle big."""
+    empty = (np.zeros(0, np.int64), np.zeros(0, np.int64))
+    if not len(sa) or not len(sb):
+        return empty
+    la, ha, lb, hb = lo[sa], hi[sa], lo[sb], hi[sb]
+    glo = np.maximum(la.min(axis=0), lb.min(axis=0))
+    ghi = np.minimum(ha.max(axis=0), hb.max(axis=0))
+    if np.any(glo > ghi):
+        return empty
+    ka_ = np.nonzero(np.all(la <= ghi, axis=1) & np.all(ha >= glo, axis=1))[0]
+    kb_ = np.nonzero(np.all(lb <= ghi, axis=1) & np.all(hb >= glo, axis=1))[0]
+    sa, sb = sa[ka_], sb[kb_]
+    if not len(sa) or not len(sb):
+        return empty
+    ext = np.concatenate([(hi[sa] - lo[sa]).max(axis=1), (hi[sb] - lo[sb]).max(axis=1)])
+    size = float(np.median(ext))
+    span = float((ghi - glo).max())
+    if size <= 0:
+        size = span if span > 0 else 1.0
+    size = max(size, span / 512.0) if span > 0 else size
+    dims = np.maximum(1, np.floor((ghi - glo) / size).astype(np.int64) + 1)
+
+    def cells(ids):
+        c0 = np.clip(np.floor((lo[ids] - glo) / size).astype(np.int64), 0, dims - 1)
+        c1 = np.clip(np.floor((hi[ids] - glo) / size).astype(np.int64), 0, dims - 1)
+        return c0, c1 - c0 + 1
+
+    def expand(ids, c0, n):
+        count = n[:, 0] * n[:, 1] * n[:, 2]
+        owner = np.repeat(np.arange(len(ids)), count)
+        start = np.repeat(np.cumsum(count) - count, count)
+        local = np.arange(int(count.sum())) - start
+        nx, ny = n[owner, 0], n[owner, 1]
+        dx = local % nx
+        dy = (local // nx) % ny
+        dz = local // (nx * ny)
+        cx, cy, cz = c0[owner, 0] + dx, c0[owner, 1] + dy, c0[owner, 2] + dz
+        return (cx + dims[0] * (cy + dims[1] * cz)), ids[owner]
+
+    c0a, na = cells(sa)
+    c0b, nb = cells(sb)
+    big_a = na.prod(axis=1) > 64
+    big_b = nb.prod(axis=1) > 64
+    ka, ta = expand(sa[~big_a], c0a[~big_a], na[~big_a])
+    kb, tb = expand(sb[~big_b], c0b[~big_b], nb[~big_b])
+    found_a, found_b = [], []
+    if len(ka) and len(kb):
+        order = np.argsort(kb, kind="stable")
+        kb, tb = kb[order], tb[order]
+        first = np.searchsorted(kb, ka, side="left")
+        last = np.searchsorted(kb, ka, side="right")
+        count = last - first
+        owner = np.repeat(np.arange(len(ka)), count)
+        idx = np.repeat(first, count) + (
+            np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
+        )
+        found_a.append(ta[owner])
+        found_b.append(tb[idx])
+    # triangles over many cells: against every triangle of the other set
+    for i in sa[big_a]:
+        hit = np.nonzero(np.all(lo[sb] <= hi[i], axis=1) & np.all(hi[sb] >= lo[i], axis=1))[0]
+        found_a.append(np.full(len(hit), i))
+        found_b.append(sb[hit])
+    for j in sb[big_b]:
+        hit = np.nonzero(np.all(lo[sa] <= hi[j], axis=1) & np.all(hi[sa] >= lo[j], axis=1))[0]
+        found_a.append(sa[hit])
+        found_b.append(np.full(len(hit), j))
+    if not found_a:
+        return empty
+    ia = np.concatenate(found_a).astype(np.int64)
+    ib = np.concatenate(found_b).astype(np.int64)
+    if same:
+        ia, ib = np.minimum(ia, ib), np.maximum(ia, ib)
+        keep = ia != ib
+        ia, ib = ia[keep], ib[keep]
+    big = int(len(lo)) + 1
+    code = np.unique(ia * big + ib)
+    ia, ib = code // big, code % big
+    keep = np.all(lo[ia] <= hi[ib], axis=1) & np.all(lo[ib] <= hi[ia], axis=1)
+    return ia[keep], ib[keep]
+
+
+def _apart_in_view(ti, tj, share_i=None, share_j=None):
+    """Pairs of triangles (rows) surely apart seen along the biggest axis of the first one's
+    normal: an edge of one has the other wholly, and clearly, on its outer side (corners they
+    share, given by share_i / share_j, may lie on the edge's line)."""
+    n = np.cross(ti[:, 1] - ti[:, 0], ti[:, 2] - ti[:, 0])
+    axis = np.argmax(np.abs(n), axis=1)
+    i, j = (axis + 1) % 3, (axis + 2) % 3
+    rows = np.arange(len(ti))[:, None]
+    ai = np.stack([ti[rows, [0, 1, 2], i[:, None]], ti[rows, [0, 1, 2], j[:, None]]], axis=2)
+    bj = np.stack([tj[rows, [0, 1, 2], i[:, None]], tj[rows, [0, 1, 2], j[:, None]]], axis=2)
+    big = np.maximum(np.abs(ai).max(axis=(1, 2)), np.abs(bj).max(axis=(1, 2)))
+    apart = np.zeros(len(ti), dtype=bool)
+    if share_j is None:
+        share_i = share_j = np.zeros((len(ti), 3), dtype=bool)
+    for one, other, other_shared in ((ai, bj, share_j), (bj, ai, share_i)):
+        e1, e2 = one[:, 1] - one[:, 0], one[:, 2] - one[:, 0]
+        turn = np.sign(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0])
+        for e in range(3):
+            a, b = one[:, e], one[:, (e + 1) % 3]
+            d = b - a
+            length = np.abs(d).sum(axis=1)
+            side = turn[:, None] * (
+                d[:, None, 0] * (other[:, :, 1] - a[:, None, 1])
+                - d[:, None, 1] * (other[:, :, 0] - a[:, None, 0])
+            )
+            bound = 1e-12 * big * length + 1e-300
+            # (a shared corner is on the line of the edges through it, and counts there)
+            outer = (side < -bound[:, None]) | (other_shared & (np.abs(side) <= bound[:, None]))
+            apart |= (turn != 0) & np.all(outer, axis=1)
+    return apart
 
 
 # ----------------------------------------------------------------------------- predicates
@@ -683,71 +1066,174 @@ def _sgn(x):
     return (x > 0) - (x < 0)
 
 
-def _ray_crossings(hom, fs, corners, tris, q, d):
-    """How many triangles the ray from exact point q along the whole-number direction d
-    crosses (exact), or None when it passes through an edge or a corner, or q lies in a
-    triangle's plane (try another)."""
-    qf = np.array([q[0] / q[3], q[1] / q[3], q[2] / q[3]])
+class _RayIndex:
+    """The triangles of one mesh seen along one ray direction, on a grid: a ray from a point
+    can only cross the triangles whose shadow (along the direction) covers the point's."""
+
+    def __init__(self, hom, fs, facets, lo, hi, d):
+        self.hom = hom
+        self.fs = fs
+        self.d = d
+        self.ids = np.arange(lo, hi)
+        self.corners = facets[lo:hi]
+        D = np.array(d, dtype=float)
+        D /= np.linalg.norm(D)
+        e = np.zeros(3)
+        e[int(np.argmin(np.abs(D)))] = 1.0
+        u = np.cross(D, e)
+        u /= np.linalg.norm(u)
+        v = np.cross(D, u)
+        self.u, self.v = u, v
+        tri = fs[self.corners]
+        pu, pv = tri @ u, tri @ v
+        big = float(np.abs(fs).max()) if len(fs) else 1.0
+        self.slack = 1e-12 * big
+        self.lo = np.stack([pu.min(axis=1), pv.min(axis=1)], axis=1) - self.slack
+        self.hi = np.stack([pu.max(axis=1), pv.max(axis=1)], axis=1) + self.slack
+        glo, ghi = self.lo.min(axis=0), self.hi.max(axis=0)
+        n = max(1, int(math.sqrt(len(self.corners))))
+        self.glo = glo
+        self.cell = np.maximum((ghi - glo) / n, 1e-300)
+        self.n = n
+        c0 = np.clip(((self.lo - glo) / self.cell).astype(np.int64), 0, n - 1)
+        c1 = np.clip(((self.hi - glo) / self.cell).astype(np.int64), 0, n - 1)
+        span = c1 - c0 + 1
+        count = span[:, 0] * span[:, 1]
+        wide = count > 64
+        self.wide = np.nonzero(wide)[0]
+        rows = np.nonzero(~wide)[0]
+        count = count[rows]
+        owner = np.repeat(rows, count)
+        local = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
+        sx = span[owner, 0]
+        cx = c0[owner, 0] + local % sx
+        cy = c0[owner, 1] + local // sx
+        keys = cx + n * cy
+        order = np.argsort(keys, kind="stable")
+        self.keys, self.owner = keys[order], owner[order]
+
+    def windings(self, qs, leave_out):
+        """The winding numbers at exact points qs, each counted along the ray (crossings
+        out minus crossings in), the triangles of leave_out[k] (global numbers) left out for
+        qs[k]; None for a point whose ray passes through an edge or a corner (try another
+        direction). All rays at once: the candidates of every point from the grid, the
+        floating-point test on all of them together, exact sums only where it is unsure."""
+        count = len(qs)
+        if not count:
+            return []
+        qf = np.array([(q[0] / q[3], q[1] / q[3], q[2] / q[3]) for q in qs])
+        x, y = qf @ self.u, qf @ self.v
+        cx = np.clip(((x - self.glo[0]) / self.cell[0]).astype(np.int64), 0, self.n - 1)
+        cy = np.clip(((y - self.glo[1]) / self.cell[1]).astype(np.int64), 0, self.n - 1)
+        key = cx + self.n * cy
+        first = np.searchsorted(self.keys, key, side="left")
+        last = np.searchsorted(self.keys, key, side="right")
+        many = last - first
+        who = np.repeat(np.arange(count), many)
+        at = np.repeat(first, many) + (
+            np.arange(int(many.sum())) - np.repeat(np.cumsum(many) - many, many)
+        )
+        rows = self.owner[at]
+        if len(self.wide):
+            who = np.concatenate([who, np.repeat(np.arange(count), len(self.wide))])
+            rows = np.concatenate([rows, np.tile(self.wide, count)])
+        inside = (
+            (self.lo[rows, 0] <= x[who]) & (self.hi[rows, 0] >= x[who])
+            & (self.lo[rows, 1] <= y[who]) & (self.hi[rows, 1] >= y[who])
+        )
+        who, rows = who[inside], rows[inside]
+        skip = [(k, t) for k, out in enumerate(leave_out) for t in out]
+        if skip and len(who):
+            total = len(self.hom) + len(self.ids) + 1
+            codes = np.array([k * total + (t - self.ids[0]) for k, t in skip], dtype=np.int64)
+            gone = np.isin(who * total + rows, codes)
+            who, rows = who[~gone], rows[~gone]
+        result = np.zeros(count, dtype=np.int64)
+        failed = np.zeros(count, dtype=bool)
+        if len(who):
+            sign, unsure = _crossing_signs(self.fs, self.corners[rows], qf[who], self.d)
+            np.add.at(result, who, sign)
+            for k in np.nonzero(unsure)[0].tolist():
+                q = who[k]
+                if failed[q]:
+                    continue
+                got = _exact_crossing(self.hom, self.corners[rows[k]].tolist(), qs[q], self.d)
+                if got is None:
+                    failed[q] = True
+                else:
+                    result[q] += got
+        return [None if failed[k] else int(result[k]) for k in range(count)]
+
+
+def _crossing_signs(fs, corners, qf, d):
+    """For rows of (triangle, point): +1 / -1 where the ray from the point along d surely
+    crosses the triangle (facing the ray's way / back), 0 where it surely does not, and
+    whether floating point is unsure (then _exact_crossing decides)."""
     D = np.array(d, dtype=float)
-    a, b, c = fs[corners[:, 0]] - qf, fs[corners[:, 1]] - qf, fs[corners[:, 2]] - qf
-    big = max(float(np.abs(fs).max()), float(np.abs(qf).max()))
-    slack = 4.0 * big * 2.0**-52  # q and the points are off by up to one rounding each
+    a = fs[corners[:, 0]] - qf
+    b = fs[corners[:, 1]] - qf
+    c = fs[corners[:, 2]] - qf
+    big = max(float(np.abs(fs[corners]).max()), float(np.abs(qf).max()))
+    slack = 4.0 * big * 2.0**-52  # the points are off by up to one rounding each
     dl = float(np.abs(D).sum())
-    n = np.cross(b - a, c - a)
-    # error bounds: floating-point rounding (1e-14 of the sizes) plus the inputs' own
-    # rounding (slack on each coordinate) carried through
+    ba, ca = b - a, c - a
+    n = _rows_cross(ba, ca)
     nd = n @ D
-    side = np.einsum("ij,ij->i", n, a)  # n.(a - q)
+    side = (n * a).sum(axis=1)  # n.(a - q)
     la, lb, lc = np.abs(a).sum(axis=1), np.abs(b).sum(axis=1), np.abs(c).sum(axis=1)
-    lab, lca = np.abs(b - a).sum(axis=1), np.abs(a - c).sum(axis=1)
+    lab, lca = np.abs(ba).sum(axis=1), np.abs(ca).sum(axis=1)
     nl = np.abs(n).sum(axis=1)
     dn = 8.0 * slack * (lab + lca + slack)  # how far off n can be
     e_nd = 1e-14 * nl * dl + dn * dl + 1e-300
     e_side = 1e-14 * (nl + lab * lca) * la + dn * (la + slack) + 2.0 * slack * nl + 1e-300
-    eab = np.cross(a, b) @ D
-    ebc = np.cross(b, c) @ D
-    eca = np.cross(c, a) @ D
+    eab = _rows_cross(a, b) @ D
+    ebc = _rows_cross(b, c) @ D
+    eca = _rows_cross(c, a) @ D
 
     def edge_bound(l1, l2):
         return 1e-14 * dl * l1 * l2 + 4.0 * dl * slack * (l1 + l2 + slack) + 1e-300
-
-    f_ab, f_bc, f_ca = edge_bound(la, lb), edge_bound(lb, lc), edge_bound(lc, la)
 
     def sure(v, e):
         return np.where(v > e, 1, np.where(v < -e, -1, 0))
 
     S, N = sure(side, e_side), sure(nd, e_nd)
-    E1, E2, E3 = sure(eab, f_ab), sure(ebc, f_bc), sure(eca, f_ca)
-    # the ray meets the plane ahead when q's side (sign of n.(q - a) = -S) and the
-    # direction (N) point opposite ways: S and N of one sign
-    ahead = S * N > 0
-    apart = S * N < 0  # the plane is behind q
-    apart |= (E1 * E2 < 0) | (E2 * E3 < 0) | (E1 * E3 < 0)
-    cross = ahead & (E1 * E2 > 0) & (E2 * E3 > 0)
-    count = int(np.count_nonzero(cross & ~apart))
-    Q = q[:3]
-    W = q[3]
-    for k in np.nonzero(~apart & ~cross)[0].tolist():
-        A, B, C = (hom[p] for p in tris[k])
-        u = (A[0] * W - Q[0], A[1] * W - Q[1], A[2] * W - Q[2])  # (a - q) * W
-        v = (B[0] * W - Q[0], B[1] * W - Q[1], B[2] * W - Q[2])
-        w = (C[0] * W - Q[0], C[1] * W - Q[1], C[2] * W - Q[2])
-        nn = _cross3(_sub3(v, u), _sub3(w, u))
-        sd = _sgn(_dot3(nn, u))  # sign of n.(a - q)
-        sn = _sgn(_dot3(nn, d))
-        if sd == 0:
-            return None  # q in the triangle's plane
-        if sn == 0 or sd != sn:
-            continue  # parallel, or the plane is behind
-        y1 = _sgn(_dot3(_cross3(u, v), d))
-        y2 = _sgn(_dot3(_cross3(v, w), d))
-        y3 = _sgn(_dot3(_cross3(w, u), d))
-        if (y1 and y2 and y1 != y2) or (y2 and y3 and y2 != y3) or (y1 and y3 and y1 != y3):
-            continue
-        if y1 == 0 or y2 == 0 or y3 == 0:
-            return None  # through an edge or a corner
-        count += 1
-    return count
+    E1, E2, E3 = sure(eab, edge_bound(la, lb)), sure(ebc, edge_bound(lb, lc)), sure(eca, edge_bound(lc, la))
+    # the plane is ahead when q's side (sign of n.(q - a) = -S) and the direction (N) are
+    # opposite: S and N of one sign
+    apart = (S * N < 0) | (E1 * E2 < 0) | (E2 * E3 < 0) | (E1 * E3 < 0)
+    cross = (S * N > 0) & (E1 * E2 > 0) & (E2 * E3 > 0) & ~apart
+    return np.where(cross, N, 0), ~apart & ~cross
+
+
+def _rows_cross(a, b):
+    return np.stack(
+        [a[:, 1] * b[:, 2] - a[:, 2] * b[:, 1], a[:, 2] * b[:, 0] - a[:, 0] * b[:, 2],
+         a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]], axis=1)
+
+
+def _exact_crossing(hom, tri, q, d):
+    """+1 / -1 when the ray from exact point q along d crosses the triangle (facing the
+    ray's way / back), 0 when not, None when it passes through its edge or corner."""
+    Q, W = q[:3], q[3]
+    A, B, C = (hom[p] for p in tri)
+    u = (A[0] * W - Q[0] * A[3], A[1] * W - Q[1] * A[3], A[2] * W - Q[2] * A[3])
+    v = (B[0] * W - Q[0] * B[3], B[1] * W - Q[1] * B[3], B[2] * W - Q[2] * B[3])
+    w = (C[0] * W - Q[0] * C[3], C[1] * W - Q[1] * C[3], C[2] * W - Q[2] * C[3])
+    nn = _cross3(_sub3(v, u), _sub3(w, u))
+    sd = _sgn(_dot3(nn, u))  # sign of n.(a - q)
+    sn = _sgn(_dot3(nn, d))
+    if sd == 0 or sn == 0 or sd != sn:
+        # q in the triangle's plane (the ray leaves it at once: q is on no triangle but
+        # those left out), parallel, or the plane is behind
+        return 0
+    y1 = _sgn(_dot3(_cross3(u, v), d))
+    y2 = _sgn(_dot3(_cross3(v, w), d))
+    y3 = _sgn(_dot3(_cross3(w, u), d))
+    if (y1 and y2 and y1 != y2) or (y2 and y3 and y2 != y3) or (y1 and y3 and y1 != y3):
+        return 0
+    if y1 == 0 or y2 == 0 or y3 == 0:
+        return None  # through an edge or a corner
+    return sn
 
 
 def _sub3(a, b):
@@ -1013,9 +1499,10 @@ def _incircle(a, b, c, d):
 
 
 # ----------------------------------------------------------------------------- winding number
-def _winding(queries, points, facets, chunk=16):
+def _winding(queries, points, facets, leave_out=None, chunk=16):
     """Generalized winding numbers of closed mesh (points, facets) at the query points
-    (about 1 inside, 0 outside), and for each a lower bound of its distance to the mesh."""
+    (about 1 inside, 0 outside), and for each a lower bound of its distance to the mesh.
+    leave_out: for each query, the facets (numbers in `facets`) not counted."""
     q = np.asarray(queries, dtype=float).reshape(-1, 3)
     if not len(q):
         return np.zeros(0), np.zeros(0)
@@ -1046,8 +1533,16 @@ def _winding(queries, points, facets, chunk=16):
             + np.einsum("qtk,qtk->qt", b, c) * la
             + np.einsum("qtk,qtk->qt", c, a) * lb
         )
-        out[s : s + chunk] = np.arctan2(det, den).sum(axis=1) / (2.0 * math.pi)
+        angle = np.arctan2(det, den)
         plane = np.abs(np.einsum("qtk,tk->qt", a, N)) / nn[None]
         ball = np.linalg.norm(mid[None] - qq, axis=2) - radius[None]
-        near[s : s + chunk] = np.maximum(plane, ball).min(axis=1)
+        gap = np.maximum(plane, ball)
+        if leave_out is not None:
+            for r in range(qq.shape[0]):
+                skip = leave_out[s + r]
+                if skip:
+                    angle[r, skip] = 0.0
+                    gap[r, skip] = np.inf
+        out[s : s + chunk] = angle.sum(axis=1) / (2.0 * math.pi)
+        near[s : s + chunk] = gap.min(axis=1)
     return out, near

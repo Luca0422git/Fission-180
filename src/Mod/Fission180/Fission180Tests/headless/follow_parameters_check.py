@@ -14,7 +14,7 @@ User parameters: Shift = 15 mm, Turn = 30 deg, Count = 3, Gap = 25 mm.
   Turn = 90: 90 deg. A formula left in X Distance (Rotate does not use it) is not kept.
 3 Move with Create Copy of a third cube, X Distance "Shift": the copy follows Shift too.
 4 Rebuilt with a plain number in X: the expression goes, a later change of Shift moves
-  nothing.
+  nothing. A Move of faces (the top face of a cube up by "Shift") follows Shift too.
 5 Pattern of components (Rectangular), Quantity "Count", Distance "Gap", Spacing: 2 copies
   25 and 50 mm along X; Count = 5: 4 copies; Count = 2: 1 copy; Gap = 40: the copy at 40.
 6 A captured Move of a component, X Distance "Shift": the component at Shift; Shift = 33:
@@ -35,6 +35,7 @@ from fission180 import (
     component_pattern,
     components,
     move,
+    move_face,
     parameters,
     pattern,
     timeline_ops,
@@ -181,6 +182,33 @@ def main():
     _set(doc, "Shift", "14")
     _print(_close(_corner(a), (7, 0, 0)), "Shift changed: the plain move stays", _corner(a))
 
+    # 4b a Move of faces: the top face of a cube up by "Shift"
+    d = _cube(doc, "D", x=-40)
+    doc.recompute()
+    tip = d.Tip
+    top = max(
+        range(len(tip.Shape.Faces)), key=lambda i: tip.Shape.Faces[i].CenterOfMass.z
+    )
+    face_step = move_face.build(
+        {
+            "faces": (tip, ["Face%d" % (top + 1)]),
+            "move_type": "translate",
+            "dz": 14.0,
+            "expressions": {"dz": "Shift"},
+        }
+    )
+    timeline_ops.recompute(doc)
+    _print(abs(d.Shape.Volume - 2400.0) < 1e-6, "Move of faces: the top up by Shift (14)", d.Shape.Volume)
+    _set(doc, "Shift", "6")
+    _print(abs(d.Shape.Volume - 1600.0) < 1e-6, "Shift = 6: the face follows", d.Shape.Volume)
+    read_faces = move_face.read(face_step)
+    _print(
+        read_faces["expressions"] == {"dz": "Shift"} and abs(read_faces["dz"] - 6) < TOL,
+        "its dialog reads Z Distance = Shift (6 now)",
+        (read_faces["expressions"], read_faces["dz"]),
+    )
+    _set(doc, "Shift", "14")
+
     # 5 pattern of components with a quantity and a distance from parameters
     part = components.new_component(doc, "Spoke")
     spoke = _cube(doc, "S", y=-40, container=part)
@@ -254,16 +282,17 @@ def main():
 
     # 8 saved and opened again
     path = os.path.join(tempfile.mkdtemp(), "follow_params.FCStd")
-    names = [o.Name if o is not None else "" for o in (copy, hub, step, b)]
+    names = [o.Name if o is not None else "" for o in (copy, hub, step, b, d)]
     doc.saveAs(path)
     App.closeDocument(doc.Name)
     doc = App.openDocument(path)
     timeline_ops.recompute(doc)
-    copy, hub, step, b = [doc.getObject(n) if n else None for n in names]
+    copy, hub, step, b, d = [doc.getObject(n) if n else None for n in names]
     _print(copy is not None and _close(_corner(copy), (14, 40, 0)), "reopened: the copy where it was", copy and _corner(copy))
     _set(doc, "Shift", "18")
     _print(copy is not None and _close(_corner(copy), (18, 40, 0)), "reopened, Shift = 18: the copy follows", copy and _corner(copy))
     _print(abs(hub.Placement.Base.x - 18) < TOL, "reopened: the component follows", hub.Placement)
+    _print(abs(d.Shape.Volume - 2800.0) < 1e-6, "reopened: the moved face follows", d.Shape.Volume)
     _set(doc, "Count", "4")
     _print(_copies_x(doc, step) == [40, 80, 120], "reopened, Count = 4: 3 copies", _copies_x(doc, step))
     _set(doc, "Turn", "45")

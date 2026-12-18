@@ -102,6 +102,18 @@ def check_total(total):
         )
 
 
+def second_quantity(quantity, quantity2, kept=False):
+    """Quantity 2 once a second direction is picked by hand. Fusion's default there is not
+    documented (it is not in the research notes either): Fission 180 gives Direction 2
+    Direction 1's quantity, so the grid comes out square and the pick shows at once,
+    while Quantity 2 is still the 1 it starts with and was not set by the user (`kept`: typed
+    or a formula). At least 2. None: leave it as it is. (The caller keeps the total under
+    MAX_INSTANCES: 2 when this would make too many.)"""
+    if kept or int(quantity2) != 1:
+        return None
+    return max(2, int(quantity))
+
+
 def grid(offsets1, offsets2):
     """Every combination of the two directions' offsets, the original (0, 0) first."""
     return [(a, b) for a in offsets1 for b in offsets2]

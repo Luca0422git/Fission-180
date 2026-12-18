@@ -152,6 +152,28 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **A press that opens a popup never gets its release, and a release sent with Ctrl leaves
+  Ctrl "held".** (2026-12-18, select_other_then_project) Select Other opens its list while the
+  button is held: a person's release goes to the list (a popup takes the mouse), not to the
+  3D view, so FreeCAD's navigation went on thinking the button was down. And the release
+  Fission 180 hands FreeCAD after a box or a list (`selection_ui._release_for_freecad`)
+  carries Ctrl so it clears nothing: FreeCAD's navigation takes an event's Ctrl as held
+  until an event without it. Both left FreeCAD's pointing hand on the view; a sketch tool
+  started next was not seen running (`sketch_mode.drawing_cursor` reads the pointer) and
+  Project (P) did nothing until the mouse moved. The list's closing now hands FreeCAD the
+  release it missed, and every such release is followed by a move with no button and no key.
+  QtTest's release reaches the view directly (only the Ctrl half shows): check a popup
+  opened mid-press with real input too (`x_input`).
+- **Coin does not count a polyline of ONE point; FreeCAD names a picked edge from Coin's count.**
+  (2026-12-18, seam lines) Hiding an edge by cutting its polyline in FreeCAD's line set
+  (`SoBrepEdgeSet.coordIndex`) down to one point (`[p, -1]`) stops it drawing, but Coin's
+  `SoLineDetail.getLineIndex()` skips such a line, and FreeCAD names a pick "Edge(index + 1)":
+  every edge after it got the name of the one before it. The seam_lines scenario still passed
+  (the top circle came back as the bottom one, also a circle); replay_02_saturn_v failed at
+  stage 9 (the top face clicked in Extrude picked an earlier stage's seam). Shrink such a line
+  to no length instead (`[p, p, -1]`: counted, draws nothing; `seam_edges.collapse`), and check
+  an edge's name against where the pointer was (the edge passes through the hovered point),
+  not only its kind. A zero-length line is still picked right on its point.
 - **A rule that second-guesses the kernel's blend: try it on blends that end on a narrow face.**
   (2026-12-16, `fillet_robust.strays`) "No face away from the picked edges may lose area" held
   book_params_units' fillet (1.27 mm on an upright edge under a 0.508 mm chamfer) at a false
@@ -203,6 +225,15 @@ test there only checks that the border is asked for.
   is exact; a sharp inside wall on a part with no inside corner is built with the rounded join
   (the same solid). A step whose walls FreeCAD's own Thickness cannot rebuild must be
   Fission 180's own step (`needs_own_feature(..., shape)`), or the preview and the file differ.
+- **The same fold in the SURFACE tab: Sharp Offset, a tapered arc, a Ruled band.** (2026-12-18,
+  the surface bug hunt) OpenCASCADE's intersection-join offset (`makeOffsetShape(..., join=2)`)
+  of a cylinder of radius 10 by -15 gave radius 5, by -25 radius 15, by -10 a face of no area,
+  all `isValid()`; the arc join refuses. Fission 180's own curve offsets (the extrude taper's
+  sampled offset of an open arc, the Ruled band's rulings) passed through the centre the same
+  way. A check of an offset measures it: every offset face has area and its middle lies
+  |d| from the source (`surface_geom._folded`); a curve moved towards its centre of curvature
+  by its radius or more is refused (`_check_past_centre`, the inward part only). Grep for
+  every other place a curve or face is moved "sideways" before trusting OpenCASCADE's answer.
 - **A wall exactly as thick as rounds that meet at a sharp edge: OpenCASCADE never returns, and
   a millionth of a mm off it crashes FreeCAD.** (2026-12-16, Shell) Each round's offset by its
   radius is a line, not a surface; where two such rounds meet at a sharp edge (a box's rounded
@@ -238,6 +269,13 @@ test there only checks that the border is asked for.
 - In a sketch, Line is FreeCAD's own tool under the hood (`sketch_line.LineChain`), not
   Fission's `sketch_draw.DrawTool`: a test of the tool prompt beside the pointer (`Hint`) needs
   one of Fission's own tools (2-Point Circle, `Fission180_SketchCircle2Point`).
+- **A key a person types goes to the widget with the keyboard focus; `h.press` does not.**
+  (2026-12-18) `h.press` gives the 3D view the focus and sends the key there, so while a
+  drawing tool's value box had the keyboard (after its first click) no scenario ever typed a
+  letter into it: a change that sends letters into the box passed every key scenario. A test of
+  a key a person types uses `h.keyboard` / `h.keyboard_text` (`si.key` is the same); a tool key
+  is checked both before a drawing tool's first click and after it (`sketch_tool_switch` E,
+  `tool_switch_any` A, `keys`).
 - A right-click (VR's A) a few pixels inside a text box's edge can land on its **frame**, not
   its text area (`viewport()`): Qt's scroll areas open no menu for a mouse context-menu event on
   the frame (2026-12-14, the AI chat's transcript: no menu, the step waited 30 s). Aim at a
@@ -334,6 +372,13 @@ test there only checks that the border is asked for.
   compare a volume with the geometry the test really made (a sphere moved by (8, 0.7, 0.3) is
   8.036 away, not 8: the "0.7 % error" was the test's own).
 
+- **A "touching only" call in floating point is not "only touching".** (2026-12-18, the exact
+  mesh booleans, round 2) Two cubes stacked in one body, faces triangulated differently:
+  20/3 as a float and 20/3 exact differ by 1e-16, so their face triangles overlapped in
+  slivers that a tolerance called "touching": inner-wall slivers survived. A fast floating
+  test may only decide what is clearly so; everything inside its tolerance goes to the exact
+  test (here an integer separating-edge test). And a view test is only a touching test for
+  triangles in one plane: one standing across another can look as if it only touches.
 - **What only shows the design must not count as a change of the design.** (2026-12-17,
   `undo_fast`) A drawing brings its balloons, centre marks and leaders up to date after a
   recompute, outside any transaction: `undo_fast` counted each of those writes as a script
@@ -368,6 +413,26 @@ test there only checks that the border is asked for.
   (1 ms on a letter's spline wall). Test boxes first, remember sample points, and count the
   costly calls (`extrude_bodies.WORK`): a test that checks the count is the same on every
   machine, a time limit is not. A check that can still run long gets a budget and a safe answer.
+- **More OpenCASCADE costs that hide in loops** (2026-12-18, fix/ki-slow-steps). On a face with
+  hundreds of holes `face.Surface` and `face.normalAt` go over all its edges on **every call**
+  (3 ms each with 400 holes: a decal asked them for each of 54,000 mesh corners, five minutes);
+  read the surface once and use `surface.normal(u, v)`, turned for a reversed face
+  (`edge_faces.normal_function`). `shape.ancestorsOfType(edge, Part.Face)` builds the map of the
+  whole shape on every call (6.5 ms on 1,700 faces: Design Advice spent 24 s on it); use
+  `edge_faces.EdgeFaces(shape).faces`. `face.tessellate()` uses an angle of 0.1 rad (63 points
+  round a 4 mm hole, 9 s for a face with 400 holes, and a second meshing after the 3D view's);
+  `MeshPart.meshFromShape(..., AngularDeflection=0.5)` is the view's own (1 s).
+- **A slow boolean of many copies: profile inside the kernel before trying tricks.** (2026-12-18,
+  the 25-groove knurl.) py-spy `record --native` (not `--nonblocking`) showed the time in the
+  pave filler's edge/face and face/face tests of copies whose boxes overlap; tried and dropped
+  (no gain or a different solid): fuzzy values, fusing the copies first, cutting in two groups
+  (an invalid solid), splitting the copies' faces, pushing coincident faces apart, mirrored
+  tool solids. What helped: OpenCASCADE's oriented boxes (`SetUseOBB`, through pythonocc, which
+  every FreeCAD build ships: 11.0 -> 8.4 s, the same solid; `pattern_worker.boolean`), not
+  repeating the whole-part booleans of a FreeCAD Mirror (`pattern._differences`).
+- **Neither FreeCAD's Part nor pythonocc lets other Python threads run during a kernel call**:
+  a worker thread does not keep the window alive through one `isValid()`. A command-line
+  FreeCAD does (`kernel_outside.py`, as pattern builds and toolpaths).
 - Uploaded designs are Luca's own: keep them in the scratchpad, never commit them; build a
   test design that has the same trouble (`extrude_beside_check._platter`).
 - **A workspace that only shows the design must switch off Fission's own selection too**, not
@@ -395,6 +460,29 @@ test there only checks that the border is asked for.
   neighbour (a bounded B-spline): compare faces and volume before calling it healed. And a
   flat face's `BoundBox` is 0 thick: `BoundBox.intersect` with another flat box can say no;
   `enlarge` it a little first.
+- **FreeCAD's sketch tools guess tangency with a tolerance that grows with the zoom.**
+  (2026-12-18) `DrawSketchHandler::seekTangentAutoConstraint` takes `0.1 * getScaleFactor()`:
+  zoomed out, a line started on a solid arc toward any point came out tied to the arc at both
+  ends (a Tangent and a PointOnObject); the solve failed, and the next solve (after those were
+  deleted) still shrank the free arc, from the solver's state. Undo such constraints and then
+  put the curves back from a snapshot taken at the first click (`sketch_infer._spurious_ties`,
+  `_restore_moves`). It shows only with a solid arc and a view fitted round a large sketch:
+  a test with one small arc fitted to the window did not reproduce it.
+- **A background thread does not unfreeze the window if it calls FreeCAD's C++.** (2026-12-18,
+  Simulation's 3 s hand-over of a big study) FreeCAD's C++ calls (`Fem.read`, `writeABAQUS`,
+  setting a 160 000-value property) hold Python's lock the whole time, and the window's Python
+  (every event filter, timer and command) waits for it. What helped: the slow parts done in
+  plain Python / numpy on plain data in the thread (`simulation_io.py` reads Gmsh's UNV and
+  writes CalculiX's input itself; the frd numbers are worked out there), and only the steps
+  that must touch the document cut into ~0.04 s turns (a generator `Job._slices` resumed by
+  `poll()`). Check such work with a test that times every `poll()` with its own clock on a big
+  study (`sim_benchmarks` "a big study is handed over without freezing the window": 2.2 s on
+  the old code, 0.23 s after), and compare the numbers with the old code's (the same here).
+- **CalculiX's face-to-face contact with 10-node tetrahedra gives forces that do not balance**
+  (2026-12-18: two pressed blocks, 62 kN at one end and 18 kN at the other, converged without a
+  warning). Node-to-face contact on the same input gave the hand calculation within the penalty
+  (0.5 % at 50 x E / h, 0.05 % at 500 x E / h). Try every contact formulation on a case with a
+  hand answer and read both reactions before trusting one.
 
 - **`shape.translate()` only changes the shape's Placement.** Setting `Placement` right after
   throws the translation away (a clipping box ended up on the wrong side of a plane): make the
@@ -482,6 +570,16 @@ test there only checks that the border is asked for.
   Unpin from Toolbar pinned (it read the second `on`); `ribbon_customize` and
   `ribbon_luca_linux` caught it. Give each entry's values names of their own (or bind them as
   default arguments, `lambda on=on: ...`).
+- **A design saved without a window has no GuiDocument.xml: FreeCAD opens it with every body
+  hidden.** (2026-12-18, files bug hunt) What is shown lives only in GuiDocument.xml; an AI's
+  headless MCP session, `freecadcmd` scripts and the golden builder write none, and FreeCAD's
+  restore then hid each body and showed its sketches (the SciForge fixtures opened as "Sketch 1"
+  alone). `opened_look.py` shows the parts after such an opening. A GUI scenario that opens a
+  headlessly made file finds this; the headless checks never can.
+- **A file named after its design can be someone else's.** (2026-12-18) Recovery copies are
+  named after their design ("unsaved-Unnamed" for every new design): the first autosave of a
+  new design wrote over the copy a crash had left. Before writing a file keyed by a name, check
+  who wrote what is there (`Recovery.copy_key`: the sidecar's session).
 
 ## Helpers (subagents)
 

@@ -190,62 +190,59 @@ class Seams(unittest.TestCase):
             uvs = mapping.triangle_uvs(tri, {}, SIZE, 0.0, None, MIDDLE, 25.0, solid=solid)
             self.assertGreater(abs(uvs[1][1] - uvs[0][1]), 0.4, name)
 
-    def test_a_free_form_face_is_one_plane(self):
-        """A curved strip of triangles (a free-form face): mapped on one plane, two
-        triangles that share corners give them the same (u, v); each on its own plane (the
-        old way) did not."""
-        def z(x):
-            return 0.02 * x * x
+    def test_blending_takes_the_axis_a_face_looks_along(self):
+        """A face looking along an axis takes that projection alone; one at 45 degrees
+        between two takes both, half each; weights always add up to 1."""
+        self.assertEqual(mapping.axis_weights((0.0, 0.0, 1.0)), [(2, 1.0)])
+        self.assertEqual(mapping.axis_weights((0.0, -3.0, 0.0)), [(1, 1.0)])
+        both = dict(mapping.axis_weights((0.0, 1.0, 1.0)))
+        self.assertAlmostEqual(both[1], 0.5)
+        self.assertAlmostEqual(both[2], 0.5)
+        tilted = dict(mapping.axis_weights((0.0, math.sin(0.35), math.cos(0.35))))
+        self.assertEqual(list(tilted), [2])  # 20 degrees off Z: Z alone (no blur)
+        for n in ((0.3, 0.5, 0.8), (1, 1, 1), (-0.2, 0.9, -0.4)):
+            self.assertAlmostEqual(sum(w for _i, w in mapping.axis_weights(n)), 1.0)
+        self.assertEqual(mapping.signed_axis(1, (0.2, -0.9, 0.1)), (0.0, -1.0, 0.0))
 
-        xs = [0.0, 10.0, 20.0, 30.0]
-        tris = []
-        for i in range(3):
-            a, b = (xs[i], 0.0, z(xs[i])), (xs[i + 1], 0.0, z(xs[i + 1]))
-            c, d = (xs[i], 20.0, z(xs[i])), (xs[i + 1], 20.0, z(xs[i + 1]))
-            tris += [(a, b, d), (a, d, c)]
-        # (normals point down-ish with this winding: the plane takes the average either way)
-        plane = mapping.face_projection(tris)
-        self.assertIsNotNone(plane)
-        seen = {}
-        for tri in tris:
-            for point, uv in zip(tri, mapping.triangle_uvs(list(tri), {}, SIZE, face=plane)):
-                if point in seen:
-                    self.assertAlmostEqual(seen[point][0], uv[0], 9)
-                    self.assertAlmostEqual(seen[point][1], uv[1], 9)
-                seen[point] = uv
-        # each triangle on its own plane: the shared corner (10, 0, 2) lands apart
-        first = mapping.triangle_uvs(list(tris[0]), {}, SIZE, face=("plane", mapping.triangle_normal(*tris[0])))
-        second = mapping.triangle_uvs(list(tris[2]), {}, SIZE, face=("plane", mapping.triangle_normal(*tris[2])))
-        self.assertGreater(abs(first[1][0] - second[0][0]) + abs(first[1][1] - second[0][1]), 1e-3)
+    def test_blended_projections_meet_across_an_edge(self):
+        """Over a rounded edge (a fillet) the top's projection and the fillet's are one
+        projection along Z: a point gets the same spot of the pattern from both faces."""
+        top = [(10.0, 0.0, 10.0), (10.0, 30.0, 10.0), (0.0, 0.0, 10.0)]
+        fillet = [(10.0, 0.0, 10.0), (11.0, 0.0, 9.8), (10.0, 30.0, 10.0)]
+        a = mapping.triangle_uvs(top, {}, SIZE, 0.0, ("plane", (0, 0, 1)), MIDDLE, 25.0)
+        b = mapping.triangle_uvs(fillet, {}, SIZE, 0.0, ("plane", (0, 0, 1)), MIDDLE, 25.0)
+        for x, y in ((a[0], b[0]), (a[1], b[2])):
+            self.assertAlmostEqual(x[0], y[0], 9)
+            self.assertAlmostEqual(x[1], y[1], 9)
 
-    def test_a_closed_free_form_face_wraps_round_its_axis(self):
-        """A lofted tube faces every way round: it is wrapped like a cylinder round the axis
-        its normals turn round (no seam but the one a cylinder has), not cut up like Box."""
-        tris = []
-        steps = 24
-        for i in range(steps):
-            a0, a1 = 2 * math.pi * i / steps, 2 * math.pi * (i + 1) / steps
-            r0, r1 = 10.0, 10.0
-            p0 = (r0 * math.cos(a0), r0 * math.sin(a0), 0.0)
-            p1 = (r0 * math.cos(a1), r0 * math.sin(a1), 0.0)
-            q0 = (r1 * 0.8 * math.cos(a0), r1 * 0.8 * math.sin(a0), 30.0)
-            q1 = (r1 * 0.8 * math.cos(a1), r1 * 0.8 * math.sin(a1), 30.0)
-            tris += [(p0, p1, q1), (p0, q1, q0)]
-        kind = mapping.face_projection(tris)
-        self.assertEqual(kind[0], "cylinder")
-        self.assertAlmostEqual(abs(kind[2][2]), 1.0, 3)  # round Z
-        self.assertAlmostEqual(kind[1][0], 0.0, 6)
-        self.assertGreater(kind[3], 7.0)
-        self.assertLess(kind[3], 10.5)
-        seen = {}
-        for tri in tris:
-            for point, uv in zip(tri, mapping.triangle_uvs(list(tri), {}, SIZE, face=kind)):
-                key = tuple(round(c, 6) for c in point)
-                if key in seen:  # the same spot of the pattern (whole repeats apart look alike)
-                    for a, b in zip(seen[key], uv):
-                        apart = abs(a - b) % 1.0
-                        self.assertLess(min(apart, 1.0 - apart), 1e-6)
-                seen[key] = uv
+
+class OldDesigns(unittest.TestCase):
+    """Bodies saved before mapping VERSION 2 are drawn with the first arithmetic, exactly."""
+
+    TOP = [(0.0, 0.0, 10.0), (40.0, 0.0, 10.0), (40.0, 30.0, 10.0)]
+
+    def test_the_old_offset_and_origin(self):
+        options = {"offset_u": 5.0, "offset_v": -10.0}
+        old = mapping.triangle_uvs(self.TOP, options, 10.0, face=TOP, middle=MIDDLE, legacy=True)
+        self.assertAlmostEqual(old[0][0], 0.5)  # (measured from the design's origin, +offset)
+        self.assertAlmostEqual(old[0][1], -1.0)
+        new = mapping.triangle_uvs(self.TOP, options, 10.0, face=TOP, middle=MIDDLE)
+        self.assertNotAlmostEqual(new[0][0], old[0][0])
+
+    def test_the_old_turn(self):
+        old = mapping.triangle_uvs(
+            self.TOP, {"rotation": 30.0}, 10.0, 15.0, TOP, MIDDLE, legacy=True
+        )
+        u, v = mapping.rotated(40.0, 0.0, 45.0)
+        self.assertAlmostEqual(old[1][0], u / 10.0)
+        self.assertAlmostEqual(old[1][1], v / 10.0)
+
+    def test_the_old_way_ignores_solid_wood(self):
+        solid = mapping.solid_axes(EXTENT)
+        a = mapping.triangle_uvs(self.TOP, {}, 10.0, 0.0, TOP, MIDDLE, 25.0, solid, legacy=True)
+        b = mapping.triangle_uvs(self.TOP, {}, 10.0, 0.0, TOP, MIDDLE, 25.0, legacy=True)
+        self.assertEqual(a, b)
+        self.assertEqual(mapping.VERSION, 2)
 
 
 class Colours(unittest.TestCase):

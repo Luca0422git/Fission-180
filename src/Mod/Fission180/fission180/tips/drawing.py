@@ -134,6 +134,22 @@ TIPS = {
         ],
         "picture": "drawing_edit_view.png",
     },
+    "Fission180_DrawingTitleBlockLayout": {
+        "summary": "Lay out the title block your way and keep it as a template.",
+        "what": "Lists the title block's fields with where each one sits and how big it is: "
+        "change them, add your own (such as a project number) or delete some, and the "
+        "sheet follows. Save as Template keeps the layout for new drawings.",
+        "steps": [
+            "Change a field's place or size, or click Add Field.",
+            "Type a name and click Save as Template to use it again.",
+            "Click OK. New drawings offer it in Create Drawing's Template list.",
+        ],
+        "tips": [
+            "Fission 180's puts the original title block back.",
+            "Double-click the title block to type what its fields say.",
+        ],
+        "picture": "drawing_title_block_layout.png",
+    },
     "Fission180_DrawingTitleBlock": {
         "summary": "Fill in the title block: title, part number, drawn by, and more.",
         "what": "The title block fills itself from the design (name, material, scale, date). "
@@ -395,6 +411,99 @@ TIPS = {
             "Leader adds a note with an arrow pointing at an edge.",
         ],
         "picture": "drawing_text.png",
+    },
+    "Fission180_DrawingWeldingSymbol": {
+        "summary": "Show how a joint is welded.",
+        "what": "Draws the standard welding symbol on a joint: an arrow to the joint, a "
+        "reference line with the weld's shape (fillet, groove, plug, spot), on the arrow "
+        "side, the other side or both, its size and length, and marks for all around, a "
+        "weld made on site and a note in the tail.",
+        "steps": [
+            "Click the edge of the joint the arrow points at.",
+            "Click where the reference line starts.",
+            "Choose the weld and the side, type the size and length, click OK.",
+        ],
+        "tips": [
+            "Arrow side is drawn below the line, other side above it.",
+            "Double-click the symbol to change it.",
+        ],
+        "picture": "drawing_welding_symbol.png",
+    },
+    "Fission180_DrawingHoleTable": {
+        "summary": "List the holes of a view with their places and sizes.",
+        "what": "Tags every hole a view looks into (A1, A2 for one size, B1 for the next) and "
+        "lists them in a table: each tag with its X and Y from an origin you pick and what the "
+        "hole is (size, depth, counterbore, thread). The table changes when the holes do.",
+        "steps": [
+            "Click the view that looks straight into the holes.",
+            "Click the origin, such as a corner of the part.",
+            "Click where the table goes, then OK.",
+        ],
+        "tips": [
+            "Holes of the same size share a letter.",
+            "Move takes the table elsewhere; Export CSV writes it to a file.",
+        ],
+        "picture": "drawing_hole_table.png",
+    },
+    "Fission180_DrawingRevisionMarker": {
+        "summary": "Mark where the drawing changed.",
+        "what": "Puts a small triangle with a revision letter next to what changed, so the "
+        "change can be found from the revision table's row with the same letter.",
+        "steps": [
+            "Click where the marker goes.",
+            "Choose the revision (the newest is chosen), then OK.",
+        ],
+        "tips": [
+            "The letters come from the sheet's revision table: add the revision there first.",
+            "Drag the marker to move it.",
+        ],
+        "picture": "drawing_revision_marker.png",
+    },
+    "Fission180_DrawingRevisionCloud": {
+        "summary": "Draw a cloud round what changed.",
+        "what": "Draws a scalloped cloud round an area of the sheet, with the revision's "
+        "letter in a triangle at its corner, so a change is easy to see.",
+        "steps": [
+            "Click one corner of the area.",
+            "Click the opposite corner.",
+            "Choose the revision, then OK.",
+        ],
+        "tips": [
+            "Drag the cloud to move it; double-click it to change its revision.",
+        ],
+        "picture": "drawing_revision_cloud.png",
+    },
+    "Fission180_DrawingRevisionTable": {
+        "summary": "Keep a list of the changes made to the drawing.",
+        "what": "Puts a revision table in the sheet's top right corner: one row per change, "
+        "with its letter, what changed, the date and who made it. The newest letter also goes "
+        "into the title block's REV field.",
+        "steps": [
+            "Click Revision Table: the table appears with its first row.",
+            "Type into the rows, or click Add Revision for the next change.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Double-click the table on the sheet to add or change a row later.",
+            "Move takes the table elsewhere on the sheet.",
+        ],
+        "picture": "drawing_revision_table.png",
+    },
+    "Fission180_DrawingHoleNote": {
+        "summary": "Add a note that says what a hole or thread is.",
+        "what": "Points at the edge of a hole and writes its size, how deep it goes (or THRU), "
+        "its counterbore or countersink, its thread and how many holes the same Hole made "
+        "(such as 4x). The note changes when you change the hole.",
+        "steps": [
+            "Click the edge of a hole (a circle) on a view.",
+            "Click where the note goes.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Use a view that looks straight into the hole, such as the Top view of a plate.",
+            "Drag the note to move it; the arrow stays on the hole.",
+        ],
+        "picture": "drawing_hole_note.png",
     },
     "Fission180_DrawingLeader": {
         "summary": "Add a note with an arrow that points at an edge.",

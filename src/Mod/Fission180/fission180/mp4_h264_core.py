@@ -11,7 +11,8 @@ What is written (ITU-T H.264, Constrained Baseline profile, CAVLC, no deblocking
 
     key frames (IDR)   every macroblock Intra 16x16 with DC prediction
     other frames (P)   each macroblock either skipped (unchanged from the frame before) or
-                       predicted from the same place of the frame before (motion 0) with its
+                       predicted from the frame before, moved by its motion (whole pixels,
+                       found by a small diamond search where it changed), with its
                        difference coded; a frame that is the same as the one before is coded
                        finer (REFINE lower QP), which cleans up what the coarser step left
                        (a faint ghost where a part was) at once and then costs nothing
@@ -35,6 +36,7 @@ import numpy as np
 MAX_WIDTH = 4096  # what Windows' own H.264 decoder plays (Media Foundation: 4096 x 2304)
 MAX_HEIGHT = 2304
 DEFAULT_QP = 22
+MOTION_RANGE = 32  # how far (pixels) a macroblock's motion is looked for; 0: no search
 REFINE = 12  # how much finer a frame the same as the one before is coded (QP steps)
 
 
@@ -696,63 +698,58 @@ class H264Encoder:
     def _inter_frame(self, planes, qp):
         qpc = chroma_qp(qp)
         ref = self.recon
+        mb_h, mb_w = self.mb_h, self.mb_w
+        mvs = self._motion(planes[0], ref[0])  # (mb_h, mb_w, 2): whole pixels, even
+        pred = _predict(ref, mvs, mb_h, mb_w)
         # luma: every 4x4 block at once
-        w = forward4(blocks(planes[0] - ref[0]))
+        w = forward4(blocks(planes[0] - pred[0]))
         lv_y = quant(w, qp, False)
-        rec_y = np.clip(ref[0] + unblocks(inverse4(dequant(lv_y, qp))), 0, 255)
+        rec_y = np.clip(pred[0] + unblocks(inverse4(dequant(lv_y, qp))), 0, 255)
         rec_c, lv_c = [], []
         for k in (1, 2):
-            w = forward4(blocks(planes[k] - ref[k]))  # (mb_h*2, mb_w*2, 4, 4)
-            dc = w[:, :, 0, 0].reshape(self.mb_h, 2, self.mb_w, 2).swapaxes(1, 2)
+            w = forward4(blocks(planes[k] - pred[k]))  # (mb_h*2, mb_w*2, 4, 4)
+            dc = w[:, :, 0, 0].reshape(mb_h, 2, mb_w, 2).swapaxes(1, 2)
             dcl = chroma_dc_levels(dc, qpc, False)  # (mb_h, mb_w, 2, 2)
             acl = quant(w, qpc, False)
             acl[:, :, 0, 0] = 0
             dd = dequant(acl, qpc)
             dd[:, :, 0, 0] = chroma_dc_dequant(dcl, qpc).swapaxes(1, 2).reshape(
-                self.mb_h * 2, self.mb_w * 2
+                mb_h * 2, mb_w * 2
             )
-            rec_c.append(np.clip(ref[k] + unblocks(inverse4(dd)), 0, 255))
+            rec_c.append(np.clip(pred[k] + unblocks(inverse4(dd)), 0, 255))
             lv_c.append((dcl, acl))
+        # (levels that change no pixel of the prediction are not worth their bits)
+        same = _mb_same(rec_y, pred[0], 16, mb_h, mb_w)
+        for k in (1, 2):
+            same &= _mb_same(rec_c[k - 1], pred[k], 8, mb_h, mb_w)
+        if same.any():
+            ly = lv_y.reshape(mb_h, 4, mb_w, 4, 4, 4)
+            ly[same[:, None, :, None].repeat(4, 1).repeat(4, 3)] = 0
+            for dcl, acl in lv_c:
+                dcl[same] = 0
+                ac = acl.reshape(mb_h, 2, mb_w, 2, 4, 4)
+                ac[same[:, None, :, None].repeat(2, 1).repeat(2, 3)] = 0
         self.recon = (rec_y, rec_c[0], rec_c[1])
-        # which macroblocks have anything to code
+        self.mvs = mvs
+        # what each macroblock has to code
         y_any = (lv_y != 0).any(axis=(2, 3))  # (mb_h*4, mb_w*4)
-        y8 = y_any.reshape(self.mb_h, 2, 2, self.mb_w, 2, 2).any(axis=(2, 5))  # [my, i, mx, j]
-        c_dc = np.zeros((self.mb_h, self.mb_w), dtype=bool)
-        c_ac = np.zeros((self.mb_h, self.mb_w), dtype=bool)
+        y8 = y_any.reshape(mb_h, 2, 2, mb_w, 2, 2).any(axis=(2, 5))  # [my, i, mx, j]
+        c_dc = np.zeros((mb_h, mb_w), dtype=bool)
+        c_ac = np.zeros((mb_h, mb_w), dtype=bool)
         for dcl, acl in lv_c:
             c_dc |= (dcl != 0).any(axis=(2, 3))
-            c_ac |= (acl != 0).any(axis=(2, 3)).reshape(self.mb_h, 2, self.mb_w, 2).any(axis=(1, 3))
-        coded = y8.any(axis=(1, 3)) | c_dc | c_ac
-        # (levels that change no pixel are not worth their bits: such a macroblock is skipped,
-        # and what the decoder shows for it is the frame before, as here)
-        same = _mb_same(rec_y, ref[0], 16, self.mb_h, self.mb_w)
-        for k in (1, 2):
-            same &= _mb_same(rec_c[k - 1], ref[k], 8, self.mb_h, self.mb_w)
-        if (coded & same).any():
-            drop = coded & same
-            coded &= ~same
-            ly = lv_y.reshape(self.mb_h, 4, self.mb_w, 4, 4, 4)
-            ly[drop[:, None, :, None].repeat(4, 1).repeat(4, 3)] = 0
-            y_any = (lv_y != 0).any(axis=(2, 3))
-            y8 = y_any.reshape(self.mb_h, 2, 2, self.mb_w, 2, 2).any(axis=(2, 5))
-            c_dc[:] = False
-            c_ac[:] = False
-            for dcl, acl in lv_c:
-                dcl[drop] = 0
-                ac = acl.reshape(self.mb_h, 2, self.mb_w, 2, 4, 4)
-                ac[drop[:, None, :, None].repeat(2, 1).repeat(2, 3)] = 0
-                c_dc |= (dcl != 0).any(axis=(2, 3))
-                c_ac |= (acl != 0).any(axis=(2, 3)).reshape(self.mb_h, 2, self.mb_w, 2).any(
-                    axis=(1, 3)
-                )
-        nz_y = np.zeros((self.mb_h * 4, self.mb_w * 4), dtype=np.int64)
-        nz_c = [np.zeros((self.mb_h * 2, self.mb_w * 2), dtype=np.int64) for _ in range(2)]
+            c_ac |= (acl != 0).any(axis=(2, 3)).reshape(mb_h, 2, mb_w, 2).any(axis=(1, 3))
+        residual = y8.any(axis=(1, 3)) | c_dc | c_ac
+        nz_y = np.zeros((mb_h * 4, mb_w * 4), dtype=np.int64)
+        nz_c = [np.zeros((mb_h * 2, mb_w * 2), dtype=np.int64) for _ in range(2)]
+        quarter = [[(int(v[0]) * 4, int(v[1]) * 4) for v in row] for row in mvs]
         b = BitWriter()
         self._slice_header(b, False, qp)
         skip = 0
-        for my in range(self.mb_h):
-            for mx in range(self.mb_w):
-                if not coded[my, mx]:
+        for my in range(mb_h):
+            for mx in range(mb_w):
+                mv = quarter[my][mx]
+                if not residual[my, mx] and mv == _skip_mv(quarter, mx, my, mb_w):
                     skip += 1
                     continue
                 b.ue(skip)  # mb_skip_run
@@ -762,11 +759,13 @@ class H264Encoder:
                     if y8[my, i8 // 2, mx, i8 % 2]:
                         cbp_luma |= 1 << i8
                 cbp_chroma = 2 if c_ac[my, mx] else (1 if c_dc[my, mx] else 0)
+                mvp = _mv_pred(quarter, mx, my, mb_w)
                 b.ue(0)  # mb_type P_L0_16x16
-                b.se(0)  # mvd_l0 x (the predicted motion is 0: every motion here is 0)
-                b.se(0)  # mvd_l0 y
+                b.se(mv[0] - mvp[0])  # mvd_l0 x (quarter pixels)
+                b.se(mv[1] - mvp[1])  # mvd_l0 y
                 b.ue(_INTER_CBP_CODE[cbp_luma | (cbp_chroma << 4)])
-                b.se(0)  # mb_qp_delta (there is always something coded here)
+                if cbp_luma or cbp_chroma:
+                    b.se(0)  # mb_qp_delta
                 for blk in range(16):
                     bx, by = BLK_XY[blk]
                     gx, gy = mx * 4 + bx, my * 4 + by
@@ -781,6 +780,113 @@ class H264Encoder:
         if skip:
             b.ue(skip)
         return b.trailing()
+
+    # -- motion ---------------------------------------------------------------------------------
+    def _motion(self, src, ref):
+        """A motion (whole pixels, both even, so chroma needs no in-between samples) for each
+        macroblock: a small diamond search around the likely ones, only where the macroblock
+        changed. 0 where nothing moved."""
+        mb_h, mb_w = self.mb_h, self.mb_w
+        mvs = np.zeros((mb_h, mb_w, 2), dtype=np.int64)
+        if not MOTION_RANGE:
+            return mvs
+        r = MOTION_RANGE
+        pad = np.pad(ref, r, mode="edge")
+        last = getattr(self, "mvs", None)
+        for my in range(mb_h):
+            for mx in range(mb_w):
+                y0, x0 = my * 16, mx * 16
+                block = src[y0 : y0 + 16, x0 : x0 + 16]
+                seen = {}
+
+                def cost(dx, dy):
+                    key = (dx, dy)
+                    if key not in seen:
+                        if abs(dx) > r or abs(dy) > r:
+                            seen[key] = None
+                        else:
+                            area = pad[y0 + r + dy : y0 + r + dy + 16, x0 + r + dx : x0 + r + dx + 16]
+                            # (a small price for each pixel moved: still parts stay still)
+                            seen[key] = int(np.abs(block - area).sum()) + 4 * (abs(dx) + abs(dy))
+                    return seen[key]
+
+                if cost(0, 0) <= 512:  # (barely changed: a refinement, not a motion)
+                    continue
+                starts = [(0, 0)]
+                if mx > 0:
+                    starts.append(tuple(mvs[my, mx - 1]))
+                if my > 0:
+                    starts.append(tuple(mvs[my - 1, mx]))
+                if last is not None and last.shape == mvs.shape:
+                    starts.append(tuple(last[my, mx]))
+                best = min((s for s in starts if cost(*s) is not None), key=lambda s: cost(*s))
+                for step in (8, 4, 2):
+                    for _round in range(16):
+                        moved = False
+                        for ddx, ddy in ((step, 0), (-step, 0), (0, step), (0, -step)):
+                            c = (best[0] + ddx, best[1] + ddy)
+                            if cost(*c) is not None and cost(*c) < cost(*best):
+                                best, moved = c, True
+                        if not moved:
+                            break
+                mvs[my, mx] = best
+        return mvs
+
+
+def _predict(ref, mvs, mb_h, mb_w):
+    """The prediction of every macroblock from the frame before, moved by its motion; samples
+    outside the picture are its edge ones, as a decoder takes them (8.4.2.2)."""
+    if not mvs.any():
+        return ref
+    r = int(np.abs(mvs).max())
+    out = []
+    for k, plane in enumerate(ref):
+        size = 16 if k == 0 else 8
+        div = 1 if k == 0 else 2
+        pr = r // div + 1
+        pad = np.pad(plane, pr, mode="edge")
+        pred = plane.copy()
+        for my, mx in zip(*np.nonzero(mvs.any(axis=2))):  # (the others stay where they are)
+            dx, dy = int(mvs[my, mx, 0]) // div, int(mvs[my, mx, 1]) // div
+            y0, x0 = my * size, mx * size
+            pred[y0 : y0 + size, x0 : x0 + size] = pad[
+                y0 + pr + dy : y0 + pr + dy + size, x0 + pr + dx : x0 + pr + dx + size
+            ]
+        out.append(pred)
+    return tuple(out)
+
+
+def _neighbour(quarter, mx, my, mb_w):
+    """(available, motion) of a macroblock (every macroblock of a P picture here is inter
+    with reference 0)."""
+    if mx < 0 or my < 0 or mx >= mb_w:
+        return False, (0, 0)
+    return True, quarter[my][mx]
+
+
+def _mv_pred(quarter, mx, my, mb_w):
+    """8.4.1.3: the predicted motion of a 16x16 partition (median of left, above and above
+    right, or above left when above right is not there)."""
+    a_ok, a = _neighbour(quarter, mx - 1, my, mb_w)
+    b_ok, b = _neighbour(quarter, mx, my - 1, mb_w)
+    c_ok, c = _neighbour(quarter, mx + 1, my - 1, mb_w)
+    if not c_ok:
+        c_ok, c = _neighbour(quarter, mx - 1, my - 1, mb_w)
+    if not b_ok and not c_ok and a_ok:
+        b_ok, b, c_ok, c = a_ok, a, a_ok, a
+    found = [ok for ok in (a_ok, b_ok, c_ok)]
+    if found.count(True) == 1:
+        return (a, b, c)[found.index(True)]
+    return (sorted((a[0], b[0], c[0]))[1], sorted((a[1], b[1], c[1]))[1])
+
+
+def _skip_mv(quarter, mx, my, mb_w):
+    """8.4.1.1: the motion a P_Skip macroblock takes."""
+    a_ok, a = _neighbour(quarter, mx - 1, my, mb_w)
+    b_ok, b = _neighbour(quarter, mx, my - 1, mb_w)
+    if not a_ok or not b_ok or a == (0, 0) or b == (0, 0):
+        return (0, 0)
+    return _mv_pred(quarter, mx, my, mb_w)
 
 
 def _mb_same(a, b, size, mb_h, mb_w):

@@ -214,7 +214,11 @@ class ValueField:
                 self.set_value(self.panel.options.get(self.key, self.value()))
                 return
             try:
-                got = read(self.panel.doc, text, self.unit, create=True)
+                from . import parameters
+
+                # (`Name = value`: made in the dialog's undo step, and remembered as the
+                # dialog's: typed again it takes the new value; parameters.dialog_ended)
+                got = parameters.read_in_dialog(self.panel.doc, text, self.unit, box=self)
             except Exception as exc:
                 self.set_value(self.panel.options.get(self.key, self.value()))
                 self.panel._formula_failed(self.key, str(exc))

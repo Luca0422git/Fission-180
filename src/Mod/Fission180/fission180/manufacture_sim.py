@@ -8,7 +8,9 @@ three-axis milling from above (nothing is ever cut under an overhang there). Eac
 tool lowers the cells under it to the tool's own shape (flat, ball, bull nose, chamfer, drill
 point). That gives what FreeCAD's two simulators do not: the volume removed as a number, and
 "the tool moved at rapid speed into material" found for every rapid move (a crash on a real
-machine). The holder and the shaft are not checked.
+machine), and every move during which a part of the tool that does not cut (the shoulder
+above the flutes, the shaft, the holder: tool_parts) is in material (Stock.touches). Clamps
+and the machine are not known.
 """
 
 import math
@@ -21,6 +23,30 @@ except Exception:  # pragma: no cover (FreeCAD ships numpy)
 MAX_CELLS = 60000
 RAPID_RATE = 5000.0  # mm/min
 COLLISION_TOL = 0.02  # mm of material a rapid move may touch before it counts
+
+
+def tool_parts(tool):
+    """[(name, how far above the tip it starts, radius)] of the tool's parts that do not cut,
+    from the tool's sizes: the shoulder (the cutter's own diameter, from the flutes' end to
+    the Shoulder Length), the shaft (Shaft Diameter, up to the Length Below Holder) and the
+    holder (its diameter, above that). A part of no size is left out (a holder without a
+    diameter is not known)."""
+    r = float(tool.get("diameter") or 0.0) / 2.0
+    flutes = float(tool.get("flute_length") or 0.0)
+    shoulder = max(float(tool.get("shoulder_length") or 0.0), flutes)
+    below = max(float(tool.get("body_length") or 0.0), shoulder)
+    shaft = float(tool.get("shaft_diameter") or 0.0) / 2.0 or r
+    holder = float((tool.get("holder") or {}).get("diameter") or 0.0) / 2.0
+    out = []
+    if flutes <= 0.0:
+        return out
+    if shoulder > flutes + 1e-9:
+        out.append(("shoulder", flutes, r))
+    if below > shoulder + 1e-9 or not out:
+        out.append(("shaft", shoulder, shaft))
+    if holder > 0.0:
+        out.append(("holder", below, holder))
+    return out
 
 
 def tool_profile(tool, distance):
@@ -68,6 +94,8 @@ class Stock:
         self.bottom = self.box[2]
         self.heights = np.full((self.ny, self.nx), self.top, dtype=float)
         self.start = None  # the material at the start when it is not the whole box
+        self.top_bound = self.top  # nothing is higher (heights only go down)
+        self._parts = []
         self._kernel = None
         self._tool = None
         self._reach = 0
@@ -110,6 +138,7 @@ class Stock:
             window = heights[j0 : j1 + 1, i0 : i1 + 1]
             np.maximum(window, np.where(inside, z, self.bottom), out=window)
         self.start = np.minimum(_grow(heights), self.top)
+        self.top_bound = float(self.start.max())
         self.reset()
 
     def volume(self):
@@ -139,6 +168,14 @@ class Stock:
                     kernel[iy, ix] = offset
         self._kernel = kernel
         self._reach = reach
+        self._parts = []
+        for name, bottom, r in tool_parts(tool):
+            n = int(math.ceil(r / self.cell))
+            ys, xs = np.mgrid[-n : n + 1, -n : n + 1]
+            # (a part that only touches a wall beside it, as the shoulder of a contour's
+            # tool does the part's side, is not in it: half a cell is left for that)
+            mask = np.hypot(xs, ys) * self.cell <= max(r - 0.5 * self.cell, 0.0) + 1e-9
+            self._parts.append((name, bottom, n, mask))
 
     def _window(self, x, y):
         cx = int(round((x - self.box[0]) / self.cell - 0.5))  # (the cell whose middle is nearest)
@@ -169,20 +206,45 @@ class Stock:
         np.minimum(cells, np.maximum(surface, self.bottom), out=cells)
         return depth
 
-    def cut(self, p0, p1, check=False):
+    def touches(self, x, y, z):
+        """[(part, how deep, (x, y, z))] of the tool's parts that do not cut (the shoulder
+        above the flutes, the shaft, the holder: tool_parts) and are in material with the
+        tool's tip at (x, y, z)."""
+        out = []
+        top = self.top_bound
+        for name, bottom, n, mask in self._parts:
+            if z + bottom >= top - COLLISION_TOL:
+                continue  # (nothing is that high: heights only go down)
+            cx = int(round((x - self.box[0]) / self.cell - 0.5))
+            cy = int(round((y - self.box[1]) / self.cell - 0.5))
+            x0, x1 = max(cx - n, 0), min(cx + n + 1, self.nx)
+            y0, y1 = max(cy - n, 0), min(cy + n + 1, self.ny)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            m = mask[y0 - (cy - n) : y1 - (cy - n), x0 - (cx - n) : x1 - (cx - n)]
+            cells = self.heights[y0:y1, x0:x1][m]
+            if cells.size:
+                depth = float(cells.max()) - (z + bottom)
+                if depth > COLLISION_TOL:
+                    out.append((name, depth, (x, y, z)))
+        return out
+
+    def cut(self, p0, p1, check=False, contacts=None):
         """The tool moved in a straight line from p0 to p1; returns the deepest it was in
-        material (with `check`)."""
+        material (with `check`). `contacts`: a list that gets touches() of every place along
+        the move, before the cutter takes the material there away."""
         length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
         steps = max(1, int(math.ceil(length / (0.6 * self.cell))))
         deepest = 0.0
+        look = contacts is not None and self._parts
         for i in range(0 if check else 1, steps + 1):
             t = i / float(steps)
-            depth = self.stamp(
-                p0[0] + (p1[0] - p0[0]) * t,
-                p0[1] + (p1[1] - p0[1]) * t,
-                p0[2] + (p1[2] - p0[2]) * t,
-                check,
-            )
+            x = p0[0] + (p1[0] - p0[0]) * t
+            y = p0[1] + (p1[1] - p0[1]) * t
+            z = p0[2] + (p1[2] - p0[2]) * t
+            if look:
+                contacts.extend(self.touches(x, y, z))
+            depth = self.stamp(x, y, z, check)
             deepest = max(deepest, depth)
         return deepest
 
@@ -264,7 +326,9 @@ class Playback:
     """The moves of some operations played against a Stock. `operations`: [{"label", "tool":
     a tool dictionary, "segments": manufacture_core.moves()}]. advance(seconds) cuts what
     the tool does in that machining time and returns where it is; seek(seconds) jumps (back
-    too: the stock starts fresh). `collisions`: [{"operation", "line", "point", "depth"}] for
+    too: the stock starts fresh). `hits`: [{"operation", "label", "line", "part" (shoulder |
+    shaft | holder), "point", "depth"}] for every move during which a part of the tool that
+    does not cut was in material. `collisions`: [{"operation", "line", "point", "depth"}] for
     rapid moves that went into material. `surface`: ([points], [triangles]) of the material
     at the start when it is not the whole box (Stock.fill)."""
 
@@ -313,6 +377,7 @@ class Playback:
         self.into = 0.0  # seconds into it
         self.time = 0.0
         self.collisions = []
+        self.hits = []  # the shoulder, shaft or holder in material (Stock.touches)
         self.position = tuple(self.steps[0][2]) if self.steps else (0.0, 0.0, self.stock.top)
         self.operation = self.steps[0][0] if self.steps else 0
 
@@ -379,7 +444,28 @@ class Playback:
         if kind == "dwell":
             return
         rapid = kind == "rapid"
-        depth = self.stock.cut(a, b, check=rapid)
+        touched = []
+        depth = self.stock.cut(a, b, check=rapid, contacts=touched)
+        for part, how_deep, at in touched:
+            last = self.hits[-1] if self.hits else None
+            if (
+                last is not None
+                and last["line"] == line
+                and last["operation"] == index
+                and last["part"] == part
+            ):
+                last["depth"] = max(last["depth"], round(how_deep, 3))
+                continue
+            self.hits.append(
+                {
+                    "operation": index,
+                    "label": self.operations[index].get("label", ""),
+                    "line": line,
+                    "part": part,
+                    "point": [round(c, 3) for c in at],
+                    "depth": round(how_deep, 3),
+                }
+            )
         if rapid and depth > COLLISION_TOL:
             last = self.collisions[-1] if self.collisions else None
             if last is not None and last["line"] == line and last["operation"] == index:
@@ -406,5 +492,6 @@ class Playback:
             "volume": round(stock.volume(), 2),
             "removed": round(stock.start_volume() - stock.volume(), 2),
             "collisions": len(self.collisions),
+            "holder_collisions": len(self.hits),
             "cell": round(stock.cell, 4),
         }

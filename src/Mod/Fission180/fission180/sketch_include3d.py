@@ -27,6 +27,12 @@ FreeCAD's Project tool, until 2026-12-17). Now:
 A 3D point of the sketch (sketch3d.py) placed on a point of an included edge (an end, the
 middle, a centre) is tied to it (sketch3d_core.include_tie): it follows when the model
 changes.
+
+Second round (2026-12-17): origin and construction points and axes are included whole (an
+axis as a line across the solid it is shown with); a sketch edited from the timeline takes an
+element as it is at its place (sketch_external.at_sketch: Fusion rolls the timeline back);
+one included curve can be deleted (remove_pieces) or turned into the sketch's own 3D curve
+(break_links: Fusion's Break Link), the ties of 3D points following.
 """
 
 import FreeCAD as App
@@ -46,13 +52,89 @@ def _tuple(v):
 
 
 # -- the elements ----------------------------------------------------------------------------
+POINT_TYPES = ("App::Point", "PartDesign::Point", "Part::DatumPoint")
+AXIS_TYPES = ("App::Line", "PartDesign::Line", "Part::DatumLine")
+PLANE_TYPES = ("App::Plane", "PartDesign::Plane", "Part::DatumPlane")
+AXIS_DEFAULT = 50.0  # mm each way: an axis shown with nothing solid around it
+AXIS_MARGIN = 0.1  # an axis reaches this share past the solid it is shown with (each end)
+
+
+def is_point(obj):
+    return getattr(obj, "TypeId", "") in POINT_TYPES
+
+
+def is_axis(obj):
+    return getattr(obj, "TypeId", "") in AXIS_TYPES
+
+
+def is_work_geometry(obj):
+    """An origin or construction point or axis (included whole: no sub-element)."""
+    return is_point(obj) or is_axis(obj)
+
+
 def element(obj, sub):
     """Element `sub` ("EdgeN", "VertexN", "FaceN") of `obj` in global coordinates (a copy),
-    or None."""
-    from . import hole_common
-
+    or None. An origin or construction point: its point (a vertex); an axis: a line through
+    the solid it is shown with (_axis_edge)."""
     try:
+        if is_point(obj):
+            import Part
+
+            from . import construct
+
+            return Part.Vertex(construct.point_of((obj, "")))
+        if is_axis(obj):
+            return _axis_edge(obj)
+        from . import hole_common
+
         return hole_common.global_shape(obj, sub)
+    except Exception:
+        return None
+
+
+def _axis_edge(obj):
+    """An axis as a line of a sensible length: FreeCAD draws a construction or origin axis
+    across the solid of its body (its bounding box seen along the axis, a little past each
+    end); the included line is that stretch. With no solid there: AXIS_DEFAULT each way
+    from the axis's own point."""
+    import Part
+
+    from . import construct
+
+    base, direction, _length = construct.line_of((obj, ""))
+    low = high = None
+    box = _shown_with(obj)
+    if box is not None:
+        ts = [
+            (App.Vector(x, y, z) - base).dot(direction)
+            for x in (box.XMin, box.XMax)
+            for y in (box.YMin, box.YMax)
+            for z in (box.ZMin, box.ZMax)
+        ]
+        low, high = min(ts), max(ts)
+        span = high - low
+        if span > 1e-6:
+            low, high = low - AXIS_MARGIN * span, high + AXIS_MARGIN * span
+        else:
+            low = high = None
+    if low is None:
+        low, high = -AXIS_DEFAULT, AXIS_DEFAULT
+    return Part.LineSegment(base + direction * low, base + direction * high).toShape()
+
+
+def _shown_with(obj):
+    """The global bounding box of the solid the axis is drawn with (its body's), or None."""
+    try:
+        from . import construct
+
+        body = construct.owner_body(obj)
+        tip = getattr(body, "Tip", None) if body is not None else None
+        if tip is None or tip.Shape.isNull() or not tip.Shape.Solids:
+            return None
+        shape = tip.Shape.copy()
+        shape.transformShape(body.getGlobalPlacement().toMatrix())
+        box = shape.BoundBox
+        return box if box.isValid() else None
     except Exception:
         return None
 
@@ -101,20 +183,6 @@ def leaves_plane(sketch, obj, sub):
     except Exception:
         return None
     return core.leaves_plane(points)
-
-
-def _built_on(obj, sketch):
-    """True when `obj` is built on `sketch` (it comes after the sketch in the timeline and
-    uses it): the sketch cannot include it (Fusion's timeline has no such reference)."""
-    target = obj
-    if getattr(obj, "TypeId", "") == "PartDesign::Body":
-        target = getattr(obj, "Tip", None)
-        if target is None or target is sketch:
-            return False
-    try:
-        return target is sketch or sketch in target.OutListRecursive
-    except Exception:
-        return False
 
 
 # -- the feature -----------------------------------------------------------------------------
@@ -201,7 +269,7 @@ class IncludedCurves:
 def _pieces_of(linked, sub, to_local):
     """The pieces of element `sub` of `linked` in the coordinates of the companion's
     component, or None when FreeCAD has no such element."""
-    if linked is None or not sub or sub.startswith("?"):
+    if linked is None or sub.startswith("?") or (not sub and not is_work_geometry(linked)):
         return None
     shape = element(linked, sub)
     if shape is None:
@@ -396,24 +464,32 @@ def include(sketch, obj, sub):
     in space (the sketch's Included Curves, made on first use). Returns the number of edges
     (or corners) it brought: 0 when it is in already. Raises ValueError with a sentence for
     the person. No undo step of its own."""
-    from . import sketch_companions
+    from . import sketch_companions, sketch_external
 
-    kind = "".join(c for c in (sub or "") if c.isalpha())
-    if kind not in ("Face", "Edge", "Vertex"):
-        raise ValueError("it takes edges, corners and faces.")
     if obj is None or obj is sketch or sketch_companions.owner(obj) is sketch:
         raise ValueError("that is in this sketch already.")
+    if getattr(obj, "TypeId", "") in PLANE_TYPES:
+        raise ValueError("it takes edges, corners, faces, points and axes, not planes.")
+    if is_work_geometry(obj):
+        sub = ""  # (a point or an axis is linked whole)
+        if sketch_external.built_on(obj, sketch):
+            raise ValueError(
+                "%s is made after this sketch in the timeline (it uses the sketch), so it "
+                "does not exist yet where the sketch is." % obj.Label
+            )
+    else:
+        kind = "".join(c for c in (sub or "") if c.isalpha())
+        if kind not in ("Face", "Edge", "Vertex"):
+            raise ValueError("it takes edges, corners, faces, points and axes.")
+        # Fusion rolls the timeline back to a sketch edited from it: the element as it is
+        # at the sketch's place (sketch_external.NotYet, a ValueError, when it is not there)
+        obj, sub = sketch_external.at_sketch(sketch, obj, sub)
     shape = element(obj, sub)
     if shape is None:
-        raise ValueError("%s has no %s any more." % (obj.Label, sub))
+        raise ValueError("%s has no %s any more." % (obj.Label, sub or "shape"))
     brought = pieces(shape)
     if not brought:
         raise ValueError("%s of %s has no edge to bring in." % (sub, obj.Label))
-    if _built_on(obj, sketch):
-        raise ValueError(
-            "%s is built on this sketch, so the sketch cannot include it (make a new sketch "
-            "for it)." % obj.Label
-        )
     found = curves_of(sketch)
     if found is not None and _has(found, obj, sub):
         return 0
@@ -446,7 +522,7 @@ def include(sketch, obj, sub):
         "Include 3D Geometry: %s.%s in %s at its place in space (%d %s)"
         % (
             obj.Label,
-            sub,
+            sub or "(whole)",
             sketch.Label,
             len(brought),
             "corner" if brought[0].ShapeType == "Vertex" else "edge(s)",
@@ -574,3 +650,202 @@ def owner_of_tie(sketch, tie):
     except Exception:
         return None
     return obj if obj is not None and is_included(obj) else None
+
+
+# -- one included curve: deleted, or its link broken (2026-12-17) -----------------------------
+def piece_of(obj, sub):
+    """(link number, piece number) of element `sub` ("EdgeN", "VertexN") of the Included
+    Curves' shape, or None (a corner where included edges meet is no piece of its own)."""
+    found = parts(obj)
+    if found is None:
+        return None
+    try:
+        target = obj.Shape.getElement(sub)
+    except Exception:
+        return None
+    for k in sorted(found):
+        for j, piece in enumerate(found[k]):
+            if piece.ShapeType == target.ShapeType and piece.isSame(target):
+                return k, j
+    return None
+
+
+def name_of(obj, k, j):
+    """The element name ("EdgeN" / "VertexN") of piece (k, j) in the Included Curves' shape,
+    or None (what selection and the tests name it by)."""
+    found = parts(obj)
+    if found is None or k not in found or not 0 <= j < len(found[k]):
+        return None
+    piece = found[k][j]
+    items = obj.Shape.Vertexes if piece.ShapeType == "Vertex" else obj.Shape.Edges
+    kind = "Vertex" if piece.ShapeType == "Vertex" else "Edge"
+    for i, item in enumerate(items, start=1):
+        if item.isSame(piece):
+            return "%s%d" % (kind, i)
+    return None
+
+
+def _piece_names(linked, sub):
+    """The names in `linked`'s own shape of the pieces element `sub` gives (a face: its
+    edges), in the order of pieces(); None when they cannot all be named."""
+    try:
+        element_ = linked.Shape.getElement(sub)
+        edges = list(linked.Shape.Edges)
+    except Exception:
+        return None
+    out = []
+    for piece in pieces(element_):
+        if piece.ShapeType != "Edge":
+            return None
+        found = [i for i, e in enumerate(edges, start=1) if e.isSame(piece)]
+        if not found:
+            return None
+        out.append("Edge%d" % found[0])
+    return out
+
+
+def remove_pieces(sketch, obj, picks):
+    """Take the included curves `picks` {(link number, piece number)} out of the sketch, the
+    others staying linked as they are (a face loses one edge: its other edges stay, each
+    linked on its own). A 3D point tied to a curve that goes keeps the place it has now and
+    is free; the other ties follow the new numbers. The object goes when nothing is left.
+    Returns how many curves (and corners) went. No undo step of its own."""
+    from . import sketch3d
+
+    import Part
+
+    picks = set(picks)
+    flat = links(obj)
+    built = parts(obj) or {}
+    new_links, whole, single, gone, spilled = [], {}, {}, 0, 0
+    kept = []  # the pieces of each new link as they are drawn now (a lost element's too)
+    for k, linked, sub in flat:
+        items = built.get(k, [])
+        drop = {j for kk, j in picks if kk == k and 0 <= j < len(items)}
+        if not drop:
+            whole[k] = len(new_links)
+            new_links.append((linked, sub))
+            kept.append(list(items))
+            continue
+        names = None
+        if len(drop) < len(items) and not sub.startswith("?"):
+            names = _piece_names(linked, sub)
+            if names is not None and len(names) != len(items):
+                names = None
+        if names is None:
+            gone += len(items)  # every curve of it (or FreeCAD lost its name: all go)
+            spilled += len(items) - len(drop)
+            continue
+        for j, name in enumerate(names):
+            if j in drop:
+                gone += 1
+                continue
+            single[(k, j)] = len(new_links)
+            new_links.append((linked, name))
+            kept.append([items[j]])
+    if not gone:
+        return 0
+
+    def change(tie):
+        parsed = core.parse_include_tie(tie)
+        if parsed is None or parsed[0] != obj.Name:
+            return tie
+        _name, k, j, spot, source = parsed
+        if not new_links:
+            return ""
+        if k in whole:
+            return core.include_tie(obj.Name, whole[k], j, spot, source)
+        if (k, j) in single:
+            return core.include_tie(obj.Name, single[(k, j)], 0, spot, source)
+        return ""
+
+    sketch3d.retie(sketch3d.curves_of(sketch), sketch, change)
+    if not new_links:
+        obj.Document.removeObject(obj.Name)
+    else:
+        # the shape as it is now, in the new order first: a lost element's curves are kept
+        # by its new number (execute reads them from the shape and Pieces)
+        shapes = [piece for items in kept for piece in items]
+        setattr(obj, PIECES, [len(items) for items in kept])
+        obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
+        obj.Elements = new_links
+        obj.recompute()
+    curves = sketch3d.curves_of(sketch)
+    if curves is not None:
+        curves.recompute()
+    log(
+        "Include 3D Geometry: %d included curve(s) taken out of %s%s"
+        % (
+            gone,
+            sketch.Label,
+            (" (%d more: FreeCAD lost their element's name)" % spilled) if spilled else "",
+        )
+    )
+    return gone
+
+
+def break_links(sketch, obj, picks):
+    """Fusion's Break Link: the included curves `picks` {(link number, piece number)} become
+    the sketch's own 3D curves where they are now (sketch3d: a line, an arc or a circle
+    exactly, any other curve as a spline through points along it, a corner as a point) and
+    no longer follow the model. 3D points tied to them keep their place (and meet the new
+    curves there). Returns how many curves were made. No undo step of its own."""
+    built = _built_pieces(obj)
+    inverse = sketch.getGlobalPlacement().inverse()
+    made = 0
+    for k, j in sorted(picks):
+        items = built.get(k, [])
+        if not 0 <= j < len(items):
+            continue
+        if _as_3d_curve(sketch, items[j], inverse):
+            made += 1
+    if made:
+        remove_pieces(sketch, obj, picks)
+        log("Include 3D Geometry: Break Link: %d curve(s) of %s" % (made, sketch.Label))
+    return made
+
+
+# points along a curve that is no line, arc or circle (Break Link): enough that the chords
+# stay within SPLINE_DEFLECTION of it (the spline through them is far closer), within bounds
+SPLINE_DEFLECTION = 0.002  # mm
+SPLINE_POINTS = (33, 400)
+
+
+def _as_3d_curve(sketch, piece, inverse):
+    """Piece (global coordinates) -> one 3D curve of the sketch (sketch coordinates)."""
+    from . import edge_kind, sketch3d
+
+    def local(p):
+        return _tuple(inverse.multVec(App.Vector(p)))
+
+    if piece.ShapeType == "Vertex":
+        sketch3d.add_point(sketch, local(piece.Point))
+        return True
+    if edge_kind.is_degenerate(piece):
+        return False
+    t0, t1 = piece.FirstParameter, piece.LastParameter
+    start, end = piece.valueAt(t0), piece.valueAt(t1)
+    closed = (start - end).Length <= 1e-7
+    kind = edge_kind.kind(piece)
+    if kind == "line":
+        sketch3d.add_line(sketch, local(start), local(end))
+        return True
+    if kind == "circle":
+        if closed:
+            a, b, c = (piece.valueAt(t0 + (t1 - t0) * f) for f in (0.0, 1.0 / 3.0, 2.0 / 3.0))
+            sketch3d.add_arc(sketch, local(a), local(b), local(c), closed=True)
+        else:
+            mid = piece.valueAt((t0 + t1) / 2.0)
+            sketch3d.add_arc(sketch, local(start), local(mid), local(end))
+        return True
+    low, high = SPLINE_POINTS
+    try:
+        count = len(piece.discretize(Deflection=SPLINE_DEFLECTION))
+    except Exception:
+        count = low
+    points = [local(p) for p in piece.discretize(Number=max(low, min(high, count)))]
+    if closed:
+        sketch3d.add_closed_spline(sketch, points[:-1])
+    else:
+        sketch3d.add_spline(sketch, points)
+    return True

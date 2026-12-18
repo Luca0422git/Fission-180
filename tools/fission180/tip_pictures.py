@@ -3,6 +3,11 @@
 
 Every ribbon command's expanded tooltip shows a 320 x 200 picture from
 src/Mod/Fission180/fission180/icons/tips/ (fission180/tips, docs/fission180/dev/tip-pictures.md).
+The files are made K times larger (K = 2: 640 x 400 pixels), sharp on a screen at 200 %
+display scaling; at 100 % the tooltip scales them down smoothly (fission180/tips_ui). Every
+size the helpers take (a margin, a text's px, a dialog's width) is in points of the 320 x 200
+picture; px(points) is the pixels of the file made, SIZE its size in pixels, grabs of widgets
+are K times larger than the widgets (their text drawn at that size, not enlarged).
 The pictures are made by scripts in the real Fission 180, never by hand: one script per data
 module, tools/fission180/tip_pictures_<module>.py, run with
 
@@ -48,12 +53,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 TIPS_DIR = os.path.join(REPO, "src", "Mod", "Fission180", "fission180", "icons", "tips")
 
-SIZE = (320, 200)  # every picture (fission180/tips: PICTURE_SIZE)
-MAX_BYTES = 45 * 1024  # (fission180/tips: PICTURE_BYTES)
+POINTS = (320, 200)  # every picture as the tooltip shows it (fission180/tips: PICTURE_SIZE)
+# K: pixels of the file per point of the tooltip (make_tip_pictures.sh --scale K; the files
+# in icons/tips are made at 2, fission180/tips: PICTURE_SCALE)
+K = max(1, min(4, int(os.environ.get("FISSION180_TIP_SCALE") or 2)))
+SIZE = (POINTS[0] * K, POINTS[1] * K)  # the file's pixels
+MAX_BYTES = 45 * 1024 * K * K  # (fission180/tips: PICTURE_BYTES)
 SCALE = 3  # renders are made this much larger, then scaled down: anti-aliased edges
 # A render is made at these widths (ASPECT wide): framing uses the one it scales down about
 # SCALE times, whatever share of the picture it fills (whole, half, third)
-LEVELS = (480, 720, 1080, 1600)
+LEVELS = tuple(width * K for width in (480, 720, 1080, 1600))
 ASPECT = 1.6
 BACKGROUND = (0x2A, 0x2A, 0x2A)  # theme.DARK["view"]: the 3D view
 PANEL = (0x3B, 0x44, 0x53)  # theme.DARK["chrome"]: panels and dialogs
@@ -62,8 +71,8 @@ TEXT_DIM = (0xC3, 0xCA, 0xD4)
 ACCENT = (0x3F, 0xA9, 0xF5)  # theme accent: the arrow
 BLUE = (0x3B, 0x5B, 0xDB)  # the selection blue (sketch_mode.SELECT, FreeCAD-wide while on)
 BLUE_EDGE = (0x6F, 0x9B, 0xFF)  # selected edges: a lighter blue, read on grey and on blue
-EDGE_PX = 4  # a highlighted edge's width in the final picture
-GAP = 30  # the arrow's column between before and after (pixels of the final picture)
+EDGE_PX = 4 * K  # a highlighted edge's width in the final picture (4 points)
+GAP = 30 * K  # the arrow's column between before and after (30 points)
 MARGIN = 0.10  # room around what a render shows, as a share of its size
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -74,6 +83,11 @@ _state = {"camera": None}
 
 def log(text):
     print("[Fission 180] tip pictures: %s" % text, flush=True)
+
+
+def px(points):
+    """Points of the 320 x 200 picture -> pixels of the file made (K times)."""
+    return int(round(points * K))
 
 
 # -- the script's pictures ---------------------------------------------------------------------
@@ -716,10 +730,10 @@ def render(highlight=None, line_width=None, hide_origin=True):
     for obj, old, points in widths:
         try:
             vo = obj.ViewObject
-            vo.LineWidth = SCALE * (line_width if line_width is not None else max(old, 1.0))
+            vo.LineWidth = SCALE * K * (line_width if line_width is not None else max(old, 1.0))
             changed.append(("LineWidth", obj, old))
             if points is not None:
-                vo.PointSize = points * SCALE
+                vo.PointSize = points * SCALE * K
                 changed.append(("PointSize", obj, points))
         except Exception:
             pass
@@ -822,18 +836,20 @@ def _frame(shot, box, size, margin=MARGIN):
 
 
 def finish(shot, margin=MARGIN):
-    """One render as the whole picture (320 x 200), framed on what it shows."""
+    """One render as the whole picture (SIZE), framed on what it shows."""
     return _frame(shot, shot.box, SIZE, margin)
 
 
 def arrow(image, x0, x1, y, color=ACCENT, width=3):
-    """A right-pointing arrow from x0 to x1 at height y."""
+    """A right-pointing arrow from x0 to x1 at height y (pixels of the file); `width` in
+    points."""
     from PIL import ImageDraw
 
     draw = ImageDraw.Draw(image)
-    head = 8
+    width = px(width)
+    head = px(8)
     draw.line([(x0, y), (x1 - head + 1, y)], fill=color, width=width)
-    draw.polygon([(x1, y), (x1 - head, y - head + 2), (x1 - head, y + head - 2)], fill=color)
+    draw.polygon([(x1, y), (x1 - head, y - head + px(2)), (x1 - head, y + head - px(2))], fill=color)
     return image
 
 
@@ -847,10 +863,12 @@ def _font(px, bold=False):
 
 
 def text(image, xy, words, color=TEXT_DIM, px=11, bold=False, anchor="la"):
-    """Words on the picture (DejaVu Sans, the GUI tests' font), e.g. a small caption."""
+    """Words on the picture (DejaVu Sans, the GUI tests' font), e.g. a small caption: `xy` in
+    pixels of the file, `px` the letters' size in points."""
     from PIL import ImageDraw
 
-    ImageDraw.Draw(image).text(xy, words, fill=color, font=_font(px, bold), anchor=anchor)
+    font = _font(int(round(px * K)), bold)
+    ImageDraw.Draw(image).text(xy, words, fill=color, font=font, anchor=anchor)
     return image
 
 
@@ -868,11 +886,11 @@ def before_after(before, after, labels=("Before", "After"), margin=MARGIN):
     out.paste(left, (0, 0))
     out.paste(right, (SIZE[0] - half[0], 0))
     middle = SIZE[1] // 2
-    arrow(out, half[0] + 6, SIZE[0] - half[0] - 6, middle)
+    arrow(out, half[0] + px(6), SIZE[0] - half[0] - px(6), middle)
     if labels:
         for x, words in ((half[0] // 2, labels[0]), (SIZE[0] - half[0] // 2, labels[1])):
             if words:
-                text(out, (x, SIZE[1] - 6), words, px=11, anchor="mb")
+                text(out, (x, SIZE[1] - px(6)), words, px=11, anchor="mb")
     return out
 
 
@@ -882,7 +900,7 @@ def side_by_side(shots, labels=None, margin=MARGIN):
     from PIL import Image
 
     n = len(shots)
-    gap = 8
+    gap = px(8)
     width = (SIZE[0] - gap * (n - 1)) // n
     box = _union([s.box for s in shots])
     out = Image.new("RGB", SIZE, BACKGROUND)
@@ -890,7 +908,7 @@ def side_by_side(shots, labels=None, margin=MARGIN):
         x = i * (width + gap)
         out.paste(_frame(shot, box, (width, SIZE[1]), margin), (x, 0))
         if labels and labels[i]:
-            text(out, (x + width // 2, SIZE[1] - 6), labels[i], px=11, anchor="mb")
+            text(out, (x + width // 2, SIZE[1] - px(6)), labels[i], px=11, anchor="mb")
     return out
 
 
@@ -911,10 +929,23 @@ def to_pil(pixmap_or_image):
 
 def grab(widget):
     """The widget as it is drawn on the screen now, as a Pillow image (its own pixels: what
-    covers it is not in it)."""
-    QtCore, _QtGui, QtWidgets = _qt()
+    covers it is not in it), drawn K times larger (K = 2: its text and icons drawn at twice
+    the size, not enlarged): a point of the widget is K pixels of the grab (widget_px)."""
+    QtCore, QtGui, QtWidgets = _qt()
     QtWidgets.QApplication.processEvents()
-    return to_pil(widget.grab())
+    if K == 1:
+        return to_pil(widget.grab())
+    image = QtGui.QImage(widget.width() * K, widget.height() * K, QtGui.QImage.Format_RGB32)
+    image.setDevicePixelRatio(K)
+    image.fill(QtGui.QColor(*BACKGROUND))
+    # QWidget's own render (a QGraphicsView, as FreeCAD's 3D view, has another one)
+    QtWidgets.QWidget.render(widget, image)
+    return to_pil(image)
+
+
+def widget_px(value):
+    """A widget's coordinate or size (points) in pixels of a grab (K times)."""
+    return int(round(value * K))
 
 
 def task_panel():
@@ -984,15 +1015,16 @@ def grab_modal(open_it, ready=None, timeout_s=30, close=True):
 
 
 def dialog_picture(image, area=None, scale=None, background=BACKGROUND):
-    """A dialog grab as a picture: `area` (x, y, w, h in the grab's pixels) cut out first, then
-    scaled to fit 320 x 200 (never larger than it is, `scale` to force one; a tall dialog keeps
-    its width readable and is cut at the bottom with a fade), centred on the view's dark grey."""
+    """A dialog grab as a picture: `area` (x, y, w, h in the grab's pixels: K times the
+    widget's points) cut out first, then scaled to fit the picture (never larger than it is,
+    `scale` to force one; a tall dialog keeps its width readable and is cut at the bottom with
+    a fade), centred on the view's dark grey."""
     from PIL import Image
 
     if area is not None:
         x, y, w, h = area
         image = image.crop((x, y, x + w, y + h))
-    tw, th = SIZE[0] - 12, SIZE[1] - 12
+    tw, th = SIZE[0] - px(12), SIZE[1] - px(12)
     if scale is None:
         scale = min(1.0, tw / float(image.width))
         if image.height * scale < th * 0.5:  # a wide, low one: as large as fits
@@ -1003,7 +1035,7 @@ def dialog_picture(image, area=None, scale=None, background=BACKGROUND):
     out = Image.new("RGB", SIZE, background)
     if resized.height > th:
         resized = resized.crop((0, 0, resized.width, th))
-        fade = 24
+        fade = px(24)
         for i in range(fade):  # the cut edge fades into the background
             alpha = (i + 1) / float(fade)
             y = th - fade + i
@@ -1011,37 +1043,39 @@ def dialog_picture(image, area=None, scale=None, background=BACKGROUND):
             back = Image.new("RGB", strip.size, background)
             resized.paste(Image.blend(strip, back, alpha), (0, y))
     x = (SIZE[0] - resized.width) // 2
-    y = (SIZE[1] - resized.height) // 2 if resized.height < th else 6
+    y = (SIZE[1] - resized.height) // 2 if resized.height < th else px(6)
     out.paste(resized, (x, y))
     return out
 
 
 def with_dialog(shot, dialog_image, side="right", width=150):
     """A render with the command's dialog beside it: the model on one side, the top of the
-    dialog (scaled to `width` pixels) on the other."""
+    dialog (scaled to `width` points) on the other."""
     from PIL import Image
 
+    width = px(width)
     out = Image.new("RGB", SIZE, BACKGROUND)
-    model_w = SIZE[0] - width - 6
+    model_w = SIZE[0] - width - px(6)
     model = _frame(shot, shot.box, (model_w, SIZE[1]))
     scale = min(1.0, width / float(dialog_image.width))
     panel = dialog_image.resize(
         (int(dialog_image.width * scale), int(dialog_image.height * scale)), Image.LANCZOS
     )
-    panel = panel.crop((0, 0, panel.width, min(panel.height, SIZE[1] - 8)))
+    panel = panel.crop((0, 0, panel.width, min(panel.height, SIZE[1] - px(8))))
     if side == "right":
         out.paste(model, (0, 0))
-        out.paste(panel, (SIZE[0] - panel.width - 4, 4))
+        out.paste(panel, (SIZE[0] - panel.width - px(4), px(4)))
     else:
-        out.paste(panel, (4, 4))
+        out.paste(panel, (px(4), px(4)))
         out.paste(model, (SIZE[0] - model_w, 0))
     return out
 
 
 # -- saving ------------------------------------------------------------------------------------
 def encode(image):
-    """The PNG bytes of a picture: 320 x 200 RGB, optimised; reduced to a palette (256, then
-    fewer colours) when that is what keeps it under 45 KB."""
+    """The PNG bytes of a picture: SIZE, RGB, optimised; reduced to a palette (256, then fewer
+    colours) when that is what keeps it under MAX_BYTES. (make_tip_pictures.sh then shrinks
+    the files without changing a pixel, with oxipng when it is there.)"""
     from PIL import Image
 
     if image.size != SIZE:

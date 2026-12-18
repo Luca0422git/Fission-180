@@ -442,23 +442,55 @@ def _coin_pixel(gl, pos):
     return pos.x() * ratio, (gl.height() - pos.y()) * ratio
 
 
-def _info_at(view, gl, pos, radius=None):
+def _info_at(view, gl, pos, radius=None, raw=False):
+    """FreeCAD's pick at the widget pixel. An invisible line (a seam, seam_view: Coin can
+    still meet it right at the spot it is shrunk to) is passed over: the next pick there
+    (raw: FreeCAD's own pick as it is)."""
     x, y = _coin_pixel(gl, pos)
     try:
         if radius is None:
-            return view.getObjectInfo((int(round(x)), int(round(y))))
-        return view.getObjectInfo((int(round(x)), int(round(y))), float(radius))
+            info = view.getObjectInfo((int(round(x)), int(round(y))))
+        else:
+            info = view.getObjectInfo((int(round(x)), int(round(y))), float(radius))
     except Exception:
         return None
+    if raw or not _hidden_info(info):
+        return info
+    found = _infos_at(view, gl, pos, _pick_radius() if radius is None else radius)
+    return found[0] if found else None
 
 
 def _infos_at(view, gl, pos, radius):
+    """Every pick at the widget pixel, nearest first, without the invisible lines (seams)."""
     x, y = _coin_pixel(gl, pos)
     try:
         found = view.getObjectsInfo((int(round(x)), int(round(y))), float(radius))
     except Exception:
         found = None
-    return list(found or [])
+    return [info for info in (found or []) if not _hidden_info(info)]
+
+
+def _pick_radius():
+    try:
+        return float(App.ParamGet(VIEW_PARAMS).GetFloat("PickRadius", 5.0))
+    except Exception:
+        return 5.0
+
+
+def _hidden_info(info):
+    """True for a pick of a line the 3D view does not draw (seam_edges: a round face's seam,
+    the join of two faces of one surface): it is no edge, nothing to select."""
+    try:
+        if not info or not str(info.get("Component", "")).startswith("Edge"):
+            return False
+        obj = _pick_object(info)
+        if obj is None:
+            return False
+        from . import seam_edges
+
+        return seam_edges.is_hidden(obj, str(info["Component"]))
+    except Exception:
+        return False
 
 
 def _pick_target(info):
@@ -1620,6 +1652,7 @@ class SelectOtherMenu(QtWidgets.QMenu):
             Gui.Selection.clearPreselection()
         except Exception:
             pass
+        QtCore.QTimer.singleShot(0, lambda: _safely(_end_listed_press))
 
     def leaveEvent(self, event):
         try:
@@ -1627,6 +1660,30 @@ class SelectOtherMenu(QtWidgets.QMenu):
         except Exception:
             pass
         super().leaveEvent(event)
+
+
+def _end_listed_press():
+    """The Select Other list closed: the press it opened on is over. The list opens while
+    the button is still held, so a person's release goes to the list (a popup takes the
+    mouse), never to the 3D view: FreeCAD's navigation went on thinking the left button was
+    held (its pointing hand stayed). FreeCAD gets the release it missed (one that selects
+    nothing, as after a box), and the press is forgotten."""
+    filt = _state["filter"]
+    press = getattr(filt, "press", None) if filt is not None else None
+    if press is None or not press.listed:
+        return
+    filt.press = None
+    filt.timer.stop()
+    event = QtGui.QMouseEvent(
+        QtCore.QEvent.MouseButtonRelease,
+        press.pos,
+        press.global_pos,
+        LEFT,
+        QtCore.Qt.NoButton,
+        QtCore.Qt.NoModifier,
+    )
+    filt._release_for_freecad(press.gl, event)
+    log("Select Other: the list closed; FreeCAD got the release of its press")
 
 
 def _select_row(row, plan):
@@ -2040,6 +2097,23 @@ class _ViewFilter(QtCore.QObject):
             if plan != "keep":
                 QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
             return True
+        raw = _info_at(view, gl, pos, raw=True)
+        if raw and _hidden_info(raw):
+            # FreeCAD's own pick met an invisible line (a seam is shrunk to one spot: it can
+            # be met right there): it would select it on this release. What is there instead
+            # is selected (the round edge or the corner the seam ends on, else the face).
+            if (
+                info
+                and press.in_dialog
+                and _state["inner"] is not None
+                and not _dialog_allows(info)
+            ):
+                self._take_instead(view, gl, pos, info, shift, ctrl, press.in_dialog)
+            elif info and (_kind_of_info(info) is None or filters().allows(_kind_of_info(info))):
+                self._take_instead(
+                    view, gl, pos, raw, shift, ctrl, press.in_dialog, other=_element_of(info)
+                )
+            return True  # FreeCAD must not select the invisible line
         if info and press.in_dialog and _state["inner"] is not None:
             # The open command does not take what FreeCAD's own pick finds nearest (a corner
             # of a 2 mm edge in Fillet: FreeCAD picks corners first, the command refuses
@@ -2131,6 +2205,30 @@ class _ViewFilter(QtCore.QObject):
                     field.setValue(mode)
                 except Exception as exc:
                     warn("selection: %s" % exc)
+        try:
+            self._forward_move(gl, event)
+        except Exception as exc:
+            warn("selection: %s" % exc)
+
+    def _forward_move(self, gl, event):
+        """A move with no button and no key held, after the release above: that release
+        carries Ctrl, and FreeCAD's navigation takes the Ctrl of an event as held until an
+        event without it comes. It kept the pointing hand of a held button, and a sketch
+        tool started next was not seen running (its pointer never showed): after a Select
+        Other list closed with Esc, Project (P) did nothing (select_other_then_project)."""
+        copy = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            QtCore.QPointF(event.position()),
+            QtCore.QPointF(event.globalPosition()),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+        )
+        self.busy = True
+        try:
+            QtWidgets.QApplication.sendEvent(gl, copy)
+        finally:
+            self.busy = False
 
     def _forward_release(self, gl, event, modifiers):
         copy = QtGui.QMouseEvent(

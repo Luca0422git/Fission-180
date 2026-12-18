@@ -9,16 +9,17 @@ with a field of small round dots) stays his: the test writes stand-ins
 Path 1, the AI app starts, AI control on; the stand-ins are written.
 Path 2, import_file the holes plate: one mesh body in the window; inspect_mesh says closed,
   the triangles, the volume, and what it is made of (80 equal round recesses in a 10 x 8 grid).
-Path 3, convert_mesh prismatic: a solid body of the mesh's volume, its flat faces merged (one
-  top face with 80 holes, one bottom, 80 hole floors), in seconds; the mesh hidden, the solid
-  shown; one undo step "AI: Convert Mesh".
+Path 3, convert_mesh prismatic: a solid body of the true part's volume, its flat faces merged
+  (one top face with 80 holes, one bottom, 80 hole floors) and its round holes fitted (80
+  cylinders of radius 1.5: patch 4.5.x, Fusion's Prismatic), in seconds; the mesh hidden, the
+  solid shown; one undo step "AI: Convert Mesh".
 Path 4, a fillet on the solid's four corners: the volume drops by exactly the corners' share,
   the solid stays valid: a usable solid.
 Path 5, undo back to the mesh; start_rebuild on it says what it is made of and the quick route;
   describe_reference reads a plan (holes and a pattern).
 Path 6, the dome plate: describe_reference reads no plan and says so plainly, with the two
   honest routes (convert_mesh, or the main shapes by hand with a 10 x 8 rectangular pattern) in
-  a short answer; route (1) taken: undo, convert_mesh.
+  a short answer; route (1) taken: undo, convert_mesh (the domes become 80 spheres).
 Path 7, AI control off again.
 """
 
@@ -120,7 +121,9 @@ def insert_and_inspect():
 
 # -- Path 3 -------------------------------------------------------------------------------------
 def convert():
-    answer = ai.ok("convert_mesh", {"method": "prismatic"}, ["flat faces merged", "is hidden"])
+    answer = ai.ok(
+        "convert_mesh", {"method": "prismatic"}, ["flat faces merged, round areas fitted", "is hidden"]
+    )
     solids = _solids()
     h.check("a solid body now", len(solids) == 1, solids)
     if not solids:
@@ -128,14 +131,20 @@ def convert():
     shape = solids[0].Shape
     mesh_volume = S["mesh"].Mesh.Volume
     h.check(
-        "its volume is the mesh's",
-        ai.near(shape.Volume, mesh_volume, 1e-4),
+        "its volume is the mesh's (within what the triangles cut off the round holes)",
+        ai.near(shape.Volume, mesh_volume, 1e-3),
         (shape.Volume, mesh_volume),
     )
     h.check(
-        "... within 0.1 % of the true part's (round holes)",
-        ai.near(shape.Volume, HOLES_VOLUME, 1e-3),
+        "... and the true part's (the holes are true cylinders)",
+        ai.near(shape.Volume, HOLES_VOLUME, 1e-4),
         (shape.Volume, HOLES_VOLUME),
+    )
+    holes = [f for f in shape.Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+    h.check(
+        "80 round holes, each one cylinder face of radius 1.5",
+        len(holes) == 80 and all(abs(f.Surface.Radius - 1.5) < 1e-3 for f in holes),
+        len(holes),
     )
     flat = {}
     for face in shape.Faces:
@@ -238,10 +247,14 @@ def domes_honest_routes():
 
     domes = mesh.mesh_bodies(App.ActiveDocument)
     h.check(
-        "the dome plate is a solid of the mesh's volume",
-        solids and domes and ai.near(solids[0].Shape.Volume, domes[0].Mesh.Volume, 1e-4),
+        "the dome plate is a solid of the mesh's volume (within its facets' sag)",
+        solids and domes and ai.near(solids[0].Shape.Volume, domes[0].Mesh.Volume, 1e-2),
         (solids, domes),
     )
+    spheres = [
+        f for f in (solids[0].Shape.Faces if solids else []) if f.Surface.TypeId == "Part::GeomSphere"
+    ]  # fmt: skip
+    h.check("the 80 domes are spheres", len(spheres) == 80, len(spheres))
     took = _took(answer)
     h.check("in seconds", took is not None and took < 30 * h.SLOWDOWN, took)
 

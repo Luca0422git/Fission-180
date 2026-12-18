@@ -1775,6 +1775,12 @@ def delete(doc, names):
     title = ", ".join(_label(doc, n) for n in names[:3])
     # A multi-body extrude's hidden steps in the other bodies go with it.
     names = names + [n for n in followers(doc, names) if n not in names]
+    try:  # a pattern's stand-in axes and planes (handover) go with it
+        from . import component_pattern
+
+        names = names + [n for n in component_pattern.stand_ins_of(doc, names) if n not in names]
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] timeline delete: stand-ins (%s)\n" % exc)
     gone = set(names)
     tl = timeline(doc)
     at_end = tl.at_end

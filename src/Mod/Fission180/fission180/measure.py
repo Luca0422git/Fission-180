@@ -290,10 +290,10 @@ def properties(e):
             rows += [("Radius", r, "length"), ("Diameter", 2 * r, "length")]
     elif e.kind == "face":
         rows.append(("Area", _exact_area(e.shape), "area"))
-        if _round_kind(e.shape, "face"):
-            r = e.shape.Surface.Radius
-            rows += [("Radius", r, "length"), ("Diameter", 2 * r, "length")]
-        rows.append(("Perimeter", perimeter(e.shape), "length"))
+        rows += _round_face_rows(e.shape)
+        around = perimeter(e.shape)
+        if around > 1e-9:  # (a whole sphere has no boundary: no "Perimeter 0")
+            rows.append(("Perimeter", around, "length"))
     elif e.kind in ("body", "component"):
         rows += [("Volume", _exact_volume(e.shape), "volume"), ("Area", _exact_area(e.shape), "area")]
     elif e.kind == "plane":
@@ -302,6 +302,41 @@ def properties(e):
     elif e.kind == "axis":
         p = e.point
         rows += [("X", p.x, "coordinate"), ("Y", p.y, "coordinate"), ("Z", p.z, "coordinate")]
+    return rows
+
+
+def _surface_name(face):
+    try:
+        return type(face.Surface).__name__
+    except Exception:  # ("undefined surface type")
+        return ""
+
+
+def _round_face_rows(face):
+    """What Fusion's Measure shows of a round face besides its area: a cylinder's and a
+    sphere's radius and diameter; a cone's half angle and the radius at each of its ends
+    (at its point the cone has none). [] for other faces."""
+    kind = _surface_name(face)
+    if kind in ("Cylinder", "Sphere"):
+        r = face.Surface.Radius
+        return [("Radius", r, "length"), ("Diameter", 2 * r, "length")]
+    if kind != "Cone":
+        return []
+    rows = [("Half Angle", math.degrees(abs(face.Surface.SemiAngle)), "angle")]
+    radii = []
+    for edge in face.Edges:
+        if edge_kind.is_circle(edge):
+            r = edge.Curve.Radius
+            if all(abs(r - other) > 1e-9 for other in radii):
+                radii.append(r)
+    radii.sort()
+    if len(radii) == 1:
+        rows.append(("End Radius", radii[0], "length"))
+    elif len(radii) >= 2:
+        rows += [
+            ("Small End Radius", radii[0], "length"),
+            ("Large End Radius", radii[-1], "length"),
+        ]
     return rows
 
 
