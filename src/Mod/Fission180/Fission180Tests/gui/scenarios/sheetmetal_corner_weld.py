@@ -12,7 +12,7 @@ only real input.
 2. The Flange's Corner Relief override: a plate with flanges on two edges that meet (built),
    the Flange edited from the timeline, Override Corner Relief ticked, Linear Weld chosen (no
    Placement row: it is for Round and Square), OK: the folded part is the golden model
-   sheetmetal_weld_linear_folded's (2220.66596 mm3), and Ctrl+Z gives the Arc Weld corner
+   sheetmetal_weld_linear_folded's (2220.36688 mm3), and Ctrl+Z gives the Arc Weld corner
    back (the rule's Round leaves the folded corner as the Flange makes it: 2222.67736)."""
 
 import FreeCAD as App
@@ -39,7 +39,7 @@ L_STEPS = [
         "options": {"height": 10},
     },
 ]
-LINEAR_FOLDED = 2220.66596  # golden sheetmetal_weld_linear_folded
+LINEAR_FOLDED = 2220.36688  # golden sheetmetal_weld_linear_folded
 ARC_FOLDED = 2222.67736
 
 

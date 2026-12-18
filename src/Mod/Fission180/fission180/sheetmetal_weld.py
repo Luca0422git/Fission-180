@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Weld corner reliefs (Linear Weld, Arc Weld, Laser Weld) in the folded part. FreeCAD side,
-no Qt; the 2D maths and the reading of Fusion's shapes are in sheetmetal_weld_core.
+no Qt; the maths and the reading of Fusion's shapes are in sheetmetal_weld_core.
 
 Both places that close a 2-bend corner call weld_corners():
 
@@ -9,253 +9,218 @@ Both places that close a 2-bend corner call weld_corners():
 * a Corner Closure step (sheetmetal_corner.closure_shape) whose Relief is a weld shape.
 
 Their corners already carry the bends to the mitre (the Arc Weld's seam). For Linear and
-Laser Weld the part is laid flat once (sm-flat's unfolder), every corner's cut is made on the
-flat (weld_core.weld_cut) and the cuts are folded back onto the bends (sm-flat's refold), so
-the folded part and its flat pattern hold the same corner.
+Laser Weld each of the corner's two bends gets a cutting tool built in the folded part: a
+shell around the bend's axis from just inside to just outside the sheet, from the straight
+seam (an axial position in proportion to the angle: weld_core.chord_at) out past the mitre,
+kept on the bend's own side of the gap; Laser Weld adds a round through the sheet where the
+seams start. One cut of the part with every corner's tools. (The first version laid the part
+flat, cut there and folded the cut back: about 1 s a corner; this is about 0.1 s.)
 """
+
+import math
 
 import FreeCAD as App
 
 from . import log, sheetmetal_bend as sb, sheetmetal_weld_core as core
 
 V = App.Vector
+RULED = False  # the tool's sides between sections: one smooth surface (6 faces a tool: the cut
+# is a quarter faster than with flat pieces, and the flat's seams are one edge each)
 
 
 class WeldError(ValueError):
     """A weld corner that cannot be made, with the reason in plain words."""
 
 
-def _sheet_faces(solid, normal, thickness):
-    """[(name, face)] of the sheet's wide flat faces square to `normal`, largest first."""
-    found = []
-    for i, face in enumerate(solid.Faces, start=1):
-        if not sb.is_plane(face) or abs(abs(sb.plane_normal(face).dot(normal)) - 1.0) > 1e-6:
-            continue
-        if not sb.face_thickness(solid, face, thickness):
-            continue
-        found.append(("Face%d" % i, face))
-    found.sort(key=lambda item: -item[1].Area)
-    return found
-
-
-def _flat_face(flat, normal, plane_point):
-    """The laid-flat solid's face in the stationary plane (through plane_point)."""
-    best = None
-    for face in flat.Faces:
-        if not sb.is_plane(face) or abs(abs(sb.plane_normal(face).dot(normal)) - 1.0) > 1e-6:
-            continue
-        if abs((face.Vertexes[0].Point - plane_point).dot(normal)) > 1e-4:
-            continue
-        if best is None or face.Area > best.Area:
-            best = face
-    return best
-
-
-def _lay_flat(solid, normal, thickness, k_factor):
-    """[(result, face)] of the unfolder from the sheet's two largest faces square to normal
-    (its two sides, when both lay flat), or raises WeldError with the reason."""
-    from . import sheetmetal_unfold as uf
-
-    reason = "no flat sheet square to the corner"
-    found = []
-    for name, face in _sheet_faces(solid, normal, thickness)[:2]:
-        try:
-            found.append((uf.unfold(solid, name, k_factor), face))
-        except uf.UnfoldError as exc:
-            reason = str(exc)
-    if not found:
-        raise WeldError("the part could not be laid flat (%s)" % reason)
-    # the flat lies its stationary side's outline through the whole thickness: the cut is
-    # made on the larger one (where a mitre is bevelled, the side whose seams reach
-    # further), so it holds the material of both sides it must take away
-    found.sort(key=lambda item: -item[0].shape.Volume)
-    return found
-
-
-def _corner_cut(face, corner, bend_a, bend_b, flat, thickness):
-    """(polygon, circle) of weld_core.weld_cut on one face of the flat (2D, corner frame)."""
-    edges = []
-    for edge in face.Edges:
-        if len(edge.Vertexes) == 2:
-            edges.append((flat(edge.Vertexes[0].Point), flat(edge.Vertexes[1].Point)))
-    reach = 0.0
-    for bend in (bend_a, bend_b):
-        width = (bend.end[0] - bend.start[0]).Length
-        reach = max(reach, 3.0 * width + 4.0 * thickness + float(corner["gap"]))
-    seams = []
-    for bend in (bend_a, bend_b):
-        seam = core.find_seam(
-            edges,
-            flat(bend.start[0]),
-            flat(bend.end[0]),
-            flat(bend.centre[1] - bend.centre[0], False),
-            (0.0, 0.0),
-            reach,
-        )
-        if seam is None:
-            raise WeldError("the bends' seam at the corner was not found on the flat")
-        seams.append(seam)
-    vertex = core.line_crossing(
-        flat(bend_a.start[0]),
-        flat(bend_a.centre[1] - bend_a.centre[0], False),
-        flat(bend_b.start[0]),
-        flat(bend_b.centre[1] - bend_b.centre[0], False),
-    )
-    if vertex is None:
-        raise WeldError("the two bends do not meet at the corner")
-    return core.weld_cut(seams[0], seams[1], vertex, corner["kind"], corner["gap"]), reach
-
-
-def _zones(bends, normal, low, height, big):
-    """The two bends' zones on the flat as one solid (strips between their start and end
-    lines, long past the corner)."""
+def _bends_near(solid, point, normal, reach):
+    """[(centre, axis, [faces])]: the bends (cylindrical faces grouped by axis) whose axis is
+    square to `normal` and passes within reach of point, nearest first."""
     import Part
 
-    zones = None
-    for bend in bends:
-        s0, s1 = bend.start
-        along = sb.unit(s1 - s0)
-        across = bend.end[0] - s0
-        across = across - along * across.dot(along)
-        pts = [
-            s0 - along * big + low,
-            s1 + along * big + low,
-            s1 + along * big + across + low,
-            s0 - along * big + across + low,
-        ]
-        strip = Part.Face(Part.makePolygon(pts + pts[:1])).extrude(normal * height)
-        zones = strip if zones is None else zones.fuse(strip)
-    return zones
+    groups = []
+    for face in solid.Faces:
+        surface = face.Surface
+        if not isinstance(surface, Part.Cylinder):
+            continue
+        axis = sb.unit(V(surface.Axis))
+        if abs(axis.dot(normal)) > 1e-6:
+            continue
+        centre = V(surface.Center)
+        rel = point - centre
+        if (rel - axis * rel.dot(axis)).Length > reach:
+            continue
+        for g_centre, g_axis, faces in groups:
+            off = centre - g_centre
+            if abs(abs(axis.dot(g_axis)) - 1.0) < 1e-9 and (
+                off - g_axis * off.dot(g_axis)
+            ).Length < 1e-6:
+                faces.append(face)
+                break
+        else:
+            groups.append((centre, axis, [face]))
+
+    def distance(group):
+        rel = point - group[0]
+        return (rel - group[1] * rel.dot(group[1])).Length
+
+    groups.sort(key=distance)
+    return groups
 
 
-def _tools(flats, corners, thickness):
-    """The flat's cut solids for every corner (a list), in the space of the first unfolder
-    result. The seam is found on both sides of the sheet (each laid flat from its own face:
-    the mitre is bevelled through the thickness, so the two sides' seams differ); both cuts
-    go square through the sheet, so the flat pattern shows straight seams whichever face it
-    is laid out from (where a wall's mitre is bevelled, the far side's seam meets its wall
-    by a step the bevel's width along the bend's end line)."""
+def _bend_frame(solid, centre, axis, faces, normal, point):
+    """(start direction, turn, angle, inner radius, seam point, seam normal) of a bend: its
+    radial direction where it starts (toward the sheet it is bent from), the way it turns
+    (+1 / -1 about axis), its angle, its inner radius and the plane of its end at this corner
+    (the end face nearest the corner, outward normal). Raises WeldError."""
     import Part
 
-    from . import sheetmetal_corner as closure
-
-    result, face = flats[0]
-    normal = sb.plane_normal(face)
-    plane_point = face.Vertexes[0].Point
-    other = None
-    far = -1.0  # the side of the stationary plane the sheet lies on
-    for res, fc in flats[1:]:
-        depth = (fc.Vertexes[0].Point - plane_point).dot(normal)
-        if abs(abs(depth) - thickness) < 1e-4:
-            other = (res, fc)
-            far = 1.0 if depth > 0 else -1.0
-    if other is None:
-        for fc in result.shape.Faces:
-            if sb.is_plane(fc) and abs(abs(sb.plane_normal(fc).dot(normal)) - 1.0) < 1e-6:
-                depth = (fc.Vertexes[0].Point - plane_point).dot(normal)
-                if abs(abs(depth) - thickness) < 1e-4:
-                    far = 1.0 if depth > 0 else -1.0
-    tools = []
-    for corner in corners:
-        if corner["kind"] not in core.CUT_WELDS:
-            continue
-        sides = []
-        for res, fc in [(result, face)] + ([other] if other else []):
-            point = fc.Vertexes[0].Point
-            flat_face = _flat_face(res.shape, normal, point)
-            if flat_face is None:
-                raise WeldError("the laid-flat part has no face in the sheet's plane")
-            try:
-                found = closure.corner_bends(res, normal, point, corner["point"], thickness)
-            except sb.SheetMetalError as exc:
-                raise WeldError(str(exc))
-            sides.append((flat_face, found))
-        crossing, da, bend_a, bend_b = sides[0][1]
-        e1 = sb.unit(da)
-        e2 = normal.cross(e1)
-
-        def flat(v, point=True, origin=crossing, e1=e1, e2=e2):
-            if point:
-                v = v - origin
-            return (v.dot(e1), v.dot(e2))
-
-        def space(p, depth, origin=crossing, e1=e1, e2=e2):
-            return origin + e1 * p[0] + e2 * p[1] + normal * depth
-
-        (near_poly, circle), reach = _corner_cut(sides[0][0], corner, bend_a, bend_b, flat, thickness)
-        far_poly = None
-        if len(sides) > 1:
-            _c, _d, fa, fb = sides[1][1]
-            (far_poly, _circle), _r = _corner_cut(sides[1][0], corner, fa, fb, flat, thickness)
-        low = normal * (-far * 3.0 * thickness)
-        # sm-flat's refold folds cuts square to the sheet (radial in the bends): both sides'
-        # cuts are made square, so each side's seam is the straighter of the two chords
-        polys = [p for p in (near_poly, far_poly) if p is not None]
-        if polys:
-            zones = _zones((bend_a, bend_b), normal * far, low, 6.0 * thickness, 4.0 * reach)
-        for poly in polys:
-            pts = [space(p, 0.0) + low for p in poly]
-            prism = Part.Face(Part.makePolygon(pts + pts[:1])).extrude(
-                normal * (far * 6.0 * thickness)
-            )
-            piece = prism.common(zones)
-            if piece.Volume > 1e-9:
-                tools.append(piece)
-        if circle is not None:
-            centre, size = circle
-            tools.append(
-                Part.makeCylinder(size / 2.0, 6 * thickness, space(centre, 0.0) + low, normal * far)
-            )
-    return tools
+    radials = []
+    for face in faces:
+        for vertex in face.Vertexes:
+            rel = vertex.Point - centre
+            rel = rel - axis * rel.dot(axis)
+            if rel.Length > 1e-9:
+                radials.append(sb.unit(rel))
+    starts = [r for r in radials if abs(abs(r.dot(normal)) - 1.0) < 1e-6]
+    if not starts:
+        raise WeldError("the bend at the corner does not start from the sheet")
+    rho0 = starts[0]
+    best = 0.0
+    for r in radials:
+        ang = math.atan2(axis.dot(rho0.cross(r)), rho0.dot(r))
+        if abs(ang) > abs(best):
+            best = ang
+    if abs(best) < 1e-6:
+        raise WeldError("the bend at the corner has no angle")
+    radius = min(f.Surface.Radius for f in faces)
+    seam = None
+    for face in faces:
+        for edge in face.Edges:
+            for other in solid.ancestorsOfType(edge, Part.Face):
+                if not isinstance(other.Surface, Part.Plane):
+                    continue
+                n = V(other.normalAt(0, 0))
+                if abs(n.dot(axis)) < 1e-3:
+                    continue  # a face along the bend (the wall or the sheet), not its end
+                d = other.distToShape(Part.Vertex(point))[0]
+                if seam is None or d < seam[2]:
+                    seam = (V(other.Vertexes[0].Point), sb.unit(n), d)
+    if seam is None:
+        raise WeldError("the bend's end at the corner was not found")
+    return rho0, (1.0 if best > 0 else -1.0), abs(best), radius, seam[0], seam[1]
 
 
-def _cut_and_refold(solid, flats, todo, thickness):
-    """(the folded solid with the cuts, the volume the flat lost) or (None, 0) when there is
-    nothing to cut. Raises WeldError."""
-    from . import sheetmetal_unfold as uf
-
-    result = flats[0][0]
-    tools = _tools(flats, todo, thickness)
-    if not tools:
-        return None, 0.0
-    flat_after = result.shape.cut(tools)
-    lost_flat = result.shape.Volume - flat_after.Volume
-    if lost_flat < 1e-9:
-        return None, 0.0
-    try:
-        out = uf.refold(solid, result, flat_after)
-    except uf.UnfoldError as exc:
-        raise WeldError("the seam could not be folded back (%s)" % exc)
-    except Exception as exc:  # an OpenCASCADE failure while folding the cut back
-        raise WeldError("the seam could not be folded back (%s)" % exc)
-    solids = list(out.Solids)
-    kept = [s for s in solids if s.Volume > 1e-3 * thickness**3]
-    if len(solids) > 1 and len(kept) == 1:
-        log("weld corner: %d specks left by the refold dropped" % (len(solids) - 1))
-        out = kept[0]
-    elif len(kept) != 1:
-        raise WeldError("the seam would split the part into %d pieces" % len(kept))
-    elif len(solids) == 1:
-        out = solids[0]
-    if out.Volume > solid.Volume + 1e-6:
-        raise WeldError("the seam could not be cut cleanly")
-    return out, lost_flat
+def _turned(axis, rho0, sign, angle):
+    return App.Rotation(axis, math.degrees(sign * angle)).multVec(rho0)
 
 
-def weld_corners(solid, corners, thickness, k_factor):
+def _bend_tool(centre, axis, frame, thickness, mid_point, mid_normal):
+    """The cutting tool of one bend (see the module), ending on the plane halfway between the
+    corner's two bends (mid_point, mid_normal: either way), and its seam's start on the bend's
+    inside face (for Laser Weld)."""
+    import Part
+
+    rho0, sign, sweep, radius, plane_point, plane_normal = frame
+    chords = []
+    for r in (radius, radius + thickness):
+        ends = []
+        for angle in (0.0, sweep):
+            p = centre + _turned(axis, rho0, sign, angle) * r
+            t = core.plane_crossing(tuple(p), tuple(axis), tuple(plane_point), tuple(plane_normal))
+            if t is None:
+                raise WeldError("the bend's end runs along the bend")
+            ends.append(t)
+        chords.append(tuple(ends))
+    toward = 1.0 if plane_normal.dot(axis) > 0 else -1.0
+    chord = core.inner_chord(chords, toward)
+    angles = core.sections(sweep)
+    # the tool's sides between two sections are flat: they cut corners off the cylinders,
+    # so they start far enough inside and outside the sheet to cover it all the same
+    half_step = 0.5 * (angles[1] - angles[0])
+    margin = 0.02 + 1.5 * (radius + thickness) * (1.0 - math.cos(half_step))
+    r1, r2 = max(0.0, radius - margin), radius + thickness + margin
+    wires = []
+    for angle in angles:
+        s = core.chord_at(chord, angle, sweep)
+        d = _turned(axis, rho0, sign, angle)
+        q = []
+        for r in (r1, r2):
+            base = centre + d * r
+            far = core.plane_crossing(tuple(base), tuple(axis), tuple(mid_point), tuple(mid_normal))
+            if far is None or toward * (far - s) <= 0:
+                raise WeldError("the seam lies beyond the middle of the gap")
+            q.append((base + axis * s, base + axis * far))
+        pts = [q[0][0], q[1][0], q[1][1], q[0][1]]
+        wires.append(Part.makePolygon(pts + pts[:1]))
+    tool = Part.makeLoft(wires, True, RULED)
+    start = centre + rho0 * radius + axis * chords[0][0]
+    return tool, start
+
+
+def corner_tools(solid, corner, thickness):
+    """The cutting tools of one Linear / Laser Weld corner (a list). Raises WeldError."""
+    import Part
+
+    point = V(corner["point"])
+    normal = sb.unit(V(corner["normal"]))
+    reach = 8.0 * thickness + 20.0
+    groups = _bends_near(solid, point, normal, reach)
+    if len(groups) < 2:
+        raise WeldError("the two bends of the corner were not found")
+    (ca, aa, fa), (cb, ab, fb) = groups[0], groups[1]
+    if abs(aa.dot(ab)) > 1.0 - 1e-6:
+        raise WeldError("the two bends nearest the corner are parallel")
+    frame_a = _bend_frame(solid, ca, aa, fa, normal, point)
+    frame_b = _bend_frame(solid, cb, ab, fb, normal, point)
+    # each bend's tool stays on its own side of the gap: it ends on the plane halfway between
+    # the two bends' end faces
+    pa, na = frame_a[4], frame_a[5]
+    pb = frame_b[4]
+    half = 0.5 * (pb - pa).dot(na)
+    mid = pa + na * half
+    # a quarter of the half gap short of the middle (empty there): two tools touching face to
+    # face make the cut twice as slow
+    short = na * (0.25 * half)
+    tool_a, start_a = _bend_tool(ca, aa, frame_a, thickness, mid - short, na)
+    tool_b, start_b = _bend_tool(cb, ab, frame_b, thickness, mid + short, na)
+    tools = [tool_a, tool_b]
+    if corner["shape"] == "laser_weld":
+        centre, diameter = core.laser_round(tuple(start_a), tuple(start_b), corner["gap"])
+        c = V(*centre)
+        side = 1.0 if (ca - c).dot(normal) > 0 else -1.0
+        base = c - normal * side * (2.0 * thickness)
+        tools.append(Part.makeCylinder(diameter / 2.0, 4.0 * thickness, base, normal * side))
+    return [t for t in tools if not t.isNull() and t.Volume > 1e-12]
+
+
+def weld_corners(solid, corners, thickness, k_factor=None):
     """The solid with its Linear / Laser Weld corners cut (Arc Weld corners are the mitred
-    corner as it is). corners: dicts with point (V: the corner where the two bends start,
-    on or near the sheet), normal (V: square to the sheet the two flanges are bent from),
-    shape (a weld shape key) and gap (mm, the seam's width). Raises WeldError."""
-    todo = [dict(c, kind=c.get("shape")) for c in corners if c.get("shape") in core.CUT_WELDS]
+    corner as it is). corners: dicts with point (V: the corner, near where its two bends
+    start), normal (V: square to the sheet the two flanges are bent from), shape (a weld
+    shape key) and gap (mm, the seam's width). k_factor is not needed (kept for callers).
+    Raises WeldError."""
+    todo = [c for c in corners if c.get("shape") in core.CUT_WELDS]
     if not todo:
         return solid
-    flats = _lay_flat(solid, sb.unit(todo[0]["normal"]), thickness, k_factor)
-    out, _lost_flat = _cut_and_refold(solid, flats, todo, thickness)
-    if out is None:
+    tools = []
+    for corner in todo:
+        tools.extend(corner_tools(solid, corner, thickness))
+    if not tools:
         return solid
-    log(
-        "weld corners: %d cut, %.4f mm3 taken from the bends"
-        % (len(todo), solid.Volume - out.Volume)
-    )
+    try:
+        out = solid.cut(tools)
+    except Exception as exc:
+        raise WeldError("the seam could not be cut (%s)" % exc)
+    kept = [s for s in out.Solids if s.Volume > 1e-3 * thickness**3]
+    if len(kept) != 1:
+        raise WeldError("the seam would split the part into %d pieces" % len(kept))
+    out = kept[0]
+    taken = solid.Volume - out.Volume
+    if taken < 1e-9:
+        raise WeldError("the seam could not be cut (nothing was taken)")
+    try:
+        out = out.removeSplitter()
+    except Exception:
+        pass
+    log("weld corners: %d cut, %.4f mm3 taken from the bends" % (len(todo), taken))
     return out

@@ -69,7 +69,7 @@
     }
   ],
   "expect": {
-    "volume": 9055.5906,
+    "volume": 9055.59114,
     "bbox": [
       -0.0,
       -0.0,
@@ -79,9 +79,9 @@
       21.0
     ],
     "solids": 1,
-    "faces": 30,
+    "faces": 28,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4: a 4 mm square centred where both bends start (the plate's corner), cut flat and folded back",
+    "note": "measured with FreeCAD 1.1.4: the Square relief at the Vertex placement, folded back. Checked through the flat: the square takes 15.90166 mm2 from the closed corner's flat and the result laid flat has lost 15.90168. Re-measured 2026-12-18: before, the cut left the body in three pieces (specks dropped, 30 faces) and could not be laid flat",
     "rel_tol": 1e-05,
     "abs_tol": 0.001
   }

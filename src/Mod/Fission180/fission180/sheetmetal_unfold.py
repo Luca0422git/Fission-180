@@ -1075,9 +1075,12 @@ def _boolean_ready(tool):
     until the boolean checker accepts it."""
     if tool is None or tool.isNull():
         return None
+    # one check (about 66 ms); a tool that fails it gets a ten-thousandth of a millimetre of
+    # tolerance, which is what the checker wants (a tool that passes is left alone: raising
+    # its tolerance can make it fail). refold() still refuses a cut that takes nothing.
     if _bop_ok(tool):
         return tool
-    for tol in (1e-5, 1e-4, 1e-3):
+    for tol in (1e-4, 1e-3):
         fixed = tool.copy()
         try:
             fixed.fixTolerance(tol)

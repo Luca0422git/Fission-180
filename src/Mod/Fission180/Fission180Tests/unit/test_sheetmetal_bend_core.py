@@ -173,10 +173,12 @@ class ClosureTests(unittest.TestCase):
         x, y = core.relief_centre("vertex", self.BEND_A, self.BEND_B, 4.0, "square")
         self.assertAlmostEqual(x, 10.0 - BA90 / 2)
         self.assertAlmostEqual(y, 20.0 - BA90 / 2)
-        # Tangent: the circle (radius 2) touches the far side of both zones
+        # Tangent: the circle (radius 2) touches the far side of both zones, running
+        # TANGENT_OVERRUN (0.01 mm) past it (an exact touch cannot be laid flat)
         x, y = core.relief_centre("tangent", self.BEND_A, self.BEND_B, 4.0)
-        self.assertAlmostEqual(x + 2.0, 10.0 + BA90 / 2)
-        self.assertAlmostEqual(y + 2.0, 20.0 + BA90 / 2)
+        self.assertAlmostEqual(core.TANGENT_OVERRUN, 0.01)
+        self.assertAlmostEqual(x + 2.0, 10.0 + BA90 / 2 + 0.01)
+        self.assertAlmostEqual(y + 2.0, 20.0 + BA90 / 2 + 0.01)
 
     def test_relief_placement_refusals(self):
         with self.assertRaises(ValueError):

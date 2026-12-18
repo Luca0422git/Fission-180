@@ -46,33 +46,44 @@ def _part():
     return doc, b.shape().copy()
 
 
+def _cut_over_the_seam(res, face):
+    """The laid-flat part less the slivers between the two bends' curved seams at the corner
+    (the mitre laid flat) and their straight chords: the polygon from where the seams start to
+    where they end on the inside face's flat, (47.29289, 28) (48.29289, 30.26195) (50.26195,
+    28.29289) (48, 27.29289) and the start lines' corner (48, 28) (what Linear Weld cut)."""
+    import FreeCAD as App
+    import Part
+
+    s = 2 ** 0.5 / 2
+    ba = 3.141592653589793 / 2 * 1.44
+    z0 = res.shape.BoundBox.ZMin - 1.0
+    pts = [
+        App.Vector(48 - s, 28, z0),
+        App.Vector(49 - s, 28 + ba, z0),
+        App.Vector(48 + ba, 29 - s, z0),
+        App.Vector(48, 28 - s, z0),
+        App.Vector(48, 28, z0),
+    ]
+    prism = Part.Face(Part.makePolygon(pts + pts[:1])).extrude(App.Vector(0, 0, 3))
+    return res.shape.cut(prism)
+
+
 def main():
     import FreeCAD as App
 
     from fission180 import sheetmetal_unfold as uf
-    from fission180 import sheetmetal_weld as weld
 
     doc, shape = _part()
     try:
-        corner = [
-            {
-                "point": App.Vector(48, 28, 1),
-                "normal": App.Vector(0, 0, 1),
-                "shape": "linear_weld",
-                "kind": "linear_weld",
-                "gap": 1.0,
-            }
-        ]
-        flats = weld._lay_flat(shape, App.Vector(0, 0, 1), 1.0, 0.44)
-        by_side = {}
-        for res, face in flats:
-            by_side["inside" if face.BoundBox.ZMin > 0.5 else "outside"] = (res, face)
-        _print(len(by_side) == 2, "laid flat from both faces")
+        sides = {}
+        for i, face in enumerate(shape.Faces, start=1):
+            if face.Area > 1000 and abs(face.normalAt(0, 0).z) > 0.99:
+                side = "inside" if face.BoundBox.ZMin > 0.5 else "outside"
+                sides[side] = (uf.unfold(shape, "Face%d" % i, 0.44), face)
+        _print(len(sides) == 2, "laid flat from both faces")
         for side in ("inside", "outside"):
-            res, face = by_side[side]
-            order = [(res, face)] + [f for f in flats if f[0] is not res]
-            tools = weld._tools(order, corner, 1.0)
-            after = res.shape.cut(tools)
+            res, face = sides[side]
+            after = _cut_over_the_seam(res, face)
             lost_flat = res.shape.Volume - after.Volume
             removed = res.shape.cut(after)
             folded_tools = []
@@ -91,13 +102,12 @@ def main():
                 "%s: the refold takes %.4f mm3 (the flat lost %.4f)" % (side, lost, lost_flat),
             )
         # the tools as they were before the fix (not repaired for the boolean): the refold
-        # must refuse instead of returning the part unchanged
-        res, face = by_side["inside"]
+        # must refuse or cut, never return the part unchanged
+        res, face = sides["inside"]
         real_ready = uf._boolean_ready
         try:
             uf._boolean_ready = lambda tool: tool
-            tools = weld._tools([by_side["inside"], by_side["outside"]], corner, 1.0)
-            after = res.shape.cut(tools)
+            after = _cut_over_the_seam(res, face)
             try:
                 out = uf.refold(shape, res, after)
                 _print(
