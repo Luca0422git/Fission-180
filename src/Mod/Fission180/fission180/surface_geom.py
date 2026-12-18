@@ -18,6 +18,7 @@ import Part
 
 from . import surface_core as core
 from .surface_core import NeedsPick, SurfaceError
+from . import merge_faces
 
 TOL = 1e-6
 SAME = 1e-4  # mm: two points closer than this are one point
@@ -2039,7 +2040,7 @@ def _thick_sharp(piece, t, direction):
     except Exception:
         pass
     both = _offset_solid(piece, t / 2.0).fuse(_offset_solid(piece, -t / 2.0))
-    return both.removeSplitter()
+    return merge_faces.refined(both)
 
 
 def _sharp_edges(piece):
@@ -2087,7 +2088,7 @@ def _round_corners(piece, sharp, t, direction):
         if sum(1 for edge in corners if any(vertex.isSame(v) for v in edge.Vertexes)) >= 2:
             parts.append(Part.makeSphere(radius, vertex.Point))
     blob = parts[0].fuse(parts[1:]) if len(parts) > 1 else parts[0]
-    out = sharp.common(blob).removeSplitter()
+    out = merge_faces.refined(sharp.common(blob))
     if not out.Solids:
         raise SurfaceError("The corners could not be rounded: use Thicken Type Sharp.")
     if len(out.Solids) == 1:
@@ -2257,7 +2258,7 @@ def fill_cells(tools, points):
     solids = [cells[i]["solid"] for i in chosen]
     shape = solids[0] if len(solids) == 1 else solids[0].fuse(solids[1:])
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     return shape
@@ -2421,7 +2422,7 @@ def extend(target, edges, distance, extend_type="natural", alignment="free"):
     joined = sew(list(target.Faces) + list(bands.Faces))
     if extend_type == "natural":
         try:
-            joined = joined.removeSplitter()  # a flat face carried on stays one face
+            joined = merge_faces.refined(joined)  # a flat face carried on stays one face
         except Exception:
             pass
     return surface_result(joined)
@@ -2498,7 +2499,7 @@ def _aligned_extend(target, edges, d, free):
         return None
     joined = sew(list(target.Faces) + bands)
     try:
-        joined = joined.removeSplitter()  # a flat face carried on stays one face
+        joined = merge_faces.refined(joined)  # a flat face carried on stays one face
     except Exception:
         pass
     return surface_result(joined)
@@ -2810,7 +2811,7 @@ def thicken_cut(base, tool, operation):
         raise SurfaceError("That would leave nothing of the body.")
     shape = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
     try:
-        shape = shape.removeSplitter()
+        shape = merge_faces.refined(shape)
     except Exception:
         pass
     return shape

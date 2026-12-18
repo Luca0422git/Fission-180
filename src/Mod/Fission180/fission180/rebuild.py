@@ -63,6 +63,7 @@ import FreeCAD as App
 from . import bodies, kernel_outside, log, warn
 from . import rebuild_core as core
 from .ai import progress
+from . import merge_faces
 
 
 class RebuildError(ValueError):
@@ -1179,7 +1180,7 @@ def _merge(pairs):
             continue
         solids = [pairs[j][0] for j in g]
         try:
-            fused = solids[0].fuse(solids[1:]).removeSplitter()
+            fused = merge_faces.refined(solids[0].fuse(solids[1:]))
             if fused.Solids:
                 out.extend((s, s.Volume) for s in fused.Solids)
             else:

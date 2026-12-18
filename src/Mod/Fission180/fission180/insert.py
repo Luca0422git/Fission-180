@@ -19,6 +19,7 @@ import os
 import re
 
 from . import log, warn
+from . import merge_faces
 
 
 class _LazyBodies:
@@ -532,7 +533,7 @@ def _sewn_solid(mesh, method, tolerance):
         solid.reverse()
     if method == "Prismatic":
         try:
-            merged = solid.removeSplitter()
+            merged = merge_faces.refined(solid)
             if not merged.isNull() and merged.Solids:
                 solid = merged
         except Exception as exc:

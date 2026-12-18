@@ -26,6 +26,7 @@ Sources: docs/fission180/dev/research/fusion-sheet-metal.md 2.9 (geometry G).
 import FreeCAD as App
 
 from . import bodies, log, sheetmetal_bend as sb, sheetmetal_bend_core as core
+from . import merge_faces
 
 V = App.Vector
 TYPE = "PartDesign::FeaturePython"
@@ -381,7 +382,7 @@ def trim_to_bend(solid, fd, fs, corner, thickness):
             return solid
         out = solid.cut(tool)
         try:
-            out = out.removeSplitter()
+            out = merge_faces.refined(out)
         except Exception:
             pass
     except sb.SheetMetalError:
@@ -820,7 +821,7 @@ def build(obj):
     )
     if obj.Refine:
         try:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         except Exception:
             pass
     from .sheetmetal_relief import unnamed

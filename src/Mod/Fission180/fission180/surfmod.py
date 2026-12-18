@@ -23,6 +23,7 @@ import Part
 from . import bodies
 from . import surfmod_core as core
 from .surfmod_core import NeedsPick, SurfaceModifyError  # noqa: F401 (re-exported)
+from . import merge_faces as face_merge
 
 TYPE = "PartDesign::FeaturePython"
 META = "Fission180SurfaceModify"
@@ -285,7 +286,7 @@ def _unify(shape):
         usd.build()
         return usd.shape()
     except Exception:
-        return shape.removeSplitter()
+        return face_merge.refined(shape)
 
 
 def merge_faces(shape, names):

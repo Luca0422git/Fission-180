@@ -24,6 +24,7 @@ import FreeCAD as App
 
 from . import bodies, log, modify_bodies, plastic
 from . import plastic_snap_core as core
+from . import merge_faces
 
 V = App.Vector
 FP_TYPE = "PartDesign::FeaturePython"
@@ -256,7 +257,7 @@ def hook_solid(origin, axes, options, base_len, margin):
     for piece in parts[1:]:
         result = result.fuse(piece)
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     return result
@@ -453,7 +454,7 @@ def follower_execute(proxy, obj):
         )
     if bool(getattr(obj, "Refine", True)):
         try:
-            shape = shape.removeSplitter()
+            shape = merge_faces.refined(shape)
         except Exception:
             pass
     assign_shape(obj, shape)
@@ -575,7 +576,7 @@ def build_hooks(obj, options, base):
     for tool in tools:
         result = result.fuse(tool)
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     result, note = fillet_roots(result, hooks, options)
@@ -592,7 +593,7 @@ def build_hooks(obj, options, base):
     out = bodies.to_local(result, body)
     if getattr(obj, "Refine", True):
         try:
-            out = out.removeSplitter()
+            out = merge_faces.refined(out)
         except Exception:
             pass
     return out, note
@@ -695,7 +696,7 @@ def other_side(lead, options, shape):
                 continue
             result = result.cut(tool)
     try:
-        result = result.removeSplitter()
+        result = merge_faces.refined(result)
     except Exception:
         pass
     note = ""

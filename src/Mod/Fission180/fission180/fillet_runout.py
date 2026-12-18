@@ -35,8 +35,8 @@ the first of these ways that gives a sound solid:
 Where both build, they give the same solid (the Tesla housing: 0.0 mm3 apart), and where
 OpenCASCADE's own one run builds the round on the part (10 mm), that very solid too. Faces
 the cut back split are merged again with OpenCASCADE's UnifySameDomain, only where it takes
-away nothing but edges between two faces on one surface (FreeCAD's removeSplitter merged
-the housing's faces wrongly); a part that OpenCASCADE's check of booleans finds nothing wrong
+away nothing but edges between two faces on one surface and makes no sliver (merge_faces:
+FreeCAD's removeSplitter left a sliver edge on the housing built clean); a part that OpenCASCADE's check of booleans finds nothing wrong
 with gets a result it finds nothing wrong with.
 
 Every step is plain geometry and does not depend on what was tried before, so the same
@@ -226,7 +226,17 @@ def _end_tangent(edge, point):
     return _unit(tangent if at_first else tangent * -1.0)
 
 
-def _goes_on(wider, start, keys):
+def _beyond(edge, planes):
+    """True when the middle of `edge` lies past one of the end faces' planes ((point,
+    outward normal) pairs): where the part was made longer."""
+    try:
+        middle = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)
+    except Exception:
+        return False
+    return any((middle - point).dot(normal) > TOL for point, normal in planes)
+
+
+def _goes_on(wider, start, keys, planes=None):
     """The edges of `wider` that the edges `start` (indexes) run on into smoothly, along the
     same two surfaces (`keys`), followed from vertex to vertex: indexes, `start` first."""
     import Part
@@ -250,6 +260,8 @@ def _goes_on(wider, start, keys):
                     continue
                 if not _same_pair(blend.faces_of(wider, other), keys):
                     continue
+                if planes is not None and not _beyond(other, planes):
+                    continue  # (on the part itself, not picked: not rounded)
                 there = _end_tangent(other, vertex.Point)
                 if here is None or there is None or -here.dot(there) < SMOOTH:
                     continue
@@ -260,36 +272,14 @@ def _goes_on(wider, start, keys):
 
 def _refined(result):
     """`result` with the faces the cut back split merged again (the housing's face cut
-    around the tube), when merging only took away edges between two faces on one surface
-    (all it is for); else `result`. OpenCASCADE's UnifySameDomain, not FreeCAD's
-    removeSplitter: on the Tesla housing as its body holds it, removeSplitter merged faces
-    wrongly, took away the edge where the tube meets the housing and called the solid valid;
-    on the same part built clean it left edges off their faces (OpenCASCADE's check of
-    booleans), and the next boolean on the part found nothing in it."""
-    import Part
+    around the tube): OpenCASCADE's UnifySameDomain first (FreeCAD's removeSplitter left a
+    sliver edge on the same housing built clean, and the next boolean with the part found
+    nothing in it), removeSplitter where UnifySameDomain gives up ("Courbes non jointives" on
+    the clean housing's fused copy), each kept only where it keeps every crease and makes no
+    sliver (merge_faces)."""
+    from . import merge_faces
 
-    try:
-        merge = Part.ShapeUpgrade.UnifySameDomain(result, True, True, False)
-        merge.build()
-        tidy = merge.shape()
-        if tidy.isNull() or len(tidy.Solids) != 1:
-            return result
-        tidy = tidy.Solids[0]
-        if not tidy.isValid() or len(tidy.Faces) > len(result.Faces):
-            return result
-        kept = tidy.Edges
-        for edge in result.Edges:
-            points = [Part.Vertex(p) for p in _samples(edge)]
-            if any(all(k.distToShape(p)[0] <= ON for p in points) for k in kept):
-                continue
-            faces = _faces_of(result, edge)
-            if len(faces) != 2 or str(_key(faces[0])) != str(_key(faces[1])):
-                return result  # (an edge between two surfaces went)
-            if _key(faces[0]) is None or len(_key(faces[0])) < 2:
-                return result  # (a surface the key does not say: not certain)
-        return tidy
-    except Exception:
-        return result
+    return merge_faces.refined(result, order=("unify", "splitter"), what="the round's cut back")
 
 
 def _clean(shape):
@@ -301,25 +291,16 @@ def _clean(shape):
         return False
 
 
-def _samples(edge, count=5):
-    first, last = edge.FirstParameter, edge.LastParameter
-    return [edge.valueAt(first + (last - first) * (i + 0.5) / count) for i in range(count)]
-
-
-def _faces_of(shape, edge):
-    from . import blend
-
-    return blend.faces_of(shape, edge)
-
-
-_MEMO = []  # (shape, kind, tag, items, result or None): the last few, newest first
+_MEMO = []  # (shape, key, result or None): the last few blends, newest first
 _KEEP = 6
 
 
 def build(kind, shape, items, tag, once):
     """_build(), remembered for the last few blends: the dialog's preview, its step and OK
     ask for the same one, and _retry and _group (fillet_robust) both try this route."""
-    key = (kind, tag, tuple((int(i), round(a, 12), round(b, 12)) for i, a, b in items))
+    # (not the tag: it only names the faces of a run with several sizes, and this builds one
+    # size; the dialog's check and the step it makes pass different tags for one blend)
+    key = (kind, tuple((int(i), round(a, 12), round(b, 12)) for i, a, b in items))
     for i, (known_shape, known_key, result) in enumerate(_MEMO):
         try:
             if known_key == key and known_shape.isSame(shape):
@@ -374,9 +355,10 @@ def _by_longer(kind, shape, items, tag, once, ends):
             radius = tube.Surface.Radius + 2.0 * size + 1.0
             here = _near_tube(tube, on_plane, out, normal, point, radius, reach)
             near = here if near is None else near.fuse(here)
-        # (not refined: on the Tesla housing as its body holds it, removeSplitter merged the
-        # longer tube's faces wrongly, lost the edge and added 19,500 mm3, and called the
-        # solid valid)
+        # (not refined: the tube's edge must stay as it is to be carried onto this part. On
+        # the Tesla housing as its body holds it this very fuse came back a solid that
+        # OpenCASCADE calls unorientable, its volume 596,000 mm3 by its own measure and
+        # 524,000 on a mesh: the kernel's one run then fails there and the next way is taken)
         if len(wider.Solids) != 1 or not wider.isValid():
             return None
         wider = wider.Solids[0]
@@ -395,7 +377,8 @@ def _by_longer(kind, shape, items, tag, once, ends):
     chosen = []
     for item, carried in zip(items, picked):
         keys = sorted(str(_key(f)) for f in blend.faces_of(shape, every[item[0] - 1]))
-        for index in _goes_on(wider, [carried[0]], keys):
+        planes = [(point, normal) for _tube, _end, normal, point in ends]
+        for index in _goes_on(wider, [carried[0]], keys, planes):
             if index not in chosen:
                 chosen.append(index)
     for index, _a, _b in picked:
@@ -505,6 +488,19 @@ def _by_surfaces(kind, shape, items, tag, once, ends, turned=False):
     if len(pairs) != 1:
         return None
     keys = sorted(pairs.pop())
+    # the round of the surfaces alone runs along all of their junction: every edge of it on
+    # the part must be picked, or run on smoothly from a picked one (OpenCASCADE's own blend
+    # goes on along such edges too: one half of the sketched housing's junction picked rounds
+    # the other half as well)
+    junction = {
+        i for i, edge in enumerate(every, 1) if _same_pair(blend.faces_of(shape, edge), keys)
+    }
+    info = blend.ShapeInfo(shape)
+    chained = set()
+    for index, _a, _b in items:
+        chained.update(int(n[4:]) for n in blend.tangent_chain(info, "Edge%d" % int(index)))
+    if not junction <= chained:
+        return None
     size = max(max(a, b) for _i, a, b in items)
     try:
         reach = 2.0 * shape.BoundBox.DiagonalLength + 10.0 * size
@@ -517,29 +513,39 @@ def _by_surfaces(kind, shape, items, tag, once, ends, turned=False):
         if len(alone.Solids) != 1:
             return None
         alone = alone.Solids[0]
-        junction = [
+        loop = [
             i
             for i, edge in enumerate(alone.Edges, 1)
             if _same_pair(blend.faces_of(alone, edge), keys)
         ]
-        if not junction:
+        if not loop:
             return None
-        built = once(kind, alone, [(i, size, size) for i in junction], tag)
+        built = once(kind, alone, [(i, size, size) for i in loop], tag)
         if built is None or built.isNull() or not built.isValid():
             return None
-        added = built.cut(alone)
-        taken = alone.cut(built)
-        adds = added.Volume >= taken.Volume
-        piece = (added if adds else taken).common(_far_side(point, normal * -1.0, 4.0 * reach))
+        # an inside corner gets material, an outside edge loses some: only that one difference
+        # is made (not told by the volumes: those of the two long cylinders are tens of
+        # millions of mm3, and a 0.15 mm round is less than one)
+        sides = {fillet_robust._convex(shape, int(index)) for index, _a, _b in items}
+        if len(sides) != 1 or None in sides:
+            return None
+        adds = not sides.pop()
+        change = built.cut(alone) if adds else alone.cut(built)
+        piece = change.common(_far_side(point, normal * -1.0, 4.0 * reach))
         picked = [every[index - 1] for index, _a, _b in items]
-        keep = [
-            solid
-            for solid in piece.Solids
-            if min(solid.distToShape(edge)[0] for edge in picked) < 1e-4
-        ]
+        solids = piece.Solids
+        keep = (
+            solids  # (one piece on the near side: the round of the picked edges)
+            if len(solids) == 1
+            else [s for s in solids if min(s.distToShape(e)[0] for e in picked) < 1e-4]
+        )
         if len(keep) != 1:
             return None
-        result = shape.fuse(keep[0]) if adds else shape.cut(keep[0])
+        # (into a copy of the part: on the housing built clean, the part itself fused with a
+        # 1 mm round's fill lost the 57 mm of the tube that stands out of the housing, 34,311
+        # mm3, at every fuzzy value; its copy took the fill as it should)
+        work = shape.copy()
+        result = work.fuse(keep[0]) if adds else work.cut(keep[0])
         if result.isNull() or len(result.Solids) != 1:
             return None
         result = result.Solids[0]
@@ -549,9 +555,12 @@ def _by_surfaces(kind, shape, items, tag, once, ends, turned=False):
             result = _refined(result)
         if fillet_robust._clean(shape) and not _clean(result):
             return None
-        # (the part grows or shrinks the same way as the round on the surfaces alone)
+        # the part changes by the piece, no more (a boolean that dropped part of the part,
+        # as above), within the noise of OpenCASCADE's volume of a part that is not clean (a
+        # few mm3 in 383,000 on the Tesla housing: more than a 0.1 mm round adds)
         change = result.Volume - shape.Volume
-        if (change > 0) != adds:
+        expect = keep[0].Volume if adds else -keep[0].Volume
+        if abs(change - expect) > 1e-4 * abs(shape.Volume) + 0.5 * abs(expect):
             return None
     except Exception:
         return None

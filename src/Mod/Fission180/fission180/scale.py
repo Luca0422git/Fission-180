@@ -265,7 +265,9 @@ class ScaleFeature:
             result = scaled(base.Shape, point, factors)
         if obj.Refine:
             try:
-                result = result.removeSplitter()
+                from . import merge_faces
+
+                result = merge_faces.refined(result)
             except Exception:
                 pass
         obj.Shape = result

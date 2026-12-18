@@ -45,6 +45,7 @@ import FreeCAD as App
 
 from . import extrude
 from . import primitives_core as core
+from . import merge_faces
 
 KINDS = core.KINDS
 OPERATIONS = core.OPERATIONS
@@ -856,7 +857,7 @@ class PrimitiveFeature:
         tool.Placement = place.multiply(obj.AttachmentOffset).multiply(tool.Placement)
         result = base.Shape.common(tool)
         if obj.Refine:
-            result = result.removeSplitter()
+            result = merge_faces.refined(result)
         if result.isNull() or not result.Solids or result.Volume < TOL:
             raise PrimitiveError(
                 "The %s does not overlap the body, so Intersect would leave nothing."
