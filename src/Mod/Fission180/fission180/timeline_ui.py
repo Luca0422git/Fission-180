@@ -1744,9 +1744,14 @@ class TimelineWidget(QtWidgets.QWidget):
             _later(actions[chosen])
 
     def find_in_browser(self, name):
-        from . import browser_ui
+        from . import browser_ui, commands
 
-        browser_ui.find(name)
+        if browser_ui.find(name):
+            return
+        # (a step with no row of its own, a Remove of a body: the click did nothing, silent)
+        item = self._timeline.find(name) if self._timeline is not None else None
+        title = item.display if item is not None else name
+        commands.tell("%s has no row in the browser: only the timeline lists it." % title)
 
     def find_in_window(self, name):
         obj = self._object(name)

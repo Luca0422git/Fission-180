@@ -23,6 +23,12 @@ through the modules) a component A with a 20 x 20 x 10 block and a pasted occurr
      Undo (the quick-access bar): all three back, the round as it was, nothing in the Report
      view. (FreeCAD writes "missing element reference" to its console while the undo puts the
      round's link back; the Report view does not show it.)
+  E  A construction plane 15 mm over the box (set-up through the modules), Suppress Features
+     from its timeline menu: its browser eye clicked shows nothing and says it is suppressed
+     (the eye showed it, frozen where it stood); Unsuppress: shown again. The marker before
+     it: the eye shows nothing and says it is after the marker; the marker to the end: shown.
+  F  Remove on A's block in the browser: a Remove step; Find in Browser on it says that only
+     the timeline lists it (the click did nothing, without a word); Undo.
 """
 
 import FreeCAD as App
@@ -254,6 +260,126 @@ def d_undone():
     h.check("D ...the round as it was", k.close(root_volume(), ROUNDED, 1e-3), root_volume())
 
 
+# == E ========================================================================================
+def e_plane():
+    from fission180 import construct
+
+    fillet = t.obj("Fillet 1")
+    body = k.owner(fillet)
+    top = None
+    for i, face in enumerate(fillet.Shape.Faces):
+        if abs(face.CenterOfMass.z - 10) < 1e-6 and face.Area > 100:
+            top = "Face%d" % (i + 1)
+    d = doc()
+    d.openTransaction("Plane")
+    plane = construct.make(body, "OffsetPlane", [(fillet, top)], {"distance": 15.0})
+    d.commitTransaction()
+    d.recompute()
+    k.settle_design()
+    S["plane"] = plane.Name
+    S["plane_title"] = [x for x in t.titles() if x.startswith("Plane")][-1]
+    h.check("E the plane shown", doc().getObject(S["plane"]).ViewObject.Visibility)
+    t.menu(S["plane_title"], "Suppress Features")
+
+
+def plane_shown():
+    return bool(doc().getObject(S["plane"]).ViewObject.Visibility)
+
+
+def e_eye():
+    from fission180 import commands
+
+    commands._TOLD["msg"] = None
+    h.check("E suppressed: hidden", not plane_shown())
+    t.click_eye(S["plane_title"])
+
+
+def e_eye_refused():
+    from Fission180Tests.gui import sketch_input as si
+
+    h.check("E its eye shows nothing while it is suppressed", not plane_shown())
+    said = si.tooltip()
+    h.check("E ...and says it is suppressed", "suppressed" in said, said)
+    t.menu(S["plane_title"], "Unsuppress Features")
+
+
+def e_back():
+    h.check("E Unsuppress: shown again", plane_shown())
+    t.drag_marker(before_title=S["plane_title"])
+
+
+def e_rolled():
+    from fission180 import commands
+
+    commands._TOLD["msg"] = None
+    h.check("E the marker before it: hidden", not plane_shown())
+    t.click_eye(S["plane_title"])
+
+
+def e_rolled_eye():
+    from Fission180Tests.gui import sketch_input as si
+
+    h.check("E its eye shows nothing while it is after the marker", not plane_shown())
+    said = si.tooltip()
+    h.check("E ...and says so", "after the history marker" in said, said)
+    t.drag_marker(to_end=True)
+
+
+def e_end():
+    h.check("E the marker at the end: shown", plane_shown())
+
+
+# == F ========================================================================================
+def row_of(tree, name):
+    """The browser row of object `name` (two bodies have the same name here)."""
+    from fission180 import browser_ui
+    from PySide import QtWidgets
+
+    found = QtWidgets.QTreeWidgetItemIterator(tree)
+    while found.value() is not None:
+        item = found.value()
+        node = item.data(1, browser_ui.ROLE_NODE)
+        if node and node.get("object") == name:
+            return item
+        found += 1
+    return None
+
+
+def f_remove():
+    from fission180 import components
+    from Fission180Tests.gui import widget_input as w
+
+    body = components.bodies_in(doc(), part("a"))[0]
+    tree = t.tree()
+    item = row_of(tree, body.Name)
+    if h.check("F the row of A's body", item is not None):
+        tree.scrollToItem(item)
+        S["remove_ok"] = w.right_click(tree.viewport(), tree.label_point(item), "Remove")
+
+
+def f_find():
+    from fission180 import commands
+
+    rem = [x for x in t.titles() if x.startswith("Remove")]
+    h.check("F a Remove step", bool(rem) and S.get("remove_ok"), (t.titles(), S.get("remove_ok")))
+    if rem:
+        commands._TOLD["msg"] = None
+        S["rem"] = rem[0]
+        t.menu(rem[0], "Find in Browser")
+
+
+def f_said():
+    from Fission180Tests.gui import sketch_input as si
+
+    said = si.tooltip()
+    h.check("F Find in Browser says only the timeline lists it", "only the timeline" in said, said)
+    t.undo()
+
+
+def f_undone():
+    h.check("F Undo: no Remove step", not [x for x in t.titles() if x.startswith("Remove")])
+
+
 h.run(
     "timeline_hunt_fixes",
     b.box_steps("TimelineHuntFixes")
@@ -261,6 +387,8 @@ h.run(
     + [p_back, p_rolled, p_end]
     + [u_to_end, u_undo, u_undone, u_redone, u_before_sketch, u_sketch_side, u_sketch_undone]
     + [n_menu, n_drag, n_made]
-    + [d_delete, d_red, d_undone],
+    + [d_delete, d_red, d_undone]
+    + [e_plane, e_eye, e_eye_refused, e_back, e_rolled, e_rolled_eye, e_end]
+    + [f_remove, f_find, f_said, f_undone],
     paced_by="state",
 )
