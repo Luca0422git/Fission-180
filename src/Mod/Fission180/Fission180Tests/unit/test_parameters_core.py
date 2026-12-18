@@ -59,5 +59,36 @@ class NameTests(unittest.TestCase):
             core.property_type("furlong")
 
 
+
+class InchFractionTests(unittest.TestCase):
+    """An inch design types fractions (hunt-units): "1 1/2", "3/4 in", "1 3/8 in"."""
+
+    def value(self, text, unit="in"):
+        out = core.read(text, {}, unit, "length", True, None, "deg")
+        self.assertTrue(out.plain, (text, out.freecad))
+        return out.value
+
+    def test_mixed_numbers(self):
+        self.assertAlmostEqual(self.value("1 1/2"), 38.1)
+        self.assertAlmostEqual(self.value("1 3/8 in"), 34.925)
+        self.assertAlmostEqual(self.value("2 1/4\""), 57.15)
+
+    def test_a_unit_belongs_to_the_whole_fraction(self):
+        self.assertAlmostEqual(self.value("3/4 in"), 19.05)
+        self.assertAlmostEqual(self.value("1/2 mm"), 0.5)
+
+    def test_other_fractions_stay_divisions(self):
+        self.assertEqual(core.fractions("Width/2"), "Width/2")
+        self.assertEqual(core.fractions("1/2"), "1/2")
+        self.assertEqual(core.fractions("10/0 in"), "10/0 in")  # (refused later, not here)
+        self.assertEqual(core.fractions("1.5 1/2"), "1.5 1/2")
+        out = core.read("2 * 1 1/2", {}, "in", "length", True, None, "deg")
+        self.assertEqual(out.freecad, "2 in * 1.5")
+
+    def test_mixed_units_in_a_formula(self):
+        out = core.read("1/2 in + 3 mm", {}, "in", "length", True, None, "deg")
+        self.assertEqual(out.freecad, "0.5 in + 3 mm")
+
+
 if __name__ == "__main__":
     unittest.main()
