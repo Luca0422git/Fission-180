@@ -502,6 +502,24 @@ def recompute_stale(doc_name, tries=0):
             apply_view_looks(page)
         except Exception as exc:
             log("drawing looks: %s" % exc)
+    _later(_follow_when_drawn, doc_name, ms=100)
+
+
+def _follow_when_drawn(doc_name, tries=0):
+    """Once TechDraw has drawn the views recompute_stale asked for (a moved component, an
+    exploded view's new storyboard): the balloons' arrows go onto their parts' new lines."""
+    doc = App.getDocument(doc_name) if doc_name in App.listDocuments() else None
+    if doc is None:
+        return
+    if (hlr_busy() or getattr(doc, "Recomputing", False)) and tries < 1200:
+        _later(_follow_when_drawn, doc_name, tries + 1, ms=100)
+        return
+    for page in drawing.all_pages(doc):
+        try:
+            drawing.follow_placements(page)  # (what the views show now: drawn again)
+            drawing.follow_balloons(page)
+        except Exception as exc:
+            warn("balloons of %s: %s" % (page.Label, exc))
 
 
 def _refresh_when_drawn(doc_name, tries=0, gen=None):

@@ -120,9 +120,8 @@ time you start it, but treat that as a safety net, not a plan.
   there is no pattern to double-click and change. Copies of splines and ellipses are placed but
   not tied. *Workaround:* undo the pattern, or delete the copies and pattern again.
 - **Drawings.** Templates cannot be edited; Hole and Thread notes, weld symbols and revision
-  tables are missing; an exploded view shows the end of its storyboard only; a balloon's arrow
-  does not follow its part when the design changes. *Workaround:* make a storyboard that ends
-  at the stage you want; delete the balloon and place it again.
+  tables are missing. (An exploded view shows the end of its storyboard, as Fusion's does: for
+  another stage, make a storyboard that ends at that stage.)
 - **Export DWG needs a converter program** (LibreDWG, the ODA File Converter or QCAD) installed
   on the computer; with one, each sheet is its own DWG. *Workaround:* without one, take the DXF
   the dialog offers: AutoCAD and other DWG programs open it.
@@ -153,8 +152,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **Rectangular Pattern takes its second direction from the Direction 2 box only** (Fusion takes
   two edges in a row). *Workaround:* click the Direction 2 box, then the second edge.
 - **Combine leaves the bodies it used up in the browser, hidden** (Fusion removes them).
-- **A mirrored component is listed as the same part number** as its original in a drawing's
-  parts list (Fusion makes the mirrored part a new part number).
 - **Revolve, Sweep, Loft, Coil and the primitives** look only at their own body to choose Cut,
   so pushed into another body they stay New Body or Join. A Gear on the Front plane still grows
   towards the front, and so do the AI tools' steps there. *Workaround:* pick Cut in the

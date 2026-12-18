@@ -110,6 +110,83 @@ def is_mirrored(part):
         return False
 
 
+NUMBER_PROP = "Fission180PartNumber"  # a Part Number typed in Properties (properties_ui)
+
+
+def typed_number(part):
+    """The Part Number typed in Properties for a component ("" when none)."""
+    try:
+        return (getattr(part, NUMBER_PROP, "") or "").strip()
+    except Exception:
+        return ""
+
+
+def mirror_around(part):
+    """The mirrored copy `part` is, or that holds it (a row inside a mirrored copy of a
+    subassembly), else None."""
+    if part is None:
+        return None
+    if is_mirrored(part):
+        return part
+    around = instance_around(part)
+    return around if around is not None and is_mirrored(around) else None
+
+
+def default_part_number(part):
+    """A component's Part Number while none is typed in Properties: its name (Fusion starts
+    a part number as the name); a mirrored component's: core.mirror_part_number."""
+    if is_mirrored(part):
+        source = source_of(part)
+        return core.mirror_part_number(
+            part.Label, part_number(source) if source is not None else None
+        )
+    if is_nested_holder(part) and mirror_around(part) is not None:
+        nested = nested_source(part)
+        return part_number(nested) + core.MIRROR_TAG if nested is not None else part.Label
+    return part.Label
+
+
+def part_number(part, inside=None):
+    """The Part Number of a component wherever part numbers show (a drawing's parts list
+    and its CSV, Properties):
+
+      - an occurrence ("Screw:2": Paste, a pattern, Insert again) and a row inside a copy
+        of a subassembly: the original's (the same part); an occurrence whose original was
+        deleted: its name without the occurrence number;
+      - a mirrored component: a part of its own (core.mirror_part_number); a row inside a
+        mirrored copy of a subassembly: the original's part's number with " (Mirror)";
+      - any other component: the one typed in Properties, else its name.
+
+    ``inside``: the copy whose body is counted as ``part`` (drawing.components_of counts a
+    body of a copy as the original's nested component): inside a mirrored copy that part
+    is mirrored too."""
+    mirror = mirror_around(inside) if inside is not None else None
+    if mirror is None:
+        mirror = mirror_around(part)
+    if mirror is not None and mirror is not part:
+        # (a row of a mirrored copy keeps a Part Number typed on it in Properties)
+        for row in (inside, part):
+            if row is not None and is_nested_holder(row) and typed_number(row):
+                return typed_number(row)
+        original = nested_source(part) if is_nested_holder(part) else part
+        if original is None:
+            return part.Label
+        return part_number(original) + core.MIRROR_TAG
+    if mirror is part:
+        return typed_number(part) or default_part_number(part)
+    if is_nested_holder(part):
+        nested = nested_source(part)
+        return part_number(nested) if nested is not None else part.Label
+    if is_instance(part):
+        source = source_of(part)
+        if source is not None:
+            return part_number(source)
+        base, n = core.split_instance_label(part.Label)
+        if n is not None and base:
+            return base
+    return typed_number(part) or part.Label
+
+
 def occurrences_of(source):
     """The numbered occurrences of a component ("Bracket:2" ...): its instances without
     the mirrored copies."""

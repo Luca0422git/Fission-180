@@ -294,6 +294,13 @@ test there only checks that the border is asked for.
   your own; `strace -f -e trace=exit_group,kill` says where a process really ends
   (`Fission180Tests/headless/limit_searches_check.py` keeps many searches in one process tested).
 
+- **A TechDraw view is drawn again only when a body it links changes.** (2026-12-17, balloons
+  following their parts) Moving a component (its `App::Part` Placement) touched no body, so
+  `doc.recompute()` left the drawing's view "Up-to-date" with the part where it stood; the
+  new headless check's "the Post moved" passed at first only because the code under test
+  wrote a balloon, which touched the view: a later move of the same kind failed. Check a
+  drawing change on the view's own lines (`getVisibleEdges`), and know what touched it.
+
 ## A freeze or a slow command
 
 - **Find where it hangs before guessing.** (2026-12-13, Luca's turntable: Extrude froze on a
