@@ -650,7 +650,7 @@ def _assemble(found, points, m, tol, mesh):
         try:
             out.fix(1e-7, 1e-7, max(10.0 * tol, 1e-5))
         except Exception:  # (the fixer gave up: blamed like a solid it leaves not valid)
-            out = Part.Solid(shells[0])
+            out = solid_of(shells[0])
     if not out.isValid() or len(out.Solids) != 1:
         try:
             wrong = [f.CenterOfMass for f in out.Faces if not f.isValid()] or raw_wrong
