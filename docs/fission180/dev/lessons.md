@@ -300,6 +300,13 @@ test there only checks that the border is asked for.
   new headless check's "the Post moved" passed at first only because the code under test
   wrote a balloon, which touched the view: a later move of the same kind failed. Check a
   drawing change on the view's own lines (`getVisibleEdges`), and know what touched it.
+- **FreeCAD's `Mesh.hasSelfIntersections()` reports thin slivers, not only real crossings.**
+  (2026-12-18, MESH > Combine's exact booleans) 14 "crossing" facet pairs in a sphere Join
+  were pieces whose cut points lay within 0.00001 mm of a chord; an exact test found no
+  crossing even after rounding to single precision. Delaunay flips inside each cut triangle
+  removed them. Check a mesh result with an exact test before believing that check, and
+  compare a volume with the geometry the test really made (a sphere moved by (8, 0.7, 0.3) is
+  8.036 away, not 8: the "0.7 % error" was the test's own).
 
 ## A freeze or a slow command
 
