@@ -1850,6 +1850,18 @@ def sketch_pattern(ctx, args):
 
 
 # -- Project / Include ----------------------------------------------------------------------------
+def _uses(body, sketch):
+    """Whether a step of `body` (other than the sketch itself) is made from `sketch`."""
+    try:
+        return any(
+            sketch in (getattr(feature, "OutList", None) or ())
+            for feature in (getattr(body, "Group", None) or ())
+            if feature is not sketch
+        )
+    except Exception:  # (a half-deleted step: no answer)
+        return False
+
+
 def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_body=False):
     """[(object, sub-element)] of the model the selectors pick (on body `of`, default the
     sketch's own body): the step that body has at the sketch's place in the timeline
@@ -1867,10 +1879,11 @@ def _model_picks(ctx, sketch, args, element_kinds=("edges", "faces"), faces_for_
     from ... import sketch_external
 
     at_body, at_step = sketch_external.design_step(sketch, body)
-    if at_body is not None and at_step is None and args.get("of"):
-        # a body that does not exist yet at the sketch's place, named through a step of it:
-        # its edges are tried as before, so each says why it cannot be taken (that step is
-        # made after the sketch, or uses it) rather than one note about the whole body
+    if at_body is not None and at_step is None and args.get("of") and _uses(body, sketch):
+        # a body that does not exist yet at the sketch's place because it is made from the
+        # sketch: its edges are tried as before, so each says why it cannot be taken (that
+        # step uses the sketch) rather than one note about the whole body. A body made later
+        # from something else keeps the note (Use a sketch made after it).
         at_body = None
     if at_body is not None:
         # Fusion rolls the timeline back to a sketch edited from it: the body as it is at

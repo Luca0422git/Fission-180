@@ -61,6 +61,7 @@ The answer:
    "step": "Sketch1",
    "step_label": "Sketch1",
    "label": "base.width",
+   "name": "base.width",
    "value": 60.0,
    "unit": "mm",
    "expression": ""
@@ -69,6 +70,7 @@ The answer:
    "step": "Sketch1",
    "step_label": "Sketch1",
    "label": "base.height",
+   "name": "base.height",
    "value": 40.0,
    "unit": "mm",
    "expression": ""
@@ -77,6 +79,7 @@ The answer:
    "step": "Sketch1",
    "step_label": "Sketch1",
    "label": "base.x",
+   "name": "base.x",
    "value": 0.0,
    "unit": "mm",
    "expression": ""
@@ -85,6 +88,7 @@ The answer:
    "step": "Sketch1",
    "step_label": "Sketch1",
    "label": "base.y",
+   "name": "base.y",
    "value": 0.0,
    "unit": "mm",
    "expression": ""
@@ -93,6 +97,7 @@ The answer:
    "step": "Extrude1",
    "step_label": "Extrude1",
    "label": "Distance",
+   "name": "d1",
    "value": 10.0,
    "unit": "mm",
    "expression": ""
@@ -101,6 +106,7 @@ The answer:
    "step": "Extrude1",
    "step_label": "Extrude1",
    "label": "Taper",
+   "name": "d2",
    "value": 0.0,
    "unit": "deg",
    "expression": ""

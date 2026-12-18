@@ -22,6 +22,7 @@ Path 7, save, close, reopen; the scale edited back to Uniform 1.5; Ctrl+Z.
 Volumes by hand: a scale by (sx, sy, sz) multiplies the volume by sx sy sz; a boss
 w x w x h on top adds w^2 h.
 """
+import re
 import os
 import tempfile
 
@@ -463,13 +464,21 @@ def p6_parameters_dialog():
         return
     rows = [dialog.model.topLevelItem(i) for i in range(dialog.model.topLevelItemCount())]
     scale_rows = [r for r in rows if r.text(0).startswith("Scale")]
-    labels = []
+    labels, names = [], []
     for r in scale_rows:
-        labels += [r.child(i).text(1) for i in range(r.childCount())]
+        # (Fusion's columns: Parameter, what the size is; Name, its d-name, since dimension
+        # names round 3 a d-name of its own for every step size)
+        labels += [r.child(i).text(0) for i in range(r.childCount())]
+        names += [r.child(i).text(1) for i in range(r.childCount())]
     h.check(
         "P6 the scale's factors are listed (X, Y, Z: it is Non Uniform)",
         labels == ["X Scale", "Y Scale", "Z Scale"],
         labels,
+    )
+    h.check(
+        "P6 ... each with a d-name of its own",
+        len(set(names)) == 3 and all(re.fullmatch(r"d\d+", n) for n in names),
+        names,
     )
     users = [dialog.user.item(i, 0).text() for i in range(dialog.user.rowCount())]
     h.check("P6 k is listed", "k" in users, users)

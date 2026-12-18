@@ -1956,6 +1956,21 @@ def _finish():
     _later(0, quit_when_calm)
 
 
+def _dump_stacks(faulthandler, sys):
+    """Every thread's stack into the log. faulthandler writes to a real file only: FreeCAD's
+    sys.stdout has none (fileno raised AttributeError and the stacks of surface4_presspull's
+    hang, CI 2026-12-18, were lost), so through a temporary file, then printed."""
+    import tempfile
+
+    try:
+        with tempfile.TemporaryFile(mode="w+") as out:
+            faulthandler.dump_traceback(file=out, all_threads=True)
+            out.seek(0)
+            print(out.read(), flush=True)
+    except Exception as exc:
+        print("[Fission 180] the stacks could not be written: %s" % exc, flush=True)
+
+
 def _last_resort():
     """A thread that ends FreeCAD when the event loop itself is stuck (a step that never
     returns to Qt, so _watchdog's timer cannot run): the stacks of every thread go to the
@@ -1976,7 +1991,7 @@ def _last_resort():
                     " every thread's stack:" % (state["name"], limit, state.get("step")),
                     flush=True,
                 )
-                faulthandler.dump_traceback(file=sys.stdout, all_threads=True)
+                _dump_stacks(faulthandler, sys)
                 checks.append(
                     {
                         "name": "Step %s returned to the app within %.0f s" % (state.get("step"), limit),

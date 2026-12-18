@@ -51,7 +51,11 @@ NOTHING_COMPUTED = {"App::Origin", "App::Line", "App::Plane", "App::Point", "App
 NOTHING_COMPUTED_EXTENSIONS = ("App::GroupExtension", "App::LinkBaseExtension")
 # Properties that never feed a shape: changed outside a transaction (a dialog shows its
 # sketch again after OK, a step is renamed), they leave every shape as it was built.
-NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2"}
+# (Fission180DimensionNames: the d-names kept for every sketch dimension and step size,
+# written after each command outside its undo step, sketch_dimension_names / model_names;
+# a name builds no shape. Counted, every Ctrl+Z after a command rebuilt the design: CI
+# undo_fast and book_modifyc_knurl, 2026-12-18)
+NOT_GEOMETRY = {"Visibility", "_GroupTouched", "Label", "Label2", "Fission180DimensionNames"}
 
 
 class Ledger:

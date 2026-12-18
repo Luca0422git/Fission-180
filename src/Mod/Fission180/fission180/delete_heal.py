@@ -253,6 +253,11 @@ def _through(shape, faces):
                 u, v = other.Surface.parameter(mid)
                 if abs(other.normalAt(u, v).dot(normal)) > 1e-9:
                     return None
+                # ... and back, out of the floor, the way the face looks: a box's top face
+                # has its walls square to it too, but they go down into the part (its top
+                # face was cut through the whole box, bodies_delete C, CI 2026-12-18)
+                if (other.CenterOfMass - mid).dot(normal) <= 1e-6:
+                    return None
     size = 2.0 * max(1.0, shape.BoundBox.DiagonalLength)
     tool = None
     for face in faces:

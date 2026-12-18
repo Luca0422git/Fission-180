@@ -21,6 +21,7 @@ fix9_hidden_body_sketch_extrude, gone on with). Real input only, a person's defa
   F  Save, close, reopen: the hidden bodies stay hidden, the new ones shown.
 """
 
+import re
 import math
 import os
 import tempfile
@@ -335,9 +336,12 @@ def d_cut():
     p = pi.panel("BoxPanel")
     h.caught_up(p)
     text = p.message.text()
+    # (since the Box's Cut takes every body in its way, 2026-12-18, the hidden cube the box
+    # also goes through is named with the work body)
+    named = re.search(r"Hidden bodies are not cut \(([^)]*) (?:is|are) hidden\)", text)
     h.check(
         "D Cut: refused, hidden bodies are not cut (Body2, the work body, named)",
-        "Hidden bodies are not cut (Body2 is hidden)" in text,
+        named is not None and "Body2" in named.group(1).split(", "),
         text,
     )
     _bodies_kept("D Cut")
