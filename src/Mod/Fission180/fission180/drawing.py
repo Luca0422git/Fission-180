@@ -1083,14 +1083,53 @@ def _kind_label(kind):
     return names.get(kind, kind)
 
 
-def used_labels(page):
+def _drawing_sheets(page):
+    try:
+        from . import drawing_sheets
+
+        return drawing_sheets.sheets(page) or [page]
+    except Exception:
+        return [page]
+
+
+def used_labels(page, but=None):
+    """The section and detail letters a drawing uses, on every sheet (a section on sheet 2
+    was lettered A again beside sheet 1's SECTION A-A). `but`: a view left out."""
     labels = []
-    for view in all_views(page):
-        for prop in ("SectionSymbol", "Reference"):
-            value = _get(view, prop, "")
-            if value:
-                labels.append(value)
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                value = _get(view, prop, "")
+                if value:
+                    labels.append(value)
     return labels
+
+
+def _free_label(page, label=None):
+    """The letter a new section or detail gets: `label` when no view of the drawing has it
+    (else refused), the next free one without it."""
+    if not label:
+        return core.next_label(used_labels(page))
+    owner = label_owner(page, label)
+    if owner:
+        raise DrawingError("%s already has the letter %s: choose another." % (owner, label))
+    return str(label).strip().upper()
+
+
+def label_owner(page, text, but=None):
+    """The caption of the view of the drawing that already has the letter `text` (another
+    than `but`), or None."""
+    text = str(text or "").strip().upper()
+    for sheet in _drawing_sheets(page):
+        for view in all_views(sheet):
+            if but is not None and same(view, but):
+                continue
+            for prop in ("SectionSymbol", "Reference"):
+                if str(_get(view, prop, "") or "").strip().upper() == text:
+                    return view.Label
+    return None
 
 
 def add_section(parent, p1, p2, side, position, label=None, scale=None, points=None, depth=None):
@@ -1124,7 +1163,7 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             "The cut line does not cross the part: draw it across the part (a section view "
             "shows what the line cuts)."
         )
-    label = label or core.next_label(used_labels(page))
+    label = _free_label(page, label)
     complex_cut = len(pts) > 2
     if depth is not None and depth[0] != "Full":
         # (refused before anything is made)
@@ -1392,7 +1431,7 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     if not _circle_shows_part(parent, centre, radius):
         # (TechDraw made an invalid detail view: an error in the Report view, a red view)
         raise DrawingError("The circle shows nothing of the part: put it over the part's lines.")
-    label = label or core.next_label(used_labels(page))
+    label = _free_label(page, label)
     detail = doc.addObject(DETAIL, "Detail")
     detail.Source = _view_sources(parent)
     detail.Direction = parent.Direction

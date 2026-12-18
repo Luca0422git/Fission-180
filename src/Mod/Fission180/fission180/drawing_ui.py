@@ -2221,6 +2221,12 @@ class SectionPanel(DrawingPanel):
         text = text.strip().upper()
         if self.section is None or not text:
             return
+        owner = drawing.label_owner(self.page, text, but=self.section)
+        if owner:
+            # (two views of one drawing with one letter: which A-A is meant?)
+            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            return
+        self.message.setText("")
         self.section.SectionSymbol = text
         self.section.Label = drawing.section_caption(text)
         drawing.apply_caption(self.section)
@@ -2504,6 +2510,11 @@ class DetailPanel(DrawingPanel):
         text = text.strip().upper()
         if self.detail is None or not text:
             return
+        owner = drawing.label_owner(self.page, text, but=self.detail)
+        if owner:
+            self.message.setText("%s already has the letter %s: choose another." % (owner, text))
+            return
+        self.message.setText("")
         self.detail.Reference = text
         self.detail.Label = drawing.detail_caption(self.detail)
         drawing.apply_caption(self.detail)

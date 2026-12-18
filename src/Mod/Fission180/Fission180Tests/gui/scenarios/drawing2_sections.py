@@ -17,8 +17,9 @@ E  A straight section across through hole 2, placed below (it looks at the part 
    style with hidden edges and Section Depth Slice: the lines behind the cut faces are
    switched off, hole 1's among them; Distance 30: hole 1 shows again; Distance 15: it
    lies deeper, off again; the view label hidden then shown. OK.
-F  The offset section's dialog: Section Depth Slice is refused (it works on straight
-   lines) and the section stays whole; Cancel.
+F  The offset section's dialog: the half section's letter B typed is refused (one letter, one
+   view); Section Depth Slice is refused (it works on straight lines) and the section stays
+   whole; Cancel.
 G  Aligned section: from the left, to hole 1's middle, then slanting to hole 2's middle;
    Enter; placed above: type Aligned, TechDraw lays the slanted cut flat.
 H  A straight section down through hole 1, placed far right (it looks at the half of the
@@ -346,6 +347,21 @@ def f_open():
     d.double_click_at(x + half_w - 1.0, y)
 
 
+def f_letter():
+    p = d.panel_of("SectionPanel")
+    if h.check("the offset section's dialog", p is not None, d.panel()):
+        w.type_into(p.label, "B")  # (the half section's letter)
+
+
+def f_letter_refused():
+    p = d.panel_of("SectionPanel")
+    said = p.message.text() if p is not None else ""
+    # (2026-12-18 bug hunt: two SECTION B-B on one drawing)
+    h.check("a letter in use is refused", "already has the letter B" in said, said)
+    h.check("it keeps its A", section("A") is not None and section("B") is not None)
+    w.type_into(p.label, "A")
+
+
 def f_slice():
     p = d.panel_of("SectionPanel")
     if h.check("the offset section's dialog", p is not None, d.panel()):
@@ -470,7 +486,7 @@ h.run(
     + [e_command, e_line, e_place, e_ok, e_open, e_slice, e_sliced, e_distance, e_deeper]
     + [e_shallow]
     + [e_style, e_label, e_done]
-    + [f_open, f_slice, f_refused, f_done]
+    + [f_open, f_letter, f_letter_refused, f_slice, f_refused, f_done]
     + [g_command, g_line, g_enter, g_place, g_click, g_ok, g_check]
     + [h_command, h_line, h_place, h_ok, h_check],
     paced_by="state",

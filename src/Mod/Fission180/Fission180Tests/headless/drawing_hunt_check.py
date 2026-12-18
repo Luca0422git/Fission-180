@@ -9,6 +9,8 @@ every failed check and "drawing hunt check done <n>" at the end.
 2 A section line beside the part (it cut nothing: an empty section view) and a detail
   circle off the part (an invalid detail view, red, an error in the Report view) are refused
   with the reason; a line across the part, a circle over a plain face or round a hole work.
+3 A section on a second sheet gets a letter no view of the drawing has (it was A again), and
+  a letter in use is refused.
 """
 
 import os
@@ -95,6 +97,31 @@ def main():
     _print(drawing.has_geometry(edge), "a circle round a hole is a detail")
     now = [o.Label for o in doc.Objects if "Invalid" in o.State]
     _print(now == bad, "nothing invalid is left in the design", now)
+
+    # 3 letters are the drawing's: a section on sheet 2 is not lettered A again
+    from fission180 import drawing_sheets
+
+    sheet2 = drawing_sheets.add_sheet(page)
+    other = drawing.add_base_view(sheet2, [body], 150.0, 170.0, orientation="Top", scale=1.0)
+    doc.recompute()
+    cut2 = drawing.add_section(other, (-45.0, 10.0), (45.0, 10.0), (0.0, -60.0), (150.0, 90.0))
+    taken = [
+        str(getattr(v, prop, "") or "")
+        for v in drawing.all_views(page)
+        for prop in ("SectionSymbol", "Reference")
+        if getattr(v, prop, "")
+    ]
+    _print(
+        cut2.SectionSymbol not in taken,
+        "a section on sheet 2 gets a letter of its own",
+        (cut2.SectionSymbol, taken),
+    )
+    try:
+        drawing.add_detail(other, (-20.0, -10.0), 7.0, (330.0, 90.0), label=cut.SectionSymbol)
+        refused = ""
+    except drawing.DrawingError as exc:
+        refused = str(exc)
+    _print("already has the letter" in refused, "a letter in use is refused", refused)
     del side
     App.closeDocument(doc.Name)
     print("drawing hunt check done %d" % _count[0], flush=True)

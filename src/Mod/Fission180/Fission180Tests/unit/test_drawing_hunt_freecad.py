@@ -32,7 +32,7 @@ class DrawingHunt(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"drawing hunt check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 9, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 11, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"drawing hunt check BAD (.*)", self.output), [])
