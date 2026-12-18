@@ -266,9 +266,27 @@ part kept); Rib (and Web, same code) takes 0.6 x the rule's thickness, follows a
 Ctrl+Z / Ctrl+Y, shows the followed value in its edit, and follows a rule edit after save /
 reopen (`plastic_hunt_rib`); inch rules are converted to mm before they drive a step.
 
-Left, with the reason: the other PLASTIC values that a build refuses (the Boss's diameters
-and radii against each other, Snap Fit's catch against its beam) are still refused with the
-reason rather than held at a limit: each is a check between two of the dialog's own values,
-said in words, and the Boss has 25 of them; holding them needs the full `value_limits`
-machinery per field (a follow-up).
+## Bug hunt, round 2 (fix/hunt-plastic-2, 2026-12-18)
+
+- **The Boss's and the Snap Fit's values past what fits are held**, no longer refused: a
+  typed diameter, depth, radius or rib size of the Boss, its Offset Position arrow, and the
+  Snap Fit's Beam Length, Catch Length, Catch Depth... stop at the largest (smallest) value
+  that fits, with the usual note ("Side 1 Hole Diameter: 20 mm does not fit: limited to 6.49
+  mm"). `plastic_hold.Holder` runs `value_limits.search` over a quick check: the Boss's
+  `check_options` and `side_shapes` (the walls, the hole's depth and floor, the radii
+  against their walls; no booleans), the Snap Fit's `validate`. The Boss's root fillet and
+  its Offset Position are judged by the preview's own build: when that fails, the value is
+  searched with whole builds (`build_shape`, 6 s budget, "about" past it) and held there; a
+  drag going on past it stops at once. A refusal stays where no value but none fits (a
+  rounded mouth on a drafted counterbore: said why). Scenario `plastic_hunt_holds` (40).
+- **Checked and fine**: Design Advice's readings on a moulded part against hand values, with
+  the rule in mm and in inches (`advice_readings_check`: 2 mm walls and boss read 2.000, a
+  1.2 mm rib 1.200 on all its faces, the floor under a pad 6.000, one knife edge at exactly
+  30 degrees, the box's own edges and the wedge's concave foot not; 0.4-0.7 s for the part);
+  an inch rule drives every PLASTIC tool in mm (`plastic_inch_rules_check`: Shell, thin
+  Extrude, Rib / Web, Boss, Rest, Snap Fit, Lip, Rule Fillet).
+- **Uncertain (Fusion)**: the rule's Knife Edge Threshold changes nothing in Design Advice: a
+  knife edge is "a wedge thinner than the threshold one threshold in" (research 4.x), which
+  is the fixed angle 2 atan(1/2) = 53.13 degrees whatever the threshold. Fusion's own use of
+  the field could not be read.
 

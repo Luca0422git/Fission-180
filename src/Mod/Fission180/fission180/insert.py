@@ -106,6 +106,11 @@ def dxf_file_unit(path):
         return None
     match = re.search(r"\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)", head)
     if not match:
+        # Fission 180's own drawing and flat pattern DXFs are R12, which has no unit
+        # variable: a comment at the top says millimetres (an exported drawing inserted in
+        # an inch design came in 25.4 times too big)
+        if re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units millimetres", head, re.M):
+            return 1.0
         return None
     return DXF_UNITS.get(int(match.group(1)))
 
@@ -367,11 +372,20 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
+    original = mesh
     mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
     if fit:
-        fitted = _fitted_solid(mesh, method == "Organic")
+        fitted = None
+        if _only_folds(original, mesh):
+            # (a noisy scan's "crossings" are folds of its noise: cut apart they leave
+            # slivers the fitting cannot close round, while the fitted faces replace the
+            # folds; mesh_fit keeps a solid only when it is valid and of the mesh's volume)
+            log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
+            fitted = _fitted_solid(original, method == "Organic")
+        if fitted is None:
+            fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
     try:
@@ -396,6 +410,19 @@ NOT_WATERTIGHT = (
     "The mesh is not watertight (it has holes or loose triangles), so it cannot become a "
     "solid. Repair the mesh first (MESH tab > Repair)."
 )
+
+
+def _only_folds(original, untangled):
+    """Whether untangling changed the mesh only a little (folds of a scan's noise, not two
+    bodies pushed into each other): under 1 % of its triangles and 0.1 % of its volume."""
+    if untangled is original:
+        return False
+    try:
+        before, after = int(original.CountFacets), int(untangled.CountFacets)
+        volume = abs(float(original.Volume))
+        return abs(after - before) <= 0.01 * before and abs(abs(float(untangled.Volume)) - volume) <= 1e-3 * volume
+    except Exception:
+        return False
 
 
 def _untangled(mesh):
@@ -1307,15 +1334,22 @@ def plane_frame(target):
     obj, short = target
     if not short:
         return obj.getGlobalPlacement()
-    face = obj.Shape.getElement(short)
+    face = obj.Shape.getElement(short).copy()
+    try:
+        # A step's shape is in its body's coordinates: a body in a moved or turned component
+        # put the canvas where the face would be with the component at the origin (insert /
+        # export hunt, 2026-12-18); the canvas stands in the design's coordinates.
+        parent = obj.getParentGeoFeatureGroup()
+        if parent is not None:
+            face.transformShape(parent.getGlobalPlacement().toMatrix(), True)
+    except Exception as exc:
+        warn("canvas: the face's component was not taken into account (%s)" % exc)
     surface = face.Surface
     rotation = surface.Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
         rotation = rotation.multiply(App.Rotation(App.Vector(1, 0, 0), 180))
-    # Shapes of a body's step are in design coordinates already (PartDesign bodies have
-    # no placement of their own in Fission 180), so the face's centre is the frame's origin.
     return App.Placement(face.CenterOfMass, rotation)
 
 
@@ -1338,10 +1372,13 @@ CANVAS_PROPS = (
 )
 
 
-def make_canvas(doc, path, pixels, frame, size, label=None):
-    """A canvas: an image plane on `frame` (a Placement), `size` = (width, height) mm at scale
-    1. The image file is copied into the design (ImageData), so the design opens with its
-    canvas on another machine or after the picture was moved."""
+def make_canvas(doc, path, pixels, frame, size, label=None, container=None):
+    """A canvas: an image plane on `frame` (a Placement, design coordinates), `size` = (width,
+    height) mm at scale 1. The image file is copied into the design (ImageData), so the design
+    opens with its canvas on another machine or after the picture was moved. `container`: the
+    component the canvas belongs to (Fusion lists canvases in their component's Canvases
+    folder and moves them with it): it goes in there, its frame in the component's own
+    coordinates."""
     if not path or not os.path.isfile(path):
         raise InsertError("The image was not found: %s" % (path or "(no file)"))
     if os.path.splitext(path)[1].lower() not in IMAGE_EXTENSIONS:
@@ -1363,9 +1400,27 @@ def make_canvas(doc, path, pixels, frame, size, label=None):
     obj.ScaleX = obj.ScaleY = 1.0
     obj.CanvasOpacity = 50
     obj.DisplayThrough = True
+    if container is not None:
+        container.addObject(obj)
+        frame = container.getGlobalPlacement().inverse().multiply(frame)
     obj.PlaneFrame = frame
     apply_canvas(obj)
     return obj
+
+
+def canvas_frame(obj):
+    """The plane a canvas sits on, in design coordinates (its PlaneFrame is in its component's
+    own coordinates when it belongs to one)."""
+    import FreeCAD as App
+
+    frame = App.Placement(obj.PlaneFrame)
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+        if parent is not None:
+            return parent.getGlobalPlacement().multiply(frame)
+    except Exception as exc:
+        warn("canvas: its component's place was not read (%s)" % exc)
+    return frame
 
 
 def _image_kept_in_file(obj):
@@ -1488,7 +1543,7 @@ def canvas_point(obj, point):
     """A design point projected onto the canvas's plane (where a click landed on it)."""
     import FreeCAD as App
 
-    placement = obj.Placement
+    placement = obj.getGlobalPlacement()
     normal = placement.Rotation.multVec(App.Vector(0, 0, 1))
     delta = App.Vector(*point) - placement.Base
     return App.Vector(*point) - normal * delta.dot(normal)

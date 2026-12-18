@@ -71,10 +71,46 @@ def _listed(doc):
     return parts, places
 
 
+def colored_as(component):
+    """The component whose colour `component` shows: a copy (Paste, Create Copy, Duplicate,
+    a pattern's) and the parts inside it are the same component as their original in
+    Fusion, so they show its colour and Cycle Component Color changes them together (each
+    copy had a colour of its own, and cycling the original left its copies as they were:
+    bug hunt 2026-12-18). A Mirror's copy is a component of its own: its own colour."""
+    try:
+        from . import instances
+    except Exception:
+        return component
+    current = component
+    for _depth in range(20):
+        if current is None:
+            return component
+        try:
+            if instances.is_instance(current):
+                if instances.is_mirrored(current):
+                    return current
+                nxt = instances.source_of(current)
+            elif instances.is_nested_holder(current):
+                around = instances.instance_around(current)
+                if around is not None and instances.is_mirrored(around):
+                    return current
+                nxt = instances.nested_source(current)
+            else:
+                return current
+        except Exception:
+            return current
+        if nxt is None or nxt is current:
+            return current
+        current = nxt
+    return current
+
+
 def component_color(doc, component):
     """The colour of a component (None: the design itself, its top component): one of the
-    palette in turn, moved on by Cycle Component Color."""
+    palette in turn, moved on by Cycle Component Color. A copy shows its original's."""
     index = 0
+    if component is not None:
+        component = colored_as(component)
     if component is not None:
         place = _listed(doc)[1].get(component)
         if place is not None:
@@ -547,6 +583,7 @@ def next_color(component):
     """cycle() without its undo step (wave 8: the AI's component_colors makes its
     own "AI: ..." step around it)."""
     doc = component.Document
+    component = colored_as(component)  # a copy: its original (and so all its copies)
     if COLOR_PROP not in component.PropertiesList:
         component.addProperty(
             "App::PropertyInteger", COLOR_PROP, "Fission180", "Component colour", 4
@@ -554,7 +591,9 @@ def next_color(component):
     # the next colour no other component has (while the palette has one left)
     taken = {component_color(doc, None)}
     taken |= {
-        component_color(doc, p) for p in components.list_components(doc) if p is not component
+        component_color(doc, p)
+        for p in components.list_components(doc)
+        if colored_as(p) is not component
     }
     for _try in range(len(PALETTE)):
         setattr(component, COLOR_PROP, (_cycled(component) + 1) % len(PALETTE))

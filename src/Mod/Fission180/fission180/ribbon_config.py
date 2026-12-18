@@ -1240,6 +1240,12 @@ DRAWING_CREATE = group(
             note="Move round the base view and click: top, side and isometric views.",
         ),
         item(
+            "Auxiliary View",
+            "Fission180_DrawingAuxiliaryView",
+            "dw_projected_view",
+            note="Click a slanted edge of a view, then place a view square to it.",
+        ),
+        item(
             "Section View",
             "Fission180_DrawingSectionView",
             "dw_section_view",
@@ -2077,6 +2083,7 @@ CAM_ACTIONS = group(
         item("Generate", "Fission180_CamGenerate", "cam_generate"),
         item("Simulate", "Fission180_CamSimulate", "cam_simulate"),
         item("Post Process", "Fission180_CamPostProcess", "cam_post"),
+        item("NC Program", "Fission180_CamNCProgram", "cam_post"),
         item("Setup Sheet", "Fission180_CamSetupSheet", "cam_sheet"),
     ],
 )

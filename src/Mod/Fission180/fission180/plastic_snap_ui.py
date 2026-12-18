@@ -19,7 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, components, curve_pick, extrude, log, plastic, plastic_snap
-from . import plastic_core, preview, profile_pick, ui_icon_path, warn
+from . import plastic_core, plastic_hold, preview, profile_pick, ui_icon_path, value_limits, warn
 from . import plastic_snap_core as core
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
@@ -224,6 +224,10 @@ class SnapFitPanel(Panel):
         self.strain.setObjectName("Fission180Snap_strain")
         self.strain.setWordWrap(True)
         form.addRow(self.strain)
+        # a value held at the largest (smallest) that fits says so (plastic_hold)
+        self.limit_note = value_limits.note_label()
+        form.addRow(self.limit_note)
+        self.holder = plastic_hold.Holder(self.limit_note)
         self.finish_layout()
         for box in (self.type, self.selection, self.rotation, self.extent):
             box.currentIndexChanged.connect(self._choice_changed)
@@ -292,7 +296,8 @@ class SnapFitPanel(Panel):
             if self._quiet or self._closed:
                 return
             try:
-                self.options[key] = float(value)
+                field = self.fields.get(key) if hasattr(self, "fields") else None
+                self.options[key] = self._held(key, float(value), "typed", field)
                 if key in core.RULE_FIELDS:
                     self.options = core.unlink(self.options, key)
                 self._changed()
@@ -862,6 +867,7 @@ class SnapFitPanel(Panel):
         @safe
         def dragged(distance):
             value = max(0.1, abs(round(distance, 2)))
+            value = self._held(key, value, "dragged")
             self._quiet = True
             try:
                 self.fields[key].set_value(value)
@@ -883,7 +889,28 @@ class SnapFitPanel(Panel):
             self.message.setText("⚠ %s" % exc)
             return False
 
+    # -- values past what fits stop at the largest (smallest) that fits (plastic_hold) ---------
+    def _held(self, key, value, how, field=None):
+        """`value` for option `key`, held at the largest (smallest) value the snap fit takes
+        with its other values (plastic_snap_core.validate: the catch against the beam, the
+        draft against the beam's width, the angles)."""
+        import json
+
+        if key not in self.options or not isinstance(self.options.get(key), (int, float)):
+            return value
+        unit = getattr(field, "unit", None) or "mm"
+
+        def fits(v):
+            return not core.validate(dict(self.options, **{key: v}))
+
+        context = json.dumps(dict(self.options, **{key: None}), sort_keys=True, default=str)
+        name = core.LABELS.get(key, "")
+        return self.holder.hold(
+            key, value, self.options[key], fits, how, field, unit, name, context
+        )
+
     def _accept(self):
+        self.holder.show_now()  # (a number typed and held: the box shows the value used)
         if self.sketch is None or self._count() == 0:
             self.message.setText("⚠ Pick a sketch with points first.")
             return False

@@ -7,29 +7,29 @@ It builds the design step(s) `hole`, `hole_points`, `hole_at` (the golden models
 
 ## What it does
 
-Drill holes into the part (Fission 180's Hole). First create_sketch on the face where the holes start (for example plane XY with offset = the top's height) with a small circle at each hole centre; the holes go at the circles' centres, whatever their size; the holes go into the part (also from a sketch under it). Give depth or through_all. Optional counterbore {diameter, depth} or countersink {diameter, angle} (angle in degrees, default 90). Single Hole instead of a sketch: face (the flat face clicked) and at ([x, y, z] on it), with up to two references [{edge: edge selector, distance}] that place the centre from straight edges. All of Fusion's Hole dialog: hole_type simple | counterbore | countersink (cbore_diameter, cbore_depth, csink_diameter, csink_angle), extent distance | all | to (to: a plane or face), drill_point flat | angle (drill_angle), tap_type simple | clearance | tapped | taper, standard iso | ansi, size / designation (e.g. M6x1, 1/4-20 UNC), fit close | normal | loose, fastener socket_head | hex_head | countersunk, fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, thread_class, thread_direction right | left, modeled (real thread), full_tap, tap_depth, flip. All lengths are in millimetres (mm) and all angles in degrees.
+Drill holes into the part (Fission 180's Hole). First create_sketch on the face where the holes start (for example plane XY with offset = the top's height) with a small circle at each hole centre; the holes go at the circles' centres, whatever their size; the holes go into the part (also from a sketch under it). Give depth or through_all. Optional counterbore {diameter, depth} or countersink {diameter, angle} (angle in degrees, default 90). Single Hole instead of a sketch: face (the flat face clicked) and at ([x, y, z] on it), with up to two references [{edge: edge selector, distance}] that place the centre from straight edges. All of Fusion's Hole dialog: hole_type simple | counterbore | countersink (cbore_diameter, cbore_depth, csink_diameter, csink_angle), extent distance | all | to (to: a plane or face), drill_point flat | angle (drill_angle), tap_type simple | clearance | tapped | taper, standard iso | ansi, size / designation (e.g. M6x1, 1/4-20 UNC), fit close | normal | loose, fastener socket_head | hex_head | countersunk, fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, thread_class, thread_direction right | left, modeled (real thread), full_tap, tap_depth, flip. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` | string |  |  |  | id of the sketch with the centres |
-| `diameter` | number | mm |  | > 0 |  |
-| `depth` | number | mm |  | > 0 |  |
+| `diameter` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `depth` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `through_all` | boolean |  | `false` |  |  |
 | `counterbore` | object |  |  |  |  |
-| `counterbore.diameter` (required) | number | mm |  | > 0 |  |
-| `counterbore.depth` (required) | number | mm |  | > 0 |  |
+| `counterbore.diameter` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `counterbore.depth` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `countersink` | object |  |  |  |  |
-| `countersink.diameter` (required) | number | mm |  | > 0 |  |
+| `countersink.diameter` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `countersink.angle` | number | deg | `90` | > 0, <= 179 |  |
 | `face` | object |  |  |  | Single Hole: the flat face the hole starts on (one face) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `at` | array of 3 numbers | mm |  |  | Single Hole: the clicked point on that face |
 | `references` | array of objects |  |  | at most 2 item(s) | Single Hole: up to two edges that place the centre |
 | `hole_type` | `simple` \| `counterbore` \| `countersink` |  | `"simple"` |  |  |
-| `cbore_diameter` | number | mm |  | > 0 | counterbore diameter (mm) |
-| `cbore_depth` | number | mm |  | > 0 | counterbore depth (mm) |
-| `csink_diameter` | number | mm |  | > 0 | countersink diameter (mm) |
+| `cbore_diameter` | number or string |  |  | > 0 | counterbore diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `cbore_depth` | number or string |  |  | > 0 | counterbore depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `csink_diameter` | number or string |  |  | > 0 | countersink diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `csink_angle` | number | deg |  | > 0, <= 179 | countersink angle (degrees) |
 | `extent` | `distance` \| `all` \| `to` |  | `"distance"` |  |  |
 | `to` | object |  |  |  | extent to: {"plane": "XY"\|"XZ"\|"YZ"} or {"face": selector} |
@@ -48,7 +48,7 @@ Drill holes into the part (Fission 180's Hole). First create_sketch on the face 
 | `thread_direction` | `right` \| `left` |  | `"right"` |  |  |
 | `modeled` | boolean |  |  |  | cut the real thread (default: cosmetic) |
 | `full_tap` | boolean |  |  |  | thread the whole depth |
-| `tap_depth` | number | mm |  | > 0 | thread depth (mm) |
+| `tap_depth` | number or string |  |  | > 0 | thread depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `flip` | boolean |  |  |  | drill along the sketch's normal (left out: into the part, whichever side the sketch is on) |
 
 ## Answer

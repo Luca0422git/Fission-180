@@ -21,6 +21,7 @@ Fission180Tests/golden/plastic2_schema.py.
   {"op": "sf_lip_edit", "target": "l1", "set": {"swap": true}}
 """
 
+from . import step_rules
 from .core import Builder, BuildError
 from . import selectors
 
@@ -46,8 +47,9 @@ def _point_sketch(self, step):
     sketch = self.body.newObject("Sketcher::SketchObject", step["id"] + "Points")
     sketch.AttachmentSupport = (self._origin(PLANE_ROLE[step.get("plane", "XY")]), [""])
     sketch.MapMode = "FlatFace"
-    if step.get("offset"):
-        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, step["offset"]), App.Rotation())
+    if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
+        offset = step_rules.offset_along(step, step.get("plane", "XY"), step["offset"])
+        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
     for x, y in step["points"]:
         sketch.addGeometry(Part.Point(App.Vector(x, y, 0)), False)
     self.doc.recompute()

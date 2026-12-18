@@ -339,6 +339,27 @@ TIPS = {
         ],
         "picture": "cam_post_process.png",
     },
+    "Fission180_CamNCProgram": {
+        "summary": "Keep a program of operations from one or more setups, and post it.",
+        "what": (
+            "An NC Program is kept in the browser: its name or number, the post, the output "
+            "folder and the file, and the operations it holds, from one setup or several. Each "
+            "setup's operations run in its own work offset; where two setups share one, the "
+            "program stops between them so the part can be turned."
+        ),
+        "steps": [
+            "Click NC Program.",
+            "On Settings pick the Post, the Output Folder and the Name/Number.",
+            "On Operations tick the operations to post.",
+            "Click Post to write the file, or OK to keep it for later.",
+        ],
+        "tips": [
+            "Double-click it under NC Programs in the browser to change it; right-click > Post "
+            "writes it again after the toolpaths changed.",
+            "Always check a program before it runs on a machine.",
+        ],
+        "picture": "cam_post_process.png",
+    },
     "Fission180_CamSetupSheet": {
         "summary": "Make a page for the machine operator: tools, operations, times and stock.",
         "what": (

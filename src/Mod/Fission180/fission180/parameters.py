@@ -392,6 +392,7 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
     """A new user parameter. `unit`: mm, cm, m, in, ft, deg, rad or "" (no unit): what it is
     shown in, and what a number typed for it without a unit means."""
     core.check_name(name, existing=set(user_names(doc)))
+    _not_a_model_name(doc, name)
     kind = core.property_type(unit)
     obj = container(doc, create=True)
     obj.addProperty(kind, core.prop_name(name), GROUP, comment)
@@ -407,6 +408,23 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
     if favorite:  # Fusion lists a new user parameter under Favorites
         set_favorite(doc, name, True)
     return obj
+
+
+def _not_a_model_name(doc, name):
+    """Raise ParameterError when a model parameter has the name `name` (d7, or the name one
+    was given): a formula could not tell them apart. A name like d7 is looked for only."""
+    try:
+        if not name or name in user_names(doc):
+            return
+        entries = dimension_entries(doc)
+    except Exception:
+        return
+    for entry in entries:
+        if entry["name"] == name:
+            raise core.ParameterError(
+                "'%s' is the name of a model parameter (%s); pick another name."
+                % (name, entry["where"][0])
+            )
 
 
 def _forget(doc, name, new=None):
@@ -452,6 +470,7 @@ def rename_user(doc, name, new):
     if name not in own_names(doc):
         raise core.ParameterError("There is no parameter named '%s'." % name)
     core.check_name(new, existing=set(user_names(doc)))
+    _not_a_model_name(doc, new)
     obj = container(doc)
     order = own_names(doc)
     obj.renameProperty(core.prop_name(name), core.prop_name(new))
@@ -695,6 +714,8 @@ class _Opened:
     is made (still empty) and again once it has loaded, so every activation looks (a design
     with nothing to re-bind costs one look at each of its sketches)."""
 
+    seen = set()  # the designs whose names were kept as they were opened (model_names)
+
     def slotActivateDocument(self, doc):
         try:
             if getattr(doc, "Restoring", False):
@@ -704,6 +725,31 @@ class _Opened:
             from . import warn
 
             warn("parameters: sketch formulas not re-bound: %s" % exc)
+        try:
+            from . import model_names
+
+            # every model parameter of the design gets its name (d7) now: an older design's
+            # sketches keep the names they showed, its steps get the next numbers
+            opening = doc.Name not in self.seen
+            self.seen.add(doc.Name)
+            model_names.keep_all(doc, opening=opening)
+        except Exception as exc:
+            from . import warn
+
+            warn("parameters: model parameter names: %s" % exc)
+
+    def slotCreatedDocument(self, doc):
+        """A design made or opened (a closed one's name can come back): not seen yet."""
+        try:
+            self.seen.discard(doc.Name)
+        except Exception:
+            pass
+
+    def slotDeletedDocument(self, doc):
+        try:
+            self.seen.discard(doc.Name)
+        except Exception:
+            pass
 
     def _rebind(self, doc):
         try:
@@ -1074,14 +1120,16 @@ def value_of(doc, text, expect=None):
 
 
 # -- sketch dimensions named in formulas (d6 * 2) -------------------------------------------------
-def dimension_entries(doc):
-    """The sketch dimensions a formula can name: [{"name": "d6", "where": [the sketch's
-    timeline name, its label, its object name], "kind": "length" / "angle", "spelled":
-    "Sketch.Constraints[4]", "ambiguous": two sketches use the name, "shown": "d6" or
-    "d6 (Sketch 2)", "sketch", "index"}]. A dimension that was given a name (FreeCAD's
+def dimension_entries(doc, features=True):
+    """The model parameters a formula can name: [{"name": "d6", "where": [the step's timeline
+    name, its label, its object name], "kind": "length" / "angle" / "number", "spelled":
+    "Sketch.Constraints[4]" or "Pad.Length", "ambiguous": two parameters have the name,
+    "shown": "d6" or "d6 (Sketch 2)", "sketch" and "index" (a sketch dimension) or "object"
+    and "path" (a step's size, model_names)}]. A dimension that was given a name (FreeCAD's
     constraint Name: Change Parameters lists it by it) is named by it, when it is a word a
     formula can hold ("Hole1.diameter" is not); it is spelled by its place too (FreeCAD
-    reads Sketch.Constraints.h as hours)."""
+    reads Sketch.Constraints.h as hours). `features`: the steps' sizes too (not needed to
+    show a sketch dimension's name: quicker)."""
     from . import sketch_dimension_names
 
     out = []
@@ -1089,11 +1137,7 @@ def dimension_entries(doc):
         all_names = sketch_dimension_names.doc_names(doc)
     except Exception:
         return out
-    steps = None
-    counts = {}
-    for sketch_name, found in all_names.items():
-        for name in found.values():
-            counts[name] = counts.get(name, 0) + 1
+    steps = _LazySteps(doc)
     for sketch_name, found in all_names.items():
         sketch = doc.getObject(sketch_name)
         if sketch is None:
@@ -1106,24 +1150,68 @@ def dimension_entries(doc):
             c = constraints[index]
             if c.Type not in DIMENSION_TYPES or not _IDENTIFIER.match(name or ""):
                 continue
-            if steps is None:
-                steps = _step_names(doc)
-            step = steps.get(sketch.Name) or sketch.Label
-            where = [step] + [w for w in (sketch.Label, sketch.Name) if w != step]
-            ambiguous = counts.get(name, 0) > 1
             out.append(
                 {
                     "name": name,
-                    "where": where,
+                    "where": _where(sketch, steps),
                     "kind": "angle" if c.Type == "Angle" else "length",
                     "spelled": "%s.Constraints[%d]" % (sketch.Name, index),
-                    "ambiguous": ambiguous,
-                    "shown": "%s (%s)" % (name, step) if ambiguous else name,
                     "sketch": sketch.Name,
                     "index": index,
+                    "object": None,
+                    "path": None,
                 }
             )
+    if features:
+        from . import model_names
+
+        rows = feature_rows(doc)
+        names, _new = model_names.names(doc, rows, all_names)
+        for row in rows:
+            name = names.get((row["object"], row["path"]))
+            spelled = _spelled(doc, row)
+            if not spelled or not _IDENTIFIER.match(name or "") or row["kind"] is None:
+                continue
+            owner = doc.getObject(row["step"])
+            out.append(
+                {
+                    "name": name,
+                    "where": _where(owner, steps),
+                    "kind": row["kind"],
+                    "spelled": spelled,
+                    "sketch": None,
+                    "index": None,
+                    "object": row["object"],
+                    "path": row["path"],
+                }
+            )
+    counts = {}
+    for entry in out:
+        counts[entry["name"]] = counts.get(entry["name"], 0) + 1
+    for entry in out:
+        entry["ambiguous"] = counts[entry["name"]] > 1
+        entry["shown"] = (
+            "%s (%s)" % (entry["name"], entry["where"][0]) if entry["ambiguous"] else entry["name"]
+        )
     return out
+
+
+class _LazySteps:
+    """_step_names(doc), worked out the first time a name is asked for."""
+
+    def __init__(self, doc):
+        self.doc, self.found = doc, None
+
+    def get(self, name):
+        if self.found is None:
+            self.found = _step_names(self.doc)
+        return self.found.get(name)
+
+
+def _where(obj, steps):
+    """[the timeline's name of `obj`, its label, its object name] (what "d6 (...)" takes)."""
+    step = steps.get(obj.Name) or obj.Label
+    return [step] + [w for w in (obj.Label, obj.Name) if w != step]
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -1141,6 +1229,8 @@ def _name_reference(owner, which):
             if sketch is None:
                 found = doc.getObjectsByLabel(owner)
                 sketch = found[0] if found else None
+            if sketch is not None and isinstance(which, tuple):
+                return _step_size_name(doc, sketch, which[1])
             if sketch is None or not sketch.TypeId.startswith("Sketcher::SketchObject"):
                 continue
             if isinstance(which, str):  # (FreeCAD writes a named one by its name)
@@ -1149,7 +1239,9 @@ def _name_reference(owner, which):
                     return None
                 which = found[0]
             entries = _ENTRIES.get(doc.Name)
-            for entry in dimension_entries(doc) if entries is None else entries:
+            if entries is None:
+                entries = dimension_entries(doc, features=False)
+            for entry in entries:
                 if entry["sketch"] == sketch.Name and entry["index"] == which:
                     return entry["shown"]
             return None
@@ -1158,62 +1250,106 @@ def _name_reference(owner, which):
     return None
 
 
+def _step_size_name(doc, obj, path):
+    """The name to show for a step size named in a formula (Pad.Length: d7), or None."""
+    spelled = "%s.%s" % (obj.Name, path)
+    entries = _ENTRIES.get(doc.Name)
+    if entries is not None:
+        for entry in entries:
+            if entry["spelled"] == spelled:
+                return entry["shown"]
+        return None
+    from . import model_names
+
+    name = model_names.stored(obj).get("." + path if path == OFFSET_PATH[1:] else path)
+    return name if name and _IDENTIFIER.match(name) else None
+
+
 core.set_reference_namer(_name_reference)
 
 
-def dimension_users(doc, sketch, indices):
-    """{constraint index: [what uses it]} of the sketch dimensions `indices` named in another
-    formula (another step, another sketch's dimension, a user parameter, or another
-    dimension of the same sketch), as the timeline names them."""
-    wanted = set(indices)
-    if not wanted:
-        return {}
+_CONSTRAINT_REFS = re.compile(
+    r"(?<![A-Za-z0-9_.])(?:<<([^<>]+)>>|([A-Za-z_][A-Za-z0-9_]*))?\.?Constraints"
+    r"(?:\[(\d+)\]|\.([A-Za-z_][A-Za-z0-9_]*))"
+)
+
+
+def _sketch_refs(sketch, obj, expr):
+    """The constraint indices of `sketch` that the formula `expr` of `obj` names."""
     names = {sketch.Name, sketch.Label}
-    try:
-        names |= {c.Name for i, c in enumerate(sketch.Constraints) if i in wanted and c.Name}
-    except Exception:
-        pass
-    pattern = re.compile(
-        r"(?<![A-Za-z0-9_.])(?:<<([^<>]+)>>|([A-Za-z_][A-Za-z0-9_]*))?\.?Constraints"
-        r"(?:\[(\d+)\]|\.([A-Za-z_][A-Za-z0-9_]*))"
-    )
-    labels = _step_names(doc)
-    holder = container(doc)
     by_name = {}
     try:
         by_name = {c.Name: i for i, c in enumerate(sketch.Constraints) if c.Name}
     except Exception:
         pass
-    found = {}
+    names |= set(by_name)
+    out = []
+    for match in _CONSTRAINT_REFS.finditer(expr):
+        owner = match.group(1) or match.group(2)
+        if owner is None:
+            if obj is not sketch:
+                continue  # (".Constraints[n]": that object's own)
+        elif owner not in names:
+            continue
+        index = match.group(3)
+        index = int(index) if index is not None else by_name.get(match.group(4))
+        if index is not None:
+            out.append(index)
+    return out
+
+
+def _dimension_refs(doc, sketch, indices):
+    """[(constraint index, object, formula path, who)] of the formulas (another step,
+    another sketch's dimension, a user parameter, another dimension of the same sketch)
+    that name the sketch's dimensions `indices`; `who` as the timeline names it."""
+    wanted = set(indices)
+    if not wanted:
+        return []
+    labels = None
+    holder = container(doc)
+    out = []
     for obj in doc.Objects:
         try:
             engine = obj.ExpressionEngine
         except Exception:
             continue
         for path, expr in engine:
-            for match in pattern.finditer(expr):
-                owner = match.group(1) or match.group(2)
-                if owner is None:
-                    if obj is not sketch:
-                        continue  # (".Constraints[n]": that object's own)
-                elif owner not in names:
-                    continue
-                index = match.group(3)
-                index = int(index) if index is not None else by_name.get(match.group(4))
+            if "Constraints" not in expr:
+                continue
+            for index in _sketch_refs(sketch, obj, expr):
                 if index not in wanted:
                     continue
                 if obj is sketch and path.lstrip(".") == "Constraints[%d]" % index:
                     continue  # (its own formula)
+                if labels is None:
+                    labels = _step_names(doc)
                 if obj is holder:
                     who = "the parameter %s" % core.display_name(path.lstrip("."))
                 elif obj is sketch:
                     who = "another dimension of %s" % (labels.get(sketch.Name) or sketch.Label)
                 else:
                     who = labels.get(_construction_of(obj).Name) or _construction_of(obj).Label
-                found.setdefault(index, [])
-                if who not in found[index]:
-                    found[index].append(who)
+                out.append((index, obj, path, who))
+    return out
+
+
+def dimension_users(doc, sketch, indices):
+    """{constraint index: [what uses it]} of the sketch dimensions `indices` named in another
+    formula (another step, another sketch's dimension, a user parameter, or another
+    dimension of the same sketch), as the timeline names them."""
+    found = {}
+    for index, _obj, _path, who in _dimension_refs(doc, sketch, indices):
+        found.setdefault(index, [])
+        if who not in found[index]:
+            found[index].append(who)
     return found
+
+
+def _used_sentence(parts):
+    """[(name, [who])] -> "d6 is used by: Extrude 1, the parameter A. Change those first." """
+    return "%s. Change those first." % "; ".join(
+        "%s is used by: %s" % (name, ", ".join(who)) for name, who in parts
+    )
 
 
 def refuse_dimension_delete(sketch, indices):
@@ -1225,10 +1361,118 @@ def refuse_dimension_delete(sketch, indices):
     from . import sketch_dimension_names
 
     names = sketch_dimension_names.names(sketch)
-    parts = []
-    for index, who in sorted(users.items()):
-        parts.append("%s is used by: %s" % (names.get(index, "d%d" % (index + 1)), ", ".join(who)))
-    return "%s. Change those first." % "; ".join(parts)
+    return _used_sentence(
+        [(names.get(index, "d%d" % (index + 1)), who) for index, who in sorted(users.items())]
+    )
+
+
+def dimension_uses(sketch):
+    """What formulas use the sketch's dimensions now: {name: {"type", "value", "who",
+    "refs": [(object name, formula path)]}} (taken_away compares a step with it)."""
+    from . import sketch_dimension_names
+
+    try:
+        names = sketch_dimension_names.names(sketch)
+        constraints = sketch.Constraints
+        out = {}
+        for index, obj, path, who in _dimension_refs(sketch.Document, sketch, list(names)):
+            name = names.get(index)
+            if name is None or index >= len(constraints):
+                continue
+            c = constraints[index]
+            use = out.setdefault(
+                name, {"type": c.Type, "value": c.Value, "who": [], "refs": []}
+            )
+            if who not in use["who"]:
+                use["who"].append(who)
+            use["refs"].append((obj.Name, path))
+        return out
+    except Exception:
+        return {}
+
+
+def taken_away(sketch, before):
+    """The sentence that refuses a change of the sketch (a Trim, a Break, a curve deleted
+    with its dimensions...) that took away a dimension a formula used, as Delete refuses it;
+    "" when none went. `before`: dimension_uses(sketch) before the change. A formula that
+    still names a dimension of the same kind and size (FreeCAD moved it to the curve left)
+    is fine; FreeCAD would otherwise point the formula at the next dimension without a word,
+    or leave it broken."""
+    if not before:
+        return ""
+    from . import sketch_dimension_names
+
+    try:
+        present = set(sketch_dimension_names.names(sketch).values())
+        doc = sketch.Document
+        gone = []
+        for name, use in before.items():
+            if name in present or _still_named(doc, sketch, use):
+                continue
+            gone.append((name, use["who"]))
+        return _used_sentence(gone) if gone else ""
+    except Exception:
+        return ""
+
+
+def _still_named(doc, sketch, use):
+    """Every formula that named the dimension `use` names one of the same kind and size."""
+    return _pointed(doc, sketch, use) is not None
+
+
+def _pointed(doc, sketch, use):
+    """{constraint index} of the dimensions of the same kind and size as `use` that the
+    formulas which named it name now; None when one of them names none."""
+    constraints = sketch.Constraints
+    found = set()
+    for obj_name, path in use["refs"]:
+        obj = doc.getObject(obj_name)
+        expr = dict(obj.ExpressionEngine).get(path) if obj is not None else None
+        if not expr:
+            continue  # (the formula went with the change: nothing names it any more)
+        same = [
+            i
+            for i in _sketch_refs(sketch, obj, expr)
+            if 0 <= i < len(constraints)
+            and constraints[i].Type == use["type"]
+            and abs(constraints[i].Value - use["value"]) < 1e-9
+        ]
+        if not same:
+            return None
+        found.update(same)
+    return found
+
+
+def carry_names(sketch, before):
+    """A change that moved a dimension a formula uses onto the curves left (FreeCAD keeps
+    the height of a deleted or broken side on what is left) keeps its name: Height stays
+    Height, not a new number. `before`: dimension_uses(sketch) before the change. Returns
+    how many names were carried. Never raises."""
+    from . import sketch_dimension_names
+
+    try:
+        names = sketch_dimension_names.names(sketch)
+        present = set(names.values())
+        keys = dict(sketch_dimension_names._keys(sketch))
+        mapping = sketch_dimension_names._stored(sketch)
+        if mapping is None or not before:
+            return 0
+        carried = 0
+        for name, use in before.items():
+            if name in present:
+                continue
+            found = _pointed(sketch.Document, sketch, use)
+            if not found or len(found) != 1:
+                continue
+            key = keys.get(found.pop())
+            if key is not None:
+                mapping[key] = name
+                carried += 1
+        if carried:
+            setattr(sketch, sketch_dimension_names.PROP, mapping)
+        return carried
+    except Exception:
+        return 0
 
 
 def model_parameters(doc):
@@ -1252,7 +1496,9 @@ def _model_parameters(doc, entries):
     stars = set(favorites(doc))
     length_unit = design_unit(doc)
     all_names = None
-    shown_names = {(e["sketch"], e["index"]): e["shown"] for e in entries}
+    shown_names = {(e["sketch"], e["index"]): e["shown"] for e in entries if e["sketch"]}
+    step_names = {(e["object"], e["path"]): e["shown"] for e in entries if not e["sketch"]}
+    step_names_raw = None
     # (the groups keep the objects' labels: scenarios and scripts find them by it)
     for obj in doc.Objects:
         expressions = expressions_of(obj)
@@ -1281,14 +1527,23 @@ def _model_parameters(doc, entries):
                 expr = expressions.get(path, "")
                 if not expr and constraint.Name:
                     expr = expressions.get(".Constraints.%s" % constraint.Name, "")
-                found.append(_row(obj, path, label, quantity, expr))
-        elif _is_construction(obj):
-            found.extend(_construction_rows(obj))
-        elif getattr(obj, "Fission180Type", "") == "Coil":
-            found.extend(_coil_rows(obj))
+                row = _row(obj, path, label, quantity, expr)
+                row["name"] = label
+                row["parameter"] = DIMENSION_WORDS.get(constraint.Type, "Dimension")
+                found.append(row)
         else:
-            for prop, label in _props_of(obj):
-                found.append(_row(obj, prop, label, getattr(obj, prop), expressions.get(prop, "")))
+            found = _object_rows(obj, expressions)
+            for row in found:
+                key = (row["object"], row["path"])
+                name = step_names.get(key)
+                if name is None:  # (a size no formula can name: its name all the same)
+                    if step_names_raw is None:
+                        from . import model_names
+
+                        step_names_raw = model_names.names(doc, sketch_names=all_names)[0]
+                    name = step_names_raw.get(key, "")
+                row["name"] = name
+                row["parameter"] = row["label"]
         for row in found:
             row["owner"] = obj.Label
             unit = {"length": length_unit, "angle": "deg"}.get(row["kind"], "")
@@ -1298,6 +1553,75 @@ def _model_parameters(doc, entries):
             row["favorite"] = model_key(row) in stars
         rows.extend(found)
     return rows
+
+
+# What a sketch dimension is, in Change Parameters' Parameter column (**Guess**: Fusion's words)
+DIMENSION_WORDS = {
+    "Distance": "Linear Dimension",
+    "DistanceX": "Horizontal Dimension",
+    "DistanceY": "Vertical Dimension",
+    "Radius": "Radial Dimension",
+    "Diameter": "Diameter Dimension",
+    "Angle": "Angular Dimension",
+}
+
+
+def _object_rows(obj, expressions, raw=False):
+    """The model parameter rows of a step that is no sketch (its sizes). `raw`: formulas as
+    FreeCAD holds them (not shown the person's way: quicker, for the names alone)."""
+    if _is_construction(obj):
+        return _construction_rows(obj, raw)
+    if getattr(obj, "Fission180Type", "") == "Coil":
+        return _coil_rows(obj)
+    return [
+        _row(obj, prop, label, getattr(obj, prop), expressions.get(prop, ""), raw)
+        for prop, label in _props_of(obj)
+    ]
+
+
+def feature_rows(doc):
+    """The model parameter rows of every step that is no sketch, in the timeline's order,
+    each with "step": the object it is listed under (model_names numbers them)."""
+    rows = []
+    for obj in doc.Objects:
+        if obj.TypeId == "Sketcher::SketchObject":
+            continue
+        try:
+            found = _object_rows(obj, expressions_of(obj), raw=True)
+        except Exception:
+            continue
+        for row in found:
+            row["step"] = obj.Name
+        rows.extend(found)
+    return rows
+
+
+def _spelled(doc, row):
+    """FreeCAD's spelling of a step size in a formula (Pad.Length), or None."""
+    path = row["path"]
+    if path == OFFSET_PATH:
+        return "%s%s" % (row["object"], OFFSET_PATH)
+    if path.startswith(COIL_PATH):
+        try:
+            from . import coil, primitives
+
+            feature = doc.getObject(row["object"])
+            section = None
+            for name in primitives.load_meta(feature, coil.META).get("helpers", []):
+                helper = doc.getObject(name)
+                if helper is not None and isinstance(
+                    getattr(helper, "Proxy", None), coil.CoilSection
+                ):
+                    section = helper
+            _ref, options = coil.read(feature)
+            targets = coil._formula_targets(feature, section, options["type"])
+            obj, prop = targets[path[len(COIL_PATH) :]][0]
+            return "%s.%s" % (obj.Name, prop)
+        except Exception:
+            return None
+    if not _IDENTIFIER.match(path):
+        return None
+    return "%s.%s" % (row["object"], path)
 
 
 # Properties every object has, or that are no size of a step: never listed.
@@ -1381,7 +1705,7 @@ def _is_construction(obj):
 OFFSET_PATH = ".AttachmentOffset.Base.z"  # where an offset plane on a face keeps its distance
 
 
-def _construction_rows(datum):
+def _construction_rows(datum, raw=False):
     """The size of a construction plane, axis or point (CONSTRUCT): an Offset Plane's
     Distance, a Plane at Angle's Angle, the distance along a path. It is kept on the datum
     itself (an offset from a flat face) or on its hidden helper frame."""
@@ -1397,7 +1721,7 @@ def _construction_rows(datum):
             return []
         expr = dict(datum.ExpressionEngine).get(OFFSET_PATH, "")
         value = App.Units.Quantity("%r mm" % float(datum.AttachmentOffset.Base.z))
-        return [_row(datum, OFFSET_PATH, "Distance", value, expr)]
+        return [_row(datum, OFFSET_PATH, "Distance", value, expr, raw)]
     if which == "angle":
         prop, label = "Angle", "Angle"
     elif which == "path" and getattr(helper, "DistanceType", "") != "physical":
@@ -1405,7 +1729,7 @@ def _construction_rows(datum):
     else:
         prop, label = "Distance", "Distance"
     expr = dict(helper.ExpressionEngine).get(prop, "")
-    return [_row(helper, prop, label, getattr(helper, prop), expr)]
+    return [_row(helper, prop, label, getattr(helper, prop), expr, raw)]
 
 
 def _coil_rows(feature):
@@ -1489,7 +1813,7 @@ def _put_value(obj, path, value):
         setattr(obj, path, value)
 
 
-def _row(obj, path, label, value, expr):
+def _row(obj, path, label, value, expr, raw=False):
     number = value.Value if hasattr(value, "Value") else value
     unit = str(value.Unit) if hasattr(value, "Unit") else ""
     kind = "angle" if "Angle" in unit else ("length" if "Length" in unit else "number")
@@ -1501,7 +1825,7 @@ def _row(obj, path, label, value, expr):
         "value": number,
         "unit": "deg" if kind == "angle" else ("mm" if kind == "length" else ""),
         "kind": kind,
-        "expression": core.from_freecad(expr, obj.Name),
+        "expression": expr if raw else core.from_freecad(expr, obj.Name),
     }
 
 
@@ -2008,3 +2332,18 @@ try:
     watch_opened_designs()
 except Exception:
     pass
+try:
+    from . import model_names as _model_names
+
+    _model_names.watch()  # (a new step's sizes get their names as it is made)
+except Exception:
+    pass
+
+
+def rename_model(doc, row, new):
+    """Give a model parameter (a row of model_parameters) another name, as Fusion's Change
+    Parameters does when its name is typed over: every formula that uses it shows the new
+    name (they hold where the value is, not its name). Raises ParameterError."""
+    from . import model_names
+
+    model_names.rename(doc, row, new)

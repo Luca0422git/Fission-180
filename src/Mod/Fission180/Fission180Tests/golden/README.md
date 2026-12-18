@@ -89,6 +89,17 @@ switching an existing model would make it build something else.
   to that plate), and after a step that cut or joined a body of another component the next
   steps still go into the body it worked in (they went into the other component). No model
   asks for it yet; the headless `auto_operation_check.py` (`ai_components`) shows it.
+- 5: a whole sketch given as the profile of `extrude`, `sf_revolve`, `sf_sweep` or `sf_loft`
+  notes the areas it covers; it is built from the whole sketch as before, and takes those
+  areas once the sketch's curves change (`extrude_keeps_profile_check.py`). Rules 4 and
+  before extrude the whole sketch as it is at each compute.
+- 6: the Front plane (XZ) counts +Y, away from someone looking at the front, as the dialogs
+  count it: a `sketch` / `sf_curves` / plastic sketch `offset` from XZ, an `extrude` of a
+  sketch drawn on XZ (the sketch is marked as the Extrude dialog marks it), `sf_primitive`
+  and `sf_coil` heights (their `"front"` note; x / y stay X / Z), `sf_gear` thickness, a
+  `construct` offset plane from XZ and `sf_rib` One Side. Rules 1 to 5 count along FreeCAD's
+  normal of XZ, -Y (the table under "Steps" and the sketch rows describe those). Model:
+  `sf_front_plane_rules6`.
 
 ### Steps
 

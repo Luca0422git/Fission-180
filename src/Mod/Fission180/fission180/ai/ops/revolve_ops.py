@@ -137,6 +137,7 @@ def op_sf_revolve(self, step):
         feature = revolve.make(profiles, axis, options, step["id"])
     except revolve.RevolveError as exc:
         raise BuildError("sf_revolve %r: %s" % (step["id"], exc))
+    step_rules.keep_whole(step, feature)  # (rules 5: its areas, once more is drawn)
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_revolve"
     body = revolve.owner_body(feature)

@@ -398,6 +398,97 @@ def _screw_groove(corners, pitch, turns, grow, left_hand):
     return solid
 
 
+def _crest_bands(corners, pitch, turns, grow, left_hand, internal, crest):
+    """Surfaces lying exactly on the crest (a cylinder, or a cone for a taper thread, of
+    radius `crest` at z = 0 growing `grow` per length), one per TURNS_PER_FACE turns as the
+    groove's (_screw_groove): each a ruled surface between the helices where the crest meets
+    the flanks, a little wider (into the grooves): [(surface, first turn, last turn)], in the
+    profile's own frame (before _one_face_tool's move a pitch down), or [] when the crest
+    does not cut both flanks."""
+    if internal:
+        root_low, root_up, open_low, open_up = corners[1], corners[2], corners[0], corners[3]
+    else:
+        root_low, root_up, open_low, open_up = corners[0], corners[3], corners[1], corners[2]
+
+    def cross(a, b):  # z where the side a-b meets the crest's cone, or None
+        (r0, z0), (r1, z1) = a, b
+        span = (r1 - r0) - grow * (z1 - z0)
+        if abs(span) < 1e-12:
+            return None
+        t = (crest + grow * z0 - r0) / span
+        return z0 + t * (z1 - z0) if 1e-9 < t < 1.0 - 1e-9 else None
+
+    top, bottom = cross(root_up, open_up), cross(root_low, open_low)
+    if top is None or bottom is None:
+        return []
+    bottom += pitch  # the next groove's
+    wide = 0.05 * (bottom - top)
+    if wide <= 0.0:
+        return []
+    zs = (top - wide, bottom + wide)
+    # (radii as _one_face_tool's: where the helices start, a pitch early)
+    points = [(crest + grow * z - grow * pitch, z) for z in zs]
+    sign = -1.0 if left_hand else 1.0
+    pieces = max(1, int(math.ceil(turns / float(TURNS_PER_FACE))))
+    bounds = [int(round(turns * k / float(pieces))) for k in range(pieces + 1)]
+    out = []
+    for k in range(pieces):
+        first, second = _helices(points, pitch, grow, sign, bounds[k], bounds[k + 1])
+        out.append((_ruled(first, second), bounds[k], bounds[k + 1]))
+    return out
+
+
+def _onto_bands(shape, bands):
+    """`shape` with each face of a thread's crest (pieces of the turned cylinder, one per
+    turn: its seam cuts it) put on the crest's own surface (_crest_bands), the same edges,
+    so that _join makes one face of them. The pieces lie exactly on that surface: only the
+    surface under them changes. `bands`: [{surface, origin, axis, crest, grow, z0, z1}] (z0
+    to z1: the part of the thread's axis a surface covers, from origin). `shape` itself when
+    nothing is to be done."""
+    import Part
+
+    pairs = []
+    for face in shape.Faces:
+        if face.Surface.__class__.__name__ not in ("Cylinder", "Cone") or len(face.Wires) != 1:
+            continue
+        for band in bands:
+            axis = band["axis"]
+            try:
+                if abs(abs(App.Vector(face.Surface.Axis).normalize().dot(axis)) - 1.0) > 1e-9:
+                    continue
+            except Exception:
+                continue
+            heights = []
+            for vertex in face.Vertexes:
+                offset = vertex.Point - band["origin"]
+                z = offset.dot(axis)
+                radius = (offset - axis * z).Length
+                if abs(radius - (band["crest"] + band["grow"] * z)) > 1e-5:
+                    break
+                heights.append(z)
+            else:
+                if not heights:
+                    continue
+                middle = sum(heights) / len(heights)
+                if not band["z0"] - 1e-6 <= middle <= band["z1"] + 1e-6:
+                    continue
+                new = Part.Face(band["surface"], face.OuterWire)
+                new.fix(1e-7, 1e-7, 1e-7)
+                if new.isNull() or abs(new.Area - face.Area) > 1e-4 * face.Area + 1e-9:
+                    break
+                # the same side out as the piece it replaces
+                point = face.Vertexes[0].Point
+                if face.normalAt(*face.Surface.parameter(point)).dot(
+                    new.normalAt(*new.Surface.parameter(point))
+                ) < 0:
+                    new.reverse()
+                pairs.append((face, new))
+                break
+    if not pairs:
+        return shape
+    return shape.replaceShape(pairs)
+
+
 def _join(shape):
     """The faces of the thread that lie on one surface joined into one face (their edges kept
     one turn long: see the note above TURNS_PER_FACE); the rest as removeSplitter leaves it."""
@@ -411,6 +502,13 @@ def _join(shape):
     unify.keepShapes(keep)
     unify.build()
     return unify.shape()
+
+
+def bop_check(shape):
+    """shape.check(True), safe on a one-face thread: see bop_check.py."""
+    from . import bop_check as checker
+
+    return checker.bop_check(shape)
 
 
 # True: the groove swept along FreeCAD's long helix, one face per turn (how threads were built
@@ -481,7 +579,7 @@ def _taper_start(designation, internal):
     return (e0 + depth) / 2.0, (e0 - depth) / 2.0
 
 
-def parts(
+def _parts(
     cylinder,
     designation,
     z0,
@@ -550,6 +648,8 @@ def parts(
             raise ThreadError("Nothing is left of the thread at this offset. Use a smaller one.")
     end_limit = limit + grow * length
     tool = None
+    bands = None  # the crest's surfaces of a one-face thread (_crest_bands)
+    crest_at = limit
     if grooves:
         corners = core.groove(major, pitch, internal, form)
         if face_offset:
@@ -572,6 +672,14 @@ def parts(
         if _wants_one_face(one_face):
             try:
                 tool = _one_face_tool(corners, pitch, length, grow, left_hand, reach)
+                crest = crest_at = limit
+                if not taper and abs(cylinder.radius - limit) <= SIZE_TOL:
+                    crest = crest_at = cylinder.radius  # at the thread's size: its own
+                turns = int(math.ceil((length + 2.0 * pitch) / pitch - 1e-9))
+                try:
+                    bands = _crest_bands(corners, pitch, turns, grow, left_hand, internal, crest)
+                except Exception:
+                    bands = []
             except Exception as exc:  # the old way still gives the thread
                 App.Console.PrintLog(
                     "[Fission 180] thread: one face per side not built (%s); one per turn\n" % exc
@@ -590,11 +698,12 @@ def parts(
             tool = sweep.common(Part.makeCylinder(reach, length))
             if report is not None:
                 report.append(False)
-        elif report is not None:
-            report.append(True)
+
+    rings = []  # what turns the shaft / bores the hole: cut before the grooves (build())
 
     def also(more):
-        return more if tool is None else tool.fuse(more)
+        rings.append(more)
+        return tool
 
     add = None
     # A cylinder within SIZE_TOL of the thread's size is at that size already (a layer that
@@ -624,10 +733,111 @@ def parts(
     else:
         local = App.Placement(App.Vector(0, 0, z_small), App.Rotation(App.Vector(1, 0, 0), 180.0))
     place = _frame(cylinder).multiply(local)
+    if rings and bands is not None:
+        # a one-face thread: a compound of the cutting solids, cut one after the other
+        # (build(), fillet_robust._cut_grooves): fusing them first took half a second
+        tool = Part.makeCompound(rings + [tool])
+    else:
+        # one face per turn (threads saved before): fused as they always were, so that they
+        # come out exactly as before
+        for ring in rings:
+            tool = ring if tool is None else tool.fuse(ring)
     if tool is not None:
         tool.Placement = place.multiply(tool.Placement)
     if add is not None:
         add.Placement = place.multiply(add.Placement)
+    if report is not None and grooves and bands is not None:
+        # the crest's surfaces where the tool's are: moved as _one_face_tool moves the
+        # groove, then into place
+        placed = []
+        origin = place.Base
+        axis = place.Rotation.multVec(App.Vector(0, 0, 1))
+        for surface, s0, s1 in bands:
+            try:
+                surface.translate(App.Vector(0, 0, -pitch))
+                surface.transform(place.toMatrix())
+                placed.append(
+                    {
+                        "surface": surface,
+                        "origin": origin,
+                        "axis": axis,
+                        "crest": crest_at,
+                        "grow": grow,
+                        "z0": max(0.0, (s0 - 1) * pitch),
+                        "z1": min(length, (s1 - 1) * pitch),
+                    }
+                )
+            except Exception:
+                pass
+        report.append(placed)
+    return add, tool
+
+
+_PARTS = []  # [(key, (add, tool, reported))], newest first: parts() made with the same inputs
+KEEP_PARTS = 16
+
+
+def parts(
+    cylinder,
+    designation,
+    z0,
+    z1,
+    left_hand=False,
+    thread_class="",
+    from_end=False,
+    grooves=True,
+    face_offset=0.0,
+    one_face=None,
+    report=None,
+):
+    """_parts(), kept for the same inputs: a thread's solids depend only on its cylinder and
+    its settings, and the same ones are asked for again and again (the Thread step, then the
+    chamfer after it built on the part under the thread: fillet_robust.thread_twin; every
+    move of a step in the timeline). The solids handed out are not to be changed."""
+    try:
+        key = (
+            tuple(round(x, 9) for x in cylinder.base),
+            tuple(round(x, 12) for x in cylinder.axis),
+            round(cylinder.radius, 9),
+            bool(cylinder.internal),
+            round(float(z0), 9),
+            round(float(z1), 9),
+            designation.standard,
+            designation.label,
+            thread_class,
+            bool(left_hand),
+            bool(from_end),
+            bool(grooves),
+            round(float(face_offset or 0.0), 9),
+            _wants_one_face(one_face),
+        )
+    except Exception:
+        key = None
+    for known, found in _PARTS:
+        if key is not None and known == key:
+            add, tool, reported = found
+            if report is not None:
+                report.extend(reported)
+            return add, tool
+    reported = []
+    add, tool = _parts(
+        cylinder,
+        designation,
+        z0,
+        z1,
+        left_hand,
+        thread_class,
+        from_end,
+        grooves,
+        face_offset,
+        one_face,
+        reported,
+    )
+    if report is not None:
+        report.extend(reported)
+    if key is not None:
+        _PARTS.insert(0, (key, (add, tool, reported)))
+        del _PARTS[KEEP_PARTS:]
     return add, tool
 
 
@@ -677,11 +887,27 @@ def build(
     for add in adds:
         result = result.fuse(add)
     for tool in tools:
-        result = result.cut(tool)
+        for piece in tool.Solids if tool.ShapeType == "Compound" else [tool]:
+            result = result.cut(piece)
     if refine:
         try:
-            if kinds and all(kinds):
-                result = _join(result)
+            if kinds and all(k is not False for k in kinds):
+                bands = [b for k in kinds for b in k]
+                joined = _join(result)
+                if bands:
+                    try:
+                        swapped = _join(_onto_bands(result, bands))
+                        if (
+                            swapped.isValid()
+                            and len(swapped.Solids) == len(joined.Solids)
+                            and abs(swapped.Volume - joined.Volume) <= 1e-6 * joined.Volume
+                        ):
+                            joined = swapped
+                    except Exception as exc:
+                        App.Console.PrintLog(
+                            "[Fission 180] thread: crest kept one face per turn (%s)\n" % exc
+                        )
+                result = joined
             else:
                 result = merge_faces.refined(result)
         except Exception:
@@ -944,7 +1170,8 @@ def grooves(obj, base_shape=None):
     tools = []
     for c, (z0, z1) in zip(cylinders, spans):
         wanted = thread_class_for(designation.standard, obj.ThreadClass, c.internal)
-        # one face per turn: what fillet_robust cuts again is what it always was
+        # the Thread step's own tool: parts() keeps it, so a drag of the thread before its
+        # chamfer builds it once (a compound, cut piece by piece: fillet_robust._cut_grooves)
         _add, tool = parts(
             c,
             designation,
@@ -955,8 +1182,14 @@ def grooves(obj, base_shape=None):
             obj.FromEnd,
             True,
             face_offset(obj),
-            one_face=False,
+            one_face=one_face_of(obj),
         )
+        if tool is not None and one_face_of(obj):
+            # a copy, each face on its own surface: what the grooves are cut into keeps one
+            # face per turn as it always did. On the shared surfaces, a Refine after the blend
+            # (removeSplitter) joined their edges too (volumes 6e-4 off, 13 % on an M3 40 mm
+            # long), and a joined face made OpenCASCADE's check run for minutes (bop_check).
+            tool = tool.copy()
         if tool is not None:
             tools.append(tool)
     return tools

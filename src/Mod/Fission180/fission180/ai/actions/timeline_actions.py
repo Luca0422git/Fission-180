@@ -1016,6 +1016,7 @@ def list_parameters(ctx, args):
                     "step": row["object"],
                     "step_label": row["owner"],
                     "label": row["label"],
+                    "name": row.get("name", ""),
                     "value": _round(row["value"]),
                     "unit": row["unit"],
                     "expression": row["expression"],

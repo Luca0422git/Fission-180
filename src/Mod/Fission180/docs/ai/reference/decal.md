@@ -16,12 +16,12 @@ Stick a picture on a face (Fusion's Decal): a label, a logo. It follows the face
 | `face` (required) | object |  |  |  | the face it goes on (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `body` | string |  |  |  | the body (default: the active body) |
 | `point` | array of 3 numbers | mm |  |  | where on the face its middle goes |
-| `width` | number | mm |  | > 0 | its width (mm); the height keeps the picture's proportions |
+| `width` | number or string |  |  | > 0 | its width (mm); the height keeps the picture's proportions A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `scale` | number |  |  | > 0 | both directions |
 | `scale_x` | number |  |  | > 0 | width factor |
 | `scale_y` | number |  |  | > 0 | height factor |
-| `dx` | number | mm | `0` |  | moved along the face (mm) |
-| `dy` | number | mm | `0` |  | moved across the face (mm) |
+| `dx` | number or string |  | `0` |  | moved along the face (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dy` | number or string |  | `0` |  | moved across the face (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg | `0` |  | turned on the face (degrees) |
 | `opacity` | integer |  | `100` | >= 0, <= 100 | 0 (clear) .. 100 (solid) |
 | `chain_faces` | boolean |  | `true` |  | wraps onto tangent faces |

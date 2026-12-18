@@ -468,13 +468,16 @@ def _write_metas(obj, sketch, mapping):
             except Exception:
                 kept.append(entry)
                 continue
+            news = [sub]
             if target == sketch.Name and sub in mapping and mapping[sub] != sub:
-                sub, changed = mapping[sub], True
-            if (target, sub) in seen:
-                changed = True
-                continue
-            seen.add((target, sub))
-            kept.append([target, sub] + list(entry[2:]))
+                new = mapping[sub]  # (a list: the pieces of an area split by a new curve)
+                news, changed = (list(new) if isinstance(new, (list, tuple)) else [new]), True
+            for sub in news:
+                if (target, sub) in seen:
+                    changed = True
+                    continue
+                seen.add((target, sub))
+                kept.append([target, sub] + list(entry[2:]))
         if changed:
             meta["profiles"] = kept
             setattr(obj, name, json.dumps(meta, sort_keys=True))
@@ -525,6 +528,7 @@ def follow(sketch):
             if len(flat) != len(entries):
                 continue  # the link changed without a note (never seen): left alone
             moved, lost, rewrite = {}, [], False
+            split = {}  # (pair, sub) -> [the pieces an area was split into]
             for k, (i, j, target, name, missing) in enumerate(flat):
                 entry = entries[k]
                 if target is not sketch or entry[0] != sketch.Name:
@@ -536,12 +540,19 @@ def follow(sketch):
                         dirty = True
                     continue
                 if not missing and _still(name, signature_, current):
-                    new = name
+                    found = [name]
                 else:
-                    new = core.match(signature_, current, _gaps(signature_, faces))
-                if new is None:
+                    found = core.match_all(signature_, current, _gaps(signature_, faces))
+                if not found:
                     lost.append(entry[1])
                     continue
+                if len(found) > 1:
+                    # (a curve drawn across the area: the step keeps all of it, in pieces)
+                    split[(i, j)] = found
+                    moved[entry[1]] = list(found)
+                    rewrite = dirty = True
+                    continue
+                new = found[0]
                 if new != entry[1]:
                     moved[entry[1]] = new
                 if new != name or missing:
@@ -550,6 +561,12 @@ def follow(sketch):
                 if entry[1] != new or entry[2] != current[new]:
                     entry[1], entry[2] = new, current[new]
                     dirty = True
+            if split:
+                for i, (target, subs) in enumerate(pairs):
+                    spliced = []
+                    for j, sub in enumerate(subs):
+                        spliced.extend(split.get((i, j), [sub]))
+                    pairs[i][1] = spliced
             if rewrite:
                 _write_link(obj, prop, pairs)
                 data[prop] = notes_for(obj, {prop: entries}).get(prop, entries)
@@ -564,6 +581,128 @@ def follow(sketch):
                 report.append((obj, moved, lost))
         if dirty:
             _save(obj, data)
+    return report
+
+
+# -- a step that took a whole sketch (step rules 5) -------------------------------------------------
+WHOLE = "Fission180WholeAreas"
+
+
+def _whole_sketches(obj):
+    """{property: [sketch, ...]} of `obj`'s links that take a sketch whole (no sub-element)."""
+    found = {}
+    for prop in _link_names(obj):
+        try:
+            pairs = _pairs(getattr(obj, prop))
+        except Exception:
+            continue
+        whole = [t for t, subs in pairs if is_sketch(t) and not [x for x in subs if x]]
+        if whole:
+            found[prop] = whole
+    return found
+
+
+def _holders(feature):
+    """The step and its hidden profile helpers (binders): what may link a sketch whole."""
+    found = [feature]
+    try:
+        for obj in feature.OutList:
+            if obj.TypeId == "PartDesign::SubShapeBinder" and obj not in found:
+                found.append(obj)
+    except Exception:
+        pass
+    return found
+
+
+def _curve_ids(sketch):
+    return sorted(c.id for c in curves(sketch))
+
+
+def note_whole(feature):
+    """Note, on whatever links a sketch whole for `feature` (the step, its helper binder),
+    the areas that whole sketch covers now (holes left out, as the Extrude dialog takes a
+    selected sketch) and the sketch's curves: once the curves change, keep_whole() makes it
+    take those areas. Returns how many sketches were noted."""
+    from . import extrude
+
+    count = 0
+    for obj in _holders(feature):
+        data = {}
+        for sketches in _whole_sketches(obj).values():
+            for sketch in sketches:
+                if sketch.Name in data or extrude.is_text(sketch):
+                    continue
+                areas = [sub for _o, sub in extrude.expand_whole([(sketch, "")]) if sub]
+                known, _faces = signatures(sketch)
+                notes = [known[name] for name in areas if name in known]
+                if notes and len(notes) == len(areas):
+                    data[sketch.Name] = {"curves": _curve_ids(sketch), "areas": notes}
+        if data:
+            if WHOLE not in obj.PropertiesList:
+                obj.addProperty(
+                    "App::PropertyString", WHOLE, "Fission180",
+                    "The sketch areas a whole-sketch profile covers (step rules 5)", 0,
+                )  # fmt: skip
+                obj.setEditorMode(WHOLE, 2)
+            setattr(obj, WHOLE, json.dumps(data, sort_keys=True))
+            count += len(data)
+    return count
+
+
+def _whole_notes(obj):
+    try:
+        text = getattr(obj, WHOLE, "") if WHOLE in obj.PropertiesList else ""
+        return json.loads(text) if text else {}
+    except Exception:
+        return {}
+
+
+def keep_whole(sketch):
+    """The sketch was just computed: a step that takes it whole and noted its areas
+    (note_whole) takes those areas instead, once the sketch's curves are no longer the ones
+    noted (a line or a projected edge added, a curve deleted): the extrude stays as it was
+    (Fusion keeps the profiles picked; FreeCAD's whole-sketch Pad broke on an open curve,
+    "Wire is not closed", and took a new circle in too). An area that is gone leaves the
+    step whole, as it was. Returns [(object, [areas])]."""
+    report = []
+    try:
+        users = [o for o in sketch.InList if WHOLE in o.PropertiesList]
+    except Exception:
+        return report
+    if not users:
+        return report
+    now = _curve_ids(sketch)
+    for obj in users:
+        data = _whole_notes(obj)
+        note = data.get(sketch.Name)
+        if not note or note.get("curves") == now:
+            continue
+        current, faces = signatures(sketch)
+        found, lost = [], False
+        for signature_ in note.get("areas") or []:
+            names = core.match_all(signature_, current, _gaps(signature_, faces))
+            if not names:
+                lost = True
+                break
+            found += [n for n in names if n not in found]
+        if lost or not found:
+            continue  # (a curve around it deleted: left whole, as before)
+        for prop, sketches in _whole_sketches(obj).items():
+            if sketch not in sketches:
+                continue
+            pairs = _pairs(getattr(obj, prop))
+            for pair in pairs:
+                if pair[0] is sketch and not [x for x in pair[1] if x]:
+                    pair[1] = list(found)
+            _write_link(obj, prop, pairs)
+        for target in [obj] + list(obj.InList):
+            try:
+                _write_metas(target, sketch, {"": list(found)})
+            except Exception:
+                continue
+        data.pop(sketch.Name, None)
+        setattr(obj, WHOLE, json.dumps(data, sort_keys=True) if data else "")
+        report.append((obj, found))
     return report
 
 
@@ -648,6 +787,11 @@ class Follower:
                 sketch_area_fill.complete(sketch)
             except Exception:
                 pass
+        for user, areas in keep_whole(sketch):
+            log(
+                "%s has other curves now: %s keeps the areas it was made from (%s)"
+                % (sketch.Label, user.Label, ", ".join(areas))
+            )
         for user, moved, lost in follow(sketch):
             if moved:
                 log(
@@ -655,7 +799,10 @@ class Follower:
                     % (
                         sketch.Label,
                         user.Label,
-                        ", ".join("%s -> %s" % kv for kv in sorted(moved.items())),
+                        ", ".join(
+                            "%s -> %s" % (old, "+".join(new) if isinstance(new, list) else new)
+                            for old, new in sorted(moved.items())
+                        ),
                     )
                 )
             elif not lost:

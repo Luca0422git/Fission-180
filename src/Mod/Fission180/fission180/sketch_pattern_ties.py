@@ -48,6 +48,21 @@ def _con(*args):
     return Sketcher.Constraint(*args)
 
 
+HALF_TURN = 1e-9  # rad: an arc this near half a turn is a half circle
+
+
+def _half_circle(geometry, geo):
+    """The sweep of arc `geo` when it is a half circle, else None."""
+    try:
+        g = geometry[geo]
+        if g.TypeId != "Part::GeomArcOfCircle":
+            return None
+        sweep = float(g.LastParameter - g.FirstParameter)
+        return sweep if abs(sweep - math.pi) <= HALF_TURN else None
+    except Exception:
+        return None
+
+
 def _point(sketch, geo, pos):
     """The sketch point (x, y) of (geo, pos); the origin for (-1, 1)."""
     if geo == -1 and pos == 1:
@@ -478,7 +493,15 @@ def build(sketch, picked, moves, mappings, centre_item=None, joined=None, direct
             if equal:
                 constraints.append(_con("Equal", h, hc))
         for geo in equals:
-            if mapping[geo] not in skip:
+            if mapping[geo] in skip:
+                continue
+            sweep = _half_circle(geometry, geo)
+            if sweep is not None:
+                # A half circle tied by its two ends: Equal says nothing the ends do not (its
+                # centre could slide across the chord: a slot's end, the Carabiner). Its
+                # angle does: the ends and the half turn set it.
+                constraints.append(_con("Angle", mapping[geo], sweep))
+            else:
                 constraints.append(_con("Equal", geo, mapping[geo]))
         for geo, pos in points:
             if mapping[geo] not in skip:

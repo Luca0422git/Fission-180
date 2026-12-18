@@ -32,9 +32,10 @@ time you start it, but treat that as a safety net, not a plan.
 - **Simulation has Fusion's Static Stress study only.** A study can hold several load cases
   (right-click a Load Case in the browser: New Load Case), each with its own gravity. Bodies
   that touch are glued (Bonded) unless you pick
-  another contact type: Separation, Sliding, Rough and No Contact work (Automatic Contacts for
-  every pair, Contact Manager for one pair); Offset Bonded (glued across a gap) does not yet, and
-  contact pressure is not shown as a result. Separation and Rough take longer to solve (the
+  another contact type: Separation, Sliding, Rough, No Contact and Offset Bonded (glued across a
+  gap of up to the search distance, 1 mm by default) work (Automatic Contacts for every pair,
+  Contact Manager for one pair); Contact Pressure is a result type for Separation and Rough
+  contacts. Separation and Rough take longer to solve (the
   solver works in steps); the pre-check names a body that only a frictionless contact holds
   (it could still slide off). Its numbers are checked
   against hand calculations, but they are only as good as the setup and the mesh: the default
@@ -72,9 +73,10 @@ time you start it, but treat that as a safety net, not a plan.
   about 11 seconds on the test machine when you press OK (it took 18.5 there before; about
   12 to 30 seconds on a home computer, where it took 20 to 50), with a progress window and
   Cancel: almost all of it is one calculation of the geometry kernel, the 50 crossing grooves;
-  dragging a modeled thread before its chamfer takes 10 to 25 seconds (the chamfer is built
-  again on the shaft under the thread and the grooves cut again), with a wait cursor and a line
-  in the status bar saying so.
+  dragging a modeled thread before its chamfer takes a few seconds (the chamfer is built
+  again on the shaft under the thread and the grooves cut again: 2.6 seconds for the book's
+  M33 screw on the test machine, 10 to 25 before 0.1.0-beta.4.5.1), with a wait cursor and a
+  line in the status bar saying so.
 - **Convert Mesh on a very noisy scan keeps some areas as triangles**: Prismatic fits planes,
   cylinders, cones, spheres and tori, Organic also smooth free-form faces; an area that does
   not fit well (small round features under heavy noise) stays small flat triangles while the
@@ -144,14 +146,44 @@ time you start it, but treat that as a safety net, not a plan.
 - **One of the book's rounds cannot be built**: a small round on a face that ends at modeled
   threads (the Pizza Cutter's Wheel Bracket), on the edges the threads run out through.
   *Workaround:* leave the edges next to the threads out, or make the round before the threads.
-  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.)
-- **A modeled thread's crest has one face per turn** (its flanks and its root are one face each,
-  as in Fusion; a thread longer than 24 turns has a few). A thread saved before 0.1.0-beta.4.5.1,
-  a Hole's modeled thread, and a thread rounded or chamfered where it runs out (the blend is
-  built on the shaft under the thread and the grooves cut again) still have one face per turn
-  on each flank. *Workaround:* Offset Face and Press Pull take the whole thread with
-  one click; an old thread gets one face per flank when One Face Per Side is ticked in its
-  properties (steps after it made on its faces may need their faces picked again).
+  (The Tesla Turbine's inlet round builds since 0.1.0-beta.4.5.1.) One-face threads do not
+  change it: on the bracket the shank's thread is a Thread-tool thread, and the edge of the flat
+  on the shoulder where it runs out is refused alone, all the flat's edges together too, with
+  the old faces and the new alike (measured 2026-12-18); the tapped hole's thread is a Hole's.
+- **A Hole's modeled thread has one face per turn** on each flank and on its root (a
+  Thread-tool thread has one face per flank, root and crest, as in Fusion; one longer than 24
+  turns has a few). So do threads saved before 0.1.0-beta.4.5.1; a thread rounded or chamfered
+  where it runs out (the blend is built on the shaft under the thread and the grooves cut again)
+  can have one face per turn after the blend. *Workaround:* Offset Face and Press Pull take the whole thread with one click;
+  an old thread gets one face per side when One Face Per Side is ticked in its properties
+  (steps after it made on its faces may need their faces picked again).
+  *Core change, for the next full build (group 2):* in `src/Mod/PartDesign/App/FeatureHole.cpp`,
+  `FeatureHole::makeThread` sweeps the profile along `TopoShape().makeLongHelix(...)` (one edge
+  per turn) with `BRepOffsetAPI_MakePipeShell`, giving one face per turn. Build it the way
+  `src/Mod/Fission180/fission180/thread.py` does (proved there, 2026-12-18):
+  1. For each corner (r, z) of the thread profile, one B-spline helix for the whole length:
+     degree 11, knots every half turn with multiplicity 9 (C2), least-squares fitted to the
+     helix (about 16 samples per span; 1e-9 of the radius). All corners use the same
+     parameters (s = turns from the start), so their poles line up. A taper: the radius grows
+     with s.
+  2. Each side of the profile = the ruled surface between its two corners' helices
+     (`Geom_BSplineSurface`, degree 1 across, the helix's knots along): exactly the swept
+     side, ONE surface per side (per 24 turns at most).
+  3. For the booleans, cut each surface into one face per turn, each starting at angle 0 (the
+     cylinders' seam), and sew them (`BRepBuilderAPI_Sewing`) with the two end faces into the
+     groove solid. A face of many turns made the booleans lose whole grooves (M33, M36).
+  4. After the cut, join the faces that share a surface with
+     `ShapeUpgrade_UnifySameDomain(shape, true, true, false)` and `KeepShapes(the vertices of
+     the B-spline faces)`, so edges stay one turn long: BRepGProp samples an edge at 61 points
+     at most, and an edge of many turns measures volumes wrong (13 % on 40 turns).
+  5. The crest (the bored cylinder, cut by its seam once a turn): put each piece on a ruled
+     surface between the helices where the crest meets the flanks (exactly on the cylinder,
+     a little wider than the crest), same edges (`BRepTools_ReShape` / `replaceShape`), then
+     step 4 joins them into one face.
+  6. Keep holes saved before as they were (a property, as the Thread step's `OneFacePerSide`):
+     later features refer to the old faces.
+  Checks to port: `Fission180Tests/headless/thread_faces_check.py` (face counts, the face
+  spans, volumes against the ISO 68-1 formula within 2e-5).
 - **Symmetric patterns count differently.** A sketch pattern's Quantity is all the instances (5
   gives 5, as in the book); a pattern of features, bodies or components counts each side (3
   gives 5; Fusion's rule there is not documented). *Workaround:* for 5 in all, type 3.
@@ -163,9 +195,6 @@ time you start it, but treat that as a safety net, not a plan.
   Grid does), and the grid that adapts to the zoom can draw its lines up to 75 pixels apart, so
   a click can move by up to half that. Fusion's grid may be finer on the screen (not confirmed).
   *Workaround:* zoom in (the grid gets finer) or untick Snap.
-- **The AI tools' steps on the Front plane grow towards the front** (their help says so: a
-  positive distance goes along -Y there); the dialogs go away from you. *Workaround:* ask the
-  AI for the side you want ("towards the back", or a negative distance).
 - **A step made on a body of another component before 0.1.0-beta.4.5.1** stays in that
   component's timeline (new ones go to the active component's, as in Fusion). *Workaround:*
   activate that component, or the design's top row, to see the step.

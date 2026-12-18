@@ -169,7 +169,7 @@ class BodyList(QtWidgets.QListWidget):
             item = QtWidgets.QListWidgetItem(body.Label)
             item.setData(QtCore.Qt.UserRole, body.Name)
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            tick = body.Name in selected if selected else bodies.is_shown(body)
+            tick = body.Name in selected if selected else bodies.on_screen(body)
             item.setCheckState(QtCore.Qt.Checked if tick else QtCore.Qt.Unchecked)
             self.addItem(item)
         self.itemChanged.connect(lambda *_: on_change())
@@ -184,6 +184,14 @@ class BodyList(QtWidgets.QListWidget):
 
     def tick_all(self, on):
         for i in range(self.count()):
+            self.item(i).setCheckState(QtCore.Qt.Checked if on else QtCore.Qt.Unchecked)
+
+    def tick_shown(self):
+        """The shown bodies ticked, the hidden ones (also in a hidden component) not: what
+        Whole design exports."""
+        for i in range(self.count()):
+            obj = self.doc.getObject(self.item(i).data(QtCore.Qt.UserRole))
+            on = obj is not None and bodies.on_screen(obj)
             self.item(i).setCheckState(QtCore.Qt.Checked if on else QtCore.Qt.Unchecked)
 
 
@@ -467,14 +475,17 @@ class ExportDialog(_MeshDialog):
             obj, sub = self.flat
             self.flat_label.setText(obj.Label + (" " + sub if sub else ""))
 
+    def is_design(self):
+        return self.kind() in self.exchange_core.DESIGN_KINDS
+
     def _what_changed(self):
         what = self.what.currentText()
-        flat = self.is_flat()
+        flat = self.is_flat() or self.is_design()  # (the design file: always all of it)
         self.what.setEnabled(not flat)
         self.bodies.setEnabled(what == SELECTED and not flat)
         self.component.setEnabled(what == COMPONENT and not flat)
         if what == WHOLE:
-            self.bodies.tick_all(True)
+            self.bodies.tick_shown()  # (what Whole design exports: hidden bodies are not)
         if what == COMPONENT and not self.component_list:
             self.say("The design has no components.")
         self.schedule_count()
@@ -507,6 +518,11 @@ class ExportDialog(_MeshDialog):
             note = "STEP keeps the components, their names and colours."
         elif kind == "iges":
             note = "IGES keeps the solids, not the components."
+        elif kind == "design":
+            note = (
+                "The whole design with its timeline, sketches, parameters and hidden bodies, "
+                "as a file Fission 180 opens (like Fusion's archive)."
+            )
         elif kind == "dwg":
             from . import exchange
 
@@ -518,7 +534,10 @@ class ExportDialog(_MeshDialog):
                 "colours, in metres with Y up whatever the Unit Type."
             )
         elif flat:
-            note = "DXF writes the picked sketch's curves (or a flat face's edges) in 2D."
+            note = (
+                "DXF writes the picked sketch's curves (or a flat face's edges) in 2D, in the "
+                "design's units."
+            )
         self.note.setText(note)
         self._what_changed()
 
@@ -577,6 +596,8 @@ class ExportDialog(_MeshDialog):
             kind = self.kind()
             what = self.what.currentText()
             options = {}
+            if kind in self.exchange_core.DESIGN_KINDS:
+                return  # the whole design: nothing is left out
             if kind in self.exchange_core.FLAT_KINDS:
                 objects = self.flat
             elif what == COMPONENT:
@@ -604,6 +625,8 @@ class ExportDialog(_MeshDialog):
         core = self.exchange_core
         kind = core.export_kind(fmt)
         what = self.what.currentText()
+        if kind in core.DESIGN_KINDS:
+            return [(exchange.export_design(self.doc, path), None)]
         if kind in core.FLAT_KINDS:
             if self.flat is None:
                 raise core.ExchangeError(

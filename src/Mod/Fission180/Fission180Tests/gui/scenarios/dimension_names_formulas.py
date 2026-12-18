@@ -14,9 +14,10 @@ B  MODIFY > Change Parameters: + User Parameter Area_Side = d6 * 2: 60 mm. The E
    OK. The height set to 36 in the sketch: the Extrude follows (12), Area_Side too (72).
 C  The sketch opened, the height dimension (d6) picked and Del: refused, it stays, the words
    say what uses it. Finish Sketch.
-D  A second sketch made by a script (its dimensions named d5 and d6 too, as before): Change
-   Parameters lists "d6 (Sketch 1)" and "d6 (Sketch 2)"; a user parameter typed bare
-   d6 + 1 is refused in red with the choices; d6 (Sketch 2) + 1 is taken (31 mm).
+D  A second sketch as an older design has it (made by a script, no names kept, saved and
+   opened: its dimensions keep d5 and d6 too): Change Parameters lists "d6 (Sketch 1)" and
+   "d6 (Sketch 2)"; a user parameter typed bare d6 + 1 is refused in red with the choices;
+   d6 (Sketch 2) + 1 is taken (31 mm).
 E  Saved, closed and opened: the formulas still read d6 (Sketch 1) / 3 and the Extrude is 12.
 """
 
@@ -69,7 +70,10 @@ def _rect(body, name, x0, d):
 
 def setup():
     """The design as one saved before: made by a script, saved, closed."""
+    from fission180 import model_names
+
     Gui.activateWorkbench("Fission180Workbench")
+    model_names.HOLD.add("DimensionNames")  # (saved as an older version saved it: none kept)
     d = App.newDocument("DimensionNames")
     body = d.addObject("PartDesign::Body", "Body")
     sk = _rect(body, "Sketch", 0, d)
@@ -82,6 +86,7 @@ def setup():
     s["path"] = path
     d.saveAs(path)
     App.closeDocument(d.Name)
+    model_names.HOLD.discard("DimensionNames")
 
 
 def open_saved():
@@ -293,11 +298,26 @@ c_finish.done_what = "the sketch closed"
 
 # == D ============================================================================================
 def d_second():
-    body = doc().getObject("Body")
-    _rect(body, "Sketch001", 100, doc())
-    doc().recompute()
-    doc().getObject("Sketch001").Visibility = False
+    """A second sketch as an older design has it (no names kept): made by a script, saved,
+    and the design opened again (a sketch made now gets the design's next numbers)."""
+    from fission180 import model_names, sketch_dimension_names
 
+    body = doc().getObject("Body")
+    second = _rect(body, "Sketch001", 100, doc())
+    doc().recompute()
+    second.Visibility = False
+    if sketch_dimension_names.PROP in second.PropertiesList:
+        second.removeProperty(sketch_dimension_names.PROP)
+    name = doc().Name
+    model_names.HOLD.add(name)  # (saved as an older version saved it: none kept)
+    doc().save()
+    App.closeDocument(name)
+    model_names.HOLD.discard(name)
+    App.openDocument(s["path"])
+
+
+d_second.done = lambda: App.ActiveDocument is not None and pad() is not None
+d_second.done_what = "the design open again"
 
 d_open = b_open
 

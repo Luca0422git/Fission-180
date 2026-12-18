@@ -1,0 +1,251 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The d-names of every size of a design's steps (an Extrude's distance d7, a fillet's radius
+d8, a pattern's quantity d9...), as Fusion names its model parameters, and renaming a model
+parameter in Change Parameters.
+
+A sketch's dimensions keep theirs in sketch_dimension_names. A step's sizes keep theirs in
+the same hidden property on the object that holds the size ({its path: its name}, the
+object a Change Parameters row names: an offset plane's helper, a coil's feature). Every new
+number is the next of the whole design, shared with the sketch dimensions: one more than
+every number in use and every number of a deleted parameter (sketch_dimension_names.COUNTER,
+in the design's Meta, raised by watch() as objects are deleted), so no number is given
+twice, nor again once its parameter is gone.
+
+- keep_all() writes the names of the sizes that have none yet, in the timeline's order. It
+  runs when a design is opened or made active (parameters._Opened: an older design gets its
+  numbers then, and is not marked as changed for it), after each finished undo step
+  (watch(): a new Extrude gets its numbers as it is made), when Change Parameters opens and
+  before a model parameter is renamed.
+- Until then a size shows the number it will be kept under (names(): the next ones after
+  the highest in use), so the list never shows a size without a name.
+- rename() gives a model parameter another name (Fusion: type over it in Change Parameters).
+  Formulas hold where the value is (Pad.Length, Sketch.Constraints[5]), not its name, so
+  every formula that uses it shows the new name at once.
+
+Never raises from keep_all / watch; rename() raises ParameterError with the reason.
+"""
+
+from . import sketch_dimension_names as sdn
+
+PROP = sdn.PROP
+# Designs whose names are not kept for now: a test makes a design as a version before this
+# one saved it (none kept), and saving activates the design (parameters._Opened keeps then).
+HOLD = set()
+
+
+def stored(obj):
+    """{path: name} kept on `obj` ({} when none)."""
+    try:
+        if PROP in obj.PropertiesList:
+            return dict(getattr(obj, PROP))
+    except Exception:
+        pass
+    return {}
+
+
+def names(doc, rows=None, sketch_names=None):
+    """({(object name, path): name} of every step size, [(object name, path)] of the ones
+    not kept yet). `rows`: parameters.feature_rows(doc); `sketch_names`: sketch_dimension_names
+    .doc_names(doc) (both worked out when not given)."""
+    from . import parameters
+
+    if rows is None:
+        rows = parameters.feature_rows(doc)
+    if sketch_names is None:
+        sketch_names = sdn.doc_names(doc)
+    used = set()
+    for found in sketch_names.values():
+        used.update(found.values())
+    for sketch in sdn._sketches(doc):  # (with the names of its deleted dimensions)
+        used.update((sdn._stored(sketch) or {}).values())
+    kept = {}
+    for row in rows:
+        if row["object"] not in kept:
+            obj = doc.getObject(row["object"])
+            kept[row["object"]] = stored(obj) if obj is not None else {}
+    for found in kept.values():
+        used.update(found.values())
+    top = max([sdn.counter(doc)] + [sdn._number(n) for n in used])
+    used |= sdn._reserved(doc)  # (a user parameter's name is not given to a model one)
+    out, new = {}, []
+    for row in rows:
+        key = (row["object"], row["path"])
+        if key in out:
+            continue
+        name = kept[row["object"]].get(row["path"])
+        if not name:
+            top += 1
+            while "d%d" % top in used:
+                top += 1
+            name = "d%d" % top
+            used.add(name)
+            new.append(key)
+        out[key] = name
+    return out, new
+
+
+def keep_all(doc, opening=False):
+    """Keep the names of every sketch dimension and step size that has none kept yet (see
+    the module's text). `opening`: the design was just opened: a sketch never kept keeps the
+    names it showed (sketch_dimension_names). The design is not marked as changed by it.
+    Returns how many objects were written. Never raises."""
+    try:
+        if doc.Name in HOLD:
+            return 0
+        gdoc = sdn._gui_doc(doc)
+        was = bool(gdoc.Modified) if gdoc is not None else True
+        written = 0
+        sketches = sdn._sketches(doc)
+        # the highest number in use, worked out once (each sketch's keep would look at all)
+        top = max([sdn.counter(doc)] + sdn.feature_numbers(doc))
+        for sketch in sketches:
+            top = max([top] + [sdn._number(n) for n in (sdn._stored(sketch) or {}).values()])
+        for sketch in sketches:
+            written += 1 if sdn.keep(sketch, old=opening, top=top) else 0
+            top = max([top] + [sdn._number(n) for n in (sdn._stored(sketch) or {}).values()])
+        found, new = names(doc)
+        by_object = {}
+        for obj_name, path in new:
+            by_object.setdefault(obj_name, {})[path] = found[(obj_name, path)]
+        for obj_name, more in by_object.items():
+            obj = doc.getObject(obj_name)
+            if obj is None:
+                continue
+            _write(obj, dict(stored(obj), **more))
+            written += 1
+        if gdoc is not None and not was and gdoc.Modified:
+            gdoc.Modified = False  # (names given out: nothing of the design changed)
+        if written:
+            from . import log
+
+            log(
+                "model parameter names kept in %s (%d object(s)%s)"
+                % (doc.Label, written, ", as it was opened" if opening else "")
+            )
+        return written
+    except Exception as exc:
+        from . import log
+
+        log("model parameter names not kept: %s" % exc)
+        return 0
+
+
+def _write(obj, mapping):
+    if PROP not in obj.PropertiesList:
+        # hidden (4) and an output (8): a name never makes the step recompute
+        obj.addProperty("App::PropertyMap", PROP, "Fission180", "Model parameter names", 12)
+    setattr(obj, PROP, mapping)
+
+
+def rename(doc, row, new):
+    """Give the model parameter of Change Parameters' `row` the name `new` (raises
+    ParameterError with the reason)."""
+    from . import parameters
+    from . import parameters_core as core
+
+    new = (new or "").strip()
+    core.check_name(new)
+    if new in core.FREECAD_WORDS:
+        raise core.ParameterError("'%s' is a unit name for FreeCAD; pick another name." % new)
+    if new in parameters.user_names(doc):
+        raise core.ParameterError(
+            "'%s' is the name of a user parameter already; pick another name." % new
+        )
+    keep_all(doc)
+    obj = doc.getObject(row["object"])
+    if obj is None:
+        raise core.ParameterError("This parameter's step is gone.")
+    path = row["path"]
+    index = None
+    if path.startswith(".Constraints["):
+        index = int(path[len(".Constraints[") : -1])
+    for entry in parameters.dimension_entries(doc):
+        mine = (
+            entry["sketch"] == obj.Name and entry["index"] == index
+            if index is not None
+            else entry.get("object") == obj.Name and entry.get("path") == path
+        )
+        if entry["name"] == new and not mine:
+            raise core.ParameterError(
+                "'%s' is the name of another model parameter (%s); pick another name."
+                % (new, entry["where"][0])
+            )
+    if index is None:
+        _write(obj, dict(stored(obj), **{path: new}))
+        return
+    constraint = obj.Constraints[index]
+    if constraint.Name:
+        obj.renameConstraint(index, new)  # (FreeCAD's own name: its formulas follow it)
+        return
+    keys = dict(sdn._keys(obj))
+    if index not in keys:
+        raise core.ParameterError("This dimension cannot be renamed.")
+    mapping = sdn._stored(obj) or {}
+    mapping[keys[index]] = new
+    if PROP not in obj.PropertiesList:
+        obj.addProperty("App::PropertyMap", PROP, "Fission180", "Dimension names", 12)
+    setattr(obj, PROP, mapping)
+
+
+# -- watching: a new step gets its numbers as it is made -------------------------------------
+class _Watch:
+    """After each finished undo step, the step sizes made in it get their numbers (from a
+    timer: never inside FreeCAD's signal; with the window only). A deleted object's numbers
+    go into the design's counter, so they are not given again."""
+
+    gui = False
+
+    def slotCommitTransaction(self, doc):
+        if not self.gui:
+            return
+        try:
+            name = doc.Name
+            from .compat import QtCore
+
+            QtCore.QTimer.singleShot(0, lambda: _keep_later(name))
+        except Exception:
+            pass
+
+    def slotDeletedObject(self, obj):
+        try:
+            if PROP not in obj.PropertiesList:
+                return
+            numbers = [sdn._number(n) for n in dict(getattr(obj, PROP)).values()]
+            if numbers and max(numbers) > sdn.counter(obj.Document):
+                sdn.bump(obj.Document, max(numbers))
+        except Exception:
+            pass
+
+
+def _keep_later(doc_name):
+    try:
+        import FreeCAD as App
+
+        if doc_name not in App.listDocuments() or App.getActiveTransaction():
+            return  # (closed; or another step is open: its own end keeps them)
+        doc = App.getDocument(doc_name)
+        gdoc = sdn._gui_doc(doc)
+        if gdoc is not None and gdoc.getInEdit() is not None:
+            return  # (a sketch is open: it keeps its own names; no step is made meanwhile)
+        keep_all(doc)
+    except Exception as exc:
+        from . import warn
+
+        warn("model parameter names: %s" % exc)
+
+
+_watch = {"observer": None}
+
+
+def watch():
+    """Start keeping the names of new step sizes and the numbers of deleted ones (once)."""
+    if _watch["observer"] is not None:
+        return
+    try:
+        import FreeCAD as App
+
+        _watch["observer"] = _Watch()
+        _watch["observer"].gui = bool(App.GuiUp)
+        App.addDocumentObserver(_watch["observer"])
+    except Exception:
+        _watch["observer"] = None

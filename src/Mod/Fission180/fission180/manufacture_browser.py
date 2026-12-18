@@ -144,11 +144,33 @@ def tree(doc):
         browser_ui.saved_views(doc),
         node=browser_core._node,
         named_views=browser_core.NAMED_VIEWS,
+        programs=program_rows(doc),
     )
 
 
+def program_rows(doc):
+    """The NC Programs as manufacture_core.tree_nodes wants them."""
+    cam = _cam()
+    out = []
+    for obj in cam.nc_programs(doc):
+        try:
+            opts = cam.nc_options(obj)
+            count = len(cam.nc_operations(obj))
+            tip = "%s, %s: %d operation%s. Double-click to edit, right-click to post" % (
+                core.nc_file_name(opts),
+                core.post_title(opts["post"]),
+                count,
+                "" if count == 1 else "s",
+            )
+        except Exception as exc:
+            warn("manufacture browser: %s: %s" % (obj.Label, exc))
+            tip = ""
+        out.append({"name": obj.Name, "label": obj.Label, "tip": tip})
+    return out
+
+
 def starts_open(key):
-    return key == "sim_cam_setups" or key.startswith("sim_cam_setup:")
+    return key in ("sim_cam_setups", "sim_cam_programs") or key.startswith("sim_cam_setup:")
 
 
 def _object(doc, node):
@@ -192,6 +214,9 @@ def picked_ops(doc):
             elif node.get("kind") == "sim_cam_setup" and cam.is_setup(obj):
                 any_row = True
                 found.extend(cam.operations(obj))
+            elif node.get("kind") == "sim_cam_program" and cam.is_nc_program(obj):
+                any_row = True
+                found.extend(cam.nc_operations(obj))
     except Exception:
         return None
     if not any_row:
@@ -230,7 +255,11 @@ def edit(doc, obj):
     cam = _cam()
     if obj is None:
         return
-    if cam.is_setup(obj):
+    if cam.is_nc_program(obj):
+        from . import manufacture_post_ui
+
+        manufacture_post_ui.open_nc_program(doc, obj)
+    elif cam.is_setup(obj):
         from . import manufacture_setup_ui
 
         manufacture_setup_ui.open_setup(doc, obj)
@@ -315,7 +344,7 @@ def delete(widget, nodes):
     targets = []
     for node in nodes:
         obj = _object(doc, node)
-        if obj is not None and (cam.is_setup(obj) or cam.is_op(obj)):
+        if obj is not None and (cam.is_setup(obj) or cam.is_op(obj) or cam.is_nc_program(obj)):
             targets.append(obj)
     if not targets:
         return
@@ -328,6 +357,9 @@ def delete(widget, nodes):
                 cam.delete_operation(obj)
         for obj in setups:
             cam.delete_setup(obj)
+        for obj in targets:
+            if cam.is_nc_program(obj):
+                cam.delete_nc_program(obj)
 
     Gui.Selection.clearSelection()
     _transaction(doc, "Delete %s" % names, change)
@@ -367,6 +399,19 @@ def post(doc, obj):
     manufacture_post_ui.open_post(doc, setup, None if cam.is_setup(obj) else [obj])
 
 
+def post_program(doc, obj):
+    from . import manufacture_post_ui
+
+    if obj is not None:
+        manufacture_post_ui.open_nc_program(doc, obj, post_now=True)
+
+
+def new_program(doc):
+    from . import manufacture_post_ui
+
+    manufacture_post_ui.new_nc_program(doc)
+
+
 def sheet(doc, obj):
     from . import manufacture_post_ui
 
@@ -390,6 +435,8 @@ def handlers(widget, node):
         "Rename": lambda key=node["key"]: widget._rename_key(key),
         "Delete": lambda: delete(widget, [node]),
         "New Setup": lambda: _ui().new_setup(),
+        "Post": lambda: post_program(doc, obj),
+        "New NC Program": lambda: new_program(doc),
         "Generate All": lambda: generate_all(doc),
     }
 
@@ -398,7 +445,10 @@ def build_menu(widget, item, node):
     entries = core.menu_for(node)
     if not entries:
         return None
-    if node.get("kind") in ("sim_cam_setup", "sim_cam_op") and _object(widget._doc, node) is None:
+    if (
+        node.get("kind") in ("sim_cam_setup", "sim_cam_op", "sim_cam_program")
+        and _object(widget._doc, node) is None
+    ):
         return None
     menu = QtWidgets.QMenu(widget)
     menu.setObjectName("Fission180BrowserMenu")
@@ -425,7 +475,7 @@ def build_menu(widget, item, node):
 def double_clicked(widget, node):
     doc = widget._doc
     obj = _object(doc, node)
-    if node.get("kind") in ("sim_cam_setup", "sim_cam_op") and obj is not None:
+    if node.get("kind") in ("sim_cam_setup", "sim_cam_op", "sim_cam_program") and obj is not None:
         _later(edit, doc, obj)
     elif node.get("kind") == "sim_cam_setups":
         _later(_ui().new_setup)

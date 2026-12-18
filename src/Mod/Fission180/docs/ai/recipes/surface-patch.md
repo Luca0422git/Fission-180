@@ -10,7 +10,7 @@ what the answer must contain.
 ## 1. Four boundary curves
 
 The two long edges are arcs on XZ planes (sketch x is X, sketch y is Z), one at y = 0 and one
-at y = 30: an XZ sketch's normal is -Y, so `offset: -30` puts it at y = +30. The short edges
+at y = 30: on XZ a plus goes to +Y (Fusion's Front plane), so `offset: 30` puts it there. The short edges
 are arcs on YZ planes (sketch x is Y, sketch y is Z) at x = 0 and x = 40. Each arc runs from
 45 to 135 degrees around a centre below the panel, with the radius chosen so that its ends
 land exactly on the corners (20 sqrt 2 = 28.284271247461902 and 15 sqrt 2 = 21.213203435596427): a patch needs
@@ -21,7 +21,7 @@ a boundary whose curves meet end to end.
   {"tool": "new_design", "args": {"name": "Panel"}},
   {"tool": "create_curve_sketch", "args": {"plane": "XZ", "curves": [
     {"arc": [20, -20, 28.284271247461902, 45, 135]}]}},
-  {"tool": "create_curve_sketch", "args": {"plane": "XZ", "offset": -30, "curves": [
+  {"tool": "create_curve_sketch", "args": {"plane": "XZ", "offset": 30, "curves": [
     {"arc": [20, -20, 28.284271247461902, 45, 135]}]}},
   {"tool": "create_curve_sketch", "args": {"plane": "YZ", "curves": [
     {"arc": [15, -15, 21.213203435596427, 45, 135]}]}},

@@ -1,0 +1,83 @@
+{
+  "id": "extrude_three_sketches_l",
+  "title": "Three touching sketches in an L, extruded together, no taper",
+  "tags": [
+    "extrude",
+    "multi-profile"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "name": "corner"
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            10,
+            0,
+            25,
+            10
+          ],
+          "name": "foot"
+        }
+      ]
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            10,
+            10,
+            20
+          ],
+          "name": "leg"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "more_profiles": [
+        "s2",
+        "s3"
+      ],
+      "distance": 10
+    }
+  ],
+  "expect": {
+    "volume": 3500,
+    "faces": 8,
+    "solids": 1,
+    "bbox": [
+      0,
+      0,
+      0,
+      25,
+      20,
+      10
+    ],
+    "source": "analytic",
+    "note": "One L region: 100 + 150 + 100 = 350 mm2 x 10 = 3500. Faces: bottom, top and the L's 6 sides. Until 2026-12-17 FreeCAD's Pad got one face whose outline ran along both shared sides and back (the hidden binder joined the three sketches' lines): 14 faces, a solid OpenCASCADE's check calls self-intersecting."
+  }
+}

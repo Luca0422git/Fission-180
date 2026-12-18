@@ -242,8 +242,41 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
     for _ in range(int(rounds)):
         p = p + lam * laplace(p)
         p = p + mu * laplace(p)
-    for _ in range(2):
-        after, n = measure(p)
+    p = _put_volume_back(p, f, before, fixed)
+    return [tuple(q) for q in (p + centre).tolist()]
+
+
+def keep_volume(points, facets, volume, rounds=2):
+    """The points moved along their normals so the closed mesh encloses `volume` again
+    (Smooth, Remesh). Points on an open edge stay."""
+    import numpy as np
+
+    p = np.array(points, dtype=float).reshape(-1, 3)
+    f = np.array(facets, dtype=np.int64).reshape(-1, 3)
+    if not len(f):
+        return [tuple(q) for q in p.tolist()]
+    centre = 0.5 * (p.min(axis=0) + p.max(axis=0))
+    u = f.reshape(-1)
+    v = np.roll(f, -1, axis=1).reshape(-1)
+    key = np.minimum(u, v) * len(p) + np.maximum(u, v)
+    keys, counts = np.unique(key, return_counts=True)
+    fixed = np.zeros(len(p), dtype=bool)
+    open_keys = keys[counts == 1]
+    fixed[open_keys // len(p)] = True
+    fixed[open_keys % len(p)] = True
+    moved = _put_volume_back(p - centre, f, float(volume), fixed, rounds)
+    return [tuple(q) for q in (moved + centre).tolist()]
+
+
+def _put_volume_back(p, f, before, fixed, rounds=2):
+    """p (numpy, about the mesh's middle) moved along the normals by (volume missing) /
+    (area), `rounds` times, so it encloses `before` again."""
+    import numpy as np
+
+    for _ in range(rounds):
+        x, y, z = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
+        n = np.cross(y - x, z - x)
+        after = float(np.einsum("ij,ij->i", x, np.cross(y, z)).sum() / 6.0)
         area = 0.5 * float(np.linalg.norm(n, axis=1).sum())
         if area <= 0:
             break
@@ -255,7 +288,7 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
         normals /= length[:, None]
         normals[fixed] = 0.0
         p = p + ((before - after) / area) * normals
-    return [tuple(q) for q in (p + centre).tolist()]
+    return p
 
 
 def rebuild_cell(size, density):
@@ -1838,8 +1871,98 @@ def rebuild(points, facets, density, kind="Fast"):
             "for this Density). Try a higher Density."
         )
     if kind == "Blocky":
-        return blocky_surface(inside, grid)
-    crossings, normals = ({}, {})
-    if exact:
-        crossings, normals = exact_crossings(points, facets, grid, inside, rays)
-    return dual_surface(inside, grid, crossings, normals, sharp=(kind == "Preserve Sharp Edges"))
+        out = blocky_surface(inside, grid)
+    else:
+        crossings, normals = ({}, {})
+        if exact:
+            crossings, normals = exact_crossings(points, facets, grid, inside, rays)
+        out = dual_surface(inside, grid, crossings, normals, sharp=(kind == "Preserve Sharp Edges"))
+    return split_shared_edges(out[0], out[1], 1e-4 * rebuild_cell(size, density))
+
+
+def split_shared_edges(points, facets, nudge):
+    """A closed surface whose edges are each on exactly two faces: where two cells touch
+    only along an edge (the rebuild's saddle case) four faces share that edge, and FreeCAD's
+    mesh drops faces there (a rough scan's Make Closed Mesh came back with 8 open edges).
+    Around such an edge each face is paired with the next face, turning towards its inside,
+    so every solid wedge keeps its own two faces; the edge's points then get one copy per
+    fan of faces joined this way, each copy moved `nudge` towards its own fan so nothing
+    merges them again. Returns (points, facets)."""
+    points = [tuple(p) for p in points]
+    facets = [tuple(f) for f in facets]
+    on_edge = {}
+    for i, f in enumerate(facets):
+        for k in range(3):
+            key = (min(f[k], f[(k + 1) % 3]), max(f[k], f[(k + 1) % 3]))
+            on_edge.setdefault(key, []).append(i)
+    crowded = [e for e, faces in on_edge.items() if len(faces) > 2]
+    if not crowded:
+        return points, facets
+    partner = {}
+    for a, b in crowded:
+        d = unit(sub(points[b], points[a]))
+        x = None
+        turns = []
+        for i in on_edge[(a, b)]:
+            c = next(v for v in facets[i] if v not in (a, b))
+            r = sub(points[c], points[a])
+            r = sub(r, scale(d, dot(r, d)))
+            if x is None:
+                x = unit(r)
+                y = cross(d, x)
+            angle = math.atan2(dot(r, y), dot(r, x))
+            f = facets[i]
+            normal = cross(sub(points[f[1]], points[f[0]]), sub(points[f[2]], points[f[0]]))
+            # turning by increasing angle moves along cross(d, r): inside is -normal
+            inward = -dot(normal, cross(d, unit(r)))
+            turns.append((angle, i, 1 if inward > 0 else -1))
+        turns.sort()
+        n = len(turns)
+        for k, (_, i, step) in enumerate(turns):
+            partner[((a, b), i)] = turns[(k + step) % n][1]
+    around = {}
+    for i, f in enumerate(facets):
+        for v in f:
+            around.setdefault(v, []).append(i)
+    for v in sorted({v for e in crowded for v in e}):
+        faces = around.get(v, [])
+        parent = {i: i for i in faces}
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        def join(i, j):
+            if i in parent and j in parent:
+                ri, rj = find(i), find(j)
+                if ri != rj:
+                    parent[ri] = rj
+
+        for i in faces:
+            for w in facets[i]:
+                if w == v:
+                    continue
+                key = (min(v, w), max(v, w))
+                sharing = on_edge.get(key, [])
+                if len(sharing) == 2:
+                    join(*sharing)
+                elif (key, i) in partner:
+                    join(i, partner[(key, i)])
+        fans = {}
+        for i in faces:
+            fans.setdefault(find(i), []).append(i)
+        for members in list(fans.values())[1:]:
+            centre = [0.0, 0.0, 0.0]
+            corners = [w for i in members for w in facets[i] if w != v]
+            for w in corners:
+                for k in range(3):
+                    centre[k] += points[w][k] / len(corners)
+            towards = sub(tuple(centre), points[v])
+            size = math.sqrt(dot(towards, towards)) or 1.0
+            points.append(add(points[v], scale(towards, nudge / size)))
+            copy = len(points) - 1
+            for i in members:
+                facets[i] = tuple(copy if w == v else w for w in facets[i])
+    return points, facets

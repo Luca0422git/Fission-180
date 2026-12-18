@@ -110,6 +110,12 @@ test there only checks that the border is asked for.
 - VR: some checks run only in `tools/fission180/xr_check.sh` stage 3b
   (the real VR module, with eye pictures), not in the normal `vr_app` scenario. After merging parallel work, run xr_check too:
   code one branch removed can still be called by those checks.
+- **TechDraw without a window works a detail view out twice** (2026-12-18, drawings hunt 2): its
+  no-GUI branch in `DrawViewDetail::detailExec` has no `return`, so a second cut starts in a
+  thread nobody waits for. Deleting the detail (or closing its document) while that thread runs
+  ends FreeCAD ("terminate ... QUnhandledException"). `drawing.delete_objects` waits for it
+  (`drawing.wait_for_detail_cuts`); a headless check that removes a detail some other way must
+  call that first. With a window the cut runs once.
 - `run_tests.sh` runs FreeCAD on a **link to the live source** (not a copy): do not edit the code
   while a run is going, or it tests a mix of old and new. The run that clears a release is one
   started after the last edit, with nothing changed until it ends.
@@ -403,7 +409,14 @@ test there only checks that the border is asked for.
   M3). (3) Sewing faces that share one surface object gave a shell that "cannot be oriented";
   sewing a `copy()` of them did not. What works: one face per turn on one shared surface for
   the booleans, then `Part.ShapeUpgrade.UnifySameDomain` with the vertices kept
-  (`keepShapes`), so faces join and edges stay a turn long.
+  (`keepShapes`), so faces join and edges stay a turn long. (4) `shape.check(True)` (the check of booleans,
+  `BOPAlgo_ArgumentAnalyzer`) tests every face for self-intersection: on such a joined face it
+  ran for minutes (over 150 s on an M10 thread 15 mm long, 1.3 s with one face per turn), and
+  the Pizza Cutter replay hung in a fillet route's "is it clean?" check. Call
+  `thread.bop_check(shape)` instead (check(False) on a shape with a one-face thread). (5) A
+  Refine (`removeSplitter`) on faces cut by the shared-surface tool joins their edges too:
+  wrong volumes again. Cut with a `copy()` of the tool (each face its own surface) where the
+  result is not joined with `thread._join`.
 
 - **A TechDraw view is drawn again only when a body it links changes.** (2026-12-17, balloons
   following their parts) Moving a component (its `App::Part` Placement) touched no body, so
@@ -591,6 +604,19 @@ test there only checks that the border is asked for.
   `_helpers_after`). After a change taken back by abortTransaction a helper's own mark of its
   role can read "None": read the role from its InternalAlignment constraint
   (`sketch_draw_helpers.aligned_to`).
+- **A spline from FreeCAD's spline tools comes after its own helpers** (2026-12-18): the
+  tool adds a control circle or fit point at each click and the spline last, so remaking a
+  spline's helpers renumbers the spline itself; follow it by its geometry id
+  (`sketch_spline_edit.close_smooth` returns its new index). To change a spline's shape and
+  keep everything on it, give it a shape with as many poles and knots and move its control
+  circles, fit points and tangent-handle lines with it in one `set_geometry`
+  (`sketch_spline_edit.reshape`); a raised knot (a tangent handle) must stay raised.
+- **During a drag FreeCAD does not change the sketch's Geometry** (it moves its solver's copy
+  and draws that); what it draws is readable: every curve of one layer and kind
+  (normal, construction, internal, external) in one list, in the sketch's order
+  (`CurvesCoordinate<layer x 10 + kind>` / `CurvesLineSet<...>`,
+  EditModeGeometryCoinConverter; `sketch_curvature_ui.drawn_polyline`). Read it from a
+  zero-delay timer after the mouse move, once FreeCAD has drawn.
 - **Never read `edge.Curve` (or `face.Surface`) bare on edges you did not pick yourself.**
   (2026-12-15, Luca's Body1) A degenerated edge (a sphere's pole, where a revolved round runs
   into its axis) and an edge with no 3D curve raise TypeError "undefined curve type", so one
@@ -627,6 +653,12 @@ test there only checks that the border is asked for.
   Primitives, Gear, Pipe, Thicken and Press Pull, kept "the value edited last" the same way and
   had the same race. `Fission180Tests/gui/limit_race_steps.py` races any of them at the four
   gaps (scenarios `*_typing_race`).
+- **A repair that runs after a recompute must stand still while Ctrl+Z has stepped back.**
+  (2026-12-18, `drafting.mend`, as `shell_rescue` does) A broken Draft step mended after the
+  recompute, in an undo step of its own when the edit's was already closed: Ctrl+Z gave the
+  broken step back, the recompute after it mended it again, and the edit before it could never
+  be undone. Nothing is repaired while `doc.RedoCount > 0`; the GUI scenario presses the real
+  Ctrl+Z / Ctrl+Y (`draft_past_point`, "mended alone").
 - **A new method on a mixin: grep the classes that use it for an attribute of that name.**
   (2026-12-16) `LimitedValues._limit_next` (new) was hidden by Pipe's own attribute
   `self._limit_next`: "'NoneType' object is not callable", every refused wall left red; only

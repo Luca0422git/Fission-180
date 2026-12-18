@@ -6,9 +6,16 @@ create a timeline feature in Fusion"; Community answers):
   Automatic                 Fusion edits the feature that made the face when it can, and adds an
                             Offset Face step when it cannot. Fission 180: a fillet's or chamfer's
                             face changes its size, a face of an open base feature is baked into
-                            it, every other face gets a Press Pull step (whether Fusion's
-                            Automatic also lengthens an extrude when its end face is pulled is
-                            not settled by the sources: Modify Existing Feature does that)
+                            it, every other face gets a Press Pull step. KNOWN DIFFERENCE:
+                            Fusion's Automatic also edits the extrude (its distance) when its
+                            end face is pulled, and an earlier offset's distance (Autodesk
+                            Community, "Press pull behavior changed recently": "If possible,
+                            edit the feature which created the face being acted on"; Autodesk
+                            support, "Press/Pull gives unexpected results in Fusion"). Tried on
+                            fix/ki-press-pull-complex (2026-12-18) and taken back: the Modify
+                            path has no limit search ("furthest that fits"), no live picture and
+                            another undo story, which the Press Pull scenarios rely on; it needs
+                            those first
   Modify Existing Feature   the feature that made the face is changed, no new step: the end face
                             of an extrude (Distance) makes the extrude longer or shorter, a face
                             moved by an earlier Press Pull / Offset Face changes that step's

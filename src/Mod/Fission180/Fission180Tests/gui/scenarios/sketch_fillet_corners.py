@@ -417,16 +417,38 @@ def e_arrow_elsewhere():
     from fission180 import sketch_infer
 
     reach = sketch_infer.snap_pixels() + 2.0
-    corners = [a._screen(c) for c in TAB]
+
+    def farthest():
+        a = radius_arrow()
+        corners = [a._screen(c) for c in TAB]
+        foot, tip = a.foot, a.tip()
+        best = (0.0, None, None)
+        for n in range(10, 91):
+            share = n / 100.0
+            p = (foot[0] + share * (tip[0] - foot[0]), foot[1] + share * (tip[1] - foot[1]))
+            q = a._screen(p)
+            gap = min(((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2) ** 0.5 for c in corners)
+            if gap > best[0]:
+                best = (gap, V(p[0], p[1], 0), q)
+        return best, corners
+
+    best, corners = farthest()
+    for _ in range(3):
+        if best[0] > reach:
+            break
+        # 2026-12-18: at the fitted zoom the whole tab is about 14 px wide and the arrow's
+        # farthest point from its corners was 9.9 px, short of the 10 px reach (snap 8 + 2),
+        # so the check failed every run; zoomed in on the tab (the arrow keeps its size on the
+        # screen, the corners spread out) a point of the arrow away from them exists
+        cam = h.view().getCameraNode()
+        centre = st.g(V(130, -28, 0))
+        at = cam.position.getValue()
+        cam.position.setValue(centre.x, centre.y, at[2])
+        cam.height.setValue(cam.height.getValue() * 0.6)
+        h.view_still()
+        best, corners = farthest()
+    a = radius_arrow()
     foot, tip = a.foot, a.tip()
-    best = (0.0, None, None)
-    for n in range(10, 91):
-        share = n / 100.0
-        p = (foot[0] + share * (tip[0] - foot[0]), foot[1] + share * (tip[1] - foot[1]))
-        q = a._screen(p)
-        gap = min(((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2) ** 0.5 for c in corners)
-        if gap > best[0]:
-            best = (gap, V(p[0], p[1], 0), q)
     s["off"] = best[1] if best[0] > reach else None
     if not h.check(
         "E a point on the arrow away from the corners",

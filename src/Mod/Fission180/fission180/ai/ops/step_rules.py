@@ -32,14 +32,31 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
          became the active component (2026-12-18, CI scenario ai_plan_approach).
      A Cut by itself still goes into another component's part the new solid lies mostly
      inside (parity/extrude-presspull.md, row 1b): the answer names that part's component.
+  5  a whole sketch given as the profile of extrude, sf_revolve, sf_sweep or sf_loft keeps
+     the areas it covers when it is built (as the Extrude dialog takes a selected sketch,
+     holes left out): the step still links the whole sketch (the same faces and edges, in
+     the same order), and the moment the sketch gets other curves (drawn, projected) or
+     loses one, it takes those areas instead (sketch_area_id.keep_whole). A projected or
+     drawn line no longer breaks it ("Wire is not closed") and a new closed shape is not
+     extruded too (Fusion keeps the profiles picked). Rules 4 and before extrude the whole
+     sketch as it is at each compute.
+  6  the Front plane (XZ) counts Fusion's way, as the dialogs do: plus is +Y, away from
+     someone looking at the front (parity/extrude-presspull.md, "One rule on the Front plane
+     for every command"). A sketch's or a plane's offset from XZ, an extrude of a sketch on
+     it (the sketch is marked as the dialog marks it: extrude.adopt_fusion_side), a Box,
+     Cylinder or Coil height (their "front" note), a Gear thickness (gear.FRONT_KEY) and a
+     Rib's One Side. A point in the XZ plane stays where it was: sketch and shape x / y are
+     X / Z on every rules. Rules 1 to 5 count along FreeCAD's normal of XZ, -Y.
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 4  # what the AI tools' calls are built with
+RULES = 6  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
+KEEPS_AREAS = 5  # the first rules whose whole-sketch profile is the sketch's areas
+FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 
 
 def of(step):
@@ -63,6 +80,27 @@ def with_rules(step, rules=RULES):
 def auto_into(step):
     """True when the step's automatic operation looks at every shown body (rules >= 2)."""
     return of(step) >= AUTO_INTO
+
+
+def keeps_areas(step):
+    """True when a whole sketch given as a profile is taken as its areas (rules >= 5)."""
+    return of(step) >= KEEPS_AREAS
+
+
+def keep_whole(step, feature):
+    """Rules 5: a step that took a whole sketch keeps the areas it covers now, once the sketch
+    gets more curves or loses some (sketch_area_id.note_whole / keep_whole). Until then it
+    stays the whole sketch it always was: the same faces and edges, in the same order."""
+    if not keeps_areas(step):
+        return
+    try:
+        from fission180 import sketch_area_id
+
+        sketch_area_id.note_whole(feature)
+    except Exception as exc:
+        from fission180 import warn
+
+        warn("%s: its areas are not noted: %s" % (getattr(feature, "Label", "?"), exc))
 
 
 def picked_into(step):
@@ -164,6 +202,46 @@ def picked_body(found, home, options, step=None):
         options["into"] = body.Name
     else:
         options.pop("into", None)
+
+
+def front(step):
+    """True when the step counts the Front plane Fusion's way (rules >= 6)."""
+    return of(step) >= FRONT_AWAY
+
+
+def offset_along(step, plane, offset):
+    """A sketch's or a plane's offset from the origin plane `plane` ("XY", "XZ", "YZ") as
+    FreeCAD's attachment takes it (along the plane's own normal): on XZ with rules 6 a plus
+    goes to +Y, against FreeCAD's normal."""
+    offset = float(offset or 0.0)
+    if plane == "XZ" and front(step) and offset:
+        return -offset
+    return offset
+
+
+def front_shape(step, ref, options, box=False):
+    """Rules 6 for a Box, Cylinder, Sphere, Torus or Coil (`options` changed in place): the
+    "front" note the dialog gives a new one (its height counts +Y on the Front plane:
+    primitives.front_turned). That note also turns the plane's frame round (its y is -Z
+    there), so on the Front plane the step's y (and a box's side sy) turn round too: the
+    step's x / y stay the plane's X / Z, as on every rules. Returns `options`."""
+    if not front(step):
+        return options
+    from fission180 import primitives
+
+    options["front"] = True
+    if primitives.front_turned(ref, options):
+        turn_y(options, box)
+    return options
+
+
+def turn_y(options, box=False):
+    """The y (and a box's side sy) of a shape in the Front plane's turned frame."""
+    if "y" in options:
+        options["y"] = -float(options["y"])
+    if box:
+        options["sy"] = -float(options.get("sy", 1.0))
+    return options
 
 
 def choose(doc, tool):

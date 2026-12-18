@@ -6,7 +6,7 @@ Fusion: BROWSER (the design's bodies, sketches, parameters) and TIMELINE. Catego
 
 ## What it does
 
-Describe the open Fission 180 design: its bodies (volume in mm3, bounding box in mm), the timeline steps with their ids (use these ids in profile, sketch and features arguments), the user parameters and the sketches with their areas. Call it before changing a design and after each change to check the result. All lengths are in millimetres (mm) and all angles in degrees.
+Describe the open Fission 180 design: its bodies (volume in mm3, bounding box in mm), the timeline steps with their ids (use these ids in profile, sketch and features arguments), the user parameters and the sketches with their areas. Call it before changing a design and after each change to check the result. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -14,7 +14,7 @@ No arguments.
 
 ## Answer
 
-A plain sentence, then JSON with: `design`, `id`, `file`, `units`, `active_body`, `bodies`, `workspace`, `history_marker`, `timeline`, `parameters`, `sketches`. The example below shows a real one.
+A plain sentence, then JSON with: `design`, `id`, `file`, `units`, `design_units`, `active_body`, `bodies`, `workspace`, `history_marker`, `timeline`, `parameters`, `sketches`. The example below shows a real one.
 
 ## Errors
 
@@ -47,6 +47,7 @@ The answer:
  "id": "Example",
  "file": null,
  "units": "mm",
+ "design_units": "mm",
  "active_body": "Body",
  "bodies": [
   {

@@ -589,6 +589,29 @@ def _along_cut(parent, section, normal):
     return _slide_free(section, drawing.view_position(parent), (nx * reach, ny * reach))
 
 
+def _clear_of_parent(parent, view):
+    """An auxiliary view slid along its axis (drawing.keep_aligned) to stand clear of its
+    parent by both views' sizes, lined up with it. True when it moved."""
+    from ... import drawing
+
+    axis = drawing._axis_of(view)
+    if axis is None:
+        return False
+    phw, phh = drawing.view_extent(parent)
+    vhw, vhh = drawing.view_extent(view)
+    ax, ay = axis
+    reach = abs(ax) * (phw + vhw) + abs(ay) * (phh + vhh) + aicore.VIEW_GAP
+    px, py = drawing.view_position(parent)
+    cx, cy = drawing.view_position(view)
+    if (cx - px) * ax + (cy - py) * ay < 0:
+        reach = -reach
+    shift = drawing._axis_shift(view)
+    offset = [shift[0] + ax * reach, shift[1] + ay * reach]
+    drawing.set_place(view, px + offset[0], py + offset[1])
+    view.Fission180Offset = offset
+    return True
+
+
 def _make_section(parent, args, sign):
     """A section view of `parent` along args' line, placed on the side `sign` of it (+1:
     left of the line's direction) unless args give its place. Returns (view, normal)."""
@@ -691,6 +714,28 @@ def add_drawing_view(ctx, args):
             dx, dy = _offset(page, args["direction"])
             x, y = args.get("at", (px + dx, py + dy))
             view = drawing.add_projected(parent, args["direction"], x, y)
+        elif kind == "auxiliary":
+            line = [tuple(p) for p in args["line"]]
+            if len(line) != 2:
+                raise UserError(
+                    "An auxiliary view looks square to one straight edge: line "
+                    "[[x1, y1], [x2, y2]]."
+                )
+            if "side" in args:
+                sign = 1.0 if int(args["side"]) >= 0 else -1.0
+            else:
+                # (away from the view's middle: the side a slanted face of the outline faces;
+                # the view shows the part as seen from where it stands)
+                nx, ny = _cut_normal(line, 1.0)
+                mid = ((line[0][0] + line[1][0]) / 2.0, (line[0][1] + line[1][1]) / 2.0)
+                sign = 1.0 if mid[0] * nx + mid[1] * ny >= 0 else -1.0
+            nx, ny = _cut_normal(line, sign)
+            px, py = drawing.view_position(parent)
+            hw, hh = drawing.view_extent(parent)
+            reach = 2.0 * (abs(nx) * hw + abs(ny) * hh) + aicore.VIEW_GAP
+            view = drawing.add_auxiliary(
+                parent, line[0], line[1], args.get("at", (px + nx * reach, py + ny * reach))
+            )
         elif kind == "section":
             if "side" in args or "at" in args:
                 sign = 1.0 if int(args.get("side", 1)) >= 0 else -1.0
@@ -732,6 +777,8 @@ def add_drawing_view(ctx, args):
             elif kind == "section":
                 moved = True
                 _along_cut(parent, view, normal)  # (by its real size now)
+            elif kind == "auxiliary":
+                moved = _clear_of_parent(parent, view)
             if kind in ("base", "exploded", "detail"):
                 moved = _place_free(view, page)
             if moved:

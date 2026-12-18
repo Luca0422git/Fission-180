@@ -1612,8 +1612,36 @@ class PublishPanel(AnimPanel):
             self.job = None
         return super().reject()
 
+    def keep_writing(self):
+        """Another design came in front while the video is written: the dialog goes (it
+        belongs to its design's tab), the writing goes on and says when it is done (Fusion's
+        publishing runs on too). Returns True when a video was being written."""
+        job = self.job
+        if job is None or job.finished:
+            return False
+        job.on_progress = None
+        job.on_finished = _written_in_background
+        self.job = None
+        AnimPanel.reject(self)
+        commands.tell("The video goes on being written; you are told when it is saved.")
+        return True
+
     def finish(self):
         self.reject()
+
+
+def _written_in_background(path, error):
+    """The end of a video whose dialog went (another design came in front)."""
+    try:
+        if error:
+            if error != "cancelled":
+                commands.tell("The video was not saved: %s" % error)
+            return
+        ui.note("Video saved: %s" % path)
+        commands.tell("Video saved: %s" % path)
+        log("video published: %s" % path)
+    except Exception as exc:
+        warn("publish video: %s" % exc)
 
 
 def open_publish(doc):

@@ -126,6 +126,15 @@ def _list_every_category():
 
 
 _list_every_category()
+
+
+def _lengths_take_text():
+    """(units hunt) every length of every tool also takes a text with its unit."""
+    for entry in registry.TOOLS:
+        kit.lengths_take_text(entry["input_schema"])
+
+
+_lengths_take_text()
 TOOLS = registry.TOOLS
 TOOL_NAMES = tuple(t["name"] for t in TOOLS)
 CATEGORIES = registry.CATEGORIES
@@ -312,6 +321,15 @@ def chat_tools(limit=None):
 
 
 # -- validation -------------------------------------------------------------------------------
+def lengths_from_text(tool_name, args, read):
+    """The arguments with every length given as a text ("1 1/2 in") made mm by `read`:
+    (args, problems)."""
+    item = tool(tool_name)
+    if item is None or not isinstance(args, dict):
+        return args, []
+    return kit.lengths_from_text(item["input_schema"], args, read)
+
+
 def validate(tool_name, args):
     """A list of plain-sentence problems with these arguments (empty: they are fine)."""
     item = tool(tool_name)
@@ -617,8 +635,9 @@ ESSENTIALS = (
     "until they are named. Errors are plain sentences: fix the arguments and call again. "
     'Selectors pick faces and edges by geometry, never by names like "Edge7": {"type", '
     '"normal", "parallel", "along", "radius", "on_faces", "at": {"axis": "z", "value": '
-    '"max"}, "count"}, always with count. Origin planes: XY (normal +Z), XZ (normal -Y), YZ '
-    "(normal +X). The full rules: get_help topics selectors, picks, sketches, curves, "
+    '"max"}, "count"}, always with count. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is '
+    "+Y), YZ (Right, plus is +X). The full rules: get_help topics selectors, picks, sketches, "
+    "curves, "
     "expressions; the documentation: docs_search, docs_read, examples_search (tested recipes)."
 )
 INSTRUCTIONS = (

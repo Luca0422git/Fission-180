@@ -573,8 +573,25 @@ def _is_step(obj):
         return False
     if obj.TypeId in core.KIND_BY_TYPEID or kind:
         return True
+    if obj.TypeId == "Part::Feature" and _starts_a_body(obj):
+        return False
     try:
         return obj.isDerivedFrom("Part::Feature")
+    except Exception:
+        return False
+
+
+def _starts_a_body(obj):
+    """True for a plain shape that is a body's starting shape (its BaseFeature): Insert
+    STEP's imported solid, "Body1 (imported)". The body's first step (Insert STEP n) stands
+    for it; it was a step of its own too, so an inserted file of two parts filled the
+    timeline with seven steps, two of them a shape the person never made (insert / export
+    hunt, 2026-12-18; also in designs saved before, which lack the timeline note)."""
+    try:
+        return any(
+            o.TypeId == "PartDesign::Body" and getattr(o, "BaseFeature", None) is obj
+            for o in obj.InList
+        )
     except Exception:
         return False
 
@@ -858,6 +875,19 @@ def _friendly(obj, text):
     profile = getattr(obj, "Profile", None) if "Profile" in obj.PropertiesList else 0
     if profile is None or (isinstance(profile, tuple) and not profile):
         return "Its profile is gone (deleted?). Edit it and pick a new profile."
+    if "sub shape not found" in low and "internalface" in low:
+        # (a sketch area the step was built from is gone: a curve around it was deleted, or
+        # moved so far the area is no longer there; sketch_area_id follows it otherwise)
+        return (
+            "A sketch profile it was made from is gone: a curve around it was deleted or "
+            "changed. Edit it and pick the profile again, or put the curve back."
+        )
+    if "wire is not closed" in low:
+        # (an extrude of a whole sketch that now has an open curve: a line, a projected edge)
+        return (
+            "Its sketch has an open curve: it takes the sketch's closed areas. Edit it and "
+            "pick the profiles, or make that curve construction."
+        )
     if "edge link" in low or "face link" in low or "missing element" in low:
         return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
     if "base feature's toposhape is invalid" in low or "no base" in low:

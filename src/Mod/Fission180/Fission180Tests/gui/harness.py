@@ -1718,11 +1718,17 @@ def ribbon(label):
 
 
 def task_button(text):
-    """Click OK / Cancel / Close in the task panel (as the user would)."""
+    """Click OK / Cancel / Close in the task panel as the user would: a mouse press and
+    release on the button, so the keyboard focus moves to it first and the value box being
+    typed in finishes (its editingFinished), as a real click makes it. (button.click() left the
+    focus where it was: a value FreeCAD's box had read only partly, "1 1/2" as 1, was taken.)"""
     main = Gui.getMainWindow()
     for button in main.findChildren(QtWidgets.QPushButton):
         if button.isVisible() and button.text().replace("&", "").strip() == text:
-            button.click()
+            if button.isEnabled():
+                QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+            else:
+                button.click()  # (a greyed button: nothing happens, as for a person)
             QtWidgets.QApplication.processEvents()
             return True
     check("Task panel button %r exists" % text, False)

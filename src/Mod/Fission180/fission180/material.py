@@ -193,13 +193,26 @@ USER_FOLDER = "Fission180"  # where Manage Materials > New Material keeps the us
 USER_PREFIX = "user:"
 DENSITY_MODEL = "454661e5-265b-4320-8e6f-fcf6223ac3af"  # FreeCAD's Mechanical/Density model
 ELASTIC_MODEL = "7b561d1d-fb9b-44f6-9da9-56a4f74d7536"  # FreeCAD's Mechanical/Linear Elastic
-# What a material of the user's own can be given besides its density (Simulation reads them):
-# (property, unit, label, lowest, highest)
+THERMAL_MODEL = "9959d007-a970-4ea7-bae4-3eb1b8b883c7"  # FreeCAD's Thermal
+# What a material of the user's own can be given besides its density (Simulation reads the
+# mechanical ones; the thermal ones are on the card for a thermal study and FreeCAD's tools):
+# (property, unit on the card, label, lowest, highest, model, shown = card value x scale)
 COPY_VALUES = (
-    ("YoungsModulus", "GPa", "Young's Modulus (GPa)", 1e-6, 2000.0),
-    ("PoissonRatio", "", "Poisson's Ratio", 0.0, 0.5),
-    ("YieldStrength", "MPa", "Yield Strength (MPa)", 1e-6, 1e5),
-    ("UltimateTensileStrength", "MPa", "Ultimate Tensile Strength (MPa)", 1e-6, 1e5),
+    ("YoungsModulus", "GPa", "Young's Modulus (GPa)", 0.0, 2000.0, ELASTIC_MODEL, 1.0),
+    ("PoissonRatio", "", "Poisson's Ratio", 0.0, 0.5, ELASTIC_MODEL, 1.0),
+    ("YieldStrength", "MPa", "Yield Strength (MPa)", 0.0, 1e5, ELASTIC_MODEL, 1.0),
+    ("UltimateTensileStrength", "MPa", "Ultimate Tensile Strength (MPa)", 0.0, 1e5, ELASTIC_MODEL, 1.0),
+    ("ThermalConductivity", "W/m/K", "Thermal Conductivity (W/m·K)", 0.0, 1e4, THERMAL_MODEL, 1.0),
+    ("SpecificHeat", "J/kg/K", "Specific Heat (J/kg·K)", 0.0, 1e5, THERMAL_MODEL, 1.0),
+    (
+        "ThermalExpansionCoefficient",
+        "1/K",
+        "Thermal Expansion (µm/m·K)",
+        -100.0,
+        1000.0,
+        THERMAL_MODEL,
+        1e6,
+    ),
 )
 FAVORITES = "MaterialFavorites"
 
@@ -385,10 +398,10 @@ def taken_names():
 
 
 def copy_values(values):
-    """The mechanical values typed for a material of the user's own, checked: {property:
-    number}; a value left empty stays the base material's. MaterialError says what is wrong."""
+    """The values typed for a material of the user's own, checked: {property: number on the
+    card}; a value left empty stays the base material's. MaterialError says what is wrong."""
     out = {}
-    for prop, unit, label, low, high in COPY_VALUES:
+    for prop, _unit, label, low, high, _model, scale in COPY_VALUES:
         text = (values or {}).get(prop)
         if text is None or str(text).strip() == "":
             continue
@@ -396,15 +409,42 @@ def copy_values(values):
             number = float(str(text).replace(",", "."))
         except ValueError:
             raise MaterialError("%s is a number." % label) from None
+        if number != number or number in (float("inf"), float("-inf")):
+            raise MaterialError("%s is a number." % label)
         if prop == "PoissonRatio":
             if not low <= number <= high:
                 raise MaterialError("Poisson's Ratio is from 0 to 0.5.")
+        elif low >= 0.0 and not low < number <= high:
+            raise MaterialError("%s must be more than 0 (at most %g)." % (label, high))
         elif not low <= number <= high:
-            raise MaterialError("%s must be more than 0." % label)
-        out[prop] = number
+            raise MaterialError("%s is from %g to %g." % (label, low, high))
+        out[prop] = number / scale
     # (no rule between yield and ultimate: FreeCAD's own cards have yield above ultimate for PLA
     # and PET, so such a rule refused Edit a Copy of them with their own values)
     return out
+
+
+def _set_values(mat, typed):
+    """Write checked values (copy_values) on a FreeCAD material, adding the model each
+    belongs to (a parent's models are not carried over)."""
+    rows = {row[0]: row for row in COPY_VALUES}
+    for prop, number in typed.items():
+        _name, unit, _label, _low, _high, model, _scale = rows[prop]
+        try:
+            if not mat.hasPhysicalModel(model):
+                mat.addPhysicalModel(model)
+        except Exception:
+            pass
+        mat.setPhysicalValue(prop, ("%r %s" % (number, unit)).strip())
+
+
+def shown_value(key, prop):
+    """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None."""
+    for name, unit, _label, _low, _high, _model, scale in COPY_VALUES:
+        if name == prop:
+            value = value_of(key, prop, unit)
+            return None if value is None else value * scale
+    return None
 
 
 def create_user_material(name, base_key, density, values=None):
@@ -438,16 +478,7 @@ def create_user_material(name, base_key, density, values=None):
     except Exception:
         pass
     mat.setPhysicalValue("Density", "%r g/cm^3" % density)
-    typed = copy_values(values)
-    if typed:
-        try:
-            if not mat.hasPhysicalModel(ELASTIC_MODEL):
-                mat.addPhysicalModel(ELASTIC_MODEL)
-        except Exception:
-            pass
-        units = {prop: unit for prop, unit, _l, _lo, _hi in COPY_VALUES}
-        for prop, number in typed.items():
-            mat.setPhysicalValue(prop, ("%r %s" % (number, units[prop])).strip())
+    _set_values(mat, copy_values(values))
     manager.save(USER_LIBRARY, mat, "%s/%s.FCMat" % (USER_FOLDER, name), saveAsCopy=True)
     try:
         manager.refresh()
@@ -484,6 +515,130 @@ def delete_user_material(key):
     except Exception:
         pass
     return True
+
+
+def card_values(key):
+    """{property: value as typed (COPY_VALUES' units)} of the values a material's card has."""
+    out = {}
+    for prop, *_rest in COPY_VALUES:
+        value = shown_value(key, prop)
+        if value is not None:
+            out[prop] = round(value, 9)
+    return out
+
+
+def _typed(values):
+    return {prop: repr(float(v)) for prop, v in (values or {}).items() if v is not None}
+
+
+def update_user_material(key, density, values=None, dialog_doc=None):
+    """Physical Material > Edit on a material of the user's own: its card (the same one, the
+    same id) gets the new density and values, so every design that uses it has them; the
+    bodies of the open designs that are made of it take them in one undo step each ("Edit
+    Material"), and keep them in their design (_remember_user_material). dialog_doc: the
+    design whose open dialog made the edit: there it is part of the dialog's step (Cancel
+    takes it back). Returns the bodies changed."""
+    row = entry(key)
+    if row is None or not row.get("uuid"):
+        raise MaterialError("Only a material of your own can be edited (make a copy first).")
+    try:
+        density = float(str(density).replace(",", "."))
+    except (TypeError, ValueError):
+        raise MaterialError("The density is a number in g/cm³.") from None
+    if not density > 0:
+        raise MaterialError("The density must be more than 0 g/cm³.")
+    typed = copy_values(values)
+    _write_card(row, density, typed)
+    return _give_again(row, dialog_doc)
+
+
+def _write_card(row, density, typed):
+    manager = _manager()
+    mat = manager.getMaterial(row["uuid"])
+    try:
+        if not mat.hasPhysicalModel(DENSITY_MODEL):
+            mat.addPhysicalModel(DENSITY_MODEL)
+    except Exception:
+        pass
+    mat.setPhysicalValue("Density", "%r g/cm^3" % density)
+    _set_values(mat, typed)
+    manager.save(
+        USER_LIBRARY,
+        mat,
+        "%s/%s.FCMat" % (USER_FOLDER, row["label"]),
+        overwrite=True,
+        saveAsCopy=False,
+    )
+    try:
+        manager.refresh()
+    except Exception:
+        pass
+
+
+def _give_again(row, dialog_doc=None):
+    """The bodies of the open designs made of `row` take its card again (one undo step per
+    design)."""
+    import FreeCAD as App
+
+    changed = []
+    mat = _manager().getMaterial(row["uuid"])
+    for doc in App.listDocuments().values():
+        users = [b for b in bodies.list_bodies(doc) if key_of(b) == row["key"]]
+        if not users:
+            continue
+        own = doc is not dialog_doc and not getattr(doc, "HasPendingTransaction", False)
+        if own:
+            doc.openTransaction("Edit Material")
+        try:
+            for body in users:
+                body.ShapeMaterial = mat
+                for step in body.Group:
+                    try:
+                        if "ShapeMaterial" in step.PropertiesList:
+                            step.ShapeMaterial = mat
+                    except Exception:
+                        pass
+                _remember_user_material(body, row)
+                changed.append(body)
+        finally:
+            if own:
+                doc.commitTransaction()
+    return changed
+
+
+def cards_follow_undo(doc):
+    """After an undo, a redo or a cancelled dialog: a material of the user's own whose values the design's bodies
+    keep differently from its card (an Edit undone) gets its card back as the design has it,
+    so the mass and Simulation follow the undo too."""
+    import json
+
+    for body in bodies.list_bodies(doc):
+        text = getattr(body, USER_PROP, "") if USER_PROP in body.PropertiesList else ""
+        if not text:
+            continue
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue
+        key = key_of(body)
+        row = entry(key) if key else None
+        if row is None or not row.get("uuid") or row["label"] != data.get("name"):
+            continue
+        rho = density_of(key)
+        kept = data.get("density")
+        values = data.get("values") or {}
+        same = kept is None or (rho is not None and abs(rho * 1e6 - kept) <= 1e-9 * max(1.0, kept))
+        have = card_values(key)
+        same = same and all(
+            prop in have and abs(have[prop] - float(v)) <= 1e-9 * max(1.0, abs(float(v)))
+            for prop, v in values.items()
+        )
+        if same:
+            continue
+        try:
+            _write_card(row, kept if kept is not None else rho * 1e6, copy_values(_typed(values)))
+        except Exception:
+            continue
 
 
 def favorites():
@@ -705,7 +860,13 @@ def _remember_user_material(body, row):
     elif row.get("uuid"):
         rho = density_of(row["key"])
         text = json.dumps(
-            {"name": row["label"], "density": rho * 1e6 if rho else None, "base": row.get("base")}
+            {
+                "name": row["label"],
+                "density": rho * 1e6 if rho else None,
+                "base": row.get("base"),
+                "values": card_values(row["key"]),
+            },
+            sort_keys=True,
         )
         bodies.add_prop(body, "App::PropertyString", USER_PROP, "Base", "", True)
         if getattr(body, USER_PROP) != text:
@@ -746,7 +907,15 @@ def restore_user_materials(doc):
                 key = row["key"]
         try:
             if key is None and data.get("density"):
-                key = create_user_material(name, data.get("base") or DEFAULT_KEY, data["density"])
+                try:
+                    key = create_user_material(
+                        name,
+                        data.get("base") or DEFAULT_KEY,
+                        data["density"],
+                        _typed(data.get("values") or {}),
+                    )
+                except MaterialError:  # (a value this version refuses: the density at least)
+                    key = create_user_material(name, data.get("base") or DEFAULT_KEY, data["density"])
             if key is not None:
                 assign(body, key)
                 fixed.append(body)

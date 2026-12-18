@@ -324,13 +324,13 @@ class Extend(_CurveTool):
     command = "Fission180_SketchExtend"
     panel_title = "EXTEND"
     panel_text = (
-        "Click near the end of a line or an arc: it grows to the next curve it meets (the "
-        "growth shows under the pointer)."
+        "Click near the end of a line, an arc or a spline: it grows to the next curve it meets "
+        "(the growth shows under the pointer)."
     )
     done_text = "Curves extended: %d"
 
     def prompt(self):
-        return "click near the end of a line or arc to extend it to the next curve."
+        return "click near the end of a line, arc or spline to extend it to the next curve."
 
     def plan(self, snap):
         geo = self.own_curve(snap)
@@ -353,6 +353,10 @@ class Extend(_CurveTool):
         if g.TypeId == "Part::GeomLineSegment":
             tip = g.StartPoint if pos == 1 else g.EndPoint
             grown = [[(tip.x, tip.y), point]]
+        elif g.TypeId == "Part::GeomBSplineCurve":
+            from . import sketch_spline_edit
+
+            grown = [sketch_spline_edit.preview_points(g, pos, increment)]
         else:
             if pos == 2:
                 a1, a2 = g.LastParameter, g.LastParameter + increment
@@ -364,13 +368,26 @@ class Extend(_CurveTool):
     def released(self, press_snap, snap, moved):
         geo, plan = self.plan(press_snap)
         if geo is None:
-            self.say("Extend: click near the end of a line or an arc.")
+            self.say("Extend: click near the end of a line, an arc or a spline.")
             return
         if plan is None:
             self.say("Extend: there is no curve for this end to reach.")
             return
-        if self._edit("Extend", lambda: build.extend_curve(self.sketch, geo, plan)):
+        refused = []
+
+        def work():
+            from . import sketch_spline_edit
+
+            try:
+                return build.extend_curve(self.sketch, geo, plan)
+            except sketch_spline_edit.SplineEditError as exc:
+                refused.append(str(exc))
+                return False
+
+        if self._edit("Extend", work):
             self.counted(1)
+        elif refused:
+            self.say("Extend: %s." % refused[0])
         self.preview.clear()
 
 
@@ -1101,7 +1118,10 @@ def _trim_piece(sketch, geo, point):
         if c.Type == "InternalAlignment" and c.Second in group and c.First >= 0
     }
     kept = [_helpers_before(sketch, i) for i in group]
-    before = snapshot(sketch, skip=set(group) | helpers_of)
+    handles = set()
+    for k in kept:
+        handles |= k["handle_lines"]  # (they go back on the pieces' poles)
+    before = snapshot(sketch, skip=set(group) | helpers_of | handles)
     flagged = len(_flagged(sketch, partly=False))  # (as the last solve left the sketch)
     pieces = {}
     for k, tag in enumerate(tags):
@@ -1303,10 +1323,16 @@ def _show_helpers(sketch, geo, roles):
 
 def _helpers_before(sketch, geo):
     """What curve `geo` has of helpers before a Trim or Break cuts it (_helpers_after):
-    {"roles": _helper_roles, "ties": _helper_ties, "old": {role: [geometry ids]}}."""
+    {"roles": _helper_roles, "ties": _helper_ties, "old": {role: [geometry ids]},
+    "handles": [(geometry id of a tangent handle line, its fit point)], "handle_lines": {its
+    index}} (a spline's tangent handles: sketch_spline_handle)."""
     from . import sketch_draw_helpers as dh
+    from . import sketch_spline_edit
 
-    out = {"roles": _helper_roles(sketch, geo), "ties": [], "old": {}}
+    out = {"roles": _helper_roles(sketch, geo), "ties": [], "old": {}, "handles": []}
+    found = sketch_spline_edit.handle_lines(sketch, geo)
+    out["handle_lines"] = set(found)
+    out["handles"] = [(_geometry_id(sketch, line), p) for line, p in found.items()]
     if out["roles"]:
         out["ties"] = _helper_ties(sketch, geo)
         try:
@@ -1326,11 +1352,13 @@ def _helpers_after(sketch, before, pieces):
     tied to the first piece again (they keep their own constraints), the rest of the first
     piece's constraints on helpers come back on its new ones (_restore_helper_ties)."""
     from . import sketch_draw_helpers as dh
+    from . import sketch_spline_edit
 
     if not before["roles"]:
         return
     try:
         ties = before["ties"]
+        splines = []
         loose = {}
         helpers = build.internal_geometry(sketch)
         for role, gids in before["old"].items():
@@ -1350,6 +1378,12 @@ def _helpers_after(sketch, before, pieces):
             if _show_helpers(sketch, at, before["roles"]) and ties:
                 _restore_helper_ties(sketch, at, ties)
                 ties = []  # (one piece takes them: the first left)
+            if sketch.Geometry[at].TypeId == "Part::GeomBSplineCurve":
+                splines.append(_geometry_id(sketch, at))
+        if before.get("handles"):
+            # the tangent handles go back on the poles beside their fit points (FreeCAD's trim
+            # deleted the poles they were joined to); one whose fit point went goes too
+            sketch_spline_edit.attach_handles(sketch, before["handles"], splines)
         if loose:
             warn(
                 "%d helper curve(s) of the cut curve left loose"

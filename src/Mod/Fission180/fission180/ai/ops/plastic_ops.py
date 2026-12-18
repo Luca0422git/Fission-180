@@ -23,6 +23,7 @@ is checked by Fission180Tests/golden/plastic_schema.py.
 import FreeCAD as App
 import Part
 
+from . import step_rules
 from .core import Builder, BuildError
 from .primitive_ops import _settle
 
@@ -36,10 +37,9 @@ def _sketch(builder, step, name):
         raise BuildError("%s %r: plane must be XY, XZ or YZ" % (step["op"], step["id"]))
     sketch.AttachmentSupport = (builder._origin(_PLANE_ROLE[plane]), [""])
     sketch.MapMode = "FlatFace"
-    if step.get("offset"):
-        sketch.AttachmentOffset = App.Placement(
-            App.Vector(0, 0, float(step["offset"])), App.Rotation()
-        )
+    if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
+        offset = step_rules.offset_along(step, plane, step["offset"])
+        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
     return sketch
 
 

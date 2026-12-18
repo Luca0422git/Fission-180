@@ -13,7 +13,8 @@ longer it grows by its section times the drag; To Next again: as before. Automat
 a click on the sketch's browser row: 3 points; Aligned: the catches face away from the
 middle, two grooves in the side walls (2 x 21.824) and a note that one snap fit found no
 wall. Independent with the angles 0, 180, 90: the same two grooves. Catch Length 1 (shorter
-than the lead-in ramp): refused with the reason, OK keeps the dialog. Esc: nothing left.
+than the lead-in ramp): held at the smallest that fits, with the note (refused before
+2026-12-18). Esc: nothing left.
 Then the base and the lid as components, the lid's component moved up 20 (its lid drawn at
 0 .. 2 in it): a Snap Fit across the components cuts the same groove; a point added off the
 part is left out with a note (the same one groove). An empty design: Snap Fit and Lip say
@@ -317,16 +318,24 @@ def other_shown():
 
 
 def refused():
+    from fission180 import plastic_snap_core as core
+
     ps.settle(ps.snap_panel)
     p = ps.snap_panel()
     text = ps.message(p)
-    h.check("Catch Length 1 refused: shorter than the lead-in", "lead-in" in text, text)
-    ps.ok()
+    held = p.options["catch_length"]
+    h.check("Catch Length 1: no refusal", "lead-in" not in text and "⚠" not in text, text)
+    h.check(
+        "held at the smallest that fits (the lead-in ramp)",
+        held > 1 and not core.validate(dict(p.options, catch_length=held)),
+        held,
+    )
+    h.check("the note says so", "1 mm does not fit: limited to" in p.limit_note.text(), p.limit_note.text())
 
 
 def ok_refused():
     p = ps.snap_panel()
-    h.check("OK keeps the dialog open", p is not None)
+    h.check("the dialog is still open", p is not None)
     ps.esc()
 
 

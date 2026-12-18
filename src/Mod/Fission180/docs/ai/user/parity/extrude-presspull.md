@@ -158,16 +158,18 @@ FreeCAD's way; edited in its dialog it keeps its side (the scenario's last three
 older box on the Front plane lies from -10 to 0, its arrow points to -Y, a new height of 15
 gives -15 to 0).
 
-**The AI tools** (`ai/ops/core.py`, also the language of the golden models) keep their own
-documented convention: "XZ (normal -Y)", a positive distance, height or offset goes along
-that normal. Chosen because the same step list must build the same solid as before (golden
-models, saved scripts, an AI's earlier calls), and their documentation states the normal with
-every plane. Two things were done so that this stays true next to the dialogs: the extrude
-op turns its options round on a sketch that a person's Extrude marked Fusion's way
-(`_along_plane_normal`: the step still goes to -Y), and the tools' help text says that a
-number typed in a dialog for a step on XZ has the other sign. The Gear dialog counts its
-thickness Fusion's way since 2026-12-17 (the table above); a gear the AI tools make still
-counts FreeCAD's way.
+**The AI tools** count the Front plane as the dialogs do since 2026-12-18 (Luca: "Yes match
+the dialogs"): their calls are built with the step language's rules 6
+(`ai/ops/step_rules.py`): a sketch's or plane's offset from XZ, an extrude of a sketch on XZ
+(the sketch marked as the Extrude dialog marks it), a Box, Cylinder or Coil height (the
+`"front"` note; the call's x / y stay X / Z), a Gear thickness and a Rib's One Side go to +Y.
+`get_sketch` reports a sketch's own normal as saved (FreeCAD's, -Y on XZ) and, beside it,
+`extrudes_toward`: where a new extrude goes. Auto Timeline hands out plans in the same way
+(`recognize_core.front_plan`). A step that does not say which rules it follows (every golden
+model, every step list written before) still counts along FreeCAD's normal, -Y, so it builds
+what it always built (`_along_plane_normal` keeps turning its options on a marked sketch).
+Checked: `Fission180Tests/headless/ai_front_plane_check.py` (every rules 6 step against the
+dialog's build), golden `sf_front_plane_rules6`.
 
 The report's two other sign cases: "Cylinder Height -8 came out going +8 into the first
 body" was the typed -8 landing in the box of another arrow (the one the mouse rested on);
@@ -204,6 +206,36 @@ overlapping circles moved past each other five times; a 6 x 6 grid with a hole (
 the 18 squares of a checkerboard extruded, the pitch changed four times, then the hole moved
 onto lines and corners six times; the same through Start: Offset's helper; a revolve; a
 design saved without the notes; undo / redo. Unit `test_sketch_area_id_core` (16).
+
+**Curves added later keep the profile (2026-12-18).** Fusion keeps the profiles a step was
+made from when more is drawn in its sketch. So does Fission 180 now:
+- A curve drawn across a picked area (a line, a projected edge) splits it: the step takes
+  all the pieces, so it stays as it was (`sketch_area_id_core.pieces`: pieces that keep the
+  area's own curves on the same side, bounded otherwise only by new curves, adding up to
+  it; before, only the most alike piece was kept, without a word). **Guess**: no source
+  says what Fusion does with a split profile; the person drew more, they did not pick less.
+- A new closed shape is a new area nobody picked: it is not extruded (it never was for a
+  picked area). Open curves, construction curves and projected edges beside it change
+  nothing.
+- A curve around a picked area deleted: the step fails, and the timeline (and the AI's
+  answer) says "A sketch profile it was made from is gone: a curve around it was deleted or
+  changed. Edit it and pick the profile again, or put the curve back." (was FreeCAD's "Sub
+  shape not found: Sketch.?InternalFace2").
+- The AI's extrude of a whole sketch (and Revolve, Sweep, Loft) notes the areas that sketch
+  covers when it is built, holes left out, as the Extrude dialog takes a selected sketch
+  (step rules 5, `ai/ops/step_rules.py`, property `Fission180WholeAreas`). It still links
+  the whole sketch, so its faces and edges come out in the same order as before (the AI's
+  selectors, the documentation's answers). The moment the sketch's curves are no longer the
+  ones noted (a line or a projected edge added, a curve deleted), it takes those areas
+  instead (`sketch_area_id.keep_whole`, followed from then on like a picked area). Before,
+  it extruded the sketch as it was at each compute: an open curve added later broke it
+  ("Wire is not closed": the AI hunt's keyway, with the shaft's edges projected into its
+  sketch; now said in words in the timeline) and a new circle was extruded too. Step lists
+  written before (golden models, older designs) keep the whole sketch.
+
+Tests: `extrude_keeps_profile_check` (headless, 25 checks, `test_extrude_keeps_profile_freecad`),
+unit `test_extrude_keeps_profile_core` (8), scenario `extrude_keeps_profile` (a line across the
+other area, then across the extruded one, with the Line tool; saved and opened again).
 
 ## Picking profiles (wave 7)
 
@@ -245,10 +277,31 @@ is now split back into its areas first (`extrude_prism.unpinched`), also for one
 whose own loops share a side. The dialog was not affected (it takes a sketch's areas). Checks:
 `extrude_taper_picture_check` (two sketches against one, taper +/-5, One Side / Symmetric /
 Two Sides / Join / Cut / thin), goldens `extrude_taper_two_sketches` and
-`extrude_taper_two_sketches_cut`, scenario `extrude_taper_two_sketches`. Still open: an
-**untapered** extrude of such whole sketches is FreeCAD's own Pad, which extrudes the binder's
-face as it is (a solid with a doubled inside wall that OpenCASCADE's check calls
-self-intersecting; three sketches in an L: not valid).
+`extrude_taper_two_sketches_cut`, scenario `extrude_taper_two_sketches`.
+
+Without a taper the same whole sketches went into FreeCAD's own Pad / Pocket as that one face:
+a Pad of 10 faces instead of 6 that OpenCASCADE's check calls self-intersecting (Symmetric and
+Two Sides not even valid, an L of three sketches 14 faces), a Pocket that cut nothing. Now a
+binder that carries several whole sketches keeps each sketch's own lines (MakeFace off), so
+the Pad / Pocket make a face of every loop and stay FreeCAD's own extrude; one whole sketch
+whose own loops share a side (its lines are chained when the sketch is made) is built by
+Fission 180's own extrude feature (`extrude.split_profiles`). A design saved before opens and
+recomputes as it was saved (its binder keeps MakeFace until the extrude is built again, e.g.
+OK in the dialog or a design step that edits it; then it is right). Checks:
+`extrude_whole_sketches_check` (two sketches, an L of three, one sketch; New Body, Join, Cut,
+Intersect, Symmetric, Two Sides, taper, thin; the saved design
+`fixtures/extrude_whole_sketches_v1.FCStd`), goldens `extrude_two_sketches_pocket` and
+`extrude_three_sketches_l`, scenario `extrude_whole_sketches`.
+
+The live picture of a thin extrude shows no picture where a taper leans the walls of two
+touching areas into each other (inside +, centre +/-, outside -): the joined solid has no line
+where each wall's own outline is, so the dialog's exact preview follows on pauses instead
+(`ExtrudePicture.crossing`); walls leaning apart are drawn as before.
+
+A whole sketch picked together with a face or another sketch's area (a script) was left out
+by FreeCAD's Pad (its profile binder held the face and the sketch's lines, and a profile with
+a face is its faces: 1500 mm3 for 2500). The binder now carries that sketch's areas
+(`extrude._binder`, `expand_whole`; 2026-12-18; `extrude_whole_sketches_check`).
 
 ## A taper's holes lean the other way (2026-12-17)
 
@@ -646,6 +699,24 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
     There it is not shown now and the exact preview follows on pauses; where it is shown (a
     cone, a box with rounds along the face, 20 rounded holes) every point lies on the exact
     solid.
+  Fifth pass (same branch, 2026-12-18):
+  - **First exact preview with 100 rounded holes 2.2 s -> 1.4 s, drag steps 1.0 -> 0.7 s**: a
+    face with many holes is made by cutting the holes into its outline (no face maker), the
+    flat faces crossing the pieces are made whole with the pieces' new holes (nothing split,
+    no removeSplitter), one validity check on the whole solid. The result is the very solid of
+    the plain way (volume, faces, edges, every corner: checked).
+  - **Delete Face:** a pocket's floor opens the pocket through (G: Fusion does so) when every
+    wall runs straight back from it; one chamfer of a chain and a boss on a curved face already
+    healed (now tested). Left: one chamfer of a box chamfered on every edge heals with its two
+    corner triangles kept as they were (23372 instead of the 23377.3 of Chamfer on the other
+    11 edges); what Fusion makes of those corners is not known.
+  - **Offset Type Automatic** (known difference, sourced): Fusion's Automatic edits the feature
+    that made the face when it can (an extrude's end face pulled: the extrude is longer, no new
+    step; Autodesk Community "Press pull behavior changed recently", Autodesk support
+    "Press/Pull gives unexpected results in Fusion"). Fission 180's Automatic still adds a
+    Press Pull step there; Modify Existing Feature does what Fusion's Automatic does. Switching
+    was tried and taken back: the Modify path has no limit search, live picture or the same
+    undo, which the Press Pull scenarios rely on (offset_type.py).
   Still open: whether Fusion's Offset Face (not Press Pull) on a fillet face also changes the
   radius is a guess.
 

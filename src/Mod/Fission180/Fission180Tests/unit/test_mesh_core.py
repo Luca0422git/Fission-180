@@ -454,6 +454,36 @@ class RebuildTests(unittest.TestCase):
         volume = mc.signed_volume(new_pts, new_facets)
         self.assertAlmostEqual(volume, mc.signed_volume(pts, facets), delta=60.0)
 
+    def test_boxes_touching_along_an_edge_come_back_closed(self):
+        """Two boxes that touch only along one edge: the rebuilt cells touch along an edge
+        too, and four faces shared it (FreeCAD then dropped faces: Make Closed Mesh on a
+        rough scan left 8 open edges). Each solid now has its own copy of the edge."""
+        a_pts, a_facets = box(0, 0, 0, 10, 10, 10)
+        b_pts, b_facets = box(10, 10, 0, 20, 20, 10)
+        pts = a_pts + b_pts
+        facets = a_facets + [tuple(v + len(a_pts) for v in f) for f in b_facets]
+        for kind in ("Blocky", "Accurate", "Preserve Sharp Edges"):
+            new_pts, new_facets = mc.rebuild(pts, facets, 32, kind)
+            self.assertTrue(closed(new_facets), kind)
+            self.assertEqual(len(set(new_pts)), len(new_pts), kind)
+            self.assertEqual(mc.orientation_conflicts(new_facets), 0, kind)
+            self.assertAlmostEqual(mc.signed_volume(new_pts, new_facets), 2000.0, delta=40.0)
+
+    def test_split_shared_edges_pairs_each_solid(self):
+        """The split on its own: the edge's four faces paired by solid, nothing else moved."""
+        a_pts, a_facets = box(0, 0, 0, 1, 1, 1)
+        b_pts, b_facets = box(1, 1, 0, 2, 2, 1)
+        pts = a_pts + b_pts
+        facets = a_facets + [tuple(v + len(a_pts) for v in f) for f in b_facets]
+        # weld b's copy of the shared edge onto a's: (1,1,0) and (1,1,1)
+        weld = {pts.index(p, len(a_pts)): pts.index(p) for p in ((1, 1, 0), (1, 1, 1))}
+        facets = [tuple(weld.get(v, v) for v in f) for f in facets]
+        self.assertTrue(mc.non_manifold_edges(facets))
+        new_pts, new_facets = mc.split_shared_edges(pts, facets, 1e-6)
+        self.assertTrue(closed(new_facets))
+        self.assertEqual(len(new_pts), len(pts) + 2)
+        self.assertAlmostEqual(mc.signed_volume(new_pts, new_facets), 2.0, places=4)
+
     def test_a_flat_surface_has_no_inside(self):
         facets = [(0, 1, 2), (0, 2, 3)]
         pts = [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)]

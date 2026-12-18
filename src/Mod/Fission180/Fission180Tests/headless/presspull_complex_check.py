@@ -294,7 +294,7 @@ def check_rounds():
     _print(time.time() - start < 1.0, "corner balls alone: refused at once")
 
 
-def check_many(limit_first=2.6, limit_again=1.5):
+def check_many(limit_first=2.0, limit_again=0.9):
     holes = plate()
     walls = [f for f in holes.Faces if _kind(f) == "Cylinder"]
     _print(len(walls) == 100, "plate: 100 holes")
@@ -321,6 +321,31 @@ def check_many(limit_first=2.6, limit_again=1.5):
     _run("100 rounded holes +0.45 (next step)", rounded, walls, 0.45, want, 206, limit=limit_again)
     want = 200 * 200 * 10 - 100 * (math.pi * 2.4**2 * 10 + ring_volume(2.4, 1.0))
     _run("100 rounded holes +0.6 (past it)", rounded, walls, 0.6, want, 206, limit=limit_first)
+    # piece by piece and made from faces, the very same solid as the whole part the plain way
+    for d in (0.5, -0.5):
+        try:
+            quick = pp.press_pull(rounded, walls, d)
+            keep = presspull_local.press_pull
+            presspull_local.press_pull = lambda *a, **k: None
+            try:
+                plain = pp.press_pull(rounded, walls, d)
+            finally:
+                presspull_local.press_pull = keep
+
+            def corners(shape):
+                return sorted((round(v.X, 6), round(v.Y, 6), round(v.Z, 6)) for v in shape.Vertexes)
+
+            _print(
+                abs(quick.Volume - plain.Volume) < 1e-6
+                and len(quick.Faces) == len(plain.Faces)
+                and len(quick.Edges) == len(plain.Edges)
+                and corners(quick) == corners(plain)
+                and sorted(_kind(f) for f in quick.Faces) == sorted(_kind(f) for f in plain.Faces),
+                "100 rounded holes %+g: piece by piece = the plain way (volume, faces, edges,"
+                " every corner)" % d,
+            )
+        except Exception as exc:
+            _print(False, "100 rounded holes %+g, both ways: %s" % (d, exc))
     top = [f for f in rounded.Faces if _kind(f) == "Plane" and f.CenterOfMass.z > 9.9]
     want = 200 * 200 * 12 - 100 * (math.pi * 9 * 12 + ring_volume(3.0, 1.0))
     _run(
@@ -578,6 +603,56 @@ def check_delete():
     )
 
 
+def check_delete_more():
+    """Delete Face, more cases Fusion heals: a pocket's floor (it opens through: G), one
+    chamfer of a chamfer chain (that edge sharp, the others chamfered: the same as Chamfer on
+    the other edges), a boss on a curved face (the curved face is whole again)."""
+    from fission180 import delete
+
+    box = Part.makeBox(40, 30, 20)
+    pocket = box.cut(Part.makeBox(10, 10, 5, V(15, 10, 15)))
+    floor = [f for f in pocket.Faces if _kind(f) == "Plane" and abs(f.CenterOfMass.z - 15) < 1e-9]
+    _tool(
+        "delete a pocket's floor: it opens through",
+        lambda n: delete.heal(pocket, floor),
+        24000 - 10 * 10 * 20,
+        10,
+    )
+
+    def top_edge(e):
+        return all(abs(v.Point.z - 20) < 1e-9 for v in e.Vertexes)
+
+    chain = box.makeChamfer(2, [e for e in box.Edges if top_edge(e)])
+    right = [
+        f
+        for f in chain.Faces
+        if _kind(f) == "Plane" and 0.1 < abs(f.normalAt(0, 0).z) < 0.99 and f.CenterOfMass.x > 39
+    ]
+    others = [
+        e
+        for e in box.Edges
+        if top_edge(e) and not all(abs(v.Point.x - 40) < 1e-9 for v in e.Vertexes)
+    ]
+    reference = box.makeChamfer(2, others)
+    _tool(
+        "delete one chamfer of a chain",
+        lambda n: delete.heal(chain, right),
+        reference.Volume,
+        len(reference.Faces),
+    )
+    cylinder = Part.makeCylinder(20, 40)
+    with_boss = cylinder.fuse(Part.makeCylinder(4, 10, V(15, 0, 20), V(1, 0, 0))).removeSplitter()
+    boss = [
+        f
+        for f in with_boss.Faces
+        if f.CenterOfMass.x > 19.5
+        and not (_kind(f) == "Cylinder" and abs(f.Surface.Radius - 20) < 1e-6)
+    ]
+    _tool(
+        "delete a boss on a curved face", lambda n: delete.heal(with_boss, boss), cylinder.Volume, 3
+    )
+
+
 def check_live():
     """Press Pull's live picture against the exact result: shown only where every point of it
     lies on the exact solid (1e-4 mm); where its points cannot follow (a tangent neighbour,
@@ -669,6 +744,7 @@ def main():
         check_tangent,
         check_face_tools,
         check_delete,
+        check_delete_more,
         check_live,
         check_many,
     ):

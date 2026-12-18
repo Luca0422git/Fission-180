@@ -456,6 +456,7 @@ DRAWING [in=tab:drawing]
   CREATE
     Base View
     Projected View
+    Auxiliary View
     Section View
     Detail View
     Break View

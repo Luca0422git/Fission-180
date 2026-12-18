@@ -886,8 +886,10 @@ SESSION = [
     {
         "tool": "rib",
         "args": {"curves": "$s_rib", "thickness": 2},
+        # (the rib fills the corner's triangle, 20 x 20 / 2 = 200 mm2, 2 thick: 400 exactly;
+        # the upper end allows float noise above it)
         "check": _volume_between(
-            "gusset", 20 * (40 * 5 + 5 * 35) + 1, 20 * (40 * 5 + 5 * 35) + 400
+            "gusset", 20 * (40 * 5 + 5 * 35) + 1, 20 * (40 * 5 + 5 * 35) + 400 + 1e-6
         ),
     },
     {

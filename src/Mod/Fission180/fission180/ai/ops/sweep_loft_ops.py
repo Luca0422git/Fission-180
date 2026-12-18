@@ -102,8 +102,9 @@ def op_sf_curves(self, step):
     sketch = self.body.newObject("Sketcher::SketchObject", step["id"])
     sketch.AttachmentSupport = (self._origin(_PLANE_ROLE[step["plane"]]), [""])
     sketch.MapMode = "FlatFace"
-    if step.get("offset"):
-        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, step["offset"]), App.Rotation())
+    if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
+        offset = step_rules.offset_along(step, step["plane"], step["offset"])
+        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
     draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"])
     self.objects[step["id"]] = sketch
     self.ops[step["id"]] = "sf_curves"
@@ -216,6 +217,7 @@ def op_sf_sweep(self, step):
         feature = sweep.make(profiles, path, options, rail, step["id"])
     except (sweep.SweepError, curves.CurveError) as exc:
         raise BuildError("%s: %s" % (where, exc))
+    step_rules.keep_whole(step, feature)  # (rules 5: its areas, once more is drawn)
     return _settle(self, step, feature, sweep.owner_body)
 
 
@@ -304,6 +306,7 @@ def op_sf_loft(self, step):
         feature = loft.make(profiles, options, rails, line, step["id"])
     except (loft.LoftError, curves.CurveError) as exc:
         raise BuildError("%s: %s" % (where, exc))
+    step_rules.keep_whole(step, feature)  # (rules 5: its areas, once more is drawn)
     return _settle(self, step, feature, loft.owner_body)
 
 
@@ -348,6 +351,11 @@ def op_sf_rib(self, step):
     where = "sf_rib %r" % step["id"]
     refs = curves_of(self, step["curves"], where)
     options = {k: step[k] for k in RIB_KEYS if k in step}
+    if step_rules.front(step) and refs:
+        # (rules 6: One Side on a Front plane sketch goes +Y, as the Rib dialog marks it)
+        from fission180 import extrude
+
+        extrude.adopt_fusion_side(refs[0][0])
     if "pull" in step:
         options["pull"] = _rib_pull(self, step["pull"], where)
     try:

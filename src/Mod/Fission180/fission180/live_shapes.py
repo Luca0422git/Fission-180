@@ -634,12 +634,20 @@ class ExtrudePicture(Mesh):
         self.taper_exact = True  # (_face: False for an outline a taper is not drawn exactly on)
         self._segments = []  # (segment, change per unit offset) of every outline polyline
         self._rims = []  # (end, first line point, count, face) of the ends' outline polylines
+        self._face_lines = []  # (first, end) polyline numbers of each face
         bands = list(bands) if bands is not None else [None] * len(faces)
         for index, face in enumerate(faces):
+            first = len(self.lines)
             self._face(face, bands[index] if index < len(bands) else None, index)
+            self._face_lines.append((first, len(self.lines)))
         self.reach = core.turn_over_range(self._segments)
         self._segments = None
         self.compile()
+        try:
+            self.crossing = self._walls_cross()
+        except Exception as exc:  # (on any doubt no picture of a taper: never a wrong one)
+            warn("extrude picture: walls not compared: %s" % exc)
+            self.crossing = {1: len(faces) > 1, -1: len(faces) > 1}
 
     def _outward(self, face, edge, hole=False):
         """A function p -> the in-plane normal at p on this edge pointing away from what its
@@ -893,20 +901,99 @@ class ExtrudePicture(Mesh):
             return False
         if abs(o0) < 1e-12 and abs(o1) < 1e-12:
             return True
-        if not self.taper_exact:
+        if not self.taper_exact or self._crosses((o0, o1)):
             return False
         lo, hi = self.reach
         return all(lo < o < hi for o in (o0, o1))
 
     def shows(self, values):
-        """False for a taper on an outline it is not drawn exactly on (taper_exact): no
-        picture. An offset past `reach` (a piece of the outline shrinks to nothing: past what
-        the profile can take) is shown stopped at it (fits, live_stop.Stop)."""
+        """False for a taper on an outline it is not drawn exactly on (taper_exact), or one
+        that leans two faces' walls into each other (crossing): no picture. An offset past
+        `reach` (a piece of the outline shrinks to nothing: past what the profile can take) is
+        shown stopped at it (fits, live_stop.Stop)."""
         try:
             (_a0, o0), (_a1, o1), _start = self._ends(values)
         except Exception:
             return False
-        return self.taper_exact or (abs(o0) < 1e-12 and abs(o1) < 1e-12)
+        if abs(o0) < 1e-12 and abs(o1) < 1e-12:
+            return True
+        return self.taper_exact and not self._crosses((o0, o1))
+
+    def _crosses(self, offsets):
+        crossing = getattr(self, "crossing", None) or {}
+        return any(abs(o) > 1e-12 and crossing.get(1 if o > 0 else -1) for o in offsets)
+
+    def _walls_cross(self):
+        """{1: crossing, -1: crossing}: True when a taper of that sign leans the walls of two
+        faces into each other, so that a line of one face's outline lies inside the other face
+        (two touching areas of a thin extrude: inside +, centre +/-, outside -). The joined
+        solid has no line there and its corner lines run through the other wall (until
+        2026-12-17 such a picture drew them: extrude_taper_picture_check). Tried with a small
+        offset of each sign at the far end; the faces are moved apart, never through each
+        other, by the other sign or not at all."""
+        found = {1: False, -1: False}
+        if len(self._face_lines) < 2:
+            return found
+        n = self.normal
+        u = core.unit(core.cross(n, (1.0, 0.0, 0.0) if abs(n[0]) < 0.9 else (0.0, 1.0, 0.0)))
+        v = core.cross(n, u)
+        eps = max(1e-3 * self.size, 1e-3)
+        margin = 0.1 * eps
+        for sign in (1, -1):
+            _faces, lines = self.points_at({"ends": [(0.0, 0.0), (1.0, sign * eps)], "start": 0.0})
+            outlines = []  # per face: its far end's segments in the plane, and their box
+            for first, end in self._face_lines:
+                segs, at = [], sum(self.lines[:first])
+                for k in range(first, end):
+                    count = self.lines[k]
+                    if all(g == self.END1 for g in self.lg[at : at + count]):
+                        flat = [(core.dot(q, u), core.dot(q, v)) for q in lines[at : at + count]]
+                        segs += list(zip(flat, flat[1:]))
+                    at += count
+                xs = [c[0] for s in segs for c in s] or [0.0]
+                ys = [c[1] for s in segs for c in s] or [0.0]
+                outlines.append((segs, (min(xs), max(xs), min(ys), max(ys))))
+            for i, (segs_i, box_i) in enumerate(outlines):
+                for j, (segs_j, box_j) in enumerate(outlines):
+                    if i == j or not segs_i or not segs_j or not _boxes_meet(box_i, box_j, margin):
+                        continue
+                    points = [p for s in segs_i for p in (s[0], _mid(s))]
+                    if any(_strictly_inside(p, segs_j, margin) for p in points):
+                        found[sign] = True
+                        break
+                if found[sign]:
+                    break
+        return found
+
+
+def _boxes_meet(a, b, margin):
+    return (
+        a[0] <= b[1] + margin
+        and b[0] <= a[1] + margin
+        and a[2] <= b[3] + margin
+        and b[2] <= a[3] + margin
+    )
+
+
+def _mid(segment):
+    (x0, y0), (x1, y1) = segment
+    return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+
+
+def _strictly_inside(p, segments, margin):
+    """True when the point lies inside the region the segments bound (even-odd, holes count)
+    and further than `margin` from every one of them."""
+    x, y = p
+    inside = False
+    for (x0, y0), (x1, y1) in segments:
+        dx, dy = x1 - x0, y1 - y0
+        length = dx * dx + dy * dy
+        t = 0.0 if length < 1e-30 else max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / length))
+        if (x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2 <= margin * margin:
+            return False
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * dx / dy:
+            inside = not inside
+    return inside
 
 
 def extrude_ends(options, start=0.0):

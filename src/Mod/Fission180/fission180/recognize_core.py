@@ -9,7 +9,9 @@ Fusion user builds a part: base shape, cuts and bosses, holes, patterns, chamfer
 Conventions (the same as fission180/ai/catalog and fission180/ai/ops):
   * Lengths in mm, angles in degrees.
   * The origin planes: XY (sketch x/y = X/Y, normal +Z), XZ (x/y = X/Z, normal -Y), YZ (x/y =
-    Y/Z, normal +X); a sketch's offset moves it along that normal.
+    Y/Z, normal +X); a sketch's offset moves it along that normal. That is how this module
+    reads a part; the plan and the features it hands out count XZ the AI tools' way since
+    their step rules 6 (plus is +Y, as in the dialogs): front_plan, front_offsets.
   * A 2D loop is a list of segments, each a dict: {"kind": "line", "a": (x, y), "b": (x, y)},
     {"kind": "arc", "c": (cx, cy), "r": r, "a": start, "b": end, "ccw": bool} (the loop runs
     from a to b, counter-clockwise or not) or {"kind": "circle", "c": (cx, cy), "r": r} (a
@@ -844,6 +846,77 @@ def order_key(kind):
 def ordered(features):
     """Features sorted into Fusion's order (stable within one kind)."""
     return sorted(features, key=lambda f: order_key(f["kind"]))
+
+
+# -- the AI tools' rules on the Front plane ------------------------------------------------------
+def front_plan(steps):
+    """The plan as the AI tools build it now (their step rules 6, fission180/ai/ops/
+    step_rules.py: on the XZ plane a plus counts +Y, away from someone looking at the front,
+    as the dialogs count). This module reads the part with XZ's normal -Y (PLANES); here
+    the plan's numbers are turned to the tools' way, building the same solid: a sketch's
+    offset from XZ changes its sign (also in its "why"), and an extrude of a sketch drawn on
+    XZ (not on a face) goes the other way round: one side flips, two sides swap. Returns
+    new steps (the given ones are not changed)."""
+    on_xz = set()
+    out = []
+    for step in steps:
+        step = dict(step)
+        args = dict(step.get("args") or {})
+        tool = step.get("tool")
+        if tool == "create_sketch" and args.get("plane") == "XZ" and "on" not in args:
+            if "face" not in args and step.get("id"):
+                on_xz.add(step["id"])
+            if args.get("offset"):
+                old = float(args["offset"])
+                args["offset"] = snap(-old)
+                if isinstance(step.get("why"), str):
+                    step["why"] = step["why"].replace(
+                        " at %s mm" % fmt(old), " at %s mm" % fmt(-old)
+                    )
+        elif tool == "extrude" and args.get("profile") in on_xz:
+            args = turned_extrude(args)
+        step["args"] = args
+        out.append(step)
+    return out
+
+
+def turned_extrude(args):
+    """Extrude arguments that build the same solid from a sketch whose normal is turned
+    round: one side (and Through All) flips, two sides swap their values, symmetric stays;
+    a start offset changes its sign."""
+    args = dict(args)
+    direction = args.get("direction", "one_side")
+    if direction == "two_sides":
+        for a, b in (("distance", "distance2"), ("taper", "taper2")):
+            if a in args or b in args:
+                first, second = args.get(a), args.get(b)
+                args.pop(a, None)
+                args.pop(b, None)
+                if second is not None:
+                    args[a] = second
+                if first is not None:
+                    args[b] = first
+    elif direction != "symmetric":
+        if args.get("flip"):
+            args.pop("flip")
+        else:
+            args["flip"] = True
+    if args.get("start_offset"):
+        args["start_offset"] = snap(-float(args["start_offset"]))
+    return args
+
+
+def front_offsets(item):
+    """Feature descriptions in the tools' way (front_plan): every "offset" next to "plane":
+    "XZ" changes its sign, in nested lists and dicts too. Returns a new item."""
+    if isinstance(item, list):
+        return [front_offsets(x) for x in item]
+    if not isinstance(item, dict):
+        return item
+    out = {k: front_offsets(v) for k, v in item.items()}
+    if out.get("plane") == "XZ" and isinstance(out.get("offset"), (int, float)):
+        out["offset"] = snap(-float(out["offset"]))
+    return out
 
 
 def check_plan(steps, validate):

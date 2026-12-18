@@ -22,6 +22,7 @@ Press Pull moves the faces as before.
 """
 
 import math
+from . import merge_faces
 
 TOL = 1e-6
 ANGLE = math.radians(2.0)  # two faces this close in direction meet smoothly
@@ -353,7 +354,7 @@ def _take_off(base, index, blends):
         out = out.fuse(add[0].multiFuse(add[1:]) if len(add) > 1 else add[0])
     if remove:
         out = out.cut(remove[0].multiFuse(remove[1:]) if len(remove) > 1 else remove[0])
-    return out.removeSplitter()
+    return merge_faces.refined(out)
 
 
 def _corner(box):
@@ -511,7 +512,7 @@ def press_pull(base, faces, distance, move, refine=True):
         if shape.isNull():
             return None
         if refine:
-            shape = shape.removeSplitter()
+            shape = merge_faces.refined(shape)
     if len(shape.Solids) != len(base.Solids):
         return None
     return shape  # (presspull_core.check_result checks it is valid)
@@ -634,7 +635,7 @@ def change_radius(base, faces, distance, refine=True):
         if shape.isNull() or not shape.isValid():
             return None
         if refine:
-            shape = shape.removeSplitter()
+            shape = merge_faces.refined(shape)
     if len(shape.Solids) != len(base.Solids):
         return None
     return shape

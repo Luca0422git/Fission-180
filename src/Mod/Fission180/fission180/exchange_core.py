@@ -40,6 +40,9 @@ INSERT = "insert"
 STEP_EXTENSIONS = (".step", ".stp")
 IGES_EXTENSIONS = (".iges", ".igs")
 CAD_EXTENSIONS = STEP_EXTENSIONS + IGES_EXTENSIONS
+# File > Open (and Home's Open) of a mesh file: a new design holding it as a mesh body (Fusion
+# opens an uploaded STL or OBJ as a design; insert / export hunt, 2026-12-18: they were refused)
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf")
 DESIGN_EXTENSION = ".fcstd"
 NOT_READ = {
     ".sat": "SAT (ACIS) files need Autodesk's or Spatial's kernel; FreeCAD cannot read them. "
@@ -70,19 +73,22 @@ def node(name, kind, key=None, link=None, pieces=None, children=None, place=None
 
 
 def file_kind(path):
-    """'step', 'iges', 'design' or the reason the file cannot be opened (ExchangeError)."""
+    """'step', 'iges', 'mesh', 'design' or the reason the file cannot be opened
+    (ExchangeError)."""
     ext = _ext(path)
     if ext in STEP_EXTENSIONS:
         return "step"
     if ext in IGES_EXTENSIONS:
         return "iges"
+    if ext in MESH_EXTENSIONS:
+        return "mesh"
     if ext == DESIGN_EXTENSION:
         return "design"
     if ext in NOT_READ:
         raise ExchangeError(NOT_READ[ext])
     raise ExchangeError(
-        "Fission 180 opens designs (.FCStd), STEP (.step, .stp) and IGES (.iges, .igs) files%s."
-        % ((", not %s" % ext) if ext else "")
+        "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs) and mesh "
+        "(.stl, .obj, .3mf) files%s." % ((", not %s" % ext) if ext else "")
     )
 
 
@@ -174,9 +180,13 @@ EXPORT_TYPES = [
     ("USDZ", ".usdz", "usdz"),  # (wave 7) Fusion's File > Export > USDZ, for AR
     ("DXF", ".dxf", "dxf"),
     ("DWG", ".dwg", "dwg"),
+    # Fusion's first type, its archive (.f3d): the whole design with its timeline, sketches,
+    # parameters and hidden bodies, in one file to send. Fission 180's is its design file.
+    ("Fission 180 Design", ".FCStd", "design"),
 ]
 CAD_KINDS = ("step", "iges")
 FLAT_KINDS = ("dxf", "dwg")
+DESIGN_KINDS = ("design",)
 
 DWG_NONE = (
     "DWG needs a free converter that is not installed: LibreDWG (dxf2dwg), the ODA File "

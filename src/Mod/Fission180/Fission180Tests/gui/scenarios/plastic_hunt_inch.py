@@ -4,7 +4,9 @@ boxes show inches, so what they say about a size must be in inches too, not in m
 
 The enclosure of plastic_boss (60 x 40 x 20 mm shelled 2, its lid, the boss points), the
 design switched to inches. Boss: click the points' row, Side 1, Hole Diameter 1 (inch: wider
-than the boss): the refusal names the sizes in inches. Esc.
+than the boss): held at the largest that fits, the note in inches (it was refused, the sizes
+in mm, before 2026-12-18); Major Tip Radius 0.02 in on a counterbore drafted 5 degrees (no
+radius fits there): the refusal's sizes in inches. Esc.
 """
 
 import FreeCAD as App
@@ -49,9 +51,21 @@ def huge_hole():
 def refused_in_inches():
     p = ps.boss_panel()
     ps.settle(p)
+    note = p.limit_note.text() if p else ""
+    h.check("too wide a hole: held, said in inches", "1 in does not fit: limited to" in note and " mm" not in note, note)
+    ps.type_into(p.side_widgets[1]["hole_diameter"].widget, "0.134")
+    ps.settle(p)
+    ps.type_into(p.side_widgets[1]["major_draft"].widget, "5")
+    ps.settle(p)
+    ps.type_into(p.side_widgets[1]["major_tip_radius"].widget, "0.02")
+
+
+def mouth_refused_in_inches():
+    p = ps.boss_panel()
+    ps.settle(p)
     text = p.message.text() if p else ""
-    h.check("too wide a hole explained", "smaller than the outer diameter" in text, text)
-    h.check("the sizes said in inches, as the boxes show them", " in)" in text and " mm" not in text, text)
+    h.check("a rounded drafted mouth refused, said why", "Major Draft" in text, text)
+    h.check("no millimetres in the dialog's words", " mm" not in text + p.limit_note.text(), text)
 
 
 def esc():
@@ -64,6 +78,16 @@ def closed():
 
 h.run(
     "plastic_hunt_inch",
-    [setup, start_boss, click_sketch_row, side1_tab, huge_hole, refused_in_inches, esc, closed],
+    [
+        setup,
+        start_boss,
+        click_sketch_row,
+        side1_tab,
+        huge_hole,
+        refused_in_inches,
+        mouth_refused_in_inches,
+        esc,
+        closed,
+    ],
     paced_by="state",
 )

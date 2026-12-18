@@ -837,6 +837,9 @@ def _finish_other_design_dialog(doc):
             alive = current_dialog.doc.Name in App.listDocuments()
         except Exception:
             alive = False
+        keep = getattr(current_dialog, "keep_writing", None)
+        if alive and callable(keep) and keep():
+            return  # (Publish Video: the dialog went, its video goes on being written)
         if alive:
             current_dialog.reject()
         else:

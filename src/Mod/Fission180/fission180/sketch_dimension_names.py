@@ -10,13 +10,14 @@ curves it holds, by the curves' own ids (which stay when curves before them go),
 fingerprint Favorites use for a starred dimension.
 
 - A dimension the person named (FreeCAD's constraint Name) keeps that name.
-- A sketch with dimensions whose names were never kept (made before this, or by a script)
-  gets the names it showed until now (d + its place + 1): nothing anyone saw, or a formula
-  or a favourite used, is renamed. Two such sketches can both have a d5: Change Parameters
-  then shows "d5 (Sketch 2)" and a formula must say which (parameters.dimension_entries).
+- A sketch of a design saved before names were kept (never kept, there as the design is
+  opened: model_names.keep_all(opening=True)) gets the names it showed until then (d + its
+  place + 1): nothing anyone saw, or a formula or a favourite used, is renamed. Two such
+  sketches can both have a d5: Change Parameters then shows "d5 (Sketch 2)" and a formula
+  must say which (parameters.dimension_entries).
 - Every other new dimension gets the next number of the whole design (Fusion numbers its
-  d-names across the design): one more than the highest d-number any sketch uses, so a
-  deleted dimension's number is not given out again.
+  model parameters across the design), from the design's counter (COUNTER, shared with the
+  sizes of its steps: model_names), so a deleted dimension's number is not given again.
 - A dimension made again on the same curves (or brought back by undo) gets its old name
   back: it is found by what it is (Fusion would number it anew; **Guess** that this is
   fine, an undo must bring the old name back anyway).
@@ -99,9 +100,11 @@ def _sketches(doc):
         return []
 
 
-def _work_out(sketch, top=0):
+def _work_out(sketch, top=0, old=False):
     """({index: name} of every dimension of `sketch`, {key: name} to keep). `top`: the
-    highest d-number the design's other sketches use (new dimensions go above it)."""
+    highest d-number the design's other sketches use (new dimensions go above it). `old`: a
+    sketch of a design saved before names were kept, never kept since: its dimensions keep
+    the names they showed (d + place)."""
     stored = _stored(sketch)
     try:
         constraints = list(sketch.Constraints)
@@ -122,14 +125,15 @@ def _work_out(sketch, top=0):
             taken.add(name)
         else:
             new.append((i, key))
-    old = stored is None and bool(keys)  # (never kept, with dimensions: the names it showed)
+    old = old and stored is None and bool(keys)  # (the names it showed before)
     top = max([top] + [_number(n) for n in used])
+    reserved = _reserved(sketch.Document) if new else set()
     for i, key in new:
         name = "d%d" % (i + 1)
         if not old or name in used or name in taken:
             top += 1
             name = "d%d" % top
-            while name in used or name in taken:
+            while name in used or name in taken or name in reserved:
                 top += 1
                 name = "d%d" % top
         else:
@@ -140,39 +144,81 @@ def _work_out(sketch, top=0):
     return out, kept
 
 
+# -- the design's counter (Fusion gives every model parameter the next d-number, once) -------
+# In the design's Meta: the highest d-number of a parameter deleted since (model_names.watch).
+# The next number is one more than this and every number in use, so a deleted parameter's
+# number is not given again. (Not raised as numbers are given: a name kept inside an undo
+# step that is then cancelled goes with it, and is given the same way again.)
+COUNTER = "Fission180DimensionTop"
+
+
+def counter(doc):
+    """The highest d-number of a deleted parameter of the design (0 when none)."""
+    try:
+        return int(doc.Meta.get(COUNTER, "0") or 0)
+    except Exception:
+        return 0
+
+
+def bump(doc, top):
+    """Raise the design's counter to `top` (never lowers it: a deleted parameter's number is
+    not given out again)."""
+    try:
+        if top > counter(doc):
+            meta = dict(doc.Meta)
+            meta[COUNTER] = str(int(top))
+            doc.Meta = meta
+    except Exception:
+        pass
+
+
+def feature_numbers(doc):
+    """The d-numbers kept on the design's steps (model_names: an Extrude's distance...)."""
+    out = []
+    try:
+        for obj in doc.Objects:
+            if obj.TypeId.startswith("Sketcher::SketchObject") or PROP not in obj.PropertiesList:
+                continue
+            out.extend(_number(n) for n in dict(getattr(obj, PROP)).values())
+    except Exception:
+        pass
+    return out
+
+
+def _reserved(doc):
+    """The design's user parameter names (a new d-number skips them)."""
+    try:
+        from . import parameters
+
+        return set(parameters.user_names(doc))
+    except Exception:
+        return set()
+
+
 def doc_names(doc):
-    """{sketch name: {constraint index: name}} for every sketch of the design."""
+    """{sketch name: {constraint index: name}} for every sketch of the design: the names
+    kept, and for dimensions not kept yet the numbers they will be kept under (the next ones
+    of the design, in the timeline's order)."""
     sketches = _sketches(doc)
-    shown = {}
+    top = max([counter(doc)] + feature_numbers(doc))
     for sketch in sketches:
-        if _stored(sketch) is not None or not _keys(sketch):
-            continue
-        shown[sketch.Name] = _work_out(sketch)[0]  # (an old sketch: the names it showed)
-    top = 0
-    for sketch in sketches:
-        stored = _stored(sketch) or {}
-        numbers = [_number(n) for n in stored.values()]
-        numbers += [_number(n) for n in shown.get(sketch.Name, {}).values()]
-        top = max([top] + numbers)
+        top = max([top] + [_number(n) for n in (_stored(sketch) or {}).values()])
     out = {}
     for sketch in sketches:
-        out[sketch.Name] = shown.get(sketch.Name) or _work_out(sketch, top)[0]
+        found = _work_out(sketch, top)[0]
+        out[sketch.Name] = found
+        top = max([top] + [_number(n) for n in found.values()])
     return out
 
 
 def _others_top(sketch):
-    """The highest d-number the design's other sketches use (kept or shown)."""
+    """The highest d-number the design gave out, or its other sketches and its steps keep."""
     top = 0
     try:
+        top = max([counter(sketch.Document)] + feature_numbers(sketch.Document))
         for other in _sketches(sketch.Document):
-            if other is sketch:
-                continue
-            stored = _stored(other)
-            if stored is not None:
-                names = stored.values()
-            else:
-                names = _work_out(other)[0].values()
-            top = max([top] + [_number(n) for n in names])
+            if other is not sketch:
+                top = max([top] + [_number(n) for n in (_stored(other) or {}).values()])
     except Exception:
         pass
     return top
@@ -192,14 +238,17 @@ def name_of(sketch, index):
     return names(sketch).get(index)
 
 
-def keep(sketch):
-    """Keep the names of the dimensions that have none kept yet (see the module's text); a
-    sketch with no dimension yet is marked as one whose dimensions get the design's numbers.
-    True when something was written. The design is not marked as changed by it. Never
-    raises."""
+def keep(sketch, old=False, top=None):
+    """Keep the names of the dimensions that have none kept yet (see the module's text).
+    `old`: the sketch was in the design as it was opened (model_names.keep_all): never kept,
+    its dimensions keep the names they showed. `top`: the highest d-number of the rest of
+    the design when the caller knows it (_others_top). True when something was written. The
+    design is not marked as changed by it. Never raises."""
     try:
         stored = _stored(sketch)
-        _out, wanted = _work_out(sketch, _others_top(sketch))
+        if top is None:
+            top = _others_top(sketch)
+        _out, wanted = _work_out(sketch, top, old)
         if stored is not None and wanted == stored:
             return False
         gdoc = _gui_doc(sketch.Document)

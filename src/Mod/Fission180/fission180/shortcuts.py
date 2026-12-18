@@ -21,6 +21,7 @@ import stat
 from . import config, log, warn
 
 _bound = {}  # normalised key -> (command name, QShortcut)
+REPEATING = ("Std_Undo", "Std_Redo")  # the only keys that go on while held
 _parked = {}  # FreeCAD command -> the shortcut it had before
 # QActions of FreeCAD's that hold one of Fission 180's keys without being a command with a
 # shortcut of its own (Freeze View's Shift+F is an entry of the Std_FreezeViews group): two
@@ -182,6 +183,11 @@ def apply():
             continue
         shortcut = QtGui.QShortcut(QtGui.QKeySequence(key), main)
         shortcut.setContext(QtCore.Qt.WindowShortcut)
+        # A key held a moment too long repeats (the keyboard's auto-repeat): E held opened
+        # Extrude again and again, each time dropping the dialog before and with it the face
+        # selected for it ("Pick a profile first", hunt_undo). A tool opens once per press;
+        # only Undo and Redo go on while held, as everywhere.
+        shortcut.setAutoRepeat(name in REPEATING)
         shortcut.activated.connect(lambda n=name: _run(n))
         _bound[normalise(key)] = (name, shortcut)
     log("shortcuts bound: %d, FreeCAD keys parked: %d" % (len(_bound), len(_parked)))
