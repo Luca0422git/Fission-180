@@ -79,6 +79,10 @@ from the sandbox.
 | 11 | Delete in use | Refused in red with what uses it (other parameters, steps by their timeline names) | `book_params_dialog` G |
 | 12 | Rename | Type over the name; every formula follows (`renameProperty`), the row keeps its place | `book_params_dialog` F |
 | 13 | Modal | Modal, one undo step, Cancel puts everything back | `book_params_dialog` I |
+| 3b | A unit changed while the parameter is used | A unit of the same kind (mm to in) only rewrites it; another kind (a length made an angle or a number) while a step or another parameter uses it is refused in red, naming what uses it, as Delete is (2026-12-18: the dialog took it and the Extrude using it broke without a word; **Guess**: Fusion's exact refusal text) | `book_params_dialog` G; headless `inspect_construct_hunt_check` B |
+| 2b | A starred sketch dimension keeps its star | Favorites remember what a starred dimension is (its type and the curves it holds), so a constraint deleted before it no longer moves the star onto the next number (2026-12-18) | headless `inspect_construct_hunt_check` D |
+| 14c | Model parameter names stay (Fusion's d-names) | A sketch's dimensions keep their names (d5, d6) when an earlier one is deleted (they went by place: d6 became d5); kept with the sketch (`sketch_dimension_names`: a hidden map against the dimension's type and curves), written when the sketch is opened and after each change in it, when Change Parameters opens and before the AI deletes constraints; a new dimension gets the next number; an old sketch keeps the names it showed. Fusion numbers d-names across the whole design; Fission 180 per sketch, as before (changing that would rename what older designs show). A dimension made again on the same curves gets its old name back (**Guess**) | scenario `measure_round_dimension_names` B, headless `inspect_construct_hunt_check` G |
+| 11b | What uses a parameter | Named as the timeline names it: a construction plane's formula lives on its hidden helper ("Plane1 frame"), the refusals now say "Plane 1" | headless `inspect_construct_hunt_check` E |
 | 14 | Model parameters | Grouped by step, in the design's units, including Offset Plane, Coil, Thread, Hole, patterns, primitives (every number a step shows) | `book_params_units` F; `parameters_check.py` |
 | 14b | An inch design is inch everywhere | Sketch grid and snap from 1 in, drag steps 0.1 in, the adaptive layout grid in round inches, tooltips "Type a value (in)", limit notes in inches | `book_params_units` B, J; `test_design_units_core.py` |
 | 15 | Units stay | `design_units.py` holds each design to its units | `book_params_units` (156 checks; fails without the guard) |
@@ -100,8 +104,27 @@ reserved.
   `Pad.Length`. Fusion's `d12` style is not built.
 - (Closed by sketch-c, wave 7.) Every drawing box takes a bare parameter name or a
   formula: Fission 180's own boxes, and FreeCAD's Line / Circle / Rectangle boxes through
-  a text box over them (`sketch_field_names.py`). A letter that starts no parameter's
-  name is still the letter's shortcut.
+  a text box over them (`sketch_field_names.py`). (Closed 2026-12-18.) Any letter typed
+  into an empty box starts a name, so `Width=5mm` makes the parameter there too (before, in
+  FreeCAD's boxes, a letter that started no parameter ran as the tool key); a parameter
+  made from a formula (`Hgt=Wid/2`) has its value at once (it read 0 until the next
+  recompute, and a box refused it). Scenario `sketch_value_new_params`.
+- (Closed 2026-12-18.) A value a sketch tool's box refuses (`Len=0mm`: "more than 0", a count
+  or angle out of its limits) makes no parameter: the parameter and its value are one step
+  (`parameters.read_typed(check=...)`), as in the dimension box, which already took its step
+  back. Before, `Len` stayed and a second try said it already exists. Fusion's behaviour is
+  not documented (**Guess**: Fusion makes nothing for a value it refuses). Headless
+  `parameters_check.name_equals_refused_value`, scenario `sketch_value_new_params` R.
+- (Closed 2026-12-18.) In a dialog (Fillet, Chamfer, Extrude, Shell, Move, Hole, the
+  patterns... every box that takes `Name = value`), the parameter is made in the dialog's own
+  undo step and follows its box: typed again after a refused value (a radius too big, a preview
+  that cannot be built), `Name = other` gives it the new value (it said "already exists" and
+  the box was stuck); OK keeps the ones a box still names or something uses and removes one a
+  box made and then replaced (unused); Cancel removes every one the dialog made
+  (`parameters.read_in_dialog` / `dialog_ended`, hooked in `taskui.Panel` and both
+  end-of-step functions). Fusion's behaviour is not documented (**Guess**: Cancel makes
+  nothing; a parameter made and then replaced in the same box stays out). Headless
+  `parameters_check.name_equals_in_a_dialog`, scenario `params_dialog_made` (Fillet, Shell).
 - Units Fusion also offers for a parameter (mass, time, area...) are not offered: mm, cm, m,
   in, ft, deg, rad and No Units are.
 - A starred sketch dimension is remembered by its place in the sketch's list: delete a
@@ -109,8 +132,11 @@ reserved.
   parameter stays).
 - A pattern of bodies takes a plain number as its quantity (FreeCAD cannot add bodies while
   it rebuilds; the modify builder's item).
-- The Move dialog, Joint offsets and other fields without a stored formula take a
-  parameter's value when it is typed and do not follow it afterwards.
+- Joint offsets and other fields without a stored formula take a parameter's value when it
+  is typed and do not follow it afterwards. (The Move dialog's values follow it since the
+  known-issues pass of 2026-12-17, for bodies, copies, faces and captured moves of
+  components. A move of components without Capture Position is no timeline step, in Fusion
+  either: it takes the value once and its dialog lists no formula.)
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
 - `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10

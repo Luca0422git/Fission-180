@@ -7,20 +7,23 @@ slowest: the Tesla Turbine's housing, the round where its inlet tube leaves it
 
 The part is Fission180Tests/fixtures/tesla_housing_inlet.brep: the housing as the replay leaves
 it just before its fillet (its last step, the bore cut again), written with exportBrep. It is
-not clean (an earlier boolean left edges off their faces), and OpenCASCADE builds the junction
-round only at 0.1585 to 0.2 and 1.13 to 2.68 mm of the sizes tried; a refused size takes it 1.5
-to 5 seconds. The dialog's steps, as the replay takes them (the default 1 mm on the click, then
-0.25 in typed), with the dialog's own check of a size (blend.check_build, as
-fillet_ui.check_blend calls it for FreeCAD's own Fillet) and its Limiter:
+not clean (an earlier boolean left edges off their faces), and OpenCASCADE's one run builds the
+junction round only at 0.1585 to 0.2, 1.13 to 2.68, 10 and 12 mm of the sizes tried (the edge
+ends on the tube's end face, which the round runs past); a refused size takes it up to 5
+seconds. Since 0.1.0-beta.4.5.x Fission 180 builds the other sizes too (fission180/
+fillet_runout.py: the book's 0.25 in was refused, and its search for a limit took 13 builds and
+27 s). The dialog's steps, as the replay takes them (the default 1 mm on the click, then 0.25 in
+typed), with the dialog's own check of a size (blend.check_build, as fillet_ui.check_blend calls
+it for FreeCAD's own Fillet) and its Limiter, and a size too big typed:
 
-  A  the default 1 mm is refused; its search finds 0.2 mm, each size it tries built once
-     (fillet_robust.first() built a size that fits and the trial built it again: 11 builds for
-     8 sizes before); the preview of 0.2 mm then builds nothing (built a moment ago).
-  B  0.25 in typed: past the 1 mm whose refusal found that limit, so built, not held at 0.2 mm
-     (value_limits.build_typed_past, the false-limits fix); refused, the gap is searched: at
-     most GAP_REFUSALS refused builds (before: 13 builds, nine refused, 27 s, CI's 30 s wait ran
-     out); the limit found is larger than 0.2 mm, builds, and is said as "about".
-  C  a size between that limit and the nearest refused one is built when typed (not held).
+  A  the default 1 mm builds: the kernel's one run (refused) and the route's one run, nothing
+     more; its preview then builds nothing (built a moment ago).
+  B  0.25 in typed builds the same way, and is not held anywhere.
+  C  20 mm typed (more than the tube's radius, 13.8 mm, allows) is refused in one build; the
+     search for the largest size that fits finds one between 12 and 13.8 mm, asking the
+     kernel about each size on the part once, in at most SEARCH_MOST builds in all (the
+     route's own runs counted); its preview builds nothing more;
+     20 mm is held there.
 
 Prints "[Fission 180] fillet search builds OK|BAD <what>" per check, and "... done <n>".
 """
@@ -37,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(os.path.dirname(HERE), "fixtures", "tesla_housing_inlet.brep")
 IN = 25.4
 R_OUT, ROD = 9 * 1.02 / 2.0, 1.09 / 2.0  # inches: the housing's outside, the inlet tube
+SEARCH_MOST = 26  # builds: 19 to 20 measured (the route's own runs: one or two a size)
 _checks = {"n": 0}
 _COUNT = {"builds": [], "sizes": []}
 
@@ -126,65 +130,47 @@ def case_tesla_inlet():
     key = value_limits.make_key("tesla inlet", name)
     fillet_robust.reset()
 
-    # A: the default 1 mm, refused; its search; the preview of what it found
+    # A: the default 1 mm builds; its preview again builds nothing
     built, builds = _measured("1 mm", lambda: trial(1.0))
-    _print(not built, "the default 1 mm is refused")
-    _print(len(builds) <= 3, "its preview builds at most 3 times (%d)" % len(builds))
-    limit, builds = _measured("search 1 mm", lambda: limits.find(key, works, 1.0, 0.1))
-    _print(limit is not None and abs(limit - 0.2) < 1e-9, "its limit is 0.2 mm (%r)" % limit)
-    sizes = [size for _route, size in builds]
-    _print(
-        len(sizes) == len(set(sizes)),
-        "each size its search tries is built once (%d builds, %d sizes)"
-        % (len(sizes), len(set(sizes))),
-    )
-    _print(len(builds) <= 9, "its search builds at most 9 times (%d)" % len(builds))
-    built, builds = _measured("0.2 mm", lambda: trial(0.2))
-    _print(built and not builds, "the preview of 0.2 mm builds nothing (%d)" % len(builds))
+    _print(built, "the default 1 mm builds (%s)" % fillet_robust.used())
+    _print(len(builds) <= 2, "in at most 2 builds: the kernel's and the route's (%d)" % len(builds))
+    built, builds = _measured("1 mm again", lambda: trial(1.0))
+    _print(built and not builds, "its preview builds nothing more (%d)" % len(builds))
 
     # B: 0.25 in typed
     typed = 0.25 * IN
-    held = limits.clamp(key, typed, typed=True)
-    _print(held == typed, "0.25 in typed past the refused 1 mm is built, not held (%r)" % held)
+    _print(limits.clamp(key, typed, typed=True) == typed, "0.25 in typed is not held")
     built, builds = _measured("0.25 in", lambda: trial(typed))
-    _print(not built and len(builds) == 1, "0.25 in is refused in one build (%d)" % len(builds))
-    total = len(builds)
-    gap, builds = _measured(
-        "search 0.25 in", lambda: limits.find(key, works, typed, 0.1, good_known=False)
-    )
-    refused = sorted(size for _route, size in builds if not (1.13 - 1e-9 <= size <= 2.68 + 1e-9))
-    _print(
-        len(refused) <= value_limits.GAP_REFUSALS,
-        "its search of the gap stops at %d refused builds (%d: %r)"
-        % (value_limits.GAP_REFUSALS, len(refused), refused),
-    )
-    _print(
-        len(builds) <= value_limits.GAP_REFUSALS + 3,
-        "its search of the gap builds at most %d times (%d; 13 before)"
-        % (value_limits.GAP_REFUSALS + 3, len(builds)),
-    )
-    _print(
-        gap is not None and 0.2 < gap < typed, "a larger size than 0.2 mm fits there (%r)" % gap
-    )
-    total += len(builds)
-    built, builds = _measured("the limit", lambda: trial(gap))
-    _print(built and not builds, "its preview builds nothing more (%d)" % len(builds))
-    total += len(builds)
-    _print(total <= value_limits.GAP_REFUSALS + 4, "0.25 in costs %d builds in all" % total)
-    limits.limited(key, typed, gap, True)
-    _print("about" in limits.note, "the note does not call it exact (%r)" % limits.note)
-    _print(limits.clamp(key, typed, typed=True) == gap, "0.25 in is held there now")
+    _print(built, "0.25 in builds (%s)" % fillet_robust.used())
+    _print(len(builds) <= 2, "in at most 2 builds (%d)" % len(builds))
 
-    # C: a size between the limit and the nearest refused one is still built when typed
-    wall = limits.cache.get(key, value_limits.slot_of("hi", typed))[2]
-    if refused:
-        _print(abs(wall - refused[0]) < 1e-9, "the wall is the nearest refusal (%r)" % wall)
-        between = round((gap + wall) / 2.0, 2)
-        if between > gap:
-            _print(
-                limits.clamp(key, between, typed=True) == between,
-                "%g mm (between them) typed is built" % between,
-            )
+    # C: 20 mm typed: refused, searched
+    big = 20.0
+    built, builds = _measured("20 mm", lambda: trial(big))
+    _print(not built and len(builds) <= 1, "20 mm is refused in one build (%d)" % len(builds))
+    limit, builds = _measured("search 20 mm", lambda: limits.find(key, works, big, 0.1))
+    _print(
+        limit is not None and 12.0 < limit < ROD * IN,
+        "its limit is between 12 mm and the tube's radius (%r)" % limit,
+    )
+    own = [b for b in builds if b[0] == "build"]  # (the kernel on the part itself)
+    _print(
+        len(own) == len(set(own)),
+        "the part itself is asked each size once (%d sizes, %d distinct)"
+        % (len(own), len(set(own))),
+    )
+    _print(
+        len(builds) <= SEARCH_MOST,
+        "its search builds at most %d times (%d)" % (SEARCH_MOST, len(builds)),
+    )
+    if limit is None:
+        return
+    built, builds = _measured("the limit", lambda: trial(limit))
+    _print(built and not builds, "the limit's preview builds nothing more (%d)" % len(builds))
+    limits.limited(key, big, limit, True)
+    _print(
+        limits.clamp(key, big, typed=True) == limit, "20 mm is held there now (%r)" % limits.note
+    )
 
 
 def main():

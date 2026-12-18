@@ -11,6 +11,15 @@ sharp corners at its arc, a taper past where the sides meet).
 For every case the picture shows: its points on the solid's faces, its outline on the solid's
 edges, its corner lines on the side faces, and the far end's rim on its far outline (within
 the outline's chord). Before the fix the picture's far end was 10.9 mm off at Luca's +15.7.
+
+Two rectangles that share a side, drawn in two sketches and picked together (whole, as a
+design step's more_profiles does, or by their areas, as the dialog does), with a taper of
++5 or -5 degrees, One Side / Symmetric / Two Sides, Join, Cut, thin walls: built exactly
+as the same two areas drawn in one sketch (volume, faces, nothing left over between the two
+solids), and pictured the same. Picked whole, every one failed with "taper angle too steep"
+until 2026-12-17. And every corner of a picture has its line along the side, once (one of an
+area of one sketch had none, another two).
+
 Skipped when FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os
@@ -50,8 +59,39 @@ class TaperPictureOnTheExtrusion(unittest.TestCase):
         self.assertNotIn("taper picture ERROR", self.output)
         done = re.search(r"taper picture done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 36)
+        self.assertGreaterEqual(int(done.group(1)), 36 + 3 * 13)
         self.assertEqual(len(self.found), int(done.group(1)), self.output[-2000:])
+
+    def test_two_sketches_build_as_one_sketch(self):
+        """Two touching rectangles from two sketches, picked whole and by their areas, build
+        what the same areas of one sketch build, and the picture is the one-sketch picture."""
+        found = re.findall(
+            r"taper picture two sketches (.+?): built (yes|no) volume ([0-9.e+-]+) one "
+            r"([0-9.e+-]+) faces (\d+) one (\d+) apart ([0-9.e+-]+) picture ([0-9.e+-]+)",
+            self.output,
+        )
+        self.assertEqual(len(found), 2 * 13, self.output[-2000:])
+        bad = []
+        for label, built, volume, one, faces, faces1, apart, picture in found:
+            volume, one = float(volume), float(one)
+            if (
+                built != "yes"
+                or abs(volume - one) > 1e-6 * one
+                or faces != faces1
+                or float(apart) > 1e-6 * one
+                or float(picture) > TOL
+            ):
+                bad.append((label, built, volume, one, faces, faces1, apart, picture))
+        self.assertEqual(bad, [])
+
+    def test_every_corner_has_its_side_line_once(self):
+        found = re.findall(
+            r"taper picture corners (.+?): drawn (\d+) want (\d+) twice (\d+)", self.output
+        )
+        wanted = sum(1 for case in self.found if case[2] == "yes")
+        self.assertEqual(len(found), wanted, self.output[-2000:])
+        bad = [f for f in found if f[1] != f[2] or f[3] != "0"]
+        self.assertEqual(bad, [])
 
     def test_a_picture_exactly_where_it_can_be_exact(self):
         wrong = [(label, fits, want) for label, fits, want, *_rest in self.found if fits != want]

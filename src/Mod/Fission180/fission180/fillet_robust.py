@@ -28,6 +28,13 @@ one run fails, retry() tries, in this order, and takes the first that gives a so
              that runs past where a face narrows, the Tensegrity Tower's 20 mm chamfer), or
   turns      its inside corners first, then its outside edges (_in_turn: the kernel gives
              up where the two kinds meet at a point with a third, unpicked edge).
+  runout   a picked edge ends on the flat end face of a tube (a cylinder with the material
+           inside) that the blend runs past: the Tesla Turbine's inlet starts in the middle of
+           the housing's top, and its 6.35 mm round is wider than the sliver of the tube's end
+           face it would end on. OpenCASCADE gives up there at almost every size, the part
+           clean or not. The blend is built on the tube's cylinder passed right through the
+           other face's (or on the part with the tube made longer past its end) and ends
+           flush with the end face's plane, as Fusion ends it (fillet_runout.py).
   tolerance  the part itself is not clean (an earlier boolean of faces that touch along a
            line left edges that do not lie on their faces: the Tesla Turbine's housing): the
            blend is built on a copy whose tolerances are widened to 0.001 mm (_loosened).
@@ -96,6 +103,7 @@ _STATE = {
     "why": "",
     "passed": [],
     "overhang": 0,
+    "runout": 0,  # groups fillet_runout built in this blend
     "corners": {},  # (shape, kind, group) -> the one run builds that corner at a small size
     "plain": False,  # the group just built was the kernel's one run of it on the part itself
     "pick": None,  # (kind, shape, items) of the blend first() / retry() build (_picking)
@@ -138,7 +146,7 @@ def source(feature):
 
 def used():
     """The route the last successful retry() took ("thread", "refine", "chains", "sections",
-    "turns", "overhang", "tolerance"), or None
+    "turns", "overhang", "runout", "tolerance"), or None
     when the kernel's one run worked."""
     return _STATE["used"]
 
@@ -1364,6 +1372,11 @@ def _group(kind, shape, work, part, tag, once, alone):
     routes = []
     if not alone:
         routes.append(("once", lambda: once(kind, work, here, tag)))
+    # an edge that ends on a tube's end face the blend runs past (fillet_runout): right after
+    # the one run, as in _retry, so that a size takes the same route whatever was tried
+    # before it (a search for the largest size that fits went through here and refused
+    # the Tesla Turbine's inlet at sizes _retry built)
+    routes.append(("runout", lambda: _counted("runout", _run_out(kind, work, here, tag, once))))
     # the group's blend from its swept cross-section (fillet_section: straight edges and
     # circles on which the kernel's own blend runs off a face)
     routes.append(
@@ -1601,6 +1614,17 @@ def _loosened(kind, shape, items, tag, once):
     return None
 
 
+def _run_out(kind, shape, items, tag, once):
+    """fillet_runout.build(): a picked edge ends on a tube's end face that the blend runs
+    past (the Tesla Turbine's inlet); None when that is not so or it does not work."""
+    from . import fillet_runout
+
+    try:
+        return fillet_runout.build(kind, shape, items, tag, once)
+    except Exception:
+        return None
+
+
 SMOOTH_END = math.radians(0.6)  # the faces count as running into each other below this
 
 
@@ -1812,7 +1836,7 @@ def _past_faces(kind, shape, items, tag, once, missed):
     _overhang only (the kernel's one run builds none of them, and takes seconds to say so),
     the others by the usual routes. None when a group cannot be built so."""
     work = shape
-    _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = 0
+    _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = _STATE["runout"] = 0
     for part in groups(shape, items):
         if work is shape:
             here = list(part)
@@ -1867,11 +1891,15 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
     if tangent:
         _STATE["blockers"] = tangent
         raise Refused(str(error) or "command not done", tangent, "tangent")
+    result = _run_out(kind, shape, items, tag, once)
+    if result is not None:
+        _STATE["used"] = "runout"
+        return result
     result = _loosened(kind, shape, items, tag, once)
     if result is not None:
         _STATE["used"] = "tolerance"
         return result
-    _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = 0
+    _STATE["sections"] = _STATE["turns"] = _STATE["overhang"] = _STATE["runout"] = 0
     _STATE["why"] = ""
     result, blocked = _by_groups(kind, shape, items, tag, once, ran)
     if result is not None:
@@ -1883,7 +1911,11 @@ def _retry(kind, shape, items, tag, once, error, ran=True):
         _STATE["used"] = (
             "overhang"
             if _STATE["overhang"]
-            else "sections" if _STATE["sections"] else "turns" if _STATE["turns"] else "chains"
+            else (
+                "sections"
+                if _STATE["sections"]
+                else ("turns" if _STATE["turns"] else "runout" if _STATE["runout"] else "chains")
+            )
         )
         return result
     why = _STATE["why"]

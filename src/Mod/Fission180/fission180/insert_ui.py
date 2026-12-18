@@ -356,7 +356,7 @@ class _PlanePick:
 
 
 def _any_body(doc):
-    found = bodies.list_bodies(doc)
+    found = bodies.present_bodies(doc)  # (not a body a Combine used up)
     return found[0] if found else None
 
 
@@ -620,7 +620,8 @@ class InsertMeshPanel(_InsertPanel):
         self.source = None  # (path, the file's triangles) for the import report
         if feature is None:
             mesh = insert.read_mesh(path)
-            unit = insert.design_unit(doc)
+            # (a 3MF names its unit: it starts there; STL / OBJ at the design's unit)
+            unit = insert.mesh_file_unit(path) or insert.design_unit(doc)
             self.obj = insert.make_mesh_body(doc, mesh, path, unit=unit)
             self.obj.Placement = App.Placement()
             self.source = (path, mesh)
@@ -734,7 +735,12 @@ class InsertMeshPanel(_InsertPanel):
         self._quiet = True
         try:
             self.unit.setCurrentText(
-                self._restore[2] if self.editing else insert.design_unit(self.doc)
+                self._restore[2]
+                if self.editing
+                else (
+                    insert.mesh_file_unit(getattr(self.obj, "SourceFile", ""))
+                    or insert.design_unit(self.doc)
+                )
             )
             self.flip.setChecked(self._restore[3] if self.editing else False)
         finally:
@@ -1053,12 +1059,20 @@ class ConvertMeshPanel(_InsertPanel):
         return self.step if self.step is not None and bodies.alive(self.step) else None
 
     def _recompute(self):
+        from . import mesh_fit
+
+        mesh_fit.STATE["cancelled"] = False
         super()._recompute()
         if self.step is not None and bodies.alive(self.step):
             try:
                 bodies.show_tip(self.body)
             except Exception:
                 pass
+            if mesh_fit.STATE.get("cancelled"):
+                self.say(
+                    "Fitting the round faces was cancelled: they stay many flat faces. OK "
+                    "keeps that; convert again to fit them."
+                )
 
     # -- finishing ----------------------------------------------------------------------
     def accept(self):
@@ -1227,10 +1241,12 @@ class InsertCurvesPanel(_PlaneHandles, _InsertPanel):
         return chosen
 
     def _unit_factor(self):
-        if self.units is None or self.units.currentText() == "As in the file":
+        if self.units is None:
             return 1.0
-        wanted = insert.unit_scale(self.units.currentText())
-        return wanted / (self.file_unit or 1.0)
+        text = self.units.currentText()
+        chosen = None if text == "As in the file" else insert.unit_scale(text)
+        design = insert.unit_scale(insert.design_unit(self.doc))
+        return insert.dxf_unit_factor(self.file_unit, chosen, design)
 
     def _moved(self, geos):
         return insert.transformed_geometry(

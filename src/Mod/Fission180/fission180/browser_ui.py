@@ -181,13 +181,12 @@ def _is_isolate_target(doc, obj):
 
 def _used_up_bodies(doc):
     """Bodies a Combine (without Keep Tools) has used up: Fusion takes them out of the
-    browser. While a body-tool dialog is open they stay, so they can be picked here."""
+    browser. While a body-tool dialog is open, the ones its own steps use up stay, so they
+    can be picked here; those an earlier step used up stay out (bodies.unlisted)."""
     try:
         from . import bodies
 
-        if doc.Name in bodies.PAUSED:
-            return set()
-        return bodies.consumed(doc)
+        return bodies.unlisted(doc)
     except Exception:
         return set()
 
@@ -2055,12 +2054,22 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         """Fusion: a component's eye hides the component and shows it again as it was; what
         is inside keeps its own eyes. Showing every row under it turned on its origin planes
         and the sketches its extrudes had hidden (they then took the clicks in the view)."""
+        from . import eye_memory
+
         key = (self._doc.Name if self._doc is not None else "", node["object"])
+        comp = self._doc.getObject(node["object"]) if self._doc is not None else None
         if not visible:
-            type(self)._eye_memory[key] = {n["object"] for n in targets if n["visible"]}
+            shown = {n["object"] for n in targets if n["visible"]}
+            type(self)._eye_memory[key] = shown
+            if comp is not None:  # (kept in the design too: it outlives a reopen)
+                eye_memory.remember(comp, shown)
             return targets
         shown = type(self)._eye_memory.pop(key, None)
-        if shown is None:  # hidden some other way (or before a reopen): not the extras
+        if shown is None:
+            shown = eye_memory.recall(comp)
+        if comp is not None:
+            eye_memory.forget(comp)
+        if shown is None:  # hidden some other way (or an older design): not the extras
             hidden = ("origin", "sketch", "sketch_curves", "construction")
             return [n for n in targets if n is node or n["kind"] not in hidden]
         return [n for n in targets if n is node or n["object"] in shown]
@@ -2849,8 +2858,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         from . import components_ui
 
         types = core.BODY_TYPES if kind == "body" else core.SKETCH_TYPES
+        # a body a Combine used up is not in the design (Fusion): Show All Bodies leaves it
+        gone = _used_up_bodies(self._doc) if kind == "body" and visible else set()
         for obj in self._doc.Objects:
-            if obj.TypeId in types and obj.ViewObject is not None:
+            if obj.TypeId in types and obj.ViewObject is not None and obj.Name not in gone:
                 body_visibility.set_shown(obj, visible)
         if kind == "body":
             components_ui.ISOLATED.pop(self._doc.Name, None)
@@ -2891,11 +2902,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             target = self._object(node)
             if node["kind"] == "body":
                 names = [o.Name for o, b in ops.steps(self._doc) if b is target]
-            else:  # the component's own step and every step inside it
+            else:  # the component's own step and every step of its timeline (a step it
+                # made on a body of another component too: components.step_home)
                 names = [
                     o.Name
                     for o, b in ops.steps(self._doc)
-                    if o is target or components.is_inside(b if b is not None else o, target)
+                    if o is target
+                    or (
+                        not ops.is_component(o)
+                        and components.is_inside(components.step_home(o, b), target)
+                        and components.step_home(o, b) is not None
+                    )
+                    or (ops.is_component(o) and components.is_inside(o, target))
                 ]
             w = timeline_ui.widget()
             if w is not None and names:

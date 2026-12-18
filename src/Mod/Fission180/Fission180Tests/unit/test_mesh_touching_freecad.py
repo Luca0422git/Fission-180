@@ -13,7 +13,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 32  # the reproduction + 28 cases + the big refusal + crossing bodies + Merge
+CHECKS = 32  # the reproduction + 28 cases + the big floor-sharing Cut + crossing bodies + Merge
 
 
 def _command():

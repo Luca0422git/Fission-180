@@ -1,0 +1,87 @@
+{
+  "id": "sm_flat_weld_laser",
+  "title": "Flat pattern with the Flange's Laser Weld corner relief: straight seams ending in a round of the gap",
+  "tags": [
+    "sheetmetal",
+    "flat-pattern",
+    "flange",
+    "weld"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            50,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_flange",
+      "id": "f1",
+      "kind": "base",
+      "profile": "s1"
+    },
+    {
+      "op": "sf_flange",
+      "id": "f2",
+      "kind": "edge",
+      "edges": [
+        [
+          50,
+          15,
+          1
+        ],
+        [
+          25,
+          30,
+          1
+        ]
+      ],
+      "options": {
+        "height": 10,
+        "override_corner_relief": true,
+        "corner_shape": "laser_weld"
+      }
+    },
+    {
+      "op": "sf_flat_pattern",
+      "id": "fp1",
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "at": {
+          "axis": "z",
+          "value": "min"
+        },
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 2203.6004,
+    "bbox": [
+      0,
+      0,
+      -1,
+      59.26195,
+      39.26195,
+      0
+    ],
+    "solids": 1,
+    "abs_tol": 0.001,
+    "source": "analytic",
+    "note": "The Linear Weld's flat (sm_flat_weld_linear, 2204.24310) less the round of the gap's diameter (1) centred between the two seams' starts (47.29289,28) and (48,27.29289): its half disc on the sheet's side pi/8 and the triangle up to the start lines' corner (48,28), 1/4"
+  }
+}

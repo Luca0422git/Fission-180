@@ -72,7 +72,7 @@ def _describe_mesh(mesh, options, faceted):
         )
     try:
         if faceted is None or faceted.isNull() or not faceted.Solids:
-            faceted = insert.solid_from_mesh(mesh, "Prismatic")
+            faceted = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
             if not faceted.isValid():
                 raise ValueError("the triangles do not close into a valid solid")
         if not all(sh.isClosed() for sh in faceted.Shells):

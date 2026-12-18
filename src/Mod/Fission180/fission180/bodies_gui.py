@@ -115,6 +115,7 @@ class Watch:
     def __init__(self):
         self._pending = set()
         self._orphans = set()
+        self._hiding = set()  # documents where a body was just shown (keep_used_up_hidden)
 
     def _later(self, doc, orphans=False):
         try:
@@ -136,6 +137,30 @@ class Watch:
 
     def slotRedoDocument(self, doc):
         self._later(doc)
+
+    def slotChangedObject(self, obj, prop):
+        """A body (or a mesh body) shown: one a Combine used up is hidden again a moment later
+        (keep_used_up_hidden): it is not in the design, as in Fusion, whatever showed it (the
+        marking menu's Show All shows every object of the design)."""
+        if prop != "Visibility":
+            return
+        try:
+            if not obj.Visibility or obj.TypeId not in SHOWN_TYPES:
+                return
+            doc = obj.Document
+            if getattr(doc, "Restoring", False) or doc.Name in bodies.PAUSED:
+                return  # (a design being opened is left as it was saved)
+            name = doc.Name
+        except Exception:
+            return
+        if name in self._hiding:
+            return
+        self._hiding.add(name)
+        QtCore.QTimer.singleShot(0, lambda: self._keep_hidden(name))
+
+    def _keep_hidden(self, name):
+        self._hiding.discard(name)
+        _keep_hidden_safely(name)
 
     def slotDeletedObject(self, obj):
         """A Split Body or a copy deleted (the timeline's or the browser's Delete): its
@@ -210,6 +235,39 @@ class Watch:
             warn("body tools: %s" % exc)
 
 
+SHOWN_TYPES = (bodies.BODY, "Mesh::Feature", "Mesh::FeaturePython")
+
+
+def keep_used_up_hidden(name, tries=0):
+    """The used-up bodies of document `name` hidden again (bodies.keep_hidden), once nothing
+    is being recomputed and no dialog is open: a dialog shows and hides the bodies it works on
+    itself (a body tool's, a mesh tool's) and puts them right when it closes."""
+    if name not in App.listDocuments():
+        return []
+    doc = App.getDocument(name)
+    busy = getattr(doc, "Recomputing", False) or getattr(doc, "Restoring", False)
+    if busy:
+        if tries < 50:
+            QtCore.QTimer.singleShot(100, lambda: _keep_hidden_safely(name, tries + 1))
+        return []
+    try:
+        if Gui.Control.activeDialog():
+            return []
+    except Exception:
+        pass
+    hidden = bodies.keep_hidden(doc)
+    if hidden:
+        log("used-up bodies hidden again: %s" % ", ".join(hidden))
+    return hidden
+
+
+def _keep_hidden_safely(name, tries=0):
+    try:
+        keep_used_up_hidden(name, tries)
+    except Exception as exc:
+        warn("body tools: %s" % exc)
+
+
 def _leads_followers(obj):
     try:
         from . import extrude_bodies
@@ -243,7 +301,8 @@ def freeze_for(obj):
 
 def _opened(name, tries=0):
     """A design just created or opened: the bodies used up in it are recorded as they are
-    (nothing is shown or hidden), and the active body is not a used-up one."""
+    (nothing else is shown or hidden; a used-up body saved on show is hidden), and the
+    active body is not a used-up one."""
     try:
         if name not in App.listDocuments():
             return
@@ -254,6 +313,9 @@ def _opened(name, tries=0):
             return
         bodies.forget(name)
         bodies.sync_consumed(doc, initial=True)
+        # a used-up body a design was saved with on show (an earlier Show All Bodies showed
+        # it) is hidden: it is not in the design, and it has no browser row to hide it with
+        _keep_hidden_safely(name)
         _free_body_first(name)
     except Exception as exc:
         warn("body tools: %s" % exc)

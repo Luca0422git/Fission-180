@@ -307,6 +307,80 @@ def name_equals_value(doc):
     expect(parameters.own_names(doc) == before, "a refused line made nothing")
 
 
+@case
+def name_equals_formula(doc):
+    """`Hgt = Wid / 2` typed in a value box: the new parameter has its value at once (FreeCAD
+    works a formula out at the next recompute: it read 0, so a sketch tool's box refused it
+    with "The value must be more than 0" and a dimension bound to it would have been 0)."""
+    from fission180 import parameters
+
+    parameters.read(doc, "Wid = 20 mm", "length", create=True)
+    got = parameters.read(doc, "Hgt = Wid / 2", "length", create=True)
+    expect(got.created == "Hgt" and near(got.value, 10), (got.created, got.value))
+    expect(near(holder(doc).Hgt.Value, 10), holder(doc).Hgt)
+    got = parameters.read(doc, "Ang = 15 deg * 2", "angle", create=True)
+    expect(near(got.value, 30), got.value)
+
+
+@case
+def name_equals_refused_value(doc):
+    """`Len = 0 mm` typed into a sketch tool's box: the box refuses 0, and no parameter Len is
+    left behind (it was: the parameter was made in its own step before the box looked at the
+    value). The parameter and the value are one step; a value taken keeps the parameter."""
+    from fission180 import parameters
+
+    doc.UndoMode = 1
+
+    def more_than_zero(got):
+        if got.value <= 1e-7:
+            raise ValueError("The value must be more than 0.")
+
+    before = list(doc.UndoNames)
+    try:
+        parameters.read_typed(doc, "Len = 0 mm", "length", check=more_than_zero)
+        expect(False, "Len = 0 mm was taken")
+    except ValueError as exc:
+        expect("more than 0" in str(exc), str(exc))
+    expect("Len" not in parameters.user_names(doc), parameters.user_names(doc))
+    expect(list(doc.UndoNames) == before, doc.UndoNames)
+    got = parameters.read_typed(doc, "Len = 4 mm", "length", check=more_than_zero)
+    expect(got.created == "Len" and near(got.value, 4), (got.created, got.value))
+    expect(parameters.user_names(doc) == ["Len"], parameters.user_names(doc))
+    expect(list(doc.UndoNames)[:1] == ["Add Parameter"], doc.UndoNames)
+    refused(lambda: parameters.read_typed(doc, "Wid = Lenn", "length", check=more_than_zero), "")
+    expect(parameters.user_names(doc) == ["Len"], parameters.user_names(doc))
+
+
+@case
+def name_equals_in_a_dialog(doc):
+    """A dialog's value boxes (parameters.read_in_dialog): `Name = value` typed again for a name
+    the dialog made takes the new value (its first was refused: the box said "already exists"
+    and was stuck); OK removes one a box made and then replaced that nothing uses, keeps the
+    others; Cancel removes every one it made that is still there."""
+    from fission180 import parameters
+
+    parameters.dialog_started(doc)
+    got = parameters.read_in_dialog(doc, "Len = 5 mm", "length", box="radius")
+    expect(got.created == "Len" and near(got.value, 5), (got.created, got.value))
+    got = parameters.read_in_dialog(doc, "Len = 7 mm", "length", box="radius")
+    expect(near(got.value, 7) and near(holder(doc).Len.Value, 7), (got.value, holder(doc).Len))
+    refused(lambda: parameters.read(doc, "Len = 8 mm", "length", create=True), "already exists")
+    parameters.read_in_dialog(doc, "Tmp = 2 mm", "length", box="depth")
+    parameters.read_in_dialog(doc, "3 mm", "length", box="depth")  # (Tmp replaced)
+    parameters.read_in_dialog(doc, "Used = 2 mm", "length", box="width")
+    parameters.read_in_dialog(doc, "Used * 2", "length", box="height")
+    parameters.read_in_dialog(doc, "1 mm", "length", box="width")  # (still named by height)
+    gone = parameters.dialog_ended(doc, ok=True)
+    expect(gone == ["Tmp"], gone)
+    expect(parameters.user_names(doc) == ["Len", "Used"], parameters.user_names(doc))
+    expect(parameters.dialog_ended(doc, ok=True) == [], "ended twice")
+    parameters.dialog_started(doc)
+    parameters.read_in_dialog(doc, "Gone = 4 mm", "length", box="radius")
+    refused(lambda: parameters.read_in_dialog(doc, "Len = 9 mm", "length"), "already exists")
+    expect(parameters.dialog_ended(doc, ok=False) == ["Gone"], parameters.user_names(doc))
+    expect(parameters.user_names(doc) == ["Len", "Used"], parameters.user_names(doc))
+
+
 # == sketch dimensions =============================================================================
 @case
 def delete_a_constraint(doc):

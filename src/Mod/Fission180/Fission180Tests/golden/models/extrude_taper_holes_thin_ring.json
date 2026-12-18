@@ -1,0 +1,59 @@
+{
+  "id": "extrude_taper_holes_thin_ring",
+  "title": "Thin Extrude of a ring (1 mm walls into the profile), 6 mm widening 7 degrees: the outline's wall leans out, the hole's wall into the hole, both keep their thickness",
+  "tags": [
+    "extrude",
+    "thin",
+    "taper",
+    "holes"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            10
+          ],
+          "name": "outline"
+        },
+        {
+          "circle": [
+            0,
+            0,
+            4
+          ],
+          "name": "hole"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 6,
+      "taper": 7,
+      "thin": {
+        "location": "side1",
+        "thickness": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 527.7875658030854,
+    "bbox": [
+      -10.736707365417427,
+      -10.736707365417427,
+      0,
+      10.736707365417427,
+      10.736707365417427,
+      6
+    ],
+    "source": "analytic",
+    "note": "Side 1 is into the profile: the wall along the outline runs from r 9 to 10, the one along the hole from r 4 to 5 (outward from the hole). d = 6 tan 7 = 0.736707: the outline's wall moves out by d, the hole's wall moves into the hole by d (every wall leans away from the profile's material, as Fusion's draft), each keeping its 1 mm. V = cone(10, 10+d) - cone(9, 9+d) + cone(5, 5-d) - cone(4, 4-d)."
+  }
+}

@@ -86,14 +86,15 @@ def refusal(part):
         from . import instances
 
         around = instances.instance_around(part)
-        if around is not None:
-            # (wave 7, components-2) a part inside a copy of a subassembly stands where
-            # the original's part stands: moved there, it moves in every copy
+        if around is not None and not instances.moves_on_its_own(part):
+            # (wave 7, components-2) a part inside a pattern's or a Mirror's copy of a
+            # subassembly stands where the original's part stands. A part inside a pasted
+            # copy moves on its own (0.1.0-beta.4.5.1: Fusion's subassemblies are flexible)
             original = instances.nested_source(part)
-            return "%s is part of the copy %s: move %s in the original (every copy follows)." % (
-                part.Label,
-                around.Label,
-                original.Label if original is not None else "it",
+            return (
+                "%s is part of %s, which a pattern places: move %s in the original (every "
+                "copy follows)."
+                % (part.Label, around.Label, original.Label if original is not None else "it")
             )
         pattern = instances.pattern_of(part)
         if pattern is not None:
@@ -121,7 +122,7 @@ def frame_object(doc):
                 return part
         except Exception:
             continue
-    found = bodies.list_bodies(doc)
+    found = bodies.present_bodies(doc)  # (not a body a Combine used up)
     return found[0] if found else None
 
 
@@ -175,7 +176,10 @@ class ComponentMoveFeature:
         self.ensure_properties(obj)
 
     def execute(self, obj):
-        pass  # a record: apply_history() places the component
+        # a record: apply_history() places the component. A value that follows a parameter
+        # gives the movement again from the dialog's choices (move.follow_formulas); the
+        # component is then placed after the recompute (follow_formulas below)
+        move.follow_formulas(obj)
 
     def dumps(self):
         return None
@@ -196,6 +200,9 @@ def _meta(options):
     for key in move.POINTS:
         value = options.get(key)
         meta[key] = [float(c) for c in value] if value is not None else None
+    exprs = move.kept_formulas(options)
+    if exprs:
+        meta["expressions"] = exprs
     return meta
 
 
@@ -239,6 +246,11 @@ def record(options, befores, existing=None, move_id=None, name="Move"):
         if step.MoveId != move_id:
             step.MoveId = move_id
         bodies.save_meta(step, META, meta)
+        move._bind_formulas(step, options)
+        if move.kept_formulas(options):
+            from . import pattern
+
+            pattern.install_count_watch()  # (without the GUI nothing else places it after)
         result.append(step)
     return result
 
@@ -246,14 +258,7 @@ def record(options, befores, existing=None, move_id=None, name="Move"):
 def read(step):
     """(dialog options, steps) of a captured Move (all its components)."""
     found = steps_of(getattr(step, "MoveId", ""), step.Document) or [step]
-    meta = bodies.load_meta(step, META)
-    options = move.with_defaults({})
-    for key in ("move_type", "axis_label", "from_label", "to_label") + move.NUMBERS:
-        if key in meta:
-            options[key] = meta[key]
-    for key in move.POINTS:
-        if meta.get(key) is not None:
-            options[key] = list(meta[key])
+    options = move._options_of(step)  # (a value with a formula: as it gives it now)
     options["components"] = [p for p in (_component(s) for s in found) if p is not None]
     options["capture"] = True
     return options, found
@@ -318,6 +323,21 @@ def apply_history(doc, only=None):
     if changed:
         log("component positions follow the timeline")
     return changed
+
+
+def follow_formulas(doc):
+    """Captured moves with a value that follows a parameter: each component is put where its
+    moves take it now (the steps worked their movement out again in the recompute). True
+    when a component moved."""
+    names = set()
+    for step in steps(doc):
+        if move.formula_values(step):
+            part = _component(step)
+            if part is not None:
+                names.add(part.Name)
+    if not names:
+        return False
+    return apply_history(doc, only=names)
 
 
 def forget(step):

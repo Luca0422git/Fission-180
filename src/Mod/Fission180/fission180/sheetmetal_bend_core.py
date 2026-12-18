@@ -406,12 +406,23 @@ def line_intersection(p, u, q, v):
 # -- Corner Closure --------------------------------------------------------------------------------
 CLOSURE_ALIGNMENTS = ("symmetric", "overlap")
 CLOSURE_LABELS = {"symmetric": "Symmetric Gap", "overlap": "Overlap"}
-CLOSURE_RELIEFS = ("round", "square", "tear", "trim_to_bend")
+CLOSURE_RELIEFS = (
+    "round",
+    "square",
+    "tear",
+    "trim_to_bend",
+    "linear_weld",
+    "arc_weld",
+    "laser_weld",
+)
 CLOSURE_RELIEF_LABELS = {
     "round": "Round",
     "square": "Square",
     "tear": "Tear",
     "trim_to_bend": "Trim To Bend",
+    "linear_weld": "Linear Weld",
+    "arc_weld": "Arc Weld",
+    "laser_weld": "Laser Weld",
 }
 CLOSURE_PLACEMENTS = ("intersection", "tangent", "vertex")
 CLOSURE_PLACEMENT_LABELS = {

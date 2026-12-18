@@ -1,0 +1,67 @@
+{
+  "id": "pp_round_hole_shrink",
+  "title": "Press Pull: a hole with a rounded top edge pulled +1 (smaller), the round kept",
+  "tags": [
+    "press-pull"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            0,
+            0,
+            60,
+            60
+          ],
+          "name": "base"
+        },
+        {
+          "circle": [
+            30,
+            30,
+            5
+          ],
+          "name": "hole"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10
+    },
+    {
+      "op": "fillet",
+      "id": "f1",
+      "radius": 2,
+      "edges": {
+        "type": "circle",
+        "at": {
+          "axis": "z",
+          "value": "max"
+        },
+        "count": 1
+      }
+    },
+    {
+      "op": "press_pull",
+      "id": "p1",
+      "distance": 1,
+      "faces": {
+        "type": "cylinder",
+        "count": 1
+      }
+    }
+  ],
+  "expect": {
+    "volume": 35473.36156127597,
+    "faces": 8,
+    "source": "analytic",
+    "note": "The hole's wall moves 1 inward: r 5 -> 4; the r2 round of its top edge is made again. V = 60*60*10 - pi*4^2*10 - (ring the round removes: area r^2(1-pi/4) turned about the axis at the area's centre, 4 + r(10-3pi)/(3(4-pi)) from it, Pappus). Before: a step stayed under the old round."
+  }
+}

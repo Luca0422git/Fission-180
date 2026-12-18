@@ -152,21 +152,23 @@ def main():
         for operation, want in wants.items():
             _check(name, a, t, operation, want)
 
-    # too big for the exact way: refused in plain words, at once, never a crash
+    # big bodies on one floor (refused before 2026-12-18: too big for the solids' way):
+    # combined exactly now (mesh_boolean_core), never sent to FreeCAD's mesh booleans
     print("mesh touching start a big plate and a cylinder on its floor", flush=True)
     plate = mesh.tessellate_shape(Part.makeBox(60, 60, 4), 0.08, 12.0, max_edge=0.8)[0]
     post = cylinder(30, 30, 0, 5, 10)
+    want = 60 * 60 * 4 - math.pi * 25 * 4
     try:
-        mesh.combine_meshes(plate, [post], "Cut")
-        _print(False, "a big floor-sharing Cut is refused (it was computed)")
-    except MeshError as exc:
+        r = mesh.combine_meshes(plate, [post], "Cut")
         _print(
-            "share a flat face" in str(exc) and "Merge" in str(exc),
-            "a big floor-sharing Cut is refused in plain words (%d faces): %s"
-            % (plate.CountFacets + post.CountFacets, exc),
+            r.isSolid() and abs(_volume(r) - want) <= 0.006 * want,
+            "a big floor-sharing Cut is combined (%d faces): %.1f (want %.1f)"
+            % (plate.CountFacets + post.CountFacets, _volume(r), want),
         )
+    except MeshError as exc:
+        _print(False, "a big floor-sharing Cut is combined (refused: %s)" % exc)
 
-    # bodies that do not touch still go through FreeCAD's mesh booleans, unchanged
+    # bodies that only cross
     print("mesh touching start crossing bodies", flush=True)
     r = mesh.combine_meshes(box(0, 0, 0, 10, 10, 10), [box(5, 2, 2, 10, 6, 6)], "Join")
     _print(abs(r.Volume - 1180.0) < 1e-6 and r.isSolid(), "crossing bodies Join 1180")

@@ -9,7 +9,7 @@ pick **Fission180** in the workbench list first).
 
 | Fusion key | Fission 180 | Notes |
 |---|---|---|
-| `S` | Command search | Type a few letters, Enter runs the best match |
+| `S` | Command search | Type a few letters, Enter runs the best match. It lists the commands of the workspace you are in; a greyed one says why it cannot run now |
 | `Q` | Press Pull | Faces push/pull, edges fillet, a fillet face changes its radius |
 | `E` | Extrude | In a sketch: finishes the sketch and extrudes the picked profile |
 | `F` | Fillet | "+" adds a set with its own size; Type: Rule / Full Round; Radius Type: Chord Length / Variable |

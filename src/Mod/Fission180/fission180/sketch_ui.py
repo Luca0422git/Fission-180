@@ -904,32 +904,11 @@ def _no_support_shown(sketch):
 
 def design_step(sketch):
     """(body, step): the sketch's body and the step whose solid it shows while the sketch is
-    open: the design as it is at the sketch's place in the timeline (timeline_core.
-    shown_while_sketching). step None: nothing solid there yet. body None: not in a body, or
-    its Tip is no solid step (FreeCAD's own "Set tip" on a sketch): left as it is drawn."""
-    from . import timeline_core, timeline_ops
+    open (sketch_external.design_step: the design as it is at the sketch's place in the
+    timeline)."""
+    from . import sketch_external
 
-    body = sketch.getParentGeoFeatureGroup()
-    if body is None or body.TypeId != "PartDesign::Body":
-        return None, None
-    if body.Tip is not None and "BaseFeature" not in body.Tip.PropertiesList:
-        return None, None
-    users = {o.Name for o in sketch.InListRecursive}
-    try:
-        tl = timeline_ops.timeline(sketch.Document, deps=False)
-        index = {item.name: item.index for item in tl.items}
-    except Exception:
-        index = {}
-    chain, seen = [], set()
-    step = body.Tip
-    while step is not None and step.Name not in seen and "BaseFeature" in step.PropertiesList:
-        if step.getParentGeoFeatureGroup() is not body:
-            break  # a copied body starts from a step outside it
-        seen.add(step.Name)
-        chain.append((step.Name, index.get(step.Name), step.Name in users))
-        step = step.BaseFeature
-    name = timeline_core.shown_while_sketching(chain, index.get(sketch.Name))
-    return body, (sketch.Document.getObject(name) if name else None)
+    return sketch_external.design_step(sketch)
 
 
 def show_design_at(sketch):

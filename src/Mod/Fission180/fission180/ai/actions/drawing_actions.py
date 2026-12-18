@@ -95,7 +95,9 @@ def _sheet(page):
 def _area(page):
     from ... import drawing, drawing_core
 
-    return drawing_core.drawing_area(drawing.standard_of(page), drawing.sheet_of(page))
+    return drawing_core.drawing_area(
+        drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+    )
 
 
 def _offset(page, kind):
@@ -248,7 +250,9 @@ def _blocked(page, skip=()):
             pass
     if getattr(page, "Fission180TitleBlock", False):
         rects.append(
-            drawing_core.title_block_rect(drawing.standard_of(page), drawing.sheet_of(page))
+            drawing_core.title_block_rect(
+                drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+            )
         )
     return rects
 
@@ -1582,7 +1586,7 @@ def add_drawing_annotation(ctx, args):
                 "(create_drawing or add_drawing_view with flat_pattern)." % view.Label
             )
         x0, _y0, _x1, y1 = drawing_core.drawing_area(
-            drawing.standard_of(page), drawing.sheet_of(page)
+            drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
         )
         at = args.get("at", (x0 + 4.0, y1 - 4.0))
         table, balloons = _change(

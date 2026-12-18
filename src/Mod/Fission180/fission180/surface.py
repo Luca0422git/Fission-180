@@ -144,7 +144,7 @@ def is_surface_body(body):
 def surface_bodies(doc, visible_only=False):
     return [
         b
-        for b in bodies.list_bodies(doc)
+        for b in bodies.present_bodies(doc)  # (not those a Stitch used up)
         if is_surface_body(b) and (not visible_only or bodies.is_shown(b))
     ]
 

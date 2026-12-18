@@ -196,8 +196,13 @@ def start_third_and_cancel_in_mesh():
     _start()
     job = S["job"]
     job.poll()  # the first turn checks the study (the pre-check)
-    job.poll()  # the second builds the model and starts Gmsh in the background
-    h.check("E: the job is meshing", job.stage == "mesh", (job.state, job.stage))
+    # the next turns build the model (cut into short turns since 0.1.0-beta.4.5.1: as many
+    # as it takes) and start Gmsh in the background
+    turns = 0
+    while job.state == "running" and job.stage == "model" and turns < 50:
+        job.poll()
+        turns += 1
+    h.check("E: the job is meshing", job.stage == "mesh", (job.state, job.stage, turns))
     job.cancel()
 
 

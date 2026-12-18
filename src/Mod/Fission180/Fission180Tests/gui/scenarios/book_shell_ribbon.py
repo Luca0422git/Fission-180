@@ -9,8 +9,10 @@ Two bodies: a 20 x 20 x 10 box painted pink, a 10 mm cube, half see-through blue
   A  SOLID's groups in Fusion's order: CREATE, MODIFY, ASSEMBLE, CONSTRUCT, INSPECT, INSERT,
      SELECT (ASSEMBLE stood after INSERT), as drawn from left to right.
   B  The workspace switcher lists Design, Simulation, Manufacture, Drawing in that order.
-  C  S, "change parameters": one row "Change Parameters" (there were two). "parts list" and
-     "spur gear" find the drawing's Table and the Gear tool under Fusion's names. Esc.
+  C  S, "change parameters": one row "Change Parameters" (there were two). "spur gear" finds
+     the Gear tool under Fusion's name; "parts list" (the drawing's Table under Fusion's name)
+     is not listed in Design, as in Fusion: a drawing's search finds it (search_workspaces).
+     Esc.
   D  The profile button at the top right: its menu has Preferences, which opens Fission
      180's Preferences. On General: Default modeling orientation (Z up), and User Language
      lists English only.
@@ -148,12 +150,15 @@ def c_type():
     h.check("C Change Parameters is listed once", found.count("Change Parameters") == 1, found[:8])
     h.check("C ... first", found and found[0] == "Change Parameters", found[:3])
     h.check("C no row is there twice", len(found) == len(set(found)), found)
-    for query, want in (("parts list", "Parts List"), ("spur gear", "Spur Gear")):
+    for query, want in (("parts list", None), ("spur gear", "Spur Gear")):
         popup._edit.selectAll()
         QtTest.QTest.keyClicks(popup._edit, query)
         QtWidgets.QApplication.processEvents()
         found = rows(popup)
-        h.check("C %r finds %s" % (query, want), found and found[0] == want, found[:4])
+        if want is None:  # (a drawing's command: only a drawing's search lists it)
+            h.check("C %r lists no Parts List in Design" % query, "Parts List" not in found, found[:4])
+        else:
+            h.check("C %r finds %s" % (query, want), found and found[0] == want, found[:4])
     QtTest.QTest.keyClick(popup._edit, QtCore.Qt.Key_Escape)
 
 
