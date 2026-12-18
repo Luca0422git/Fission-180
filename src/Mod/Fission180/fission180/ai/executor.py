@@ -846,9 +846,12 @@ def _at_marker(doc, step):
 
 
 def _prepared(doc, builder, step):
-    """A step as the builder runs it: at the history marker (_at_marker), its edge picks given
+    """A step as the builder runs it: with the step language's newest rules (an AI call is
+    new work: ops/step_rules.py), at the history marker (_at_marker), its edge picks given
     as selectors turned into points (_picked_points)."""
-    return _picked_points(builder, _at_marker(doc, step))
+    from .ops import step_rules
+
+    return _picked_points(builder, _at_marker(doc, step_rules.with_rules(step)))
 
 
 # The sheet metal steps of fission180/ai/ops/sheetmetal_ops.py take each edge as a point on it
