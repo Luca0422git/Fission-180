@@ -1905,6 +1905,19 @@ class _ViewFilter(QtCore.QObject):
                 # a made-up move: nothing changes
                 return press.boxing or press.listed or press.dragging is not None
             self._drop()
+            # The release went where the view never saw it (a dialog opened in the middle
+            # of a box and took the mouse, hunt_navigation E): FreeCAD's navigation got the
+            # press and went on thinking the left button was held (its pointing hand stayed,
+            # a middle-drag neither panned nor orbited). It gets the release it missed.
+            release = QtGui.QMouseEvent(
+                QtCore.QEvent.MouseButtonRelease,
+                QtCore.QPointF(event.position()),
+                QtCore.QPointF(event.globalPosition()),
+                LEFT,
+                QtCore.Qt.NoButton,
+                QtCore.Qt.NoModifier,
+            )
+            self._release_for_freecad(obj, release)
             return False
         if press.listed:
             return True  # the list is open: the move is not a drag

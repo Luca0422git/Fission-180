@@ -150,6 +150,17 @@ test there only checks that the border is asked for.
   `optimalBoundingBox(False, False)` plus the vertices give the exact box (`ai/geometry_facts`).
   Test such code with a mesh on the shape (`MeshPart.meshFromShape(Shape=..., AngularDeflection
   =0.5)` leaves the window's coarsest on it).
+- **Every filter that keeps a press must end it when the button is really up.** (2026-12-18,
+  hunt_navigation D, E, Z, real X input) A dialog that opens in the middle of a drag takes the
+  mouse: the 3D view never gets the release. The middle-drag filter (`orbit_ui`) kept its press
+  and swallowed every move after it (nothing lit up under the mouse, FreeCAD's pan pointer
+  stayed); a selection box (`selection_ui`) dropped its press but FreeCAD's navigation, which
+  had the press, still held the left button (its pointing hand stayed, a middle-drag neither
+  panned nor orbited); Pan and Zoom Window (`navigate_ui`) left the closed hand and the box on
+  the screen. A move whose buttons lack the drag's button is not enough (Qt makes up such
+  moves when a widget appears under the pointer, CI #145): ask `pointer.buttons()` (Qt's own
+  record of the real buttons), and when it is up end the drag and hand FreeCAD the release it
+  missed if it saw the press, then a move with no button and no key.
 - **A press that opens a popup never gets its release, and a release sent with Ctrl leaves
   Ctrl "held".** (2026-12-18, select_other_then_project) Select Other opens its list while the
   button is held: a person's release goes to the list (a popup takes the mouse), not to the
