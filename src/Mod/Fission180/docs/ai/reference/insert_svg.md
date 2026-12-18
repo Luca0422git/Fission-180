@@ -6,7 +6,7 @@ Fusion: INSERT > Insert SVG (and Insert DXF with its placement). Category: Impor
 
 ## What it does
 
-Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / Insert DXF), ready to extrude, emboss or cut: logos, outlines from a drawing program. plane (XY | XZ | YZ | {"face": sel} | {"construct": id}: a new sketch there) or sketch (an existing one); an SVG is centred on the sketch origin, a DXF keeps its own origin; dx / dy (mm), angle (degrees), scale, flip_h / flip_v; unit (DXF: the file's unit). The curves are fixed. Answers the sketch, the curve count, its size and its closed areas.
+Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / Insert DXF), ready to extrude, emboss or cut: logos, outlines from a drawing program. plane (XY | XZ | YZ | {"face": sel} | {"construct": id}: a new sketch there) or sketch (an existing one); an SVG is centred on the sketch origin, a DXF keeps its own origin; dx / dy (mm), angle (degrees), scale, flip_h / flip_v; unit (DXF: the unit the file's numbers count in; left out: the unit the file declares, else the design's, as in Fusion). The curves are fixed. Answers the sketch, the curve count, its size and its closed areas.
 
 ## Arguments
 
@@ -21,7 +21,7 @@ Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / In
 | `scale` | number |  | `1` | > 0 | size factor |
 | `flip_h` | boolean |  | `false` |  |  |
 | `flip_v` | boolean |  | `false` |  |  |
-| `unit` | `mm` \| `cm` \| `m` \| `in` \| `ft` |  |  |  | DXF: the file's unit |
+| `unit` | `mm` \| `cm` \| `m` \| `in` \| `ft` |  |  |  | DXF: the unit its numbers count in (left out: as the file says, else the design's) |
 | `name` | string |  |  |  | the new sketch's name |
 
 ## Answer
