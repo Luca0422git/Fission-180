@@ -84,8 +84,10 @@ time you start it, but treat that as a safety net, not a plan.
   what was done or not done; ask the AI to carry on.
 - **A decal on a face with hundreds of holes takes minutes** (the face is meshed twice), by
   hand and for an AI.
-- **Tooltip pictures look a little soft** when Windows' display scaling is above 100 %
-  (they are drawn at 320 x 200 and enlarged).
+- **Tooltip pictures have only 320 x 200 pixels of detail.** Above 100 % display scaling they
+  are now enlarged once, smoothly, to the screen's own pixels, but they cannot show more
+  detail than they have: crisp ones at 150 % and 200 % need the pictures made again at twice
+  the size.
 - **VR is a beta** (UTILITIES > UTILITY > **VR (beta)**, new in 0.1.0-beta.4.5.0). It has been
   tested with a Meta Quest 3 through Virtual Desktop on Windows only. SteamVR, Quest Link and
   Windows Mixed Reality headsets are not tested yet (they may work: please tell us). On Linux it
@@ -194,8 +196,6 @@ time you start it, but treat that as a safety net, not a plan.
 - **Designs made before 0.1.0-beta.4** keep what they had: sketches already extruded on the
   Front plane and planes offset from it keep their old side, and older sketches still show
   FreeCAD's helper circles and labels on polygons, splines and ellipses.
-- **The command search (S) can run a greyed command without a word** (in Manufacture,
-  S > "Study Materials" does nothing). Use the ribbon or the workspace menu.
 - **Windows warns about the installer** ("Windows protected your PC") because it is not signed
   with a paid certificate. It is normal; the exact clicks are in
   [smartscreen.md](smartscreen.md).

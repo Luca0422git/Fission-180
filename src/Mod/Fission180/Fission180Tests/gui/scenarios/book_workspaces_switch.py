@@ -14,9 +14,11 @@ the design's keys on or off, the workspace button's text, and nothing new in the
 
 1. The workspace menu: Design, Animation, Simulation and Manufacture in every order (all
    twelve ways from one to another).
-2. The command search (S, a command's name, Enter) runs a command of another workspace, which
-   enters its workspace by itself: from Design to each, and between Animation, Simulation and
-   Manufacture in all six ways; after each pair, Design by the menu.
+2. A command of another workspace, run the way Repeat, a script or an AI app runs it, enters
+   its workspace by itself: from Design to each, and between Animation, Simulation and
+   Manufacture in all six ways; after each pair, Design by the menu. (The command search (S)
+   was this route until it listed only the workspace's own commands, as Fusion's: scenario
+   search_workspaces.)
 3. The tabs at the top: another design (always in Design here) and back, from each workspace;
    the Home tab and back, from each workspace.
 4. A drawing: made from Design (its tab comes to the front: DRAWING), the design's tab, the
@@ -94,9 +96,9 @@ for before, after in zip(names, names[1:]):
     steps += ws.leg("menu_%s_to_%s" % (before, after), lambda t=after: ws.menu(t), after)
 
 
-# -- 2. the command search ----------------------------------------------------------------------
+# -- 2. a command of another workspace ------------------------------------------------------------
 def by_search(target):
-    return lambda: ws.search(COMMAND[target])
+    return lambda: ws.run_command(COMMAND[target])
 
 
 PAIRS = (
