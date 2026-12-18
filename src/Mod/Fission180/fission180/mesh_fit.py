@@ -337,7 +337,9 @@ def _solid(mesh, tolerance, progress):
     if not out.isValid() or len(out.Solids) != 1:
         stats["why"] = "the fitted solid is not valid"
         return None, stats
-    volume = abs(float(mesh.Volume))
+    from . import mesh as mesh_steps
+
+    volume = mesh_steps.volume(mesh)
     allowed = fc.volume_allowance(m, found, tol, volume)
     stats.update(volume=out.Volume, mesh_volume=volume, allowed=allowed)
     if abs(out.Volume - volume) > allowed:

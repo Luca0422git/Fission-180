@@ -506,7 +506,9 @@ def _solid_from_regions(mesh, prismatic, tolerance):
     solid = Part.Solid(shells[0])
     if solid.Volume < 0:
         solid.reverse()
-    volume = abs(float(mesh.Volume))
+    from . import mesh as mesh_steps
+
+    volume = mesh_steps.volume(mesh)
     if volume > 0 and abs(solid.Volume - volume) > 0.005 * volume + 1e-9:
         raise ValueError("volume %.6g instead of the mesh's %.6g" % (solid.Volume, volume))
     return solid

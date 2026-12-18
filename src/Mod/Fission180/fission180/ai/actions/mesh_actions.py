@@ -171,7 +171,7 @@ def inspect_mesh(ctx, args):
         "points": m.CountPoints,
         "size": [round(box.XLength, 6), round(box.YLength, 6), round(box.ZLength, 6)],
         "box": [round(v, 6) for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)],
-        "area": round(m.Area, 6),
+        "area": round(mesh.area(m), 6),
         "closed": bool(info.get("closed")),
     }
     if info.get("closed") and info.get("volume") is not None:
@@ -328,7 +328,7 @@ def convert_mesh(ctx, args):
     ctx.host.set_active_body(body)
     shape = body.Shape
     volume = shape.Volume
-    reference = facts.get("volume") or abs(m.Volume)
+    reference = facts.get("volume") or _mesh().volume(m)
     apart = abs(volume - reference) / reference * 100.0 if reference else 0.0
     faces = shape.Faces
     areas = [f.Area for f in faces]  # (each once: shape.Area per face took minutes)
